@@ -158,7 +158,7 @@ function plural(type: ExpressionType): string {
 
 /**
  * What a place needs: the kinds of value it takes, and whether it takes nothing. The tree maps each of its places to
- * one (`@shadecms/tree`, `createExpressionChecker`): a text shows nothing when its value is empty, a condition must
+ * one (`@shadestack/tree`, `createExpressionChecker`): a text shows nothing when its value is empty, a condition must
  * decide.
  */
 export interface Expected {

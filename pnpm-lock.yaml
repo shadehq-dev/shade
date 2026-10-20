@@ -44,7 +44,7 @@ importers:
       '@nuxtjs/i18n':
         specifier: ^10.6.0
         version: 10.6.0(@nuxt/schema@4.6.2)(@vue/compiler-dom@3.5.44)(db0@0.3.4(better-sqlite3@12.11.1)(drizzle-orm@0.45.3(better-sqlite3@12.11.1)(kysely@0.29.6)(postgres@3.4.9)))(dotenv@17.4.2)(esbuild@0.28.2)(eslint@10.13.0(jiti@2.7.0))(giget@3.3.1)(ioredis@5.11.1)(jiti@2.7.0)(rolldown@1.2.14)(rollup@4.64.7)(typescript@6.0.3)(vite@8.3.4(@types/node@22.20.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))(vue@3.5.44(typescript@6.0.3))
-      '@shadecms/shade':
+      '@shadestack/core':
         specifier: workspace:*
         version: link:../../shade
       '@vueuse/core':
@@ -93,12 +93,12 @@ importers:
       '@iconify-json/lucide':
         specifier: ^1.2.145
         version: 1.2.145
-      '@shadecms/plugin-sdk':
-        specifier: workspace:*
-        version: link:../../shade/plugin-sdk
-      '@shadecms/shade':
+      '@shadestack/core':
         specifier: workspace:*
         version: link:../../shade
+      '@shadestack/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../shade/plugin-sdk
       drizzle-orm:
         specifier: ^0.45.3
         version: 0.45.3(better-sqlite3@12.11.1)(kysely@0.29.6)(postgres@3.4.9)
@@ -133,7 +133,7 @@ importers:
       '@axe-core/playwright':
         specifier: ^4.14.0
         version: 4.14.0(playwright-core@1.64.1)
-      '@shadecms/shade':
+      '@shadestack/core':
         specifier: workspace:*
         version: link:../shade
     devDependencies:
@@ -152,10 +152,10 @@ importers:
 
   packages/a11y:
     dependencies:
-      '@shadecms/styles':
+      '@shadestack/styles':
         specifier: workspace:*
         version: link:../styles
-      '@shadecms/tree':
+      '@shadestack/tree':
         specifier: workspace:*
         version: link:../tree
 
@@ -164,15 +164,15 @@ importers:
       '@iconify-json/lucide':
         specifier: ^1.2.145
         version: 1.2.145
-      '@shadecms/client':
+      '@shadestack/client':
         specifier: workspace:*
         version: link:../client
-      '@shadecms/render':
-        specifier: workspace:*
-        version: link:../render
-      '@shadecms/shade':
+      '@shadestack/core':
         specifier: workspace:*
         version: link:../../shade
+      '@shadestack/render':
+        specifier: workspace:*
+        version: link:../render
       pagefind:
         specifier: 1.5.2
         version: 1.5.2
@@ -186,7 +186,7 @@ importers:
 
   packages/client:
     dependencies:
-      '@shadecms/shade':
+      '@shadestack/core':
         specifier: workspace:*
         version: link:../../shade
 
@@ -194,19 +194,19 @@ importers:
 
   packages/interactions:
     dependencies:
-      '@shadecms/styles':
+      '@shadestack/styles':
         specifier: workspace:*
         version: link:../styles
-      '@shadecms/tree':
+      '@shadestack/tree':
         specifier: workspace:*
         version: link:../tree
 
   packages/next:
     dependencies:
-      '@shadecms/client':
+      '@shadestack/client':
         specifier: workspace:*
         version: link:../client
-      '@shadecms/render':
+      '@shadestack/render':
         specifier: workspace:*
         version: link:../render
       next:
@@ -228,10 +228,10 @@ importers:
 
   packages/nuxt:
     dependencies:
-      '@shadecms/client':
+      '@shadestack/client':
         specifier: workspace:*
         version: link:../client
-      '@shadecms/render':
+      '@shadestack/render':
         specifier: workspace:*
         version: link:../render
     devDependencies:
@@ -250,13 +250,13 @@ importers:
 
   packages/render:
     dependencies:
-      '@shadecms/expressions':
+      '@shadestack/expressions':
         specifier: workspace:*
         version: link:../expressions
-      '@shadecms/styles':
+      '@shadestack/styles':
         specifier: workspace:*
         version: link:../styles
-      '@shadecms/tree':
+      '@shadestack/tree':
         specifier: workspace:*
         version: link:../tree
 
@@ -264,10 +264,10 @@ importers:
 
   packages/sveltekit:
     dependencies:
-      '@shadecms/client':
+      '@shadestack/client':
         specifier: workspace:*
         version: link:../client
-      '@shadecms/render':
+      '@shadestack/render':
         specifier: workspace:*
         version: link:../render
     devDependencies:
@@ -280,7 +280,7 @@ importers:
 
   packages/tree:
     dependencies:
-      '@shadecms/expressions':
+      '@shadestack/expressions':
         specifier: workspace:*
         version: link:../expressions
       zod:
@@ -298,10 +298,10 @@ importers:
       '@modelcontextprotocol/sdk':
         specifier: ^1.31.0
         version: 1.31.0(zod@4.6.7)
-      '@shadecms/plugin-sdk':
+      '@shadestack/plugin-sdk':
         specifier: workspace:*
         version: link:plugin-sdk
-      '@shadecms/tree':
+      '@shadestack/tree':
         specifier: workspace:*
         version: link:../packages/tree
       better-auth:

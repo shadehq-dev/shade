@@ -1,5 +1,5 @@
 import { describe, expectTypeOf, it } from 'vitest'
-import type { NodeTree } from '@shadecms/tree'
+import type { NodeTree } from '@shadestack/tree'
 import type { ImageValue, LinkValue } from '../../../fields'
 import { defineCollection, type EntryData } from './index'
 import type { footerCollection, navigationCollection, pagesCollection } from './builtin'

@@ -1,5 +1,5 @@
 import { expect, test } from '../test'
-import { createDb } from '@shadecms/shade/db'
+import { createDb } from '@shadestack/core/db'
 import { testDatabaseUrl } from '../../scripts/test-database.mjs'
 import { toasts } from '../helpers'
 import { e2eDatabaseName } from '../servers'

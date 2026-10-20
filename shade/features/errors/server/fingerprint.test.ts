@@ -35,12 +35,12 @@ describe('fingerprints (decision 0054)', () => {
 describe('what the log keeps (decision 0054)', () => {
   it('takes out email addresses, IP addresses, tokens and query strings', () => {
     const text = 'duplicate key for ann.de.vries+shop@example.org from 203.0.113.7 and 2001:db8::8a2e:370:7334 '
-      + 'at https://cms.example.org/api/v1/content/pages?token=shd_abcdef123&email=bob@example.org (Bearer abc.def.ghi) shd_secret_value'
+      + 'at https://admin.example.org/api/v1/content/pages?token=shd_abcdef123&email=bob@example.org (Bearer abc.def.ghi) shd_secret_value'
     const out = scrub(text, 1000)
     expect(out).not.toMatch(/ann\.de\.vries|bob@|203\.0\.113\.7|2001:db8|shd_|abc\.def\.ghi|token=/)
     expect(out).toContain('[email]')
     expect(out).toContain('[ip]')
-    expect(out).toContain('https://cms.example.org/api/v1/content/pages')
+    expect(out).toContain('https://admin.example.org/api/v1/content/pages')
     expect(out).toContain('Bearer [token]')
   })
 

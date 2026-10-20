@@ -2,7 +2,7 @@ import type { StyleValue } from './values'
 
 /*
  * A site's styles, kept beside its node trees (decision 0062). The tree only names classes (an element's `classes`,
- * `@shadecms/tree`'s `ClassId`) and has node ids; everything about how they look is here, keyed by class id and node
+ * `@shadestack/tree`'s `ClassId`) and has node ids; everything about how they look is here, keyed by class id and node
  * id, the way Webstudio keeps style sources apart from instances. So the tree stays the structure only, and one class
  * can style elements on every page. Node ids are unique only within a tree, so local styles are keyed by the tree's id
  * (the page's, component's or template's record) and then the node's: a copied page, an import or a node given

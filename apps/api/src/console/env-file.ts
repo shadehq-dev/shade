@@ -3,7 +3,7 @@
  * variables to fill in, with a freshly generated APP_SECRET, readable by its owner only.
  *
  * Usage (on the server, in the production container: `node console/env-file.mjs …`):
- *   pnpm env:new /etc/shade/shade.env --url https://cms.example.com
+ *   pnpm env:new /etc/shade/shade.env --url https://admin.example.com
  *
  * Refuses to overwrite a file (a new APP_SECRET would sign everyone out and make stored secrets unreadable).
  */
@@ -13,7 +13,7 @@ import { dirname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 
-const USAGE = 'usage: env-file <path> [--url https://cms.example.com]'
+const USAGE = 'usage: env-file <path> [--url https://admin.example.com]'
 
 /** The file's text: what the API needs to start, with a new APP_SECRET; the rest commented, as in .env.example. */
 export function envFileText(publicUrl: string, secret = randomBytes(48).toString('base64')): string {
@@ -57,7 +57,7 @@ export function main(argv: string[]): number {
   try {
     const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: { url: { type: 'string' } } })
     path = positionals[0]
-    url = (values.url ?? 'https://cms.example.com').replace(/\/+$/, '')
+    url = (values.url ?? 'https://admin.example.com').replace(/\/+$/, '')
     if (!path) throw new Error(USAGE)
   } catch (error) {
     console.error((error as Error).message)

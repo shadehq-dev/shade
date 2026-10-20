@@ -7,10 +7,10 @@
  * - The API away or the source gone: the block shows as with no items.
  */
 import { SHADE_API_TOKEN, SHADE_API_URL } from 'astro:env/server'
-import { createShadeClient } from '@shadecms/shade/sdk'
-import type { BlockNode } from '@shadecms/shade/schema'
-import type { DataResult } from '@shadecms/shade/schema'
-import type { RenderContext } from '@shadecms/shade/blocks'
+import { createShadeClient } from '@shadestack/core/sdk'
+import type { BlockNode } from '@shadestack/core/schema'
+import type { DataResult } from '@shadestack/core/schema'
+import type { RenderContext } from '@shadestack/core/blocks'
 import { blockComponents } from './components'
 
 interface Props {

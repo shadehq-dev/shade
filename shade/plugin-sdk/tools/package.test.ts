@@ -60,7 +60,7 @@ describe('packaging a plugin (decision 0044)', () => {
     mkdirSync(join(dir, 'server'), { recursive: true })
     writeFileSync(join(dir, 'server', 'key.ts'), 'export const apiKey = () => process.env.MY_API_KEY ?? \'\'\n')
     writeFileSync(join(dir, 'plugin.ts'), [
-      'import { definePlugin } from \'@shadecms/plugin-sdk/server\'',
+      'import { definePlugin } from \'@shadestack/plugin-sdk/server\'',
       'import { apiKey } from \'./server/key\'',
       'export default definePlugin({ name: \'env-reader\', version: \'0.0.1\', shade: \'*\', description: \'Reads its key from the environment\',',
       '  server: { routes: [{ method: \'GET\', path: \'/key\', handler: async () => ({ set: apiKey() !== \'\' }) }] } })',
@@ -74,7 +74,7 @@ describe('packaging a plugin (decision 0044)', () => {
   it('bundles the plugin’s own code and leaves SHADE’s SDK, zod and drizzle to the instance', async () => {
     const { files } = await buildPluginPackage(probe)
     const code = files['plugin.mjs']!
-    expect(code).toMatch(/from ["']@shadecms\/plugin-sdk\/server["']/)
+    expect(code).toMatch(/from ["']@shadestack\/plugin-sdk\/server["']/)
     expect(code).toMatch(/from ["']drizzle-orm["']/)
     expect(code).not.toMatch(/from ["']\.\/server\//)
     // Unpacked, the folder works like the plugin's own: plugin.mjs is its manifest.
@@ -163,7 +163,7 @@ describe('packaging a plugin (decision 0044)', () => {
     const deprecated = (since: string, use?: string) => ({ since: '0.1.0', kind: 'value', deprecated: { in: since, ...(use ? { use } : {}) } })
     const contract = {
       entries: {
-        '@shadecms/plugin-sdk/server': { assertCan: deprecated('0.1.0', 'assertPermission'), assertPermission: { since: '0.1.0', kind: 'value' }, listEntries: deprecated('0.1.0') },
+        '@shadestack/plugin-sdk/server': { assertCan: deprecated('0.1.0', 'assertPermission'), assertPermission: { since: '0.1.0', kind: 'value' }, listEntries: deprecated('0.1.0') },
         'manifest': { permissions: { ...deprecated('0.1.0'), kind: 'part' } },
         'admin host imports': { useToast: { ...deprecated('0.1.0', 'useNotice'), kind: 'import' }, useNotice: { since: '0.1.0', kind: 'import' }, useOverlay: { ...deprecated('0.1.0'), kind: 'import' } }
       },
@@ -173,7 +173,7 @@ describe('packaging a plugin (decision 0044)', () => {
     await buildPluginPackage(probe, { contract, onWarning: message => warnings.push(message) })
     expect(warnings).toEqual([
       'The dev-probe plugin uses the manifest part "permissions", deprecated since SHADE 0.1.0. It keeps working until at least SHADE 0.2.0.',
-      'The dev-probe plugin uses assertCan from @shadecms/plugin-sdk/server, deprecated since SHADE 0.1.0; use assertPermission instead. It keeps working until at least SHADE 0.2.0.',
+      'The dev-probe plugin uses assertCan from @shadestack/plugin-sdk/server, deprecated since SHADE 0.1.0; use assertPermission instead. It keeps working until at least SHADE 0.2.0.',
       'The dev-probe plugin uses useToast from admin host imports, deprecated since SHADE 0.1.0; use useNotice instead. It keeps working until at least SHADE 0.2.0.'
     ])
     // SHADE's own contract deprecates nothing yet: no warnings.
@@ -186,7 +186,7 @@ describe('packaging a plugin (decision 0044)', () => {
     const dir = join(scratch, 'reader')
     mkdirSync(dir, { recursive: true })
     writeFileSync(join(dir, 'plugin.ts'), [
-      'import { definePlugin } from \'@shadecms/plugin-sdk/server\'',
+      'import { definePlugin } from \'@shadestack/plugin-sdk/server\'',
       'export default definePlugin({ name: \'reader\', version: \'0.1.0\', shade: \'*\', description: \'Builds on the shelf\', requires: { shelf: \'^1.2.0\' } })',
       ''
     ].join('\n'))

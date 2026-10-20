@@ -1,6 +1,6 @@
-import { createApiToken, SYSTEM_ACTOR_ID } from '@shadecms/shade/core'
-import * as tables from '@shadecms/shade/tables'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadecms/shade/db/testing'
+import { createApiToken, SYSTEM_ACTOR_ID } from '@shadestack/core/services'
+import * as tables from '@shadestack/core/tables'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { Hono } from 'hono'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { withToken } from '../middleware/auth'
@@ -20,7 +20,7 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP endpoint tokens', () => {
   })
 
   function app() {
-    const runtime = { db: test.db, config: { PUBLIC_URL: 'https://cms.example.test' }, hooks: { run: async () => {} } } as unknown as Runtime
+    const runtime = { db: test.db, config: { PUBLIC_URL: 'https://admin.example.test' }, hooks: { run: async () => {} } } as unknown as Runtime
     return new Hono<AppEnv>()
       .use(async (c, next) => {
         c.set('runtime', runtime)

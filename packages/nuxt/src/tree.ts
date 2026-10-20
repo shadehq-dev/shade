@@ -1,11 +1,11 @@
-import { callVisitorRoute } from '@shadecms/client/visitor'
-import type { HeadData, RenderResult } from '@shadecms/render'
-import { createIsland, isScriptJson, isWritableTag, listenIsland, writableAttributes, type Island, type ResolvedClientIsland, type ResolvedNode } from '@shadecms/render/island'
+import { callVisitorRoute } from '@shadestack/client/visitor'
+import type { HeadData, RenderResult } from '@shadestack/render'
+import { createIsland, isScriptJson, isWritableTag, listenIsland, writableAttributes, type Island, type ResolvedClientIsland, type ResolvedNode } from '@shadestack/render/island'
 import { defineComponent, h, onBeforeUnmount, onMounted, ref, shallowRef, useSSRContext, watch, type PropType, type VNodeChild } from 'vue'
 
 /*
  * A page of the new website editor (decision 0063) in Vue and Nuxt, as render functions: the resolved tree of
- * `resolvePage` (`@shadecms/render`) as Vue elements, its client islands as components holding their state in a ref,
+ * `resolvePage` (`@shadestack/render`) as Vue elements, its client islands as components holding their state in a ref,
  * hydrated by Vue with the rest of the page. Text goes in as children, which Vue escapes; attributes as they were
  * checked; never `innerHTML`. An element whose tag can't be written, or an attribute whose name can't, is left out
  * (`isWritableTag`, `writableAttributes`), as in every renderer. Server islands render inline, with the visitor the
@@ -45,7 +45,7 @@ function renderNode(node: ResolvedNode, key: string | number): VNodeChild {
 
 /**
  * A client island: its state in a ref, its view rendered by Vue, its events caught on its wrapper and run by
- * `@shadecms/render`'s islands' runtime (`@shadecms/render/island`: the runtime alone, never the resolver), its plugin
+ * `@shadestack/render`'s islands' runtime (`@shadestack/render/island`: the runtime alone, never the resolver), its plugin
  * routes called with `callVisitorRoute` (decision 0053). New data for the same component (a refresh after a publish)
  * makes a new island: the old one stops listening, the new one starts.
  */
@@ -85,7 +85,7 @@ export const ShadeClientIsland = defineComponent({
       mounted = true
       detach()
       attach(island.value)
-      void import('@shadecms/render/dom').then(dom => dom.defineWidgets())
+      void import('@shadestack/render/dom').then(dom => dom.defineWidgets())
     })
     onBeforeUnmount(detach)
     return () => {
@@ -101,7 +101,7 @@ function noStore(): void {
   context?.event?.node?.res?.setHeader?.('cache-control', 'private, no-store')
 }
 
-/** The page: `<ShadeTree :result="resolvePage(…)" />`. Link `@shadecms/render/render.css` once. */
+/** The page: `<ShadeTree :result="resolvePage(…)" />`. Link `@shadestack/render/render.css` once. */
 export const ShadeTree = defineComponent({
   name: 'ShadeTree',
   props: { result: { type: Object as PropType<Pick<RenderResult, 'nodes'> & Partial<Pick<RenderResult, 'personal'>>>, required: true } },
@@ -109,7 +109,7 @@ export const ShadeTree = defineComponent({
     // Rendered for a signed-in visitor: never for a shared cache.
     if (typeof window === 'undefined' && props.result.personal) noStore()
     onMounted(() => {
-      void import('@shadecms/render/dom').then(dom => dom.defineWidgets())
+      void import('@shadestack/render/dom').then(dom => dom.defineWidgets())
     })
     return () => props.result.nodes.map((node, index) => renderNode(node, index))
   }
@@ -125,7 +125,7 @@ export interface ShadeHeadInput {
   script?: { type: 'application/ld+json', innerHTML: string }[]
 }
 
-/** The head data (`headData` of `@shadecms/render`) for Nuxt's `useHead`. */
+/** The head data (`headData` of `@shadestack/render`) for Nuxt's `useHead`. */
 export function shadeHead(head: HeadData): ShadeHeadInput {
   const jsonLd = (head.jsonLd ?? []).filter(isScriptJson)
   return {

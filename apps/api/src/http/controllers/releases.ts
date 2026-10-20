@@ -1,5 +1,5 @@
-import { addToRelease, createRelease, deleteRelease, getRelease, listReleases, publishRelease, releaseOfItem, removeFromRelease, updateRelease } from '@shadecms/shade/core'
-import { AddToReleaseInput, CreateReleaseInput, PublishReleaseInput, ReleaseListQuery, ReleaseTarget, UpdateReleaseInput } from '@shadecms/shade/schema'
+import { addToRelease, createRelease, deleteRelease, getRelease, listReleases, publishRelease, releaseOfItem, removeFromRelease, updateRelease } from '@shadestack/core/services'
+import { AddToReleaseInput, CreateReleaseInput, PublishReleaseInput, ReleaseListQuery, ReleaseTarget, UpdateReleaseInput } from '@shadestack/core/schema'
 import type { Ctx } from '../env'
 import { body, param, query } from '../input'
 

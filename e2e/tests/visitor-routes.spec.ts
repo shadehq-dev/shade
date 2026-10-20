@@ -1,4 +1,4 @@
-import { createDb } from '@shadecms/shade/db'
+import { createDb } from '@shadestack/core/db'
 import { expect, test } from '../test'
 import { testDatabaseUrl } from '../../scripts/test-database.mjs'
 import { setUpEmail } from '../helpers'

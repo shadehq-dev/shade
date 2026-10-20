@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import type { BlockNode } from '@shadecms/client'
+import type { BlockNode } from '@shadestack/client'
 import { ShadeBlocks, type ShadeBlockProps } from './blocks'
 
 const page = {

@@ -13,7 +13,7 @@ import type {} from '../../exports/plugin-slots'
  * - the fixed error messages its server code sends (notFound, validation and the like, and issue messages) are shown
  *   in Dutch through `errors.nl.json` there.
  * SHADE's admin merges a plugin's `labels.nl.json` and `errors.nl.json` with its own. `checkPluginTexts` lists what is
- * missing or left over; a plugin's tests expect it to be empty (`@shadecms/plugin-sdk/testing`).
+ * missing or left over; a plugin's tests expect it to be empty (`@shadestack/plugin-sdk/testing`).
  */
 
 /** Translation keys (`commerce.settings.vat`) go through the admin's i18n instead. */

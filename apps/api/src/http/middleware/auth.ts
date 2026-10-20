@@ -1,5 +1,5 @@
-import { resolveApiToken, resolveSession, unauthorized, type ServiceContext } from '@shadecms/shade/core'
-import type { ApiTokenScope, Via } from '@shadecms/shade/schema'
+import { resolveApiToken, resolveSession, unauthorized, type ServiceContext } from '@shadestack/core/services'
+import type { ApiTokenScope, Via } from '@shadestack/core/schema'
 import type { Context, MiddlewareHandler } from 'hono'
 import { getConnInfo } from '@hono/node-server/conninfo'
 import { baseContext } from '../context'

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { withContentSources, type ContentSources } from '@shadecms/shade/schema'
+import { withContentSources, type ContentSources } from '@shadestack/core/schema'
 
 /*
  * Content-Security-Policy for the admin screens (known issue 2.5). The admin is a single-page app: its scripts are

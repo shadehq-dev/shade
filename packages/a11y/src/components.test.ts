@@ -1,4 +1,4 @@
-import { hex, ref, themeStyleSheet } from '@shadecms/styles'
+import { hex, ref, themeStyleSheet } from '@shadestack/styles'
 import { describe, expect, it } from 'vitest'
 import { exclusive, repeated } from './branches'
 import { checkPage, each, el, entry, iff, inMain, issuesOf, lit, prop, rulesOf, slot, txt, use } from './test-helpers'

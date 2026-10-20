@@ -1,4 +1,4 @@
-import { attributeSpec, isAllowedTag, isEventAttribute, type Expression, type JsonValue, type NodeTree, type TreeNode, type Value } from '@shadecms/tree'
+import { attributeSpec, isAllowedTag, isEventAttribute, type Expression, type JsonValue, type NodeTree, type TreeNode, type Value } from '@shadestack/tree'
 import { DEFAULT_LIMITS, MAX_RENDERED_DEPTH, type ComponentEntry, type InstanceStep, type NodeLocation } from './model'
 import { quote, type Reporter } from './report'
 

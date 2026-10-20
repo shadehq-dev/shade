@@ -182,8 +182,8 @@ describe('Better Auth kept within bounds (decision 0069)', () => {
 
   // Creating an instance reads no database; the tables are only touched by a request.
   const db = {} as Database
-  const editors = createEditorAuth({ db, secret: 'x'.repeat(32), baseURL: 'https://cms.example.test' })
-  const visitors = createVisitorAuth({ db, secret: 'x'.repeat(32), baseURL: 'https://cms.example.test', siteOrigin: async () => 'https://www.example.test', sendMail: async () => {} })
+  const editors = createEditorAuth({ db, secret: 'x'.repeat(32), baseURL: 'https://admin.example.test' })
+  const visitors = createVisitorAuth({ db, secret: 'x'.repeat(32), baseURL: 'https://admin.example.test', siteOrigin: async () => 'https://www.example.test', sendMail: async () => {} })
 
   it('loads exactly the reviewed plugins for editors and for visitors', () => {
     const update = 'A Better Auth plugin was added or removed. Review it, then update this list and decision 0069 (docs/decisions/0069-better-auth-within-bounds.md) in the same change.'

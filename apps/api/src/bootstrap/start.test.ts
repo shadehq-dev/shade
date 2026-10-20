@@ -1,4 +1,4 @@
-import { createDb } from '@shadecms/shade/db'
+import { createDb } from '@shadestack/core/db'
 import { describe, expect, it } from 'vitest'
 import { checkDatabase } from './start'
 

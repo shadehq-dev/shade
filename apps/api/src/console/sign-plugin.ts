@@ -1,9 +1,9 @@
 import { readFileSync, writeFileSync } from 'node:fs'
-import { signPluginFile } from '@shadecms/shade/core'
+import { signPluginFile } from '@shadestack/core/services'
 
 /**
  * Signs a plugin file (decision 0040):
- *   pnpm --filter @shadecms/api plugin:sign <file.shade-plugin.json> <private-key-file> <key-name>
+ *   pnpm --filter @shadestack/api plugin:sign <file.shade-plugin.json> <private-key-file> <key-name>
  * The signature covers everything in the file; changing anything afterwards makes instances refuse it.
  */
 const [file, keyFile, keyName] = process.argv.slice(2)

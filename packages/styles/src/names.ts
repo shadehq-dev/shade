@@ -8,20 +8,20 @@
  * The members every object has from `Object.prototype` (`constructor`, `toString`, `__proto__`…), and `prototype`.
  * A style's records are keyed by names (classes by id, local styles by node id, declarations by property); none of
  * them may be one of these, and code reading those records uses `Object.hasOwn` all the same. The same list as
- * `@shadecms/tree`'s, kept here so this package has no dependencies.
+ * `@shadestack/tree`'s, kept here so this package has no dependencies.
  */
 export const OBJECT_MEMBERS: ReadonlySet<string> = new Set([...Object.getOwnPropertyNames(Object.prototype), 'prototype'])
 
 /** Whether `name` is one of `OBJECT_MEMBERS`. */
 export const isObjectMember = (name: string): boolean => OBJECT_MEMBERS.has(name)
 
-/** A style class's id, as an element's `classes` in the tree name it (`@shadecms/tree`'s `ClassId`): 1–64 url-safe characters. */
+/** A style class's id, as an element's `classes` in the tree name it (`@shadestack/tree`'s `ClassId`): 1–64 url-safe characters. */
 export const CLASS_ID = /^[A-Za-z0-9_-]{1,64}$/
-/** A node's id, as the tree writes it (`@shadecms/tree`'s `NodeId`). Local styles are keyed by it, within their tree. */
+/** A node's id, as the tree writes it (`@shadestack/tree`'s `NodeId`). Local styles are keyed by it, within their tree. */
 export const NODE_ID = /^[A-Za-z0-9_-]{1,64}$/
 /**
  * A tree's id: the page, component or template the website plugin keeps a node tree for (its record's id). Node ids
- * are only unique within one tree (`@shadecms/tree`'s `duplicate-id`), so local styles are keyed by tree and node.
+ * are only unique within one tree (`@shadestack/tree`'s `duplicate-id`), so local styles are keyed by tree and node.
  */
 export const TREE_ID = /^[A-Za-z0-9_-]{1,64}$/
 /**

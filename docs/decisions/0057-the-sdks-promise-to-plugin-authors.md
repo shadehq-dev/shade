@@ -8,15 +8,15 @@ Proposed. Becomes Accepted when the step lands; until then the records it amends
 and on acceptance each gets its Status line and *Amended by* note, as *Earlier decisions and what changes* lists them.
 
 ## Context
-The plugin SDK (`@shadecms/plugin-sdk`) is what every plugin is built on: the official ones, each client's own, and
+The plugin SDK (`@shadestack/plugin-sdk`) is what every plugin is built on: the official ones, each client's own, and
 soon the website plugin (platform plan step 7), its largest user, released on its own. Until this step it was a
 promise in words only:
 - `sdk.test.ts` listed the names of the SDK's entry points that exist at runtime, so a refactor could not drop one by
   accident; types, the manifest's parts and the admin host's imports and components (decision 0056) were in no list,
   and nothing said which SHADE version added a name, or how one may go.
 - `shade/platform/version.ts` said that before 1.0 every minor version may break the SDK, and nothing more.
-- The SDK and the framework packages were `private`, without versions (`@shadecms/client` and the others had none), and
-  linked from the workspace: `shade-plugin init` wrote `"@shadecms/plugin-sdk": "workspace:^"`, which only works
+- The SDK and the framework packages were `private`, without versions (`@shadestack/client` and the others had none), and
+  linked from the workspace: `shade-plugin init` wrote `"@shadestack/plugin-sdk": "workspace:^"`, which only works
   inside the SHADE workspace. The SDK is made of core's own files, reached by relative path, so it could not be
   published as its folder is (0046: "the plugin SDK still reaches into SHADE's own files by relative path").
 - A plugin could name other plugins in `requires`, as a list: the switch kept them on first. It could not say which
@@ -27,9 +27,9 @@ promise in words only:
 
 ## Decision
 1. **The SDK's names are the contract** (`shade/plugin-sdk/contract.json`, with its rules in `contract.ts`, exported
-   as `@shadecms/plugin-sdk/contract`). It lists, per entry, every name a plugin may rely on, with `since`, the SHADE
+   as `@shadestack/plugin-sdk/contract`). It lists, per entry, every name a plugin may rely on, with `since`, the SHADE
    version that added it, and its kind:
-   - each entry point's exports, values and types alike (`@shadecms/plugin-sdk/shared`, `/server`, `/site`,
+   - each entry point's exports, values and types alike (`@shadestack/plugin-sdk/shared`, `/server`, `/site`,
      `/testing`, `/test-database`, `/contract`), as TypeScript sees them (`tools/exports.ts`);
    - the manifest's parts (`manifest`): the kernel's and every feature's slot;
    - the admin host's names a plugin's admin screens use without importing them (decision 0056): `admin host
@@ -57,7 +57,7 @@ promise in words only:
 
    The API cannot see a type a plugin uses (types are gone from `plugin.mjs`), nor a namespace import's names; the
    `@deprecated` tag covers those when the plugin is type-checked.
-3. **SHADE's version is the SDK's.** The SDK, `@shadecms/shade` and the framework packages carry SHADE's version and
+3. **SHADE's version is the SDK's.** The SDK, `@shadestack/core` and the framework packages carry SHADE's version and
    move with it (`compat.test.ts` and the release script check it).
    - **From 1.0**, removing or changing a name is a major version: the test allows a removal only in a version
      `x.0.0`, and only a whole minor version after its deprecation. A plugin's `shade` range (`^1.4.0`) is then the
@@ -72,7 +72,7 @@ promise in words only:
    `sdk.test.ts` fails while the file differs, so it cannot drift. It starts with 0.1.0, not released yet: every name
    there is, and point 6's change of `requires`.
 5. **Real versions, ready to publish to RG Digital's registry** (0046, point 1), and nothing published yet:
-   - the SDK, `@shadecms/shade` and the framework packages with what they use (`@shadecms/client`, `astro`, `next`,
+   - the SDK, `@shadestack/core` and the framework packages with what they use (`@shadestack/client`, `astro`, `next`,
      `nuxt`, `sveltekit`, `render`, `tree`, `expressions`, `styles`) have SHADE's version, 0.1.0, and
      `publishConfig: { access: 'restricted' }`. They stay `private` in the workspace, so a stray `pnpm publish`
      refuses them; only the release script publishes, with the registry it is given;
@@ -81,14 +81,14 @@ promise in words only:
      versions their own `package.json` gives (`workspace:` → that package's version), packs it with pnpm and checks the
      tarball: SHADE's version, no `workspace:` left, every relative import inside the package, every other import
      declared.
-   - **The SDK depends on `@shadecms/shade` and imports core through it** (Dimitri, 19 October 2026: "have the sdk
+   - **The SDK depends on `@shadestack/core` and imports core through it** (Dimitri, 19 October 2026: "have the sdk
      depend on the package"), instead of carrying a copy of the core files it reaches (about 360 before). Staging
      rewrites each relative import of a file of another published package into an import of that package: by its
-     `exports` where they give the file (`../exports/plugins` → `@shadecms/shade/plugins`, `../platform/db/testing` →
-     `@shadecms/shade/db/testing`), else by `@shadecms/shade/internal/<path>` (`INTERNAL_EXPORT`, `./internal/*` →
-     `./*.ts`), which `@shadecms/shade` has only as published, staged with the files the SDK imports so. That package
+     `exports` where they give the file (`../exports/plugins` → `@shadestack/core/plugins`, `../platform/db/testing` →
+     `@shadestack/core/db/testing`), else by `@shadestack/core/internal/<path>` (`INTERNAL_EXPORT`, `./internal/*` →
+     `./*.ts`), which `@shadestack/core` has only as published, staged with the files the SDK imports so. That package
      is a dependency at SHADE's exact version (`0.1.0`, never a range: core and the SDK are one release). The same
-     holds for the two Astro components of `/site`, imported through `@shadecms/astro` (`@shadecms/astro/site/…`,
+     holds for the two Astro components of `/site`, imported through `@shadestack/astro` (`@shadestack/astro/site/…`,
      `/components/…`). The repository scripts the test database uses (`scripts/test-database.mjs`, its setup) belong to
      no package and are copied in, at `scripts/`. The tarball (about 20 files) is checked to hold no file of another
      published package, to depend on each package it imports through at SHADE's exact version, and to import only
@@ -100,11 +100,11 @@ promise in words only:
    - **publishing waits for 0046's server** (Verdaccio on RG Digital's Coolify server), which is not up yet. 0046 stays
      Proposed until it is;
    - `shade-plugin init` with `--registry` (or `SHADE_REGISTRY_URL`) writes a dependency on the published SDK of this
-     SHADE version (`"^0.1.0"`) and an `.npmrc` that takes `@shadecms` from that registry, its token read from
+     SHADE version (`"^0.1.0"`) and an `.npmrc` that takes `@shadestack` from that registry, its token read from
      `SHADE_REGISTRY_TOKEN` and never written down. Without a registry it keeps the workspace's SDK
      (`"workspace:^"`): a bare range without the `.npmrc` would make pnpm look the SDK up on the public npm registry,
      where anyone could publish under the name. A plugin made with a registry and put in the SHADE workspace needs the
-     workspace's own SDK there (an `overrides` entry, `'@shadecms/plugin-sdk': 'workspace:*'`): that is the
+     workspace's own SDK there (an `overrides` entry, `'@shadestack/plugin-sdk': 'workspace:*'`): that is the
      workspace's to set, with this step's merge.
 6. **A plugin can depend on another plugin.** The manifest's `requires` names each plugin with the versions it works
    with: `requires: { website: '^1.0.0' }` (a list, the old form, is refused with a message saying so).
@@ -172,7 +172,7 @@ promise in words only:
   plugin depends on a published SDK version" is ready: `shade-plugin init --registry` writes the published version and the release
   script can publish it; the official plugins move to it in their own repositories once the registry is up.
 - **0042**, section 2: "publishing them to a registry is a later step" is ready to be done, to RG Digital's registry
-  (point 5), with `@shadecms/shade`, which they depend on. Public npm stays later (0046 *Revisit when*, 0023 point 5).
+  (point 5), with `@shadestack/core`, which they depend on. Public npm stays later (0046 *Revisit when*, 0023 point 5).
 - **0046**: point 1's registry is what the release script publishes to; point 4's "publish the SDK to Verdaccio" on a
   release tag is `pnpm release:packages`. It stays **Proposed**: the platform plan had it accepted with this step, but
   the server isn't there yet, so nothing is published. It becomes Accepted, for the package registry at least, when
@@ -180,7 +180,7 @@ promise in words only:
   launch*.
 - **0031**, consequences: the names `sdk.test.ts` listed are now `contract.json`, with types, the manifest's parts and
   the admin host's names, each with its version: the public promise.
-- **0050**: the SDK's surface is the contract's list; point 1's list gains the `@shadecms/plugin-sdk/contract` entry.
+- **0050**: the SDK's surface is the contract's list; point 1's list gains the `@shadestack/plugin-sdk/contract` entry.
   Its section "What this is not" stays word for word.
 - **0053**, point 5: the signed abilities gain `sharedCollections`.
 - **0055**, "Decided with Dimitri", *Collections*: built as decided (point 7); "until then another plugin's collection
@@ -190,11 +190,11 @@ promise in words only:
 ## Consequences
 - `sdk.test.ts` reads every entry point with TypeScript (about five seconds). Adding a name to the SDK means adding it
   to `contract.json` with `since` and running `pnpm sdk:changelog`; the test says which.
-- The SDK's tarball holds its own files (and the test database's scripts), and depends on `@shadecms/shade` and
-  `@shadecms/astro` at SHADE's exact version: core's files and their dependencies (Better Auth, the AWS SDK, sharp, …)
-  come once, with `@shadecms/shade`, which the test harness drives. A plugin installs `@shadecms/astro` with the SDK
-  even without a site part. `@shadecms/shade` as published gains `./internal/*` for the SDK.
-- The dry run found `@shadecms/nuxt` importing `@nuxt/kit`, which it only had as a devDependency: it is now also a
+- The SDK's tarball holds its own files (and the test database's scripts), and depends on `@shadestack/core` and
+  `@shadestack/astro` at SHADE's exact version: core's files and their dependencies (Better Auth, the AWS SDK, sharp, …)
+  come once, with `@shadestack/core`, which the test harness drives. A plugin installs `@shadestack/astro` with the SDK
+  even without a site part. `@shadestack/core` as published gains `./internal/*` for the SDK.
+- The dry run found `@shadestack/nuxt` importing `@nuxt/kit`, which it only had as a devDependency: it is now also a
   peer (`>=4 <5`), like `nuxt`; the lockfile is unchanged.
 - `requires` as a list no longer loads. None of the official plugins used it.
 - A `requires` range across major versions (`*`, `>=1.0.0`, `1.x || 2.x`) no longer loads, builds or installs: a plugin
@@ -226,7 +226,7 @@ promise in words only:
 | A changelog that says something other than what changed | It is written from the contract and checked against it | `sdk.test.ts`: "has a changelog that says what the contract says"; `contract.test.ts`: "lists per version, newest first, …" |
 | Publishing what the packages don't use (tests, `.env`, fixtures, other code of the repository) or something broken | Each package is staged with only the files its entry points reach; the tarball is checked: SHADE's version, no `workspace:`, every import resolves inside it or is declared | `release-packages.test.ts`: "takes exactly the files its entry points reach …", "stages the SDK as its folder: core through core's package at SHADE's exact version, no core file in it", "refuses an SDK tarball that holds core's files, or doesn't depend on core at SHADE's exact version, or imports what core doesn't give", "stages SHADE's own SDK without core's files …", "refuses a version other than SHADE's, a dependency that is not published, and a staged import that leaves the package"; `pnpm release:packages --dry-run` |
 | Publishing to public npm by mistake, or to a registry over plain http, or a registry token in a repository | The packages stay `private`; only the script publishes, only when told to (`--publish`) and only to an https registry it is given; `init`'s `.npmrc` reads the token from the environment | `release-packages.test.ts`: "publishes only to an https registry it is given", "is a dry run unless told to publish, whatever registry the environment names"; `template.test.ts`: "depends on the published SDK of this SHADE version from the registry it is given, else on the workspace's, …" |
-| A new plugin installing someone else's `@shadecms/plugin-sdk` from the public npm registry (dependency confusion) | `init` writes a range only with the `.npmrc` that takes `@shadecms` from RG Digital's registry; without one, the workspace's SDK | `template.test.ts`: "depends on the published SDK of this SHADE version from the registry it is given, else on the workspace's, never on the public npm registry" |
+| A new plugin installing someone else's `@shadestack/plugin-sdk` from the public npm registry (dependency confusion) | `init` writes a range only with the `.npmrc` that takes `@shadestack` from RG Digital's registry; without one, the workspace's SDK | `template.test.ts`: "depends on the published SDK of this SHADE version from the registry it is given, else on the workspace's, never on the public npm registry" |
 | Using the registry to get code onto an instance | An instance never installs from the registry: it runs only packages signed by a key it trusts (0044, point 4); the registry needs sign-in, and only the release runner publishes (0046) | `packages.test.ts`: "installs only what a trusted key signed, …" |
 
 ## What this is not
@@ -242,7 +242,7 @@ less trusted than before.
   package registry with this record.
 - SHADE reaches 1.0: from then the major-version rule of point 3 binds every removal; the release notes say so.
 - The SDK stops being made of core's files (its own package with its own code): drop `INTERNAL_EXPORT` and its
-  dependency on `@shadecms/shade`, or keep the dependency for the entry points only.
-- Plugins without a site part mind installing `@shadecms/astro` with the SDK: make it an optional peer dependency.
+  dependency on `@shadestack/core`, or keep the dependency for the entry points only.
+- Plugins without a site part mind installing `@shadestack/astro` with the SDK: make it an optional peer dependency.
 - Decision 0070 is built: add `shares.visitorGroups` (point 8).
 - A plugin needs a type deprecation the API can see, or the Plugins screen should show deprecation warnings.

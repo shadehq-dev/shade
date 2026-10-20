@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
-import type { SerializedBlockDefinition } from '@shadecms/shade/blocks'
-import { bindingFits, fieldShown, isBinding, type FieldDescriptor, type ValidationIssue } from '@shadecms/shade/schema'
+import type { SerializedBlockDefinition } from '@shadestack/core/blocks'
+import { bindingFits, fieldShown, isBinding, type FieldDescriptor, type ValidationIssue } from '@shadestack/core/schema'
 
 /**
  * Generates the props form for one block from its definition's `fields`.

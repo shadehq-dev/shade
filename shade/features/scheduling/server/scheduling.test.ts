@@ -23,7 +23,7 @@ describe.skipIf(!TEST_DATABASE_URL)('scheduling', () => {
     db: test.db,
     actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
     via: 'api',
-    storage: createLocalStorage({ root: '.', publicBaseUrl: 'https://cms.example.org/uploads' }),
+    storage: createLocalStorage({ root: '.', publicBaseUrl: 'https://admin.example.org/uploads' }),
     deploy: { request: () => {}, flush: async () => {} },
     hooks: noopHooks
   })

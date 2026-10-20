@@ -1,6 +1,6 @@
-import { can, resetPermissions } from '@shadecms/shade/core/permissions'
+import { can, resetPermissions } from '@shadestack/core/permissions'
 import { afterEach, describe, expect, it } from 'vitest'
-import { clearCollections, getCollection } from '@shadecms/shade/collections'
+import { clearCollections, getCollection } from '@shadestack/core/collections'
 import { registerContentModel } from './content'
 
 const actor = (role: 'admin' | 'editor' | 'ai') => ({ role })

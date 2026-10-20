@@ -1,4 +1,4 @@
-import { SCHEMA_VERSION } from '@shadecms/tree'
+import { SCHEMA_VERSION } from '@shadestack/tree'
 import * as z from 'zod'
 import { emptyNodeTree } from './nodes'
 import { REQUIRED, type BaseField } from '../base'

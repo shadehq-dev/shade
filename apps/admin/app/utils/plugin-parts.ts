@@ -1,5 +1,5 @@
 import type { ComputedRef, InjectionKey } from 'vue'
-import { PLUGIN_ROOT_ATTRIBUTE, pluginPortalId, type AdminPartKind } from '@shadecms/shade/schema'
+import { PLUGIN_ROOT_ATTRIBUTE, pluginPortalId, type AdminPartKind } from '@shadestack/core/schema'
 
 /** Parts whose error was reported while the admin is open, with its message: each is reported once. */
 const reported = new Set<string>()

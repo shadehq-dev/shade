@@ -1,13 +1,13 @@
 ---
 /**
- * Resolved nodes of `@shadecms/render` (decision 0063) as Astro elements. Recursive. Text is written as an
+ * Resolved nodes of `@shadestack/render` (decision 0063) as Astro elements. Recursive. Text is written as an
  * expression, which Astro escapes; attributes as the core checked them, never an `on…` one; never `set:html`. An
  * element whose tag can't be written, or an attribute whose name can't, is left out (`isWritableTag`,
  * `writableAttributes`), as in every renderer. Client islands are custom elements patched in the browser
  * (`ShadeClientIsland`); a server island renders inline when it was resolved with the visitor, or per request with
  * `server:defer` (`ShadeServerIsland`), from the payload the page's result holds for it (never part of its nodes).
  */
-import { isWritableTag, writableAttributes, type ResolvedNode, type ServerIslandPayload } from '@shadecms/render'
+import { isWritableTag, writableAttributes, type ResolvedNode, type ServerIslandPayload } from '@shadestack/render'
 import ShadeClientIsland from './ShadeClientIsland.astro'
 import ShadeServerIsland from './ShadeServerIsland.astro'
 import type { VisitorApi } from './visitor'

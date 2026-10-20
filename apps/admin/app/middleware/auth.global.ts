@@ -5,7 +5,7 @@ declare module '#app' {
     /** A plugin's admin page (set by modules/shade-plugins.ts): not found while that plugin is off. */
     plugin?: string
     /** The action a page needs (`users.read`): without it the page answers "not allowed" instead of loading. */
-    can?: import('@shadecms/shade/schema').Action
+    can?: import('@shadestack/core/schema').Action
   }
 }
 

@@ -1,5 +1,5 @@
 import DUTCH_MESSAGES from '../../i18n/labels/errors.nl.json'
-import type { ApiErrorBody } from '@shadecms/shade/schema'
+import type { ApiErrorBody } from '@shadestack/core/schema'
 
 type ApiError = ApiErrorBody['error']
 

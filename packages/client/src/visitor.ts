@@ -1,5 +1,5 @@
-import { ShadeApiError } from '@shadecms/shade/sdk'
-import type { ApiErrorBody } from '@shadecms/shade/schema'
+import { ShadeApiError } from '@shadestack/core/sdk'
+import type { ApiErrorBody } from '@shadestack/core/schema'
 
 /*
  * Calling a plugin's visitor routes from the visitor's browser (decision 0053): `/api/v1/visitor/<plugin>/<path>`,

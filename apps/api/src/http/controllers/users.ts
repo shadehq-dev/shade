@@ -1,5 +1,5 @@
-import { createApiToken, createUser, listApiTokens, listAudit, listAuditActions, listUsers, revokeApiToken, updateUser, resetTwoFactor, deleteUser, sendInvitation } from '@shadecms/shade/core'
-import { AuditQuery, CreateApiTokenInput, CreateUserInput, UpdateUserInput, UserListQuery } from '@shadecms/shade/schema'
+import { createApiToken, createUser, listApiTokens, listAudit, listAuditActions, listUsers, revokeApiToken, updateUser, resetTwoFactor, deleteUser, sendInvitation } from '@shadestack/core/services'
+import { AuditQuery, CreateApiTokenInput, CreateUserInput, UpdateUserInput, UserListQuery } from '@shadestack/core/schema'
 import type { Ctx } from '../env'
 import { body, param, query } from '../input'
 

@@ -1,4 +1,4 @@
-import type { NodeTree } from '@shadecms/tree'
+import type { NodeTree } from '@shadestack/tree'
 import type { FieldDescriptor, ImageValue, LinkValue, RichTextValue } from '../../../fields'
 import type { CollectionConfig } from './define'
 

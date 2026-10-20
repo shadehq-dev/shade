@@ -6,7 +6,7 @@ import { changelogOf, contractProblems, deprecatedUses, deprecationWarning, earl
  * to the real contract with the same function.
  */
 
-const SERVER = '@shadecms/plugin-sdk/server'
+const SERVER = '@shadestack/plugin-sdk/server'
 
 /** A contract with `listEntries` (0.1.0) and whatever a test adds; `released`: versions out, with a date. */
 const contract = (names: SdkContract['entries'][string] = {}, released: string[] = []): SdkContract => ({
@@ -91,20 +91,20 @@ describe('deprecated names a plugin uses', () => {
 
   it('finds the names a bundled plugin imports from the SDK, renamed or not', () => {
     const code = [
-      'import { definePlugin, listEntries as listEntries2, getEntry } from "@shadecms/plugin-sdk/server";',
+      'import { definePlugin, listEntries as listEntries2, getEntry } from "@shadestack/plugin-sdk/server";',
       'import { z } from "zod";',
       'import {',
       '  defineBlock',
-      '} from "@shadecms/plugin-sdk/shared";',
-      'const text = "import { nothing } from \'@shadecms/plugin-sdk/server\'";'
+      '} from "@shadestack/plugin-sdk/shared";',
+      'const text = "import { nothing } from \'@shadestack/plugin-sdk/server\'";'
     ].join('\n')
-    expect(sdkImportsOf(code)).toEqual({ [SERVER]: ['definePlugin', 'getEntry', 'listEntries'], '@shadecms/plugin-sdk/shared': ['defineBlock'] })
+    expect(sdkImportsOf(code)).toEqual({ [SERVER]: ['definePlugin', 'getEntry', 'listEntries'], '@shadestack/plugin-sdk/shared': ['defineBlock'] })
   })
 
   it('says which are deprecated, with a warning naming the plugin, what to use and until when it keeps working', () => {
     const uses = deprecatedUses({ [SERVER]: ['findEntries', 'listEntries'], manifest: ['name'] }, deprecated)
     expect(uses).toEqual([{ entry: SERVER, name: 'listEntries', in: '0.2.0', use: 'findEntries', note: 'It reads drafts too.' }])
-    expect(deprecationWarning('shop', uses[0]!)).toBe('The shop plugin uses listEntries from @shadecms/plugin-sdk/server, deprecated since SHADE 0.2.0; use findEntries instead. It keeps working until at least SHADE 0.3.0. It reads drafts too.')
+    expect(deprecationWarning('shop', uses[0]!)).toBe('The shop plugin uses listEntries from @shadestack/plugin-sdk/server, deprecated since SHADE 0.2.0; use findEntries instead. It keeps working until at least SHADE 0.3.0. It reads drafts too.')
     expect(deprecationWarning('shop', { entry: 'manifest', name: 'requires', in: '1.2.0' })).toBe('The shop plugin uses the manifest part "requires", deprecated since SHADE 1.2.0. It keeps working until at least SHADE 2.0.0.')
   })
 })

@@ -1,5 +1,5 @@
-import { can, setCustomRoles } from '@shadecms/shade/core/permissions'
-import type { Action } from '@shadecms/shade/schema'
+import { can, setCustomRoles } from '@shadestack/core/permissions'
+import type { Action } from '@shadestack/core/schema'
 
 /** The custom role last given to the permission check, so it is set once per change, not on every check. */
 let registered = ''

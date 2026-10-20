@@ -1,5 +1,5 @@
 -- The blocks field stores node trees (decision 0058, platform plan step 6): every stored block tree becomes the node
--- tree @shadecms/tree defines, `{ "version": 2, "nodes": [...] }`, each block a component node naming its block type
+-- tree @shadestack/tree defines, `{ "version": 2, "nodes": [...] }`, each block a component node naming its block type
 -- with its props as literal values and its child blocks in the slot `children` (shade/fields/blocks/nodes.ts):
 --   { id, type, variant?, props, children? }
 --   → { id, type: 'component', component: type, variant?, props: { <name>: { kind: 'literal', value } }, slots?: { children } }

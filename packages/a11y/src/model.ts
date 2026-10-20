@@ -1,5 +1,5 @@
-import type { ColorInput, Mode, StyleSheet } from '@shadecms/styles'
-import type { JsonValue, NodeTree } from '@shadecms/tree'
+import type { ColorInput, Mode, StyleSheet } from '@shadestack/styles'
+import type { JsonValue, NodeTree } from '@shadestack/tree'
 import type { RuleId, Severity } from './rules'
 
 /*
@@ -67,7 +67,7 @@ export interface CheckInput {
   } | undefined
   /** The components instances name. Without it, every instance is refused (`component-missing`). */
   components?: ComponentLibrary | undefined
-  /** The site's styles (`@shadecms/styles`). Without them, contrast and focus styles aren't checked. */
+  /** The site's styles (`@shadestack/styles`). Without them, contrast and focus styles aren't checked. */
   styles?: StyleSheet | undefined
   /** The site's languages (decision 0015): every text is checked in each, as each language's page shows it. */
   languages?: { default: string, others?: readonly string[] | undefined } | undefined

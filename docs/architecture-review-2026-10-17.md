@@ -74,7 +74,7 @@ analytics and the own site out of core's comments, `providerUrls` instead of `mo
 as they are: `builtinCollections` (core's collections are built in), the MCP `exposure: 'admin-only'` (it is checked:
 such tools are never exposed) and the sidebar's icon (a design choice).
 
-**Step 8**: the framework packages share `shadeFromEnv` and `findPage` from `@shadecms/client` (a malformed `%` in a
+**Step 8**: the framework packages share `shadeFromEnv` and `findPage` from `@shadestack/client` (a malformed `%` in a
 path is no page instead of a 500); the API's and the site's base images are pinned to digests; `.dockerignore` leaves
 out test sessions; the site's test CMS no longer shares a port with SHADE's browser tests. Then, in a second round:
 CI workflows for shade-site, the plugins, the workspace and the docs (shade's own now lets the tests start their
@@ -118,7 +118,7 @@ with). Copying the site out on its own, and lockfiles of their own, wait for pub
 - **13 of 27 parts still have no front door**, plugin-manager among them.
 - **Blind spots the test can't see:**
   - Nuxt auto-imports, which make admin components global;
-  - imports that leave `shade/`: `plugin-sdk/site.ts` reaches into `packages/astro`, which closes a real core ↔ @shadecms/astro cycle;
+  - imports that leave `shade/`: `plugin-sdk/site.ts` reaches into `packages/astro`, which closes a real core ↔ @shadestack/astro cycle;
   - `plugin-sdk/tools`, which counts as an assembler;
   - `e2e/`, which imports `shade/features/redirects/server/paths` directly;
   - `shade/package.json`, whose `./mcp`, `./collections`, `./db` and `./fields` entries point past `exports/`.
@@ -168,7 +168,7 @@ with). Copying the site out on its own, and lockfiles of their own, wait for pub
 - **Words:**
   - "built-in" (including a user-facing error in `uploads.ts:217`, and `builtinCollections` locked into the SDK test);
   - `catalog` meaning both the catalog area and "plugins loaded at start";
-  - nonexistent package names in comments (`@shadecms/schema`, `@shadecms/core`, `@shadecms/config/collections`);
+  - nonexistent package names in comments (`@shadestack/schema`, `@shadestack/core`, `@shadestack/config/collections`);
   - the MCP option `exposure: 'admin-only'`, which nothing enforces.
 
 ## 5. Apps, packages and the repositories around them
@@ -192,7 +192,7 @@ with). Copying the site out on its own, and lockfiles of their own, wait for pub
   - `.dockerignore` misses `e2e/.auth`.
 - **Stale text:**
   - `shade/CLAUDE.md` ("fully static Astro site", "the website becomes an official plugin (0043)", `site/` parts, `siteE2eConfig`, "CI runs it");
-  - shade-docs lists an `@shadecms/shade/blocks` export that is gone, and has two `e2e` rows;
+  - shade-docs lists an `@shadestack/core/blocks` export that is gone, and has two `e2e` rows;
   - comments in `plugin-catalog.ts:36`, `shade-features.ts:15` and `layouts/default.vue`;
   - `astro` is still a dependency of core, and an eslint rule still targets `shade/features/*/site/**`.
 - **Local only:** untracked `shade/apps/site/` and an empty `apps/admin/server/`. The standalone `../shade-plugin-*` checkouts are one commit behind the workspace.
@@ -226,7 +226,7 @@ with). Copying the site out on its own, and lockfiles of their own, wait for pub
    - no `tables`, no cross-plugin `getPluginSettings`, a smaller `testing.ts`;
    - this changes the SDK promise, so it needs a decision record.
 7. **Words and leftovers:** built-in, catalog, own site, package names, `mollieApiUrl`, the analytics mentions.
-8. **Later, with 0046:** CI for the other repositories, lockfiles, a slim site image, pinned base images, and a shared helper in `@shadecms/client` for the framework packages.
+8. **Later, with 0046:** CI for the other repositories, lockfiles, a slim site image, pinned base images, and a shared helper in `@shadestack/client` for the framework packages.
 
 ## Keeping it untangled
 What the first review proposed is in place and working: the architecture test, front doors and slots. Two additions

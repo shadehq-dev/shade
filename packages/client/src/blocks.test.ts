@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { BlockNode } from '@shadecms/shade/schema'
+import type { BlockNode } from '@shadestack/core/schema'
 import { prepareBlocks } from './blocks'
 
 const hero = { id: 'h1', type: 'hero', variant: 'centered', props: { headline: 'Welkom' } } as BlockNode

@@ -11,8 +11,8 @@ import {
   turnOffPlugin,
   uninstallPlugin,
   updatePluginSettings
-} from '@shadecms/shade/core'
-import { SetPluginEnabledInput, TurnOffPluginInput, UninstallPluginInput, UpdatePluginSettingsInput } from '@shadecms/shade/schema'
+} from '@shadestack/core/services'
+import { SetPluginEnabledInput, TurnOffPluginInput, UninstallPluginInput, UpdatePluginSettingsInput } from '@shadestack/core/schema'
 import type { Ctx } from '../env'
 import { body, param } from '../input'
 

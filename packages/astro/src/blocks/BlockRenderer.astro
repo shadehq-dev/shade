@@ -12,15 +12,15 @@
  * - Blocks built from existing blocks (uploaded plugins, decision 0040) render as their template's built-in blocks,
  *   with their values filled in; in the preview the whole is one block for the editor.
  */
-import type { BlockNode } from '@shadecms/shade/schema'
-import type { RenderContext } from '@shadecms/shade/blocks'
-import { getBlock } from '@shadecms/shade/blocks'
-import { expandTemplate } from '@shadecms/shade/blocks'
+import type { BlockNode } from '@shadestack/core/schema'
+import type { RenderContext } from '@shadestack/core/blocks'
+import { getBlock } from '@shadestack/core/blocks'
+import { expandTemplate } from '@shadestack/core/blocks'
 import { blockComponents } from './components'
 import PersonalBlock from './PersonalBlock.astro'
 import LiveDataBlock from './LiveDataBlock.astro'
-// Every block's styles, shared with @shadecms/client's renderer (frontend plan step 10).
-import '@shadecms/client/blocks.css'
+// Every block's styles, shared with @shadestack/client's renderer (frontend plan step 10).
+import '@shadestack/client/blocks.css'
 
 interface Props {
   blocks: BlockNode[]

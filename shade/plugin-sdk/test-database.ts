@@ -1,6 +1,6 @@
-// A plugin's Postgres tests on SHADE's test server (`@shadecms/plugin-sdk/test-database`), in its vitest.config.ts:
+// A plugin's Postgres tests on SHADE's test server (`@shadestack/plugin-sdk/test-database`), in its vitest.config.ts:
 //
-//   import { testDatabase } from '@shadecms/plugin-sdk/test-database'
+//   import { testDatabase } from '@shadestack/plugin-sdk/test-database'
 //   export default defineConfig({ test: { include: ['**/*.test.ts'], ...testDatabase() } })
 //
 // The server is SHADE_TEST_DATABASE_URL (environment, or SHADE's .env), else SHADE's `postgres-test` container

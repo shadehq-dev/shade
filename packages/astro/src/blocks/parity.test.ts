@@ -1,13 +1,13 @@
 import { experimental_AstroContainer as AstroContainer } from 'astro/container'
 import { icons } from '@iconify-json/lucide'
 import { describe, expect, it } from 'vitest'
-import { blockHtml, htmlContext, iconsFrom, layoutElement, prepareBlocks, type HtmlContext, type RenderBlock } from '@shadecms/client'
-import { getBlock, type RenderContext } from '@shadecms/shade/blocks'
-import type { BlockNode, DataResult, PublicMedia } from '@shadecms/shade/schema'
+import { blockHtml, htmlContext, iconsFrom, layoutElement, prepareBlocks, type HtmlContext, type RenderBlock } from '@shadestack/client'
+import { getBlock, type RenderContext } from '@shadestack/core/blocks'
+import type { BlockNode, DataResult, PublicMedia } from '@shadestack/core/schema'
 import { blockComponents } from './components'
 
 /*
- * One markup for SHADE's blocks (frontend plan step 10): every block @shadecms/client renders comes out as the Astro
+ * One markup for SHADE's blocks (frontend plan step 10): every block @shadestack/client renders comes out as the Astro
  * component's markup, in every variant, so `blocks.css` styles sites in any framework the same as SHADE's own. Both are
  * rendered with the same props and compared after normalising what does not matter (attribute order, whitespace
  * between tags, how an empty attribute or an apostrophe is written).
@@ -15,7 +15,7 @@ import { blockComponents } from './components'
 
 const photo: PublicMedia = {
   id: '11111111-1111-4111-8111-111111111111',
-  url: 'https://cms.example.com/uploads/a.jpg',
+  url: 'https://admin.example.com/uploads/a.jpg',
   mime: 'image/jpeg',
   size: 120_000,
   width: 1200,
@@ -23,12 +23,12 @@ const photo: PublicMedia = {
   alt: 'A "blue" sky, it\'s calm',
   focal: { x: 0.25, y: 0.75 },
   variants: [
-    { width: 1280, height: 853, format: 'webp', url: 'https://cms.example.com/uploads/a-1280.webp' },
-    { width: 640, height: 427, format: 'webp', url: 'https://cms.example.com/uploads/a-640.webp' },
-    { width: 640, height: 427, format: 'avif', url: 'https://cms.example.com/uploads/a-640.avif' }
+    { width: 1280, height: 853, format: 'webp', url: 'https://admin.example.com/uploads/a-1280.webp' },
+    { width: 640, height: 427, format: 'webp', url: 'https://admin.example.com/uploads/a-640.webp' },
+    { width: 640, height: 427, format: 'avif', url: 'https://admin.example.com/uploads/a-640.avif' }
   ]
 }
-const pdf: PublicMedia = { ...photo, id: '22222222-2222-4222-8222-222222222222', url: 'https://cms.example.com/uploads/prijzen.pdf', mime: 'application/pdf', size: 2_500_000, width: 0, height: 0, focal: null, variants: [] }
+const pdf: PublicMedia = { ...photo, id: '22222222-2222-4222-8222-222222222222', url: 'https://admin.example.com/uploads/prijzen.pdf', mime: 'application/pdf', size: 2_500_000, width: 0, height: 0, focal: null, variants: [] }
 
 const context = {
   media: { [photo.id]: photo, [pdf.id]: pdf },
@@ -107,7 +107,7 @@ describe('one markup for SHADE\'s blocks (frontend plan step 10)', () => {
   for (const [type, samples] of Object.entries(SAMPLES)) {
     const variants = getBlock(type)?.variants?.map(variant => variant.value) ?? [undefined]
     for (const variant of variants) {
-      it(`${type}${variant ? ` (${variant})` : ''} renders the same with Astro and @shadecms/client`, async () => {
+      it(`${type}${variant ? ` (${variant})` : ''} renders the same with Astro and @shadestack/client`, async () => {
         for (const props of samples) {
           const expected = normalise(await astro(type, variant, props))
           // Something rendered: not two empty strings that match.
@@ -137,7 +137,7 @@ describe('one markup for SHADE\'s blocks (frontend plan step 10)', () => {
 })
 
 // Blocks with data the site resolves (frontend plan step 11): the cards and list items, the page's other languages.
-const itemPhoto: PublicMedia = { ...photo, id: '33333333-3333-4333-8333-333333333333', url: 'https://cms.example.com/uploads/b.jpg', alt: 'Fietsenrek' }
+const itemPhoto: PublicMedia = { ...photo, id: '33333333-3333-4333-8333-333333333333', url: 'https://admin.example.com/uploads/b.jpg', alt: 'Fietsenrek' }
 const data: Record<string, DataResult> = {
   b1: {
     fields: [

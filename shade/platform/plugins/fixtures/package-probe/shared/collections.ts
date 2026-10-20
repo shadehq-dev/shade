@@ -1,4 +1,4 @@
-import { defineCollection } from '@shadecms/plugin-sdk/shared'
+import { defineCollection } from '@shadestack/plugin-sdk/shared'
 
 /** A collection of its own: its tables are generated into the plugin (`shade-plugin collections`) and its migrations. */
 export const itemsCollection = defineCollection({

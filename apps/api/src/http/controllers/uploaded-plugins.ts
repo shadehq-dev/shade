@@ -1,5 +1,5 @@
-import { checkPluginFile, exportUploadedPluginData, getUploadedPluginPage, getUploadSettings, installPluginFile, listUploadedPluginPages, removeUploadedPlugin, saveUploadedPluginPage, updateUploadSettings, validation } from '@shadecms/shade/core'
-import { InstallPluginInput, MAX_PLUGIN_FILE_BYTES, RemoveUploadedPluginInput, SaveUploadedPluginPageInput, UploadSettings } from '@shadecms/shade/schema'
+import { checkPluginFile, exportUploadedPluginData, getUploadedPluginPage, getUploadSettings, installPluginFile, listUploadedPluginPages, removeUploadedPlugin, saveUploadedPluginPage, updateUploadSettings, validation } from '@shadestack/core/services'
+import { InstallPluginInput, MAX_PLUGIN_FILE_BYTES, RemoveUploadedPluginInput, SaveUploadedPluginPageInput, UploadSettings } from '@shadestack/core/schema'
 import { bodyLimit } from 'hono/body-limit'
 import * as z from 'zod'
 import type { Ctx } from '../env'

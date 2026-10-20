@@ -115,7 +115,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the plugin SDK’s content services (decisi
     db: test.db,
     actor,
     via: 'api',
-    storage: createLocalStorage({ root, publicBaseUrl: 'https://cms.example.test/uploads' }),
+    storage: createLocalStorage({ root, publicBaseUrl: 'https://admin.example.test/uploads' }),
     deploy: { request: () => {}, flush: async () => {} },
     hooks: withHooks ? hooks : { run: async () => {} }
   }, plugin)

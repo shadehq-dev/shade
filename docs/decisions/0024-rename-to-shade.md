@@ -1,6 +1,9 @@
 # 0024 — The project is renamed SHADE
 
-**Status: Accepted**
+**Status: Accepted, amended by [0074](0074-names-shadehq-and-shadestack.md)**
+
+**Amended by** [0074](0074-names-shadehq-and-shadestack.md) (the package scope `@shadecms` became `@shadestack`, the core
+package `@shadestack/core`; the GitHub organisation `shadecms` became `shadehq-dev`).
 
 ## Context
 The product had another name until October 2026, when Dimitri renamed it to SHADE (Self-Hosted Adaptive Data Engine); later

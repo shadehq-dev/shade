@@ -146,7 +146,7 @@ their name; the site's address in one place (a frontend row); config read in one
 - The sidebar hard-codes about twenty links and two badges; features do not declare their own entries (plugins do).
   The dashboard is pages-specific. Stale bits: empty `apps/admin/server/`, the ship icon, old comments.
 - Blocks are rendered twice: Astro components for all 17 blocks in core (`shade/blocks/astro`), and HTML strings for
-  11 of them in `@shadecms/client` (`html.ts`) used by Next, SvelteKit and Nuxt. Markup and CSS can drift.
+  11 of them in `@shadestack/client` (`html.ts`) used by Next, SvelteKit and Nuxt. Markup and CSS can drift.
   `shadeFromEnv` is duplicated in next and nuxt.
 
 **Target:** features declare their sidebar entries and badges like plugins; one source of block markup per framework
@@ -205,7 +205,7 @@ A closer measurement of `shade/` (380 files, 1423 relative imports, tests exclud
    redirects and frontends subscribe to, and ports on the service context (as `deploy`, `storage` and `mail` already
    are).
 5. **Later, physical walls.** Once the code obeys the map, the layers can become workspace packages
-   (`@shadecms/platform`, …), so `package.json` makes a wrong import impossible rather than just a failed test.
+   (`@shadestack/platform`, …), so `package.json` makes a wrong import impossible rather than just a failed test.
 6. **The rule in writing**: a decision record (layers and front doors) and a line in CLAUDE.md, so every change,
    human or AI, is held to it.
 

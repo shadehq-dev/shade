@@ -11,7 +11,7 @@ services, and any competent developer can take it over.
 
 ## Documentation
 
-The documentation lives in its own repository, [`shadecms/shade-docs`](https://github.com/shadecms/shade-docs)
+The documentation lives in its own repository, [`shadehq-dev/shade-docs`](https://github.com/shadehq-dev/shade-docs)
 (Markdown in `content/`): getting started and setting up an instance, the guide (every feature: what users can do, who
 may do it, the rules), the developer pages (architecture, collections, plugins, frameworks, reading the code) and the
 roadmap and known issues.
@@ -25,9 +25,9 @@ code.
 | --- | --- |
 | `apps/api` | The API (Hono, decision 0033); serves the admin's built files too. One image, roles `admin` (editors, site-build API, MCP) and `public` (visitor routes). |
 | `apps/admin` | Nuxt app: the admin screens, a single-page app built to static files. |
-| `shade/` | `@shadecms/shade`: everything shared, by feature (services, tables, admin screens, blocks, the plugin SDK). |
-| `packages/` | For frontends (decision 0042): `@shadecms/client`, `astro`, `next`, `sveltekit`, `nuxt`, and the new website editor's packages (`tree`, `expressions`, `styles`, `render`, `interactions`, `a11y`). |
-| `e2e/` | `@shadecms/e2e`: the browser tests, and the test instance that SHADE's own site and the plugins' site tests run against. |
+| `shade/` | `@shadestack/core`: everything shared, by feature (services, tables, admin screens, blocks, the plugin SDK). |
+| `packages/` | For frontends (decision 0042): `@shadestack/client`, `astro`, `next`, `sveltekit`, `nuxt`, and the new website editor's packages (`tree`, `expressions`, `styles`, `render`, `interactions`, `a11y`). |
+| `e2e/` | `@shadestack/e2e`: the browser tests, and the test instance that SHADE's own site and the plugins' site tests run against. |
 | `docs/decisions/` | Why it is built this way and where it is going (`docs/decisions/index.md` lists them). |
 | `docs/archive/` | The original per-phase checklists and scaffold prompts (history only). |
 

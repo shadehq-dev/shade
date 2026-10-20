@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { FIELD_TYPES, holdsTranslatable } from '@shadecms/shade/fields'
-import type { FieldDescriptor } from '@shadecms/shade/schema'
+import { FIELD_TYPES, holdsTranslatable } from '@shadestack/core/fields'
+import type { FieldDescriptor } from '@shadestack/core/schema'
 
 /**
  * Renders the input component for one field descriptor. Used by BlockForm, EntryForm, FieldGroup and

@@ -1,4 +1,4 @@
-import { isPluginOn, type ShadePlugin } from '@shadecms/shade/plugins'
+import { isPluginOn, type ShadePlugin } from '@shadestack/core/plugins'
 import { Hono } from 'hono'
 import * as z from 'zod'
 import type { Config } from '../config'
@@ -12,7 +12,7 @@ import type { DescribedRoute } from './router'
  * The OpenAPI document of the versioned API (decision 0039), built from the routes' own descriptions (`doc(...)` in
  * routes/content.ts and routes/visitor.ts) and the Zod schemas the controllers parse with (Zod's own JSON Schema
  * export), plus the visitor routes of the plugins that are on (decision 0053), from their manifests. Responses are
- * described in words for now; their shapes are in `@shadecms/shade/schema`.
+ * described in words for now; their shapes are in `@shadestack/core/schema`.
  */
 
 type JsonSchema = Record<string, unknown>

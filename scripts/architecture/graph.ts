@@ -6,7 +6,7 @@ import ts from 'typescript'
 /*
  * The import graph of SHADE's core (`shade/`), read with the TypeScript compiler's parser (no type checking): every
  * `import`, `export … from` and `import()` with a literal, in `.ts` files and in the scripts of `.vue` and `.astro`
- * files. Relative imports and `@shadecms/plugin-sdk/*` resolve to files; other packages are left out. Tests, test
+ * files. Relative imports and `@shadestack/plugin-sdk/*` resolve to files; other packages are left out. Tests, test
  * fixtures (plugin fixtures included) and generated or local folders are not part of the graph.
  */
 
@@ -78,7 +78,7 @@ export function importsIn(source: string): { specifier: string, typeOnly: boolea
 function resolveIn(files: Set<string>, from: string, specifier: string): string | null {
   let base: string
   if (specifier.startsWith('.')) base = posix.normalize(posix.join(posix.dirname(from), specifier))
-  else if (specifier.startsWith('@shadecms/plugin-sdk/')) base = `plugin-sdk/${specifier.slice('@shadecms/plugin-sdk/'.length)}`
+  else if (specifier.startsWith('@shadestack/plugin-sdk/')) base = `plugin-sdk/${specifier.slice('@shadestack/plugin-sdk/'.length)}`
   else return null
   for (const candidate of [base, `${base}.ts`, `${base}/index.ts`]) if (files.has(candidate)) return candidate
   return null

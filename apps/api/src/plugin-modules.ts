@@ -1,7 +1,7 @@
 import { register } from 'node:module'
 import { resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { SHARED_MODULES } from '@shadecms/shade/schema'
+import { SHARED_MODULES } from '@shadestack/core/schema'
 
 /*
  * Installed plugin packages (decision 0044) run on the API's own SDK, zod and drizzle (SHARED_MODULES): a package's
@@ -10,8 +10,8 @@ import { SHARED_MODULES } from '@shadecms/shade/schema'
  * same relative path in the source and in dist/.
  */
 
-/** The file in shared-modules/ for a shared specifier: `@shadecms/plugin-sdk/server` → `plugin-sdk-server`. */
-export const sharedModuleFile = (specifier: string) => specifier.replace(/^@shadecms\//, '').replaceAll('/', '-')
+/** The file in shared-modules/ for a shared specifier: `@shadestack/plugin-sdk/server` → `plugin-sdk-server`. */
+export const sharedModuleFile = (specifier: string) => specifier.replace(/^@shadestack\//, '').replaceAll('/', '-')
 
 /**
  * The folder holding `shared-modules/` and `plugin-hooks.mjs`: src/ in the source, dist/ in the built API. Code

@@ -1,4 +1,4 @@
-import { isRecord, LINK_SCHEMES, type Runtime } from '@shadecms/expressions/evaluation'
+import { isRecord, LINK_SCHEMES, type Runtime } from '@shadestack/expressions/evaluation'
 import type { AttributeValues, ResolvedElement, ResolvedNode } from './resolved'
 
 /*

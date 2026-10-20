@@ -1,5 +1,5 @@
 {
-  "name": "@shadecms/e2e",
+  "name": "@shadestack/e2e",
   "license": "BUSL-1.1",
   "private": true,
   "type": "module",
@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@axe-core/playwright": "^4.14.0",
-    "@shadecms/shade": "workspace:*"
+    "@shadestack/core": "workspace:*"
   },
   "devDependencies": {
     "@playwright/test": "^1.64.1",

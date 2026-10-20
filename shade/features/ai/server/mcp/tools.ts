@@ -1,6 +1,6 @@
 import type { Action } from '../../../../platform/actions'
 import { listDataSources } from '../../../data/server'
-import type { NodeTree } from '@shadecms/tree'
+import type { NodeTree } from '@shadestack/tree'
 import { BlockId, BlockType, blockToNode, createBlockNode, getBlock, insertBlockNode, moveBlockNode, removeBlockNode, TreeOperationError, updateBlockNode } from '../../../../blocks'
 import { listBlockTypes } from '../../../../blocks/service'
 import { CreatePageInput, PageStatus } from '../../../pages/shared'

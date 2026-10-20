@@ -1,13 +1,13 @@
-import { mainHeadingBlock, type RenderContext } from '@shadecms/shade/blocks'
-import type { DataResult, PublicForm, PublicPage, PublicSiteData } from '@shadecms/shade/schema'
+import { mainHeadingBlock, type RenderContext } from '@shadestack/core/blocks'
+import type { DataResult, PublicForm, PublicPage, PublicSiteData } from '@shadestack/core/schema'
 
 /**
- * `@shadecms/astro`: SHADE for an Astro site (decision 0042).
- * - `@shadecms/astro/integration`: `shade()` for `astro.config` (environment, media, search, Content-Security-Policy).
- * - `@shadecms/astro/components`: `BlockRenderer` and SHADE's block components.
- * - Here: everything of `@shadecms/client`, and `renderContext` for `BlockRenderer`.
+ * `@shadestack/astro`: SHADE for an Astro site (decision 0042).
+ * - `@shadestack/astro/integration`: `shade()` for `astro.config` (environment, media, search, Content-Security-Policy).
+ * - `@shadestack/astro/components`: `BlockRenderer` and SHADE's block components.
+ * - Here: everything of `@shadestack/client`, and `renderContext` for `BlockRenderer`.
  */
-export * from '@shadecms/client'
+export * from '@shadestack/client'
 
 export interface RenderContextOptions {
   /** True on the preview route: blocks are marked for the visual editor. */

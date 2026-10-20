@@ -1,4 +1,4 @@
-import type { NodeTree } from '@shadecms/tree'
+import type { NodeTree } from '@shadestack/tree'
 import * as z from 'zod'
 import { emptyNodeTree, isNodeTree, type BlockTree } from '../../../blocks'
 import { Id, ListQuery, Slug, Timestamp } from '../../../platform/common'

@@ -34,7 +34,7 @@ export type PluginPackage = PluginPackageFile
  * Left out of the bundle: the modules the instance shares (SHARED_MODULES), and any other module of those libraries,
  * so a plugin never bundles a second copy of them (installing then refuses an import the instance doesn't share).
  */
-const EXTERNAL = ['@shadecms/plugin-sdk/*', 'zod', 'zod/*', 'drizzle-orm', 'drizzle-orm/*']
+const EXTERNAL = ['@shadestack/plugin-sdk/*', 'zod', 'zod/*', 'drizzle-orm', 'drizzle-orm/*']
 
 /** Never packaged: tests, dependencies and local data. */
 const SKIPPED = /(^|\/)(node_modules|\.data)(\/|$)|\.test\.tsx?$/

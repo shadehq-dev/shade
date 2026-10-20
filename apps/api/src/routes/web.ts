@@ -1,4 +1,4 @@
-import type { ShadePlugin } from '@shadecms/shade/plugins'
+import type { ShadePlugin } from '@shadestack/core/plugins'
 import type { Hono } from 'hono'
 import type { Config } from '../config'
 import * as admin from '../http/controllers/admin'

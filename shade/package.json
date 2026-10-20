@@ -1,6 +1,15 @@
 {
-  "name": "@shadecms/shade",
+  "name": "@shadestack/core",
   "license": "BUSL-1.1",
+  "homepage": "https://docs.shadehq.dev",
+  "bugs": {
+    "url": "https://github.com/shadehq-dev/shade/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shadehq-dev/shade.git",
+    "directory": "shade"
+  },
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -13,8 +22,8 @@
     "./db": "./platform/db/index.ts",
     "./db/testing": "./platform/db/testing.ts",
     "./tables": "./exports/tables.ts",
-    "./core": "./exports/core.ts",
-    "./core/permissions": "./platform/permissions.ts",
+    "./services": "./exports/core.ts",
+    "./permissions": "./platform/permissions.ts",
     "./sdk": "./sdk/index.ts",
     "./mcp": "./features/ai/server/mcp/index.ts",
     "./plugins": "./exports/plugins.ts",
@@ -30,8 +39,8 @@
     "access": "restricted"
   },
   "dependencies": {
-    "@shadecms/plugin-sdk": "workspace:*",
-    "@shadecms/tree": "workspace:*",
+    "@shadestack/plugin-sdk": "workspace:*",
+    "@shadestack/tree": "workspace:*",
     "@aws-sdk/client-s3": "^3.1149.0",
     "@better-auth/passkey": "1.7.10",
     "@modelcontextprotocol/sdk": "^1.31.0",

@@ -3,8 +3,8 @@
  * Language switcher (decision 0015): the current page in each visible language, named in its own language
  * ("Nederlands", "English"), the current one marked with `aria-current`. Nothing on a one-language site.
  */
-import type { languageSwitcher } from '@shadecms/shade/blocks'
-import type { BlockComponentProps } from '@shadecms/shade/blocks'
+import type { languageSwitcher } from '@shadestack/core/blocks'
+import type { BlockComponentProps } from '@shadestack/core/blocks'
 import { siteWords } from '../../site/words'
 
 type Props = BlockComponentProps<typeof languageSwitcher>

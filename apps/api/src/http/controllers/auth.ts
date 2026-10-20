@@ -14,8 +14,8 @@ import {
   startTwoFactor,
   updateOwnProfile,
   verifyTwoFactor
-} from '@shadecms/shade/core'
-import { ChangePasswordInput, ConfirmEmailChangeInput, ForgotPasswordInput, LoginInput, PasswordConfirmInput, RequestEmailChangeInput, ResetPasswordInput, SetOwnLocaleInput, TwoFactorCodeInput, UpdateOwnProfileInput } from '@shadecms/shade/schema'
+} from '@shadestack/core/services'
+import { ChangePasswordInput, ConfirmEmailChangeInput, ForgotPasswordInput, LoginInput, PasswordConfirmInput, RequestEmailChangeInput, ResetPasswordInput, SetOwnLocaleInput, TwoFactorCodeInput, UpdateOwnProfileInput } from '@shadestack/core/schema'
 import type { Next } from 'hono'
 import type { Ctx } from '../env'
 import { body } from '../input'

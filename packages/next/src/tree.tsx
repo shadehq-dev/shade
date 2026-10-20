@@ -1,14 +1,14 @@
 import { createElement, Fragment, type ReactNode } from 'react'
-import type { HeadData, RenderResult } from '@shadecms/render'
-import { isScriptJson } from '@shadecms/render/island'
+import type { HeadData, RenderResult } from '@shadestack/render'
+import { isScriptJson } from '@shadestack/render/island'
 import { ShadeClientIsland, ShadeWidgets } from './island'
 import { renderNodes } from './nodes'
 
 /**
- * A page of the new website editor (decision 0063): the resolved tree of `resolvePage` (`@shadecms/render`) as React
+ * A page of the new website editor (decision 0063): the resolved tree of `resolvePage` (`@shadestack/render`) as React
  * elements, in a server component. Client islands hydrate as client components; server islands render inline, with
  * the visitor the page passed to `resolvePage` (resolve on a dynamic route, with the visitor's projection, for pages
- * that have them). Link `@shadecms/render/render.css` and the site's compiled styles once in the root layout.
+ * that have them). Link `@shadestack/render/render.css` and the site's compiled styles once in the root layout.
  */
 export function ShadeTree({ result }: { result: Pick<RenderResult, 'nodes'> }): ReactNode {
   return createElement(Fragment, null, renderNodes(result.nodes, ShadeClientIsland), createElement(ShadeWidgets))
@@ -46,7 +46,7 @@ export interface ShadeMetadata {
   robots?: { index: false }
 }
 
-/** The head data (`headData` of `@shadecms/render`) as Next's `Metadata`, for `generateMetadata`. */
+/** The head data (`headData` of `@shadestack/render`) as Next's `Metadata`, for `generateMetadata`. */
 export function shadeMetadata(head: HeadData): ShadeMetadata {
   const meta = (key: string) => head.meta.find(entry => entry.property === key || entry.name === key)?.content
   const canonical = head.links.find(link => link.rel === 'canonical')?.href

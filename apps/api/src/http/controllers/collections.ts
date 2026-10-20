@@ -10,8 +10,8 @@ import {
   restoreEntryVersion,
   saveEntry,
   unpublishEntry
-} from '@shadecms/shade/core'
-import { CreateEntryInput, EntryListQuery, Id, ListQuery, PublishEntryInput, SaveEntryInput } from '@shadecms/shade/schema'
+} from '@shadestack/core/services'
+import { CreateEntryInput, EntryListQuery, Id, ListQuery, PublishEntryInput, SaveEntryInput } from '@shadestack/core/schema'
 import * as z from 'zod'
 import type { Ctx } from '../env'
 import { body, param, query } from '../input'

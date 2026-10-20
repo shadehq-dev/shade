@@ -47,7 +47,7 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env, 
         return 1
       }
       const pkg = JSON.parse(readFileSync(file, 'utf8')) as PluginPackage
-      if (pkg.format !== 2) throw new Error(`${file} is not a plugin package (format 2); sandboxed plugin files are signed with pnpm --filter @shadecms/api plugin:sign`)
+      if (pkg.format !== 2) throw new Error(`${file} is not a plugin package (format 2); sandboxed plugin files are signed with pnpm --filter @shadestack/api plugin:sign`)
       writeFileSync(file, `${JSON.stringify(signPluginPackage(pkg, pem, values.name), null, 2)}\n`)
       log(`Signed ${file} as ${values.name}.`)
       return 0

@@ -1,7 +1,7 @@
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { parseTrustedKeys, type TrustedPluginKey } from '@shadecms/shade/core'
-import { devPluginFolders, devPluginsRefusal } from '@shadecms/shade/plugins'
+import { parseTrustedKeys, type TrustedPluginKey } from '@shadestack/core/services'
+import { devPluginFolders, devPluginsRefusal } from '@shadestack/core/plugins'
 import * as z from 'zod'
 import { servedFolderProblem } from './env-file'
 
@@ -63,7 +63,7 @@ const Env = z.object({
   SANDBOX_CPU_PERCENT: z.coerce.number().int().min(1).max(400).default(50),
   /**
    * Keys uploaded plugins may be signed with (decision 0040): `name=<Ed25519 public key, base64>`, comma-separated.
-   * A plugin signed with one installs even while uploads are not allowed. `pnpm --filter @shadecms/api plugin:keys`.
+   * A plugin signed with one installs even while uploads are not allowed. `pnpm --filter @shadestack/api plugin:keys`.
    */
   SHADE_TRUSTED_PLUGIN_KEYS: z.string().default(''),
   /**

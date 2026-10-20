@@ -9,17 +9,17 @@ const SERVER_ONLY = ['drizzle-orm', 'drizzle-orm/*', 'postgres', 'sharp', '@mode
 const SERVER_PARTS = ['**/server', '**/server/**', '**/platform/db', '**/platform/db/**']
 
 /** Code inside shade/ never imports the package's own entry points. */
-const INSIDE = { group: ['@shadecms/shade/*'], message: 'Inside shade/, import the defining file by relative path.' }
+const INSIDE = { group: ['@shadestack/core/*'], message: 'Inside shade/, import the defining file by relative path.' }
 /** Core's code never imports its fixture plugins; only tests use them. */
 const NO_PLUGINS = { regex: 'plugins/fixtures/', message: 'Core never imports a plugin; its fixture plugins are for tests (decision 0044).' }
 /*
- * Plugins reach SHADE only through its plugin SDK package, `@shadecms/plugin-sdk/*` (decisions 0031, 0044), as they do
+ * Plugins reach SHADE only through its plugin SDK package, `@shadestack/plugin-sdk/*` (decisions 0031, 0044), as they do
  * from their own repositories: no relative import leaves the plugin's folder, and no other SHADE package is used.
  * DEEP is for files in a part folder (server/, shared/, admin/, site/), ROOT for the manifest and its test.
  */
 const sdkOnly = levels => ({
-  regex: `^(([.][.]/){${levels}}|@shadecms/shade($|/))`,
-  message: 'Plugins use SHADE only through @shadecms/plugin-sdk, never a path out of their own folder (decision 0044).'
+  regex: `^(([.][.]/){${levels}}|@shadestack/core($|/))`,
+  message: 'Plugins use SHADE only through @shadestack/plugin-sdk, never a path out of their own folder (decision 0044).'
 })
 const SDK_DEEP = sdkOnly(2)
 const SDK_ROOT = sdkOnly(1)
@@ -101,7 +101,7 @@ export default createConfigForNuxt({
   {
     files: ['packages/**'],
     rules: restrict({
-      regex: '^(@shadecms/shade/(core|db|mcp|plugins)|@shadecms/shade/(core|db|mcp)/.*|drizzle-orm(/.*)?|postgres|sharp|@modelcontextprotocol/.*)$',
+      regex: '^(@shadestack/core/(core|db|mcp|plugins)|@shadestack/core/(core|db|mcp)/.*|drizzle-orm(/.*)?|postgres|sharp|@modelcontextprotocol/.*)$',
       message: 'Sites read content through the sdk over HTTP, never core or the database (CLAUDE.md).'
     })
   }

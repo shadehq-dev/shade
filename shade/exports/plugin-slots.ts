@@ -1,7 +1,7 @@
 /*
  * Every feature's plugin slot (decision 0048, platform/plugins/slots.ts): each file declares its part of the
  * manifest on `ShadePlugin` and registers how it is checked and registered. Then the hooks features fire, each
- * declared on the kernel's `HookPayloads`. Loaded by every entry that loads plugins (`@shadecms/shade/plugins`, the
+ * declared on the kernel's `HookPayloads`. Loaded by every entry that loads plugins (`@shadestack/core/plugins`, the
  * core entry, the plugin SDK), so the loader knows every slot before it runs and a manifest type-checks with every
  * part and hook. A feature with a new part or hook adds it here.
  */

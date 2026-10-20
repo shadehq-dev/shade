@@ -1,4 +1,4 @@
-import { binary, conditional, lit as literal, path, t, type Expression, type ExpressionType } from '@shadecms/expressions'
+import { binary, conditional, lit as literal, path, t, type Expression, type ExpressionType } from '@shadestack/expressions'
 import { describe, expect, it } from 'vitest'
 import type { ComponentLookup } from './components'
 import { createExpressionChecker, EXPECTED, propertyTypes, RESERVED_NAMES, type Scope, type TypeEnvironment } from './expression'

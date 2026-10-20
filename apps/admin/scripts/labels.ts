@@ -1,5 +1,5 @@
-import { builtinBlocks } from '@shadecms/shade/blocks'
-import { builtinCollections } from '@shadecms/shade/collections'
+import { builtinBlocks } from '@shadestack/core/blocks'
+import { builtinCollections } from '@shadestack/core/collections'
 import { definitionTexts as textsOf } from '../../../shade/plugin-sdk/tools/texts'
 
 /*

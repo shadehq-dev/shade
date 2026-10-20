@@ -6,8 +6,8 @@
  */
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { assertCan } from '@shadecms/plugin-sdk/server'
-import { defineBlock } from '@shadecms/plugin-sdk/shared'
+import { assertCan } from '@shadestack/plugin-sdk/server'
+import { defineBlock } from '@shadestack/plugin-sdk/shared'
 import { sql } from 'drizzle-orm'
 import { pgTable } from 'drizzle-orm/pg-core'
 import * as z from 'zod'

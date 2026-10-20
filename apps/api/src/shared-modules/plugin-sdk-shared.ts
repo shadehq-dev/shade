@@ -1,2 +1,2 @@
-// Shared with installed plugin packages (plugin-modules.ts): their imports of '@shadecms/plugin-sdk/shared' resolve here.
-export * from '@shadecms/plugin-sdk/shared'
+// Shared with installed plugin packages (plugin-modules.ts): their imports of '@shadestack/plugin-sdk/shared' resolve here.
+export * from '@shadestack/plugin-sdk/shared'

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { TreeNode } from '@shadecms/tree'
+import type { TreeNode } from '@shadestack/tree'
 import { headData } from './head'
 import { pageSources, sourceKey } from './sources'
 import { bound, ex, lit, tree } from './test-helpers'
@@ -16,7 +16,7 @@ describe('headData (decision 0063)', () => {
       defaultLanguage: 'nl',
       language: 'nl',
       siteName: 'Voorbeeld',
-      image: { url: 'https://cms.example.org/a.jpg', alt: 'De voorbeeld', width: 1200, height: 630 }
+      image: { url: 'https://admin.example.org/a.jpg', alt: 'De voorbeeld', width: 1200, height: 630 }
     })).toEqual({
       title: 'Over ons',
       language: 'nl',
@@ -28,7 +28,7 @@ describe('headData (decision 0063)', () => {
         { property: 'og:url', content: 'https://example.org/over-ons' },
         { property: 'og:site_name', content: 'Voorbeeld' },
         { property: 'og:locale', content: 'nl' },
-        { property: 'og:image', content: 'https://cms.example.org/a.jpg' },
+        { property: 'og:image', content: 'https://admin.example.org/a.jpg' },
         { property: 'og:image:alt', content: 'De voorbeeld' },
         { property: 'og:image:width', content: '1200' },
         { property: 'og:image:height', content: '630' },
@@ -45,7 +45,7 @@ describe('headData (decision 0063)', () => {
   })
 
   it('leaves out addresses that are not absolute http(s) ones, and languages that are not codes', () => {
-    const head = headData({ title: 'x', canonical: 'javascript:alert(1)', alternates: { 'en': '/en/x', 'x"y': 'https://example.com' }, image: { url: 'http://cms.example/a.jpg' }, noindex: true })
+    const head = headData({ title: 'x', canonical: 'javascript:alert(1)', alternates: { 'en': '/en/x', 'x"y': 'https://example.com' }, image: { url: 'http://admin.example/a.jpg' }, noindex: true })
     expect(head.links).toEqual([])
     expect(head.meta).toContainEqual({ name: 'robots', content: 'noindex' })
     expect(head.meta.some(meta => meta.property === 'og:image')).toBe(false)

@@ -1,8 +1,8 @@
 import { createElement, Fragment, type ReactNode } from 'react'
-import { isWritableTag, writableAttributes, type AttributeValues, type ResolvedElement, type ResolvedNode } from '@shadecms/render/island'
+import { isWritableTag, writableAttributes, type AttributeValues, type ResolvedElement, type ResolvedNode } from '@shadestack/render/island'
 
 /*
- * Resolved nodes (`@shadecms/render`, decision 0063) as React elements: shared by the server component (`ShadeTree`)
+ * Resolved nodes (`@shadestack/render`, decision 0063) as React elements: shared by the server component (`ShadeTree`)
  * and the client islands. The core decided and checked everything; this only writes it React's way: attribute names
  * in React's spelling, form controls' first values as `defaultValue` and `defaultChecked` (and the island's live
  * ones controlled: an input's value or checked, a select's selected options), and text as children, which React

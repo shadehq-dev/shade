@@ -1,5 +1,5 @@
-import { isRecord, LINK_SCHEMES, urlProblem, type PlainValue } from '@shadecms/expressions/evaluation'
-import type { ComponentProperty } from '@shadecms/tree'
+import { isRecord, LINK_SCHEMES, urlProblem, type PlainValue } from '@shadestack/expressions/evaluation'
+import type { ComponentProperty } from '@shadestack/tree'
 import { isRichText } from './richtext'
 
 /*

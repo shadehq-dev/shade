@@ -1,5 +1,5 @@
-import { resolveColor, sheetModes, TREE_ID, validateStyles, type ColorInput, type StyleSheet } from '@shadecms/styles'
-import { LanguageCode, migrateTree, NodeTree, type JsonValue } from '@shadecms/tree'
+import { resolveColor, sheetModes, TREE_ID, validateStyles, type ColorInput, type StyleSheet } from '@shadestack/styles'
+import { LanguageCode, migrateTree, NodeTree, type JsonValue } from '@shadestack/tree'
 import { checkContent } from './content'
 import type { RuleContext } from './context'
 import { checkHeadings } from './headings'

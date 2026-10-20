@@ -33,10 +33,10 @@ import {
   SYSTEM_ACTOR_ID,
   type Vault,
   type VisitorAuth
-} from '@shadecms/shade/core'
-import { createDb, type Database } from '@shadecms/shade/db'
-import { isPluginOn, loadDevPlugins, loadPlugins, setUploadedPlugins, startPluginJobs, withDevPlugins, withRequirementsMet, type LoadedPlugins, type ShadePlugin } from '@shadecms/shade/plugins'
-import type { PluginPackageLeftOut } from '@shadecms/shade/schema'
+} from '@shadestack/core/services'
+import { createDb, type Database } from '@shadestack/core/db'
+import { isPluginOn, loadDevPlugins, loadPlugins, setUploadedPlugins, startPluginJobs, withDevPlugins, withRequirementsMet, type LoadedPlugins, type ShadePlugin } from '@shadestack/core/plugins'
+import type { PluginPackageLeftOut } from '@shadestack/core/schema'
 import type { Config } from '../config'
 import { SandboxHost, slowReloadWarning } from '../sandbox/host'
 import { importPluginPackages, pluginDeprecationWarnings, unpackPluginPackages } from '../plugin-packages'

@@ -1,4 +1,4 @@
-import type { NodeTree } from '@shadecms/tree'
+import type { NodeTree } from '@shadestack/tree'
 import { blockView } from '../../../../blocks'
 import { createServer, type Server } from 'node:http'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -128,7 +128,7 @@ describe('MCP server (creation)', () => {
   })
 })
 
-// Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see @shadecms/db/testing).
+// Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see @shadestack/db/testing).
 
 const hero = (id: string, headline: string) => ({
   id,
@@ -183,7 +183,7 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
     db: test.db,
     actor,
     via,
-    storage: createLocalStorage({ root, publicBaseUrl: 'https://cms.example.com/uploads' }),
+    storage: createLocalStorage({ root, publicBaseUrl: 'https://admin.example.com/uploads' }),
     deploy: { request: () => {}, flush: async () => {} },
     hooks: { run: async () => {} }
   })

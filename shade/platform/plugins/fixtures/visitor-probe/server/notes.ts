@@ -1,4 +1,4 @@
-import { normalizeUuid, notFound, ownedBy, parseInput, recordAudit, toIso, unauthorized, type DbOrTx, type PluginVisitor, type ServiceContext } from '@shadecms/plugin-sdk/server'
+import { normalizeUuid, notFound, ownedBy, parseInput, recordAudit, toIso, unauthorized, type DbOrTx, type PluginVisitor, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { and, asc, eq } from 'drizzle-orm'
 import * as z from 'zod'
 import { visitorProbeNotes } from './notes.sql'

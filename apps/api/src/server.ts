@@ -3,7 +3,7 @@ import { createApp } from './bootstrap/app'
 import { onUnhandledRejection } from './bootstrap/capture'
 import { createRuntime } from './bootstrap/runtime'
 import { start } from './bootstrap/start'
-import { latestRestartRequest } from '@shadecms/shade/core'
+import { latestRestartRequest } from '@shadestack/core/services'
 import { loadConfig } from './config'
 import { loadEnvFiles } from './env-file'
 

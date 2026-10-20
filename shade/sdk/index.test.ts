@@ -8,16 +8,16 @@ function mockFetch(status: number, body: unknown) {
 describe('createShadeClient', () => {
   it('sends the bearer token and query parameters', async () => {
     const fetch = mockFetch(200, { id: 'x' })
-    const client = createShadeClient({ baseUrl: 'https://cms.test/', token: 'shd_abc', fetch })
+    const client = createShadeClient({ baseUrl: 'https://admin.test/', token: 'shd_abc', fetch })
     await client.page('services/web')
     const [url, init] = fetch.mock.calls[0] as unknown as [URL, RequestInit]
-    expect(url.toString()).toBe('https://cms.test/api/v1/content/pages/by-slug?slug=services%2Fweb')
+    expect(url.toString()).toBe('https://admin.test/api/v1/content/pages/by-slug?slug=services%2Fweb')
     expect((init.headers as Record<string, string>).authorization).toBe('Bearer shd_abc')
   })
 
   it('throws ShadeApiError with the API error body', async () => {
     const client = createShadeClient({
-      baseUrl: 'https://cms.test',
+      baseUrl: 'https://admin.test',
       token: 't',
       fetch: mockFetch(404, { error: { code: 'NOT_FOUND', message: 'Page not found' } })
     })
@@ -28,7 +28,7 @@ describe('createShadeClient', () => {
 
   it('skips the request for an empty media list', async () => {
     const fetch = mockFetch(200, [])
-    await createShadeClient({ baseUrl: 'https://cms.test', token: 't', fetch }).media([])
+    await createShadeClient({ baseUrl: 'https://admin.test', token: 't', fetch }).media([])
     expect(fetch).not.toHaveBeenCalled()
   })
 
@@ -38,7 +38,7 @@ describe('createShadeClient', () => {
       { items: [{ id: 'c' }], total: 3, page: 2, perPage: 2 }
     ]
     const fetch = vi.fn(async () => new Response(JSON.stringify(pages.shift()), { status: 200 }))
-    const client = createShadeClient({ baseUrl: 'https://cms.test', token: 't', fetch })
+    const client = createShadeClient({ baseUrl: 'https://admin.test', token: 't', fetch })
     const items = await client.collection('team-members').all({ where: { seniority: { eq: 'senior' } }, perPage: 2 })
     expect(items.map(item => item.id)).toEqual(['a', 'b', 'c'])
     const [url] = fetch.mock.calls[0] as unknown as [URL]

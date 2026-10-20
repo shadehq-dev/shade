@@ -1,5 +1,5 @@
-import { createRedirect, deleteRedirect, listRedirects } from '@shadecms/shade/core'
-import { CreateRedirectInput, RedirectListQuery } from '@shadecms/shade/schema'
+import { createRedirect, deleteRedirect, listRedirects } from '@shadestack/core/services'
+import { CreateRedirectInput, RedirectListQuery } from '@shadestack/core/schema'
 import type { Ctx } from '../env'
 import { body, param, query } from '../input'
 

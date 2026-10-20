@@ -1,7 +1,7 @@
 import { Readable } from 'node:stream'
 import { describe, expect, it } from 'vitest'
 import { readDatabaseUrl } from '../config'
-import { CreateUserInput, Password } from '@shadecms/shade/schema'
+import { CreateUserInput, Password } from '@shadestack/core/schema'
 import { describeDatabase, parseCreateAdminArgs, problemWith, readFirstLine } from './create-admin'
 
 describe('the database address', () => {

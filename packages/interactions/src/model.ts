@@ -1,10 +1,10 @@
-import type { AngleValue, LengthValue, NumberValue, TimeValue, VarValue } from '@shadecms/styles'
+import type { AngleValue, LengthValue, NumberValue, TimeValue, VarValue } from '@shadestack/styles'
 import type { Direction, Easing, ReducedMotion } from './runtime'
 
 /*
  * A site's interactions, kept beside its node trees as styles are (decision 0064): keyed by tree id, each naming the
  * nodes of its own tree it starts from and animates. The tree only refers to them by id (an island's
- * `playInteraction`, `@shadecms/tree`'s `InteractionId`); everything about what they do is here.
+ * `playInteraction`, `@shadestack/tree`'s `InteractionId`); everything about what they do is here.
  *
  * | Part         | What it is                                                                                  |
  * | ------------ | ------------------------------------------------------------------------------------------- |
@@ -14,7 +14,7 @@ import type { Direction, Easing, ReducedMotion } from './runtime'
  * | `scope`      | the breakpoints (styles' widths) it plays at                                                 |
  * | `reducedMotion` | what it does when the visitor asks for less motion                                       |
  *
- * Values are typed as styles' are (`@shadecms/styles`' `LengthValue`, `AngleValue`, `TimeValue`, `NumberValue`,
+ * Values are typed as styles' are (`@shadestack/styles`' `LengthValue`, `AngleValue`, `TimeValue`, `NumberValue`,
  * `VarValue`), never CSS text. Fractions (an offset, a threshold, a scroll position) and counts are plain numbers.
  */
 

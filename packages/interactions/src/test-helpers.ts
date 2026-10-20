@@ -1,5 +1,5 @@
-import { emptyStyleSheet, hex, px, validateStyles, type StyleSheet } from '@shadecms/styles'
-import { SCHEMA_VERSION, validateTree, type AttributeLiteral, type ElementNode, type NodeTree, type TreeNode } from '@shadecms/tree'
+import { emptyStyleSheet, hex, px, validateStyles, type StyleSheet } from '@shadestack/styles'
+import { SCHEMA_VERSION, validateTree, type AttributeLiteral, type ElementNode, type NodeTree, type TreeNode } from '@shadestack/tree'
 import type { Interaction, SiteInteractions } from './model'
 
 // Builders for the package's tests: a page tree, the site's styles and interactions on them.

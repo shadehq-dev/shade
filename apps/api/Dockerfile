@@ -19,8 +19,8 @@ RUN pnpm install --frozen-lockfile
 # The admin screens → apps/admin/.output/public (static files); the API → apps/api/dist (one bundle, plus the
 # console commands). sharp and workerd are native: they stay outside the bundle and are installed for this platform
 # in /out/app, at the versions the repository uses.
-RUN pnpm --filter @shadecms/admin build \
- && pnpm --filter @shadecms/api build \
+RUN pnpm --filter @shadestack/admin build \
+ && pnpm --filter @shadestack/api build \
  && mkdir -p /out/app \
  && cp -r apps/api/dist/. /out/app/ \
  && cp -r apps/admin/.output/public /out/app/admin \

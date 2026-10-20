@@ -1,5 +1,5 @@
-import * as tables from '@shadecms/shade/tables'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadecms/shade/db/testing'
+import * as tables from '@shadestack/core/tables'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../bootstrap/app'
 import { loadConfig } from '../config'

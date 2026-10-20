@@ -1,5 +1,5 @@
-import { breakpointsInOrder, type LengthValue, type StyleSheet } from '@shadecms/styles'
-import type { InteractionInfo, NodeTree } from '@shadecms/tree'
+import { breakpointsInOrder, type LengthValue, type StyleSheet } from '@shadestack/styles'
+import type { InteractionInfo, NodeTree } from '@shadestack/tree'
 import type { BreakpointScope, Interaction, InteractionKeyframe, SiteInteractions, Timing } from './model'
 import { milliseconds } from './model'
 import {
@@ -23,7 +23,7 @@ import { nodesById } from './validate'
  *    `interactionNodes(interactions, treeId)`, as it writes `data-shade-style`; the tree refuses every
  *    `data-shade-*` attribute, so only renderers write it;
  * 3. writes `serializePageInteractions(page)` in `<script type="application/json" id="shade-interactions">` and loads
- *    `@shadecms/interactions/runtime`, whose `startPageInteractions()` reads it.
+ *    `@shadestack/interactions/runtime`, whose `startPageInteractions()` reads it.
  */
 
 /**

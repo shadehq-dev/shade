@@ -1,5 +1,5 @@
 {
-  "name": "@shadecms/admin",
+  "name": "@shadestack/admin",
   "license": "BUSL-1.1",
   "private": true,
   "type": "module",
@@ -17,7 +17,7 @@
     "@nuxt/ui": "^4.12.0",
     "@nuxtjs/color-mode": "^4.0.1",
     "@nuxtjs/i18n": "^10.6.0",
-    "@shadecms/shade": "workspace:*",
+    "@shadestack/core": "workspace:*",
     "@vueuse/core": "^15.0.0",
     "@vueuse/nuxt": "^15.0.0",
     "nuxt": "^4.6.2",

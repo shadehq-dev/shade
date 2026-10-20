@@ -16,11 +16,11 @@ function app(env: Record<string, string> = {}) {
 
 describe('api app', () => {
   it('warns when visitor links would not go to the site', () => {
-    expect(visitorUrlWarning('https://cms.example.org', 'https://example.org')).toBe('Visitor accounts: links and the sign-in cookie go to cms.example.org, not the site (example.org). Set SHADE_VISITOR_URL to the site\'s address when visitors have accounts.')
+    expect(visitorUrlWarning('https://admin.example.org', 'https://example.org')).toBe('Visitor accounts: links and the sign-in cookie go to admin.example.org, not the site (example.org). Set SHADE_VISITOR_URL to the site\'s address when visitors have accounts.')
     expect(visitorUrlWarning('https://example.org', 'https://example.org')).toBeNull()
     // Locally the ports differ, the host does not.
     expect(visitorUrlWarning('http://localhost:3000', 'http://localhost:4321')).toBeNull()
-    const base = { DATABASE_URL: 'postgres://x', APP_SECRET: 'x'.repeat(32), PUBLIC_URL: 'https://cms.example.org' }
+    const base = { DATABASE_URL: 'postgres://x', APP_SECRET: 'x'.repeat(32), PUBLIC_URL: 'https://admin.example.org' }
     expect(loadConfig({ ...base, SHADE_VISITOR_URL: 'https://example.org/' }).visitorUrl).toBe('https://example.org')
   })
 
@@ -52,10 +52,10 @@ describe('api app', () => {
   })
 
   it('sends visitors email links on the address they use, the site in a real deployment', () => {
-    const runtime = (env: Record<string, string>) => createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), PUBLIC_URL: 'https://cms.example.test', ...env }))
+    const runtime = (env: Record<string, string>) => createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), PUBLIC_URL: 'https://admin.example.test', ...env }))
     expect(runtime({ SHADE_VISITOR_URL: 'https://www.example.test/' }).visitorAuth.options.baseURL).toBe('https://www.example.test')
     // Without it, visitors call the API directly (local development), as the site's build does.
-    expect(runtime({}).visitorAuth.options.baseURL).toBe('https://cms.example.test')
+    expect(runtime({}).visitorAuth.options.baseURL).toBe('https://admin.example.test')
   })
 
   it('answers the health check with its role', async () => {

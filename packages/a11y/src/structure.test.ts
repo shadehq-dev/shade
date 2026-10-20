@@ -1,4 +1,4 @@
-import { validateTree } from '@shadecms/tree'
+import { validateTree } from '@shadestack/tree'
 import { describe, expect, it } from 'vitest'
 import { checkPage, each, el, entry, iff, inMain, interfaces, issuesOf, rulesOf, slot, tree, txt, use, type TestComponent } from './test-helpers'
 

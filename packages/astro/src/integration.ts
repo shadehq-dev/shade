@@ -60,7 +60,7 @@ export function shade(options: ShadeOptions = {}): AstroIntegration[] {
               SHADE_VISITOR_URL: envField.string({ context: 'server', access: 'public', default: '' })
             }
           },
-          vite: { ssr: { noExternal: ['@shadecms/shade', '@shadecms/client', '@shadecms/astro', '@shadecms/plugin-sdk'] } }
+          vite: { ssr: { noExternal: ['@shadestack/core', '@shadestack/client', '@shadestack/astro', '@shadestack/plugin-sdk'] } }
         })
       }
     }

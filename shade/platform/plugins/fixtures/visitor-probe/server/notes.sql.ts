@@ -1,4 +1,4 @@
-import { createdAt, id, visitorReference } from '@shadecms/plugin-sdk/server'
+import { createdAt, id, visitorReference } from '@shadestack/plugin-sdk/server'
 import { index, pgTable, text } from 'drizzle-orm/pg-core'
 
 /** Notes that belong to a signed-in visitor: they go with the account. */

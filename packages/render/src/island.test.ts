@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { TreeNode } from '@shadecms/tree'
+import type { TreeNode } from '@shadestack/tree'
 import { toHtml } from './html'
 import { createIsland, type IslandError } from './island'
 import { resolvePage, type LibraryComponent } from './resolve'

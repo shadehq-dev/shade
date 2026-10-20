@@ -1,4 +1,4 @@
-import { childLists, SourceLiteral, type TreeNode } from '@shadecms/tree'
+import { childLists, SourceLiteral, type TreeNode } from '@shadestack/tree'
 import type { LibraryComponent } from './resolve'
 
 /*

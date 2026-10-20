@@ -1,5 +1,5 @@
-import { hex, keyword, px, ref, type Declarations, type StyleClass, type StyleSheet } from '@shadecms/styles'
-import type { TreeNode } from '@shadecms/tree'
+import { hex, keyword, px, ref, type Declarations, type StyleClass, type StyleSheet } from '@shadestack/styles'
+import type { TreeNode } from '@shadestack/tree'
 import { describe, expect, it } from 'vitest'
 import { checkPage, each, el, entry, iff, inMain, issuesOf, rulesOf, slot, txt, use } from './test-helpers'
 

@@ -1,6 +1,6 @@
 import { render } from 'svelte/server'
 import { describe, expect, it } from 'vitest'
-import type { BlockNode } from '@shadecms/client'
+import type { BlockNode } from '@shadestack/client'
 import OwnForm from './OwnForm.test-fixture.svelte'
 import ShadeBlocks from './ShadeBlocks.svelte'
 

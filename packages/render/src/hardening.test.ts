@@ -1,6 +1,6 @@
-import type { PlainValue } from '@shadecms/expressions'
+import type { PlainValue } from '@shadestack/expressions'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { TreeNode } from '@shadecms/tree'
+import type { TreeNode } from '@shadestack/tree'
 import { toHtml } from './html'
 import { createIsland, reportIslandError } from './island'
 import { RENDER_LIMITS } from './limits'
@@ -251,10 +251,10 @@ describe('rich text, links and images where they stand', () => {
     const options = {
       components: { teaser },
       links: (link: { collection: string, id: string }) => (link.id === ENTRY ? `/${link.collection}/sky` : undefined),
-      media: (id: string) => (id === PHOTO ? { url: 'https://cms.example/p.jpg' } : undefined)
+      media: (id: string) => (id === PHOTO ? { url: 'https://admin.example/p.jpg' } : undefined)
     }
     const instance = (link: unknown, photo: unknown) => ({ id: 'x', type: 'component', component: 'teaser', props: { link: lit(link), photo: lit(photo) } } as TreeNode)
-    expect(html([instance({ kind: 'entry', collection: 'posts', id: ENTRY }, { mediaId: PHOTO })], options)).toBe('<div><a href="/posts/sky">Read</a><video poster="https://cms.example/p.jpg"></video></div>')
+    expect(html([instance({ kind: 'entry', collection: 'posts', id: ENTRY }, { mediaId: PHOTO })], options)).toBe('<div><a href="/posts/sky">Read</a><video poster="https://admin.example/p.jpg"></video></div>')
     expect(html([instance({ kind: 'url', url: 'https://example.com/x' }, { mediaId: '66666666-6666-4666-8666-666666666666' })], options)).toBe('<div><a href="https://example.com/x">Read</a><video></video></div>')
   })
 

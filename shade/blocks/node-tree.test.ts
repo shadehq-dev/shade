@@ -1,4 +1,4 @@
-import { SCHEMA_VERSION, type NodeTree, type TreeNode } from '@shadecms/tree'
+import { SCHEMA_VERSION, type NodeTree, type TreeNode } from '@shadestack/tree'
 import { describe, expect, it } from 'vitest'
 import { asNodeTree, blockPath, blockToNode, blockView, emptyNodeTree, toBlockTree, toNodeTree } from '../fields'
 import { blockComponent } from './components'

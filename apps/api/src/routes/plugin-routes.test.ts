@@ -1,4 +1,4 @@
-import type { LoadedPlugins, PluginRoute } from '@shadecms/shade/plugins'
+import type { LoadedPlugins, PluginRoute } from '@shadestack/core/plugins'
 import { describe, expect, it } from 'vitest'
 import { createApp } from '../bootstrap/app'
 import { createRuntime } from '../bootstrap/runtime'

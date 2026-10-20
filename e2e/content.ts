@@ -1,4 +1,4 @@
-import { blockView } from '@shadecms/shade/blocks'
+import { blockView } from '@shadestack/core/blocks'
 
 /**
  * A blocks field's blocks, from the node tree the admin API gives for it (decision 0058): its block view, typed as the

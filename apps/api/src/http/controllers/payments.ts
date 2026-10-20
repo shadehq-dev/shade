@@ -1,5 +1,5 @@
-import { getPaymentSettings, handlePaymentWebhook, listPayments, updatePaymentSettings } from '@shadecms/shade/core'
-import { PaymentListQuery, UpdatePaymentSettingsInput } from '@shadecms/shade/schema'
+import { getPaymentSettings, handlePaymentWebhook, listPayments, updatePaymentSettings } from '@shadestack/core/services'
+import { PaymentListQuery, UpdatePaymentSettingsInput } from '@shadestack/core/schema'
 import { baseContext } from '../context'
 import type { Ctx } from '../env'
 import { body, query } from '../input'

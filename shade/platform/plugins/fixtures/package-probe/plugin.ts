@@ -1,4 +1,4 @@
-import { assertCan, definePlugin } from '@shadecms/plugin-sdk/server'
+import { assertCan, definePlugin } from '@shadestack/plugin-sdk/server'
 import { count } from 'drizzle-orm'
 import { collectionTables } from './server/collections.generated.sql'
 import { devProbeNotes } from './server/notes.sql'

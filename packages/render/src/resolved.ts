@@ -1,5 +1,5 @@
-import type { Expression, PlainValue } from '@shadecms/expressions/evaluation'
-import type { AttributeSpec, EventKey, EventName, RouteMethod } from '@shadecms/tree'
+import type { Expression, PlainValue } from '@shadestack/expressions/evaluation'
+import type { AttributeSpec, EventKey, EventName, RouteMethod } from '@shadestack/tree'
 import type { RichTextMode } from './richtext'
 
 /*

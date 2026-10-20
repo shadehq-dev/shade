@@ -1,5 +1,5 @@
 import type { Component } from 'vue'
-import type { Action, AdminPartKind, PluginWidgetSize } from '@shadecms/shade/schema'
+import type { Action, AdminPartKind, PluginWidgetSize } from '@shadestack/core/schema'
 import { parts as devParts } from '#build/shade-dev-plugin-parts.mjs'
 import type { ClientPluginParts } from '~~/modules/shade-plugins'
 

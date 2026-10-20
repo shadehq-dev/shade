@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import type { PublicMedia } from '@shadecms/shade/schema'
+import type { PublicMedia } from '@shadestack/core/schema'
 import { blockHtml, layoutElement, richTextToHtml } from './html'
 
 const photo: PublicMedia = {
   id: '11111111-1111-4111-8111-111111111111',
-  url: 'https://cms.example.com/uploads/a.jpg',
+  url: 'https://admin.example.com/uploads/a.jpg',
   mime: 'image/jpeg',
   width: 1200,
   height: 800,
   alt: 'A "blue" sky',
   focal: null,
-  variants: [{ width: 640, height: 427, format: 'webp', url: 'https://cms.example.com/uploads/a-640.webp' }]
+  variants: [{ width: 640, height: 427, format: 'webp', url: 'https://admin.example.com/uploads/a-640.webp' }]
 }
 const context = { media: { [photo.id]: photo }, links: { 'p-about': '/about' } }
 
@@ -39,7 +39,7 @@ describe('content blocks as HTML (decision 0042)', () => {
     expect(html).toContain('<h1 class="shade-hero__headline">Welkom &lt;in&gt; de voorbeeld</h1>')
     expect(html).toContain('href="/about"')
     expect(html).toContain('href="tel:+31201234567"')
-    expect(html).toContain('srcset="https://cms.example.com/uploads/a-640.webp 640w"')
+    expect(html).toContain('srcset="https://admin.example.com/uploads/a-640.webp 640w"')
     expect(html).toContain('alt="A &quot;blue&quot; sky"')
     expect(html).not.toContain('shade-hero__eyebrow')
   })
@@ -60,7 +60,7 @@ describe('content blocks as HTML (decision 0042)', () => {
       inner: { tag: 'div', attrs: { class: 'shade-section__inner' } }
     })
     expect(section.attrs.style).toBeUndefined()
-    expect(section.background).toContain('<img src="https://cms.example.com/uploads/a.jpg"')
+    expect(section.background).toContain('<img src="https://admin.example.com/uploads/a.jpg"')
     expect(layoutElement({ type: 'columns', variant: '3', props: { gap: 'sm', verticalAlign: 'center', stackBelow: 'md', reverseWhenStacked: false } }, context)?.attrs).toMatchObject({ 'data-count': '3', 'data-align': 'center' })
     expect(layoutElement({ type: 'hero', variant: undefined, props: {} }, context)).toBeNull()
   })

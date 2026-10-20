@@ -1,5 +1,5 @@
-import { LOCAL_STYLE_ATTRIBUTE, NODE_ID, TREE_ID, isName, px, ref } from '@shadecms/styles'
-import { InteractionId, MAX_LOAD_INTERACTION_MS, SCHEMA_VERSION, removeNode, validateTree, type NodeTree } from '@shadecms/tree'
+import { LOCAL_STYLE_ATTRIBUTE, NODE_ID, TREE_ID, isName, px, ref } from '@shadestack/styles'
+import { InteractionId, MAX_LOAD_INTERACTION_MS, SCHEMA_VERSION, removeNode, validateTree, type NodeTree } from '@shadestack/tree'
 import { describe, expect, it } from 'vitest'
 import type { Interaction, SiteInteractions } from './model'
 import {

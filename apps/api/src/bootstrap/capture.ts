@@ -1,4 +1,4 @@
-import type { ErrorReport } from '@shadecms/shade/core'
+import type { ErrorReport } from '@shadestack/core/services'
 
 /*
  * Where the API process catches what fails, for the error log (decision 0054). Each capture point still writes to the

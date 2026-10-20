@@ -1,4 +1,4 @@
-import { definePlugin, setPluginSwitch } from '@shadecms/shade/plugins'
+import { definePlugin, setPluginSwitch } from '@shadestack/core/plugins'
 import { afterEach, describe, expect, it } from 'vitest'
 import { loadConfig } from '../config'
 import { apiDocument } from './openapi'

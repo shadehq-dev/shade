@@ -1,7 +1,7 @@
 {
   "$comment": "The plugin SDK's promise to plugin authors (decision 0057; the rules are in contract.ts). A new name gets since: the SHADE version it ships in. A name is removed or renamed only after deprecated: { in, use }, and removed (removed: version) at least one minor version later; from SHADE 1.0 only in a major version. After a change, run pnpm sdk:changelog.",
   "entries": {
-    "@shadecms/plugin-sdk/shared": {
+    "@shadestack/plugin-sdk/shared": {
       "ActionRegistry": { "since": "0.1.0", "kind": "type" },
       "BlockComponentProps": { "since": "0.1.0", "kind": "type" },
       "BlockNode": { "since": "0.1.0", "kind": "type" },
@@ -32,7 +32,7 @@
       "displayValue": { "since": "0.1.0", "kind": "value" },
       "itemContext": { "since": "0.1.0", "kind": "value" }
     },
-    "@shadecms/plugin-sdk/server": {
+    "@shadestack/plugin-sdk/server": {
       "ActionRegistry": { "since": "0.1.0", "kind": "type" },
       "BlockComponentProps": { "since": "0.1.0", "kind": "type" },
       "BlockNode": { "since": "0.1.0", "kind": "type" },
@@ -157,7 +157,7 @@
       "visitorReference": { "since": "0.1.0", "kind": "value" },
       "zonedInstant": { "since": "0.1.0", "kind": "value" }
     },
-    "@shadecms/plugin-sdk/site": {
+    "@shadestack/plugin-sdk/site": {
       "ActionRegistry": { "since": "0.1.0", "kind": "type" },
       "BlockComponentProps": { "since": "0.1.0", "kind": "type" },
       "BlockNode": { "since": "0.1.0", "kind": "type" },
@@ -191,7 +191,7 @@
       "displayValue": { "since": "0.1.0", "kind": "value" },
       "itemContext": { "since": "0.1.0", "kind": "value" }
     },
-    "@shadecms/plugin-sdk/testing": {
+    "@shadestack/plugin-sdk/testing": {
       "EmailDriver": { "since": "0.1.0", "kind": "type" },
       "PaymentProvider": { "since": "0.1.0", "kind": "type" },
       "TEST_DATABASE_URL": { "since": "0.1.0", "kind": "value" },
@@ -243,10 +243,10 @@
       "updatePluginSettings": { "since": "0.1.0", "kind": "value" },
       "validatePlugin": { "since": "0.1.0", "kind": "value" }
     },
-    "@shadecms/plugin-sdk/test-database": {
+    "@shadestack/plugin-sdk/test-database": {
       "testDatabase": { "since": "0.1.0", "kind": "value" }
     },
-    "@shadecms/plugin-sdk/contract": {
+    "@shadestack/plugin-sdk/contract": {
       "ActualNames": { "since": "0.1.0", "kind": "type" },
       "ContractName": { "since": "0.1.0", "kind": "type" },
       "DeprecatedUse": { "since": "0.1.0", "kind": "type" },

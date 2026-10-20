@@ -1,4 +1,4 @@
-import { diffTrees, type NodeTree, type TreeNode } from '@shadecms/tree'
+import { diffTrees, type NodeTree, type TreeNode } from '@shadestack/tree'
 import { nodeToBlock, toNodeTree } from '../../fields'
 import type { BlockNode, BlockTree } from '../types'
 

@@ -6,15 +6,15 @@ defines the tree, and amends [0052](0052-field-kinds-and-blocks.md), [0013](0013
 [0060](0060-typed-node-tree.md).
 
 ## Context
-The website editor (editor plan, tracks B and C) builds pages as `@shadecms/tree`'s node trees, rendered by
-`@shadecms/render`. Core's blocks field still stored the old block tree (`[{ id, type, variant, props, children }]`),
+The website editor (editor plan, tracks B and C) builds pages as `@shadestack/tree`'s node trees, rendered by
+`@shadestack/render`. Core's blocks field still stored the old block tree (`[{ id, type, variant, props, children }]`),
 validated, changed, compared and edited by code of its own (`shade/blocks/tree`, `validateBlockTree`). Platform step 7
 makes website editing an official plugin that saves node trees through core, so core has to keep them: one stored
 form, one gate, one set of operations and one comparison for reviews and AI changes.
 
 Three things constrain how:
 - **SHADE's site and the framework packages keep working unchanged until editor plan C9**: the 17 standard blocks,
-  their Astro components, `@shadecms/client`'s `html.ts` and `blocks.css` render the blocks as they do, from the
+  their Astro components, `@shadestack/client`'s `html.ts` and `blocks.css` render the blocks as they do, from the
   public read API, until C9 rebuilds the site.
 - **No stored content may be lost**: every page, every version (which reviews, releases, schedules and AI changes
   point at) and every language's text.
@@ -22,7 +22,7 @@ Three things constrain how:
   components with `BlockNode` and `BlockTree`.
 
 ## Decision
-1. **The blocks field stores node trees.** Its value is `@shadecms/tree`'s `{ version, nodes }`. Until C9 every node is
+1. **The blocks field stores node trees.** Its value is `@shadestack/tree`'s `{ version, nodes }`. Until C9 every node is
    a block: a **component node naming its registered node type**, the block type, with the block's props as literal
    values and its child blocks in the slot `children`:
 
@@ -43,7 +43,7 @@ Three things constrain how:
    SDK keeps its names (`defineBlock`, `BlockNode`, `BlockTree`: the block view) and adds `NodeTree` and `TreeNode`
    (since 0.1.0); nothing is deprecated, since a block definition is still how a node type is registered.
 3. **One gate, `validateBlocksValue`**, before a blocks field is stored (the collection service, so every route):
-   - `@shadecms/tree`'s `validateTree` with the registry's node types (`blockTreeRules`): size and depth on the raw
+   - `@shadestack/tree`'s `validateTree` with the registry's node types (`blockTreeRules`): size and depth on the raw
      input, no `__proto__` key, the strict shapes, unique ids, known components, props, slots and variants. No embed
      permission and no expression checker are passed, so every embed and binding is refused (deny by default);
    - **the block profile** (`blockProfileIssues`): blocks only, literal props, the slot `children` only, no style
@@ -58,7 +58,7 @@ Three things constrain how:
    `FieldBlocks` convert at their edges: they load the block view and save a node tree), translations and references.
    The block view holds only blocks: a node that isn't a component, a prop that isn't a literal and any other slot are
    left out of it, so a tree stored past the gate can't reach the site with more than blocks.
-5. **Tree operations are `@shadecms/tree`'s.** `insertBlockNode`, `moveBlockNode`, `removeBlockNode`,
+5. **Tree operations are `@shadestack/tree`'s.** `insertBlockNode`, `moveBlockNode`, `removeBlockNode`,
    `duplicateBlockNode` and `updateBlockNode` (`shade/blocks/operations.ts`) check the blocks' rules in their own
    words (where a block may stand, a container's minimum and maximum), then run `insertNode`, `moveNode`… with the
    registry's node types (structure, ids, sizes, structural sharing). They add only blocks. The AI tools and core's
@@ -91,8 +91,8 @@ Three things constrain how:
    the new database) has this one exception, accepted because nothing is live. Once instances are, a release that
    converts stored data in place needs its own answer (a rollback script, or two releases) in its decision.
 9. **The public read API keeps the block tree** it served: pages, entries with blocks fields, previews and the
-   preview bridge give the block view, so `@shadecms/client`, `@shadecms/astro`, `@shadecms/next`,
-   `@shadecms/sveltekit`, `@shadecms/nuxt` and the site render exactly as before and are not changed. What changes is
+   preview bridge give the block view, so `@shadestack/client`, `@shadestack/astro`, `@shadestack/next`,
+   `@shadestack/sveltekit`, `@shadestack/nuxt` and the site render exactly as before and are not changed. What changes is
    core's own API: an entry's blocks field, a page's `draft.content` and a version's `content` (admin routes, MCP's
    `get_page`, the page hooks' `version`) are node trees.
 10. **Components are data.** A component is a stored node tree with typed properties in the website plugin's library
@@ -107,7 +107,7 @@ Three things constrain how:
   List and Cards blocks become Each nodes inside starter components with C5, and render as today until then.
 - **0060** (the node tree): a component property type `data`, plain JSON of a registered node type that the type
   checks itself, literal only. A widening: every stored tree still reads, the schema version stays 2.
-  `@shadecms/render` takes it as literal only.
+  `@shadestack/render` takes it as literal only.
 - **0041** ("blocks as data"): stays true for the node tree; `GET /api/v1/content/blocks` is unchanged.
 - **0042**, section 2, and **0047**, point 3: unchanged. The packages stay in SHADE's repository, because components are
   data.
@@ -118,7 +118,7 @@ Three things constrain how:
   fine while no instance is live (point 11).
 
 ## Consequences
-- `@shadecms/shade` depends on `@shadecms/tree` (a workspace package, published with SHADE).
+- `@shadestack/core` depends on `@shadestack/tree` (a workspace package, published with SHADE).
 - Core's services and admin API give node trees for blocks fields: `getEntry(…).data.content`, `PageVersion.content`,
   `getPageDraftIn`, the page hooks. Plugins that read a page's content through the SDK read a node tree (`blockView`
   gives the blocks); the appointments plugin's turn-off test reads `data.content` as a list and changes with this.
@@ -129,7 +129,7 @@ Three things constrain how:
   migration on these columns takes both forms.
 - The old editors convert the whole tree per edit (blocks are at most 500); they go with C9.
 - Until step 7 the blocks field holds blocks only: elements, text, conditions, loops, islands and embeds are refused
-  there even where `@shadecms/tree` allows them.
+  there even where `@shadestack/tree` allows them.
 
 ## Threat model
 Attackers: an editor with fewer rights than the page needs, a compromised editor account, the AI tools writing what a

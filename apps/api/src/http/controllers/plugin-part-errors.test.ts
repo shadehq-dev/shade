@@ -1,9 +1,9 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { loadPlugins } from '@shadecms/shade/plugins'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadecms/shade/db/testing'
-import * as tables from '@shadecms/shade/tables'
+import { loadPlugins } from '@shadestack/core/plugins'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import * as tables from '@shadestack/core/tables'
 import { Hono } from 'hono'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import slotProbe from '../../../../../shade/platform/plugins/fixtures/slot-probe/plugin'
@@ -89,7 +89,7 @@ describe('the route among the admin’s routes', () => {
 
   it('refuses a report another site’s page sends, before anything is read', async () => {
     // postgres.js connects lazily: the origin check answers before the database is touched.
-    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), ADMIN_DIST: dist, PUBLIC_URL: 'https://cms.example.test' }))
+    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), ADMIN_DIST: dist, PUBLIC_URL: 'https://admin.example.test' }))
     const api = createApp(Object.assign(runtime, { siteOrigin: async () => 'https://www.example.test', previewOrigin: async () => 'https://www.example.test' }))
     const response = await api.request('/api/errors/plugin-parts', { method: 'POST', body: JSON.stringify(report), headers: { 'content-type': 'application/json', 'origin': 'https://evil.example' } })
     expect(response.status).toBe(403)

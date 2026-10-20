@@ -1,5 +1,5 @@
-import type { PlainValue } from '@shadecms/expressions'
-import type { TreeNode } from '@shadecms/tree'
+import type { PlainValue } from '@shadestack/expressions'
+import type { TreeNode } from '@shadestack/tree'
 import type { LibraryComponent, RenderInput } from '../resolve'
 import { bound, el, ex, lit, text, tree } from '../test-helpers'
 
@@ -21,18 +21,18 @@ export interface Fixture {
 const PHOTO = '11111111-1111-4111-8111-111111111111'
 const BIKES = '22222222-2222-4222-8222-222222222222'
 const media = (id: string) => id === PHOTO
-  ? { url: 'https://cms.example/sky.jpg', width: 1200, height: 800, alt: 'The "sky"', variants: [{ url: 'https://cms.example/sky-640.webp', width: 640 }] }
+  ? { url: 'https://admin.example/sky.jpg', width: 1200, height: 800, alt: 'The "sky"', variants: [{ url: 'https://admin.example/sky-640.webp', width: 640 }] }
   : id === BIKES
     ? {
-        url: 'https://cms.example/bikes.jpg',
+        url: 'https://admin.example/bikes.jpg',
         type: 'image/jpeg',
         width: 1600,
         height: 900,
         alt: 'Bikes',
         variants: [
-          { url: 'https://cms.example/bikes-800.jpg', width: 800, type: 'image/jpeg' },
-          { url: 'https://cms.example/bikes-800.webp', width: 800, type: 'image/webp' },
-          { url: 'https://cms.example/bikes-800.avif', width: 800, type: 'image/avif' },
+          { url: 'https://admin.example/bikes-800.jpg', width: 800, type: 'image/jpeg' },
+          { url: 'https://admin.example/bikes-800.webp', width: 800, type: 'image/webp' },
+          { url: 'https://admin.example/bikes-800.avif', width: 800, type: 'image/avif' },
           { url: 'javascript:alert(1)', width: 400, type: 'image/avif' }
         ]
       }
@@ -84,7 +84,7 @@ export const FIXTURES: readonly Fixture[] = [
         el('ul', 'ul', {}, [el('li1', 'li', {}, [text('t4', 'One')]), el('li2', 'li', {}, [text('t5', 'Two')])])
       ], { classes: ['page', 'page--home'] })
     ]),
-    html: '<main class="page page--home"><h1>&lt;script&gt;alert(1)&lt;/script&gt; &amp; "quotes" \'too\'</h1><p title="&quot;&gt;&lt;img src=x onerror=alert(1)&gt;">Read <a href="/over-ons?x=1&amp;y=2" rel="nofollow">more</a></p><img src="https://cms.example/sky.jpg" srcset="https://cms.example/sky-640.webp 640w, https://cms.example/sky.jpg 1200w" sizes="100vw" width="1200" height="800" alt="The &quot;sky&quot;" loading="lazy"><ul><li>One</li><li>Two</li></ul></main>'
+    html: '<main class="page page--home"><h1>&lt;script&gt;alert(1)&lt;/script&gt; &amp; "quotes" \'too\'</h1><p title="&quot;&gt;&lt;img src=x onerror=alert(1)&gt;">Read <a href="/over-ons?x=1&amp;y=2" rel="nofollow">more</a></p><img src="https://admin.example/sky.jpg" srcset="https://admin.example/sky-640.webp 640w, https://admin.example/sky.jpg 1200w" sizes="100vw" width="1200" height="800" alt="The &quot;sky&quot;" loading="lazy"><ul><li>One</li><li>Two</li></ul></main>'
   },
   {
     name: 'bindings and URLs',
@@ -231,7 +231,7 @@ export const FIXTURES: readonly Fixture[] = [
       el('i2', 'img', { src: '/uploads/line.png' }),
       widget('skip', 'shade:skip-link')
     ]),
-    html: '<picture><source type="image/avif" srcset="https://cms.example/bikes-800.avif 800w" sizes="(min-width: 60rem) 50vw, 100vw"><source type="image/webp" srcset="https://cms.example/bikes-800.webp 800w" sizes="(min-width: 60rem) 50vw, 100vw"><img src="https://cms.example/bikes.jpg" sizes="(min-width: 60rem) 50vw, 100vw" srcset="https://cms.example/bikes-800.jpg 800w, https://cms.example/bikes.jpg 1600w" width="1600" height="900" alt="Bikes" loading="lazy"></picture><img src="/uploads/line.png" alt=""><a class="shade-skip-link" href="#main">Skip to content</a>'
+    html: '<picture><source type="image/avif" srcset="https://admin.example/bikes-800.avif 800w" sizes="(min-width: 60rem) 50vw, 100vw"><source type="image/webp" srcset="https://admin.example/bikes-800.webp 800w" sizes="(min-width: 60rem) 50vw, 100vw"><img src="https://admin.example/bikes.jpg" sizes="(min-width: 60rem) 50vw, 100vw" srcset="https://admin.example/bikes-800.jpg 800w, https://admin.example/bikes.jpg 1600w" width="1600" height="900" alt="Bikes" loading="lazy"></picture><img src="/uploads/line.png" alt=""><a class="shade-skip-link" href="#main">Skip to content</a>'
   },
   {
     name: 'widgets',

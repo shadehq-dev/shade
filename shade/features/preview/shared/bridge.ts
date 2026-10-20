@@ -29,7 +29,7 @@ const envelope = {
   v: z.literal(BRIDGE_PROTOCOL_VERSION)
 }
 
-/** Where a block should go (mirrors `BlockPosition` in @shadecms/blocks). */
+/** Where a block should go (mirrors `BlockPosition` in @shadestack/blocks). */
 const Position = z.object({
   parentId: BlockId.nullable(),
   index: z.number().int().min(0)

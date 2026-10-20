@@ -1,4 +1,4 @@
-import { expressionParts } from '@shadecms/expressions'
+import { expressionParts } from '@shadestack/expressions'
 import type { ComponentInterface, ComponentProperty } from './components'
 import { LOAD_ACTIONS, MAX_LOAD_INTERACTION_MS, type Action, type EventHandler, type EventName, type InteractionInfo, type RouteMethod } from './events'
 import { RESERVED_NAMES, stateType, type Expression, type ExpressionChecker, type ExpressionPlace, type Scope, type ScopeRoot, type ScopeState } from './expression'

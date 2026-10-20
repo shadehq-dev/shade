@@ -1,4 +1,4 @@
-import { createdAt, id } from '@shadecms/plugin-sdk/server'
+import { createdAt, id } from '@shadestack/plugin-sdk/server'
 import { pgTable, text } from 'drizzle-orm/pg-core'
 
 /** A table of its own, made by the package's migration when the API loads it. */

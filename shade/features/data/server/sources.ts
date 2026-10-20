@@ -8,7 +8,7 @@ import { itemPathsOf } from '../../paths/server'
 import { type EntryFilter, type FieldDescriptor, buildEntrySchema, getCollection, listCollections, type CollectionConfig } from '../../entries/shared'
 import { getBlock, isDataBlock } from '../../../blocks'
 import type { BlockNode } from '../../../blocks'
-import { walkNodes, type NodeTree } from '@shadecms/tree'
+import { walkNodes, type NodeTree } from '@shadestack/tree'
 import type { ValidationIssue } from '../../../platform/common'
 import { DataSourceName, MAX_ITEMS, itemFieldsOf, type DataItem, type DataSourceInfo, type ItemField } from '../shared/sources'
 

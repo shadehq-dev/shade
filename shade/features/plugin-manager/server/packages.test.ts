@@ -16,8 +16,8 @@ const probe = fileURLToPath(new URL('../../../platform/plugins/fixtures/dev-prob
 
 describe('importedModules', () => {
   it('finds the bare modules a bundle imports, not its relative ones', () => {
-    const code = 'import { a } from "@shadecms/plugin-sdk/server";\nimport "zod";\nexport { b } from \'drizzle-orm\';\nconst c = await import("left-pad");\nimport d from "./local.mjs"'
-    expect(importedModules(code)).toEqual(['@shadecms/plugin-sdk/server', 'drizzle-orm', 'left-pad', 'zod'])
+    const code = 'import { a } from "@shadestack/plugin-sdk/server";\nimport "zod";\nexport { b } from \'drizzle-orm\';\nconst c = await import("left-pad");\nimport d from "./local.mjs"'
+    expect(importedModules(code)).toEqual(['@shadestack/plugin-sdk/server', 'drizzle-orm', 'left-pad', 'zod'])
     // Words in strings are not imports, nor is a multi-line import's list.
     const tricky = [
       'import {',

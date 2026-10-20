@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { toHtml } from './html'
-import { placeInside, TOP } from '@shadecms/tree'
+import { placeInside, TOP } from '@shadestack/tree'
 import { MAX_EMBED_DEPTH, MAX_EMBED_NODES, sanitizeEmbed } from './sanitize'
 import { decodeEntities, tokenize } from './tokenize'
 

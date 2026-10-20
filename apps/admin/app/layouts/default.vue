@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { CommandPaletteGroup, NavigationMenuItem } from '@nuxt/ui'
-import type { Action, UploadedPluginPageLink } from '@shadecms/shade/schema'
+import type { Action, UploadedPluginPageLink } from '@shadestack/core/schema'
 import type { ClientPluginSidebarEntry } from '~~/modules/shade-plugins'
 
 const open = ref(false)

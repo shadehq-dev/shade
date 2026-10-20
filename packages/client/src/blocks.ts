@@ -1,5 +1,5 @@
-import { bindItem, expandTemplate, type BlockTemplates } from '@shadecms/shade/blocks'
-import type { BlockNode, DataResult } from '@shadecms/shade/schema'
+import { bindItem, expandTemplate, type BlockTemplates } from '@shadestack/core/blocks'
+import type { BlockNode, DataResult } from '@shadestack/core/schema'
 
 /*
  * What every framework's block renderer does the same way (decision 0042): fill in blocks built from existing blocks,

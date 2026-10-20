@@ -3,7 +3,7 @@ import ts from 'typescript'
 import { expect, test, type Page } from '../test'
 
 /*
- * The interactions runtime (decision 0064, `@shadecms/interactions/runtime`) in a real browser: the Web Animations
+ * The interactions runtime (decision 0064, `@shadestack/interactions/runtime`) in a real browser: the Web Animations
  * API, the keyboard, hover and focus, an intersection observer and `prefers-reduced-motion`. The unit tests run it
  * on a fake DOM; this runs the same file, transpiled as it is (it imports nothing), on a page served from a made-up
  * origin, so it needs nothing of SHADE's server. The page's JSON is written by the package's own

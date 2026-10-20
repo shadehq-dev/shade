@@ -4,7 +4,7 @@
 the images live and who builds them) and fills in where the plugin SDK and packages of
 [0044](0044-installed-plugins.md) are published.
 
-**Amended by** [0069](0069-better-auth-within-bounds.md) (its release steps gain the check of Better Auth's security advisories against the pinned version, `pnpm advisories:better-auth`, recorded in the release notes). Also [0057](0057-the-sdks-promise-to-plugin-authors.md) (point 1 and point 4's publishing step: `pnpm release:packages` stages, checks and publishes the SDK, `@shadecms/shade` and the framework packages to the registry it is given; nothing is published until this server runs, and this record stays Proposed until then).
+**Amended by** [0069](0069-better-auth-within-bounds.md) (its release steps gain the check of Better Auth's security advisories against the pinned version, `pnpm advisories:better-auth`, recorded in the release notes). Also [0057](0057-the-sdks-promise-to-plugin-authors.md) (point 1 and point 4's publishing step: `pnpm release:packages` stages, checks and publishes the SDK, `@shadestack/core` and the framework packages to the registry it is given; nothing is published until this server runs, and this record stays Proposed until then).
 
 ## Context
 - Every client runs the same SHADE image, built once per release (0017); plugins are installed packages built against
@@ -18,13 +18,13 @@ the images live and who builds them) and fills in where the plugin SDK and packa
 
 ## Decision
 1. **A package registry of our own: Verdaccio**, a Coolify service on RG Digital's Coolify server, with a volume and its
-   own domain over HTTPS (for example `packages.rg-digital.dev`). It publishes `@shadecms/plugin-sdk`, later the
+   own domain over HTTPS (for example `packages.rg-digital.dev`). It publishes `@shadestack/plugin-sdk`, later the
    framework packages, and the official plugin packages' npm parts if they have any. Accounts or tokens are handed out by
    RG Digital: plugin repositories, clients' developers. Reading may need a token; publishing always does.
 2. **An image registry of our own:** Docker's `registry` image, a second Coolify service on the same server, with a
    volume and a domain over HTTPS (for example `registry.rg-digital.dev`). SHADE's images live there, tagged by version
    (`1.4.0`) and channel (`stable`). Each client's Coolify app pulls from it with a read-only token.
-3. **A self-hosted GitHub Actions runner** on the same server, registered for the `shadecms` organisation, so jobs cost
+3. **A self-hosted GitHub Actions runner** on the same server, registered for the `shadehq-dev` organisation, so jobs cost
    no GitHub minutes. It runs in its own container or user account (better: a small separate virtual machine), never
    loose on the host next to Coolify, because building images needs Docker access. Only for private repositories:
    anyone's pull request on a public repository could run code on it.
@@ -51,7 +51,7 @@ the images live and who builds them) and fills in where the plugin SDK and packa
   - **CI for every repository**: shade-site, the three plugins, the workspace and the docs have a workflow like
     SHADE's. The site's and the plugins' check out the SHADE workspace with their own commit in it (they install only
     there) and run the workspace's checks plus their own browser tests; they need a repository secret,
-    `SHADE_WORKSPACE_TOKEN` (a token that may read the shadecms repositories). They run once Actions runs again; with
+    `SHADE_WORKSPACE_TOKEN` (a token that may read the shadehq-dev repositories). They run once Actions runs again; with
     this decision they move to the runner (`runs-on`).
   - **Locking**: the workspace's `pnpm-lock.yaml` locks the site and the plugins (their CI installs with
     `--frozen-lockfile` from it). Lockfiles of their own come with published packages, when they stop being

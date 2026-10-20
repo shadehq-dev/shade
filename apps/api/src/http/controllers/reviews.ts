@@ -1,5 +1,5 @@
-import { approveReview, countReviewQueue, getReviewQueue, listReviewRequests, sendBackReview, submitForReview, withdrawReview } from '@shadecms/shade/core'
-import { ApproveReviewInput, ReviewTargetQuery, SendBackReviewInput, SubmitReviewInput } from '@shadecms/shade/schema'
+import { approveReview, countReviewQueue, getReviewQueue, listReviewRequests, sendBackReview, submitForReview, withdrawReview } from '@shadestack/core/services'
+import { ApproveReviewInput, ReviewTargetQuery, SendBackReviewInput, SubmitReviewInput } from '@shadestack/core/schema'
 import type { Ctx } from '../env'
 import { body, param, query } from '../input'
 

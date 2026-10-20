@@ -1,5 +1,5 @@
-import { cancelSchedule, createSchedule, listSchedules, listUpcomingSchedules } from '@shadecms/shade/core'
-import { CreateScheduleInput, ScheduleQuery } from '@shadecms/shade/schema'
+import { cancelSchedule, createSchedule, listSchedules, listUpcomingSchedules } from '@shadestack/core/services'
+import { CreateScheduleInput, ScheduleQuery } from '@shadestack/core/schema'
 import type { Ctx } from '../env'
 import { body, param, query } from '../input'
 

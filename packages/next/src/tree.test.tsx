@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { headData, resolvePage, type ResolvedNode } from '@shadecms/render'
-import { FIXTURES, normalizeHtml } from '@shadecms/render/conformance'
+import { headData, resolvePage, type ResolvedNode } from '@shadestack/render'
+import { FIXTURES, normalizeHtml } from '@shadestack/render/conformance'
 import { bound, el, lit, text, tree } from '../../render/src/test-helpers'
 import { reactProps } from './nodes'
 import { ShadeJsonLd, shadeMetadata, shadeNoStore, ShadeTree } from './tree'
@@ -47,12 +47,12 @@ describe('ShadeTree for Next.js: what it is given', () => {
 
 describe('shadeMetadata, ShadeJsonLd and shadeNoStore', () => {
   it('gives Next the head data as Metadata', () => {
-    const head = headData({ title: 'Over ons', description: 'Wie', canonical: 'https://example.org/over', alternates: { nl: 'https://example.org/over', en: 'https://example.org/en/about' }, language: 'nl', image: { url: 'https://cms.example.org/a.jpg', alt: 'Voorbeeld', width: 1200 }, noindex: true })
+    const head = headData({ title: 'Over ons', description: 'Wie', canonical: 'https://example.org/over', alternates: { nl: 'https://example.org/over', en: 'https://example.org/en/about' }, language: 'nl', image: { url: 'https://admin.example.org/a.jpg', alt: 'Voorbeeld', width: 1200 }, noindex: true })
     expect(shadeMetadata(head)).toEqual({
       title: 'Over ons',
       description: 'Wie',
       alternates: { canonical: 'https://example.org/over', languages: { nl: 'https://example.org/over', en: 'https://example.org/en/about' } },
-      openGraph: { title: 'Over ons', type: 'website', description: 'Wie', url: 'https://example.org/over', locale: 'nl', images: [{ url: 'https://cms.example.org/a.jpg', alt: 'Voorbeeld', width: 1200 }] },
+      openGraph: { title: 'Over ons', type: 'website', description: 'Wie', url: 'https://example.org/over', locale: 'nl', images: [{ url: 'https://admin.example.org/a.jpg', alt: 'Voorbeeld', width: 1200 }] },
       twitter: { card: 'summary_large_image' },
       robots: { index: false }
     })

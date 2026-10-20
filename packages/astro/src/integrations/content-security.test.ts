@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { ContentSource } from '@shadecms/shade/schema'
+import { ContentSource } from '@shadestack/core/schema'
 import { CONTENT_SOURCE, inlineScriptHashes, pageContentSources, previewPolicy, sitePolicy, withContentSecurity } from './content-security'
 
 const sha = (text: string) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`
-const options = { visitorApiUrl: 'https://cms.example/' }
+const options = { visitorApiUrl: 'https://admin.example/' }
 
 describe('content security policy', () => {
   it('hashes the inline scripts that run, not structured data or script files', () => {
@@ -18,17 +18,17 @@ describe('content security policy', () => {
     expect(out).toMatch(/^<html><head><meta charset="utf-8" \/><meta http-equiv="content-security-policy" content="[^"]+"><title>/)
     const policy = /content="([^"]+)"/.exec(out)![1]!
     expect(policy).toContain(`script-src 'self' 'wasm-unsafe-eval' ${sha('count()')}`)
-    expect(policy).toContain('connect-src \'self\' https://cms.example;')
+    expect(policy).toContain('connect-src \'self\' https://admin.example;')
     expect(policy).not.toMatch(/script-src[^;]*unsafe-inline/)
     expect(withContentSecurity(out, options)).toBe(out)
   })
 
   it('gives the preview the same policy as a header, framed only by the admin', () => {
-    const policy = previewPolicy('<script>bridge()</script>', { ...options, mediaBaseUrl: 'https://cms.example/uploads', cmsOrigin: 'https://cms.example/admin' })
+    const policy = previewPolicy('<script>bridge()</script>', { ...options, mediaBaseUrl: 'https://admin.example/uploads', adminOrigin: 'https://admin.example/admin' })
     expect(policy).toContain(`script-src 'self' 'wasm-unsafe-eval' ${sha('bridge()')}`)
-    expect(policy).toContain(`img-src 'self' data: https://cms.example`)
-    expect(policy).toContain(`font-src 'self' data: https://cms.example`)
-    expect(policy).toMatch(/; frame-ancestors 'self' https:\/\/cms\.example$/)
+    expect(policy).toContain(`img-src 'self' data: https://admin.example`)
+    expect(policy).toContain(`font-src 'self' data: https://admin.example`)
+    expect(policy).toMatch(/; frame-ancestors 'self' https:\/\/admin\.example$/)
   })
 
   it('adds the outside hosts of switched-on plugins, read only from the head', () => {

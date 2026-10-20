@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PluginPanelProps } from '@shadecms/shade/schema'
+import type { PluginPanelProps } from '@shadestack/core/schema'
 
 /**
  * The entry editor's panel area (decision 0056): the plugins' panels for this collection that this editor may see,

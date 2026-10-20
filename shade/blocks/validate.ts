@@ -1,4 +1,4 @@
-import { inputProblem, validateTree, type IssueCode, type NodeTree, type TreeIssue } from '@shadecms/tree'
+import { inputProblem, validateTree, type IssueCode, type NodeTree, type TreeIssue } from '@shadestack/tree'
 import { bindingFits, BlockTree, isBinding, type BlockNode } from './types'
 import { BLOCK_SLOT, blockPath, toBlockTree, toNodeTree, type FieldDescriptor } from '../fields'
 import { blockTreeRules } from './components'
@@ -266,7 +266,7 @@ export function blockProfileIssues(tree: NodeTree): ValidationIssue[] {
 /**
  * Validates a blocks field's value (decision 0058): the gate before it is stored. It takes a node tree, or an old
  * block tree (a list, from a caller still sending the old form), which is converted first. Checks, in order:
- * 1. **The node tree's gate**, `@shadecms/tree`'s `validateTree` with the registry's node types (`blockTreeRules`):
+ * 1. **The node tree's gate**, `@shadestack/tree`'s `validateTree` with the registry's node types (`blockTreeRules`):
  *    size and depth on the raw input, no `__proto__` keys, the strict shapes, unique ids, known components, props and
  *    slots, variants. Without an `embeds` permission or an expression checker, every embed and binding is refused.
  * 2. **The block profile** (`blockProfileIssues`): blocks only.

@@ -1,6 +1,15 @@
 {
-  "name": "@shadecms/sveltekit",
+  "name": "@shadestack/sveltekit",
   "license": "FSL-1.1-ALv2",
+  "homepage": "https://docs.shadehq.dev",
+  "bugs": {
+    "url": "https://github.com/shadehq-dev/shade/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shadehq-dev/shade.git",
+    "directory": "packages/sveltekit"
+  },
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -18,8 +27,8 @@
     "access": "restricted"
   },
   "dependencies": {
-    "@shadecms/client": "workspace:*",
-    "@shadecms/render": "workspace:*"
+    "@shadestack/client": "workspace:*",
+    "@shadestack/render": "workspace:*"
   },
   "peerDependencies": {
     "svelte": ">=5 <6"

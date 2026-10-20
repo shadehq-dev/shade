@@ -9,7 +9,7 @@ that fits (**Bug report** or **Feature request**) and fill it in as far as you c
 it and the version or commit you used help most.
 
 Before opening one, please search the existing issues, and the
-[known issues](https://github.com/shadecms/shade-docs/blob/main/content/4.project/2.known-issues.md) in the
+[known issues](https://github.com/shadehq-dev/shade-docs/blob/main/content/4.project/2.known-issues.md) in the
 documentation.
 
 ## Code contributions: not accepted yet
@@ -27,5 +27,5 @@ Never report a vulnerability in a public issue. Follow [SECURITY.md](SECURITY.md
 
 ## Documentation
 
-The documentation is in [`shadecms/shade-docs`](https://github.com/shadecms/shade-docs). Issues about the docs
+The documentation is in [`shadehq-dev/shade-docs`](https://github.com/shadehq-dev/shade-docs). Issues about the docs
 (something wrong, unclear or missing) are welcome there.

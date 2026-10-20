@@ -1,5 +1,5 @@
-import { builtinCollections, type CollectionConfig } from '@shadecms/shade/collections'
-import type { PluginPackageAdmin } from '@shadecms/shade/schema'
+import { builtinCollections, type CollectionConfig } from '@shadestack/core/collections'
+import type { PluginPackageAdmin } from '@shadestack/core/schema'
 
 /**
  * Every collection on this instance: the built-in ones (imported directly — they are browser-safe) plus those of the

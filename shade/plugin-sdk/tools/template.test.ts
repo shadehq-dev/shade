@@ -32,7 +32,7 @@ describe('a new plugin repository (shade-plugin init)', () => {
   })
 
   it('depends on the published SDK of this SHADE version from the registry it is given, else on the workspace’s, never on the public npm registry (decision 0057)', () => {
-    const sdkOf = (dir: string) => (JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { dependencies: Record<string, string> }).dependencies['@shadecms/plugin-sdk']
+    const sdkOf = (dir: string) => (JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { dependencies: Record<string, string> }).dependencies['@shadestack/plugin-sdk']
     // No registry given: a bare range would be looked up on the public registry, where anyone may publish the name.
     const dir = join(scratch, 'shade-plugin-opening-times')
     expect(sdkOf(dir)).toBe('workspace:^')
@@ -42,7 +42,7 @@ describe('a new plugin repository (shade-plugin init)', () => {
     const withRegistry = join(scratch, 'shade-plugin-registry')
     expect(createPluginRepository('opening-hours', withRegistry, { registry: 'https://packages.example.org/npm' })).toContain('.npmrc')
     expect(sdkOf(withRegistry)).toBe(`^${SHADE_VERSION}`)
-    expect(readFileSync(join(withRegistry, '.npmrc'), 'utf8')).toBe('@shadecms:registry=https://packages.example.org/npm/\n//packages.example.org/npm/:_authToken=${SHADE_REGISTRY_TOKEN}\n')
+    expect(readFileSync(join(withRegistry, '.npmrc'), 'utf8')).toBe('@shadestack:registry=https://packages.example.org/npm/\n//packages.example.org/npm/:_authToken=${SHADE_REGISTRY_TOKEN}\n')
     expect(() => createPluginRepository('opening-hours', join(scratch, 'plain-http'), { registry: 'http://packages.example.org/' })).toThrow(/https:\/\//)
     expect(existsSync(join(scratch, 'plain-http'))).toBe(false)
   })

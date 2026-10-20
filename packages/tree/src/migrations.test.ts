@@ -1,4 +1,4 @@
-import { t } from '@shadecms/expressions'
+import { t } from '@shadestack/expressions'
 import { describe, expect, it } from 'vitest'
 import type { ComponentLookup } from './components'
 import { createExpressionChecker } from './expression'

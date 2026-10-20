@@ -6,7 +6,7 @@ import { duplicateBlockNode, insertBlockNode, moveBlockNode, removeBlockNode, up
 /*
  * The old block tree's operations, kept as a thin adapter over the node tree's (decision 0058): each converts the
  * block view to the node tree, runs the blocks field's operation (`../operations.ts`: the blocks' rules, then
- * `@shadecms/tree`'s `insertNode`, `moveNode`…) and converts back. Only the old editors call them (the page editor's
+ * `@shadestack/tree`'s `insertNode`, `moveNode`…) and converts back. Only the old editors call them (the page editor's
  * `useEditor` and `FieldBlocks`, which edit the block view until the website editor replaces them, editor plan C9);
  * the AI tools and core's services use the node tree's operations directly. Every operation returns a new tree and
  * never changes its input.

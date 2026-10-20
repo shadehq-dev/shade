@@ -3,7 +3,7 @@ import type { ClientIslandData } from '../resolved'
 import { patchChildren } from './patch'
 
 /*
- * `@shadecms/render/dom`: the browser side for pages without a framework in the browser (Astro), and SHADE's widgets'
+ * `@shadestack/render/dom`: the browser side for pages without a framework in the browser (Astro), and SHADE's widgets'
  * behaviour for all four frameworks.
  * - `defineWidgets()`: `shade-dialog`, `shade-tabs` and `shade-menu` (widgets.ts).
  * - `mountIsland(wrapper, data, options)`: a client island on the server-rendered markup, patched in place when its

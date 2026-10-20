@@ -1,5 +1,5 @@
-import { erasePersonalData, exportOwnPersonalData, findPersonalData, isVisitorAccountsOn } from '@shadecms/shade/core'
-import { PersonQuery } from '@shadecms/shade/schema'
+import { erasePersonalData, exportOwnPersonalData, findPersonalData, isVisitorAccountsOn } from '@shadestack/core/services'
+import { PersonQuery } from '@shadestack/core/schema'
 import { baseContext } from '../context'
 import type { Ctx } from '../env'
 import { body } from '../input'
