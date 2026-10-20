@@ -30,7 +30,8 @@
     "sdk:changelog": "pnpm --filter @shadestack/plugin-sdk changelog",
     "release:packages": "node scripts/release-packages.mjs",
     "deploy:smoke": "node scripts/deploy-smoke.mjs",
-    "security:audit": "node scripts/dependency-audit.mjs"
+    "security:audit": "node scripts/dependency-audit.mjs",
+    "security:scan": "node scripts/security-scan.mjs"
   },
   "devDependencies": {
     "@nuxt/eslint-config": "^1.17.0",
