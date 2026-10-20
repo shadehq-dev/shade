@@ -5,14 +5,20 @@ pipeline and are added only once Dimitri approves them (CLAUDE.md: ask before ad
 into the image clients run.
 
 **Being built** (20 October 2026), the parts in SHADE's code; Proposed until they are reviewed:
-- Point 1: `apps/api/src/routes/access.test.ts` calls every route the app serves (both roles, core's fixture plugins
-  and one of the test's own) as nobody, a visitor, an editor, an editor with a custom role, a read, build, data and MCP
-  token, and an admin, against `apps/api/src/routes/access-table.ts`; the OpenAPI document's routes are all among
-  them, and the public role serves none of the admin role's. Next to it, `shade/exports/service-access.test.ts` holds
-  every service that `@shadestack/core/services` and the plugin SDK export to `shade/exports/service-access.ts`: it
-  refuses nobody (and an editor whose role grants nothing) before it reads or writes anything, or says why it needs no
-  actor. Each call sends input that passes the route's schema (the controllers parse first), so the permission check
-  is what answers.
+- Point 1: `apps/api/src/routes/access.test.ts` calls every route the app serves (both roles, core's fixture plugins,
+  one of the test's own with a signed webhook, and an uploaded plugin through the sandbox's wrapper) as nobody, a
+  visitor, an editor, an editor with a custom role, read and build tokens, data tokens (write, read only, and one whose
+  owner may only read), an MCP token and one whose owner is no longer an ai user, and an admin, against
+  `apps/api/src/routes/access-table.ts`. Collection routes are called again on a collection the custom role and the
+  data tokens were not given; review requests, schedules and visitor notes also on real rows (another visitor's note
+  too); MCP with a real `tools/list`. The OpenAPI document's routes are all among them, the public role serves none
+  of the admin role's, an uploaded plugin hears its caller on session routes only, and a route for every method fails
+  unless it is known middleware. Next to it, `shade/exports/service-access.test.ts` holds every function that
+  `@shadestack/core/services` and the plugin SDK export taking a context or a database (found by the type checker)
+  to `shade/exports/service-access.ts`: it refuses nobody (and an editor whose role grants nothing) before it reads or
+  writes anything, or says why it needs no actor, or, taking a database and no actor, why its callers check first.
+  Each call sends input that passes the route's schema (the controllers parse first), so the permission check is what
+  answers.
 - Point 2: `deploy/compose.yml`, held by `scripts/deploy-template.test.ts` (through `docker compose config`), and
   `pnpm deploy:smoke`, which starts a built image with exactly those settings and checks both roles, `security.txt`,
   `create-admin`, signing in and an upload. In CI's `image` job (and locally) until the release pipeline exists.
@@ -104,11 +110,11 @@ Once this is accepted:
 ## Threat model
 | A risk | What catches it | Proven by |
 | --- | --- | --- |
-| A new or changed route that forgets its permission check | The access-control test: every route against every actor, a route without an expected answer fails | `apps/api/src/routes/access.test.ts` with `access-table.ts`; `shade/exports/service-access.test.ts` (every service refuses before it reads) |
+| A new or changed route that forgets its permission check | The access-control test: every route against every actor, a route without an expected answer fails | `apps/api/src/routes/access.test.ts` with `access-table.ts` (every actor, a second collection, real rows, uploaded plugins, MCP calls); `shade/exports/service-access.test.ts` (every exported function taking a context or a database: refuses before it reads, or says why not) |
 | A known vulnerability in a dependency or the image's system packages | `pnpm audit` and OSV-Scanner on every change; Trivy on every build and weekly on the released image | `pnpm security:audit` (`scripts/dependency-audit.test.ts`); Trivy in CI's `image` job and `pnpm security:scan image`. Not yet: OSV-Scanner, the weekly scan |
-| A secret committed to a repository | gitleaks on every change | gitleaks in every repository's CI and `pnpm security:scan secrets` |
+| A secret committed to a repository | gitleaks on every change | gitleaks in every repository's CI (no token left in its checkout; `scripts/ci-security.test.ts`) and `pnpm security:scan secrets` |
 | An unsafe code pattern (a query or redirect built from input) | Semgrep on every change; the threat-model tests for the parts they cover | The threat-model tests. Not yet: Semgrep |
-| An instance run with weaker settings than intended (a database port open, root, a writable filesystem) | The deployment template and its test; the release smoke test with the template's settings; the hardening checklist | `scripts/deploy-template.test.ts`; `pnpm deploy:smoke` (CI's `image` job) |
+| An instance run with weaker settings than intended (a database port open, root, a writable filesystem) | The deployment template and its test; the release smoke test with the template's settings; the hardening checklist | `scripts/deploy-template.test.ts`; `pnpm deploy:smoke` (CI's `image` job, run even when a scan before it fails: `scripts/ci-security.test.ts`) |
 | Input that crashes an endpoint or slips past validation | Schemathesis from the OpenAPI document, weekly on staging | Not yet (staging) |
 | Header, cookie, CSP or CORS mistakes behind the real proxy | ZAP on staging; the manual checklist | Not yet (staging); the manual checklist in shade-docs |
 | A hole nobody knew to test for | The yearly external test; `security.txt` and `SECURITY.md` for outside reports | `apps/api/src/http/security-txt.test.ts`; `SECURITY.md` in every repository. The external test is a person's |
