@@ -33,12 +33,12 @@ describe('createLocalStorage', () => {
   })
 
   it('writes, reads, checks and deletes files, tidying empty folders', async () => {
-    const storage = createLocalStorage({ root, publicBaseUrl: 'https://cms.example.com/uploads/' })
+    const storage = createLocalStorage({ root, publicBaseUrl: 'https://admin.example.com/uploads/' })
     const key = 'media/2026/10/a b.png'
     await storage.put(key, new Uint8Array([1, 2, 3]))
     expect(await storage.exists(key)).toBe(true)
     expect(await storage.get(key)).toEqual(new Uint8Array([1, 2, 3]))
-    expect(storage.url(key)).toBe('https://cms.example.com/uploads/media/2026/10/a%20b.png')
+    expect(storage.url(key)).toBe('https://admin.example.com/uploads/media/2026/10/a%20b.png')
     // No temp files left behind.
     expect(await readdir(path.join(root, 'media', '2026', '10'))).toEqual(['a b.png'])
 
@@ -50,7 +50,7 @@ describe('createLocalStorage', () => {
   })
 
   it('refuses unsafe keys on every method', async () => {
-    const storage = createLocalStorage({ root, publicBaseUrl: 'https://cms.example.com/uploads' })
+    const storage = createLocalStorage({ root, publicBaseUrl: 'https://admin.example.com/uploads' })
     await expect(storage.put('../escape.png', new Uint8Array([1]))).rejects.toThrow('Invalid storage key')
     await expect(storage.get('../escape.png')).rejects.toThrow('Invalid storage key')
     expect(() => storage.url('/etc/passwd')).toThrow('Invalid storage key')

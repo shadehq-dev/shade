@@ -1,14 +1,14 @@
 'use client'
 
-import { connectPreview } from '@shadecms/client/preview'
+import { connectPreview } from '@shadestack/client/preview'
 import { createElement, useEffect, useState, type ReactNode } from 'react'
-import type { BlockNode, PublicMedia } from '@shadecms/client'
+import type { BlockNode, PublicMedia } from '@shadestack/client'
 import { ShadeBlocks, type ShadeBlocksProps } from './blocks'
 
 export interface ShadePreviewProps extends Omit<ShadeBlocksProps, 'blocks' | 'media' | 'preview'> {
   page: ShadeBlocksProps['page'] & { id: string }
   /** The SHADE admin's origin, the only one allowed to talk to the preview. */
-  cmsOrigin: string
+  adminOrigin: string
   /**
    * The layout editor's unsaved header or footer (`navigation`, `footer`): the site renders its own header and footer,
    * so it shows them. Without it, layout edits show after saving.
@@ -21,7 +21,7 @@ export interface ShadePreviewProps extends Omit<ShadeBlocksProps, 'blocks' | 'me
  * the preview bridge, so the editor's unsaved changes show at once. Use it on the site's preview route, with the page
  * read by `client.preview(token)` (the token is in the route's `?token=`).
  */
-export function ShadePreview({ page, site, components, cmsOrigin, onLayout, ...blocksProps }: ShadePreviewProps): ReactNode {
+export function ShadePreview({ page, site, components, adminOrigin, onLayout, ...blocksProps }: ShadePreviewProps): ReactNode {
   const [content, setContent] = useState<BlockNode[]>(page.content)
   const [media, setMedia] = useState<Record<string, PublicMedia>>({})
   // Another page (or the same one read again): start from what it has, not the previous page's edits.
@@ -31,7 +31,7 @@ export function ShadePreview({ page, site, components, cmsOrigin, onLayout, ...b
   }, [page])
   useEffect(() => {
     const bridge = connectPreview({
-      cmsOrigin,
+      adminOrigin,
       pageId: page.id,
       async onUpdate(next, added) {
         setContent(next)
@@ -42,6 +42,6 @@ export function ShadePreview({ page, site, components, cmsOrigin, onLayout, ...b
       ...(onLayout ? { onLayout } : {})
     })
     return () => bridge.stop()
-  }, [cmsOrigin, page.id, onLayout])
+  }, [adminOrigin, page.id, onLayout])
   return createElement(ShadeBlocks, { ...blocksProps, page, site, blocks: content, media, preview: true, ...(components ? { components } : {}) })
 }

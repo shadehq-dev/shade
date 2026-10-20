@@ -66,7 +66,7 @@ export type CoreAction = (typeof CORE_ACTIONS)[number]
  * the runtime registration in their manifest (`permissions.actions`):
  *
  * ```ts
- * declare module '@shadecms/shade/schema' {
+ * declare module '@shadestack/core/schema' {
  *   interface ActionRegistry {
  *     'appointments.read': true
  *   }

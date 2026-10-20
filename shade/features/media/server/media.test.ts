@@ -18,7 +18,7 @@ import { createPage, getPage, publishPage, saveDraft, updatePageMeta } from '../
 import { getTheme, updateSettings, updateTheme } from '../../settings/server/settings'
 import { createUser } from '../../users/server/users'
 
-// Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see @shadecms/db/testing).
+// Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see @shadestack/db/testing).
 
 const photo = async (width: number, height: number, format: 'jpeg' | 'png' = 'jpeg') => new Uint8Array(
   await sharp({ create: { width, height, channels: 3, background: '#3a7' } })[format]()
@@ -55,7 +55,7 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     db: test.db,
     actor,
     via: 'admin',
-    storage: createLocalStorage({ root, publicBaseUrl: 'https://cms.example.com/uploads' }),
+    storage: createLocalStorage({ root, publicBaseUrl: 'https://admin.example.com/uploads' }),
     deploy: { request: (reason: string) => void deploys.push(reason), flush: async () => {} },
     hooks: { run: async (_ctx, name) => void hooks.push(name) }
   })
@@ -74,7 +74,7 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     const media = await uploadMedia(admin(), { filename: '../../holiday\u0007.png', claimedMime: 'image/png', data: await photo(700, 350) })
     expect(media).toMatchObject({ filename: 'holiday.png', mime: 'image/jpeg', width: 700, height: 350, alt: '', focal: null })
     expect(media.storageKey).toMatch(/^media\/\d{4}\/\d{2}\/[0-9a-f-]{36}\.jpg$/)
-    expect(media.url).toBe(`https://cms.example.com/uploads/${media.storageKey}`)
+    expect(media.url).toBe(`https://admin.example.com/uploads/${media.storageKey}`)
     expect(media.variants.map(v => `${v.width}.${v.format}`)).toEqual(['320.avif', '320.webp', '640.avif', '640.webp', '700.avif', '700.webp'])
     expect(await files()).toBe(7)
 

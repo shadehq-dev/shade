@@ -1,5 +1,5 @@
-import { countPermissionRefusal, countPluginRefusal, isShadeError, refusedAction, refusedPlugin, type ServiceContext } from '@shadecms/shade/core'
-import type { ApiErrorBody, ErrorCode } from '@shadecms/shade/schema'
+import { countPermissionRefusal, countPluginRefusal, isShadeError, refusedAction, refusedPlugin, type ServiceContext } from '@shadestack/core/services'
+import type { ApiErrorBody, ErrorCode } from '@shadestack/core/schema'
 import type { ErrorHandler } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'

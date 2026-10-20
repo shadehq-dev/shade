@@ -2,7 +2,7 @@ import { localStyleNodes } from './cascade'
 import type { StyleSheet } from './model'
 
 /*
- * How the styles and the trees meet: elements name classes by id (`@shadecms/tree`'s `classes`) and local styles are
+ * How the styles and the trees meet: elements name classes by id (`@shadestack/tree`'s `classes`) and local styles are
  * keyed by tree id and node id. Neither side holds the other, so these checks say what doesn't line up, for the editor
  * to show and for saving to clean up (C3, platform step 7). An element naming a class the styles don't have is
  * harmless: it just gets no styles. Saving a tree removes the local styles of its nodes that are gone

@@ -1,7 +1,7 @@
 /**
  * Starts the API for the browser tests, serving the admin's built files as in production (decision 0033): a fresh
- * database with migrations and one admin, empty uploads, the built admin (`pnpm --filter @shadecms/admin build`) and
- * the built API (`pnpm --filter @shadecms/api build`). Started by Playwright's `webServer` (playwright.config.ts),
+ * database with migrations and one admin, empty uploads, the built admin (`pnpm --filter @shadestack/admin build`) and
+ * the built API (`pnpm --filter @shadestack/api build`). Started by Playwright's `webServer` (playwright.config.ts),
  * which passes the test admin's credentials in E2E_ADMIN_EMAIL / E2E_ADMIN_PASSWORD.
  *
  * The database is `<E2E_DATABASE_URL's database>_e2e` on the same server, dropped and recreated on every run.
@@ -10,9 +10,9 @@ import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { createUser, noopHooks, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadecms/shade/core'
-import { createDb, runMigrations } from '@shadecms/shade/db'
-import * as tables from '@shadecms/shade/tables'
+import { createUser, noopHooks, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
+import { createDb, runMigrations } from '@shadestack/core/db'
+import * as tables from '@shadestack/core/tables'
 import { PACKAGE_TEST_KEY, REQUIRES_TEST_KEY, UPLOAD_TEST_KEY } from './fixtures/trusted-keys'
 import { e2ePluginFolders, installE2ePlugins, packE2ePlugins, type E2ePlugin } from './plugins'
 import { ensureTestDatabase, testDatabaseUrl } from '../scripts/test-database.mjs'
@@ -96,7 +96,7 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
 
 async function main(): Promise<void> {
   if (!existsSync(serverEntry)) {
-    throw new Error('The API is not built: run `pnpm --filter @shadecms/admin build && pnpm --filter @shadecms/api build` first (pnpm test:e2e does)')
+    throw new Error('The API is not built: run `pnpm --filter @shadestack/admin build && pnpm --filter @shadestack/api build` first (pnpm test:e2e does)')
   }
   const databaseUrl = await prepareDatabase(
     testServer()

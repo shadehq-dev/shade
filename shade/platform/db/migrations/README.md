@@ -14,7 +14,7 @@ Applied in order by `pnpm db:migrate` (or at start with `MIGRATE_ON_START=true`)
 | `0006_pages_content_node_trees` | Converts every stored block tree (`pages.content`, `pages_versions.content`: working copies and every version reviews, releases, schedules and AI changes point at) to a node tree of component nodes, the column defaults with it; reads each one back and stops, changing nothing, when one doesn't read back as it was or is neither a block tree nor a node tree. Pages stay readable while it runs (saves of the pages it converts wait); about 30 s per 10,000 versions of a page with every standard block. | The blocks field stores node trees (decision 0058, platform plan step 6) |
 
 ## Adding one
-- Change a table (`*.sql.ts`), then `pnpm --filter @shadecms/shade db:generate --name <part>_<what_changes>`, so the
+- Change a table (`*.sql.ts`), then `pnpm --filter @shadestack/core db:generate --name <part>_<what_changes>`, so the
   name says which part changes and how (`settings_preview_address_replaces_own_site`). A migration that only moves
   data: `drizzle-kit generate --custom --name …`, then write its SQL.
 - Start the file with a comment: what it does and why (the decision or roadmap step).

@@ -320,7 +320,7 @@ describe('linkLanguage', () => {
 
 describe('the confirmation link', () => {
   const SITE_URL = 'https://www.example.org'
-  const link = (back: string) => `https://cms.example.org/api/v1/visitor/auth/verify-email?token=x&callbackURL=${encodeURIComponent(back)}`
+  const link = (back: string) => `https://admin.example.org/api/v1/visitor/auth/verify-email?token=x&callbackURL=${encodeURIComponent(back)}`
   it('leads to the account page the visitor came from, on the site only, with the token in the fragment', () => {
     expect(confirmationLink(link('https://www.example.org/en/account'), 'a.b.c', SITE_URL)).toBe('https://www.example.org/en/account#confirm=a.b.c')
     expect(confirmationLink(link('/en/account?x=1#top'), 'a.b.c', SITE_URL)).toBe('https://www.example.org/en/account#confirm=a.b.c')
@@ -334,7 +334,7 @@ describe('the confirmation link', () => {
 
 describe('the reset link', () => {
   const SITE_URL = 'https://www.example.org'
-  const link = (back: string) => `https://cms.example.org/api/v1/visitor/auth/reset-password/tok?callbackURL=${encodeURIComponent(back)}`
+  const link = (back: string) => `https://admin.example.org/api/v1/visitor/auth/reset-password/tok?callbackURL=${encodeURIComponent(back)}`
   it('leads to the account page the visitor came from, on the site only, with the token in the fragment (decision 0069)', () => {
     expect(resetLink(link('https://www.example.org/en/account'), 'tok', SITE_URL)).toBe('https://www.example.org/en/account#reset=tok')
     expect(resetLink(link('https://www.example.org/en/account?token=old#top'), 'tok', SITE_URL)).toBe('https://www.example.org/en/account#reset=tok')

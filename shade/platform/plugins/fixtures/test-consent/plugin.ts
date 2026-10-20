@@ -1,4 +1,4 @@
-import { definePlugin } from '@shadecms/plugin-sdk/server'
+import { definePlugin } from '@shadestack/plugin-sdk/server'
 
 /**
  * A fixture of SHADE's site tests: one consent category, so the site's consent banner can be tested, and a site part

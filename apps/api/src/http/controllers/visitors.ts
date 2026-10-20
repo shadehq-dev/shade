@@ -11,8 +11,8 @@ import {
   updateVisitor,
   updateVisitorAccountSettings,
   VISITOR_AUTH_PATH
-} from '@shadecms/shade/core'
-import { ConfirmVisitorAddressInput, UpdateVisitorInput, VisitorAccountSettings, VisitorListQuery } from '@shadecms/shade/schema'
+} from '@shadestack/core/services'
+import { ConfirmVisitorAddressInput, UpdateVisitorInput, VisitorAccountSettings, VisitorListQuery } from '@shadestack/core/schema'
 import * as z from 'zod'
 import type { Ctx } from '../env'
 import { body, param, query } from '../input'

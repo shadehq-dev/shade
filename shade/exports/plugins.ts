@@ -1,5 +1,5 @@
 /*
- * `@shadecms/shade/plugins`: the plugin loader, switch and catalog (platform/plugins), with every feature's slot
+ * `@shadestack/core/plugins`: the plugin loader, switch and catalog (platform/plugins), with every feature's slot
  * loaded first (plugin-slots.ts), and the parts of features the API reads per plugin.
  */
 import './plugin-slots'

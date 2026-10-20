@@ -3,8 +3,8 @@
  * The Download block: a document from the media library (a PDF), linked with its title, type and size. The file
  * is copied into the site at build like images, so visitors download it from the site itself.
  */
-import type { downloadBlock } from '@shadecms/shade/blocks'
-import { resolveImage, type BlockComponentProps } from '@shadecms/shade/blocks'
+import type { downloadBlock } from '@shadestack/core/blocks'
+import { resolveImage, type BlockComponentProps } from '@shadestack/core/blocks'
 
 type Props = BlockComponentProps<typeof downloadBlock>
 

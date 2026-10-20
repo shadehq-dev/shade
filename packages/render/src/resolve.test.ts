@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { ComponentInterface, TreeNode } from '@shadecms/tree'
+import type { ComponentInterface, TreeNode } from '@shadestack/tree'
 import { RENDER_LIMITS } from './limits'
 import { pageHtml } from './page'
 import { cacheHeaders, renderServerIsland, resolvePage, serverIslandPayload, type LibraryComponent, type RenderInput } from './resolve'
@@ -76,10 +76,10 @@ describe('resolvePage: URLs (every URL place through the runtime\'s url)', () =>
 
   it('resolves media library images and checks their address again', () => {
     const media = (id: string) => id === '11111111-1111-4111-8111-111111111111'
-      ? { url: 'https://cms.example/a.jpg', width: 1200, height: 800, alt: 'Sky', variants: [{ url: 'https://cms.example/a-640.webp', width: 640 }, { url: 'javascript:x', width: 1 }] }
+      ? { url: 'https://admin.example/a.jpg', width: 1200, height: 800, alt: 'Sky', variants: [{ url: 'https://admin.example/a-640.webp', width: 640 }, { url: 'javascript:x', width: 1 }] }
       : id === '22222222-2222-4222-8222-222222222222' ? { url: 'javascript:alert(1)' } : undefined
     expect(html([el('i', 'img', { src: { mediaId: '11111111-1111-4111-8111-111111111111' } })], { media }))
-      .toBe('<img src="https://cms.example/a.jpg" srcset="https://cms.example/a-640.webp 640w, https://cms.example/a.jpg 1200w" sizes="100vw" width="1200" height="800" alt="Sky" loading="lazy">')
+      .toBe('<img src="https://admin.example/a.jpg" srcset="https://admin.example/a-640.webp 640w, https://admin.example/a.jpg 1200w" sizes="100vw" width="1200" height="800" alt="Sky" loading="lazy">')
     expect(html([el('i', 'img', { src: { mediaId: '22222222-2222-4222-8222-222222222222' } })], { media })).toBe('<img alt="">')
     expect(html([el('i', 'img', { src: 'data:image/png;base64,AAAA' })])).toBe('<img alt="">')
     expect(html([el('i', 'img', { src: 'https://evil.example/pixel.gif' })])).toBe('<img alt="">')
@@ -89,23 +89,23 @@ describe('resolvePage: URLs (every URL place through the runtime\'s url)', () =>
     const PHOTO = '33333333-3333-4333-8333-333333333333'
     const media = (id: string) => id === PHOTO
       ? {
-          url: 'https://cms.example/b.jpg',
+          url: 'https://admin.example/b.jpg',
           type: 'image/jpeg',
           width: 1600,
           alt: 'Bikes',
           variants: [
-            { url: 'https://cms.example/b-800.jpg', width: 800, type: 'image/jpeg' },
-            { url: 'https://cms.example/b-800.webp', width: 800, type: 'image/webp' },
-            { url: 'https://cms.example/b-800.avif', width: 800, type: 'image/avif' },
+            { url: 'https://admin.example/b-800.jpg', width: 800, type: 'image/jpeg' },
+            { url: 'https://admin.example/b-800.webp', width: 800, type: 'image/webp' },
+            { url: 'https://admin.example/b-800.avif', width: 800, type: 'image/avif' },
             { url: 'javascript:alert(1)', width: 400, type: 'image/avif' },
-            { url: 'https://cms.example/b-400.x', width: 400, type: 'text/html' }
+            { url: 'https://admin.example/b-400.x', width: 400, type: 'text/html' }
           ]
         }
       : undefined
     expect(html([el('i', 'img', { src: { mediaId: PHOTO }, sizes: '(min-width: 60rem) 50vw, 100vw' })], { media })).toBe(
-      '<picture><source type="image/avif" srcset="https://cms.example/b-800.avif 800w" sizes="(min-width: 60rem) 50vw, 100vw">'
-      + '<source type="image/webp" srcset="https://cms.example/b-800.webp 800w" sizes="(min-width: 60rem) 50vw, 100vw">'
-      + '<img src="https://cms.example/b.jpg" sizes="(min-width: 60rem) 50vw, 100vw" srcset="https://cms.example/b-800.jpg 800w, https://cms.example/b.jpg 1600w" width="1600" alt="Bikes" loading="lazy"></picture>'
+      '<picture><source type="image/avif" srcset="https://admin.example/b-800.avif 800w" sizes="(min-width: 60rem) 50vw, 100vw">'
+      + '<source type="image/webp" srcset="https://admin.example/b-800.webp 800w" sizes="(min-width: 60rem) 50vw, 100vw">'
+      + '<img src="https://admin.example/b.jpg" sizes="(min-width: 60rem) 50vw, 100vw" srcset="https://admin.example/b-800.jpg 800w, https://admin.example/b.jpg 1600w" width="1600" alt="Bikes" loading="lazy"></picture>'
     )
     // In edit mode the picture carries its image's markers too.
     expect(html([el('i', 'img', { src: { mediaId: PHOTO } })], { media, edit: true })).toMatch(/^<picture data-shade-node="i"><source [^>]+><source [^>]+><img [^>]*data-shade-node="i"/)

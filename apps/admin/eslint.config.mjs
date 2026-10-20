@@ -20,9 +20,9 @@ export default withNuxt(
     rules: {
       'no-restricted-imports': ['error', {
         patterns: [{
-          // Everything server-side; `core/permissions` is browser-safe and stays allowed.
-          regex: '^(@shadecms/shade/core(?!/permissions$)(/.*)?|@shadecms/shade/(db|mcp|plugins)(/.*)?|drizzle-orm(/.*)?|postgres|sharp|(~~|[.][.])/server/.*)$',
-          message: 'Admin screens call /api; only @shadecms/shade/core/permissions and browser-safe parts may be imported.'
+          // Everything server-side; `@shadestack/core/permissions` is browser-safe and stays allowed.
+          regex: '^(@shadestack/core/services(/.*)?|@shadestack/core/(db|mcp|plugins)(/.*)?|drizzle-orm(/.*)?|postgres|sharp|(~~|[.][.])/server/.*)$',
+          message: 'Admin screens call /api; only @shadestack/core/permissions and browser-safe parts may be imported.'
         }]
       }]
     }

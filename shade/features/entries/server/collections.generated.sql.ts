@@ -3,7 +3,7 @@
  * Do not edit by hand: change the collection definitions and regenerate, then `pnpm db:generate`.
  */
 import type { RichTextValue } from '../../../fields'
-import type { NodeTree } from '@shadecms/tree'
+import type { NodeTree } from '@shadestack/tree'
 import { sql } from 'drizzle-orm'
 import { boolean, check, date, foreignKey, index, integer, jsonb, pgTable, text, uniqueIndex, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core'
 import {

@@ -16,8 +16,8 @@ afterAll(() => {
 
 mkdirSync(join(packages, 'notes'))
 writeFileSync(join(packages, 'notes', 'plugin.mjs'), [
-  'import { assertCan } from \'@shadecms/plugin-sdk/server\'',
-  'import { defineBlock } from \'@shadecms/plugin-sdk/shared\'',
+  'import { assertCan } from \'@shadestack/plugin-sdk/server\'',
+  'import { defineBlock } from \'@shadestack/plugin-sdk/shared\'',
   'import { sql } from \'drizzle-orm\'',
   'import { pgTable } from \'drizzle-orm/pg-core\'',
   'import * as z from \'zod\'',
@@ -33,7 +33,7 @@ const check = (...flags: string[]) => run(['--import', 'tsx', 'src/__fixtures__/
 
 describe('installed plugin packages run on the API\'s own modules (decision 0044)', () => {
   it('maps every shared module to a file in shared-modules/, in the source and the built API', () => {
-    expect(sharedModuleFile('@shadecms/plugin-sdk/server')).toBe('plugin-sdk-server')
+    expect(sharedModuleFile('@shadestack/plugin-sdk/server')).toBe('plugin-sdk-server')
     expect(sharedModuleFile('drizzle-orm/pg-core')).toBe('drizzle-orm-pg-core')
     expect(Object.values(sharedModuleUrls('file:///app/dist/server.mjs'))).toContain('file:///app/dist/shared-modules/zod.mjs')
     expect(Object.values(sharedModuleUrls('file:///app/dist/chunks/chunk-ABC.mjs'))).toContain('file:///app/dist/shared-modules/zod.mjs')

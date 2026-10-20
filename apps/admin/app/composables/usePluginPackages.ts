@@ -1,6 +1,6 @@
-import type { CollectionConfig } from '@shadecms/shade/collections'
-import { registerActions, registerCollectionActions } from '@shadecms/shade/core/permissions'
-import type { Action, PluginPackageAdmin } from '@shadecms/shade/schema'
+import type { CollectionConfig } from '@shadestack/core/collections'
+import { registerActions, registerCollectionActions } from '@shadestack/core/permissions'
+import type { Action, PluginPackageAdmin } from '@shadestack/core/schema'
 
 /**
  * The installed plugin packages' admin screens (decision 0044, roadmap 15.3), read from the API once signed in:

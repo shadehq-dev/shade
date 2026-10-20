@@ -1,6 +1,6 @@
 /**
- * `@shadecms/styles`: the website editor's styles (decision 0062, editor plan B3). Framework-free, with no
- * dependencies. Styles live beside the node trees (`@shadecms/tree`), keyed by class id and node id.
+ * `@shadestack/styles`: the website editor's styles (decision 0062, editor plan B3). Framework-free, with no
+ * dependencies. Styles live beside the node trees (`@shadestack/tree`), keyed by class id and node id.
  *
  * - **The model** (`model.ts`): classes and local styles, each with rules per breakpoint or container query, state
  *   and pseudo-element; variables in collections with light and dark modes; breakpoints from a chosen base.

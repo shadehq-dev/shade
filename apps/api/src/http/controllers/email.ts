@@ -1,5 +1,5 @@
-import { getEmailSettings, listEmailLog, sendTestEmail, updateEmailSettings } from '@shadecms/shade/core'
-import { EmailLogQuery, SendTestEmailInput, UpdateEmailSettingsInput } from '@shadecms/shade/schema'
+import { getEmailSettings, listEmailLog, sendTestEmail, updateEmailSettings } from '@shadestack/core/services'
+import { EmailLogQuery, SendTestEmailInput, UpdateEmailSettingsInput } from '@shadestack/core/schema'
 import type { Ctx } from '../env'
 import { body, query } from '../input'
 

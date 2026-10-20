@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import type { PublicPage, PublicSiteData } from '@shadecms/shade/schema'
+import type { PublicPage, PublicSiteData } from '@shadestack/core/schema'
 import { renderContext } from './index'
 import { shade } from './integration'
 
-describe('@shadecms/astro (decision 0042)', () => {
+describe('@shadestack/astro (decision 0042)', () => {
   it('is one integration for SHADE: environment, plugin blocks, media, search and Content-Security-Policy, each optional', () => {
     expect(shade().map(integration => integration.name)).toEqual(['shade', 'shade-plugin-sites', 'shade-static-media', 'shade-search-index', 'shade-content-security'])
     expect(shade({ plugins: false, media: false, search: false, contentSecurity: false }).map(integration => integration.name)).toEqual(['shade'])

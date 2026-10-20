@@ -1,10 +1,10 @@
-import { assertCan, assertPluginAdmin, definePlugin, validation } from '@shadecms/plugin-sdk/server'
+import { assertCan, assertPluginAdmin, definePlugin, validation } from '@shadestack/plugin-sdk/server'
 import * as z from 'zod'
 
 /** Its one permission: admins have it, editors don't (no grants), so the parts that need it show to admins only. */
 export const ACTIONS = ['slot-probe.read'] as const
 
-declare module '@shadecms/plugin-sdk/shared' {
+declare module '@shadestack/plugin-sdk/shared' {
   interface ActionRegistry {
     'slot-probe.read': true
   }

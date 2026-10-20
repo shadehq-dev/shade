@@ -1,6 +1,6 @@
 import { readFile, stat } from 'node:fs/promises'
 import { extname, join, normalize, sep } from 'node:path'
-import { pluginContentSources } from '@shadecms/shade/plugins'
+import { pluginContentSources } from '@shadestack/core/plugins'
 import type { Config } from '../../config'
 import { adminPolicy } from '../csp'
 import type { Ctx } from '../env'

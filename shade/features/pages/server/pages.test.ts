@@ -31,7 +31,7 @@ import {
 } from './pages'
 import { createUser } from '../../users/server/users'
 
-// Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see @shadecms/db/testing).
+// Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see @shadestack/db/testing).
 
 const hero = (id: string, headline: string): BlockNode => ({
   id,
@@ -247,7 +247,7 @@ describe.skipIf(!TEST_DATABASE_URL)('pages, layout and site facades', () => {
 
     const content = {
       columns: [{ title: 'Company', links: [{ label: 'Jobs', link: { kind: 'url', url: '/jobs', newTab: false } }] }],
-      social: [{ platform: 'github', url: 'https://github.com/shadecms' }],
+      social: [{ platform: 'github', url: 'https://github.com/shadehq-dev' }],
       copyright: '© {year} SHADE'
     }
     const footer = await saveEntry(admin(), 'footer', '1', { data: content, baseVersionId: null })

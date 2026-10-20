@@ -1,5 +1,5 @@
 import type { HttpBindings } from '@hono/node-server'
-import type { ServiceContext } from '@shadecms/shade/core'
+import type { ServiceContext } from '@shadestack/core/services'
 import type { Context } from 'hono'
 import type { Runtime } from '../bootstrap/runtime'
 

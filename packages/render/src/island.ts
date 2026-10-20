@@ -1,5 +1,5 @@
-import { createRuntime, ExpressionError, LINK_SCHEMES, type PlainValue, type Runtime } from '@shadecms/expressions/evaluation'
-import type { EventName, RouteMethod } from '@shadecms/tree'
+import { createRuntime, ExpressionError, LINK_SCHEMES, type PlainValue, type Runtime } from '@shadestack/expressions/evaluation'
+import type { EventName, RouteMethod } from '@shadestack/tree'
 import { addressOf } from './attributes'
 import { RENDER_LIMITS, RenderLimitError, type RenderBudget } from './limits'
 import { HANDLER_ATTRIBUTE, type ClientIslandData, type ResolvedNode, type StateType, type TemplateAction, type TemplateEvent, type TemplateValue } from './resolved'
@@ -20,7 +20,7 @@ import { evaluateLive, evaluateTemplate, type Handler, type LiveScope, type Temp
  */
 
 export interface IslandOptions {
-  /** Calls a plugin's visitor route: `callVisitorRoute(plugin, route, { method, body })` of `@shadecms/client`. */
+  /** Calls a plugin's visitor route: `callVisitorRoute(plugin, route, { method, body })` of `@shadestack/client`. */
   callRoute?: (plugin: string, route: string, options: { method: RouteMethod, body?: Record<string, PlainValue> }) => Promise<unknown>
   /** Goes to a checked URL. Default: `location.assign`. */
   navigate?: (url: string) => void
@@ -44,7 +44,7 @@ export interface IslandError {
 
 /**
  * The default for `onError`: in the browser, an error with the island's key and what failed (never the values),
- * thrown outside the island so the page goes on, and so `reportErrors` (`@shadecms/client`, decision 0054) sends it
+ * thrown outside the island so the page goes on, and so `reportErrors` (`@shadestack/client`, decision 0054) sends it
  * to the error log when the site has turned that on. On a server (no `window`: a framework rendering the island's
  * first view) nothing is thrown: an error thrown there would be an uncaught exception that stops the server. The
  * server's first view is reported by `resolvePage` instead, as issues of the island.

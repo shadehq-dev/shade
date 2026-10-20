@@ -1,5 +1,5 @@
-import { cropMedia, deleteMedia, getMedia, getMediaUsage, listMedia, replaceMedia, updateMedia, uploadMedia, validation } from '@shadecms/shade/core'
-import { CropMediaInput, MAX_UPLOAD_BYTES, MediaListQuery, UpdateMediaInput } from '@shadecms/shade/schema'
+import { cropMedia, deleteMedia, getMedia, getMediaUsage, listMedia, replaceMedia, updateMedia, uploadMedia, validation } from '@shadestack/core/services'
+import { CropMediaInput, MAX_UPLOAD_BYTES, MediaListQuery, UpdateMediaInput } from '@shadestack/core/schema'
 import { bodyLimit } from 'hono/body-limit'
 import type { Ctx } from '../env'
 import { body, param, query } from '../input'

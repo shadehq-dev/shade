@@ -10,9 +10,9 @@ import {
   updateClientCss,
   updateSettings,
   updateTheme
-} from '@shadecms/shade/core'
-import type { UpdateSiteSettingsInput } from '@shadecms/shade/schema'
-import { ClientCss, LayoutPreviewInput, ThemeTokens } from '@shadecms/shade/schema'
+} from '@shadestack/core/services'
+import type { UpdateSiteSettingsInput } from '@shadestack/core/schema'
+import { ClientCss, LayoutPreviewInput, ThemeTokens } from '@shadestack/core/schema'
 import type { Ctx } from '../env'
 import { body, rawBody } from '../input'
 

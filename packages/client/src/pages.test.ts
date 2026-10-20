@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ShadeApiError, type ShadeClient } from '@shadecms/shade/sdk'
+import { ShadeApiError, type ShadeClient } from '@shadestack/core/sdk'
 import { findPage, shadeFromEnv, slugOfSegments } from './pages'
 
 describe('findPage', () => {
@@ -29,7 +29,7 @@ describe('findPage', () => {
   })
 
   it('needs both environment variables', () => {
-    expect(() => shadeFromEnv({ SHADE_API_URL: 'https://cms.example.com' })).toThrow(/SHADE_API_TOKEN/)
-    expect(shadeFromEnv({ SHADE_API_URL: 'https://cms.example.com', SHADE_API_TOKEN: 'token' })).toBeDefined()
+    expect(() => shadeFromEnv({ SHADE_API_URL: 'https://admin.example.com' })).toThrow(/SHADE_API_TOKEN/)
+    expect(shadeFromEnv({ SHADE_API_URL: 'https://admin.example.com', SHADE_API_TOKEN: 'token' })).toBeDefined()
   })
 })

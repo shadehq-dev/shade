@@ -1,5 +1,5 @@
-import { createFrontend, deleteFrontend, listFrontends, updateFrontend } from '@shadecms/shade/core'
-import { FrontendInput } from '@shadecms/shade/schema'
+import { createFrontend, deleteFrontend, listFrontends, updateFrontend } from '@shadestack/core/services'
+import { FrontendInput } from '@shadestack/core/schema'
 import type { Ctx } from '../env'
 import { body, param } from '../input'
 

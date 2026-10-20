@@ -4,7 +4,7 @@ import type { AppEnv } from '../env'
 import { sameOrigin } from './origin'
 
 const app = () => new Hono<AppEnv>()
-  .use('*', sameOrigin({ origin: 'https://cms.example.org/' }))
+  .use('*', sameOrigin({ origin: 'https://admin.example.org/' }))
   .post('/api/auth/login', c => c.text('signed in'))
   .get('/api/pages', c => c.text('pages'))
 
@@ -18,7 +18,7 @@ describe('sameOrigin', () => {
   })
 
   it('allows the admin itself, tools without browser headers and safe methods', async () => {
-    expect((await post('/api/auth/login', { 'origin': 'https://cms.example.org', 'sec-fetch-site': 'same-origin' })).status).toBe(200)
+    expect((await post('/api/auth/login', { 'origin': 'https://admin.example.org', 'sec-fetch-site': 'same-origin' })).status).toBe(200)
     expect((await post('/api/auth/login')).status).toBe(200)
     expect((await app().request('/api/pages', { headers: { origin: 'https://evil.example' } })).status).toBe(200)
   })

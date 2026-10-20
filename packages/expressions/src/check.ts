@@ -4,7 +4,7 @@ import { describeExpected, describeType, fits, mayBeEmpty, optional, required, t
 
 /*
  * The type checker: what an expression gives, for the names in scope where it stands, and whether that fits the
- * place. Run when a tree is saved (through `@shadecms/tree`'s `validateTree`) and as the formula bar is typed in, so
+ * place. Run when a tree is saved (through `@shadestack/tree`'s `validateTree`) and as the formula bar is typed in, so
  * an expression that would fail on the page is refused before it gets there. Every issue points at the part of the
  * expression it concerns (`path`), and says in plain English what is wrong and, where it can, how to fix it.
  */

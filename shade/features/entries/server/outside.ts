@@ -1,4 +1,4 @@
-import type { NodeTree } from '@shadecms/tree'
+import type { NodeTree } from '@shadestack/tree'
 import type { ValidationIssue } from '../../../platform/common'
 import type { ServiceContext } from '../../../platform/context'
 

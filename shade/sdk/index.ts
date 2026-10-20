@@ -5,7 +5,7 @@ import type { PublicMedia, PublicPage, PublicPageSummary, PublicSiteData } from 
 import type { ApiErrorBody, ErrorCode, Paginated, ValidationIssue } from '../platform/common'
 
 export interface ShadeClientOptions {
-  /** SHADE's base URL, e.g. `https://cms.example.com` (no trailing slash needed). */
+  /** SHADE's base URL, e.g. `https://admin.example.com` (no trailing slash needed). */
   baseUrl: string
   /** API token with the `read` scope. */
   token: string

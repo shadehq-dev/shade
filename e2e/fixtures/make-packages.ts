@@ -9,7 +9,7 @@ import { buildPluginPackage, signPluginPackage } from '../../shade/plugin-sdk/to
  * a route for signed-in visitors, decision 0053, and grants for its own actor, decision 0055, so its consent asks
  * again), from
  * shade/platform/plugins/fixtures/package-probe, signed with a new key whose private half is not kept:
- *   pnpm --filter @shadecms/e2e exec node --import tsx fixtures/make-packages.ts
+ *   pnpm --filter @shadestack/e2e exec node --import tsx fixtures/make-packages.ts
  * Then put the printed public key in e2e/fixtures/trusted-keys.ts (PACKAGE_TEST_KEY).
  */
 const repo = fileURLToPath(new URL('../../', import.meta.url))

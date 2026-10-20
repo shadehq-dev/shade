@@ -1,4 +1,4 @@
-import { PublicEntryListQuery, ReportBuildInput } from '@shadecms/shade/schema'
+import { PublicEntryListQuery, ReportBuildInput } from '@shadestack/core/schema'
 import type { Hono } from 'hono'
 import type { Config } from '../config'
 import * as deploys from '../http/controllers/deploys'

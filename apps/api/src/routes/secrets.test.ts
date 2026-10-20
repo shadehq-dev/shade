@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { LoadedPlugins } from '@shadecms/shade/plugins'
+import type { LoadedPlugins } from '@shadestack/core/plugins'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../bootstrap/app'
 import { createRuntime } from '../bootstrap/runtime'

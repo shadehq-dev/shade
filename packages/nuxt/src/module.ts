@@ -13,21 +13,21 @@ export function shadeCustomElements(previous?: (tag: string) => unknown): (tag: 
 }
 
 /**
- * The Nuxt module (decision 0042): `modules: ['@shadecms/nuxt/module']` in `nuxt.config`. Registers `<ShadeBlocks>`,
+ * The Nuxt module (decision 0042): `modules: ['@shadestack/nuxt/module']` in `nuxt.config`. Registers `<ShadeBlocks>`,
  * `<ShadePreview>` and `<ShadeTree>` (decision 0063) everywhere, adds the blocks' and the rendering core's
  * stylesheets, tells Vue which `shade-…` tags are custom elements (`SHADE_ELEMENTS`), and lets Nuxt compile SHADE's packages (they ship
  * TypeScript source). The read client needs `SHADE_API_URL` and `SHADE_API_TOKEN` on the server (`shadeFromEnv()`).
  */
 export default defineNuxtModule({
-  meta: { name: '@shadecms/nuxt', configKey: 'shade' },
+  meta: { name: '@shadestack/nuxt', configKey: 'shade' },
   defaults: { css: true },
   setup(options: { css: boolean }, nuxt) {
     const { resolve } = createResolver(import.meta.url)
     for (const name of ['ShadeBlocks', 'ShadePreview']) addComponent({ name, export: name, filePath: resolve('./components') })
     addComponent({ name: 'ShadeTree', export: 'ShadeTree', filePath: resolve('./tree') })
-    if (options.css) nuxt.options.css.push('@shadecms/client/blocks.css', '@shadecms/render/render.css')
+    if (options.css) nuxt.options.css.push('@shadestack/client/blocks.css', '@shadestack/render/render.css')
     // SHADE's widgets and islands' wrappers are custom elements, not Vue components.
     nuxt.options.vue.compilerOptions.isCustomElement = shadeCustomElements(nuxt.options.vue.compilerOptions.isCustomElement)
-    nuxt.options.build.transpile.push('@shadecms/client', '@shadecms/shade', '@shadecms/nuxt', '@shadecms/render', '@shadecms/tree', '@shadecms/expressions', '@shadecms/styles')
+    nuxt.options.build.transpile.push('@shadestack/client', '@shadestack/core', '@shadestack/nuxt', '@shadestack/render', '@shadestack/tree', '@shadestack/expressions', '@shadestack/styles')
   }
 })

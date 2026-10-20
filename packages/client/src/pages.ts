@@ -1,9 +1,9 @@
-import { createShadeClient, ShadeApiError, type ShadeClient } from '@shadecms/shade/sdk'
-import type { PublicPage } from '@shadecms/shade/schema'
+import { createShadeClient, ShadeApiError, type ShadeClient } from '@shadestack/core/sdk'
+import type { PublicPage } from '@shadestack/core/schema'
 
 /*
- * What a framework's catch-all route needs, once for every framework package (`@shadecms/next`, `@shadecms/nuxt`,
- * `@shadecms/sveltekit`): the read client from the environment and the page at a path.
+ * What a framework's catch-all route needs, once for every framework package (`@shadestack/next`, `@shadestack/nuxt`,
+ * `@shadestack/sveltekit`): the read client from the environment and the page at a path.
  */
 
 /** The read client from `SHADE_API_URL` and `SHADE_API_TOKEN` (a read token), on the server only. */

@@ -1,6 +1,15 @@
 {
-  "name": "@shadecms/a11y",
+  "name": "@shadestack/a11y",
   "license": "FSL-1.1-ALv2",
+  "homepage": "https://docs.shadehq.dev",
+  "bugs": {
+    "url": "https://github.com/shadehq-dev/shade/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shadehq-dev/shade.git",
+    "directory": "packages/a11y"
+  },
   "private": true,
   "type": "module",
   "description": "The website editor's accessibility checker (decisions 0065 and 0072): checks a node tree with its components and styles, inside components and through every branch, and returns errors that block publishing and warnings that don't. Framework-free.",
@@ -12,7 +21,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@shadecms/styles": "workspace:*",
-    "@shadecms/tree": "workspace:*"
+    "@shadestack/styles": "workspace:*",
+    "@shadestack/tree": "workspace:*"
   }
 }

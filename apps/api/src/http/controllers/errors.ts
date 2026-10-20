@@ -1,5 +1,5 @@
-import { getAlertRules, listAlerts, listErrors, pluginHasAdminPart, reportPluginPartError, reportSiteError, setErrorResolved, updateAlertRules, validation } from '@shadecms/shade/core'
-import { ErrorListQuery, PluginPartErrorInput, ResolveErrorInput, SITE_ERROR_BODY_LIMIT, SiteErrorInput, UpdateAlertRulesInput } from '@shadecms/shade/schema'
+import { getAlertRules, listAlerts, listErrors, pluginHasAdminPart, reportPluginPartError, reportSiteError, setErrorResolved, updateAlertRules, validation } from '@shadestack/core/services'
+import { ErrorListQuery, PluginPartErrorInput, ResolveErrorInput, SITE_ERROR_BODY_LIMIT, SiteErrorInput, UpdateAlertRulesInput } from '@shadestack/core/schema'
 import { bodyLimit } from 'hono/body-limit'
 import type { MiddlewareHandler } from 'hono'
 import { baseContext } from '../context'

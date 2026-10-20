@@ -1,11 +1,11 @@
-import { displayValue, itemContext, mainHeadingBlock, resolveImage, resolveLink, type RenderContext } from '@shadecms/shade/blocks'
-import type { DataResult, ImageValue, ItemField, LinkValue, PublicMedia, PublicPage, PublicSiteData } from '@shadecms/shade/schema'
+import { displayValue, itemContext, mainHeadingBlock, resolveImage, resolveLink, type RenderContext } from '@shadestack/core/blocks'
+import type { DataResult, ImageValue, ItemField, LinkValue, PublicMedia, PublicPage, PublicSiteData } from '@shadestack/core/schema'
 import type { RenderBlock } from './blocks'
 
 /*
  * SHADE's content blocks as HTML, once for every framework (decision 0042). The framework packages render the tree and
  * the layout blocks (section, columns, column, grid) as elements, and put this HTML inside. The markup is the Astro
- * components' own (@shadecms/astro), element for element, so `blocks.css` styles both (frontend plan step 10;
+ * components' own (@shadestack/astro), element for element, so `blocks.css` styles both (frontend plan step 10;
  * `packages/astro/src/blocks/parity.test.ts` holds them to it). Everything from content is escaped; links are only
  * http(s), mailto, tel, relative paths and fragments.
  */

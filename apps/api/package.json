@@ -1,9 +1,9 @@
 {
-  "name": "@shadecms/api",
+  "name": "@shadestack/api",
   "license": "BUSL-1.1",
   "private": true,
   "type": "module",
-  "description": "SHADE's API: a Hono server laid out like Laravel (decision 0033). The services live in @shadecms/shade.",
+  "description": "SHADE's API: a Hono server laid out like Laravel (decision 0033). The services live in @shadestack/core.",
   "scripts": {
     "dev": "node --watch --import tsx src/server.ts",
     "build": "node scripts/build.mjs",
@@ -18,8 +18,8 @@
   "dependencies": {
     "@hono/node-server": "^2.1.3",
     "@iconify-json/lucide": "^1.2.145",
-    "@shadecms/plugin-sdk": "workspace:*",
-    "@shadecms/shade": "workspace:*",
+    "@shadestack/plugin-sdk": "workspace:*",
+    "@shadestack/core": "workspace:*",
     "drizzle-orm": "^0.45.3",
     "hono": "^4.13.13",
     "sharp": "^0.35.5",

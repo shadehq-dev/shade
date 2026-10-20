@@ -3,8 +3,8 @@
  * `site`. Off unless the site turns it on by calling it, once, in the browser:
  *
  * ```ts
- * import { reportErrors } from '@shadecms/client'
- * reportErrors({ visitorUrl: 'https://cms.example.org' })
+ * import { reportErrors } from '@shadestack/client'
+ * reportErrors({ visitorUrl: 'https://admin.example.org' })
  * ```
  *
  * - Uncaught errors and unhandled promise rejections are sent to `POST /api/v1/visitor/errors`: the error's name,

@@ -298,7 +298,7 @@ export async function updatePluginSettings(ctx: ServiceContext, name: string, in
  * - Only on a context core made for that plugin (`asPlugin`, `asPluginItself`; `pluginOfContext`, decision 0055):
  *   any other context is FORBIDDEN, so plugin code can't name another plugin through a copied context
  *   (`{ ...ctx, plugin }`), leave the name out (`{ ...ctx, plugin: undefined }`) or build one (`{ db, vault }`).
- *   Plugin tests make such a context with `pluginContext` from `@shadecms/plugin-sdk/testing`.
+ *   Plugin tests make such a context with `pluginContext` from `@shadestack/plugin-sdk/testing`.
  */
 export async function getPluginSettings(ctx: Pick<ServiceContext, 'db' | 'vault' | 'plugin'>, name: string): Promise<Record<string, unknown>> {
   const caller = pluginOfContext(ctx)

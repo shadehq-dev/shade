@@ -1,6 +1,6 @@
 import { and, asc, count, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm'
 import * as z from 'zod'
-import type { NodeTree } from '@shadecms/tree'
+import type { NodeTree } from '@shadestack/tree'
 import { asNodeTree, blockView } from '../../../blocks'
 import type { ListQuery, Paginated } from '../../../platform/common'
 import type { ServiceContext } from '../../../platform/context'

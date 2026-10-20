@@ -1,10 +1,10 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { unlistedAbilities, unlistedAdminPlaces } from '@shadecms/shade/core'
-import { describeAbilities, hasAbilities, requiredPlugins, type DevPlugin, type ShadePlugin } from '@shadecms/shade/plugins'
-import { hasAdminPlaces, type PluginPackageFile, type PluginPackageLeftOut } from '@shadecms/shade/schema'
-import { deprecationWarningsOf, SDK_CONTRACT, type SdkContract } from '@shadecms/plugin-sdk/contract'
+import { unlistedAbilities, unlistedAdminPlaces } from '@shadestack/core/services'
+import { describeAbilities, hasAbilities, requiredPlugins, type DevPlugin, type ShadePlugin } from '@shadestack/core/plugins'
+import { hasAdminPlaces, type PluginPackageFile, type PluginPackageLeftOut } from '@shadestack/core/schema'
+import { deprecationWarningsOf, SDK_CONTRACT, type SdkContract } from '@shadestack/plugin-sdk/contract'
 
 /*
  * Installed plugin packages at start (decision 0044): each is unpacked into `<root>/<name>@<version>/` (the folder

@@ -11,8 +11,8 @@ import {
   markFormSubmission,
   resendFormSubmission,
   submitForm
-} from '@shadecms/shade/core'
-import { FormPluginInput, FormSubmissionQuery, FormSubmitInput, MarkSubmissionInput } from '@shadecms/shade/schema'
+} from '@shadestack/core/services'
+import { FormPluginInput, FormSubmissionQuery, FormSubmitInput, MarkSubmissionInput } from '@shadestack/core/schema'
 import { baseContext } from '../context'
 import type { Ctx } from '../env'
 import { body, param, query } from '../input'

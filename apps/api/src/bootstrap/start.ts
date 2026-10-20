@@ -1,4 +1,4 @@
-import { runMigrations, type Database } from '@shadecms/shade/db'
+import { runMigrations, type Database } from '@shadestack/core/db'
 import { visitorUrlWarning } from '../config'
 import type { Runtime } from './runtime'
 

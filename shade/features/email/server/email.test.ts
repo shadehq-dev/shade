@@ -116,7 +116,7 @@ describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
     await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
     failWith = 'Connection refused'
     // The caller carries on (the person asks for a new link); the log shows the failure without the message.
-    await sendEmail(context(), { to: ['ann@example.org'], subject: 'Nieuw wachtwoord', text: 'https://cms.example.org/reset?token=geheim' }, 'password-reset', { link: true })
+    await sendEmail(context(), { to: ['ann@example.org'], subject: 'Nieuw wachtwoord', text: 'https://admin.example.org/reset?token=geheim' }, 'password-reset', { link: true })
     const rows = await test.db.select().from(tables.emailLog)
     expect(rows).toMatchObject([{ subject: 'Nieuw wachtwoord', source: 'password-reset', status: 'failed', message: null, nextAttemptAt: null }])
     expect(JSON.stringify(rows)).not.toContain('token=geheim')

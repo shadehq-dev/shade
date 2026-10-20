@@ -1,7 +1,7 @@
 /*
- * The plugin SDK's test harness (`@shadecms/plugin-sdk/testing`, decision 0031): a test database and the switches
+ * The plugin SDK's test harness (`@shadestack/plugin-sdk/testing`, decision 0031): a test database and the switches
  * a plugin's tests set up core with. Tests drive core's services through the public core entry
- * (`@shadecms/shade/core`); the rest of core stays out of reach for them too.
+ * (`@shadestack/core/services`); the rest of core stays out of reach for them too.
  */
 // Core's blocks register themselves, as in the running server: pages built in tests can use them.
 import '../blocks'

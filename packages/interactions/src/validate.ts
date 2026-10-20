@@ -1,5 +1,5 @@
-import { findVariable, isName, isReserved, NODE_ID, RESERVED_VARIABLE_PREFIXES, TREE_ID, VARIABLE_NAME, type StyleSheet, type TimeValue } from '@shadecms/styles'
-import { InteractionId, walkNodes, type ElementNode, type NodeTree, type TreeNode } from '@shadecms/tree'
+import { findVariable, isName, isReserved, NODE_ID, RESERVED_VARIABLE_PREFIXES, TREE_ID, VARIABLE_NAME, type StyleSheet, type TimeValue } from '@shadestack/styles'
+import { InteractionId, walkNodes, type ElementNode, type NodeTree, type TreeNode } from '@shadestack/tree'
 import { FLASH_WINDOW_MS, flashing, flashSteps, MAX_FLASHES, type FlashPart, type FlashStep } from './flashes'
 import { INTERACTIONS_VERSION, milliseconds, type Interaction, type SiteInteractions } from './model'
 import {

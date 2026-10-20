@@ -1,7 +1,7 @@
 import { renderToString } from '@vue/server-renderer'
 import { describe, expect, it } from 'vitest'
 import { createSSRApp, defineComponent, h } from 'vue'
-import type { BlockNode } from '@shadecms/client'
+import type { BlockNode } from '@shadestack/client'
 import { ShadeBlocks } from './components'
 
 const page = {

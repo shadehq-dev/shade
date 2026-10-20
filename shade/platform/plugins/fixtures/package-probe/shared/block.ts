@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { defineBlock } from '@shadecms/plugin-sdk/shared'
+import { defineBlock } from '@shadestack/plugin-sdk/shared'
 
 /** A block with one line of text, rendered by the site from the package's site part. */
 export const helloBlock = defineBlock({
@@ -18,7 +18,7 @@ export const helloBlock = defineBlock({
 /** Its one permission; the loader registers it (manifest `permissions`). */
 export const ACTIONS = ['dev-probe.read'] as const
 
-declare module '@shadecms/plugin-sdk/shared' {
+declare module '@shadestack/plugin-sdk/shared' {
   interface ActionRegistry {
     'dev-probe.read': true
   }

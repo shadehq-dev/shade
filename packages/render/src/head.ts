@@ -1,5 +1,5 @@
-import { isRecord, type PlainValue } from '@shadecms/expressions'
-import { LanguageCode, urlProblem, WEB_SCHEMES } from '@shadecms/tree'
+import { isRecord, type PlainValue } from '@shadestack/expressions'
+import { LanguageCode, urlProblem, WEB_SCHEMES } from '@shadestack/tree'
 import { scriptJson } from './page'
 
 /*

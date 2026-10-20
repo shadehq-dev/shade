@@ -7,8 +7,8 @@
  * - `fit="cover"` crops to the container around the focal point (`object-position`).
  * - Missing media renders nothing (publishing already guarantees existence and alt text).
  */
-import type { ImageValue } from '@shadecms/shade/schema'
-import { resolveImage, type RenderContext } from '@shadecms/shade/blocks'
+import type { ImageValue } from '@shadestack/core/schema'
+import { resolveImage, type RenderContext } from '@shadestack/core/blocks'
 
 interface Props {
   image: ImageValue | null | undefined

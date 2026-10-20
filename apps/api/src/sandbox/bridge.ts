@@ -1,5 +1,5 @@
-import { allowedHostsOf, isShadeError, readCapped, sandboxCall, type BridgeContext } from '@shadecms/shade/core'
-import type { ErrorCode } from '@shadecms/shade/schema'
+import { allowedHostsOf, isShadeError, readCapped, sandboxCall, type BridgeContext } from '@shadestack/core/services'
+import type { ErrorCode } from '@shadestack/core/schema'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { ERROR_STATUS } from '../http/errors'

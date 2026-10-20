@@ -10,7 +10,7 @@ import { collectionTables as collectionTablesTable } from './collections.generat
  * How the generic entry service finds a collection's tables. The generated schema
  * (shade/features/entries/server/collections.generated.sql.ts) exports `collectionTables`: per slug the main and versions
  * tables, and their child tables keyed by field path. Everything here works on those Drizzle objects and the
- * collection's field descriptors; column names follow @shadecms/collections' naming rules.
+ * collection's field descriptors; column names follow @shadestack/collections' naming rules.
  */
 
 /** One side of a collection: the main (working copy) or versions (snapshots) table with its child tables. */

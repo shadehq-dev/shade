@@ -1,5 +1,5 @@
 /**
- * `@shadecms/tree`: the website editor's page tree (decision 0060, editor plan B1). Framework-free; its types are the
+ * `@shadestack/tree`: the website editor's page tree (decision 0060, editor plan B1). Framework-free; its types are the
  * contract the expressions (B2), styles (B3), rendering core (B4), interactions (B5), accessibility checker (B6), the
  * editor (track C) and core's blocks field (platform step 6) build on.
  *
@@ -7,7 +7,7 @@
  *   `NodeTree`, each with optional `locks` (C6); their strict schemas; `childLists` and friends to walk any node's lists.
  * - **Values** (`values.ts`): a literal or a binding; text per language (decision 0015); links, media images and data
  *   sources (decision 0013).
- * - **Expressions** (`expression.ts`): `@shadecms/expressions`' AST in bindings (decision 0061), the scope a binding
+ * - **Expressions** (`expression.ts`): `@shadestack/expressions`' AST in bindings (decision 0061), the scope a binding
  *   sees, the checker hook and `createExpressionChecker`, which types expressions where they stand.
  * - **Events and actions** (`events.ts`): what elements inside client islands do when clicked, typed in or submitted.
  * - **HTML** (`html.ts`): the allowed tags and attributes; **URLs** (`urls.ts`): the scheme allow-lists;

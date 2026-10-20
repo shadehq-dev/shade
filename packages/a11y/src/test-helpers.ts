@@ -1,4 +1,4 @@
-import type { StyleSheet } from '@shadecms/styles'
+import type { StyleSheet } from '@shadestack/styles'
 import {
   describeComponent,
   SCHEMA_VERSION,
@@ -12,7 +12,7 @@ import {
   type TreeNode,
   type Translated,
   type Value
-} from '@shadecms/tree'
+} from '@shadestack/tree'
 import { expect } from 'vitest'
 import { checkAccessibility } from './check'
 import type { AccessibilityIssue, AccessibilityReport, CheckInput, ComponentEntry } from './model'
@@ -20,7 +20,7 @@ import type { RuleId } from './rules'
 
 /*
  * Builders for the package's tests: short trees that read like the HTML they stand for. Every page and component a
- * test checks is first validated with `@shadecms/tree`'s `validateTree` (its nesting rules, components seen through
+ * test checks is first validated with `@shadestack/tree`'s `validateTree` (its nesting rules, components seen through
  * with `describeComponent`, every binding accepted), so the tests check trees that can be stored.
  */
 

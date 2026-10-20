@@ -106,7 +106,7 @@ describe.skipIf(!TEST_DATABASE_URL)('migration 0006: block trees become node tre
       db: test.db,
       actor,
       via: 'admin',
-      storage: createLocalStorage({ root: '.', publicBaseUrl: 'https://cms.example.org/uploads' }),
+      storage: createLocalStorage({ root: '.', publicBaseUrl: 'https://admin.example.org/uploads' }),
       deploy: { request: () => {}, flush: async () => {} },
       hooks: noopHooks
     }

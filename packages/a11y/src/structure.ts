@@ -1,4 +1,4 @@
-import { placeInside, placementProblem, TOP, type AttributeLiteral, type ElementNode, type Place, type TreeNode, type Value } from '@shadecms/tree'
+import { placeInside, placementProblem, TOP, type AttributeLiteral, type ElementNode, type Place, type TreeNode, type Value } from '@shadestack/tree'
 import { directElements, earlierTogether, firstNodes, presence, repeated, together } from './branches'
 import { show, type RuleContext } from './context'
 import { quote } from './report'

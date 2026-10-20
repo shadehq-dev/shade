@@ -4,7 +4,7 @@ import type { PublicMedia } from '../../media/shared'
 
 /*
  * API shapes of collection entries. An entry's own fields live in `data` (typed per collection with
- * `EntryData<typeof collection>` from @shadecms/collections); system state lives in `meta`, so a field
+ * `EntryData<typeof collection>` from @shadestack/collections); system state lives in `meta`, so a field
  * named "status" never collides with the entry's publishing status.
  */
 

@@ -1,4 +1,4 @@
-import { evaluate, ExpressionError, isRecord, type PlainValue, type Runtime } from '@shadecms/expressions/evaluation'
+import { evaluate, ExpressionError, isRecord, type PlainValue, type Runtime } from '@shadestack/expressions/evaluation'
 import { attributeValue, type LinkResolver, type MediaResolver } from './attributes'
 import { limitError, RENDER_LIMITS, type RenderBudget } from './limits'
 import { HANDLER_ATTRIBUTE, type LiveValue, type ResolvedNode, type TemplateEvent, type TemplateNode } from './resolved'
@@ -6,7 +6,7 @@ import { isRichText, richTextNodes } from './richtext'
 
 /*
  * Evaluating a template (resolved.ts): what a client island shows for its state, and what a deferred server island
- * shows for its visitor. The same interpreter and runtime as the server (`@shadecms/expressions`), so an island shows
+ * shows for its visitor. The same interpreter and runtime as the server (`@shadestack/expressions`), so an island shows
  * in the browser what the server rendered for the same values. Every live attribute is checked against its spec
  * again (URLs through the runtime's `url`), event handler attributes are refused even if a template held one, and an
  * expression that fails shows nothing in its place and is reported, never a value of its own. Browser-safe: no

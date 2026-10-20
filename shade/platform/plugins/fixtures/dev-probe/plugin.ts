@@ -1,4 +1,4 @@
-import { definePlugin } from '@shadecms/plugin-sdk/server'
+import { definePlugin } from '@shadestack/plugin-sdk/server'
 
 /** A plugin loaded from its folder in development mode (dev.test.ts). */
 export default definePlugin({

@@ -1,4 +1,4 @@
-import { LanguageCode, urlProblem, WEB_SCHEMES } from '@shadecms/tree'
+import { LanguageCode, urlProblem, WEB_SCHEMES } from '@shadestack/tree'
 
 /*
  * A sitemap (decision 0063, editor plan "What the web packages own"): the sitemap protocol's XML for a site's pages,

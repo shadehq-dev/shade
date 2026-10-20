@@ -1,7 +1,7 @@
 import { experimental_AstroContainer as AstroContainer } from 'astro/container'
 import { describe, expect, it, vi } from 'vitest'
-import { headData, resolvePage, serverIslandPayload, type ResolvedNode } from '@shadecms/render'
-import { FIXTURES, normalizeHtml } from '@shadecms/render/conformance'
+import { headData, resolvePage, serverIslandPayload, type ResolvedNode } from '@shadestack/render'
+import { FIXTURES, normalizeHtml } from '@shadestack/render/conformance'
 import { applyCacheHeaders } from './cache'
 import PersonalPage from './PersonalPage.test-fixture.astro'
 import ShadeHead from './ShadeHead.astro'
@@ -38,7 +38,7 @@ describe('deferred server islands', () => {
     const result = resolvePage({ ...fixture.input, serverIslands: 'defer' })
     const island = result.nodes.find(node => node.kind === 'server-island')!
     expect(island.children).toBeNull()
-    const props = { payload: serverIslandPayload(result, island.key)!, attributes: island.attributes, visitorApi: { SHADE_API_URL: 'https://cms.example' } }
+    const props = { payload: serverIslandPayload(result, island.key)!, attributes: island.attributes, visitorApi: { SHADE_API_URL: 'https://admin.example' } }
     expect(normalizeHtml(await container.renderToString(ShadeServerIsland, { props }))).toBe('<shade-island data-shade-island="si"><p>Hello guest</p></shade-island>')
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ user: { name: 'Ada', email: 'ada@example.com' } }))))
     try {
@@ -120,14 +120,14 @@ describe('visitorProjection', () => {
 
   it('gives a deferred server island only the allowed fields it reads', async () => {
     const fetcher = session({ id: 'v1', name: 'Ada', email: 'ada@example.com', phone: '06' })
-    const api = { SHADE_API_URL: 'https://cms.example' }
+    const api = { SHADE_API_URL: 'https://admin.example' }
     expect(await visitorProjection(api, 'shade_visitor.session=x', ['name', 'phone'], fetcher as unknown as typeof fetch)).toEqual({ name: 'Ada' })
     expect(await visitorProjection(api, 'shade_visitor.session=x', ['*'], fetcher as unknown as typeof fetch)).toEqual({ name: 'Ada', email: 'ada@example.com' })
-    expect(fetcher).toHaveBeenCalledWith('https://cms.example/api/v1/visitor/auth/get-session', { headers: { cookie: 'shade_visitor.session=x' } })
+    expect(fetcher).toHaveBeenCalledWith('https://admin.example/api/v1/visitor/auth/get-session', { headers: { cookie: 'shade_visitor.session=x' } })
   })
 
   it('is nobody without a session, or when the API can\'t say', async () => {
-    const api = { SHADE_API_URL: 'https://cms.example' }
+    const api = { SHADE_API_URL: 'https://admin.example' }
     expect(await visitorProjection(api, '', ['name'])).toBeNull()
     const down = vi.fn(async () => {
       throw new Error('down')

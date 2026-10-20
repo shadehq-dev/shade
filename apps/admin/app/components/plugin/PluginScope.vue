@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { portalTargetInjectionKey } from '@nuxt/ui/composables/usePortal'
-import { PLUGIN_ROOT_ATTRIBUTE } from '@shadecms/shade/schema'
+import { PLUGIN_ROOT_ATTRIBUTE } from '@shadestack/core/schema'
 
 /**
  * Where a plugin's own markup is (decision 0056): its pages (the layout), widgets, panels and settings sections

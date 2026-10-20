@@ -8,8 +8,8 @@ import {
   type Expression,
   type PlainValue,
   type Runtime
-} from '@shadecms/expressions'
-import { LOCAL_STYLE_ATTRIBUTE, localStyleKey } from '@shadecms/styles'
+} from '@shadestack/expressions'
+import { LOCAL_STYLE_ATTRIBUTE, localStyleKey } from '@shadestack/styles'
 import {
   attributeProblem,
   attributeSpec,
@@ -42,7 +42,7 @@ import {
   type Place,
   type TreeNode,
   type Value
-} from '@shadecms/tree'
+} from '@shadestack/tree'
 import { addressOf, attributeValue, mediaUrl, type AttributeContext, type LinkResolver, type MediaFile, type MediaResolver } from './attributes'
 import { createIsland } from './island'
 import { limitError, RENDER_LIMITS, RenderLimitError, type RenderBudget } from './limits'
@@ -70,7 +70,7 @@ import { dialogMarkup, DIALOG_LEVELS, disclosureMarkup, isWidgetName, menuMarkup
 /*
  * The rendering core (decision 0063, editor plan B4): a stored tree, its components, the page's data and language in;
  * a resolved tree out (resolved.ts). Everything is decided here, on the server:
- * - **bindings** are evaluated with `@shadecms/expressions`' interpreter on one runtime per render; every URL place
+ * - **bindings** are evaluated with `@shadestack/expressions`' interpreter on one runtime per render; every URL place
  *   goes through the runtime's `url` with its own schemes, every attribute value through its spec (attributes.ts);
  * - **If/Else** keeps the branch that holds and drops the other (editor plan rule 2: removed, not hidden);
  * - **Each** repeats its children per item, of a list or a data source's items (fetched by the caller, decision

@@ -132,21 +132,21 @@ describe('staging a package to publish', () => {
     expect(packedProblems(sdk, sdk.files.map(file => file.to), bare, workspace, '0.4.0', repo)).toEqual(['@x/sdk imports @x/shade/internal/features/helper, which @x/shade as published doesn\'t give'])
   })
 
-  it('stages SHADE\'s own SDK without core\'s files, depending on @shadecms/shade at SHADE\'s version exactly', () => {
+  it('stages SHADE\'s own SDK without core\'s files, depending on @shadestack/core at SHADE\'s version exactly', () => {
     const shadeRepo = fileURLToPath(new URL('..', import.meta.url))
     const workspace = workspacePackages(shadeRepo)
     const version = shadeVersion(shadeRepo)
     // The SDK and the packages it imports through: reading their files with TypeScript takes seconds.
-    const releasing = workspace.filter(each => ['@shadecms/shade', '@shadecms/plugin-sdk', '@shadecms/astro'].includes(each.manifest.name as string))
+    const releasing = workspace.filter(each => ['@shadestack/core', '@shadestack/plugin-sdk', '@shadestack/astro'].includes(each.manifest.name as string))
     const plans = stagePlans(releasing, workspace, version, undefined, shadeRepo)
-    const sdk = plans.get('@shadecms/plugin-sdk')!
+    const sdk = plans.get('@shadestack/plugin-sdk')!
     expect(sdk.problems).toEqual([])
-    expect(sdk.packageJson.dependencies).toMatchObject({ '@shadecms/shade': version })
+    expect(sdk.packageJson.dependencies).toMatchObject({ '@shadestack/core': version })
     const core = join(shadeRepo, 'shade')
     const inSdk = join(shadeRepo, 'shade', 'plugin-sdk')
     expect(sdk.files.filter(file => file.from.startsWith(core) && !file.from.startsWith(inSdk)).map(file => file.to)).toEqual([])
     expect(sdk.files.filter(file => file.to.startsWith('shade/') || file.to.startsWith('packages/'))).toEqual([])
-    expect(sdk.imports.filter(entry => entry.provider === '@shadecms/shade').length).toBeGreaterThan(20)
+    expect(sdk.imports.filter(entry => entry.provider === '@shadestack/core').length).toBeGreaterThan(20)
     expect(packedProblems(sdk, sdk.files.map(file => file.to), plans, workspace, version, shadeRepo)).toEqual([])
   }, 60_000)
 
@@ -268,7 +268,7 @@ describe('licences (decision 0073)', () => {
       const expected = licenceFor(folders.get(result.name)!)
       expect({ name: result.name, ...result.licence }).toEqual({ name: result.name, field: expected, file: expected })
     }
-    expect(results.find(result => result.name === '@shadecms/shade')?.licence).toEqual({ field: 'BUSL-1.1', file: 'BUSL-1.1' })
-    expect(results.find(result => result.name === '@shadecms/plugin-sdk')?.licence).toEqual({ field: 'FSL-1.1-ALv2', file: 'FSL-1.1-ALv2' })
+    expect(results.find(result => result.name === '@shadestack/core')?.licence).toEqual({ field: 'BUSL-1.1', file: 'BUSL-1.1' })
+    expect(results.find(result => result.name === '@shadestack/plugin-sdk')?.licence).toEqual({ field: 'FSL-1.1-ALv2', file: 'FSL-1.1-ALv2' })
   }, 180_000)
 })

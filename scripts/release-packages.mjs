@@ -284,7 +284,7 @@ export function exportTarget(exports, subpath) {
 
 /**
  * How a package that another package of the release reaches into gives the files its `exports` don't:
- * `<name>/internal/<path>`, a TypeScript file by its path without `.ts` (`@shadecms/shade/internal/platform/context`).
+ * `<name>/internal/<path>`, a TypeScript file by its path without `.ts` (`@shadestack/core/internal/platform/context`).
  * Only in the package as published, and only when another package imports it so: the plugin SDK, made of core's files
  * (decision 0057). Never a name to rely on: the SDK's own entry points are the contract.
  */

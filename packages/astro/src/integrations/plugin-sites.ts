@@ -2,10 +2,10 @@ import type { AstroIntegration } from 'astro'
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { PluginPackageSite } from '@shadecms/shade/schema'
+import type { PluginPackageSite } from '@shadestack/core/schema'
 
 export interface PluginSitesOptions {
-  /** SHADE's address, e.g. `https://cms.example.com`. */
+  /** SHADE's address, e.g. `https://admin.example.com`. */
   apiUrl: string
   /** A read- or build-scope API token (`SHADE_API_TOKEN`). */
   token?: string

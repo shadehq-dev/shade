@@ -1,4 +1,4 @@
-import { MAX_JSON_DEPTH, MAX_JSON_VALUES } from '@shadecms/expressions'
+import { MAX_JSON_DEPTH, MAX_JSON_VALUES } from '@shadestack/expressions'
 
 /*
  * Size limits, checked on the raw input before any schema reads it. A tree arrives from the editor, the API or the
@@ -13,7 +13,7 @@ export interface TreeLimits {
   /** The deepest a node may be (0 = top level). Default 64. */
   maxDepth?: number
   /**
-   * The most expression parts (`@shadecms/expressions`' nodes) in all of a tree's bindings, keys and actions together.
+   * The most expression parts (`@shadestack/expressions`' nodes) in all of a tree's bindings, keys and actions together.
    * Default 50,000. Checking expressions is the costliest part of `validateTree`; this bounds it on top of the size
    * check, so a tree within the node limits can't make a save or a read spend seconds of CPU.
    */

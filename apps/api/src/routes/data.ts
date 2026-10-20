@@ -1,4 +1,4 @@
-import { CreateEntryInput, EntryListQuery, PublishEntryInput, SaveEntryInput } from '@shadecms/shade/schema'
+import { CreateEntryInput, EntryListQuery, PublishEntryInput, SaveEntryInput } from '@shadestack/core/schema'
 import type { Hono } from 'hono'
 import type { Config } from '../config'
 import * as collections from '../http/controllers/collections'

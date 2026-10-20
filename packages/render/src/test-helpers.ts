@@ -1,5 +1,5 @@
-import { parseFormula, type Expression } from '@shadecms/expressions'
-import { SCHEMA_VERSION, type AttributeLiteral, type EventHandler, type NodeTree, type TreeNode, type Value } from '@shadecms/tree'
+import { parseFormula, type Expression } from '@shadestack/expressions'
+import { SCHEMA_VERSION, type AttributeLiteral, type EventHandler, type NodeTree, type TreeNode, type Value } from '@shadestack/tree'
 
 // Builders for the package's tests and the conformance fixtures: short trees that read like the HTML they stand for.
 

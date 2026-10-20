@@ -1,5 +1,5 @@
-import type { ServiceContext } from '@shadecms/shade/core'
-import type { Via } from '@shadecms/shade/schema'
+import type { ServiceContext } from '@shadestack/core/services'
+import type { Via } from '@shadestack/core/schema'
 import type { Runtime } from '../bootstrap/runtime'
 
 /** ServiceContext without an actor; auth middleware fills `actor`. Storage, deploy and hooks resolve lazily. */

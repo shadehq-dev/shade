@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { fieldShown, type FieldDescriptor, type ValidationIssue } from '@shadecms/shade/schema'
+import { fieldShown, type FieldDescriptor, type ValidationIssue } from '@shadestack/core/schema'
 
 /**
  * A form from a list of field descriptors, every field through FieldRenderer: what an entry is edited with

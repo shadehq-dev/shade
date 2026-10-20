@@ -1,6 +1,15 @@
 {
-  "name": "@shadecms/interactions",
+  "name": "@shadestack/interactions",
   "license": "FSL-1.1-ALv2",
+  "homepage": "https://docs.shadehq.dev",
+  "bugs": {
+    "url": "https://github.com/shadehq-dev/shade/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shadehq-dev/shade.git",
+    "directory": "packages/interactions"
+  },
   "private": true,
   "type": "module",
   "description": "The website editor's interactions: triggers, targets, keyframes and timelines as data, their validation, the page's JSON and one small runtime on the Web Animations API (decision 0064). Framework-free.",
@@ -12,7 +21,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@shadecms/styles": "workspace:*",
-    "@shadecms/tree": "workspace:*"
+    "@shadestack/styles": "workspace:*",
+    "@shadestack/tree": "workspace:*"
   }
 }

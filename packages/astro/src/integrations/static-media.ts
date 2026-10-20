@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export interface StaticMediaOptions {
-  /** Where SHADE serves media, e.g. `https://cms.example.com/uploads` (or the S3/CDN base URL). */
+  /** Where SHADE serves media, e.g. `https://admin.example.com/uploads` (or the S3/CDN base URL). */
   mediaBaseUrl: string
   /** Path inside the build output the files are copied to. Default `/media`. */
   publicPath?: string

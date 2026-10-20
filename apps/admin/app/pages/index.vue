@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PageSummary, Paginated } from '@shadecms/shade/schema'
+import type { PageSummary, Paginated } from '@shadestack/core/schema'
 
 const { t } = useI18n()
 

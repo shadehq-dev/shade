@@ -1,4 +1,4 @@
-import { childrenIn, duplicateNode, findNode, idsIn, insertNode, moveNode, removeNode, TreeOperationError, updateNode, type ComponentNode, type ListName, type NodeTree, type TreeNode } from '@shadecms/tree'
+import { childrenIn, duplicateNode, findNode, idsIn, insertNode, moveNode, removeNode, TreeOperationError, updateNode, type ComponentNode, type ListName, type NodeTree, type TreeNode } from '@shadestack/tree'
 import { BLOCK_SLOT, blockToNode, nodeToBlock } from '../fields'
 import { blockTreeRules } from './components'
 import { nestingProblem } from './nesting'
@@ -6,7 +6,7 @@ import { getBlock } from './registry'
 import { withItemIds } from './tree/utils'
 
 /*
- * The blocks field's tree operations (decision 0058): `@shadecms/tree`'s immutable operations (structure, ids, sizes,
+ * The blocks field's tree operations (decision 0058): `@shadestack/tree`'s immutable operations (structure, ids, sizes,
  * the tree's nesting rules, structural sharing for undo and redo), with the blocks' own rules checked first, in their
  * words: where a block may stand (`nesting.ts`: accepts, allowed parents, the top level, no self-nesting) and how many
  * children a container holds (min, max, per variant). The AI tools and the core services use these; the old editors

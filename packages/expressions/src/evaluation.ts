@@ -1,7 +1,7 @@
 /**
- * `@shadecms/expressions/evaluation`: what evaluating an expression needs, and nothing else: the interpreter, the
+ * `@shadestack/expressions/evaluation`: what evaluating an expression needs, and nothing else: the interpreter, the
  * runtime, its errors and the URL allow-lists. It is the entry a browser loads (the rendering core's client islands,
- * decision 0063; `@shadecms/tree`'s HTML allow-list reads its URLs from here too), so it carries neither the type
+ * decision 0063; `@shadestack/tree`'s HTML allow-list reads its URLs from here too), so it carries neither the type
  * checker, the compilers nor the formula grammar.
  */
 export { evaluate, type ScopeValues } from './evaluate'

@@ -95,7 +95,7 @@ export const MAX_ACTIONS = 16
 /** The most fields one route call sends. */
 export const MAX_BODY_FIELDS = 16
 
-/** A plugin's name, as `callVisitorRoute` takes it (`@shadecms/client`). */
+/** A plugin's name, as `callVisitorRoute` takes it (`@shadestack/client`). */
 export const PluginName = z.string().max(64).regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/, 'A plugin name such as wishlist or opening-hours')
 
 /**

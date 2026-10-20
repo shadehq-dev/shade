@@ -11,7 +11,7 @@ import { builtinCollections, clearCollections, registerCollections } from '../..
 import { createEntry, publishEntry, saveEntry } from '../../entries/server/collections'
 import { createLocalStorage } from '../../media/server/storage'
 import type { FieldDescriptor } from '../../../fields'
-import type { NodeTree, TreeNode } from '@shadecms/tree'
+import type { NodeTree, TreeNode } from '@shadestack/tree'
 import { clearDataSources, dataBlockIssues, dataSourceShape, eachSourceIssues, filterWhere, listDataSources, registerDataSource, resolveDataSource, type Filter } from './sources'
 
 describe.skipIf(!TEST_DATABASE_URL)('data sources', () => {
@@ -42,7 +42,7 @@ describe.skipIf(!TEST_DATABASE_URL)('data sources', () => {
     db: test.db,
     actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
     via: 'admin',
-    storage: createLocalStorage({ root: '.', publicBaseUrl: 'https://cms.example.org/uploads' }),
+    storage: createLocalStorage({ root: '.', publicBaseUrl: 'https://admin.example.org/uploads' }),
     deploy: { request: () => {}, flush: async () => {} },
     hooks: noopHooks
   })

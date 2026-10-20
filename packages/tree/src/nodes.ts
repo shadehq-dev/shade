@@ -33,7 +33,7 @@ import { ImageLiteral, SourceLiteral, Translated, valueOf, type JsonValue, type 
 /**
  * The tree format's version. Each change to the format raises it and comes with a migration (`migrations.ts`).
  * - 1: the first format, with expressions as `{ expr }` placeholders;
- * - 2: expressions are `@shadecms/expressions`' AST (decision 0061); elements inside client islands answer events with
+ * - 2: expressions are `@shadestack/expressions`' AST (decision 0061); elements inside client islands answer events with
  *   actions (`events`); a list state may say what its items are (`items`).
  */
 export const SCHEMA_VERSION = 2

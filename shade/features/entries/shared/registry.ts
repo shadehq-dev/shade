@@ -40,7 +40,7 @@ const CAMEL = /^[a-z][a-zA-Z0-9]*$/
 export interface ValidateCollectionsOptions {
   /**
    * Registered block types, to check `blocks` fields' `allowed` lists. The collections package does not depend
-   * on @shadecms/blocks, so callers pass `listBlocks().map(b => b.type)`. Omitted: that check is skipped.
+   * on @shadestack/blocks, so callers pass `listBlocks().map(b => b.type)`. Omitted: that check is skipped.
    */
   blockTypes?: readonly string[]
 }

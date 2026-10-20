@@ -1,5 +1,5 @@
-import { createCustomRole, deleteCustomRole, listAssignableActions, listCustomRoles, updateCustomRole } from '@shadecms/shade/core'
-import { CreateCustomRoleInput, UpdateCustomRoleInput } from '@shadecms/shade/schema'
+import { createCustomRole, deleteCustomRole, listAssignableActions, listCustomRoles, updateCustomRole } from '@shadestack/core/services'
+import { CreateCustomRoleInput, UpdateCustomRoleInput } from '@shadestack/core/schema'
 import type { Ctx } from '../env'
 import { body, param } from '../input'
 

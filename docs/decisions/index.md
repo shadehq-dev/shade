@@ -57,7 +57,7 @@ replaced.
 
 **Content and editing**
 - Collections as SQL tables (0003); field kinds describe, the engine plans (0052). The blocks field stores
-  `@shadecms/tree`'s node trees, its blocks as component nodes of the registry's node types, behind one gate
+  `@shadestack/tree`'s node trees, its blocks as component nodes of the registry's node types, behind one gate
   (`validateBlocksValue`) with the tree's operations and comparison; the site reads their block view until editor plan
   C9; a migration converted every stored block tree (0058, proposed, amending 0052, 0013 and 0060).
 - Multi-language in the base (0015). Data sources, data blocks and item templates (0013, amended by 0058: loops over
@@ -68,12 +68,12 @@ replaced.
   with step 7 (0059).
 
 **Website and publishing**
-- SHADE's own site is one frontend, in the `shade-site` repository, built on `@shadecms/astro`; pages, blocks,
+- SHADE's own site is one frontend, in the `shade-site` repository, built on `@shadestack/astro`; pages, blocks,
   layout, theme, redirects, preview tokens and forms stay in core; a Preview address replaces the own-site
   switch (0047).
 - Visitors get static files (0004), with server islands and on-demand routes where a plugin needs them (0014).
-- Packages per framework: `@shadecms/client`, `@shadecms/astro`, `@shadecms/next`, `@shadecms/sveltekit`,
-  `@shadecms/nuxt` (0042, section 2).
+- Packages per framework: `@shadestack/client`, `@shadestack/astro`, `@shadestack/next`, `@shadestack/sveltekit`,
+  `@shadestack/nuxt` (0042, section 2).
 - *History:* 0042's own-site switch (section 1) replaced by 0047; for 0043 point 3, see *The website's changes of
   direction* below.
 
@@ -82,7 +82,7 @@ replaced.
   `workerd` (0044, building on 0034 and 0040). Core never knows a plugin; the official plugins live in their own
   repositories, joined in `shade-workspace` (0044, points 9 and 10).
 - Plugins are switched on and off by admins, with settings and a guided turn-off (0011).
-- The plugin SDK, `@shadecms/plugin-sdk`, is the contract (0031, 0050). Plugin routes for signed-in visitors (0053).
+- The plugin SDK, `@shadestack/plugin-sdk`, is the contract (0031, 0050). Plugin routes for signed-in visitors (0053).
 - The SDK's promise: every name a plugin may rely on (exports and types, the manifest's parts, the admin host's
   names) is in `contract.json` with the version that added it; a name goes only after a deprecation kept a minor
   version (from 1.0, in a major version), with a warning naming the plugin; a changelog written from it. SHADE's
@@ -116,18 +116,18 @@ replaced.
 - *History:* none replaced. 0016 is amended by 0069.
 
 **Website editor**
-- Pages become a typed node tree, `@shadecms/tree` (0060); expressions are a typed tree, never code,
-  `@shadecms/expressions` (0061); styles are classes, variables and breakpoints compiled once, `@shadecms/styles`
+- Pages become a typed node tree, `@shadestack/tree` (0060); expressions are a typed tree, never code,
+  `@shadestack/expressions` (0061); styles are classes, variables and breakpoints compiled once, `@shadestack/styles`
   (0062). Core's blocks field stores the node tree (0058, platform plan step 6); website editing uses the rest from
   step 7.
-- One rendering core, `@shadecms/render`, turns a tree with its components, data, visitor and language into plain
+- One rendering core, `@shadestack/render`, turns a tree with its components, data, visitor and language into plain
   elements, client island templates and head data; the Astro, Next, Nuxt and SvelteKit packages render it and own
   routing, SEO, images and SHADE's accessible widgets (0063).
 - Interactions are data beside the trees (a trigger, target nodes, a timeline), run by one small runtime on the Web
   Animations API that honours reduced motion (colour and opacity only, straight to the end state), binds clicks only
   to elements that are already interactive, holds what no visitor starts to five seconds and lets nothing flash more
-  than three times a second (WCAG 2.3.1), `@shadecms/interactions` (0064).
-- Accessibility is checked on the tree, `@shadecms/a11y` (0065); only WCAG 2.1 AA failures and what the checker can't
+  than three times a second (WCAG 2.3.1), `@shadestack/interactions` (0064).
+- Accessibility is checked on the tree, `@shadestack/a11y` (0065); only WCAG 2.1 AA failures and what the checker can't
   read block publishing, and what WCAG doesn't require (one `h1`, heading order, labelled navigations, nesting, a focus
   style beside every hover style, colours it can't resolve) is a warning (0072).
 - *History:* none replaced. 0065 is amended by 0072. The editor plan's later steps record 0063–0068.
@@ -142,7 +142,8 @@ replaced.
   product or service, and each version becomes AGPL-3.0-or-later two years after it is published. The SDK and the
   framework packages keep FSL-1.1-ALv2 (Apache-2.0 after two years), so clients' plugins and sites stay their own.
   No outside code contributions until a contributor agreement exists (0073, amending 0023). The name is RG
-  Digital's (0023). The project became SHADE (0024).
+  Digital's (0023). The project became SHADE (0024); its names are `shadehq.dev`, the npm scope `@shadestack` (core:
+  `@shadestack/core`) and the GitHub organisation `shadehq-dev` (0074, amending 0024).
 - *History:* none replaced. 0023 is amended by 0073 (FSL-1.1-ALv2 for all of SHADE became the split above).
 
 **Market and product**
@@ -190,7 +191,7 @@ testing).
 | [0021](0021-posts-and-item-pages.md) | Posts, and how item pages work | Accepted |
 | [0022](0022-s3-with-the-aws-sdk.md) | S3 storage with the official AWS SDK | Accepted |
 | [0023](0023-licence-and-ownership.md) | Licence and ownership of SHADE's code | Accepted, amended by [0073](0073-public-with-an-agpl-future.md) |
-| [0024](0024-rename-to-shade.md) | The project is renamed SHADE | Accepted |
+| [0024](0024-rename-to-shade.md) | The project is renamed SHADE | Accepted, amended by [0074](0074-names-shadehq-and-shadestack.md) |
 | [0025](0025-plugin-model.md) | The plugin model: one form feature, analytics in core | Replaced in part by [0047](0047-site-as-a-frontend.md) (analytics in core) |
 | [0026](0026-retention.md) | Retention: personal data is deleted after a period | Accepted, amended by [0047](0047-site-as-a-frontend.md), [0054](0054-error-log-and-security-alerts.md) |
 | [0027](0027-consent-banner.md) | A consent banner in core, for plugins | Accepted |
@@ -236,3 +237,4 @@ testing).
 | [0071](0071-security-testing-built-in.md) | Security testing built into SHADE and its releases | Proposed |
 | [0072](0072-accessibility-blocks-only-wcag-failures.md) | The accessibility check blocks only WCAG failures | Accepted |
 | [0073](0073-public-with-an-agpl-future.md) | Public from the start, with AGPL-3.0 as the future licence | Accepted |
+| [0074](0074-names-shadehq-and-shadestack.md) | SHADE's names: shadehq.dev, @shadestack, shadehq-dev | Accepted |

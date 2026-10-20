@@ -109,8 +109,8 @@ export function sitePolicy(html: string, options: ContentSecurityOptions): strin
  * The policy of the server-rendered /preview page, sent as a header: the site's policy for its HTML, plus
  * `frame-ancestors` so only the admin's visual editor may show it in a frame.
  */
-export function previewPolicy(html: string, options: ContentSecurityOptions & { cmsOrigin: string }): string {
-  return `${sitePolicy(html, options)}; frame-ancestors 'self' ${new URL(options.cmsOrigin).origin}`
+export function previewPolicy(html: string, options: ContentSecurityOptions & { adminOrigin: string }): string {
+  return `${sitePolicy(html, options)}; frame-ancestors 'self' ${new URL(options.adminOrigin).origin}`
 }
 
 /** Adds the policy to a page, first thing after `<meta charset>` (a policy only covers what comes after it). */

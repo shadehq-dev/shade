@@ -1,4 +1,4 @@
-import { expressionParts, parseFormula, printFormula } from '@shadecms/expressions'
+import { expressionParts, parseFormula, printFormula } from '@shadestack/expressions'
 import type { Expression, ExpressionChecker } from './expression'
 import type { AttributeLiteral, ElementNode, NodeTree, TextNode, TreeNode } from './nodes'
 import { SCHEMA_VERSION } from './nodes'

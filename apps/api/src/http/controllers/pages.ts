@@ -13,7 +13,7 @@ import {
   savePageLanguage,
   unpublishPage,
   updatePageMeta
-} from '@shadecms/shade/core'
+} from '@shadestack/core/services'
 import {
   CreatePageInput,
   Id,
@@ -24,7 +24,7 @@ import {
   SaveDraftInput,
   SavePageLanguageInput,
   UpdatePageMetaInput
-} from '@shadecms/shade/schema'
+} from '@shadestack/core/schema'
 import * as z from 'zod'
 import type { Ctx } from '../env'
 import { body, param, query } from '../input'

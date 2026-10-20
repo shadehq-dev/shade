@@ -1,4 +1,4 @@
-import { definePlugin } from '@shadecms/plugin-sdk/server'
+import { definePlugin } from '@shadestack/plugin-sdk/server'
 
 /** The submissions it already refused once, so the admin's "send again" gets through. */
 const refused = new Set<string>()

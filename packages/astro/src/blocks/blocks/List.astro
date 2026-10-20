@@ -4,8 +4,8 @@
  * in from the item. Items come from the site (`context.data`, resolved per page). No items: the block's empty
  * text; in the preview, a hint while no source is chosen.
  */
-import type { list } from '@shadecms/shade/blocks'
-import { bindItem, itemContext, type BlockComponentProps } from '@shadecms/shade/blocks'
+import type { list } from '@shadestack/core/blocks'
+import { bindItem, itemContext, type BlockComponentProps } from '@shadestack/core/blocks'
 import BlockRenderer from '../BlockRenderer.astro'
 
 type Props = BlockComponentProps<typeof list>

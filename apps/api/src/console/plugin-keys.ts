@@ -1,9 +1,9 @@
 import { writeFileSync } from 'node:fs'
-import { generatePluginKeys } from '@shadecms/shade/core'
+import { generatePluginKeys } from '@shadestack/core/services'
 
 /**
  * Makes a key pair for signing uploaded plugins (decision 0040):
- *   pnpm --filter @shadecms/api plugin:keys <name> [private-key-file]
+ *   pnpm --filter @shadestack/api plugin:keys <name> [private-key-file]
  * Writes the private key (keep it secret, never in the repository) and prints the line for an instance's
  * `SHADE_TRUSTED_PLUGIN_KEYS`.
  */

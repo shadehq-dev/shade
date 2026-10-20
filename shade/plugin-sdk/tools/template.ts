@@ -22,15 +22,15 @@ function sdkSource(registry: boolean): { dependency: string, note: string } {
     return {
       dependency: `^${SHADE_VERSION}`,
       note: [
-        `\`@shadecms/plugin-sdk\` ^${SHADE_VERSION} comes from RG Digital's package registry (decision 0046), which needs a`,
-        'token: `.npmrc` names the registry for `@shadecms`, and `SHADE_REGISTRY_TOKEN` in your environment signs in.'
+        `\`@shadestack/plugin-sdk\` ^${SHADE_VERSION} comes from RG Digital's package registry (decision 0046), which needs a`,
+        'token: `.npmrc` names the registry for `@shadestack`, and `SHADE_REGISTRY_TOKEN` in your environment signs in.'
       ].join('\n')
     }
   }
   return {
     dependency: 'workspace:^',
     note: [
-      '`@shadecms/plugin-sdk` is the SHADE workspace\'s own (`workspace:^`): this repository works inside `shade-workspace`.',
+      '`@shadestack/plugin-sdk` is the SHADE workspace\'s own (`workspace:^`): this repository works inside `shade-workspace`.',
       'To work on it outside, run `shade-plugin init` again with `--registry <RG Digital\'s registry>`, or set the',
       `dependency to ^${SHADE_VERSION} and add the \`.npmrc\` that command writes.`
     ].join('\n')
@@ -50,7 +50,7 @@ const FILES: Record<string, string> = {
     "package": "shade-plugin build --out dist"
   },
   "dependencies": {
-    "@shadecms/plugin-sdk": "__SDK__"
+    "@shadestack/plugin-sdk": "__SDK__"
   },
   "devDependencies": {
     "typescript": "^6.0.3",
@@ -83,7 +83,7 @@ dist
 `,
   'README.md': `# __TITLE__
 
-A SHADE plugin (\`__NAME__\`). It uses SHADE only through \`@shadecms/plugin-sdk\`, and works with SHADE __SHADE__.
+A SHADE plugin (\`__NAME__\`). It uses SHADE only through \`@shadestack/plugin-sdk\`, and works with SHADE __SHADE__.
 
 ## The SDK
 __SDKNOTE__ Its names are a promise (decision 0057): its \`CHANGELOG.md\` says what each SHADE version added,
@@ -118,7 +118,7 @@ out of this repository; in CI it is the secret \`SHADE_PLUGIN_SIGNING_KEY\`. Rai
 
 See *Writing a plugin* in the SHADE docs for everything a manifest can declare.
 `,
-  'plugin.ts': `import { definePlugin } from '@shadecms/plugin-sdk/server'
+  'plugin.ts': `import { definePlugin } from '@shadestack/plugin-sdk/server'
 import { ACTIONS } from './shared/schema'
 import { routes } from './server/routes'
 
@@ -157,7 +157,7 @@ export default definePlugin({
 `,
   'plugin.test.ts': `import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { checkPluginTexts, validatePlugin } from '@shadecms/plugin-sdk/testing'
+import { checkPluginTexts, validatePlugin } from '@shadestack/plugin-sdk/testing'
 import plugin from './plugin'
 import { greetingOf } from './server/service'
 
@@ -179,13 +179,13 @@ describe('__NAME__', () => {
   'shared/schema.ts': `/** The plugin's permission names; the loader registers them (manifest \`permissions\`). */
 export const ACTIONS = ['__NAME__.read'] as const
 
-declare module '@shadecms/plugin-sdk/shared' {
+declare module '@shadestack/plugin-sdk/shared' {
   interface ActionRegistry {
     '__NAME__.read': true
   }
 }
 `,
-  'server/routes.ts': `import type { PluginRoute } from '@shadecms/plugin-sdk/server'
+  'server/routes.ts': `import type { PluginRoute } from '@shadestack/plugin-sdk/server'
 import { greeting, status } from './service'
 
 /**
@@ -197,7 +197,7 @@ export const routes: PluginRoute[] = [
   { method: 'GET', path: '/status', handler: ctx => status(ctx) }
 ]
 `,
-  'server/service.ts': `import { assertCan, getPluginSettings, type ServiceContext } from '@shadecms/plugin-sdk/server'
+  'server/service.ts': `import { assertCan, getPluginSettings, type ServiceContext } from '@shadestack/plugin-sdk/server'
 
 /** The greeting from the plugin's settings, or a default. */
 export function greetingOf(settings: Record<string, unknown>): string {
@@ -276,7 +276,7 @@ export function registryConfig(registry: string): string {
   const url = new URL(registry)
   if (url.protocol !== 'https:') throw new Error(`The registry must be an https:// address, not ${registry}`)
   const path = url.pathname.endsWith('/') ? url.pathname : `${url.pathname}/`
-  return `@shadecms:registry=${url.origin}${path}\n//${url.host}${path}:_authToken=\${SHADE_REGISTRY_TOKEN}\n`
+  return `@shadestack:registry=${url.origin}${path}\n//${url.host}${path}:_authToken=\${SHADE_REGISTRY_TOKEN}\n`
 }
 
 /**

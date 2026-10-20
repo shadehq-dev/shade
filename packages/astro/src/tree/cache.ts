@@ -1,4 +1,4 @@
-import { cacheHeaders, type RenderResult } from '@shadecms/render'
+import { cacheHeaders, type RenderResult } from '@shadestack/render'
 
 /** What `applyCacheHeaders` needs of Astro's global: the page's response. */
 export interface AstroResponseContext {

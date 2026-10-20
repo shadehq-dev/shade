@@ -1,12 +1,12 @@
 <script lang="ts">
   /**
-   * A page of the new website editor (decision 0063): the resolved tree of `resolvePage` (`@shadecms/render`), its
+   * A page of the new website editor (decision 0063): the resolved tree of `resolvePage` (`@shadestack/render`), its
    * client islands hydrated by Svelte, server islands rendered inline with the visitor the page passed to
    * `resolvePage` (in a `load` function, on the server: there `setHeaders(cacheHeaders(result))` keeps a page that is
-   * the visitor's own out of shared caches). Link `@shadecms/render/render.css` once.
+   * the visitor's own out of shared caches). Link `@shadestack/render/render.css` once.
    */
-  import type { RenderResult } from '@shadecms/render'
-  import type { ResolvedNode } from '@shadecms/render/island'
+  import type { RenderResult } from '@shadestack/render'
+  import type { ResolvedNode } from '@shadestack/render/island'
   import { onMount } from 'svelte'
   import ShadeNode from './ShadeNode.svelte'
 
@@ -15,7 +15,7 @@
   const keyOf = (node: ResolvedNode, index: number) => (node.kind === 'client-island' ? `c:${node.key}` : `i:${index}`)
 
   onMount(() => {
-    void import('@shadecms/render/dom').then(dom => dom.defineWidgets())
+    void import('@shadestack/render/dom').then(dom => dom.defineWidgets())
   })
 </script>
 

@@ -2,7 +2,7 @@ import type {} from '@nuxtjs/i18n'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { addTemplate, addTypeTemplate, defineNuxtModule, extendPages } from 'nuxt/kit'
-import { adminFilesOf, adminPartsView, sidebarEntriesOf, sidebarGroupOf } from '@shadecms/shade/schema'
+import { adminFilesOf, adminPartsView, sidebarEntriesOf, sidebarGroupOf } from '@shadestack/core/schema'
 import { ADMIN_LOCALES } from './shade-features'
 
 /**
@@ -64,7 +64,7 @@ export default defineNuxtModule({
     // Development mode (decision 0044): the dev server builds the plugin folders in SHADE_DEV_PLUGINS (from the
     // repository's .env) into the admin, so a change shows at once. A build never does: installed packages' screens
     // load at runtime (usePluginPackages). Manifests import server code; only plain data from them reaches the browser.
-    const { devPluginFolders, loadDevPlugins } = await import('@shadecms/shade/plugins')
+    const { devPluginFolders, loadDevPlugins } = await import('@shadestack/core/plugins')
     const repoRoot = resolve(nuxt.options.rootDir, '../..')
     // `nuxt typecheck` (prepare) loads them too, so their screens are type-checked with the app (the SHADE workspace's
     // `pnpm typecheck` names its plugins).

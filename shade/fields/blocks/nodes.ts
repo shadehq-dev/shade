@@ -1,8 +1,8 @@
-import { migrateTree, SCHEMA_VERSION, type ComponentNode, type JsonValue, type NodeTree, type TreeNode, type Value } from '@shadecms/tree'
+import { migrateTree, SCHEMA_VERSION, type ComponentNode, type JsonValue, type NodeTree, type TreeNode, type Value } from '@shadestack/tree'
 import type { BlockNode, BlockTree } from './tree'
 
 /*
- * The blocks field stores node trees (decision 0058, platform plan step 6): `@shadecms/tree`'s `{ version, nodes }`.
+ * The blocks field stores node trees (decision 0058, platform plan step 6): `@shadestack/tree`'s `{ version, nodes }`.
  * Until the website editor rebuilds SHADE's site (editor plan C9), the old blocks keep working unchanged: each block is
  * a **component node** naming its registered node type (the block type), with its props as literal values and its
  * child blocks in the slot `children`:

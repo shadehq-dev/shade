@@ -9,7 +9,7 @@ export const BlockType = z.string().min(1).max(64).regex(/^[a-z][a-z0-9-]*(\.[a-
 
 /**
  * One block in a page. Structural shape only: `props` is validated against the block's own
- * schema by `validateBlockTree` in @shadecms/blocks, which also enforces nesting rules.
+ * schema by `validateBlockTree` in @shadestack/blocks, which also enforces nesting rules.
  */
 export interface BlockNode {
   id: string

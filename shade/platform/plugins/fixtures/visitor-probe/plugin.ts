@@ -1,4 +1,4 @@
-import { definePlugin } from '@shadecms/plugin-sdk/server'
+import { definePlugin } from '@shadestack/plugin-sdk/server'
 import { visitorProbeNotes } from './server/notes.sql'
 import { addNote, deleteNote, eraseNotes, findNotes, listNotes, NoteInput } from './server/notes'
 

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { builtinCollections } from '@shadecms/shade/collections'
-import { planCollection, renderDrizzleSchema } from '@shadecms/shade/collections/generate'
+import { builtinCollections } from '@shadestack/core/collections'
+import { planCollection, renderDrizzleSchema } from '@shadestack/core/collections/generate'
 
 describe('the generated collection schema', () => {
   it('matches the built-in collections, the only ones core has tables for (run `pnpm db:collections` when it does not)', () => {

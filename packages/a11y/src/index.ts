@@ -1,6 +1,6 @@
 /**
- * `@shadecms/a11y`: the website editor's accessibility checker (decisions 0065 and 0072, editor plan B6). Framework-free; it
- * reads `@shadecms/tree`'s node trees and `@shadecms/styles`' styles and depends on nothing else.
+ * `@shadestack/a11y`: the website editor's accessibility checker (decisions 0065 and 0072, editor plan B6). Framework-free; it
+ * reads `@shadestack/tree`'s node trees and `@shadestack/styles`' styles and depends on nothing else.
  *
  * `checkAccessibility({ page, layout, components, styles, languages })` gives `{ errors, warnings }`. **Errors block
  * publishing** (`canPublish`); warnings are shown and don't. Only WCAG 2.1 AA failures and what the checker can't read
@@ -14,7 +14,7 @@
  *   page, first children, ids, references and landmarks (`structure.ts`), alt texts, names, labels, controls a
  *   keyboard can reach and hidden focus (`content.ts`), the language of parts (`language.ts`), contrast in every mode
  *   (gradients and the colour below images too) and focus styles that show (`styling.ts`).
- * - **The renderers' contract** (`fixtures/renderer-contract.json`, exported as `@shadecms/a11y/renderer-contract.json`):
+ * - **The renderers' contract** (`fixtures/renderer-contract.json`, exported as `@shadestack/a11y/renderer-contract.json`):
  *   what the checker assumes B4 renders, for B4's conformance suite to run against every renderer.
  * - **The issues** (`model.ts`): each with its rule, severity and message, the node it concerns in the tree that holds
  *   it, and the component instances the page reaches it through.

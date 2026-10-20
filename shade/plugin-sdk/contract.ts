@@ -1,5 +1,5 @@
 /*
- * The SDK's promise to plugin authors (`@shadecms/plugin-sdk/contract`, decision 0057). `contract.json` lists every
+ * The SDK's promise to plugin authors (`@shadestack/plugin-sdk/contract`, decision 0057). `contract.json` lists every
  * name a plugin may rely on, with the SHADE version that added it: each entry point's exports (values and types), the
  * manifest's parts, and the admin host's imports and components (decision 0056). `sdk.test.ts` holds the SDK to it, so
  * a name is never removed or renamed by accident; the changelog (`CHANGELOG.md`) is written from it, so it cannot
@@ -32,7 +32,7 @@ export interface ContractName {
 }
 
 export interface SdkContract {
-  /** Entry → name → what the contract says. Entries: `@shadecms/plugin-sdk/<part>`, `manifest`, `admin host …`. */
+  /** Entry → name → what the contract says. Entries: `@shadestack/plugin-sdk/<part>`, `manifest`, `admin host …`. */
   entries: Record<string, Record<string, ContractName>>
   /** Notes per version that names can't say (a manifest part whose shape changed), and its release date if out. */
   releases: Record<string, { date: string | null, notes: string[] }>
@@ -189,11 +189,11 @@ export function deprecatedHostNamesIn(source: string, contract: SdkContract = SD
 
 /**
  * The names a bundled plugin (`plugin.mjs`, as `shade-plugin build` writes it) imports from the SDK, by entry:
- * `import { a, b as c } from "@shadecms/plugin-sdk/server"`. A namespace import (`* as sdk`) names nothing it can see.
+ * `import { a, b as c } from "@shadestack/plugin-sdk/server"`. A namespace import (`* as sdk`) names nothing it can see.
  */
 export function sdkImportsOf(code: string): Record<string, string[]> {
   const found: Record<string, string[]> = {}
-  for (const match of code.matchAll(/^[ \t]*(?:import|export)\s*(?:type\s+)?\{([^}]*)\}\s*from\s*["'](@shadecms\/plugin-sdk\/[a-z-]+)["']/gm)) {
+  for (const match of code.matchAll(/^[ \t]*(?:import|export)\s*(?:type\s+)?\{([^}]*)\}\s*from\s*["'](@shadestack\/plugin-sdk\/[a-z-]+)["']/gm)) {
     const names = match[1]!.split(',').map(part => part.trim().replace(/^type\s+/, '').split(/\s+as\s+/)[0]!.trim()).filter(Boolean)
     found[match[2]!] = [...new Set([...found[match[2]!] ?? [], ...names])].sort()
   }
@@ -214,7 +214,7 @@ export function changelogOf(contract: SdkContract = SDK_CONTRACT): string {
     '# Changelog of the plugin SDK',
     '',
     'What each SHADE version added to the plugin SDK\'s contract, deprecated or removed (decision 0057): the names of',
-    '`@shadecms/plugin-sdk`\'s entry points, the manifest\'s parts and the admin host\'s imports and components. Written',
+    '`@shadestack/plugin-sdk`\'s entry points, the manifest\'s parts and the admin host\'s imports and components. Written',
     'from `contract.json` by `pnpm sdk:changelog`; `sdk.test.ts` fails when this file differs from it.',
     ''
   ]

@@ -1,4 +1,4 @@
-import { t } from '@shadecms/expressions'
+import { t } from '@shadestack/expressions'
 import { describe, expect, it } from 'vitest'
 import { diffTrees } from './diff'
 import { MAX_ACTIONS, MAX_LOAD_INTERACTION_MS, type Action, type EventHandler } from './events'

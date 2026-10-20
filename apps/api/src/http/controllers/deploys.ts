@@ -1,5 +1,5 @@
-import { listDeploys, reportBuild, requestDeploy } from '@shadecms/shade/core'
-import { ListQuery, ReportBuildInput } from '@shadecms/shade/schema'
+import { listDeploys, reportBuild, requestDeploy } from '@shadestack/core/services'
+import { ListQuery, ReportBuildInput } from '@shadestack/core/schema'
 import type { Ctx } from '../env'
 import { body, query } from '../input'
 

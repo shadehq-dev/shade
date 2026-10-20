@@ -6,9 +6,9 @@
  */
 import { writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
-import { listBlocks } from '@shadecms/shade/blocks'
-import { builtinCollections, validateCollections } from '@shadecms/shade/collections'
-import { planCollection, renderDrizzleSchema } from '@shadecms/shade/collections/generate'
+import { listBlocks } from '@shadestack/core/blocks'
+import { builtinCollections, validateCollections } from '@shadestack/core/collections'
+import { planCollection, renderDrizzleSchema } from '@shadestack/core/collections/generate'
 
 const target = fileURLToPath(new URL('../../../../shade/features/entries/server/collections.generated.sql.ts', import.meta.url))
 

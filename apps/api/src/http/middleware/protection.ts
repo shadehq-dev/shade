@@ -8,12 +8,12 @@ import {
   startIdempotent,
   validation,
   verifyHmacSignature
-} from '@shadecms/shade/core'
+} from '@shadestack/core/services'
 import type { Context, MiddlewareHandler } from 'hono'
 import { rateLimitSubject } from '../client-ip'
 import { requestMeta } from './auth'
 import type { AppEnv } from '../env'
-import type { Via } from '@shadecms/shade/schema'
+import type { Via } from '@shadestack/core/schema'
 
 /*
  * Request protection around routes: rate limits, idempotency keys and webhook signatures. The decisions and the

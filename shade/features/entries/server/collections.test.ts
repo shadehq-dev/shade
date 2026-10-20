@@ -30,7 +30,7 @@ import '../../publishing/server'
 import { createUser } from '../../users/server/users'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 
-// Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see @shadecms/db/testing).
+// Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see @shadestack/db/testing).
 
 const hero = (id: string, headline: string, extra: Record<string, unknown> = {}): BlockNode => ({
   id,

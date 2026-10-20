@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ShadeApiError } from '@shadecms/shade/sdk'
+import { ShadeApiError } from '@shadestack/core/sdk'
 import { callVisitorRoute } from './visitor'
 
 /** A fetch that records what it was asked and answers `answer`. */
@@ -23,8 +23,8 @@ describe('callVisitorRoute', () => {
 
   it('sends a body as JSON, with an idempotency key, to SHADE\'s own address when given', async () => {
     const { calls, fetch } = recording(new Response(null, { status: 204 }))
-    expect(await callVisitorRoute('wishlist', '/items', { fetch, method: 'POST', body: { sku: 'A-1' }, idempotencyKey: 'key-12345678', baseUrl: 'https://cms.example.test/' })).toBeNull()
-    expect(calls[0]!.url).toBe('https://cms.example.test/api/v1/visitor/wishlist/items')
+    expect(await callVisitorRoute('wishlist', '/items', { fetch, method: 'POST', body: { sku: 'A-1' }, idempotencyKey: 'key-12345678', baseUrl: 'https://admin.example.test/' })).toBeNull()
+    expect(calls[0]!.url).toBe('https://admin.example.test/api/v1/visitor/wishlist/items')
     expect(calls[0]!.init).toMatchObject({ method: 'POST', credentials: 'include', body: '{"sku":"A-1"}', headers: { 'content-type': 'application/json', 'idempotency-key': 'key-12345678' } })
   })
 

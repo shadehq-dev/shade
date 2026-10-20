@@ -1,10 +1,10 @@
-import { blockHtml, htmlContext, layoutElement, prepareBlocks, type BlockNode, type DataResult, type HtmlContext, type PublicMedia, type PublicPage, type PublicSiteData, type RenderBlock } from '@shadecms/client'
-import { connectPreview } from '@shadecms/client/preview'
+import { blockHtml, htmlContext, layoutElement, prepareBlocks, type BlockNode, type DataResult, type HtmlContext, type PublicMedia, type PublicPage, type PublicSiteData, type RenderBlock } from '@shadestack/client'
+import { connectPreview } from '@shadestack/client/preview'
 import { defineComponent, h, nextTick, onBeforeUnmount, onMounted, ref, type Component, type PropType, type VNode, type VNodeChild } from 'vue'
 
 /*
  * SHADE's blocks for Vue and Nuxt (decision 0042), as render functions: no compiler needed. The content blocks come
- * from `blockHtml` (style them with `@shadecms/client/blocks.css`), the layout blocks are elements around their
+ * from `blockHtml` (style them with `@shadestack/client/blocks.css`), the layout blocks are elements around their
  * children, and a site's own `components` render any type it wants to render itself (they get `block` and `context`
  * as props and the child blocks as their default slot).
  */
@@ -89,7 +89,7 @@ export const ShadePreview = defineComponent({
     page: { type: Object as PropType<Page & { id: string }>, required: true },
     site: { type: Object as PropType<Site>, required: true },
     /** The SHADE admin's origin, the only one allowed to talk to the preview. */
-    cmsOrigin: { type: String, required: true },
+    adminOrigin: { type: String, required: true },
     /** The layout editor's unsaved header or footer: the site renders its own header and footer, so it shows them. */
     onLayout: { type: Function as PropType<(layout: { navigation?: unknown, footer?: unknown }, token: string | null) => Promise<void> | void>, default: undefined },
     data: blocksProps.data,
@@ -103,7 +103,7 @@ export const ShadePreview = defineComponent({
     let stop = () => {}
     onMounted(() => {
       stop = connectPreview({
-        cmsOrigin: props.cmsOrigin,
+        adminOrigin: props.adminOrigin,
         pageId: props.page.id,
         async onUpdate(next, added) {
           content.value = next

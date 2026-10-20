@@ -10,7 +10,7 @@
  *   call `redraw()` after the DOM changed.
  * - `onLayout(layout, token)`: the layout editor's unsaved header or footer (optional).
  */
-import { fontFacesCss, themeToCss } from '@shadecms/shade/blocks'
+import { fontFacesCss, themeToCss } from '@shadestack/core/blocks'
 import {
   AdminToPreviewMessage,
   BRIDGE_PROTOCOL_VERSION,
@@ -18,11 +18,11 @@ import {
   type BridgePayload,
   type PreviewToAdminMessage,
   type PublicMedia
-} from '@shadecms/shade/schema'
+} from '@shadestack/core/schema'
 
 export interface PreviewBridgeOptions {
   /** Origin of the SHADE admin: the only origin allowed to talk to this page. */
-  cmsOrigin: string
+  adminOrigin: string
   pageId: string
   /** The editor's unsaved blocks, to render. Called one at a time; the newest content wins while one runs. */
   onUpdate?: (content: BlockNode[], media: Record<string, PublicMedia>, token: string | null) => Promise<void> | void
@@ -71,7 +71,7 @@ export function connectPreview(options: PreviewBridgeOptions): PreviewBridge {
   const overlays = { hover: overlay('shade-overlay--hover'), selected: overlay('shade-overlay--selected') }
 
   const send = (message: BridgePayload<PreviewToAdminMessage>): void => {
-    window.parent.postMessage({ ...message, source: 'shade', v: BRIDGE_PROTOCOL_VERSION }, options.cmsOrigin)
+    window.parent.postMessage({ ...message, source: 'shade', v: BRIDGE_PROTOCOL_VERSION }, options.adminOrigin)
   }
   const blockElement = (id: string | null) => (id ? document.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(id)}"]`) : null)
 
@@ -178,7 +178,7 @@ export function connectPreview(options: PreviewBridgeOptions): PreviewBridge {
   }
 
   const onMessage = (event: MessageEvent): void => {
-    if (event.origin !== options.cmsOrigin || event.source !== window.parent) return
+    if (event.origin !== options.adminOrigin || event.source !== window.parent) return
     const parsed = AdminToPreviewMessage.safeParse(event.data)
     if (!parsed.success) return
     const message = parsed.data

@@ -13,11 +13,11 @@ import { describe, expect, it } from 'vitest'
 
 const PACKAGES = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 
-/** The `exports` of SHADE's workspace packages, to resolve `@shadecms/<package>/<entry>`. */
+/** The `exports` of SHADE's workspace packages, to resolve `@shadestack/<package>/<entry>`. */
 function workspaceEntry(specifier: string): string | null {
-  const [, name, sub] = /^@shadecms\/([a-z-]+)(\/.+)?$/.exec(specifier) ?? []
+  const [, name, sub] = /^@shadestack\/([a-z-]+)(\/.+)?$/.exec(specifier) ?? []
   if (!name) return null
-  const folder = name === 'shade' ? join(PACKAGES, '../shade') : join(PACKAGES, name)
+  const folder = name === 'core' ? join(PACKAGES, '../shade') : join(PACKAGES, name)
   const manifest = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8')) as { exports: Record<string, string | Record<string, string>> }
   const target = manifest.exports[sub ? `.${sub}` : '.']
   if (!target) throw new Error(`${specifier} is not exported`)
@@ -55,7 +55,7 @@ function graph(entries: readonly string[]): { files: Map<string, number>, extern
     for (const specifier of scripts.flatMap(importsOf)) {
       if (specifier.endsWith('.css')) continue
       if (specifier.startsWith('.')) stack.push(file(resolve(dirname(path), specifier)))
-      else if (specifier.startsWith('@shadecms/')) stack.push(file(workspaceEntry(specifier)!))
+      else if (specifier.startsWith('@shadestack/')) stack.push(file(workspaceEntry(specifier)!))
       else external.add(specifier)
     }
   }

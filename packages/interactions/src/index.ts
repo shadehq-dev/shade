@@ -1,6 +1,6 @@
 /**
- * `@shadecms/interactions`: the website editor's interactions (decision 0064, editor plan B5). Framework-free.
- * Interactions live beside the node trees (`@shadecms/tree`) as styles (`@shadecms/styles`) do, keyed by tree id,
+ * `@shadestack/interactions`: the website editor's interactions (decision 0064, editor plan B5). Framework-free.
+ * Interactions live beside the node trees (`@shadestack/tree`) as styles (`@shadestack/styles`) do, keyed by tree id,
  * and name the nodes of their own tree.
  *
  * - **The model** (`model.ts`): a trigger (load, hover, click, in view, scroll progress, or an island's action),
@@ -10,7 +10,7 @@
  * - **The page** (`page.ts`): `pageInteractions` (what one page needs, or null so it loads no runtime),
  *   `serializePageInteractions` (its JSON), `interactionNodes` (the nodes a renderer marks), `interactionLookup`
  *   (for `validateTree`'s `interactions`) and `interactionReferences` (what a saved tree no longer has).
- * - **The runtime** (`@shadecms/interactions/runtime`, `runtime.ts`): one small script on the Web Animations API, with
+ * - **The runtime** (`@shadestack/interactions/runtime`, `runtime.ts`): one small script on the Web Animations API, with
  *   no imports, that a renderer loads only on pages with interactions; `play(id)` is `playInteraction`'s.
  */
 export * from './model'

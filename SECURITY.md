@@ -5,7 +5,7 @@
 Please report security vulnerabilities **privately**, never in a public issue, discussion or pull request.
 
 Use GitHub's private vulnerability reporting: on this repository, open the **Security** tab and choose **Report a
-vulnerability** (or go to `https://github.com/shadecms/shade/security/advisories/new`). Only the maintainers see the
+vulnerability** (or go to `https://github.com/shadehq-dev/shade/security/advisories/new`). Only the maintainers see the
 report.
 
 Please include:
@@ -18,7 +18,7 @@ published. Please give us a reasonable time to fix the issue before you disclose
 
 ## Scope
 
-In scope: SHADE's own code in this repository (the API, the admin app, `@shadecms/shade` with the plugin SDK, and
+In scope: SHADE's own code in this repository (the API, the admin app, `@shadestack/core` with the plugin SDK, and
 the framework packages in `packages/`).
 
 Out of scope:

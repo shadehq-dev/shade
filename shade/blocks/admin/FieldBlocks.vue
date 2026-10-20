@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { NodeTree } from '@shadecms/tree'
+import type { NodeTree } from '@shadestack/tree'
 import { blockView, createBlockNode, duplicateBlock, emptyNodeTree, insertBlock, moveBlock, findBlock, removeBlock, toNodeTree, TreeOperationError, updateBlock } from '..'
 import type { BlockTree } from '../types'
 import type { FieldOf } from '../../fields'

@@ -10,7 +10,7 @@ import { bound, el, ex, lit, text, tree } from '../../packages/render/src/test-h
 
 /*
  * The rendering core's browser side in a real browser (decision 0063): SHADE's widgets' keyboard behaviour and focus
- * (`defineWidgets`), and a client island patched in place by `@shadecms/render/dom` (Astro's renderer), its actions
+ * (`defineWidgets`), and a client island patched in place by `@shadestack/render/dom` (Astro's renderer), its actions
  * run by the same islands' runtime the other frameworks use. No server: the page and the package's own TypeScript
  * modules are served from the repository by the test, types stripped, so the browser runs exactly this source.
  */
@@ -20,14 +20,14 @@ const ZOD = dirname(createRequire(join(ROOT, 'packages/tree/package.json')).reso
 const ORIGIN = 'http://render.test'
 
 const IMPORTS = {
-  '@shadecms/render/dom': '/m/packages/render/src/dom/index.ts',
-  '@shadecms/render/island': '/m/packages/render/src/island-entry.ts',
-  '@shadecms/render': '/m/packages/render/src/index.ts',
-  '@shadecms/tree/html': '/m/packages/tree/src/html.ts',
-  '@shadecms/tree': '/m/packages/tree/src/index.ts',
-  '@shadecms/expressions/evaluation': '/m/packages/expressions/src/evaluation.ts',
-  '@shadecms/expressions': '/m/packages/expressions/src/index.ts',
-  '@shadecms/styles': '/m/packages/styles/src/index.ts',
+  '@shadestack/render/dom': '/m/packages/render/src/dom/index.ts',
+  '@shadestack/render/island': '/m/packages/render/src/island-entry.ts',
+  '@shadestack/render': '/m/packages/render/src/index.ts',
+  '@shadestack/tree/html': '/m/packages/tree/src/html.ts',
+  '@shadestack/tree': '/m/packages/tree/src/index.ts',
+  '@shadestack/expressions/evaluation': '/m/packages/expressions/src/evaluation.ts',
+  '@shadestack/expressions': '/m/packages/expressions/src/index.ts',
+  '@shadestack/styles': '/m/packages/styles/src/index.ts',
   'zod': '/z/index.js'
 }
 
@@ -56,7 +56,7 @@ async function open(page: Page, input: RenderInput): Promise<void> {
     <script type="importmap">${JSON.stringify({ imports: IMPORTS })}</script></head>
     <body><main>${pageWithIslands(result.nodes)}</main>
     <script type="module">
-      import { defineIslands, defineWidgets } from '@shadecms/render/dom'
+      import { defineIslands, defineWidgets } from '@shadestack/render/dom'
       window.navigated = []
       window.islandErrors = []
       defineWidgets()

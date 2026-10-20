@@ -4,20 +4,20 @@
    * the preview bridge, so the editor's unsaved changes show at once. Use it on the site's preview route, with the page
    * read by `client.preview(token)` (the token is in the route's `?token=`).
    */
-  import { connectPreview } from '@shadecms/client/preview'
-  import type { BlockNode, PublicMedia } from '@shadecms/client'
+  import { connectPreview } from '@shadestack/client/preview'
+  import type { BlockNode, PublicMedia } from '@shadestack/client'
   import { onMount, tick } from 'svelte'
   import ShadeBlocks from './ShadeBlocks.svelte'
   import type { ShadePreviewProps } from './types'
 
-  let { page, site, components, cmsOrigin, onLayout, data, alternates, icon }: ShadePreviewProps = $props()
+  let { page, site, components, adminOrigin, onLayout, data, alternates, icon }: ShadePreviewProps = $props()
 
   let content = $state<BlockNode[] | undefined>(undefined)
   let media = $state<Record<string, PublicMedia>>({})
 
   onMount(() => {
     const bridge = connectPreview({
-      cmsOrigin,
+      adminOrigin,
       pageId: page.id,
       async onUpdate(next, added) {
         content = next

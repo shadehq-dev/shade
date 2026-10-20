@@ -3,7 +3,7 @@ import type { Expression } from './ast'
 /*
  * URLs pass a scheme allow-list (editor plan rule 3): no `javascript:`, `data:` or `vbscript:`, and no tricks that
  * browsers undo (a tab or newline inside the scheme, a backslash read as a slash). One set of rules, in three places:
- * - `@shadecms/tree` checks URLs written in a tree when it is saved (it re-exports these);
+ * - `@shadestack/tree` checks URLs written in a tree when it is saved (it re-exports these);
  * - `knownUrlProblem` checks, when a tree is saved, the texts an expression gives that are known then (a literal, a
  *   ternary's literal branches, a `??` fallback, a literal start such as `'javascript:' + x`);
  * - the runtime's `url` (runtime.ts) checks what an expression gives when it runs, on the server and in compiled

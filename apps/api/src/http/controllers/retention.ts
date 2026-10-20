@@ -1,5 +1,5 @@
-import { getRetention, previewPurge, purgeExpired, updateRetention } from '@shadecms/shade/core'
-import { UpdateRetentionInput } from '@shadecms/shade/schema'
+import { getRetention, previewPurge, purgeExpired, updateRetention } from '@shadestack/core/services'
+import { UpdateRetentionInput } from '@shadestack/core/schema'
 import type { Ctx } from '../env'
 import { body } from '../input'
 

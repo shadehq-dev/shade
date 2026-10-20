@@ -1,4 +1,4 @@
-import { createEntry, definePlugin, listEntries, parseInput, publishEntry } from '@shadecms/plugin-sdk/server'
+import { createEntry, definePlugin, listEntries, parseInput, publishEntry } from '@shadestack/plugin-sdk/server'
 import * as z from 'zod'
 
 const limit = { limit: 60, windowMs: 60_000, key: 'ip' } as const

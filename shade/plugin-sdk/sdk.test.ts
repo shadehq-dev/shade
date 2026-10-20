@@ -21,16 +21,16 @@ describe('the plugin SDK’s contract (decision 0057)', () => {
   }, 60_000)
 
   it('offers exactly the entry points the contract lists: package.json’s exports are what plugins import', () => {
-    const promised = Object.entries(SDK_CONTRACT.entries).filter(([entry, names]) => entry.startsWith('@shadecms/plugin-sdk/') && Object.values(names).some(name => !name.removed)).map(([entry]) => entry)
+    const promised = Object.entries(SDK_CONTRACT.entries).filter(([entry, names]) => entry.startsWith('@shadestack/plugin-sdk/') && Object.values(names).some(name => !name.removed)).map(([entry]) => entry)
     expect(Object.keys(sdkEntryFiles()).sort()).toEqual(promised.sort())
   })
 
   it('exports at runtime exactly the values the contract lists for each entry point', async () => {
     const values = (entry: string) => Object.entries(SDK_CONTRACT.entries[entry]!).filter(([, name]) => name.kind === 'value' && !name.removed).map(([name]) => name).sort()
-    expect(Object.keys(await import('./shared')).sort()).toEqual(values('@shadecms/plugin-sdk/shared'))
-    expect(Object.keys(await import('./server')).sort()).toEqual(values('@shadecms/plugin-sdk/server'))
-    expect(Object.keys(await import('./testing')).sort()).toEqual(values('@shadecms/plugin-sdk/testing'))
-    expect(Object.keys(await import('./contract')).sort()).toEqual(values('@shadecms/plugin-sdk/contract'))
+    expect(Object.keys(await import('./shared')).sort()).toEqual(values('@shadestack/plugin-sdk/shared'))
+    expect(Object.keys(await import('./server')).sort()).toEqual(values('@shadestack/plugin-sdk/server'))
+    expect(Object.keys(await import('./testing')).sort()).toEqual(values('@shadestack/plugin-sdk/testing'))
+    expect(Object.keys(await import('./contract')).sort()).toEqual(values('@shadestack/plugin-sdk/contract'))
   }, 30_000)
 
   it('has a changelog that says what the contract says', () => {

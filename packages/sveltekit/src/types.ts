@@ -1,4 +1,4 @@
-import type { BlockNode, DataResult, HtmlContext, PublicMedia, PublicPage, PublicSiteData, RenderBlock } from '@shadecms/client'
+import type { BlockNode, DataResult, HtmlContext, PublicMedia, PublicPage, PublicSiteData, RenderBlock } from '@shadestack/client'
 import type { Component, Snippet } from 'svelte'
 
 /** What a site's own component for a block type receives. `children` renders its child blocks. */
@@ -37,5 +37,5 @@ export interface ShadePreviewProps extends Omit<ShadeBlocksProps, 'blocks' | 'me
    */
   onLayout?: (layout: { navigation?: unknown, footer?: unknown }, token: string | null) => Promise<void> | void
   /** The SHADE admin's origin, the only one allowed to talk to the preview. */
-  cmsOrigin: string
+  adminOrigin: string
 }

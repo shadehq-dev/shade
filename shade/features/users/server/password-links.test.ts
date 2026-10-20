@@ -38,7 +38,7 @@ describe.skipIf(!TEST_DATABASE_URL)('password links', () => {
     deploy: { request: () => {}, flush: async () => {} },
     hooks: noopHooks,
     vault,
-    publicUrl: 'https://cms.example.org',
+    publicUrl: 'https://admin.example.org',
     mail: { send: async message => void sent.push(message) }
   })
   const system = () => ctx({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
@@ -54,7 +54,7 @@ describe.skipIf(!TEST_DATABASE_URL)('password links', () => {
     expect(await requestPasswordReset(ctx(), { email: 'Bea@Example.org' })).toEqual({ ok: true })
     expect(sent).toHaveLength(1)
     expect(sent[0]).toMatchObject({ to: ['bea@example.org'] })
-    expect(sent[0]!.text).toContain('https://cms.example.org/reset-password?token=')
+    expect(sent[0]!.text).toContain('https://admin.example.org/reset-password?token=')
     const token = tokenIn(sent[0]!.text)
     // Only the token's hash is stored.
     expect(JSON.stringify(await test.db.select().from(tables.authVerifications))).not.toContain(token)

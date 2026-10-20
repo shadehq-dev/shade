@@ -1,4 +1,4 @@
-import type { ElementNode, TreeNode } from '@shadecms/tree'
+import type { ElementNode, TreeNode } from '@shadestack/tree'
 import { describe, expect, it } from 'vitest'
 import { checkAccessibility } from './check'
 import { checkPage, each, el, embed, entry, iff, inMain, issuesOf, lit, prop, rulesOf, slot, tree, txt, use } from './test-helpers'

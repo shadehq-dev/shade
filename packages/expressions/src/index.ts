@@ -1,5 +1,5 @@
 /**
- * `@shadecms/expressions`: the website editor's expressions (decision 0061, editor plan B2). A typed tree, never code.
+ * `@shadestack/expressions`: the website editor's expressions (decision 0061, editor plan B2). A typed tree, never code.
  * Framework-free, with no dependencies.
  *
  * - **The AST** (`ast.ts`): literals, paths, members, `!` and `-`, the binary operators, a ternary and calls;
@@ -13,7 +13,7 @@
  *   URL texts an expression gives that are known when it is saved, the runtime's `url` the rest when it runs.
  * - **Dates** (`dates.ts`): ISO days and moments, read strictly.
  *
- * `@shadecms/tree` stores expressions in its bindings and calls the checker through `createExpressionChecker`.
+ * `@shadestack/tree` stores expressions in its bindings and calls the checker through `createExpressionChecker`.
  */
 export * from './names'
 export * from './ast'

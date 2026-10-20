@@ -10,7 +10,7 @@ import site from './site.config'
  * installed as a package (plugins.ts). In a plugin repository, inside the SHADE workspace:
  *
  *   // e2e/playwright.config.ts
- *   import { pluginE2eConfig } from '@shadecms/e2e/plugin-config'
+ *   import { pluginE2eConfig } from '@shadestack/e2e/plugin-config'
  *   export default pluginE2eConfig(new URL('..', import.meta.url))
  *
  * Its tests are `e2e/*.spec.ts` (the admin, signed in as the test admin) and `e2e/site/*.spec.ts` (the built site,

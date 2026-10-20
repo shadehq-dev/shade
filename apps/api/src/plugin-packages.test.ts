@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { PluginPackageFile } from '@shadecms/shade/schema'
+import type { PluginPackageFile } from '@shadestack/core/schema'
 import { afterAll, describe, expect, it } from 'vitest'
 import { importPluginPackages, pluginDeprecationWarnings, unpackPluginPackages } from './plugin-packages'
 
@@ -83,16 +83,16 @@ describe('deprecated names the loaded plugins use (decision 0057)', () => {
   it('warns about each, naming the plugin: its manifest’s parts, and the SDK’s names its plugin.mjs imports', () => {
     const contract = {
       entries: {
-        '@shadecms/plugin-sdk/server': { listEntries: { since: '0.1.0', kind: 'value', deprecated: { in: '0.1.0', use: 'findEntries' } }, findEntries: { since: '0.1.0', kind: 'value' } },
+        '@shadestack/plugin-sdk/server': { listEntries: { since: '0.1.0', kind: 'value', deprecated: { in: '0.1.0', use: 'findEntries' } }, findEntries: { since: '0.1.0', kind: 'value' } },
         'manifest': { services: { since: '0.1.0', kind: 'part', deprecated: { in: '0.1.0' } } }
       },
       releases: {}
     }
-    const bundled = { ...pkg('1.0.0'), files: { 'plugin.mjs': `import { listEntries, findEntries } from "@shadecms/plugin-sdk/server";\n${code}` } }
+    const bundled = { ...pkg('1.0.0'), files: { 'plugin.mjs': `import { listEntries, findEntries } from "@shadestack/plugin-sdk/server";\n${code}` } }
     const plugin = { name: 'wish-list', version: '1.0.0', description: 'Test only', services: ['email'] }
     expect(pluginDeprecationWarnings([{ plugin, pkg: bundled }, { plugin: { name: 'from-folder', version: '1.0.0', description: 'x' } }], contract)).toEqual([
       'The wish-list plugin uses the manifest part "services", deprecated since SHADE 0.1.0. It keeps working until at least SHADE 0.2.0.',
-      'The wish-list plugin uses listEntries from @shadecms/plugin-sdk/server, deprecated since SHADE 0.1.0; use findEntries instead. It keeps working until at least SHADE 0.2.0.'
+      'The wish-list plugin uses listEntries from @shadestack/plugin-sdk/server, deprecated since SHADE 0.1.0; use findEntries instead. It keeps working until at least SHADE 0.2.0.'
     ])
     // SHADE's own contract deprecates nothing yet.
     expect(pluginDeprecationWarnings([{ plugin, pkg: bundled }])).toEqual([])

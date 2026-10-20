@@ -1,4 +1,4 @@
-import { parseFormula } from '@shadecms/expressions'
+import { parseFormula } from '@shadestack/expressions'
 import { inputProblem, type TreeLimits } from './limits'
 import { SCHEMA_VERSION } from './nodes'
 import { validateTree, type TreeIssue, type ValidateTreeOptions, type ValidateTreeResult } from './validate'

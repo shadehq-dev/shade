@@ -1,4 +1,4 @@
-import { SCHEMA_VERSION, validateTree, type JsonValue, type TreeNode } from '@shadecms/tree'
+import { SCHEMA_VERSION, validateTree, type JsonValue, type TreeNode } from '@shadestack/tree'
 import { describe, expect, it } from 'vitest'
 import contract from './fixtures/renderer-contract.json'
 import { renderPage, type Known, type RenderedNode } from './render'

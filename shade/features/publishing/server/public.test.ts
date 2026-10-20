@@ -62,7 +62,7 @@ describe.skipIf(!TEST_DATABASE_URL)('public read models', () => {
     db: test.db,
     actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
     via: 'admin',
-    storage: createLocalStorage({ root: '.', publicBaseUrl: 'https://cms.example.org/uploads' }),
+    storage: createLocalStorage({ root: '.', publicBaseUrl: 'https://admin.example.org/uploads' }),
     deploy: { request: () => {}, flush: async () => {} },
     hooks: noopHooks
   })
@@ -120,7 +120,7 @@ describe.skipIf(!TEST_DATABASE_URL)('public read models', () => {
       seo: { title: 'Welkom · Voorbeeld', description: 'Het voorbeeld', canonical: 'https://example.org', noindex: false },
       links: { [about.id]: '/over-ons' }
     })
-    expect(dutch.media[imageId]).toMatchObject({ alt: 'De voorbeeld', url: 'https://cms.example.org/uploads/voorbeeld.jpg' })
+    expect(dutch.media[imageId]).toMatchObject({ alt: 'De voorbeeld', url: 'https://admin.example.org/uploads/voorbeeld.jpg' })
 
     const english = await getPublicPage(admin(), '', 'en')
     expect(english).toMatchObject({ locale: 'en', path: '/en', title: 'Welcome', seo: { title: 'Welcome · Voorbeeld', canonical: 'https://example.org/en' }, links: { [about.id]: '/en/about-us' } })
@@ -159,7 +159,7 @@ describe.skipIf(!TEST_DATABASE_URL)('public read models', () => {
     expect((await getPublicSite(admin())).fontFaces).toEqual([])
     const [font] = await test.db.insert(tables.media).values({ filename: 'Inter.woff2', storageKey: 'media/inter.woff2', mime: 'font/woff2', size: 64, width: 0, height: 0 }).returning()
     await updateTheme(admin(), { ...(await getTheme(admin())), webFonts: [{ family: 'Inter', mediaId: font!.id, weight: 'variable', style: 'italic' }] })
-    expect((await getPublicSite(admin())).fontFaces).toEqual([{ family: 'Inter', url: 'https://cms.example.org/uploads/media/inter.woff2', weight: 'variable', style: 'italic' }])
+    expect((await getPublicSite(admin())).fontFaces).toEqual([{ family: 'Inter', url: 'https://admin.example.org/uploads/media/inter.woff2', weight: 'variable', style: 'italic' }])
   })
 
   it('uses the site name and SEO defaults of each language, falling back to the default language', async () => {

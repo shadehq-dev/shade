@@ -8,7 +8,7 @@ import { signPluginPackage } from '../../shade/plugin-sdk/tools/package'
 /*
  * Makes the e2e tests' packages of plugins that build on other plugins (decision 0057), signed with a new key whose
  * private half is not kept:
- *   pnpm --filter @shadecms/e2e exec node --import tsx fixtures/make-requires-packages.ts
+ *   pnpm --filter @shadestack/e2e exec node --import tsx fixtures/make-requires-packages.ts
  * Then put the printed public key in e2e/fixtures/trusted-keys.ts (REQUIRES_TEST_KEY).
  * - `shelf` 1.2.0 shares its collection `shelf-items`;
  * - `reader` 0.1.0 requires shelf ^1.0.0, and its own actor reads and adds shelf items;

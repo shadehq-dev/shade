@@ -18,7 +18,7 @@ import {
   type StyleRule,
   type StyleSheet,
   type StyleValue
-} from '@shadecms/styles'
+} from '@shadestack/styles'
 import { ancestors, knownBlank } from './branches'
 import { isFocusable, isSet } from './content'
 import { show, type RuleContext } from './context'
@@ -35,7 +35,7 @@ import { literal, textIn } from './text'
  * of the elements around it, through the same cascade (`cascadeOrder`, `ruleApplies`) the compiler writes: the colour
  * is inherited (`currentcolor` as a background is the text's own colour), the background is the first opaque one
  * going up, with see-through ones composited over it and the page's background below them all. It is computed:
- * - in **every mode** the styles have (light and dark), resolving variables per mode with `@shadecms/styles`' contrast
+ * - in **every mode** the styles have (light and dark), resolving variables per mode with `@shadestack/styles`' contrast
  *   helpers;
  * - at the base, at **every breakpoint** and under every container query that can hold there (a container of its
  *   class around the element);

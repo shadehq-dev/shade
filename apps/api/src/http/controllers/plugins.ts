@@ -1,5 +1,5 @@
-import { asPlugin, forbidden, isVisitorAccountsOn, readPluginSettings, notFound, pluginActor, resolveVisitorSession, unauthorized, type ServiceContext } from '@shadecms/shade/core'
-import { DEFAULT_VISITOR_RATE_LIMIT, isPluginOn, matchPluginRoute, VISITOR_ROUTE_IP_LIMIT, type PluginRequest, type PluginRoute, type PluginVisitor } from '@shadecms/shade/plugins'
+import { asPlugin, forbidden, isVisitorAccountsOn, readPluginSettings, notFound, pluginActor, resolveVisitorSession, unauthorized, type ServiceContext } from '@shadestack/core/services'
+import { DEFAULT_VISITOR_RATE_LIMIT, isPluginOn, matchPluginRoute, VISITOR_ROUTE_IP_LIMIT, type PluginRequest, type PluginRoute, type PluginVisitor } from '@shadestack/core/plugins'
 import type { Context } from 'hono'
 import { contextFromSession, contextFromToken, forwardAuthHeaders, requestMeta } from '../middleware/auth'
 import { applyRateLimit, applyWebhookSignature, withIdempotency } from '../middleware/protection'

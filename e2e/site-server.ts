@@ -2,7 +2,7 @@
  * The test instance and SHADE's site on it, for site browser tests (site.config.ts): `shade-site`'s own, and the plugins'.
  * 1. A fresh database `<db>_site` with an admin, a read token, an image, and published content in Dutch and
  *    English: a home page with every block type, an about page, navigation and footer.
- * 2. The built API (`pnpm --filter @shadecms/api build` first; it serves the built admin too).
+ * 2. The built API (`pnpm --filter @shadestack/api build` first; it serves the built admin too).
  * 3. `astro build` of SHADE's site (`shade-site`, decision 0047) against that API, then `astro preview` on
  *    SITE_PORT. The site is found at SHADE_SITE_DIR, else next to SHADE (`site/` in the SHADE workspace).
  */
@@ -11,7 +11,7 @@ import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { getBlock, registerBlock, setRuntimeBlocks } from '@shadecms/shade/blocks'
+import { getBlock, registerBlock, setRuntimeBlocks } from '@shadestack/core/blocks'
 import {
   createApiToken,
   createLocalStorage,
@@ -37,10 +37,10 @@ import {
   updateSettings,
   uploadMedia,
   type ServiceContext
-} from '@shadecms/shade/core'
-import { builtinCollections, registerCollections } from '@shadecms/shade/collections'
-import { createDb, runMigrations, type Database } from '@shadecms/shade/db'
-import * as tables from '@shadecms/shade/tables'
+} from '@shadestack/core/services'
+import { builtinCollections, registerCollections } from '@shadestack/core/collections'
+import { createDb, runMigrations, type Database } from '@shadestack/core/db'
+import * as tables from '@shadestack/core/tables'
 
 import { helloBlock } from '../shade/platform/plugins/fixtures/package-probe/shared/block'
 import { followPublicPaths } from '../shade/features/redirects/server/paths'
@@ -284,7 +284,7 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
       { id: items[1]!.id, label: 'More', children: [{ id: items[1]!.children[0]!.id, label: 'Search' }] }
     ] }, baseVersionId: navigation.meta.latestVersionId, locale: 'en' })
     await publishEntry(ctx, 'navigation', '1', { versionId: navigationEn.meta.latestVersionId! } as never)
-    const footer = await saveEntry(ctx, 'footer', '1', { data: { copyright: '© {year} Voorbeeld', columns: [], social: [{ platform: 'github', url: 'https://github.com/shadecms' }] }, baseVersionId: null })
+    const footer = await saveEntry(ctx, 'footer', '1', { data: { copyright: '© {year} Voorbeeld', columns: [], social: [{ platform: 'github', url: 'https://github.com/shadehq-dev' }] }, baseVersionId: null })
     await publishEntry(ctx, 'footer', '1', { versionId: footer.meta.latestVersionId! } as never)
 
     // A form from the form builder on /aanmelden.
@@ -345,7 +345,7 @@ async function waitFor(url: string, timeoutMs = 60_000): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  if (!existsSync(serverEntry)) throw new Error('The API is not built: run `pnpm --filter @shadecms/admin build && pnpm --filter @shadecms/api build` first')
+  if (!existsSync(serverEntry)) throw new Error('The API is not built: run `pnpm --filter @shadestack/admin build && pnpm --filter @shadestack/api build` first')
   if (!existsSync(join(siteDir, 'astro.config.mjs'))) throw new Error(`SHADE's site is not at ${siteDir}: run the site tests in the SHADE workspace (its site/ folder), or set SHADE_SITE_DIR`)
   const databaseUrl = await prepareDatabase(testServer())
   rmSync(uploads, { recursive: true, force: true })

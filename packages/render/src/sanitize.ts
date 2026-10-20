@@ -1,4 +1,4 @@
-import { isDomPropertyName, LINK_SCHEMES, MEDIA_SCHEMES, placeInside, placementProblem, TOP, urlProblem, WEB_SCHEMES, type Place, type TreeNode } from '@shadecms/tree'
+import { isDomPropertyName, LINK_SCHEMES, MEDIA_SCHEMES, placeInside, placementProblem, TOP, urlProblem, WEB_SCHEMES, type Place, type TreeNode } from '@shadestack/tree'
 import type { AttributeValues, ResolvedElement, ResolvedNode } from './resolved'
 import { tokenize } from './tokenize'
 

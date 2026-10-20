@@ -13,20 +13,20 @@ import {
   type Expression as ExpressionNode,
   type ExpressionType,
   type ObjectType
-} from '@shadecms/expressions'
+} from '@shadestack/expressions'
 import * as z from 'zod'
 import { OBJECT_MEMBERS } from './names'
 import type { SourceLiteral, Value, ValueType } from './values'
 
 /*
- * Expressions in the tree (decision 0061): a binding's expression and an Each's key are `@shadecms/expressions`' AST,
+ * Expressions in the tree (decision 0061): a binding's expression and an Each's key are `@shadestack/expressions`' AST,
  * stored as it is. This file says what the tree knows of them: the schema (`readExpression`'s strict check), the
  * scope a binding sees where it stands (computed by `validateTree`), and the checker hook that types an expression
  * there. `createExpressionChecker` is that hook, built on the expressions' type checker. Schema version 1 stored
  * `{ expr }` placeholders; `migrations.ts` parses them to the AST.
  */
 
-/** An expression: `{ type: 'path', root: 'entry', keys: ['title'] }`. See `@shadecms/expressions`. */
+/** An expression: `{ type: 'path', root: 'entry', keys: ['title'] }`. See `@shadestack/expressions`. */
 export type Expression = ExpressionNode
 
 export const Expression: z.ZodType<Expression> = z.custom<Expression>().superRefine((value, context) => {
@@ -202,7 +202,7 @@ const kindsOf = (type: ExpressionType): Expected['kinds'] => {
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 /**
- * The checker `validateTree` needs, on `@shadecms/expressions`' type checker: it types each root from `environment`,
+ * The checker `validateTree` needs, on `@shadestack/expressions`' type checker: it types each root from `environment`,
  * each loop's item from what the loop goes over, an island's state from its declarations, and checks the expression
  * against what its place expects (`EXPECTED`, or the exact type for state), and the URL texts known when it is saved
  * against the place's schemes (`knownUrlProblem`). A root not in scope where the expression stands is refused with

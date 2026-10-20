@@ -1,4 +1,4 @@
-import { px, ref } from '@shadecms/styles'
+import { px, ref } from '@shadestack/styles'
 import { describe, expect, it } from 'vitest'
 import { EASING_CURVES, flashing, type FlashStep } from './flashes'
 import type { Interaction, InteractionKeyframe, TimelineStep, Trigger } from './model'

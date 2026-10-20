@@ -10,7 +10,7 @@ import { PublicPageSummary } from '../../paths/shared'
 import { PreviewLink, PreviewTokenPayload } from '../../preview/shared'
 
 /*
- * Shapes of the public read API (`/api/v1/content/*`), consumed by @shadecms/sdk and the Astro site.
+ * Shapes of the public read API (`/api/v1/content/*`), consumed by @shadestack/sdk and the Astro site.
  * Everything is resolved server-side: absolute URLs, page links as paths, media inlined.
  */
 
