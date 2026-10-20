@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { check, compare, mayUse, runtimeCycles, shrink, type Baseline } from './check.ts'
+import { check, compare, mayUse, runtimeCycles, shrink, movedParts, type Baseline } from './check.ts'
 import { importsIn, readGraph, SHADE_ROOT, type Graph } from './graph.ts'
-import { PARTS } from './map.ts'
+import { PARTS, MOVED_PARTS } from './map.ts'
 
 /*
  * SHADE's architecture rules (decision 0048, scripts/architecture/map.ts) held against every import in `shade/`.
@@ -12,7 +12,8 @@ import { PARTS } from './map.ts'
  */
 
 const baseline = JSON.parse(readFileSync(new URL('./baseline.json', import.meta.url), 'utf8')) as Baseline
-const findings = check(readGraph(SHADE_ROOT))
+const graph = readGraph(SHADE_ROOT)
+const findings = check(graph)
 const list = (keys: readonly string[]) => keys.map(key => `  ${key}`).join('\n')
 
 describe('SHADE’s architecture', () => {
@@ -28,6 +29,13 @@ describe('SHADE’s architecture', () => {
       added.cycle.length ? `New runtime import cycles:\n${list(added.cycle)}` : ''
     ].filter(Boolean).join('\n\n')
     expect(added, message).toEqual({ layer: [], door: [], cycle: [] })
+  })
+
+  // Decision 0059: website editing is an official plugin; core keeps none of its parts and imports none.
+  it('has none of the website’s parts and imports none', () => {
+    const found = movedParts(graph)
+    expect(found, `The website's parts (${MOVED_PARTS.join(', ')}) are the website plugin's:\n${list(found)}`).toEqual([])
+    for (const part of MOVED_PARTS) expect(PARTS[part], `map.ts maps "${part}"`).toBeUndefined()
   })
 
   it('lists only what still breaks the rules in the baseline', () => {
@@ -67,28 +75,44 @@ describe('the architecture checks', () => {
 
   it('allows lower layers and listed parts of the same layer, nothing else', () => {
     expect(mayUse(PARTS, 'entries', 'platform')).toBe(true)
-    expect(mayUse(PARTS, 'pages', 'entries')).toBe(true)
+    expect(mayUse(PARTS, 'data', 'entries')).toBe(true)
     expect(mayUse(PARTS, 'platform', 'entries')).toBe(false)
     expect(mayUse(PARTS, 'entries', 'publishing')).toBe(false)
-    expect(mayUse(PARTS, 'entries', 'pages')).toBe(false)
+    expect(mayUse(PARTS, 'entries', 'data')).toBe(false)
+  })
+
+  it('finds a website part in core and every import of one (decision 0059)', () => {
+    expect(movedParts(graph([
+      ['features/ai/server/mcp/tools.ts', 'features/pages/server/index.ts'],
+      ['features/publishing/server/public.ts', 'features/layout/server/index.ts', true],
+      ['features/plugin-manager/server/plugins.ts', 'features/redirects/server/index.ts'],
+      ['features/entries/server/collections.ts', 'features/data/server/index.ts']
+    ]))).toEqual([
+      'features/ai/server/mcp/tools.ts -> features/pages/server/index.ts',
+      'features/layout/server/index.ts',
+      'features/pages/server/index.ts',
+      'features/plugin-manager/server/plugins.ts -> features/redirects/server/index.ts',
+      'features/publishing/server/public.ts -> features/layout/server/index.ts',
+      'features/redirects/server/index.ts'
+    ])
   })
 
   it('finds an upward import, a deep import and a runtime cycle, and ignores type-only cycles', () => {
     const found = check(graph([
-      ['platform/hooks.ts', 'features/pages/server/pages.ts'],
-      ['features/pages/server/pages.ts', 'features/entries/server/collections.ts'],
-      ['features/entries/server/collections.ts', 'features/pages/server/pages.ts'],
+      ['platform/hooks.ts', 'features/forms/server/forms.ts'],
+      ['features/forms/server/forms.ts', 'features/entries/server/collections.ts'],
+      ['features/entries/server/collections.ts', 'features/forms/server/forms.ts'],
       ['features/data/server/index.ts', 'features/blocks/shared/index.ts', true],
       ['features/blocks/shared/index.ts', 'features/data/server/index.ts', true]
     ]))
     // Type-only imports count for the direction (blocks may not know data), not for cycles.
     expect(found.layer).toEqual([
       'features/blocks/shared/index.ts -> features/data/server/index.ts',
-      'features/entries/server/collections.ts -> features/pages/server/pages.ts',
-      'platform/hooks.ts -> features/pages/server/pages.ts'
+      'features/entries/server/collections.ts -> features/forms/server/forms.ts',
+      'platform/hooks.ts -> features/forms/server/forms.ts'
     ])
-    expect(found.door).toContain('features/pages/server/pages.ts -> features/entries/server/collections.ts')
-    expect(found.cycle).toEqual(['features/entries/server/collections.ts | features/pages/server/pages.ts'])
+    expect(found.door).toContain('features/forms/server/forms.ts -> features/entries/server/collections.ts')
+    expect(found.cycle).toEqual(['features/entries/server/collections.ts | features/forms/server/forms.ts'])
     expect(runtimeCycles(graph([['a/x.ts', 'b/y.ts', true], ['b/y.ts', 'a/x.ts', true]]))).toEqual([])
   })
 

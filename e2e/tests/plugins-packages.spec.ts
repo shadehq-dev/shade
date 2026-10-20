@@ -80,7 +80,8 @@ test('a package installed with full access runs on the instance, and an update w
   // And what its own actor may do (decision 0055): each grant in plain words, with its name, marked new.
   const uses = more.getByTestId('plugin-package-ability-uses')
   await expect(uses).toContainText('Acts on its own')
-  await expect(uses.getByTestId('plugin-package-use-collections.posts.read')).toContainText('Read Posts, drafts included')
+  // A collection this instance doesn't have (decision 0059: no built-in posts) is named by its slug.
+  await expect(uses.getByTestId('plugin-package-use-collections.posts.read')).toContainText('Read posts, drafts included')
   await expect(uses.getByTestId('plugin-package-use-collections.posts.read')).toContainText('New')
   await expect(uses.getByTestId('plugin-package-use-media.update')).toContainText('Change media in the library: replace and crop its files')
   await expect(uses.getByTestId('plugin-package-use-media.update')).toContainText('media.update')

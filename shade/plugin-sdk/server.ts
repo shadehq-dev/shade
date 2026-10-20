@@ -12,6 +12,9 @@ import { visitors } from '../features/visitors/server/visitors.sql'
 import { asPluginItself, pluginOfContext, type ServiceContext } from '../platform/context'
 import { forbidden, unauthorized } from '../platform/errors'
 import { assertCan } from '../platform/permissions'
+import { publicMediaById } from '../features/media/server'
+import { recordError } from '../features/errors/server'
+import type { PublicMedia } from '../features/media/shared/media'
 import type { PluginVisitor, PluginVisitorGroup } from '../platform/plugins/define'
 import { normalizeUuid } from '../platform/service-helpers'
 // Every part of the manifest (each feature's slot declares its own, decision 0048).
@@ -175,9 +178,50 @@ export type { Media } from '../features/media/shared/media'
 export type { PublishCheck } from '../features/entries/server/publish-checks'
 export type { DataSource } from '../features/data/server/sources'
 export { itemPathsOf } from '../features/paths/server'
-export { isSitePath } from '../features/redirects/server'
+export { isSitePath } from '../features/paths/server'
 export { readSiteSettings } from '../features/settings/server/settings'
 export { getPluginSettings } from '../features/plugin-manager/server/plugins'
+export type { SaveCheck } from '../features/entries/server/save-checks'
+// Versions and the public reads of entries (decision 0059): a plugin's read models read its published versions.
+export { getEntryVersion, getPublicEntry, listEntryVersions } from '../features/entries/server/collections'
+export type { EntryVersion, PublicEntry } from '../features/entries/shared/entries'
+
+/*
+ * What a plugin needs to keep a website (decision 0059; the website plugin is the first): its part of the read API, the
+ * paths registry, preview tokens, rebuilds, the accessibility check on publish, and its own uses of media.
+ */
+export type { PluginRead, PluginReadRequest, PluginReadRoute } from '../features/publishing/server/read-api'
+export { requestRebuild, type RebuildBurst, type RebuildTarget } from '../features/publishing/server/rebuild'
+export { createPreviewToken, readPreviewToken } from '../features/publishing/server/preview'
+export type { PreviewTokenClaims } from '../platform/ports'
+export { ACCESSIBILITY_BUDGET_MS, checkAccessibilityOnServer, type ServerAccessibilityResult } from '../features/publishing/server/accessibility'
+export { languagesOf, pathOf, publicAddresses, type AddressMove, type AddressSource, type ItemPaths, type PublicAddress, type PublicLanguages } from '../features/paths/server'
+export type { PluginMediaUse, PluginMediaUsers } from '../features/media/server/plugin-slot'
+/** A deploy webhook an admin entered (a site's own): POSTed with no redirects and only public addresses but a runner's `/rebuild`. */
+export { isMaskedWebhook, maskWebhook, postWebhook, type WebhookResult } from '../platform/webhooks'
+/**
+ * Media as the read API gives it, by id, in a language (`undefined`: the default one) the caller checked is public.
+ * Permission `media.read`. Items that don't exist are left out.
+ */
+export async function getPublicMediaById(ctx: ServiceContext, ids: readonly string[], locale?: string): Promise<Record<string, PublicMedia>> {
+  assertCan(ctx.actor, 'media.read')
+  return publicMediaById(ctx, [...new Set(ids)].slice(0, 500), locale)
+}
+/**
+ * Records an error of the plugin's own in the error log (decision 0054), as `plugin:<name>`, without throwing it: what
+ * went wrong inside a check the plugin runs (the website's accessibility check that stopped before the end), where the
+ * caller gets a refusal of its own. `scope` names where (at most 100 characters). Only from the plugin's own code, with
+ * the context SHADE gave it. Never throws; the error log keeps nothing of the browser's.
+ */
+export async function reportError(ctx: ServiceContext, error: unknown, scope?: string): Promise<void> {
+  const plugin = pluginOfContext(ctx)
+  if (!plugin) throw new Error('reportError is called by a plugin\'s code, with the context SHADE gave it')
+  await recordError(ctx, { source: `plugin:${plugin}`, plugin, scope: scope?.slice(0, 100) ?? null, error })
+}
+// The blocks field's node trees and their block view (decision 0058), and the blocks' operations, for a plugin's tools.
+export { asNodeTree, blockToNode, blockTreeRules, blockView, createBlockNode, findBlockNode, getBlock, insertBlockNode, listBlocks, moveBlockNode, removeBlockNode, toNodeTree, TreeOperationError, updateBlockNode, validateBlocksValue, withoutUnavailableBlocks } from '../blocks'
+export { findEntryLinks, findMediaReferences } from '../fields/blocks/server'
+export { isAvailable } from '../platform/plugins/switch'
 
 // Foundation services (decision 0012).
 export { languageGroups, sendEmail } from '../features/email/server/email'

@@ -17,8 +17,8 @@ import type { UploadedPluginInfo } from '../shared/uploads'
 import { deliverMissedPaymentStatuses } from '../../payments/server'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data'
+import './hooks'
 import { readyServices } from '../../services/server'
-import { redirects as redirectsTable } from '../../redirects/server'
 import { plugins as pluginsTable } from './plugins.sql'
 
 /*
@@ -131,17 +131,18 @@ export async function pluginInfo(db: DbOrTx, name: string): Promise<PluginInfo> 
  * Switches a plugin, after the caller checked permissions (and, for off, the turn-off steps).
  * - On: CONFLICT while it needs setup, or while a plugin it requires is off.
  * - Off: CONFLICT while a plugin that is on requires it.
- * - Audit `plugins.enable` / `plugins.disable` (with `meta`); `alsoInTransaction` runs in the same transaction
- *   (the turn-off's redirects). Switching on removes the redirects its switch-off made, audited, in the same
- *   transaction too. Then the switch is refreshed, `onEnable`/`onDisable` run, and the site rebuilds when the plugin
- *   shows anything there (blocks, collections, visitor routes).
+ * - Audit `plugins.enable` / `plugins.disable` (with `meta`); `alsoInTransaction` runs in the same transaction.
+ * - Then the switch is refreshed, `onEnable`/`onDisable` run, the other plugins hear it (`onPluginSwitch`, with the
+ *   turn-off's `redirectItemsTo` and item page paths: the website plugin's redirects follow it, decision 0059), and the
+ *   site rebuilds when the plugin shows anything there (blocks, collections, visitor routes).
  */
 export async function switchPlugin(
   ctx: ServiceContext,
   name: string,
   enabled: boolean,
   meta?: Record<string, unknown>,
-  alsoInTransaction?: (tx: DbOrTx) => Promise<void>
+  alsoInTransaction?: (tx: DbOrTx) => Promise<void>,
+  turnOff: { redirectItemsTo: string | null, itemPaths: string[] } = { redirectItemsTo: null, itemPaths: [] }
 ): Promise<void> {
   assertCan(ctx.actor, 'plugins.manage')
   const plugin = pluginNamed(name)
@@ -171,19 +172,6 @@ export async function switchPlugin(
       summary: `Switched the ${name} plugin ${enabled ? 'on' : 'off'}`,
       ...(meta ? { meta } : {})
     })
-    if (enabled) {
-      // Its item pages are back: the redirects made when it was switched off go (decision 0011).
-      const removed = await tx.delete(redirectsTable)
-        .where(and(eq(redirectsTable.source, 'plugin'), eq(redirectsTable.note, pluginRedirectNote(name))))
-        .returning({ id: redirectsTable.id, fromPath: redirectsTable.fromPath })
-      // Redirects that pointed at those item pages before (re-pointed to keep the set chain-free) point there again.
-      const restored = removed.length
-        ? await tx.update(redirectsTable).set({ toPath: sql`${redirectsTable.repointedFrom}`, repointedFrom: null })
-            .where(inArray(redirectsTable.repointedFrom, removed.map(row => row.fromPath)))
-            .returning({ id: redirectsTable.id })
-        : []
-      if (removed.length) await recordAudit(tx, ctx, { action: 'redirects.manage', targetType: 'redirect', summary: `Removed ${removed.length} redirect(s) of the ${name} plugin's item pages`, meta: { plugin: name, redirectIds: removed.map(row => row.id), restoredIds: restored.map(row => row.id) } })
-    }
     await alsoInTransaction?.(tx)
     return true
   })
@@ -197,6 +185,8 @@ export async function switchPlugin(
     }
     // Payments that changed while it was off: the provider does not repeat its webhooks.
     if (enabled) await deliverMissedPaymentStatuses(ctx, name)
+    // The other plugins hear it (decision 0059): its item pages are gone or back.
+    await ctx.hooks.run(ctx, 'onPluginSwitch', { plugin: name, enabled, redirectItemsTo: enabled ? null : turnOff.redirectItemsTo, itemPaths: enabled ? [] : turnOff.itemPaths })
     const onSite = !!plugin.blocks?.definitions.length || !!plugin.collections?.length || (plugin.server?.routes ?? []).some(route => route.auth === 'public')
     if (onSite) ctx.deploy.request(`Plugin ${name} switched ${enabled ? 'on' : 'off'}`, ctx.actor.id)
   }
@@ -210,8 +200,6 @@ export function enabledDependents(name: string, rows: ReadonlyMap<string, { enab
   return pluginsRequiring(installedPlugins(), name).filter(other => rows.get(other)?.enabled)
 }
 
-/** The note on redirects a plugin's switch-off made (its item pages), so switching it on removes exactly those. */
-export const pluginRedirectNote = (name: string) => `Plugin ${name} is off`
 
 /** True when the plugin's tables or collections hold rows ("Off, data kept"; uninstall would delete them). */
 async function holdsData(db: DbOrTx, plugin: ShadePlugin): Promise<boolean> {

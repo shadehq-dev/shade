@@ -30,18 +30,18 @@ describe.skipIf(!TEST_DATABASE_URL)('PATCH /api/settings', () => {
   const patch = (api: Hono<AppEnv>, data: unknown) =>
     api.request('/api/settings', { method: 'PATCH', body: JSON.stringify(data), headers: { 'content-type': 'application/json' } })
 
-  it('changes only what was sent: saving the site name keeps the webhook and the other languages\' texts', async () => {
+  it('changes only what was sent: saving the site name keeps the languages and their texts', async () => {
     const api = app()
     expect((await patch(api, {
       languages: { default: 'nl', others: [{ code: 'en', visible: true }] },
-      deployWebhookUrl: 'https://coolify.example.com/hook?token=secret',
+      defaultSeo: { titleTemplate: '%s · Voorbeeld', description: 'Het voorbeeld', image: null },
       translations: { en: { siteName: 'Example' } }
     })).status).toBe(200)
 
     // What the Settings screen sends when only the name changed.
     expect((await patch(api, { siteName: 'Voorbeeld' })).status).toBe(200)
     const stored = await readSiteSettings(test.db)
-    expect(stored).toMatchObject({ siteName: 'Voorbeeld', deployWebhookUrl: 'https://coolify.example.com/hook?token=secret', translations: { en: { siteName: 'Example' } } })
+    expect(stored).toMatchObject({ siteName: 'Voorbeeld', languages: { others: [{ code: 'en' }] }, defaultSeo: { titleTemplate: '%s · Voorbeeld' }, translations: { en: { siteName: 'Example' } } })
   })
 
   it('refuses malformed JSON', async () => {

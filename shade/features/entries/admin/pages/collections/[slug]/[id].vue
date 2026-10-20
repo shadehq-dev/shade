@@ -27,8 +27,6 @@ const { languages, load: loadLanguages, nameOf } = useLanguages()
 const collection = computed(() => bySlug.get(String(route.params.slug)))
 if (!collection.value) throw createError({ statusCode: 404, statusMessage: t('entries.errors.unknownCollection') })
 const slug = collection.value.slug
-// A collection edited in the visual editor (pages) opens there (a new page is created from the Pages list).
-if (collection.value.admin?.editor === 'visual') await navigateTo(route.params.id === 'new' ? '/pages' : useEditorUrl()(slug, String(route.params.id)), { replace: true })
 
 const id = computed(() => String(route.params.id))
 const isNew = computed(() => id.value === 'new')
@@ -305,10 +303,9 @@ const moreActions = computed<DropdownMenuItem[]>(() => [
 const [DefineStatus, ReuseStatus] = createReusableTemplate()
 /**
  * The language and the status go in the navbar when the editor itself is wide enough (896 px), otherwise in a row of
- * their own: measured on the editor, not the window, since the navigation and the footer share the screen with their
- * preview (at 1280 px the footer's editor is 480 px wide). From 576 px of editor the title keeps at least `TITLE_MIN`
- * (or its whole text, if shorter), and the buttons show their labels only while that fits: the title is the last to
- * give way. Narrower, the buttons show icons only and the title takes what is left. Until the editor is measured, its
+ * their own: measured on the editor, not the window, since a plugin's panel may share the screen with it. From 576 px
+ * of editor the title keeps at least `TITLE_MIN` (or its whole text, if shorter), and the buttons show their labels
+ * only while that fits: the title is the last to give way. Narrower, the buttons show icons only and the title takes what is left. Until the editor is measured, its
  * width is guessed from the window, so the status does not jump on load.
  */
 const TITLE_MIN = 160
@@ -330,8 +327,7 @@ const labels = computed(() => headerWidth.value >= 576 && roomForLabels.value)
 let labelsWidth = Infinity
 
 /**
- * The editor's width before it is measured: the window, less the sidebar (15rem unless resized) from `lg` up, and
- * less the preview (35rem) for the navigation and the footer.
+ * The editor's width before it is measured: the window, less the sidebar (15rem unless resized) from `lg` up.
  */
 function guessEditorWidth(): number {
   if (!import.meta.client) return 0
@@ -339,8 +335,7 @@ function guessEditorWidth(): number {
   if (width < 1024) return width
   const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
   const sidebar = document.getElementById('dashboard-sidebar-default')?.offsetWidth ?? 15 * rem
-  const preview = slug === 'navigation' || slug === 'footer' ? 35 * rem : 0
-  return width - sidebar - preview
+  return width - sidebar
 }
 
 /** The room the navbar leaves the title next to the leading button and the buttons, as they are now. */
@@ -537,11 +532,4 @@ watch([headerWidth, buttonsWidth, title], async () => {
     </template>
   </UDashboardPanel>
 
-  <!-- Header and footer are edited next to a live preview of the site (decision 0008). -->
-  <LayoutPreview
-    v-if="collection?.slug === 'navigation' || collection?.slug === 'footer'"
-    :slug="collection.slug"
-    :data="data"
-    :language="language"
-  />
 </template>

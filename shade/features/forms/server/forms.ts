@@ -5,9 +5,10 @@ import type { ServiceContext } from '../../../platform/context'
 import { notFound, parseInput, validation } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
 import { normalizeUuid, pageOf, toIso } from '../../../platform/service-helpers'
-import { recordAudit } from '../../audit/server'
+import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
 import { languageGroups, sendEmail } from '../../email/server'
-import { uncheckedEntries, applyTranslation, forms as formsTable, pages as pagesTable } from '../../entries/server'
+import { uncheckedEntries, applyTranslation, forms as formsTable } from '../../entries/server'
+import { addressTitles, hasPublicAddress, languagesOf } from '../../paths/server'
 import { getCollection } from '../../entries/shared'
 import { readSiteSettings } from '../../settings/server'
 import { FormSubmissionQuery, FormSubmitInput, MarkSubmissionInput, toPublicForm, type FormData, type FormSubmission, type PublicForm, type PublicFormField, type SubmissionForm } from '../shared/forms'
@@ -118,10 +119,8 @@ export async function submitForm(ctx: ServiceContext, id: string, input: z.input
   })
   if (issues.length) throw validation('Invalid input', issues)
 
-  // The page it came from counts only when it is a published page (the id comes from the visitor).
-  const [page] = parsed.pageId
-    ? await ctx.db.select({ id: pagesTable.id }).from(pagesTable).where(and(eq(pagesTable.id, parsed.pageId), isNotNull(pagesTable.publishedVersionId)))
-    : []
+  // The page it came from counts only when it has an address on the site (the id comes from the visitor).
+  const page = parsed.pageId && await hasPublicAddress(ctx.db, parsed.pageId) ? { id: parsed.pageId.toLowerCase() } : undefined
   const row = await ctx.db.transaction(async (tx) => {
     const [inserted] = await tx.insert(formSubmissions).values({
       formId: form.id,
@@ -189,10 +188,10 @@ export async function listFormSubmissions(ctx: ServiceContext, formId: string, q
     ctx.db.select().from(formSubmissions).where(where).orderBy(desc(formSubmissions.createdAt), desc(formSubmissions.id)).limit(limit).offset(offset),
     ctx.db.select({ value: count() }).from(formSubmissions).where(where)
   ])
-  // "Sent from": the titles of the pages, where they still exist.
+  // "Sent from": the titles of the pages, where they are still on the site (read as the system: addresses are public).
   const pageIds = [...new Set(rows.map(row => row.pageId).filter((id): id is string => !!id))]
-  const pages = pageIds.length ? await ctx.db.select({ id: pagesTable.id, title: pagesTable.title }).from(pagesTable).where(inArray(pagesTable.id, pageIds)) : []
-  const titles = new Map(pages.map(page => [page.id, page.title ?? '']))
+  const system = Object.create(ctx, { actor: { value: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'System' } } }) as ServiceContext
+  const titles = pageIds.length ? await addressTitles(system, languagesOf(await readSiteSettings(ctx.db)), pageIds) : new Map<string, string>()
   // What the connected plugins were sent (decision 0055).
   const deliveries = await deliveriesOf(ctx, rows.map(row => row.id))
   return { items: rows.map(row => toSubmission(row, titles, deliveries)), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }

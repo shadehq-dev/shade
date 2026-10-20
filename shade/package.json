@@ -27,7 +27,8 @@
     "./sdk": "./sdk/index.ts",
     "./mcp": "./features/ai/server/mcp/index.ts",
     "./plugins": "./exports/plugins.ts",
-    "./fields": "./fields/shared.ts"
+    "./fields": "./fields/shared.ts",
+    "./accessibility-worker": "./features/publishing/server/accessibility-worker.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json && astro check --root . --tsconfig tsconfig.astro.json",
@@ -39,6 +40,7 @@
     "access": "restricted"
   },
   "dependencies": {
+    "@shadestack/a11y": "workspace:*",
     "@shadestack/plugin-sdk": "workspace:*",
     "@shadestack/tree": "workspace:*",
     "@aws-sdk/client-s3": "^3.1149.0",

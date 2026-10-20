@@ -1,14 +1,13 @@
 import '../../../blocks'
 import { eq } from 'drizzle-orm'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../platform/context'
 import * as tables from '../../../exports/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
-import { registerCollectionActions, resetPermissions } from '../../../platform/permissions'
+import { MENU, PAGES, POSTS, createPage, deletePage, getPage, loadEntryProbe, resetEntryProbe } from '../../../platform/plugins/fixtures/entry-probe/testing'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { createEntry, getEntry, publishEntry, saveEntry } from '../../entries/server/collections'
-import { builtinCollections, clearCollections, registerCollections } from '../../entries/shared'
-import { createPage, deletePage, getPage } from '../../pages/server/pages'
+import { builtinCollections } from '../../entries/shared'
 import { localParts } from '../../scheduling/server/time'
 import { createCustomRole, updateCustomRole } from '../../users/server/roles'
 import { createUser, updateUser } from '../../users/server/users'
@@ -19,16 +18,12 @@ describe.skipIf(!TEST_DATABASE_URL)('scheduled publishing', () => {
   let test: TestDatabase
   let deploys: string[]
 
-  beforeAll(() => {
-    registerCollections(builtinCollections)
-    registerCollectionActions(builtinCollections)
-  })
   afterAll(() => {
-    clearCollections()
-    resetPermissions()
+    resetEntryProbe()
   })
   beforeEach(async () => {
     test = await createTestDatabase()
+    await loadEntryProbe(test.db)
     deploys = []
   })
   afterEach(async () => {
@@ -56,7 +51,7 @@ describe.skipIf(!TEST_DATABASE_URL)('scheduled publishing', () => {
     const eva = await editor()
     const page = await createPage(as(eva), { title: 'Winter sale', slug: 'winter-sale' })
     const at = inMinutes(10)
-    const schedule = await createSchedule(as(eva), { target: { type: 'entry', collection: 'pages', id: page.id }, action: 'publish', ...at })
+    const schedule = await createSchedule(as(eva), { target: { type: 'entry', collection: PAGES, id: page.id }, action: 'publish', ...at })
     expect(schedule).toMatchObject({ status: 'pending', action: 'publish', timeZone: 'Europe/Amsterdam', createdBy: { id: eva.id, name: 'Eva' } })
     expect(localParts(new Date(schedule.runAt), 'Europe/Amsterdam')).toEqual(at)
 
@@ -67,27 +62,27 @@ describe.skipIf(!TEST_DATABASE_URL)('scheduled publishing', () => {
     expect(await runDueSchedules(system(), new Date(Date.now() + 11 * 60_000))).toBe(1)
     expect((await getPage(as(eva), page.id)).status).toBe('published')
     expect(deploys).toEqual(['publish page "Winter sale"'])
-    const [done] = await listSchedules(as(eva), { type: 'entry', collection: 'pages', id: page.id })
+    const [done] = await listSchedules(as(eva), { type: 'entry', collection: PAGES, id: page.id })
     expect(done).toMatchObject({ status: 'done', error: null })
     // Audited as Eva's publish, run by the job.
-    const audit = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'collections.pages.publish'))
+    const audit = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'collections.entry-probe-pages.publish'))
     expect(audit[0]).toMatchObject({ actorId: eva.id, via: 'cli' })
     expect(audit[0]!.summary).toContain('Scheduled')
   })
 
   it('publishes the version saved when it was scheduled; later edits wait (decision 0035, amended)', async () => {
     const eva = await editor()
-    const post = await createEntry(as(eva), 'posts', { data: { title: 'Scheduled', slug: 'scheduled', date: '2026-12-01' } })
-    const scheduled = await createSchedule(as(eva), { target: { type: 'entry', collection: 'posts', id: post.id }, action: 'publish', ...inMinutes(10) })
+    const post = await createEntry(as(eva), POSTS, { data: { title: 'Scheduled', slug: 'scheduled', date: '2026-12-01' } })
+    const scheduled = await createSchedule(as(eva), { target: { type: 'entry', collection: POSTS, id: post.id }, action: 'publish', ...inMinutes(10) })
     expect(scheduled.versionId).toBe(post.meta.latestVersionId)
-    const target = { type: 'entry', collection: 'posts', id: post.id } as const
+    const target = { type: 'entry', collection: POSTS, id: post.id } as const
     expect((await listSchedules(system(), target))[0]).toMatchObject({ hasNewerEdits: false })
 
     // Edited after scheduling: the schedule says so, and those edits do not go live with it.
-    await saveEntry(system(), 'posts', post.id, { data: { title: 'Edited later' }, baseVersionId: post.meta.latestVersionId })
+    await saveEntry(system(), POSTS, post.id, { data: { title: 'Edited later' }, baseVersionId: post.meta.latestVersionId })
     expect((await listSchedules(system(), target))[0]).toMatchObject({ hasNewerEdits: true })
     await runDueSchedules(system(), new Date(Date.now() + 11 * 60_000))
-    const live = await getEntry(system(), 'posts', post.id)
+    const live = await getEntry(system(), POSTS, post.id)
     expect(live.meta).toMatchObject({ status: 'published', publishedVersionId: post.meta.latestVersionId, hasUnpublishedChanges: true })
 
     // Nothing saved yet: nothing to schedule. An older schedule without a version publishes the latest.
@@ -97,26 +92,26 @@ describe.skipIf(!TEST_DATABASE_URL)('scheduled publishing', () => {
 
   it('unpublishes an entry at its time, and keeps one pending schedule per action', async () => {
     const eva = await editor()
-    const post = await createEntry(as(eva), 'posts', { data: { title: 'Holiday hours', slug: 'holiday-hours', date: '2026-12-20' } })
-    const first = await createSchedule(as(eva), { target: { type: 'entry', collection: 'posts', id: post.id }, action: 'unpublish', ...inMinutes(30) })
-    const second = await createSchedule(as(eva), { target: { type: 'entry', collection: 'posts', id: post.id }, action: 'unpublish', ...inMinutes(20) })
-    const listed = await listSchedules(as(eva), { type: 'entry', collection: 'posts', id: post.id })
+    const post = await createEntry(as(eva), POSTS, { data: { title: 'Holiday hours', slug: 'holiday-hours', date: '2026-12-20' } })
+    const first = await createSchedule(as(eva), { target: { type: 'entry', collection: POSTS, id: post.id }, action: 'unpublish', ...inMinutes(30) })
+    const second = await createSchedule(as(eva), { target: { type: 'entry', collection: POSTS, id: post.id }, action: 'unpublish', ...inMinutes(20) })
+    const listed = await listSchedules(as(eva), { type: 'entry', collection: POSTS, id: post.id })
     expect(listed.map(schedule => [schedule.id, schedule.status])).toEqual([[second.id, 'pending'], [first.id, 'canceled']])
     expect(listed[1]!.error).toBe('Replaced by a new schedule')
 
-    await publishEntry(as(eva), 'posts', post.id, {})
+    await publishEntry(as(eva), POSTS, post.id, {})
     await runDueSchedules(system(), new Date(Date.now() + 25 * 60_000))
-    expect((await getEntry(as(eva), 'posts', post.id)).meta.status).toBe('draft')
+    expect((await getEntry(as(eva), POSTS, post.id)).meta.status).toBe('draft')
   })
 
   it('refuses times in the past or more than a year ahead, collections without drafts, and editors without the right', async () => {
     const eva = await editor()
     const page = await createPage(as(eva), { title: 'Later', slug: 'later' })
-    const target = { type: 'entry' as const, collection: 'pages', id: page.id }
+    const target = { type: 'entry' as const, collection: PAGES, id: page.id }
     await expect(createSchedule(as(eva), { target, action: 'publish', ...inMinutes(-5) })).rejects.toMatchObject({ code: 'VALIDATION' })
     await expect(createSchedule(as(eva), { target, action: 'publish', ...inMinutes(400 * 24 * 60) })).rejects.toMatchObject({ code: 'VALIDATION' })
     await expect(createSchedule(context({ id: SYSTEM_ACTOR_ID, role: 'ai', name: 'Bot' }), { target, action: 'publish', ...inMinutes(10) })).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    await expect(createSchedule(as(eva), { target: { type: 'entry', collection: 'pages', id: '00000000-0000-4000-8000-000000000000' }, action: 'publish', ...inMinutes(10) })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    await expect(createSchedule(as(eva), { target: { type: 'entry', collection: PAGES, id: '00000000-0000-4000-8000-000000000000' }, action: 'publish', ...inMinutes(10) })).rejects.toMatchObject({ code: 'NOT_FOUND' })
     const noDrafts = builtinCollections.find(collection => collection.drafts === false)
     if (noDrafts) {
       await expect(createSchedule(as(eva), { target: { type: 'entry', collection: noDrafts.slug, id: '1' }, action: 'publish', ...inMinutes(10) })).rejects.toMatchObject({ code: 'VALIDATION' })
@@ -127,37 +122,37 @@ describe.skipIf(!TEST_DATABASE_URL)('scheduled publishing', () => {
     const eva = await editor()
     const kept = await createPage(as(eva), { title: 'Kept', slug: 'kept' })
     const gone = await createPage(as(eva), { title: 'Gone', slug: 'gone' })
-    await createSchedule(as(eva), { target: { type: 'entry', collection: 'pages', id: gone.id }, action: 'publish', ...inMinutes(5) })
-    await createSchedule(as(eva), { target: { type: 'entry', collection: 'pages', id: kept.id }, action: 'publish', ...inMinutes(8) })
+    await createSchedule(as(eva), { target: { type: 'entry', collection: PAGES, id: gone.id }, action: 'publish', ...inMinutes(5) })
+    await createSchedule(as(eva), { target: { type: 'entry', collection: PAGES, id: kept.id }, action: 'publish', ...inMinutes(8) })
     await deletePage(as(eva), gone.id)
     await runDueSchedules(system(), new Date(Date.now() + 6 * 60_000))
     const admin = system()
-    expect((await listSchedules(admin, { type: 'entry', collection: 'pages', id: gone.id }))[0]).toMatchObject({ status: 'canceled', error: 'The page or entry no longer exists' })
+    expect((await listSchedules(admin, { type: 'entry', collection: PAGES, id: gone.id }))[0]).toMatchObject({ status: 'canceled', error: 'The page or entry no longer exists' })
 
     await updateUser(system(), eva.id, { active: false })
     await runDueSchedules(system(), new Date(Date.now() + 9 * 60_000))
-    expect((await listSchedules(admin, { type: 'entry', collection: 'pages', id: kept.id }))[0]).toMatchObject({ status: 'failed', error: 'The editor who scheduled this is no longer active' })
+    expect((await listSchedules(admin, { type: 'entry', collection: PAGES, id: kept.id }))[0]).toMatchObject({ status: 'failed', error: 'The editor who scheduled this is no longer active' })
     expect((await getPage(admin, kept.id)).status).toBe('draft')
   })
 
   it('runs with the custom role the editor has then (decision 0036)', async () => {
-    const actions = ['site.read', 'collections.pages.read', 'collections.pages.create', 'collections.pages.update', 'collections.pages.publish']
+    const actions = ['site.read', 'collections.entry-probe-pages.read', 'collections.entry-probe-pages.create', 'collections.entry-probe-pages.update', 'collections.entry-probe-pages.publish']
     await createCustomRole(system(), { key: 'page-publisher', name: 'Page publisher', actions })
     const pia = await createUser(system(), { email: 'pia@example.test', name: 'Pia', role: 'editor', customRole: 'page-publisher', password: 'a-long-enough-password' })
     const asPia = context({ id: pia.id, role: 'editor', name: 'Pia', customRole: 'page-publisher' })
     const page = await createPage(asPia, { title: 'Spring sale', slug: 'spring-sale' })
-    await createSchedule(asPia, { target: { type: 'entry', collection: 'pages', id: page.id }, action: 'publish', ...inMinutes(5) })
+    await createSchedule(asPia, { target: { type: 'entry', collection: PAGES, id: page.id }, action: 'publish', ...inMinutes(5) })
     // The role loses publishing before the time: it fails, though a plain editor could publish.
-    await updateCustomRole(system(), 'page-publisher', { name: 'Page publisher', actions: actions.filter(action => action !== 'collections.pages.publish') })
+    await updateCustomRole(system(), 'page-publisher', { name: 'Page publisher', actions: actions.filter(action => action !== 'collections.entry-probe-pages.publish') })
     await runDueSchedules(system(), new Date(Date.now() + 6 * 60_000))
-    expect((await listSchedules(system(), { type: 'entry', collection: 'pages', id: page.id }))[0]).toMatchObject({ status: 'failed' })
+    expect((await listSchedules(system(), { type: 'entry', collection: PAGES, id: page.id }))[0]).toMatchObject({ status: 'failed' })
     expect((await getPage(system(), page.id)).status).toBe('draft')
   })
 
   it('reports why a publish failed, and can be canceled before it runs', async () => {
     const eva = await editor()
     const page = await createPage(as(eva), { title: 'Cancel me', slug: 'cancel-me' })
-    const schedule = await createSchedule(as(eva), { target: { type: 'entry', collection: 'pages', id: page.id }, action: 'publish', ...inMinutes(15) })
+    const schedule = await createSchedule(as(eva), { target: { type: 'entry', collection: PAGES, id: page.id }, action: 'publish', ...inMinutes(15) })
     expect((await listUpcomingSchedules(as(eva))).map(item => item.id)).toEqual([schedule.id])
     const canceled = await cancelSchedule(as(eva), schedule.id)
     expect(canceled).toMatchObject({ status: 'canceled', error: 'Canceled' })

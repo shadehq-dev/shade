@@ -3,7 +3,6 @@
   "door": [
     "features/ai/server/mcp/tools.ts -> blocks/service.ts",
     "features/ai/server/mcp/tools.ts -> features/media/server/media.ts",
-    "features/entries/server/collections.generated.sql.ts -> features/media/server/media.sql.ts",
     "features/entries/server/filters.ts -> fields/server.ts",
     "features/entries/server/mapping.ts -> fields/server.ts",
     "features/entries/server/refs.ts -> fields/blocks/server.ts",
@@ -13,7 +12,6 @@
     "features/forms/server/forms.sql.ts -> features/consent/shared/consent.ts",
     "features/forms/shared/forms.ts -> features/consent/shared/consent.ts",
     "features/publishing/server/public.ts -> features/consent/server/consent.ts",
-    "features/publishing/server/public.ts -> fields/blocks/server.ts",
     "features/publishing/server/schedules.ts -> features/users/server/users.ts",
     "features/publishing/shared/public.ts -> features/consent/shared/consent.ts"
   ],

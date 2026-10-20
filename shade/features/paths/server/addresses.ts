@@ -1,13 +1,15 @@
 import type { ServiceContext } from '../../../platform/context'
+import type { DbOrTx } from '../../../platform/db'
+import { isPluginOn } from '../../../platform/plugins/switch'
 import type { SiteSettings } from '../../settings/shared'
 import type { PublicPageSummary } from '../shared'
 
 /*
- * Public addresses (decision 0048, cleanup step 4): the one place that says where entries live on the site. A
- * source per kind of address registers here (pages by their slug, items through their collection's template,
- * decision 0013); the public read model, redirects, plugins and the sitemap read them all through
- * `publicAddresses`. Languages (decision 0015): the default language lives at `/<slug>`, every visible other
- * language at `/<code>/<slug>`.
+ * Public addresses (decision 0048, cleanup step 4; plugins' since decision 0059): the one place that says where
+ * entries live on the site. A source per kind of address registers here, from the plugin that gives them (the website
+ * plugin: pages by their slug, items through their collection's template, decision 0013); the read models, redirects,
+ * plugins and the sitemap read them all through `publicAddresses`. Languages (decision 0015): the default language
+ * lives at `/<slug>`, every visible other language at `/<code>/<slug>`.
  */
 
 /** The public languages: the default and the visible others. */
@@ -31,35 +33,63 @@ export interface PublicAddress extends PublicPageSummary {
 
 /** How entries of some collections get their addresses. */
 export interface AddressSource {
-  /** A name for the source (`pages`, `items`), unique. */
+  /** A name for the source, unique: a plugin's start with its name (`website.pages`). */
   name: string
   /** Whether it gives the entries of `collection` addresses. */
   covers: (collection: string) => boolean
   /** The addresses of every entry it covers, in every public language. Reads as the caller (`ctx`). */
   list: (ctx: ServiceContext, languages: PublicLanguages) => Promise<PublicAddress[]>
+  /**
+   * The paths of some of the entries it covers in one language, by id, for links (a page's links, an entry's link
+   * fields); those without an address there are left out. Optional: without it `list` is read.
+   */
+  paths?: (ctx: ServiceContext, languages: PublicLanguages, entries: readonly { collection: string, id: string }[], locale: string) => Promise<Map<string, string>>
 }
 
-const sources = new Map<string, AddressSource>()
+/**
+ * Where the items of a collection live, for data sources and links (`DataItem.path`): a function of an item's slug in
+ * a language, or null when the collection's items have no pages. A plugin gives it with its address sources.
+ */
+export type ItemPaths = (db: DbOrTx, collection: string, locale?: string) => Promise<((slug: string) => string) | null>
+
+const sources = new Map<string, { plugin?: string, source: AddressSource }>()
+const itemPathSources = new Map<string, ItemPaths>()
+
+/** Whether a source counts now: core's always, a plugin's while it is on. */
+const live = (entry: { plugin?: string }) => !entry.plugin || isPluginOn(entry.plugin)
 
 /**
  * Adds a source. Sources registered earlier win a path that two of them claim in a language (a page wins over an
- * item at the same address). Registering a name again replaces it, in its place.
+ * item at the same address). Registering a name again replaces it, in its place. `plugin`: the plugin that gives it
+ * (the `paths` slot), whose sources count only while it is on.
  */
-export function registerAddressSource(source: AddressSource): void {
-  sources.set(source.name, source)
+export function registerAddressSource(source: AddressSource, plugin?: string): void {
+  sources.set(source.name, { ...(plugin ? { plugin } : {}), source })
+}
+
+/** Adds a plugin's item paths (the `paths` slot). */
+export function registerItemPaths(plugin: string, paths: ItemPaths): void {
+  itemPathSources.set(plugin, paths)
+}
+
+/** Forgets the plugins' sources and item paths (the slot's reset); core's own stay. */
+export function clearPluginAddresses(): void {
+  for (const [name, entry] of sources) if (entry.plugin) sources.delete(name)
+  itemPathSources.clear()
 }
 
 /** Whether some source gives the entries of `collection` addresses (publishing them can move an address). */
 export function hasAddresses(collection: string): boolean {
-  return [...sources.values()].some(source => source.covers(collection))
+  return [...sources.values()].some(entry => live(entry) && entry.source.covers(collection))
 }
 
 /** Every public address of every source, in every public language, sorted by path. */
 export async function publicAddresses(ctx: ServiceContext, languages: PublicLanguages): Promise<PublicAddress[]> {
   const taken = new Set<string>()
   const out: PublicAddress[] = []
-  for (const source of sources.values()) {
-    for (const address of await source.list(ctx, languages)) {
+  for (const entry of sources.values()) {
+    if (!live(entry)) continue
+    for (const address of await entry.source.list(ctx, languages)) {
       const key = `${address.locale} ${address.path}`
       if (taken.has(key)) continue
       taken.add(key)
@@ -67,4 +97,44 @@ export async function publicAddresses(ctx: ServiceContext, languages: PublicLang
     }
   }
   return out.sort((a, b) => a.path.localeCompare(b.path) || a.locale.localeCompare(b.locale))
+}
+
+/**
+ * The paths of linked entries in a language, by id (entries' links, decision 0048): each source's own `paths` for the
+ * entries it covers, else its `list`. Entries without an address there are left out (a site renders the link as text).
+ */
+export async function entryPaths(ctx: ServiceContext, languages: PublicLanguages, links: readonly { collection: string, id: string }[], locale: string): Promise<Map<string, string>> {
+  const out = new Map<string, string>()
+  let rest = [...new Map(links.map(link => [link.id, link])).values()]
+  for (const entry of sources.values()) {
+    if (!live(entry) || !rest.length) continue
+    const covered = rest.filter(link => entry.source.covers(link.collection))
+    if (!covered.length) continue
+    const found = entry.source.paths
+      ? await entry.source.paths(ctx, languages, covered, locale)
+      : new Map((await entry.source.list(ctx, languages)).filter(address => address.locale === locale && covered.some(link => link.id === address.id)).map(address => [address.id, address.path]))
+    for (const [id, path] of found) if (!out.has(id)) out.set(id, path)
+    rest = rest.filter(link => !out.has(link.id))
+  }
+  return out
+}
+
+/**
+ * The path of a collection's items in a language (`@shadestack/plugin-sdk/server`): a function of the item's slug, or
+ * null when no plugin that is on gives the collection's items pages (for the website plugin: no published template).
+ */
+export async function itemPathsOf(db: DbOrTx, collection: string, locale?: string): Promise<((slug: string) => string) | null> {
+  for (const [plugin, paths] of itemPathSources) {
+    if (!isPluginOn(plugin)) continue
+    const found = await paths(db, collection, locale)
+    if (found) return found
+  }
+  return null
+}
+
+/** The titles of entries with an address, by id, in the default language (forms' "sent from"); those without one are left out. */
+export async function addressTitles(ctx: ServiceContext, languages: PublicLanguages, ids: readonly string[]): Promise<Map<string, string>> {
+  if (!ids.length) return new Map()
+  const wanted = new Set(ids)
+  return new Map((await publicAddresses(ctx, languages)).filter(address => wanted.has(address.id) && address.locale === languages.default).map(address => [address.id, address.title]))
 }

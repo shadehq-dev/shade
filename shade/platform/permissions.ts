@@ -5,15 +5,15 @@ import { CORE_ACTIONS, type Action, type CoreAction, type PluginActionName } fro
 import { forbidden, permissionRefused, unauthorized } from './errors'
 import { isAvailable } from './plugins/switch'
 
-const read = ['site.read', 'media.read', 'theme.read'] as const satisfies readonly CoreAction[]
+const read = ['site.read', 'media.read'] as const satisfies readonly CoreAction[]
 
 /**
  * What each role may do with core actions. Deny by default: an action missing here is refused.
  * Modules extend this at runtime with `registerActions` (admin always gets every registered action).
  *
  * - admin: everything.
- * - editor: content, publishing, media and deploys. No user, token, settings or theme management, no audit log.
- *   The layout (navigation, footer) is edited through `collections.navigation.*` / `collections.footer.*`.
+ * - editor: content, publishing, media and deploys. No user, token or settings management, no audit log. A plugin's
+ *   own actions (a website's theme and redirects) are granted to editors by the plugin.
  * - ai: reads plus drafts. Never publishes, deletes, uploads or touches site configuration.
  *   `media.update` is further limited to alt text inside the media service.
  * - plugin: nothing. A plugin actor holds only what its manifest lists in `uses` (decision 0055, `setPluginGrants`).
@@ -28,8 +28,6 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly CoreAction[]>> = {
     'deploy.read',
     'deploy.trigger',
     'deploy.report',
-    'redirects.read',
-    'redirects.manage',
     'releases.read',
     'releases.manage'
   ],
@@ -42,9 +40,9 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly CoreAction[]>> = {
 
 /**
  * What a plugin can never be granted in `uses` (decision 0055), whatever its manifest says: what stays with admins
- * (settings, theme, personal records) and what MCP never reaches either (`MCP_FORBIDDEN_ACTIONS`: redirects, releases,
- * deploys, deleting media). Of MCP's list only `PLUGIN_GRANTABLE_MCP_FORBIDDEN` may be granted: uploading media and
- * publishing and deleting pages, each with consent words of its own (`plugins/loader.test.ts` checks the rest of MCP's
+ * (settings, personal records) and what MCP never reaches either (`MCP_FORBIDDEN_ACTIONS`: releases, deploys,
+ * deleting media). Of MCP's list only `PLUGIN_GRANTABLE_MCP_FORBIDDEN` may be granted: uploading media, with consent
+ * words of its own (`plugins/loader.test.ts` checks the rest of MCP's
  * list stays inside this one). Actions starting with one of `PLUGIN_FORBIDDEN_PREFIXES` are refused too.
  */
 export const PLUGIN_FORBIDDEN_ACTIONS: readonly CoreAction[] = [
@@ -52,10 +50,7 @@ export const PLUGIN_FORBIDDEN_ACTIONS: readonly CoreAction[] = [
   'settings.update',
   'private.read',
   'visitors.groups',
-  'theme.update',
   'media.delete',
-  'redirects.read',
-  'redirects.manage',
   'releases.read',
   'releases.manage',
   'deploy.read',
@@ -65,9 +60,10 @@ export const PLUGIN_FORBIDDEN_ACTIONS: readonly CoreAction[] = [
 
 /**
  * What MCP never reaches but a plugin's own actor may be granted, each with consent words of its own (decided with
- * Dimitri, decision 0055): uploading media, and publishing and deleting the site's pages.
+ * Dimitri, decision 0055): uploading media. Publishing and deleting entries (`collections.<slug>.publish`, `.delete`),
+ * which MCP never reaches either, are granted like every collection's action.
  */
-export const PLUGIN_GRANTABLE_MCP_FORBIDDEN: readonly string[] = ['media.upload', 'collections.pages.publish', 'collections.pages.delete']
+export const PLUGIN_GRANTABLE_MCP_FORBIDDEN: readonly string[] = ['media.upload', 'deploy.request']
 
 /**
  * Namespaces a plugin can never be granted anything of: users and roles, tokens, the audit and error logs, plugins,
@@ -205,6 +201,12 @@ export function customRoleOf(key: string): { key: string, name: string, actions:
 
 const GRANT_WRITE_VERBS = new Set(['read', 'create', 'update', 'delete', 'publish'])
 
+/** Collections whose entries are the site's pages (`linkable`), set with their actions: no data token may be granted them. */
+const pageCollections = new Set<string>()
+
+/** Whether a data token may be granted this collection (decision 0041, point 1: no pages). Its actions must exist too. */
+export const isDataTokenCollection = (slug: string): boolean => !pageCollections.has(slug)
+
 /** Whether a data token's grants allow `collections.<slug>.<verb>`; nothing else is allowed. */
 function grantAllows(grants: Readonly<Record<string, 'read' | 'write'>>, action: string): boolean {
   const match = /^collections\.([^.]+)\.([a-z]+)$/.exec(action)
@@ -223,6 +225,8 @@ function grantAllows(grants: Readonly<Record<string, 'read' | 'write'>>, action:
 export function can(actor: Pick<Actor, 'role' | 'readOnly' | 'build' | 'customRole' | 'grants' | 'plugin'> | null | undefined, action: Action): boolean {
   if (!actor || !isAvailable(action)) return false
   if (actor.role === 'plugin') {
+    // A plugin's read models act as the plugin, reading only (decision 0059).
+    if (actor.readOnly && !action.endsWith('.read')) return false
     return !!actor.plugin && registered.has(action) && !isForbiddenToPlugins(action) && (pluginGrants.get(actor.plugin)?.has(action) ?? false)
   }
   if (action === 'deploy.report' ? !actor.build : actor.readOnly && !action.endsWith('.read')) return false
@@ -271,8 +275,10 @@ export function resetPermissions(): void {
  * get nothing here — their access goes through the collection's `ai` option and MCP (read and drafts only).
  */
 export function registerCollectionActions(
-  collections: readonly { slug: string, access?: Partial<Record<GrantableRole, readonly string[]>> }[]
+  collections: readonly { slug: string, access?: Partial<Record<GrantableRole, readonly string[]>>, linkable?: boolean }[]
 ): void {
+  // The site's pages (entries with an address of their own) are never a data token's (decision 0041, point 1).
+  for (const collection of collections) (collection.linkable ? pageCollections.add(collection.slug) : pageCollections.delete(collection.slug))
   const verbs = ['read', 'create', 'update', 'publish', 'delete'] as const
   const actions: string[] = []
   const roleGrants: Partial<Record<GrantableRole, string[]>> = { editor: [], ai: [] }

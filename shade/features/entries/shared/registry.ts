@@ -137,6 +137,14 @@ export function validateCollections(collections: readonly CollectionConfig[], op
     if (collection.itemPages && (!collection.slugField || !collection.publicApi || collection.singleton)) {
       problems.push(`${where}: itemPages needs a slugField and publicApi, and no singleton`)
     }
+    // Item templates (decision 0013): the collection's own top-level fields, a text and a slug.
+    if (collection.templates) {
+      const { collection: forField, path } = collection.templates
+      if (top.get(forField)?.kind !== 'text') problems.push(`${where}: templates.collection "${forField}" must be a top-level text field`)
+      if (top.get(path)?.kind !== 'slug') problems.push(`${where}: templates.path "${path}" must be a top-level slug field`)
+      if (!collection.fields.some(field => field.kind === 'blocks')) problems.push(`${where}: templates need a blocks field`)
+    }
+    if (collection.linkable && (!collection.publicApi || collection.singleton)) problems.push(`${where}: linkable needs publicApi, and no singleton`)
     if (collection.admin?.editor === 'visual' && !collection.fields.some(field => field.kind === 'blocks')) {
       problems.push(`${where}: the visual editor needs a blocks field`)
     }

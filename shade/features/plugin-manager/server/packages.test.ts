@@ -63,12 +63,12 @@ describe('a package’s list of what it can do, against its manifest (decision 0
     expect(pkg.abilities).toEqual({
       jobs: ['write-post'],
       publicRoutes: ['GET /posts', 'POST /posts', 'POST /posts/:id/publish'],
-      uses: ['collections.posts.create', 'collections.posts.read'],
+      uses: ['collections.entry-probe-posts.create', 'collections.entry-probe-posts.read'],
       visitorRoutes: ['GET /mine']
     })
     expect(unlistedAbilities(dev!.plugin, pkg)).toEqual({})
     // A signed list that leaves out a grant its manifest declares: the API leaves the package out.
-    expect(unlistedAbilities(dev!.plugin, { ...pkg, abilities: { ...pkg.abilities, uses: ['collections.posts.read'] } })).toEqual({ uses: ['collections.posts.create'] })
+    expect(unlistedAbilities(dev!.plugin, { ...pkg, abilities: { ...pkg.abilities, uses: ['collections.entry-probe-posts.read'] } })).toEqual({ uses: ['collections.entry-probe-posts.create'] })
   }, 60_000)
 
   it('lists receiving form submissions, and refuses code that receives them when its signed list does not say so (decision 0055)', async () => {
@@ -86,9 +86,9 @@ describe('a package’s list of what it can do, against its manifest (decision 0
     const dir = fileURLToPath(new URL('../../../platform/plugins/fixtures/slot-probe', import.meta.url))
     const [dev] = await loadDevPlugins([dir])
     const pkg = await buildPluginPackage(dir)
-    expect(pkg.adminPlaces).toEqual({ widgets: ['admins', 'broken', 'everyone'], panels: ['posts'], settings: ['broken', 'general'] })
+    expect(pkg.adminPlaces).toEqual({ widgets: ['admins', 'broken', 'everyone'], panels: ['forms'], settings: ['broken', 'general'] })
     expect(unlistedAdminPlaces(dev!.plugin, pkg)).toEqual({})
-    expect(unlistedAdminPlaces(dev!.plugin, { ...pkg, adminPlaces: { widgets: ['everyone'] } })).toEqual({ widgets: ['admins', 'broken'], panels: ['posts'], settings: ['broken', 'general'] })
+    expect(unlistedAdminPlaces(dev!.plugin, { ...pkg, adminPlaces: { widgets: ['everyone'] } })).toEqual({ widgets: ['admins', 'broken'], panels: ['forms'], settings: ['broken', 'general'] })
     const { adminPlaces: _none, ...old } = pkg
     expect(unlistedAdminPlaces(dev!.plugin, old)).toEqual(pkg.adminPlaces)
   }, 60_000)
@@ -284,17 +284,17 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
   })
 
   it('lists where an update shows in the admin for information, and asks nothing again for it (decision 0056)', async () => {
-    const places = signed({ version: '0.0.7', adminPlaces: { widgets: ['to-ship'], panels: ['posts'], settings: ['general'] } })
+    const places = signed({ version: '0.0.7', adminPlaces: { widgets: ['to-ship'], panels: ['forms'], settings: ['general'] } })
     expect(await inspectPluginPackage(ctx(), places)).toMatchObject({
       previousVersion: '0.0.2',
-      adminPlaces: { widgets: ['to-ship'], panels: ['posts'], settings: ['general'] },
-      newAdminPlaces: { widgets: ['to-ship'], panels: ['posts'], settings: ['general'] },
+      adminPlaces: { widgets: ['to-ship'], panels: ['forms'], settings: ['general'] },
+      newAdminPlaces: { widgets: ['to-ship'], panels: ['forms'], settings: ['general'] },
       newAbilities: {},
       asksForMore: false
     })
     // Run with the editor's own rights, they reach no new data: nothing more to agree to.
     expect(await installPluginPackage(ctx(), places)).toMatchObject({ version: '0.0.7' })
-    expect(await inspectPluginPackage(ctx(), signed({ version: '0.0.8', adminPlaces: { widgets: ['to-ship', 'today'], panels: ['posts'], settings: ['general'] } }))).toMatchObject({ newAdminPlaces: { widgets: ['today'] } })
+    expect(await inspectPluginPackage(ctx(), signed({ version: '0.0.8', adminPlaces: { widgets: ['to-ship', 'today'], panels: ['forms'], settings: ['general'] } }))).toMatchObject({ newAdminPlaces: { widgets: ['today'] } })
     // A list of a kind this SHADE doesn't know could not be shown: refused.
     await expect(inspectPluginPackage(ctx(), signed({ adminPlaces: { toolbar: ['x'] } as never }))).rejects.toMatchObject({ code: 'VALIDATION' })
     // Back to the version the next tests expect.

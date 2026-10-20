@@ -22,8 +22,6 @@ const confirm = useConfirm()
 const collection = computed(() => bySlug.get(String(route.params.slug)))
 if (!collection.value) throw createError({ statusCode: 404, statusMessage: t('entries.errors.unknownCollection') })
 if (collection.value.singleton) await navigateTo(`/collections/${collection.value.slug}/singleton`, { replace: true })
-// A collection edited in the visual editor (pages) has a screen of its own: go there.
-if (collection.value.admin?.editor === 'visual') await navigateTo('/pages', { replace: true })
 const slug = computed(() => collection.value!.slug)
 const drafts = computed(() => collection.value?.drafts !== false)
 

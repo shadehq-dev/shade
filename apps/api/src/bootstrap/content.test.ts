@@ -11,18 +11,17 @@ describe('registerContentModel', () => {
     resetPermissions()
   })
 
-  it('registers the built-in collections and their permissions', () => {
+  it('registers the built-in collections and their permissions: forms, and nothing of a website (decision 0059)', () => {
     registerContentModel()
-    expect(getCollection('pages')?.labels.plural).toBe('Pages')
-    expect(can(actor('admin'), 'collections.footer.publish')).toBe(true)
-    expect(can(actor('editor'), 'collections.navigation.update')).toBe(true)
-    // Pages are a collection like any other (cleanup step 4): the ai role reads and drafts them, a person publishes.
-    expect(can(actor('ai'), 'collections.pages.update')).toBe(true)
-    expect(can(actor('ai'), 'collections.pages.publish')).toBe(false)
+    expect(getCollection('forms')?.labels.plural).toBe('Forms')
+    expect(can(actor('admin'), 'collections.forms.publish')).toBe(true)
+    expect(can(actor('editor'), 'collections.forms.update')).toBe(true)
+    expect(can(actor('ai'), 'collections.forms.read')).toBe(false)
+    for (const slug of ['pages', 'posts', 'navigation', 'footer']) expect(getCollection(slug), slug).toBeUndefined()
   })
 
   it('rejects typos in collection actions at compile time', () => {
     // @ts-expect-error — not a registered action
-    expect(can(actor('admin'), 'collections.pagez.read')).toBe(false)
+    expect(can(actor('admin'), 'collections.formz.read')).toBe(false)
   })
 })

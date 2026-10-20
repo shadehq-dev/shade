@@ -39,11 +39,11 @@ describe.skipIf(!TEST_DATABASE_URL)('where the API catches what fails (decision 
   const logged = () => test.db.select().from(tables.errorLog)
 
   it('records a plugin hook that throws as source hook, with the plugin and the hook', async () => {
-    withPlugins([{ name: 'shop', hooks: { onPublish: async () => {
+    withPlugins([{ name: 'shop', hooks: { onEntryPublish: async () => {
       throw new Error('The shop could not rebuild its feed')
     } } }])
-    await runtime.hooks.run(baseContext(runtime, 'admin'), 'onPublish', { page: {}, version: {} } as never)
-    await vi.waitFor(async () => expect(await logged()).toMatchObject([{ source: 'hook', plugin: 'shop', scope: 'onPublish', message: 'The shop could not rebuild its feed', count: 1 }]))
+    await runtime.hooks.run(baseContext(runtime, 'admin'), 'onEntryPublish', { collection: 'forms', entry: {} } as never)
+    await vi.waitFor(async () => expect(await logged()).toMatchObject([{ source: 'hook', plugin: 'shop', scope: 'onEntryPublish', message: 'The shop could not rebuild its feed', count: 1 }]))
   })
 
   it('records nothing for an onErrorReported handler that throws, so a broken forwarder never reports itself', async () => {

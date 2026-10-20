@@ -10,6 +10,8 @@ import { installedPlugins, definePlugin, isUploadedPlugin, loadPlugins, setPlugi
 import { createVault } from '../../../platform/vault'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { PluginFile } from '../shared/uploads'
+import { clearCollections, listCollections, registerCollections } from '../../entries/shared'
+import { probePages, probePosts } from '../../../platform/plugins/fixtures/entry-probe/shared/collections'
 import { getSwitches, listPlugins, refreshPluginSwitch, updatePluginSettings } from './plugins'
 import { setPluginEnabled, uninstallPlugin } from './turn-off'
 import {
@@ -320,11 +322,27 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     expect(installedPlugins().map(plugin => plugin.name)).toEqual(['billing'])
   })
 
-  it('passes hooks about public content only, with ids rather than content', async () => {
-    const heard: unknown[] = []
-    const plugin = uploadedPluginOf({ name: 'weather', version: '1.0.0', manifest: PluginFile.parse(file({ hooks: ['onPublish', 'onEntryPublish'] })), createdAt: new Date() }, { ...noSandbox, hook: async (_name, hook, payload) => void heard.push({ hook, payload }) })
-    await plugin.hooks!.onPublish!(as(), { page: { id: 'p1', slug: 'about', title: 'About' } as never, version: {} as never })
-    await plugin.hooks!.onEntryPublish!(as(), { collection: 'not-public', entry: { id: 'e1' } as never })
-    expect(heard).toEqual([{ hook: 'onPublish', payload: { pageId: 'p1', slug: 'about' } }])
+  it('passes hooks about public content only, with ids rather than content; its page hooks hear entries with an address', async () => {
+    // Pages: entries with an address of their own (`linkable`, the website plugin's, decision 0059); posts: public.
+    const before = listCollections()
+    registerCollections([probePages, probePosts])
+    try {
+      const heard: unknown[] = []
+      const plugin = uploadedPluginOf({ name: 'weather', version: '1.0.0', manifest: PluginFile.parse(file({ hooks: ['onPublish', 'onEntryPublish'] })), createdAt: new Date() }, { ...noSandbox, hook: async (_name, hook, payload) => void heard.push({ hook, payload }) })
+      await plugin.hooks!.onEntryPublish!(as(), { collection: probePages.slug, entry: { id: 'p1', data: { title: 'About', slug: 'about' } } as never })
+      await plugin.hooks!.onEntryPublish!(as(), { collection: probePosts.slug, entry: { id: 'e2', data: { title: 'News' } } as never })
+      await plugin.hooks!.onEntryPublish!(as(), { collection: 'forms', entry: { id: 'e1' } as never })
+      await plugin.hooks!.onEntryPublish!(as(), { collection: 'not-registered', entry: { id: 'e3' } as never })
+      expect(heard).toEqual([
+        { hook: 'onPublish', payload: { pageId: 'p1', slug: 'about' } },
+        { hook: 'onEntryPublish', payload: { collection: probePages.slug, id: 'p1' } },
+        { hook: 'onEntryPublish', payload: { collection: probePosts.slug, id: 'e2' } },
+        // Forms are public too (the site shows them); a collection SHADE doesn't know is not.
+        { hook: 'onEntryPublish', payload: { collection: 'forms', id: 'e1' } }
+      ])
+    } finally {
+      clearCollections()
+      registerCollections(before)
+    }
   })
 })

@@ -1,17 +1,16 @@
 import '../../../blocks'
 // The ai part registers its pending changes with the review queue when it loads, as it does in the API.
 import '../../ai/server/ai-changes'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createPage, getPage, loadEntryProbe, PAGES, resetEntryProbe, saveDraft } from '../../../platform/plugins/fixtures/entry-probe/testing'
 import type { BlockNode } from '../../../blocks/types'
 import type { ServiceContext } from '../../../platform/context'
 import { pluginActor } from '../../../platform/actor'
 import * as tables from '../../../exports/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
 import { noopHooks } from '../../../platform/hooks'
-import { registerCollectionActions, resetPermissions, setCustomRoles } from '../../../platform/permissions'
+import { setCustomRoles } from '../../../platform/permissions'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
-import { builtinCollections, clearCollections, registerCollections } from '../../entries/shared'
-import { createPage, getPage, saveDraft } from '../../pages/server/pages'
 import { createUser } from '../../users/server/users'
 import type { User } from '../../users/shared/auth'
 import { approveReview, countReviewQueue, getReviewQueue, listReviewRequests, sendBackReview, submitForReview, withdrawReview } from './reviews'
@@ -29,19 +28,15 @@ describe.skipIf(!TEST_DATABASE_URL)('review workflows', () => {
   let reviewer: User
   let bot: User
 
-  beforeAll(() => {
-    registerCollections(builtinCollections)
-    registerCollectionActions(builtinCollections)
-    // A writer role: may edit pages, not publish them (decision 0036).
-    setCustomRoles([{ key: 'writer', actions: ['site.read', 'collections.pages.read', 'collections.pages.create', 'collections.pages.update', 'media.read'] }])
-  })
   afterAll(() => {
-    clearCollections()
-    resetPermissions()
+    resetEntryProbe()
   })
   beforeEach(async () => {
     test = await createTestDatabase()
-    await test.db.insert(tables.customRoles).values({ key: 'writer', name: 'Writer', actions: ['site.read', 'collections.pages.read', 'collections.pages.create', 'collections.pages.update', 'media.read'] })
+    await loadEntryProbe(test.db)
+    // A writer role: may edit pages, not publish them (decision 0036).
+    setCustomRoles([{ key: 'writer', actions: ['site.read', 'collections.entry-probe-pages.read', 'collections.entry-probe-pages.create', 'collections.entry-probe-pages.update', 'media.read'] }])
+    await test.db.insert(tables.customRoles).values({ key: 'writer', name: 'Writer', actions: ['site.read', 'collections.entry-probe-pages.read', 'collections.entry-probe-pages.create', 'collections.entry-probe-pages.update', 'media.read'] })
     writer = await createUser(system(), { email: 'wendy@example.test', name: 'Wendy', role: 'editor', customRole: 'writer' })
     reviewer = await createUser(system(), { email: 'rita@example.test', name: 'Rita', role: 'editor' })
     bot = await createUser(system(), { email: 'bot@example.test', name: 'Bot', role: 'ai' })
@@ -72,7 +67,7 @@ describe.skipIf(!TEST_DATABASE_URL)('review workflows', () => {
   it('a writer submits, a reviewer approves: the submitted version is published, by the reviewer', async () => {
     const page = await createPage(asWriter(), { title: 'Opening hours', slug: 'opening-hours' })
     const v2 = await saveDraft(asWriter(), page.id, { content: [hero('h1', 'Open daily')], baseVersionId: page.draft!.id })
-    const request = await submitForReview(asWriter(), { collection: 'pages', id: page.id, note: 'Ready' })
+    const request = await submitForReview(asWriter(), { collection: PAGES, id: page.id, note: 'Ready' })
     expect(request).toMatchObject({ status: 'pending', versionId: v2.id, title: 'Opening hours', note: 'Ready', submittedBy: { name: 'Wendy' }, changedSince: false })
 
     // The writer may not approve; the reviewer sees it waiting.
@@ -90,21 +85,21 @@ describe.skipIf(!TEST_DATABASE_URL)('review workflows', () => {
     expect(approved).toMatchObject({ status: 'approved', comment: 'Nice', reviewedBy: { name: 'Rita' } })
     expect((await getPage(asReviewer(), page.id)).publishedVersionId).toBe(v2.id)
     const actions = (await test.db.select().from(tables.auditLog)).map(entry => entry.action)
-    expect(actions).toEqual(expect.arrayContaining(['reviews.submit', 'reviews.approve', 'collections.pages.publish']))
+    expect(actions).toEqual(expect.arrayContaining(['reviews.submit', 'reviews.approve', 'collections.entry-probe-pages.publish']))
     await expect(approveReview(asReviewer(), request.id)).rejects.toMatchObject({ code: 'CONFLICT' })
   })
 
   it('sends back with a comment, which the writer sees; resubmitting replaces a pending request', async () => {
     const page = await createPage(asWriter(), { title: 'Prices', slug: 'prices' })
-    await expect(sendBackReview(asReviewer(), (await submitForReview(asWriter(), { collection: 'pages', id: page.id })).id, { comment: '' })).rejects.toMatchObject({ code: 'VALIDATION' })
-    const pending = (await listReviewRequests(asWriter(), { collection: 'pages', id: page.id }))[0]!
+    await expect(sendBackReview(asReviewer(), (await submitForReview(asWriter(), { collection: PAGES, id: page.id })).id, { comment: '' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    const pending = (await listReviewRequests(asWriter(), { collection: PAGES, id: page.id }))[0]!
     const sentBack = await sendBackReview(asReviewer(), pending.id, { comment: 'Add the VAT note' })
     expect(sentBack).toMatchObject({ status: 'sent-back', comment: 'Add the VAT note' })
     expect((await getPage(asWriter(), page.id)).status).toBe('draft')
 
-    const first = await submitForReview(asWriter(), { collection: 'pages', id: page.id })
-    const second = await submitForReview(asWriter(), { collection: 'pages', id: page.id, note: 'Again' })
-    const history = await listReviewRequests(asWriter(), { collection: 'pages', id: page.id })
+    const first = await submitForReview(asWriter(), { collection: PAGES, id: page.id })
+    const second = await submitForReview(asWriter(), { collection: PAGES, id: page.id, note: 'Again' })
+    const history = await listReviewRequests(asWriter(), { collection: PAGES, id: page.id })
     expect(history.find(item => item.id === first.id)?.status).toBe('superseded')
     expect(history[0]).toMatchObject({ id: second.id, status: 'pending' })
     expect((await withdrawReview(asWriter(), second.id)).status).toBe('withdrawn')
@@ -112,9 +107,9 @@ describe.skipIf(!TEST_DATABASE_URL)('review workflows', () => {
 
   it('refuses what cannot be reviewed', async () => {
     const page = await createPage(asReviewer(), { title: 'Live', slug: 'live' })
-    const { publishPage } = await import('../../pages/server/pages')
+    const { publishPage } = await import('../../../platform/plugins/fixtures/entry-probe/testing')
     await publishPage(asReviewer(), page.id, {})
-    await expect(submitForReview(asWriter(), { collection: 'pages', id: page.id })).rejects.toMatchObject({ code: 'CONFLICT' })
+    await expect(submitForReview(asWriter(), { collection: PAGES, id: page.id })).rejects.toMatchObject({ code: 'CONFLICT' })
     await expect(submitForReview(asBot(), { collection: 'navigation', id: '1' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 

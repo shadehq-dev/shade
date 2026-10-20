@@ -4,8 +4,8 @@ import { expect, test, type Browser, type Page } from '../test'
 
 /*
  * Where plugins appear in the admin (decision 0056), with core's slot-probe fixture installed as a package
- * (e2e/server.ts): a widget for every editor, one for admins, one that always throws; panels beside the posts'
- * editor for admins, one of them always throwing; settings sections (admins only, always), one always throwing; its
+ * (e2e/server.ts): a widget for every editor, one for admins, one that always throws; panels beside the forms'
+ * editor for admins (core's collection; decision 0059: the only built-in one), one of them always throwing; settings sections (admins only, always), one always throwing; its
  * own sidebar group with a page whose form is built from the admin host's field components. Installed switched off,
  * so no other spec sees it: switched on here, and off again at the end.
  */
@@ -29,8 +29,8 @@ async function signIn(browser: Browser, email: string, password: string, address
   return page
 }
 
-async function newPost(page: Page, title: string): Promise<string> {
-  const created = await page.request.post('/api/collections/posts', { data: { data: { title, slug: `slot-${stamp}-${title.length}` } } })
+async function newForm(page: Page, title: string): Promise<string> {
+  const created = await page.request.post('/api/collections/forms', { data: { data: { title } } })
   expect(created.ok()).toBe(true)
   return (await created.json() as { id: string }).id
 }
@@ -52,7 +52,6 @@ test('shows an admin the plugin’s cards, and a widget that throws leaves the d
   await expect(notice).toContainText('Always broken could not be shown')
   await expect(notice).not.toContainText('on purpose')
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
-  await expect(page.getByText('Recently edited', { exact: true })).toBeVisible()
   await page.getByRole('link', { name: 'Media library' }).click()
   await expect(page).toHaveURL(/\/media$/)
   await page.goBack()
@@ -87,7 +86,7 @@ test('applies a package’s stylesheet to the plugin’s own markup only, respon
   await expect(dialog).toHaveCount(0)
   // Its unscoped `body { letter-spacing: 3px }` changes nothing outside its markup: not the dashboard, not the editor.
   await expect(page.locator('body')).toHaveCSS('letter-spacing', 'normal')
-  await page.goto('/pages')
+  await page.goto('/media')
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
   await expect(page.locator('body')).toHaveCSS('letter-spacing', 'normal')
   // A plugin page gets it through the layout's scope (by the route's `meta.plugin`), and so does a modal the page
@@ -108,21 +107,21 @@ test('applies a package’s stylesheet to the plugin’s own markup only, respon
   await expect(page.getByTestId('slot-probe-wide')).toBeHidden()
 })
 
-test('puts its panel beside the post editor: it reads the entry, and changes it only through the API', async ({ page }) => {
-  const id = await newPost(page, `Voorbeeld ${stamp}`)
-  await page.goto(`/collections/posts/${id}`)
+test('puts its panel beside the form editor: it reads the entry, and changes it only through the API', async ({ page }) => {
+  const id = await newForm(page, `Voorbeeld ${stamp}`)
+  await page.goto(`/collections/forms/${id}`)
   const panel = page.getByTestId('panel-slot-probe-facts')
   await expect(panel).toContainText('Probe facts')
   const title = `Voorbeeld ${stamp}`
-  await expect(panel.getByTestId('slot-probe-facts')).toHaveText(`This post's title has ${title.length} characters.`)
+  await expect(panel.getByTestId('slot-probe-facts')).toHaveText(`This entry's title has ${title.length} characters.`)
   // The entry it gets is read-only: writing to it changes nothing.
   await panel.getByRole('button', { name: 'Change the title here' }).click()
-  await expect(page.getByLabel('Title', { exact: true })).toHaveValue(title)
-  await expect(panel.getByTestId('slot-probe-facts')).toHaveText(`This post's title has ${title.length} characters.`)
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue(title)
+  await expect(panel.getByTestId('slot-probe-facts')).toHaveText(`This entry's title has ${title.length} characters.`)
   // Through the API, as the editor: the editor loads the entry again.
   await panel.getByRole('button', { name: 'Rename through the API' }).click()
-  await expect(page.getByLabel('Title', { exact: true })).toHaveValue(`${title} (renamed)`)
-  await expect(panel.getByTestId('slot-probe-facts')).toHaveText(`This post's title has ${title.length + 10} characters.`)
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue(`${title} (renamed)`)
+  await expect(panel.getByTestId('slot-probe-facts')).toHaveText(`This entry's title has ${title.length + 10} characters.`)
   await page.waitForLoadState('networkidle')
   await expectAccessible(page)
 
@@ -131,13 +130,13 @@ test('puts its panel beside the post editor: it reads the entry, and changes it 
   await expect(broken).toContainText('Always broken panel could not be shown')
   await expect(broken).not.toContainText('on purpose')
   await expect(async () => {
-    expect(await pluginErrors(page)).toEqual(expect.arrayContaining([expect.objectContaining({ message: 'The slot probe panel is broken on purpose', scope: 'panel broken', path: `/collections/posts/${id}`, reported: 'browser' })]))
+    expect(await pluginErrors(page)).toEqual(expect.arrayContaining([expect.objectContaining({ message: 'The slot probe panel is broken on purpose', scope: 'panel broken', path: `/collections/forms/${id}`, reported: 'browser' })]))
   }).toPass()
-  await expect(page.getByLabel('Title', { exact: true })).toBeEditable()
+  await expect(page.getByLabel('Name', { exact: true })).toBeEditable()
 
   // Other collections' editors have no panel of it.
-  await page.goto('/collections/navigation/singleton')
-  await expect(page.getByLabel('Title', { exact: true }).or(page.getByRole('button', { name: /Save/ })).first()).toBeVisible()
+  await page.goto('/collections/entry-probe-menu/singleton')
+  await expect(page.getByLabel('Name', { exact: true }).or(page.getByRole('button', { name: /Save/ })).first()).toBeVisible()
   await expect(page.getByTestId('entry-panels')).toHaveCount(0)
 })
 
@@ -190,7 +189,7 @@ test('builds a plugin page’s form from the admin host’s field components', a
 })
 
 test('shows an editor only the parts their role may see, and plugin settings to admins only', async ({ page, browser }) => {
-  const id = await newPost(page, `Werkplaats ${stamp} editor`)
+  const id = await newForm(page, `Werkplaats ${stamp} editor`)
   const password = `pw-${crypto.randomUUID()}`
   const email = `slots-editor-${stamp}@shade.test`
   expect((await page.request.post('/api/users', { data: { email, name: 'Edda Editor', role: 'editor', password } })).ok()).toBe(true)
@@ -201,9 +200,9 @@ test('shows an editor only the parts their role may see, and plugin settings to 
   await expect(editor.getByTestId('slot-probe-everyone')).toBeVisible()
   await expect(editor.getByTestId('plugin-part-failed-slot-probe-broken')).toBeVisible()
   await expect(editor.getByTestId('widget-slot-probe-admins')).toHaveCount(0)
-  // No panel beside the post: it needs the plugin's own action, which editors don't have.
-  await editor.goto(`/collections/posts/${id}`)
-  await expect(editor.getByLabel('Title', { exact: true })).toHaveValue(`Werkplaats ${stamp} editor`)
+  // No panel beside the form: it needs the plugin's own action, which editors don't have.
+  await editor.goto(`/collections/forms/${id}`)
+  await expect(editor.getByLabel('Name', { exact: true })).toHaveValue(`Werkplaats ${stamp} editor`)
   await expect(editor.getByTestId('panel-slot-probe-facts')).toHaveCount(0)
   // The API sends editors no settings sections at all.
   const parts = await (await editor.request.get('/api/plugins/packages/admin')).json() as { name: string, settings: unknown[], widgets: unknown[] }[]
@@ -213,12 +212,12 @@ test('shows an editor only the parts their role may see, and plugin settings to 
 
   // A custom role that may read Settings and holds the plugin's own action: the panel shows, the plugin's settings
   // tab never does (plugin configuration stays with admins, whatever the plugin's actions).
-  const role = await page.request.post('/api/roles', { data: { key: `slot-reader-${stamp}`, name: `Slot reader ${stamp}`, actions: ['site.read', 'settings.read', 'collections.posts.read', 'slot-probe.read'] } })
+  const role = await page.request.post('/api/roles', { data: { key: `slot-reader-${stamp}`, name: `Slot reader ${stamp}`, actions: ['site.read', 'settings.read', 'collections.forms.read', 'slot-probe.read'] } })
   expect(role.ok()).toBe(true)
   const readerEmail = `slots-reader-${stamp}@shade.test`
   expect((await page.request.post('/api/users', { data: { email: readerEmail, name: 'Rik Reader', role: 'editor', password, customRole: `slot-reader-${stamp}` } })).ok()).toBe(true)
   const reader = await signIn(browser, readerEmail, password, '203.0.113.82')
-  await reader.goto(`/collections/posts/${id}`)
+  await reader.goto(`/collections/forms/${id}`)
   await expect(reader.getByTestId('panel-slot-probe-facts')).toBeVisible()
   await reader.goto('/settings')
   await expect(reader.locator('input[name="siteName"]')).toBeVisible()
@@ -234,7 +233,7 @@ test('shows an editor only the parts their role may see, and plugin settings to 
 test('shows nothing of the plugin once it is off', async ({ page }) => {
   expect((await page.request.put('/api/plugins/catalog/slot-probe/enabled', { data: { enabled: false } })).ok()).toBe(true)
   await page.goto('/')
-  await expect(page.getByText('Recently edited', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
   await expect(page.getByTestId('dashboard-widgets')).toHaveCount(0)
   await page.goto('/settings')
   await expect(page.locator('input[name="siteName"]')).toBeVisible()

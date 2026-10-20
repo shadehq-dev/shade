@@ -2,7 +2,10 @@ import { fileURLToPath } from 'node:url'
 import * as tables from '@shadestack/core/tables'
 import { createVisitorAuth, pluginActor, publishEntry, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
-import { loadDevPlugins, loadPlugins, startPluginJobs, type LoadedPlugins } from '@shadestack/core/plugins'
+import { loadDevPlugins, startPluginJobs, type LoadedPlugins } from '@shadestack/core/plugins'
+// The posts the probe reads and adds are the entry-probe fixture's (decision 0059: no built-in posts).
+import { loadEntryProbe, resetEntryProbe } from '../../../../shade/platform/plugins/fixtures/entry-probe/testing'
+import { entryProbePosts } from '../../../../shade/platform/plugins/fixtures/entry-probe/server/collections.generated.sql'
 import { desc, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../bootstrap/app'
@@ -26,10 +29,10 @@ describe.skipIf(!TEST_DATABASE_URL)('a plugin acting as itself (decision 0055)',
   beforeAll(async () => {
     test = await createTestDatabase()
     const [probe] = await loadDevPlugins([`${fixtures}/content-probe`])
-    loaded = await loadPlugins([probe!.plugin], { db: test.db, migrate: true, pluginsDir: fixtures })
+    loaded = await loadEntryProbe(test.db, { plugins: [probe!.plugin] })
   })
   afterAll(async () => {
-    await loadPlugins([], { db: test.db, migrate: false, pluginsDir: fixtures })
+    resetEntryProbe()
     await test.drop()
   })
   beforeEach(async () => {
@@ -64,11 +67,11 @@ describe.skipIf(!TEST_DATABASE_URL)('a plugin acting as itself (decision 0055)',
     const created = await call(api, 'POST', '/content-probe/posts', { body: { title: 'Hello from a plugin' } })
     expect(created.status).toBe(200)
     const { id } = await created.json() as { id: string }
-    expect(await latestAudit()).toMatchObject({ action: 'collections.posts.create', targetId: id, actorId: null, actorName: 'plugin:content-probe', actorPlugin: 'content-probe', via: 'api' })
+    expect(await latestAudit()).toMatchObject({ action: 'collections.entry-probe-posts.create', targetId: id, actorId: null, actorName: 'plugin:content-probe', actorPlugin: 'content-probe', via: 'api' })
 
     const publish = await call(api, 'POST', `/content-probe/posts/${id}/publish`, { body: {} })
     expect(publish.status).toBe(403)
-    const [post] = await test.db.select({ status: tables.posts.status }).from(tables.posts).where(eq(tables.posts.id, id))
+    const [post] = await test.db.select({ status: entryProbePosts.status }).from(entryProbePosts).where(eq(entryProbePosts.id, id))
     expect(post?.status).toBe('draft')
     // Its input is still validated by core's service and its own schema.
     expect((await call(api, 'POST', '/content-probe/posts', { body: { title: '' } })).status).toBe(422)
@@ -96,12 +99,12 @@ describe.skipIf(!TEST_DATABASE_URL)('a plugin acting as itself (decision 0055)',
     const [job] = loaded.jobs
     expect(job?.name).toBe('content-probe.write-post')
     const errors: unknown[] = []
-    const [draft] = await test.db.select({ id: tables.posts.id }).from(tables.posts).limit(1)
+    const [draft] = await test.db.select({ id: entryProbePosts.id }).from(entryProbePosts).limit(1)
     const stop = startPluginJobs([
       { ...job!, intervalMs: 50 },
       // A job of the same plugin that publishes, which its uses leave out.
       { name: 'content-probe.publish', plugin: 'content-probe', intervalMs: 50, run: async (ctx) => {
-        await publishEntry(ctx, 'posts', draft!.id, {})
+        await publishEntry(ctx, 'entry-probe-posts', draft!.id, {})
       } }
     ], factory, (_name, error) => void errors.push(error))
     const written = () => test.db.select().from(tables.auditLog).where(eq(tables.auditLog.summary, 'Created post "Written by a job"'))
@@ -114,7 +117,7 @@ describe.skipIf(!TEST_DATABASE_URL)('a plugin acting as itself (decision 0055)',
     const [entry] = await written()
     expect(entry).toMatchObject({ actorId: null, actorName: 'plugin:content-probe', via: 'cli' })
     expect(errors[0]).toMatchObject({ code: 'FORBIDDEN' })
-    const [post] = await test.db.select({ status: tables.posts.status }).from(tables.posts).where(eq(tables.posts.id, draft!.id))
+    const [post] = await test.db.select({ status: entryProbePosts.status }).from(entryProbePosts).where(eq(entryProbePosts.id, draft!.id))
     expect(post?.status).toBe('draft')
   })
 })

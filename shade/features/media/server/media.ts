@@ -12,8 +12,9 @@ import type { StorageDriver } from './storage'
 import { likePattern, normalizeUuid, pageOf, toIso } from '../../../platform/service-helpers'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
 import { findMediaUsers } from '../../references/server'
-import { readLanguages, setMediaTypes, settings as settingsTable, theme as themeTable } from '../../settings/server'
+import { readLanguages, settings as settingsTable } from '../../settings/server'
 import './hooks'
+import { pluginMediaUsers } from './plugin-slot'
 import { media as mediaTable, mediaLocales, mediaOrphans } from './media.sql'
 
 /** A file received by the upload route. Everything here is client-supplied and untrusted. */
@@ -101,7 +102,7 @@ function sanitizeFilename(filename: string): string {
   return clean || 'image'
 }
 
-/** Every place a media item is used: entries (working copy or published) and the default social image. */
+/** Every place a media item is used: entries (working copy or published), the default social image, and plugins' own uses (a theme's fonts). */
 async function usageOf(db: DbOrTx, id: string): Promise<MediaUsage[]> {
   const usage: MediaUsage[] = (await findMediaUsers(db, id)).map(user => ({
     kind: 'entry',
@@ -116,10 +117,12 @@ async function usageOf(db: DbOrTx, id: string): Promise<MediaUsage[]> {
   if (seoImage?.mediaId === id) {
     usage.push({ kind: 'settings', collection: null, id: 'settings', title: 'Site settings', in: ['latest', 'published'], locations: ['defaultSeo.image'] })
   }
-  // A web font of the theme.
-  const [theme] = await db.select({ tokens: themeTable.tokens }).from(themeTable)
-  const fonts = ((theme?.tokens as { webFonts?: { mediaId?: string, family?: string }[] } | undefined)?.webFonts ?? []).filter(font => font.mediaId === id)
-  if (fonts.length) usage.push({ kind: 'settings', collection: null, id: 'theme', title: 'Theme', in: ['latest', 'published'], locations: fonts.map(font => `webFonts.${font.family ?? ''}`) })
+  // Where plugins use it beyond their collections' fields (decision 0059): the website plugin's theme fonts.
+  for (const [plugin, find] of pluginMediaUsers()) {
+    for (const use of await find(db, id)) {
+      usage.push({ kind: 'plugin', collection: null, id: plugin, title: use.title, in: use.live === false ? ['latest'] : ['latest', 'published'], locations: use.locations })
+    }
+  }
   return usage
 }
 
@@ -580,7 +583,3 @@ export const MEDIA_ORPHANS_JOB = {
   }
 }
 
-// The theme checks its web fonts are WOFF2 files in the library (settings asks, media answers; decision 0048).
-setMediaTypes(async (db, ids) => new Map(ids.length
-  ? (await db.select({ id: mediaTable.id, mime: mediaTable.mime }).from(mediaTable).where(inArray(mediaTable.id, [...ids]))).map(row => [row.id, row.mime])
-  : []))

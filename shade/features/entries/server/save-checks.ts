@@ -1,26 +1,35 @@
 import type { ValidationIssue } from '../../../platform/common'
+import { asPlugin, type ServiceContext } from '../../../platform/context'
 import type { DbOrTx } from '../../../platform/db'
 
 /**
  * Rules a collection's owner adds for saving its entries, beyond what fields can say on their own (decision 0048,
- * cleanup step 4): pages keep the site's own paths free and one item template per collection. Every write path runs
- * them (create, save, restore), in its transaction before writing, so the generic routes keep the rules as the
- * collection's own screens do. Issues refuse with VALIDATION; a check may throw another error itself (CONFLICT).
- * Entries in another language are checked by their translation's own fields only, not here.
+ * cleanup step 4; a plugin's own collections through the manifest's `saveChecks` since decision 0059): the website's
+ * pages keep the site's own paths free and one item template per collection. Every write path runs them (create,
+ * save, restore), in its transaction (`tx`) before writing, so the generic routes keep the rules as a collection's
+ * own screens do. Issues refuse with VALIDATION; a check may throw another error itself (CONFLICT). A check may also
+ * tidy what belongs to the entry in the same transaction (the website's local styles of nodes that are gone); it is
+ * undone with the save when the save fails. Entries in another language are checked by their translation's own fields
+ * only, not here. `ctx` is the saving caller's context, made for the plugin whose manifest has the check (`asPlugin`).
  */
-export type SaveCheck = (tx: DbOrTx, entry: { id: string | null, data: Record<string, unknown> }) => Promise<ValidationIssue[]>
+export type SaveCheck = (tx: DbOrTx, entry: { id: string | null, data: Record<string, unknown> }, ctx: ServiceContext) => Promise<ValidationIssue[]>
 
-const checks = new Map<string, SaveCheck[]>()
+const checks = new Map<string, { check: SaveCheck, plugin: string | undefined }[]>()
 
-/** Adds a check for a collection. Registering the same function again keeps one. */
-export function registerSaveCheck(collection: string, check: SaveCheck): void {
+/** Adds a check for a collection, of `plugin` (as `registerPublishCheck`). Registering the same function again keeps one. */
+export function registerSaveCheck(collection: string, check: SaveCheck, plugin?: string): void {
   const list = checks.get(collection) ?? []
-  if (!list.includes(check)) checks.set(collection, [...list, check])
+  if (!list.some(entry => entry.check === check)) checks.set(collection, [...list, { check, plugin }])
+}
+
+/** Forgets the checks of a collection (the plugin loader's reset). */
+export function unregisterSaveChecks(collection: string): void {
+  checks.delete(collection)
 }
 
 /** The issues of every save check of a collection, for one entry about to be written (`id` null: a new one). */
-export async function saveCheckIssues(tx: DbOrTx, collection: string, entry: { id: string | null, data: Record<string, unknown> }): Promise<ValidationIssue[]> {
+export async function saveCheckIssues(tx: DbOrTx, collection: string, entry: { id: string | null, data: Record<string, unknown> }, ctx: ServiceContext): Promise<ValidationIssue[]> {
   const issues: ValidationIssue[] = []
-  for (const check of checks.get(collection) ?? []) issues.push(...await check(tx, entry))
+  for (const { check, plugin } of checks.get(collection) ?? []) issues.push(...await check(tx, entry, plugin ? asPlugin(ctx, plugin) : ctx))
   return issues
 }

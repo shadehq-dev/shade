@@ -162,8 +162,8 @@ function collectionSource(collection: CollectionConfig): DataSource {
         page: 1,
         ...(Object.keys(where).length ? { where } : {}),
         ...(locale ? { locale } : {})
-      // Item templates are pages of SHADE, not of the site (decision 0013); templateFor is not a public field.
-      }, collection.slug === 'pages' ? { where: { templateFor: { exists: false } } } : {})
+      // Item templates are pages of SHADE, not of the site (decision 0013); their field is not a public one.
+      }, collection.templates ? { where: { [collection.templates.collection]: { exists: false } } } : {})
       const pathOf = collection.itemPages ? await itemPathsOf(ctx.db, collection.slug, locale) : null
       const slugOf = (data: Record<string, unknown>) => (collection.slugField ? data[collection.slugField] : null)
       return page.items.map((entry) => {

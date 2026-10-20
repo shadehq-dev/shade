@@ -19,12 +19,22 @@ import site from './site.config'
  */
 const here = fileURLToPath(new URL('.', import.meta.url))
 
+/** Other plugins a site's tests install first, each its folder (decision 0059: the plugin that keeps the website's pages). */
+export interface SiteE2eOptions {
+  plugins?: readonly (URL | string)[]
+}
+
+const folderOf = (dir: URL | string) => (typeof dir === 'string' ? dir : fileURLToPath(dir))
+/** SHADE_E2E_PLUGINS for these folders, in order: their content is seeded in this order too (plugins.ts). */
+const pluginList = (folders: readonly (URL | string)[]) => folders.map(folderOf).join(',')
+
 /**
  * The admin: SHADE's sign-in first, then the plugin's `e2e/*.spec.ts`. One worker and one server (servers.ts, server
- * 0): a plugin's specs import `@playwright/test` itself, so its address and session are set here.
+ * 0): a plugin's specs import `@playwright/test` itself, so its address and session are set here. `plugins`: the
+ * plugins it builds on, installed as packages first (switched off, like the plugin itself: a test switches them on).
  */
-export function pluginE2eConfig(pluginDir: URL | string): PlaywrightTestConfig {
-  const dir = typeof pluginDir === 'string' ? pluginDir : fileURLToPath(pluginDir)
+export function pluginE2eConfig(pluginDir: URL | string, options: SiteE2eOptions = {}): PlaywrightTestConfig {
+  const dir = folderOf(pluginDir)
   // The setup in the workers signs in on as many servers as there are: one.
   process.env.E2E_WORKERS = '1'
   const [server] = admin.webServer as NonNullable<PlaywrightTestConfig['webServer']> & unknown[]
@@ -44,34 +54,39 @@ export function pluginE2eConfig(pluginDir: URL | string): PlaywrightTestConfig {
         dependencies: ['setup']
       }
     ],
-    webServer: { ...server as object, command: `node --import tsx "${join(here, 'server.ts')}"`, cwd: here, env: { ...process.env as Record<string, string>, E2E_SERVER: '0', E2E_WORKERS: '1', SHADE_E2E_PLUGINS: dir } }
+    webServer: { ...server as object, command: `node --import tsx "${join(here, 'server.ts')}"`, cwd: here, env: { ...process.env as Record<string, string>, E2E_SERVER: '0', E2E_WORKERS: '1', SHADE_E2E_PLUGINS: pluginList([...(options.plugins ?? []), dir]) } }
   }
 }
 
 /**
  * SHADE's own site (`shade-site`, decision 0047): its browser tests in `e2e/`, against the test instance with the generic
- * content, the site built from that folder. The workspace's `pnpm test:site` runs them.
+ * content, the site built from that folder. Its pages are a plugin's (decision 0059): `plugins` names the folders to
+ * install as packages, switched on, with their `e2e/site-seed.ts` content (the website plugin's, next to the site in
+ * the SHADE workspace), as SHADE_E2E_PLUGINS does. The workspace's `pnpm test:site` runs them.
  */
-export function siteE2eConfig(siteDir: URL | string): PlaywrightTestConfig {
-  const dir = typeof siteDir === 'string' ? siteDir : fileURLToPath(siteDir)
+export function siteE2eConfig(siteDir: URL | string, options: SiteE2eOptions = {}): PlaywrightTestConfig {
+  const dir = folderOf(siteDir)
   return {
     ...site,
     testDir: join(dir, 'e2e'),
     outputDir: join(dir, 'e2e', 'test-results'),
     reporter: process.env.CI ? [['github'], ['html', { open: 'never', outputFolder: join(dir, 'e2e', 'report') }]] : 'list',
     globalTeardown: join(here, 'site-teardown.ts'),
-    webServer: { ...site.webServer as object, command: `node --import tsx "${join(here, 'site-server.ts')}"`, cwd: here, env: { ...process.env as Record<string, string>, SHADE_SITE_DIR: dir } }
+    webServer: { ...site.webServer as object, command: `node --import tsx "${join(here, 'site-server.ts')}"`, cwd: here, env: { ...process.env as Record<string, string>, SHADE_SITE_DIR: dir, SHADE_E2E_PLUGINS: pluginList(options.plugins ?? []) } }
   }
 }
 
-/** The built site: SHADE's site, with the plugin installed and its `e2e/site-seed.ts` content; tests in `e2e/site/`. */
-export function pluginSiteE2eConfig(pluginDir: URL | string): PlaywrightTestConfig {
-  const dir = typeof pluginDir === 'string' ? pluginDir : fileURLToPath(pluginDir)
+/**
+ * The built site: SHADE's site, with the plugin installed and its `e2e/site-seed.ts` content; tests in `e2e/site/`.
+ * `plugins`: the plugins it builds its pages on, installed and seeded first (the website plugin's folder).
+ */
+export function pluginSiteE2eConfig(pluginDir: URL | string, options: SiteE2eOptions = {}): PlaywrightTestConfig {
+  const dir = folderOf(pluginDir)
   return {
     ...site,
     testDir: join(dir, 'e2e', 'site'),
     outputDir: join(dir, 'e2e', 'test-results'),
     globalTeardown: join(here, 'site-teardown.ts'),
-    webServer: { ...site.webServer as object, command: `node --import tsx "${join(here, 'site-server.ts')}"`, cwd: here, env: { ...process.env as Record<string, string>, SHADE_E2E_PLUGINS: dir } }
+    webServer: { ...site.webServer as object, command: `node --import tsx "${join(here, 'site-server.ts')}"`, cwd: here, env: { ...process.env as Record<string, string>, SHADE_E2E_PLUGINS: pluginList([...(options.plugins ?? []), dir]) } }
   }
 }

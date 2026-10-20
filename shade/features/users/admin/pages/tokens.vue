@@ -35,7 +35,8 @@ const ownerOf = (id: string) => users.value.find(user => user.id === id)
 const createOpen = ref(false)
 const state = reactive<Partial<CreateApiTokenInput>>({ name: undefined, scope: 'read', userId: undefined, expiresAt: null, grants: {} })
 /** Collections a data token may be given (pages are not a collection here). */
-const grantable = computed(() => useCollections().groups.flatMap(group => group.collections).filter(collection => collection.slug !== 'pages'))
+// The site's pages (entries with an address of their own) are never a data token's (decision 0041).
+const grantable = computed(() => useCollections().groups.flatMap(group => group.collections).filter(collection => !collection.linkable))
 const accessItems = computed(() => [
   { label: t('users.tokens.access.none'), value: 'none' },
   { label: t('users.tokens.access.read'), value: 'read' },

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { PREVIEW_TOKEN_TTL_SECONDS, signPreviewToken, verifyPreviewToken } from './preview'
+import { asPlugin, type ServiceContext } from '../../../platform/context'
+import { noopHooks } from '../../../platform/hooks'
+import { createPreviewToken, createPreviewTokens, PREVIEW_TOKEN_TTL_SECONDS, readPreviewToken, signPreviewToken, verifyPreviewToken } from './preview'
 
 const SECRET = 'a-preview-secret-that-is-long-enough'
 const PAGE = '0b5f6f5e-3c1a-4c7a-9a1e-2d4b8f1c0a11'
@@ -9,20 +11,37 @@ describe('preview tokens', () => {
   const now = new Date('2026-10-09T12:00:00Z')
 
   it('round-trips until they expire', () => {
-    const { token, expiresAt } = signPreviewToken(SECRET, { pageId: PAGE, versionId: VERSION, locale: 'en' }, now)
+    const { token, expiresAt } = signPreviewToken(SECRET, { plugin: 'pages-probe', subject: PAGE, versionId: VERSION, locale: 'en' }, now)
     expect(expiresAt.getTime() - now.getTime()).toBe(PREVIEW_TOKEN_TTL_SECONDS * 1000)
-    expect(verifyPreviewToken(SECRET, token, now)).toMatchObject({ pageId: PAGE, versionId: VERSION, locale: 'en' })
+    expect(verifyPreviewToken(SECRET, token, now)).toMatchObject({ plugin: 'pages-probe', subject: PAGE, versionId: VERSION, locale: 'en' })
     expect(verifyPreviewToken(SECRET, token, expiresAt)).toBeNull()
   })
 
   it('refuses tampered, foreign and malformed tokens without throwing', () => {
-    const { token } = signPreviewToken(SECRET, { pageId: PAGE, versionId: VERSION }, now)
+    const { token } = signPreviewToken(SECRET, { plugin: 'pages-probe', subject: PAGE, versionId: VERSION }, now)
     const [body, signature] = token.split('.')
-    const forged = Buffer.from(JSON.stringify({ pageId: PAGE, versionId: VERSION, exp: 9999999999 })).toString('base64url')
+    const forged = Buffer.from(JSON.stringify({ plugin: 'other', subject: PAGE, versionId: VERSION, exp: 9999999999 })).toString('base64url')
     expect(verifyPreviewToken(SECRET, `${forged}.${signature}`, now)).toBeNull()
     expect(verifyPreviewToken(`${SECRET}!`, token, now)).toBeNull()
     expect(verifyPreviewToken(SECRET, `${body}`, now)).toBeNull()
     expect(verifyPreviewToken(SECRET, 'not a token', now)).toBeNull()
-    expect(() => signPreviewToken('short', { pageId: PAGE, versionId: VERSION })).toThrow()
+    expect(() => signPreviewToken('short', { plugin: 'pages-probe', subject: PAGE, versionId: VERSION })).toThrow()
+  })
+
+  // Decision 0059, threat model: preview tokens used by another plugin.
+  it('gives a token back only to the plugin that issued it, and only to code SHADE called as that plugin', () => {
+    const base = { db: {} as never, actor: { id: VERSION, role: 'editor', name: 'Editor' }, via: 'admin', storage: {} as never, deploy: { request: () => {}, flush: async () => {} }, hooks: noopHooks, previews: createPreviewTokens(SECRET) } as ServiceContext
+    const pages = asPlugin(base, 'pages-probe')
+    const other = asPlugin(base, 'other-probe')
+    const { token } = createPreviewToken(pages, { subject: PAGE, versionId: VERSION, locale: 'en' })
+    expect(readPreviewToken(pages, token)).toEqual({ plugin: 'pages-probe', subject: PAGE, versionId: VERSION, locale: 'en' })
+    // Another plugin can't open it, nor make one in the first plugin's name.
+    expect(readPreviewToken(other, token)).toBeNull()
+    expect(readPreviewToken(pages, createPreviewToken(other, { subject: PAGE, versionId: VERSION }).token)).toBeNull()
+    // A context SHADE did not make for a plugin (core's own, or a copy with `plugin` set by hand) issues nothing.
+    expect(() => createPreviewToken(base, { subject: PAGE, versionId: VERSION })).toThrow(/plugin/)
+    expect(() => createPreviewToken({ ...base, plugin: 'pages-probe' }, { subject: PAGE, versionId: VERSION })).toThrow(/plugin/)
+    // Without anyone signed in there is no preview to show.
+    expect(() => createPreviewToken(asPlugin({ ...base, actor: null }, 'pages-probe'), { subject: PAGE, versionId: VERSION })).toThrow()
   })
 })

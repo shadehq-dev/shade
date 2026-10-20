@@ -5,7 +5,7 @@ import type { Paginated } from '../../../../platform/common'
 import { diffEntryData, type FieldChange } from '../../shared/diff'
 import type { FieldDescriptor } from '../../../../fields'
 
-/** What both page and entry histories return (pages: `PageVersionSummary`, entries: `EntryVersionSummary`). */
+/** What an entry's history returns (`EntryVersionSummary`). */
 interface VersionSummary {
   id: string
   note: string | null
@@ -13,7 +13,7 @@ interface VersionSummary {
   createdAt: string
 }
 
-/** A loaded version: pages carry `content`, entries carry `data` (whose `content` holds blocks when present). */
+/** A loaded version: `data` (whose `content` holds blocks when present), or `content` alone. */
 interface LoadedVersion {
   id: string
   content?: unknown
@@ -21,35 +21,32 @@ interface LoadedVersion {
 }
 
 /**
- * Version history slide-over for pages and collection entries: newest first, a preview of each version's blocks
+ * Version history slide-over for collection entries: newest first, a preview of each version's blocks
  * (when it has any) and "Restore", which copies that version into a new one (history is never rewritten). Uses the
  * editor's `baseVersionId` for the conflict guard; without it, the newest version in the list.
  *
  * Opening an older version also compares it with the newest one ("changes since this version"): field by field
- * with `fields` (entries, and pages with the pages collection's fields: title, slug and SEO too), block by block
- * otherwise. Versions load in `language`, the language being edited, so translated text is compared too.
+ * with `fields`, block by block otherwise. Versions load in `language`, the language being edited, so translated text is compared too.
  */
 const props = defineProps<{
-  /** Page id; or use `basePath` for other entries. */
-  pageId?: string
-  /** API path of the entry, e.g. `/api/collections/team-members/<id>`. Default `/api/pages/<pageId>`. */
-  basePath?: string
+  /** API path of the entry, e.g. `/api/collections/team-members/<id>`. */
+  basePath: string
   publishedVersionId: string | null
   baseVersionId?: string | null
-  /** Permission needed to restore (default `collections.pages.update`). */
-  canRestore?: boolean
+  /** Whether the editor may restore (the collection's update permission). */
+  canRestore: boolean
   /** The collection's fields, to compare versions field by field. Without them only blocks are compared. */
   fields?: readonly FieldDescriptor[]
   /** The language being edited; null or missing for the default language. */
   language?: string | null
   /**
-   * Runs before a restore, after the confirmation: the page editor saves what autosave has not sent yet, the entry
-   * editor warns about unsaved changes. False stops the restore.
+   * Runs before a restore, after the confirmation: the entry editor warns about unsaved changes. False stops the
+   * restore.
    */
   beforeRestore?: () => Promise<boolean>
 }>()
 
-const base = computed(() => props.basePath ?? `/api/pages/${props.pageId}`)
+const base = computed(() => props.basePath)
 
 const open = defineModel<boolean>('open', { default: false })
 
@@ -58,7 +55,6 @@ const emit = defineEmits<{
 }>()
 
 const { t, locale } = useI18n()
-const can = useCan()
 const toast = useToast()
 const confirm = useConfirm()
 const { byType, load: loadBlocks } = useBlockDefinitions()
@@ -214,7 +210,7 @@ async function restore(version: VersionSummary) {
               :label="t('entries.history.published')"
             />
             <UButton
-              v-if="index > 0 && (canRestore ?? can('collections.pages.update'))"
+              v-if="index > 0 && canRestore"
               size="sm"
               color="neutral"
               variant="outline"

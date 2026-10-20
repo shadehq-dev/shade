@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import type { Actor } from '../../../platform/actor'
-import type { ServiceContext } from '../../../platform/context'
+import { pluginOfContext, type ServiceContext } from '../../../platform/context'
 import { resetPermissions } from '../../../platform/permissions'
 import type { ShadePlugin } from '../../../platform/plugins/define'
 import { pluginAbilities } from '../../../platform/plugins/abilities'
@@ -9,7 +9,7 @@ import { setPluginSwitch } from '../../../platform/plugins/switch'
 import { loadPlugins, setUploadedPlugins, validatePlugin } from '../../../exports/plugins'
 import { adminFilesOf, adminPartsView, type PluginAdmin } from '../shared/admin-parts'
 import { loadDevPlugins } from '../../../platform/plugins/dev'
-import { pluginHasAdminPart } from './admin-parts'
+import { adminFrameOrigins, pluginHasAdminPart } from './admin-parts'
 import { pluginPackagesAdmin, type LoadedPluginPackage } from './packages'
 
 /*
@@ -39,7 +39,7 @@ function withAdmin(admin: unknown, extra: Partial<ShadePlugin> = {}): ShadePlugi
 }
 
 const widget = { id: 'counts', label: 'Counts', file: 'admin/Counts.vue', requires: 'slot-test.read' }
-const panel = { id: 'facts', label: 'Facts', file: 'admin/Facts.vue', requires: 'slot-test.read', collections: ['posts'] }
+const panel = { id: 'facts', label: 'Facts', file: 'admin/Facts.vue', requires: 'slot-test.read', collections: ['forms'] }
 const section = { id: 'general', label: 'General', file: 'admin/Settings.vue' }
 
 afterEach(() => resetPermissions())
@@ -48,7 +48,7 @@ describe('the admin slot (decision 0056)', () => {
   it('takes widgets, panels, settings sections and a sidebar group of the plugin’s own', () => {
     expect(() => validatePlugin(withAdmin({
       widgets: [widget, { ...widget, id: 'site', requires: 'site.read', size: 'large' }],
-      panels: [panel, { ...panel, id: 'more', requires: 'collections.posts.update', collections: ['posts', 'navigation'] }],
+      panels: [panel, { ...panel, id: 'more', requires: 'collections.forms.update', collections: ['forms'] }],
       settings: [section],
       sidebar: { group: { label: 'Slot test', icon: 'i-lucide-box' }, entries: [{ label: 'Home', icon: 'i-lucide-house', to: '/plugins/slot-test/home', requires: 'slot-test.read' }] },
       pages: [{ path: '/plugins/slot-test/home', file: 'admin/Home.vue' }]
@@ -89,15 +89,16 @@ describe('the admin slot (decision 0056)', () => {
     expect(() => validatePlugin(withAdmin({ widgets: [{ ...widget, requires: 'slot-test.manage' }] }))).toThrow(/widget "counts": "slot-test.manage" is not one of the plugin's own actions/)
     expect(() => validatePlugin(withAdmin({ widgets: [{ ...widget, requires: 'other-plugin.read' }] }))).toThrow(/widget "counts": "other-plugin.read" is neither/)
     expect(() => validatePlugin(withAdmin({ panels: [{ ...panel, requires: 'collections.other-items.read' }] }))).toThrow(/panel "facts": "collections.other-items.read" is neither/)
-    expect(() => validatePlugin(withAdmin({ panels: [{ ...panel, requires: 'collections.posts.approve' }] }))).toThrow(/is neither/)
+    expect(() => validatePlugin(withAdmin({ panels: [{ ...panel, requires: 'collections.forms.approve' }] }))).toThrow(/is neither/)
     expect(() => validatePlugin(withAdmin({ sidebar: [{ label: 'Home', icon: 'i-lucide-house', to: '/plugins/slot-test/home', requires: 'nothing' }] }))).toThrow(/sidebar entry "Home": "nothing" is neither/)
   })
 
-  it('puts panels only beside core’s collections and the plugin’s own, never the visual editor’s', () => {
+  it('puts panels only beside core’s collections and the plugin’s own', () => {
     expect(() => validatePlugin(withAdmin({ panels: [{ ...panel, collections: [] }] }))).toThrow(/admin\.panels\.0\.collections/)
     expect(() => validatePlugin(withAdmin({ panels: [{ ...panel, collections: ['other-items'] }] }))).toThrow(/panel "facts": "other-items" is not one of core's collections or the plugin's own/)
-    expect(() => validatePlugin(withAdmin({ panels: [{ ...panel, collections: ['pages'] }] }))).toThrow(/"pages" is edited in the visual editor, which has no panels/)
-    expect(() => validatePlugin(withAdmin({ panels: [{ ...panel, collections: ['posts', 'posts'] }] }))).toThrow(/collection of panel "facts" "posts" is declared twice/)
+    // Another plugin's collection (a shop's items) is that plugin's to put panels beside.
+    expect(() => validatePlugin(withAdmin({ panels: [{ ...panel, collections: ['shop-items'] }] }))).toThrow(/panel "facts": "shop-items" is not one of core's collections or the plugin's own/)
+    expect(() => validatePlugin(withAdmin({ panels: [{ ...panel, collections: ['forms', 'forms'] }] }))).toThrow(/collection of panel "facts" "forms" is declared twice/)
     const own = { collections: [{ slug: 'slot-test-items' } as never], db: { tables: {}, migrationsFolder: 'migrations', collectionTables: { 'slot-test-items': {} } } }
     expect(() => validatePlugin(withAdmin({ panels: [{ ...panel, collections: ['slot-test-items'], requires: 'collections.slot-test-items.read' }] }, own))).not.toThrow()
   })
@@ -186,7 +187,7 @@ describe('the admin parts the server knows of', () => {
     const admin = pluginPackagesAdmin(as({ id: 'a', role: 'admin', name: 'Ada' }), loaded)[0]!
     expect(admin.widgets.map(part => part.id)).toEqual(['everyone', 'admins', 'broken'])
     expect(admin.widgets[0]).toEqual({ id: 'everyone', label: 'slotProbe.widgets.everyone', requires: 'site.read', size: 'medium', module: '/api/plugins/packages/slot-probe/0.1.0/admin-dist/admin/EveryoneWidget.mjs' })
-    expect(admin.panels[0]).toEqual({ id: 'facts', label: 'slotProbe.panel', requires: 'slot-probe.read', collections: ['posts'], module: '/api/plugins/packages/slot-probe/0.1.0/admin-dist/admin/FactsPanel.mjs' })
+    expect(admin.panels[0]).toEqual({ id: 'facts', label: 'slotProbe.panel', requires: 'slot-probe.read', collections: ['forms'], module: '/api/plugins/packages/slot-probe/0.1.0/admin-dist/admin/FactsPanel.mjs' })
     expect(admin.panels.map(part => part.id)).toEqual(['facts', 'broken'])
     expect(admin.settings.map(part => part.id)).toEqual(['general', 'broken'])
     expect(admin.sidebarGroup).toEqual({ label: 'slotProbe.group', icon: 'i-lucide-flask-round' })
@@ -209,5 +210,34 @@ describe('the admin parts the server knows of', () => {
       panels: [],
       settings: []
     })
+  })
+})
+
+describe('frames in the admin (the adminFrames slot, decision 0059)', () => {
+  const plugin = (name: string, adminFrames: unknown): ShadePlugin => ({ name, version: '1.0.0', description: 'Test', adminFrames: adminFrames as ShadePlugin['adminFrames'] })
+  const ctx = { db: unusedDb, actor: null, via: 'admin' } as unknown as ServiceContext
+
+  afterEach(async () => {
+    await loadPlugins([], { db: unusedDb, migrate: false })
+    setPluginSwitch([], [])
+  })
+
+  it('takes the origins that the plugins that are on name, asked as each plugin, and only http(s) origins', async () => {
+    const asked: (string | null)[] = []
+    await loadPlugins([
+      plugin('framer', async (own: ServiceContext) => {
+        asked.push(pluginOfContext(own))
+        return ['https://preview.example.org', 'https://preview.example.org/', 'http://localhost:4321', 'javascript:alert(1)', 'https://x.test/a-path', 'data:text/html,x', '*']
+      }),
+      plugin('broken-framer', async () => {
+        throw new Error('No settings yet')
+      }),
+      plugin('off-framer', async () => ['https://off.test'])
+    ], { db: unusedDb, migrate: false })
+    setPluginSwitch(['framer', 'broken-framer', 'off-framer'], ['framer', 'broken-framer'])
+    expect(await adminFrameOrigins(ctx)).toEqual(['http://localhost:4321', 'https://preview.example.org'])
+    expect(asked).toEqual(['framer'])
+    expect(pluginAbilities(plugin('framer', async () => []))).toMatchObject({ outsideSources: ['admin frame (from its settings)'] })
+    expect(() => validatePlugin(plugin('framer', ['https://preview.example.org']))).toThrow('adminFrames must be a function (ctx) giving origins')
   })
 })

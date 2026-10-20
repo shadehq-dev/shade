@@ -21,13 +21,6 @@ const { data: saved, refresh } = await useFetch<SiteSettings>('/api/settings', {
 const state = reactive<SiteSettings>(structuredClone(toRaw(saved.value)))
 watch(saved, value => Object.assign(state, structuredClone(toRaw(value))))
 
-/**
- * The webhook URL is a secret: the API only ever sends it masked (`https://host/••••••••`), and it stays so until the
- * user chooses to replace it. Sending the mask back keeps the stored URL.
- */
-const editingWebhook = ref(false)
-const maskedWebhook = computed(() => saved.value.deployWebhookUrl ?? '')
-
 const saving = ref(false)
 
 /** Every time zone the browser knows, the stored one first if it is not among them. */
@@ -98,12 +91,7 @@ async function onSubmit(event: FormSubmitEvent<SiteSettings>) {
     await $fetch('/api/settings', { method: 'PATCH', body: patch })
     await refresh()
     if (patch.languages) await reloadLanguages()
-    editingWebhook.value = false
-    toast.add({
-      title: t('settings.settings.saved'),
-      description: Object.keys(patch).some(key => key !== 'deployWebhookUrl') ? t('settings.siteWillRebuild') : undefined,
-      color: 'success'
-    })
+    toast.add({ title: t('settings.settings.saved'), description: t('settings.siteWillRebuild'), color: 'success' })
   } catch (error) {
     const fieldErrors = apiFormErrors(error)
     if (fieldErrors.length) form.value?.setErrors(fieldErrors)
@@ -167,19 +155,6 @@ async function onSubmit(event: FormSubmitEvent<SiteSettings>) {
                 v-model="state.timeZone"
                 :items="timeZones"
                 class="w-full sm:w-80"
-              />
-            </UFormField>
-            <!-- Where the editor's live preview comes from (decision 0047); empty: no live preview. -->
-            <UFormField
-              :label="t('settings.settings.site.previewUrl')"
-              name="previewUrl"
-              :help="t('settings.settings.site.previewUrlHelp')"
-            >
-              <UInput
-                :model-value="state.previewUrl ?? ''"
-                type="url"
-                class="w-full"
-                @update:model-value="value => state.previewUrl = String(value).trim() || null"
               />
             </UFormField>
           </UPageCard>
@@ -279,28 +254,6 @@ async function onSubmit(event: FormSubmitEvent<SiteSettings>) {
             </UFormField>
           </UPageCard>
 
-          <UPageCard :title="t('settings.settings.deployment.title')" :description="t('settings.settings.deployment.description')" variant="subtle">
-            <UFormField :label="t('settings.settings.deployment.webhookUrl')" name="deployWebhookUrl">
-              <div v-if="saved.deployWebhookUrl && !editingWebhook" class="flex items-center gap-2">
-                <UInput :model-value="maskedWebhook" readonly class="w-full font-mono" />
-                <UButton
-                  v-if="!readonly"
-                  color="neutral"
-                  variant="outline"
-                  :label="t('settings.settings.deployment.replace')"
-                  @click="editingWebhook = true; state.deployWebhookUrl = null"
-                />
-              </div>
-              <UInput
-                v-else
-                :model-value="state.deployWebhookUrl ?? ''"
-                type="url"
-                placeholder="https://…"
-                class="w-full"
-                @update:model-value="state.deployWebhookUrl = String($event) || null"
-              />
-            </UFormField>
-          </UPageCard>
         </UForm>
 
         <!-- The navbar's Save is for the form above; the cards below save on their own, and say so. -->

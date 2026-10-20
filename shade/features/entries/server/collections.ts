@@ -168,16 +168,17 @@ function validateData(model: Model, data: unknown, mode: 'draft' | 'publish'): D
   const parsed = buildEntrySchema(model.config, mode).safeParse(data)
   if (!parsed.success) throw validation('Invalid input', underData(parsed.error.issues))
   const value = parsed.data as Data
-  // A page that is an item template (decision 0013) binds its content to the items of its collection.
-  const rootSource = model.slug === 'pages' && typeof value.templateFor === 'string' && value.templateFor ? `collection:${value.templateFor}` : undefined
-  const issues = validateBlocks(model.fields, value, 'data', rootSource, model.slug === 'pages')
+  // An item template (decision 0013) binds its content to the items of the collection it is the template for.
+  const templateFor = model.config.templates ? value[model.config.templates.collection] : undefined
+  const rootSource = typeof templateFor === 'string' && templateFor ? `collection:${templateFor}` : undefined
+  const issues = validateBlocks(model.fields, value, 'data', rootSource, !!model.config.dataBlocks)
   if (issues.length) throw validation('Invalid content', issues)
   return value
 }
 
 /**
  * Block trees of the entry's blocks fields: validated, allowed types, data blocks resolvable. Lists and Cards only go
- * on pages (`onPage`): their data is chosen in the page editor, which other collections' forms do not have.
+ * in collections that take them (`dataBlocks`, `onPage`): a page chooses the data they show.
  */
 function validateBlocks(fields: readonly FieldDescriptor[], data: Data, base: string, rootSource?: string, onPage = false): ValidationIssue[] {
   const issues: ValidationIssue[] = []
@@ -434,7 +435,7 @@ async function create(ctx: ServiceContext, model: Model, input: z.input<typeof C
   const data = validateData(model, raw, model.drafts ? 'draft' : 'publish')
 
   const entry = await ctx.db.transaction(async (tx) => {
-    await assertSaveChecks(tx, model, null, data)
+    await assertSaveChecks(ctx, tx, model, null, data)
     await assertReferencesExist(tx, model, data)
     const { key, versionId } = await writeEntry(tx, ctx, model, null, data, note ?? 'Created')
     await recordAudit(tx, ctx, {
@@ -453,8 +454,8 @@ async function create(ctx: ServiceContext, model: Model, input: z.input<typeof C
 }
 
 /** The collection owner's save checks (`save-checks.ts`): VALIDATION with their issues under `data.`. */
-async function assertSaveChecks(tx: DbOrTx, model: Model, key: Key | null, data: Data): Promise<void> {
-  const issues = await saveCheckIssues(tx, model.slug, { id: key === null ? null : String(key), data })
+async function assertSaveChecks(ctx: ServiceContext, tx: DbOrTx, model: Model, key: Key | null, data: Data): Promise<void> {
+  const issues = await saveCheckIssues(tx, model.slug, { id: key === null ? null : String(key), data }, ctx)
   if (issues.length) throw validation('Invalid input', issues.map(issue => ({ path: issue.path ? `data.${issue.path}` : 'data', message: issue.message })))
 }
 
@@ -555,7 +556,7 @@ async function saveData(
       const sameText = !translations || stable((await loadTranslations(tx, model.main, model.fields, [row]))[0] ?? {}) === stable(translations)
       if (stable(current) === stable(data) && sameText) return toEntry(model, row, current!)
     }
-    await assertSaveChecks(tx, model, row ? key : null, data)
+    await assertSaveChecks(ctx, tx, model, row ? key : null, data)
     await assertReferencesExist(tx, model, data)
     const { versionId } = await writeEntry(tx, ctx, model, row ? key : model.singleton ? key : null, data, note, translations)
     changed = true
@@ -631,7 +632,7 @@ async function publish(ctx: ServiceContext, model: Model, id: string, input: z.i
       ...await missingReferenceIssues(tx, refs),
       ...await altTextIssues(tx, refs),
       ...await publishedSlugIssues(tx, model, key, data),
-      ...await publishCheckIssues(tx, slug, { id: String(key), data })
+      ...await publishCheckIssues(tx, slug, { id: String(key), data }, ctx)
     ]
     if (issues.length) throw validation('This version cannot be published yet', issues)
 
@@ -969,6 +970,10 @@ function publicModel(ctx: ServiceContext, slug: string): Model {
     throw notFound('Not found')
   }
   if (!model.config.publicApi) throw notFound('Not found')
+  // A plugin's own actor that may read the published site (`site.read` in its `uses`) reads any public collection's
+  // published entries, as the read API serves them to a read token (decision 0059: the website plugin's item pages of
+  // another plugin's collection); never their drafts, which need the collection's own read action.
+  if (ctx.actor?.role === 'plugin' && checkCan(ctx.actor, 'site.read')) return model
   can(ctx, model, 'read')
   return model
 }

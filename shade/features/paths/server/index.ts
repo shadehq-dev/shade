@@ -1,5 +1,7 @@
-// The paths part's front door for other parts' server code (decision 0048): where entries live on the site.
-// The address sources (pages, items) register from publishing's read model: ask publishing's front door for
-// `publicAddresses` when every source must be there.
-export { hasAddresses, languagesOf, pathOf, publicAddresses, registerAddressSource, type AddressSource, type PublicAddress, type PublicLanguages } from './addresses'
-export { itemPathsOf, itemTemplates, type ItemTemplate } from './items'
+// The paths part's front door for other parts' server code (decision 0048): where entries live on the site. Address
+// sources and item paths come from plugins (the `paths` slot, decision 0059); entries' links are resolved here.
+import './links'
+
+export { addressTitles, entryPaths, hasAddresses, itemPathsOf, languagesOf, pathOf, publicAddresses, registerAddressSource, type AddressSource, type ItemPaths, type PublicAddress, type PublicLanguages } from './addresses'
+export { followPublicPaths, hasPublicAddress, isSitePath, type AddressMove } from './moves'
+export { publicPaths } from './paths.sql'

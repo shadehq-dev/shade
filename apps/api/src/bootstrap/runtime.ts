@@ -1,5 +1,8 @@
 import {
+  adminFrameOrigins,
   createDeployTrigger,
+  createPreviewTokens,
+  createWorkerChecks,
   createEditorAuth,
   createLocalStorage,
   createVisitorAuth,
@@ -28,6 +31,8 @@ import {
   type DeployTrigger,
   type EditorAuth,
   type HookRunner,
+  type PreviewTokens,
+  type WorkerChecks,
   type LoadedPluginPackage,
   type StorageDriver,
   SYSTEM_ACTOR_ID,
@@ -92,8 +97,15 @@ export interface Runtime {
    * so a change made on another process is followed.
    */
   siteOrigin(): Promise<string>
-  /** The preview server's origin, from the Preview address setting (decision 0047), or '' without one; same cache. */
-  previewOrigin(): Promise<string>
+  /**
+   * The origins plugins' admin screens frame (decision 0059: the website plugin's Preview address), for the admin's
+   * Content-Security-Policy; re-read at most every 10 seconds.
+   */
+  adminFrames(): Promise<string[]>
+  /** Signs and reads preview tokens with APP_SECRET (decision 0059): every request's context has it. */
+  readonly previews: PreviewTokens
+  /** The accessibility check's worker thread (decision 0059), when the server knows its worker script. */
+  readonly checks?: WorkerChecks
   /** Hook runner that waits for the plugins to load. */
   hooks: HookRunner
   /**
@@ -105,7 +117,15 @@ export interface Runtime {
   close(): Promise<void>
 }
 
-export function createRuntime(config: Config): Runtime {
+export interface RuntimeOptions {
+  /**
+   * The accessibility check's worker script (`dist/accessibility-worker.mjs`, or `src/accessibility-worker.ts` under
+   * tsx), from server.ts. Without it (tests) checks run in the calling thread.
+   */
+  accessibilityWorker?: URL
+}
+
+export function createRuntime(config: Config, options: RuntimeOptions = {}): Runtime {
   const { db, close: closeDb } = createDbWithClose(config)
   // A password hash takes about 128 MiB: only so many at once in this process (crypto.ts).
   limitPasswordHashing(config.PASSWORD_HASH_CONCURRENCY)
@@ -160,14 +180,19 @@ export function createRuntime(config: Config): Runtime {
   let sandbox: SandboxHost | undefined
   let uploadedVersion: string | undefined
   let uploadedRows: Awaited<ReturnType<typeof listUploadedPluginRows>> = []
-  let site: { origin: string, preview: string, at: number } | undefined
+  let site: { origin: string, at: number } | undefined
   async function addresses() {
     if (!site || Date.now() - site.at > 10_000) {
       const settings = await readSiteSettings(db)
-      site = { origin: new URL(settings.siteUrl).origin, preview: settings.previewUrl ? new URL(settings.previewUrl).origin : '', at: Date.now() }
+      site = { origin: new URL(settings.siteUrl).origin, at: Date.now() }
     }
     return site
   }
+  let frames: { origins: string[], at: number } | undefined
+  /** The system's context for core's own work outside a request (rebuild targets, the admin's framed origins). */
+  const systemContext = (name: string): ServiceContext => ({ ...baseContext(runtime, 'cli'), actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name } })
+  const previews = createPreviewTokens(config.APP_SECRET)
+  const checks = options.accessibilityWorker ? createWorkerChecks({ workerUrl: options.accessibilityWorker }) : undefined
   // What fails is recorded in the error log (decision 0054; capture.ts).
   const report: ReportError = error => runtime.reportError(error)
   const onHookError = hookFailures(report)
@@ -176,7 +201,12 @@ export function createRuntime(config: Config): Runtime {
     config,
     db,
     siteOrigin: async () => (await addresses()).origin,
-    previewOrigin: async () => (await addresses()).preview,
+    async adminFrames() {
+      if (!frames || Date.now() - frames.at > 10_000) frames = { origins: await adminFrameOrigins(systemContext('admin frames')), at: Date.now() }
+      return frames.origins
+    },
+    previews,
+    ...(checks ? { checks } : {}),
     get auth() {
       auth ??= createEditorAuth({ db, secret: config.APP_SECRET, baseURL: config.PUBLIC_URL })
       return auth
@@ -208,7 +238,7 @@ export function createRuntime(config: Config): Runtime {
     },
     vault,
     get deploy() {
-      deploy ??= deployTriggerOrLog(() => createDeployTrigger({ db, debounceMs: config.DEPLOY_DEBOUNCE_MS, maxWaitMs: config.DEPLOY_MAX_WAIT_MS }))
+      deploy ??= deployTriggerOrLog(() => createDeployTrigger({ db, debounceMs: config.DEPLOY_DEBOUNCE_MS, maxWaitMs: config.DEPLOY_MAX_WAIT_MS, context: () => systemContext('rebuild') }))
       return deploy
     },
     plugins() {

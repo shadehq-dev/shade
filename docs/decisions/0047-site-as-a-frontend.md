@@ -1,12 +1,14 @@
 # 0047 — SHADE's own site as a frontend, analytics as a plugin
 
-**Status: Accepted, amended by [0053](0053-plugin-routes-for-signed-in-visitors.md)** (October 2026). Rewritten after the architecture review of October 2026
+**Status: Replaced in part by [0059](0059-website-editing-is-an-official-plugin.md) (points 1 and 2), amended by [0053](0053-plugin-routes-for-signed-in-visitors.md)** (October 2026). Rewritten after the architecture review of October 2026
 (`docs/architecture-review-2026-10.md`, *What this means for 15.6*) and step 8 of its cleanup; the first draft,
 "the website as an official plugin", is in this file's history. Works out [0043](0043-headless-core-hosted.md)
 point 3 (roadmap 15.6) and replaces the *own website* switch of [0042](0042-no-own-site-and-framework-packages.md)
 point 1.
 
 **Amended by** [0053](0053-plugin-routes-for-signed-in-visitors.md) (the plugins' visitor routes are in the OpenAPI document).
+
+**Replaced in part by** [0059](0059-website-editing-is-an-official-plugin.md) (points 1 and 2): website editing (pages, layout, theme, redirects, deploys, the Preview address) is the official plugin `website`, installed for clients with a site; forms, preview tokens and SHADE's site as a frontend stay as this record has them.
 
 Will change with platform plan step 7 (decision 0059): website editing becomes an official plugin, replacing points 1–2.
 

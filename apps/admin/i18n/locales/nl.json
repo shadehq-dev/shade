@@ -43,9 +43,7 @@
     },
     "nav": {
       "dashboard": "Dashboard",
-      "pages": "Pagina's",
       "media": "Media",
-      "theme": "Thema",
       "users": "Gebruikers",
       "roles": "Rollen",
       "tokens": "API-tokens",
@@ -55,7 +53,6 @@
       "content": "Inhoud",
       "admin": "Beheer",
       "plugins": "Plugins",
-      "redirects": "Doorverwijzingen",
       "email": "E-mail",
       "payments": "Betalingen",
       "visitors": "Bezoekers",
@@ -75,25 +72,10 @@
         "evening": "Goedenavond",
         "withName": "{greeting}, {name}"
       },
-      "intro": "Dit gebeurt er op de site.",
+      "intro": "Dit is wat er speelt.",
       "actions": {
-        "newPage": "Nieuwe pagina",
         "mediaLibrary": "Mediabibliotheek",
-        "theme": "Thema"
-      },
-      "pending": {
-        "title": "Wacht op publicatie",
-        "description": "{count} pagina met wijzigingen die nog niet live zijn. | {count} pagina's met wijzigingen die nog niet live zijn.",
-        "empty": "Alles wat is bewerkt, staat live."
-      },
-      "status": {
-        "changes": "Wijzigingen",
-        "draft": "Concept"
-      },
-      "recent": {
-        "title": "Recent bewerkt",
-        "emptyTitle": "Nog geen pagina's",
-        "emptyDescription": "Maak de eerste pagina om te beginnen."
+        "formSubmissions": "Formulierinzendingen"
       }
     },
     "error": {

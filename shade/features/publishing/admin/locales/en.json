@@ -1,18 +1,5 @@
 {
   "publishing": {
-    "deployStatus": {
-      "pending": "Deploying…",
-      "sent": "Sent to the builder",
-      "failed": "Deploy failed",
-      "none": "Not deployed yet",
-      "deployNow": "Deploy now",
-      "requested": "Deploy requested",
-      "requestFailed": "Could not start a deploy",
-      "log": "Recent deploys",
-      "empty": "No deploys yet.",
-      "built": "Site up to date",
-      "buildFailed": "Build failed"
-    },
     "schedule": {
       "open": "Schedule",
       "title": "Schedule publishing",

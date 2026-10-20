@@ -18,7 +18,7 @@
       "modalWide": "Wide screens only, in the modal too."
     },
     "panel": "Probe facts",
-    "facts": "This post's title has {count} characters.",
+    "facts": "This entry's title has {count} characters.",
     "tryChange": "Change the title here",
     "rename": "Rename through the API",
     "settings": {

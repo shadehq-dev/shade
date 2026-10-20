@@ -1,14 +1,13 @@
 import { blockView, toNodeTree } from '../../../blocks'
-import { builtinCollections, clearCollections, registerCollections } from '../shared'
 import * as tables from '../../../exports/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
 import type { BlockNode } from '../../../blocks/types'
 import type { Entry } from '../shared/entries'
 import type { ErrorCode } from '../../../platform/common'
 import { eq } from 'drizzle-orm'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ServiceContext } from '../../../platform/context'
-import { registerCollectionActions, resetPermissions } from '../../../platform/permissions'
+import { loadEntryProbe, MENU, PAGES, POSTS, resetEntryProbe } from '../../../platform/plugins/fixtures/entry-probe/testing'
 import {
   createEntry,
   deleteEntry,
@@ -24,9 +23,6 @@ import {
   saveEntry,
   unpublishEntry
 } from './collections'
-// The page rules (save checks) register with the pages part, and what can be linked with publishing, as in the API.
-import '../../pages/server/pages'
-import '../../publishing/server'
 import { createUser } from '../../users/server/users'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 
@@ -57,16 +53,13 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
   let deploys: string[]
   let hooks: string[]
 
-  beforeAll(() => {
-    registerCollections(builtinCollections)
-    registerCollectionActions(builtinCollections)
-  })
   afterAll(() => {
-    clearCollections()
-    resetPermissions()
+    resetEntryProbe()
   })
   beforeEach(async () => {
     test = await createTestDatabase()
+    // Collections with blocks, a slug, a singleton (decision 0059: the built-in collections are forms only).
+    await loadEntryProbe(test.db)
     deploys = []
     hooks = []
   })
@@ -93,20 +86,20 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
   }
 
   const createPage = (title: string | null, slug: string | null, content: BlockNode[] = []) =>
-    createEntry(admin(), 'pages', { data: { title, slug, content } })
+    createEntry(admin(), PAGES, { data: { title, slug, content } })
   const save = (entry: Entry, data: Record<string, unknown>) =>
-    saveEntry(admin(), 'pages', entry.id, { data: { ...entry.data, ...data }, baseVersionId: entry.meta.latestVersionId })
+    saveEntry(admin(), PAGES, entry.id, { data: { ...entry.data, ...data }, baseVersionId: entry.meta.latestVersionId })
 
   it('creates incomplete drafts but only publishes complete content', async () => {
     const draft = await createPage(null, null)
     expect(draft.meta).toMatchObject({ status: 'draft', publishedVersionId: null, hasUnpublishedChanges: true })
-    expect(draft.data.seo).toEqual({ title: null, description: null, image: null, noindex: false, canonical: null })
+    expect(draft.data.seo).toEqual({ title: null, description: null, image: null, noindex: false })
 
-    const issues = await expectCode(publishEntry(admin(), 'pages', draft.id, {}), 'VALIDATION')
+    const issues = await expectCode(publishEntry(admin(), PAGES, draft.id, {}), 'VALIDATION')
     expect(issues.issues?.map(issue => issue.path).sort()).toEqual(['data.slug', 'data.title'])
 
     const complete = await save(draft, { title: 'About', slug: 'about', content: [hero('h1', 'Hello')] })
-    const published = await publishEntry(admin(), 'pages', complete.id, {})
+    const published = await publishEntry(admin(), PAGES, complete.id, {})
     expect(published.meta).toMatchObject({ status: 'published', publishedVersionId: complete.meta.latestVersionId, hasUnpublishedChanges: false })
     expect(deploys).toEqual(['publish page "About"'])
     expect(hooks).toContain('onEntryPublish')
@@ -132,7 +125,7 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
 
     const again = await save(first, {})
     expect(again.meta.latestVersionId).toBe(first.meta.latestVersionId)
-    const history = await listEntryVersions(admin(), 'pages', page.id, {})
+    const history = await listEntryVersions(admin(), PAGES, page.id, {})
     expect(history.total).toBe(2)
     expect(history.items.map(v => v.note)).toEqual([null, 'Created'])
   })
@@ -154,34 +147,34 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
 
   it('keeps drafts off the public API until published, and restores old versions as new ones', async () => {
     const page = await createPage('Pricing', 'pricing', [hero('h1', 'Version one')])
-    await expectCode(getPublicEntry(admin(), 'pages', 'pricing'), 'NOT_FOUND')
+    await expectCode(getPublicEntry(admin(), PAGES, 'pricing'), 'NOT_FOUND')
 
-    const published = await publishEntry(admin(), 'pages', page.id, {})
+    const published = await publishEntry(admin(), PAGES, page.id, {})
     const edited = await save(published, { content: [hero('h1', 'Version two')] })
     expect(edited.meta.hasUnpublishedChanges).toBe(true)
 
-    const live = await getPublicEntry(admin(), 'pages', 'pricing')
+    const live = await getPublicEntry(admin(), PAGES, 'pricing')
     // The public API keeps the block view (decision 0058): the site's renderers read blocks.
     expect((live.data.content as BlockNode[])[0]!.props.headline).toBe('Version one')
-    expect((await listPublicEntries(admin(), 'pages', {})).items.map(item => item.id)).toEqual([page.id])
+    expect((await listPublicEntries(admin(), PAGES, {})).items.map(item => item.id)).toEqual([page.id])
 
-    const restored = await restoreEntryVersion(admin(), 'pages', page.id, page.meta.latestVersionId!, { baseVersionId: edited.meta.latestVersionId })
+    const restored = await restoreEntryVersion(admin(), PAGES, page.id, page.meta.latestVersionId!, { baseVersionId: edited.meta.latestVersionId })
     expect(blockView(restored.data.content)[0]!.props.headline).toBe('Version one')
     expect(restored.meta.latestVersionId).not.toBe(page.meta.latestVersionId)
-    const versions = await listEntryVersions(admin(), 'pages', page.id, {})
+    const versions = await listEntryVersions(admin(), PAGES, page.id, {})
     expect(versions.items[0]!.note).toMatch(/^Restored from /)
     expect(versions.items.find(v => v.id === page.meta.latestVersionId)?.isPublished).toBe(true)
-    const old = await getEntryVersion(admin(), 'pages', page.id, page.meta.latestVersionId!)
+    const old = await getEntryVersion(admin(), PAGES, page.id, page.meta.latestVersionId!)
     expect(old.data.title).toBe('Pricing')
     // Restoring what is already the newest version adds nothing.
-    const again = await restoreEntryVersion(admin(), 'pages', page.id, page.meta.latestVersionId!, { baseVersionId: restored.meta.latestVersionId })
+    const again = await restoreEntryVersion(admin(), PAGES, page.id, page.meta.latestVersionId!, { baseVersionId: restored.meta.latestVersionId })
     expect(again.meta.latestVersionId).toBe(restored.meta.latestVersionId)
-    expect((await listEntryVersions(admin(), 'pages', page.id, {})).total).toBe(versions.total)
+    expect((await listEntryVersions(admin(), PAGES, page.id, {})).total).toBe(versions.total)
 
-    await unpublishEntry(admin(), 'pages', page.id)
-    await unpublishEntry(admin(), 'pages', page.id)
+    await unpublishEntry(admin(), PAGES, page.id)
+    await unpublishEntry(admin(), PAGES, page.id)
     expect(deploys.filter(reason => reason.startsWith('unpublish'))).toHaveLength(1)
-    await expectCode(getPublicEntry(admin(), 'pages', page.id), 'NOT_FOUND')
+    await expectCode(getPublicEntry(admin(), PAGES, page.id), 'NOT_FOUND')
   })
 
   it('reports unique violations as CONFLICT naming the field', async () => {
@@ -194,9 +187,9 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     const a = await createPage('Alpha', 'alpha')
     await createPage('Beta', 'beta')
     await createPage('Gamma 50%', 'gamma')
-    await publishEntry(admin(), 'pages', a.id, {})
+    await publishEntry(admin(), PAGES, a.id, {})
 
-    const titles = async (query: Parameters<typeof listEntries>[2]) => (await listEntries(admin(), 'pages', query)).items.map(e => e.data.title)
+    const titles = async (query: Parameters<typeof listEntries>[2]) => (await listEntries(admin(), PAGES, query)).items.map(e => e.data.title)
     expect(await titles({ sort: 'title' })).toEqual(['Alpha', 'Beta', 'Gamma 50%'])
     expect(await titles({ sort: '-title', perPage: 1, page: 2 })).toEqual(['Beta'])
     expect(await titles({ status: 'published' })).toEqual(['Alpha'])
@@ -207,60 +200,59 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     expect(await titles({ where: { slug: { in: ['alpha', 'gamma'] } }, sort: 'title' })).toEqual(['Alpha', 'Gamma 50%'])
     expect(await titles({ where: { 'seo.noindex': { eq: false }, 'title': { contains: 'ET' } } })).toEqual(['Beta'])
 
-    const error = await expectCode(listEntries(admin(), 'pages', { where: { content: { eq: 1 }, title: { gt: 3 }, nope: { eq: 1 } } }), 'VALIDATION')
+    const error = await expectCode(listEntries(admin(), PAGES, { where: { content: { eq: 1 }, title: { gt: 3 }, nope: { eq: 1 } } }), 'VALIDATION')
     expect(error.issues?.map(issue => issue.path).sort()).toEqual(['where.content', 'where.nope', 'where.title.gt'])
-    await expectCode(listEntries(admin(), 'pages', { sort: 'content' }), 'VALIDATION')
+    await expectCode(listEntries(admin(), PAGES, { sort: 'content' }), 'VALIDATION')
   })
 
   it('stores singletons with nested repeaters and links, created on first save', async () => {
-    const empty = await getSingleton(admin(), 'navigation')
-    expect(empty).toMatchObject({ id: '1', data: { items: [], cta: { label: null, link: null } }, meta: { latestVersionId: null } })
+    const empty = await getSingleton(admin(), MENU)
+    expect(empty).toMatchObject({ id: '1', data: { items: [], note: null }, meta: { latestVersionId: null } })
 
     const about = await createPage('About', 'about')
     const data = {
       items: [
-        { label: 'About', link: { kind: 'entry', collection: 'pages', id: about.id, anchor: 'team', newTab: false }, children: [] },
-        { label: 'Docs', link: { kind: 'url', url: 'https://docs.example.com', newTab: true }, children: [
-          { label: 'API', link: { kind: 'url', url: '/api', newTab: false } },
-          { label: 'Guides', link: { kind: 'url', url: '/guides', newTab: false } }
-        ] }
+        { label: 'About', link: { kind: 'entry', collection: PAGES, id: about.id, anchor: 'team', newTab: false } },
+        { label: 'Docs', link: { kind: 'url', url: 'https://docs.example.com', newTab: true } }
       ],
-      cta: { label: 'Contact', link: { kind: 'url', url: '/contact', newTab: false } }
+      note: 'Contact',
+      button: null,
+      align: 'left'
     }
-    const saved = await saveEntry(admin(), 'navigation', '1', { data, baseVersionId: null })
+    const saved = await saveEntry(admin(), MENU, '1', { data, baseVersionId: null })
     expect(withoutIds(saved.data)).toEqual(data)
-    expect(withoutIds((await getSingleton(admin(), 'navigation')).data)).toEqual(data)
+    expect(withoutIds((await getSingleton(admin(), MENU)).data)).toEqual(data)
 
     // Items come back with their ids; reordering by id moves the same rows (their ids stay), and the snapshot keeps
     // the old order.
     const items = saved.data.items as { id: string, label: string }[]
     expect(items.every(item => typeof item.id === 'string')).toBe(true)
-    const reordered = await saveEntry(admin(), 'navigation', '1', { data: { ...saved.data, items: [items[1], items[0]] }, baseVersionId: saved.meta.latestVersionId })
+    const reordered = await saveEntry(admin(), MENU, '1', { data: { ...saved.data, items: [items[1], items[0]] }, baseVersionId: saved.meta.latestVersionId })
     expect((reordered.data.items as { id: string, label: string }[]).map(item => [item.label, item.id])).toEqual([['Docs', items[1]!.id], ['About', items[0]!.id]])
-    const snapshot = await getEntryVersion(admin(), 'navigation', '1', saved.meta.latestVersionId!)
+    const snapshot = await getEntryVersion(admin(), MENU, '1', saved.meta.latestVersionId!)
     expect(withoutIds(snapshot.data)).toEqual(data)
 
-    await expectCode(saveEntry(admin(), 'navigation', '2', { data, baseVersionId: null }), 'NOT_FOUND')
-    await expectCode(deleteEntry(admin(), 'navigation', '1'), 'VALIDATION')
+    await expectCode(saveEntry(admin(), MENU, '2', { data, baseVersionId: null }), 'NOT_FOUND')
+    await expectCode(deleteEntry(admin(), MENU, '1'), 'VALIDATION')
   })
 
   it('refuses to delete a page that is still linked, from fields or block trees', async () => {
     const target = await createPage('Target', 'target')
-    await saveEntry(admin(), 'navigation', '1', {
-      data: { items: [{ label: 'T', link: { kind: 'entry', collection: 'pages', id: target.id, newTab: false }, children: [] }] },
+    await saveEntry(admin(), MENU, '1', {
+      data: { items: [{ label: 'T', link: { kind: 'entry', collection: PAGES, id: target.id, newTab: false } }] },
       baseVersionId: null
     })
-    const linker = await createPage('Linker', 'linker', [hero('h1', 'Hi', { primaryLabel: 'Go', primaryLink: { kind: 'entry', collection: 'pages', id: target.id, newTab: false } })])
+    const linker = await createPage('Linker', 'linker', [hero('h1', 'Hi', { primaryLabel: 'Go', primaryLink: { kind: 'entry', collection: PAGES, id: target.id, newTab: false } })])
 
-    const error = await expectCode(deleteEntry(admin(), 'pages', target.id), 'CONFLICT')
-    expect(error.message).toContain('Navigation')
+    const error = await expectCode(deleteEntry(admin(), PAGES, target.id), 'CONFLICT')
+    expect(error.message).toContain('Menu')
     expect(error.message).toContain('Page "Linker"')
 
-    await saveEntry(admin(), 'navigation', '1', { data: { items: [] }, baseVersionId: (await getSingleton(admin(), 'navigation')).meta.latestVersionId })
+    await saveEntry(admin(), MENU, '1', { data: { items: [] }, baseVersionId: (await getSingleton(admin(), MENU)).meta.latestVersionId })
     await save(linker, { content: [] })
-    // Old navigation history and unpublished history never block a delete.
-    await deleteEntry(admin(), 'pages', target.id)
-    await expectCode(getEntry(admin(), 'pages', target.id), 'NOT_FOUND')
+    // Old menu history and unpublished history never block a delete.
+    await deleteEntry(admin(), PAGES, target.id)
+    await expectCode(getEntry(admin(), PAGES, target.id), 'NOT_FOUND')
     expect(hooks).toContain('onEntryDelete')
   })
 
@@ -272,14 +264,14 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
 
     const error = await expectCode(createPage('X', 'x', [hero('h1', 'Hi', { image: { mediaId: missing } })]), 'VALIDATION')
     expect(error.issues).toEqual([{ path: 'data.content.0.props.image', message: 'This file no longer exists in the media library' }])
-    await expectCode(createEntry(admin(), 'pages', { data: { title: 'Y', slug: 'y', seo: { image: { mediaId: missing } } } }), 'VALIDATION')
+    await expectCode(createEntry(admin(), PAGES, { data: { title: 'Y', slug: 'y', seo: { image: { mediaId: missing } } } }), 'VALIDATION')
 
-    const page = await createEntry(admin(), 'pages', { data: { title: 'Team', slug: 'team', seo: { image: { mediaId: image!.id } } } })
-    const altError = await expectCode(publishEntry(admin(), 'pages', page.id, {}), 'VALIDATION')
+    const page = await createEntry(admin(), PAGES, { data: { title: 'Team', slug: 'team', seo: { image: { mediaId: image!.id } } } })
+    const altError = await expectCode(publishEntry(admin(), PAGES, page.id, {}), 'VALIDATION')
     expect(altError.issues).toEqual([{ path: 'data.seo.image', message: 'Image "team.jpg" needs alt text before publishing' }])
 
     await test.db.update(tables.media).set({ alt: 'The team' }).where(eq(tables.media.id, image!.id))
-    await publishEntry(admin(), 'pages', page.id, {})
+    await publishEntry(admin(), PAGES, page.id, {})
     // The database backstop: media in use cannot be deleted.
     await expect(test.db.delete(tables.media).where(eq(tables.media.id, image!.id))).rejects.toThrow()
   })
@@ -293,7 +285,7 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
 
     const inHero = await expectCode(createPage('A', 'a', [hero('h1', 'Hi', { image: { mediaId: pdf!.id } })]), 'VALIDATION')
     expect(inHero.issues).toEqual([{ path: 'data.content.0.props.image', message: 'This file is not an image' }])
-    const inSeo = await expectCode(createEntry(admin(), 'pages', { data: { title: 'B', slug: 'b', seo: { image: { mediaId: pdf!.id } } } }), 'VALIDATION')
+    const inSeo = await expectCode(createEntry(admin(), PAGES, { data: { title: 'B', slug: 'b', seo: { image: { mediaId: pdf!.id } } } }), 'VALIDATION')
     expect(inSeo.issues).toEqual([{ path: 'data.seo.image', message: 'This file is not an image' }])
     // The Download block takes PDFs only.
     const inDownload = await expectCode(createPage('C', 'c', [download(photo!.id)]), 'VALIDATION')
@@ -303,22 +295,18 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
   })
 
   it('validates select options and enforces collection permissions', async () => {
-    const error = await expectCode(saveEntry(admin(), 'footer', '1', { data: { social: [{ platform: 'myspace', url: 'https://x.test' }] }, baseVersionId: null }), 'VALIDATION')
-    expect(error.issues?.[0]?.path).toBe('data.social.0.platform')
+    const error = await expectCode(saveEntry(admin(), MENU, '1', { data: { align: 'center' }, baseVersionId: null }), 'VALIDATION')
+    expect(error.issues?.[0]?.path).toBe('data.align')
 
     const editor = await createUser(admin(), { email: 'ed@example.com', name: 'Ed', role: 'editor' })
     const ai = await createUser(admin(), { email: 'bot@example.com', name: 'Bot', role: 'ai' })
     const asEditor = context({ id: editor.id, role: 'editor', name: 'Ed' })
-    await createEntry(asEditor, 'posts', { data: { title: 'By editor' } })
-    // Pages are a collection like any other (cleanup step 4): editors write them through the generic routes too, and
-    // the page rules hold there (architecture review, bug 1): a path the site uses itself is refused.
-    await createEntry(asEditor, 'pages', { data: { title: 'By editor', slug: 'by-editor' } })
-    const reserved = await expectCode(createEntry(asEditor, 'pages', { data: { title: 'Account', slug: 'account' } }), 'VALIDATION')
-    expect(reserved.issues?.[0]).toMatchObject({ path: 'data.slug', message: '"account" is used by the site itself' })
-    // The ai role reads and drafts pages now, but has nothing on the footer.
-    await expectCode(listEntries(context({ id: ai.id, role: 'ai', name: 'Bot' }), 'footer', {}), 'FORBIDDEN')
-    await expectCode(listEntries(context(null), 'pages', {}), 'UNAUTHORIZED')
+    await createEntry(asEditor, POSTS, { data: { title: 'By editor' } })
+    await createEntry(asEditor, PAGES, { data: { title: 'By editor', slug: 'by-editor' } })
+    // The ai role reads and drafts pages, but has nothing on forms.
+    await expectCode(listEntries(context({ id: ai.id, role: 'ai', name: 'Bot' }), 'forms', {}), 'FORBIDDEN')
+    await expectCode(listEntries(context(null), PAGES, {}), 'UNAUTHORIZED')
     await expectCode(listEntries(admin(), 'nope', {}), 'NOT_FOUND')
-    await expectCode(getEntry(admin(), 'pages', 'not-a-uuid'), 'NOT_FOUND')
+    await expectCode(getEntry(admin(), PAGES, 'not-a-uuid'), 'NOT_FOUND')
   })
 })

@@ -43,9 +43,7 @@
     },
     "nav": {
       "dashboard": "Dashboard",
-      "pages": "Pages",
       "media": "Media",
-      "theme": "Theme",
       "users": "Users",
       "roles": "Roles",
       "tokens": "API tokens",
@@ -55,7 +53,6 @@
       "content": "Content",
       "admin": "Admin",
       "plugins": "Plugins",
-      "redirects": "Redirects",
       "email": "Email",
       "payments": "Payments",
       "visitors": "Visitors",
@@ -75,25 +72,10 @@
         "evening": "Good evening",
         "withName": "{greeting}, {name}"
       },
-      "intro": "Here is what is happening on the site.",
+      "intro": "Here is what is going on.",
       "actions": {
-        "newPage": "New page",
         "mediaLibrary": "Media library",
-        "theme": "Theme"
-      },
-      "pending": {
-        "title": "Waiting to be published",
-        "description": "{count} page with changes that are not live yet. | {count} pages with changes that are not live yet.",
-        "empty": "Everything that was edited is live."
-      },
-      "status": {
-        "changes": "Changes",
-        "draft": "Draft"
-      },
-      "recent": {
-        "title": "Recently edited",
-        "emptyTitle": "No pages yet",
-        "emptyDescription": "Create the first page to get started."
+        "formSubmissions": "Form submissions"
       }
     },
     "error": {

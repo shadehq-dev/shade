@@ -353,16 +353,18 @@ export function renderPage(input: RenderInput, reporter: Reporter): RenderedPage
           }
           if (scope.chain.length >= maxComponents) throw new TooLarge(`Components are nested more than ${maxComponents} deep here: use fewer components inside components`)
           if (entry.tree === null) break // its tree couldn't be read: reported once, where it was read
-          if (node.variant !== undefined) {
-            // C5 defines what a variant changes (classes, content). Until the library gives the checker a variant's
-            // tree, an instance of one can't be checked, so it is refused rather than checked as the default.
-            reporter.add('component-variant', anchor, `This instance uses the variant ${quote(node.variant)} of "${node.component}", which the checker can't read yet, so it can't check what it renders: use the component's default`)
-            break
-          }
+          // A code component, variants and all, is its frontend's: the checker can't see into it (decision 0059: the
+          // website's blocks, whose variants their renderers draw).
           if (!entry.tree) {
             const opaque: RenderedOpaque = { kind: 'opaque', what: 'code-component', ref, choices, parent, order: count() }
             out.push(opaque)
             reporter.add('code-component-unchecked', opaque, `"${node.component}" is a code component, reviewed in its frontend's repository: the checker can't see into it, so check its headings, names and contrast there`)
+            break
+          }
+          if (node.variant !== undefined) {
+            // C5 defines what a variant changes (classes, content). Until the library gives the checker a variant's
+            // tree, an instance of one can't be checked, so it is refused rather than checked as the default.
+            reporter.add('component-variant', anchor, `This instance uses the variant ${quote(node.variant)} of "${node.component}", which the checker can't read yet, so it can't check what it renders: use the component's default`)
             break
           }
           const instances = [...scope.owner.instances, { treeId: scope.owner.treeId, nodeId: node.id, component: node.component }]

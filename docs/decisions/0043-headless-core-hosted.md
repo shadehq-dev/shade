@@ -1,11 +1,13 @@
 # 0043 — A bare, headless core, hosted by RG Digital
 
-**Status: Replaced in part by [0047](0047-site-as-a-frontend.md) (point 3)** (October 2026).
+**Status: Replaced in part by [0047](0047-site-as-a-frontend.md) (point 3), amended by [0059](0059-website-editing-is-an-official-plugin.md)** (October 2026).
 Amends [0005](0005-one-server-per-client.md), [0012](0012-foundation-services.md),
 [0017](0017-one-image-every-client.md) and [0042](0042-no-own-site-and-framework-packages.md). Plugins are in
 [0044](0044-installed-plugins.md); the licence follows in [0023](0023-licence-and-ownership.md).
 
 **Replaced in part by** [0047](0047-site-as-a-frontend.md): point 3's website plugin was not built. 0047 kept pages, blocks, layout, theme, redirects, preview and forms in core and moved SHADE's site and analytics out. Platform plan step 7 (decision 0059) brings point 3 back in part: website editing becomes an official plugin; forms stay in core.
+
+**Amended by** [0059](0059-website-editing-is-an-official-plugin.md) (point 3, in part: website editing is the official plugin `website`; forms stay in core, analytics is already a plugin).
 
 ## Context
 - RG Digital's services are integrations, custom tools and automation (rg-digital.dev/en/services), not websites.

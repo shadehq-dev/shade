@@ -14,8 +14,8 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../
 import { noopHooks } from '../../../platform/hooks'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { getRetention, previewPurge, purgeExpired, registerRetention, updateRetention } from './retention'
-import { builtinCollections, clearCollections, registerCollections } from '../../entries/shared'
-import { registerCollectionActions, resetPermissions } from '../../../platform/permissions'
+import { loadEntryProbe, POSTS, resetEntryProbe } from '../../../platform/plugins/fixtures/entry-probe/testing'
+import { entryProbePostsVersions } from '../../../platform/plugins/fixtures/entry-probe/server/collections.generated.sql'
 import { createEntry, listEntryVersions, publishEntry, saveEntry } from '../../entries/server/collections'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -114,24 +114,22 @@ describe.skipIf(!TEST_DATABASE_URL)('retention', () => {
     expect(await test.db.$count(tables.visitorVerifications)).toBe(1)
   })
 
-  it('thins out old versions, never the latest or the published one (decision 19)', async () => {
-    registerCollections(builtinCollections)
-    registerCollectionActions(builtinCollections)
+  it('thins out old versions, never the latest or the published one, in the collections of plugins too (decision 19)', async () => {
+    await loadEntryProbe(test.db)
     try {
-      const entry = await createEntry(ctx(), 'posts', { data: { title: 'Nieuws', slug: 'nieuws', date: '2026-01-01' } })
-      const second = await saveEntry(ctx(), 'posts', entry.id, { data: { ...entry.data, title: 'Nieuws 2' }, baseVersionId: entry.meta.latestVersionId })
-      await publishEntry(ctx(), 'posts', entry.id, {})
-      const third = await saveEntry(ctx(), 'posts', entry.id, { data: { ...second.data, title: 'Nieuws 3' }, baseVersionId: second.meta.latestVersionId })
-      const fourth = await saveEntry(ctx(), 'posts', entry.id, { data: { ...third.data, title: 'Nieuws 4' }, baseVersionId: third.meta.latestVersionId })
+      const entry = await createEntry(ctx(), POSTS, { data: { title: 'Nieuws', slug: 'nieuws', date: '2026-01-01' } })
+      const second = await saveEntry(ctx(), POSTS, entry.id, { data: { ...entry.data, title: 'Nieuws 2' }, baseVersionId: entry.meta.latestVersionId })
+      await publishEntry(ctx(), POSTS, entry.id, {})
+      const third = await saveEntry(ctx(), POSTS, entry.id, { data: { ...second.data, title: 'Nieuws 3' }, baseVersionId: second.meta.latestVersionId })
+      const fourth = await saveEntry(ctx(), POSTS, entry.id, { data: { ...third.data, title: 'Nieuws 4' }, baseVersionId: third.meta.latestVersionId })
       // Every version is three years old now.
-      await test.db.update(tables.postsVersions).set({ versionCreatedAt: daysAgo(3 * 365) })
+      await test.db.update(entryProbePostsVersions).set({ versionCreatedAt: daysAgo(3 * 365) })
 
       expect(await purgeExpired(ctx('admin', 'retention.purge'), NOW)).toMatchObject({ versions: 2 })
-      const left = (await listEntryVersions(ctx(), 'posts', entry.id, {})).items.map(version => version.id).sort()
+      const left = (await listEntryVersions(ctx(), POSTS, entry.id, {})).items.map(version => version.id).sort()
       expect(left).toEqual([second.meta.latestVersionId, fourth.meta.latestVersionId].sort())
     } finally {
-      clearCollections()
-      resetPermissions()
+      resetEntryProbe()
     }
   })
 

@@ -1,5 +1,5 @@
 import { partOf, pathInPart, type Graph } from './graph.ts'
-import { ASSEMBLERS, FRONT_DOORS, INTENDED_CYCLES, LAYERS, OPEN_PARTS, PARTS, type Part } from './map.ts'
+import { ASSEMBLERS, FRONT_DOORS, INTENDED_CYCLES, LAYERS, OPEN_PARTS, PARTS, MOVED_PARTS, type Part } from './map.ts'
 
 /*
  * The architecture rules (decision 0048) as checks on an import graph. Each finding has a stable key, so the
@@ -97,6 +97,17 @@ export function check(graph: Graph, parts: Record<string, Part> = PARTS): Findin
     .filter(files => !INTENDED_CYCLES.some(intended => intended(files)))
     .map(files => files.join(' | '))
   return { unmapped: [...unmapped].sort(), layer: [...layer].sort(), door: [...door].sort(), cycle: cycle.sort() }
+}
+
+/**
+ * Files of core in one of the website's parts, and imports of one (decision 0059): `file` or `from -> to`. Never
+ * accepted, never in the baseline: those parts are the website plugin's.
+ */
+export function movedParts(graph: Graph, parts: readonly string[] = MOVED_PARTS): string[] {
+  const found = new Set<string>()
+  for (const file of graph.files) if (parts.includes(partOf(file))) found.add(file)
+  for (const edge of graph.imports) if (parts.includes(partOf(edge.to)) && partOf(edge.from) !== partOf(edge.to)) found.add(`${edge.from} -> ${edge.to}`)
+  return [...found].sort()
 }
 
 /** A cycle in the baseline that `current` is the same as or a part of (the cycle shrank). */

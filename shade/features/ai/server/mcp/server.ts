@@ -6,7 +6,7 @@ import { forbidden, isShadeError, parseInput, refusedAction, type ShadeError } f
 import { assertCan } from '../../../../platform/permissions'
 import { countPermissionRefusal, recordError } from '../../../errors/server'
 import type { McpToolSpec } from './spec'
-import { MCP_COLLECTION_VERBS, MCP_FORBIDDEN_ACTIONS, MCP_TOOLS } from './tools'
+import { isMcpForbidden, MCP_COLLECTION_VERBS, MCP_TOOLS } from './tools'
 
 /** Builds the ServiceContext for one MCP request (actor = the token's ai user, `via: 'mcp'`). */
 export type McpContextFactory = () => ServiceContext | Promise<ServiceContext>
@@ -21,7 +21,7 @@ export interface McpServerOptions {
   tools?: readonly McpToolSpec[]
 }
 
-const isForbidden = (action: string) => (MCP_FORBIDDEN_ACTIONS as readonly string[]).includes(action)
+const isForbidden = isMcpForbidden
 
 /** Computed collection actions must be `collections.<slug>.<read|create|update>` — never publish or delete. */
 function isAllowedComputed(action: string): boolean {

@@ -13,7 +13,7 @@ import { sharedVisitorGroupsOf } from './visitor-groups'
  */
 
 /** The kinds of abilities, in the order the consent screen shows them. */
-export const PLUGIN_ABILITY_KINDS = ['visitorRoutes', 'visitorGroups', 'visitorTables', 'personalData', 'formSubmissions', 'publicRoutes', 'outsideSources', 'jobs', 'uses', 'sharedCollections', 'sharedVisitorGroups'] as const
+export const PLUGIN_ABILITY_KINDS = ['visitorRoutes', 'visitorGroups', 'visitorTables', 'personalData', 'formSubmissions', 'publicRoutes', 'readRoutes', 'rebuilds', 'outsideSources', 'jobs', 'uses', 'sharedCollections', 'sharedVisitorGroups'] as const
 export type PluginAbilityKind = (typeof PLUGIN_ABILITY_KINDS)[number]
 
 const Names = z.array(z.string().min(1).max(300)).max(500)
@@ -29,6 +29,9 @@ const Names = z.array(z.string().min(1).max(300)).max(500)
  * - `formSubmissions`: `onSubmission` when it can receive the submissions of forms an admin connects to it
  *   (`forms.onSubmission`, decision 0055);
  * - `publicRoutes`: its routes anyone can call, as `<METHOD> <path>`;
+ * - `readRoutes`: what it adds to the read API that sites build from (decision 0059), as `GET /api/v1/content<path>`
+ *   and `site <key>` for a part of the site data;
+ * - `rebuilds`: `rebuild` when it takes part in every rebuild of the frontends (the manifest's `rebuild`);
  * - `outsideSources`: outside addresses its site parts or admin screens load from, as `<site|admin> <kind> <source>`;
  * - `jobs`: its background jobs, by name;
  * - `uses`: the actions its own actor may perform in its jobs and its public and visitor routes (decision 0055), such
@@ -45,6 +48,8 @@ export const PluginAbilities = z.strictObject({
   personalData: Names.optional(),
   formSubmissions: Names.optional(),
   publicRoutes: Names.optional(),
+  readRoutes: Names.optional(),
+  rebuilds: Names.optional(),
   outsideSources: Names.optional(),
   jobs: Names.optional(),
   uses: Names.optional(),

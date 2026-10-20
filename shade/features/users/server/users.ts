@@ -7,7 +7,7 @@ import type { ServiceContext } from '../../../platform/context'
 import { isAuthRefusal, type AuthRefusal, type EditorAuth } from './auth'
 import { generateToken, hashPassword, hashToken } from './crypto'
 import { conflict, notFound, parseInput, unauthorized, validation } from '../../../platform/errors'
-import { assertCan, customRoleOf, listActions, assertSignedIn } from '../../../platform/permissions'
+import { assertCan, customRoleOf, isDataTokenCollection, listActions, assertSignedIn } from '../../../platform/permissions'
 import { isUniqueViolation, likePattern, normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../platform/service-helpers'
 import { recordAudit } from '../../audit/server'
 import { isEmailConfigured } from '../../email/server'
@@ -643,7 +643,7 @@ export async function createApiToken(ctx: ServiceContext, input: z.input<typeof 
     if (!slugs.length) throw validation('Invalid input', [{ path: 'grants', message: 'Choose at least one collection' }])
     // A collection is known by its actions (registered with it), which the token's grants are checked against.
     const actions = new Set(listActions())
-    const unknown = slugs.filter(slug => !actions.has(`collections.${slug}.read`) || slug === 'pages')
+    const unknown = slugs.filter(slug => !actions.has(`collections.${slug}.read`) || !isDataTokenCollection(slug))
     if (unknown.length) throw validation('Invalid input', [{ path: 'grants', message: `Not a collection: ${unknown.join(', ')}` }])
   } else if (Object.keys(grants).length) {
     throw validation('Invalid input', [{ path: 'grants', message: 'Only data tokens have collections' }])

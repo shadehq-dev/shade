@@ -3,15 +3,17 @@ import { BlockTree } from '../../../blocks'
 import { PublicConsentCategory } from '../../consent/shared/consent'
 import { Id, Slug, Timestamp } from '../../../platform/common'
 import { ContentSources } from '../../../platform/content-sources'
-import { FooterContent, NavigationContent } from '../../layout/shared'
+import { FooterContent, NavigationContent } from './layout'
 import { PublicMedia } from '../../media/shared'
-import { PublicSettings, ThemeTokens } from '../../settings/shared'
+import { DEFAULT_THEME, PublicSettings, ThemeTokens } from '../../settings/shared'
 import { PublicPageSummary } from '../../paths/shared'
 import { PreviewLink, PreviewTokenPayload } from '../../preview/shared'
 
 /*
- * Shapes of the public read API (`/api/v1/content/*`), consumed by @shadestack/sdk and the Astro site.
- * Everything is resolved server-side: absolute URLs, page links as paths, media inlined.
+ * Shapes of the public read API (`/api/v1/content/*`), consumed by @shadestack/sdk, the framework packages and the Astro
+ * site. Everything is resolved server-side: absolute URLs, page links as paths, media inlined. Core keeps the shapes
+ * SHADE's renderers read (decision 0059); a page, the layout and the theme are the website plugin's read models, which
+ * give them through the read API's slot.
  */
 
 // Media as the public API serves it is media's own shape.
@@ -55,19 +57,23 @@ export type PublicPage = z.infer<typeof PublicPage>
 
 export { PreviewLink, PreviewTokenPayload, PublicPageSummary, PublicSettings }
 
-/** Everything the site layout needs, fetched once per build. */
+/**
+ * Everything the site layout needs, fetched once per build. `theme`, `fontFaces`, `navigation`, `footer`, `links` and
+ * `clientCss` are given by the plugin that keeps them (the website plugin, `read.site`); without it they are the
+ * defaults.
+ */
 export const PublicSiteData = z.object({
   /** The language navigation and footer are in. */
   locale: z.string(),
   /** Settings; `languages.others` lists only the visible languages. */
   settings: PublicSettings,
-  theme: ThemeTokens,
+  theme: ThemeTokens.default(DEFAULT_THEME),
   /** The theme's web fonts with the address of each file (`fontFacesCss`). */
   fontFaces: z.array(z.object({ family: z.string(), url: z.string(), weight: z.enum(['variable', 'normal', 'bold']), style: z.enum(['normal', 'italic']) })).default([]),
-  navigation: NavigationContent,
-  footer: FooterContent,
+  navigation: NavigationContent.default({ items: [], cta: null }),
+  footer: FooterContent.default({ columns: [], social: [], copyright: '' }),
   /** Paths of pages linked from navigation/footer, keyed by page id. */
-  links: z.record(Id, z.string()),
+  links: z.record(Id, z.string()).default({}),
   /** The installed plugins that are on: the layout renders their site parts' `head` (decision 0047). */
   plugins: z.array(z.string()).default([]),
   /** What switched-on plugins need consent for (decision 0027); the layout shows the banner only when not empty. */

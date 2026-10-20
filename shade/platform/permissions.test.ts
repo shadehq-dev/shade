@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { assertCan, can, registerActions, registerCollectionActions, resetPermissions, ROLE_PERMISSIONS, setPluginGrants } from './permissions'
 import { pluginActor } from './actor'
 import { ShadeError } from './errors'
-import { builtinCollections } from '../features/entries/shared'
+// Collections with a site's pages (decision 0059: no longer built in): the entry-probe fixture's.
+import { probeCollections } from './plugins/fixtures/entry-probe/shared/collections'
 
 const actor = (role: Actor['role']): Actor => ({ id: '00000000-0000-4000-8000-000000000000', role, name: role })
 
@@ -19,7 +20,7 @@ describe('ai role', () => {
     expect(can(ai, action)).toBe(false)
   })
 
-  it.each<Action>(['users.manage', 'tokens.manage', 'settings.update', 'theme.update', 'deploy.trigger', 'media.upload'])(
+  it.each<Action>(['users.manage', 'tokens.manage', 'settings.update', 'deploy.trigger', 'deploy.request', 'media.upload'])(
     'cannot %s',
     (action) => {
       expect(can(ai, action)).toBe(false)
@@ -28,11 +29,11 @@ describe('ai role', () => {
 
   it('can read the site and draft pages, like any collection that grants it (cleanup step 4)', () => {
     expect(can(ai, 'site.read')).toBe(true)
-    registerCollectionActions(builtinCollections)
+    registerCollectionActions(probeCollections)
     try {
-      expect(can(ai, 'collections.pages.read' as Action)).toBe(true)
-      expect(can(ai, 'collections.pages.update' as Action)).toBe(true)
-      expect(can(ai, 'collections.pages.publish' as Action)).toBe(false)
+      expect(can(ai, 'collections.entry-probe-pages.read' as Action)).toBe(true)
+      expect(can(ai, 'collections.entry-probe-pages.update' as Action)).toBe(true)
+      expect(can(ai, 'collections.entry-probe-pages.publish' as Action)).toBe(false)
     } finally {
       resetPermissions()
     }
@@ -42,7 +43,7 @@ describe('ai role', () => {
 describe('editor role', () => {
   const editor = actor('editor')
 
-  it.each<Action>(['users.read', 'users.manage', 'tokens.manage', 'settings.update', 'theme.update', 'audit.read'])(
+  it.each<Action>(['users.read', 'users.manage', 'tokens.manage', 'settings.update', 'plugins.manage', 'audit.read'])(
     'cannot %s',
     (action) => {
       expect(can(editor, action)).toBe(false)
@@ -50,10 +51,10 @@ describe('editor role', () => {
   )
 
   it('can publish and delete content', () => {
-    registerCollectionActions(builtinCollections)
+    registerCollectionActions(probeCollections)
     try {
-      expect(can(editor, 'collections.pages.publish' as Action)).toBe(true)
-      expect(can(editor, 'collections.pages.delete' as Action)).toBe(true)
+      expect(can(editor, 'collections.entry-probe-pages.publish' as Action)).toBe(true)
+      expect(can(editor, 'collections.entry-probe-pages.delete' as Action)).toBe(true)
       expect(can(editor, 'media.delete')).toBe(true)
     } finally {
       resetPermissions()

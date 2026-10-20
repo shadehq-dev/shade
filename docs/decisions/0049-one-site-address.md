@@ -1,7 +1,9 @@
 # 0049 — One place for the site's address, and the API's configuration
 
-**Status: Accepted** (October 2026). Step 7 of the architecture cleanup (shade-docs: content/4.project/1.roadmap.md),
+**Status: Accepted, amended by [0059](0059-website-editing-is-an-official-plugin.md)** (October 2026). Step 7 of the architecture cleanup (shade-docs: content/4.project/1.roadmap.md),
 after the review of October 2026 (`docs/architecture-review-2026-10.md`).
+
+**Amended by** [0059](0059-website-editing-is-an-official-plugin.md): the Site URL stays in core (emails, CORS and visitor accounts need it); the Preview address and the deploy webhook are settings of the website plugin.
 
 ## Context
 The site's address was set in three places:

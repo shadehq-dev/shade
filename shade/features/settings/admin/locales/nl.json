@@ -12,9 +12,7 @@
         "siteUrl": "Site-URL",
         "siteUrlHelp": "Het adres van de website, zonder slash aan het eind. Links, de sitemap en de volgende build gebruiken het, en alleen de website op dit adres mag formulieren versturen en bezoekers laten inloggen.",
         "timeZone": "Tijdzone",
-        "timeZoneHelp": "Openingstijden en afspraken staan in deze tijdzone, en de statistieken tellen dagen erin.",
-        "previewUrl": "Voorbeeldadres",
-        "previewUrlHelp": "Waar de voorbeeldserver van de site antwoordt, zonder slash aan het eind: de pagina-editor, het thema en de layout tonen hun live voorbeeld daarvandaan. Vaak hetzelfde als de site-URL. Leeg: geen live voorbeeld."
+        "timeZoneHelp": "Openingstijden en afspraken staan in deze tijdzone, en de statistieken tellen dagen erin."
       },
       "seo": {
         "title": "Standaard-SEO",
@@ -22,12 +20,6 @@
         "titleTemplateHelp": "%s wordt vervangen door de paginatitel.",
         "description": "Standaardbeschrijving",
         "image": "Standaard social-afbeelding"
-      },
-      "deployment": {
-        "title": "Publicatie",
-        "description": "Wordt na het publiceren aangeroepen om de site opnieuw op te bouwen.",
-        "webhookUrl": "Deploy-webhook-URL",
-        "replace": "Vervangen"
       },
       "languages": {
         "title": "Talen",

@@ -3,17 +3,14 @@ import type { Config } from '../config'
 import * as ai from '../http/controllers/ai'
 import * as auth from '../http/controllers/auth'
 import * as collections from '../http/controllers/collections'
-import * as deploys from '../http/controllers/deploys'
 import * as email from '../http/controllers/email'
 import * as errors from '../http/controllers/errors'
 import * as forms from '../http/controllers/forms'
 import * as media from '../http/controllers/media'
-import * as pages from '../http/controllers/pages'
 import * as payments from '../http/controllers/payments'
 import * as pluginCatalog from '../http/controllers/plugin-catalog'
 import { pluginDispatcher } from '../http/controllers/plugins'
 import * as privacy from '../http/controllers/privacy'
-import * as redirects from '../http/controllers/redirects'
 import * as pluginPackages from '../http/controllers/plugin-packages'
 import * as uploadedPlugins from '../http/controllers/uploaded-plugins'
 import * as retention from '../http/controllers/retention'
@@ -78,19 +75,14 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .put('/roles/:key', roles.update)
     .delete('/roles/:key', roles.destroy)
 
-  // Theme, settings, languages, previews of the theme and the layout, data sources, block types.
-  api.get('/theme', settings.theme)
-    .put('/theme', settings.updateThemeTokens)
-    .get('/theme/css', settings.css)
-    .put('/theme/css', settings.updateCss)
-    .post('/theme/preview', settings.themePreview)
-    .post('/layout/preview', settings.layoutPreview)
-    .get('/settings', settings.show)
+  // Settings, languages, data sources, block types. (A website's theme, layout previews, deploys, pages and redirects
+  // are the website plugin's routes since decision 0059.)
+  api.get('/settings', settings.show)
     .get('/settings/public', settings.publicSettings)
     .patch('/settings', settings.update)
     .get('/languages', settings.languages)
     .get('/data-sources', settings.dataSources)
-    .get('/blocks', pages.blockTypes)
+    .get('/blocks', settings.blockTypes)
 
   // Scheduled publishing (decision 0035).
   api.get('/schedules', schedules.index)
@@ -124,26 +116,9 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .delete('/releases/:id/items/:itemId', releases.removeItem)
     .post('/releases/:id/publish', releases.publish)
 
-  // Deploys and AI changes.
-  api.get('/deploys', deploys.index)
-    .post('/deploys', deploys.store)
-    .get('/ai-changes', ai.changes)
+  // AI changes.
+  api.get('/ai-changes', ai.changes)
     .post('/ai-changes/:versionId/revert', ai.revert)
-
-  api.group({ prefix: '/pages' }, group => group
-    .get('', pages.index)
-    .post('', pages.store)
-    .get('/:id', pages.show)
-    .patch('/:id', pages.update)
-    .delete('/:id', pages.destroy)
-    .put('/:id/draft', pages.saveDraftVersion)
-    .put('/:id/language', pages.saveLanguage)
-    .post('/:id/publish', pages.publish)
-    .post('/:id/unpublish', pages.unpublish)
-    .post('/:id/preview', pages.preview)
-    .get('/:id/versions', pages.versions)
-    .get('/:id/versions/:versionId', pages.version)
-    .post('/:id/versions/:versionId/restore', pages.restoreVersion))
 
   api.group({ prefix: '/media' }, group => group
     .get('', media.index)
@@ -215,10 +190,6 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/:name/turn-off', pluginCatalog.turnOff)
     .get('/:name/export', pluginCatalog.exportData)
     .post('/:name/uninstall', pluginCatalog.uninstall))
-
-  api.get('/redirects', redirects.index)
-    .post('/redirects', redirects.store)
-    .delete('/redirects/:id', redirects.destroy)
 
   api.get('/email/settings', email.settings)
     .put('/email/settings', email.updateSettings)

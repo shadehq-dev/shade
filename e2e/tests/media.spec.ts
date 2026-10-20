@@ -77,11 +77,12 @@ test('keeps a PDF as a document and links it from a Download block', async ({ pa
   await expect(detail).not.toContainText('×')
   await detail.getByRole('button', { name: 'Close' }).click()
 
-  // A page with a Download block: the file field opens the library with documents only.
-  const created = await page.request.post('/api/pages', { data: { title: 'Prijzen', slug: `prijzen-${Date.now()}` } })
+  // A page with a Download block (the entry-probe fixture's pages, decision 0059): the file field opens the library
+  // with documents only.
+  const created = await page.request.post('/api/collections/entry-probe-pages', { data: { data: { title: 'Prijzen', slug: `prijzen-${Date.now()}` } } })
   const { id } = await created.json() as { id: string }
-  await page.goto(`/pages/${id}`)
-  await page.getByTestId('outline').getByRole('button', { name: 'Add block' }).click()
+  await page.goto(`/collections/entry-probe-pages/${id}`)
+  await page.getByRole('button', { name: 'Add block' }).first().click()
   const picker = page.getByRole('dialog', { name: 'Add block' })
   await picker.getByPlaceholder(/Search/).fill('download')
   await picker.getByPlaceholder(/Search/).press('Enter')
@@ -90,9 +91,11 @@ test('keeps a PDF as a document and links it from a Download block', async ({ pa
   await library.getByRole('button', { name: 'prijslijst.pdf' }).first().click()
   await library.getByRole('button', { name: 'Use file' }).click()
   await expect(page.getByTestId('file-chosen')).toContainText('prijslijst.pdf')
-  await expect(page.getByTestId('autosave-status')).toHaveText(/Saved/, { timeout: 10_000 })
-  const draft = await (await page.request.get(`/api/pages/${id}`)).json() as { draft: { content: { type: string, props: { file: { mediaId: string } | null } }[] } }
-  expect(blocksOf(draft.draft.content)[0]).toMatchObject({ type: 'download', props: { file: { mediaId: expect.any(String) } } })
+  await page.getByRole('button', { name: 'Save draft' }).click()
+  await expect.poll(async () => {
+    const entry = await (await page.request.get(`/api/collections/entry-probe-pages/${id}`)).json() as { data: { content: unknown } }
+    return blocksOf(entry.data.content as { type: string, props: { file: { mediaId: string } | null } }[])[0]
+  }).toMatchObject({ type: 'download', props: { file: { mediaId: expect.any(String) } } })
 })
 
 test('sorts and lists the library, and replaces a file in place', async ({ page }) => {

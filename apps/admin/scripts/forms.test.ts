@@ -25,7 +25,7 @@ describe('admin forms', () => {
   // anything was typed. A field is checked once it changes, while typing after that, and on submit.
   it('validate on input and change, not on blur', () => {
     const tags = formTags()
-    expect(tags.length).toBeGreaterThan(10)
+    expect(tags.length).toBeGreaterThan(5)
     expect(tags.filter(({ tag }) => !tag.includes(':validate-on="[\'input\', \'change\']"')).map(({ file }) => file)).toEqual([])
   })
 })

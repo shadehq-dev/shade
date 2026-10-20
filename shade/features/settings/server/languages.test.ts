@@ -4,8 +4,8 @@ import * as tables from '../../../exports/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
 import { noopHooks } from '../../../platform/hooks'
 import { registerCollectionActions, resetPermissions } from '../../../platform/permissions'
+import { createEntry } from '../../entries/server/collections'
 import { builtinCollections, clearCollections, registerCollections } from '../../entries/shared'
-import { createPage } from '../../pages/server/pages'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { getLanguages, getSettings, updateSettings } from './settings'
 
@@ -54,7 +54,7 @@ describe.skipIf(!TEST_DATABASE_URL)('site languages', () => {
   it('fixes the default language once there is content', async () => {
     const admin = context('admin')
     await updateSettings(admin, { languages: { default: 'en', others: [] } })
-    await createPage(admin, { title: 'Home', slug: '' })
+    await createEntry(admin, 'forms', { data: { title: 'Contact' } })
     await expect(updateSettings(admin, { languages: { default: 'nl', others: [] } })).rejects.toMatchObject({ code: 'CONFLICT' })
     // Adding languages is still fine.
     await updateSettings(admin, { languages: { default: 'en', others: [{ code: 'nl', visible: false }] } })

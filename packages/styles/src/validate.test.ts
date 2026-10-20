@@ -101,7 +101,7 @@ describe('validateStyles: names', () => {
     variable.variables[0]!.variables.push({ name: 'shade-consent-bg', type: 'color', values: { light: hex('#000') } })
     refusedWith(variable, 'name')
     // Names that only contain the prefix, or start like it, are the editor's.
-    for (const id of ['my-shade-card', 'shaded', 'shade', 'sites', 'website-x']) {
+    for (const id of ['my-shade-card', 'shaded', 'shade', 'sites', 'mysite-x']) {
       const styles = siteStyles()
       styles.classes.push({ id, name: 'Fine', rules: [] })
       expect(codes(styles), id).toEqual([])

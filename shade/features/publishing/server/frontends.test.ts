@@ -4,7 +4,10 @@ import * as tables from '../../../exports/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
 import { noopHooks } from '../../../platform/hooks'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
+import { pluginOfContext } from '../../../platform/context'
+import { setPluginSwitch } from '../../../platform/plugins/switch'
 import { createDeployTrigger } from './deploy'
+import { clearRebuildTargets, registerRebuildTarget, requestRebuild, type RebuildBurst } from './rebuild'
 import { createFrontend, deleteFrontend, frontendOrigins, listFrontends, updateFrontend } from './frontends'
 
 /*
@@ -75,19 +78,60 @@ describe.skipIf(!TEST_DATABASE_URL)('frontends', () => {
     expect(listed.find(frontend => frontend.name === 'Live')?.lastDeploy).toBeNull()
   })
 
-  it('calls the frontends’ webhooks also when the site has none (decision 0047)', async () => {
-    await test.db.insert(tables.settings).values({ id: 1, values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [] }, defaultSeo: { titleTemplate: '%s' }, deployWebhookUrl: null } as never })
-      .onConflictDoUpdate({ target: tables.settings.id, set: { values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [] }, defaultSeo: { titleTemplate: '%s' }, deployWebhookUrl: null } as never } })
+  it('calls the frontends’ webhooks, then each plugin’s rebuild target that is on, once per burst (decision 0059)', async () => {
     await createFrontend(as('admin'), { name: 'App', address: 'https://app.example.org', deployWebhookUrl: 'https://deploy.example.test/app' })
     const called: string[] = []
     const fakeFetch = (async (url: string) => {
       called.push(url)
       return new Response('', { status: 200 })
     }) as unknown as typeof fetch
-    const trigger = createDeployTrigger({ db: test.db, debounceMs: 10, fetch: fakeFetch, resolve: async () => ['203.0.113.10'], onError: () => {} })
-    trigger.request('Published a page', null)
-    await trigger.flush()
-    expect(called).toEqual(['https://deploy.example.test/app'])
-    expect(await test.db.select().from(tables.deploys)).toEqual([])
+    const heard: { plugin: string | null, burst: RebuildBurst }[] = []
+    setPluginSwitch(['site-builder', 'off-builder', 'failing'], ['site-builder', 'failing'])
+    registerRebuildTarget('failing', async () => {
+      throw new Error('The site runner is down')
+    })
+    registerRebuildTarget('site-builder', async (ctx, burst) => {
+      called.push('site-builder')
+      heard.push({ plugin: pluginOfContext(ctx), burst })
+    })
+    registerRebuildTarget('off-builder', async () => void called.push('off-builder'))
+    const errors: unknown[] = []
+    try {
+      const trigger = createDeployTrigger({ db: test.db, debounceMs: 10, fetch: fakeFetch, resolve: async () => ['203.0.113.10'], onError: error => void errors.push(error) })
+      trigger.request('Published a page', '11111111-1111-4111-8111-111111111111')
+      trigger.request('Published a post', null)
+      trigger.request('Published a page', null)
+      await trigger.flush()
+      // The frontends first, then the plugins that are on; one failing target never stops the others.
+      expect(called).toEqual(['https://deploy.example.test/app', 'site-builder'])
+      expect(heard).toEqual([{ plugin: 'site-builder', burst: { reasons: ['Published a page', 'Published a post'], requestedById: '11111111-1111-4111-8111-111111111111' } }])
+      expect(errors).toMatchObject([{ message: 'The site runner is down' }])
+    } finally {
+      clearRebuildTargets()
+      setPluginSwitch([], [])
+    }
+  })
+
+  it('never takes a rebuild asked for from inside a rebuild target, so a target can\'t make rebuilds loop', async () => {
+    let runs = 0
+    setPluginSwitch(['site-builder'], ['site-builder'])
+    // A target that asks for another rebuild, through the SDK and through the context's deploy port.
+    registerRebuildTarget('site-builder', async (ctx) => {
+      runs++
+      requestRebuild(ctx, 'again')
+      ctx.deploy.request('again, directly', null)
+    })
+    try {
+      // The API's context has the trigger itself as its deploy port.
+      const trigger: ReturnType<typeof createDeployTrigger> = createDeployTrigger({ db: test.db, debounceMs: 10, fetch: (async () => new Response('')) as unknown as typeof fetch, context: () => Object.create(as('admin'), { deploy: { value: trigger } }) as ServiceContext })
+      trigger.request('Published a page', null)
+      await trigger.flush()
+      await trigger.flush()
+      await new Promise(resolve => setTimeout(resolve, 50))
+      expect(runs).toBe(1)
+    } finally {
+      clearRebuildTargets()
+      setPluginSwitch([], [])
+    }
   })
 })

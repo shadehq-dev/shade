@@ -8,10 +8,10 @@ import { createRuntime } from '../bootstrap/runtime'
 import { loadConfig } from '../config'
 
 /*
- * Blocks as data (decision 0041): another framework gets every block type with its props as JSON Schema, and the theme
- * as CSS variables, with a read token.
+ * Blocks as data (decision 0041): another framework gets every block type with its props as JSON Schema, with a read
+ * token. The theme as CSS variables is the website plugin's read model (`/theme.css`, decision 0059).
  */
-describe.skipIf(!TEST_DATABASE_URL)('blocks and theme for other frameworks', () => {
+describe.skipIf(!TEST_DATABASE_URL)('blocks for other frameworks', () => {
   let test: TestDatabase
   let api: ReturnType<typeof createApp>
   let token: string
@@ -48,10 +48,9 @@ describe.skipIf(!TEST_DATABASE_URL)('blocks and theme for other frameworks', () 
     expect((await get('/blocks', false)).status).toBe(401)
   })
 
-  it('gives the theme as CSS variables', async () => {
+  it('has no theme of its own: without a plugin that keeps one, /theme.css is no read model', async () => {
     const response = await get('/theme.css')
-    expect(response.status).toBe(200)
-    expect(response.headers.get('content-type')).toContain('text/css')
-    expect(await response.text()).toMatch(/:root\s*\{[^}]*--color-primary:/)
+    expect(response.status).toBe(404)
+    expect(await response.json()).toMatchObject({ error: { code: 'NOT_FOUND' } })
   })
 })

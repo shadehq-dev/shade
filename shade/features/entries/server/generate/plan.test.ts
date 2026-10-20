@@ -1,6 +1,6 @@
 import type { FieldDescriptor } from '../../../../fields'
 import { describe, expect, it } from 'vitest'
-import { footerCollection, formsCollection, navigationCollection, pagesCollection, postsCollection } from '../../shared/builtin'
+import { formsCollection } from '../../shared/builtin'
 import { defineCollection, type CollectionConfig } from '../../shared/define'
 import { planCollection, type ColumnPlan, type TablePlan } from '../../shared/plan'
 import { renderDrizzleSchema } from './render'
@@ -14,6 +14,33 @@ const column = (table: TablePlan, name: string): ColumnPlan => {
   return found
 }
 const mainOf = (fields: readonly FieldDescriptor[], extra?: Partial<CollectionConfig>) => planCollection(collection(fields, extra)).main
+
+// Collections shaped like a site's (the built-in collections are forms only, decision 0059).
+const link = [{ kind: 'text', name: 'label', label: 'Label' }, { kind: 'link', name: 'link', label: 'Link' }] as const
+const navigationCollection = defineCollection({
+  slug: 'navigation',
+  labels: { singular: 'Navigation', plural: 'Navigation' },
+  singleton: true,
+  fields: [{ kind: 'repeater', name: 'items', label: 'Items', fields: [...link, { kind: 'repeater', name: 'children', label: 'Children', fields: link }] }]
+})
+const footerCollection = defineCollection({
+  slug: 'footer',
+  labels: { singular: 'Footer', plural: 'Footer' },
+  singleton: true,
+  fields: [
+    { kind: 'repeater', name: 'columns', label: 'Columns', fields: [{ kind: 'text', name: 'title', label: 'Title' }, { kind: 'repeater', name: 'links', label: 'Links', fields: link }] },
+    { kind: 'repeater', name: 'social', label: 'Social', fields: [{ kind: 'url', name: 'url', label: 'URL' }] }
+  ]
+})
+const pagesCollection = defineCollection({
+  slug: 'pages',
+  labels: { singular: 'Page', plural: 'Pages' },
+  fields: [
+    { kind: 'text', name: 'title', label: 'Title', required: true },
+    { kind: 'slug', name: 'slug', label: 'Slug', unique: true },
+    { kind: 'blocks', name: 'content', label: 'Content' }
+  ]
+})
 
 describe('planCollection — field mapping', () => {
   it('maps text/textarea/email/url/slug to text columns', () => {
@@ -161,7 +188,7 @@ describe('planCollection — system columns and versions', () => {
 // The golden test (the generated schema matches the whole content model, plugins' collections included) lives in
 // apps/api/src/console/collections.test.ts: core never imports plugins (decision 0009).
 describe('renderDrizzleSchema', () => {
-  const builtins = () => renderDrizzleSchema([pagesCollection, navigationCollection, footerCollection, postsCollection, formsCollection].map(planCollection))
+  const builtins = () => renderDrizzleSchema([pagesCollection, navigationCollection, footerCollection, formsCollection].map(planCollection))
 
   it('is deterministic (same input, byte-identical output)', () => {
     expect(builtins()).toBe(builtins())

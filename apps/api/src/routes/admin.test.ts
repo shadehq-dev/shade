@@ -33,7 +33,7 @@ function app(env: Record<string, string> = {}) {
     ADMIN_DIST: dist,
     ...env
   }))
-  return createApp(Object.assign(runtime, { siteOrigin: async () => 'https://www.example.test', previewOrigin: async () => 'https://www.example.test' }))
+  return createApp(Object.assign(runtime, { siteOrigin: async () => 'https://www.example.test', adminFrames: async () => ['https://www.example.test'] }))
 }
 
 describe('the admin screens', () => {

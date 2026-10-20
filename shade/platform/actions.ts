@@ -4,8 +4,8 @@
  */
 export const CORE_ACTIONS = [
   /**
-   * Read the site's published content and its shared parts: layout, settings, languages, block types, data sources,
-   * analytics (read tokens, editors, the ai role). Pages themselves are `collections.pages.*` like any collection.
+   * Read the site's published content and its shared parts: settings, languages, block types, data sources, and what
+   * plugins add to the read API (read tokens, editors, the ai role). Entries are `collections.<slug>.*`.
    */
   'site.read',
 
@@ -13,9 +13,6 @@ export const CORE_ACTIONS = [
   'media.upload',
   'media.update',
   'media.delete',
-
-  'theme.read',
-  'theme.update',
 
   'settings.read',
   'settings.update',
@@ -49,15 +46,16 @@ export const CORE_ACTIONS = [
   'deploy.trigger',
   /** The site builder reports how a build went. Only a build API token gets it (`can`), within its owner's role. */
   'deploy.report',
+  /**
+   * A plugin's own actor asks for a rebuild of the frontends after a change of its own (`requestRebuild`, decision
+   * 0059), only when its manifest's `uses` lists it. An editor's changes ask without it.
+   */
+  'deploy.request',
 
   /** See the plugin catalog. */
   'plugins.read',
   /** Switch plugins on and off, change their settings (decision 0011). */
   'plugins.manage',
-
-  'redirects.read',
-  /** Add and remove redirects (decision 0012); renamed pages add theirs automatically. */
-  'redirects.manage',
 
   'releases.read',
   /** Create releases, change what is in them, publish or schedule them (decision 0038). Publishing also needs each item's publish permission. */

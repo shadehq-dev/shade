@@ -4,6 +4,7 @@ import { blockView, createBlockNode, duplicateBlock, emptyNodeTree, insertBlock,
 import type { BlockTree } from '../types'
 import type { FieldOf } from '../../fields'
 import { FIELD_BLOCKS_OPS, type FieldBlocksOps } from './ops'
+import BlockPicker from './BlockPicker.vue'
 
 /**
  * Blocks inside a collection entry (pages use the full visual editor): a compact outline where each block opens
@@ -32,7 +33,7 @@ function apply(operation: (tree: BlockTree) => BlockTree): boolean {
     return true
   } catch (error) {
     if (!(error instanceof TreeOperationError)) throw error
-    toast.add({ title: t('pages.editor.cannotDoThat'), description: error.message, color: 'warning' })
+    toast.add({ title: t('entries.blocks.cannotDoThat'), description: error.message, color: 'warning' })
     return false
   }
 }
@@ -83,10 +84,10 @@ function onPick(type: string) {
       color="neutral"
       variant="outline"
       class="w-fit"
-      :label="t('pages.editor.addBlock')"
+      :label="t('entries.blocks.addBlock')"
       @click="ops.add(null, null, blocks.length, [])"
     />
-    <VisualBlockPicker
+    <BlockPicker
       v-model:open="pickerOpen"
       :definitions="byType"
       :parent-type="insertAt.parentType"

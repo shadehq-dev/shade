@@ -9,19 +9,18 @@ function inAmsterdam(minutes: number): { date: string, time: string } {
 }
 
 /*
- * Scheduled publishing (decision 0035): an editor schedules a page in the page editor's Inspector; the core job
- * publishes it at that time (within about a minute), as them. A second schedule is canceled before it runs. Entries
- * get the same form behind a button in the entry editor's bar.
+ * Scheduled publishing (decision 0035): an editor schedules an entry from the button in the entry editor's bar; the
+ * core job publishes it at that time (within about a minute), as them. A second schedule is canceled before it runs.
+ * The entries are the entry-probe fixture's (decision 0059).
  */
-test('schedules a page to be published, and the job publishes it', async ({ page }) => {
+test('schedules an entry to be published, and the job publishes it', async ({ page }) => {
   test.setTimeout(240_000)
-  const created = await page.request.post('/api/pages', { data: { title: 'Winter sale', slug: `winter-sale-${Date.now()}` } })
+  const created = await page.request.post('/api/collections/entry-probe-pages', { data: { data: { title: 'Winter sale', slug: `winter-sale-${Date.now()}` } } })
   const { id } = await created.json() as { id: string }
 
-  // In the Inspector's Page tab, next to the page's settings.
-  await page.goto(`/pages/${id}`)
-  await page.getByRole('tab', { name: 'Page' }).click()
-  const dialog = page.getByTestId('publish-schedule-section')
+  await page.goto(`/collections/entry-probe-pages/${id}`)
+  await page.getByTestId('publish-schedule').click()
+  const dialog = page.getByRole('dialog', { name: 'Schedule publishing' })
   await expect(dialog.getByText('Nothing is scheduled.')).toBeVisible()
 
   // An unpublish far ahead, canceled again.
@@ -47,18 +46,18 @@ test('schedules a page to be published, and the job publishes it', async ({ page
   await expect(pending.getByText(/^Publish on /)).toBeVisible()
 
   await expect.poll(async () => {
-    const current = await (await page.request.get(`/api/pages/${id}`)).json() as { status: string }
-    return current.status
+    const current = await (await page.request.get(`/api/collections/entry-probe-pages/${id}`)).json() as { meta: { status: string } }
+    return current.meta.status
   }, { timeout: 200_000, intervals: [5000] }).toBe('published')
 
-  const schedules = await (await page.request.get(`/api/schedules?type=entry&collection=pages&id=${id}`)).json() as { action: string, status: string }[]
+  const schedules = await (await page.request.get(`/api/schedules?type=entry&collection=entry-probe-pages&id=${id}`)).json() as { action: string, status: string }[]
   expect(schedules.map(schedule => [schedule.action, schedule.status])).toEqual([['publish', 'done'], ['unpublish', 'canceled']])
 })
 
-test('schedules an entry from the entry editor', async ({ page }) => {
-  const created = await page.request.post('/api/collections/posts', { data: { data: { title: 'Holiday hours', slug: `holiday-hours-${Date.now()}`, date: '2026-12-20' } } })
+test('schedules an entry from the entry editor, and cancels it', async ({ page }) => {
+  const created = await page.request.post('/api/collections/entry-probe-posts', { data: { data: { title: 'Holiday hours', slug: `holiday-hours-${Date.now()}`, date: '2026-12-20' } } })
   const { id } = await created.json() as { id: string }
-  await page.goto(`/collections/posts/${id}`)
+  await page.goto(`/collections/entry-probe-posts/${id}`)
   await page.getByTestId('publish-schedule').click()
   const dialog = page.getByRole('dialog', { name: 'Schedule publishing' })
   const later = inAmsterdam(60 * 24 * 3)

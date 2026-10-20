@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * A panel beside a post's editor: it reads the entry it is given (read-only: changing it here changes nothing) and
- * changes the post through the API, as the editor, then asks the editor to load it again.
+ * A panel beside a form's editor: it reads the entry it is given (read-only: changing it here changes nothing) and
+ * changes the entry through the API, as the editor, then asks the editor to load it again.
  */
 const props = defineProps<{ collection: string, entry: { id: string, data: Record<string, unknown>, meta: { latestVersionId?: string | null } } }>()
 const emit = defineEmits<{ changed: [] }>()
@@ -9,7 +9,7 @@ const { t } = useI18n()
 const title = computed(() => String(props.entry.data.title ?? ''))
 
 function tryChange() {
-  // The entry is read-only: this write is refused (Vue warns in development) and the post stays as it is.
+  // The entry is read-only: this write is refused (Vue warns in development) and the entry stays as it is.
   (props.entry.data as Record<string, unknown>).title = 'Changed in the panel'
 }
 

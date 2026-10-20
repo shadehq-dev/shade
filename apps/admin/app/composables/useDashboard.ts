@@ -6,9 +6,7 @@ const _useDashboard = () => {
   // Keyboard shortcuts: `g` then a letter jumps to a section.
   defineShortcuts({
     'g-h': () => router.push('/'),
-    'g-p': () => router.push('/pages'),
     'g-m': () => router.push('/media'),
-    'g-t': () => router.push('/theme'),
     'g-u': () => router.push('/users'),
     'g-s': () => router.push('/settings')
   })

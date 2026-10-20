@@ -12,9 +12,7 @@
         "siteUrl": "Site URL",
         "siteUrlHelp": "The website's address, without trailing slash. Links, the sitemap and the next build use it, and only the website at this address may send forms and sign visitors in.",
         "timeZone": "Time zone",
-        "timeZoneHelp": "Opening hours and bookings are in this time zone, and statistics count days in it.",
-        "previewUrl": "Preview address",
-        "previewUrlHelp": "Where the site's preview server answers, without trailing slash: the page editor, theme and layout show their live preview from there. Often the same as the Site URL. Empty: no live preview."
+        "timeZoneHelp": "Opening hours and bookings are in this time zone, and statistics count days in it."
       },
       "seo": {
         "title": "Default SEO",
@@ -22,12 +20,6 @@
         "titleTemplateHelp": "%s is replaced by the page title.",
         "description": "Default description",
         "image": "Default social image"
-      },
-      "deployment": {
-        "title": "Deployment",
-        "description": "Called after publishing to rebuild the site.",
-        "webhookUrl": "Deploy webhook URL",
-        "replace": "Replace"
       },
       "languages": {
         "title": "Languages",

@@ -22,7 +22,7 @@ export interface CollectionConfig<
   description?: string
   fields: F
 
-  /** Exactly one entry (site-wide content such as navigation or footer). No list screen. */
+  /** Exactly one entry (site-wide content such as a navigation or a footer). No list screen. */
   singleton?: boolean
   /**
    * Drafts, versions and publishing (default true). When false, saves are live immediately and there is no
@@ -38,6 +38,22 @@ export interface CollectionConfig<
    * template (decision 0013): `/<item path>/<slug>`. Needs `slugField` and `publicApi`.
    */
   itemPages?: boolean
+  /**
+   * Its entries have an address of their own on the site, which a plugin's address source gives (decision 0059: the
+   * website plugin's pages): links may point at them, and the read API resolves those links to paths.
+   */
+  linkable?: boolean
+  /**
+   * Its entries can be another collection's item template (decision 0013): `collection` is the field naming that
+   * collection (one with `itemPages`), `path` the field with its items' address. A template's blocks bind to the
+   * items' fields, and the collection's data source leaves templates out.
+   */
+  templates?: { collection: F[number]['name'], path: F[number]['name'] }
+  /**
+   * Lists and Cards (data blocks, decision 0013) may stand in its blocks fields: a page chooses which data they show.
+   * Other collections' blocks fields take every other block.
+   */
+  dataBlocks?: boolean
 
   admin?: {
     /** Sidebar group, e.g. "Content", "Shop". Collections without a group go under "Collections". */
@@ -47,7 +63,10 @@ export interface CollectionConfig<
     listColumns?: readonly string[]
     /** Default sort, e.g. `-updatedAt` or `title`. */
     defaultSort?: string
-    /** `visual` uses the page editor (needs a `blocks` field); default `form`. */
+    /**
+     * Which editor: `form`, the entry form (the default). `visual` is kept for the website editor (editor plan C1);
+     * until it comes, such a collection is edited in the form too (decision 0059 dropped the old page editor).
+     */
     editor?: 'form' | 'visual'
     /** Not listed in the generic collection navigation (built-ins with their own screens). */
     hidden?: boolean
