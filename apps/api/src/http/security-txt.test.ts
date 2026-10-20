@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../bootstrap/app'
 import { createRuntime } from '../bootstrap/runtime'
 import { loadConfig } from '../config'
@@ -29,6 +29,10 @@ function fields(text: string): Record<string, string[]> {
 }
 
 describe('security.txt', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it('is served on every role as plain text, with RG Digital\'s contact by default', async () => {
     for (const role of ['all', 'admin', 'public']) {
       const response = await app({ SHADE_API_ROLE: role }).request('/.well-known/security.txt')
@@ -46,11 +50,12 @@ describe('security.txt', () => {
     }
   })
 
-  it('names the instance\'s own contacts, and the visitors\' address too when it is another', async () => {
+  it('names the instance\'s own contacts, and is canonical only at the admin\'s address', async () => {
+    // The visitors' address is the site's domain, whose proxy passes on the visitor routes only: the file is not there.
     const response = await app({ SHADE_SECURITY_CONTACT: 'security@client.example, https://client.example/security', SHADE_VISITOR_URL: 'https://www.client.example' }).request('/.well-known/security.txt')
     const found = fields(await response.text())
     expect(found.Contact).toEqual(['mailto:security@client.example', 'https://client.example/security'])
-    expect(found.Canonical).toEqual(['https://admin.example.test/.well-known/security.txt', 'https://www.client.example/.well-known/security.txt'])
+    expect(found.Canonical).toEqual(['https://admin.example.test/.well-known/security.txt'])
   })
 
   it('refuses a contact that is no mailto:, https: or tel: address', () => {
@@ -61,7 +66,16 @@ describe('security.txt', () => {
     }
   })
 
-  it('expires a year after the day the server started', () => {
-    expect(securityTxt(['mailto:a@example.test'], new Date('2026-10-20T15:30:00Z'), ['https://admin.example.test'])).toContain('Expires: 2027-10-20T00:00:00Z')
+  it('expires a year after the day it is asked for', () => {
+    expect(securityTxt(['mailto:a@example.test'], new Date('2026-10-20T15:30:00Z'), 'https://admin.example.test')).toContain('Expires: 2027-10-20T00:00:00Z')
+  })
+
+  it('never serves an expired file, however long the server runs', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-10-20T12:00:00Z'))
+    const running = app()
+    vi.setSystemTime(new Date('2028-01-01T12:00:00Z'))
+    const found = fields(await (await running.request('/.well-known/security.txt')).text())
+    expect(found.Expires).toEqual(['2028-12-31T00:00:00Z'])
   })
 })

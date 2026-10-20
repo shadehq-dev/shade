@@ -20,8 +20,7 @@ export function webRoutes(app: Hono<AppEnv>, config: Config): void {
   /** Liveness probe for Docker/Coolify. Does not touch the database. */
   app.get('/health', c => c.json({ ok: true, role: config.SHADE_API_ROLE }))
   /** Where to report a security hole (RFC 9116, decision 0071), on every role. */
-  const security = securityTxt(config.securityContacts, new Date(), [config.PUBLIC_URL, config.visitorUrl])
-  app.get('/.well-known/security.txt', c => c.body(security, 200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=86400' }))
+  app.get('/.well-known/security.txt', c => c.body(securityTxt(config.securityContacts, new Date(), config.PUBLIC_URL), 200,{ 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=86400' }))
   /**
    * What the public and visitor routes take, the plugins' included, for clients in any framework. Public, like the
    * routes it describes. Kept until a plugin is switched (apiDocument); when the plugins could not be loaded, core's

@@ -17,8 +17,8 @@ into the image clients run.
   `pnpm deploy:smoke`, which starts a built image with exactly those settings and checks both roles, `security.txt`,
   `create-admin`, signing in and an upload. In CI's `image` job (and locally) until the release pipeline exists.
 - Point 3: `/.well-known/security.txt` on every role (`apps/api/src/http/security-txt.ts`; `SHADE_SECURITY_CONTACT`,
-  RG Digital's `info@rg-digital.dev` by default; it expires a year after the process started); `SECURITY.md` in each
-  repository.
+  RG Digital's `info@rg-digital.dev` by default; it expires a year after the day it is asked for, and names the
+  admin's address as canonical); `SECURITY.md` in each repository.
 - Point 4: `pnpm security:audit` (`scripts/dependency-audit.mjs`, reasons in `dependency-audit.json`; the workspace
   runs it on its lockfile for the site and the plugins) and gitleaks (`pnpm security:scan secrets`) locally and in every
   repository's CI. OSV-Scanner and Semgrep are not added: they wait for Dimitri's approval.

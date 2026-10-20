@@ -1,8 +1,8 @@
 /**
  * `/.well-known/security.txt` (RFC 9116; decision 0071, point 3): where whoever finds a hole in this instance reports
  * it. The contact is the instance's own (`SHADE_SECURITY_CONTACT`, RG Digital's by default); the file expires a year
- * after the day the process started, so a running instance always has a valid file and a restart (every update)
- * renews it; the languages are Dutch and English.
+ * after the day it is asked for, so it is never out of date however long the instance runs; the languages are Dutch
+ * and English.
  */
 
 /** RG Digital's address, for an instance that sets no contact of its own. */
@@ -25,17 +25,18 @@ export function securityContacts(value: string): string[] {
 }
 
 /**
- * The file's text for these contacts and `startedAt` (the expiry is a year after that day), canonical at each of the
- * instance's addresses (`PUBLIC_URL`, and `SHADE_VISITOR_URL` when it is another).
+ * The file's text for these contacts on the day of `now` (it expires a year after that day), canonical at the admin's
+ * address (`PUBLIC_URL`). Not at the visitors' address: that is the site's domain, whose proxy passes on the visitor
+ * routes only.
  */
-export function securityTxt(contacts: readonly string[], startedAt: Date, addresses: readonly string[]): string {
-  const day = Date.UTC(startedAt.getUTCFullYear(), startedAt.getUTCMonth(), startedAt.getUTCDate())
+export function securityTxt(contacts: readonly string[], now: Date, publicUrl: string): string {
+  const day = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
   const expires = new Date(day + 365 * DAY_MS).toISOString().replace(/\.\d{3}Z$/, 'Z')
   return [
     ...contacts.map(contact => `Contact: ${contact}`),
     `Expires: ${expires}`,
     'Preferred-Languages: nl, en',
-    ...[...new Set(addresses.map(address => new URL(address).origin))].map(origin => `Canonical: ${origin}/.well-known/security.txt`),
+    `Canonical: ${new URL(publicUrl).origin}/.well-known/security.txt`,
     ''
   ].join('\n')
 }
