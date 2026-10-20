@@ -84,9 +84,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # The checkout is mounted into gitleaks' container: no token is left in its .git/config.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - uses: pnpm/action-setup@v4
 
@@ -127,14 +129,19 @@ jobs:
           image --disable-telemetry --skip-version-check --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed
           --exit-code 1 shade:ci
 
+      # This step and the smoke test run even when the image scan fails, so every finding is reported (the job still
+      # fails); a cancelled run stops.
       - name: Trivy (misconfiguration)
+        if: ${{ !cancelled() }}
         run: >-
           docker run --rm -v "$PWD:/src:ro"
           aquasec/trivy:0.65.0@sha256:a22415a38938a56c379387a8163fcb0ce38b10ace73e593475d3658d578b2436
           config --disable-telemetry --skip-version-check --severity HIGH,CRITICAL --exit-code 1 /src
 
       # Only Node's own modules: no install needed.
-      - run: node scripts/deploy-smoke.mjs --image shade:ci
+      - name: Smoke test
+        if: ${{ !cancelled() }}
+        run: node scripts/deploy-smoke.mjs --image shade:ci
 
   advisories:
     name: Better Auth's security advisories
