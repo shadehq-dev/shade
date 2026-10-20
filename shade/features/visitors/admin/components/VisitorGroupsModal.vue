@@ -66,6 +66,7 @@ const givenBy = (membership: VisitorMembership) => membership.givenBy
                 <code>{{ membership.group }}</code>
                 <span v-if="membership.scope"> · {{ membership.scopeLabel ?? membership.scope }}</span>
                 <UBadge v-if="!membership.known" color="neutral" variant="subtle" size="sm" class="ml-1" :label="t('visitors.groups.unknown')" />
+                <UBadge v-else-if="membership.outdated" color="warning" variant="subtle" size="sm" class="ml-1" :label="t('visitors.groups.outdated')" :data-testid="`visitor-group-outdated-${membership.id}`" />
               </p>
               <p class="text-xs text-muted">
                 {{ givenBy(membership) }} · {{ timeAgo(membership.createdAt) }}

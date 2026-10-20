@@ -14,6 +14,7 @@ import { checkAlerts } from '../../errors/server/alerts'
 import { erasePersonalData, exportOwnPersonalData, findPersonalData } from '../../privacy/server/privacy'
 import { isAssignable } from '../../users/shared/roles'
 import { forgetVisitorGroupsOf } from './index'
+import { visitorProbeTasks } from '../../../platform/plugins/fixtures/visitor-probe/server/places.sql'
 import { assignVisitorGroupAs, giveVisitorGroup, listVisitorGroupOptions, listVisitorMemberships, takeVisitorGroup, visitorGroupsFor } from './groups'
 
 /*
@@ -63,6 +64,7 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor groups (decision 0070)', () => {
     await test.db.delete(tables.auditLog)
     await test.db.delete(tables.securityAlerts)
     await test.db.delete(tables.serviceSettings)
+    await test.db.delete(visitorProbeTasks)
   })
 
   const ctx = (role: 'admin' | 'editor' = 'admin'): ServiceContext => ({
@@ -204,6 +206,74 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor groups (decision 0070)', () => {
     const kims = visitorCtx('visitor-probe', kim.id)
     expect(await assignVisitorGroup(Object.create(kims, { db: { value: test.db } }) as ServiceContext, { id: kim.id }, change)).toEqual({ changed: true })
     expect(await groupsOf(cy.id)).toEqual(['visitor-probe:helper@a'])
+  })
+
+  it('counts a membership only while it fits its group\'s scope as declared now: never one given before a scope was added, for another table, or before it was removed', async () => {
+    const kim = await visitor('kim@example.test')
+    const bob = await visitor('bob@example.test')
+    const raw = (visitorId: string, groupName: string, scopeTable: string | null, scope: string | null) => test.db.insert(tables.visitorMemberships).values({ visitorId, groupName, scopeTable, scope })
+    // Kim became a keeper while keepers had no scope; then an update gave them one (places).
+    await raw(kim.id, 'visitor-probe:keeper', null, null)
+    // A helper membership from when helpers were per teams, with an id that happens to be a place's.
+    await raw(kim.id, 'visitor-probe:helper', 'teams', places.a)
+    // A member from when members were per places; members have no scope now.
+    await raw(kim.id, 'visitor-probe:member', 'places', places.a)
+    expect(await visitorGroupsFor(test.db, kim.id, 'visitor-probe')).toEqual([])
+    // Nor does the old keeper membership let her give the helper group anywhere.
+    await expect(assignVisitorGroupAs(visitorCtx('visitor-probe', kim.id), 'visitor-probe', kim.id, { visitor: { id: bob.id }, group: 'helper', scope: places.b })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    expect(await groupsOf(bob.id)).toEqual([])
+    // The admin sees them marked, and can take them; given again, they count.
+    const listed = await listVisitorMemberships(ctx(), kim.id)
+    expect(listed.map(row => [row.group, row.known, row.outdated])).toEqual([['visitor-probe:helper', true, true], ['visitor-probe:keeper', true, true], ['visitor-probe:member', true, true]])
+    await giveVisitorGroup(ctx(), kim.id, { group: 'visitor-probe:keeper', scope: places.a })
+    await giveVisitorGroup(ctx(), kim.id, { group: 'visitor-probe:member' })
+    expect(await visitorGroupsFor(test.db, kim.id, 'visitor-probe')).toEqual([
+      { group: 'keeper', scope: places.a, abilities: ['tasks.manage', 'tasks.read'] },
+      { group: 'member', scope: null, abilities: ['ping'] }
+    ])
+    const outdated = (await listVisitorMemberships(ctx(), kim.id)).filter(row => row.outdated)
+    for (const row of outdated) await takeVisitorGroup(ctx(), kim.id, row.id)
+    expect((await listVisitorMemberships(ctx(), kim.id)).map(row => [row.group, row.outdated])).toEqual([['visitor-probe:keeper', false], ['visitor-probe:member', false]])
+  })
+
+  it('makes a giver\'s group taken away while they give count: the give waits for it and is refused', async () => {
+    const kim = await visitor('kim@example.test')
+    const bob = await visitor('bob@example.test')
+    await giveVisitorGroup(ctx(), kim.id, { group: 'visitor-probe:keeper', scope: places.a })
+    let release!: () => void
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let taken!: () => void
+    const deleted = new Promise<void>((resolve) => {
+      taken = resolve
+    })
+    // An admin takes Kim's keeper group in a transaction that has not committed yet...
+    const admin = test.db.transaction(async (tx) => {
+      await tx.delete(tables.visitorMemberships).where(eq(tables.visitorMemberships.visitorId, kim.id))
+      taken()
+      await held
+    })
+    await deleted
+    // ...while Kim gives Bob the helper group.
+    const give = assignVisitorGroupAs(visitorCtx('visitor-probe', kim.id), 'visitor-probe', kim.id, { visitor: { id: bob.id }, group: 'helper', scope: places.a })
+    const settled = give.then(() => 'given', () => 'refused')
+    await new Promise(resolve => setTimeout(resolve, 300))
+    release()
+    await admin
+    expect(await settled).toBe('refused')
+    await expect(give).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    expect(await groupsOf(bob.id)).toEqual([])
+  })
+
+  it('matches no row for a scope that is no id of a uuid column, instead of failing the query (inScope)', async () => {
+    await test.db.execute(sql`insert into visitor_probe_tasks (place_id, text) values (${places.a}, 'Zuid sweep'), (${places.b}, 'Noord sweep')`)
+    const groups = [{ group: 'helper', scope: 'not-a-uuid', abilities: ['tasks.read'] }, { group: 'helper', scope: places.b, abilities: ['tasks.read'] }]
+    const rows = await test.db.select({ text: visitorProbeTasks.text }).from(visitorProbeTasks).where(inScope(visitorProbeTasks.placeId, { id: 'x', groups }, 'tasks.read'))
+    expect(rows.map(row => row.text)).toEqual(['Noord sweep'])
+    const none = await test.db.select({ text: visitorProbeTasks.text }).from(visitorProbeTasks).where(inScope(visitorProbeTasks.placeId, { id: 'x', groups: [groups[0]!] }, 'tasks.read'))
+    expect(none).toEqual([])
+    await test.db.execute(sql`delete from visitor_probe_tasks`)
   })
 
   it('shows each plugin its own groups and the shared groups of the plugins it requires, never any other', async () => {

@@ -1,5 +1,5 @@
 {
-  "id": "de13e28d-8b9c-4341-81cd-b032038e9d17",
+  "id": "c99773f4-223b-45b7-bf86-1efbab157a6f",
   "prevId": "3ca0c041-4c69-439c-969e-054dd8aaf826",
   "version": "7",
   "dialect": "postgresql",
@@ -8829,6 +8829,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "scope_table": {
+          "name": "scope_table",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "given_by_user": {
           "name": "given_by_user",
           "type": "uuid",
@@ -8915,12 +8921,18 @@
           "columns": [
             "visitor_id",
             "group_name",
+            "scope_table",
             "scope"
           ]
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "visitor_memberships_scope_table_check": {
+          "name": "visitor_memberships_scope_table_check",
+          "value": "(\"visitor_memberships\".\"scope\" is null) = (\"visitor_memberships\".\"scope_table\" is null)"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.visitor_sessions": {

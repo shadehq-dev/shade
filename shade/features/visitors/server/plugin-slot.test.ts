@@ -122,7 +122,7 @@ describe('visitor groups in the manifest (decision 0070)', () => {
   it('lists the groups on the consent, one line per scope, ability and assigns, so an update that widens them asks again', () => {
     const before = pluginAbilities(shop())
     expect(before.visitorGroups).toEqual([
-      'customer', 'customer: bookings.own',
+      'customer', 'customer everywhere', 'customer: bookings.own',
       'manager', 'manager assigns staff', 'manager per locations', 'manager: bookings.manage', 'manager: bookings.own', 'manager: bookings.read', 'manager: staff.assign',
       'staff', 'staff per locations', 'staff: bookings.manage', 'staff: bookings.own', 'staff: bookings.read'
     ])
@@ -130,9 +130,12 @@ describe('visitor groups in the manifest (decision 0070)', () => {
     // A new ability of a lower group reaches every group above it.
     const widened = pluginAbilities(shop({ visitorGroups: { customer: { abilities: ['bookings.own', 'bookings.delete'] }, staff: { includes: ['customer'], abilities: ['bookings.read', 'bookings.manage'], scope: 'locations' }, manager: { includes: ['staff'], abilities: ['staff.assign'], assigns: ['staff'], scope: 'locations' } } }))
     expect(abilitiesBeyond(widened, before)).toEqual({ visitorGroups: ['customer: bookings.delete', 'manager: bookings.delete', 'staff: bookings.delete'] })
-    // Widening assigns, or sharing a group, is new too; taking an ability away is not.
+    // Removing a scope makes a group apply everywhere: a new line, so the update asks again.
+    const unscoped = pluginAbilities(shop({ visitorGroups: { customer: { abilities: ['bookings.own'] }, staff: { includes: ['customer'], abilities: ['bookings.read', 'bookings.manage'] }, manager: { includes: ['staff'], abilities: ['staff.assign'], assigns: ['staff'] } } }))
+    expect(abilitiesBeyond(unscoped, before)).toEqual({ visitorGroups: ['manager everywhere', 'staff everywhere'] })
+    // Widening assigns (here with the manager's scope removed), or sharing a group, is new too; taking an ability away is not.
     const assigns = shop({ shares: { visitorGroups: ['staff'] }, visitorGroups: { customer: {}, staff: { includes: ['customer'], abilities: ['bookings.read'], scope: 'locations' }, manager: { includes: ['staff'], assigns: ['staff', 'customer'], abilities: ['staff.assign'] } } })
     expect(() => validatePlugin(assigns)).not.toThrow()
-    expect(abilitiesBeyond(pluginAbilities(assigns), before)).toEqual({ visitorGroups: ['manager assigns customer'], sharedVisitorGroups: ['staff'] })
+    expect(abilitiesBeyond(pluginAbilities(assigns), before)).toEqual({ visitorGroups: ['manager assigns customer', 'manager everywhere'], sharedVisitorGroups: ['staff'] })
   })
 })

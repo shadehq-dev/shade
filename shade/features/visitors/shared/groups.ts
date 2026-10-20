@@ -28,6 +28,11 @@ export interface VisitorMembership {
   group: string
   /** False for a group of a plugin that is not loaded: it gives nothing, and can be taken. */
   known: boolean
+  /**
+   * True when its group's scope changed since it was given (a scope added, removed or on another table): it gives
+   * nothing, and can be taken.
+   */
+  outdated: boolean
   scope: string | null
   scopeLabel: string | null
   /** An admin or a visitor whose group assigns it; null when that account is gone. */

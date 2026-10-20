@@ -40,7 +40,7 @@ describe('packaging a plugin (decision 0044)', () => {
     expect(pkg.abilities).toEqual({
       visitorRoutes: ['DELETE /notes/:id', 'GET /members/ping (ping)', 'GET /notes', 'GET /tasks (tasks.read)', 'POST /groups (tasks.manage)', 'POST /notes'],
       // Its visitor groups (decision 0070): each group, scope, ability and what it assigns, a line each.
-      visitorGroups: ['helper', 'helper per places', 'helper: tasks.read', 'keeper', 'keeper assigns helper', 'keeper per places', 'keeper: tasks.manage', 'keeper: tasks.read', 'member', 'member: ping'],
+      visitorGroups: ['helper', 'helper per places', 'helper: tasks.read', 'keeper', 'keeper assigns helper', 'keeper per places', 'keeper: tasks.manage', 'keeper: tasks.read', 'member', 'member everywhere', 'member: ping'],
       sharedVisitorGroups: ['helper'],
       visitorTables: ['visitor_probe_notes'],
       personalData: ['notes'],

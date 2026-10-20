@@ -13,6 +13,7 @@ import { asPluginItself, pluginOfContext, type ServiceContext } from '../platfor
 import { forbidden, unauthorized } from '../platform/errors'
 import { assertCan } from '../platform/permissions'
 import type { PluginVisitor, PluginVisitorGroup } from '../platform/plugins/define'
+import { normalizeUuid } from '../platform/service-helpers'
 // Every part of the manifest (each feature's slot declares its own, decision 0048).
 import '../exports/plugin-slots'
 
@@ -113,13 +114,15 @@ export function ownedBy(column: PgColumn, visitor: Pick<PluginVisitor, 'id'> | P
  * - `ability` is one of the plugin's own (`bookings.read`) or one a plugin it requires gives through a shared group
  *   (`appointments:bookings.read`), named as `request.visitor.groups` names them;
  * - only memberships with a scope count: a group without one gives its abilities on routes, never rows here. Without
- *   such a membership it matches no row.
+ *   such a membership it matches no row; a scope that is no valid id of a uuid column matches none either.
  * Without a visitor (a public route, a missing session) it throws UNAUTHORIZED instead of matching every row.
  */
 export function inScope(column: PgColumn, visitor: Pick<PluginVisitor, 'id' | 'groups'> | null | undefined, ability: string): SQL {
   if (!visitor || typeof visitor.id !== 'string' || !visitor.id) throw unauthorized('Sign in first')
   const groups: readonly PluginVisitorGroup[] = Array.isArray(visitor.groups) ? visitor.groups : []
-  const scopes = [...new Set(groups.filter(group => Array.isArray(group.abilities) && group.abilities.includes(ability) && typeof group.scope === 'string').map(group => group.scope!))]
+  const given = groups.filter(group => Array.isArray(group.abilities) && group.abilities.includes(ability) && typeof group.scope === 'string').map(group => group.scope!)
+  // A scope that is no id of a uuid column (a table whose ids changed type) matches no row, instead of failing the query.
+  const scopes = [...new Set(column.columnType === 'PgUUID' ? given.filter(scope => normalizeUuid(scope) !== null) : given)]
   return scopes.length ? inArray(column, scopes) : sql`false`
 }
 /**

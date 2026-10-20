@@ -1,4 +1,5 @@
-import { boolean, index, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
+import { boolean, check, index, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
 import { createdAt, id, updatedAt } from '../../../platform/db/columns'
 import { users } from '../../../platform/identity/identity.sql'
 
@@ -77,12 +78,18 @@ export const visitorMemberships = pgTable('visitor_memberships', {
   groupName: text('group_name').notNull(),
   /** The id of a row of the group's scope table (a location, a team); null for a group without a scope. */
   scope: text('scope'),
+  /**
+   * The scope table it was given for, without the plugin's prefix (`locations`); null for a group without a scope. A
+   * membership whose group has another scope (or none, or one now) since gives nothing and can only be taken.
+   */
+  scopeTable: text('scope_table'),
   /** The admin who gave it (null when a visitor did, or the admin was deleted). */
   givenByUser: uuid('given_by_user').references(() => users.id, { onDelete: 'set null' }),
   /** The visitor who gave it, through a plugin's `assigns` (null when an admin did, or that account is gone). */
   givenByVisitor: uuid('given_by_visitor').references(() => visitors.id, { onDelete: 'set null' }),
   createdAt: createdAt()
 }, t => [
-  unique('visitor_memberships_visitor_group_scope_key').on(t.visitorId, t.groupName, t.scope).nullsNotDistinct(),
+  unique('visitor_memberships_visitor_group_scope_key').on(t.visitorId, t.groupName, t.scopeTable, t.scope).nullsNotDistinct(),
+  check('visitor_memberships_scope_table_check', sql`(${t.scope} is null) = (${t.scopeTable} is null)`),
   index('visitor_memberships_group_name_idx').on(t.groupName)
 ])

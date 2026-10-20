@@ -121,13 +121,14 @@ export const storedVisitorGroup = (plugin: string, group: string): string => `${
 /**
  * The consent's lines for a plugin's groups (decision 0070), each a name the signature covers, so an update that adds
  * a group or an ability (its own or through `includes`), changes a scope or widens `assigns` lists a new line and
- * asks again: `staff`, `staff per locations`, `staff: bookings.read`, `manager assigns staff`.
+ * asks again: `staff`, `staff per locations`, `staff: bookings.read`, `manager assigns staff`. A group without a scope
+ * is `member everywhere`, so removing a scope (which makes the group apply everywhere) is a new line too.
  */
 export function visitorGroupAbilityLines(plugin: { visitorGroups?: unknown }): string[] {
   const groups = visitorGroupsOf(plugin)
   return Object.keys(groups).flatMap(name => [
     name,
-    ...(groups[name]!.scope ? [`${name} per ${groups[name]!.scope}`] : []),
+    groups[name]!.scope ? `${name} per ${groups[name]!.scope}` : `${name} everywhere`,
     ...visitorGroupAbilities(groups, name).map(ability => `${name}: ${ability}`),
     ...groups[name]!.assigns.map(assigned => `${name} assigns ${assigned}`)
   ])

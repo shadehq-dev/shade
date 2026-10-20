@@ -72,6 +72,16 @@ export function registerVisitorGroups(plugin: { name: string, visitorGroups?: un
   plugins.set(plugin.name, { requires: Object.keys(requiredPlugins(plugin)), shares: sharedVisitorGroupsOf(plugin) })
 }
 
+/**
+ * True when a membership fits its group as the plugin declares it now (decision 0070): for a scoped group, a scope
+ * given for that same table; for a group without one, no scope. One given before the group had a scope, for another
+ * table, or before its scope was removed gives nothing (routes, `inScope`, `assigns`): an update never widens what an
+ * existing member may do. The admin sees it marked, and can take it.
+ */
+export function membershipFits(group: Pick<RegisteredGroup, 'scope'>, row: { scope: string | null, scopeTable: string | null }): boolean {
+  return group.scope ? row.scope !== null && row.scopeTable === group.scope.name : row.scope === null && row.scopeTable === null
+}
+
 /** True when any loaded plugin has groups, or can see another's: otherwise a visitor route reads no memberships. */
 const seesGroups = (plugin: string) => [...groups.values()].some(group => group.plugin === plugin)
   || (plugins.get(plugin)?.requires ?? []).some(required => (plugins.get(required)?.shares.length ?? 0) > 0)
@@ -103,10 +113,10 @@ export async function visitorGroupsFor(db: DbOrTx, visitorId: string, plugin: st
   if (!seesGroups(plugin)) return []
   const visible = visibleGroups(plugin)
   if (!visible.size) return []
-  const rows = await db.select({ groupName: visitorMemberships.groupName, scope: visitorMemberships.scope }).from(visitorMemberships)
+  const rows = await db.select({ groupName: visitorMemberships.groupName, scope: visitorMemberships.scope, scopeTable: visitorMemberships.scopeTable }).from(visitorMemberships)
     .where(and(eq(visitorMemberships.visitorId, visitorId), inArray(visitorMemberships.groupName, [...visible.keys()])))
     .orderBy(asc(visitorMemberships.groupName), asc(visitorMemberships.scope))
-  return rows.map((row) => {
+  return rows.filter(row => membershipFits(visible.get(row.groupName)!.source, row)).map((row) => {
     const seen = visible.get(row.groupName)!
     return { group: seen.group, scope: row.scope, abilities: seen.abilities }
   })
@@ -145,13 +155,20 @@ async function writeChange(tx: DbOrTx, ctx: ServiceContext, change: {
   by: { user: string } | { visitor: string }
 }): Promise<boolean> {
   const { group, scope, visitorId } = change
-  const where = and(eq(visitorMemberships.visitorId, visitorId), eq(visitorMemberships.groupName, group.stored), scope === null ? sql`${visitorMemberships.scope} is null` : eq(visitorMemberships.scope, scope))
+  const scopeTable = scope === null ? null : group.scope?.name ?? null
+  const where = and(
+    eq(visitorMemberships.visitorId, visitorId),
+    eq(visitorMemberships.groupName, group.stored),
+    scope === null ? sql`${visitorMemberships.scope} is null` : eq(visitorMemberships.scope, scope),
+    scopeTable === null ? sql`${visitorMemberships.scopeTable} is null` : eq(visitorMemberships.scopeTable, scopeTable)
+  )
   const changed = change.take
     ? (await tx.delete(visitorMemberships).where(where).returning({ id: visitorMemberships.id })).length > 0
     : (await tx.insert(visitorMemberships).values({
         visitorId,
         groupName: group.stored,
         scope,
+        scopeTable,
         // The system (the command line) is no account.
         givenByUser: 'user' in change.by && change.by.user !== SYSTEM_ACTOR_ID ? change.by.user : null,
         givenByVisitor: 'visitor' in change.by ? change.by.visitor : null
@@ -212,10 +229,12 @@ export async function assignVisitorGroupAs(ctx: ServiceContext, plugin: string, 
     if (!target || !target.emailVerified) throw notFound('No visitor account with a confirmed address')
     if (target.id === by) throw forbidden('A visitor cannot change their own groups')
     // The giver's groups of this plugin, now: those whose `assigns` has the group.
-    const givers = [...groups.values()].filter(candidate => candidate.plugin === plugin && candidate.assigns.includes(group.name))
-    const held = givers.length
-      ? await tx.select({ groupName: visitorMemberships.groupName, scope: visitorMemberships.scope }).from(visitorMemberships)
-        .where(and(eq(visitorMemberships.visitorId, by), inArray(visitorMemberships.groupName, givers.map(giver => giver.stored))))
+    const givers = new Map([...groups.values()].filter(candidate => candidate.plugin === plugin && candidate.assigns.includes(group.name)).map(giver => [giver.stored, giver]))
+    // Locked until this change is written, so an admin taking the giver's group meanwhile waits for it, or wins.
+    const held = givers.size
+      ? (await tx.select({ groupName: visitorMemberships.groupName, scope: visitorMemberships.scope, scopeTable: visitorMemberships.scopeTable }).from(visitorMemberships)
+          .where(and(eq(visitorMemberships.visitorId, by), inArray(visitorMemberships.groupName, [...givers.keys()]))).for('share'))
+          .filter(row => membershipFits(givers.get(row.groupName)!, row))
       : []
     const scope = await checkedScope(tx, group, change.scope)
     const allowed = held.some(row => row.scope === null || row.scope === scope)
@@ -257,11 +276,11 @@ export async function listVisitorGroupOptions(ctx: ServiceContext): Promise<Visi
 }
 
 /** The scope's label, for the admin: its row's `name` or `title`. */
-async function scopeLabels(db: DbOrTx, rows: { groupName: string, scope: string | null }[]): Promise<Map<string, string>> {
+async function scopeLabels(db: DbOrTx, rows: { groupName: string, scope: string | null, scopeTable: string | null }[]): Promise<Map<string, string>> {
   const labels = new Map<string, string>()
   for (const row of rows) {
     const group = groups.get(row.groupName)
-    if (!row.scope || !group?.scope?.label || labels.has(`${row.groupName}|${row.scope}`)) continue
+    if (!row.scope || !group?.scope?.label || !membershipFits(group, row) || labels.has(`${row.groupName}|${row.scope}`)) continue
     const [found] = await db.select({ label: group.scope.label }).from(group.scope.table).where(sql`${group.scope.id}::text = ${row.scope}`).limit(1)
     if (found) labels.set(`${row.groupName}|${row.scope}`, String(found.label))
   }
@@ -270,7 +289,8 @@ async function scopeLabels(db: DbOrTx, rows: { groupName: string, scope: string 
 
 /**
  * A visitor's groups, for the admin (decision 0070): each with its scope and who gave it; one of a plugin that is not
- * loaded any more is marked `known: false` (it gives nothing, and can only be taken). Permission `visitors.groups`.
+ * loaded any more is marked `known: false`, one whose group's scope changed since `outdated` (both give nothing, and
+ * can only be taken). Permission `visitors.groups`.
  * NOT_FOUND.
  */
 export async function listVisitorMemberships(ctx: ServiceContext, visitorId: string): Promise<VisitorMembership[]> {
@@ -282,6 +302,7 @@ export async function listVisitorMemberships(ctx: ServiceContext, visitorId: str
     id: visitorMemberships.id,
     groupName: visitorMemberships.groupName,
     scope: visitorMemberships.scope,
+    scopeTable: visitorMemberships.scopeTable,
     createdAt: visitorMemberships.createdAt,
     userName: users.name,
     givenByVisitor: visitorMemberships.givenByVisitor,
@@ -290,15 +311,19 @@ export async function listVisitorMemberships(ctx: ServiceContext, visitorId: str
   }).from(visitorMemberships).leftJoin(users, eq(users.id, visitorMemberships.givenByUser))
     .where(eq(visitorMemberships.visitorId, visitor.id)).orderBy(asc(visitorMemberships.groupName), asc(visitorMemberships.scope))
   const labels = await scopeLabels(ctx.db, rows)
-  return rows.map(row => ({
-    id: row.id,
-    group: row.groupName,
-    known: groups.has(row.groupName),
-    scope: row.scope,
-    scopeLabel: row.scope ? labels.get(`${row.groupName}|${row.scope}`) ?? null : null,
-    givenBy: row.givenByUser ? { kind: 'admin', name: row.userName ?? null } : row.givenByVisitor ? { kind: 'visitor', name: row.visitorName ?? null } : null,
-    createdAt: toIso(row.createdAt)
-  }))
+  return rows.map((row) => {
+    const group = groups.get(row.groupName)
+    return {
+      id: row.id,
+      group: row.groupName,
+      known: !!group,
+      outdated: !!group && !membershipFits(group, row),
+      scope: row.scope,
+      scopeLabel: row.scope ? labels.get(`${row.groupName}|${row.scope}`) ?? null : null,
+      givenBy: row.givenByUser ? { kind: 'admin', name: row.userName ?? null } : row.givenByVisitor ? { kind: 'visitor', name: row.visitorName ?? null } : null,
+      createdAt: toIso(row.createdAt)
+    } satisfies VisitorMembership
+  })
 }
 
 /**

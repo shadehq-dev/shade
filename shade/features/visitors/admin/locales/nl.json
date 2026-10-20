@@ -47,6 +47,7 @@
       "intro": "Groepen komen van plugins en bepalen wat iemand op je site mag, zoals de afspraken van één vestiging zien. Een groep afnemen telt meteen.",
       "none": "Geen groepen.",
       "unknown": "Plugin niet geïnstalleerd",
+      "outdated": "De plugin heeft deze groep veranderd: hij geeft nu niets",
       "byAdmin": "Gegeven door {name}",
       "byVisitor": "Gegeven door bezoeker {name}",
       "byNobody": "Gegeven door een account dat niet meer bestaat",

@@ -47,6 +47,7 @@
       "intro": "Groups come from plugins and decide what someone may do on your site, such as seeing the bookings of one location. Taking a group away counts at once.",
       "none": "No groups.",
       "unknown": "Plugin not installed",
+      "outdated": "The plugin changed this group: it gives nothing now",
       "byAdmin": "Given by {name}",
       "byVisitor": "Given by visitor {name}",
       "byNobody": "Given by an account that no longer exists",
