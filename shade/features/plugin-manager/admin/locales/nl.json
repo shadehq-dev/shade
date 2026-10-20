@@ -188,7 +188,8 @@
           "more": "Deze versie kan meer dan {version}: wat nieuw is, is gemarkeerd.",
           "none": "Niets: geen routes voor bezoekers of voor iedereen op internet, en geen gegevens van bezoekers.",
           "new": "Nieuw",
-          "visitorRoutes": "Routes voor ingelogde bezoekers: hij ziet welke bezoeker is ingelogd",
+          "visitorRoutes": "Routes voor ingelogde bezoekers: hij ziet welke bezoeker is ingelogd (met erachter wat een route vraagt)",
+          "visitorGroups": "Bezoekersgroepen: wat hun leden mogen op zijn routes voor bezoekers, de plek waarvoor ze gegeven worden, en welke groepen hun leden aan anderen mogen geven. Je geeft ze op het scherm van een bezoeker",
           "visitorTables": "Bewaart gegevens die bij bezoekersaccounts horen, in deze tabellen (verwijderd met het account)",
           "personalData": "Bewaart persoonsgegevens, die mensen kunnen opvragen en laten wissen",
           "formSubmissions": "Kan de inzendingen ontvangen van formulieren die je eraan koppelt",
@@ -196,7 +197,8 @@
           "outsideSources": "Laat de site of het beheer laden van deze adressen buiten SHADE",
           "jobs": "Doet zelfstandig werk op de achtergrond",
           "uses": "Werkt zelfstandig, in zijn achtergrondwerk, zijn gegevensbronnen en zijn routes voor bezoekers en voor iedereen, en mag dan",
-          "sharedCollections": "Deelt deze collecties met plugins die erop voortbouwen: die plugins kunnen er dan rechten op krijgen, en hun eigen toestemming zegt dat"
+          "sharedCollections": "Deelt deze collecties met plugins die erop voortbouwen: die plugins kunnen er dan rechten op krijgen, en hun eigen toestemming zegt dat",
+          "sharedVisitorGroups": "Deelt deze bezoekersgroepen met plugins die erop voortbouwen: hun routes voor bezoekers mogen nagaan wat leden van deze groepen mogen, nooit de groepen geven"
         },
         "uses": {
           "core": {

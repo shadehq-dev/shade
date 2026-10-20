@@ -160,10 +160,10 @@ promise in words only:
      does an update of the provider that shares more;
    - what a grant on a shared collection allows is what it allows on core's collections: core's own content services,
      with their permission checks, validation and audit as `plugin:<name>`. The never-grantable list (0055) still holds.
-8. **An extension point for shared visitor groups** (decision 0070, not built): `shares` is the manifest's place for
-   what a plugin offers the plugins that require it. Visitor groups will be `shares.visitorGroups` beside
-   `shares.collections`, reaching a required plugin's groups the way `uses` reaches its shared collections, on the
-   consent and asked again when it grows. Until 0070 is built, any key of `shares` but `collections` is refused.
+8. **An extension point for shared visitor groups** (decision 0070, built with platform step 9): `shares` is the
+   manifest's place for what a plugin offers the plugins that require it. Visitor groups are `shares.visitorGroups`
+   beside `shares.collections`, reaching a required plugin's groups the way `uses` reaches its shared collections, on
+   the consent (`sharedVisitorGroups`) and asked again when it grows. Any other key of `shares` is refused.
 
 ## Earlier decisions and what changes
 - **0044**, point 5: "Each plugin declares the SHADE versions it works with (`shade: "^1.4"`)" becomes the rule of point

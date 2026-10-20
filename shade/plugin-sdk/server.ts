@@ -3,15 +3,16 @@
  * use from core. Plugins import this and their own folder, nothing else of core; lint and `sdk.test.ts` check it.
  * What is exported here is a promise to plugin authors: add or remove names deliberately, with the plugins guide.
  */
-import { eq, sql, type SQL } from 'drizzle-orm'
+import { eq, inArray, sql, type SQL } from 'drizzle-orm'
 import { uuid, type PgColumn } from 'drizzle-orm/pg-core'
 import { media } from '../features/media/server'
 import { users } from '../features/users/server'
+import { assignVisitorGroupAs } from '../features/visitors/server/groups'
 import { visitors } from '../features/visitors/server/visitors.sql'
 import { asPluginItself, pluginOfContext, type ServiceContext } from '../platform/context'
-import { unauthorized } from '../platform/errors'
+import { forbidden, unauthorized } from '../platform/errors'
 import { assertCan } from '../platform/permissions'
-import type { PluginVisitor } from '../platform/plugins/define'
+import type { PluginVisitor, PluginVisitorGroup } from '../platform/plugins/define'
 // Every part of the manifest (each feature's slot declares its own, decision 0048).
 import '../exports/plugin-slots'
 
@@ -27,8 +28,11 @@ export {
   type PluginRoute,
   type PluginUse,
   type PluginVisitor,
+  type PluginVisitorGroup,
   type ShadePlugin
 } from '../platform/plugins/define'
+// Visitor groups (decision 0070): what the manifest's `visitorGroups` declares.
+export type { PluginVisitorGroupDefinition, PluginVisitorGroups } from '../platform/plugins/visitor-groups'
 export type { PluginMcpTool } from '../features/ai/server/mcp/plugin-slot'
 // The admin's parts: pages, sidebar entries and group, dashboard widgets, entry panels, settings sections (decision 0056).
 export type { PluginAdmin, PluginAdminPage, PluginPanel, PluginSettingsSection, PluginSidebarEntry, PluginSidebarGroup, PluginWidget, PluginWidgetSize } from '../features/plugin-manager/shared/admin-parts'
@@ -101,6 +105,40 @@ export function ownedBy(column: PgColumn, visitor: Pick<PluginVisitor, 'id'> | P
     return sql`${column} in (select ${visitors.id} from ${visitors} where ${visitors.email} = ${visitor.email.trim().toLowerCase()})`
   }
   throw unauthorized('Sign in first')
+}
+/**
+ * The where-clause for "rows in a scope where this visitor has this ability" (decision 0070), on a column holding a
+ * scope's id (a booking's location), beside `ownedBy`:
+ * - `visitor` is a visitor route's `request.visitor`, whose groups core read from the memberships for this request;
+ * - `ability` is one of the plugin's own (`bookings.read`) or one a plugin it requires gives through a shared group
+ *   (`appointments:bookings.read`), named as `request.visitor.groups` names them;
+ * - only memberships with a scope count: a group without one gives its abilities on routes, never rows here. Without
+ *   such a membership it matches no row.
+ * Without a visitor (a public route, a missing session) it throws UNAUTHORIZED instead of matching every row.
+ */
+export function inScope(column: PgColumn, visitor: Pick<PluginVisitor, 'id' | 'groups'> | null | undefined, ability: string): SQL {
+  if (!visitor || typeof visitor.id !== 'string' || !visitor.id) throw unauthorized('Sign in first')
+  const groups: readonly PluginVisitorGroup[] = Array.isArray(visitor.groups) ? visitor.groups : []
+  const scopes = [...new Set(groups.filter(group => Array.isArray(group.abilities) && group.abilities.includes(ability) && typeof group.scope === 'string').map(group => group.scope!))]
+  return scopes.length ? inArray(column, scopes) : sql`false`
+}
+/**
+ * Gives or takes one of the plugin's own visitor groups (decision 0070), for a visitor whose group `assigns` it: the
+ * only way a plugin gives groups. `by` is the visitor route's `request.visitor`; core checks, from the memberships now:
+ * - the group is this plugin's (never another plugin's, shared or not), and one of `by`'s groups of this plugin
+ *   `assigns` it, which is always a group below their own;
+ * - for a group with a scope, `scope` is a row of its scope table where `by` has that group (or `by`'s group has no
+ *   scope);
+ * - never `by`'s own groups; only an account with a confirmed address, by id or address (`{ email }`).
+ * FORBIDDEN, NOT_FOUND or VALIDATION otherwise. Audited as `visitors.groups`, naming the visitor who did it; giving a
+ * group that assigns others raises a security alert. `changed` is false when nothing was to change. Only with the
+ * context SHADE gave the plugin's code (as `actAsPlugin`).
+ */
+export async function assignVisitorGroup(ctx: ServiceContext, by: Pick<PluginVisitor, 'id'> | null | undefined, change: { visitor: { id: string } | { email: string }, group: string, scope?: string | null, take?: boolean }): Promise<{ changed: boolean }> {
+  const plugin = pluginOfContext(ctx)
+  if (!plugin || ctx.plugin !== plugin) throw new Error('assignVisitorGroup needs the context SHADE gave the plugin’s code, unchanged: not a copy, and not another ctx.plugin')
+  if (!by || typeof by.id !== 'string' || !by.id) throw forbidden('Only a signed-in visitor gives groups')
+  return assignVisitorGroupAs(ctx, plugin, by.id, change)
 }
 // The columns of collections' tables, for the file `shade-plugin collections` generates from a plugin's collections.
 export {

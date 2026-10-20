@@ -75,6 +75,9 @@
       "PluginSidebarGroup": { "since": "0.1.0", "kind": "type" },
       "PluginUse": { "since": "0.1.0", "kind": "type" },
       "PluginVisitor": { "since": "0.1.0", "kind": "type" },
+      "PluginVisitorGroup": { "since": "0.1.0", "kind": "type" },
+      "PluginVisitorGroupDefinition": { "since": "0.1.0", "kind": "type" },
+      "PluginVisitorGroups": { "since": "0.1.0", "kind": "type" },
       "PluginWidget": { "since": "0.1.0", "kind": "type" },
       "PluginWidgetSize": { "since": "0.1.0", "kind": "type" },
       "PublishCheck": { "since": "0.1.0", "kind": "type" },
@@ -93,6 +96,7 @@
       "addDays": { "since": "0.1.0", "kind": "value" },
       "assertCan": { "since": "0.1.0", "kind": "value" },
       "assertPluginAdmin": { "since": "0.1.0", "kind": "value" },
+      "assignVisitorGroup": { "since": "0.1.0", "kind": "value" },
       "auditColumns": { "since": "0.1.0", "kind": "value" },
       "availableSlots": { "since": "0.1.0", "kind": "value" },
       "cancelBooking": { "since": "0.1.0", "kind": "value" },
@@ -116,6 +120,7 @@
       "getPaymentById": { "since": "0.1.0", "kind": "value" },
       "getPluginSettings": { "since": "0.1.0", "kind": "value" },
       "id": { "since": "0.1.0", "kind": "value" },
+      "inScope": { "since": "0.1.0", "kind": "value" },
       "isShadeError": { "since": "0.1.0", "kind": "value" },
       "isSitePath": { "since": "0.1.0", "kind": "value" },
       "itemContext": { "since": "0.1.0", "kind": "value" },
@@ -292,7 +297,8 @@
       "shade": { "since": "0.1.0", "kind": "part" },
       "shares": { "since": "0.1.0", "kind": "part" },
       "uses": { "since": "0.1.0", "kind": "part" },
-      "version": { "since": "0.1.0", "kind": "part" }
+      "version": { "since": "0.1.0", "kind": "part" },
+      "visitorGroups": { "since": "0.1.0", "kind": "part" }
     },
     "admin host imports": {
       "$fetch": { "since": "0.1.0", "kind": "import" },
@@ -385,7 +391,8 @@
       "notes": [
         "The first contract: every name SHADE 0.1.0 offers plugins, from the SDK's entry points, the manifest and the admin host. Not published yet: publishing waits for RG Digital's package registry (decision 0046).",
         "Before 1.0 a minor version may still break plugins (decision 0057); deprecated names keep working for at least one minor version all the same.",
-        "The manifest's `requires` names each plugin with the versions it works with, a range within one major version of it (`1.2.0`, `^1.2.0` or `~1.2.0`: `{ website: '^1.0.0' }`), instead of a list of names; `shares.collections` lists the collections plugins that require it may be granted (decision 0057)."
+        "The manifest's `requires` names each plugin with the versions it works with, a range within one major version of it (`1.2.0`, `^1.2.0` or `~1.2.0`: `{ website: '^1.0.0' }`), instead of a list of names; `shares.collections` lists the collections plugins that require it may be granted (decision 0057).",
+        "Visitor groups (decision 0070): the manifest's `visitorGroups` declares groups with abilities, `includes`, a `scope` (one of the plugin's own tables) and `assigns`; a visitor route needs an ability with `auth: { visitor: '<ability>' }` (403 otherwise); `request.visitor` gains `groups`; `inScope` narrows rows to the scopes where the visitor has an ability, and `assignVisitorGroup` is the only way a plugin gives groups; `shares.visitorGroups` shares groups with the plugins that require it."
       ]
     }
   }

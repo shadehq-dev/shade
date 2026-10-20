@@ -18,6 +18,7 @@ import { enabledDependents, pluginInfo, pluginRedirectNote, switchPlugin } from 
 import { listPublicPages } from '../../publishing/server'
 import { putRedirect } from '../../redirects/server'
 import { calendarBookings, calendars as calendarsTable } from '../../scheduling/server'
+import { forgetVisitorGroupsOf, visitorGroupsBackupOf, visitorMemberships } from '../../visitors/server'
 import { users } from '../../users/server'
 import { pluginBackups, plugins as pluginsTable } from './plugins.sql'
 import { uploadedPlugins } from './uploads.sql'
@@ -250,6 +251,12 @@ async function collectPluginData(ctx: ServiceContext, plugin: ShadePlugin): Prom
     tablesData[getTableName(calendarBookings)] = bookingRows
     rows += calendarRows.length + bookingRows.length
   }
+  // Who is in its visitor groups (decision 0070), core's table.
+  const memberships = await visitorGroupsBackupOf(ctx.db, plugin.name)
+  if (memberships.length) {
+    tablesData[getTableName(visitorMemberships)] = memberships
+    rows += memberships.length
+  }
   return {
     rows,
     data: {
@@ -273,6 +280,7 @@ async function collectPluginData(ctx: ServiceContext, plugin: ShadePlugin): Prom
  * - The plugin's `onUninstall` runs after the backup, before anything is removed; if it throws, nothing is.
  * - Its form connections go, with its deliveries that did not get through (decision 0055): installed again, it receives
  *   no submissions until an admin connects it to a form again.
+ * - So do the memberships of its visitor groups (decision 0070), backed up with its data.
  * - Audit `plugins.uninstall` with the backup id and how many form connections and failed deliveries went.
  */
 export async function uninstallPlugin(ctx: ServiceContext, name: string, input: z.input<typeof UninstallPluginInput>): Promise<PluginBackupSummary> {
@@ -300,6 +308,8 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
     // Its calendars in the scheduling service; their bookings go with them (cascade). Otherwise a reinstall would find
     // those times still taken, with no appointment to cancel.
     await tx.delete(calendarsTable).where(eq(calendarsTable.source, name))
+    // Its visitor groups' memberships (decision 0070): installed again, nobody has its groups until they are given again.
+    const groupMemberships = await forgetVisitorGroupsOf(tx, name)
     // Collections: deleting the main rows deletes their versions, items and translations (cascade).
     for (const collection of plugin.collections ?? []) {
       if (getCollection(collection.slug)) await tx.delete(resolveModel(collection.slug).main.table)
@@ -313,7 +323,7 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
       targetType: 'plugin',
       targetId: name,
       summary: `Uninstalled the ${name} plugin (${backup.rows} rows backed up)`,
-      meta: { backupId: saved!.id, rows: backup.rows, ...forms }
+      meta: { backupId: saved!.id, rows: backup.rows, ...forms, visitorGroupMemberships: groupMemberships }
     })
     return summaryOf(saved!)
   })

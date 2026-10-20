@@ -9,6 +9,7 @@
     "download": "Download (JSON)",
     "kinds": {
       "visitorAccount": "Website account",
+      "visitorGroups": "Groups on the website (from plugins)",
       "formSubmissions": "Form submissions",
       "emailLog": "Emails sent to them",
       "pluginBackups": "Backups of uninstalled plugins",

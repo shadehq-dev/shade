@@ -51,6 +51,7 @@ export const PLUGIN_FORBIDDEN_ACTIONS: readonly CoreAction[] = [
   'settings.read',
   'settings.update',
   'private.read',
+  'visitors.groups',
   'theme.update',
   'media.delete',
   'redirects.read',

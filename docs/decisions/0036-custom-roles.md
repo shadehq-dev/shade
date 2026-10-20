@@ -1,8 +1,8 @@
 # 0036 — Custom roles
 
-**Status: Accepted, amended by [0055](0055-plugins-act-as-themselves.md)**
+**Status: Accepted, amended by [0055](0055-plugins-act-as-themselves.md), [0070](0070-visitor-groups-declared-by-plugins.md)**
 
-**Amended by** [0055](0055-plugins-act-as-themselves.md) (the plugin role: it can't get a custom role; its rights come only from its declared grants).
+**Amended by** [0055](0055-plugins-act-as-themselves.md) (the plugin role: it can't get a custom role; its rights come only from its declared grants), [0070](0070-visitor-groups-declared-by-plugins.md) (a new action, `visitors.groups`, in the admin role and among what stays with admins, never part of a custom role).
 
 Roadmap step 14.2, chosen by Dimitri in October 2026: "roles stored in the database, chosen per action on a Roles
 screen (e.g. 'Blog editor: only posts'). Admin stays fixed; the ai role keeps its hard limits."

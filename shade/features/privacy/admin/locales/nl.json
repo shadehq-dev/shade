@@ -9,6 +9,7 @@
     "download": "Downloaden (JSON)",
     "kinds": {
       "visitorAccount": "Account op de website",
+      "visitorGroups": "Groepen op de website (van plugins)",
       "formSubmissions": "Formulierinzendingen",
       "emailLog": "E-mails aan deze persoon",
       "pluginBackups": "Back-ups van verwijderde plugins",

@@ -114,6 +114,12 @@ const RULES: Record<AlertRule, AlertCheck> = {
       sql`(${auditLog.meta}->'changes'->'active'->>'to' = 'true' and exists (select 1 from ${users} where ${users.id}::text = ${auditLog.targetId} and ${users.role} = 'admin'))`
     ))
   )!),
+  // A visitor given a group that lets its members give groups (decision 0070), as an admin role change is above.
+  'visitor-groups': audited(and(
+    eq(auditLog.action, 'visitors.groups'),
+    sql`${auditLog.meta}->>'change' = 'give'`,
+    sql`(${auditLog.meta}->>'assigns')::boolean is true`
+  )!),
   'permission-refusals': async (db, since, now) => {
     const hour = new Date(Math.floor(now.getTime() / HOUR_MS) * HOUR_MS)
     const rows = await db.select({ actorId: permissionRefusals.actorId, count: permissionRefusals.count, lastAction: permissionRefusals.lastAction, name: users.name, role: users.role })
@@ -239,6 +245,7 @@ const WORDS = {
       'new-token': 'A new API token',
       'plugins': 'A plugin was installed or stopped',
       'admins': 'A new admin or a role change',
+      'visitor-groups': 'A visitor was given a group that gives groups',
       'permission-refusals': 'Many refused actions by one account',
       'plugin-refusals': 'Many refused actions by one plugin',
       'new-error': 'A new error'
@@ -255,6 +262,7 @@ const WORDS = {
       'new-token': 'Een nieuw API-token',
       'plugins': 'Een plugin is geïnstalleerd of gestopt',
       'admins': 'Een nieuwe beheerder of een rolwijziging',
+      'visitor-groups': 'Een bezoeker kreeg een groep die groepen geeft',
       'permission-refusals': 'Veel geweigerde acties door één account',
       'plugin-refusals': 'Veel geweigerde acties door één plugin',
       'new-error': 'Een nieuwe fout'

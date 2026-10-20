@@ -187,5 +187,14 @@
   "Send an email address": "Stuur een e-mailadres mee",
   "That password is not right": "Dat wachtwoord klopt niet",
   "This link no longer works": "Deze link werkt niet meer",
-  "The reset token belongs in the request body": "Het resettoken hoort in de body van het verzoek"
+  "The reset token belongs in the request body": "Het resettoken hoort in de body van het verzoek",
+  "A plugin gives only its own visitor groups": "Een plugin geeft alleen zijn eigen bezoekersgroepen",
+  "A visitor cannot change their own groups": "Een bezoeker kan zijn eigen groepen niet wijzigen",
+  "Groups are given only to accounts with a confirmed address": "Groepen worden alleen gegeven aan accounts met een bevestigd adres",
+  "Membership not found": "Groep van de bezoeker niet gevonden",
+  "No plugin has this visitor group": "Geen plugin heeft deze bezoekersgroep",
+  "No visitor account with a confirmed address": "Geen bezoekersaccount met een bevestigd adres",
+  "Only a signed-in visitor gives groups": "Alleen een ingelogde bezoeker geeft groepen",
+  "The visitor has this group already": "De bezoeker heeft deze groep al",
+  "Your visitor groups do not allow this": "Je bezoekersgroepen staan dit niet toe"
 }

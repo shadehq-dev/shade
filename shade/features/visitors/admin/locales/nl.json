@@ -40,6 +40,30 @@
       "signOut": "Overal uitloggen",
       "signedOut": "Overal uitgelogd",
       "failed": "Dat is niet gelukt"
+    },
+    "groups": {
+      "menu": "Groepen",
+      "title": "Groepen van {name}",
+      "intro": "Groepen komen van plugins en bepalen wat iemand op je site mag, zoals de afspraken van één vestiging zien. Een groep afnemen telt meteen.",
+      "none": "Geen groepen.",
+      "unknown": "Plugin niet geïnstalleerd",
+      "byAdmin": "Gegeven door {name}",
+      "byVisitor": "Gegeven door bezoeker {name}",
+      "byNobody": "Gegeven door een account dat niet meer bestaat",
+      "take": "{group} afnemen",
+      "group": "Een groep geven",
+      "choose": "Kies een groep",
+      "abilities": "Leden mogen: {abilities}",
+      "noAbilities": "Leden mogen nog niets extra.",
+      "assigns": "Leden van deze groep mogen anderen zelf deze groepen geven: {groups}. Hem geven geeft een beveiligingsmelding.",
+      "scope": "Voor welke {scope}",
+      "chooseScope": "Kies er een",
+      "needsConfirmed": "Groepen worden alleen gegeven aan accounts met een bevestigd e-mailadres.",
+      "give": "Groep geven",
+      "given": "Groep gegeven",
+      "taken": "Groep afgenomen",
+      "failed": "De groepen konden niet worden gewijzigd",
+      "noPlugins": "Geen geïnstalleerde plugin heeft bezoekersgroepen."
     }
   }
 }

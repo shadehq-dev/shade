@@ -62,8 +62,9 @@ export const PARTS: Record<string, Part> = {
   'payments': { layer: 'capabilities', role: 'payments' },
   'visitors': { layer: 'capabilities', role: 'visitor accounts' },
   'ai': { layer: 'capabilities', role: 'MCP tools and AI changes' },
-  // Payments it delivers missed statuses of; scheduling's calendars a plugin owns it backs up and removes.
-  'plugin-manager': { layer: 'capabilities', uses: ['payments', 'scheduling'], role: 'installing and switching plugins' },
+  // Payments it delivers missed statuses of; scheduling's calendars and the visitor groups' memberships (decision 0070)
+  // of a plugin it backs up and removes.
+  'plugin-manager': { layer: 'capabilities', uses: ['payments', 'scheduling', 'visitors'], role: 'installing and switching plugins' },
 
   'exports': { layer: 'entry', role: 'the package\'s entry points' },
   'plugin-sdk': { layer: 'entry', uses: ['exports'], role: 'the plugin SDK' },

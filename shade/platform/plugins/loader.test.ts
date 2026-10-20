@@ -774,9 +774,11 @@ describe('plugins that build on other plugins, and the collections they share (d
     }
   })
 
-  it('refuses to share what is not its own collection, or anything but collections (visitor groups wait for decision 0070)', () => {
+  it('refuses to share what is not its own collection or visitor group, or anything but collections and visitor groups', () => {
     expect(() => validatePlugin(provider('shelf', ['shelf-items'], ['posts']))).toThrow('shares.collections: "posts" is not one of the plugin\'s own collections')
-    expect(() => validatePlugin(testPlugin('shelf', { shares: { visitorGroups: ['staff'] } as never }))).toThrow('shares.visitorGroups: a plugin can share only its collections')
+    expect(() => validatePlugin(testPlugin('shelf', { shares: { visitorGroups: ['staff'] } }))).toThrow('shares.visitorGroups: "staff" is not one of the plugin\'s own visitor groups')
+    expect(() => validatePlugin(testPlugin('shelf', { shares: { visitorGroups: ['staff'] }, visitorGroups: { staff: { abilities: ['items.read'] } } }))).not.toThrow()
+    expect(() => validatePlugin(testPlugin('shelf', { shares: { forms: ['contact'] } as never }))).toThrow('shares.forms: a plugin can share only its collections and its visitor groups')
     expect(() => validatePlugin(testPlugin('shelf', { shares: { collections: 'shelf-items' } as never }))).toThrow('shares.collections must be a list')
     expect(() => validatePlugin(provider('shelf', ['shelf-items'], ['shelf-items']))).not.toThrow()
   })

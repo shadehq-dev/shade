@@ -1,5 +1,6 @@
-import { boolean, index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { boolean, index, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
 import { createdAt, id, updatedAt } from '../../../platform/db/columns'
+import { users } from '../../../platform/identity/identity.sql'
 
 /*
  * Visitor accounts (decision 0016): a second Better Auth instance with its own tables and cookie, so a visitor
@@ -62,4 +63,26 @@ export const visitorVerifications = pgTable('visitor_verifications', {
   updatedAt: updatedAt()
 }, t => [
   index('visitor_verifications_identifier_idx').on(t.identifier)
+])
+
+/**
+ * Visitors' groups (decision 0070): which visitor is in which plugin's group, for which scope. Core's own table, so a
+ * plugin gives and takes groups only through `assignVisitorGroup` and admins on the visitor's screen. Read on every
+ * request of a visitor route that needs an ability, never kept in the session: a group taken away counts at once.
+ */
+export const visitorMemberships = pgTable('visitor_memberships', {
+  id: id(),
+  visitorId: uuid('visitor_id').notNull().references(() => visitors.id, { onDelete: 'cascade' }),
+  /** `<plugin>:<group>`, so two plugins never share a name. */
+  groupName: text('group_name').notNull(),
+  /** The id of a row of the group's scope table (a location, a team); null for a group without a scope. */
+  scope: text('scope'),
+  /** The admin who gave it (null when a visitor did, or the admin was deleted). */
+  givenByUser: uuid('given_by_user').references(() => users.id, { onDelete: 'set null' }),
+  /** The visitor who gave it, through a plugin's `assigns` (null when an admin did, or that account is gone). */
+  givenByVisitor: uuid('given_by_visitor').references(() => visitors.id, { onDelete: 'set null' }),
+  createdAt: createdAt()
+}, t => [
+  unique('visitor_memberships_visitor_group_scope_key').on(t.visitorId, t.groupName, t.scope).nullsNotDistinct(),
+  index('visitor_memberships_group_name_idx').on(t.groupName)
 ])

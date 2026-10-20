@@ -1,6 +1,6 @@
 import { ConfirmVisitorAddressInput, FormSubmitInput, SiteErrorInput } from '@shadestack/core/schema'
 import { frontendOrigins } from '@shadestack/core/services'
-import { matchPluginRoute } from '@shadestack/core/plugins'
+import { matchPluginRoute, routeAuthKind } from '@shadestack/core/plugins'
 import type { Context, Hono } from 'hono'
 import { cors } from 'hono/cors'
 import type { Config } from '../config'
@@ -53,7 +53,8 @@ export function visitorRoutes(app: Hono<AppEnv>, config: Config, document?: Desc
     if (!name || CORE_SEGMENTS.has(name)) return false
     const method = c.req.method === 'OPTIONS' ? (c.req.header('access-control-request-method') ?? '') : c.req.method
     const loaded = await c.var.runtime.plugins().catch(() => null)
-    return !!loaded && matchPluginRoute(loaded.routes, method, name, `/${rest.join('/')}`)?.route.auth === 'visitor'
+    const match = loaded ? matchPluginRoute(loaded.routes, method, name, `/${rest.join('/')}`) : null
+    return !!match && routeAuthKind(match.route) === 'visitor'
   }
 
   // CORS also answers the browser's preflight (OPTIONS), which matches no route, so it is mounted on the prefix.

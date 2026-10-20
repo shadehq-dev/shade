@@ -2,17 +2,21 @@ import {
   confirmVisitorAddress,
   deleteVisitor,
   getVisitorAccountSettings,
+  giveVisitorGroup,
   handleVisitorAuth,
   isVisitorAccountsOn,
+  listVisitorGroupOptions,
+  listVisitorMemberships,
   listVisitors,
   resendVisitorConfirmation,
   sendVisitorPasswordLink,
   signOutVisitor,
+  takeVisitorGroup,
   updateVisitor,
   updateVisitorAccountSettings,
   VISITOR_AUTH_PATH
 } from '@shadestack/core/services'
-import { ConfirmVisitorAddressInput, UpdateVisitorInput, VisitorAccountSettings, VisitorListQuery } from '@shadestack/core/schema'
+import { ConfirmVisitorAddressInput, GiveVisitorGroupInput, UpdateVisitorInput, VisitorAccountSettings, VisitorListQuery } from '@shadestack/core/schema'
 import * as z from 'zod'
 import type { Ctx } from '../env'
 import { body, param, query } from '../input'
@@ -46,6 +50,12 @@ export async function sendPasswordLink(c: Ctx) {
 }
 
 export const signOut = async (c: Ctx) => c.json(await signOutVisitor(c.var.ctx, param(c, 'id')))
+
+// Visitor groups (decision 0070): the groups plugins declare, a visitor's, giving and taking one. `visitors.groups`.
+export const groupOptions = async (c: Ctx) => c.json(await listVisitorGroupOptions(c.var.ctx))
+export const groups = async (c: Ctx) => c.json(await listVisitorMemberships(c.var.ctx, param(c, 'id')))
+export const giveGroup = async (c: Ctx) => c.json(await giveVisitorGroup(c.var.ctx, param(c, 'id'), await body(c, GiveVisitorGroupInput)))
+export const takeGroup = async (c: Ctx) => c.json(await takeVisitorGroup(c.var.ctx, param(c, 'id'), param(c, 'membership')))
 
 export async function destroy(c: Ctx) {
   await deleteVisitor(c.var.ctx, param(c, 'id'))
