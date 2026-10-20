@@ -95,7 +95,7 @@ test('a package installed with full access runs on the instance, and an update w
   await expect(consent).toContainText('(now 0.0.1)')
   await expect(consent).toContainText('Signed by shade-tests-packages')
   await expect(consent).toContainText('This plugin gets full access')
-  // What it does beyond the admin, in plain words (decision 0011): the same as 0.0.1, so nothing is marked new.
+  // What it does beyond the admin, in plain words (decision 0008): the same as 0.0.1, so nothing is marked new.
   const abilities = consent.getByTestId('plugin-package-abilities')
   await expect(abilities.getByTestId('plugin-package-ability-publicRoutes')).toContainText('Routes anyone on the internet can call')
   await expect(abilities.getByTestId('plugin-package-ability-publicRoutes')).toContainText('GET /hello')

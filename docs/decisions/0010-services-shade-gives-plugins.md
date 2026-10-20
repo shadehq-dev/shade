@@ -1,14 +1,15 @@
 # 0010 — Services SHADE gives plugins
 
-**Status: Proposed** (20 October 2026). Consolidates the old records 0006, 0012 (its decision, update and the
-implementation notes of the services that stay in core), 0020 (email), 0025 (one form feature), the service parts of
-0026, 0034, 0047 and 0055 (point 7 and payment handlers), and adds the services Dimitri chose on 20 October 2026.
+**Status: Proposed** (20 October 2026). Consolidates the old records 0006, old 0012 (its decision, update and the
+implementation notes of the services that stay in core), old 0020 (email), old 0025 (one form feature), the service
+parts of old 0026, old 0034, old 0047 and old 0055 (point 7 and payment handlers), and adds the services Dimitri chose
+on 20 October 2026.
 
 ## Context
 Plugins cover many kinds of client systems, and several need the same building blocks: a shop, bookings, event tickets
 and donations all take payments; forms, orders and bookings all send email. Built per plugin, each would be solved
-again, differently, and each copy would be a new place for a security mistake. So core offers them as services (old
-0012), and a plugin calls one small interface.
+again, differently, and each copy would be a new place for a security mistake. So core offers them as services
+(old 0012), and a plugin calls one small interface.
 
 What changed with this rewrite:
 - Some of old 0012's services left core. Redirects belong to the website plugin
@@ -237,7 +238,7 @@ parameters in [0008](0008-one-capabilities-declaration.md).
   ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)).
 - `nodemailer` is a dependency of every instance; Brevo needs none. Today the client picks either driver on the Email
   screen; making SMTP the preselected default there is to be built.
-- The plugin-specific notes of old 0006 and 0012 are documented in shade-docs
+- The plugin-specific notes of old 0006 and old 0012 are documented in shade-docs
   (`content/3.developers/5.features/6.plugins/3.shop.md` and `2.appointments.md`), not in the plugins' repositories,
   which hold a README only. Kept here so they are not lost: commerce's checkout locks stock in SKU order and its
   CONFLICT names what is short; an oversold order is never refunded silently; a pending order is released when its

@@ -1,8 +1,9 @@
 # 0005 — Collections, field kinds, languages, media and data sources
 
-**Status: Proposed** (20 October 2026). Consolidates SHADE's data model: old records 0003 (collections as tables), 0052
-(field kinds and the blocks field), 0015 (multi-language), 0022 (S3 storage) and 0013 (data sources), with the parts of
-0058 (point 7 and its amendment of 0052), 0043 (point 7), 0044 (point 9) and 0051 that are about data.
+**Status: Proposed** (20 October 2026). Consolidates SHADE's data model: old records 0003 (collections as tables),
+old 0052 (field kinds and the blocks field), old 0015 (multi-language), old 0022 (S3 storage) and old 0013 (data
+sources), with the parts of old 0058 (point 7 and its amendment of old 0052), old 0043 (point 7), old 0044 (point 9) and
+old 0051 that are about data.
 
 ## Context
 Every client keeps different data: team members, products, events, bookings, orders. Writing a module for each kind
@@ -30,7 +31,7 @@ What changed against the old records:
      Renames must be confirmed; destructive changes show in review.
    - Every table, column and constraint name must fit Postgres's 63-byte limit: the generator refuses longer names, and
      shortens an index name that is too long with a stable hash at its end (`shade/features/entries/shared/plan.ts`), so
-     the name never drifts between migrations (0012). The golden schema test,
+     the name never drifts between migrations (old 0012). The golden schema test,
      `apps/api/src/console/collections.test.ts`, checks the generated file matches core's built-in collections.
    - Core's generated file (`shade/features/entries/server/collections.generated.sql.ts`) holds core's built-in
      collections only. A plugin's collections are its own: `shade-plugin collections` generates their tables with the
@@ -82,7 +83,7 @@ What changed against the old records:
    - The field's editor, `FieldBlocks`, lives in `shade/blocks/admin`, until editor plan C9, and is mounted as a global
      component the way a field kind's folder mounts its own. The field kind itself (schema, columns, server half) stays
      a folder under `shade/fields/`. The blocks part re-exports the field's tree types for its own callers
-     (`shade/blocks/types.ts`; 0052).
+     (`shade/blocks/types.ts`; old 0052).
    - A blocks value is JSON in a column of its collection; the other languages' text of it is in `_locales` (point 7).
 7. **Every collection is multi-language.**
    - **Languages are a site setting**: `languages: { default, others: [{ code, visible }] }`. A code is a language with
@@ -110,8 +111,8 @@ What changed against the old records:
    - **The editor's language tools.** The entry editor has a language switch (`?language=<code>`) that selects the
      language being written: untranslated text shows the default language with a warning, and a save sends only that
      language's text, the rest locked. A text view listing every text on a page with the default language alongside and
-     missing translations marked (0015) left with the old page editor; the website plugin's editor gets one again (to be
-     built).
+     missing translations marked (old 0015) left with the old page editor; the website plugin's editor gets one again
+     (to be built).
    - **Preparing a language**: added in settings as "not visible yet", translated, then made visible. A new language
      appears on every entry at once, with fallback text until translated. Removing a language keeps its text, so adding
      it again brings it back. Entries in a hidden language are not public; preview links can show them.
@@ -164,8 +165,8 @@ What changed against the old records:
 
     Built:
     - Every public, non-singleton collection is a source, `collection:<slug>`. Its settings are an order (newest,
-      oldest, then each sortable public field A–Z or Z–A), a number of items (1–100, default 12), and a filter for each
-      public choice, yes/no, date and single relation field (top level or one group deep, `seo.noindex`), named
+      oldest, then each sortable public field A–Z or Z–A), a number of items (1–100, default 12), and a filter for
+      each public choice, yes/no, date and single relation field (top level or one group deep, `seo.noindex`), named
       `filter<Field>`. Choices and yes/no offer "any" (`*`, the default) first; dates offer upcoming or past, compared
       with the moment of resolving (on a static site, the build); a relation filter is an entry picker, empty for all.
       The source turns them into `where` conditions on the public listing (`filterWhere`). The settings' labels are
@@ -229,7 +230,7 @@ What changed against the old records:
 | A draft reaching the public API, or filtering on private fields to learn them | Public reads give published versions and public fields only | `collections.test.ts`: "keeps drafts off the public API until published, and restores old versions as new ones", "lets the public API filter, search and sort only on public fields" |
 | A data source returning drafts, private fields or more than 100 items | Resolvers read published, public fields; parameters validated and capped | `shade/features/data/server/sources.test.ts`: "offers a source per public collection, with settings and item fields", "resolves published items with validated, capped settings, in a language" |
 | A switched-off plugin's source still answering | Sources of a plugin that is off disappear | `sources.test.ts`: "takes plugin sources, which disappear while their plugin is off" |
-| A loop over a source that doesn't exist, or with parameters it refuses | `eachSourceIssues` checks an Each against the registry | `sources.test.ts`: "checks the loops of a node tree over its data sources: Each nodes (decisions 0013, 0058)" |
+| A loop over a source that doesn't exist, or with parameters it refuses | `eachSourceIssues` checks an Each against the registry | `sources.test.ts`: "checks the loops of a node tree over its data sources: Each nodes (decision 0014)" |
 | A data token reaching other collections, writing with a read grant, or reaching collections with addresses | Grants per collection; collections with addresses refused | `apps/api/src/routes/data.test.ts`: "refuses everything else: other collections, writing with a read grant, no token", "needs collections for a data token, and only for a data token" |
 | S3 errors leaking credentials, or keys escaping the prefix | Errors name action, key, status and code only; unsafe keys refused | `shade/features/media/server/storage/s3.test.ts`: "refuses unsafe keys and reports S3 errors without credentials" |
 | A file claiming to be an image | The type is sniffed from the content | `shade/features/media/server/media.test.ts`: "refuses files that are not allowed images, whatever they claim" |
@@ -245,10 +246,10 @@ What the tree's gate refuses beyond this (scripts, embeds, bindings) is in [0014
   and columns ([0002](0002-an-instance-anywhere-docker-runs.md)).
 - Every collection has `_locales` tables where it has translatable fields; a one-language site stores nothing extra.
 - The image carries the AWS SDK (a few MB of `@aws-sdk/*` and `@smithy/*`), also for clients who store media locally.
-- Plugins mostly contribute data sources and a few specialised components; editors compose the rest (0013). With
+- Plugins mostly contribute data sources and a few specialised components; editors compose the rest (old 0013). With
   components as data ([0014](0014-pages-are-a-typed-node-tree.md)) this holds more than ever.
 - `findMediaReferences` (media ids inside a blocks value) is exported from `exports/core.ts` and the SDK, no longer
-  re-exported by the media service (0051).
+  re-exported by the media service (old 0051).
 - What was a compile error between parts is a missing registration: `references.test.ts` checks that loading SHADE
   (`exports/core.ts`) registers the entries part's answers, and tests that call media or settings directly load entries,
   as the API does. Lower parts ask, higher parts register: the pattern of address sources (`paths`), save and publish

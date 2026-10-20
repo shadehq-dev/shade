@@ -419,7 +419,7 @@ const textOf = (params: Record<string, unknown>, name: string, max: number) => {
 }
 
 /**
- * One call of a sandboxed plugin, checked against what the admin consented to (decision 0007). The plugin acts as
+ * One call of a sandboxed plugin, checked against what the admin consented to (decision 0008). The plugin acts as
  * itself: content is read as the most limited role (`ai`), and only what is public.
  * - `storage.get|set|delete|list`: its own key-value store (values up to 256 KB, 10,000 keys).
  * - `settings.get`: its own settings, secrets included.

@@ -7,7 +7,7 @@ import type { UploadSettingsInfo } from '../../shared/uploads'
 /**
  * Plugin packages with full access (decision 0007): signed by a key this instance trusts, they run like SHADE's own
  * plugins. A chosen package is checked by the API first; the consent lists what it can do beyond the admin, in plain
- * words, with what an update newly can marked (decision 0011), each action its own actor may perform in plain words
+ * words, with what an update newly can marked (decision 0008), each action its own actor may perform in plain words
  * too (decision 0008), and the admin installs it after agreeing to full access and to that list. Where it shows in the
  * admin besides its pages (dashboard cards, entry panels, settings sections) is listed for information (decision
  * 0009): nothing to agree to. Installs, updates and removals take effect after a restart, which this panel asks for.

@@ -1,6 +1,7 @@
 // The decision records and the files that cite them (docs/decisions/index.md, "How records change"): every decision a
 // file cites has a record in docs/decisions, every record has a row in the index, and every link between records
-// leads to one. `node scripts/decisions.mjs [folder…]` checks other checkouts too (the docs, the site, the plugins).
+// leads to one. `node scripts/decisions.mjs [--submodules] [folder…]` checks other checkouts too (the docs, the site,
+// the plugins).
 import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -21,8 +22,8 @@ export function missingFromIndex(dir = join(root, DECISIONS)) {
 }
 
 // A four-digit number from 0001 standing alone: not part of a word, a path, a version, an id, an escape or a colour.
-// Ranges (`0005–0008`) count each end.
-const NUMBER = /(?<![\w.\-#:/\\])(00\d\d)(?![\w]|-(?!00\d\d))/g
+// Ranges (`0005–0008`, `0005-0008`) count each end: after a hyphen, a number counts only as a range's far end.
+const NUMBER = /(?<![\w.#:/\\])(?:(?<!-)|(?<=(?<![\w.\-#:/\\])00\d\d-))(00\d\d)(?![\w]|-(?!00\d\d))/g
 // A path to a record, from anywhere: `docs/decisions/0007-….md`, `../decisions/0007-….md`, a GitHub link.
 const PATH = /decisions\/(\d{4}-[a-z0-9-]+\.md)/g
 // A link between records, inside docs/decisions: `[0007](0007-….md)`.
@@ -39,9 +40,15 @@ function notADecision(text, index, number) {
     || /^'s timestamp/.test(after) || /0000[ \t]*[–-][ \t]*$/.test(before)
 }
 
-/** Files read: tracked or new text files, not lockfiles, migrations (their numbers are migrations') or binaries. */
+/**
+ * Files read: tracked or new text files, not lockfiles, migrations (their numbers are migrations') or binaries, and not
+ * docs/'s dated plans and reviews or its archive: they cite the earlier records, which the index's table maps.
+ */
 export function isChecked(file) {
   return !/(^|\/)pnpm-lock\.yaml$/.test(file)
+    && !/^docs\/[^/]*-20\d\d-\d\d-\d\d\.md$/.test(file)
+    && !/^docs\/architecture-review-[^/]*\.md$/.test(file)
+    && !/^docs\/archive\//.test(file)
     && !/(^|\/)migrations\//.test(file)
     && !/\.(png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|pdf|zip|tgz|gz|mp4|webm|svg)$/i.test(file)
 }
@@ -71,11 +78,10 @@ export function unknownCitations(file, text, known) {
 export function unknownCitationsIn(checkout = root, known = records()) {
   const files = execFileSync('git', ['-C', checkout, 'ls-files', '-co', '--exclude-standard'], { encoding: 'utf8' })
     .split('\n').filter(Boolean)
-  const submodules = new Set(execFileSync('git', ['-C', checkout, 'ls-files', '-s'], { encoding: 'utf8' })
-    .split('\n').filter(entry => entry.startsWith('160000')).map(entry => entry.split('\t')[1]))
+  const inSubmodule = new Set(submodulesOf(checkout))
   const found = []
   for (const file of files) {
-    if (submodules.has(file) || !isChecked(file)) continue
+    if (inSubmodule.has(file) || !isChecked(file)) continue
     let text
     try {
       text = readFileSync(join(checkout, file), 'utf8')
@@ -88,8 +94,20 @@ export function unknownCitationsIn(checkout = root, known = records()) {
   return found
 }
 
+/** A checkout's submodules, as paths inside it (the SHADE workspace's `shade`, `docs`, `site`, `plugins/…`). */
+export function submodulesOf(checkout = root) {
+  return execFileSync('git', ['-C', checkout, 'ls-files', '-s'], { encoding: 'utf8' })
+    .split('\n').filter(entry => entry.startsWith('160000')).map(entry => entry.split('\t')[1])
+}
+
+// `node scripts/decisions.mjs [--submodules] [folder…]`: with --submodules, each folder's submodules are checked too
+// (the workspace's `pnpm test` runs it so over every repository in it).
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const checkouts = process.argv.length > 2 ? process.argv.slice(2) : [root]
+  const args = process.argv.slice(2)
+  const folders = args.filter(arg => arg !== '--submodules')
+  const checkouts = (folders.length ? folders : [root]).flatMap(folder => args.includes('--submodules')
+    ? [folder, ...submodulesOf(folder).map(path => join(folder, path))]
+    : [folder])
   const problems = [
     ...missingFromIndex().map(file => `${DECISIONS}/${file}: no row in ${DECISIONS}/index.md`),
     ...checkouts.flatMap(checkout => unknownCitationsIn(checkout).map(entry => `${checkout}: ${entry}`))

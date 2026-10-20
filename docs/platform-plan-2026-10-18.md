@@ -1,7 +1,6 @@
 # Platform plan (October 2026)
 
-*Decision numbers in this document were changed on 20 October 2026 to the records that now hold those decisions;
-the table under "Earlier records" in [the decisions index](decisions/index.md) maps each old number to its new record.*
+*Decision numbers here are the earlier records', listed in [the decisions index](decisions/index.md#earlier-records).*
 
 The plan to make SHADE a secure base for client-specific software. Most of RG Digital's clients get systems and
 extensions, not websites (Dimitri, 18 October 2026), so the platform is the core and website editing is the optional
@@ -38,14 +37,14 @@ Four things hold it back:
    - failed sign-ins aren't recorded one by one;
    - permission refusals aren't recorded at all.
 3. **The plugin SDK can't touch content.** For core's data it offers only `listPublicEntries`, `itemPathsOf`,
-   `isSitePath` and `readSiteSettings`. Decision 0007 promised "reading and writing entries", but that was never
+   `isSitePath` and `readSiteSettings`. Decision 0031 promised "reading and writing entries", but that was never
    built. Meanwhile a plugin's background jobs run as the system actor with the **admin** role
    (`apps/api/src/bootstrap/runtime.ts`), so the one place a plugin acts on its own has every right.
 4. **The admin and the instance are shaped around a website.**
    - Plugins add pages and sidebar entries, but nothing on the dashboard, in the entry editor or in settings.
    - The dashboard shows pages only.
    - Every instance shows Pages and the visual editor, navigation and footer, Theme, Redirects, and live preview and
-     deploys (0013: "always there"), although most clients' frontends never use them.
+     deploys (0047 point 2: "always there"), although most clients' frontends never use them.
 
 A fifth point is the contract with plugin authors outside RG Digital:
 - the SDK and the framework packages are `private`;
@@ -58,12 +57,12 @@ These come first. A step that can't meet them waits.
 
 1. **Deny by default.** Every new ability is declared in the plugin's manifest and checked by core when the plugin
    loads. Anything not declared is refused.
-2. **Consent covers it.** A new ability a plugin asks for appears on the install consent screen (0007). A
-   new version that asks for more than the installed one asks for consent again, as uploads already do (0008).
-3. **Uploaded plugins get none of it in this plan.** Sandboxed plugins (0007) keep exactly what they have.
+2. **Consent covers it.** A new ability a plugin asks for appears on the install consent screen (0044 point 2). A
+   new version that asks for more than the installed one asks for consent again, as uploads already do (0034).
+3. **Uploaded plugins get none of it in this plan.** Sandboxed plugins (0034, 0040) keep exactly what they have.
    Giving them visitor identity, content access or admin slots would each need its own decision, its own consent
    wording and a change to the bridge.
-4. **The SDK is a contract, not a sandbox** (0009, "What this is not"). A trusted plugin can still do anything in
+4. **The SDK is a contract, not a sandbox** (0050, "What this is not"). A trusted plugin can still do anything in
    the API's process. The new services make the honest path the easy one: permission checks, validation and audit
    come for free.
 5. **Every new route** gets:
@@ -73,7 +72,7 @@ These come first. A step that can't meet them waits.
    - an audit entry where it changes something;
    - CORS limited to the site's origin.
 6. **Personal data is registered.** Every new table holding personal data registers with the privacy and
-   retention registries (0018), and the loader refuses a plugin that holds visitor data without doing so.
+   retention registries (0026), and the loader refuses a plugin that holds visitor data without doing so.
 7. **The architecture test stays at 0 layer lines and 0 cycles.** New parts go on the map (`scripts/architecture/map.ts`)
    in the layer this plan names.
 8. **Each step's PR includes a short threat model:**
@@ -136,12 +135,12 @@ Each step's decision is written as `Proposed` in its first PR and becomes `Accep
 
 ## Step 1: plugin routes for signed-in visitors
 
-**Decision to record: 0011, "Plugin routes for signed-in visitors".**
+**Decision to record: 0053, "Plugin routes for signed-in visitors".**
 
 **What changes**
 - **A new auth kind.** `PluginRoute.auth` gains `'visitor'`:
   - Served only on `/api/v1/visitor/<plugin>/…`: the dispatcher there accepts `['public', 'visitor']`. The admin
-    mount (`/api/plugins`) refuses it, so a visitor never reaches the admin (0006).
+    mount (`/api/plugins`) refuses it, so a visitor never reaches the admin (0016).
   - The dispatcher reads the session with `runtime.visitorAuth.api.getSession`, as `privacy.ownData` does today. It
     checks `isVisitorAccountsOn` and requires a verified email; otherwise it answers 401.
   - The visitor reaches the handler as `request.visitor` (`{ id, email }`). It is not an actor: `ctx.actor` stays null,
@@ -171,21 +170,21 @@ Each step's decision is written as `Proposed` in its first PR and becomes `Accep
   - the loader refusing a visitor column without a privacy part.
 
 **Earlier decisions and what changes**
-- **0006** (Better Auth): "CORS sends cookies for the site's origin only, on these endpoints only" becomes "…on
+- **0016** (Better Auth): "CORS sends cookies for the site's origin only, on these endpoints only" becomes "…on
   visitor accounts' endpoints and the plugins' visitor routes". "A visitor account can never reach the admin"
   stays, and is now enforced by the dispatcher too.
-- **0004** and **0013**: "plugins' visitor routes … stay out [of the OpenAPI document] for now" is replaced: they
+- **0039** and **0047**: "plugins' visitor routes … stay out [of the OpenAPI document] for now" is replaced: they
   are in it.
-- **0007**, point 2: "visitors" in the list of core services a trusted plugin gets becomes real, through
+- **0044**, point 2: "visitors" in the list of core services a trusted plugin gets becomes real, through
   `request.visitor`, `visitorReference` and `ownedBy`.
-- **0009**, point 1: the SDK's list gains `visitorReference` and `ownedBy`.
-- **0007**: unchanged. Uploaded plugins keep `'public' | 'session'`, and its list of what an uploaded plugin may not
+- **0050**, point 1: the SDK's list gains `visitorReference` and `ownedBy`.
+- **0034**: unchanged. Uploaded plugins keep `'public' | 'session'`, and its list of what an uploaded plugin may not
   read (personal data) stays as it is.
-- **0017**: unchanged; visitor sessions still live on the visitor routes.
+- **0014**: unchanged; visitor sessions still live on the visitor routes.
 
 ## Step 2: an error log and security alerts in core
 
-**Decision to record: 0019, "An error log and security alerts in core".**
+**Decision to record: 0054, "An error log and security alerts in core".**
 
 **What changes**
 - **A new part, `errors`,** in foundation, with an `error_log` table. Errors are grouped by a fingerprint (the
@@ -246,19 +245,19 @@ Each step's decision is written as `Proposed` in its first PR and becomes `Accep
   - the Errors screen in e2e, with axe.
 
 **Earlier decisions and what changes**
-- **0010** (foundation services): the error log joins the foundation services. Its rule "a service is built together
+- **0012** (foundation services): the error log joins the foundation services. Its rule "a service is built together
   with the first plugin that needs it" has an exception here: core needs it itself.
-- **0018** (retention): the table gains *Error log, 30 days, at least 7*. The audit log's row now covers failed
+- **0026** (retention): the table gains *Error log, 30 days, at least 7*. The audit log's row now covers failed
   sign-ins.
-- **0006**: sign-ins are audited as `users.login`, and now failures too, as `users.login-failed`.
-- **0018** and **0018** ("no outside services"): unchanged by default, since everything stays in the instance.
+- **0016**: sign-ins are audited as `users.login`, and now failures too, as `users.login-failed`.
+- **0019** and **0029** ("no outside services"): unchanged by default, since everything stays in the instance.
   Forwarding is an opt-in plugin, chosen by the client and pointed at a server the client picks. The plugin's docs
   say to keep it in the EU.
 - **0002**: the public role gains one core route, the site error endpoint.
 
 ## Step 3: content services in the plugin SDK, and a plugin actor
 
-**Decision to record: 0008, "Plugins act as themselves, with permissions they declare" (amends 0006, 0007 and 0009).**
+**Decision to record: 0055, "Plugins act as themselves, with permissions they declare" (amends 0050, 0031, 0044 and 0036).**
 
 **What changes**
 - **A plugin actor.** `Actor.role` gains `'plugin'`. A plugin's work that no editor started runs as
@@ -285,21 +284,21 @@ Each step's decision is written as `Proposed` in its first PR and becomes `Accep
   - `sdk.test.ts` lists the new names.
 
 **Earlier decisions and what changes**
-- **0009**, point 1: "Plugin code reads and writes core's data through services" now has services behind it. The
+- **0050**, point 1: "Plugin code reads and writes core's data through services" now has services behind it. The
   list gains the entry and media services and `uses`. Its section "What this is not" stays word for word.
-- **0007**, point 1: the promised "reading and writing entries" is delivered. Point 2's "acting as `plugin:<name>`
+- **0031**, point 1: the promised "reading and writing entries" is delivered. Point 2's "acting as `plugin:<name>`
   with the same permission checks as every other actor" is delivered for trusted plugins; uploaded plugins wait,
   per rule 3.
-- **0007**, points 2 and 3: trusted plugins still have full access in the process. The consent screen now also
+- **0044**, points 2 and 3: trusted plugins still have full access in the process. The consent screen now also
   lists what the plugin's own actor may do, so the client sees what it does on its own.
-- **0006** (custom roles): `plugin` is a role like `ai`. It can't get a custom role, and its rights come only from
+- **0036** (custom roles): `plugin` is a role like `ai`. It can't get a custom role, and its rights come only from
   its declared grants.
 - **Jobs running as admin** (`runtime.ts`) were not a decision, only how it was built. This step records it as
   replaced.
 
 ## Step 4: admin slots for plugins
 
-**Decision to record: 0009, "Where plugins appear in the admin".**
+**Decision to record: 0056, "Where plugins appear in the admin".**
 
 **What changes**
 - **New admin parts in the manifest,** each compiled like pages and shown only to editors with its `requires`:
@@ -309,7 +308,7 @@ Each step's decision is written as `Proposed` in its first PR and becomes `Accep
   - `admin.settings`: a section of the Settings screen, which becomes tabs;
   - `admin.sidebar.group`: a plugin's own named sidebar group, placed after core's groups, instead of always
     "Extensions".
-- **Checked like every manifest part:** a slot validated by the loader (`platform/plugins/slots.ts`, decision 0004).
+- **Checked like every manifest part:** a slot validated by the loader (`platform/plugins/slots.ts`, decision 0048).
   An unknown key is still refused.
 - **Contained failures:** each widget, panel and settings section is mounted inside an error boundary, so one
   failing plugin can't break a screen. Its error goes to the error log (step 2) as `plugin:<name>`.
@@ -328,16 +327,16 @@ Each step's decision is written as `Proposed` in its first PR and becomes `Accep
   - axe on all three screens.
 
 **Earlier decisions and what changes**
-- **0007**, point 6: "admin screens, compiled ahead to ES modules, loaded by the admin when opened" becomes
+- **0044**, point 6: "admin screens, compiled ahead to ES modules, loaded by the admin when opened" becomes
   "screens, dashboard widgets, entry panels and settings sections, …". Point 9 ("core only offers the slots any
   plugin fills") stays and is followed: every slot is open to every plugin.
-- **0004**, point 4: the plugin-slot model now also covers the admin's parts.
-- **0007**, point 3: unchanged. Uploaded plugins keep admin pages described with fields, admins only.
-- **0007**, point 2: unchanged for uploaded plugins.
+- **0048**, point 4: the plugin-slot model now also covers the admin's parts.
+- **0040**, point 3: unchanged. Uploaded plugins keep admin pages described with fields, admins only.
+- **0031**, point 2: unchanged for uploaded plugins.
 
 ## Step 5: a public contract for the SDK and the packages
 
-**Decision to record: 0009, "The SDK's promise to plugin authors"**, together with moving **0020** from Proposed to
+**Decision to record: 0057, "The SDK's promise to plugin authors"**, together with moving **0046** from Proposed to
 Accepted.
 
 This comes before the website split (steps 6 and 7): the website plugin will be the SDK's largest user and is
@@ -351,13 +350,13 @@ released on its own, so it needs a contract and a registry first.
 - **A changelog per release:** what was added to the SDK, deprecated or removed.
 - **A registry:**
   - the SDK and the framework packages get real versions and are published to Verdaccio on RG Digital's server
-    (0020), behind sign-in;
+    (0046), behind sign-in;
   - `shade-plugin init` depends on the published SDK version instead of the workspace link;
   - the official plugins move to it.
 - **A plugin can depend on another plugin.** The manifest gets `requires: { 'website': '^1.0' }`. The loader
   refuses a plugin whose required plugins are missing, off, or don't match the range. Client plugins that build on
   the website plugin (step 7) need this.
-- **Shared collections of a required plugin** (decided with Dimitri, decision 0008): a plugin's `uses` may then list
+- **Shared collections of a required plugin** (decided with Dimitri, decision 0055): a plugin's `uses` may then list
   the collections of plugins it requires, but only those the required plugin marks as shared; the install consent
   names both plugins. Until this step another plugin's collection stays refused at load.
 - **A guide, "Build a client plugin":** from `shade-plugin init` through tables, routes (visitor routes from step 1),
@@ -365,49 +364,49 @@ released on its own, so it needs a contract and a registry first.
   checks are the plugin author's own (rule 4).
 - **Security:**
   - the registry needs sign-in, and only the release runner publishes;
-  - plugin signing (0007) stays the gate for what an instance runs.
+  - plugin signing (0044) stays the gate for what an instance runs.
 
 **Earlier decisions and what changes**
-- **0007**, point 5: the example `shade: "^1.4"` becomes the real rule once 1.0 is out, and plugins can require
+- **0044**, point 5: the example `shade: "^1.4"` becomes the real rule once 1.0 is out, and plugins can require
   other plugins the same way. Point 10, "once the SDK settles, each plugin depends on a published SDK version", is
   done.
-- **0017**, section 2: "publishing them to a registry is a later step" is done, to RG Digital's registry. Public npm
-  stays later (0020 Revisit, 0020).
-- **0020**: Proposed becomes Accepted, for the package registry at least. The image registry and build runner follow
+- **0042**, section 2: "publishing them to a registry is a later step" is done, to RG Digital's registry. Public npm
+  stays later (0046 Revisit, 0023 point 5).
+- **0046**: Proposed becomes Accepted, for the package registry at least. The image registry and build runner follow
   with *Before launch*.
-- **0007** consequences: `sdk.test.ts` lists the names, and those names are now the public promise.
-- **0020**, point 5: unchanged; the licence stays FSL.
+- **0031** consequences: `sdk.test.ts` lists the names, and those names are now the public promise.
+- **0023**, point 5: unchanged; the licence stays FSL.
 
 ## Step 6: core adopts the node tree
 
-**Decision to record: 0014, "Core keeps the node tree; components are data" (amends 0005).** It follows the editor
-plan's B1 (decision 0014), which defines the tree.
+**Decision to record: 0058, "Core keeps the node tree; components are data" (amends 0052 and 0013).** It follows the editor
+plan's B1 (decision 0060), which defines the tree.
 
 **What changes**
-- **Core's block system becomes the node tree.** The blocks field kind (0005) stores B1's node trees; validation,
+- **Core's block system becomes the node tree.** The blocks field kind (0052) stores B1's node trees; validation,
   tree operations, comparison for reviews and AI changes, and the AI tools all work on them.
   - `shade/blocks` keeps the registry for plugins' own node types and code components;
   - the old block tree's operations (`shade/blocks/tree`) are replaced by B1's.
 - **Components are data, not code.** A component is a stored node tree with typed properties, kept in the website
   plugin's library (editor plan C5). So the renderers in SHADE's packages need no code per component, and they stay
-  in SHADE's repository, released with it (0017 unchanged).
+  in SHADE's repository, released with it (0042, 0047 point 3 unchanged).
 - **The old blocks stay until the new site is built.** The 17 standard blocks, their Astro components, `html.ts` and
   `blocks.css` keep working until editor plan C9 rebuilds SHADE's site, then go.
-- **Data sources stay in core (0014).** Loops over them are Each nodes.
+- **Data sources stay in core (0013).** Loops over them are Each nodes.
 - **Tests:** core's tree tests on fixture trees; the blocks field, reviews and AI tools on node trees; the old
   blocks' tests until C9.
 
 **Earlier decisions and what changes**
-- **0005:** "the blocks field is the block system's" becomes "the blocks field stores node trees"; the registry
+- **0052:** "the blocks field is the block system's" becomes "the blocks field stores node trees"; the registry
   stays for plugins' node types.
-- **0005:** data sources stay; the data blocks (List, Cards) become Each nodes inside starter components (C5).
-- **0017** ("blocks as data"): stays true for the node tree.
-- **0017**, section 2, and **0013**, point 3: unchanged. The packages stay in SHADE's repository, because components
+- **0013:** data sources stay; the data blocks (List, Cards) become Each nodes inside starter components (C5).
+- **0041** ("blocks as data"): stays true for the node tree.
+- **0042**, section 2, and **0047**, point 3: unchanged. The packages stay in SHADE's repository, because components
   are data.
 
 ## Step 7: website editing as an official plugin, data side
 
-**Decision to record: 0013, "Website editing is an official plugin" (replaces 0013; 0001 is back in part: forms stay in core, analytics is already a plugin).**
+**Decision to record: 0059, "Website editing is an official plugin" (replaces 0047 points 1–2; 0043 point 3 is back in part: forms stay in core, analytics is already a plugin).**
 
 **What moves to `shadecms/shade-plugin-website`**, a repository of its own with its history, in the workspace like
 the other plugins:
@@ -416,7 +415,7 @@ the other plugins:
 - **The website's features:**
   - theme (its screen and settings; its tokens become the editor's default variables, B3);
   - redirects;
-  - item templates and item pages (0013);
+  - item templates and item pages (0021);
   - deploys and the deploy status;
   - the Preview address.
 - **Its part of the read API:** the page read model, layout and theme, contributed through a read-API slot. The
@@ -457,18 +456,18 @@ The architecture test then refuses any part of core importing them before they m
 **When:** before the first client launches. With no client data yet, moving the tables' ownership needs no
 migration per instance (the same reasoning as commerce's `0000_baseline`).
 
-**Styles (B3, decision 0015):** the plugin stores a site's styles beside its trees. Saving runs `validateStyles` and
+**Styles (B3, decision 0062):** the plugin stores a site's styles beside its trees. Saving runs `validateStyles` and
 stores the copy it gives back; publishing runs `compileStyles`. Local styles are keyed by tree id and node id, so
 saving a tree removes, in the same transaction, the local styles of its nodes that are gone
 (`styleReferences(…).orphanLocalStyles`), and deleting a tree removes all of its own.
 
-**Accessibility (B6, decision 0016):** publishing runs `checkAccessibility` on the server with the stored page, its
+**Accessibility (B6, decision 0065):** publishing runs `checkAccessibility` on the server with the stored page, its
 layout parts, the component library (trees, tree ids, defaults; the frontend's code components marked `code: true`
 from its registry, never inferred from a missing tree), the styles and the site's languages, and publishes only when
 it gives no errors; warnings are shown. It runs in a worker thread (`node:worker_threads`) with a 30-second budget, and
 a run past it doesn't publish. Publishing also runs `validateTree` on the page against the current library's
 interfaces. The editor's own run is advisory, in a Web Worker. An `internal` error is reported through the error log
-(0019).
+(0054).
 
 **Tests:**
 - core's suite without the website plugin: the admin, the read API and the blocks field with no pages;
@@ -482,25 +481,25 @@ interfaces. The editor's own run is advisory, in a Web Worker. An `internal` err
 - the architecture test.
 
 **Earlier decisions and what changes**
-- **0013**:
+- **0047**:
   - points 1 and 2 ("The CMS keeps … pages …, blocks, layout, theme, redirects"; "The own-site switch goes … always
     there") are replaced: website editing is an official plugin, installed for clients with a site;
-  - the first draft in 0013's history is what this realises, now that the coupling 0013 found is gone;
+  - the first draft in 0047's history is what this realises, now that the coupling 0047 found is gone;
   - its reasoning about live preview and deploys (they depend on whether a site answers) moves into the plugin.
-- **0001**, point 3 (the website out of core): back in part, as an official plugin. Forms stay in core, and analytics is already a plugin (0018).
-- **0013** (layout in the visual builder): the header and footer are edited in the new editor (editor plan).
-- **0013** (posts and item pages): posts and item pages move into the plugin. Core keeps item paths, through the
+- **0043**, point 3 (the website out of core): back in part, as an official plugin. Forms stay in core, and analytics is already a plugin (0047).
+- **0008** (layout in the visual builder): the header and footer are edited in the new editor (editor plan).
+- **0021** (posts and item pages): posts and item pages move into the plugin. Core keeps item paths, through the
   paths registry.
-- **0006, 0012** (scheduled publishing, custom roles, reviews, releases): unchanged. They work on any collection,
+- **0035–0038** (scheduled publishing, custom roles, reviews, releases): unchanged. They work on any collection,
   the plugin's included.
-- **0013**, section 1: the index note gains "website editing is an official plugin (0013)".
-- **0017**, point 6: answered for website editing.
-- **0017**: the Site URL stays in core.
-- **0010** and **0007**: core still never knows a plugin. `scripts/plugin-names.mjs` gains `website`.
+- **0042**, section 1: the index note gains "website editing is an official plugin (0059)".
+- **0032**, point 6: answered for website editing.
+- **0049**: the Site URL stays in core.
+- **0012** and **0044**: core still never knows a plugin. `scripts/plugin-names.mjs` gains `website`.
 
 ## Step 8: Better Auth kept within bounds
 
-**Decision to record: 0006, "Better Auth kept within bounds" (amends 0006).** Added 18 October 2026, after
+**Decision to record: 0069, "Better Auth kept within bounds" (amends 0016).** Added 18 October 2026, after
 reviewing whether Better Auth still fits SHADE as a base for client systems. It does: it runs in the API's process on
 SHADE's own database (no identity server per client), and its plugins cover where SHADE is going (organisations,
 an OAuth 2.1 provider, SSO). But it moves fast and had a steady stream of security advisories in 2026, mostly in
@@ -510,11 +509,11 @@ defaults), an IPv6 rate-limit bypass, and pre-account hijacking when email and p
 **What changes**
 - **Only reviewed parts of Better Auth.** SHADE uses Better Auth's core (email and password, sessions), two-factor
   and passkeys. A test lists the Better Auth plugins SHADE loads (for editors and for visitors) and fails when one is
-  added without updating it and 0006. The OIDC provider, MCP and device authorisation plugins are never used. When
+  added without updating it and 0069. The OIDC provider, MCP and device authorisation plugins are never used. When
   SHADE needs to be an identity provider for a client's own apps, it uses the OAuth 2.1 provider plugin, with its own
   decision and review first.
 - **Better Auth never decides permissions.** Sessions come in through Better Auth; what an actor may do is SHADE's
-  `can()`, roles, API tokens, the plugin actor and the audit log. Written into 0006, and the architecture test (or a
+  `can()`, roles, API tokens, the plugin actor and the audit log. Written into 0069, and the architecture test (or a
   lint rule) keeps Better Auth's imports to the users and visitors parts' auth files.
 - **Pinned and watched.** Better Auth stays pinned to an exact version (it is: 1.7.6). Before each release, the
   release steps check Better Auth's GitHub security advisories against the pinned version and the plugins in use, and
@@ -523,7 +522,7 @@ defaults), an IPv6 rate-limit bypass, and pre-account hijacking when email and p
 - **SHADE's own limits stay in front.** SHADE's Postgres rate limits on sign-in and sign-up (counted per address, IPv6
   included) stay in front of Better Auth's own, so a bypass in Better Auth's limiter doesn't open sign-in.
 - **A way out stays open.** SHADE owns its users, roles and visitor tables; replacing Better Auth would mean swapping
-  the session and sign-in layer, not the accounts. 0006 says so.
+  the session and sign-in layer, not the accounts. 0069 says so.
 
 **Tests:** the plugin list test; a test that sign-in and sign-up are limited by SHADE's own limiter for IPv4 and IPv6
 addresses (one /64 counted as one address); the import rule.
@@ -531,13 +530,13 @@ addresses (one /64 counted as one address); the import rule.
 **When:** before the first client launches. It is listed under *Before launch* in the roadmap too.
 
 **Earlier decisions and what changes**
-- **0006:** amended by 0006, which adds the four rules above (reviewed parts only, permissions are SHADE's, pinned
-  and watched, SHADE's limits in front) and the way out. 0006 itself gets only its Status line and note.
-- **0020** (release infrastructure, proposed): its release steps gain the advisory check.
+- **0016:** amended by 0069, which adds the four rules above (reviewed parts only, permissions are SHADE's, pinned
+  and watched, SHADE's limits in front) and the way out. 0016 itself gets only its Status line and note.
+- **0046** (release infrastructure, proposed): its release steps gain the advisory check.
 
 ## Step 9: visitor groups, declared by plugins and enforced by core
 
-**Decision to record: 0011, "Visitor groups, declared by plugins and enforced by core" (amends 0011).** Added
+**Decision to record: 0070, "Visitor groups, declared by plugins and enforced by core" (amends 0053).** Added
 19 October 2026, with Dimitri: client systems need people with different jobs on the frontend (customers, staff of a
 location, managers), and without groups in core every plugin would build its own access checks. Written now as
 Proposed; it is accepted when built.
@@ -556,9 +555,9 @@ Proposed; it is accepted when built.
   Every change is audited; giving a group that assigns others raises a security alert.
 - **Plugins stay apart:** another plugin's groups only through step 5's `requires` and groups marked `shared`.
 - **Bounded on purpose:** one optional scope, no policy language, no per-row permission lists, not multi-tenant, no
-  SSO. For internal and small to medium systems (0001); the rest is under 0011's *Revisit when*.
+  SSO. For internal and small to medium systems (0043); the rest is under 0070's *Revisit when*.
 
-**Tests:** each row of 0011's threat model: a visitor without the group (403), a staff member of one location
+**Tests:** each row of 0070's threat model: a visitor without the group (403), a staff member of one location
 reading another (`inScope`), a manager giving their own level or another plugin's group (refused), a removed member
 with an old session (refused at once), a plugin without `assigns` giving groups (refused), the consent asking again
 when an update adds an ability. The appointments plugin gets staff and manager groups as the first user, with e2e
@@ -567,10 +566,10 @@ for both on the site.
 **When:** after step 5 (it builds on `requires` and shared parts). Independent of steps 6 and 7.
 
 **Earlier decisions and what changes**
-- **0011**, points 1 and 2: amended by 0011 (abilities on visitor routes, `inScope`); 0011 itself gets only its
+- **0053**, points 1 and 2: amended by 0070 (abilities on visitor routes, `inScope`); 0053 itself gets only its
   Status line and note.
-- **0006**: one new permission, `visitors.groups`, in the default admin role.
-- **0008**: the consent lists groups and abilities beside the grants.
+- **0036**: one new permission, `visitors.groups`, in the default admin role.
+- **0055**: the consent lists groups and abilities beside the grants.
 
 ---
 
@@ -578,17 +577,17 @@ for both on the site.
 
 | New | Title | Amends | Leaves alone, on purpose |
 | --- | --- | --- | --- |
-| 0011 | Plugin routes for signed-in visitors | 0004, 0006, 0013 (OpenAPI), 0007, 0009 pt 1 | 0007 (uploaded routes), 0017 |
-| 0019 | An error log and security alerts in core | 0004, 0006, 0010, 0018 | 0018 (forwarding is opt-in) |
-| 0008 | Plugins act as themselves, with permissions they declare | 0007, 0009 pts 1–2, 0006, 0007 | 0009 "What this is not" |
-| 0009 | Where plugins appear in the admin | 0004, 0007 pt 4 | 0007 pt 9 |
-| 0009 | The SDK's promise to plugin authors | 0007, 0017 §2, 0007, 0020 | 0020 |
-| 0014 | Core keeps the node tree; components are data | 0005 | 0013, 0017 pt 3 |
-| 0013 | Website editing is an official plugin | 0001, 0013 pt 3 (in part), 0013, 0017 pt 6 | 0006, 0010, 0012, 0017 |
-| 0006 | Better Auth kept within bounds (step 8) | 0006, 0020 | 0011 |
-| 0011 | Visitor groups, declared by plugins and enforced by core (step 9) | 0006, 0008, 0011 | 0006 |
+| 0053 | Plugin routes for signed-in visitors | 0016, 0039, 0047 (OpenAPI), 0044 pt 2, 0050 pt 1 | 0034 (uploaded routes), 0014 |
+| 0054 | An error log and security alerts in core | 0012, 0026, 0016, 0002 | 0019, 0029 (forwarding is opt-in) |
+| 0055 | Plugins act as themselves, with permissions they declare | 0050 pt 1, 0031 pts 1–2, 0044 pts 2–3, 0036 | 0050 "What this is not" |
+| 0056 | Where plugins appear in the admin | 0044 pt 6, 0048 pt 4 | 0040 pt 3, 0044 pt 9 |
+| 0057 | The SDK's promise to plugin authors | 0044 pts 5, 10, 0042 §2, 0046, 0031 | 0023 pt 5 |
+| 0058 | Core keeps the node tree; components are data | 0052, 0013 | 0041, 0042 §2, 0047 pt 3 |
+| 0059 | Website editing is an official plugin | 0047 pts 1–2, 0043 pt 3 (in part), 0021, 0008, 0042 §1, 0032 pt 6 | 0035–0038, 0049, 0012 |
+| 0069 | Better Auth kept within bounds (step 8) | 0016, 0046 | 0053 |
+| 0070 | Visitor groups, declared by plugins and enforced by core (step 9) | 0053 pts 1–2, 0036, 0055 | 0016, 0069 |
 
-The editor's own decisions (0014, 0015, 0016, 0017) are listed in the editor plan.
+The editor's own decisions (0060–0068) are listed in the editor plan.
 
 ## Effort, roughly
 - Step 0: half a day.
@@ -596,7 +595,7 @@ The editor's own decisions (0014, 0015, 0016, 0017) are listed in the editor pla
 - Step 2: 3–4 days, plus a day for the forwarding plugin.
 - Step 3: 2–3 days, including moving the official plugins' jobs.
 - Step 4: 3–4 days.
-- Step 5: 2–3 days of code and docs. Publishing waits on 0020's server.
+- Step 5: 2–3 days of code and docs. Publishing waits on 0046's server.
 - Step 6: 3–4 days, after the editor plan's B1.
 - Step 7: about a week and a half: the three dependencies, the read-API slot, moving pages, layout, theme, redirects
   and posts with their tests, the new repository, and the site and workspace on top.

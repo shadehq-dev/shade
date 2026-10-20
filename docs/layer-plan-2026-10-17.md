@@ -1,9 +1,8 @@
 # Layer plan (October 2026)
 
-*Decision numbers in this document were changed on 20 October 2026 to the records that now hold those decisions;
-the table under "Earlier records" in [the decisions index](decisions/index.md) maps each old number to its new record.*
+*Decision numbers here are the earlier records', listed in [the decisions index](decisions/index.md#earlier-records).*
 
-The plan to bring the layer lines of the architecture test (decision 0004) from 39 to 0, by giving each layer small
+The plan to bring the layer lines of the architecture test (decision 0048) from 39 to 0, by giving each layer small
 lower-level parts the layer above can use, instead of parts reaching sideways or upwards into whole features. It
 follows the third front-door pass of the second architecture review (`architecture-review-2026-10-17.md`); the 48
 front-door lines are a separate cleanup and not part of this plan.
@@ -32,7 +31,7 @@ capabilities scheduling · payments · visitors · ai · plugin-manager (the lay
 One pull request each, in this order. Every step: typecheck, lint, unit tests, the architecture test (its baseline
 only shrinks: `pnpm architecture:baseline`), the browser tests, and the plugins' and the site's checks in the
 workspace whenever a moved file is one the plugin SDK or `@shadecms/astro` reaches (the SDK's surface of decision
-0009 stays the same; only the paths behind it change). No migration may change: where a table definition moves,
+0050 stays the same; only the paths behind it change). No migration may change: where a table definition moves,
 `drizzle-kit generate` must produce nothing.
 
 ### 1. Small fixes and consent (10 lines, about half a day)
@@ -66,7 +65,7 @@ The foundation part "the store of service settings and secrets" shares its name 
 the map read as if services were split from platform.
 
 Done, differently than first planned: the layer is renamed, not the part. The part's code is all about services
-(`registerService`, `serviceStatus`, the `service_settings` table, decision 0010's foundation services), so renaming
+(`registerService`, `serviceStatus`, the `service_settings` table, decision 0012's foundation services), so renaming
 its folder would have put it out of step with itself; the layer's name lives only in the map and the docs. Its parts
 (payments, scheduling, visitor accounts, AI, the plugin manager) are abilities an instance switches on.
 
@@ -110,7 +109,7 @@ Layer lines 17 to 14, front-door lines 29 to 26.
 
 ### 7. references, with a decision record (4 lines, about a day)
 
-Done: `features/references` (decision 0004). The users part's check asks platform's permission registry instead
+Done: `features/references` (decision 0051). The users part's check asks platform's permission registry instead
 (a collection is known by its actions), so the registry holds two questions: media users and whether there is
 content. Layer lines 14 to 10, front-door lines 26 to 23.
 
@@ -120,11 +119,11 @@ A foundation registry for "who uses this?" and "is there content?", filled by th
 - the users part's check that a custom role's collections exist (today `getCollection`);
 - settings' check whether any entry exists before the default language may change (today `collectionMainTables`).
 
-Entries and blocks register their finders at startup, like address sources. Decision 0004 records the pattern.
+Entries and blocks register their finders at startup, like address sources. Decision 0051 records the pattern.
 
 ### 8. Field kinds, with a decision record (10 lines, 1–2 days)
 
-Done (decision 0005), differently in two places: the blocks field kind stays under `fields/` (field kinds are a
+Done (decision 0052), differently in two places: the blocks field kind stays under `fields/` (field kinds are a
 fixed, typed table, so it cannot register itself) and only its editor moved to `shade/blocks/admin`; the block
 tree types moved down into fields instead, and its server half finds block fields through `setBlockFields`. The
 line below about plugins was wrong: plugins cannot add field kinds, today or after this step. Layer lines 10 to 0,
@@ -139,14 +138,14 @@ front-door lines 23 to 15.
 - **The relation field's picker** (`fields/relation/admin/FieldRelation.vue`, which lists entries) moves into
   entries' admin and is registered as the relation kind's editor, the way plugins supply field editors.
 - ~~Afterwards a plugin's field kind plugs in exactly as a core one does.~~ Plugins cannot add field kinds (see above).
-  Decision 0005 records it.
+  Decision 0052 records it.
 
 ### 9. Close
 
-Done with step 8: the layer baseline is empty, decision 0004's map is the code's, and the layer map artifact shows it.
+Done with step 8: the layer baseline is empty, decision 0048's map is the code's, and the layer map artifact shows it.
 
 - The layer baseline is empty: the architecture test forbids every crossing instead of tolerating known ones.
-- Update `map.ts`'s comments and roles, decision 0004, the review document and the layer map artifact.
+- Update `map.ts`'s comments and roles, decision 0048, the review document and the layer map artifact.
 
 ## Lines per step
 
@@ -164,7 +163,7 @@ Done with step 8: the layer baseline is empty, decision 0004's map is the code's
 
 ## Risks
 
-- **The plugin SDK reaches into core files by relative path** (decision 0020). Every move checks
+- **The plugin SDK reaches into core files by relative path** (decision 0046). Every move checks
   `plugin-sdk/` and `@shadecms/astro` and runs the plugins' checks in the workspace.
 - **Table definitions moving (step 2)** must not change a migration: `drizzle-kit generate` produces nothing.
 - **Registries replace imports (steps 6–8)**: what was a compile error becomes a missing registration. Each registry

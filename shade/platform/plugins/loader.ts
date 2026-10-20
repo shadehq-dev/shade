@@ -490,7 +490,7 @@ export function matchPluginRoute(
   return null
 }
 
-/** The installed plugins that are on, by name: the site renders their site parts' `head` (decision 0013). */
+/** The installed plugins that are on, by name: the site renders their site parts' `head` (decision 0009). */
 export function pluginsOn(): string[] {
   return installedPlugins().filter(plugin => isPluginOn(plugin.name)).map(plugin => plugin.name)
 }

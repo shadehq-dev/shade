@@ -1,7 +1,6 @@
 # Architecture review — October 2026
 
-*Decision numbers in this document were changed on 20 October 2026 to the records that now hold those decisions;
-the table under "Earlier records" in [the decisions index](decisions/index.md) maps each old number to its new record.*
+*Decision numbers here are the earlier records', listed in [the decisions index](decisions/index.md#earlier-records).*
 
 A read-through of all of SHADE after roadmap 15.5 (plugins installed, catalog gone), before 15.6 decides what
 the website is. Four areas were reviewed separately (platform and extensions; content and publishing; services and
@@ -36,7 +35,7 @@ importing the loader also took email out of the large cycle (14 files → 11).
 | 2 | Personal blocks fetch the visitor session server-side from `SHADE_API_URL/api/visitor/auth/get-session`; in the split deployment that URL is the admin role, which does not serve visitor routes, so visitors always look signed out. Tests use role `all`. | `shade/blocks/astro/PersonalBlock.astro:30`, deployment guide | read; to confirm on a split setup |
 | 3 | A plugin can register a publish check on a core collection (`publishChecks` is not validated), and sandboxed plugins are filtered by a denylist that misses `publishChecks`, `payments`, `retention`, `personalData`, `consent`, `contentSecurity`, `guards`. | `platform/plugins/loader.ts` | read |
 | 4 | Reserved plugin names miss `visitors`, `scheduling`, `consent`, `privacy`, `retention`, `data`, `ai`, `navigation`, `footer`, `posts`; `pluginOf` matches collections by `startsWith(name-)`, so `shop` and `shop-extra` collide. | `platform/plugins/loader.ts:161`, `switch.ts` | read |
-| 5 | The payments key can be removed while a payments plugin is on (0010 says a needed service can't be switched off; only email enforces it). | `payments.ts`, `email.ts:52` | read |
+| 5 | The payments key can be removed while a payments plugin is on (0012 says a needed service can't be switched off; only email enforces it). | `payments.ts`, `email.ts:52` | read |
 | 6 | `getPluginSettings` and uploaded settings call `vault.open` without a catch: after an `APP_SECRET` change they throw, where service secrets degrade. | `plugin-manager/server/plugins.ts`, `uploads.ts` | read |
 | 7 | A removed package keeps its `plugins` row, so it can show as enabled. | `packages.ts` | read |
 | 8 | Privacy misses editor `users`, `audit_log`, `calendar_bookings`; retention never purges expired `auth_sessions` / `visitor_sessions`. | `privacy/server/privacy.ts`, `retention/server/retention.ts` | read |
@@ -160,7 +159,7 @@ Most of 15.6 turns out to be *this* cleanup: the website is hard to move because
 special cases. With pages, blocks, layout, theme, redirects, preview and forms staying in the CMS (Dimitri, October
 2026), and analytics becoming its own plugin, what leaves core is SHADE's own Astro site: `apps/site`, its runner
 and image, the Astro block components and the features' `site/` parts. In core, that site becomes one frontend
-among others (0017): webhook, preview address and build reports per frontend, and the own-site switch goes.
+among others (0041): webhook, preview address and build reports per frontend, and the own-site switch goes.
 
 ## Proposed order
 1. **Bugs** 1–9 above, each with a test.

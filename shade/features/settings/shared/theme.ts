@@ -59,7 +59,7 @@ export const ThemeTokens = z.object({
 export type ThemeTokens = z.infer<typeof ThemeTokens>
 
 /**
- * The client's own CSS (decision 0015), written on the site after the theme and the blocks' styles. CSS cannot run
+ * The client's own CSS (decision 0013), written on the site after the theme and the blocks' styles. CSS cannot run
  * script, and the site's Content-Security-Policy keeps it from loading anything from elsewhere; `</style` is refused
  * so it can never close the element it is written in.
  */

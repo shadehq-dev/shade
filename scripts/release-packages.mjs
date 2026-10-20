@@ -14,7 +14,7 @@
 // - a file it imports from another published package (the plugin SDK, which is made of core's files, importing them)
 //   is imported through that package, never copied: the relative import becomes `<package>/<subpath>`, by that
 //   package's `exports`, else `<package>/internal/<path>` (`INTERNAL_EXPORT`, which that package then has as published,
-//   with the files it gives so), and the package is a dependency at SHADE's exact version (decision 0009);
+//   with the files it gives so), and the package is a dependency at SHADE's exact version (decision 0020);
 // - a file of no published package (a repository script the SDK's test database uses) is copied in, at its path in
 //   the repository, and the imports between the files are rewritten to their places;
 // - its dependencies are what its files import, at the versions their own package.json gives (`workspace:` → that
@@ -42,7 +42,7 @@ const packageFolders = repo => ['shade', 'shade/plugin-sdk', ...(existsSync(join
 const readJson = file => JSON.parse(readFileSync(file, 'utf8'))
 const posix = path => path.split(sep).join('/')
 
-/** SHADE's version (shade/platform/version.ts): every package published moves with it (decision 0009). */
+/** SHADE's version (shade/platform/version.ts): every package published moves with it (decision 0020). */
 export function shadeVersion(repo = root) {
   const match = /SHADE_VERSION = '([^']+)'/.exec(readFileSync(join(repo, 'shade/platform/version.ts'), 'utf8'))
   if (!match) throw new Error('No SHADE_VERSION in shade/platform/version.ts')
@@ -448,7 +448,7 @@ export function stagedProblems(stage, packageJson) {
 
 /**
  * What is wrong with a package as packed (its tarball's paths, `listed`), besides its imports (`stagedProblems`): a
- * file of another published workspace package in it (the SDK holding core's files, decision 0009), a package it
+ * file of another published workspace package in it (the SDK holding core's files, decision 0020), a package it
  * imports files of that is not a dependency at SHADE's exact version, and an import of another package's file that
  * the other package as published doesn't give (its exports lead to no file it holds).
  */

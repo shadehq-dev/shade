@@ -69,11 +69,11 @@ date.
   own sentence, the full name at most once per page, plain words and short sentences.
 
 ## Earlier records
-The 71 earlier records (0001 to 0074; 0066 to 0068 were reserved and never written) were replaced on 20 October 2026
-by the 20 records above, which carry every rule, limit, reason, rejected alternative and threat-model row that still
-holds. The old files are deleted from this folder. Git keeps them: the last commit that had them is `f4c55ffd`
-(`git show f4c55ffd:docs/decisions/<file>` in the `shade` repository). Where an old record conflicted with the
-direction of 20 October 2026, the new record states the direction and says what changed.
+The 71 earlier records (old 0001 to old 0074; old 0066 to old 0068 were reserved and never written) were replaced on 20
+October 2026 by the 20 records above, which carry every rule, limit, reason, rejected alternative and threat-model row
+that still holds. The old files are deleted from this folder. Git keeps them: the last commit that had them is
+`2d9e7ac7` (`git show 2d9e7ac7:docs/decisions/<file>` in the `shade` repository). Where an old record conflicted with
+the direction of 20 October 2026, the new record states the direction and says what changed.
 
 | Old | Title | Now in |
 | --- | --- | --- |

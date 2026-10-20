@@ -1,8 +1,8 @@
 # 0015 — Styles and interactions are typed data, compiled once
 
-**Status: Proposed** (20 October 2026). Consolidates the old records 0062 (styles and the CSS compiler, with 0065's
-amendment), 0064 (the interactions runtime, with its settled questions), what still holds of 0018 (layered design) and
-0019's WCAG criteria for motion, and the website editor plan's steps B3 and B5.
+**Status: Proposed** (20 October 2026). Consolidates the old records 0062 (styles and the CSS compiler, with old 0065's
+amendment), old 0064 (the interactions runtime, with its settled questions), what still holds of old 0018 (layered
+design) and old 0019's WCAG criteria for motion, and the website editor plan's steps B3 and B5.
 
 ## Context
 The editor plan's research (`docs/website-editor-plan-2026-10-18.md`) found that what makes Oxygen 6, Bricks, Webflow

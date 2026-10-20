@@ -34,7 +34,7 @@ describe('packaging a plugin (decision 0007)', () => {
     expect(paths.some(path => path.startsWith('server/'))).toBe(false)
   })
 
-  it('writes what the plugin can do beyond the admin into the package, covered by its signature (decision 0011)', async () => {
+  it('writes what the plugin can do beyond the admin into the package, covered by its signature (decision 0008)', async () => {
     const visitorProbe = fileURLToPath(new URL('../../platform/plugins/fixtures/visitor-probe', import.meta.url))
     const pkg = await buildPluginPackage(visitorProbe)
     expect(pkg.abilities).toEqual({

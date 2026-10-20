@@ -3,7 +3,7 @@ import { e2eAuthFile, e2eBaseUrl } from '../servers'
 import { expect, test, type Browser, type Page } from '../test'
 
 /*
- * Where plugins appear in the admin (decision 0019), with core's slot-probe fixture installed as a package
+ * Where plugins appear in the admin (decision 0009), with core's slot-probe fixture installed as a package
  * (e2e/server.ts): a widget for every editor, one for admins, one that always throws; panels beside the forms'
  * editor for admins (core's collection; decision 0013: the only built-in one), one of them always throwing; settings sections (admins only, always), one always throwing; its
  * own sidebar group with a page whose form is built from the admin host's field components. Installed switched off,

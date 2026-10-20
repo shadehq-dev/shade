@@ -60,7 +60,7 @@ export interface BlockDefinition<
   defaultProps: z.input<P>
   nesting?: NestingRules
   /**
-   * A data block (decision 0013): its children are an item template, repeated for every item of the data source
+   * A data block (decision 0005): its children are an item template, repeated for every item of the data source
    * in `props.source` (settings in `props.parameters`). Props inside may be bound to item fields: `{ bind: 'title' }`.
    */
   itemTemplate?: boolean

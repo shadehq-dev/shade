@@ -1,15 +1,15 @@
 # 0009 — The plugin SDK: its contract, what it offers, and where plugins appear
 
-**Status: Proposed** (20 October 2026). Consolidates the old records 0031 (points 1, 4 and its consequences), 0050, 0056
-and 0057, with the SDK's parts of 0044 (point 5), 0047, 0053, 0055, 0059 and 0070.
+**Status: Proposed** (20 October 2026). Consolidates the old records 0031 (points 1, 4 and its consequences), old 0050,
+old 0056 and old 0057, with the SDK's parts of old 0044 (point 5), old 0047, old 0053, old 0055, old 0059 and old 0070.
 
 ## Context
 Every plugin, official or a client's own, is built on one package: `@shadestack/plugin-sdk`. It began (old 0031) as one
 entry point so plugins stopped importing core's internal files by relative path; commerce and appointments then used
 about 20 of them, and a refactor in core could break a plugin without anyone seeing it. It was trimmed (old 0050) when
 it turned out to hand plugins every core table and any plugin's secrets. It became a written promise (old 0057), with a
-contract file, deprecations, a changelog and real versions. Plugins got places in the admin beyond their own pages (old
-0056).
+contract file, deprecations, a changelog and real versions. Plugins got places in the admin beyond their own pages
+(old 0056).
 
 What changed with this rewrite:
 - "Uploaded" and "signed" plugins are now untrusted and trusted plugins ([0007](0007-trusted-and-untrusted-plugins.md)).
@@ -18,8 +18,8 @@ What changed with this rewrite:
   become entries of the one capabilities declaration of [0008](0008-one-capabilities-declaration.md). The code still
   calls the list `abilities`; the rename is to be built.
 - Publishing goes to npm under the owned `@shadestack` scope, with GitHub's runners, not to RG Digital's own registry
-  (old 0046, 0057 point 5). How releases work is in [0020](0020-releases-licence-and-names.md); this record keeps what
-  the SDK's package promises.
+  (old 0046, old 0057 point 5). How releases work is in [0020](0020-releases-licence-and-names.md); this record keeps
+  what the SDK's package promises.
 
 ## Decision
 1. **One entry for plugins.** `@shadestack/plugin-sdk` is the only package a plugin imports from SHADE, beside its own
@@ -29,7 +29,7 @@ What changed with this rewrite:
    Behind the SDK, core may change freely. Core's feature that manages plugins is `features/plugin-manager` (renamed
    from `features/plugins`, old 0031 point 4), so "plugins" means the plugins themselves.
 2. **Core's tables are not in the SDK.** A plugin reaches core's data through services that check permissions, validate,
-   write in a transaction and audit (old 0050 point 1, 0055 point 4). In place of the tables:
+   write in a transaction and audit (old 0050 point 1, old 0055 point 4). In place of the tables:
    - `userReference(name)`: a column referring to an editor, set to null when the editor is deleted;
    - `visitorReference(name)`: a column referring to a visitor account, on delete cascade
      ([0011](0011-visitors-routes-and-groups.md));
@@ -218,7 +218,7 @@ What changed with this rewrite:
 | A plugin running against a version of the one it builds on it was not made for | The range and shared collections are checked at install (both ways) and at every start | `loader.test.ts`: "refuses a plugin whose required plugin is missing or of another version, …"; `compat.test.ts`: "puts a pre-release before its release …" |
 | A plugin half-working while its required plugin is off, or the provider removed under it | It counts as off; switching off, uninstalling and removing are refused while an enabled plugin needs it; admins only | `loader.test.ts`: "counts a plugin as off while a plugin it requires is off"; `plugins.test.ts`: "switches plugins on and off in the order their requirements allow", "counts a plugin as off while a plugin it requires is off, and never uninstalls or removes …", "leaves plugin management to admins" |
 | One package with an unmet requirement keeping the instance from starting | Left out at start with the plugins that build on it | `loader.test.ts`: "leaves out, for the API's start, a plugin whose requirements are not met, …"; e2e `plugins-packages.spec.ts` (needs-probe) |
-| A plugin named `constructor` counted as required by every plugin, or crashing an install | `requires` is read by its own entries only | `loader.test.ts`: "reads requires by its own entries only: …"; `packages.test.ts`: "installs a plugin that builds on another only next to a version it works with, naming both and the shared collections it uses (decision 0057)" (its `constructor` case) |
+| A plugin named `constructor` counted as required by every plugin, or crashing an install | `requires` is read by its own entries only | `loader.test.ts`: "reads requires by its own entries only: …"; `packages.test.ts`: "installs a plugin that builds on another only next to a version it works with, naming both and the shared collections it uses (decision 0009)" (its `constructor` case) |
 | Plugins requiring each other, to loop the load order or the switch | A cycle is refused at load; the switch's walk stops at a plugin it has seen | `loader.test.ts`: "refuses … plugins that require each other" |
 | A malformed `requires` or `shares`, or sharing what isn't its own | `validatePlugin`; the collections slot; unknown `shares` keys refused | `loader.test.ts`: "refuses requires that is a list, names no plugin, has a range not within one major version or names itself", "refuses to share what is not its own collection or visitor group, or anything but collections and visitor groups" |
 | A plugin taking any future major version of the one it builds on | Ranges stay within one major version | `compat.test.ts`: "isRangeWithinMajor …"; `packages.test.ts`: "installs a plugin that builds on another …" |

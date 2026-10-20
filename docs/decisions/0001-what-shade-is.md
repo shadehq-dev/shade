@@ -1,36 +1,36 @@
 # 0001 — What SHADE is, and how it is described
 
 **Status: Proposed** (20 October 2026). Consolidates what SHADE is for and the words used for it: old records 0043
-(points 1, 2, 3, 4 and 6), 0032 (points 1 and 6, the three levels of use), 0025 (what plugins are for), 0047 and 0059
-(website editing is a plugin), 0070 (the market), 0024 and 0074 (the name and the wording rule), and the platform plan's
-proposal on how SHADE describes itself.
+(points 1, 2, 3, 4 and 6), old 0032 (points 1 and 6, the three levels of use), old 0025 (what plugins are for), old 0047
+and old 0059 (website editing is a plugin), old 0070 (the market), old 0024 and old 0074 (the name and the wording
+rule), and the platform plan's proposal on how SHADE describes itself.
 
 ## Context
-SHADE started as a website CMS under another name. In October 2026 Dimitri renamed it SHADE (0024). The full name is
+SHADE started as a website editor under another name. In October 2026 Dimitri renamed it SHADE (old 0024). The full name is
 Self-Hostable Adaptive Data Engine; it first read *Self-Hosted* and became *Self-Hostable* later that month.
 
 RG Digital's work is integrations, custom tools and automation, not websites (rg-digital.dev/en/services). Each of those
-needs the same base: sign-in, users and roles, stored data, an API, email, a place to run jobs (0043 context). Most
+needs the same base: sign-in, users and roles, stored data, an API, email, a place to run jobs (old 0043 context). Most
 clients get systems and extensions, not websites (Dimitri, 18 October 2026, platform plan). SHADE grew into that base
 step by step:
-- it worked headless from 0041 and 0042, for other frontends and without a website;
-- 0043 made core bare and headless, with the website as something a client may add;
-- the first draft of 0047 tried to move the website into one plugin and found it threaded through core (pages as special
-  cases, links with a foreign key to pages, entries calling publishing). 0047 kept the website's parts in core, and the
-  cleanup that followed removed the special cases;
-- 0059 then made website editing the official plugin `website`, installed for clients with a site.
+- it worked headless from old 0041 and old 0042, for other frontends and without a website;
+- Old 0043 made core bare and headless, with the website as something a client may add;
+- the first draft of old 0047 tried to move the website into one plugin and found it threaded through core (pages as
+  special cases, links with a foreign key to pages, entries calling publishing). Old 0047 kept the website's parts in
+  core, and the cleanup that followed removed the special cases;
+- Old 0059 then made website editing the official plugin `website`, installed for clients with a site.
 
 The words lagged behind. The docs called SHADE "a self-hosted, block-based CMS". The platform plan proposed "a
-self-hosted platform for client systems". 0074 renamed the `cms` names (`@shadecms`, the `shadecms` organisation,
+self-hosted platform for client systems". Old 0074 renamed the `cms` names (`@shadecms`, the `shadecms` organisation,
 `cmsOrigin`) and set a wording rule. This record states what SHADE is, once, in the words that rule allows. The plan's
 proposed wording ("platform") was not taken.
 
 What changed against the old records:
-- 0043 point 1 called SHADE "a headless CMS first". It gets no category word now.
-- 0043 point 5 ("RG Digital hosts and manages the instances") is an operating choice, not what SHADE is. Where and how
-  an instance runs is in [0002](0002-an-instance-anywhere-docker-runs.md).
-- 0043 point 3 (the website as a plugin) was replaced by 0047 and came back in part with 0059. What holds is in
-  [0013](0013-website-editing-is-an-official-plugin.md).
+- Old 0043 point 1 called SHADE "a headless CMS first". It gets no category word now.
+- Old 0043 point 5 ("RG Digital hosts and manages the instances") is an operating choice, not what SHADE is. Where and
+  how an instance runs is in [0002](0002-an-instance-anywhere-docker-runs.md).
+- Old 0043 point 3 (the website as a plugin) was replaced by old 0047 and came back in part with old 0059. What holds is
+  in [0013](0013-website-editing-is-an-official-plugin.md).
 
 ## Decision
 1. **SHADE runs underneath client systems.** Sign-in, accounts, permissions, the admin, the API, the audit log, the
@@ -39,9 +39,9 @@ What changed against the old records:
    everything else stays SHADE's.
 2. **Website editing is one optional plugin, not what SHADE is.** It is the official plugin `website`, installed for
    clients with a site ([0013](0013-website-editing-is-an-official-plugin.md)). A client without a site never sees it.
-3. **Core holds only what every plugin and service relies on**, and nothing that only one kind of client needs (0043
+3. **Core holds only what every plugin and service relies on**, and nothing that only one kind of client needs (old 0043
    points 1 and 2):
-   - the platform: database, service context, permissions, hooks, jobs, errors, the vault, the plugin loader;
+   - `platform/`: database, service context, permissions, hooks, jobs, errors, the vault, the plugin loader;
    - sign-in and accounts: editors (Better Auth, two-factor, passkeys), users, roles and custom roles, API tokens
      ([0006](0006-accounts-roles-and-permissions.md));
    - content: collections and entries, media, languages, versions, scheduled publishing, reviews, releases
@@ -52,38 +52,39 @@ What changed against the old records:
      no plugin depends on another plugin for them.
 4. **A fresh instance has no plugins.** Official plugins (website, analytics, commerce, appointments) and client plugins
    are installed per instance ([0007](0007-trusted-and-untrusted-plugins.md)).
-5. **Plugins are for features a client switches on as a whole** (0025): a shop, appointments, a website, the client's
-   own system. A small thing every client could use belongs in core or in a service.
+5. **Plugins are for features a client switches on as a whole** (old 0025): a shop, appointments, a website, the
+   client's own system. A small thing every client could use belongs in core or in a service.
 6. **The HTTP API is the product.** Any frontend uses SHADE over the versioned API; SHADE's own site is one consumer of
-   it, in its own repository (0032 point 1, [0017](0017-frontends-and-the-rendering-core.md)). A frontend that already
-   has its own UI takes only what it needs, at one of three levels (0032):
+   it, in its own repository (old 0032 point 1, [0017](0017-frontends-and-the-rendering-core.md)). A frontend that
+   already has its own UI takes only what it needs, at one of three levels (old 0032):
    - **analytics only**: a script tag with a site key, from the analytics plugin;
    - **data**: the client reads collections and media, forms post to the visitor API, the site keeps its own components;
    - **pages**: the site renders SHADE's node trees, with SHADE's renderers for its framework or its own.
-   And no site at all: collections, media, forms, visitors and plugins work without one (0032 point 6).
+   And no site at all: collections, media, forms, visitors and plugins work without one (old 0032 point 6).
 7. **A client can always leave.** On request, and at the end of a contract, a client gets a dump of their database,
    their media, the image version they run, and the plugin packages they have installed, with the source of the plugins
-   made for them (0043 point 6), and the docs: an export of the docs site, or access to `shade-docs` (0045). With the
-   licence ([0020](0020-releases-licence-and-names.md)) that is enough for another developer to run and change the
-   instance without RG Digital. This is written in the client contract. Any competent developer must be able to take an
-   instance over: plain TypeScript, a familiar layout, no licence keys and no outside services that SHADE needs to run.
+   made for them (old 0043 point 6), and the docs: an export of the docs site, or access to `shade-docs` (old 0045).
+   With the licence ([0020](0020-releases-licence-and-names.md)) that is enough for another developer to run and change
+   the instance without RG Digital. This is written in the client contract. Any competent developer must be able to take
+   an instance over: plain TypeScript, a familiar layout, no licence keys and no outside services that SHADE needs to
+   run.
 8. **Who it is for:** internal tools and client systems of small and medium companies. It is not built for multi-tenant
-   software sold to many organisations (0070 context). One instance serves one client
+   software sold to many organisations (old 0070 context). One instance serves one client
    ([0002](0002-an-instance-anywhere-docker-runs.md)).
-9. **The wording rule** (0074, Dimitri), for the admin, emails, the docs, the README, CLAUDE.md, code comments and these
-   records:
+9. **The wording rule** (old 0074, Dimitri), for the admin, emails, the docs, the README, CLAUDE.md, code comments and
+   these records:
    - SHADE gets no category word. Never "CMS", "platform", "engine" or "headless platform" for SHADE itself. Say what it
      does: it runs underneath client systems.
    - "Self-hosted" goes in its own sentence ("SHADE is self-hosted."), never as an adjective in front of a category.
-   - The full name, Self-Hostable Adaptive Data Engine, appears at most once per page.
+   - The full name appears at most once per page.
    - Plain words, short sentences, no hype.
    - Names follow it too: no `cms` in a name, and no name that repeats a word (`@shadestack/core`, not
      `@shadestack/shade`; [0020](0020-releases-licence-and-names.md)).
    - History keeps its words: the old records in git, `docs/archive` and the dated plans are not rewritten.
 
 ## Rejected alternatives
-- **SHADE as a website CMS first.** It was the origin (0043 context) and 0047's first answer, which kept the
-  website's parts in core. Most clients need systems, not sites; every instance showed Pages, the editor, Theme and
+- **SHADE as a website CMS first.** It was the origin (old 0043 context) and old 0047's first answer, which kept
+  the website's parts in core. Most clients need systems, not sites; every instance showed Pages, the editor, Theme and
   Redirects although most frontends never use them (platform plan, point 4).
 - **A second framework or product per kind of client** (one for websites, one for tools). Two code bases for one team,
   and the base (sign-in, permissions, audit, privacy) built twice.

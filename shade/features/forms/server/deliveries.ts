@@ -72,7 +72,7 @@ export async function listFormPlugins(ctx: ServiceContext, formId: string): Prom
 
 /**
  * Connects a plugin to a form: from now on it receives the form's submissions. Permission `plugins.manage` (admins
- * only, decision 0008): it sends visitors' personal data to a plugin, which is the admins' to decide, as installing
+ * only, decision 0010): it sends visitors' personal data to a plugin, which is the admins' to decide, as installing
  * the plugin was; an editor who may change forms may not. VALIDATION for a plugin that cannot receive submissions (no
  * `forms.onSubmission`, or not loaded); NOT_FOUND for an unknown form. Connecting again changes nothing. Audited
  * (`forms.connect`).

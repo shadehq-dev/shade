@@ -56,7 +56,7 @@ export function writePluginSites(sites: readonly PluginPackageSite[], dir: strin
 /**
  * The virtual module: each plugin's `site/index.ts` exports `components` (block type → Astro component), for the
  * site to know its data and personal blocks `blocks` (their definitions), and may export `head`, an Astro component
- * the layout renders in every page's `<head>` while the plugin is on (decision 0013).
+ * the layout renders in every page's `<head>` while the plugin is on (decision 0009).
  */
 export function pluginSitesModule(entries: readonly { name: string, entry: string }[]): string {
   const imports = entries.map((item, index) => `import * as site${index} from ${JSON.stringify(item.entry.split(sep).join('/'))}`)

@@ -1,5 +1,5 @@
 /**
- * The address ranges of our own network: the proxies in front of the API (Coolify's Traefik, the site's Caddy) live
+ * The address ranges of our own network: the proxies in front of the API (a reverse proxy, the site's Caddy) live
  * here. A visitor's IP is read from the right of `X-Forwarded-For`, past these (Better Auth's `trustedProxies`, and
  * `clientIp` in apps/api/src/http/client-ip.ts, which keeps the same list).
  */

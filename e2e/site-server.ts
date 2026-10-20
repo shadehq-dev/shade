@@ -5,7 +5,7 @@
  *    navigation and footer, the theme and the redirects are a plugin's (decision 0013): the website plugin's
  *    `e2e/site-seed.ts` makes them once the API has loaded it (the site's own tests install it, siteE2eConfig).
  * 2. The built API (`pnpm --filter @shadestack/api build` first; it serves the built admin too).
- * 3. `astro build` of SHADE's site (`shade-site`, decision 0013) against that API, then `astro preview` on
+ * 3. `astro build` of SHADE's site (`shade-site`, decision 0017) against that API, then `astro preview` on
  *    SITE_PORT. The site is found at SHADE_SITE_DIR, else next to SHADE (`site/` in the SHADE workspace).
  */
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'

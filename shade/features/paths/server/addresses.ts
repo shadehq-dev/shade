@@ -7,7 +7,7 @@ import type { PublicPageSummary } from '../shared'
 /*
  * Public addresses (decision 0004, cleanup step 4; plugins' since decision 0013): the one place that says where
  * entries live on the site. A source per kind of address registers here, from the plugin that gives them (the website
- * plugin: pages by their slug, items through their collection's template, decision 0005); the read models, redirects,
+ * plugin: pages by their slug, items through their collection's template, decision 0013); the read models, redirects,
  * plugins and the sitemap read them all through `publicAddresses`. Languages (decision 0005): the default language
  * lives at `/<slug>`, every visible other language at `/<code>/<slug>`.
  */

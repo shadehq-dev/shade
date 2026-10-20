@@ -1,7 +1,7 @@
 # 0011 — Visitors: plugin routes for signed-in visitors, and groups
 
-**Status: Proposed** (20 October 2026). Consolidates the old records 0053 and 0070, with the visitor parts of 0014,
-0016, 0055 and 0069.
+**Status: Proposed** (20 October 2026). Consolidates the old records 0053 and old 0070, with the visitor parts of
+old 0014, old 0016, old 0055 and old 0069.
 
 ## Context
 Visitors are the people who use a client's system on its frontend: a customer who books, the staff of one location, a

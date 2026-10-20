@@ -134,7 +134,7 @@ export const grid: BlockNode = {
   children: [cta, download]
 }
 
-/** A List (decision 0013): its children are the item template, their props showing the item's fields. */
+/** A List (decision 0005): its children are the item template, their props showing the item's fields. */
 export const list: BlockNode = {
   id: 'list-1',
   type: 'list',

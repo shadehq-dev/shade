@@ -467,7 +467,7 @@ describe.skipIf(!TEST_DATABASE_URL)('every route against every kind of actor (de
     expect(described.filter(route => !routes.has(route))).toEqual([])
   })
 
-  it('serves none of the admin role\'s routes on the public role (decision 0004)', () => {
+  it('serves none of the admin role\'s routes on the public role (decision 0002)', () => {
     const publicRuntime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), SHADE_API_ROLE: 'public' }))
     Object.assign(publicRuntime, { plugins: async () => loaded })
     const served = servedRoutes(createApp(publicRuntime))

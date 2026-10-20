@@ -17,7 +17,7 @@ const NO_PLUGINS: readonly ShadePlugin[] = []
  * (admin role). And the versioned API's OpenAPI document (every role; decision 0004).
  */
 export function webRoutes(app: Hono<AppEnv>, config: Config): void {
-  /** Liveness probe for Docker/Coolify. Does not touch the database. */
+  /** Liveness probe for Docker or the container host. Does not touch the database. */
   app.get('/health', c => c.json({ ok: true, role: config.SHADE_API_ROLE }))
   /** Where to report a security hole (RFC 9116, decision 0019), on every role. */
   app.get('/.well-known/security.txt', c => c.body(securityTxt(config.securityContacts, new Date(), config.PUBLIC_URL), 200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=86400' }))
@@ -48,7 +48,7 @@ export function webRoutes(app: Hono<AppEnv>, config: Config): void {
 }
 
 /**
- * The admin screens (admin role; decision 0004), registered after every other route: any GET that no route answered
+ * The admin screens (admin role; decision 0002), registered after every other route: any GET that no route answered
  * gets the admin's files or its page.
  */
 export function adminRoutes(app: Hono<AppEnv>, config: Config): void {

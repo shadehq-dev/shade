@@ -7,7 +7,7 @@ import type { Visitor, VisitorAccountSettingsView } from '../../shared/visitors'
 definePageMeta({ can: 'private.read' })
 
 /**
- * Visitor accounts (decisions 0006, 0010): switching them on (needs email), and the people who signed up. Per
+ * Visitor accounts (decisions 0006, 0011): switching them on (needs email), and the people who signed up. Per
  * visitor an admin can help: send the confirmation email again, send a link to choose a password (which confirms the
  * address once used and ends every session; an admin never confirms an address by hand, decision 0006), correct the
  * name, sign them out everywhere, or delete the account when someone asks (GDPR). Admins also give and take the

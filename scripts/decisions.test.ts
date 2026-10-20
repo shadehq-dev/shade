@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { missingFromIndex, records, unknownCitations, unknownCitationsIn } from './decisions.mjs'
+import { isChecked, missingFromIndex, records, unknownCitations, unknownCitationsIn } from './decisions.mjs'
 
 /* The decision records and what cites them (docs/decisions/index.md, "How records change"). */
 describe('the decision records', () => {
@@ -23,7 +23,7 @@ describe('the decision records', () => {
       'Trusted plugins (decision 0007).',
       `As decided (decisions 0001, ${d44}).`,
       `See ${d50}, point 2, and **${d31}**: unchanged.`,
-      `The table: | ${d35}–${d38} |.`,
+      `The table: | ${d35}–${d38} |, and 0001-${d69}.`,
       `[the record](../decisions/${d44}-installed-plugins.md)`,
       '[the record](../decisions/0007-trusted-and-untrusted-plugins.md)'
     ].join('\n')
@@ -33,8 +33,17 @@ describe('the decision records', () => {
       `shade/example.ts:3: ${d50}`,
       `shade/example.ts:3: ${d31}`,
       `shade/example.ts:4: ${d35}`,
-      `shade/example.ts:4: ${d38}`
+      `shade/example.ts:4: ${d38}`,
+      `shade/example.ts:4: ${d69}`
     ])
+  })
+
+  it('leaves the dated plans, reviews and archive in docs/ alone: they cite the earlier records', () => {
+    expect(isChecked('docs/platform-plan-2026-10-18.md')).toBe(false)
+    expect(isChecked('docs/architecture-review-2026-10.md')).toBe(false)
+    expect(isChecked('docs/archive/todo/02-content-core.md')).toBe(false)
+    expect(isChecked('docs/decisions/index.md')).toBe(true)
+    expect(isChecked('content/4.project/1.roadmap.md')).toBe(true)
   })
 
   it('leaves numbers alone that are not decisions: migrations, ids, escapes, colours, versions', () => {

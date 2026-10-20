@@ -1,56 +1,56 @@
 # 0017 — Frontends: any framework, one rendering core
 
-**Status: Proposed** (20 October 2026). Consolidates how frontends use SHADE: old records 0004 (static by default), 0014
-(server islands and on-demand routes), 0032 (any framework over the API), 0041 (sections 1, 3 and 4: data tokens, blocks
-as data, more than one frontend), 0042 (section 2: packages per framework), 0047 (points 3 and 4: the Astro components
-and SHADE's site out of core; the test instance), 0049 (one place for the site's address), 0063 (the rendering core),
-0020 (icons and search), 0012 (implementation notes: search), 0017 (implemented: the site runner image), and the website
-editor plan ("What the web packages own", B4).
+**Status: Proposed** (20 October 2026). Consolidates how frontends use SHADE: old records 0004 (static by default),
+old 0014 (server islands and on-demand routes), old 0032 (any framework over the API), old 0041 (sections 1, 3 and 4:
+data tokens, blocks as data, more than one frontend), old 0042 (section 2: packages per framework), old 0047 (points 3
+and 4: the Astro components and SHADE's site out of core; the test instance), old 0049 (one place for the site's
+address), old 0063 (the rendering core), old 0020 (icons and search), old 0012 (implementation notes: search), old 0017
+(implemented: the site runner image), and the website editor plan ("What the web packages own", B4).
 
 ## Context
 A frontend is a client's website, app or other system that reads from SHADE and writes to it over HTTP. SHADE began with
-one Astro site built into it (0004). Since then:
-- the HTTP API became the contract any framework uses, versioned under `/api/v1` with an OpenAPI document (0032, 0039;
-  the API itself is in [0004](0004-the-code-and-the-api.md));
-- data tokens, blocks as data and a list of frontends let other systems and sites use SHADE (0041);
-- packages per framework gave every frontend the same way in (0042 section 2);
-- SHADE's own Astro site and the Astro components left core (0047 points 3 and 4); the site lives in its own repository,
-  `shade-site`;
-- the site's address got one place, the Site URL setting (0049);
-- pages became a typed node tree (0060, [0014](0014-pages-are-a-typed-node-tree.md)), rendered by one core shared by
-  four renderers (0063).
+one Astro site built into it (old 0004). Since then:
+- the HTTP API became the contract any framework uses, versioned under `/api/v1` with an OpenAPI document (old 0032,
+  old 0039; the API itself is in [0004](0004-the-code-and-the-api.md));
+- data tokens, blocks as data and a list of frontends let other systems and sites use SHADE (old 0041);
+- packages per framework gave every frontend the same way in (old 0042 section 2);
+- SHADE's own Astro site and the Astro components left core (old 0047 points 3 and 4); the site lives in its own
+  repository, `shade-site`;
+- the site's address got one place, the Site URL setting (old 0049);
+- pages became a typed node tree (old 0060, [0014](0014-pages-are-a-typed-node-tree.md)), rendered by one core shared by
+  four renderers (old 0063).
 
 What changed against the old records:
-- 0042 section 1 (the own-site switch) was replaced by 0047 point 2 and then by 0059: website editing is the official
-  plugin `website` ([0013](0013-website-editing-is-an-official-plugin.md)). The switch is gone.
-- 0004's "visitors only ever get static files" holds for SHADE's own site, not for every frontend (0032). Its Caddy file
-  and Docker targets live in `shade-site`.
-- The package scope is `@shadestack` (0074), not `@shadecms`; the frontend option `cmsOrigin` is `adminOrigin`.
-- 0047 point 4's "until SHADE's packages are published (0046)" now waits for publishing to npm
+- Old 0042 section 1 (the own-site switch) was replaced by old 0047 point 2 and then by old 0059: website editing is the
+  official plugin `website` ([0013](0013-website-editing-is-an-official-plugin.md)). The switch is gone.
+- Old 0004's "visitors only ever get static files" holds for SHADE's own site, not for every frontend (old 0032). Its
+  Caddy file and Docker targets live in `shade-site`.
+- The package scope is `@shadestack` (old 0074), not `@shadecms`; the frontend option `cmsOrigin` is `adminOrigin`.
+- Old 0047 point 4's "until SHADE's packages are published (old 0046)" now waits for publishing to npm
   ([0020](0020-releases-licence-and-names.md)), not for RG Digital's own registry.
-- The site runner image (0017's implemented part) is unchanged; how instances run and update is in
+- The site runner image (old 0017's implemented part) is unchanged; how instances run and update is in
   [0002](0002-an-instance-anywhere-docker-runs.md).
 
 ## Decision
 1. **Any framework talks to SHADE over the versioned API.** A framework can't tell how the API runs; what makes SHADE
-   usable from it is the API as a contract: stable, versioned, described and documented. Three levels of use (0032; also
-   in [0001](0001-what-shade-is.md)):
+   usable from it is the API as a contract: stable, versioned, described and documented. Three levels of use (old 0032;
+   also in [0001](0001-what-shade-is.md)):
    - **analytics only:** a script tag with a site key (the analytics plugin,
      [0018](0018-privacy-and-the-european-market.md));
    - **data:** the client reads collections and media, forms post to the visitor API; the site keeps its own components;
    - **pages:** the site renders SHADE's node trees with the packages below.
-2. **SHADE's own Astro site is one frontend, in its own repository, `shade-site`** (0047 point 4). It holds the site,
-   its runner, its Dockerfile targets and Caddy configurations, and its browser tests. It depends on `@shadestack/astro`
-   and `@shadestack/core`'s client entries only. In the SHADE workspace it is the `site` submodule; `pnpm dev` there
-   starts it next to SHADE. Core names no frontend. SHADE's `@shadestack/e2e` exports a **test instance** (a seeded
-   database and the built API, started on a port) that `shade-site`'s browser tests and the plugins' site tests use.
-   SHADE's own `pnpm dev` and tests start no site. Core's package holds no `.astro` file (only test fixtures do); the
-   plugin SDK's site helpers re-export the Astro components from `@shadestack/astro` (`shade/plugin-sdk/site.ts`; old
-   0047 point 3).
-3. **Packages per framework, released with SHADE** (0042 section 2, 0047 point 3), in `packages/`:
+2. **SHADE's own Astro site is one frontend, in its own repository, `shade-site`** (old 0047 point 4). It holds the
+   site, its runner, its Dockerfile targets and Caddy configurations, and its browser tests. It depends on
+   `@shadestack/astro` and `@shadestack/core`'s client entries only. In the SHADE workspace it is the `site` submodule;
+   `pnpm dev` there starts it next to SHADE. Core names no frontend. SHADE's `@shadestack/e2e` exports a **test
+   instance** (a seeded database and the built API, started on a port) that `shade-site`'s browser tests and the
+   plugins' site tests use. SHADE's own `pnpm dev` and tests start no site. Core's package holds no `.astro` file (only
+   test fixtures do); the plugin SDK's site helpers re-export the Astro components from `@shadestack/astro`
+   (`shade/plugin-sdk/site.ts`; old 0047 point 3).
+3. **Packages per framework, released with SHADE** (old 0042 section 2, old 0047 point 3), in `packages/`:
    - **`@shadestack/client`**, framework-free: the typed read client (`createShadeClient`) and its types,
-     `expandTemplate`, the theme as CSS, the preview bridge's site side, `reportErrors` (0054,
-     [0019](0019-errors-alerts-and-security-testing.md)) and `callVisitorRoute` (0053,
+     `expandTemplate`, the theme as CSS, the preview bridge's site side, `reportErrors` (old 0054,
+     [0019](0019-errors-alerts-and-security-testing.md)) and `callVisitorRoute` (old 0053,
      [0011](0011-visitors-routes-and-groups.md));
    - **`@shadestack/astro`**, **`@shadestack/next`** (React), **`@shadestack/nuxt`** (Vue) and
      **`@shadestack/sveltekit`** (Svelte). Each has a block renderer with default components styled only by the theme's
@@ -63,7 +63,7 @@ What changed against the old records:
      the site's own components until the old blocks go (editor plan C9).
    - `@iconify-json/lucide` is a dependency of `@shadestack/astro` (point 10).
    - They carry SHADE's version and are published with it ([0020](0020-releases-licence-and-names.md)).
-4. **What other systems and frontends get** (0041):
+4. **What other systems and frontends get** (old 0041):
    - **data tokens:** a token scope `data` with grants per collection, `read` or `write`, for
      `/api/v1/data/collections/<slug>/…` (list, read, create, update, delete, publish, unpublish), in the OpenAPI
      document. The token acts as the user it belongs to, with that user's permissions and only what its grants allow:
@@ -77,8 +77,8 @@ What changed against the old records:
      optionally a deploy webhook. Visitor routes (forms, page views, accounts) accept every listed origin (CORS);
      publishing calls each frontend's webhook. Preview and the editor stay with the site that answers the Preview
      address (the website plugin's, [0013](0013-website-editing-is-an-official-plugin.md)).
-5. **One place for the site's address: the Site URL setting** (0049, as amended by 0059: the setting stays in core;
-   emails, CORS and visitor accounts need it).
+5. **One place for the site's address: the Site URL setting** (old 0049, as amended by old 0059: the setting stays in
+   core; emails, CORS and visitor accounts need it).
    - Editors with Settings access see and change it (`settings.update`); everything else reads it. The API reads its
      origin from the setting (`Runtime.siteOrigin()`) at most every 10 seconds, so a change on the admin role reaches
      the public role's processes too: CORS on the visitor routes, visitor sign-in's trusted origins (Better Auth takes
@@ -95,11 +95,11 @@ What changed against the old records:
      `http://shade-api:4000`); `SHADE_VISITOR_URL` is where visitors' browsers reach the visitor routes;
      `VISITOR_API_URL` is where the site's Caddy forwards them (the API's public role). Renaming them would break every
      deployment's settings for no gain; `.env.example` and the deployment guide say which is which.
-6. **SHADE's own site is static by default** (0004, 0014). Three ways a page renders, in one Astro app:
+6. **SHADE's own site is static by default** (old 0004, old 0014). Three ways a page renders, in one Astro app:
    - **static:** built on publish, served as files by Caddy. Every image a page uses is copied into the build
-     (`/media/…`), so visitors never call SHADE for it and a popular site doesn't load the instance: publishing triggers
-     one rebuild, whatever the traffic. A CDN in the client's own account is optional; the site can run on its own
-     server, since it is files;
+     (`/media/…`), so visitors never call SHADE for it and a popular site doesn't load the instance: publishing
+     triggers one rebuild, whatever the traffic. A CDN in the client's own account is optional; the site can run on its
+     own server, since it is files;
    - **static with server islands:** a personal part of a public page renders on the server when the page loads, with
      the visitor's cookies, a placeholder meanwhile (Astro's `server:defer`);
    - **on demand:** the whole route per request (`export const prerender = false`), for account pages, checkout and
@@ -130,7 +130,7 @@ What changed against the old records:
    kept; a failed build is reported on `/health`. The runner installs only the site's dependencies and those of the
    SHADE packages it uses, not the admin's, the API's or the plugins' (the image went from 2.1 GB to 1.7 GB); copying
    the site out on its own (`pnpm deploy`) waits for published packages. Its base images are pinned to digests.
-8. **One rendering core, `@shadestack/render`** (0063), framework-free, depending on `@shadestack/tree`,
+8. **One rendering core, `@shadestack/render`** (old 0063), framework-free, depending on `@shadestack/tree`,
    `@shadestack/expressions` and `@shadestack/styles`. Its `dom` entry is the browser side, its `conformance` entry the
    suite.
    - **`resolvePage(input)`** resolves a page on the server into a resolved tree of plain elements and texts. It takes
@@ -148,7 +148,7 @@ What changed against the old records:
      instances** render with their properties (literal per language, bound, or defaults), slots in the scope they were
      written in, the slot's fallback when empty, and their variant's classes; **a bound property is held to its declared
      type**, else its empty value is used and reported. **Text** is chosen in the page's language, the default
-     language's where missing (0015), and stays text. A text node bound to rich text renders the document from its
+     language's where missing (old 0015), and stays text. A text node bound to rich text renders the document from its
      schema's nodes and marks only (paragraphs, headings `h2` to `h4`, lists, quotes, line breaks; bold, italic,
      underline, code, links through the allow-list), as much of it as may stand there: blocks where blocks may, texts
      and marks joined by line breaks in a paragraph, its text in an option. A link value or a media library image where
@@ -161,20 +161,20 @@ What changed against the old records:
      `100vw`), their dimensions, `loading="lazy"` and the library's alt text; other formats (`image/avif`, `image/webp`)
      become a `<picture>`. An empty alt marks an image decorative; an image with none is written decorative and reported
      (the accessibility check, [0016](0016-accessibility-blocks-only-wcag-failures.md), stops it before publishing).
-   - **Islands** (0014 as amended by 0060): a **server island** reads `visitor`, the projection the caller made on the
-     server; outside server islands `visitor` is not in scope at all. It renders with the visitor by default; with
-     `serverIslands: 'defer'` (Astro's `server:defer` only) it is a placeholder with a **payload** rendered per request
-     by `renderServerIsland`, which reads only the fields the payload names (`name` and `email` at most). A payload is
-     **never part of the result's data** (`serverIslandPayload` reads it from a `WeakMap` beside the result), so a
-     result serialised into a framework's page data carries none. A page with a server island rendered for a signed-in
-     visitor is that visitor's (`result.personal`) and is sent `Cache-Control: private, no-store` (`cacheHeaders`; in
-     Astro the page's frontmatter calls `applyCacheHeaders`, because a nested component can run after the headers went
-     out). A **client island** gets its state's first values and a template with everything else decided on the server;
-     each live expression carries only the fields it reads, never the visitor. Client islands are **interpreted** in the
-     browser by the shared runtime (`createIsland`, `listenIsland`), never compiled: pages arrive as data at request
-     time, and compiling them would need `eval` or `new Function`. `setState` keeps the state's type, `navigate` goes
-     only to an allowed URL (checked when it runs), `submitForm` submits a form of the island, `callRoute` goes through
-     `callVisitorRoute`. `playInteraction` dispatches a `shade:interaction` event today
+   - **Islands** (old 0014 as amended by old 0060): a **server island** reads `visitor`, the projection the caller made
+     on the server; outside server islands `visitor` is not in scope at all. It renders with the visitor by default;
+     with `serverIslands: 'defer'` (Astro's `server:defer` only) it is a placeholder with a **payload** rendered per
+     request by `renderServerIsland`, which reads only the fields the payload names (`name` and `email` at most). A
+     payload is **never part of the result's data** (`serverIslandPayload` reads it from a `WeakMap` beside the result),
+     so a result serialised into a framework's page data carries none. A page with a server island rendered for a
+     signed-in visitor is that visitor's (`result.personal`) and is sent `Cache-Control: private, no-store`
+     (`cacheHeaders`; in Astro the page's frontmatter calls `applyCacheHeaders`, because a nested component can run
+     after the headers went out). A **client island** gets its state's first values and a template with everything else
+     decided on the server; each live expression carries only the fields it reads, never the visitor. Client islands are
+     **interpreted** in the browser by the shared runtime (`createIsland`, `listenIsland`), never compiled: pages arrive
+     as data at request time, and compiling them would need `eval` or `new Function`. `setState` keeps the state's type,
+     `navigate` goes only to an allowed URL (checked when it runs), `submitForm` submits a form of the island,
+     `callRoute` goes through `callVisitorRoute`. `playInteraction` dispatches a `shade:interaction` event today
      (`packages/render/src/island.ts`); handing it to the interactions runtime's `play()` is to be built
      ([0015](0015-styles-and-interactions.md)). An action that fails stops the rest and is reported: in a browser
      `reportIslandError` throws outside the island, so `reportErrors`
@@ -247,8 +247,8 @@ What changed against the old records:
    publish, the interactions runtime and error reporting (editor plan, "What the web packages own"). **Routing stays the
    packages' existing `findPage`** until the node trees are served to the sites: each package's catch-all route then
    calls `resolvePage` with the page's data. To be built.
-10. **Icons and search on SHADE's site** (0020, 0012): icons from Lucide (`@iconify-json/lucide`, the set the admin
-    uses), looked up at build and inlined as SVG, so visitors load nothing extra; editors pick `i-lucide-*` names;
+10. **Icons and search on SHADE's site** (old 0020, old 0012): icons from Lucide (`@iconify-json/lucide`, the set the
+    admin uses), looked up at build and inlined as SVG, so visitors load nothing extra; editors pick `i-lucide-*` names;
     platforms Lucide has no logo for show their name. The Search block loads Pagefind's UI, styled with the theme's
     variables; editors set its headline and placeholder. Search is Pagefind: after the build, the `shade()` integration
     (`@shadestack/astro`, `integrations/search-index.ts`) indexes the built pages' `<main>` per `<html lang>` into
@@ -256,19 +256,19 @@ What changed against the old records:
     database. It is not in the editor's live preview, and personal or live content is not searchable.
 
 ## Rejected alternatives
-- **A second framework for dynamic sites** (0014): every block, including each plugin's, written and kept twice.
+- **A second framework for dynamic sites** (old 0014): every block, including each plugin's, written and kept twice.
 - **The frameworks' own image components** (`next/image`, `astro:assets`, `@nuxt/image`): SHADE resizes its media
   already; they would fetch and re-encode them again, need a remote image allow-list per site, and render different
   markup in each framework, which the conformance suite can't hold.
-- **Compiling client islands at request time** with `compileTemplate` (0061's first plan): it would need `eval` or
+- **Compiling client islands at request time** with `compileTemplate` (old 0061's first plan): it would need `eval` or
   `new Function`. `compileTemplate` stays for writing a tree out as code in a frontend's own repository.
 - **Four widget implementations**, one per framework: more code, four places to get ARIA wrong. One set of custom
   elements, checked once.
-- **The own-site switch** (0042 section 1): theme, layout and redirects serve every frontend; what it really switched
-  off was preview and deploys, which depend on whether a site answers. Replaced by 0047 and 0059.
+- **The own-site switch** (old 0042 section 1): theme, layout and redirects serve every frontend; what it really
+  switched off was preview and deploys, which depend on whether a site answers. Replaced by old 0047 and old 0059.
 - **The site's address in three places** (`SITE_URL` on the API, the setting, `SITE_URL` on the build): they had to
-  agree and nothing made them; forms or sign-in failed only on the live site (0049).
-- **Renaming the address variables** (0049 point 4): it would break every deployment's settings for no gain.
+  agree and nothing made them; forms or sign-in failed only on the live site (old 0049).
+- **Renaming the address variables** (old 0049 point 4): it would break every deployment's settings for no gain.
 - **Analytics, icons or search as outside services**: each would send visitor data out or need a server at runtime.
 
 ## Threat model
@@ -279,8 +279,8 @@ what reaches their browser, and another site's page.
 
 | Threat | Defence | Proven by |
 | --- | --- | --- |
-| Script in a text, a title or an attribute (`<script>`, `"><img onerror>`) | Text stays text in every renderer; attribute values written as values | `packages/render/src/resolve.test.ts`: "writes text as text…"; the conformance fixtures "elements and text", "bindings and URLs" (`conformance.test.ts` and the four renderers' tree tests) |
-| Markup through a bound property (a dialog `level` bound to `1><img onerror>`) | Every bound property held to its declared type; renderers leave out an element whose tag isn't a tag name (`isWritableTag`) | `hardening.test.ts`: "never lets a bound dialog level name a tag", "checks every type…"; each renderer's "leaves out an element whose tag can't be written…" (`packages/astro/src/tree/tree.test.ts`, `packages/next/src/tree.test.tsx`, `packages/sveltekit/src/tree.test.ts`, `packages/nuxt/src/tree.test.ts`) |
+| Script in a text, a title or an attribute (`<script>`, `"><img onerror>`) | Text stays text in every renderer; attribute values written as values | `packages/render/src/resolve.test.ts`: "writes text as text…"; the conformance fixtures `elements and text` and `bindings and URLs` (`conformance.test.ts` and the four renderers' tree tests) |
+| Markup through a bound property (a dialog `level` bound to `1><img onerror>`) | Every bound property held to its declared type; renderers leave out an element whose tag isn't a tag name (`isWritableTag`) | `hardening.test.ts`: "never lets a bound dialog level name a tag", "checks every type…"; each renderer (`packages/astro/src/tree/tree.test.ts`, `packages/next/src/tree.test.tsx`, `packages/sveltekit/src/tree.test.ts`, `packages/nuxt/src/tree.test.ts`): "leaves out an element whose tag can't be written…" |
 | Rich text carrying script (a `javascript:` link, an `onerror`) | Only the schema's nodes and marks are read; links through the allow-list | `hardening.test.ts`: "renders a rich text document from its schema…" |
 | A `javascript:`, `data:` or `//host` URL, bound or stored past the save gate | Every URL place through the runtime's `url` with its own schemes; media addresses and `srcset` checked again | `resolve.test.ts`: "refuses a bound javascript: href…", "refuses script and data URLs written in a stored tree…", "checks other URL places with their own schemes…", "resolves media library images and checks their address again" |
 | A script URL typed by a visitor into an island's state, then `navigate` or a bound `href` | The islands' runtime checks `navigate`'s target and every live URL with `url` in the browser | `island.test.ts`: "navigates only to URLs on the links' allow-list, whatever was typed", "checks live URL attributes in the browser too"; `e2e/tests/render-dom.spec.ts`: "navigates only to URLs on the links' allow-list, whatever was typed" |
@@ -296,7 +296,7 @@ what reaches their browser, and another site's page.
 | Acting in the visitor's name without them (a `POST` or redirect on `load`), or on another island's state | `LOAD_ACTIONS` checked again; actions only on the island's declared state and type; events only in a client island of the same tree | `resolve.test.ts`: "refuses a load event that would act in the visitor's name", "refuses events outside client islands…"; `island.test.ts`: "reads what was typed, and refuses a value that doesn't fit the state…" |
 | Denial of service: a component placing itself, deep nesting, huge loops, loops in loops | Recursion refused at once; nesting, items, nodes and text limited; past a limit nothing of that part | `resolve.test.ts`: "refuses a component that places itself, and components nested past the limit", "refuses a loop past its limit…", "stops a render that resolves to too many nodes…"; `sanitize.test.ts`: "stays within its limits" |
 | Denial of service through data or through many client islands (large bound attributes, many first views) | The text limit counts attributes, labels and island data; the islands' first views share the page's budget | `hardening.test.ts`: "refuses a loop of large bound attributes…", "the client islands' first views share the page's budget" (describe) |
-| Taking the server down with one bad value in an island's first view | The islands' reporter throws only in a browser; on the server it is `resolvePage`'s issue | `hardening.test.ts`: "a client island's first view on the server" (describe); Next's and SvelteKit's "renders a client island whose first view fails, on the server, without throwing now or later" |
+| Taking the server down with one bad value in an island's first view | The islands' reporter throws only in a browser; on the server it is `resolvePage`'s issue | `hardening.test.ts`: "a client island's first view on the server" (describe); `packages/next/src/tree.test.tsx` and `packages/sveltekit/src/tree.test.ts`: "renders a client island whose first view fails, on the server, without throwing now or later" |
 | A visitor's page served from a shared cache to another visitor | `result.personal` and `Cache-Control: private, no-store` from each package; in Astro from the page's frontmatter | `resolve.test.ts`: "says when the page is the visitor's own, for the cache headers"; `packages/astro/src/tree/tree.test.ts`: "sends a page that is the visitor's own with no-store from the page's frontmatter…"; `packages/next/src/tree.test.tsx`: "makes a page that is the visitor's own dynamic, so Next sends it with no-store"; `packages/nuxt/src/tree.test.ts`: "sends a page that is the visitor's own with no-store…"; `packages/sveltekit/src/tree.test.ts`: "gives the load function the headers of a page that is the visitor's own…" |
 | An embed a browser rebuilds (a link in a link, a block in a paragraph): hydration mismatches, markers on the wrong nodes | The tree's nesting rules in the sanitiser, from where the embed stands | `sanitize.test.ts`: "gives only elements a browser builds as they are…", "obeys where the embed itself stands" |
 | An embed's ids clobbering the page's DOM, or its classes restyling SHADE's parts | DOM property names as ids and `shade-`/`site-` classes dropped | `sanitize.test.ts`: "never lets an id clobber the page…", "drops event handlers, styles and unknown attributes…" |
@@ -307,7 +307,7 @@ what reaches their browser, and another site's page.
 | One framework drifting from the others | One core; the conformance suite against all four; one island page hydrated by each in a real browser | `packages/render/src/conformance/conformance.test.ts`; the four tree tests; `e2e/tests/render-frameworks.spec.ts`: "hydrates without a mismatch and runs the island's actions", "keeps a checkbox and a select in line with the island's state" |
 | The browser bundle growing to carry the resolver, the sanitiser or the schemas | A budget of source for the islands' entry | `packages/render/src/island-entry.test.ts` ("no resolver, sanitiser, schemas or compilers, within … k of source") |
 | A personal island's answer served from a cache to another visitor | `PersonalBlock.astro` sets `Cache-Control: private, no-store`; the visitor is asked of the API per request with their own cookie | No test of its own; `packages/astro/src/blocks/visitor.test.ts`: "asks the public role when the roles are split, the one server otherwise" (where it asks) |
-| Another site's page calling the visitor routes with a visitor's cookie | CORS and sign-in trust only the Site URL's origin and the listed frontends | `apps/api/src/routes/visitor.test.ts`: "lets browsers on the site and on the listed frontends call the visitor routes, and no others (decision 0041)"; `apps/api/src/bootstrap/app.test.ts`: "answers CORS preflight for visitor routes from the site origin only" |
+| Another site's page calling the visitor routes with a visitor's cookie | CORS and sign-in trust only the Site URL's origin and the listed frontends | `apps/api/src/routes/visitor.test.ts`: "lets browsers on the site and on the listed frontends call the visitor routes, and no others (decision 0017)"; `apps/api/src/bootstrap/app.test.ts`: "answers CORS preflight for visitor routes from the site origin only" |
 | Visitor email links or the sign-in cookie going to another host than the site's | Start-up warning; the Site URL is the one address | `app.test.ts`: "warns when visitor links would not go to the site", "says SITE_URL is no longer read…" |
 | A data token reaching more than its grants | The token acts as its user with only its grants, on collections only | `apps/api/src/routes/data.test.ts`: "refuses everything else: other collections, writing with a read grant, no token", "needs collections for a data token, and only for a data token" |
 | Anyone triggering a site rebuild | The runner takes only the rebuild token it was given | `site/runner/runner.test.ts`: "only takes the rebuild token it was given" |

@@ -36,7 +36,7 @@ export interface PluginPackageSummary {
   /** `installed`: an earlier version of the package; `development`: the plugin loaded from its own folder. */
   replaces: 'development' | 'installed' | null
   previousVersion: string | null
-  /** What it can do beyond the admin, as signed in the package (decision 0011). */
+  /** What it can do beyond the admin, as signed in the package (decision 0008). */
   abilities: PluginAbilities
   /** Those the installed version could not do; all of them for a new install (or one replacing a development folder). */
   newAbilities: PluginAbilities

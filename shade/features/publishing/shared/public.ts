@@ -74,13 +74,13 @@ export const PublicSiteData = z.object({
   footer: FooterContent.default({ columns: [], social: [], copyright: '' }),
   /** Paths of pages linked from navigation/footer, keyed by page id. */
   links: z.record(Id, z.string()).default({}),
-  /** The installed plugins that are on: the layout renders their site parts' `head` (decision 0013). */
+  /** The installed plugins that are on: the layout renders their site parts' `head` (decision 0009). */
   plugins: z.array(z.string()).default([]),
   /** What switched-on plugins need consent for (decision 0018); the layout shows the banner only when not empty. */
   consent: z.array(PublicConsentCategory).default([]),
   /** Outside hosts switched-on plugins' site parts load from, for the page's Content-Security-Policy. */
   contentSources: ContentSources.default({}),
-  /** The client's own CSS (decision 0015), written after the theme and the blocks' styles; empty when there is none. */
+  /** The client's own CSS (decision 0013), written after the theme and the blocks' styles; empty when there is none. */
   clientCss: z.string().default(''),
   /** Whether visitors can have accounts (decision 0006): without them personal blocks (the Account block) render nothing. */
   visitorAccounts: z.boolean().default(false),

@@ -1,6 +1,6 @@
 import { isIP } from 'node:net'
 
-/** Addresses of our own network: the proxies in front of the API (Coolify's Traefik, the site's Caddy) live here. */
+/** Addresses of our own network: the proxies in front of the API (a reverse proxy, the site's Caddy) live here. */
 function isInternal(ip: string): boolean {
   const address = unmapped(ip)
   if (isIP(address) === 4) {

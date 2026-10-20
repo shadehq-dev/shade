@@ -31,7 +31,7 @@ describe('importedModules', () => {
   })
 })
 
-describe('a package’s list of what it can do, against its manifest (decision 0011)', () => {
+describe('a package’s list of what it can do, against its manifest (decision 0008)', () => {
   it('finds what the manifest can do that the signed list leaves out, so the API refuses to load it', async () => {
     const dir = fileURLToPath(new URL('../../../platform/plugins/fixtures/visitor-probe', import.meta.url))
     const [dev] = await loadDevPlugins([dir])

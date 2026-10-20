@@ -1,9 +1,10 @@
 # 0013 — Website editing is an official plugin
 
 **Status: Proposed** (20 October 2026). Consolidates the old records 0059 (website editing as a plugin, with its "since
-then" note on read-model prefixes), 0047 (points 1–2, the Preview address and the reasoning on preview and deploys),
-0021 (posts and item pages), 0008 (the layout), 0042 section 1 (the own-site switch), 0043 point 3, 0012's redirect
-notes, 0018's built part (custom CSS), 0049's amendment and 0044 point 9 as it bears on `website`.
+then" note on read-model prefixes), old 0047 (points 1–2, the Preview address and the reasoning on preview and
+deploys), old 0021 (posts and item pages), old 0008 (the layout), old 0042 section 1 (the own-site switch), old 0043
+point 3, old 0012's redirect notes, old 0018's built part (custom CSS), old 0049's amendment and old 0044 point 9 as it
+bears on `website`.
 
 ## Context
 SHADE runs underneath client systems ([0001](0001-what-shade-is.md)). It started as a website editor, and the website
@@ -32,8 +33,8 @@ What changed from the old records:
 - Old 0059's review of 20 October found that the pages' publish and delete grants became the plugin's own collection
   actions (`collections.website-pages.publish` and so on); what a plugin may be granted is in
   [0008](0008-one-capabilities-declaration.md).
-- The editor's own decisions (C1, C5, C6) were reserved as old numbers 0066–0068. They are not decided yet; under the
-  new numbering each gets the next free number when it is.
+- The editor's own decisions (C1, C5, C6) were reserved as old numbers old 0066–old 0068. They are not decided yet;
+  under the new numbering each gets the next free number when it is.
 
 ## Decision
 1. **Website editing is the official plugin `website`**, in its own repository `shadehq-dev/shade-plugin-website`, in
@@ -225,8 +226,8 @@ What changed from the old records:
     between owners needs its own answer.
 
 ## Rejected alternatives
-- **Website parts in core** (old 0047 points 1–2, and old 0043 point 3's first draft that stopped at the coupling). With
-  the coupling gone, keeping them in core would make every instance carry a website it may never have, against
+- **Website parts in core** (old 0047 points 1–2, and old 0043 point 3's first draft that stopped at the coupling).
+  With the coupling gone, keeping them in core would make every instance carry a website it may never have, against
   [0001](0001-what-shade-is.md).
 - **The "own website" switch** (old 0042 section 1): a site setting that hid theme, layout, redirects, preview and the
   site's deploys on an instance without SHADE's site. What it really switched was preview and deploys, and those depend
@@ -264,7 +265,7 @@ defence is who may make a plugin trusted (a trusted key or the approval flow) an
 | A plugin taking over core's read routes or site keys, or another plugin's | Each plugin's routes are under its own prefix; a plugin named like a core segment serves none; core's site keys and a second claimant of a site key are refused at validation and at load | `read-api.test.ts`: "refuses core's read routes and site keys, and paths it can't serve", "refuses a second plugin on the same site key" |
 | A switched-off plugin still serving the site | Read models, site parts and address sources count only while their plugin is on | `read-api.test.ts`: "needs site.read, and serves nothing while the plugin is off"; `moves.test.ts`: "counts a plugin's sources only while the plugin is on" |
 | One plugin reading another's preview links through the SDK | A preview token names the plugin that made it and is read back only by it, in code SHADE called as it | `preview.test.ts`: "gives a token back only to the plugin that issued it, and only to code SHADE called as that plugin" |
-| A public route rebuilding the site on every call | `requestRebuild` needs `deploy.request` in `uses` for the plugin's own actor; a read token asks for nothing; bursts are gathered (also for a request on `ctx.deploy` itself, past the SDK) | `rebuild.test.ts`: "needs deploy.request in the uses of the plugin's own actor, and refuses a read token and no actor"; `frontends.test.ts`: "calls the frontends' webhooks, then each plugin's rebuild target that is on, once per burst (decision 0059)" |
+| A public route rebuilding the site on every call | `requestRebuild` needs `deploy.request` in `uses` for the plugin's own actor; a read token asks for nothing; bursts are gathered (also for a request on `ctx.deploy` itself, past the SDK) | `rebuild.test.ts`: "needs deploy.request in the uses of the plugin's own actor, and refuses a read token and no actor"; `frontends.test.ts`: "calls the frontends' webhooks, then each plugin's rebuild target that is on, once per burst (decision 0013)" |
 | A rebuild target making the site rebuild forever | What a rebuild target asks for itself (`requestRebuild`, `ctx.deploy.request`) is dropped | `frontends.test.ts`: "never takes a rebuild asked for from inside a rebuild target, so a target can't make rebuilds loop" |
 | The deploy webhook reaching into the server's network | Only public addresses, or the site runner's `/rebuild`; a refused one is logged as a failed deploy | `plugins/website/server/deploys.test.ts`: "calls an internal address only for the site runner's /rebuild" |
 | A forged build report | Only the site's build token reports; a read token or a session is refused | `plugins/website/server/deploys.test.ts`: "records the build report on the deploys sent before the build started"; `plugins/website/e2e/website.spec.ts`: "takes build reports from the site's build token only" |

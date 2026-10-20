@@ -1,7 +1,6 @@
 # Architecture review — 17 October 2026 (second pass)
 
-*Decision numbers in this document were changed on 20 October 2026 to the records that now hold those decisions;
-the table under "Earlier records" in [the decisions index](decisions/index.md) maps each old number to its new record.*
+*Decision numbers here are the earlier records', listed in [the decisions index](decisions/index.md#earlier-records).*
 
 A second read-through of all of SHADE, after the architecture cleanup (steps 1–8, roadmap 15.6) and the same day's
 test, secrets and `SHADE_ENV_FILE` work. Same four areas as [the first review](architecture-review-2026-10.md)
@@ -47,7 +46,7 @@ bug 3, link emails (`sendEmail(…, { link: true })`) are never kept for a retry
 **Step 3** (publishing): bug 15 fixed (preview links need `collections.pages.read`), and from section 2 the
 duplicate live slugs and templates (a publish check among published versions, the first published wins in old
 data), the address collisions (language codes, the site's paths, item paths inside one another) and
-`updatePageMeta` (no auto-publish without publish permission). **Bug 8 is not a bug**: decision 0012 says a schedule
+`updatePageMeta` (no auto-publish without publish permission). **Bug 8 is not a bug**: decision 0035 says a schedule
 publishes the latest version at that moment, and later edits go live with it. The reviewer's concern stands as a
 question for the product: edits after scheduling go live without a new review.
 
@@ -62,13 +61,13 @@ descriptor and value types moved from entries into the fields part (`fields/desc
 front door `fields/index.ts`; `ImageValue` into `platform/common`). The baseline went from 373 lines (76 layer, 297
 door) to 109 (39 layer, 70 door), no cycles.
 
-**Step 5a**: decided after the review: schedules and releases publish the version chosen (0012 amended).
+**Step 5a**: decided after the review: schedules and releases publish the version chosen (0035 and 0038 amended).
 
 **Third front-door pass** (after the review): the shared half of the fields registry joins `fields/index.ts`,
 publishing's shared types its shared front door, and `data`, `layout`, `pages`, `payments` and `redirects` get the
 front doors they lacked. Door lines 70 to 48; layer lines stay 39 (design questions, not imports).
 
-**Step 6** (plugin SDK, decision 0009): `tables` left the server SDK (`userReference`, `isSitePath`,
+**Step 6** (plugin SDK, decision 0050): `tables` left the server SDK (`userReference`, `isSitePath`,
 `collectionReferences` and `getPaymentById` on a transaction instead; tests keep `tables` from `testing`), and a
 plugin's code reads only its own settings (`ctx.plugin`). The three official plugins changed with it.
 
@@ -83,7 +82,7 @@ out test sessions; the site's test CMS no longer shares a port with SHADE's brow
 CI workflows for shade-site, the plugins, the workspace and the docs (shade's own now lets the tests start their
 database, with the lock setting it needs); the workspace's lockfile as the lock of the site and the plugins until
 their packages are published; the site's runner image from 2.1 to 1.7 GB (only the dependencies the site builds
-with). Copying the site out on its own, and lockfiles of their own, wait for published packages (decision 0020).
+with). Copying the site out on its own, and lockfiles of their own, wait for published packages (decision 0046).
 
 | # | What | Where | Checked |
 | --- | --- | --- | --- |
@@ -107,7 +106,7 @@ with). Copying the site out on its own, and lockfiles of their own, wait for pub
 | 18 | **Lower-risk items.** Idempotency keys aren't tied to the caller. Signed downgrades are accepted. The bridge ignores on/off. Frontend webhook URLs are shown unmasked. `safeHref` accepts `/\host`. SvelteKit decodes paths twice. Personal blocks fall back to the admin URL without `SHADE_VISITOR_URL`. Concurrent payment webhooks. Email retry inside a transaction. | various | reported |
 
 ## 1. Layers and dependencies
-- **The map matches 0004**: six layers, `exports` and `plugin-sdk` as assemblers, platform open. 0 cycles.
+- **The map matches 0048**: six layers, `exports` and `plugin-sdk` as assemblers, platform open. 0 cycles.
 - **Layer lines (76):** 34 are fields → entries. Field types (`FieldDescriptor`, values) live in `entries/shared`
   but every field folder needs them. Moving `entries/shared/fields.ts` and `values.ts` to a lower part (`fields/` or a
   `content-model` part) removes most of them in one step.
@@ -177,7 +176,7 @@ with). Copying the site out on its own, and lockfiles of their own, wait for pub
 ## 5. Apps, packages and the repositories around them
 - **Bugs:** 5, 6, 7 and 17 above. CI's Postgres also lacks `max_locks_per_transaction=256`, but CI is off.
 - **Nothing checks the other repositories.**
-  - Only shade has a workflow. shade-site and the plugins have no lockfiles and use `workspace:*`, so they build only inside the workspace (accepted until 0020).
+  - Only shade has a workflow. shade-site and the plugins have no lockfiles and use `workspace:*`, so they build only inside the workspace (accepted until 0046).
   - The workspace's `typecheck` and `test` skip `site/`.
   - The plugins' `.vue` files are never type-checked, and the plugins have no lint.
 - **Duplication:**
@@ -194,7 +193,7 @@ with). Copying the site out on its own, and lockfiles of their own, wait for pub
   - base images aren't pinned to a digest;
   - `.dockerignore` misses `e2e/.auth`.
 - **Stale text:**
-  - `shade/CLAUDE.md` ("fully static Astro site", "the website becomes an official plugin (0001)", `site/` parts, `siteE2eConfig`, "CI runs it");
+  - `shade/CLAUDE.md` ("fully static Astro site", "the website becomes an official plugin (0043)", `site/` parts, `siteE2eConfig`, "CI runs it");
   - shade-docs lists an `@shadestack/core/blocks` export that is gone, and has two `e2e` rows;
   - comments in `plugin-catalog.ts:36`, `shade-features.ts:15` and `layouts/default.vue`;
   - `astro` is still a dependency of core, and an eslint rule still targets `shade/features/*/site/**`.
@@ -229,7 +228,7 @@ with). Copying the site out on its own, and lockfiles of their own, wait for pub
    - no `tables`, no cross-plugin `getPluginSettings`, a smaller `testing.ts`;
    - this changes the SDK promise, so it needs a decision record.
 7. **Words and leftovers:** built-in, catalog, own site, package names, `mollieApiUrl`, the analytics mentions.
-8. **Later, with 0020:** CI for the other repositories, lockfiles, a slim site image, pinned base images, and a shared helper in `@shadestack/client` for the framework packages.
+8. **Later, with 0046:** CI for the other repositories, lockfiles, a slim site image, pinned base images, and a shared helper in `@shadestack/client` for the framework packages.
 
 ## Keeping it untangled
 What the first review proposed is in place and working: the architecture test, front doors and slots. Two additions

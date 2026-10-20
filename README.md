@@ -33,7 +33,7 @@ code.
 | `docs/decisions/` | Why it is built this way and where it is going (`docs/decisions/index.md` lists them). |
 | `docs/archive/` | The original per-phase checklists and scaffold prompts (history only). |
 
-SHADE's own website is a frontend in its own repository (decision 0013), and the official plugins live in theirs.
+SHADE's own website is a frontend in its own repository (decision 0017), and the official plugins live in theirs.
 
 ## Developing
 

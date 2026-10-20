@@ -44,8 +44,8 @@ async function main(): Promise<void> {
   process.on('SIGINT', () => shutdown('SIGINT'))
 
   // Installed plugin packages take effect after a restart (decision 0007). When an admin asks for one, every process
-  // that started before the request stops gracefully, and the platform (Coolify) starts it again. In development
-  // `pnpm dev` would not, so it says what to do instead.
+  // that started before the request stops gracefully, and whatever runs the container (a restart policy) starts it
+  // again. In development `pnpm dev` would not, so it says what to do instead.
   const startedAt = new Date()
   let told = false
   const restartCheck = setInterval(() => {

@@ -3,7 +3,7 @@ import { validation } from '../../../platform/errors'
 import type { PluginSignatureStatus } from '../shared/uploads'
 
 /*
- * Signed plugin files (decision 0007; option B of 0007): an Ed25519 signature over the file without its
+ * Signed plugin files (decision 0007, point 7): an Ed25519 signature over the file without its
  * `signature`, as canonical JSON. An instance trusts the public keys in its own configuration
  * (`SHADE_TRUSTED_PLUGIN_KEYS`), by name. Node's own crypto: no dependency, no registry, no external service.
  */

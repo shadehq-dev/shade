@@ -117,7 +117,7 @@ describe('validatePlugin', () => {
     }))).toThrow(/declared twice/)
   })
 
-  it('allows cross-origin answers on public routes only (decision 0013)', () => {
+  it('allows cross-origin answers on public routes only (decision 0010)', () => {
     const handler = async () => null
     expect(() => validatePlugin(testPlugin('my-shop', {
       server: { routes: [{ method: 'GET', path: '/script.js', auth: 'session', crossOrigin: true, handler }] }

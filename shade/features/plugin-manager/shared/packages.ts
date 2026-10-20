@@ -60,7 +60,7 @@ export const PluginPackageFile = z.object({
    */
   requires: z.record(z.string().regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/).max(40), z.string().min(1).max(100)).optional(),
   /**
-   * What the plugin can do beyond the admin (decision 0011), written by `shade-plugin build` from the manifest and
+   * What the plugin can do beyond the admin (decision 0008), written by `shade-plugin build` from the manifest and
    * covered by the signature: the consent screen lists it, and the API refuses the package when its manifest can do
    * more. A package without it (built before) may do none of it.
    */

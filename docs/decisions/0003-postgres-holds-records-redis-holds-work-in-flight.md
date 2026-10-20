@@ -1,34 +1,34 @@
 # 0003 — Postgres holds every record; Redis holds only work in flight
 
 **Status: Proposed** (20 October 2026). Consolidates the two stores every instance has and what goes in each: old record
-0043 (point 7, Postgres the only database), and the places where processes share state today: 0011 (the plugin switch
-re-read every 5 seconds, the advisory lock on switching), 0036 (custom roles re-read), 0049 (the Site URL read at most
-every 10 seconds), 0034 (the sandbox reload across processes), 0026 and 0035 (jobs on the single-runner lock), 0054 (the
-alerts job on the API's pool), 0053 and 0069 (rate limits).
+old 0043 (point 7, Postgres the only database), and the places where processes share state today: old 0011 (the plugin
+switch re-read every 5 seconds, the advisory lock on switching), old 0036 (custom roles re-read), old 0049 (the Site URL
+read at most every 10 seconds), old 0034 (the sandbox reload across processes), old 0026 and old 0035 (jobs on the
+single-runner lock), old 0054 (the alerts job on the API's pool), old 0053 and old 0069 (rate limits).
 
 ## Context
-Postgres has been SHADE's only database. 0043 point 7 closed the roadmap item "other databases": splitting plugin data
-into other databases would lose the transactions, foreign keys, privacy and retention queries and the single backup that
-span core and plugins. It left one idea open: a SQLite file per sandboxed plugin as its own storage.
+Postgres has been SHADE's only database. Old 0043 point 7 closed the roadmap item "other databases": splitting plugin
+data into other databases would lose the transactions, foreign keys, privacy and retention queries and the single backup
+that span core and plugins. It left one idea open: a SQLite file per sandboxed plugin as its own storage.
 
 Several processes of one instance already share state, all through Postgres:
 - **The plugin switch**: each process re-reads which plugins are on every 5 seconds (`PLUGIN_SWITCH_REFRESH_MS` in
-  `apps/api/src/bootstrap/runtime.ts`); the process that switched re-reads at once (0011). Custom roles are re-read on
-  the same tick (0036), and so is the version of the uploaded plugins, so a change reloads the sandbox in every process
-  within seconds (0034).
+  `apps/api/src/bootstrap/runtime.ts`); the process that switched re-reads at once (old 0011). Custom roles are re-read
+  on the same tick (old 0036), and so is the version of the uploaded plugins, so a change reloads the sandbox in every
+  process within seconds (old 0034).
 - **The Site URL** is read at most every 10 seconds (`Runtime.siteOrigin()`), and the admin's frame origins on the same
-  rhythm (0049).
+  rhythm (old 0049).
 - **Restart requests** after a plugin install: each process checks every 5 seconds whether an admin asked for a restart
   (`apps/api/src/server.ts`).
 - **Jobs** (core's and plugins') run on the admin role. With several replicas, one runs a job at a time: each run holds
-  `pg_try_advisory_xact_lock` on the job's name (`shade/platform/plugins/loader.ts`). The retention purge (0026), the
-  schedules job (0035) and the security alerts job (0054) use it. The alerts job does its checking on the API's pool,
-  not in the job runner's transaction, so it commits before it emails. Plugin switching is serialised with an advisory
-  lock (`shade:plugins`), so a plugin and its requirement cannot be switched off together.
+  `pg_try_advisory_xact_lock` on the job's name (`shade/platform/plugins/loader.ts`). The retention purge (old 0026),
+  the schedules job (old 0035) and the security alerts job (old 0054) use it. The alerts job does its checking on the
+  API's pool, not in the job runner's transaction, so it commits before it emails. Plugin switching is serialised with
+  an advisory lock (`shade:plugins`), so a plugin and its requirement cannot be switched off together.
 - **Rate limits** are fixed-window counters in Postgres (`rate_limits`, `shade/platform/protection/protection.sql.ts`),
-  each attempt counted in one statement (an upsert), so a burst at once never passes the limit (0069 point 4). Sign-in
-  limits count IPv4 addresses as they are, IPv6 by /64, IPv4-mapped addresses as IPv4, and per account (0069). Visitor
-  routes are counted per IP before the session is read (0053 point 3).
+  each attempt counted in one statement (an upsert), so a burst at once never passes the limit (old 0069 point 4).
+  Sign-in limits count IPv4 addresses as they are, IPv6 by /64, IPv4-mapped addresses as IPv4, and per account
+  (old 0069). Visitor routes are counted per IP before the session is read (old 0053 point 3).
 
 Polling is slow to react and does work when nothing changed. The services planned for plugins (supervised services, a
 job queue with retries, live updates; [0010](0010-services-shade-gives-plugins.md)) need leases, queues and messages
@@ -36,8 +36,8 @@ between containers that Postgres does poorly. Dimitri chose (20 October 2026) to
 case any plugin wants to use them".
 
 What changed against the old records: Redis joins Postgres in every instance; leases, messages and rate-limit counters
-move to it, behind interfaces. 0043 point 7 stands. Its SQLite idea is dropped: an untrusted plugin's storage stays in
-Postgres, and every plugin gets key-value storage there ([0010](0010-services-shade-gives-plugins.md)).
+move to it, behind interfaces. Old 0043 point 7 stands. Its SQLite idea is dropped: an untrusted plugin's storage stays
+in Postgres, and every plugin gets key-value storage there ([0010](0010-services-shade-gives-plugins.md)).
 
 ## Decision
 1. **Postgres is the only database of record.** Anything that must survive, be backed up, be exported or be erased lives
@@ -71,8 +71,8 @@ Postgres, and every plugin gets key-value storage there ([0010](0010-services-sh
    - caches are rebuilt on the next read;
    - rate-limit counters start again from zero (see *Threat model*).
 5. **Migration is gradual** (to be built). What exists today stays until its replacement is built and tested: Postgres
-   advisory locks for jobs and switching, the 5- and 10-second polling, and Postgres rate limits (`rate_limits`, kept a
-   day under the retention kind `request-protection`, 0026). Each move is its own pull request with its tests, and
+   advisory locks for jobs, the 5- and 10-second polling, and Postgres rate limits (`rate_limits`, kept a
+   day under the retention kind `request-protection`, old 0026). Each move is its own pull request with its tests, and
    behaviour stays the same for callers. Switching plugins keeps its Postgres advisory lock: it guards a transaction on
    records, not work in flight.
 6. **A plugin needing data outside Postgres gets a data source**, never a second database
@@ -83,8 +83,8 @@ Postgres, and every plugin gets key-value storage there ([0010](0010-services-sh
   costs one small container per instance.
 - **Redis as a store of record.** It is not in the backup, export or erase; persistence settings vary by host; and a
   record split between two stores loses transactions and foreign keys.
-- **A second database per plugin** (0043 point 7), or a SQLite file per untrusted plugin (0044's open idea). Loses
-  joins, transactions, privacy and retention across plugins, and the single backup.
+- **A second database per plugin** (old 0043 point 7), or a SQLite file per untrusted plugin (old 0044's open idea).
+  Loses joins, transactions, privacy and retention across plugins, and the single backup.
 - **Postgres-only messaging with LISTEN/NOTIFY.** Each process would hold one extra connection outside the pool,
   notifications sent while a listener is disconnected are lost, payloads are capped at 8,000 bytes, and it gives no
   leases, queues or counters. With Redis required for those, one mechanism is simpler.

@@ -54,7 +54,7 @@ const Env = z.object({
   STORAGE_S3_FORCE_PATH_STYLE: bool.default(false),
   STORAGE_S3_PREFIX: z.string().default(''),
 
-  /** The admin's built files (`nuxt generate`), served by the admin role (decision 0004). The image puts them in /app/admin. */
+  /** The admin's built files (`nuxt generate`), served by the admin role (decision 0002). The image puts them in /app/admin. */
   ADMIN_DIST: z.string().default('../admin/.output/public'),
 
   MIGRATE_ON_START: bool.default(false),
@@ -115,7 +115,7 @@ export interface Config extends Env {
   devPlugins: string[]
   /**
    * Whether a restart an admin asks for (installed plugin packages, decision 0007) stops this process, for the
-   * platform to start it again: in production, where Coolify restarts it. In development `pnpm dev` would not.
+   * container's host to start it again: in production, where it is restarted. In development `pnpm dev` would not.
    */
   restartOnRequest: boolean
   storageBaseUrl: string

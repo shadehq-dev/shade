@@ -1,7 +1,6 @@
 # Frontend plan (October 2026)
 
-*Decision numbers in this document were changed on 20 October 2026 to the records that now hold those decisions;
-the table under "Earlier records" in [the decisions index](decisions/index.md) maps each old number to its new record.*
+*Decision numbers here are the earlier records', listed in [the decisions index](decisions/index.md#earlier-records).*
 
 The plan for checking and updating every frontend: the admin (and the plugins' screens), SHADE's own site and
 `@shadecms/astro`, `@shadecms/client` and the framework packages, and their dependency versions. Approved by Dimitri

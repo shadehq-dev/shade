@@ -1,8 +1,8 @@
 # 0012 — Drafts, schedules, reviews and releases
 
-**Status: Proposed** (20 October 2026). Consolidates the old records 0035, 0037 and 0038, with the workflow parts of
-0003 (drafts and history), 0036 (review workflows build on custom roles) and 0059 (point 2: publish prechecks and
-`versionsAwaitingPublish`; the schedules job on the API's pool).
+**Status: Proposed** (20 October 2026). Consolidates the old records 0035, old 0037 and old 0038, with the workflow
+parts of old 0003 (drafts and history), old 0036 (review workflows build on custom roles) and old 0059 (point 2: publish
+prechecks and `versionsAwaitingPublish`; the schedules job on the API's pool).
 
 ## Context
 Dimitri chose the editorial workflow in October 2026: "publish on 1 December at 09:00, followed by a rebuild" (scheduled
@@ -123,9 +123,9 @@ What changed with this rewrite:
 ## Threat model
 | Threat | Defence | Proven by |
 | --- | --- | --- |
-| A schedule publishing with rights the editor lost, or after they were deactivated | Runs as the editor with their rights at run time; fails visibly | `schedules.test.ts`: "cancels when the page is gone, and fails visibly when the editor was deactivated", "runs with the custom role the editor has then (decision 0036)" |
+| A schedule publishing with rights the editor lost, or after they were deactivated | Runs as the editor with their rights at run time; fails visibly | `schedules.test.ts`: "cancels when the page is gone, and fails visibly when the editor was deactivated", "runs with the custom role the editor has then (decision 0006)" |
 | Scheduling in the past, too far ahead, without drafts, or without the right | Refused | `schedules.test.ts`: "refuses times in the past or more than a year ahead, collections without drafts, and editors without the right" |
-| Edits made after scheduling or adding going live unreviewed | The version saved when scheduled or added is published | `schedules.test.ts`: "publishes the version saved when it was scheduled; later edits wait (decision 0035, amended)"; `releases.test.ts`: "publishes the version saved when an item was added; later edits wait (decision 0038, amended)" |
+| Edits made after scheduling or adding going live unreviewed | The version saved when scheduled or added is published | `schedules.test.ts`: "publishes the version saved when it was scheduled; later edits wait (decision 0012)"; `releases.test.ts`: "publishes the version saved when an item was added; later edits wait (decision 0012)" |
 | A review approving a different version than was reviewed | Approve publishes the submitted version, as the reviewer | `reviews.test.ts`: "a writer submits, a reviewer approves: the submitted version is published, by the reviewer"; e2e `reviews.spec.ts`: "a writer submits for review, a reviewer sends back and then approves" |
 | Sending back without saying why, or two pending requests for one item | A comment is required; resubmitting replaces | `reviews.test.ts`: "sends back with a comment, which the writer sees; resubmitting replaces a pending request" |
 | Submitting what can't be reviewed, or by someone who may not | Refused (CONFLICT, FORBIDDEN) | `reviews.test.ts`: "refuses what cannot be reviewed" |

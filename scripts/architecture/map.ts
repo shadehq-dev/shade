@@ -70,7 +70,7 @@ export const PARTS: Record<string, Part> = {
 
 /**
  * Runtime cycles that are meant to be. None in core since the Astro block renderer (which renders nested blocks, which
- * render the renderer) moved to @shadestack/astro (decision 0013).
+ * render the renderer) moved to @shadestack/astro (decision 0017).
  */
 export const INTENDED_CYCLES: readonly ((files: readonly string[]) => boolean)[] = []
 

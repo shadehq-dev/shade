@@ -1,10 +1,11 @@
 # 0020 — Releases, docs, licence and names
 
-**Status: Proposed** (20 October 2026). Consolidates how SHADE is released, documented, licensed and named: old records
-0023 (licence and ownership), 0073 (public, with an AGPL future), 0024 (the rename to SHADE), 0074 (the names
-shadehq.dev, @shadestack, shadehq-dev), 0045 (the docs repository), 0046 (release infrastructure, replaced), 0057 (point
-5: the release script, the registry, `init --registry`), 0069 (point 3: the advisory check before each release), 0017
-(build once, version and channel tags) and 0042 (section 2: publishing the packages later).
+**Status: Proposed** (20 October 2026). Consolidates how SHADE is released, documented, licensed and named:
+old records 0023 (licence and ownership), old 0073 (public, with an AGPL future), old 0024 (the rename to SHADE),
+old 0074 (the names shadehq.dev, @shadestack, shadehq-dev), old 0045 (the docs repository), old 0046 (release
+infrastructure, replaced), old 0057 (point 5: the release script, the registry, `init --registry`), old 0069 (point 3:
+the advisory check before each release), old 0017 (build once, version and channel tags) and old 0042 (section 2:
+publishing the packages later).
 
 ## Context
 Every client runs the same SHADE image ([0002](0002-an-instance-anywhere-docker-runs.md)); plugins are installed
@@ -13,40 +14,40 @@ packages built against a published SDK ([0007](0007-trusted-and-untrusted-plugin
 ([0017](0017-frontends-and-the-rendering-core.md)). So SHADE needs a place to publish packages and images, a pipeline to
 build them, a licence that lets clients and their developers run and change it, and names.
 
-The repositories were private; GitHub Actions' free minutes for private repositories ran out in October 2026. 0046
+The repositories were private; GitHub Actions' free minutes for private repositories ran out in October 2026. Old 0046
 proposed RG Digital's own server for releases: Verdaccio for packages, Docker's `registry` for images and a self-hosted
-runner, all as Coolify services. 0073 then chose public repositories, with which npm, GitHub's container registry and
-GitHub's runners are free, so releases need no server of RG Digital's.
+runner, all as Coolify services. Old 0073 then chose public repositories, with which npm, GitHub's container registry
+and GitHub's runners are free, so releases need no server of RG Digital's.
 
 The licence model comes from Directus, the closest comparable product, which on 19 October 2026 moved to a licence where
 every use is free except a competing one, and each version becomes GPL-3.0 after four years. Dimitri chose the same
-model for SHADE with two differences: AGPL-3.0 instead of GPL-3.0, and two years instead of four (0073).
+model for SHADE with two differences: AGPL-3.0 instead of GPL-3.0, and two years instead of four (old 0073).
 
 What changed against the old records:
-- 0046 is replaced (it was never accepted): no RG Digital registry, image registry or runner server.
-- 0057 point 5 published to "RG Digital's registry" with `access: 'restricted'`: packages go to the public npm registry
-  under the `@shadestack` scope, which RG Digital owns. The script's registry option stays.
-- 0023 point 1 (everything FSL) was replaced by 0073 point 2 (core BSL); 0073 point 1 ("public now") was changed the
-  same day to "public at the first stable release".
-- 0024's package scope (`@shadecms`, core `@shadecms/shade`) and GitHub organisation (`shadecms`) were replaced by
-  0074. 0024's consequence about Coolify variables is history: SHADE is host-neutral.
-- 0045's docs address `shade-docs.rg-digital.dev` is now `docs.shadehq.dev` (0074).
-- 0023 point 6 named "their server and Coolify app where they host it themselves": now their server, however it runs
+- Old 0046 is replaced (it was never accepted): no RG Digital registry, image registry or runner server.
+- Old 0057 point 5 published to "RG Digital's registry" with `access: 'restricted'`: packages go to the public npm
+  registry under the `@shadestack` scope, which RG Digital owns. The script's registry option stays.
+- Old 0023 point 1 (everything FSL) was replaced by old 0073 point 2 (core BSL); old 0073 point 1 ("public now") was
+  changed the same day to "public at the first stable release".
+- Old 0024's package scope (`@shadecms`, core `@shadecms/shade`) and GitHub organisation (`shadecms`) were replaced by
+  old 0074. Old 0024's consequence about Coolify variables is history: SHADE is host-neutral.
+- Old 0045's docs address `shade-docs.rg-digital.dev` is now `docs.shadehq.dev` (old 0074).
+- Old 0023 point 6 named "their server and Coolify app where they host it themselves": now their server, however it runs
   Docker.
 
 ## Decision
-1. **Releases** (replacing 0046):
+1. **Releases** (replacing old 0046):
    - **Packages to npm under `@shadestack`** (owned): the plugin SDK, `@shadestack/core` and the framework packages with
      what they use (`@shadestack/client`, `astro`, `next`, `nuxt`, `sveltekit`, `render`, `tree`, `expressions`,
      `styles`, `a11y`). They carry SHADE's version and move with it
      ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)). `@shadestack/interactions` has no version or
      `publishConfig` yet; it joins them when a frontend package depends on it (to be built).
-   - **`pnpm release:packages`** (`scripts/release-packages.mjs`, 0057 point 5) stages each package as its folder with
-     exactly the files its entry points reach, its dependencies at their versions (`workspace:` becomes that package's
-     version), packs it with pnpm and checks the tarball: SHADE's version, no `workspace:` left, every relative import
-     inside the package, every other import declared, the right licence. The SDK depends on `@shadestack/core` at
-     SHADE's exact version and imports core through it (`@shadestack/core/internal/<path>`, which core has only as
-     published), never carrying core's files. The registry comes from configuration (`--registry`, else
+   - **`pnpm release:packages`** (`scripts/release-packages.mjs`, old 0057 point 5) stages each package as its folder
+     with exactly the files its entry points reach, its dependencies at their versions (`workspace:` becomes that
+     package's version), packs it with pnpm and checks the tarball: SHADE's version, no `workspace:` left, every
+     relative import inside the package, every other import declared, the right licence. The SDK depends on
+     `@shadestack/core` at SHADE's exact version and imports core through it (`@shadestack/core/internal/<path>`, which
+     core has only as published), never carrying core's files. The registry comes from configuration (`--registry`, else
      `SHADE_REGISTRY_URL`; https only); the token from the release runner's npm configuration, never the repository. It
      is a dry run unless given `--publish`: a registry in the environment is never enough. The packages stay `private`
      in the workspace, so a stray `pnpm publish` refuses them.
@@ -55,7 +56,7 @@ What changed against the old records:
      `init` with `--registry` writes the range and an `.npmrc` for that registry (token from `SHADE_REGISTRY_TOKEN`,
      never written down), and without one keeps the workspace's SDK (`workspace:^`).
    - **Images to GitHub Container Registry**, built once per release by CI, tagged by version (`1.4.0`) and channel
-     (`stable`) (0017); instances pull them. Waves, pinning and backups before migrations are in
+     (`stable`) (old 0017); instances pull them. Waves, pinning and backups before migrations are in
      [0002](0002-an-instance-anywhere-docker-runs.md). Pushing to GHCR is to be built.
    - **CI and builds on GitHub's runners**, free for public repositories. Pull requests: typecheck, lint, the unit tests
      and the security checks of [0019](0019-errors-alerts-and-security-testing.md); merges to `main`: the full suite and
@@ -71,13 +72,13 @@ What changed against the old records:
    - A client who leaves gets the image version they run and their plugin packages with source
      ([0001](0001-what-shade-is.md)); they never depend on our accounts.
    - **SHADE's site image** (`shade-site`, the runner) is built and released from its own repository, as SHADE's image
-     is from `shade` (0047).
+     is from `shade` (old 0047).
    - **CI in every repository:** `shade-site`, the official plugins, the workspace and the docs check out the SHADE
      workspace with their own commit in it and run the workspace's checks plus their own tests; while the submodules are
      private this needs the repository secret `SHADE_WORKSPACE_TOKEN` (a token that may read the `shadehq-dev`
      repositories). The workspace's `pnpm-lock.yaml` locks the site and the plugins, whose CI installs with
-     `--frozen-lockfile` from it; lockfiles of their own come when they depend on published packages (0046).
-2. **Docs in their own repository, `shade-docs`** (0045), published at `docs.shadehq.dev`:
+     `--frozen-lockfile` from it; lockfiles of their own come when they depend on published packages (old 0046).
+2. **Docs in their own repository, `shade-docs`** (old 0045), published at `docs.shadehq.dev`:
    - the docs site (Docus) at its root and every published page, for core and the official plugins, in `content/`
      (`1.getting-started`, `2.guide`, `3.developers`, `4.project`, `index.md`); the roadmap and the known issues with it
      (ticking a roadmap step off is part of that step's docs PR);
@@ -96,7 +97,7 @@ What changed against the old records:
      in `shade-docs`); `markdown.ts` drops links to pages that aren't published (any link that leaves `content/`);
    - what a leaving client gets ([0001](0001-what-shade-is.md), point 7) includes the docs: an export of the site, or
      access to `shade-docs` (public from the first stable release).
-3. **Licence** (0023, 0073). Not legal advice.
+3. **Licence** (old 0023, old 0073). Not legal advice.
    - **Core and the apps under the Business Source License 1.1** (`BUSL-1.1`): `@shadestack/core`, `apps/api`,
      `apps/admin`, `e2e/` and everything in `shade` outside the SDK and the framework packages. `LICENSE.md` at the root
      is MariaDB's published BSL text (https://mariadb.com/bsl11/), unchanged except its parameters block (its four
@@ -124,7 +125,7 @@ What changed against the old records:
    - **The SDK and the framework packages under FSL-1.1-ALv2** (`shade/plugin-sdk` and everything in `packages/`), each
      with its own `LICENSE.md`, Apache-2.0 two years after each version. Clients' plugins and sites are their own code
      under their own licence and never fall under the AGPL by building on SHADE. They may move to Apache-2.0 outright
-     once they carry no core code (0023 point 5).
+     once they carry no core code (old 0023 point 5).
    - **Plugins and the BSL core:** the published SDK depends on `@shadestack/core` and reaches core's code through it
      ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)). A plugin uses that code at run time but stays the
      plugin author's own work: it is written against the SDK's interface, which is FSL with an Apache-2.0 future.
@@ -140,7 +141,7 @@ What changed against the old records:
      gitleaks: no real secrets; four test fixtures allow-listed in `.gitleaks.toml`). `shade-site`, the official plugins
      and `shade-workspace` stay private for now; their licences are decided when they go public. (Old 0023 point 8,
      "official plugins: FSL like core", was written when core was FSL; with core now BSL it no longer says which, so it
-     waits for that decision, as 0073 said.) Making a repository public changes nothing in the licence.
+     waits for that decision, as old 0073 said.) Making a repository public changes nothing in the licence.
    - **No outside code contributions** until a contributor agreement exists, which lets RG Digital keep choosing the
      licence of later versions. Issues are welcome; outside pull requests are closed with a note.
    - **What a client owns:** their content, media, users and database; the plugins and sites made for them (their own
@@ -152,7 +153,7 @@ What changed against the old records:
      BSL nor the FSL grants trademark rights. A fork may not call itself SHADE.
    - **No budget or legal entity yet:** RG Digital is the licensor; no paid legal review or pentest
      ([0019](0019-errors-alerts-and-security-testing.md)).
-4. **Names** (0024, 0074):
+4. **Names** (old 0024, old 0074):
    - **SHADE**, renamed from its first name in October 2026 as a clean break: no fallbacks for old names. The full name is
      Self-Hostable Adaptive Data Engine. How SHADE is described (no category word) is in [0001](0001-what-shade-is.md).
    - **Domain** `shadehq.dev`: the site at `www.shadehq.dev`, the docs at `docs.shadehq.dev`, SHADE's own instance at
@@ -180,28 +181,29 @@ What changed against the old records:
    - Names follow the wording rule: no category word for SHADE, and no name that repeats a word.
 
 ## Rejected alternatives
-- **Releases from RG Digital's own server** (0046: Verdaccio, Docker's `registry` and a self-hosted runner as Coolify
-  services): three more services to back up and monitor, releases waiting when the server is down, and a runner that
-  must never take public pull requests. Public repositories make npm, GHCR and GitHub's runners free.
-- **GitHub Packages, private** (0046): every install needs a GitHub token, also for a client's developer after leaving.
-- **Public npm with code carrying core under the FSL** (0046's reason to wait): settled by 0073's split and the SDK
-  depending on `@shadestack/core` instead of carrying it.
-- **FSL with an AGPL change licence** (0073's first draft): the FSL's own site rules it out ("No") and points to the
+- **Releases from RG Digital's own server** (old 0046: Verdaccio, Docker's `registry` and a self-hosted runner as
+  Coolify services): three more services to back up and monitor, releases waiting when the server is down, and a runner
+  that must never take public pull requests. Public repositories make npm, GHCR and GitHub's runners free.
+- **GitHub Packages, private** (old 0046): every install needs a GitHub token, also for a client's developer after
+  leaving.
+- **Public npm with code carrying core under the FSL** (old 0046's reason to wait): settled by old 0073's split and the
+  SDK depending on `@shadestack/core` instead of carrying it.
+- **FSL with an AGPL change licence** (old 0073's first draft): the FSL's own site rules it out ("No") and points to the
   BSL, which allows any change licence.
 - **A revenue-threshold licence** (Directus's old BSL model): it needs a company that sells and enforces licences, and
   gets in the way of larger clients hiring RG Digital.
-- **Elastic License 2.0** (0023): "hosted or managed service" arguably catches a developer hosting an instance for a
+- **Elastic License 2.0** (old 0023): "hosted or managed service" arguably catches a developer hosting an instance for a
   client, and it never opens. **PolyForm Shield**: never opens.
-- **Apache-2.0, MIT or plain AGPL now** (0023): others could offer SHADE as a competing hosted service.
-- **GPL instead of AGPL as the change licence** (0073): a changed opened release could be run as a service without
+- **Apache-2.0, MIT or plain AGPL now** (old 0023): others could offer SHADE as a competing hosted service.
+- **GPL instead of AGPL as the change licence** (old 0073): a changed opened release could be run as a service without
   sharing changes.
-- **A home-made variant of the FSL** (0073): the BSL is a published template with only its parameters filled in.
-- **Names with `cms` in them** (0074): they no longer said what SHADE is; `@shadecms`, `shadecms`, `cmsOrigin` and
+- **A home-made variant of the FSL** (old 0073): the BSL is a published template with only its parameters filled in.
+- **Names with `cms` in them** (old 0074): they no longer said what SHADE is; `@shadecms`, `shadecms`, `cmsOrigin` and
   `cms.` hosts are gone.
-- **`@shadestack/shade` as the core package** (0074): says the name twice.
-- **Docs inside `shade`** (0045): they would describe code that is no longer there once plugins live in their own
+- **`@shadestack/shade` as the core package** (old 0074): says the name twice.
+- **Docs inside `shade`** (old 0045): they would describe code that is no longer there once plugins live in their own
   repositories, and `shade` may not name a plugin.
-- **Aliases or fallbacks for old names** (0024, 0074): nothing was published or live; a clean break.
+- **Aliases or fallbacks for old names** (old 0024, old 0074): nothing was published or live; a clean break.
 
 ## Threat model
 | Threat | Defence | Proven by |
@@ -209,7 +211,7 @@ What changed against the old records:
 | Publishing what the packages don't use (tests, `.env`, fixtures, other code) or something broken | Each package staged with only the files its entry points reach; the tarball checked | `scripts/release-packages.test.ts`: "takes exactly the files its entry points reach, with the files they read beside them", "refuses a version other than SHADE's, a dependency that is not published, and a staged import that leaves the package", "stages SHADE's own SDK without core's files, depending on @shadestack/core at SHADE's version exactly" |
 | The SDK shipping a copy of core's files, or depending on another core version | The SDK imports core through `@shadestack/core` at SHADE's exact version; the tarball is checked | `release-packages.test.ts`: "refuses an SDK tarball that holds core's files, or doesn't depend on core at SHADE's exact version, or imports what core doesn't give" |
 | Publishing by mistake, to a registry over plain http, or with a token in a repository | Only the script publishes, only with `--publish`, only to an https registry it is given; tokens from the runner's npm configuration | `release-packages.test.ts`: "publishes only to an https registry it is given", "is a dry run unless told to publish, whatever registry the environment names" |
-| A new plugin installing someone else's `@shadestack/plugin-sdk` (dependency confusion) | RG Digital owns the `@shadestack` scope on npm; until the first publish, `init` writes a range only with an `.npmrc` for the registry it is given | `shade/plugin-sdk/tools/template.test.ts`: "depends on the published SDK of this SHADE version from the registry it is given, else on the workspace's, never on the public npm registry (decision 0057)"; owning the scope is an npm account setting, not a test |
+| A new plugin installing someone else's `@shadestack/plugin-sdk` (dependency confusion) | RG Digital owns the `@shadestack` scope on npm; until the first publish, `init` writes a range only with an `.npmrc` for the registry it is given | `shade/plugin-sdk/tools/template.test.ts`: "depends on the published SDK of this SHADE version from the registry it is given, else on the workspace's, never on the public npm registry (decision 0020)"; owning the scope is an npm account setting, not a test |
 | A package carrying the wrong licence (core's code under the FSL, or the SDK under the BSL) | Each package's `license` field and `LICENSE.md` checked against the split, also in the packed tarballs | `release-packages.test.ts`: "core, the apps and the root are BUSL-1.1, the SDK and the framework packages FSL-1.1-ALv2", "finds every package's field and LICENSE.md as the split says, and refuses a wrong field or file", "holds for SHADE's own packages, and their dry-run tarballs carry the right licence" |
 | A secret in a public repository's history | The whole history scanned before going public; gitleaks on every change | gitleaks (`pnpm security:scan secrets`); `scripts/ci-security.test.ts`: "keeps no token in the checkout it mounts into gitleaks' container" |
 | A release with an unreviewed Better Auth advisory | The advisory check before each release; the pinned version must be the reviewed one | `scripts/better-auth-advisories.test.ts`: "keeps the advisories that cover a pinned package, from both lists, once each"; `scripts/architecture/better-auth.test.ts`: "pins Better Auth to one exact version everywhere, the one its advisories were checked against" |

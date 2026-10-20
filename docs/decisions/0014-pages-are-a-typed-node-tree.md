@@ -1,9 +1,9 @@
 # 0014 — Pages are a typed node tree; expressions are data, never code
 
-**Status: Proposed** (20 October 2026). Consolidates the old records 0060 (the typed node tree), 0058 (core keeps the
-node tree; components are data), 0061 (expressions as a typed tree, with its amendments by 0063 and 0064), with what
-still holds of 0013 (loops over data sources), 0052 point 2 as amended, 0014 (islands as a node type), 0041 (blocks as
-data) and the website editor plan's security rules 1, 2 and 6 and steps B1 and B2.
+**Status: Proposed** (20 October 2026). Consolidates the old records 0060 (the typed node tree), old 0058 (core keeps
+the node tree; components are data), old 0061 (expressions as a typed tree, with its amendments by old 0063 and
+old 0064), with what still holds of old 0013 (loops over data sources), old 0052 point 2 as amended, old 0014 (islands
+as a node type), old 0041 (blocks as data) and the website editor plan's security rules 1, 2 and 6 and steps B1 and B2.
 
 ## Context
 The new visual editor (`docs/website-editor-plan-2026-10-18.md`) replaces the block editor completely. Its pages are not
@@ -60,8 +60,8 @@ What changed from the old records:
      where only some tags or only text may (a list, a table row, a select). Personal content still renders on the
      server, in server islands only ([0017](0017-frontends-and-the-rendering-core.md));
    - `embed`: raw HTML (editor plan rule 1), behind a separate permission (`validateTree`'s `embeds`). Refused when the
-     stored string holds `<script`, an `on…=` attribute, a `javascript:`/`vbscript:` URL (also with a tab or newline in
-     the scheme, or written with character references such as `&#x61;`) or `srcdoc`; at most 20,000 characters;
+     stored string holds `<script`, an `on…=` attribute, a `javascript:`/`vbscript:` URL (also with a tab or newline
+     in the scheme, or written with character references such as `&#x61;`) or `srcdoc`; at most 20,000 characters;
      sanitised by every renderer. It stands only where flow content may, outside links, buttons and forms.
 
    A stored tree is `{ version, nodes }`. Every node has an id unique in its tree. The shapes are strict, so a key that
@@ -154,9 +154,9 @@ What changed from the old records:
    properties of the type **`data`** (plain JSON, literal only, that the node type checks itself with its Zod schema);
    its child blocks stand in the slot `children` when it takes children; its variants are its own. The tree sees it as a
    plain flow element; the blocks' own nesting rules say where it may stand. A plugin's types are `<plugin>.<name>`; a
-   type that exists is refused (`registerBlock`, `setRuntimeBlocks`); SHADE's widgets (`shade:…`) can't be block types;
-   lookups are by `Map`. The SDK keeps `defineBlock`, `BlockNode` and `BlockTree` (the block view) and adds `NodeTree`
-   and `TreeNode`; nothing is deprecated.
+   type that exists is refused (`registerBlock`, `setRuntimeBlocks`); SHADE's widgets (`shade:…`) can't be block
+   types; lookups are by `Map`. The SDK keeps `defineBlock`, `BlockNode` and `BlockTree` (the block view) and adds
+   `NodeTree` and `TreeNode`; nothing is deprecated.
 10. **One gate, `validateBlocksValue`**, before a blocks field is stored (the collection service, so every route):
     - `validateTree` with the registry's node types (`blockTreeRules`): size and depth on the raw input, no `__proto__`
       key, the strict shapes, unique ids, known components, props, slots and variants. No embed permission and no
@@ -236,11 +236,11 @@ What changed from the old records:
       traps. Text literals are escaped to `\uXXXX` for everything but letters, digits and spaces. `compileTemplate`
       places code only where Astro and JSX, Vue or Svelte escape it, never as HTML; wraps every URL attribute
       (`URL_ATTRIBUTES`: `href` with the links' schemes, `cite` the web's, `src`, `action`, `poster` and the other
-      fetched ones https only, or the place's own `schemes`) in `fx_.url(…)`; and refuses `on*` attributes and `style`,
-      `srcdoc`, `formaction`, `srcset`, `imagesrcset` and `http-equiv`. Roots that are JavaScript reserved words (`new`,
-      `this`, `class`…), `event` or a few globals can't be loop names, so an item can be a variable in compiled template
-      code. Client islands are not compiled: they arrive as data and are interpreted in the browser with `evaluate`,
-      since compiling them would need `eval`.
+      fetched ones https only, or the place's own `schemes`) in `fx_.url(…)`; and refuses `on*` attributes and
+      `style`, `srcdoc`, `formaction`, `srcset`, `imagesrcset` and `http-equiv`. Roots that are JavaScript reserved
+      words (`new`, `this`, `class`…), `event` or a few globals can't be loop names, so an item can be a variable in
+      compiled template code. Client islands are not compiled: they arrive as data and are interpreted in the browser
+      with `evaluate`, since compiling them would need `eval`.
     - **The formula bar's grammar.** `parseFormula` reads a small JavaScript-like syntax (no assignment, brackets,
       regular expressions or templates) into the AST, with the span of every part for underlining; `printFormula` writes
       the fewest parentheses that keep the tree. They round-trip. Syntax errors say where and why (`use == to compare`,

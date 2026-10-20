@@ -18,7 +18,7 @@ import './kept-data'
 import { visitorSessions, visitors as visitorsTable } from './visitors.sql'
 
 /*
- * Visitor accounts as the admin manages them (decisions 0006, 0010): switching them on, the list of visitors,
+ * Visitor accounts as the admin manages them (decisions 0006, 0011): switching them on, the list of visitors,
  * and deleting an account (a visitor's request under the GDPR). Signing up and in is Better Auth's (auth.ts).
  */
 

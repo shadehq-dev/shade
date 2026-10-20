@@ -48,7 +48,7 @@ const items = computed(() => forms.value.map(form => ({
 })))
 const current = computed(() => forms.value.find(form => form.id === formId.value))
 
-/** The plugins connected to the chosen form, and those that could be (decision 0008). */
+/** The plugins connected to the chosen form, and those that could be (decision 0010). */
 const { data: formPlugins, refresh: refreshPlugins } = await useFetch<FormPlugins>(() => `/api/forms/${formId.value}/plugins`, {
   immediate: !!formId.value && !current.value?.deleted,
   watch: [formId],

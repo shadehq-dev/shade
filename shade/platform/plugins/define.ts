@@ -28,7 +28,7 @@ export interface PluginRequest {
   headers: Record<string, string | undefined>
   ip: string | null
   /**
-   * The signed-in visitor, on visitor routes only (`auth: 'visitor'` or `{ visitor: '<ability>' }`, decisions 0008, 0011): their account's id, verified email address and visitor groups. Not an actor: `ctx.actor` is the plugin's
+   * The signed-in visitor, on visitor routes only (`auth: 'visitor'` or `{ visitor: '<ability>' }`, decision 0011): their account's id, verified email address and visitor groups. Not an actor: `ctx.actor` is the plugin's
    * own and a visitor holds no permissions. Pass it to `ownedBy` to read only the visitor's own rows, and to `inScope`
    * for the rows of the scopes where their groups give an ability.
    */
@@ -142,7 +142,7 @@ export interface PluginRoute {
   rawBody?: boolean
   /**
    * Public routes only: other sites may load the answer (`Cross-Origin-Resource-Policy: cross-origin`), such as a
-   * script they include (decision 0013). Otherwise the API's answers are same-origin.
+   * script they include (decision 0010). Otherwise the API's answers are same-origin.
    */
   crossOrigin?: boolean
   /**
