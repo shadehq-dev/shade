@@ -6,7 +6,10 @@ Please report security vulnerabilities **privately**, never in a public issue, d
 
 Use GitHub's private vulnerability reporting: on this repository, open the **Security** tab and choose **Report a
 vulnerability** (or go to `https://github.com/shadehq-dev/shade/security/advisories/new`). Only the maintainers see the
-report.
+report. Or email RG Digital at **info@rg-digital.dev**. Dutch or English, whichever you prefer.
+
+A running SHADE instance names its own contact at `/.well-known/security.txt` (RFC 9116, set with
+`SHADE_SECURITY_CONTACT`): report a hole in a particular instance there, and a hole in SHADE itself here.
 
 Please include:
 - what is affected (the part of SHADE, the route or screen, the version or commit);

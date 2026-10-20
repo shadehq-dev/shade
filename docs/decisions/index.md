@@ -177,7 +177,7 @@ official plugin again, now that the coupling 0047 found is gone; forms, data sou
 ## All decisions
 Numbers 0066–0068 are reserved by the website editor plan; 0055–0059 are platform plan steps 3–7 and 0069 was step 8;
 each record is written with its step. 0057 (step 5), 0058 (step 6) and 0059 (step 7) are Proposed while they are
-built, and so is 0070 (platform plan step 9); 0071 (security testing) is written ahead, as Proposed.
+built, and so is 0070 (platform plan step 9); 0071 (security testing) is Proposed while its code parts are built.
 
 | # | Decision | Status |
 | --- | --- | --- |

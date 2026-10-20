@@ -76,6 +76,73 @@ jobs:
             e2e/test-results
           retention-days: 7
 
+  security:
+    name: Secrets and known vulnerabilities
+    # Decision 0071, point 4: gitleaks over the whole history (scripts/security-scan.mjs pins the same image), and
+    # pnpm audit on the lockfile, failing on a high or critical advisory with no reason in dependency-audit.json.
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # The checkout is mounted into gitleaks' container: no token is left in its .git/config.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # The runner's own user, so git inside the container trusts the checkout.
+      - name: gitleaks
+        run: >-
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo:ro" -w /repo
+          zricethezav/gitleaks:v8.21.2@sha256:0e99e8821643ea5b235718642b93bb32486af9c8162c8b8731f7cbdc951a7f46
+          git --redact --no-banner --exit-code 1 /repo
+
+      # Reads pnpm-lock.yaml and asks the registry; nothing to install.
+      - run: pnpm security:audit
+
+  image:
+    name: The image, scanned and started as the deployment template runs it
+    # Decision 0071, points 2 and 5: Trivy on the image (OS and Node packages; a high or critical finding with a fix
+    # fails) and on the Dockerfile, then the smoke test with deploy/compose.yml's settings (pnpm deploy:smoke).
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - run: docker build -f apps/api/Dockerfile -t shade:ci .
+
+      - name: Trivy (the image)
+        run: >-
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock
+          aquasec/trivy:0.65.0@sha256:a22415a38938a56c379387a8163fcb0ce38b10ace73e593475d3658d578b2436
+          image --disable-telemetry --skip-version-check --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed
+          --exit-code 1 shade:ci
+
+      # This step and the smoke test run even when the image scan fails, so every finding is reported (the job still
+      # fails); a cancelled run stops.
+      - name: Trivy (misconfiguration)
+        if: ${{ !cancelled() }}
+        run: >-
+          docker run --rm -v "$PWD:/src:ro"
+          aquasec/trivy:0.65.0@sha256:a22415a38938a56c379387a8163fcb0ce38b10ace73e593475d3658d578b2436
+          config --disable-telemetry --skip-version-check --severity HIGH,CRITICAL --exit-code 1 /src
+
+      # Only Node's own modules: no install needed.
+      - name: Smoke test
+        if: ${{ !cancelled() }}
+        run: node scripts/deploy-smoke.mjs --image shade:ci
+
   advisories:
     name: Better Auth's security advisories
     # Weekly and by hand (decision 0069, point 3): fails when an advisory covers an installed Better Auth version and

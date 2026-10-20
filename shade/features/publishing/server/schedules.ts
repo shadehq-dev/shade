@@ -2,7 +2,7 @@ import { and, asc, desc, eq, inArray, lte, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../platform/context'
 import { conflict, isShadeError, notFound, parseInput, validation } from '../../../platform/errors'
-import { assertCan, can } from '../../../platform/permissions'
+import { assertCan, assertSignedIn, can } from '../../../platform/permissions'
 import type { Action } from '../../../platform/actions'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
 import { getEntry, lockLatestVersion, publishEntry, unpublishEntry } from '../../entries/server'
@@ -168,6 +168,8 @@ export async function listUpcomingSchedules(ctx: ServiceContext): Promise<Schedu
  * already ran or was canceled. Audit `publishing.unschedule`.
  */
 export async function cancelSchedule(ctx: ServiceContext, id: string): Promise<Schedule> {
+  // Nobody signed in is refused before the schedule is looked up (decision 0071).
+  assertSignedIn(ctx.actor)
   const t = scheduledPublications
   const [row] = await ctx.db.select().from(t).where(eq(t.id, id))
   if (!row) throw notFound('Schedule not found')

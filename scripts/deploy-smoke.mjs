@@ -1,0 +1,134 @@
+// The release smoke test of decision 0071, point 2: starts a built image with exactly the deployment template's
+// settings (deploy/compose.yml: read-only filesystem, every capability dropped, no published ports, limits) and checks
+// that SHADE works inside them: both roles healthy, security.txt, the admin's page, signing in, and an upload, which
+// writes to the data volume and through sharp. A change that makes SHADE write outside its volumes fails here.
+//
+//   node scripts/deploy-smoke.mjs --image <image>     (or SHADE_IMAGE; build it with `docker build -f apps/api/Dockerfile .`)
+//
+// Everything runs inside the containers (`docker compose exec`), so nothing is published on the machine. The project
+// is removed afterwards, its volumes included. Exit 0 when every check passed, 1 when one failed, 2 when it could
+// not run.
+import { spawnSync } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
+import { fileURLToPath } from 'node:url'
+import { parseArgs } from 'node:util'
+import { nameSuffix } from './test-slot.mjs'
+
+const root = fileURLToPath(new URL('..', import.meta.url))
+const COMPOSE = `${root}deploy/compose.yml`
+const PUBLIC_URL = 'http://admin.smoke.test'
+
+const { values } = parseArgs({ options: { image: { type: 'string' }, keep: { type: 'boolean', default: false } } })
+const image = values.image ?? process.env.SHADE_IMAGE
+if (!image) {
+  console.error('usage: node scripts/deploy-smoke.mjs --image <image> (or set SHADE_IMAGE)')
+  process.exit(2)
+}
+
+const project = `shade-smoke${nameSuffix(undefined, '-')}`
+const env = {
+  ...process.env,
+  SHADE_IMAGE: image,
+  POSTGRES_PASSWORD: randomBytes(24).toString('hex'),
+  APP_SECRET: randomBytes(48).toString('base64'),
+  PUBLIC_URL
+}
+
+/** Runs docker with the project's compose file; returns its result (stdout as text). */
+function compose(args, options = {}) {
+  return spawnSync('docker', ['compose', '-p', project, '-f', COMPOSE, ...args], { env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...options })
+}
+
+const failures = []
+function check(name, ok, detail = '') {
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && detail ? `: ${detail}` : ''}`)
+  if (!ok) failures.push(name)
+}
+
+/** Runs a script with Node inside a container; its stdout, parsed as JSON. */
+function inside(service, script, input) {
+  const result = compose(['exec', '-T', service, 'node', '--input-type=module', '-e', script], input === undefined ? {} : { input })
+  if (result.status !== 0) throw new Error(`${service}: ${result.stderr || result.stdout}`)
+  return JSON.parse(result.stdout.trim().split('\n').at(-1))
+}
+
+/** The settings a running container was started with (`docker inspect`). */
+function inspect(service) {
+  const id = compose(['ps', '-q', service]).stdout.trim()
+  const result = spawnSync('docker', ['inspect', id], { encoding: 'utf8' })
+  if (result.status !== 0 || !id) throw new Error(`Could not inspect ${service}: ${result.stderr}`)
+  return JSON.parse(result.stdout)[0]
+}
+
+let status
+try {
+  const up = compose(['up', '-d', '--wait', '--wait-timeout', '180', '--no-build'], { stdio: ['ignore', 'inherit', 'inherit'] })
+  check('the template starts, and every container is healthy', up.status === 0)
+  if (up.status !== 0) throw new Error('not started')
+
+  for (const service of ['admin', 'public']) {
+    const container = inspect(service)
+    const host = container.HostConfig
+    check(`${service}: read-only filesystem`, host.ReadonlyRootfs === true)
+    check(`${service}: every capability dropped`, JSON.stringify(host.CapDrop) === '["ALL"]' && !host.CapAdd?.length, JSON.stringify(host.CapDrop))
+    check(`${service}: no new privileges`, (host.SecurityOpt ?? []).some(option => /^no-new-privileges(:true)?$/.test(option)))
+    check(`${service}: memory, CPU and process limits`, host.Memory > 0 && host.NanoCpus > 0 && host.PidsLimit > 0)
+    check(`${service}: no published ports`, !Object.values(host.PortBindings ?? {}).some(bindings => bindings?.length))
+    check(`${service}: runs as the node user`, container.Config.User === 'node', container.Config.User)
+    const write = compose(['exec', '-T', service, 'sh', '-c', 'touch /app/smoke 2>&1; echo $?'])
+    check(`${service}: cannot write outside its volumes`, write.stdout.trim().split('\n').at(-1) !== '0', write.stdout.trim())
+  }
+  const postgres = inspect('postgres')
+  check('postgres: no published port', !Object.values(postgres.HostConfig.PortBindings ?? {}).some(bindings => bindings?.length))
+
+  const health = inside('public', 'const r = await fetch("http://127.0.0.1:4000/health"); console.log(JSON.stringify({ status: r.status, body: await r.json() }))')
+  check('public: answers its health check as the public role', health.status === 200 && health.body.role === 'public', JSON.stringify(health))
+  const security = inside('public', 'const r = await fetch("http://127.0.0.1:4000/.well-known/security.txt"); console.log(JSON.stringify({ status: r.status, text: await r.text() }))')
+  check('public: serves security.txt', security.status === 200 && /^Contact: /m.test(security.text), JSON.stringify(security))
+
+  const password = randomBytes(18).toString('base64')
+  const created = compose(['exec', '-T', 'admin', 'node', 'console/create-admin.mjs', '--email', 'smoke@example.test', '--name', 'Smoke', '--password-stdin'], { input: `${password}\n` })
+  check('admin: create-admin makes the first admin', created.status === 0, created.stderr || created.stdout)
+
+  // In the admin container: the admin's page, signing in, an upload (the data volume, sharp), and the file served.
+  const flow = inside('admin', `
+    const base = 'http://127.0.0.1:4000'
+    const origin = ${JSON.stringify(PUBLIC_URL)}
+    const out = {}
+    out.page = (await fetch(base + '/')).status
+    const password = (await new Promise(resolve => { let text = ''; process.stdin.on('data', d => text += d); process.stdin.on('end', () => resolve(text.trim())) }))
+    const login = await fetch(base + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', origin }, body: JSON.stringify({ email: 'smoke@example.test', password }) })
+    out.login = login.status
+    const cookie = login.headers.getSetCookie().map(line => line.split(';')[0]).join('; ')
+    const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64')
+    const form = new FormData()
+    form.append('file', new Blob([pixel], { type: 'image/png' }), 'smoke.png')
+    const upload = await fetch(base + '/api/media', { method: 'POST', headers: { cookie, origin }, body: form })
+    out.upload = upload.status
+    const media = upload.ok ? await upload.json() : { error: await upload.text() }
+    out.uploadBody = upload.ok ? undefined : media
+    const url = Array.isArray(media) ? media[0]?.url : undefined
+    out.file = url ? (await fetch(base + new URL(url, origin).pathname)).status : null
+    out.audit = (await fetch(base + '/api/audit', { headers: { cookie } })).status
+    console.log(JSON.stringify(out))
+  `, `${password}\n`)
+  check('admin: serves the admin\'s page', flow.page === 200, JSON.stringify(flow))
+  check('admin: signs the admin in', flow.login === 200, JSON.stringify(flow))
+  check('admin: takes an upload into the data volume', flow.upload === 201, JSON.stringify(flow))
+  check('admin: serves the uploaded file', flow.file === 200, JSON.stringify(flow))
+  check('admin: reads the audit log', flow.audit === 200, JSON.stringify(flow))
+
+  const logs = compose(['logs', '--no-color', 'admin', 'public']).stdout
+  const refused = logs.split('\n').filter(line => /EROFS|read-only file system|EACCES|permission denied/i.test(line))
+  check('no write refused in the logs', !refused.length, refused.slice(0, 5).join(' | '))
+  status = failures.length ? 1 : 0
+} catch (error) {
+  console.error(error instanceof Error ? error.message : error)
+  status = failures.length ? 1 : 2
+  const logs = compose(['logs', '--no-color', '--tail', '80'])
+  console.error(logs.stdout)
+} finally {
+  if (!values.keep) compose(['down', '-v', '--remove-orphans'], { stdio: 'ignore' })
+}
+console.log(failures.length ? `\n${failures.length} check(s) failed: ${failures.join('; ')}` : status === 0 ? '\nEvery check passed.' : '')
+process.exit(status)

@@ -1,0 +1,102 @@
+# SHADE's production setup, the one an instance starts from (decision 0071, point 2): Postgres, the API's `admin` role
+# (editors, the admin screens, the site's read API, MCP, uploads) and its `public` role (visitor-facing routes), as
+# separate containers. Coolify can deploy this file as a Docker Compose resource; `docker compose` runs it on a server
+# of your own. Set the variables below in Coolify's environment (or a `.env` next to this file, never committed).
+# POSTGRES_PASSWORD goes into the database's address as it is, so it must be URL-safe: letters and digits only
+# (`openssl rand -hex 32`); a base64 password's `/`, `+` or `=` stops the API from starting.
+#
+# What every instance keeps, held by scripts/deploy-template.test.ts and started exactly like this before a release
+# (scripts/deploy-smoke.mjs):
+# - no published ports: Postgres is reached only on this network, and the API only through the proxy (Coolify's
+#   Traefik: give `admin` the admin's domain, and `public` the path `/api/v1/visitor` on it, or a domain of its own);
+# - the API's filesystem is read-only: writable are only the data volume (`/app/data`: uploaded media and the
+#   installed plugin packages) and a tmpfs for `/tmp`;
+# - every Linux capability dropped and `no-new-privileges`, for the API; the image runs as the `node` user;
+# - memory, CPU and process limits on every container;
+# - restart unless stopped, and the image's health check.
+#
+# The image is SHADE's one image (apps/api/Dockerfile, decision 0017): set SHADE_IMAGE to the version to run. Without
+# it, `docker compose build` builds it from this repository.
+
+x-api: &api
+  image: ${SHADE_IMAGE:-shade:local}
+  build:
+    context: ..
+    dockerfile: apps/api/Dockerfile
+  restart: unless-stopped
+  read_only: true
+  tmpfs:
+    - /tmp:size=64m,mode=1777
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  mem_limit: 512m
+  cpus: 1
+  pids_limit: 256
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: shade
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD (openssl rand -hex 32)}
+      POSTGRES_DB: shade
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    # Postgres's own entrypoint changes users at start, so it keeps its capabilities; it gets no new ones.
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 256
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U shade -d shade']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  admin:
+    <<: *api
+    environment:
+      SHADE_API_ROLE: admin
+      DATABASE_URL: postgres://shade:${POSTGRES_PASSWORD}@postgres:5432/shade
+      APP_SECRET: ${APP_SECRET:?Set APP_SECRET (openssl rand -base64 48)}
+      PUBLIC_URL: ${PUBLIC_URL:?Set PUBLIC_URL (https://admin.example.com)}
+      SHADE_VISITOR_URL: ${SHADE_VISITOR_URL:-}
+      SHADE_TRUSTED_PLUGIN_KEYS: ${SHADE_TRUSTED_PLUGIN_KEYS:-}
+      SHADE_SECURITY_CONTACT: ${SHADE_SECURITY_CONTACT:-}
+      MIGRATE_ON_START: 'true'
+      STORAGE_DRIVER: local
+    volumes:
+      - data:/app/data
+
+  public:
+    <<: *api
+    environment:
+      SHADE_API_ROLE: public
+      DATABASE_URL: postgres://shade:${POSTGRES_PASSWORD}@postgres:5432/shade
+      APP_SECRET: ${APP_SECRET:?Set APP_SECRET (openssl rand -base64 48)}
+      PUBLIC_URL: ${PUBLIC_URL:?Set PUBLIC_URL (https://admin.example.com)}
+      SHADE_VISITOR_URL: ${SHADE_VISITOR_URL:-}
+      SHADE_TRUSTED_PLUGIN_KEYS: ${SHADE_TRUSTED_PLUGIN_KEYS:-}
+      SHADE_SECURITY_CONTACT: ${SHADE_SECURITY_CONTACT:-}
+      MIGRATE_ON_START: 'false'
+      STORAGE_DRIVER: local
+    # It never touches uploads; it unpacks the installed plugin packages again at every start.
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /app/data:size=128m,uid=1000,gid=1000,mode=0755
+    depends_on:
+      postgres:
+        condition: service_healthy
+      admin:
+        condition: service_healthy
+
+volumes:
+  postgres:
+  data:
