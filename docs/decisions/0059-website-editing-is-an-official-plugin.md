@@ -1,6 +1,6 @@
 # 0059 — Website editing is an official plugin
 
-**Status: Proposed** (October 2026). Step 7 of the platform plan (`docs/platform-plan-2026-10-18.md`). It replaces
+**Status: Accepted** (20 October 2026, by Dimitri on the Open Calls page, after it was built and merged). Step 7 of the platform plan (`docs/platform-plan-2026-10-18.md`). It replaces
 [0047](0047-site-as-a-frontend.md) points 1 and 2, brings [0043](0043-headless-core-hosted.md) point 3 back in part, and
 changes [0008](0008-layout-in-visual-builder.md), [0021](0021-posts-and-item-pages.md),
 [0042](0042-no-own-site-and-framework-packages.md) section 1, [0032](0032-headless-use.md) point 6,

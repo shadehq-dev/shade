@@ -1,6 +1,6 @@
 # 0058 — Core keeps the node tree; components are data
 
-**Status: Proposed** (October 2026). Step 6 of the platform plan (`docs/platform-plan-2026-10-18.md`), which the plan
+**Status: Accepted** (20 October 2026, by Dimitri on the Open Calls page, after it was built and merged). Step 6 of the platform plan (`docs/platform-plan-2026-10-18.md`), which the plan
 named as needing this decision. It follows the editor plan's B1 (decision [0060](0060-typed-node-tree.md)), which
 defines the tree, and amends [0052](0052-field-kinds-and-blocks.md), [0013](0013-data-sources-and-data-blocks.md) and
 [0060](0060-typed-node-tree.md).
