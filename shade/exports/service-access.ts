@@ -297,7 +297,9 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   recordAudit: internal('writes the audit entry inside a service that checked already (every service records one)'),
   refreshPluginSwitch: internal(PLUGIN_LOADER),
   sandboxCall: internal('the sandbox bridge, authenticated by its per-start secret; each method checks the plugin\'s consented capabilities, and content is read as the most limited role'),
+  schedulesJob: internal(CORE_WORK),
   startIdempotent: internal(PROTECTION),
   uploadedPluginsVersion: internal(PLUGIN_LOADER),
+  versionsAwaitingPublish: internal('the version ids a release, schedule or review holds for an entry, read by a plugin\'s save inside its own checked service (decision 0059); ids only, no content'),
   visitorGroupsFor: internal('a visitor\'s groups for a plugin, read by a visitor route that knows its visitor already (decision 0070)')
 }
