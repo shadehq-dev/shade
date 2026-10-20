@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import { pluginReader } from '../../../platform/actor'
 import { asPlugin, type ServiceContext } from '../../../platform/context'
@@ -11,7 +12,8 @@ import { isPluginOn } from '../../../platform/plugins/switch'
  * addresses SHADE's site and the framework packages read.
  *
  * A read model acts as the plugin's reader (`pluginReader`): the plugin's own actor, reading only, so it reads what the
- * manifest's `uses` lists and nothing else (no other plugin's collections, no writes), whoever's token called it.
+ * manifest's `uses` lists and nothing else (no other plugin's collections, no writes), whoever's token called it. It
+ * runs in a read-only transaction (`runAsReader`), so not even SQL of its own on `ctx.db` writes.
  */
 
 /** What a read model gets of the request. Untrusted input: parse it with a schema. */
@@ -126,14 +128,29 @@ export function readContext(ctx: ServiceContext, plugin: string): ServiceContext
 }
 
 /**
- * The plugins' parts of the site data in `locale`: each plugin that is on, its declared keys only, as its reader. A
- * plugin's error reaches the caller: the site's build should fail rather than build without its navigation.
+ * Runs `read` of `plugin` as its reader (`readContext`), in a read-only transaction (`SET TRANSACTION READ ONLY`):
+ * `ctx.db` is that transaction, so a read model or site part writes nothing, through the services or with SQL of its
+ * own. A `Response` it gives is read after the transaction ends: give its body as a string or bytes, never a stream
+ * that still reads the database.
+ */
+export async function runAsReader<T>(ctx: ServiceContext, plugin: string, read: (reader: ServiceContext) => Promise<T>): Promise<T> {
+  const reader = readContext(ctx, plugin)
+  return reader.db.transaction(async (tx) => {
+    await tx.execute(sql`set transaction read only`)
+    return read(Object.create(reader, { db: { value: tx, enumerable: true } }) as ServiceContext)
+  })
+}
+
+/**
+ * The plugins' parts of the site data in `locale`: each plugin that is on, its declared keys only, as its reader (in a
+ * read-only transaction). A plugin's error reaches the caller: the site's build should fail rather than build without
+ * its navigation.
  */
 export async function pluginSiteParts(ctx: ServiceContext, locale: string): Promise<Record<string, unknown>> {
   const parts: Record<string, unknown> = {}
   for (const [plugin, site] of sites) {
     if (!isPluginOn(plugin)) continue
-    const given = await site.read(readContext(ctx, plugin), locale)
+    const given = await runAsReader(ctx, plugin, reader => site.read(reader, locale))
     for (const key of site.keys) if (Object.hasOwn(given, key)) parts[key] = given[key]
   }
   return parts

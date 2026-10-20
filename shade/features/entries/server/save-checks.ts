@@ -1,5 +1,5 @@
 import type { ValidationIssue } from '../../../platform/common'
-import type { ServiceContext } from '../../../platform/context'
+import { asPlugin, type ServiceContext } from '../../../platform/context'
 import type { DbOrTx } from '../../../platform/db'
 
 /**
@@ -10,16 +10,16 @@ import type { DbOrTx } from '../../../platform/db'
  * own screens do. Issues refuse with VALIDATION; a check may throw another error itself (CONFLICT). A check may also
  * tidy what belongs to the entry in the same transaction (the website's local styles of nodes that are gone); it is
  * undone with the save when the save fails. Entries in another language are checked by their translation's own fields
- * only, not here. `ctx` is the saving caller's context.
+ * only, not here. `ctx` is the saving caller's context, made for the plugin whose manifest has the check (`asPlugin`).
  */
 export type SaveCheck = (tx: DbOrTx, entry: { id: string | null, data: Record<string, unknown> }, ctx: ServiceContext) => Promise<ValidationIssue[]>
 
-const checks = new Map<string, SaveCheck[]>()
+const checks = new Map<string, { check: SaveCheck, plugin: string | undefined }[]>()
 
-/** Adds a check for a collection. Registering the same function again keeps one. */
-export function registerSaveCheck(collection: string, check: SaveCheck): void {
+/** Adds a check for a collection, of `plugin` (as `registerPublishCheck`). Registering the same function again keeps one. */
+export function registerSaveCheck(collection: string, check: SaveCheck, plugin?: string): void {
   const list = checks.get(collection) ?? []
-  if (!list.includes(check)) checks.set(collection, [...list, check])
+  if (!list.some(entry => entry.check === check)) checks.set(collection, [...list, { check, plugin }])
 }
 
 /** Forgets the checks of a collection (the plugin loader's reset). */
@@ -30,6 +30,6 @@ export function unregisterSaveChecks(collection: string): void {
 /** The issues of every save check of a collection, for one entry about to be written (`id` null: a new one). */
 export async function saveCheckIssues(tx: DbOrTx, collection: string, entry: { id: string | null, data: Record<string, unknown> }, ctx: ServiceContext): Promise<ValidationIssue[]> {
   const issues: ValidationIssue[] = []
-  for (const check of checks.get(collection) ?? []) issues.push(...await check(tx, entry, ctx))
+  for (const { check, plugin } of checks.get(collection) ?? []) issues.push(...await check(tx, entry, plugin ? asPlugin(ctx, plugin) : ctx))
   return issues
 }

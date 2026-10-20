@@ -1,4 +1,4 @@
-import { Worker } from 'node:worker_threads'
+import { Worker, type ResourceLimits } from 'node:worker_threads'
 import { checkAccessibility, type AccessibilityReport, type CheckInput } from '@shadestack/a11y'
 import type { ServiceContext } from '../../../platform/context'
 import type { WorkerCheckResult, WorkerChecks } from '../../../platform/ports'
@@ -18,28 +18,62 @@ export interface AccessibilityWorkerMessage {
   input: CheckInput
 }
 
+/** How many checks run at once in one API process, by default: the others wait their turn. */
+export const ACCESSIBILITY_MAX_WORKERS = 2
+
+/** What one worker may use, by default (`worker_threads`' `resourceLimits`): past it, the worker stops and the check fails. */
+export const ACCESSIBILITY_WORKER_LIMITS: ResourceLimits = { maxOldGenerationSizeMb: 256, maxYoungGenerationSizeMb: 32, stackSizeMb: 4 }
+
 /**
  * Worker checks that start one worker thread per check from `workerUrl` (the API's build of
  * `accessibility-worker.ts`), stop it past the budget (`terminate`), and say how it ended. `execArgv`: the worker's
  * Node flags (by default the process's own, so a development server under `tsx` runs the TypeScript worker too).
+ * - At most `maxWorkers` run at once (default `ACCESSIBILITY_MAX_WORKERS`); a check waits for its turn, and the budget
+ *   counts from when it was asked for, so a check that waits past it is a timeout too.
+ * - Each worker has `resourceLimits` (default `ACCESSIBILITY_WORKER_LIMITS`): one that runs out of memory stops, and
+ *   the check fails.
  */
-export function createWorkerChecks(options: { workerUrl: URL, execArgv?: string[] }): WorkerChecks {
+export function createWorkerChecks(options: { workerUrl: URL, execArgv?: string[], maxWorkers?: number, resourceLimits?: ResourceLimits }): WorkerChecks {
+  const maxWorkers = Math.max(1, options.maxWorkers ?? ACCESSIBILITY_MAX_WORKERS)
+  const resourceLimits = options.resourceLimits ?? ACCESSIBILITY_WORKER_LIMITS
+  let running = 0
+  const waiting: (() => void)[] = []
+  const nextTurn = () => {
+    running--
+    waiting.shift()?.()
+  }
   return {
     accessibility: (input, { timeoutMs }) => new Promise<WorkerCheckResult<unknown>>((resolve) => {
       let settled = false
+      let worker: Worker | undefined
+      let holding = false
       const done = (result: WorkerCheckResult<unknown>) => {
         if (settled) return
         settled = true
         clearTimeout(timer)
-        void worker.terminate()
+        if (worker) void worker.terminate()
+        if (holding) nextTurn()
+        else if (waiting.includes(start)) waiting.splice(waiting.indexOf(start), 1)
         resolve(result)
       }
-      const worker = new Worker(options.workerUrl, { workerData: { input: input as CheckInput } satisfies AccessibilityWorkerMessage, ...(options.execArgv ? { execArgv: options.execArgv } : {}) })
+      const start = () => {
+        if (settled) return
+        running++
+        holding = true
+        try {
+          worker = new Worker(options.workerUrl, { workerData: { input: input as CheckInput } satisfies AccessibilityWorkerMessage, resourceLimits, ...(options.execArgv ? { execArgv: options.execArgv } : {}) })
+        } catch (error) {
+          done({ status: 'failed', error: error instanceof Error ? error.message.slice(0, 500) : 'The worker failed to start' })
+          return
+        }
+        worker.once('message', (report: unknown) => done({ status: 'done', result: report }))
+        worker.once('error', error => done({ status: 'failed', error: error instanceof Error ? error.message.slice(0, 500) : 'The worker failed' }))
+        worker.once('exit', code => done({ status: 'failed', error: `The worker stopped (exit code ${code}) before it answered` }))
+      }
       const timer = setTimeout(() => done({ status: 'timeout', timeoutMs }), timeoutMs)
       timer.unref?.()
-      worker.once('message', (report: unknown) => done({ status: 'done', result: report }))
-      worker.once('error', error => done({ status: 'failed', error: error instanceof Error ? error.message.slice(0, 500) : 'The worker failed' }))
-      worker.once('exit', code => done({ status: 'failed', error: `The worker stopped (exit code ${code}) before it answered` }))
+      if (running < maxWorkers) start()
+      else waiting.push(start)
     })
   }
 }

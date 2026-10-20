@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../platform/context'
 import * as tables from '../../../exports/tables'
@@ -30,6 +31,8 @@ const shelf = definePlugin({
       { path: '/shelf', summary: 'Its posts, as its reader', handler: async ctx => ({ actor: ctx.actor, total: (await listEntries(ctx, POSTS, {})).total }) },
       // A reader writes nothing, whatever the plugin's uses say.
       { path: '/shelf/write', summary: 'Tries to write', handler: async ctx => createEntry(ctx, POSTS, { data: { title: 'No', slug: 'no' } }) },
+      // Past the services, straight on the database handle it is given: still no write.
+      { path: '/shelf/raw', summary: 'Writes with SQL', handler: async ctx => ctx.db.execute(sql`create table shelf_raw (id int)`) },
       // Another plugin's drafts: not in its uses.
       { path: '/shelf/drafts', summary: 'Tries to read pages', handler: async ctx => listEntries(ctx, PAGES, {}) },
       // What is published on the site: any reader with site.read may read it.
@@ -37,7 +40,13 @@ const shelf = definePlugin({
       { path: '/shelf/:slug', summary: 'One by its slug', handler: async (_ctx, request) => ({ slug: request.params.slug, query: request.query }) },
       { path: '/shelf.css', summary: 'A stylesheet', handler: async () => new Response('.shelf{color:red}', { headers: { 'content-type': 'text/css' } }) }
     ],
-    site: { keys: ['shelf'], read: async (_ctx, locale) => ({ shelf: { locale }, settings: 'not taken', extra: 'not declared' }) }
+    site: {
+      keys: ['shelf'],
+      read: async (ctx, locale) => {
+        if (locale === 'de') await ctx.db.execute(sql`create table shelf_site (id int)`)
+        return { shelf: { locale }, settings: 'not taken', extra: 'not declared' }
+      }
+    }
   }
 })
 
@@ -58,6 +67,9 @@ describe('the read slot (static)', () => {
     expect(() => validatePlugin(plugin({ routes: [route('/pages')], site: { keys: ['navigation'], read: async () => ({}) } }))).not.toThrow()
   })
 })
+
+/** Postgres' read_only_sql_transaction. */
+const READ_ONLY_TRANSACTION = '25006'
 
 describe.skipIf(!TEST_DATABASE_URL)('the read slot', () => {
   let test: TestDatabase
@@ -94,6 +106,14 @@ describe.skipIf(!TEST_DATABASE_URL)('the read slot', () => {
     expect(await test.db.$count(tables.auditLog)).toBe(1)
     // Nothing its uses don't list: another plugin's drafts.
     await expect(readPluginModel(token(), '/shelf/drafts')).rejects.toMatchObject({ code: 'FORBIDDEN' })
+  })
+
+  it('runs a read model and a site part in a read-only transaction, so not even its own SQL writes', async () => {
+    await expect(readPluginModel(token(), '/shelf/raw')).rejects.toMatchObject({ cause: expect.objectContaining({ code: READ_ONLY_TRANSACTION }) })
+    await test.db.update(tables.settings).set({ values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [{ code: 'de', visible: true }] }, defaultSeo: { titleTemplate: '%s' } } as never })
+    await expect(getPublicSite(token(), 'de')).rejects.toMatchObject({ cause: expect.objectContaining({ code: READ_ONLY_TRANSACTION }) })
+    const made = await test.db.execute(sql`select to_regclass('shelf_raw') as raw, to_regclass('shelf_site') as site`)
+    expect([...made][0]).toEqual({ raw: null, site: null })
   })
 
   it('reads what is published on the site, with params, query and answers of its own', async () => {

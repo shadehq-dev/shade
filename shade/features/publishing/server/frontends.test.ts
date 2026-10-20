@@ -7,7 +7,7 @@ import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { pluginOfContext } from '../../../platform/context'
 import { setPluginSwitch } from '../../../platform/plugins/switch'
 import { createDeployTrigger } from './deploy'
-import { clearRebuildTargets, registerRebuildTarget, type RebuildBurst } from './rebuild'
+import { clearRebuildTargets, registerRebuildTarget, requestRebuild, type RebuildBurst } from './rebuild'
 import { createFrontend, deleteFrontend, frontendOrigins, listFrontends, updateFrontend } from './frontends'
 
 /*
@@ -106,6 +106,29 @@ describe.skipIf(!TEST_DATABASE_URL)('frontends', () => {
       expect(called).toEqual(['https://deploy.example.test/app', 'site-builder'])
       expect(heard).toEqual([{ plugin: 'site-builder', burst: { reasons: ['Published a page', 'Published a post'], requestedById: '11111111-1111-4111-8111-111111111111' } }])
       expect(errors).toMatchObject([{ message: 'The site runner is down' }])
+    } finally {
+      clearRebuildTargets()
+      setPluginSwitch([], [])
+    }
+  })
+
+  it('never takes a rebuild asked for from inside a rebuild target, so a target can\'t make rebuilds loop', async () => {
+    let runs = 0
+    setPluginSwitch(['site-builder'], ['site-builder'])
+    // A target that asks for another rebuild, through the SDK and through the context's deploy port.
+    registerRebuildTarget('site-builder', async (ctx) => {
+      runs++
+      requestRebuild(ctx, 'again')
+      ctx.deploy.request('again, directly', null)
+    })
+    try {
+      // The API's context has the trigger itself as its deploy port.
+      const trigger: ReturnType<typeof createDeployTrigger> = createDeployTrigger({ db: test.db, debounceMs: 10, fetch: (async () => new Response('')) as unknown as typeof fetch, context: () => Object.create(as('admin'), { deploy: { value: trigger } }) as ServiceContext })
+      trigger.request('Published a page', null)
+      await trigger.flush()
+      await trigger.flush()
+      await new Promise(resolve => setTimeout(resolve, 50))
+      expect(runs).toBe(1)
     } finally {
       clearRebuildTargets()
       setPluginSwitch([], [])

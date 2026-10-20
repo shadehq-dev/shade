@@ -91,7 +91,7 @@ registerPluginSlot({
   },
   register: (plugin) => {
     for (const [collection, check] of Object.entries(plugin.publishChecks ?? {})) {
-      registerPublishCheck(collection, check)
+      registerPublishCheck(collection, check, plugin.name)
       checked.push(collection)
     }
   }
@@ -112,7 +112,7 @@ registerPluginSlot({
   },
   register: (plugin) => {
     for (const [collection, check] of Object.entries(plugin.saveChecks ?? {})) {
-      registerSaveCheck(collection, check)
+      registerSaveCheck(collection, check, plugin.name)
       saveChecked.push(collection)
     }
   }

@@ -40,6 +40,35 @@ parentPort.postMessage({ errors: 'none' })`) }) }, input as never)
     expect(odd).toEqual({ status: 'failed', error: 'The check gave no report' })
   })
 
+  it('runs at most maxWorkers checks at once; the others wait their turn within their own budget', async () => {
+    // Each worker counts itself in while it runs (shared memory), keeps the most seen at once, and answers after 300 ms.
+    const counter = new SharedArrayBuffer(8)
+    const checks = createWorkerChecks({ maxWorkers: 2, workerUrl: script(`import { parentPort, workerData } from 'node:worker_threads'
+const seen = new Int32Array(workerData.input.counter)
+const now = Atomics.add(seen, 0, 1) + 1
+for (let most = Atomics.load(seen, 1); now > most; most = Atomics.load(seen, 1)) if (Atomics.compareExchange(seen, 1, most, now) === most) break
+setTimeout(() => {
+  Atomics.sub(seen, 0, 1)
+  parentPort.postMessage({ errors: [], warnings: [] })
+}, 300)`) })
+    const results = await Promise.all(Array.from({ length: 5 }, () => checkAccessibilityOnServer({ checks }, { ...input, counter } as never, { timeoutMs: 20_000 })))
+    expect(results.map(result => result.status)).toEqual(['done', 'done', 'done', 'done', 'done'])
+    expect(new Int32Array(counter)[1]).toBe(2)
+    // A check that waits for its turn past its budget is a timeout, and the slot it would have taken stays free.
+    const one = createWorkerChecks({ maxWorkers: 1, workerUrl: script('setTimeout(() => {}, 600)') })
+    const first = checkAccessibilityOnServer({ checks: one }, input as never, { timeoutMs: 400 })
+    expect(await checkAccessibilityOnServer({ checks: one }, input as never, { timeoutMs: 100 })).toEqual({ status: 'timeout', timeoutMs: 100 })
+    expect(await first).toEqual({ status: 'timeout', timeoutMs: 400 })
+  })
+
+  it('gives each worker limits on its memory', async () => {
+    const checks = createWorkerChecks({ workerUrl: script(`import { parentPort, resourceLimits } from 'node:worker_threads'
+parentPort.postMessage({ errors: [], warnings: [{ rule: 'limits', message: JSON.stringify(resourceLimits) }] })`) })
+    const result = await checkAccessibilityOnServer({ checks }, input as never)
+    const limits = JSON.parse((result as { report: { warnings: { message: string }[] } }).report.warnings[0]!.message) as Record<string, number>
+    expect(limits).toMatchObject({ maxOldGenerationSizeMb: 256, maxYoungGenerationSizeMb: 32 })
+  })
+
   it('checks in this thread without worker checks (scripts, tests), with the real checker', async () => {
     const page = { id: 'p', tree: { version: 2, nodes: [{ id: 'img', type: 'element', tag: 'img', attributes: { src: { kind: 'literal', value: '/a.jpg' } } }] } }
     const result = await checkAccessibilityOnServer({}, { ...input, page } as never)

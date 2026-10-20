@@ -38,12 +38,16 @@ export interface DeployTriggerOptions {
  *   edits still deploys.
  * - On fire: every other frontend's deploy webhook (decision 0041), then the rebuild target of every plugin that is on
  *   (the manifest's `rebuild`, decision 0059: the website plugin calls the site's own deploy webhook and keeps its
- *   deploy log), each given the burst's reasons and the first editor who asked.
+ *   deploy log), each given the burst's reasons and the first editor who asked. A target's own requests for a rebuild
+ *   (`requestRebuild`, `ctx.deploy.request`) are dropped, so rebuilds never loop.
  * - Only one rebuild in flight: a burst that completes while one is running waits for it, then fires (never two
  *   concurrent rebuilds).
  * - Never throws out of `request`; errors (a target that throws) go to `onError`, and the other targets still run.
  * - The timer must not keep the process alive (`timer.unref?.()`).
  */
+/** The deploy port of a rebuild target's context: what it asks for is dropped. */
+const noRebuild: DeployTrigger = { request: () => {}, flush: async () => {} }
+
 export function createDeployTrigger(options: DeployTriggerOptions): DeployTrigger {
   const { db } = options
   const debounceMs = options.debounceMs ?? 30_000
@@ -64,7 +68,10 @@ export function createDeployTrigger(options: DeployTriggerOptions): DeployTrigge
     for (const target of rebuildTargets()) {
       try {
         const ctx = options.context?.() ?? ({ db, actor: null, via: 'cli' } as unknown as ServiceContext)
-        await target.run(asPlugin(ctx, target.plugin), { reasons: burst, requestedById })
+        // A rebuild never asks for another: the target's deploy port takes nothing (`requestRebuild` goes through it
+        // too), so a target that asks can't make the site rebuild every burst forever.
+        const inRebuild = Object.create(ctx, { deploy: { value: noRebuild, enumerable: true } }) as ServiceContext
+        await target.run(asPlugin(inRebuild, target.plugin), { reasons: burst, requestedById })
       } catch (error) {
         onError(error)
       }

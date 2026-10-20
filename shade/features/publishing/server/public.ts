@@ -12,7 +12,7 @@ import { getPublicMedia } from '../../media/server'
 import { languagesOf, type PublicLanguages } from '../../paths/server'
 import { publicConsentCategories } from '../../consent/server/consent'
 import { PublicSiteData } from '../shared/public'
-import { matchPluginRead, pluginSiteParts, readContext } from './read-api'
+import { matchPluginRead, pluginSiteParts, runAsReader } from './read-api'
 
 /*
  * Core's read models for the public API (the site build and /preview): the site data, media, and what plugins add
@@ -73,9 +73,9 @@ export function publicBlockTemplates(): Record<string, BlockTree> {
  * API's process (an uploaded plugin's `content.pages`, tests): as the read API would answer it, JSON or a `Response` of
  * the plugin's own. NOT_FOUND when no plugin that is on serves it. Permission: `site.read`, as for the read API.
  */
-export async function readPluginModel(ctx: ServiceContext, path: string, query: Record<string, string> = {}): Promise<unknown> {
+export async function readPluginModel(ctx: ServiceContext, path: string, query: Record<string, string | string[]> = {}): Promise<unknown> {
   assertCan(ctx.actor, 'site.read')
   const match = matchPluginRead(path)
   if (!match) throw notFound(`Nothing serves /api/v1/content${path}`)
-  return match.route.handler(readContext(ctx, match.plugin), { params: match.params, query })
+  return runAsReader(ctx, match.plugin, reader => match.route.handler(reader, { params: match.params, query }))
 }

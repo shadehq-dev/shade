@@ -1,4 +1,4 @@
-import { listPublicBlockTypes, dataSourceShape, getPublicEntry, resolveDataSource, getPublicMedia, getPublicSite, listPublicEntries, matchPluginRead, notFound, readContext, READ_CONTENT_TYPES } from '@shadestack/core/services'
+import { listPublicBlockTypes, dataSourceShape, getPublicEntry, resolveDataSource, getPublicMedia, getPublicSite, listPublicEntries, matchPluginRead, notFound, readPluginModel, READ_CONTENT_TYPES } from '@shadestack/core/services'
 import { Id, PublicEntryListQuery } from '@shadestack/core/schema'
 import * as z from 'zod'
 import type { Ctx } from '../env'
@@ -49,21 +49,25 @@ export const entry = async (c: Ctx) => c.json(await getPublicEntry(c.var.ctx, pa
 
 /**
  * A plugin's read model (decision 0059): the route a plugin that is on registered for this path, run as the plugin's
- * reader once the token holds `site.read`. JSON, or the plugin's own answer of an allowed type, never kept by a cache
- * and never sniffed. 404 for a path nothing serves.
+ * reader in a read-only transaction once the token holds `site.read` (`readPluginModel`). JSON, or the plugin's own
+ * answer of an allowed type, never kept by a cache and never sniffed, with only the headers set here. Its own status
+ * passes when it is a 2xx or a 4xx (its "not found"); a redirect or any other status is the plugin's bug, a 500, never
+ * sent on. 404 for a path nothing serves.
  */
 export async function pluginRead(c: Ctx) {
   const path = c.req.path.slice('/api/v1/content'.length) || '/'
   const match = matchPluginRead(path)
   if (!match) throw notFound('Unknown read route')
-  const ctx = readContext(c.var.ctx, match.plugin)
   const queryValues = Object.fromEntries(Object.entries(c.req.queries()).map(([key, values]) => [key, values.length === 1 ? values[0]! : values]))
-  const answer = await match.route.handler(ctx, { params: match.params, query: queryValues })
+  const answer = await readPluginModel(c.var.ctx, path, queryValues)
   if (!(answer instanceof Response)) return c.json(answer ?? null)
+  const named = `The ${match.plugin} plugin's read model ${match.route.path}`
   const type = (answer.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase()
-  if (!READ_CONTENT_TYPES.includes(type)) throw new Error(`The ${match.plugin} plugin's read model ${match.route.path} answered with ${type || 'no type'}`)
+  if (!READ_CONTENT_TYPES.includes(type)) throw new Error(`${named} answered with ${type || 'no type'}`)
+  const status = answer.status
+  if (!((status >= 200 && status < 300) || (status >= 400 && status < 500))) throw new Error(`${named} answered with status ${status}`)
   return new Response(answer.body, {
-    status: answer.status >= 200 && answer.status < 400 ? answer.status : 500,
+    status,
     headers: { 'content-type': answer.headers.get('content-type')!, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }
   })
 }

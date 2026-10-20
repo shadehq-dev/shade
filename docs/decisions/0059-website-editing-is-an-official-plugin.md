@@ -30,14 +30,20 @@ built as a plugin. Nothing is live: no instance stores pages.
    - **the site's styles** (0062): one style sheet beside the trees. Saving it runs `validateStyles` and stores what
      it gives back, with the theme's tokens first; local styles are kept per tree (a page) and node, so saving a page
      removes, in the same transaction, the local styles of its nodes that are gone, and deleting a page removes all of
-     its own. Publishing a page compiles the sheet (`compileStyles`) and refuses one that doesn't compile;
+     its own. A node is gone when neither the page's working copy nor its published version has it: a draft never
+     takes styling off the live site, and publishing removes what the new published version dropped. Saving the
+     sheet stores no local styles of nodes that are gone (a stale sheet). Publishing a page compiles the sheet
+     (`compileStyles`), last of its checks, and refuses one that doesn't compile;
    - **accessibility on publish** (0065, 0072): publishing a page runs `validateTree` against the component library as
      it is now, then `checkAccessibility` on the server in a worker thread with a 30-second budget, with the page, the
      library (its components by their trees; the registered blocks as code components, `code: true` from the
      registry), the styles and the site's languages. Errors refuse the publish with their issues, whichever route
-     publishes (the entry routes, releases, schedules; the AI never publishes); warnings are kept beside the page and
-     shown in its panel. A run past the budget, one that stopped (`internal`) and a worker that failed don't publish,
-     and go to the error log (0054);
+     publishes (the entry routes, releases, schedules, reviews; the AI never publishes), each calling the plugin's
+     checks as the plugin's code (`asPlugin`); warnings are kept beside the page and shown in its panel. A run past
+     the budget, one that stopped (`internal`) and a worker that failed don't publish, and go to the error log (0054).
+     At most two checks run at once in an API process, each worker with memory limits; a check waiting for its turn
+     counts against its budget. It runs before the styles compile, so a slow check holds only its own page's row,
+     never what every publish needs;
    - **redirects**, kept by hand and following moved addresses and the plugin switch (points 5 and 6);
    - **item templates and item pages** (0013, 0021): a page marked as a collection's template gives each published
      item a page at `/<item path>/<slug>`, for any collection with item pages;
@@ -64,17 +70,18 @@ built as a plugin. Nothing is live: no instance stores pages.
      (`site`, `blocks`, `media`, `data`, `collections`, `plugin-sites`); and keys of the site data, never core's. A
      read model runs as the **plugin's reader** (`pluginReader`): the plugin's own actor, reading only, so it reads
      what its `uses` list and what is published on the site, never writes, never another plugin's drafts, whoever's
-     token called it;
+     token called it. It runs in a read-only transaction, which is its `ctx.db`, so not even SQL of its own writes.
+     The API sends a read model's own answer with its status only when that is a 2xx or a 4xx;
    - **the paths slot** (`paths`): a plugin's address sources and item paths, counted while it is on. After a publish
      core compares where entries with an address are with where they were (`public_paths`), remembers it and fires
      **`onAddressesMoved`**;
    - **preview tokens per plugin** (`createPreviewToken`, `readPreviewToken`): signed with the API's secret, naming the
      plugin that made them; a token is read back only by that plugin, in code SHADE called as it;
    - **a deploy trigger for plugins**: a plugin's `rebuild` target runs once per burst of rebuild requests, after the
-     other frontends' webhooks, as the plugin; `requestRebuild` asks for one after a change of the plugin's own, needing
-     `deploy.request` in `uses` for the plugin's own actor;
+     other frontends' webhooks, as the plugin, and what it asks for itself is dropped (no loops); `requestRebuild`
+     asks for one after a change of the plugin's own, needing `deploy.request` in `uses` for the plugin's own actor;
    - smaller slots the move needed: `saveChecks` (a plugin's checks on saving its collections' entries, in the save's
-     transaction), `mediaUsers` (where a plugin uses a media item beyond its collections: the theme's web fonts),
+     transaction, called as the plugin's code like its `publishChecks`), `mediaUsers` (where a plugin uses a media item beyond its collections: the theme's web fonts),
      `adminFrames` (origins the admin may frame, from the plugin's settings: the Preview address), the hook
      **`onPluginSwitch`** (fired after a plugin is switched, with where the admin sent its item pages while it is off),
      and a collection's `linkable`, `templates` and `dataBlocks` options;
@@ -127,23 +134,34 @@ built as a plugin. Nothing is live: no instance stores pages.
   unit tests in core.
 
 ## Threat model
-Attackers: a plugin's code (signed, with full access, or a website plugin with a bug), a read or build token in a
-site's build, an editor with fewer rights than the website's screens need, the AI tools writing what a prompt injection
-asked for, and anyone who can make a page publish (a release, a schedule).
+Attackers: a plugin's code that uses what SHADE gives it (the SDK and the context it is called with), written with a
+bug or carelessly (the website plugin's own included), a read or build token in a site's build, an editor with fewer
+rights than the website's screens need, the AI tools writing what a prompt injection asked for, and anyone who can
+make a page publish (a release, a schedule, a review).
+
+Not an attacker these checks can stop: signed code with full access (0040) that sets out to get around them. It runs
+in the API's process and can reach what the process can (the database's own connection, the app secret that signs
+preview tokens, core's deploy port on every context), so the rows on preview tokens and rebuilds hold for code that
+goes through the SDK (`createPreviewToken`, `readPreviewToken`, `requestRebuild`). Against such code the defence is
+who may sign (`SHADE_TRUSTED_PLUGIN_KEYS`) and the review before signing, as for every plugin with full access.
 
 | Threat | Defence | Proven by |
 | --- | --- | --- |
-| A read model writing, or reading drafts it shouldn't, with an admin's token | Read models run as the plugin's reader: its own actor, reading only, with its `uses` and the site's published content, whoever called | `read-api.test.ts`: "runs a read model as the plugin's reader, whoever's token calls it" |
+| A read model writing, or reading drafts it shouldn't, with an admin's token | Read models run as the plugin's reader: its own actor, reading only, with its `uses` and the site's published content, whoever called; in a read-only transaction, so SQL of its own on `ctx.db` doesn't write either | `read-api.test.ts`: "runs a read model as the plugin's reader, whoever's token calls it", "runs a read model and a site part in a read-only transaction, so not even its own SQL writes" |
+| A read model's answer redirecting a site's build, or passing headers of its own | The API sends a read model's own answer only with an allowed type and a 2xx or 4xx status, with its own headers | `plugin-read.test.ts`: "answers JSON and its own allowed answers…", "never sends on a redirect, another status or a type off the allow-list" |
 | A plugin taking over core's read routes or site keys, or another plugin's | The slot refuses core's segments and keys and a second claimant, at validation and at load | `read-api.test.ts`: "refuses core's read routes and site keys, and paths it can't serve", "refuses a second plugin on the same read route or site key" |
 | A switched-off plugin still serving the site | Read models and site parts count only while their plugin is on | `read-api.test.ts`: "needs site.read, and serves nothing while the plugin is off"; `moves.test.ts`: "counts a plugin's sources only while the plugin is on" |
-| One plugin reading another's preview links | A preview token names the plugin that made it and is read back only by it, in code SHADE called as it | `preview.test.ts`: "gives a token back only to the plugin that issued it, and only to code SHADE called as that plugin" |
-| A public route rebuilding the site on every call | `requestRebuild` needs `deploy.request` in `uses` for the plugin's own actor; a read token asks for nothing; bursts are gathered | `rebuild.test.ts`: "needs deploy.request in the uses of the plugin's own actor, and refuses a read token and no actor"; `frontends.test.ts`: "calls the frontends' webhooks, then each plugin's rebuild target that is on, once per burst" |
+| One plugin reading another's preview links through the SDK | A preview token names the plugin that made it and is read back only by it, in code SHADE called as it | `preview.test.ts`: "gives a token back only to the plugin that issued it, and only to code SHADE called as that plugin" |
+| A public route rebuilding the site on every call | `requestRebuild` needs `deploy.request` in `uses` for the plugin's own actor; a read token asks for nothing; bursts are gathered (also for a request on `ctx.deploy` itself, past the SDK) | `rebuild.test.ts`: "needs deploy.request in the uses of the plugin's own actor, and refuses a read token and no actor"; `frontends.test.ts`: "calls the frontends' webhooks, then each plugin's rebuild target that is on, once per burst" |
+| A rebuild target making the site rebuild forever | What a rebuild target asks for itself (`requestRebuild`, `ctx.deploy.request`) is dropped | `frontends.test.ts`: "never takes a rebuild asked for from inside a rebuild target, so a target can't make rebuilds loop" |
 | The deploy webhook reaching into the server's network | Only public addresses, or the site runner's `/rebuild`; a refused one is logged as a failed deploy | `deploys.test.ts` (plugin): "calls an internal address only for the site runner's /rebuild" |
 | A forged build report | Only the site's build token reports; a read token or a session is refused | `deploys.test.ts` (plugin): "records the build report on the deploys sent before the build started"; `website.spec.ts`: "takes build reports from the site's build token only" |
-| A page published with an accessibility error, or past the check | The publish check runs on every publish route, in a worker with a budget; errors, a timeout, a failed worker or an `internal` stop refuse | `accessibility.test.ts` (plugin): all four; `accessibility.test.ts` (core): "stops a worker past its budget, and says so", "says a worker failed when it throws, exits without an answer, or answers with no report" |
+| A page published with an accessibility error, or past the check | The publish check runs on every publish route, as the plugin's code, in a worker with a budget; errors, a timeout, a failed worker or an `internal` stop refuse with VALIDATION and go to the error log | `accessibility.test.ts` (plugin): all four, and "refuses with VALIDATION and writes the error log when core's own route publishes, not only the plugin's code"; `save-checks.test.ts`: "runs a publish check as its plugin's code too, with the caller's actor, from core's context"; `accessibility.test.ts` (core): "stops a worker past its budget, and says so", "says a worker failed when it throws, exits without an answer, or answers with no report" |
+| Slow checks holding up every publish, or the server | The accessibility check runs before the styles compile (the styles' row is locked only for its upsert); at most two workers at once, each with memory limits | `accessibility.test.ts` (plugin): "holds nothing other publishes need while a page's check runs…"; `accessibility.test.ts` (core): "runs at most maxWorkers checks at once…", "gives each worker limits on its memory" |
 | A page whose component changed under it | `validateTree` against the library as it is now, before the check | `accessibility.test.ts` (plugin): "refuses a page whose component changed in the library since it was saved" |
 | Styles that inject CSS | Saving validates against the allow-list; publishing compiles and refuses a stored sheet that doesn't (written past the gate) | `styles.test.ts` (plugin): "stores what validation gives back…", "compiles the styles when a page is published, and refuses styles that don't compile" |
-| A node's local styles reattached to a new node with its id | Saving a page removes its gone nodes' local styles in the save's transaction; deleting a page removes its own | `styles.test.ts` (plugin): "removes a node's local styles when a saved page no longer has it…", "removes a page's local styles with the page" |
+| A node's local styles reattached to a new node with its id | Saving a page removes its gone nodes' local styles in the save's transaction; saving the sheet stores none of nodes that are gone; deleting a page removes its own | `styles.test.ts` (plugin): "removes a node's local styles when a saved page no longer has it…", "stores no local styles of nodes a page doesn't have…", "removes a page's local styles with the page" |
+| A draft (an AI's included) taking styling off the live site | A node is gone only when neither the working copy nor the published version has it; publishing removes what it dropped | `styles.test.ts` (plugin): "keeps the local styles of a node the live page still has when a draft removes it, until it is gone from both" |
 | A save check's write surviving a refused save | Save checks run in the save's transaction | `save-checks.test.ts`: "undoes what a check wrote when the save is refused" |
 | The client's CSS breaking out of its style element | Refused on save | `theme.test.ts` (plugin): "is for admins, and never closes its style element" |
 | The admin framing another origin | `frame-src` holds only http(s) origins the plugins that are on name, asked as each plugin | `admin-parts.test.ts`: "takes the origins that the plugins that are on name, asked as each plugin, and only http(s) origins" |
@@ -153,6 +171,9 @@ asked for, and anyone who can make a page publish (a release, a schedule).
 | Core growing a website part again, or naming the plugin | The architecture test and the plugin names rule | `architecture.test.ts`: "has none of the website's parts and imports none"; `plugin-names.test.ts` |
 
 Not covered here: what the new editor (C1 and on) saves beyond blocks, and the component library's own screens (C5).
+Nor redirects that fail to follow a plugin switched off: `onPluginSwitch` runs after the switch's transaction, so
+when the website plugin's redirects can't be written the plugin is off without them, and the hook's error goes to the
+error log (before the move they were written in the switch's own transaction).
 
 ## Revisit when
 - The new editor saves more than blocks: lift the block profile for the plugin's trees (0058), with the expression
