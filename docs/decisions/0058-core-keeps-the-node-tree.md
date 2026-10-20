@@ -2,8 +2,8 @@
 
 **Status: Proposed** (October 2026). Step 6 of the platform plan (`docs/platform-plan-2026-10-18.md`), which the plan
 named as needing this decision. It follows the editor plan's B1 (decision [0060](0060-typed-node-tree.md)), which
-defines the tree, and amends [0052](0052-field-kinds-and-blocks.md), [0013](0013-data-sources-and-data-blocks.md),
-[0060](0060-typed-node-tree.md) and [0017](0017-one-image-every-client.md).
+defines the tree, and amends [0052](0052-field-kinds-and-blocks.md), [0013](0013-data-sources-and-data-blocks.md) and
+[0060](0060-typed-node-tree.md).
 
 ## Context
 The website editor (editor plan, tracks B and C) builds pages as `@shadecms/tree`'s node trees, rendered by
@@ -85,22 +85,11 @@ Three things constrain how:
    commit; it keeps no copy of the content (about 3 ms per version of a page with every standard block, 30 s per
    10,000). The other languages' text (`_locales`) is by block id and stays as it is. A plugin's table with a blocks
    field (none of the official plugins has one) is converted when read and stored converted on its next save.
-11. **Rolling back this release takes a step (amends 0017).** 0017 has releases only add tables and columns, so the
-   previous image runs on the new database; this one converts a column in place, and the previous image can't read a
-   node tree (its public pages and editors fail on one). So the migration ships a rollback script,
-   `migrations/rollbacks/0006_pages_content_node_trees.sql`, run with the **new** image before the previous one starts
-   (`node console/roll-back.mjs 0006_pages_content_node_trees`, `pnpm db:rollback …` in development;
-   `rollBackMigration`): every node tree goes back to its block tree, without loss (blocks only, each row converted
-   forward again and compared), the block trees an instance of the previous image wrote meanwhile stay, the defaults
-   go back, and 0006 leaves drizzle's history, so the next update applies it again. A tree it can't turn back without
-   loss stops it, changing nothing; so does rolling back out of order. Restoring the backup is no longer the way back,
-   and no edit to a page made since the update is lost. The rollback runs in a one-off container of the new image, and
-   no new-image container may run or restart between it and the previous image starting (one that does writes node
-   trees again, or applies 0006 again on start). It covers `pages` and `pages_versions` only: a blocks field in a
-   plugin's own collection saved by the new image stays a node tree, which the previous image serves as it is (no
-   official plugin has one; a third-party plugin's is checked before rolling back). What remains: while old and new containers overlap during a switch, the
-   old one fails on converted pages; an update to this release is not run as a rolling switch. Every later release that
-   converts stored data in place follows the same rule: a rollback script, tested.
+11. **No rollback script; 0017 stays as it is.** No instance stores pages yet (no client or site runs SHADE), so
+   no previous image ever has to read the converted columns again, and this release ships no way back besides the
+   backup taken before an update. 0017's rule (a release only adds tables and columns, so the previous image runs on
+   the new database) has this one exception, accepted because nothing is live. Once instances are, a release that
+   converts stored data in place needs its own answer (a rollback script, or two releases) in its decision.
 9. **The public read API keeps the block tree** it served: pages, entries with blocks fields, previews and the
    preview bridge give the block view, so `@shadecms/client`, `@shadecms/astro`, `@shadecms/next`,
    `@shadecms/sveltekit`, `@shadecms/nuxt` and the site render exactly as before and are not changed. What changes is
@@ -125,9 +114,8 @@ Three things constrain how:
 - **0015** (multi-language): a blocks field's text in other languages stays per block id in the `_locales` tables
   until C9; the tree's own text per language (0060, point 4) comes with website editing.
 - **0057** (the SDK's promise): no name removed or renamed; `NodeTree` and `TreeNode` added.
-- **0017** ("Database changes across every client"): "releases only add tables and columns, so the previous image
-  still runs on the new database" gets an exception: a release whose migration converts stored data in place ships a
-  tested rollback script, and rolling back runs it with the new image before the previous image starts (point 11).
+- **0017**: not amended. Its "the previous image runs on the new database" doesn't hold for this one release, which is
+  fine while no instance is live (point 11).
 
 ## Consequences
 - `@shadecms/shade` depends on `@shadecms/tree` (a workspace package, published with SHADE).
@@ -137,7 +125,7 @@ Three things constrain how:
   Inputs take both forms.
 - The column's default is the empty tree at the current schema version; a later version raises it with a migration.
 - A block tree can still stand in `pages.content` after the migration (one an instance of the previous image saved while
-  the two overlapped, or after a rollback): every read converts it, and its next save stores a node tree. A later SQL
+  the two overlapped): every read converts it, and its next save stores a node tree. A later SQL
   migration on these columns takes both forms.
 - The old editors convert the whole tree per edit (blocks are at most 500); they go with C9.
 - Until step 7 the blocks field holds blocks only: elements, text, conditions, loops, islands and embeds are refused
@@ -153,7 +141,7 @@ crafted tree.
 | A stored tree that skipped validation (written into the database past the gate) | The block view holds blocks only: no element, text, embed or island, no bound prop, no other slot reaches the site; saving it again runs the gate | `node-tree-migration.test.ts`: "never lets a tree stored past the gate reach the site with more than blocks, nor be saved again"; `node-tree.test.ts`: "shows only blocks in the block view" |
 | A plugin's node type shadowing a core one | The registry refuses a type that exists (`registerBlock`, `setRuntimeBlocks`); a plugin's types are `<plugin>.<name>`; SHADE's widgets (`shade:…`) can't be block types; lookups are by `Map` | `node-tree.test.ts`: "lets no node type of a plugin shadow a core one"; `loader.test.ts`: "rejects block types not prefixed with <name>.", "keeps the plugins loaded before when registering fails halfway" |
 | A migration that drops or alters content | Shape guards on every block and every stored value; every converted row read back against its old value; one transaction; run again, no change | `node-tree-migration.test.ts`: "converts every stored block tree, losslessly…", "stops, changing nothing, when a stored value is not a block tree", "…when a value does not read back as it was stored", "…on a stored value that is neither a block tree nor a node tree"; `node-tree.test.ts`: "reads back every stored block tree exactly" |
-| A rollback to the previous image that loses content, or a migration that stops the site while it runs | A tested rollback script turns every node tree back without loss, keeps what the previous image wrote meanwhile, refuses what it would lose or a rollback out of order; the migration locks the tables only at its end | `node-tree-migration.test.ts`: "rolls back without loss…", "refuses to roll back what it would lose, or out of order…", "keeps pages readable while it converts…"; `roll-back.test.ts` |
+| A migration that stops the site while it runs | The migration locks the tables only at its end, and keeps no copy table | `node-tree-migration.test.ts`: "keeps pages readable while it converts…" |
 | Prototype keys in stored JSON | The conversion writes own keys only; the gate refuses `__proto__` before any schema reads the input; names never `Object.prototype` members; the registry is a `Map` | `node-tree.test.ts`: "keeps keys such as __proto__ as the content's own keys…", "refuses prototype keys anywhere…"; `node-tree-migration.test.ts`: "converts every stored block tree, losslessly…" (an old version with a `__proto__` prop stays the node's own key) |
 | Oversized trees | Size and depth on the raw input before parsing (5000 nodes, 64 levels), 1000 nodes per list, then the blocks' 500 blocks and 3 levels; conversion, walks and operations iterative | `node-tree.test.ts`: "refuses oversized and too deeply nested trees cheaply…", "converts a tree deeper than the call stack allows…", "refuse an untrusted node too large or of the wrong shape…" |
 | An AI change smuggling an embed or script past review comparison | The gate refuses embeds (no permission), scripts (the tag allow-list), bindings (no checker) and anything but blocks; the operations add blocks only; the comparison names every changed field, a changed block type and a node that is no block | `tools.test.ts`: "takes no more than blocks from the AI, and every change it makes shows in the comparison a review reads"; `node-tree.test.ts`: "shows a script smuggled deep into a prop, a changed block type and a node that is no block…", "add only blocks…" |

@@ -16,9 +16,7 @@
 -- Pages stay readable while it runs: the UPDATEs lock only the rows they change (saves of those pages wait, reads
 -- don't), and the two ALTERs, which lock the tables, come last, just before the commit. About 3 ms per stored version
 -- of a page with every standard block (shade/platform/db/migrations/README.md).
---
--- Rolling back (decision 0058, amending 0017): rollbacks/0006_pages_content_node_trees.sql, run with the new image
--- before the previous image starts (`rollBackMigration`), turns every node tree back into its block tree.
+
 CREATE OR REPLACE FUNCTION "shade_0006_block_to_node"(block jsonb) RETURNS jsonb LANGUAGE plpgsql IMMUTABLE AS $$
 DECLARE
   node jsonb;

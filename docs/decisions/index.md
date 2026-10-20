@@ -59,8 +59,7 @@ replaced.
 - Collections as SQL tables (0003); field kinds describe, the engine plans (0052). The blocks field stores
   `@shadecms/tree`'s node trees, its blocks as component nodes of the registry's node types, behind one gate
   (`validateBlocksValue`) with the tree's operations and comparison; the site reads their block view until editor plan
-  C9; a migration converted every stored block tree, with a rollback script (0058, proposed, amending 0052, 0013 and
-  0017).
+  C9; a migration converted every stored block tree (0058, proposed, amending 0052, 0013 and 0060).
 - Multi-language in the base (0015). Data sources, data blocks and item templates (0013, amended by 0058: loops over
   data sources are Each nodes); posts and item pages (0021).
 - Scheduled publishing (0035), review workflows (0037), releases (0038).
@@ -134,9 +133,7 @@ replaced.
 - *History:* none replaced. 0065 is amended by 0072. The editor plan's later steps record 0063–0068.
 
 **Operations, releases and licence**
-- One image for every client, updated from a private registry (0017, 0043); releases only add tables and columns, and
-  one that converts stored data in place ships a tested rollback script, run with the new image before the previous
-  one starts (0058, proposed). Where releases are built and published:
+- One image for every client, updated from a private registry (0017, 0043). Where releases are built and published:
   0046, proposed (the packages' release script is ready, 0057); each release checks Better Auth's security advisories
   first (0069, `pnpm advisories:better-auth`).
 - The docs in their own repository, `shade-docs`; the decision records stay here (0045).
@@ -186,7 +183,7 @@ testing).
 | [0014](0014-personal-pages-astro.md) | Personal pages with Astro server islands and on-demand routes | Accepted, amended by [0060](0060-typed-node-tree.md) |
 | [0015](0015-multi-language.md) | Multi-language is part of the base | Accepted |
 | [0016](0016-better-auth.md) | Better Auth for editors and visitors | Accepted, amended by [0039](0039-versioned-api.md), [0053](0053-plugin-routes-for-signed-in-visitors.md), [0054](0054-error-log-and-security-alerts.md), [0069](0069-better-auth-within-bounds.md) |
-| [0017](0017-one-image-every-client.md) | One image for every client, updated from a registry | Accepted, amended by [0043](0043-headless-core-hosted.md), [0044](0044-installed-plugins.md), [0058](0058-core-keeps-the-node-tree.md) |
+| [0017](0017-one-image-every-client.md) | One image for every client, updated from a registry | Accepted, amended by [0043](0043-headless-core-hosted.md), [0044](0044-installed-plugins.md) |
 | [0018](0018-layered-design.md) | Layered design: theme first, client CSS on top | Accepted, amended by [0062](0062-styles-and-the-css-compiler.md) |
 | [0019](0019-dutch-and-european-market.md) | Built for the Dutch and European market | Accepted, amended by [0065](0065-accessibility-checked-on-the-tree.md) |
 | [0020](0020-email-icons-search.md) | Email, icons and site search | Accepted |

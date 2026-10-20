@@ -44,8 +44,7 @@ ENV NODE_ENV=production \
     STORAGE_LOCAL_ROOT=/app/data/uploads \
     NODE_OPTIONS=--max-old-space-size=192
 
-# server.mjs, console/ (create-admin, roll-back), admin/ (the admin screens), node_modules/ (sharp, workerd). The
-# migrations come with their rollback scripts (migrations/rollbacks, `node console/roll-back.mjs <tag>`).
+# server.mjs, console/ (create-admin), admin/ (the admin screens), node_modules/ (sharp, workerd).
 COPY --from=build /out/app ./
 COPY --from=build /repo/shade/platform/db/migrations ./migrations
 
@@ -55,9 +54,7 @@ VOLUME ["/app/data"]
 
 USER node
 EXPOSE 4000
-# Slim has no wget or curl: Node asks. Migrations run before the API listens, and one that converts stored data
-# (0006) takes about 30 s per 10,000 page versions: failures in the start period don't count, and it ends as soon as
-# the API answers, so a long one doesn't mark the container unhealthy halfway.
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10m \
+# Slim has no wget or curl: Node asks.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s \
   CMD ["node", "-e", "fetch('http://127.0.0.1:4000/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
 CMD ["node", "server.mjs"]

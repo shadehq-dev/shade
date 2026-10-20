@@ -5,7 +5,6 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { blockView, isNodeTree, toBlockTree, toNodeTree, validateBlocksValue, type BlockNode } from '../../../blocks'
 import { englishText, everyBlock, hero, IMAGE, LINKED_PAGE, PDF, pluginBlock, withPluginBlock } from '../../../blocks/fixtures/stored-blocks'
 import * as tables from '../../../exports/tables'
-import { rollBackMigration, runMigrations } from '../../../platform/db/migrate'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
 import type { ServiceContext } from '../../../platform/context'
 import { noopHooks } from '../../../platform/hooks'
@@ -39,20 +38,6 @@ async function migrate(db: Db, text = MIGRATION): Promise<void> {
   await db.transaction(async (tx) => {
     for (const statement of statementsOf(text)) await tx.execute(sql.raw(statement))
   })
-}
-
-/** The columns' defaults, as Postgres keeps them. */
-async function contentDefaults(db: Db): Promise<string[]> {
-  const rows = await db.execute<{ fallback: string }>(sql`SELECT column_default AS fallback FROM information_schema.columns WHERE table_name IN ('pages', 'pages_versions') AND column_name = 'content' ORDER BY table_name`)
-  return rows.map(row => row.fallback)
-}
-
-/** Whether drizzle's history holds migration 0006. */
-async function applied(db: Db): Promise<boolean> {
-  const { entries } = JSON.parse(readFileSync(`${FOLDER}/meta/_journal.json`, 'utf8')) as { entries: { tag: string, when: number }[] }
-  const when = entries.find(entry => entry.tag === TAG)!.when
-  const rows = await db.execute(sql`SELECT 1 FROM "drizzle"."__drizzle_migrations" WHERE "created_at" = ${when}`)
-  return rows.length > 0
 }
 
 /** Every stored `content` of pages and their versions, by table and id. */
@@ -303,57 +288,5 @@ describe.skipIf(!TEST_DATABASE_URL)('migration 0006: block trees become node tre
       for (const statement of statements.slice(-2)) await tx.execute(sql.raw(statement))
     })
     expect(Object.values(await storedContent(test.db)).every(isNodeTree)).toBe(true)
-  })
-
-  it('rolls back without loss: every row gets its block tree back, the previous image\'s writes stay, and the next update applies it again', async () => {
-    const { other } = await instanceBeforeMigration()
-    const before = await storedContent(test.db)
-    await migrate(test.db)
-    expect(await applied(test.db)).toBe(true)
-    const migrated = await storedContent(test.db)
-
-    // An instance of the previous image, still running during the switch, saved a page as a block tree.
-    await test.db.update(tables.pages).set({ content: [hero] as never }).where(eq(tables.pages.id, other.id))
-
-    await rollBackMigration(test.db, FOLDER, TAG)
-    expect(await storedContent(test.db)).toEqual({ ...before, [`pages ${other.id}`]: [hero] })
-    expect(await contentDefaults(test.db)).toEqual([`'[]'::jsonb`, `'[]'::jsonb`])
-    expect(await applied(test.db)).toBe(false)
-    expect(await test.db.execute(sql`SELECT proname FROM pg_proc WHERE proname LIKE 'shade_0006%'`)).toEqual([])
-
-    // The next update applies 0006 again, through drizzle, as the API does on start.
-    await runMigrations(test.db, FOLDER)
-    expect(await applied(test.db)).toBe(true)
-    expect(await storedContent(test.db)).toEqual({ ...migrated, [`pages ${other.id}`]: toNodeTree([hero]) })
-    expect(await contentDefaults(test.db)).toEqual([`'{"nodes": [], "version": 2}'::jsonb`, `'{"nodes": [], "version": 2}'::jsonb`])
-  })
-
-  it('refuses to roll back what it would lose, or out of order, changing nothing', async () => {
-    const page = await createPage(admin(), { title: 'Home', slug: '', content: [hero] })
-    const node = toNodeTree([hero]).nodes[0] as unknown as Record<string, unknown>
-    const refused: [unknown, RegExp][] = [
-      [{ version: 2, nodes: [{ id: 'e', type: 'embed', html: '<p>Hi</p>' }] }, /node e has html/],
-      [{ version: 2, nodes: [{ ...node, props: { headline: { kind: 'binding', expression: { type: 'literal', value: 'x' } } } }] }, /has a property that is not a literal value/],
-      [{ version: 2, nodes: [{ ...node, slots: { aside: [] } }] }, /is not a block/],
-      [{ version: 2, nodes: [{ ...node, classes: ['x'] }] }, /has classes/],
-      [{ version: 3, nodes: [] }, /is not a node tree of version 2/],
-      [{ foo: 1 }, /is not a node tree of version 2/]
-    ]
-    for (const [content, message] of refused) {
-      await test.db.update(tables.pages).set({ content: content as never }).where(eq(tables.pages.id, page.id))
-      const stored = await storedContent(test.db)
-      expect(await failureOf(rollBackMigration(test.db, FOLDER, TAG))).toMatch(message)
-      expect(await storedContent(test.db)).toEqual(stored)
-      expect(await applied(test.db)).toBe(true)
-    }
-    await test.db.update(tables.pages).set({ content: toNodeTree([hero]) as never }).where(eq(tables.pages.id, page.id))
-
-    await expect(rollBackMigration(test.db, FOLDER, '0005_errors_error_log_reported')).rejects.toThrow(/has no rollback script/)
-    // A later migration is applied: that one is rolled back first.
-    await test.db.execute(sql`INSERT INTO "drizzle"."__drizzle_migrations" ("hash", "created_at") VALUES ('later', 9999999999999)`)
-    await expect(rollBackMigration(test.db, FOLDER, TAG)).rejects.toThrow(/is not the last applied/)
-    await test.db.execute(sql`DELETE FROM "drizzle"."__drizzle_migrations" WHERE "hash" = 'later'`)
-    await rollBackMigration(test.db, FOLDER, TAG)
-    await expect(rollBackMigration(test.db, FOLDER, TAG)).rejects.toThrow(/is not applied/)
   })
 })
