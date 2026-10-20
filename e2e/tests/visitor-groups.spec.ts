@@ -75,6 +75,17 @@ test('an admin gives and takes a visitor’s group on the visitor’s screen; th
     // Both changes are in the audit log.
     const audit = await (await page.request.get('/api/audit?action=visitors.groups')).json() as { items: { summary: string }[] }
     expect(audit.items.map(entry => entry.summary).slice(0, 2)).toEqual([expect.stringMatching(/^Took the visitor group visitor-probe:helper in places /), expect.stringMatching(/^Gave the visitor group visitor-probe:helper in places /)])
+
+    // A keeper membership from before the plugin gave keepers a place: it gives nothing, and the admin sees it marked.
+    await onDatabase(sql => sql.unsafe('insert into visitor_memberships (visitor_id, group_name) select id, \'visitor-probe:keeper\' from visitors where email = $1', [email]))
+    expect((await visitor.get('/api/v1/visitor/visitor-probe/tasks')).status()).toBe(403)
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await row.getByRole('button', { name: 'Actions for Hanna Helper' }).click()
+    await page.getByRole('menuitem', { name: 'Groups' }).click()
+    await expect(dialog.getByTestId('visitor-group-visitor-probe:keeper')).toContainText('The plugin changed this group: it gives nothing now')
+    await dialog.getByRole('button', { name: 'Take away visitor-probe:keeper' }).click()
+    await expect(dialog.getByText('No groups.')).toBeVisible()
   } finally {
     await visitor.dispose()
   }
