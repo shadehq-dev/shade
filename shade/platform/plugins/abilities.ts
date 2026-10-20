@@ -1,6 +1,7 @@
 import * as z from 'zod'
-import type { ShadePlugin } from './define'
+import { routeAuthKind, routeVisitorAbility, type ShadePlugin } from './define'
 import { pluginSlots } from './slots'
+import { sharedVisitorGroupsOf } from './visitor-groups'
 
 /*
  * What a plugin can do beyond the admin, as the install consent screen lists it (decision 0053; the platform plan's
@@ -12,14 +13,17 @@ import { pluginSlots } from './slots'
  */
 
 /** The kinds of abilities, in the order the consent screen shows them. */
-export const PLUGIN_ABILITY_KINDS = ['visitorRoutes', 'visitorTables', 'personalData', 'formSubmissions', 'publicRoutes', 'outsideSources', 'jobs', 'uses', 'sharedCollections'] as const
+export const PLUGIN_ABILITY_KINDS = ['visitorRoutes', 'visitorGroups', 'visitorTables', 'personalData', 'formSubmissions', 'publicRoutes', 'outsideSources', 'jobs', 'uses', 'sharedCollections', 'sharedVisitorGroups'] as const
 export type PluginAbilityKind = (typeof PLUGIN_ABILITY_KINDS)[number]
 
 const Names = z.array(z.string().min(1).max(300)).max(500)
 
 /**
  * A plugin's abilities by kind, each a list of names:
- * - `visitorRoutes`: its routes for signed-in visitors, as `<METHOD> <path>` (the plugin sees who they are);
+ * - `visitorRoutes`: its routes for signed-in visitors, as `<METHOD> <path>` (the plugin sees who they are), with the
+ *   ability a route needs after it (`GET /bookings (bookings.read)`, decision 0070);
+ * - `visitorGroups`: its visitor groups (decision 0070), one line per group, scope, ability (those of included groups
+ *   too) and group it assigns (`visitorGroupAbilityLines`), so widening any of them is a new line;
  * - `visitorTables`: its tables referring to visitor accounts (`visitorReference`);
  * - `personalData`: its personal data sources, by key;
  * - `formSubmissions`: `onSubmission` when it can receive the submissions of forms an admin connects to it
@@ -30,7 +34,9 @@ const Names = z.array(z.string().min(1).max(300)).max(500)
  * - `uses`: the actions its own actor may perform in its jobs and its public and visitor routes (decision 0055), such
  *   as `collections.posts.read`; with a required plugin's shared collections among them (decision 0057);
  * - `sharedCollections`: its collections that plugins requiring it may be granted (`shares.collections`, decision
- *   0057), by slug.
+ *   0057), by slug;
+ * - `sharedVisitorGroups`: its visitor groups whose abilities plugins requiring it may check (`shares.visitorGroups`,
+ *   decision 0070), by name.
  * Strict: a kind this SHADE doesn't know is refused, never ignored, so nothing goes unshown.
  */
 export const PluginAbilities = z.strictObject({
@@ -42,7 +48,9 @@ export const PluginAbilities = z.strictObject({
   outsideSources: Names.optional(),
   jobs: Names.optional(),
   uses: Names.optional(),
-  sharedCollections: Names.optional()
+  sharedCollections: Names.optional(),
+  visitorGroups: Names.optional(),
+  sharedVisitorGroups: Names.optional()
 })
 export type PluginAbilities = z.infer<typeof PluginAbilities>
 
@@ -64,13 +72,17 @@ export function normalizeAbilities(abilities: Readonly<Partial<Record<PluginAbil
 export function pluginAbilities(plugin: ShadePlugin): PluginAbilities {
   const routes = plugin.server?.routes ?? []
   const found: Partial<Record<PluginAbilityKind, string[]>> = {
-    visitorRoutes: routes.filter(route => route.auth === 'visitor').map(route => `${route.method} ${route.path}`),
-    publicRoutes: routes.filter(route => route.auth === 'public').map(route => `${route.method} ${route.path}`),
+    visitorRoutes: routes.filter(route => routeAuthKind(route) === 'visitor').map((route) => {
+      const ability = routeVisitorAbility(route)
+      return `${route.method} ${route.path}${ability ? ` (${ability})` : ''}`
+    }),
+    publicRoutes: routes.filter(route => routeAuthKind(route) === 'public').map(route => `${route.method} ${route.path}`),
     outsideSources: (['site', 'admin'] as const).flatMap(side => Object.entries(plugin.contentSecurity?.[side] ?? {})
       .flatMap(([kind, sources]) => (sources as readonly string[] | undefined ?? []).map(source => `${side} ${kind} ${source}`))),
     jobs: (plugin.jobs ?? []).map(job => job.name),
     uses: [...(plugin.uses ?? [])],
-    sharedCollections: [...(plugin.shares?.collections ?? [])]
+    sharedCollections: [...(plugin.shares?.collections ?? [])],
+    sharedVisitorGroups: sharedVisitorGroupsOf(plugin)
   }
   for (const slot of pluginSlots()) {
     for (const [kind, names] of Object.entries(slot.abilities?.(plugin) ?? {}) as [PluginAbilityKind, string[] | undefined][]) {

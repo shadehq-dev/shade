@@ -188,7 +188,8 @@
           "more": "This version can do more than {version}: what is new is marked.",
           "none": "Nothing: no routes for visitors or for anyone on the internet, and no visitors’ data.",
           "new": "New",
-          "visitorRoutes": "Routes for signed-in visitors: it sees which visitor is signed in",
+          "visitorRoutes": "Routes for signed-in visitors: it sees which visitor is signed in (with the ability a route needs after it)",
+          "visitorGroups": "Visitor groups: what their members may do on its routes for visitors, the place they are given for, and which groups their members may give others. You give them on a visitor's screen",
           "visitorTables": "Keeps data that belongs to visitor accounts, in these tables (deleted with the account)",
           "personalData": "Keeps personal data, which people can ask to see and have erased",
           "formSubmissions": "Can receive the submissions of forms you connect to it",
@@ -196,7 +197,8 @@
           "outsideSources": "Lets the site or the admin load from these outside addresses",
           "jobs": "Does work in the background on its own",
           "uses": "Acts on its own, in its background work, its data sources and its routes for visitors and for anyone, and may then",
-          "sharedCollections": "Shares these collections with plugins that build on it: those plugins may then be granted them, and their own consent says so"
+          "sharedCollections": "Shares these collections with plugins that build on it: those plugins may then be granted them, and their own consent says so",
+          "sharedVisitorGroups": "Shares these visitor groups with plugins that build on it: their routes for visitors may check what members of these groups may do, never give the groups"
         },
         "uses": {
           "core": {

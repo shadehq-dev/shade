@@ -1,12 +1,12 @@
-import { asPlugin, forbidden, isVisitorAccountsOn, readPluginSettings, notFound, pluginActor, resolveVisitorSession, unauthorized, type ServiceContext } from '@shadestack/core/services'
-import { DEFAULT_VISITOR_RATE_LIMIT, isPluginOn, matchPluginRoute, VISITOR_ROUTE_IP_LIMIT, type PluginRequest, type PluginRoute, type PluginVisitor } from '@shadestack/core/plugins'
+import { asPlugin, bindRequestVisitor, forbidden, isVisitorAccountsOn, readPluginSettings, notFound, pluginActor, resolveVisitorSession, unauthorized, visitorGroupsFor, type ServiceContext } from '@shadestack/core/services'
+import { DEFAULT_VISITOR_RATE_LIMIT, isPluginOn, matchPluginRoute, routeAuthKind, routeVisitorAbility, visitorAbilityRef, VISITOR_ROUTE_IP_LIMIT, type PluginRequest, type PluginRouteAuthKind, type PluginVisitor } from '@shadestack/core/plugins'
 import type { Context } from 'hono'
 import { contextFromSession, contextFromToken, forwardAuthHeaders, requestMeta } from '../middleware/auth'
 import { applyRateLimit, applyWebhookSignature, withIdempotency } from '../middleware/protection'
 import { baseContext } from '../context'
 import type { AppEnv } from '../env'
 
-export type PluginAuth = NonNullable<PluginRoute['auth']>
+export type PluginAuth = PluginRouteAuthKind
 
 /** Methods that change nothing: a visitor route's origin is only checked for the others. */
 const SAFE_METHODS = new Set(['GET', 'HEAD'])
@@ -15,8 +15,10 @@ const SAFE_METHODS = new Set(['GET', 'HEAD'])
  * Runs a plugin route. Two mounts with separate prefixes, so a proxy can send visitor traffic to the
  * public role by path:
  * - `/api/plugins/<plugin>/*` (admin role): routes with `auth: 'session'` or `'token'`.
- * - `/api/v1/visitor/<plugin>/*` (public role): routes with `auth: 'public'` or `'visitor'`. A visitor route never
- *   answers on the admin mount, so a visitor's session never reaches the admin (decisions 0016, 0053).
+ * - `/api/v1/visitor/<plugin>/*` (public role): routes with `auth: 'public'`, `'visitor'` or `{ visitor: '<ability>' }`.
+ *   A visitor route never answers on the admin mount, so a visitor's session never reaches the admin (decisions 0016,
+ *   0053). One that needs an ability answers 403 unless one of the visitor's groups gives it (decision 0070), read
+ *   from the memberships on every request, before the handler runs.
  * Authentication happens after matching because the route decides its own auth mode.
  * Routes of plugins that are switched off answer 404, like unknown ones (decision 0011).
  * Who the handler acts as: on session and token routes the editor or token (their own rights, never more); on public
@@ -27,7 +29,7 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
     const loaded = await c.var.runtime.plugins()
     const prefix = `${mountPrefix}/${c.req.param('name') ?? ''}`
     const match = matchPluginRoute(loaded.routes, c.req.method, c.req.param('name') ?? '', c.req.path.slice(prefix.length) || '/')
-    const auth = match?.route.auth ?? 'session'
+    const auth = match ? routeAuthKind(match.route) : 'session'
     if (!match || !allowed.includes(auth) || !isPluginOn(match.plugin)) throw notFound('Unknown plugin route')
     const { route } = match
     const limitName = `${match.plugin}:${route.method} ${route.path}`
@@ -57,10 +59,19 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
       // The visitor is not an actor and holds no permissions (decision 0053): the plugin acts as itself (0055).
       ctx = baseContext(c.var.runtime, 'api')
       ctx.actor = pluginActor(match.plugin)
+      // Whom this request's context acts for: `assignVisitorGroup` gives groups only as this visitor (decision 0070).
+      bindRequestVisitor(ctx, visitor.id)
       if (limit?.key === 'visitor') {
         const limited = await applyRateLimit(c, { limit: limit.limit, windowMs: limit.windowMs, key: { visitor: visitor.id }, name: limitName })
         if (limited) return limited
       }
+      // Their groups now, never from the session: a group taken away counts at once (decision 0070).
+      visitor = { ...visitor, groups: await visitorGroupsFor(ctx.db, visitor.id, match.plugin) }
+      const ability = routeVisitorAbility(route)
+      // A route that needs an ability SHADE cannot read (`{ visitor: 123 }`) is closed, never a plain visitor route;
+      // the loader refuses one, this holds however a route got here.
+      if (typeof route.auth === 'object' && !visitorAbilityRef(ability)) throw forbidden('Your visitor groups do not allow this')
+      if (ability && !visitor.groups.some(group => group.abilities.includes(ability))) throw forbidden('Your visitor groups do not allow this')
     } else {
       // Nobody signed in: the plugin acts as itself, with what its `uses` lists (decision 0055).
       ctx = baseContext(c.var.runtime, 'api')
@@ -119,7 +130,7 @@ async function signedInVisitor(c: Context<AppEnv>): Promise<PluginVisitor> {
   const session = await resolveVisitorSession(runtime.visitorAuth, c.req.raw.headers)
   forwardAuthHeaders(c, session.headers)
   if (!session.visitor) throw unauthorized('Sign in first')
-  return session.visitor
+  return { ...session.visitor, groups: [] }
 }
 
 function parseJson(text: string): unknown {

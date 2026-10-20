@@ -50,6 +50,13 @@
       "when": 1792448572501,
       "tag": "0006_pages_content_node_trees",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1792464070722,
+      "tag": "0007_visitors_memberships",
+      "breakpoints": true
     }
   ]
 }

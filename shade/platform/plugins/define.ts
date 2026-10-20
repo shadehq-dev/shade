@@ -28,24 +28,67 @@ export interface PluginRequest {
   headers: Record<string, string | undefined>
   ip: string | null
   /**
-   * The signed-in visitor, on `auth: 'visitor'` routes only (decision 0053): their account's id and verified email
-   * address. Not an actor: `ctx.actor` stays null and a visitor holds no permissions. Pass it to `ownedBy` to read
-   * only the visitor's own rows.
+   * The signed-in visitor, on visitor routes only (`auth: 'visitor'` or `{ visitor: '<ability>' }`, decisions 0053,
+   * 0070): their account's id, verified email address and visitor groups. Not an actor: `ctx.actor` is the plugin's
+   * own and a visitor holds no permissions. Pass it to `ownedBy` to read only the visitor's own rows, and to `inScope`
+   * for the rows of the scopes where their groups give an ability.
    */
   visitor?: PluginVisitor
 }
 
-/** A signed-in visitor as a plugin's visitor route sees them (decision 0053). The email address is verified. */
+/**
+ * A signed-in visitor as a plugin's visitor route sees them (decisions 0053, 0070). The email address is verified.
+ * `groups` are read from the visitor's memberships on every request, never kept in the session, so a group taken
+ * away counts at once.
+ */
 export interface PluginVisitor {
   id: string
   email: string
+  /**
+   * The visitor's groups this plugin can see (decision 0070): its own, by their short name (`staff`), and the shared
+   * groups of the plugins it requires, as `<plugin>:<group>`. Each with its scope (the id of a row of the group's
+   * scope table, or null for a group without a scope) and every ability it gives, those of the groups it includes
+   * too, named the same way (`bookings.read`; `appointments:bookings.read`).
+   */
+  groups: readonly PluginVisitorGroup[]
 }
 
-/** Who may call a plugin route; see `PluginRoute.auth`. */
-export type PluginRouteAuth = 'session' | 'token' | 'public' | 'visitor'
+/** One of a visitor's groups, as a plugin sees it (decision 0070); see `PluginVisitor.groups`. */
+export interface PluginVisitorGroup {
+  group: string
+  scope: string | null
+  abilities: readonly string[]
+}
+
+/**
+ * Who may call a plugin route; see `PluginRoute.auth`. `{ visitor: '<ability>' }` is a visitor route that needs an
+ * ability of the visitor's groups (decision 0070): one of the plugin's own (`bookings.manage`), or one a plugin it
+ * requires gives through a shared group (`appointments:bookings.read`).
+ */
+export type PluginRouteAuth = 'session' | 'token' | 'public' | 'visitor' | { visitor: string }
+
+/** How a route authenticates, whatever ability a visitor route needs. */
+export type PluginRouteAuthKind = 'session' | 'token' | 'public' | 'visitor'
 
 /** The plugin routes' auth modes, for the loader's check of a manifest written in plain JavaScript. */
-export const PLUGIN_ROUTE_AUTHS: readonly PluginRouteAuth[] = ['session', 'token', 'public', 'visitor']
+export const PLUGIN_ROUTE_AUTHS: readonly PluginRouteAuthKind[] = ['session', 'token', 'public', 'visitor']
+
+/**
+ * How a route authenticates: its `auth`, `{ visitor: '<ability>' }` being a visitor route. An auth this SHADE does not
+ * know comes back as it is (the loader refuses it), never read as another mode.
+ */
+export function routeAuthKind(route: Pick<PluginRoute, 'auth'>): PluginRouteAuthKind {
+  const auth = route.auth ?? 'session'
+  return (typeof auth === 'object' && auth !== null ? 'visitor' : auth) as PluginRouteAuthKind
+}
+
+/** The ability a visitor route needs (decision 0070), as the manifest names it; null for every other route. */
+export function routeVisitorAbility(route: Pick<PluginRoute, 'auth'>): string | null {
+  const auth = route.auth as unknown
+  if (!auth || typeof auth !== 'object') return null
+  const ability = (auth as { visitor?: unknown }).visitor
+  return typeof ability === 'string' ? ability : null
+}
 
 /** A visitor route's rate limit when it declares none (decision 0053): 60 a minute per visitor. */
 export const DEFAULT_VISITOR_RATE_LIMIT = { limit: 60, windowMs: 60_000, key: 'visitor' } as const
@@ -71,7 +114,8 @@ export interface PluginRoute {
    *   against spam itself. `ctx.actor` is the plugin's own actor, which may do what `uses` lists (decision 0055).
    *   Needs a `rateLimit`.
    * - `visitor`: a visitor signed in with a confirmed address (decision 0053), handed over as `request.visitor`;
-   *   anyone else gets 401. The visitor is not an actor: `ctx.actor` is the plugin's own (decision 0055), as on
+   *   anyone else gets 401. `{ visitor: '<ability>' }` also needs one of the visitor's groups to give that ability
+   *   (decision 0070): 403 otherwise, before the handler runs, read from the visitor's memberships on every request. The visitor is not an actor: `ctx.actor` is the plugin's own (decision 0055), as on
    *   public routes. Only plugins with full access (installed packages); the site's
    *   browser sends the session cookie, a request that changes something must come from the site's origin, and a
    *   request from another site (`Sec-Fetch-Site: cross-site`) is refused whatever its method. A visitor `GET` route
@@ -148,10 +192,11 @@ export interface ShadePlugin<N extends string = string> {
   /**
    * What it offers the plugins that require it (decision 0057). `collections`: its own collections whose actions
    * another plugin's `uses` may list, when that plugin requires this one; the rest of its collections stay its own.
-   * Signed and shown on the consent screen; an update that shares more asks again. Visitor groups (decision 0070) will
-   * be shared the same way, as `shares.visitorGroups`; until then any other key is refused.
+   * `visitorGroups` (decision 0070): its own visitor groups whose abilities the visitor routes and `inScope` of a
+   * plugin that requires it may check; giving and taking them stays with this plugin. Signed and shown on the consent
+   * screen; an update that shares more asks again. Any other key is refused.
    */
-  shares?: { collections?: readonly string[] }
+  shares?: { collections?: readonly string[], visitorGroups?: readonly string[] }
 
   /**
    * Foundation services (decision 0012) that must be ready before this plugin can be switched on, and that stay on

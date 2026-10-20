@@ -227,6 +227,7 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0054)', () => {
     'new-token': minute => audit('tokens.manage', `Created read token Feed ${minute}`, at(minute)),
     'plugins': minute => audit('plugins.install', `Installed the plugin shop ${minute}`, at(minute)),
     'admins': minute => audit('roles.create', `Created the role Reviewer ${minute}`, at(minute)),
+    'visitor-groups': minute => audit('visitors.groups', `Gave the visitor group shop:manager ${minute}`, at(minute), { change: 'give', group: 'shop:manager', scope: null, assigns: true }),
     'permission-refusals': async (minute) => {
       const ed = await user('ed@example.org')
       for (let i = 0; i < REFUSAL_SURGE; i++) await countPermissionRefusal(test.db, ed, 'users.manage', at(minute))
@@ -297,6 +298,15 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0054)', () => {
     const everything = JSON.stringify([sent, await listAlerts(context())])
     for (const text of ['evil.example', 'Licence expired', 'keep your shop', '1234']) expect(everything).not.toContain(text)
     expect(sent.find(message => message.to.includes('bob@example.org'))!.text).toContain('- plugins\' admin parts: 2 new errors reported from editors\' browsers')
+  })
+
+  it('raises the visitor-groups rule for a group that assigns others when given, never for one that assigns none or when taken (decision 0070)', async () => {
+    await audit('visitors.groups', 'Gave the visitor group shop:staff in locations 1', at(0.5), { change: 'give', group: 'shop:staff', scope: '1', assigns: false })
+    await audit('visitors.groups', 'Took the visitor group shop:manager in locations 1', at(0.5), { change: 'take', group: 'shop:manager', scope: '1', assigns: true })
+    expect(await checkAlerts(context(), at(1))).toEqual([])
+    await audit('visitors.groups', 'Gave the visitor group shop:manager in locations 1, as a visitor who assigns it', at(1.5), { change: 'give', group: 'shop:manager', scope: '1', assigns: true })
+    expect(await checkAlerts(context(), at(2))).toEqual(['visitor-groups'])
+    expect((await listAlerts(context()))[0]).toMatchObject({ rule: 'visitor-groups', count: 1, items: ['Gave the visitor group shop:manager in locations 1, as a visitor who assigns it'] })
   })
 
   it('raises the admins rule for custom roles and for an admin made active again, not for an editor', async () => {

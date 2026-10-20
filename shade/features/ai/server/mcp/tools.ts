@@ -370,6 +370,7 @@ export const MCP_FORBIDDEN_ACTIONS: readonly Action[] = [
   'settings.read',
   'settings.update',
   'private.read',
+  'visitors.groups',
   'users.read',
   'users.manage',
   'tokens.read',

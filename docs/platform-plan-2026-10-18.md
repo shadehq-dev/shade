@@ -541,9 +541,9 @@ Proposed; it is accepted when built.
 
 **What changes**
 - **A plugin declares visitor groups** in its manifest (`visitorGroups`), each with abilities, the lower groups it
-  `includes`, whether it is `scoped` to a row of one of the plugin's tables (a location, a team), and which groups
-  its members may give (`assigns`). Names are namespaced per plugin; the groups are signed and on the consent, and an
-  update that widens them asks again.
+  `includes`, an optional `scope` naming one of the plugin's own tables (`scope: 'locations'`: the group is given
+  for one row of it, a location or a team), and which groups its members may give (`assigns`). Names are
+  namespaced per plugin; the groups are signed and on the consent, and an update that widens them asks again.
 - **Core keeps the memberships** (`visitor_memberships`, owned by the visitors part, in privacy's export and erase)
   and **checks before the handler**: a visitor route declares `auth: { visitor: '<ability>' }` and gets 403 without
   it. The SDK gains `inScope(column, visitor, ability)` beside `ownedBy`, and `assignVisitorGroup`, the only way a

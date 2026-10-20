@@ -1,6 +1,8 @@
 # 0053 — Plugin routes for signed-in visitors
 
-**Status: Accepted** (October 2026). Step 1 of the platform plan (`docs/platform-plan-2026-10-18.md`).
+**Status: Accepted, amended by [0070](0070-visitor-groups-declared-by-plugins.md)** (October 2026). Step 1 of the platform plan (`docs/platform-plan-2026-10-18.md`).
+
+**Amended by** [0070](0070-visitor-groups-declared-by-plugins.md) (points 1 and 2: visitor routes may need an ability of the visitor's groups, `auth: { visitor: '<ability>' }`, `request.visitor` gains `groups` and the SDK `inScope`; point 5: the signed abilities gain `visitorGroups` and `sharedVisitorGroups`).
 
 ## Context
 A plugin's routes for visitors were `auth: 'public'` only (`shade/platform/plugins/define.ts`, `PluginRoute.auth`),

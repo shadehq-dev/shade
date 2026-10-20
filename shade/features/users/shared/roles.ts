@@ -5,7 +5,7 @@ import { RoleKey } from './auth'
 
 /** Actions that stay with admins: they are never part of a custom role. */
 const ADMIN_ONLY = ['users.', 'tokens.', 'audit.', 'errors.', 'plugins.', 'roles.']
-const ADMIN_ONLY_ACTIONS = new Set(['settings.update', 'private.read'])
+const ADMIN_ONLY_ACTIONS = new Set(['settings.update', 'private.read', 'visitors.groups'])
 
 /** Whether an action may be part of a custom role. */
 export function isAssignable(action: string): boolean {

@@ -1,4 +1,4 @@
-import { isPluginOn, type ShadePlugin } from '@shadestack/core/plugins'
+import { isPluginOn, routeAuthKind, type ShadePlugin } from '@shadestack/core/plugins'
 import { Hono } from 'hono'
 import * as z from 'zod'
 import type { Config } from '../config'
@@ -60,12 +60,13 @@ export function pluginRoutesDescribed(plugins: readonly ShadePlugin[]): Describe
   for (const plugin of plugins) {
     if (plugin.sandbox || !isPluginOn(plugin.name)) continue
     for (const route of plugin.server?.routes ?? []) {
-      if (route.auth !== 'public' && route.auth !== 'visitor') continue
+      const auth = routeAuthKind(route)
+      if (auth !== 'public' && auth !== 'visitor') continue
       described.push({
         method: route.method,
         path: `/api/v1/visitor/${plugin.name}${route.path}`,
         tag: pluginTag(plugin.name),
-        auth: route.auth === 'visitor' ? 'visitorSession' : 'none',
+        auth: auth === 'visitor' ? 'visitorSession' : 'none',
         doc: { summary: `${route.method} ${route.path}`, ...route.doc }
       })
     }

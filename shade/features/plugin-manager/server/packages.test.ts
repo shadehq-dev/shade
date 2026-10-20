@@ -39,7 +39,16 @@ describe('a package’s list of what it can do, against its manifest (decision 0
     expect(unlistedAbilities(dev!.plugin, pkg)).toEqual({})
     // A list that hides the visitor routes and the visitors' table, as a hand-made package could.
     const hiding = { ...pkg, abilities: { ...pkg.abilities, visitorRoutes: ['GET /notes'], visitorTables: [] } }
-    expect(unlistedAbilities(dev!.plugin, hiding)).toEqual({ visitorRoutes: ['DELETE /notes/:id', 'POST /notes'], visitorTables: ['visitor_probe_notes'] })
+    expect(unlistedAbilities(dev!.plugin, hiding)).toEqual({
+      visitorRoutes: ['DELETE /notes/:id', 'GET /members/ping (ping)', 'GET /tasks (tasks.read)', 'POST /groups (tasks.manage)', 'POST /notes'],
+      visitorTables: ['visitor_probe_notes']
+    })
+    // A list that hides an ability of a group, what a group assigns, or a shared group (decision 0070).
+    const groups = pkg.abilities!.visitorGroups!
+    expect(groups).toEqual(expect.arrayContaining(['keeper assigns helper', 'keeper per places', 'keeper: tasks.manage', 'keeper: tasks.read', 'helper: tasks.read', 'member: ping']))
+    expect(pkg.abilities!.sharedVisitorGroups).toEqual(['helper'])
+    const quiet = { ...pkg, abilities: { ...pkg.abilities, visitorGroups: groups.filter(line => line !== 'keeper assigns helper' && line !== 'keeper: tasks.manage'), sharedVisitorGroups: [] } }
+    expect(unlistedAbilities(dev!.plugin, quiet)).toEqual({ visitorGroups: ['keeper assigns helper', 'keeper: tasks.manage'], sharedVisitorGroups: ['helper'] })
     // A package made before the list existed may do none of it.
     const { abilities: _none, ...old } = pkg
     expect(unlistedAbilities(dev!.plugin, old)).toEqual(pkg.abilities)
@@ -254,6 +263,23 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
     expect(await inspectPluginPackage(ctx(), publish)).toMatchObject({ newAbilities: { uses: ['collections.posts.publish'] } })
     await expect(installPluginPackage(ctx(), publish, { publicRoutes: ['GET /hello'], uses: ['collections.posts.read', 'media.read'] })).rejects.toMatchObject({ code: 'VALIDATION' })
     // Back to the version the next tests expect.
+    expect(await installPluginPackage(ctx(), signed({ version: '0.0.2' }))).toMatchObject({ version: '0.0.2', asksForMore: false })
+  })
+
+  it('asks again when an update adds a visitor group, an ability of one, or widens what a group assigns (decision 0070)', async () => {
+    const staff = ['staff', 'staff per locations', 'staff: bookings.read']
+    const groups = signed({ version: '0.0.9', abilities: { publicRoutes: ['GET /hello'], visitorGroups: staff } })
+    expect(await inspectPluginPackage(ctx(), groups)).toMatchObject({ asksForMore: true, newAbilities: { visitorGroups: staff } })
+    await expect(installPluginPackage(ctx(), groups, pkg.abilities)).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ message: 'Not agreed to: visitorGroups staff, staff per locations, staff: bookings.read' }] })
+    expect(await installPluginPackage(ctx(), groups, { publicRoutes: ['GET /hello'], visitorGroups: staff })).toMatchObject({ version: '0.0.9' })
+    // A new ability of the group, then a manager who assigns staff: only that is new, and needs agreeing to again.
+    const ability = signed({ version: '0.0.10', abilities: { publicRoutes: ['GET /hello'], visitorGroups: [...staff, 'staff: bookings.cancel'] } })
+    expect(await inspectPluginPackage(ctx(), ability)).toMatchObject({ asksForMore: true, newAbilities: { visitorGroups: ['staff: bookings.cancel'] } })
+    await expect(installPluginPackage(ctx(), ability, { publicRoutes: ['GET /hello'], visitorGroups: staff })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ message: 'Not agreed to: visitorGroups staff: bookings.cancel' }] })
+    const assigns = signed({ version: '0.0.11', abilities: { publicRoutes: ['GET /hello'], visitorGroups: [...staff, 'manager', 'manager assigns staff'], sharedVisitorGroups: ['staff'] } })
+    expect(await inspectPluginPackage(ctx(), assigns)).toMatchObject({ newAbilities: { visitorGroups: ['manager', 'manager assigns staff'], sharedVisitorGroups: ['staff'] } })
+    await expect(installPluginPackage(ctx(), assigns, { publicRoutes: ['GET /hello'], visitorGroups: staff })).rejects.toMatchObject({ code: 'VALIDATION' })
+    // An update with fewer: nothing to agree to. Back to the version the next tests expect.
     expect(await installPluginPackage(ctx(), signed({ version: '0.0.2' }))).toMatchObject({ version: '0.0.2', asksForMore: false })
   })
 

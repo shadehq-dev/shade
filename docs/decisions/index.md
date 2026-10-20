@@ -82,7 +82,8 @@ replaced.
   `workerd` (0044, building on 0034 and 0040). Core never knows a plugin; the official plugins live in their own
   repositories, joined in `shade-workspace` (0044, points 9 and 10).
 - Plugins are switched on and off by admins, with settings and a guided turn-off (0011).
-- The plugin SDK, `@shadestack/plugin-sdk`, is the contract (0031, 0050). Plugin routes for signed-in visitors (0053).
+- The plugin SDK, `@shadestack/plugin-sdk`, is the contract (0031, 0050). Plugin routes for signed-in visitors (0053),
+  which may need an ability of the visitor's groups (0070, proposed).
 - The SDK's promise: every name a plugin may rely on (exports and types, the manifest's parts, the admin host's
   names) is in `contract.json` with the version that added it; a name goes only after a deprecation kept a minor
   version (from 1.0, in a major version), with a warning naming the plugin; a changelog written from it. SHADE's
@@ -111,9 +112,13 @@ replaced.
   template, `security.txt`, scans of the dependencies, code and image, weekly scans of a staging instance, release
   gates and a yearly external test (0071, proposed).
 - Retention per kind of data (0026); a consent banner in core, for plugins (0027); GDPR by default (0019).
-- Visitor groups, declared by plugins and enforced by core: layered access for the people using a client's system on
-  its frontend (0070, proposed).
-- *History:* none replaced. 0016 is amended by 0069.
+- Visitor groups, declared by plugins and enforced by core: a plugin declares groups with abilities, the lower groups
+  they include, one optional scope (a row of its own table, such as a location) and the groups their members may
+  give; core keeps the memberships, checks a visitor route's ability before the plugin's code runs, reads them on
+  every request, and audits every change; admins give them on the visitor's screen (`visitors.groups`), visitors
+  only lower groups in their own scope through `assignVisitorGroup`; `inScope` narrows rows. Bounded on purpose: no
+  policy language, not multi-tenant, no SSO (0070, proposed, being built).
+- *History:* none replaced. 0016 is amended by 0069; 0036 by 0070.
 
 **Website editor**
 - Pages become a typed node tree, `@shadestack/tree` (0060); expressions are a typed tree, never code,
@@ -163,8 +168,8 @@ plugin again, now that the coupling 0047 found is gone; forms, data sources and 
 ## All decisions
 Number 0059 is reserved by the platform plan (step 7; 0055–0058 are steps 3–6), 0066–0068 by the website editor
 plan, and 0069 was platform plan step 8; each record is written with its step. 0057 (step 5) and 0058 (step 6) are
-Proposed while they are built. 0070 (platform plan step 9) is written ahead, as Proposed, and so is 0071 (security
-testing).
+Proposed while they are built. 0070 (platform plan step 9) is Proposed while it is built, and 0071 (security testing)
+is written ahead, as Proposed.
 
 | # | Decision | Status |
 | --- | --- | --- |
@@ -203,7 +208,7 @@ testing).
 | [0033](0033-api-app.md) | The API as its own app, laid out like Laravel | Accepted, amended by [0039](0039-versioned-api.md) |
 | [0034](0034-uploaded-plugins.md) | Uploaded plugins: the sandbox, the file and the consent | Accepted, amended by [0040](0040-uploaded-plugins-limits-signatures-blocks.md), [0044](0044-installed-plugins.md) |
 | [0035](0035-scheduled-publishing.md) | Scheduled publishing | Accepted |
-| [0036](0036-custom-roles.md) | Custom roles | Accepted, amended by [0055](0055-plugins-act-as-themselves.md) |
+| [0036](0036-custom-roles.md) | Custom roles | Accepted, amended by [0055](0055-plugins-act-as-themselves.md), [0070](0070-visitor-groups-declared-by-plugins.md) |
 | [0037](0037-review-workflows.md) | Review workflows | Accepted |
 | [0038](0038-releases.md) | Releases | Accepted |
 | [0039](0039-versioned-api.md) | The versioned API and its OpenAPI document | Accepted, amended by [0053](0053-plugin-routes-for-signed-in-visitors.md) |
@@ -220,9 +225,9 @@ testing).
 | [0050](0050-plugin-sdk-surface.md) | What the plugin SDK gives a plugin | Accepted, amended by [0053](0053-plugin-routes-for-signed-in-visitors.md), [0055](0055-plugins-act-as-themselves.md) |
 | [0051](0051-references.md) | "Who uses this?" answered by the parts that know | Accepted |
 | [0052](0052-field-kinds-and-blocks.md) | Field kinds describe, the engine plans; the blocks field is the block system's | Accepted, amended by [0058](0058-core-keeps-the-node-tree.md) |
-| [0053](0053-plugin-routes-for-signed-in-visitors.md) | Plugin routes for signed-in visitors | Accepted |
+| [0053](0053-plugin-routes-for-signed-in-visitors.md) | Plugin routes for signed-in visitors | Accepted, amended by [0070](0070-visitor-groups-declared-by-plugins.md) |
 | [0054](0054-error-log-and-security-alerts.md) | An error log and security alerts in core | Accepted, amended by [0055](0055-plugins-act-as-themselves.md), [0056](0056-where-plugins-appear-in-the-admin.md) |
-| [0055](0055-plugins-act-as-themselves.md) | Plugins act as themselves, with permissions they declare | Accepted |
+| [0055](0055-plugins-act-as-themselves.md) | Plugins act as themselves, with permissions they declare | Accepted, amended by [0070](0070-visitor-groups-declared-by-plugins.md) |
 | [0056](0056-where-plugins-appear-in-the-admin.md) | Where plugins appear in the admin | Accepted |
 | [0057](0057-the-sdks-promise-to-plugin-authors.md) | The SDK's promise to plugin authors | Proposed |
 | [0058](0058-core-keeps-the-node-tree.md) | Core keeps the node tree; components are data | Proposed |
@@ -233,7 +238,7 @@ testing).
 | [0064](0064-interactions-runtime.md) | Interactions are data, run by one small runtime | Accepted |
 | [0065](0065-accessibility-checked-on-the-tree.md) | Accessibility is checked on the tree and blocks publishing | Accepted, amended by [0072](0072-accessibility-blocks-only-wcag-failures.md) |
 | [0069](0069-better-auth-within-bounds.md) | Better Auth kept within bounds | Accepted |
-| [0070](0070-visitor-groups-declared-by-plugins.md) | Visitor groups, declared by plugins and enforced by core | Proposed |
+| [0070](0070-visitor-groups-declared-by-plugins.md) | Visitor groups, declared by plugins and enforced by core (platform plan step 9, being built) | Proposed |
 | [0071](0071-security-testing-built-in.md) | Security testing built into SHADE and its releases | Proposed |
 | [0072](0072-accessibility-blocks-only-wcag-failures.md) | The accessibility check blocks only WCAG failures | Accepted |
 | [0073](0073-public-with-an-agpl-future.md) | Public from the start, with AGPL-3.0 as the future licence | Accepted |

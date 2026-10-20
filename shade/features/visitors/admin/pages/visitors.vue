@@ -10,8 +10,9 @@ definePageMeta({ can: 'private.read' })
  * Visitor accounts (decisions 0012, 0016): switching them on (needs email), and the people who signed up. Per
  * visitor an admin can help: send the confirmation email again, send a link to choose a password (which confirms the
  * address once used and ends every session; an admin never confirms an address by hand, decision 0069), correct the
- * name, sign them out everywhere, or delete the account when someone asks (GDPR). Visitors sign up and in on the
- * site's /account page.
+ * name, sign them out everywhere, or delete the account when someone asks (GDPR). Admins also give and take the
+ * visitor groups plugins declare (decision 0070, `visitors.groups`). Visitors sign up and in on the site's /account
+ * page.
  */
 const { t } = useI18n()
 const can = useCan()
@@ -84,8 +85,20 @@ async function saveName() {
   }, t('visitors.help.renamed'))
 }
 
+/** The visitor whose groups are open (decision 0070). */
+const grouping = ref<Visitor | null>(null)
+const groupsOpen = computed({
+  get: () => !!grouping.value,
+  set: (open: boolean) => {
+    if (!open) grouping.value = null
+  }
+})
+
 function actionsOf(visitor: Visitor) {
   return [
+    ...(can('visitors.groups')
+      ? [{ label: t('visitors.groups.menu'), icon: 'i-lucide-users-round', onSelect: () => { grouping.value = visitor } }]
+      : []),
     ...(visitor.emailVerified
       ? []
       : [{ label: t('visitors.help.resend'), icon: 'i-lucide-send', onSelect: () => help(async () => { await $fetch(`/api/visitors/${visitor.id}/resend-confirmation`, { method: 'POST' }) }, t('visitors.help.resent')) }]),
@@ -114,7 +127,7 @@ const columns = computed<TableColumn<Visitor>[]>(() => [
   {
     id: 'actions',
     header: '',
-    cell: ({ row }) => can('settings.update')
+    cell: ({ row }) => can('settings.update') || can('visitors.groups')
       ? h(UDropdownMenu, { items: actionsOf(row.original), content: { align: 'end' } }, () =>
           h(UButton, { 'icon': 'i-lucide-ellipsis-vertical', 'color': 'neutral', 'variant': 'ghost', 'size': 'sm', 'aria-label': t('visitors.help.menu', { name: row.original.name }) }))
       : null
@@ -186,6 +199,7 @@ const columns = computed<TableColumn<Visitor>[]>(() => [
               </form>
             </template>
           </UModal>
+          <VisitorGroupsModal v-if="grouping" v-model:open="groupsOpen" :visitor="grouping" />
           <ListPager v-model:page="page" :total="list.total" :per-page="list.perPage" />
         </section>
       </div>

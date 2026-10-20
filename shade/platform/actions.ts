@@ -24,6 +24,11 @@ export const CORE_ACTIONS = [
    * (`settings.read` is, for the settings screens).
    */
   'private.read',
+  /**
+   * Give and take visitors' groups, which plugins declare (decision 0070), on the visitor's screen. Admins only, never
+   * part of a custom role, never a plugin's: a group may let its members give groups themselves.
+   */
+  'visitors.groups',
 
   'users.read',
   'users.manage',

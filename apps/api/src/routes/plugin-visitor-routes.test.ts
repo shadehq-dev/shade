@@ -92,7 +92,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugins’ routes for signed-in visitors (d
     expect(res.status).toBe(200)
     expect(res.headers.get('cache-control')).toBe('no-store')
     const visitor = await test.db.select({ id: tables.visitors.id }).from(tables.visitors).where(eq(tables.visitors.email, 'ann@example.test'))
-    expect(await res.json()).toEqual({ actor: pluginActor('visitor-echo'), plugin: 'visitor-echo', visitor: { id: visitor[0]!.id, email: 'ann@example.test' } })
+    expect(await res.json()).toEqual({ actor: pluginActor('visitor-echo'), plugin: 'visitor-echo', visitor: { id: visitor[0]!.id, email: 'ann@example.test', groups: [] } })
   })
 
   it('answers 401 without a session, with an unconfirmed address, and while visitor accounts are off', async () => {

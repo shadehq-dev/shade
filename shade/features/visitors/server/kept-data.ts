@@ -1,14 +1,28 @@
-import { eq, lt } from 'drizzle-orm'
+import { eq, inArray, lt } from 'drizzle-orm'
 import { toIso } from '../../../platform/service-helpers'
 import { registerPersonalData } from '../../privacy/server'
 import { registerRetention } from '../../retention/server'
-import { visitorSessions, visitorVerifications, visitors as visitorsTable } from './visitors.sql'
+import { visitorMemberships, visitorSessions, visitorVerifications, visitors as visitorsTable } from './visitors.sql'
 import './account-table'
 
 /*
  * What visitor accounts keep about visitors, and for how long (decisions 0016, 0019, 0026). Registered by visitors
  * itself (cleanup step 5), so privacy and retention never read its tables.
  */
+
+// Their visitor groups (decision 0070): which groups of which plugins, for which scope, and when. Kept while the
+// account exists (they go with it, on delete cascade); a visitor can see and download them, and erasing removes them.
+// Registered before the account, so the count says how many went.
+registerPersonalData({
+  key: 'visitor-groups',
+  label: 'privacy.kinds.visitorGroups',
+  find: async (ctx, email) => (await ctx.db.select({ group: visitorMemberships.groupName, scope: visitorMemberships.scope, createdAt: visitorMemberships.createdAt })
+    .from(visitorMemberships).innerJoin(visitorsTable, eq(visitorsTable.id, visitorMemberships.visitorId)).where(eq(visitorsTable.email, email)))
+    .map(row => ({ ...row, createdAt: toIso(row.createdAt) })),
+  erase: async (ctx, email) => (await ctx.db.delete(visitorMemberships)
+    .where(inArray(visitorMemberships.visitorId, ctx.db.select({ id: visitorsTable.id }).from(visitorsTable).where(eq(visitorsTable.email, email))))
+    .returning({ id: visitorMemberships.id })).length
+})
 
 registerPersonalData({
   key: 'visitor-account',

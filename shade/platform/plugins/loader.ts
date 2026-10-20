@@ -9,12 +9,13 @@ import type { Database } from '../db'
 import { runMigrations } from '../db/migrate'
 import { createHookRunner, type HookRunner } from '../hooks'
 import { clearPluginGrants, listActions, pluginUseProblem, registerActions, setPluginGrants, unregisterActions } from '../permissions'
-import { KERNEL_PARTS, PLUGIN_ROUTE_AUTHS, type AnyPlugin, type PluginRoute, type PluginRouteAuth, type ShadePlugin } from './define'
+import { KERNEL_PARTS, PLUGIN_ROUTE_AUTHS, routeAuthKind, type AnyPlugin, type PluginRoute, type PluginRouteAuthKind, type ShadePlugin } from './define'
 import { namespaceProblem, pluginKey, repeatProblems, shortKeyProblem, snakeName } from './names'
 import { pluginSlots } from './slots'
 import { orderByRequirements, requiredPlugins, requirementProblems, requiresShapeProblems } from './requires'
 import { isPluginOn, setPluginRequirements, setPluginServices } from './switch'
 import { ContentSources, mergeContentSources } from '../content-sources'
+import { isPlainObject, visitorAbilityRef } from './visitor-groups'
 
 export interface LoadedPlugins {
   plugins: readonly ShadePlugin[]
@@ -248,13 +249,15 @@ export function validatePlugin(plugin: ShadePlugin): void {
     const key = `${route.method} ${route.path}`
     if (routeKeys.has(key)) problems.push(`route ${key} is declared twice`)
     routeKeys.add(key)
-    if (route.crossOrigin && route.auth !== 'public') problems.push(`route ${key}: only public routes may be cross-origin`)
-    if (route.auth !== undefined && !PLUGIN_ROUTE_AUTHS.includes(route.auth)) problems.push(`route ${key}: auth "${String(route.auth)}" is not one of ${PLUGIN_ROUTE_AUTHS.join(', ')}`)
+    const auth = routeAuthKind(route)
+    if (route.crossOrigin && auth !== 'public') problems.push(`route ${key}: only public routes may be cross-origin`)
+    if (typeof route.auth === 'object' && route.auth !== null) problems.push(...visitorAbilityAuthProblems(key, route.auth))
+    else if (route.auth !== undefined && !PLUGIN_ROUTE_AUTHS.includes(auth)) problems.push(`route ${key}: auth "${String(route.auth)}" is not one of ${PLUGIN_ROUTE_AUTHS.join(', ')}, or { visitor: '<ability>' }`)
     // Anyone on the internet can call a public route: it needs a limit, as an uploaded plugin's does (decision 0053).
-    if (route.auth === 'public' && !route.rateLimit) problems.push(`route ${key}: a public route needs a rate limit`)
-    if (route.rateLimit) problems.push(...rateLimitProblems(key, route.auth ?? 'session', route.rateLimit))
+    if (auth === 'public' && !route.rateLimit) problems.push(`route ${key}: a public route needs a rate limit`)
+    if (route.rateLimit) problems.push(...rateLimitProblems(key, auth, route.rateLimit))
     // A webhook is called by a provider's server, never by a visitor's browser.
-    if (route.auth === 'visitor' && route.webhook) problems.push(`route ${key}: a visitor route cannot be a webhook`)
+    if (auth === 'visitor' && route.webhook) problems.push(`route ${key}: a visitor route cannot be a webhook`)
   }
 
   problems.push(...requiresShapeProblems(plugin))
@@ -265,19 +268,34 @@ export function validatePlugin(plugin: ShadePlugin): void {
 }
 
 /**
- * What is wrong with `shares` (decision 0057): only `collections` can be shared yet, a list of slugs each given once.
- * Whether each is one of the plugin's own collections is the collections slot's check. Visitor groups (decision 0070)
- * will be the next key; until then any other key is refused, never ignored.
+ * What is wrong with a visitor route's `{ visitor: '<ability>' }` (decision 0070): only that key, naming an ability of
+ * the plugin's own (`bookings.read`) or of a plugin it requires (`appointments:bookings.read`). Whether one of the
+ * plugin's groups gives it, or a shared group of the required plugin, is the visitors part's check (its slot).
+ */
+function visitorAbilityAuthProblems(key: string, auth: object): string[] {
+  if (!isPlainObject(auth) || Object.keys(auth).some(part => part !== 'visitor')) return [`route ${key}: auth must be 'visitor' or { visitor: '<ability>' }, nothing else`]
+  if (visitorAbilityRef(auth.visitor)) return []
+  return [`route ${key}: { visitor: ${JSON.stringify(String(auth.visitor)).slice(0, 120)} } is not an ability: lowercase words joined by dots (bookings.read), or <plugin>:<ability> for a plugin it requires`]
+}
+
+/** What a plugin may share, each a list of its own names (decisions 0057, 0070). */
+const SHARE_KINDS: Readonly<Record<string, string>> = { collections: 'collection slugs', visitorGroups: 'visitor group names' }
+
+/**
+ * What is wrong with `shares` (decisions 0057, 0070): `collections` and `visitorGroups`, each a list of names given
+ * once. Whether each is one of the plugin's own is the check of the slot that owns them (collections, visitors). Any
+ * other key is refused, never ignored.
  */
 function sharesProblems(plugin: ShadePlugin): string[] {
   const shares = plugin.shares as unknown
   if (shares === undefined) return []
-  if (!shares || typeof shares !== 'object' || Array.isArray(shares)) return ['shares must be { collections: [...] }']
-  const problems = Object.keys(shares).filter(key => key !== 'collections').map(key => `shares.${key}: a plugin can share only its collections (decision 0057)`)
-  const collections = (shares as { collections?: unknown }).collections
-  if (collections !== undefined) {
-    if (!Array.isArray(collections) || collections.some(slug => typeof slug !== 'string')) problems.push('shares.collections must be a list of the plugin\'s collection slugs')
-    else problems.push(...repeatProblems('shared collection', collections as string[]))
+  if (!isPlainObject(shares)) return ['shares must be { collections: [...], visitorGroups: [...] }']
+  const problems = Object.keys(shares).filter(key => !Object.hasOwn(SHARE_KINDS, key)).map(key => `shares.${key}: a plugin can share only its collections and its visitor groups (decisions 0057, 0070)`)
+  for (const [kind, what] of Object.entries(SHARE_KINDS)) {
+    const names = shares[kind]
+    if (names === undefined) continue
+    if (!Array.isArray(names) || names.length > 500 || names.some(name => typeof name !== 'string')) problems.push(`shares.${kind} must be a list of the plugin's ${what}`)
+    else problems.push(...repeatProblems(kind === 'collections' ? 'shared collection' : 'shared visitor group', names as string[]))
   }
   return problems
 }
@@ -286,10 +304,10 @@ function sharesProblems(plugin: ShadePlugin): string[] {
  * What a route may count its rate limit by (decision 0053): a public route per IP only, since anyone can send a new
  * token or none; a visitor route per IP or per visitor; an editor's or the site build's route per IP or per token.
  */
-const RATE_LIMIT_KEYS: Record<PluginRouteAuth, readonly string[]> = { public: ['ip'], visitor: ['ip', 'visitor'], session: ['ip', 'token'], token: ['ip', 'token'] }
+const RATE_LIMIT_KEYS: Record<PluginRouteAuthKind, readonly string[]> = { public: ['ip'], visitor: ['ip', 'visitor'], session: ['ip', 'token'], token: ['ip', 'token'] }
 
 /** What is wrong with a route's rate limit: its key, and a limit and window an uploaded plugin's route would need too. */
-function rateLimitProblems(key: string, auth: PluginRouteAuth, limit: NonNullable<PluginRoute['rateLimit']>): string[] {
+function rateLimitProblems(key: string, auth: PluginRouteAuthKind, limit: NonNullable<PluginRoute['rateLimit']>): string[] {
   const problems: string[] = []
   // An unknown auth mode is reported on its own.
   const keys = RATE_LIMIT_KEYS[auth] as readonly string[] | undefined
