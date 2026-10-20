@@ -1,5 +1,5 @@
-import { asPlugin, forbidden, isVisitorAccountsOn, readPluginSettings, notFound, pluginActor, resolveVisitorSession, unauthorized, visitorGroupsFor, type ServiceContext } from '@shadestack/core/services'
-import { DEFAULT_VISITOR_RATE_LIMIT, isPluginOn, matchPluginRoute, routeAuthKind, routeVisitorAbility, VISITOR_ROUTE_IP_LIMIT, type PluginRequest, type PluginRouteAuthKind, type PluginVisitor } from '@shadestack/core/plugins'
+import { asPlugin, bindRequestVisitor, forbidden, isVisitorAccountsOn, readPluginSettings, notFound, pluginActor, resolveVisitorSession, unauthorized, visitorGroupsFor, type ServiceContext } from '@shadestack/core/services'
+import { DEFAULT_VISITOR_RATE_LIMIT, isPluginOn, matchPluginRoute, routeAuthKind, routeVisitorAbility, visitorAbilityRef, VISITOR_ROUTE_IP_LIMIT, type PluginRequest, type PluginRouteAuthKind, type PluginVisitor } from '@shadestack/core/plugins'
 import type { Context } from 'hono'
 import { contextFromSession, contextFromToken, forwardAuthHeaders, requestMeta } from '../middleware/auth'
 import { applyRateLimit, applyWebhookSignature, withIdempotency } from '../middleware/protection'
@@ -59,6 +59,8 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
       // The visitor is not an actor and holds no permissions (decision 0053): the plugin acts as itself (0055).
       ctx = baseContext(c.var.runtime, 'api')
       ctx.actor = pluginActor(match.plugin)
+      // Whom this request's context acts for: `assignVisitorGroup` gives groups only as this visitor (decision 0070).
+      bindRequestVisitor(ctx, visitor.id)
       if (limit?.key === 'visitor') {
         const limited = await applyRateLimit(c, { limit: limit.limit, windowMs: limit.windowMs, key: { visitor: visitor.id }, name: limitName })
         if (limited) return limited
@@ -66,6 +68,9 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
       // Their groups now, never from the session: a group taken away counts at once (decision 0070).
       visitor = { ...visitor, groups: await visitorGroupsFor(ctx.db, visitor.id, match.plugin) }
       const ability = routeVisitorAbility(route)
+      // A route that needs an ability SHADE cannot read (`{ visitor: 123 }`) is closed, never a plain visitor route;
+      // the loader refuses one, this holds however a route got here.
+      if (typeof route.auth === 'object' && !visitorAbilityRef(ability)) throw forbidden('Your visitor groups do not allow this')
       if (ability && !visitor.groups.some(group => group.abilities.includes(ability))) throw forbidden('Your visitor groups do not allow this')
     } else {
       // Nobody signed in: the plugin acts as itself, with what its `uses` lists (decision 0055).

@@ -132,7 +132,8 @@ export function inScope(column: PgColumn, visitor: Pick<PluginVisitor, 'id' | 'g
  * - never `by`'s own groups; only an account with a confirmed address, by id or address (`{ email }`).
  * FORBIDDEN, NOT_FOUND or VALIDATION otherwise. Audited as `visitors.groups`, naming the visitor who did it; giving a
  * group that assigns others raises a security alert. `changed` is false when nothing was to change. Only with the
- * context SHADE gave the plugin's code (as `actAsPlugin`).
+ * context SHADE gave the plugin's code (as `actAsPlugin`), on a visitor route, for the visitor who called it: in a
+ * job, on a public or session route, or with `by` naming anyone else, FORBIDDEN.
  */
 export async function assignVisitorGroup(ctx: ServiceContext, by: Pick<PluginVisitor, 'id'> | null | undefined, change: { visitor: { id: string } | { email: string }, group: string, scope?: string | null, take?: boolean }): Promise<{ changed: boolean }> {
   const plugin = pluginOfContext(ctx)

@@ -2,7 +2,7 @@ import { and, asc, eq, getTableColumns, inArray, sql } from 'drizzle-orm'
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import * as z from 'zod'
 import { SYSTEM_ACTOR_ID } from '../../../platform/actor'
-import type { ServiceContext } from '../../../platform/context'
+import { requestVisitorOf, type ServiceContext } from '../../../platform/context'
 import type { DbOrTx } from '../../../platform/db'
 import { forbidden, notFound, parseInput, validation } from '../../../platform/errors'
 import { users } from '../../../platform/identity/identity.sql'
@@ -192,13 +192,18 @@ export const AssignVisitorGroupInput = z.strictObject({
  *   never their own level or above; for a scoped group, in a scope where they are in that group themselves (or in a
  *   group without a scope that assigns it): FORBIDDEN otherwise, also for a plugin with no `assigns` at all;
  * - never their own groups, and only an account with a confirmed address (FORBIDDEN, NOT_FOUND for none);
- * - the scope is a row of the group's scope table (VALIDATION).
+ * - the scope is a row of the group's scope table (VALIDATION);
+ * - `byVisitorId` is the signed-in visitor of the request `ctx` was made for (`bindRequestVisitor`, which only the
+ *   plugin dispatcher calls on a visitor route): FORBIDDEN in a job, on a public or session route, or for anyone else.
  * Audited as `visitors.groups`, by the plugin, naming the visitor who did it.
  */
 export async function assignVisitorGroupAs(ctx: ServiceContext, plugin: string, byVisitorId: string, input: z.input<typeof AssignVisitorGroupInput>): Promise<{ changed: boolean }> {
   const change = parseInput(AssignVisitorGroupInput, input)
   const by = normalizeUuid(byVisitorId)
   if (!by) throw forbidden('Only a signed-in visitor gives groups')
+  // Only the visitor of the request this context was made for: never a job, a public or session route, or an id a
+  // plugin took from a request body (decision 0070).
+  if (normalizeUuid(requestVisitorOf(ctx) ?? '') !== by) throw forbidden('Only the signed-in visitor of this request gives groups')
   if (change.group.includes(':') && !change.group.startsWith(`${plugin}:`)) throw forbidden('A plugin gives only its own visitor groups')
   const group = groups.get(change.group.includes(':') ? change.group : storedVisitorGroup(plugin, change.group))
   if (!group || group.plugin !== plugin) throw notFound(`The ${plugin} plugin has no visitor group "${change.group}"`)

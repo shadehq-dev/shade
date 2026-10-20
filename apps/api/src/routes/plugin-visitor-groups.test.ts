@@ -45,6 +45,29 @@ const flat = definePlugin({
   }
 })
 
+/**
+ * Has leads who assign crew, and tries to give crew as a lead without being one: from a public route (as a job would,
+ * with no visitor) and from a visitor route, both naming the giver from the request body.
+ */
+const forger = definePlugin({
+  name: 'forger',
+  version: '1.0.0',
+  description: 'Test only',
+  visitorGroups: { crew: { abilities: ['work'] }, lead: { includes: ['crew'], assigns: ['crew'] } },
+  server: {
+    routes: [
+      { method: 'POST', path: '/public-give', auth: 'public', rateLimit: { limit: 60, windowMs: 60_000, key: 'ip' }, handler: async (ctx, request) => {
+        const body = request.body as { by: { id: string }, change: never }
+        return assignVisitorGroup(ctx, body.by, body.change)
+      } },
+      { method: 'POST', path: '/give', auth: 'visitor', handler: async (ctx, request) => {
+        const body = request.body as { by?: { id: string }, change: never }
+        return assignVisitorGroup(ctx, body.by ?? request.visitor, body.change)
+      } }
+    ]
+  }
+})
+
 describe.skipIf(!TEST_DATABASE_URL)('visitor groups on plugins’ visitor routes (decision 0070)', () => {
   let test: TestDatabase
   let loaded: LoadedPlugins
@@ -53,7 +76,7 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor groups on plugins’ visitor routes
   beforeAll(async () => {
     test = await createTestDatabase()
     const [probe] = await loadDevPlugins([`${fixtures}/visitor-probe`])
-    loaded = await loadPlugins([probe!.plugin, reader, flat], { db: test.db, migrate: true, pluginsDir: fixtures })
+    loaded = await loadPlugins([probe!.plugin, reader, flat, forger], { db: test.db, migrate: true, pluginsDir: fixtures })
     const rows = await test.db.execute<{ id: string, name: string }>(sql`insert into visitor_probe_places (name) values ('Zuid'), ('Noord') returning id, name`)
     places = { a: rows.find(row => row.name === 'Zuid')!.id, b: rows.find(row => row.name === 'Noord')!.id }
     await test.db.execute(sql`insert into visitor_probe_tasks (place_id, text) values (${places.a}, 'Zuid: sweep the floor'), (${places.b}, 'Noord: paint the gate')`)
@@ -163,6 +186,32 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor groups on plugins’ visitor routes
     expect((await call(api, 'POST', '/flat-groups/give', fan.cookie, { visitor: { id: bob.id }, group: 'fan' })).status).toBe(403)
     expect((await call(api, 'POST', '/flat-groups/give', fan.cookie, { visitor: { id: bob.id }, group: 'visitor-probe:helper', scope: places.a })).status).toBe(403)
     expect(await test.db.select().from(tables.visitorMemberships).where(eq(tables.visitorMemberships.visitorId, bob.id))).toEqual([])
+  })
+
+  it('gives groups only as the visitor who called the route: never from a public route, nor as a lead named in the body', async () => {
+    const api = app()
+    const lea = await signedIn(api, 'lea@example.test', '203.0.113.23')
+    const bob = await signedIn(api, 'bob@example.test', '203.0.113.24')
+    const cy = await signedIn(api, 'cy@example.test', '203.0.113.25')
+    await giveVisitorGroup(admin(api), lea.id, { group: 'forger:lead' })
+    const change = { visitor: { id: cy.id }, group: 'crew' }
+    expect((await call(api, 'POST', '/forger/public-give', '', { by: { id: lea.id }, change })).status).toBe(403)
+    expect((await call(api, 'POST', '/forger/give', bob.cookie, { by: { id: lea.id }, change })).status).toBe(403)
+    expect(await test.db.select().from(tables.visitorMemberships).where(eq(tables.visitorMemberships.visitorId, cy.id))).toEqual([])
+    // Lea herself, on her own request, may.
+    expect(await (await call(api, 'POST', '/forger/give', lea.cookie, { change })).json()).toEqual({ changed: true })
+  })
+
+  it('closes a route whose ability SHADE cannot read, instead of letting every signed-in visitor in', async () => {
+    const api = app()
+    const ann = await signedIn(api, 'ann@example.test', '203.0.113.26')
+    await giveVisitorGroup(admin(api), ann.id, { group: 'visitor-probe:member' })
+    // The loader refuses such a route; here one reaches the dispatcher all the same.
+    const routes = new Map(loaded.routes)
+    routes.set('GET /visitor-probe/odd', { plugin: 'visitor-probe', route: { method: 'GET', path: '/odd', auth: { visitor: 123 } as never, handler: async () => ({ reached: true }) } })
+    Object.assign(api.runtime, { plugins: async () => ({ ...loaded, routes }) })
+    expect((await call(api, 'GET', '/visitor-probe/odd', ann.cookie)).status).toBe(403)
+    expect((await call(api, 'GET', '/visitor-probe/members/ping', ann.cookie)).status).toBe(200)
   })
 
   it('treats a route that needs an ability as a visitor route: the site’s credentialed CORS, the admin mount’s 404 and the OpenAPI document', async () => {

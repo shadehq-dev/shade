@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../platform/context'
 import * as tables from '../../../exports/tables'
 import { loadPlugins, loadDevPlugins, type ShadePlugin } from '../../../exports/plugins'
-import { asPlugin } from '../../../platform/context'
+import { asPlugin, bindRequestVisitor } from '../../../platform/context'
 import { pluginActor } from '../../../platform/actor'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
 import { noopHooks } from '../../../platform/hooks'
@@ -77,6 +77,8 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor groups (decision 0070)', () => {
   })
   /** What a plugin's visitor route gets: its own actor, in a context core made for it. */
   const pluginCtx = (plugin: string) => asPlugin(Object.create(ctx(), { actor: { value: pluginActor(plugin), enumerable: true } }) as ServiceContext, plugin)
+  /** What the dispatcher hands a visitor route of `plugin` called by `visitorId`: that context, bound to them. */
+  const visitorCtx = (plugin: string, visitorId: string) => asPlugin(bindRequestVisitor(Object.create(ctx(), { actor: { value: pluginActor(plugin), enumerable: true } }) as ServiceContext, visitorId), plugin)
 
   const visitor = async (email: string, confirmed = true) => (await test.db.insert(tables.visitors).values({ email, name: email.split('@')[0]!, emailVerified: confirmed }).returning())[0]!
   const groupsOf = async (id: string) => (await test.db.select().from(tables.visitorMemberships).where(eq(tables.visitorMemberships.visitorId, id))).map(row => `${row.groupName}${row.scope ? `@${row.scope === places.a ? 'a' : 'b'}` : ''}`).sort()
@@ -146,7 +148,7 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor groups (decision 0070)', () => {
     const bob = await visitor('bob@example.test')
     const una = await visitor('una@example.test', false)
     await giveVisitorGroup(ctx(), kim.id, { group: 'visitor-probe:keeper', scope: places.a })
-    const as = (change: Parameters<typeof assignVisitorGroupAs>[3], by = kim.id, plugin = 'visitor-probe') => assignVisitorGroupAs(pluginCtx(plugin), plugin, by, change)
+    const as = (change: Parameters<typeof assignVisitorGroupAs>[3], by = kim.id, plugin = 'visitor-probe') => assignVisitorGroupAs(visitorCtx(plugin, by), plugin, by, change)
 
     expect(await as({ visitor: { email: 'BOB@example.test' }, group: 'helper', scope: places.a })).toEqual({ changed: true })
     expect(await as({ visitor: { id: bob.id }, group: 'helper', scope: places.a })).toEqual({ changed: false })
@@ -180,12 +182,28 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor groups (decision 0070)', () => {
     const fan = await visitor('fan@example.test')
     const bob = await visitor('bob@example.test')
     await giveVisitorGroup(ctx(), fan.id, { group: 'flat-groups:fan' })
-    await expect(assignVisitorGroup(pluginCtx('flat-groups'), { id: fan.id }, { visitor: { id: bob.id }, group: 'fan' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    await expect(assignVisitorGroup(pluginCtx('visitor-probe'), undefined, { visitor: { id: bob.id }, group: 'helper', scope: places.a })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(assignVisitorGroup(visitorCtx('flat-groups', fan.id), { id: fan.id }, { visitor: { id: bob.id }, group: 'fan' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(assignVisitorGroup(visitorCtx('visitor-probe', fan.id), undefined, { visitor: { id: bob.id }, group: 'helper', scope: places.a })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     // A plugin's job, acting with no visitor, cannot give a group either; nor a context it made itself.
-    await expect(assignVisitorGroup({ ...pluginCtx('visitor-probe') }, { id: fan.id }, { visitor: { id: bob.id }, group: 'helper', scope: places.a })).rejects.toThrow('assignVisitorGroup needs the context SHADE gave')
-    await expect(assignVisitorGroup(pluginCtx('stranger'), { id: fan.id }, { visitor: { id: bob.id }, group: 'visitor-probe:helper', scope: places.a })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(assignVisitorGroup({ ...visitorCtx('visitor-probe', fan.id) }, { id: fan.id }, { visitor: { id: bob.id }, group: 'helper', scope: places.a })).rejects.toThrow('assignVisitorGroup needs the context SHADE gave')
+    await expect(assignVisitorGroup(visitorCtx('stranger', fan.id), { id: fan.id }, { visitor: { id: bob.id }, group: 'visitor-probe:helper', scope: places.a })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     expect(await groupsOf(bob.id)).toEqual([])
+  })
+
+  it('gives groups only as the signed-in visitor of the request: never in a job, nor as a keeper whose id the plugin knows', async () => {
+    const kim = await visitor('kim@example.test')
+    const bob = await visitor('bob@example.test')
+    const cy = await visitor('cy@example.test')
+    await giveVisitorGroup(ctx(), kim.id, { group: 'visitor-probe:keeper', scope: places.a })
+    const change = { visitor: { id: cy.id }, group: 'helper', scope: places.a }
+    // A job's context (or a public or session route's): SHADE made it for the plugin, but for no visitor.
+    await expect(assignVisitorGroup(pluginCtx('visitor-probe'), { id: kim.id }, change)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    // Bob's request, naming Kim as the giver (an id taken from a request body).
+    await expect(assignVisitorGroup(visitorCtx('visitor-probe', bob.id), { id: kim.id }, change)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    // Inside a transaction of Kim's own request it is still hers.
+    const kims = visitorCtx('visitor-probe', kim.id)
+    expect(await assignVisitorGroup(Object.create(kims, { db: { value: test.db } }) as ServiceContext, { id: kim.id }, change)).toEqual({ changed: true })
+    expect(await groupsOf(cy.id)).toEqual(['visitor-probe:helper@a'])
   })
 
   it('shows each plugin its own groups and the shared groups of the plugins it requires, never any other', async () => {

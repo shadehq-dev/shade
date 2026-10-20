@@ -97,3 +97,29 @@ export function asPluginItself<C extends ServiceContext>(ctx: C, plugin: string)
     actor: { value: pluginActor(plugin), enumerable: true }
   }) as C, plugin)
 }
+
+/**
+ * The visitor of the request each context was made for: the plugin dispatcher records it on the context of a visitor
+ * route before the handler runs (decision 0070). What acts for a visitor (`assignVisitorGroup`) asks
+ * `requestVisitorOf`, so a job, a public route, a session route or a context a plugin made up never acts as a visitor
+ * whose id it merely knows.
+ */
+const visitorContexts = new WeakMap<object, string>()
+
+/** Records `visitorId` as the signed-in visitor of the request `ctx` was made for (the plugin dispatcher only). */
+export function bindRequestVisitor<C extends object>(ctx: C, visitorId: string): C {
+  visitorContexts.set(ctx, visitorId)
+  return ctx
+}
+
+/**
+ * The signed-in visitor of the request `ctx` was made for, or null: the nearest recorded context along the
+ * prototypes decides (`asPlugin` and transactions derive from it), never a property a plugin can set.
+ */
+export function requestVisitorOf(ctx: object): string | null {
+  for (let current: object | null = ctx; current; current = Object.getPrototypeOf(current) as object | null) {
+    const visitor = visitorContexts.get(current)
+    if (visitor !== undefined) return visitor
+  }
+  return null
+}
