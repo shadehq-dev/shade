@@ -1,12 +1,16 @@
 import { expect, test } from '../test'
 import { createDb } from '@shadestack/core/db'
 import { testDatabaseUrl } from '../../scripts/test-database.mjs'
+import { testRedisUrl } from '../../scripts/test-redis.mjs'
+import { createRedisPorts } from '../../apps/api/src/redis/driver'
 import { toasts } from '../helpers'
 import { e2eDatabaseName } from '../servers'
 
 /**
- * What the sandbox's watchdog leaves when a plugin used too much CPU (decision 0007): switched off, with the reason.
- * Written to the e2e database directly; `stopUntrustedPlugin` itself is tested in untrusted.test.ts.
+ * What the sandbox's watchdog leaves when a plugin used too much CPU (decision 0007): switched off, with the reason,
+ * announced to every container (the `plugins` message, decision 0003 point 3), as `stopUntrustedPlugin` does. Written
+ * to the e2e database directly and announced on the run's Redis; `stopUntrustedPlugin` itself is tested in
+ * untrusted.test.ts.
  */
 async function stopLikeTheWatchdog(name: string, reason: string): Promise<void> {
   // This worker's server's database (servers.ts), on the run's Postgres server as server.ts chose it.
@@ -18,6 +22,13 @@ async function stopLikeTheWatchdog(name: string, reason: string): Promise<void> 
     await db.$client.unsafe('update uploaded_plugins set stopped_reason = $2, updated_at = now() where name = $1', [name, reason])
   } finally {
     await db.$client.end()
+  }
+  // The server's Redis, as server.ts chose it.
+  const redis = createRedisPorts(process.env.E2E_REDIS_URL ?? testRedisUrl(), { name: 'shade-e2e-watchdog' })
+  try {
+    await redis.ports.messages.publish('plugins', { kind: 'disabled' })
+  } finally {
+    await redis.close()
   }
 }
 
