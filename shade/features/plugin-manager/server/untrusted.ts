@@ -7,7 +7,7 @@ import type { HookHandlers } from '../../../kernel/hooks'
 import { assertCan } from '../../../kernel/permissions'
 import { readCapped } from '../../../kernel/read-capped'
 import type { PluginRequest, PluginRoute, ShadePlugin } from '../../../kernel/plugins/define'
-import { installedPlugins, isUploadedPlugin, validatePlugin } from '../../../kernel/plugins/loader'
+import { installedPlugins, isUntrustedPlugin, validatePlugin } from '../../../kernel/plugins/loader'
 import { likePattern } from '../../../kernel/service-helpers'
 import { openSealed } from '../../../kernel/vault'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
@@ -21,33 +21,33 @@ import { pluginBlockDefinition, pluginBlockIssues } from './plugin-blocks'
 import { signatureOf } from './signatures'
 import {
   InstallPluginInput,
-  PluginFile,
-  RemoveUploadedPluginInput,
-  UPLOAD_CAPABILITIES,
-  UploadSettings,
+  SandboxPackageFile,
+  RemoveUntrustedPluginInput,
+  SANDBOX_CAPABILITIES,
+  UntrustedPluginSettings,
   type PluginConsent,
   type PluginSignatureStatus,
   type SandboxHook,
-  type UploadCapability,
-  type UploadSettingsInfo
-} from '../shared/uploads'
+  type SandboxCapability,
+  type UntrustedPluginSettingsInfo
+} from '../shared/untrusted'
 import { users } from '../../users/server'
 import { plugins as pluginsTable } from './plugins.sql'
 import { pluginUploads, uploadedPluginData, uploadedPlugins } from './uploads.sql'
 
 /*
- * Uploaded plugins (decision 0007): checking a plugin file, the admin's consent, installing and removing, and what a
- * sandboxed plugin may call (the bridge). The sandbox itself (workerd, the bridge's HTTP side) is the API's
+ * Untrusted plugins (decision 0007): checking a sandbox package, the admin's consent, installing and removing, and
+ * what an untrusted plugin may call (the bridge). The sandbox itself (workerd, the bridge's HTTP side) is the API's
  * (apps/api/src/sandbox); this file holds the rules.
  */
 
-type UploadedRow = typeof uploadedPlugins.$inferSelect
+type UntrustedRow = typeof uploadedPlugins.$inferSelect
 
 const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
 
 // ── The sandbox, as core sees it ────────────────────────────────────────────────────────────────────────────
 
-/** A request the API passes to an uploaded plugin's worker (one of its routes). */
+/** A request the API passes to an untrusted plugin's worker (one of its routes). */
 export interface SandboxRouteRequest {
   method: string
   /** The path under the plugin's prefix, parameters filled in (`/items/42`). */
@@ -65,7 +65,7 @@ export interface SandboxCaller {
   hook(plugin: string, hook: SandboxHook, payload: unknown): Promise<void>
 }
 
-/** Answers an uploaded plugin may send: data only, never a page that would run on SHADE's or the site's origin. */
+/** Answers an untrusted plugin may send: data only, never a page that would run on SHADE's or the site's origin. */
 const ANSWER_TYPES = ['application/json', 'text/plain']
 /** The largest answer of a plugin route SHADE passes on. */
 const MAX_ROUTE_ANSWER_BYTES = 5 * 1024 * 1024
@@ -75,7 +75,7 @@ function pathOf(pattern: string, params: Record<string, string>): string {
   return pattern.split('/').map(part => (part.startsWith(':') ? encodeURIComponent(params[part.slice(1)] ?? '') : part)).join('/') || '/'
 }
 
-/** What the hooks an uploaded plugin hears carry: names and ids of public content, nothing more. */
+/** What the hooks an untrusted plugin hears carry: names and ids of public content, nothing more. */
 function hookPayload(hook: SandboxHook, payload: unknown): unknown {
   const value = payload as { collection?: string, entry?: { id?: string, data?: Record<string, unknown> } }
   if (hook === 'onEntryPublish' || hook === 'onEntryUnpublish') return { collection: value.collection, id: value.entry?.id }
@@ -86,25 +86,25 @@ function hookPayload(hook: SandboxHook, payload: unknown): unknown {
 }
 
 /**
- * The entry hook an uploaded plugin's hook listens to: its own, or for the page hooks of its format (`onPublish`,
+ * The entry hook an untrusted plugin's hook listens to: its own, or for the page hooks of its format (`onPublish`,
  * `onUnpublish`, decision 0007) the entry hooks of collections whose entries have an address of their own
  * (`linkable`: the website plugin's pages, decision 0013).
  */
 const ENTRY_HOOK: Record<SandboxHook, 'onEntryPublish' | 'onEntryUnpublish'> = { onEntryPublish: 'onEntryPublish', onEntryUnpublish: 'onEntryUnpublish', onPublish: 'onEntryPublish', onUnpublish: 'onEntryUnpublish' }
 
-/** Whether an uploaded plugin hears this entry's hook: entries of public collections, and for its page hooks, pages. */
+/** Whether an untrusted plugin hears this entry's hook: entries of public collections, and for its page hooks, pages. */
 function hears(hook: SandboxHook, collection: string | undefined): boolean {
   if (!publicCollection(collection)) return false
   return hook === 'onEntryPublish' || hook === 'onEntryUnpublish' || !!getCollection(collection!)?.linkable
 }
 
-/** A read model's JSON answer; anything else (a file of its own) is no content an uploaded plugin reads. */
+/** A read model's JSON answer; anything else (a file of its own) is no content an untrusted plugin reads. */
 const jsonOnly = (answer: unknown) => {
   if (answer instanceof Response) throw notFound('Not content')
   return answer
 }
 
-/** A read model's query from a sandboxed plugin: at most 20 texts, by short names. */
+/** A read model's query from an untrusted plugin: at most 20 texts, by short names. */
 const readQueryOf = (query: unknown): Record<string, string> => {
   if (query === undefined) return {}
   const entries = query && typeof query === 'object' && !Array.isArray(query) ? Object.entries(query) : null
@@ -117,8 +117,8 @@ const readQueryOf = (query: unknown): Record<string, string> => {
 /** Only entries of collections with a public API, the same ones `content:read` may read. */
 const publicCollection = (collection: string | undefined) => !!collection && !!getCollection(collection)?.publicApi
 
-/** The catalog entry for an uploaded plugin: its settings, its routes passed to the sandbox, its hooks. */
-export function uploadedPluginOf(row: Pick<UploadedRow, 'name' | 'version' | 'manifest' | 'createdAt'> & { stoppedReason?: string | null, signedBy?: string | null }, sandbox: SandboxCaller): ShadePlugin {
+/** The catalog entry for an untrusted plugin: its settings, its routes passed to the sandbox, its hooks. */
+export function untrustedPluginOf(row: Pick<UntrustedRow, 'name' | 'version' | 'manifest' | 'createdAt'> & { stoppedReason?: string | null, signedBy?: string | null }, sandbox: SandboxCaller): ShadePlugin {
   const { manifest } = row
   const routes: PluginRoute[] = manifest.routes.map(route => ({
     method: route.method,
@@ -168,7 +168,7 @@ export function uploadedPluginOf(row: Pick<UploadedRow, 'name' | 'version' | 'ma
     ...(manifest.capabilities.includes('email:send') ? { services: ['email' as const] } : {}),
     ...(manifest.settings?.fields.length ? { settings: { fields: manifest.settings.fields as unknown as FieldDescriptor[], secrets: manifest.settings.secrets } } : {}),
     ...(routes.length ? { server: { routes } } : {}),
-    // Blocks built from existing blocks (decision 0007): kept registered while it is off, like an installed package's
+    // Blocks built from existing blocks (decision 0007): kept registered while it is off, like a trusted plugin's
     // blocks, so pages holding them stay valid; hidden on the site and in the editor while it is off.
     ...(manifest.blocks?.length ? { blocks: { definitions: manifest.blocks.map(block => pluginBlockDefinition(row.name, block)) } } : {}),
     hooks,
@@ -177,88 +177,89 @@ export function uploadedPluginOf(row: Pick<UploadedRow, 'name' | 'version' | 'ma
 }
 
 /**
- * Switches an uploaded plugin off because the sandbox's watchdog stopped it (decision 0007), and keeps the reason for
+ * Switches an untrusted plugin off because the sandbox's watchdog stopped it (decision 0007), and keeps the reason for
  * the Plugins screen. Run by the system (the API process that saw it), not by an editor: no permission of its own.
  * Audit `plugins.limit`, next to the switch's own `plugins.disable`.
  */
-export async function stopUploadedPlugin(ctx: ServiceContext, name: string, reason: string): Promise<void> {
+export async function stopUntrustedPlugin(ctx: ServiceContext, name: string, reason: string): Promise<void> {
   const system = Object.create(ctx, { actor: { value: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Sandbox' } }, via: { value: 'cli' } }) as ServiceContext
   const t = uploadedPlugins
   const [row] = await ctx.db.select({ name: t.name }).from(t).where(eq(t.name, name))
   if (!row) throw notFound('Plugin not found')
   await switchPlugin(system, name, false, { reason }, async (tx) => {
     await tx.update(t).set({ stoppedReason: reason, updatedAt: new Date() }).where(eq(t.name, name))
-    await recordAudit(tx, system, { action: 'plugins.limit', targetType: 'plugin', targetId: name, summary: `Stopped the uploaded plugin ${name}: ${reason}`, meta: { reason } })
+    await recordAudit(tx, system, { action: 'plugins.limit', targetType: 'plugin', targetId: name, summary: `Stopped the untrusted plugin ${name}: ${reason}`, meta: { reason } })
   })
 }
 
 // ── Reading and checking ────────────────────────────────────────────────────────────────────────────────────
 
-/** Every uploaded plugin with its code, for the sandbox and the catalog. No permission check: never sent out. */
-export async function listUploadedPluginRows(db: DbOrTx): Promise<UploadedRow[]> {
+/** Every untrusted plugin with its code, for the sandbox and the catalog. No permission check: never sent out. */
+export async function listUntrustedPluginRows(db: DbOrTx): Promise<UntrustedRow[]> {
   return db.select().from(uploadedPlugins).orderBy(asc(uploadedPlugins.name))
 }
 
 /** Changes whenever a plugin is installed, updated or removed: other processes compare it to reload. */
-export async function uploadedPluginsVersion(db: DbOrTx): Promise<string> {
+export async function untrustedPluginsVersion(db: DbOrTx): Promise<string> {
   const [row] = await db.select({ count: sql<number>`count(*)::int`, last: sql<string | null>`max(${uploadedPlugins.updatedAt})::text` }).from(uploadedPlugins)
   return `${row?.count ?? 0}:${row?.last ?? ''}`
 }
 
-async function uploadsAllowed(db: DbOrTx): Promise<boolean> {
+async function untrustedAllowed(db: DbOrTx): Promise<boolean> {
   const [row] = await db.select().from(pluginUploads).where(eq(pluginUploads.id, 1))
   return row?.allowed ?? false
 }
 
-/** Whether admins may upload plugins, and which signing keys this instance trusts. Permission: `plugins.read`. */
-export async function getUploadSettings(ctx: ServiceContext): Promise<UploadSettingsInfo> {
+/** Whether untrusted plugins are allowed, and which signing keys this instance trusts. Permission: `plugins.read`. */
+export async function getUntrustedPluginSettings(ctx: ServiceContext): Promise<UntrustedPluginSettingsInfo> {
   assertCan(ctx.actor, 'plugins.read')
-  return { allowUploads: await uploadsAllowed(ctx.db), trustedKeys: (ctx.trustedPluginKeys ?? []).map(key => key.name) }
+  return { allowUntrusted: await untrustedAllowed(ctx.db), trustedKeys: (ctx.trustedPluginKeys ?? []).map(key => key.name) }
 }
 
 /**
  * The file's signature, checked over the file exactly as it was uploaded (parsing fills in defaults, which would
- * change the signed bytes); then whether it may be installed: uploads are allowed, or it is signed with a trusted key.
+ * change the signed bytes); then whether it may be installed: untrusted plugins are allowed, or it is signed with a
+ * trusted key.
  */
 async function signatureAllowing(ctx: ServiceContext, file: unknown): Promise<PluginSignatureStatus> {
   const signature = file && typeof file === 'object' && !Array.isArray(file)
     ? signatureOf(file as Record<string, unknown>, ctx.trustedPluginKeys ?? [])
     : { status: 'unsigned' as const, key: null }
-  if (signature.status !== 'trusted' && !await uploadsAllowed(ctx.db)) throw forbidden('Uploaded plugins are not allowed on this instance')
+  if (signature.status !== 'trusted' && !await untrustedAllowed(ctx.db)) throw forbidden('Untrusted plugins are not allowed on this instance')
   return signature
 }
 
-/** Allows or refuses uploads (decision 0007: off by default). Permission: `plugins.manage`. Audit `plugins.uploads`. */
-export async function updateUploadSettings(ctx: ServiceContext, input: z.input<typeof UploadSettings>): Promise<UploadSettings> {
+/** Allows or refuses untrusted plugins (decision 0007: off by default). Permission: `plugins.manage`. Audit `plugins.uploads`. */
+export async function updateUntrustedPluginSettings(ctx: ServiceContext, input: z.input<typeof UntrustedPluginSettings>): Promise<UntrustedPluginSettings> {
   assertCan(ctx.actor, 'plugins.manage')
-  const { allowUploads } = parseInput(UploadSettings, input)
+  const { allowUntrusted } = parseInput(UntrustedPluginSettings, input)
   await ctx.db.transaction(async (tx) => {
-    await tx.insert(pluginUploads).values({ id: 1, allowed: allowUploads, updatedBy: userIdOf(ctx) })
-      .onConflictDoUpdate({ target: pluginUploads.id, set: { allowed: allowUploads, updatedBy: userIdOf(ctx), updatedAt: new Date() } })
-    await recordAudit(tx, ctx, { action: 'plugins.uploads', targetType: 'plugin', summary: allowUploads ? 'Allowed uploaded plugins' : 'Stopped allowing uploaded plugins' })
+    await tx.insert(pluginUploads).values({ id: 1, allowed: allowUntrusted, updatedBy: userIdOf(ctx) })
+      .onConflictDoUpdate({ target: pluginUploads.id, set: { allowed: allowUntrusted, updatedBy: userIdOf(ctx), updatedAt: new Date() } })
+    await recordAudit(tx, ctx, { action: 'plugins.uploads', targetType: 'plugin', summary: allowUntrusted ? 'Allowed untrusted plugins' : 'Stopped allowing untrusted plugins' })
   })
-  return { allowUploads }
+  return { allowUntrusted }
 }
 
-/** Parses a plugin file; VALIDATION with every problem, including the catalog's own rules. */
-function parsePluginFile(file: unknown): PluginFile {
-  const parsed = PluginFile.safeParse(file)
-  if (!parsed.success) throw fromZodError(parsed.error, 'This is not a valid SHADE plugin file')
+/** Parses a sandbox package; VALIDATION with every problem, including the catalog's own rules. */
+function parseSandboxPackage(file: unknown): SandboxPackageFile {
+  const parsed = SandboxPackageFile.safeParse(file)
+  if (!parsed.success) throw fromZodError(parsed.error, 'This is not a valid SHADE sandbox package')
   const plugin = parsed.data
   const blockIssues = pluginBlockIssues(plugin.blocks)
-  if (blockIssues.length) throw validation('This is not a valid SHADE plugin file', blockIssues)
-  if (installedPlugins().some(other => other.name === plugin.name && !isUploadedPlugin(other.name))) {
-    throw validation(`"${plugin.name}" is the name of an installed package`, [{ path: 'name', message: 'Taken by an installed package' }])
+  if (blockIssues.length) throw validation('This is not a valid SHADE sandbox package', blockIssues)
+  if (installedPlugins().some(other => other.name === plugin.name && !isUntrustedPlugin(other.name))) {
+    throw validation(`"${plugin.name}" is the name of a trusted plugin`, [{ path: 'name', message: 'Taken by a trusted plugin' }])
   }
   try {
-    validatePlugin(uploadedPluginOf({ name: plugin.name, version: plugin.version, manifest: plugin, createdAt: new Date() }, { route: async () => new Response(), hook: async () => {} }))
+    validatePlugin(untrustedPluginOf({ name: plugin.name, version: plugin.version, manifest: plugin, createdAt: new Date() }, { route: async () => new Response(), hook: async () => {} }))
   } catch (error) {
-    throw validation('This is not a valid SHADE plugin file', [{ path: 'name', message: error instanceof Error ? error.message : String(error) }])
+    throw validation('This is not a valid SHADE sandbox package', [{ path: 'name', message: error instanceof Error ? error.message : String(error) }])
   }
   return plugin
 }
 
-function consentOf(file: PluginFile, installed: UploadedRow | undefined, signature: PluginSignatureStatus): PluginConsent {
+function consentOf(file: SandboxPackageFile, installed: UntrustedRow | undefined, signature: PluginSignatureStatus): PluginConsent {
   const hosts = file.network?.hosts ?? []
   const before = installed
     ? {
@@ -296,31 +297,32 @@ function consentOf(file: PluginFile, installed: UploadedRow | undefined, signatu
 }
 
 /**
- * What a plugin file asks for, for the consent screen, and who signed it. Nothing is stored.
- * - Permission: `plugins.manage`. FORBIDDEN while uploads are not allowed, unless it is signed with a trusted key.
- * - VALIDATION when the file is not a valid plugin file (the issues say where), or a trusted key's signature does not
+ * What a sandbox package asks for, for the consent screen, and who signed it. Nothing is stored.
+ * - Permission: `plugins.manage`. FORBIDDEN while untrusted plugins are not allowed, unless it is signed with a trusted
+ *   key.
+ * - VALIDATION when the file is not a valid sandbox package (the issues say where), or a trusted key's signature does not
  *   match (the file changed after signing).
  */
-export async function checkPluginFile(ctx: ServiceContext, file: unknown): Promise<PluginConsent> {
+export async function checkSandboxPackage(ctx: ServiceContext, file: unknown): Promise<PluginConsent> {
   assertCan(ctx.actor, 'plugins.manage')
-  const plugin = parsePluginFile(file)
+  const plugin = parseSandboxPackage(file)
   const signature = await signatureAllowing(ctx, file)
   const [installed] = await ctx.db.select().from(uploadedPlugins).where(eq(uploadedPlugins.name, plugin.name))
   return consentOf(plugin, installed, signature)
 }
 
 /**
- * Installs a plugin file, or updates the installed plugin of that name (decision 0007).
- * - Permission: `plugins.manage`. FORBIDDEN while uploads are not allowed, unless it is signed with a trusted key
+ * Installs a sandbox package, or updates the untrusted plugin of that name (decision 0007).
+ * - Permission: `plugins.manage`. FORBIDDEN while untrusted plugins are not allowed, unless it is signed with a trusted key
  *   (decision 0007; the consent is asked all the same). Who signed it is kept with it.
  * - The consent: `confirmName` must be the plugin's name (VALIDATION otherwise).
  * - A new plugin is installed switched off; an update keeps its switch and settings.
  * - Audit `plugins.install` with the version, capabilities and hosts consented to.
  */
-export async function installPluginFile(ctx: ServiceContext, input: z.input<typeof InstallPluginInput>): Promise<PluginConsent> {
+export async function installSandboxPackage(ctx: ServiceContext, input: z.input<typeof InstallPluginInput>): Promise<PluginConsent> {
   assertCan(ctx.actor, 'plugins.manage')
   const { file, confirmName } = parseInput(InstallPluginInput, input)
-  const plugin = parsePluginFile(file)
+  const plugin = parseSandboxPackage(file)
   const signature = await signatureAllowing(ctx, file)
   const signedBy = signature.status === 'trusted' ? signature.key : null
   if (confirmName.trim() !== plugin.name) throw validation('Type the plugin\'s name to confirm', [{ path: 'confirmName', message: `Type "${plugin.name}"` }])
@@ -335,7 +337,7 @@ export async function installPluginFile(ctx: ServiceContext, input: z.input<type
       action: 'plugins.install',
       targetType: 'plugin',
       targetId: plugin.name,
-      summary: installed ? `Updated the uploaded ${plugin.name} plugin to ${plugin.version}` : `Installed the uploaded ${plugin.name} plugin ${plugin.version}`,
+      summary: installed ? `Updated the untrusted ${plugin.name} plugin to ${plugin.version}` : `Installed the untrusted ${plugin.name} plugin ${plugin.version}`,
       meta: { version: plugin.version, previous: installed?.version ?? null, capabilities: consent.capabilities, hosts: consent.hosts, signedBy }
     })
     return consent
@@ -343,13 +345,13 @@ export async function installPluginFile(ctx: ServiceContext, input: z.input<type
 }
 
 /**
- * Removes an uploaded plugin: its code, its storage and its settings.
- * - Permission: `plugins.manage`. NOT_FOUND for names that are not uploaded plugins.
+ * Removes an untrusted plugin: its code, its kv and its settings.
+ * - Permission: `plugins.manage`. NOT_FOUND for names that are not untrusted plugins.
  * - `confirmName` must be the plugin's name (VALIDATION). Audit `plugins.remove`.
  */
-export async function removeUploadedPlugin(ctx: ServiceContext, name: string, input: z.input<typeof RemoveUploadedPluginInput>): Promise<void> {
+export async function removeUntrustedPlugin(ctx: ServiceContext, name: string, input: z.input<typeof RemoveUntrustedPluginInput>): Promise<void> {
   assertCan(ctx.actor, 'plugins.manage')
-  const { confirmName } = parseInput(RemoveUploadedPluginInput, input)
+  const { confirmName } = parseInput(RemoveUntrustedPluginInput, input)
   await ctx.db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugins'))`)
     const [row] = await tx.select().from(uploadedPlugins).where(eq(uploadedPlugins.name, name))
@@ -358,21 +360,21 @@ export async function removeUploadedPlugin(ctx: ServiceContext, name: string, in
     const stored = await tx.select({ count: sql<number>`count(*)::int` }).from(uploadedPluginData).where(eq(uploadedPluginData.plugin, name))
     await tx.delete(uploadedPlugins).where(eq(uploadedPlugins.name, name))
     await tx.delete(pluginsTable).where(eq(pluginsTable.name, name))
-    await recordAudit(tx, ctx, { action: 'plugins.remove', targetType: 'plugin', targetId: name, summary: `Removed the uploaded ${name} plugin`, meta: { version: row.version, storedItems: stored[0]?.count ?? 0 } })
+    await recordAudit(tx, ctx, { action: 'plugins.remove', targetType: 'plugin', targetId: name, summary: `Removed the untrusted ${name} plugin`, meta: { version: row.version, storedItems: stored[0]?.count ?? 0 } })
   })
 }
 
-/** An uploaded plugin's storage, to save before removing it. Permission: `plugins.manage`. Audit `plugins.export`. */
-export async function exportUploadedPluginData(ctx: ServiceContext, name: string): Promise<{ plugin: string, version: string, data: Record<string, unknown> }> {
+/** An untrusted plugin's kv, to save before removing it. Permission: `plugins.manage`. Audit `plugins.export`. */
+export async function exportUntrustedPluginData(ctx: ServiceContext, name: string): Promise<{ plugin: string, version: string, data: Record<string, unknown> }> {
   assertCan(ctx.actor, 'plugins.manage')
   const [row] = await ctx.db.select().from(uploadedPlugins).where(eq(uploadedPlugins.name, name))
   if (!row) throw notFound('Plugin not found')
   const items = await ctx.db.select().from(uploadedPluginData).where(eq(uploadedPluginData.plugin, name)).orderBy(asc(uploadedPluginData.key))
-  await recordAudit(ctx.db, ctx, { action: 'plugins.export', targetType: 'plugin', targetId: name, summary: `Exported the stored data of the uploaded ${name} plugin`, meta: { items: items.length } })
+  await recordAudit(ctx.db, ctx, { action: 'plugins.export', targetType: 'plugin', targetId: name, summary: `Exported the stored data of the untrusted ${name} plugin`, meta: { items: items.length } })
   return { plugin: name, version: row.version, data: Object.fromEntries(items.map(item => [item.key, item.value])) }
 }
 
-// ── The bridge: what a sandboxed plugin may call ────────────────────────────────────────────────────────────
+// ── The bridge: what an untrusted plugin may call ───────────────────────────────────────────────────────────
 
 /** What the bridge needs from the API: no actor (it acts as the plugin), the database, the vault, deploys. */
 export type BridgeContext = Pick<ServiceContext, 'db' | 'vault' | 'deploy' | 'hooks' | 'storage' | 'publicUrl'>
@@ -382,13 +384,13 @@ const MAX_VALUE_BYTES = 256 * 1024
 const MAX_KEYS = 10_000
 
 /** The plugin's capabilities as installed (what the admin consented to). NOT_FOUND for an unknown plugin. */
-async function capabilitiesOf(db: DbOrTx, plugin: string): Promise<UploadCapability[]> {
+async function capabilitiesOf(db: DbOrTx, plugin: string): Promise<SandboxCapability[]> {
   const [row] = await db.select({ manifest: uploadedPlugins.manifest }).from(uploadedPlugins).where(eq(uploadedPlugins.name, plugin))
   if (!row) throw notFound('Plugin not found')
-  return row.manifest.capabilities.filter((capability): capability is UploadCapability => (UPLOAD_CAPABILITIES as readonly string[]).includes(capability))
+  return row.manifest.capabilities.filter((capability): capability is SandboxCapability => (SANDBOX_CAPABILITIES as readonly string[]).includes(capability))
 }
 
-/** The hosts an uploaded plugin may call, when it has `network:request`. */
+/** The hosts an untrusted plugin may call, when it has `network:request`. */
 export async function allowedHostsOf(db: DbOrTx, plugin: string): Promise<string[]> {
   const [row] = await db.select({ manifest: uploadedPlugins.manifest }).from(uploadedPlugins).where(eq(uploadedPlugins.name, plugin))
   if (!row || !row.manifest.capabilities.includes('network:request')) return []
@@ -397,11 +399,11 @@ export async function allowedHostsOf(db: DbOrTx, plugin: string): Promise<string
 
 /** The plugin's own settings, secrets opened, from its manifest (the catalog need not be loaded). */
 async function settingsOf(ctx: BridgeContext, plugin: string): Promise<Record<string, unknown>> {
-  const [uploaded] = await ctx.db.select({ manifest: uploadedPlugins.manifest }).from(uploadedPlugins).where(eq(uploadedPlugins.name, plugin))
-  if (!uploaded) throw notFound('Plugin not found')
+  const [untrusted] = await ctx.db.select({ manifest: uploadedPlugins.manifest }).from(uploadedPlugins).where(eq(uploadedPlugins.name, plugin))
+  if (!untrusted) throw notFound('Plugin not found')
   const [row] = await ctx.db.select().from(pluginsTable).where(eq(pluginsTable.name, plugin))
   const values: Record<string, unknown> = { ...row?.settings }
-  for (const key of uploaded.manifest.settings?.secrets ?? []) {
+  for (const key of untrusted.manifest.settings?.secrets ?? []) {
     values[key] = openSealed(ctx.vault, row?.secrets[key])
   }
   return values
@@ -419,9 +421,9 @@ const textOf = (params: Record<string, unknown>, name: string, max: number) => {
 }
 
 /**
- * One call of a sandboxed plugin, checked against what the admin consented to (decision 0008). The plugin acts as
+ * One call of an untrusted plugin, checked against what the admin consented to (decision 0008). The plugin acts as
  * itself: content is read as the most limited role (`ai`), and only what is public.
- * - `storage.get|set|delete|list`: its own key-value store (values up to 256 KB, 10,000 keys).
+ * - `kv.get|set|delete|list`: its own kv (values up to 256 KB, 10,000 keys).
  * - `settings.get`: its own settings, secrets included.
  * - `content.read|entries|entry` (`content:read`): a plugin's read model as the read API serves it, by its path under
  *   `/api/v1/content` (`/<plugin>/…`, JSON only), and published entries of collections with a public API.
@@ -430,34 +432,34 @@ const textOf = (params: Record<string, unknown>, name: string, max: number) => {
  */
 export async function sandboxCall(ctx: BridgeContext, plugin: string, method: string, params: Record<string, unknown> = {}): Promise<unknown> {
   const capabilities = await capabilitiesOf(ctx.db, plugin)
-  const need = (capability: UploadCapability) => {
+  const need = (capability: SandboxCapability) => {
     if (!capabilities.includes(capability)) throw forbidden(`The ${plugin} plugin did not ask for ${capability}`)
   }
   const data = uploadedPluginData
   const reader: ServiceContext = { ...ctx, actor: { id: SYSTEM_ACTOR_ID, role: 'ai', name: `Plugin ${plugin}` }, via: 'api' } as ServiceContext
 
   switch (method) {
-    case 'storage.get': {
+    case 'kv.get': {
       const [row] = await ctx.db.select({ value: data.value }).from(data).where(and(eq(data.plugin, plugin), eq(data.key, keyOf(params))))
       return row?.value ?? null
     }
-    case 'storage.set': {
+    case 'kv.set': {
       const key = keyOf(params)
       const value = params.value
-      if (value === undefined) throw validation('A value is required (use storage.delete to remove a key)')
+      if (value === undefined) throw validation('A value is required (use kv.delete to remove a key)')
       if (Buffer.byteLength(JSON.stringify(value)) > MAX_VALUE_BYTES) throw validation('The value is larger than 256 KB')
       await ctx.db.transaction(async (tx) => {
         const [count] = await tx.select({ count: sql<number>`count(*)::int` }).from(data).where(eq(data.plugin, plugin))
         const [exists] = await tx.select({ key: data.key }).from(data).where(and(eq(data.plugin, plugin), eq(data.key, key)))
-        if (!exists && (count?.count ?? 0) >= MAX_KEYS) throw conflict(`The plugin's storage is full (${MAX_KEYS} keys)`)
+        if (!exists && (count?.count ?? 0) >= MAX_KEYS) throw conflict(`The plugin's kv is full (${MAX_KEYS} keys)`)
         await tx.insert(data).values({ plugin, key, value }).onConflictDoUpdate({ target: [data.plugin, data.key], set: { value, updatedAt: new Date() } })
       })
       return null
     }
-    case 'storage.delete':
+    case 'kv.delete':
       await ctx.db.delete(data).where(and(eq(data.plugin, plugin), eq(data.key, keyOf(params))))
       return null
-    case 'storage.list': {
+    case 'kv.list': {
       const prefix = typeof params.prefix === 'string' ? params.prefix.slice(0, MAX_KEY) : ''
       const rows = await ctx.db.select({ key: data.key }).from(data).where(and(eq(data.plugin, plugin), like(data.key, `${likePattern(prefix)}%`))).orderBy(asc(data.key)).limit(1000)
       return rows.map(row => row.key)

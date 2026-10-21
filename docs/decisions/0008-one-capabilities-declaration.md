@@ -10,7 +10,7 @@ consent says full access) and old 0031 point 2 (permissions in the manifest, app
 *Amended* in place on 21 October 2026, settled with Dimitri: point 1 (health is not a capability), point 2 (the
 feature parts' code names) and point 6 (the context helpers' new names).
 
-*Amended* on 21 October 2026: paths and names updated for naming pull requests 2 and 3 ([0004](0004-the-code-and-the-api.md) point 18).
+*Amended* on 21 October 2026: paths and names updated for naming pull requests 2, 3 and 4 ([0004](0004-the-code-and-the-api.md) point 18).
 
 ## Context
 A plugin's consent screen is where an admin learns what a plugin will do on their instance. Until now SHADE said it in
@@ -68,7 +68,7 @@ admins only, which can be relaxed later.
    | --- | --- | --- | --- | --- |
    | `http` | routes anyone can call; routes for users too, with `users` | both (untrusted: public and session routes only) | each route, its auth and its rate limit | `publicRoutes` |
    | `schedule` | timed work, by interval or cron expression | trusted | each schedule; its interval, or a cron expression (to be built) | `jobs` (manifest part `schedules`) |
-   | `kv` | its own key-value storage with atomic counters, in Postgres | both | — | untrusted plugins' storage (`keyValue` as proposed) |
+   | `kv` | its own key-value storage with atomic counters, in Postgres | both | — | untrusted plugins' kv, the bridge's `kv.*` (was `storage.*`; `keyValue` as proposed) |
    | `queue` | a job queue with retries and dead letters | trusted | retries, retention | to be built |
    | `process` | long-running work on the worker container role, each in a worker thread (manifest part `processes`) | trusted | memory, restarts | to be built (was `services`, supervised services) |
    | `network` | call these hosts over https | both | the host names | `network:request` and `network.hosts` (untrusted); `hosts` as proposed |
@@ -262,7 +262,7 @@ admins only, which can be relaxed later.
 | An untrusted plugin taking a capability allowed only for trusted plugins | "Allowed for" checked at load and install | To be built (today: `shade/kernel/plugins/loader.test.ts`: "refuses every part an uploaded plugin may not have, not only the ones listed once") |
 | A trusted plugin calling a host it did not declare through the SDK | The SDK's `fetch` refuses undeclared hosts | To be built |
 | An optional capability the admin left off used anyway | SHADE refuses what it gives while it is off | To be built |
-| A sandboxed plugin calling what it was not given | Every bridge call checked against what the admin approved | `shade/features/plugin-manager/server/uploads.test.ts`: "lets the plugin call only what it was given"; `apps/api/src/sandbox/host.test.ts`: "keeps the plugin inside: no environment, no capabilities it was not given, only its own hosts over https" |
+| An untrusted plugin calling what it was not given | Every bridge call checked against what the admin approved | `shade/features/plugin-manager/server/untrusted.test.ts`: "lets the plugin call only what it was given"; `apps/api/src/sandbox/host.test.ts`: "keeps the plugin inside: no environment, no capabilities it was not given, only its own hosts over https" |
 | Anyone on the internet using a public route to make the plugin act | The route keeps its rate limit ([0011](0011-visitors-routes-and-groups.md)), and the plugin may only do what it declared and the admin agreed to | `apps/api/src/routes/plugin-actor.test.ts`: "lets it write what its uses list, audited with the plugin’s name, and refuses what they do not (403)" |
 | A plugin's schedule or public route doing more with core's content than agreed | `can` gives a plugin actor exactly its `uses` | `loader.test.ts`: "gives the plugin’s actor exactly its uses: nothing by default, nothing another plugin declared"; `shade/plugin-sdk/content.test.ts`: "refuses a plugin’s actor without the grant and allows it with the grant"; `apps/api/src/routes/plugin-actor.test.ts`: "lets it write what its uses list, audited with the plugin’s name, and refuses what they do not (403)" |
 | A schedule keeping an admin's rights | `startSchedules` replaces the factory's actor | `loader.test.ts`: "hands a plugin’s job its own actor whatever the context factory gives, and core’s jobs the factory’s"; `plugin-actor.test.ts`: "runs its job as the plugin’s actor though the API hands jobs the system admin, so a job may not do more than uses list" |

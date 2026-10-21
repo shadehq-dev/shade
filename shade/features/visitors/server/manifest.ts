@@ -30,7 +30,7 @@ declare module '../../../kernel/plugins/define' {
      * `id`), and lets its members give and take the groups it `assigns` (groups it includes, in their own scope).
      * Visitor routes need an ability with `auth: { visitor: 'bookings.read' }`; `inScope` narrows rows to the scopes
      * where the visitor has one; `assignVisitorGroup` is the only way the plugin gives groups. Stored as
-     * `<plugin>:<group>`; on the install consent, and an update that widens them asks again. Not for uploaded plugins.
+     * `<plugin>:<group>`; on the install consent, and an update that widens them asks again. Not for untrusted plugins.
      */
     visitorGroups?: PluginVisitorGroups
   }

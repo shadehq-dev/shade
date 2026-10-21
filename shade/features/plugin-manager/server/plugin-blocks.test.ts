@@ -4,11 +4,11 @@ import { setRuntimeBlocks } from '../../../blocks/registry'
 import { expandTemplate } from '../../../blocks/templates'
 import type { BlockNode } from '../../../blocks/types'
 import { validateBlockTree } from '../../../blocks/validate'
-import { UploadBlock } from '../shared/uploads'
+import { SandboxBlock } from '../shared/untrusted'
 import { pluginBlockDefinition, pluginBlockIssues } from './plugin-blocks'
 
 /** A pricing card: a heading and text in a CTA block, from three fields. */
-const card = UploadBlock.parse({
+const card = SandboxBlock.parse({
   name: 'price-card',
   label: 'Price card',
   icon: 'i-lucide-tag',
@@ -48,7 +48,7 @@ describe('blocks built from existing blocks (decision 0007)', () => {
   })
 
   it('refuses templates with other blocks than built-in ones, unknown fields, or invalid props', () => {
-    const broken = (template: unknown[], fields: unknown[] = card.fields) => UploadBlock.parse({ ...card, fields, template })
+    const broken = (template: unknown[], fields: unknown[] = card.fields) => SandboxBlock.parse({ ...card, fields, template })
     expect(pluginBlockIssues([broken([{ id: 'a', type: 'shop.other', props: {} }])])[0]?.message).toBe('"shop.other" is not a built-in block')
     expect(pluginBlockIssues([broken([{ id: 'a', type: 'form', props: { formId: null } }])]).map(issue => issue.message)).toContain('Form cannot be used in a block built from existing blocks')
     expect(pluginBlockIssues([broken([{ ...card.template[0] as object, props: { headline: '{{nope}}', body: '', primaryLabel: 'Go', primaryLink: null, secondaryLabel: '', secondaryLink: null } }])])[0]?.message).toBe('{{nope}} names no field of Price card')

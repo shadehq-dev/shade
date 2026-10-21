@@ -10,7 +10,7 @@
 # - no published ports: Postgres is reached only on this network, and the API only through the proxy (Coolify's
 #   Traefik: give `admin` the admin's domain, and `public` the path `/api/v1/visitor` on it, or a domain of its own);
 # - the API's filesystem is read-only: writable are only the data volume (`/app/data`: uploaded media and the
-#   installed plugin packages) and a tmpfs for `/tmp`;
+#   server packages) and a tmpfs for `/tmp`;
 # - every Linux capability dropped and `no-new-privileges`, for the API; the image runs as the `node` user;
 # - memory, CPU and process limits on every container;
 # - restart unless stopped, and the image's health check.
@@ -87,7 +87,7 @@ services:
       SHADE_SECURITY_CONTACT: ${SHADE_SECURITY_CONTACT:-}
       MIGRATE_ON_START: 'false'
       STORAGE_DRIVER: local
-    # It never touches uploads; it unpacks the installed plugin packages again at every start.
+    # It never touches uploads; it unpacks the server packages again at every start.
     tmpfs:
       - /tmp:size=64m,mode=1777
       - /app/data:size=128m,uid=1000,gid=1000,mode=0755

@@ -4,17 +4,17 @@ import { getBlock, expandTemplate, templateFieldRefs, validateBlockTree } from '
 import type { ValidationIssue } from '../../../kernel/common'
 import type { FieldDescriptor } from '../../entries/shared'
 import { ImageValue, LinkValue } from '../../entries/shared'
-import type { UploadBlock, UploadBlockField } from '../shared/uploads'
+import type { SandboxBlock, SandboxBlockField } from '../shared/untrusted'
 
 /*
- * Blocks built from existing blocks (decision 0007): an uploaded plugin's block becomes a block definition
+ * Blocks built from existing blocks (decision 0007): an untrusted plugin's block becomes a block definition
  * whose props are its fields, and whose `template` the site renders instead. No plugin code is involved.
  */
 
 /** Built-in blocks a template may not use: they need data the site resolves per page (forms, data sources, visitors). */
 const NOT_IN_TEMPLATES = new Set(['form'])
 
-function propSchema(field: UploadBlockField): z.ZodType {
+function propSchema(field: SandboxBlockField): z.ZodType {
   switch (field.kind) {
     case 'text':
     case 'textarea': {
@@ -38,7 +38,7 @@ function propSchema(field: UploadBlockField): z.ZodType {
   }
 }
 
-function defaultOf(field: UploadBlockField): unknown {
+function defaultOf(field: SandboxBlockField): unknown {
   switch (field.kind) {
     case 'text':
     case 'textarea':
@@ -55,7 +55,7 @@ function defaultOf(field: UploadBlockField): unknown {
   }
 }
 
-function descriptorOf(field: UploadBlockField): FieldDescriptor {
+function descriptorOf(field: SandboxBlockField): FieldDescriptor {
   const base = { name: field.name, label: field.label, ...(field.help ? { help: field.help } : {}), ...(field.required ? { required: true } : {}) }
   switch (field.kind) {
     case 'text':
@@ -75,8 +75,8 @@ function descriptorOf(field: UploadBlockField): FieldDescriptor {
   }
 }
 
-/** The block definition of an uploaded plugin's block, `<plugin>.<name>`. The template was checked on upload. */
-export function pluginBlockDefinition(plugin: string, block: UploadBlock): BlockDefinition {
+/** The block definition of an untrusted plugin's block, `<plugin>.<name>`. The template was checked on upload. */
+export function pluginBlockDefinition(plugin: string, block: SandboxBlock): BlockDefinition {
   return {
     type: `${plugin}.${block.name}`,
     label: block.label,
@@ -98,7 +98,7 @@ export function pluginBlockDefinition(plugin: string, block: UploadBlock): Block
  * - the template, filled in with example values, is a valid tree of built-in blocks: no other plugin's blocks, no
  *   blocks that need data the site resolves per page (forms, data sources, personal blocks).
  */
-export function pluginBlockIssues(blocks: readonly UploadBlock[]): ValidationIssue[] {
+export function pluginBlockIssues(blocks: readonly SandboxBlock[]): ValidationIssue[] {
   const issues: ValidationIssue[] = []
   blocks.forEach((block, index) => {
     const at = `blocks.${index}`

@@ -6,7 +6,7 @@ import { ADMIN_HOST_COMPONENTS, ADMIN_HOST_IMPORTS } from '@shadestack/core/sche
 import { describe, expect, it } from 'vitest'
 
 /*
- * Installed packages' admin pages are compiled against ADMIN_HOST_IMPORTS (shared/admin-host.ts in core, roadmap 15.3)
+ * Server packages' admin pages are compiled against ADMIN_HOST_IMPORTS (shared/admin-host.ts in core, roadmap 15.3)
  * and read those names from the admin's host (app/plugin-host.ts). A name the host lacks would be undefined in a page.
  * The components they build their forms with (ADMIN_HOST_COMPONENTS, decision 0009) are found by name among the
  * admin's own; a name the admin lacks would render nothing.

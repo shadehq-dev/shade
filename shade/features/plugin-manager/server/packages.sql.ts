@@ -3,7 +3,7 @@ import { createdAt, id, updatedAt } from '../../../kernel/db/columns'
 import { users } from '../../users/server'
 
 /**
- * Plugin packages installed with full access (decision 0007): signed by a trusted key, loaded by the API at start.
+ * Server packages of trusted plugins (decision 0007): signed by a trusted key, loaded by the API at start.
  * `package` is the file as it was signed, signature included, so every start checks it again (a key taken out of
  * SHADE_TRUSTED_PLUGIN_KEYS stops its packages from loading). Their switch and settings are rows of `plugins`.
  */

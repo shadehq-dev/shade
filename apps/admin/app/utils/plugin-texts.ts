@@ -2,7 +2,7 @@
  * Plugins' own translations of their English texts (known issue 3.3): of their definitions' texts (`labels`) and of
  * the error messages their server code sends (`errors`), per language. A plugin keeps them next to its admin texts
  * (`labels.nl.json`, `errors.nl.json`); built-in and development plugins' are added at start
- * (plugins/plugin-permissions.ts), installed packages' once they are read (usePluginPackages). useLabel and
+ * (plugins/plugin-permissions.ts), server packages' once they are read (usePluginPackages). useLabel and
  * serverMessage look here after the admin's own files.
  */
 type Kind = 'labels' | 'errors'

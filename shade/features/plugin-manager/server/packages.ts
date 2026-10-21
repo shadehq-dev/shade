@@ -6,7 +6,7 @@ import { assertCan, assertSignedIn, can } from '../../../kernel/permissions'
 import { abilitiesBeyond, describeAbilities, hasAbilities, normalizeAbilities, pluginAbilities, PluginAbilities } from '../../../kernel/plugins/abilities'
 import { satisfiesVersion } from '../../../kernel/plugins/compat'
 import type { ShadePlugin } from '../../../kernel/plugins/define'
-import { installedPlugins, isUploadedPlugin } from '../../../kernel/plugins/loader'
+import { installedPlugins, isUntrustedPlugin } from '../../../kernel/plugins/loader'
 import { requiredPlugins, requiresRangeProblem } from '../../../kernel/plugins/requires'
 import { SHADE_VERSION } from '../../../kernel/version'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
@@ -19,7 +19,7 @@ import { instanceRestarts, pluginPackages } from './packages.sql'
 import { plugins as pluginsTable } from './plugins.sql'
 
 /*
- * Plugin packages installed with full access (decision 0007): a package signed by a trusted key is stored here and
+ * Server packages of trusted plugins (decision 0007): a server package signed by a trusted key is stored here and
  * loaded by the API at its next start (installs, updates and removals take effect after a restart, which an admin
  * asks for here too). The API unpacks and imports them (apps/api/src/plugin-packages.ts); this file decides what may
  * be installed.
@@ -82,9 +82,10 @@ export function importedModules(code: string): string[] {
  * exactly as uploaded (parsing would change the signed bytes).
  * - VALIDATION: not a package (the issues say where), made for another SHADE version, or importing a module the
  *   instance doesn't share (a library that should have been bundled, or a part of zod or drizzle SHADE doesn't share).
- * - FORBIDDEN: not signed with a key this instance trusts. Full access needs a signature; there is no unsigned way.
+ * - FORBIDDEN: not signed with a key this instance trusts. A trusted plugin needs a signature; there is no unsigned way
+ *   (the admin approval of decision 0007 is to be built).
  * - CONFLICT-free by design: a package may replace the development folder of the same name, or update an installed one;
- *   a sandboxed (uploaded) plugin of the same name must be removed first (VALIDATION).
+ *   an untrusted plugin of the same name must be removed first (VALIDATION).
  */
 function checkPackage(file: unknown, trusted: readonly TrustedPluginKey[]): { pkg: PluginPackageFile, signedBy: string } {
   const checked = checkedPackage(file, trusted)
@@ -109,7 +110,7 @@ function checkedPackage(file: unknown, trusted: readonly TrustedPluginKey[]): { 
       reason: 'signature',
       error: forbidden(signature.status === 'unknown'
         ? `This package is signed with "${signature.key}", a key this instance does not trust`
-        : 'Only packages signed with a trusted key can be installed with full access')
+        : 'Only server packages signed with a trusted key can be installed as trusted plugins')
     }
   }
   if (!satisfiesVersion(SHADE_VERSION, pkg.shade)) {
@@ -138,13 +139,13 @@ const abilitiesOf = (pkg: { abilities?: unknown }): PluginAbilities => {
 }
 
 async function summaryOf(db: DbOrTx, pkg: PluginPackageFile, signedBy: string): Promise<PluginPackageSummary> {
-  if (isUploadedPlugin(pkg.name)) {
-    throw validation('Invalid input', [{ path: 'name', message: `An uploaded ${pkg.name} plugin is installed; remove it first` }])
+  if (isUntrustedPlugin(pkg.name)) {
+    throw validation('Invalid input', [{ path: 'name', message: `An untrusted ${pkg.name} plugin is installed; remove it first` }])
   }
   const [installed] = await db.select({ version: pluginPackages.version, package: pluginPackages.package }).from(pluginPackages).where(eq(pluginPackages.name, pkg.name))
   const inDevelopment = installedPlugins().some(plugin => plugin.name === pkg.name)
   const abilities = abilitiesOf(pkg)
-  // Only an installed package was consented to; a development folder never was.
+  // Only a server package was consented to; a development folder never was.
   const newAbilities = abilitiesBeyond(abilities, installed ? abilitiesOf(installed.package) : {})
   const adminPlaces = adminPlacesOfPackage(pkg)
   const { requires, sharedUses } = await requirementsOf(db, pkg, abilities)
@@ -294,7 +295,7 @@ export async function inspectPluginPackage(ctx: ServiceContext, file: unknown): 
 }
 
 /**
- * Installs a package, or updates an installed one, with full access; it runs after the next restart.
+ * Installs a server package, or updates an installed one, as a trusted plugin; it runs after the next restart.
  * - Permission: `plugins.manage`. Errors as `checkPackage`.
  * - The consent (decision 0008): `accepted` is what the admin agreed to on the consent screen, the summary's
  *   `abilities`. It must cover every ability the installed version could not do (all of them for a new install), or
@@ -320,8 +321,8 @@ export async function installPluginPackage(ctx: ServiceContext, file: unknown, a
       targetType: 'plugin',
       targetId: pkg.name,
       summary: summary.previousVersion
-        ? `Updated the ${pkg.name} package from ${summary.previousVersion} to ${pkg.version} (full access, signed by ${signedBy})`
-        : `Installed the ${pkg.name} package ${pkg.version} (full access, signed by ${signedBy})`,
+        ? `Updated the ${pkg.name} package from ${summary.previousVersion} to ${pkg.version} (trusted, signed by ${signedBy})`
+        : `Installed the ${pkg.name} package ${pkg.version} (trusted, signed by ${signedBy})`,
       meta: { version: pkg.version, signedBy, replaces: summary.replaces, abilities: summary.abilities, newAbilities: summary.newAbilities, requires: pkg.requires ?? {}, sharedUses: summary.sharedUses }
     })
     return summary
@@ -329,7 +330,7 @@ export async function installPluginPackage(ctx: ServiceContext, file: unknown, a
 }
 
 /**
- * Removes an installed package: it is switched off now and stops running after the next restart. Its tables, data
+ * Removes a server package: it is switched off now and stops running after the next restart. Its tables, data
  * and settings stay, like a plugin that is switched off; installed again, it starts off. Permission:
  * `plugins.manage`. NOT_FOUND. CONFLICT while a plugin that is on requires it (decision 0009). Audit `plugins.remove`.
  */
@@ -349,7 +350,7 @@ export async function removePluginPackage(ctx: ServiceContext, name: string): Pr
 }
 
 /**
- * The installed packages, and whether this process runs a different set (`loaded`: name → version it loaded at
+ * The server packages, and whether this process runs a different set (`loaded`: name → version it loaded at
  * start), in which case a restart is pending. A package this process left out at start (`leftOut`: name → the version
  * and why) says why while that version is still the one installed; a restart would leave it out again, so it asks for
  * none. Permission: `plugins.read`.
@@ -379,7 +380,7 @@ export async function requestRestart(ctx: ServiceContext): Promise<{ requestedAt
   assertCan(ctx.actor, 'plugins.manage')
   const row = await ctx.db.transaction(async (tx) => {
     const [created] = await tx.insert(instanceRestarts).values({ requestedBy: userIdOf(ctx) }).returning()
-    await recordAudit(tx, ctx, { action: 'plugins.restart', targetType: 'plugin', summary: 'Asked the API to restart, for installed plugin packages' })
+    await recordAudit(tx, ctx, { action: 'plugins.restart', targetType: 'plugin', summary: 'Asked the API to restart, for server packages' })
     return created!
   })
   return { requestedAt: row.requestedAt.toISOString() }

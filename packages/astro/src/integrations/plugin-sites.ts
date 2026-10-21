@@ -22,7 +22,7 @@ export const PLUGIN_SITES_MODULE = 'virtual:shade/plugin-sites'
 const SAFE_PATH = /^[A-Za-z0-9_@-][A-Za-z0-9._@-]*(\/[A-Za-z0-9_@-][A-Za-z0-9._@-]*)*$/
 
 /**
- * The site parts of the plugin packages installed on SHADE: their `site/` and `shared/` sources. An API from before
+ * The site parts of the server packages installed on SHADE: their `site/` and `shared/` sources. An API from before
  * these existed (404) has none.
  */
 export async function fetchPluginSites(apiUrl: string, token: string | undefined, fetchFn: typeof fetch = fetch): Promise<PluginPackageSite[]> {
@@ -65,7 +65,7 @@ export function pluginSitesModule(entries: readonly { name: string, entry: strin
 }
 
 /**
- * The block components of the plugin packages installed on SHADE (decision 0007, roadmap 15.3), compiled with the
+ * The block components of the server packages installed on SHADE (decision 0007, roadmap 15.3), compiled with the
  * site: before the build their site parts are fetched from SHADE into `.shade/plugins/` and offered to the site as
  * `virtual:shade/plugin-sites`. A build fails when SHADE can't say which there are; other commands go on without.
  */
@@ -80,7 +80,7 @@ export function pluginSites(options: PluginSitesOptions): AstroIntegration {
           entries = writePluginSites(await fetchPluginSites(options.apiUrl, options.token, options.fetch), dir)
         } catch (error) {
           if (command === 'build') throw error
-          logger.warn(`No plugin packages' blocks: ${error instanceof Error ? error.message : String(error)}`)
+          logger.warn(`No server packages' blocks: ${error instanceof Error ? error.message : String(error)}`)
         }
         if (command === 'dev') {
           for (const folder of options.devPlugins ?? []) {

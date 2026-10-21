@@ -15,7 +15,7 @@
       "api": "API",
       "hook": "Plugin hook",
       "job": "Background job",
-      "sandbox": "Uploaded plugin",
+      "sandbox": "Untrusted plugin",
       "site": "Site",
       "plugin": "Plugin {name}"
     },
@@ -77,7 +77,7 @@
         "failed-sign-ins": "Ten or more failed sign-ins within 15 minutes, for any accounts.",
         "rate-limited": "Three or more addresses refused for too many requests within an hour.",
         "new-token": "Someone created an API token.",
-        "plugins": "A plugin was installed, or an uploaded plugin was stopped over its limits.",
+        "plugins": "A plugin was installed, or an untrusted plugin was stopped over its limits.",
         "admins": "Someone was made an admin or an admin again, someone's role changed, or a custom role was created or changed.",
         "visitor-groups": "A visitor was given a visitor group whose members may give groups themselves (such as a manager), by an admin or by another visitor.",
         "permission-refusals": "One account was refused 20 or more actions within an hour.",

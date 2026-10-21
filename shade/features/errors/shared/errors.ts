@@ -8,7 +8,7 @@ import { ListQuery } from '../../../kernel/common'
 
 /**
  * Where an error happened: the API (a 500, an unhandled rejection), a plugin's hook, a background job, a plugin that
- * could not load (`plugin:<name>`), an uploaded plugin's sandbox, or a site's browser.
+ * could not load (`plugin:<name>`), an untrusted plugin's sandbox, or a site's browser.
  */
 export type ErrorSource = 'api' | 'hook' | 'job' | 'sandbox' | 'site' | `plugin:${string}`
 

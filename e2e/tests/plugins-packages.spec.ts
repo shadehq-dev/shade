@@ -4,10 +4,10 @@ import { toasts } from '../helpers'
 import { e2eAuthFile } from '../servers'
 
 /*
- * Plugin packages with full access (decision 0007). e2e/server.ts installs `dev-probe` 0.0.1, signed by a key the test
+ * Server packages of trusted plugins (decision 0007). e2e/server.ts installs `dev-probe` 0.0.1, signed by a key the test
  * instance trusts, before the API starts: the API (the production build) loads it on the API's own SDK, so its route
  * answers, and the admin shows its screen, compiled into the package and loaded at runtime (roadmap 15.3). The admin
- * then uploads 0.0.2: checked, consented to as full access, waiting for a restart.
+ * then uploads 0.0.2: checked, consented to as trusted, waiting for a restart.
  */
 
 const fixture = (name: string) => `fixtures/${name}`
@@ -66,7 +66,7 @@ test('a package installed with full access runs on the instance, and an update w
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify({ ...JSON.parse(readFileSync(fixture('dev-probe-0.0.2.shade-plugin.json'), 'utf8')) as object, description: 'Changed' }))
   })
-  await expect(toasts(page).getByText('This is not a SHADE plugin package', { exact: true })).toBeVisible()
+  await expect(toasts(page).getByText('This is not a SHADE server package', { exact: true })).toBeVisible()
 
   // A version that can do more (a route for signed-in visitors): the consent says so and marks what is new.
   await panel.getByTestId('plugin-packages-file').setInputFiles(fixture('dev-probe-0.0.3.shade-plugin.json'))
@@ -88,13 +88,13 @@ test('a package installed with full access runs on the instance, and an update w
   await page.getByRole('button', { name: 'Cancel' }).click()
   await expect(more).toHaveCount(0)
 
-  // The update: the consent says it is full access, and installing waits for the box to be ticked.
+  // The update: the consent says it will be trusted, and installing waits for the box to be ticked.
   await panel.getByTestId('plugin-packages-file').setInputFiles(fixture('dev-probe-0.0.2.shade-plugin.json'))
   const consent = page.getByTestId('plugin-package-consent')
   await expect(page.getByRole('dialog')).toContainText('Update dev-probe?')
   await expect(consent).toContainText('(now 0.0.1)')
   await expect(consent).toContainText('Signed by shade-tests-packages')
-  await expect(consent).toContainText('This plugin gets full access')
+  await expect(consent).toContainText('This plugin will be trusted')
   // What it does beyond the admin, in plain words (decision 0008): the same as 0.0.1, so nothing is marked new.
   const abilities = consent.getByTestId('plugin-package-abilities')
   await expect(abilities.getByTestId('plugin-package-ability-publicRoutes')).toContainText('Routes anyone on the internet can call')

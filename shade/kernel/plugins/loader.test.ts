@@ -14,7 +14,7 @@ import { CORE_ACTIONS } from '../actions'
 import { pluginActor } from '../actor'
 import type { ShadePlugin } from './define'
 // Through the entry that loads every feature's manifest part first, as the API does.
-import { activeMcpTools, loadPlugins, matchPluginRoute, pluginContentSources, setUploadedPlugins, startSchedules, validatePlugin } from '../../exports/plugins'
+import { activeMcpTools, loadPlugins, matchPluginRoute, pluginContentSources, setUntrustedPlugins, startSchedules, validatePlugin } from '../../exports/plugins'
 import { isPluginOn, setPluginSwitch } from './switch'
 import { pluginsRequiring, requiresPlugin, sharedUseProblems, withRequirementsMet } from './requires'
 import { registerRetention, retentionTargets, unregisterRetention } from '../../features/retention/server/retention'
@@ -231,10 +231,10 @@ describe('publish checks and uploaded plugins (architecture review, bug 3)', () 
       { onEnable: async () => {} },
       { services: ['payments' as const] }
     ] as Partial<ShadePlugin>[]) {
-      expect(() => setUploadedPlugins([uploaded(extra)]), Object.keys(extra)[0]).toThrow(/may only have/)
+      expect(() => setUntrustedPlugins([uploaded(extra)]), Object.keys(extra)[0]).toThrow(/may only have/)
     }
-    expect(() => setUploadedPlugins([uploaded({ services: ['email'], hooks: {} })])).not.toThrow()
-    setUploadedPlugins([])
+    expect(() => setUntrustedPlugins([uploaded({ services: ['email'], hooks: {} })])).not.toThrow()
+    setUntrustedPlugins([])
   })
 })
 
@@ -328,19 +328,19 @@ describe('loadPlugins', () => {
     const loaded = await loadPlugins([], { db: unusedDb, migrate: false, pluginsDir })
     const route = { method: 'GET' as const, path: '/mine', auth: 'visitor' as const, handler: async () => null }
     const upload = { name: 'upload-visitor', version: '1.0.0', description: 'x', sandbox: true, server: { routes: [route] } }
-    expect(() => setUploadedPlugins([upload as never])).toThrow(/may only have public and session routes/)
+    expect(() => setUntrustedPlugins([upload as never])).toThrow(/may only have public and session routes/)
     expect(matchPluginRoute(loaded.routes, 'GET', 'upload-visitor', '/mine')).toBeNull()
   })
 
   it('leaves no routes of an uploaded plugin whose slot fails', async () => {
     const loaded = await loadPlugins([], { db: unusedDb, migrate: false, pluginsDir })
-    // Taken outside any plugin: setting the uploaded plugins' blocks throws.
+    // Taken outside any plugin: setting the untrusted plugins' blocks throws.
     registerBlock(block('upload.card'))
     try {
       const route = { method: 'GET' as const, path: '/stats', auth: 'public' as const, rateLimit: { limit: 60, windowMs: 60_000, key: 'ip' as const }, handler: async () => null }
       const uploadedBlock = { ...block('upload.card'), template: [{ type: 'hero' }] }
       const upload = { name: 'upload', version: '1.0.0', description: 'x', sandbox: true, server: { routes: [route] }, blocks: { definitions: [uploadedBlock] } }
-      expect(() => setUploadedPlugins([upload as never])).toThrow(/already registered/)
+      expect(() => setUntrustedPlugins([upload as never])).toThrow(/already registered/)
       expect(matchPluginRoute(loaded.routes, 'GET', 'upload', '/stats')).toBeNull()
     } finally {
       unregisterBlock('upload.card')
@@ -733,13 +733,13 @@ describe('a plugin acting as itself, with what it declares in uses (decision 000
 
   it('leaves uses to plugins with full access: an uploaded plugin may not declare them (platform plan, rule 3)', () => {
     const sandboxed = testPlugin('boxed', { permissions: undefined, uses: ['media.read'] as never[], server: { routes: [] } })
-    expect(() => setUploadedPlugins([sandboxed])).toThrow('may only have settings, routes, hooks, email and blocks')
+    expect(() => setUntrustedPlugins([sandboxed])).toThrow('may only have settings, routes, hooks, email and blocks')
   })
 
   it('leaves form submissions to plugins with full access, and needs an onSubmission function (decision 0010)', () => {
     const onSubmission = async () => {}
     const boxed = testPlugin('boxed', { permissions: undefined, forms: { onSubmission }, server: { routes: [] } } as never)
-    expect(() => setUploadedPlugins([boxed])).toThrow('may only have settings, routes, hooks, email and blocks')
+    expect(() => setUntrustedPlugins([boxed])).toThrow('may only have settings, routes, hooks, email and blocks')
     expect(() => validatePlugin(testPlugin('leads', { forms: { onSubmission: 'yes' } } as never))).toThrow('forms needs an onSubmission function')
     expect(() => validatePlugin(testPlugin('leads', { forms: { onSubmission } } as never))).not.toThrow()
   })
@@ -889,8 +889,8 @@ describe('plugins that build on other plugins, and the collections they share (d
   })
 
   it('leaves requires and shares to plugins with full access: an uploaded plugin may not declare them', () => {
-    expect(() => setUploadedPlugins([testPlugin('boxed', { permissions: undefined, requires: { base: '^1.0.0' }, server: { routes: [] } })])).toThrow('may only have settings, routes, hooks, email and blocks')
-    expect(() => setUploadedPlugins([testPlugin('boxed', { permissions: undefined, shares: { collections: [] }, server: { routes: [] } })])).toThrow('may only have settings, routes, hooks, email and blocks')
+    expect(() => setUntrustedPlugins([testPlugin('boxed', { permissions: undefined, requires: { base: '^1.0.0' }, server: { routes: [] } })])).toThrow('may only have settings, routes, hooks, email and blocks')
+    expect(() => setUntrustedPlugins([testPlugin('boxed', { permissions: undefined, shares: { collections: [] }, server: { routes: [] } })])).toThrow('may only have settings, routes, hooks, email and blocks')
   })
 })
 

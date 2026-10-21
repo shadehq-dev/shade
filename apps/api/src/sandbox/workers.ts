@@ -38,7 +38,7 @@ export default {
 `
 
 export const SHADE_MODULE_SOURCE = `
-/** Calls SHADE from an uploaded plugin: \`const shade = connect(env)\`. */
+/** Calls SHADE from an untrusted plugin: \`const shade = connect(env)\`. */
 export function connect(env) {
   async function call(method, params = {}) {
     const response = await env.SHADE.fetch('http://shade.bridge/rpc', {
@@ -55,11 +55,11 @@ export function connect(env) {
     return answer.result
   }
   return {
-    storage: {
-      get: key => call('storage.get', { key }),
-      set: (key, value) => call('storage.set', { key, value }),
-      delete: key => call('storage.delete', { key }),
-      list: (prefix = '') => call('storage.list', { prefix })
+    kv: {
+      get: key => call('kv.get', { key }),
+      set: (key, value) => call('kv.set', { key, value }),
+      delete: key => call('kv.delete', { key }),
+      list: (prefix = '') => call('kv.list', { prefix })
     },
     settings: () => call('settings.get'),
     content: {

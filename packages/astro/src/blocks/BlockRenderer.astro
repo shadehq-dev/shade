@@ -9,7 +9,7 @@
  *   at once, as for a visitor who is not signed in.
  * - Data blocks with *Always up to date* (`live`) render as server islands too, with the items of the moment; in the
  *   preview they render at once with the items resolved for the page.
- * - Blocks built from existing blocks (uploaded plugins, decision 0007) render as their template's built-in blocks,
+ * - Blocks built from existing blocks (untrusted plugins, decision 0007) render as their template's built-in blocks,
  *   with their values filled in; in the preview the whole is one block for the editor.
  */
 import type { BlockNode } from '@shadestack/core/schema'

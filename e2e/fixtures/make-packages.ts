@@ -5,7 +5,7 @@ import { generatePluginKeys } from '../../shade/features/plugin-manager/server/s
 import { buildPluginPackage, signPluginPackage } from '../../shade/plugin-sdk/tools/package'
 
 /*
- * Makes the e2e tests' plugin packages, `dev-probe-0.0.1`, `dev-probe-0.0.2` and `dev-probe-0.0.3` (which can do more:
+ * Makes the e2e tests' server packages, `dev-probe-0.0.1`, `dev-probe-0.0.2` and `dev-probe-0.0.3` (which can do more:
  * a route for signed-in visitors, decision 0011, and grants for its own actor, decision 0008, so its consent asks
  * again), from
  * shade/kernel/plugins/fixtures/package-probe, signed with a new key whose private half is not kept:

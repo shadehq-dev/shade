@@ -1,6 +1,6 @@
 /**
  * What every route answers each kind of actor (decision 0019), checked by `access.test.ts`. One line per
- * route the app serves (both roles, with core's fixture plugins, the test's own plugin and an uploaded one), A–Z; a
+ * route the app serves (both roles, with core's fixture plugins, the test's own plugin and an untrusted one), A–Z; a
  * new route needs a line before its tests pass. A line `METHOD /path#variant` is the route called again in another way
  * (`variantsOf` in `access.test.ts`): `#pages` on the pages, a collection the custom role and the data tokens were not
  * given; `#real` on a review request or schedule made for that call; `#own` and `#other` on a note of the sweep's

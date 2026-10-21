@@ -1,21 +1,21 @@
 <script setup lang="ts">
 import type { FieldDescriptor } from '../../../../../entries/shared'
 import type { ValidationIssue } from '../../../../../../kernel/common'
-import type { UploadedPluginPage } from '../../../../shared/uploads'
+import type { UntrustedPluginPage } from '../../../../shared/untrusted'
 
 // The route refuses what the sidebar hides (the API refuses it anyway).
 definePageMeta({ can: 'plugins.manage' })
 
 /**
- * An admin page of an uploaded plugin (decision 0007): a form described with fields in the plugin file, rendered with
- * the standard field components. What is saved goes to the plugin's own storage; no plugin code runs here.
+ * An admin page of an untrusted plugin (decision 0007): a form described with fields in the sandbox package, rendered with
+ * the standard field components. What is saved goes to the plugin's own kv; no plugin code runs here.
  */
 const route = useRoute()
 const { t, locale } = useI18n()
 const toast = useToast()
 
 const path = computed(() => `/api/plugins/uploads/${String(route.params.name)}/pages/${String(route.params.slug)}`)
-const { data: page, error, refresh } = await useFetch<UploadedPluginPage>(path)
+const { data: page, error, refresh } = await useFetch<UntrustedPluginPage>(path)
 const text = (value: { en: string, nl?: string } | null | undefined) => (value ? (locale.value === 'nl' ? value.nl : undefined) ?? value.en : '')
 useSeoMeta({ title: () => text(page.value?.title) })
 
@@ -34,12 +34,12 @@ async function save() {
   saving.value = true
   issues.value = []
   try {
-    page.value = await $fetch<UploadedPluginPage>(path.value, { method: 'PUT', body: { values: values.value } })
-    toast.add({ title: t('plugins.uploads.page.saved'), color: 'success' })
+    page.value = await $fetch<UntrustedPluginPage>(path.value, { method: 'PUT', body: { values: values.value } })
+    toast.add({ title: t('plugins.untrusted.page.saved'), color: 'success' })
   } catch (error) {
     const api = apiErrorOf(error)
     if (api?.issues?.length) issues.value = [...api.issues]
-    toast.add({ title: t('plugins.uploads.page.saveFailed'), description: apiErrorMessage(error), color: 'error' })
+    toast.add({ title: t('plugins.untrusted.page.saveFailed'), description: apiErrorMessage(error), color: 'error' })
   } finally {
     saving.value = false
   }
@@ -69,7 +69,7 @@ async function save() {
           {{ text(page.description) }}
         </p>
         <p class="text-xs text-muted">
-          {{ t('plugins.uploads.page.note', { plugin: page.plugin }) }}
+          {{ t('plugins.untrusted.page.note', { plugin: page.plugin }) }}
         </p>
         <FieldRenderer
           v-for="field in fields"
@@ -81,7 +81,7 @@ async function save() {
         <UButton
           type="submit"
           class="self-start"
-          :label="t('plugins.uploads.page.save')"
+          :label="t('plugins.untrusted.page.save')"
           :loading="saving"
         />
       </form>

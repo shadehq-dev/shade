@@ -53,7 +53,7 @@ function operationOf(route: DescribedRoute): JsonSchema {
 
 /**
  * The visitor routes of the plugins loaded at start that are on (decision 0011), under `/api/v1/visitor/<plugin>`:
- * public routes open to anyone, visitor routes under the `visitorSession` scheme. Uploaded plugins' routes stay out.
+ * public routes open to anyone, visitor routes under the `visitorSession` scheme. Untrusted plugins' routes stay out.
  */
 export function pluginRoutesDescribed(plugins: readonly ShadePlugin[]): DescribedRoute[] {
   const described: DescribedRoute[] = []
@@ -113,7 +113,7 @@ export function buildOpenApi(described: readonly DescribedRoute[], plugins: read
 }
 
 let cached: DescribedRoute[] | null = null
-/** The last document, and what it was built for: the plugins loaded and which of them are described (on, not uploaded). */
+/** The last document, and what it was built for: the plugins loaded and which of them are described (on, not untrusted). */
 let lastDocument: { plugins: readonly ShadePlugin[], described: string, document: JsonSchema } | null = null
 
 /**

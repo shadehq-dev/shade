@@ -280,7 +280,7 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
   assertCan(ctx.actor, 'plugins.manage')
   const { confirm } = parseInput(UninstallPluginInput, input)
   const plugin = pluginNamed(name)
-  if (plugin.sandbox) throw conflict(`"${name}" is an uploaded plugin: remove it instead`)
+  if (plugin.sandbox) throw conflict(`"${name}" is an untrusted plugin: remove it instead`)
   if (confirm !== name) throw validation('Invalid input', [{ path: 'confirm', message: `Type "${name}" to confirm` }])
 
   const backup = await collectPluginData(ctx, plugin)
@@ -366,7 +366,7 @@ export async function setPluginEnabled(ctx: ServiceContext, name: string, input:
   const { enabled } = parseInput(SetPluginEnabledInput, input)
   // NOT_FOUND for names outside the catalog, before anything changes.
   await pluginInfo(ctx.db, name)
-  // Switching an uploaded plugin on again clears why the sandbox stopped it (decision 0007).
+  // Switching an untrusted plugin on again clears why the sandbox stopped it (decision 0007).
   if (enabled) {
     await switchPlugin(ctx, name, true, undefined, async (tx) => {
       await tx.update(uploadedPlugins).set({ stoppedReason: null }).where(and(eq(uploadedPlugins.name, name), isNotNull(uploadedPlugins.stoppedReason)))

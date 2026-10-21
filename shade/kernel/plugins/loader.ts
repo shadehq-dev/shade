@@ -39,68 +39,68 @@ export interface BackgroundSchedule {
 
 /** The plugins loaded at start (packages, development folders; on or off), for the plugins service. Empty until `loadPlugins` ran. */
 let startPlugins: readonly ShadePlugin[] = []
-/** Plugins admins uploaded (decision 0007), set at start and after every change by `setUploadedPlugins`. */
-let uploaded: readonly ShadePlugin[] = []
-/** The route table of the last `loadPlugins`, which `setUploadedPlugins` adds the uploaded plugins' routes to. */
+/** Untrusted plugins (decision 0007), set at start and after every change by `setUntrustedPlugins`. */
+let untrusted: readonly ShadePlugin[] = []
+/** The route table of the last `loadPlugins`, which `setUntrustedPlugins` adds the untrusted plugins' routes to. */
 let routeTable: Map<string, { plugin: string, route: PluginRoute }> | undefined
-let uploadedHooks: HookRunner = { run: async () => {} }
+let untrustedHooks: HookRunner = { run: async () => {} }
 /** The actions the last load registered, forgotten before the plugins load again (like every feature part's registrations). */
 let loadedActions: string[] = []
 
-/** Every installed plugin: those loaded at start (packages, development folders), then the uploaded ones. */
+/** Every installed plugin: those loaded at start (server packages, development folders), then the untrusted ones. */
 export function installedPlugins(): readonly ShadePlugin[] {
-  return [...startPlugins, ...uploaded]
+  return [...startPlugins, ...untrusted]
 }
 
-/** True for a plugin an admin uploaded (it runs in the sandbox). */
-export function isUploadedPlugin(name: string): boolean {
-  return uploaded.some(plugin => plugin.name === name)
+/** True for an untrusted plugin (it runs in the sandbox). */
+export function isUntrustedPlugin(name: string): boolean {
+  return untrusted.some(plugin => plugin.name === name)
 }
 
 /**
- * What an uploaded plugin may have (decision 0007): these core parts, and the feature parts that accept uploaded
+ * What an untrusted plugin may have (decision 0007): these core parts, and the feature parts that accept untrusted
  * plugins (settings, blocks built from existing blocks). An allowlist, so a part added to plugins later stays closed
- * to uploaded ones until it is allowed.
+ * to untrusted ones until it is allowed.
  */
-const UPLOADED_CORE_PARTS = ['name', 'version', 'description', 'shade', 'services', 'server', 'hooks', 'sandbox']
-const uploadedParts = () => new Set([...UPLOADED_CORE_PARTS, ...manifestParts().filter(part => part.uploaded).map(part => part.key)])
+const UNTRUSTED_CORE_PARTS = ['name', 'version', 'description', 'shade', 'services', 'server', 'hooks', 'sandbox']
+const untrustedParts = () => new Set([...UNTRUSTED_CORE_PARTS, ...manifestParts().filter(part => part.untrusted).map(part => part.key)])
 
 /**
- * Replaces the uploaded plugins (decision 0007): they join the plugins loaded at start (the Plugins screen, the switch, settings),
- * the route table and the hooks, without a restart. They may only have what an uploaded plugin can have
- * (`uploadedParts`): settings, routes, hooks, email and blocks built from existing blocks. A name a plugin loaded at start has, or one that fails
+ * Replaces the untrusted plugins (decision 0007): they join the plugins loaded at start (the Plugins screen, the switch, settings),
+ * the route table and the hooks, without a restart. They may only have what an untrusted plugin can have
+ * (`untrustedParts`): settings, routes, hooks, email and blocks built from existing blocks. A name a plugin loaded at start has, or one that fails
  * `validatePlugin`, is refused (Error) and nothing changes.
  */
-export function setUploadedPlugins(plugins: readonly ShadePlugin[], onHookError: (pluginName: string, hook: string, error: unknown) => void = (pluginName, hook, error) => console.error(`[plugins] ${pluginName} hook ${hook} failed`, error)): void {
+export function setUntrustedPlugins(plugins: readonly ShadePlugin[], onHookError: (pluginName: string, hook: string, error: unknown) => void = (pluginName, hook, error) => console.error(`[plugins] ${pluginName} hook ${hook} failed`, error)): void {
   for (const plugin of plugins) {
-    if (startPlugins.some(other => other.name === plugin.name)) throw new Error(`Uploaded plugin "${plugin.name}" has the name of an installed package`)
-    const allowed = uploadedParts()
+    if (startPlugins.some(other => other.name === plugin.name)) throw new Error(`Untrusted plugin "${plugin.name}" has the name of a trusted plugin`)
+    const allowed = untrustedParts()
     const other = partsOf(plugin).filter(key => !allowed.has(key))
     if (other.length || plugin.services?.some(service => service !== 'email')) {
-      throw new Error(`Uploaded plugin "${plugin.name}" may only have settings, routes, hooks, email and blocks built from existing blocks`)
+      throw new Error(`Untrusted plugin "${plugin.name}" may only have settings, routes, hooks, email and blocks built from existing blocks`)
     }
-    // Visitor identity is for plugins with full access only (decision 0011; 0007 unchanged).
+    // Visitor identity is for trusted plugins only (decision 0011; 0007 unchanged).
     if (plugin.server?.routes.some(route => route.auth !== 'public' && route.auth !== 'session')) {
-      throw new Error(`Uploaded plugin "${plugin.name}" may only have public and session routes`)
+      throw new Error(`Untrusted plugin "${plugin.name}" may only have public and session routes`)
     }
     validatePlugin(plugin)
   }
   // All or nothing: the feature parts first, back to the plugins before when one throws; the route table only after.
   try {
-    for (const part of manifestParts()) part.uploaded?.(plugins)
+    for (const part of manifestParts()) part.untrusted?.(plugins)
   } catch (error) {
-    for (const part of manifestParts()) part.uploaded?.(uploaded)
+    for (const part of manifestParts()) part.untrusted?.(untrusted)
     throw error
   }
   if (routeTable) {
-    for (const [key, entry] of routeTable) if (uploaded.some(plugin => plugin.name === entry.plugin)) routeTable.delete(key)
+    for (const [key, entry] of routeTable) if (untrusted.some(plugin => plugin.name === entry.plugin)) routeTable.delete(key)
     for (const plugin of plugins) {
       for (const route of plugin.server?.routes ?? []) routeTable.set(`${route.method} /${plugin.name}${route.path}`, { plugin: plugin.name, route })
     }
   }
-  uploaded = plugins
+  untrusted = plugins
   setPluginServices(installedPlugins().map(plugin => [plugin.name, plugin.services ?? []] as const))
-  uploadedHooks = createHookRunner(plugins, onHookError)
+  untrustedHooks = createHookRunner(plugins, onHookError)
 }
 
 /**
@@ -256,7 +256,7 @@ export function validatePlugin(plugin: ShadePlugin): void {
     if (route.crossOrigin && auth !== 'public') problems.push(`route ${key}: only public routes may be cross-origin`)
     if (typeof route.auth === 'object' && route.auth !== null) problems.push(...visitorAbilityAuthProblems(key, route.auth))
     else if (route.auth !== undefined && !PLUGIN_ROUTE_AUTHS.includes(auth)) problems.push(`route ${key}: auth "${String(route.auth)}" is not one of ${PLUGIN_ROUTE_AUTHS.join(', ')}, or { visitor: '<ability>' }`)
-    // Anyone on the internet can call a public route: it needs a limit, as an uploaded plugin's does (decision 0011).
+    // Anyone on the internet can call a public route: it needs a limit, as an untrusted plugin's does (decision 0011).
     if (auth === 'public' && !route.rateLimit) problems.push(`route ${key}: a public route needs a rate limit`)
     if (route.rateLimit) problems.push(...rateLimitProblems(key, auth, route.rateLimit))
     // A webhook is called by a provider's server, never by a visitor's browser.
@@ -309,7 +309,7 @@ function sharesProblems(plugin: ShadePlugin): string[] {
  */
 const RATE_LIMIT_KEYS: Record<PluginRouteAuthKind, readonly string[]> = { public: ['ip'], visitor: ['ip', 'visitor'], session: ['ip', 'token'], token: ['ip', 'token'] }
 
-/** What is wrong with a route's rate limit: its key, and a limit and window an uploaded plugin's route would need too. */
+/** What is wrong with a route's rate limit: its key, and a limit and window an untrusted plugin's route would need too. */
 function rateLimitProblems(key: string, auth: PluginRouteAuthKind, limit: NonNullable<PluginRoute['rateLimit']>): string[] {
   const problems: string[] = []
   // An unknown auth mode is reported on its own.
@@ -347,7 +347,7 @@ function rateLimitProblems(key: string, auth: PluginRouteAuthKind, limit: NonNul
  *
  * The admin's parts (pages, sidebar, widgets, panels, settings sections; decision 0009) are checked by their feature part and
  * shown by the admin: development plugins' built in by its Nuxt module (`apps/admin/modules/shade-plugins.ts`),
- * installed packages' read from the API at runtime.
+ * server packages' read from the API at runtime.
  * Loading is all-or-nothing: every check runs before anything is registered, so a failing plugin leaves the
  * registries untouched.
  */
@@ -414,11 +414,11 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
 
   const onHookError = options.onHookError ?? ((pluginName, hook, error) => console.error(`[plugins] ${pluginName} hook ${hook} failed`, error))
   const loadedHooks = createHookRunner(plugins, onHookError)
-  // Uploaded plugins hear the same events, after the ones loaded at start (setUploadedPlugins).
+  // Untrusted plugins hear the same events, after the ones loaded at start (setUntrustedPlugins).
   const hooks: HookRunner = {
     async run(ctx, name, payload) {
       await loadedHooks.run(ctx, name, payload)
-      await uploadedHooks.run(ctx, name, payload)
+      await untrustedHooks.run(ctx, name, payload)
     }
   }
   return { plugins, routes, hooks, schedules }

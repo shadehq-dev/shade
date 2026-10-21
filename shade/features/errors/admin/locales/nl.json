@@ -15,7 +15,7 @@
       "api": "API",
       "hook": "Plugin-hook",
       "job": "Achtergrondtaak",
-      "sandbox": "Geüploade plugin",
+      "sandbox": "Niet-vertrouwde plugin",
       "site": "Site",
       "plugin": "Plugin {name}"
     },
@@ -77,7 +77,7 @@
         "failed-sign-ins": "Tien of meer mislukte aanmeldingen binnen 15 minuten, voor welke accounts ook.",
         "rate-limited": "Drie of meer adressen binnen een uur geweigerd wegens te veel verzoeken.",
         "new-token": "Iemand heeft een API-token gemaakt.",
-        "plugins": "Een plugin is geïnstalleerd, of een geüploade plugin is gestopt omdat hij over zijn limieten ging.",
+        "plugins": "Een plugin is geïnstalleerd, of een niet-vertrouwde plugin is gestopt omdat hij over zijn limieten ging.",
         "admins": "Iemand is (weer) beheerder gemaakt, iemands rol is gewijzigd, of een eigen rol is gemaakt of gewijzigd.",
         "visitor-groups": "Een bezoeker kreeg een bezoekersgroep waarvan de leden zelf groepen mogen geven (zoals een manager), van een beheerder of van een andere bezoeker.",
         "permission-refusals": "Eén account kreeg binnen een uur 20 of meer acties geweigerd.",

@@ -1,7 +1,7 @@
 /*
  * Run by plugin-modules.test.ts in its own Node process (module hooks don't run inside vitest):
  *   node --import tsx check-plugin-modules.ts <packages folder> [--no-hooks]
- * Imports <folder>/notes/plugin.mjs, a stand-in for an installed package, and prints whether its imports of the
+ * Imports <folder>/notes/plugin.mjs, a stand-in for a server package, and prints whether its imports of the
  * shared modules are the API's own objects.
  */
 import { join } from 'node:path'

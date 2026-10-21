@@ -55,14 +55,14 @@ export interface ClientPluginPermissions {
  * - development mode only: the plugin folders of SHADE_DEV_PLUGINS, their pages, texts, sidebar entries and group,
  *   dashboard widgets, entry panels and settings sections (decision 0009), permissions and collections through public
  *   runtime config (plain data only — plugin manifests import server code and must
- *   not reach the browser bundle); installed packages' come from the API at runtime (usePluginPackages);
- * - always: the map of the admin's components that installed packages' compiled pages use.
+ *   not reach the browser bundle); server packages' come from the API at runtime (usePluginPackages);
+ * - always: the map of the admin's components that server packages' compiled pages use.
  */
 export default defineNuxtModule({
   meta: { name: 'shade-plugins' },
   async setup(_options, nuxt) {
     // Development mode (decision 0007): the dev server builds the plugin folders in SHADE_DEV_PLUGINS (from the
-    // repository's .env) into the admin, so a change shows at once. A build never does: installed packages' screens
+    // repository's .env) into the admin, so a change shows at once. A build never does: server packages' screens
     // load at runtime (usePluginPackages). Manifests import server code; only plain data from them reaches the browser.
     const { devPluginFolders, loadDevPlugins } = await import('@shadestack/core/plugins')
     const repoRoot = resolve(nuxt.options.rootDir, '../..')
@@ -156,7 +156,7 @@ export default defineNuxtModule({
       for (const dir of adminDirs) tsConfig.include.push(join(relative(nuxt.options.buildDir, dir), '**/*'))
     })
 
-    // Installed packages' pages (roadmap 15.3) are compiled apart and name the components they use; the admin finds them
+    // Server packages' pages (roadmap 15.3) are compiled apart and name the components they use; the admin finds them
     // here, each loaded the first time a page uses it (app/plugin-host.ts). Every component the admin knows: Nuxt UI's,
     // SHADE's features', Nuxt's own. The one of highest priority wins a name, as in Nuxt.
     addTemplate({

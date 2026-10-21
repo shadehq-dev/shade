@@ -1,22 +1,22 @@
 import * as z from 'zod'
 
 /*
- * Uploaded plugins (decision 0007): one JSON file with the manifest and the code, run in a sandbox. Browser-safe:
- * the Plugins screen checks a file with the same schema before it is sent.
+ * Untrusted plugins (decision 0007): a sandbox package, one JSON file with the manifest and the code, run in the
+ * sandbox. Browser-safe: the Plugins screen checks a file with the same schema before it is sent.
  */
 
-/** What an uploaded plugin may ask for. Its own storage and settings need no capability. */
-export const UPLOAD_CAPABILITIES = ['content:read', 'email:send', 'network:request'] as const
-export const UploadCapability = z.enum(UPLOAD_CAPABILITIES)
-export type UploadCapability = z.infer<typeof UploadCapability>
+/** What an untrusted plugin may ask for. Its own kv and settings need no capability. */
+export const SANDBOX_CAPABILITIES = ['content:read', 'email:send', 'network:request'] as const
+export const SandboxCapability = z.enum(SANDBOX_CAPABILITIES)
+export type SandboxCapability = z.infer<typeof SandboxCapability>
 
-/** Core events an uploaded plugin may hear: only about content that is public. */
+/** Core events an untrusted plugin may hear: only about content that is public. */
 export const SANDBOX_HOOKS = ['onEntryPublish', 'onEntryUnpublish', 'onPublish', 'onUnpublish'] as const
 export const SandboxHook = z.enum(SANDBOX_HOOKS)
 export type SandboxHook = z.infer<typeof SandboxHook>
 
-/** The largest plugin file SHADE accepts (manifest and code). */
-export const MAX_PLUGIN_FILE_BYTES = 1024 * 1024
+/** The largest sandbox package SHADE accepts (manifest and code). */
+export const MAX_SANDBOX_PACKAGE_BYTES = 1024 * 1024
 
 const Name = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/, 'Use lowercase letters, digits and dashes').min(2).max(40)
 const Host = z.string().max(253).regex(/^(?=.{1,253}$)(?!-)[a-z0-9-]{1,63}(?:\.(?!-)[a-z0-9-]{1,63})+$/, 'Use a host name such as api.example.com')
@@ -24,14 +24,14 @@ const Host = z.string().max(253).regex(/^(?=.{1,253}$)(?!-)[a-z0-9-]{1,63}(?:\.(
   .refine(host => !/\.\d+$/.test(host) && !/\.(?:local|localhost|internal|lan|home\.arpa)$/.test(host), 'Use a public host name such as api.example.com, not an IP address or a local name')
 const Text = (max: number) => z.string().trim().min(1).max(max)
 
-/** Settings an uploaded plugin may declare: simple fields, edited on the Plugins screen. */
+/** Settings an untrusted plugin may declare: simple fields, edited on the Plugins screen. */
 const SettingBase = {
   name: z.string().regex(/^[a-zA-Z][a-zA-Z0-9]{0,39}$/, 'Use letters and digits, starting with a letter'),
   label: Text(80),
   help: Text(300).optional(),
   required: z.boolean().optional()
 }
-export const UploadSettingField = z.discriminatedUnion('kind', [
+export const SandboxSettingField = z.discriminatedUnion('kind', [
   z.object({ ...SettingBase, kind: z.literal('text'), maxLength: z.number().int().min(1).max(2000).optional(), defaultValue: z.string().max(2000).optional() }).strict(),
   z.object({ ...SettingBase, kind: z.literal('textarea'), maxLength: z.number().int().min(1).max(10_000).optional(), defaultValue: z.string().max(10_000).optional() }).strict(),
   z.object({ ...SettingBase, kind: z.literal('email'), defaultValue: z.email().optional() }).strict(),
@@ -45,14 +45,14 @@ export const UploadSettingField = z.discriminatedUnion('kind', [
     defaultValue: z.string().optional()
   }).strict()
 ])
-export type UploadSettingField = z.infer<typeof UploadSettingField>
+export type SandboxSettingField = z.infer<typeof SandboxSettingField>
 
 /**
  * A field of a block built from existing blocks (decision 0007): what editors fill in. Text-like values can go into
  * the template's text as `{{name}}`; any value as a whole with `{ "$field": "name" }`.
  */
 const BlockFieldBase = { ...SettingBase }
-export const UploadBlockField = z.discriminatedUnion('kind', [
+export const SandboxBlockField = z.discriminatedUnion('kind', [
   z.object({ ...BlockFieldBase, kind: z.literal('text'), maxLength: z.number().int().min(1).max(500).optional(), defaultValue: z.string().max(500).optional() }).strict(),
   z.object({ ...BlockFieldBase, kind: z.literal('textarea'), maxLength: z.number().int().min(1).max(5000).optional(), defaultValue: z.string().max(5000).optional() }).strict(),
   z.object({ ...BlockFieldBase, kind: z.literal('number'), min: z.number().optional(), max: z.number().optional(), defaultValue: z.number().optional() }).strict(),
@@ -66,67 +66,67 @@ export const UploadBlockField = z.discriminatedUnion('kind', [
   z.object({ ...BlockFieldBase, kind: z.literal('image') }).strict(),
   z.object({ ...BlockFieldBase, kind: z.literal('link') }).strict()
 ])
-export type UploadBlockField = z.infer<typeof UploadBlockField>
+export type SandboxBlockField = z.infer<typeof SandboxBlockField>
 
 /** A block built from existing blocks: its fields and its template, a tree of built-in blocks (checked on upload). */
-export const UploadBlock = z.object({
+export const SandboxBlock = z.object({
   name: Name,
   label: Text(60),
   description: Text(200).optional(),
   icon: z.string().regex(/^i-lucide-[a-z0-9-]+$/, 'Use a Lucide icon such as i-lucide-star').optional(),
-  fields: z.array(UploadBlockField).max(20).default([]),
+  fields: z.array(SandboxBlockField).max(20).default([]),
   template: z.array(z.unknown()).min(1).max(20)
 }).strict()
-export type UploadBlock = z.infer<typeof UploadBlock>
+export type SandboxBlock = z.infer<typeof SandboxBlock>
 
 /** A text in the admin's languages: English always, Dutch when given (English otherwise). */
 const AdminText = (max: number) => z.object({ en: Text(max), nl: Text(max).optional() }).strict()
 
 /**
  * An admin page described with fields (decision 0007): a form SHADE renders in the admin, for admins. What is saved
- * is kept in the plugin's own storage under `admin:<slug>`, where its code reads it.
+ * is kept in the plugin's own kv under `admin:<slug>`, where its code reads it.
  */
-export const UploadAdminPage = z.object({
+export const SandboxAdminPage = z.object({
   slug: Name,
   title: AdminText(60),
   description: AdminText(300).optional(),
   icon: z.string().regex(/^i-lucide-[a-z0-9-]+$/, 'Use a Lucide icon such as i-lucide-star').optional(),
-  fields: z.array(UploadSettingField).min(1).max(30)
+  fields: z.array(SandboxSettingField).min(1).max(30)
 }).strict()
-export type UploadAdminPage = z.infer<typeof UploadAdminPage>
+export type SandboxAdminPage = z.infer<typeof SandboxAdminPage>
 
-/** The storage key an admin page's values are kept under. */
+/** The kv key an admin page's values are kept under. */
 export const adminPageKey = (slug: string) => `admin:${slug}`
 
-export const UploadRoute = z.object({
+export const SandboxRoute = z.object({
   method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']),
   path: z.string().regex(/^\/(?:[a-z0-9_-]+|:[a-zA-Z][a-zA-Z0-9]*)(?:\/(?:[a-z0-9_-]+|:[a-zA-Z][a-zA-Z0-9]*))*$|^\/$/, 'Use a path such as /forecast or /items/:id').max(200),
   /** `public`: visitors (public role, /api/v1/visitor/<name>/…). `session`: signed-in editors (/api/plugins/<name>/…). */
   auth: z.enum(['public', 'session']),
   rateLimit: z.object({ limit: z.number().int().min(1).max(10_000), windowMs: z.number().int().min(1000).max(24 * 60 * 60_000) }).strict().optional()
 }).strict()
-export type UploadRoute = z.infer<typeof UploadRoute>
+export type SandboxRoute = z.infer<typeof SandboxRoute>
 
-/** The plugin file, `<name>.shade-plugin.json`. */
-export const PluginFile = z.object({
+/** The sandbox package (format 1), `<name>.shade-plugin.json`. */
+export const SandboxPackageFile = z.object({
   format: z.literal(1),
   name: Name,
   version: z.string().regex(/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/, 'Use a version such as 1.0.0').max(40),
   description: Text(300),
   author: Text(100).optional(),
-  capabilities: z.array(UploadCapability).max(UPLOAD_CAPABILITIES.length).default([]),
+  capabilities: z.array(SandboxCapability).max(SANDBOX_CAPABILITIES.length).default([]),
   network: z.object({ hosts: z.array(Host).min(1).max(20) }).strict().optional(),
   settings: z.object({
-    fields: z.array(UploadSettingField).max(30),
+    fields: z.array(SandboxSettingField).max(30),
     secrets: z.array(z.string()).max(30).default([])
   }).strict().optional(),
-  routes: z.array(UploadRoute).max(30).default([]),
+  routes: z.array(SandboxRoute).max(30).default([]),
   hooks: z.array(SandboxHook).max(SANDBOX_HOOKS.length).default([]),
   /** Blocks built from existing blocks, registered as `<name>.<block>` (decision 0007). */
-  blocks: z.array(UploadBlock).max(10).default([]),
+  blocks: z.array(SandboxBlock).max(10).default([]),
   /** Admin pages described with fields (decision 0007). */
-  adminPages: z.array(UploadAdminPage).max(5).default([]),
-  code: z.string().min(1).max(MAX_PLUGIN_FILE_BYTES),
+  adminPages: z.array(SandboxAdminPage).max(5).default([]),
+  code: z.string().min(1).max(MAX_SANDBOX_PACKAGE_BYTES),
   /** Ed25519 over the file without this field, as canonical JSON, with the key named here (decision 0007). */
   signature: z.object({
     key: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/, 'Use the key\'s name, such as rg-digital'),
@@ -159,11 +159,11 @@ export const PluginFile = z.object({
     if (route.auth === 'public' && !route.rateLimit) issue.addIssue({ code: 'custom', path: ['routes', index, 'rateLimit'], message: 'A public route needs a rate limit' })
   })
 })
-export type PluginFile = z.infer<typeof PluginFile>
+export type SandboxPackageFile = z.infer<typeof SandboxPackageFile>
 
 /**
- * Who signed a plugin file (decision 0007): a key this instance trusts, a key it does not know (counted as unsigned),
- * or nobody.
+ * Who signed a sandbox package (decision 0007): a key this instance trusts, a key it does not know (counted as
+ * unsigned), or nobody.
  */
 export interface PluginSignatureStatus {
   status: 'trusted' | 'unknown' | 'unsigned'
@@ -176,7 +176,7 @@ export interface PluginConsent {
   version: string
   description: string
   author: string | null
-  capabilities: UploadCapability[]
+  capabilities: SandboxCapability[]
   hosts: string[]
   routes: { method: string, path: string, auth: 'public' | 'session' }[]
   hooks: SandboxHook[]
@@ -185,7 +185,7 @@ export interface PluginConsent {
   /** Admin pages it adds, by their English title. */
   adminPages: string[]
   /** The version installed now, if any. */
-  installed: { version: string, capabilities: UploadCapability[], hosts: string[], blocks: string[], adminPages: string[] } | null
+  installed: { version: string, capabilities: SandboxCapability[], hosts: string[], blocks: string[], adminPages: string[] } | null
   /** Asks for more than the installed version: the admin consents again. */
   asksForMore: boolean
   signature: PluginSignatureStatus
@@ -193,10 +193,10 @@ export interface PluginConsent {
   losesSignature: boolean
 }
 
-/** An uploaded plugin as the Plugins screen sees it, next to the catalog's `PluginInfo`. */
-export interface UploadedPluginInfo {
+/** An untrusted plugin as the Plugins screen sees it, next to the catalog's `PluginInfo`. */
+export interface UntrustedPluginInfo {
   author: string | null
-  capabilities: UploadCapability[]
+  capabilities: SandboxCapability[]
   hosts: string[]
   installedAt: string
   /** Why the sandbox stopped it and switched it off: it used too much CPU or memory (decision 0007). */
@@ -212,11 +212,11 @@ export const InstallPluginInput = z.object({
 })
 export type InstallPluginInput = z.infer<typeof InstallPluginInput>
 
-export const RemoveUploadedPluginInput = z.object({ confirmName: z.string().max(40) })
-export type RemoveUploadedPluginInput = z.infer<typeof RemoveUploadedPluginInput>
+export const RemoveUntrustedPluginInput = z.object({ confirmName: z.string().max(40) })
+export type RemoveUntrustedPluginInput = z.infer<typeof RemoveUntrustedPluginInput>
 
-/** An uploaded plugin's admin page in the sidebar (plugins that are on). */
-export interface UploadedPluginPageLink {
+/** An untrusted plugin's admin page in the sidebar (plugins that are on). */
+export interface UntrustedPluginPageLink {
   plugin: string
   slug: string
   title: { en: string, nl?: string }
@@ -224,20 +224,20 @@ export interface UploadedPluginPageLink {
 }
 
 /** An admin page with its fields and what was saved. */
-export interface UploadedPluginPage extends UploadedPluginPageLink {
+export interface UntrustedPluginPage extends UntrustedPluginPageLink {
   description: { en: string, nl?: string } | null
-  fields: UploadSettingField[]
+  fields: SandboxSettingField[]
   values: Record<string, unknown>
 }
 
-export const SaveUploadedPluginPageInput = z.object({ values: z.record(z.string(), z.unknown()) })
-export type SaveUploadedPluginPageInput = z.infer<typeof SaveUploadedPluginPageInput>
+export const SaveUntrustedPluginPageInput = z.object({ values: z.record(z.string(), z.unknown()) })
+export type SaveUntrustedPluginPageInput = z.infer<typeof SaveUntrustedPluginPageInput>
 
-export const UploadSettings = z.object({ allowUploads: z.boolean() })
-export type UploadSettings = z.infer<typeof UploadSettings>
+export const UntrustedPluginSettings = z.object({ allowUntrusted: z.boolean() })
+export type UntrustedPluginSettings = z.infer<typeof UntrustedPluginSettings>
 
-/** The upload settings as the Plugins screen sees them: with the names of the keys this instance trusts. */
-export interface UploadSettingsInfo extends UploadSettings {
-  /** Plugins signed with one of these install even while uploads are not allowed (decision 0007). */
+/** Whether untrusted plugins are allowed, as the Plugins screen sees it: with the names of the keys this instance trusts. */
+export interface UntrustedPluginSettingsInfo extends UntrustedPluginSettings {
+  /** Sandbox packages signed with one of these install even while untrusted plugins are not allowed (decision 0007). */
   trustedKeys: string[]
 }

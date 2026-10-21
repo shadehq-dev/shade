@@ -43,7 +43,7 @@ async function main(): Promise<void> {
   process.on('SIGTERM', () => shutdown('SIGTERM'))
   process.on('SIGINT', () => shutdown('SIGINT'))
 
-  // Installed plugin packages take effect after a restart (decision 0007). When an admin asks for one, every process
+  // Server packages take effect after a restart (decision 0007). When an admin asks for one, every process
   // that started before the request stops gracefully, and whatever runs the container (a restart policy) starts it
   // again. In development `pnpm dev` would not, so it says what to do instead.
   const startedAt = new Date()
@@ -54,7 +54,7 @@ async function main(): Promise<void> {
       if (config.restartOnRequest) shutdown('restart requested')
       else if (!told) {
         told = true
-        console.info('[shade] a restart was asked for: stop and start pnpm dev to load the installed plugin packages')
+        console.info('[shade] a restart was asked for: stop and start pnpm dev to load the server packages')
       }
     }).catch(() => {})
   }, 5_000)

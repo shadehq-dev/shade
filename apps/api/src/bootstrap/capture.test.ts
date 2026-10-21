@@ -84,7 +84,7 @@ describe.skipIf(!TEST_DATABASE_URL)('where the API catches what fails (decision 
   it('records an uploaded plugin\'s process that stopped by itself as source sandbox', async () => {
     // The sandbox calls this when a plugin's process exits on its own (sandbox/host.test.ts stops one for real).
     sandboxCrashes(report => runtime.reportError(report))('counter', 3)
-    await vi.waitFor(async () => expect(await logged()).toMatchObject([{ source: 'sandbox', plugin: 'counter', name: 'SandboxCrash', message: 'The uploaded counter plugin stopped (exit code 3)' }]))
+    await vi.waitFor(async () => expect(await logged()).toMatchObject([{ source: 'sandbox', plugin: 'counter', name: 'SandboxCrash', message: 'The untrusted counter plugin stopped (exit code 3)' }]))
   })
 
   it('records an unhandled rejection, then stops the process with exit code 1', async () => {

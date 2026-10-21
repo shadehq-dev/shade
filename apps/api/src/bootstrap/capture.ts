@@ -32,10 +32,10 @@ export function jobFailures(report: ReportError, schedules: readonly { name: str
   }
 }
 
-/** The sandbox's `onCrash`: an uploaded plugin's process that stopped by itself (`source: 'sandbox'`). */
+/** The sandbox's `onCrash`: an untrusted plugin's process that stopped by itself (`source: 'sandbox'`). */
 export function sandboxCrashes(report: ReportError): (plugin: string, code: number | null) => void {
   return (plugin, code) => {
-    const crash = Object.assign(new Error(`The uploaded ${plugin} plugin stopped (exit code ${code ?? 'none'})`), { name: 'SandboxCrash' })
+    const crash = Object.assign(new Error(`The untrusted ${plugin} plugin stopped (exit code ${code ?? 'none'})`), { name: 'SandboxCrash' })
     void report({ source: 'sandbox', plugin, error: crash })
   }
 }

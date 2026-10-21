@@ -9,7 +9,7 @@ definePageMeta({ can: 'plugins.read' })
  * settings. Admins only (`plugins.read` to see, `plugins.manage` to change). A plugin that needs setup cannot be
  * switched on; requirements are named. Switching off is the guided turn-off (PluginTurnOffModal). A plugin that is
  * off but holds data shows "Off, data kept" with export and uninstall; uninstall backups are listed below.
- * Switching reloads the plugin switch, so the sidebar follows at once. Uploaded plugins (decision 0007) are marked,
+ * Switching reloads the plugin switch, so the sidebar follows at once. Untrusted plugins (decision 0007) are marked,
  * show what they may do, and are removed instead of uninstalled; admins allow and upload them above the list.
  */
 const { t, te } = useI18n()
@@ -116,7 +116,7 @@ const servicePath = (service: string) => (service === 'visitor-accounts' ? '/vis
           {{ t('plugins.intro') }}
         </p>
         <PluginPackagesPanel v-if="manage" @changed="refresh" />
-        <PluginUploadPanel v-if="manage" @installed="refresh" />
+        <PluginUntrustedPanel v-if="manage" @installed="refresh" />
         <ListError v-if="error" :error="error" @retry="refresh()" />
         <ListEmpty v-else-if="!plugins.length" icon="i-lucide-puzzle" :title="t('plugins.none')" />
         <UCard v-for="plugin in plugins" :key="plugin.name" :data-testid="`plugin-${plugin.name}`">
@@ -152,10 +152,10 @@ const servicePath = (service: string) => (service === 'visitor-accounts' ? '/vis
                   :label="t('plugins.status.needsSetup')"
                 />
                 <UBadge
-                  v-if="plugin.uploaded"
+                  v-if="plugin.untrusted"
                   color="info"
                   variant="subtle"
-                  :label="t('plugins.uploads.badge')"
+                  :label="t('plugins.untrusted.badge')"
                 />
                 <span class="text-xs text-dimmed">{{ plugin.version }}</span>
               </div>
@@ -169,25 +169,25 @@ const servicePath = (service: string) => (service === 'visitor-accounts' ? '/vis
                   <ULink :to="servicePath(service)" class="underline">{{ t(`plugins.services.${service}`) }}</ULink>
                 </template>
               </p>
-              <p v-if="plugin.uploaded" class="mt-1 text-xs text-muted">
-                <template v-if="plugin.uploaded.signedBy">
-                  {{ t('plugins.uploads.signedBy', { key: plugin.uploaded.signedBy }) }} ·
+              <p v-if="plugin.untrusted" class="mt-1 text-xs text-muted">
+                <template v-if="plugin.untrusted.signedBy">
+                  {{ t('plugins.untrusted.signedBy', { key: plugin.untrusted.signedBy }) }} ·
                 </template>
-                {{ plugin.uploaded.author ? t('plugins.uploads.consent.author', { author: plugin.uploaded.author }) : t('plugins.uploads.consent.noAuthor') }}
+                {{ plugin.untrusted.author ? t('plugins.untrusted.consent.author', { author: plugin.untrusted.author }) : t('plugins.untrusted.consent.noAuthor') }}
                 ·
-                {{ [t('plugins.uploads.capabilities.storage'), ...plugin.uploaded.capabilities.map(capability => t(`plugins.uploads.capabilities.${capability.replace(':', '_')}`))].join(' · ') }}
-                <template v-if="plugin.uploaded.hosts.length">
-                  ({{ plugin.uploaded.hosts.join(', ') }})
+                {{ [t('plugins.untrusted.capabilities.kv'), ...plugin.untrusted.capabilities.map(capability => t(`plugins.untrusted.capabilities.${capability.replace(':', '_')}`))].join(' · ') }}
+                <template v-if="plugin.untrusted.hosts.length">
+                  ({{ plugin.untrusted.hosts.join(', ') }})
                 </template>
               </p>
               <!-- The sandbox stopped it for using too much CPU or memory (decision 0007); the detail in the tooltip. -->
               <p
-                v-if="plugin.uploaded?.stoppedReason"
+                v-if="plugin.untrusted?.stoppedReason"
                 class="mt-1 text-xs text-error"
-                :title="plugin.uploaded.stoppedReason"
+                :title="plugin.untrusted.stoppedReason"
                 data-testid="plugin-stopped"
               >
-                {{ t('plugins.uploads.stopped') }}
+                {{ t('plugins.untrusted.stopped') }}
               </p>
               <p v-if="plugin.requires.length" class="mt-1 text-xs text-muted">
                 {{ t('plugins.requires', { names: plugin.requires.map(titleNamed).join(', ') }) }}
@@ -198,15 +198,15 @@ const servicePath = (service: string) => (service === 'visitor-accounts' ? '/vis
             </div>
             <div class="flex items-center gap-2">
               <UButton
-                v-if="plugin.uploaded && !plugin.enabled && manage"
+                v-if="plugin.untrusted && !plugin.enabled && manage"
                 color="error"
                 variant="ghost"
                 size="sm"
                 icon="i-lucide-trash"
-                :label="t('plugins.uploads.remove')"
+                :label="t('plugins.untrusted.remove')"
                 @click="removing = plugin"
               />
-              <template v-if="!plugin.uploaded && !plugin.enabled && plugin.holdsData && manage">
+              <template v-if="!plugin.untrusted && !plugin.enabled && plugin.holdsData && manage">
                 <UButton
                   :to="`/api/plugins/catalog/${plugin.name}/export`"
                   external

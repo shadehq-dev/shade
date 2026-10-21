@@ -14,16 +14,16 @@ export interface PluginPartItem {
   requires: string
   size: PluginWidgetSize
   collections: string[]
-  /** Loads its component: an installed package's compiled module, or a development plugin's file. */
+  /** Loads its component: a server package's compiled module, or a development plugin's file. */
   load: () => Promise<Component>
 }
 
-/** An installed package's compiled module (the admin's host is installed before, usePluginPackages). */
+/** A server package's compiled module (the admin's host is installed before, usePluginPackages). */
 const importModule = (url: string) => () => import(/* @vite-ignore */ url).then((module: { default: Component }) => module.default)
 
 /**
  * The plugins' places in the admin (decision 0009): their dashboard widgets, entry panels and settings sections, from
- * installed packages (the API, usePluginPackages) and development plugins (built in, modules/shade-plugins.ts; a
+ * server packages (the API, usePluginPackages) and development plugins (built in, modules/shade-plugins.ts; a
  * package of the same name replaces its parts). Only what the signed-in editor may see, of plugins that are on:
  * - widgets and panels: the editor may perform their `requires`;
  * - settings sections: plugin configuration, for admins only (`plugins.manage`), whatever the plugin's own actions.
