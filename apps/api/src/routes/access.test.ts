@@ -121,6 +121,7 @@ const PARAMS: Record<string, string> = {
   submission: ID,
   membership: ID,
   plugin: 'no-such-plugin',
+  capability: 'kv',
   name: 'no-such-plugin',
   version: '1.0.0',
   // Not the custom role the `custom` actor has, which a DELETE would remove.
@@ -171,6 +172,7 @@ const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown), quer
   'POST /api/media/:id/crop': { body: { x: 0, y: 0, width: 1, height: 1 } },
   'POST /api/media/:id/replace': { file: true },
   'PUT /api/payments/settings': { body: { provider: 'mollie', mollieApiKey: null } },
+  'PATCH /api/plugins/capabilities/:name/:capability': { body: { on: true } },
   'PUT /api/plugins/catalog/:name/enabled': { body: { enabled: true } },
   'PUT /api/plugins/catalog/:name/settings': { body: { values: {} } },
   'POST /api/plugins/catalog/:name/uninstall': { body: { confirm: 'no-such-plugin' } },

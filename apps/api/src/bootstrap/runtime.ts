@@ -1,5 +1,6 @@
 import {
   adminFrameOrigins,
+  capabilityActive,
   createDeployTrigger,
   createPreviewTokens,
   createWorkerChecks,
@@ -40,7 +41,7 @@ import {
   type VisitorAuth
 } from '@shadestack/core/services'
 import { createDb, type Database } from '@shadestack/core/db'
-import { isPluginOn, loadDevPlugins, loadPlugins, setUntrustedPlugins, startSchedules, withDevPlugins, withRequirementsMet, type LoadedPlugins, type ShadePlugin } from '@shadestack/core/plugins'
+import { installedPlugins, isPluginOn, loadDevPlugins, loadPlugins, setUntrustedPlugins, startSchedules, withDevPlugins, withRequirementsMet, type LoadedPlugins, type ShadePlugin } from '@shadestack/core/plugins'
 import type { PluginPackageLeftOut } from '@shadestack/core/schema'
 import type { Config } from '../config'
 import { SandboxHost, slowReloadWarning } from '../sandbox/host'
@@ -335,7 +336,15 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
       // decision 0012; security alerts, decision 0019) run next to the plugins' schedules, with the same single-runner lock.
       // Core's jobs act as the system admin; a plugin's schedule as the plugin's own actor, with only what its `uses`
       // lists (`startSchedules`, decision 0008).
-      const all = [RETENTION_JOB, EMAIL_RETRY_JOB, MEDIA_ORPHANS_JOB, schedulesJob(runtime.db), alertsJob(runtime.db), ...schedules]
+      // A plugin's schedules are its schedule capability: while an optional one is off, they skip their ticks (0008).
+      const gated = schedules.map((schedule) => {
+        const plugin = schedule.plugin
+        if (!plugin || installedPlugins().find(other => other.name === plugin)?.capabilities?.schedule?.need !== 'optional') return schedule
+        return { ...schedule, run: async (ctx: ServiceContext) => {
+          if (await capabilityActive(ctx.db, plugin, 'schedule')) await schedule.run(ctx)
+        } }
+      })
+      const all = [RETENTION_JOB, EMAIL_RETRY_JOB, MEDIA_ORPHANS_JOB, schedulesJob(runtime.db), alertsJob(runtime.db), ...gated]
       stopJobs = startSchedules(all, name => ({
         ...baseContext(runtime, 'cli'),
         actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name }

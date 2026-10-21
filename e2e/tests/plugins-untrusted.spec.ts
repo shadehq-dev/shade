@@ -42,7 +42,9 @@ test('uploads a plugin, consents, runs it in the sandbox and removes it', async 
   const consent = page.getByRole('dialog', { name: 'Install greeter?' })
   await expect(consent.getByText('Nobody has checked this plugin\'s code.')).toBeVisible()
   await expect(consent.getByText('Keep its own data')).toBeVisible()
-  await expect(consent.getByText('Answer visitors of the website (1 addresses)')).toBeVisible()
+  // Generated from its capabilities (decision 0008): a package built before reads its list, its routes as http.
+  await expect(consent.getByTestId('plugin-consent-capability-http')).toContainText('GET /greet (public)')
+  await expect(consent.getByTestId('plugin-consent-trust')).toContainText('An untrusted plugin: it runs in the sandbox')
   await expect(consent.getByRole('button', { name: 'Install' })).toBeDisabled()
   await consent.getByTestId('plugin-consent-name').fill('greeter')
   await consent.getByRole('button', { name: 'Install' }).click()

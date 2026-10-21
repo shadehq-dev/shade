@@ -13,6 +13,8 @@ export default definePlugin({
   version: '0.1.0',
   shade: '*',
   description: 'Test only: collections for core\'s content tests.',
+  // What it may do (decision 0008): what its parts need, declared.
+  capabilities: { sharedCollections: {} },
   db: {
     tables: {},
     migrationsFolder: 'migrations',

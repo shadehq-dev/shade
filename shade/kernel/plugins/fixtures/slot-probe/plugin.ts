@@ -26,6 +26,8 @@ export default definePlugin({
   version: '0.1.0',
   shade: '*',
   description: 'Test only: a plugin in every place of the admin.',
+  // What it may do (decision 0008): what its parts need, declared.
+  capabilities: { http: {}, adminPlaces: {} },
   permissions: { actions: ACTIONS },
   settings: { fields: [{ kind: 'text', name: 'greeting', label: 'Greeting', maxLength: 80 }] },
   server: {

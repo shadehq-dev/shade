@@ -5,6 +5,7 @@ import { asPluginItself, type ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
 import { conflict, notFound, parseInput, validation } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
+import { requireCapability } from '../../../kernel/plugins/capabilities'
 import { isPluginOn } from '../../../kernel/plugins/switch'
 import { normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../kernel/service-helpers'
 import { recordAudit } from '../../audit/server'
@@ -133,6 +134,8 @@ async function providerFor(ctx: ServiceContext): Promise<PaymentProvider> {
  * - The provider's webhook is `<publicUrl>/api/v1/visitor/payments/webhook`.
  */
 export async function createCheckout(ctx: ServiceContext, input: z.input<typeof CheckoutInput>): Promise<{ paymentId: string, checkoutUrl: string }> {
+  // A plugin takes payments only with the payments capability (decision 0008).
+  await requireCapability(ctx, 'payments')
   const parsed = parseInput(CheckoutInput, input)
   const provider = await providerFor(ctx)
   if (!ctx.publicUrl) throw conflict('Payments need SHADE\'s public address (PUBLIC_URL)')
@@ -290,6 +293,7 @@ export async function cancelPayment(ctx: ServiceContext, id: string): Promise<bo
  * failed) is taken over first, so it is never refunded twice.
  */
 export async function refundPayment(ctx: ServiceContext, id: string, input: z.input<typeof RefundInput>): Promise<Payment> {
+  await requireCapability(ctx, 'payments')
   const { amountCents, reason } = parseInput(RefundInput, input)
   const key = normalizeUuid(id)
   if (!key) throw notFound('Payment not found')

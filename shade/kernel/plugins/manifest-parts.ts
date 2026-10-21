@@ -1,4 +1,4 @@
-import type { PluginAbilities } from './abilities'
+import type { CapabilityName } from './capabilities'
 import type { ShadePlugin } from './define'
 
 /*
@@ -34,10 +34,13 @@ export interface ManifestPart {
    */
   untrusted?: (plugins: readonly ShadePlugin[]) => void
   /**
-   * What the plugin's part lets it do that the install consent screen lists (`abilities.ts`, decision 0008): personal
-   * data it keeps, tables referring to visitors. Read when a package is built and again when it is loaded.
+   * The lines its part needs of each capability (decision 0008), which the install consent lists: personal data, user
+   * roles and tables referring to users, read models, rebuilds, form submissions, payments, admin places. Read when a
+   * package is built and again when it is loaded (`derivedCapabilities`), so the declaration grows with the feature
+   * parts. A capability named with no lines is needed all the same. The definitions of the capabilities a feature gives
+   * are registered from the same `manifest.ts` (`registerCapability`).
    */
-  abilities?: (plugin: ShadePlugin) => PluginAbilities
+  capabilityLines?: (plugin: ShadePlugin) => Partial<Record<CapabilityName, string[]>>
 }
 
 const parts = new Map<string, ManifestPart>()

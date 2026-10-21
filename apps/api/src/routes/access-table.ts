@@ -88,6 +88,7 @@ GET /api/payments                                                  401       401
 GET /api/payments/settings                                         401       401     403    403    401  401   401  401       401         401 401       200
 GET /api/plugins/access-probe/build                                401       401     401    401    200  200   401  401       401         401 401       401
 GET /api/plugins/access-probe/editors                              401       401     403    403    401  401   401  401       401         401 401       200
+GET /api/plugins/capabilities/:name                                401       401     403    403    401  401   401  401       401         401 401       404
 GET /api/plugins/catalog                                           401       401     403    403    401  401   401  401       401         401 401       200
 GET /api/plugins/catalog/:name/export                              401       401     403    403    401  401   401  401       401         401 401       404
 GET /api/plugins/catalog/:name/impact                              401       401     403    403    401  401   401  401       401         401 401       404
@@ -162,6 +163,7 @@ GET /health                                                        200       200
 GET /uploads/*                                                     404       404     404    404    404  404   404  404       404         404 404       404
 PATCH /api/account/profile                                         401       401     200    200    401  401   401  401       401         401 401       200
 PATCH /api/media/:id                                               401       401     404    403    401  401   401  401       401         401 401       404
+PATCH /api/plugins/capabilities/:name/:capability                  401       401     403    403    401  401   401  401       401         401 401       404
 PATCH /api/settings                                                401       401     403    403    401  401   401  401       401         401 401       200
 PATCH /api/users/:id                                               401       401     403    403    401  401   401  401       401         401 401       404
 PATCH /api/visitors/:id                                            401       401     403    403    401  401   401  401       401         401 401       404

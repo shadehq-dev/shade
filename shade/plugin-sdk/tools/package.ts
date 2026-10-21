@@ -2,12 +2,12 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { build } from 'esbuild'
-// Every feature's part of the manifest, so the checks and the abilities below see them all.
+// Every feature's part of the manifest, so the checks and the capabilities below see them all.
 import '../../exports/manifest-parts'
 import { signPluginFile } from '../../features/plugin-manager/server/signatures'
 import { adminFilesOf, adminPlacesOf } from '../../features/plugin-manager/shared/admin-parts'
 import { PluginPackageFile } from '../../features/plugin-manager/shared/packages'
-import { pluginAbilities } from '../../kernel/plugins/abilities'
+import { capabilitiesBeyond, derivedCapabilities, missingCapabilityMessages, resolveCapabilities } from '../../kernel/plugins/capabilities'
 import type { ShadePlugin } from '../../kernel/plugins/define'
 import { requiredPlugins } from '../../kernel/plugins/requires'
 import { validatePlugin } from '../../kernel/plugins/loader'
@@ -21,10 +21,11 @@ import { deprecatedHostNamesIn, deprecatedUses, deprecationWarning, deprecationW
  * bundled into one ES module), the migrations, the admin pages compiled for the admin to load at runtime
  * (`admin-dist/`, tools/admin.ts: its pages, and its dashboard widgets, entry panels and settings sections, decision 0009)
  * with the admin texts, and the site and shared parts as sources, which the site build
- * compiles with the site (roadmap 15.3). Next to them, `abilities`: what the plugin can do beyond the admin, for the
- * consent screen (decision 0008), and `adminPlaces`: where it shows in the admin besides its pages, for information
- * there (decision 0009). Signed like the files of decision 0007: Ed25519 over the canonical JSON without its
- * signature.
+ * compiles with the site (roadmap 15.3). Next to them, `capabilities`: its capabilities declaration resolved, what
+ * the consent screen is generated from (decision 0008), `uses`: what its own actor may do, `adminPlaces`: where it
+ * shows in the admin besides its pages, for information there (decision 0009), and `bundled`: the packages bundled
+ * into plugin.mjs, for the approval flow's advisory check (decision 0007). Signed like the files of decision 0007:
+ * Ed25519 over the canonical JSON without its signature.
  */
 
 /** A package as `PluginPackageFile` (plugin-manager/shared/packages.ts) describes it. */
@@ -112,12 +113,19 @@ export interface BuildOptions {
   contract?: SdkContract
 }
 
+/** The manifest of the plugin in `folder` (its `plugin.ts`, default export). */
+export async function loadPluginManifest(folder: string): Promise<ShadePlugin> {
+  const entry = join(resolve(folder), 'plugin.ts')
+  if (!existsSync(entry)) throw new Error(`No plugin.ts in ${resolve(folder)}`)
+  const plugin = ((await import(pathToFileURL(entry).href)) as { default?: ShadePlugin }).default
+  if (!plugin?.name) throw new Error(`${entry} has no plugin as its default export (definePlugin)`)
+  return plugin
+}
+
 export async function buildPluginPackage(folder: string, options: BuildOptions = {}): Promise<PluginPackage> {
   const dir = resolve(folder)
   const entry = join(dir, 'plugin.ts')
-  if (!existsSync(entry)) throw new Error(`No plugin.ts in ${dir}`)
-  const plugin = ((await import(pathToFileURL(entry).href)) as { default?: ShadePlugin }).default
-  if (!plugin?.name) throw new Error(`${entry} has no plugin as its default export (definePlugin)`)
+  const plugin = await loadPluginManifest(dir)
   if (!plugin.shade) throw new Error(`Plugin "${plugin.name}" must say which SHADE versions it works with (shade: '^${SHADE_VERSION}')`)
   validatePlugin(plugin)
 
@@ -151,11 +159,13 @@ export async function buildPluginPackage(folder: string, options: BuildOptions =
   }
   for (const warning of buildWarnings(dir, plugin, files['plugin.mjs']!, options.contract ?? SDK_CONTRACT)) options.onWarning?.(warning)
   // What the instance will check on install, checked here first (paths inside the folder, plugin.mjs present).
-  // What it can do beyond the admin, for the consent screen; signed with the rest, and checked again when it loads.
-  const abilities = pluginAbilities(plugin)
+  // What it may do, for the consent screen; signed with the rest, and checked again when it loads.
+  const capabilities = declaredCapabilities(plugin)
+  const uses = [...new Set<string>(plugin.uses ?? [])].sort()
   const adminPlaces = adminPlacesOf(plugin.admin)
   const requires = requiredPlugins(plugin)
-  return PluginPackageFile.parse({ format: 2, name: plugin.name, version: plugin.version, shade: plugin.shade, description: plugin.description, ...(Object.keys(requires).length ? { requires } : {}), abilities, adminPlaces, files })
+  const bundledPackages = bundledPackagesOf(Object.keys(bundled.metafile.inputs))
+  return PluginPackageFile.parse({ format: 2, name: plugin.name, version: plugin.version, shade: plugin.shade, description: plugin.description, ...(Object.keys(requires).length ? { requires } : {}), capabilities, uses, adminPlaces, bundled: bundledPackages, files })
 }
 
 /**
@@ -180,4 +190,53 @@ export const packageFileName = (pkg: Pick<PluginPackage, 'name' | 'version'>) =>
 /** Signs a package with a private key (PEM) under the key's name; an earlier signature is replaced. */
 export function signPluginPackage(pkg: PluginPackage, privateKeyPem: string, keyName: string): PluginPackage {
   return signPluginFile(pkg as unknown as Record<string, unknown>, privateKeyPem, keyName) as unknown as PluginPackage
+}
+
+/**
+ * The plugin's capabilities declaration resolved (decision 0008), what the package carries. Refuses a manifest whose
+ * parts need a capability or a line it doesn't declare, naming each ("its manifest needs the http capability for GET
+ * /hello (public): add capabilities.http"); `shade-plugin capabilities` prints the declaration they need.
+ */
+export function declaredCapabilities(plugin: ShadePlugin): ReturnType<typeof resolveCapabilities> {
+  const resolved = resolveCapabilities(plugin)
+  const missing = missingCapabilityMessages(capabilitiesBeyond(derivedCapabilities(plugin), resolved))
+  if (missing.length) throw new Error(`Plugin "${plugin.name}" does not declare what its manifest needs:\n- ${missing.join('\n- ')}`)
+  return resolved
+}
+
+/**
+ * What a manifest needs, as a `capabilities` declaration to paste into it: each capability its parts need, required,
+ * with what it already declares kept as it is (`shade-plugin capabilities`).
+ */
+export function neededDeclaration(plugin: ShadePlugin): Record<string, Record<string, unknown>> {
+  const declared = (plugin.capabilities ?? {}) as Record<string, Record<string, unknown>>
+  const needed: Record<string, Record<string, unknown>> = { ...declared }
+  for (const name of Object.keys(derivedCapabilities(plugin))) needed[name] ??= {}
+  return needed
+}
+
+/**
+ * The packages esbuild bundled into plugin.mjs, `name@version`, from its inputs under `node_modules` (each package's
+ * own package.json gives the version). For the approval flow's check against the advisory list (decision 0007).
+ */
+export function bundledPackagesOf(inputs: readonly string[]): string[] {
+  const found = new Set<string>()
+  for (const input of inputs) {
+    const path = resolve(input).split(sep).join('/')
+    const at = path.lastIndexOf('/node_modules/')
+    if (at < 0) continue
+    const rest = path.slice(at + '/node_modules/'.length).split('/')
+    const name = rest[0]?.startsWith('@') ? `${rest[0]}/${rest[1]}` : rest[0]
+    if (!name || name.startsWith('.')) continue
+    const manifest = join(path.slice(0, at), 'node_modules', ...name.split('/'), 'package.json')
+    let version = 'unknown'
+    try {
+      const parsed = JSON.parse(readFileSync(manifest, 'utf8')) as { version?: unknown }
+      if (typeof parsed.version === 'string') version = parsed.version
+    } catch {
+      // A package without a readable package.json is named all the same.
+    }
+    found.add(`${name}@${version}`)
+  }
+  return [...found].sort()
 }

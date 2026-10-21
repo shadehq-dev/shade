@@ -92,7 +92,7 @@ describe.skipIf(!TEST_DATABASE_URL)('payments', () => {
   })
 
   it('keeps the key while a plugin that takes payments is on (decision 0010; architecture review, bug 5)', async () => {
-    await loadPlugins([{ name: 'shop', version: '1.0.0', description: 'Takes payments', services: ['payments'] }], { db: test.db, migrate: false, pluginsDir: '.' })
+    await loadPlugins([{ name: 'shop', version: '1.0.0', description: 'Takes payments', capabilities: { payments: {} } }], { db: test.db, migrate: false, pluginsDir: '.' })
     try {
       await updatePaymentSettings(context(), { provider: 'mollie', mollieApiKey: 'test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' })
       await expect(updatePaymentSettings(context(), { provider: 'mollie', mollieApiKey: null }))

@@ -12,6 +12,11 @@ feature parts' code names) and point 6 (the context helpers' new names).
 
 *Amended* on 21 October 2026: paths and names updated for naming pull requests 2, 3 and 4 ([0004](0004-the-code-and-the-api.md) point 18).
 
+*Amended* on 21 October 2026: the declaration is built (the plugin platform's capabilities pull request): point 1's
+last paragraph, point 2 (the feature parts' `capabilityLines`, optional capabilities, the start check
+`unlistedCapabilities`), the threat model's rows on untrusted plugins' capabilities, optional capabilities and hidden
+declarations, and the first consequence.
+
 ## Context
 A plugin's consent screen is where an admin learns what a plugin will do on their instance. Until now SHADE said it in
 three lists, each grown in its own step:
@@ -104,8 +109,13 @@ admins only, which can be relaxed later.
    the capabilities it needs are set up, and a capability cannot be switched off while a plugin that is on needs it (the
    capability registry, [0010](0010-services-shade-gives-plugins.md)). What SHADE gives behind each capability is in
    [0010](0010-services-shade-gives-plugins.md), side containers in [0002](0002-an-instance-anywhere-docker-runs.md).
-   Building the declaration itself, with its `required`, `optional` and parameters, is to be built; today the abilities
-   list, `adminPlaces`, the sandbox's capabilities and `services` do its work as described.
+   The declaration is built: the core part `capabilities`, with its types, registry and checks in
+   `shade/kernel/plugins/capabilities.ts`, each feature registering the definitions of the capabilities it gives
+   (`registerCapability`). The capabilities not built yet (`queue`, `process`, `files`, `webhooks`, `live`, `notify`,
+   `sideContainer`) are known with their parameters, so one is refused when required and skipped when optional, as "not
+   offered yet", until its provider is built. Packages built before keep loading: a server package's signed `abilities`
+   are read as capabilities (`capabilitiesFromAbilities`), and a sandbox package's three capabilities too
+   (`capabilitiesFromLegacyFile`, its kv always kept).
 2. **How the declaration is agreed to.**
    - `shade-plugin build` checks the manifest against the declaration and writes it into the package, where the
      signature or the approval hash covers it ([0007](0007-trusted-and-untrusted-plugins.md)).
@@ -114,17 +124,22 @@ admins only, which can be relaxed later.
      API's process can: read and change everything.
    - Installing sends what the admin agreed to; installing refuses unless that covers every capability the installed
      version did not have (all of them on a new install). The installed version is read inside the install's
-     transaction, under a lock. Each feature part of the manifest lists its own part of the declaration (today
-     `ManifestPart.abilities`, `shade/kernel/plugins/manifest-parts.ts`), so the list grows with the feature parts, not in one place.
+     transaction, under a lock. Each feature part of the manifest lists its own part of the declaration
+     (`ManifestPart.capabilityLines`, `shade/kernel/plugins/manifest-parts.ts`), so the list grows with the feature
+     parts, not in one place. The actions its own actor may perform (`uses`, point 4) are signed beside the declaration
+     and asked again the same way.
    - **An update that asks for more asks again**: a new capability, a new host, route, role, ability or table, a wider
      parameter, or an optional capability made required. Taking something away asks nothing. Entries that are for
      information (`adminPlaces`) are listed, new ones marked, and ask nothing: they give the plugin no data access it
      did not have.
-   - **Optional capabilities** (to be built): the admin may leave one off at install and switch it on later from the
-     Plugins page; the plugin works without it, and SHADE refuses what it gives while it is off.
-   - **At start, the API leaves out a package whose manifest does more than its declaration** (`unlistedAbilities`,
+   - **Optional capabilities**: the admin may leave one off at install and switch it on later from the Plugins page
+     (`plugin_capabilities`, audited `plugins.capability`); the plugin works without it, and SHADE refuses what it
+     gives while it is off (`assertCapability` for trusted plugins' providers, `needCapability` on the sandbox's bridge;
+     FORBIDDEN, counted for the plugin, point 8).
+   - **At start, the API leaves out a package whose manifest does more than its declaration** (`unlistedCapabilities`,
      `unlistedAdminPlaces`): the admin agreed to the list, not to the code. One bad package never stops the instance. A
-     package built before a kind existed lists nothing of it, and loads while its manifest declares none.
+     package built before a kind existed lists nothing of it, and loads while its manifest declares none; a package
+     built before the declaration is compared with its signed abilities, read as capabilities.
 3. **Every plugin declares its outbound hosts.** For untrusted plugins the gate enforces them (only these hosts, over
    https, never IP addresses or local names). For trusted plugins the SDK's `fetch` will refuse a host not declared (to
    be built); code that reaches past the SDK is not stopped (point 10). The outside sources a plugin's site parts and
@@ -257,11 +272,11 @@ admins only, which can be relaxed later.
 | Threat | Defence | Proven by |
 | --- | --- | --- |
 | A package gaining user identity, users' data or new routes without the admin knowing | The consent lists the signed declaration; installing needs consent to all that is new | `shade/features/plugin-manager/server/packages.test.ts`: "installs only with consent to what it can do, and asks again when an update can do more (decision 0008)", "takes effect after a restart: listed as waiting until this process runs that version"; e2e `plugins-packages.spec.ts`: "a package installed with full access runs on the instance, and an update waits for a restart" |
-| A package whose declaration hides what its code does | The signature covers the list; at start a manifest that does more is left out | `shade/plugin-sdk/tools/package.test.ts`: "writes what the plugin can do beyond the admin into the package, covered by its signature (decision 0008)"; `apps/api/src/plugin-packages.test.ts`: "refuses a package whose manifest can do more than its signed list of abilities says"; `packages.test.ts`: "finds what the manifest can do that the signed list leaves out, so the API refuses to load it" |
-| A declaration with a kind this SHADE cannot show | The schema is strict | `packages.test.ts`: "installs only what a trusted key signed, for this SHADE, sharing only what SHADE shares" |
-| An untrusted plugin taking a capability allowed only for trusted plugins | "Allowed for" checked at load and install | To be built (today: `shade/kernel/plugins/loader.test.ts`: "refuses every part an uploaded plugin may not have, not only the ones listed once") |
+| A package whose declaration hides what its code does | The signature covers the declaration; the build refuses a manifest that needs more; at start a manifest that does more is left out, a package built before compared with its signed abilities | `shade/plugin-sdk/tools/package.test.ts`: "writes what the plugin can do beyond the admin into the package, covered by its signature (decision 0008)", "refuses a manifest whose parts need a capability it does not declare, naming it (decision 0008)"; `shade/kernel/plugins/capabilities.test.ts`: "reads an old package's abilities and an old sandbox package's capabilities as the same capabilities"; `apps/api/src/plugin-packages.test.ts`: "refuses a package whose manifest can do more than its signed list of abilities says"; `packages.test.ts`: "finds what the manifest can do that the signed list leaves out, so the API refuses to load it" |
+| A declaration with a kind this SHADE cannot show | The schema is strict | `packages.test.ts`: "installs only what a trusted key signed, for this SHADE, sharing only what SHADE shares"; `capabilities.test.ts`: "refuses a capability or parameter this SHADE does not know" |
+| An untrusted plugin taking a capability allowed only for trusted plugins | "Allowed for" checked at load and install | `capabilities.test.ts`: "refuses a required capability its trust does not allow, in one sentence: readme-cards requires the process capability, which needs a trusted plugin", "refuses schedule, process, queue, files, webhooks, live, notify, payments, users, rebuild and forms in a sandbox package", "refuses user or token routes in http for an untrusted plugin, and keeps public and session routes", "lets an untrusted plugin read content and email the instance's admins, and nothing more of either"; `shade/features/plugin-manager/server/capabilities.test.ts`: "installs readme-cards untrusted with its process capability skipped, and its routes working"; `shade/kernel/plugins/loader.test.ts`: "refuses every part an uploaded plugin may not have, not only the ones listed once" |
 | A trusted plugin calling a host it did not declare through the SDK | The SDK's `fetch` refuses undeclared hosts | To be built |
-| An optional capability the admin left off used anyway | SHADE refuses what it gives while it is off | To be built |
+| An optional capability the admin left off used anyway | SHADE refuses what it gives while it is off, counted for the plugin | `shade/features/plugin-manager/server/capabilities.test.ts`: "refuses what a skipped capability gives, with the reason, counted for the plugin", "switches an optional capability on without asking again when nothing widens" |
 | An untrusted plugin calling what it was not given | Every bridge call checked against what the admin approved | `shade/features/plugin-manager/server/untrusted.test.ts`: "lets the plugin call only what it was given"; `apps/api/src/sandbox/host.test.ts`: "keeps the plugin inside: no environment, no capabilities it was not given, only its own hosts over https" |
 | Anyone on the internet using a public route to make the plugin act | The route keeps its rate limit ([0011](0011-visitors-routes-and-groups.md)), and the plugin may only do what it declared and the admin agreed to | `apps/api/src/routes/plugin-actor.test.ts`: "lets it write what its uses list, audited with the plugin’s name, and refuses what they do not (403)" |
 | A plugin's schedule or public route doing more with core's content than agreed | `can` gives a plugin actor exactly its `uses` | `loader.test.ts`: "gives the plugin’s actor exactly its uses: nothing by default, nothing another plugin declared"; `shade/plugin-sdk/content.test.ts`: "refuses a plugin’s actor without the grant and allows it with the grant"; `apps/api/src/routes/plugin-actor.test.ts`: "lets it write what its uses list, audited with the plugin’s name, and refuses what they do not (403)" |
@@ -291,11 +306,10 @@ admins only, which can be relaxed later.
 | An untrusted plugin asking for grants or form submissions | Not parts it may have | `loader.test.ts`: "leaves uses to plugins with full access: an uploaded plugin may not declare them (platform plan, rule 3)", "leaves form submissions to plugins with full access, and needs an onSubmission function (decision 0010)" |
 
 ## Consequences
-- The consent screen and the Plugins page read one declaration for both kinds of plugin. Building it means: the manifest
-  part and its schema, "allowed for" per capability, optional capabilities, the generated screens, and migrating the
-  abilities list, `adminPlaces`, the sandbox's capabilities and the manifest's `services` into it (the capabilities and
-  trust PR renames, the build follows). Packages built before keep loading while their
-  manifests declare nothing beyond their lists.
+- The consent screen and the Plugins page read one declaration for both kinds of plugin: the manifest part and its
+  schema, "allowed for" per capability, optional capabilities and the generated screens are built, and the abilities
+  list, the sandbox's capabilities and the manifest's `services` are migrated into it. Packages built before keep
+  loading while their manifests declare nothing beyond their lists.
 - The official plugins' schedules, public routes and payment handlers use their own tables, settings and core's
   capabilities (email, payments, calendars), which check no permission, so most need `uses: []`. Their audit entries say
   `plugin:<name>` instead of "System".

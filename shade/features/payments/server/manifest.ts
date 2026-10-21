@@ -1,4 +1,6 @@
 import type { ServiceContext } from '../../../kernel/context'
+import * as z from 'zod'
+import { derivedLinesOf, registerCapability } from '../../../kernel/plugins/capabilities'
 import { registerManifestPart } from '../../../kernel/plugins/manifest-parts'
 import type { Payment } from '../shared/payments'
 import { registerPaymentHandler, unregisterPaymentHandler } from './payments'
@@ -28,5 +30,18 @@ registerManifestPart({
     if (!plugin.payments) return
     registerPaymentHandler(plugin.name, plugin.payments.onStatus)
     registered.push(plugin.name)
-  }
+  },
+  // A payments handler needs the payments capability.
+  capabilityLines: plugin => (plugin.payments ? { payments: ['onStatus'] } : {})
+})
+
+// The payments capability (decision 0010 point 6): createCheckout, refundPayment and the payments part's onStatus.
+// Trusted plugins only; the payments service is set up before a plugin with it is switched on.
+registerCapability<Record<string, never>>({
+  name: 'payments',
+  allowedFor: 'trusted',
+  params: z.strictObject({}),
+  lines: plugin => derivedLinesOf(plugin, 'payments'),
+  canBeOptional: true,
+  available: () => true
 })

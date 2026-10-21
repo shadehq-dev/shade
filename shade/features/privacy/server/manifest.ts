@@ -1,6 +1,8 @@
 import { getTableName } from 'drizzle-orm'
 import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core'
 import { pluginKey, repeatProblems, shortKeyProblem } from '../../../kernel/plugins/names'
+import * as z from 'zod'
+import { derivedLinesOf, registerCapability } from '../../../kernel/plugins/capabilities'
 import { registerManifestPart } from '../../../kernel/plugins/manifest-parts'
 import { isAccountTable, registerPersonalData, unregisterPersonalData, type PersonalDataSource } from './privacy'
 
@@ -47,11 +49,23 @@ registerManifestPart({
       registered.push(key)
     }
   },
-  // On the consent screen: the personal data it keeps, and its tables holding visitors' data.
-  abilities: plugin => ({
-    personalData: (plugin.personalData ?? []).map(source => source.key),
-    visitorTables: Object.values(plugin.db?.tables ?? {}).filter(refersToAccount).map(table => getTableName(table))
-  })
+  // On the consent screen: the personal data it keeps (personalData), and its tables holding users' data (users).
+  capabilityLines: (plugin) => {
+    const sources = (plugin.personalData ?? []).map(source => source.key)
+    const tables = Object.values(plugin.db?.tables ?? {}).filter(refersToAccount).map(table => `table ${getTableName(table)}`)
+    return { ...(sources.length ? { personalData: sources } : {}), ...(tables.length ? { users: tables } : {}) }
+  }
+})
+
+// The personalData entry (decision 0008 point 1): its sources, by key. Trusted plugins only; never optional, since core
+// finds, exports and erases what the sources keep whether or not the plugin is on.
+registerCapability<Record<string, never>>({
+  name: 'personalData',
+  allowedFor: 'trusted',
+  params: z.strictObject({}),
+  lines: plugin => derivedLinesOf(plugin, 'personalData'),
+  canBeOptional: false,
+  available: () => true
 })
 
 /** True when one of the table's foreign keys points at a table of people's accounts (`visitorReference`). */

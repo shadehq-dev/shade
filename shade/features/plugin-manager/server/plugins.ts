@@ -4,6 +4,7 @@ import { pluginOfContext, type ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
 import { conflict, forbidden, fromZodError, notFound, parseInput } from '../../../kernel/errors'
 import { assertCan, assertSignedIn } from '../../../kernel/permissions'
+import { servicesOfCapabilities } from '../../../kernel/plugins/capabilities'
 import { installedPlugins } from '../../../kernel/plugins/loader'
 import { pluginsRequiring, requiredPlugins } from '../../../kernel/plugins/requires'
 import type { ShadePlugin } from '../../../kernel/plugins/define'
@@ -66,8 +67,9 @@ function completeness(plugin: ShadePlugin, row: PluginRow | undefined) {
   return settingsSchema(fields, 'publish').safeParse(values)
 }
 
-// A plugin needing a foundation service that is not ready needs setup (decision 0010; the registry, `readyServices`).
-const missingServices = (plugin: ShadePlugin, ready: ReadonlySet<string>) => (plugin.services ?? []).filter(service => !ready.has(service))
+// A plugin whose capabilities need a foundation service that is not ready needs setup (capability settings, decision
+// 0008 point 1; the registry, `readyServices`): email, payments, users' accounts for its required capabilities.
+const missingServices = (plugin: ShadePlugin, ready: ReadonlySet<string>) => servicesOfCapabilities(plugin.capabilities).filter(service => !ready.has(service))
 
 function needsSetup(plugin: ShadePlugin, row: PluginRow | undefined, ready: ReadonlySet<string>): boolean {
   return (!!plugin.settings && !completeness(plugin, row).success) || missingServices(plugin, ready).length > 0

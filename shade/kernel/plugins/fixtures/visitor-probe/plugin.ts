@@ -15,6 +15,8 @@ export default definePlugin({
   version: '0.1.0',
   shade: '*',
   description: 'Test only: a signed-in visitor\'s own notes.',
+  // What it may do (decision 0008): what its parts need, declared.
+  capabilities: { http: {}, users: {}, personalData: {} },
   server: {
     routes: [
       { method: 'GET', path: '/notes', auth: 'visitor', doc: { summary: 'The signed-in visitor\'s notes' }, handler: (ctx, request) => listNotes(ctx, request.visitor) },

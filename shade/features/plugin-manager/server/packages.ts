@@ -1,9 +1,10 @@
 import { desc, eq, sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
-import { conflict, forbidden, fromZodError, isShadeError, notFound, validation, type ShadeError } from '../../../kernel/errors'
+import { conflict, forbidden, fromZodError, isShadeError, notFound, parseInput, validation, type ShadeError } from '../../../kernel/errors'
 import { assertCan, assertSignedIn, can } from '../../../kernel/permissions'
-import { abilitiesBeyond, describeAbilities, hasAbilities, normalizeAbilities, pluginAbilities, PluginAbilities } from '../../../kernel/plugins/abilities'
+import { abilitiesBeyond, describeAbilities, hasAbilities, normalizeAbilities, type PluginAbilities } from '../../../kernel/plugins/abilities'
+import { abilitiesOfCapabilities, capabilitiesBeyond, capabilitiesFromAbilities, derivedCapabilities, describeCapabilities, hasCapabilities, type ResolvedCapabilities } from '../../../kernel/plugins/capabilities'
 import { satisfiesVersion } from '../../../kernel/plugins/compat'
 import type { ShadePlugin } from '../../../kernel/plugins/define'
 import { installedPlugins, isUntrustedPlugin } from '../../../kernel/plugins/loader'
@@ -12,7 +13,10 @@ import { SHADE_VERSION } from '../../../kernel/version'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
 import { ADMIN_STYLE_PATH, adminModulePath, type PluginPackageAdmin, type PluginPackageSite } from '../shared/admin-host'
 import { adminPartsView, adminPlacesBeyond, adminPlacesOf, PluginAdminPlaces, sidebarEntriesOf } from '../shared/admin-parts'
-import { PluginPackageFile, SHARED_MODULES, type InstalledPluginPackage, type PluginPackageLeftOut, type PluginPackageLeftOutReason } from '../shared/packages'
+import { PackageConsentInput, type CapabilityConsent } from '../shared/capabilities'
+import { isLegacyPackage, packageCapabilities, packageUses, PluginPackageFile, SHARED_MODULES, type InstalledPluginPackage, type PluginPackageLeftOut, type PluginPackageLeftOutReason } from '../shared/packages'
+import { agreedOptional, capabilityConsent, optionalOn, recordCapabilityStates } from './capabilities'
+import { pluginCapabilities } from './capabilities.sql'
 import { enabledDependents, refreshPluginSwitch } from './plugins'
 import { signatureOf, type TrustedPluginKey } from './signatures'
 import { instanceRestarts, pluginPackages } from './packages.sql'
@@ -36,11 +40,18 @@ export interface PluginPackageSummary {
   /** `installed`: an earlier version of the package; `development`: the plugin loaded from its own folder. */
   replaces: 'development' | 'installed' | null
   previousVersion: string | null
-  /** What it can do beyond the admin, as signed in the package (decision 0008). */
-  abilities: PluginAbilities
-  /** Those the installed version could not do; all of them for a new install (or one replacing a development folder). */
-  newAbilities: PluginAbilities
-  /** True when it can do something the installed version could not, or nothing is installed: the consent is asked again. */
+  /**
+   * What it may do (decision 0008): its capabilities as signed in the package (`packageCapabilities`: a package built
+   * before has its abilities read as capabilities).
+   */
+  capabilities: ResolvedCapabilities
+  /** The consent generated from them: each capability, what is new, what asks again, what is refused or skipped. */
+  consent: CapabilityConsent
+  /** The actions its own actor may perform (`uses`, decision 0008 point 4), as signed. */
+  uses: string[]
+  /** Those the installed version's actor could not; all of them for a new install. */
+  newUses: string[]
+  /** True when it asks for something the installed version did not, or nothing is installed: the consent is asked again. */
   asksForMore: boolean
   /**
    * Where it shows in the admin besides its pages (decision 0009), for information: no new data access, so nothing
@@ -53,7 +64,7 @@ export interface PluginPackageSummary {
   requires: { name: string, range: string, installed: string }[]
   /**
    * The shared collections of those plugins its own actor may act on (decision 0009), by plugin: the consent names
-   * both plugins. Each action is also among `abilities.uses`, where an update that adds one asks again.
+   * both plugins. Each action is also among `uses`, where an update that adds one asks again.
    */
   sharedUses: { plugin: string, collection: string, actions: string[] }[]
 }
@@ -132,11 +143,8 @@ const adminPlacesOfPackage = (pkg: { adminPlaces?: unknown }): PluginAdminPlaces
   return parsed.success ? adminPlacesBeyond(parsed.data, {}) : {}
 }
 
-/** What a package lists it can do; a package made before `abilities` existed lists nothing. */
-const abilitiesOf = (pkg: { abilities?: unknown }): PluginAbilities => {
-  const parsed = PluginAbilities.safeParse(pkg.abilities ?? {})
-  return parsed.success ? normalizeAbilities(parsed.data) : {}
-}
+/** The actions in `uses` that `before` did not list, sorted. */
+const newOf = (uses: readonly string[], before: readonly string[]) => uses.filter(use => !before.includes(use))
 
 async function summaryOf(db: DbOrTx, pkg: PluginPackageFile, signedBy: string): Promise<PluginPackageSummary> {
   if (isUntrustedPlugin(pkg.name)) {
@@ -144,11 +152,14 @@ async function summaryOf(db: DbOrTx, pkg: PluginPackageFile, signedBy: string): 
   }
   const [installed] = await db.select({ version: pluginPackages.version, package: pluginPackages.package }).from(pluginPackages).where(eq(pluginPackages.name, pkg.name))
   const inDevelopment = installedPlugins().some(plugin => plugin.name === pkg.name)
-  const abilities = abilitiesOf(pkg)
+  const capabilities = packageCapabilities(pkg)
+  const uses = packageUses(pkg)
   // Only a server package was consented to; a development folder never was.
-  const newAbilities = abilitiesBeyond(abilities, installed ? abilitiesOf(installed.package) : {})
+  const before = installed ? packageCapabilities(installed.package) : null
+  const consent = capabilityConsent({ plugin: pkg.name, version: pkg.version, trust: 'trusted', resolved: capabilities, installed: before, on: installed ? await optionalOn(db, pkg.name) : new Set() })
+  const newUses = newOf(uses, installed ? packageUses(installed.package) : [])
   const adminPlaces = adminPlacesOfPackage(pkg)
-  const { requires, sharedUses } = await requirementsOf(db, pkg, abilities)
+  const { requires, sharedUses } = await requirementsOf(db, pkg)
   return {
     name: pkg.name,
     version: pkg.version,
@@ -157,9 +168,11 @@ async function summaryOf(db: DbOrTx, pkg: PluginPackageFile, signedBy: string): 
     signedBy,
     replaces: installed ? 'installed' : inDevelopment ? 'development' : null,
     previousVersion: installed?.version ?? null,
-    abilities,
-    newAbilities,
-    asksForMore: !installed || hasAbilities(newAbilities),
+    capabilities,
+    consent,
+    uses,
+    newUses,
+    asksForMore: !installed || consent.asksForMore || newUses.length > 0,
     adminPlaces,
     newAdminPlaces: adminPlacesBeyond(adminPlaces, installed ? adminPlacesOfPackage(installed.package) : {}),
     requires,
@@ -171,7 +184,7 @@ async function summaryOf(db: DbOrTx, pkg: PluginPackageFile, signedBy: string): 
 interface InstalledForRequirements {
   version: string
   requires: Record<string, string>
-  /** What its own actor may do (signed `abilities.uses`, or the running manifest's `uses`). */
+  /** What its own actor may do (signed `uses`, a package built before's `abilities.uses`, or the running manifest's `uses`). */
   uses: readonly string[]
   /** Its own collections, by slug, where known (the plugins running in this process). */
   collections: readonly string[]
@@ -196,14 +209,13 @@ async function installedForRequirements(db: DbOrTx): Promise<Map<string, Install
   }
   for (const row of await db.select({ name: pluginPackages.name, version: pluginPackages.version, package: pluginPackages.package }).from(pluginPackages)) {
     const parsed = PluginPackageFile.safeParse(row.package)
-    const abilities = abilitiesOf(row.package)
     installed.set(row.name, {
       version: row.version,
       requires: requiredPlugins({ requires: parsed.success ? parsed.data.requires : undefined }),
-      uses: abilities.uses ?? [],
+      uses: packageUses(row.package),
       // The version waiting for a restart may declare others; what the running one declares is what is known.
       collections: installed.get(row.name)?.collections ?? [],
-      shares: abilities.sharedCollections ?? []
+      shares: packageCapabilities(row.package).sharedCollections?.lines ?? []
     })
   }
   return installed
@@ -237,8 +249,12 @@ function ownerOf(slug: string, plugins: ReadonlyMap<string, Pick<InstalledForReq
  *   that shares less, or drops the collection).
  * The loader checks the same again at start, from the manifests; the API's start leaves out a plugin that fails them.
  */
-async function requirementsOf(db: DbOrTx, pkg: PluginPackageFile, abilities: PluginAbilities): Promise<Pick<PluginPackageSummary, 'requires' | 'sharedUses'>> {
+async function requirementsOf(db: DbOrTx, pkg: PluginPackageFile): Promise<Pick<PluginPackageSummary, 'requires' | 'sharedUses'>> {
   const installed = await installedForRequirements(db)
+  const uses = packageUses(pkg)
+  // Where a package built before said it: the issues name the field the admin would look in.
+  const usesPath = isLegacyPackage(pkg) ? 'abilities.uses' : 'uses'
+  const sharesPath = isLegacyPackage(pkg) ? 'abilities.sharedCollections' : 'capabilities.sharedCollections'
   const issues: { path: string, message: string }[] = []
   const requires = Object.entries(pkg.requires ?? {}).map(([name, range]) => {
     const other = installed.get(name)
@@ -250,9 +266,9 @@ async function requirementsOf(db: DbOrTx, pkg: PluginPackageFile, abilities: Plu
     return { name, range, installed: other?.version ?? '' }
   })
   // The installed plugins with this package in place of the version it replaces.
-  const shares = abilities.sharedCollections ?? []
+  const shares = packageCapabilities(pkg).sharedCollections?.lines ?? []
   const after = new Map(installed)
-  after.set(pkg.name, { version: pkg.version, requires: requiredPlugins(pkg), uses: abilities.uses ?? [], collections: installed.get(pkg.name)?.collections ?? [], shares })
+  after.set(pkg.name, { version: pkg.version, requires: requiredPlugins(pkg), uses, collections: installed.get(pkg.name)?.collections ?? [], shares })
   for (const [name, other] of installed) {
     if (name === pkg.name || !Object.hasOwn(other.requires, pkg.name)) continue
     const range = other.requires[pkg.name]!
@@ -260,23 +276,23 @@ async function requirementsOf(db: DbOrTx, pkg: PluginPackageFile, abilities: Plu
     for (const action of other.uses) {
       const use = collectionAction(action)
       if (use && !shares.includes(use.slug) && ownerOf(use.slug, installed) === pkg.name) {
-        issues.push({ path: 'abilities.sharedCollections', message: `${name} uses ${action}, which ${pkg.name} ${pkg.version} does not share` })
+        issues.push({ path: sharesPath, message: `${name} uses ${action}, which ${pkg.name} ${pkg.version} does not share` })
       }
     }
   }
   const shared = new Map<string, { plugin: string, collection: string, actions: string[] }>()
-  for (const action of abilities.uses ?? []) {
+  for (const action of uses) {
     const use = collectionAction(action)
     if (!use) continue
     const owner = ownerOf(use.slug, after)
     // Core's collections, its own, and a required plugin that is missing (reported once, above).
     if (!owner || owner === pkg.name || !installed.has(owner)) continue
     if (!Object.hasOwn(pkg.requires ?? {}, owner)) {
-      issues.push({ path: 'abilities.uses', message: `${pkg.name} uses ${action}, a collection of ${owner}, which ${pkg.name} does not require` })
+      issues.push({ path: usesPath, message: `${pkg.name} uses ${action}, a collection of ${owner}, which ${pkg.name} does not require` })
       continue
     }
     if (!installed.get(owner)!.shares.includes(use.slug)) {
-      issues.push({ path: 'abilities.uses', message: `${pkg.name} uses ${action}, a collection of ${owner} that ${owner} does not share` })
+      issues.push({ path: usesPath, message: `${pkg.name} uses ${action}, a collection of ${owner} that ${owner} does not share` })
       continue
     }
     const entry = shared.get(use.slug) ?? { plugin: owner, collection: use.slug, actions: [] }
@@ -297,25 +313,33 @@ export async function inspectPluginPackage(ctx: ServiceContext, file: unknown): 
 /**
  * Installs a server package, or updates an installed one, as a trusted plugin; it runs after the next restart.
  * - Permission: `plugins.manage`. Errors as `checkPackage`.
- * - The consent (decision 0008): `accepted` is what the admin agreed to on the consent screen, the summary's
- *   `abilities`. It must cover every ability the installed version could not do (all of them for a new install), or
- *   VALIDATION: an update that can do more is consented to again.
- * - Audit `plugins.install`, with the abilities, the plugins it requires and the shared collections it uses (0009).
+ * - Its capabilities against its trust (decision 0008; plugin platform design §3.5): VALIDATION, one sentence each,
+ *   when it requires one a trusted plugin may not have or this SHADE does not offer yet.
+ * - The consent (decision 0008 point 2): `consent.capabilities` must name every capability that asks again (all of
+ *   them for a new install), each required one on; optional ones are on only when named on (an update keeps what was
+ *   on, unless it asks again). `consent.uses` must cover every action its own actor may perform that the installed
+ *   version's could not. Otherwise VALIDATION: an update that asks for more is consented to again.
+ * - Records the capabilities' states (`plugin_capabilities`) in the same transaction.
+ * - Audit `plugins.install`, with the capabilities and uses, the plugins it requires and the shared collections it
+ *   uses (0009).
  */
-export async function installPluginPackage(ctx: ServiceContext, file: unknown, accepted: PluginAbilities = {}): Promise<PluginPackageSummary> {
+export async function installPluginPackage(ctx: ServiceContext, file: unknown, input: PackageConsentInput = {}): Promise<PluginPackageSummary> {
   assertCan(ctx.actor, 'plugins.manage')
+  const accepted = parseInput(PackageConsentInput, input)
   const { pkg, signedBy } = checkPackage(file, ctx.trustedPluginKeys ?? [])
   return ctx.db.transaction(async (tx) => {
     // One install at a time, so the version consented against is the one replaced.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugin-packages'))`)
     const summary = await summaryOf(tx, pkg, signedBy)
-    const unaccepted = abilitiesBeyond(summary.newAbilities, accepted)
-    if (hasAbilities(unaccepted)) {
-      throw validation('Agree to what this plugin can do', [{ path: 'acceptAbilities', message: `Not agreed to: ${describeAbilities(unaccepted)}` }])
+    const on = agreedOptional(summary.consent, accepted.capabilities)
+    const unaccepted = summary.newUses.filter(use => !accepted.uses.includes(use))
+    if (unaccepted.length) {
+      throw validation('Agree to what this plugin can do', [{ path: 'accepted', message: `Not agreed to: uses ${unaccepted.join(', ')}` }])
     }
     const values = { version: pkg.version, package: file as Record<string, unknown>, signedBy, installedBy: userIdOf(ctx) }
     await tx.insert(pluginPackages).values({ name: pkg.name, ...values })
       .onConflictDoUpdate({ target: pluginPackages.name, set: { ...values, updatedAt: new Date() } })
+    await recordCapabilityStates(tx, ctx, pkg.name, summary.consent, summary.capabilities, on)
     await recordAudit(tx, ctx, {
       action: 'plugins.install',
       targetType: 'plugin',
@@ -323,7 +347,17 @@ export async function installPluginPackage(ctx: ServiceContext, file: unknown, a
       summary: summary.previousVersion
         ? `Updated the ${pkg.name} package from ${summary.previousVersion} to ${pkg.version} (trusted, signed by ${signedBy})`
         : `Installed the ${pkg.name} package ${pkg.version} (trusted, signed by ${signedBy})`,
-      meta: { version: pkg.version, signedBy, replaces: summary.replaces, abilities: summary.abilities, newAbilities: summary.newAbilities, requires: pkg.requires ?? {}, sharedUses: summary.sharedUses }
+      meta: {
+        version: pkg.version,
+        signedBy,
+        replaces: summary.replaces,
+        capabilities: summary.consent.capabilities.map(item => ({ name: item.name, need: item.need, on: item.need === 'required' || on.has(item.name), lines: item.lines })),
+        asksAgain: summary.consent.capabilities.filter(item => item.asksAgain).map(item => item.name),
+        uses: summary.uses,
+        newUses: summary.newUses,
+        requires: pkg.requires ?? {},
+        sharedUses: summary.sharedUses
+      }
     })
     return summary
   })
@@ -344,6 +378,8 @@ export async function removePluginPackage(ctx: ServiceContext, name: string): Pr
     const [removed] = await tx.delete(pluginPackages).where(eq(pluginPackages.name, name)).returning()
     if (!removed) throw notFound('Package not found')
     await tx.update(pluginsTable).set({ enabled: false }).where(eq(pluginsTable.name, name))
+    // What was agreed to goes with the package: installed again, it is asked again.
+    await tx.delete(pluginCapabilities).where(eq(pluginCapabilities.plugin, name))
     await recordAudit(tx, ctx, { action: 'plugins.remove', targetType: 'plugin', targetId: name, summary: `Removed the ${name} package ${removed.version}`, meta: { version: removed.version } })
   })
   await refreshPluginSwitch(ctx.db)
@@ -409,13 +445,47 @@ export async function pluginPackagesForStart(db: DbOrTx, trusted: readonly Trust
   return { packages, skipped }
 }
 
+/** What a loaded package's manifest does beyond what its admin agreed to (`unlistedCapabilities`). */
+export interface UnlistedCapabilities {
+  /** Capabilities, and lines of capabilities, its manifest needs that its signed declaration leaves out. */
+  capabilities: ResolvedCapabilities
+  /** Actions its own actor may perform that its signed `uses` leave out. */
+  uses: string[]
+  /**
+   * For a package built before the declaration: the same in its abilities' terms, what its admin agreed to (null for
+   * a package with a declaration).
+   */
+  abilities: PluginAbilities | null
+}
+
 /**
- * What a loaded package's manifest can do that its signed list of abilities leaves out (nothing when the list covers
- * it). The API refuses to load a package for which this is not empty (decision 0008): the consent the admin gave
- * covered the list, not the code.
+ * What a loaded package's manifest does beyond its signed declaration (decision 0008): its derived capabilities
+ * (`derivedCapabilities`) against the declaration (`capabilitiesBeyond`), and its `uses` against the signed ones. A
+ * package built before is read through `capabilitiesFromAbilities` (`packageCapabilities`) and compared in its
+ * abilities' terms, so it keeps loading while its manifest does nothing its list leaves out. The API leaves a package
+ * out for which this is not empty (`hasUnlistedCapabilities`): the consent the admin gave covered the declaration, not
+ * the code.
  */
-export function unlistedAbilities(plugin: ShadePlugin, pkg: PluginPackageFile): PluginAbilities {
-  return abilitiesBeyond(pluginAbilities(plugin), abilitiesOf(pkg))
+export function unlistedCapabilities(plugin: ShadePlugin, pkg: PluginPackageFile): UnlistedCapabilities {
+  const derived = derivedCapabilities(plugin)
+  const declared = packageCapabilities(pkg)
+  const uses = newOf([...new Set(plugin.uses ?? [])].sort(), packageUses(pkg))
+  if (!isLegacyPackage(pkg)) return { capabilities: capabilitiesBeyond(derived, declared), uses, abilities: null }
+  const abilities = abilitiesBeyond(
+    normalizeAbilities({ ...abilitiesOfCapabilities(derived), uses: [...(plugin.uses ?? [])] }),
+    normalizeAbilities({ ...abilitiesOfCapabilities(declared), uses: packageUses(pkg) })
+  )
+  return { capabilities: capabilitiesFromAbilities(abilities), uses: abilities.uses ?? [], abilities }
+}
+
+/** True when a package's manifest does anything its signed declaration leaves out. */
+export const hasUnlistedCapabilities = (unlisted: UnlistedCapabilities): boolean =>
+  unlisted.abilities ? hasAbilities(unlisted.abilities) : hasCapabilities(unlisted.capabilities) || unlisted.uses.length > 0
+
+/** What `unlistedCapabilities` found, in one line for the log and the Plugins screen. */
+export function describeUnlisted(unlisted: UnlistedCapabilities): string {
+  if (unlisted.abilities) return describeAbilities(unlisted.abilities)
+  return [describeCapabilities(unlisted.capabilities), unlisted.uses.length ? `uses ${unlisted.uses.join(', ')}` : ''].filter(Boolean).join('; ')
 }
 
 /**

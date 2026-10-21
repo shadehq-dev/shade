@@ -38,8 +38,8 @@ export {
 // Visitor groups (decision 0011): what the manifest's `visitorGroups` declares.
 export type { PluginVisitorGroupDefinition, PluginVisitorGroups } from '../kernel/plugins/visitor-groups'
 export type { PluginMcpTool } from '../features/ai/server/mcp/manifest'
-// The plugin platform's types (decisions 0008, 0010), ahead of the parts that use them: the capabilities declaration,
-// processes, the health check, a route's cache and kv. Not loaded yet (kernel/plugins/define.ts, `CORE_PARTS`).
+// The capabilities declaration (decision 0008), and the plugin platform's types ahead of the parts that use them
+// (decision 0010): processes, the health check, a route's cache and kv.
 export type { CapabilityData, CapabilityNeed, PluginCapabilities, ProcessParams } from '../kernel/plugins/capabilities'
 export type { PluginHealthCheck, PluginRouteCache } from '../kernel/plugins/define'
 export type { PluginProcess } from '../kernel/processes/supervisor'
@@ -187,6 +187,8 @@ export { itemPathsOf } from '../features/paths/server'
 export { isSitePath } from '../features/paths/server'
 export { readSiteSettings } from '../features/settings/server/settings'
 export { getPluginSettings } from '../features/plugin-manager/server/plugins'
+// Whether the plugin has a capability now (decision 0008), to branch on an optional one an admin may leave off.
+export { hasCapability } from '../features/plugin-manager/server/capabilities'
 export type { SaveCheck } from '../features/entries/server/save-checks'
 // Versions and the public reads of entries (decision 0013): a plugin's read models read its published versions.
 export { getEntryVersion, getPublicEntry, listEntryVersions } from '../features/entries/server/collections'

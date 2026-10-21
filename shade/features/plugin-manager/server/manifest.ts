@@ -5,6 +5,8 @@ import { repeatProblems } from '../../../kernel/plugins/names'
 import { registerManifestPart } from '../../../kernel/plugins/manifest-parts'
 import { builtinCollections, type FieldDescriptor } from '../../entries/shared'
 import { adminPathProblem, PluginAdminPart, sidebarEntriesOf, type PluginAdmin } from '../shared/admin-parts'
+// The capabilities without a provider of their own, and those carried from the core parts (decision 0008).
+import { adminPlaceLines } from './capability-definitions'
 
 declare module '../../../kernel/plugins/define' {
   interface ShadePlugin<N extends string = string> {
@@ -126,6 +128,11 @@ registerManifestPart({
     problems.push(...repeatProblems('widget', (admin.widgets ?? []).map(widget => widget.id)))
     problems.push(...repeatProblems('panel', (admin.panels ?? []).map(panel => panel.id)))
     problems.push(...repeatProblems('settings section', (admin.settings ?? []).map(section => section.id)))
+  },
+  // Where it shows besides its pages (decision 0009), under the adminPlaces entry: for information only.
+  capabilityLines: (plugin) => {
+    const lines = adminPlaceLines(plugin.admin)
+    return lines.length ? { adminPlaces: lines } : {}
   }
 })
 
@@ -134,5 +141,5 @@ registerManifestPart({
   validate: (plugin, problems) => {
     if (plugin.adminFrames !== undefined && typeof plugin.adminFrames !== 'function') problems.push('adminFrames must be a function (ctx) giving origins')
   },
-  abilities: plugin => (plugin.adminFrames ? { outsideSources: ['admin frame (from its settings)'] } : {})
+  capabilityLines: plugin => (plugin.adminFrames ? { allowedSources: ['admin frame (from its settings)'] } : {})
 })

@@ -1,4 +1,6 @@
 import { repeatProblems } from '../../../kernel/plugins/names'
+import * as z from 'zod'
+import { derivedLinesOf, registerCapability } from '../../../kernel/plugins/capabilities'
 import { registerManifestPart } from '../../../kernel/plugins/manifest-parts'
 import { clearPluginReads, CORE_READ_SEGMENTS, CORE_SITE_KEYS, pluginReadPath, registerPluginRead, type PluginRead } from './read-api'
 import { clearRebuildTargets, registerRebuildTarget, type RebuildTarget } from './rebuild'
@@ -75,12 +77,14 @@ registerManifestPart({
   register: (plugin) => {
     if (plugin.read) registerPluginRead(plugin.name, plugin.read)
   },
-  abilities: plugin => ({
-    readRoutes: [
+  // On the consent screen, under the content capability: what it serves under /api/v1/content and the site data.
+  capabilityLines: (plugin) => {
+    const lines = [
       ...(plugin.read?.routes ?? []).map(route => `GET /api/v1/content${pluginReadPath(plugin.name, route.path)}`),
       ...(plugin.read?.site?.keys ?? []).map(key => `site ${key}`)
     ]
-  })
+    return lines.length ? { content: lines } : {}
+  }
 })
 
 registerManifestPart({
@@ -92,5 +96,27 @@ registerManifestPart({
   register: (plugin) => {
     if (plugin.rebuild) registerRebuildTarget(plugin.name, plugin.rebuild)
   },
-  abilities: plugin => (plugin.rebuild ? { rebuilds: ['rebuild'] } : {})
+  capabilityLines: plugin => (plugin.rebuild ? { rebuild: ['rebuild'] } : {})
+})
+
+// The content capability (decision 0008 point 1): untrusted plugins read published content (the bridge); trusted ones
+// also serve read models and site data keys (lines). Optional only while it serves nothing.
+registerCapability<Record<string, never>>({
+  name: 'content',
+  allowedFor: 'both',
+  params: z.strictObject({}),
+  lines: plugin => derivedLinesOf(plugin, 'content'),
+  trustProblems: (_params, lines, trust) => (trust === 'untrusted' && lines.length ? [`an untrusted plugin may only read content, not serve it: ${lines.join(', ')}`] : []),
+  canBeOptional: lines => lines.length === 0,
+  available: () => true
+})
+
+// The rebuild capability: it takes part in every rebuild of the frontends. Trusted plugins only, never optional.
+registerCapability<Record<string, never>>({
+  name: 'rebuild',
+  allowedFor: 'trusted',
+  params: z.strictObject({}),
+  lines: plugin => derivedLinesOf(plugin, 'rebuild'),
+  canBeOptional: false,
+  available: () => true
 })

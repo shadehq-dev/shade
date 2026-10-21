@@ -1,4 +1,6 @@
 import type { ServiceContext } from '../../../kernel/context'
+import * as z from 'zod'
+import { derivedLinesOf, registerCapability } from '../../../kernel/plugins/capabilities'
 import { registerManifestPart } from '../../../kernel/plugins/manifest-parts'
 import type { PluginFormSubmission } from '../shared/forms'
 import { registerSubmissionHandler, unregisterSubmissionHandler } from './deliveries'
@@ -37,6 +39,17 @@ registerManifestPart({
     registerSubmissionHandler(plugin.name, plugin.forms.onSubmission)
     registered.push(plugin.name)
   },
-  // On the consent screen: it can receive the submissions of forms an admin connects to it.
-  abilities: plugin => ({ formSubmissions: plugin.forms ? ['onSubmission'] : [] })
+  // On the consent screen, under the forms capability: it can receive the submissions of forms an admin connects to it.
+  capabilityLines: plugin => (plugin.forms ? { forms: ['onSubmission'] } : {})
+})
+
+// The forms capability (decision 0008 point 9): trusted plugins only, never optional (a connected form's submissions
+// are delivered whenever it is on).
+registerCapability<Record<string, never>>({
+  name: 'forms',
+  allowedFor: 'trusted',
+  params: z.strictObject({}),
+  lines: plugin => derivedLinesOf(plugin, 'forms'),
+  canBeOptional: false,
+  available: () => true
 })

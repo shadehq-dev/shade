@@ -131,6 +131,10 @@ export default definePlugin({
   shade: '__SHADE__',
   description: '__TITLE__.',
 
+  // What it may do (decision 0008): its routes are the http capability. shade-plugin build refuses a manifest whose
+  // parts need one it does not declare; \`shade-plugin capabilities\` prints what it needs.
+  capabilities: { http: {} },
+
   settings: {
     fields: [
       { kind: 'text', name: 'greeting', label: '__CAMEL__.settings.greeting', help: '__CAMEL__.settings.greetingHelp', maxLength: 120 }

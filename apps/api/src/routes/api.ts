@@ -13,6 +13,7 @@ import { pluginDispatcher } from '../http/controllers/plugins'
 import * as privacy from '../http/controllers/privacy'
 import * as pluginPackages from '../http/controllers/plugin-packages'
 import * as untrustedPlugins from '../http/controllers/untrusted-plugins'
+import * as pluginCapabilities from '../http/controllers/plugin-capabilities'
 import * as retention from '../http/controllers/retention'
 import * as frontends from '../http/controllers/frontends'
 import * as releases from '../http/controllers/releases'
@@ -156,7 +157,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/:id/versions/:versionId', collections.version)
     .post('/:id/versions/:versionId/restore', collections.restoreVersion))
 
-  // Managing plugins (cleanup step 7b): three areas under `/api/plugins`, whose names no plugin may take
+  // Managing plugins (cleanup step 7b): four areas under `/api/plugins`, whose names no plugin may take
   // (`RESERVED_NAMES`), so they never meet a plugin's own routes (`/api/plugins/<name>/*`, below).
   // Untrusted plugins (decision 0007), under the area's name `uploads`.
   api.group({ prefix: '/plugins/uploads' }, group => group
@@ -175,6 +176,11 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/restart', pluginPackages.restart)
     .delete('/:name', pluginPackages.destroy)
     .get('/:name/:version/*', pluginPackages.file))
+
+  // Each plugin's capabilities (decision 0008): their states, and an admin's switch of an optional one.
+  api.group({ prefix: '/plugins/capabilities' }, group => group
+    .get('/:name', pluginCapabilities.show)
+    .patch('/:name/:capability', pluginCapabilities.update))
 
   // The Plugins page: every plugin, its switch and settings, turning off and backups (decision 0007).
   api.group({ prefix: '/plugins/catalog' }, group => group

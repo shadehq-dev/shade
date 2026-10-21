@@ -1,12 +1,10 @@
 import * as z from 'zod'
-import { CAPABILITY_NAMES, type CapabilityName, type CapabilitySkipReason, type PluginCapabilities } from '../../../kernel/plugins/capabilities'
+import { CAPABILITY_NAMES, type CapabilityData, type CapabilityName, type CapabilitySkipReason, type PluginCapabilities } from '../../../kernel/plugins/capabilities'
 
 /*
  * The capabilities declaration as data (decision 0008): its schemas, what a package carries once resolved, the
- * states the Plugins page shows and the consent's view model. Browser-safe.
- *
- * Scaffold (plugin platform, Phase 3): nothing parses with these yet; the install and the Plugins page still use the
- * signed `abilities` and the sandbox package's three capabilities.
+ * states the Plugins page shows and the consent's view model, and each capability's parameters, which the features
+ * that give a capability use in its definition (`registerCapability`). Browser-safe.
  */
 
 export const CapabilityNameSchema = z.enum(CAPABILITY_NAMES)
@@ -28,11 +26,66 @@ export const ProcessParamsSchema = z.strictObject({
 })
 
 /**
- * The shape of the manifest's `capabilities`: each entry strict, with its `need`. Each capability's own parameters are
- * checked by its definition (`CapabilityDefinition.params`), so this checks the names and `need` only.
- * TODO: build each entry's schema from the registered definitions (plugin platform design §3.1, §3.5).
+ * The shape of the manifest's `capabilities`, and of a sandbox package's: known names only, each entry with its
+ * `need`. Each capability's own parameters are checked by its definition (`CapabilityDefinition.params`, strict), where
+ * the declaration is resolved (`resolveCapabilities`), so this checks the names and `need` only.
  */
 export const PluginCapabilitiesShape = z.partialRecord(CapabilityNameSchema, z.looseObject({ need: CapabilityNeedSchema.optional() }))
+
+/** A short name of the plugin's own: a queue, a process, a stream, a side container. */
+const ShortName = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/, 'Use lowercase letters, digits and dashes').max(40)
+/** A setting of the plugin's own, by its name. */
+const SettingName = z.string().regex(/^[a-zA-Z][a-zA-Z0-9]{0,39}$/, 'Use the setting\'s name')
+/** A public host name, or `*.example.com` for its subdomains (trusted plugins only: `trustProblems`). */
+const HostPattern = z.string().max(253).regex(/^(?:\*\.)?(?!-)[a-z0-9-]{1,63}(?:\.(?!-)[a-z0-9-]{1,63})+$/, 'Use a host name such as api.example.com')
+  .refine(host => !/\.\d+$/.test(host) && !/\.(?:local|localhost|internal|lan|home\.arpa)$/.test(host), 'Use a public host name such as api.example.com, not an IP address or a local name')
+
+/** A capability without parameters: `{}` (and `need`). */
+export const NoCapabilityParams = z.strictObject({})
+
+/** `network` (decision 0008 point 3): the hosts it calls over https, and settings whose host is allowed at call time. */
+export const NetworkParamsSchema = z.strictObject({
+  hosts: z.array(HostPattern).max(50),
+  fromSettings: z.array(SettingName).max(20).optional()
+})
+
+/** `kv` (decision 0010): its quotas, with today's sandbox limits as defaults, and what it keeps (§3.6). */
+export const KvParamsSchema = z.strictObject({
+  maxKeys: z.number().int().min(1).max(100_000).optional(),
+  maxValueBytes: z.number().int().min(1).max(1024 * 1024).optional(),
+  data: CapabilityDataSchema
+})
+
+/** `queue` (decision 0010 point 19): each queue's retries (at most 20), backoff and concurrency (at most 10). */
+export const QueueParamsSchema = z.strictObject({
+  queues: z.record(ShortName, z.strictObject({ retries: z.number().int().min(0).max(20), backoffMs: z.number().int().min(0).max(3_600_000), concurrency: z.number().int().min(1).max(10) })),
+  data: CapabilityDataSchema
+})
+
+/** `process` (decision 0010 point 16): each process with its mode and limits. */
+export const ProcessCapabilityParamsSchema = z.strictObject({ processes: z.record(ShortName, ProcessParamsSchema) })
+
+/** `files` (decision 0010 point 21): how much it may keep, and what. */
+export const FilesParamsSchema = z.strictObject({ maxBytes: z.number().int().min(1).max(100 * 1024 * 1024 * 1024), data: CapabilityDataSchema })
+
+/** `webhooks` (decision 0010 point 20): outgoing only, to these hosts or a setting's, with what its delivery log keeps. */
+export const WebhooksParamsSchema = z.strictObject({ hosts: z.array(HostPattern).max(50).optional(), fromSettings: z.array(SettingName).max(20).optional(), data: CapabilityDataSchema })
+
+/** `live` (decision 0010 point 24): each stream with its audience. */
+export const LiveParamsSchema = z.strictObject({ streams: z.record(ShortName, z.strictObject({ audience: z.enum(['team', 'users']) })) })
+
+/** `notify` (decision 0010 point 25): its channels, email first. */
+export const NotifyParamsSchema = z.strictObject({ channels: z.array(z.enum(['email'])).min(1).max(5) })
+
+/** `sideContainer` (decision 0002 point 9): each container pinned by digest, with its memory, CPUs and ports. */
+export const SideContainerParamsSchema = z.strictObject({
+  containers: z.record(ShortName, z.strictObject({
+    image: z.string().max(300).regex(/^[a-z0-9][a-z0-9._/:-]*@sha256:[0-9a-f]{64}$/, 'Pin the image by its digest: image@sha256:…'),
+    memoryMb: z.number().int().min(16).max(16_384),
+    cpus: z.number().positive().max(16),
+    ports: z.array(z.number().int().min(1).max(65_535)).max(10).optional()
+  }))
+})
 
 /** What a package carries (`ResolvedCapabilities`): per capability its need, its normalised parameters and its lines. */
 export const ResolvedCapabilitiesSchema = z.partialRecord(CapabilityNameSchema, z.strictObject({
@@ -48,29 +101,49 @@ export const CapabilitySkipReasonSchema = z.enum(['admin', 'trust', 'unavailable
 export const CapabilityState = z.enum(['active', 'skipped'])
 export type CapabilityState = z.infer<typeof CapabilityState>
 
-/** One capability of one plugin as the Plugins page shows it (`GET /api/plugins/:name/capabilities`). */
+/** One capability of one plugin as the Plugins page shows it (`GET /api/plugins/capabilities/:name`). */
 export interface PluginCapabilityView {
   name: CapabilityName
   need: 'required' | 'optional'
   state: CapabilityState
   reason: CapabilitySkipReason | null
-  /** What the consent showed: its lines and its parameters in words. */
+  /** What the consent showed: its lines. */
   lines: string[]
-  /** The data declaration in words ("Keeps: presence status; nothing about a person"), or null. */
-  data: string | null
+  /** Its parameters in words ("at most 10000 keys"). */
+  words: string[]
+  /** What it keeps (decision 0018), or null for a capability that keeps nothing. */
+  data: CapabilityData | null
+  /** When an admin last agreed to it or switched it, or null (installed before states were kept, or a development folder). */
   agreedAt: string | null
 }
 
-/** One capability on the consent screen (`PluginConsentModal`, both kinds of plugin). */
+/** A plugin's capabilities on the Plugins page. */
+export interface PluginCapabilitiesView {
+  plugin: string
+  trust: 'trusted' | 'untrusted'
+  capabilities: PluginCapabilityView[]
+}
+
+/** One capability on the consent screen (`PluginConsentModal`, `PluginPackagesPanel`: both kinds of plugin). */
 export interface CapabilityConsentItem {
   name: CapabilityName
   need: 'required' | 'optional'
   lines: string[]
-  data: string | null
-  /** New since the installed version, or wider than what was agreed: asks again. */
+  /** Its lines the installed version did not have (all of them for a new capability or install). */
+  newLines: string[]
+  /** Its parameters in words ("at most 10000 keys"). */
+  words: string[]
+  data: CapabilityData | null
+  /** New since the installed version, or wider than what was agreed: asks again (`asksForMore`). */
   asksAgain: boolean
-  /** Refused or skipped before asking (trust, not offered by this SHADE), with the sentence why. */
+  /** What asks again, in words (`asksForMore`: "users: role staff", "kv: maxKeys 10000 → 20000"). */
+  more: string[]
+  /** Refused before asking (its trust, not offered by this SHADE): the sentence why. Any refusal refuses the install. */
   refusal: string | null
+  /** Skipped before asking (an optional one its trust or this SHADE doesn't allow), and why; it gets no switch. */
+  skipped: Exclude<CapabilitySkipReason, 'admin'> | null
+  /** For an optional one: whether it is on now (an update keeps what the admin chose; a new one starts off). */
+  on: boolean
 }
 
 /** The consent's view model, generated from the declaration (plugin platform design §3.4). */
@@ -79,15 +152,35 @@ export interface CapabilityConsent {
   version: string
   trust: 'trusted' | 'untrusted'
   capabilities: CapabilityConsentItem[]
+  /** Every sentence that refuses the install; empty when it may be installed. */
+  refused: string[]
+  /** True when anything asks again (all of it on a new install). */
+  asksForMore: boolean
 }
 
 /** What an install or update agrees to: every required capability and every new one, optional ones with a switch. */
 export const AcceptedCapabilities = z.partialRecord(CapabilityNameSchema, z.strictObject({ on: z.boolean() }))
 export type AcceptedCapabilities = z.infer<typeof AcceptedCapabilities>
 
-/** `PATCH /api/plugins/:name/capabilities/:capability`: an optional capability switched on or off. */
+/** `PATCH /api/plugins/capabilities/:name/:capability`: an optional capability switched on or off. */
 export const SetOptionalCapabilityInput = z.strictObject({ on: z.boolean() })
 export type SetOptionalCapabilityInput = z.infer<typeof SetOptionalCapabilityInput>
 
 /** The declaration's type, for the parts of the admin that show it. */
 export type { PluginCapabilities }
+
+/**
+ * What an admin agrees to when installing a server package (decision 0008 point 2): the capabilities, each required one
+ * and each new one named (optional ones `on` or off), and the actions its own actor may perform that the installed
+ * version could not (`uses`, decision 0008 point 4, worded by `pluginUseText`).
+ */
+export const PackageConsentInput = z.strictObject({
+  capabilities: AcceptedCapabilities.default({}),
+  uses: z.array(z.string().min(1).max(200)).max(500).default([])
+})
+export type PackageConsentInput = z.input<typeof PackageConsentInput>
+
+/** True for a data declaration (decision 0018), as a capability's `data` parameter holds it. */
+export function isCapabilityData(value: unknown): value is CapabilityData {
+  return CapabilityDataSchema.safeParse(value).success
+}
