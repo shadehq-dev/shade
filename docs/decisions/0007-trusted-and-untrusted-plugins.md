@@ -9,6 +9,8 @@ point 8, old 0055 point 2, old 0056 point 9, old 0057 point 6 and old 0017's ame
 *Amended* in place on 21 October 2026, settled with Dimitri: point 6 (approving needs two-factor or a passkey), its
 threat row and a rejected alternative.
 
+*Amended* on 21 October 2026: paths and names updated for naming pull requests 2 and 3 ([0004](0004-the-code-and-the-api.md) point 18).
+
 ## Context
 A client's system is SHADE, the official plugins it needs and a plugin of its own ([0001](0001-what-shade-is.md)).
 Plugins started as a catalog built into every image and switched on and off by admins. Then every plugin became a
@@ -85,7 +87,7 @@ What changed against the old records:
    into a plugin's folder; core only offers the manifest parts any plugin fills. A plugin brings its collections'
    tables, its texts, its styles and its tests (unit and Postgres tests with `@shadestack/plugin-sdk/testing`, browser
    tests that install the package on a test instance). Core's tests use fixture plugins
-   (`shade/platform/plugins/fixtures`: `content-probe`, `dev-probe`, `entry-probe`, `lead-probe`, `package-probe`,
+   (`shade/kernel/plugins/fixtures`: `content-probe`, `dev-probe`, `entry-probe`, `lead-probe`, `package-probe`,
    `loader-test`, `slot-probe`, `test-consent`, `visitor-probe`), never a real one. `scripts/plugin-names.mjs` keeps it
    true: an ESLint rule for code and a check of every other file, with the official plugins' names and those in the
    workspace's `plugins/` folder; `website`, an everyday word, is flagged only as the plugin names itself (`website-…`,
@@ -94,7 +96,7 @@ What changed against the old records:
    - A plugin's browser tests run on the test instance with the plugin installed: `SHADE_E2E_PLUGINS` names the plugins,
      and `@shadestack/e2e/plugin-config` gives a plugin's Playwright config. `checkPluginTexts` (the SDK's testing
      entry) checks a plugin's texts the way core checks its own.
-   - A plugin may not take a name core reserves (`RESERVED_NAMES` in `shade/platform/plugins/loader.ts`: core's action
+   - A plugin may not take a name core reserves (`RESERVED_NAMES` in `shade/kernel/plugins/loader.ts`: core's action
      namespaces, parts, built-in collections and URL prefixes). `analytics` left that list when analytics became a
      plugin (old 0047).
 4. **Plugins live in their own repositories, joined in one workspace.** `shade` holds core, the SDK and the fixtures.
@@ -202,7 +204,7 @@ What changed against the old records:
      row means off. No rebuild and no migration at switch time.
    - **Off means unreachable, enforced on the server**: routes answer 404; schedules, hooks and AI tools stop; its
      permissions are refused (`can` refuses actions of plugins that are off, for admins too); its admin pages, sidebar
-     entries, parts and blocks are hidden. The switch (`shade/platform/plugins/switch.ts`) is browser-safe: the server
+     entries, parts and blocks are hidden. The switch (`shade/kernel/plugins/switch.ts`) is browser-safe: the server
      sets it from the `plugins` table, the admin from the catalog endpoint; because `can` refuses, sidebar entries and
      plugin collections disappear without checks of their own. Item pages of a switched-off plugin's collections leave
      the site: their templates are skipped, so a build never trips over a collection it may not read
@@ -213,7 +215,7 @@ What changed against the old records:
      switched off together.
    - **Settings**: the manifest declares a schema; the admin generates the form with the standard field components.
      Values are stored in `plugins.settings`; secrets in `plugins.secrets`, sealed with AES-256-GCM, the key derived
-     from `APP_SECRET` through HKDF (`shade/platform/vault.ts`, `ctx.vault`). A secret is sent once and never returned;
+     from `APP_SECRET` through HKDF (`shade/kernel/vault.ts`, `ctx.vault`). A secret is sent once and never returned;
      leaving it out keeps it, `null` clears it. A plugin with incomplete settings shows "Needs setup" and cannot be
      switched on. A plugin reads its own settings only ([0008](0008-one-capabilities-declaration.md)).
    - **Hooks**: `onEnable`, `onDisable`, and `onUninstall` (after the backup, before the data goes; throwing stops the
@@ -297,7 +299,7 @@ registry is on the AT Protocol, its admin JSON is Block Kit, and on Cloudflare i
 | Uploads without the admin allowing them, or an update quietly asking for more | The switch is off by default; an update asking more asks again | `uploads.test.ts`: "refuses uploads until an admin allows them", "installs after the typed consent, switched off, in the catalog", "asks again when an update asks for more, and keeps the switch and settings"; e2e `plugins-uploaded.spec.ts`: "uploads a plugin, consents, runs it in the sandbox and removes it" |
 | A signed sandbox package's update losing its signature unseen | It counts as unsigned and is warned about | `uploads.test.ts`: "installs a plugin signed with a trusted key while uploads are off, and warns when an update loses it (decision 0007)"; e2e `plugins-uploaded.spec.ts`: "installs a plugin signed with a trusted key while uploads are off" |
 | Untrusted code reaching visitors or the admin | Blocks only from built-in blocks; admin pages from fields; no Vue parts | `shade/features/plugin-manager/server/plugin-blocks.test.ts`: "refuses templates with other blocks than built-in ones, unknown fields, or invalid props"; `shade/features/plugin-manager/server/admin-parts.test.ts`: "leaves admin parts to plugins with full access: an uploaded plugin may not have them" |
-| An untrusted plugin asking for user routes, `uses`, form submissions, `requires` or `shares`, or user roles | Not parts it may have; refused at load | `shade/platform/plugins/loader.test.ts`: "refuses visitor routes in an uploaded plugin: they keep public and session routes (decision 0011)", "leaves uses to plugins with full access: an uploaded plugin may not declare them (platform plan, rule 3)", "leaves form submissions to plugins with full access, and needs an onSubmission function (decision 0010)", "leaves requires and shares to plugins with full access: an uploaded plugin may not declare them", "refuses every part an uploaded plugin may not have, not only the ones listed once"; `shade/features/visitors/server/plugin-slot.test.ts`: "is no part of an uploaded plugin, which keeps public and session routes (platform plan rule 3)" |
+| An untrusted plugin asking for user routes, `uses`, form submissions, `requires` or `shares`, or user roles | Not parts it may have; refused at load | `shade/kernel/plugins/loader.test.ts`: "refuses visitor routes in an uploaded plugin: they keep public and session routes (decision 0011)", "leaves uses to plugins with full access: an uploaded plugin may not declare them (platform plan, rule 3)", "leaves form submissions to plugins with full access, and needs an onSubmission function (decision 0010)", "leaves requires and shares to plugins with full access: an uploaded plugin may not declare them", "refuses every part an uploaded plugin may not have, not only the ones listed once"; `shade/features/visitors/server/manifest.test.ts`: "is no part of an uploaded plugin, which keeps public and session routes (platform plan rule 3)" |
 | An untrusted plugin taking a trusted plugin's name | Refused | `uploads.test.ts`: "refuses the name of a built-in plugin" |
 | A plugin's name inside core | The plugin names rule | `scripts/plugin-names.test.ts`: "finds no plugin’s name in core’s other files" |
 | A switched-off plugin's schedules still running | Schedules of a plugin that is off wait | `loader.test.ts`: "runs core jobs, which belong to no plugin, while the jobs of a switched-off plugin wait" |

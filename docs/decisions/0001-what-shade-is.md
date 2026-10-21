@@ -5,6 +5,8 @@ for it: old records 0043 (points 1, 2, 3, 4 and 6), old 0032 (points 1 and 6, th
 plugins are for), old 0047 and old 0059 (website editing is a plugin), old 0070 (the market), old 0024 and old 0074 (the
 name and the wording rule), and the platform plan's proposal on how SHADE describes itself.
 
+*Amended* on 21 October 2026: paths and names updated for naming pull requests 2 and 3 ([0004](0004-the-code-and-the-api.md) point 18).
+
 ## Context
 SHADE started as a website editor under another name. In October 2026 Dimitri renamed it SHADE (old 0024). The full name is
 Self-Hostable Adaptive Data Engine; it first read *Self-Hosted* and became *Self-Hostable* later that month.
@@ -46,7 +48,7 @@ What changed against the old records:
    clients with a site ([0013](0013-website-editing-is-an-official-plugin.md)). A client without a site never sees it.
 3. **Core holds only what every plugin and system relies on**, and nothing that only one kind of client needs (old 0043
    points 1 and 2):
-   - the kernel (today the folder `platform/`, renamed by the kernel PR): database, service context, permissions, hooks,
+   - the kernel (the folder `kernel/`, was `platform/`): database, service context, permissions, hooks,
      errors, the vault, the plugin loader;
    - the team and users: the team's sign-in (Better Auth, two-factor, passkeys), roles and custom roles, API tokens, and
      user accounts on the frontends ([0006](0006-accounts-roles-and-permissions.md),

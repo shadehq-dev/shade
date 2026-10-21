@@ -1,5 +1,5 @@
 import { pluginKey, repeatProblems, shortKeyProblem } from '../../../kernel/plugins/names'
-import { registerPluginSlot } from '../../../kernel/plugins/slots'
+import { registerManifestPart } from '../../../kernel/plugins/manifest-parts'
 import { registerRetention, unregisterRetention, type RetentionTarget } from './retention'
 
 declare module '../../../kernel/plugins/define' {
@@ -17,7 +17,7 @@ declare module '../../../kernel/plugins/define' {
 /** The kinds registered through plugins, so a new load can forget them. */
 let registered: string[] = []
 
-registerPluginSlot({
+registerManifestPart({
   key: 'retention',
   validate: (plugin, problems) => {
     for (const target of plugin.retention ?? []) {

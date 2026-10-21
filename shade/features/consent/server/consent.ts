@@ -1,6 +1,6 @@
 import { isPluginOn } from '../../../kernel/plugins/switch'
 import { siteText, type PublicConsentCategory } from '../shared/consent'
-import { pluginConsentCategories } from './plugin-slot'
+import { pluginConsentCategories } from './manifest'
 
 /**
  * The consent categories of the plugins that are on, in a page's language, for the site's banner (decision 0018).

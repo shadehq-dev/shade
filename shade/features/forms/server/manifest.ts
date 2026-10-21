@@ -1,5 +1,5 @@
 import type { ServiceContext } from '../../../kernel/context'
-import { registerPluginSlot } from '../../../kernel/plugins/slots'
+import { registerManifestPart } from '../../../kernel/plugins/manifest-parts'
 import type { PluginFormSubmission } from '../shared/forms'
 import { registerSubmissionHandler, unregisterSubmissionHandler } from './deliveries'
 
@@ -17,10 +17,10 @@ declare module '../../../kernel/plugins/define' {
   }
 }
 
-/** The plugins whose handlers this slot registered, so a new load can forget them. */
+/** The plugins whose handlers this feature part registered, so a new load can forget them. */
 let registered: string[] = []
 
-registerPluginSlot({
+registerManifestPart({
   key: 'forms',
   validate: (plugin, problems) => {
     if (plugin.forms === undefined) return

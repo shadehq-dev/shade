@@ -1,5 +1,5 @@
 import { namespaceProblem, repeatProblems } from '../../../kernel/plugins/names'
-import { registerPluginSlot } from '../../../kernel/plugins/slots'
+import { registerManifestPart } from '../../../kernel/plugins/manifest-parts'
 import { hasDataSource, registerDataSource, unregisterDataSource, type DataSource } from './sources'
 
 declare module '../../../kernel/plugins/define' {
@@ -13,7 +13,7 @@ declare module '../../../kernel/plugins/define' {
 /** The sources registered through plugins, so a new load can forget them. */
 let registered: string[] = []
 
-registerPluginSlot({
+registerManifestPart({
   key: 'dataSources',
   validate: (plugin, problems) => {
     for (const source of plugin.dataSources ?? []) {
@@ -22,7 +22,7 @@ registerPluginSlot({
     }
     problems.push(...repeatProblems('data source', (plugin.dataSources ?? []).map(source => source.name)))
   },
-  // A name registered through this slot earlier is the catalog loading again, not a clash.
+  // A name registered through this feature part earlier is the catalog loading again, not a clash.
   conflicts: plugin => (plugin.dataSources ?? []).filter(source => hasDataSource(source.name) && !registered.includes(source.name)).map(source => `data source "${source.name}" is already registered`),
   reset: () => {
     for (const name of registered) unregisterDataSource(name)

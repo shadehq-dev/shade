@@ -1,5 +1,5 @@
 import { pluginKey } from '../../../kernel/plugins/names'
-import { registerPluginSlot } from '../../../kernel/plugins/slots'
+import { registerManifestPart } from '../../../kernel/plugins/manifest-parts'
 import { ConsentCategory } from '../shared/consent'
 
 declare module '../../../kernel/plugins/define' {
@@ -22,7 +22,7 @@ export function pluginConsentCategories(): ReadonlyMap<string, readonly ConsentC
   return categories
 }
 
-registerPluginSlot({
+registerManifestPart({
   key: 'consent',
   validate: (plugin, problems) => {
     const keys = new Set<string>()

@@ -1,5 +1,5 @@
 import { namespaceProblem, repeatProblems } from '../kernel/plugins/names'
-import { registerPluginSlot } from '../kernel/plugins/slots'
+import { registerManifestPart } from '../kernel/plugins/manifest-parts'
 import type { BlockDefinition } from './define'
 import { getBlock, registerBlock, setRuntimeBlocks, unregisterBlock } from './registry'
 
@@ -17,7 +17,7 @@ declare module '../kernel/plugins/define' {
 /** The block types registered through plugins, so a new load can forget them. */
 let registered: string[] = []
 
-registerPluginSlot({
+registerManifestPart({
   key: 'blocks',
   validate: (plugin, problems) => {
     for (const block of plugin.blocks?.definitions ?? []) {
@@ -28,7 +28,7 @@ registerPluginSlot({
     }
     problems.push(...repeatProblems('block type', (plugin.blocks?.definitions ?? []).map(block => block.type)))
   },
-  // A type registered through this slot earlier is the catalog loading again, not a clash.
+  // A type registered through this feature part earlier is the catalog loading again, not a clash.
   conflicts: plugin => (plugin.blocks?.definitions ?? []).filter(block => getBlock(block.type) && !registered.includes(block.type)).map(block => `block type "${block.type}" is already registered`),
   reset: () => {
     for (const type of registered) unregisterBlock(type)

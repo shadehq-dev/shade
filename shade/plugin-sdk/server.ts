@@ -17,8 +17,8 @@ import { recordError } from '../features/errors/server'
 import type { PublicMedia } from '../features/media/shared/media'
 import type { PluginVisitor, PluginVisitorGroup } from '../kernel/plugins/define'
 import { normalizeUuid } from '../kernel/service-helpers'
-// Every part of the manifest (each feature's slot declares its own, decision 0004).
-import '../exports/plugin-slots'
+// Every part of the manifest (each feature declares its own part, decision 0004).
+import '../exports/manifest-parts'
 
 export * from './shared'
 
@@ -37,7 +37,7 @@ export {
 } from '../kernel/plugins/define'
 // Visitor groups (decision 0011): what the manifest's `visitorGroups` declares.
 export type { PluginVisitorGroupDefinition, PluginVisitorGroups } from '../kernel/plugins/visitor-groups'
-export type { PluginMcpTool } from '../features/ai/server/mcp/plugin-slot'
+export type { PluginMcpTool } from '../features/ai/server/mcp/manifest'
 // The admin's parts: pages, sidebar entries and group, dashboard widgets, entry panels, settings sections (decision 0009).
 export type { PluginAdmin, PluginAdminPage, PluginPanel, PluginSettingsSection, PluginSidebarEntry, PluginSidebarGroup, PluginWidget, PluginWidgetSize } from '../features/plugin-manager/shared/admin-parts'
 // What a plugin's `forms.onSubmission` receives (decision 0010).
@@ -48,7 +48,7 @@ export type { ServiceContext } from '../kernel/context'
 /**
  * The context for the plugin's own work, acting as itself (decision 0008): `ctx` with the plugin's own actor, which
  * may do exactly what the manifest's `uses` lists, audited as `plugin:<name>`. Core already hands this to the
- * plugin's jobs, its public and visitor routes and its payment handlers. A data source gets its caller's context (a
+ * plugin's schedules, its public and visitor routes and its payment handlers. A data source gets its caller's context (a
  * read token, the preview, an editor) and uses this when it reads with the plugin's grants instead:
  * `listEntries(actAsPlugin(ctx), 'shop-products', …)`.
  * - Only ever the plugin core made `ctx` for when it called the plugin's code, never another one. It throws for a
@@ -167,7 +167,7 @@ export { listPublicEntries } from '../features/entries/server/collections'
 /*
  * Content services (decision 0008): core's own, so each call checks the permission, validates its input, writes in a
  * transaction and is audited as the context's actor. That is the editor on session routes and in hooks an editor
- * caused (their own rights, never more), and the plugin itself in its jobs, its public and visitor routes, its
+ * caused (their own rights, never more), and the plugin itself in its schedules, its public and visitor routes, its
  * payment handlers and its hooks for another plugin's work, which may do what the manifest's `uses` lists
  * (`collections.posts.read`, `media.upload`) and nothing else. The audit log names it `plugin:<name>`.
  */
@@ -198,7 +198,7 @@ export { createPreviewToken, readPreviewToken } from '../features/publishing/ser
 export type { PreviewTokenClaims } from '../kernel/ports'
 export { ACCESSIBILITY_BUDGET_MS, checkAccessibilityOnServer, type ServerAccessibilityResult } from '../features/publishing/server/accessibility'
 export { languagesOf, pathOf, publicAddresses, type AddressMove, type AddressSource, type ItemPaths, type PublicAddress, type PublicLanguages } from '../features/paths/server'
-export type { PluginMediaUse, PluginMediaUsers } from '../features/media/server/plugin-slot'
+export type { PluginMediaUse, PluginMediaUsers } from '../features/media/server/manifest'
 /** A deploy webhook an admin entered (a site's own): POSTed with no redirects and only public addresses but a runner's `/rebuild`. */
 export { isMaskedWebhook, maskWebhook, postWebhook, type WebhookResult } from '../kernel/webhooks'
 /**

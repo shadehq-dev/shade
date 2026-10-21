@@ -1,5 +1,5 @@
 import type { ServiceContext } from '../../../kernel/context'
-import { registerPluginSlot } from '../../../kernel/plugins/slots'
+import { registerManifestPart } from '../../../kernel/plugins/manifest-parts'
 import type { Payment } from '../shared/payments'
 import { registerPaymentHandler, unregisterPaymentHandler } from './payments'
 
@@ -15,10 +15,10 @@ declare module '../../../kernel/plugins/define' {
   }
 }
 
-/** The plugins whose handlers this slot registered, so a new load can forget them. */
+/** The plugins whose handlers this feature part registered, so a new load can forget them. */
 let registered: string[] = []
 
-registerPluginSlot({
+registerManifestPart({
   key: 'payments',
   reset: () => {
     for (const source of registered) unregisterPaymentHandler(source)

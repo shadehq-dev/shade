@@ -1,5 +1,5 @@
 import { inNamespace, repeatProblems } from '../../../kernel/plugins/names'
-import { registerPluginSlot } from '../../../kernel/plugins/slots'
+import { registerManifestPart } from '../../../kernel/plugins/manifest-parts'
 import { clearPluginAddresses, registerAddressSource, registerItemPaths, type AddressSource, type ItemPaths } from './addresses'
 
 declare module '../../../kernel/plugins/define' {
@@ -18,7 +18,7 @@ declare module '../../../kernel/plugins/define' {
   }
 }
 
-registerPluginSlot({
+registerManifestPart({
   key: 'paths',
   validate: (plugin, problems) => {
     const paths = plugin.paths as unknown

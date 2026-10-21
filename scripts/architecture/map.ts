@@ -52,7 +52,7 @@ export const PARTS: Record<string, Part> = {
   'preview': { layer: 'content', uses: ['blocks'], role: 'the preview protocol (the bridge\'s messages) and preview links' },
   'paths': { layer: 'content', uses: ['entries'], role: 'where entries live on the site: the address sources and item paths plugins give, where they were (moves)' },
 
-  'publishing': { layer: 'publishing', uses: ['rendering'], role: 'delivery: the read API and its plugin slot, preview tokens, the accessibility check on publish, rebuilds, frontends, schedules, reviews, releases' },
+  'publishing': { layer: 'publishing', uses: ['rendering'], role: 'delivery: the read API and its manifest part, preview tokens, the accessibility check on publish, rebuilds, frontends, schedules, reviews, releases' },
   'rendering': { layer: 'publishing', role: 'how blocks render the public site: render context, links, images, data items' },
 
   'scheduling': { layer: 'management', role: 'calendars and bookings' },

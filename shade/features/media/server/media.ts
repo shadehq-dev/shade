@@ -14,7 +14,7 @@ import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
 import { findMediaUsers } from '../../references/server'
 import { readLanguages, settings as settingsTable } from '../../settings/server'
 import './hooks'
-import { pluginMediaUsers } from './plugin-slot'
+import { pluginMediaUsers } from './manifest'
 import { media as mediaTable, mediaLocales, mediaOrphans } from './media.sql'
 
 /** A file received by the upload route. Everything here is client-supplied and untrusted. */

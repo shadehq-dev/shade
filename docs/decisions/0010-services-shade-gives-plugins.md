@@ -10,6 +10,8 @@ scheduler, the process supervisor and the queue consumer live, and their names),
 point 19 (the queue consumer), point 23 (health measured by SHADE), with their rejected alternatives, threat rows and
 consequences.
 
+*Amended* on 21 October 2026: paths and names updated for naming pull requests 2 and 3 ([0004](0004-the-code-and-the-api.md) point 18).
+
 ## Context
 Plugins cover many kinds of client systems, and several need the same building blocks: a shop, bookings, event tickets
 and donations all take payments; forms, orders and bookings all send email. Built per plugin, each would be solved
@@ -182,7 +184,7 @@ What changed with this rewrite:
 13. **`kv` for untrusted plugins.** Each untrusted plugin has its own kv store (`storage.get/set/delete/list`), in
     Postgres (`uploaded_plugin_data`). The sandbox bridge's `storage.*` becomes `kv.*` in the naming pull requests
     ([0004](0004-the-code-and-the-api.md) point 18).
-14. **Schedules** (capability `schedule`, manifest part `schedules`, was `jobs`). A plugin's `jobs` run on an interval
+14. **Schedules** (capability `schedule`, manifest part `schedules`, was `jobs`). A plugin's `schedules` run on an interval
     (`{ name, intervalMs, run }`), one timer per schedule, a tick skipped while the previous run goes on, as the
     plugin's own actor. With several replicas only one runs a schedule at a time (`pg_try_advisory_xact_lock` on its
     name); schedules of plugins that are off skip their ticks; errors go to the error log and never crash the process.
@@ -294,7 +296,7 @@ parameters in [0008](0008-one-capabilities-declaration.md).
 | A reinstalled plugin still receiving old forms | Uninstall forgets connections and failed deliveries | `deliveries.test.ts`: "forgets a plugin's connections when it is uninstalled: …" |
 | A submission handler with more than the plugin's grants | It runs as the plugin's own actor | `deliveries.test.ts`: "sends each submission of a connected form once, as the plugin itself, with its fields" |
 | An untrusted plugin reaching another's kv or hosts it was not given | Its own store, its own hosts over https | `apps/api/src/sandbox/host.test.ts`: "runs the plugin, with its own storage and the editor who called", "keeps the plugin inside: no environment, no capabilities it was not given, only its own hosts over https" |
-| A schedule running twice at once on two replicas | The single-runner lock (`pg_try_advisory_xact_lock` in `startPluginJobs`); later a Redis lease | `shade/platform/plugins/loader.test.ts`: "skips a run when another process holds the job lock, and reports errors"; the lease: to be built |
+| A schedule running twice at once on two replicas | The single-runner lock (`pg_try_advisory_xact_lock` in `startSchedules`); later a Redis lease | `shade/kernel/plugins/loader.test.ts`: "skips a run when another process holds the job lock, and reports errors"; the lease: to be built |
 | A schedule run twice, or not at all, on a night the clocks change | `croner` 10.0.1 works out the next run time in the schedule's time zone through `Intl` | to be built |
 | A plugin failing while it says it is healthy, or hanging so it says nothing | Health measured by core from what it observes; a `health` check that gives no answer in time counts as unhealthy | to be built |
 | A process escaping its memory limit, or restarting forever | Worker thread limits, maximum restarts, backoff | to be built |

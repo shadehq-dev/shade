@@ -199,7 +199,7 @@ Each step's decision is written as `Proposed` in its first PR and becomes `Accep
 - **Where errors are caught:**
   - `onError` (every 500);
   - the hook runner's `onError`;
-  - `startPluginJobs`' `onError`;
+  - `startSchedules`' `onError`;
   - the plugin loader's failures;
   - sandbox crashes;
   - the API process's unhandled rejections.
@@ -308,7 +308,7 @@ Each step's decision is written as `Proposed` in its first PR and becomes `Accep
   - `admin.settings`: a section of the Settings screen, which becomes tabs;
   - `admin.sidebar.group`: a plugin's own named sidebar group, placed after core's groups, instead of always
     "Extensions".
-- **Checked like every manifest part:** a slot validated by the loader (`kernel/plugins/slots.ts`, decision 0048).
+- **Checked like every manifest part:** a slot validated by the loader (`kernel/plugins/manifest-parts.ts`, decision 0048).
   An unknown key is still refused.
 - **Contained failures:** each widget, panel and settings section is mounted inside an error boundary, so one
   failing plugin can't break a screen. Its error goes to the error log (step 2) as `plugin:<name>`.

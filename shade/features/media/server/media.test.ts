@@ -32,7 +32,7 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
   let deploys: string[]
   let hooks: string[]
 
-  /** The media item a plugin says it uses beyond its collections (the `mediaUsers` slot): a theme's web font. */
+  /** The media item a plugin says it uses beyond its collections (the `mediaUsers` feature part): a theme's web font. */
   let fontInUse: string | null = null
   const fontProbe = definePlugin({
     name: 'font-probe',

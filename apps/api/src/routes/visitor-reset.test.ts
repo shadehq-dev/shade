@@ -44,7 +44,7 @@ describe.skipIf(!TEST_DATABASE_URL)('a visitor’s link to choose a password', (
     const sendMail = (mail: VisitorMail) => sendVisitorMail(ctx, mail)
     const visitorAuth = createVisitorAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: ADMIN, siteOrigin: async () => SITE, sendMail })
     const auth = createEditorAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: ADMIN })
-    Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE, plugins: async () => ({ plugins: [], routes: new Map(), hooks: { run: async () => {} }, jobs: [] }) })
+    Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE, plugins: async () => ({ plugins: [], routes: new Map(), hooks: { run: async () => {} }, schedules: [] }) })
     Object.defineProperty(runtime, 'visitorAuth', { value: visitorAuth })
     Object.defineProperty(runtime, 'auth', { value: auth })
     return { api: createApp(runtime), runtime, visitorAuth }

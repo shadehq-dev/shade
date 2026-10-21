@@ -3,7 +3,7 @@ import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import { routeVisitorAbility } from '../../../kernel/plugins/define'
 import { snakeName } from '../../../kernel/plugins/names'
 import { sharedVisitorAbilityProblems } from '../../../kernel/plugins/requires'
-import { registerPluginSlot } from '../../../kernel/plugins/slots'
+import { registerManifestPart } from '../../../kernel/plugins/manifest-parts'
 import {
   includedVisitorGroups,
   isPlainObject,
@@ -82,7 +82,7 @@ const tablesOf = (plugin: { db?: { tables?: Record<string, PgTable> } }) => new 
  * assigning one without that scope, a route ability no group gives, and
  * `shares.visitorGroups` of a group it doesn't have.
  */
-function visitorGroupProblems(plugin: Parameters<NonNullable<Parameters<typeof registerPluginSlot>[0]['validate']>>[0]): string[] {
+function visitorGroupProblems(plugin: Parameters<NonNullable<Parameters<typeof registerManifestPart>[0]['validate']>>[0]): string[] {
   const problems: string[] = []
   const part = plugin.visitorGroups as unknown
   if (part !== undefined) {
@@ -170,7 +170,7 @@ function visitorGroupProblems(plugin: Parameters<NonNullable<Parameters<typeof r
   return problems
 }
 
-registerPluginSlot({
+registerManifestPart({
   key: 'visitorGroups',
   validate: (plugin, problems) => {
     problems.push(...visitorGroupProblems(plugin))

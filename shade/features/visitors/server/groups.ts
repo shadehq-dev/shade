@@ -19,13 +19,13 @@ import { visitorMemberships, visitors as visitorsTable } from './visitors.sql'
 import './kept-data'
 
 /*
- * Visitor groups (decision 0011): plugins declare them (the visitors slot registers them here), core keeps who is in
+ * Visitor groups (decision 0011): plugins declare them (the visitors feature part registers them here), core keeps who is in
  * which (`visitor_memberships`) and checks them before a plugin's code runs. Groups are given and taken in two ways
  * only, both audited: by admins on the visitor's screen (`visitors.groups`), and by visitors whose group `assigns`
  * lower ones, through the SDK's `assignVisitorGroup`, in their own scopes and the plugin's own groups only.
  */
 
-/** A group of a loaded plugin, as the slot registered it. */
+/** A group of a loaded plugin, as the feature part registered it. */
 interface RegisteredGroup {
   plugin: string
   /** Its short name (`staff`). */
@@ -45,13 +45,13 @@ interface RegisteredGroup {
 const groups = new Map<string, RegisteredGroup>()
 const plugins = new Map<string, { requires: string[], shares: string[] }>()
 
-/** Forgets every plugin's groups (the slot, before the plugins load again). */
+/** Forgets every plugin's groups (the feature part, before the plugins load again). */
 export function resetVisitorGroups(): void {
   groups.clear()
   plugins.clear()
 }
 
-/** Registers a checked plugin's groups (the slot). `tables` are its tables by SQL name. */
+/** Registers a checked plugin's groups (the feature part). `tables` are its tables by SQL name. */
 export function registerVisitorGroups(plugin: { name: string, visitorGroups?: unknown, requires?: unknown, shares?: unknown }, tables: ReadonlyMap<string, PgTable>): void {
   const declared = visitorGroupsOf(plugin)
   for (const name of Object.keys(declared)) {

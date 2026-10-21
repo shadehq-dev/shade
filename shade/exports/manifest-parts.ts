@@ -1,0 +1,29 @@
+/*
+ * Every feature's part of the manifest (decision 0004, kernel/plugins/manifest-parts.ts): each `manifest.ts` declares
+ * its part on `ShadePlugin` and registers how it is checked and registered. Then the hooks features fire, each
+ * declared on the kernel's `HookPayloads`. Loaded by every entry that loads plugins (`@shadestack/core/plugins`, the
+ * core entry, the plugin SDK), so the loader knows every feature part before it runs and a manifest type-checks with
+ * every part and hook. A feature with a new part or hook adds it here.
+ */
+import '../blocks/manifest'
+import '../features/ai/server/mcp/manifest'
+import '../features/consent/server/manifest'
+import '../features/data/server/manifest'
+import '../features/entries/server/manifest'
+import '../features/forms/server/manifest'
+import '../features/media/server/manifest'
+import '../features/paths/server/manifest'
+import '../features/payments/server/manifest'
+import '../features/plugin-manager/server/manifest'
+import '../features/publishing/server/manifest'
+import '../features/privacy/server/manifest'
+import '../features/retention/server/manifest'
+// The accounts a plugin's visitor columns refer to, which the personal data feature part checks (decision 0011).
+import '../features/visitors/server/account-table'
+// Visitor groups (decision 0011).
+import '../features/visitors/server/manifest'
+import '../features/entries/server/hooks'
+import '../features/media/server/hooks'
+import '../features/paths/server/hooks'
+import '../features/plugin-manager/server/hooks'
+import '../features/errors/server/hooks'

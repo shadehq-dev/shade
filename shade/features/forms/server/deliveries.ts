@@ -36,13 +36,13 @@ const SENDING_GIVES_UP_MS = SUBMISSION_HANDLER_TIMEOUT_MS + 50_000
 
 const handlers = new Map<string, FormSubmissionHandler>()
 
-/** Registers a plugin's submission handler (the forms slot does this from `forms.onSubmission`). */
+/** Registers a plugin's submission handler (the forms feature part does this from `forms.onSubmission`). */
 export function registerSubmissionHandler(plugin: string, handler: FormSubmissionHandler): void {
   if (handlers.has(plugin)) throw new Error(`Form submissions of "${plugin}" already have a handler`)
   handlers.set(plugin, handler)
 }
 
-/** Forgets a plugin's handler (the slot's reset before the catalog loads again). */
+/** Forgets a plugin's handler (the feature part's reset before the catalog loads again). */
 export function unregisterSubmissionHandler(plugin: string): void {
   handlers.delete(plugin)
 }

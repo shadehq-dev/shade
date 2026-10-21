@@ -16,11 +16,11 @@ export interface RequiringPlugin {
   requires?: Readonly<Record<string, string>> | unknown
   /** What its own actor may do (decision 0008): `collections.<slug>.<verb>` names a collection, maybe another plugin's. */
   uses?: readonly string[] | unknown
-  /** Its own collections, by slug (the collections slot). */
+  /** Its own collections, by slug (the collections feature part). */
   collections?: readonly { slug: string }[] | unknown
   /** What it shares with the plugins that require it (decisions 0009, 0011). */
   shares?: { collections?: readonly string[] | unknown, visitorGroups?: readonly string[] | unknown } | unknown
-  /** Its visitor groups (decision 0011, the visitors slot). */
+  /** Its visitor groups (decision 0011, the visitors feature part). */
   visitorGroups?: unknown
   /** Its routes, whose `auth: { visitor: '<plugin>:<ability>' }` may name a required plugin's ability (decision 0011). */
   server?: { routes?: readonly { method?: unknown, path?: unknown, auth?: unknown }[] | unknown } | unknown
@@ -53,7 +53,7 @@ export function sharedCollectionsOf(plugin: Pick<RequiringPlugin, 'shares'>): st
 /**
  * `uses` that name another plugin's collection (decisions 0008, 0009), each with the plugin it is about: a plugin's own
  * actor may act on core's collections, on its own, and on those a plugin it requires shares. Any other plugin's
- * collection is refused: that data is the other plugin's to offer. The collections slot refuses the whole set with
+ * collection is refused: that data is the other plugin's to offer. The collections feature part refuses the whole set with
  * these; the API's start leaves such a plugin out instead (`withRequirementsMet`).
  */
 export function sharedUseProblems(plugins: readonly RequiringPlugin[]): { plugin: string, problem: string }[] {
@@ -90,7 +90,7 @@ export function sharedUseProblems(plugins: readonly RequiringPlugin[]): { plugin
  * Visitor routes that need an ability of another plugin (`auth: { visitor: 'appointments:bookings.read' }`, decision
  * 0011), each with the plugin it is about: only one a plugin it requires gives through a group it shares
  * (`shares.visitorGroups`). Another plugin's groups are that plugin's to offer, as its collections are (decision
- * 0009). The visitors slot refuses the whole set with these; the API's start leaves such a plugin out instead
+ * 0009). The visitors feature part refuses the whole set with these; the API's start leaves such a plugin out instead
  * (`withRequirementsMet`), so an update of the required plugin that shares less never stops the instance.
  */
 export function sharedVisitorAbilityProblems(plugins: readonly RequiringPlugin[]): { plugin: string, problem: string }[] {

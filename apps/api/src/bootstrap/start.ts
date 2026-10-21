@@ -5,7 +5,7 @@ import type { Runtime } from './runtime'
 /**
  * Start-up, before the first request is served: the database check, core migrations (admin role,
  * MIGRATE_ON_START), then the plugins (their own migrations, permissions, blocks, routes), then the content model,
- * which may use plugin blocks. Plugin jobs start last, on the admin role. Each step is logged, so a start that hangs
+ * which may use plugin blocks. Core jobs and plugins' schedules start last, on the admin role. Each step is logged, so a start that hangs
  * shows where.
  */
 export async function start(runtime: Runtime): Promise<void> {

@@ -13,7 +13,7 @@ import { PreviewLink, PreviewTokenPayload } from '../../preview/shared'
  * Shapes of the public read API (`/api/v1/content/*`), consumed by @shadestack/sdk, the framework packages and the Astro
  * site. Everything is resolved server-side: absolute URLs, page links as paths, media inlined. Core keeps the shapes
  * SHADE's renderers read (decision 0013); a page, the layout and the theme are the website plugin's read models, which
- * give them through the read API's slot.
+ * give them through the read API's manifest part.
  */
 
 // Media as the public API serves it is media's own shape.

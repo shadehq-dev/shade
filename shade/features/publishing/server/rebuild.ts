@@ -25,12 +25,12 @@ export type RebuildTarget = (ctx: ServiceContext, burst: RebuildBurst) => Promis
 
 const targets = new Map<string, RebuildTarget>()
 
-/** Adds a plugin's rebuild target (the `rebuild` slot); registering the plugin again replaces it. */
+/** Adds a plugin's rebuild target (the `rebuild` feature part); registering the plugin again replaces it. */
 export function registerRebuildTarget(plugin: string, run: RebuildTarget): void {
   targets.set(plugin, run)
 }
 
-/** Forgets every plugin's rebuild target (the slot's reset). */
+/** Forgets every plugin's rebuild target (the feature part's reset). */
 export function clearRebuildTargets(): void {
   targets.clear()
 }
@@ -49,7 +49,7 @@ const reasonOf = (plugin: string, reason: string) => `${plugin}: ${String(reason
  * at most one every two minutes under a steady stream), so it never rebuilds more often than publishing does.
  * - Only from the plugin's own code, with the context SHADE gave it: the reason in the deploy log names the plugin.
  * - UNAUTHORIZED without an actor. An editor's change may ask; a read token may not, since it changes nothing. The
- *   plugin's own actor (its jobs, public and visitor routes) needs `deploy.request` in the manifest's `uses`, shown on
+ *   plugin's own actor (its schedules, public and visitor routes) needs `deploy.request` in the manifest's `uses`, shown on
  *   the consent screen, so a route anyone can call never rebuilds the site unless the plugin said so.
  */
 export function requestRebuild(ctx: ServiceContext, reason: string): void {

@@ -56,7 +56,7 @@ describe.skipIf(!TEST_DATABASE_URL)('signing in when the password cannot be chec
   async function app() {
     const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32) }))
     const auth = createEditorAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000' })
-    Object.assign(runtime, { db: test.db, plugins: async () => ({ plugins: [], routes: new Map(), hooks: { run: async () => {} }, jobs: [] }) })
+    Object.assign(runtime, { db: test.db, plugins: async () => ({ plugins: [], routes: new Map(), hooks: { run: async () => {} }, schedules: [] }) })
     Object.defineProperty(runtime, 'auth', { value: auth })
     const visitorAuth = createVisitorAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000', siteOrigin: async () => SITE, sendMail: async () => {} })
     Object.defineProperty(runtime, 'visitorAuth', { value: visitorAuth })

@@ -1,6 +1,6 @@
 /*
  * Visitor groups (decision 0011): what a plugin declares in its manifest's `visitorGroups`, read the same way by the
- * visitors part's slot (which checks and registers them), the plugin requirements (shared groups of a required
+ * visitors feature part (which checks and registers them), the plugin requirements (shared groups of a required
  * plugin) and the consent. Browser-safe, no imports: a manifest is read here before it is checked, so everything
  * here takes malformed input without throwing and finds only a group's own entries (never `constructor` through the
  * prototype).

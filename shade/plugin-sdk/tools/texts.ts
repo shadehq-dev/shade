@@ -1,8 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ShadePlugin } from '../../kernel/plugins/define'
-// The manifest's feature parts (blocks, collections), declared by their slots.
-import type {} from '../../exports/plugin-slots'
+// The manifest's feature parts (blocks, collections), declared by their features' `manifest.ts`.
+import type {} from '../../exports/manifest-parts'
 
 /*
  * A plugin's texts in both admin languages (decision 0018, known issue 3.3), checked the way SHADE checks its own:

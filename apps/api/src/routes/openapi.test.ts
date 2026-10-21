@@ -36,7 +36,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the versioned API and its OpenAPI document 
   function app() {
     const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32) }))
     // No plugins: the document adds the visitor routes of those that are on (plugin-visitor-routes.test.ts).
-    Object.assign(runtime, { db: test.db, siteOrigin: async () => 'https://www.example.test', plugins: async () => ({ plugins: [], routes: new Map(), jobs: [] }) })
+    Object.assign(runtime, { db: test.db, siteOrigin: async () => 'https://www.example.test', plugins: async () => ({ plugins: [], routes: new Map(), schedules: [] }) })
     return createApp(runtime)
   }
 
@@ -70,7 +70,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the versioned API and its OpenAPI document 
     let call = 0
     Object.assign(runtime, {
       db: test.db,
-      plugins: async () => outcomes[call++] === 'load' ? { plugins: [], routes: new Map(), jobs: [] } : Promise.reject(new Error('A plugin failed to load'))
+      plugins: async () => outcomes[call++] === 'load' ? { plugins: [], routes: new Map(), schedules: [] } : Promise.reject(new Error('A plugin failed to load'))
     })
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
     // Only the document's own report counts (serveStatic warns about a missing uploads folder here).

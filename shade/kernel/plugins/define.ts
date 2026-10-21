@@ -159,10 +159,10 @@ export interface PluginRoute {
 }
 
 /**
- * Manifest of an extension plugin. The kernel's parts are declared here; the parts a feature owns (settings,
+ * Manifest of an extension plugin. The core parts are declared here; the parts a feature owns (settings,
  * collections, blocks, data sources, publish checks, MCP tools, payments, retention, personal data, consent, the
  * admin's pages, sidebar, dashboard widgets, entry panels and settings sections) are
- * added by that feature's `plugin-slot.ts` (module augmentation, decision 0004), which also checks and registers
+ * added by that feature's `manifest.ts` (module augmentation, decision 0004), which also checks and registers
  * them. See shade-docs: content/3.developers/3.plugins.md.
  */
 export interface ShadePlugin<N extends string = string> {
@@ -251,7 +251,7 @@ export interface ShadePlugin<N extends string = string> {
 
   /**
    * What the plugin's own actor may do (decision 0008): the core actions, collections' actions (core's and its own,
-   * never another plugin's) and its own actions its jobs, its public and visitor routes, its payment handlers and its
+   * never another plugin's) and its own actions its schedules, its public and visitor routes, its payment handlers and its
    * hooks for another plugin's work need, such as `collections.posts.read` or `media.read`. Nothing else, nothing by
    * default. The install consent lists them, and an update that asks for more asks again. Session routes, and hooks
    * an editor caused, keep the editor's own rights; these never add to them. Admins' actions (users, tokens, roles,
@@ -270,24 +270,24 @@ export interface ShadePlugin<N extends string = string> {
   sandbox?: { author: string | null, capabilities: readonly string[], hosts: readonly string[], installedAt: string, stoppedReason?: string | null, signedBy?: string | null }
 
   /**
-   * Periodic background work (e.g. releasing expired stock reservations). Run by the API's admin role only,
-   * one process, never overlapping with itself; each run gets a ServiceContext with `via: 'cli'` and the plugin's
-   * own actor, which may do what `uses` lists and nothing more (decision 0008).
+   * Schedules: timed work (e.g. releasing expired stock reservations), each with a short name and an interval. Run by
+   * the API's admin role only, one process, never overlapping with itself; each run gets a ServiceContext with
+   * `via: 'cli'` and the plugin's own actor, which may do what `uses` lists and nothing more (decision 0008).
    */
-  jobs?: { name: string, intervalMs: number, run: (ctx: ServiceContext) => Promise<void> }[]
+  schedules?: { name: string, intervalMs: number, run: (ctx: ServiceContext) => Promise<void> }[]
 
   /**
    * Outside hosts the plugin's site parts (`site`) or admin screens (`admin`) load from, by kind: an embedded map's
    * `frame`, a video's `media`, an API's `connect`. Added to that side's Content-Security-Policy, the site's only
    * while the plugin is on. Each source is `https://` plus a host name (`https://*.example.com` for its subdomains).
    */
-  contentSecurity?: { site?: ContentSources, admin?: ContentSources }
+  allowedSources?: { site?: ContentSources, admin?: ContentSources }
 }
 
-/** The parts of a manifest the kernel itself handles; every other key belongs to a feature's slot (`slots.ts`). */
-export const KERNEL_PARTS: readonly string[] = [
+/** The core parts: the parts of a manifest the kernel itself handles; every other key is a feature part (`manifest-parts.ts`). */
+export const CORE_PARTS: readonly string[] = [
   'name', 'version', 'description', 'shade', 'requires', 'shares', 'services', 'onEnable', 'onDisable', 'onUninstall', 'guards',
-  'db', 'server', 'permissions', 'uses', 'hooks', 'sandbox', 'jobs', 'contentSecurity'
+  'db', 'server', 'permissions', 'uses', 'hooks', 'sandbox', 'schedules', 'allowedSources'
 ]
 
 /** One finding of a plugin's `guards`. `message` is shown to the admin as is (a translation key also works). */

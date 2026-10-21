@@ -15,7 +15,7 @@ import { CreateScheduleInput, ScheduleQuery, type Schedule, type ScheduleAction,
 import { users as usersTable } from '../../users/server'
 import { scheduledPublications } from './schedules.sql'
 import type { Database } from '../../../kernel/db'
-import type { BackgroundJob } from '../../../kernel/plugins/loader'
+import type { BackgroundSchedule } from '../../../kernel/plugins/loader'
 
 /*
  * Scheduled publishing (decision 0012): publish or unpublish a page or entry at a time in the site's time zone. The
@@ -243,7 +243,7 @@ export async function runDueSchedules(ctx: ServiceContext, now = new Date()): Pr
  * later schedule's publish prechecks (the website's accessibility check, which may wait for a worker for up to 30
  * seconds) never run inside a transaction that still holds an earlier publish's row locks (decision 0013).
  */
-export function schedulesJob(db: Database): BackgroundJob {
+export function schedulesJob(db: Database): BackgroundSchedule {
   return {
     name: 'publishing.schedules',
     intervalMs: 60_000,
