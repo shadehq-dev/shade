@@ -4,26 +4,26 @@ import type { PluginTrustView } from '../../shared/trust'
 /**
  * One plugin's trust (decision 0007), as SHADE worked it out, in plain words: "Trusted" or "Untrusted". The badge is a
  * button that opens a popover (on click or tap, so it works on touch too) with one sentence on what it means, and who
- * signed or approved it where that is known. The button's accessible label says the same.
+ * signed or approved it where that is known. The button's accessible label says the same. An approved package's hash
+ * is in the trust card's technical details, not here.
  */
 const props = defineProps<{ trust: PluginTrustView }>()
 
 const { t } = useI18n()
 
-const view = computed((): { label: string, color: 'success' | 'warning' | 'neutral' | 'info', meaning: string, detail: string | null, hash: string | null } => {
+const view = computed((): { label: string, color: 'success' | 'warning' | 'neutral' | 'info', meaning: string, detail: string | null } => {
   const trust = props.trust
   if (trust.level === 'untrusted') {
     return {
       label: t('plugins.trust.badge.untrusted'),
       color: 'neutral',
       meaning: t('plugins.trust.badge.meaning.untrusted'),
-      detail: trust.signedBy ? t('plugins.trust.badge.signedBy', { name: trust.signedBy }) : null,
-      hash: null
+      detail: trust.signedBy ? t('plugins.trust.badge.signedBy', { name: trust.signedBy }) : null
     }
   }
   const label = t('plugins.trust.badge.trusted')
   if (trust.by === 'signature') {
-    return { label, color: 'success', meaning: t('plugins.trust.badge.meaning.signature'), detail: t('plugins.trust.badge.signedBy', { name: trust.signedBy }), hash: null }
+    return { label, color: 'success', meaning: t('plugins.trust.badge.meaning.signature'), detail: t('plugins.trust.badge.signedBy', { name: trust.signedBy }) }
   }
   if (trust.by === 'approval') {
     // TODO: the approver's name rather than their id, with the approval flow (plugin platform design §5 item 2, §7.1
@@ -32,11 +32,10 @@ const view = computed((): { label: string, color: 'success' | 'warning' | 'neutr
       label,
       color: 'warning',
       meaning: t('plugins.trust.badge.meaning.approval'),
-      detail: t('plugins.trust.badge.approvedBy', { name: trust.approvedBy ?? '—', date: formatDate(trust.approvedAt) }),
-      hash: trust.hash
+      detail: t('plugins.trust.badge.approvedBy', { name: trust.approvedBy ?? '—', date: formatDate(trust.approvedAt) })
     }
   }
-  return { label, color: 'info', meaning: t('plugins.trust.badge.meaning.development'), detail: null, hash: null }
+  return { label, color: 'info', meaning: t('plugins.trust.badge.meaning.development'), detail: null }
 })
 </script>
 
@@ -55,9 +54,6 @@ const view = computed((): { label: string, color: 'success' | 'warning' | 'neutr
         <p>{{ view.meaning }}</p>
         <p v-if="view.detail" class="text-muted">
           {{ view.detail }}
-        </p>
-        <p v-if="view.hash" class="break-all text-xs text-muted">
-          {{ t('plugins.trust.badge.hash', { hash: view.hash }) }}
         </p>
       </div>
     </template>

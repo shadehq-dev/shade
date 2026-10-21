@@ -2,9 +2,8 @@ import { instanceTrust } from '@shadestack/core/services'
 import type { Ctx } from '../env'
 
 /*
- * The instance's trust (routes/api.ts: /api/plugins/trust; decision 0007), for the Plugins page's trust card and the
- * indicator in its bar. `trust` is a reserved plugin name, so this never meets `/api/plugins/<name>/*`, where the
- * plugins' own routes live.
+ * The instance's trust (routes/api.ts: /api/plugins/trust; decision 0007), for the Plugins page's trust card. `trust`
+ * is a reserved plugin name, so this never meets `/api/plugins/<name>/*`, where the plugins' own routes live.
  */
 
 /**

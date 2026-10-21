@@ -6,9 +6,10 @@ import type { TrustInfo } from '../../shared/trust'
  * in plain words; then what runs (how many of each kind) and whether untrusted plugins are allowed. The keys this
  * instance trusts (names and the first 8 characters of each key's SHA-256, never the key), approvals and development
  * folders are technical: they sit in a section that is closed until opened, for checking who signed a plugin or why
- * one isn't trusted. The page fetches it (`GET /api/plugins/trust`, `plugins.read`).
+ * one isn't trusted, with each approved package's hash (`approved`, by the plugin's title; none before the approval
+ * flow). The page fetches it (`GET /api/plugins/trust`, `plugins.read`).
  */
-defineProps<{ trust: TrustInfo }>()
+defineProps<{ trust: TrustInfo, approved: { name: string, hash: string }[] }>()
 
 const { t } = useI18n()
 const open = ref(false)
@@ -74,6 +75,14 @@ const open = ref(false)
                   {{ t('plugins.trust.technical.development') }}
                 </dt>
                 <dd>{{ trust.development ? t('plugins.trust.technical.developmentOn') : t('plugins.trust.technical.developmentOff') }}</dd>
+              </div>
+              <div v-if="approved.length" class="sm:col-span-2" data-testid="instance-trust-hashes">
+                <dt class="text-muted">
+                  {{ t('plugins.trust.technical.hashes') }}
+                </dt>
+                <dd v-for="item in approved" :key="item.name" class="break-all">
+                  {{ item.name }} <code class="text-muted" :title="t('plugins.trust.technical.hash')">{{ item.hash }}</code>
+                </dd>
               </div>
             </dl>
           </div>

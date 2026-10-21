@@ -245,7 +245,9 @@
         "approvalsOffHelp": "Only server packages signed with a trusted key run.",
         "development": "Development folders",
         "developmentOn": "Loaded",
-        "developmentOff": "None"
+        "developmentOff": "None",
+        "hashes": "Approved packages",
+        "hash": "Package hash"
       },
       "badge": {
         "trusted": "Trusted",
@@ -257,13 +259,7 @@
           "untrusted": "This plugin runs in a sandbox and can only do what you agreed to when installing it."
         },
         "signedBy": "Signed by {name}.",
-        "approvedBy": "Approved by {name} on {date}.",
-        "hash": "Package hash: {hash}"
-      },
-      "indicator": {
-        "signedOnly": "Trust: signed only",
-        "signedAndApproved": "Trust: signed + approved",
-        "development": "Development"
+        "approvedBy": "Approved by {name} on {date}."
       }
     },
     "capabilities": {

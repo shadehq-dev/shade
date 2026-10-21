@@ -9,7 +9,7 @@ import type { PluginTrustView, TrustInfo } from '../shared/trust'
 import { pluginUploads } from './uploads.sql'
 
 /*
- * Trust as the Plugins page shows it (decision 0007): the instance's indicator (which keys it trusts, whether approvals
+ * Trust as the Plugins page shows it (decision 0007): the instance's trust card (which keys it trusts, whether approvals
  * are on, whether untrusted plugins are allowed, how many plugins of each kind it runs) and each plugin's badge. Both
  * are read from what SHADE worked out (`trustOf`, at start), never from a plugin.
  */
@@ -23,7 +23,7 @@ export interface InstanceTrustConfig {
 }
 
 /**
- * The trust indicator (`GET /api/plugins/trust`). Permission: `plugins.read`.
+ * The instance's trust card (`GET /api/plugins/trust`). Permission: `plugins.read`.
  * - `keys`: each trusted key's name and fingerprint (the first 8 hex characters of SHA-256 of the key), never the key.
  * - `approvalsOn`: as the API passes it; it passes false until the approval flow is built (plugin platform design
  *   §7.1, pull request 11).

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { PluginBackupSummary, PluginInfo } from '../../shared/plugins'
-import { trustIndicator, type TrustInfo } from '../../shared/trust'
+import type { TrustInfo } from '../../shared/trust'
 
 // The route refuses what the sidebar hides (the API refuses it anyway).
 definePageMeta({ can: 'plugins.read' })
@@ -12,7 +12,7 @@ definePageMeta({ can: 'plugins.read' })
  * off but holds data shows "Off, data kept" with export and uninstall; uninstall backups are listed below.
  * Switching reloads the plugin switch, so the sidebar follows at once. Untrusted plugins (decision 0007) show what
  * they may do, and are removed instead of uninstalled; admins allow and upload them above the list. Trust is visible
- * (decision 0007): the instance's trust in a card at the top and in the bar (InstanceTrustCard), and each plugin's in
+ * (decision 0007): the instance's trust in a card at the top (InstanceTrustCard), and each plugin's in
  * its badge (PluginTrustBadge), both as SHADE worked them out.
  */
 const { t, te } = useI18n()
@@ -26,6 +26,8 @@ const { data: plugins, error, refresh: refreshPlugins } = await useFetch<PluginI
 const { data: trust, refresh: refreshTrust } = await useFetch<TrustInfo>('/api/plugins/trust')
 /** The plugins and the counts and switch of the trust card change together. */
 const refresh = () => Promise.all([refreshPlugins(), refreshTrust()])
+/** The approved packages' hashes, by the plugin's title, for the trust card's technical details. */
+const approved = computed(() => plugins.value.flatMap(plugin => plugin.trust?.by === 'approval' ? [{ name: titleOf(plugin), hash: plugin.trust.hash }] : []))
 const manage = computed(() => can('plugins.manage'))
 const busy = ref<string | null>(null)
 const settingsOf = ref<PluginInfo | null>(null)
@@ -113,16 +115,6 @@ const servicePath = (service: string) => (service === 'visitor-accounts' ? '/vis
         <template #leading>
           <UDashboardSidebarCollapse />
         </template>
-        <template #right>
-          <UBadge
-            v-if="trust"
-            :label="t(`plugins.trust.indicator.${trustIndicator(trust)}`)"
-            :color="trust.development ? 'info' : 'neutral'"
-            variant="subtle"
-            icon="i-lucide-shield-check"
-            data-testid="trust-indicator"
-          />
-        </template>
       </UDashboardNavbar>
     </template>
 
@@ -131,7 +123,7 @@ const servicePath = (service: string) => (service === 'visitor-accounts' ? '/vis
         <p class="text-sm text-muted">
           {{ t('plugins.intro') }}
         </p>
-        <InstanceTrustCard v-if="trust" :trust="trust" />
+        <InstanceTrustCard v-if="trust" :trust="trust" :approved="approved" />
         <PluginPackagesPanel v-if="manage" @changed="refresh" />
         <PluginUntrustedPanel v-if="manage" @installed="refresh" @changed="refreshTrust" />
         <ListError v-if="error" :error="error" @retry="refresh()" />

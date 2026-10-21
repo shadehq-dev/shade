@@ -245,7 +245,9 @@
         "approvalsOffHelp": "Alleen serverpakketten die met een vertrouwde sleutel zijn ondertekend, draaien.",
         "development": "Ontwikkelmappen",
         "developmentOn": "Geladen",
-        "developmentOff": "Geen"
+        "developmentOff": "Geen",
+        "hashes": "Goedgekeurde pakketten",
+        "hash": "Hash van het pakket"
       },
       "badge": {
         "trusted": "Vertrouwd",
@@ -257,13 +259,7 @@
           "untrusted": "Deze plugin draait in een sandbox en kan alleen wat je bij het installeren hebt toegestaan."
         },
         "signedBy": "Ondertekend door {name}.",
-        "approvedBy": "Goedgekeurd door {name} op {date}.",
-        "hash": "Hash van het pakket: {hash}"
-      },
-      "indicator": {
-        "signedOnly": "Vertrouwen: alleen ondertekend",
-        "signedAndApproved": "Vertrouwen: ondertekend + goedgekeurd",
-        "development": "Ontwikkeling"
+        "approvedBy": "Goedgekeurd door {name} op {date}."
       }
     },
     "capabilities": {

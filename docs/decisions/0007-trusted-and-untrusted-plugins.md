@@ -138,8 +138,8 @@ What changed against the old records:
    - The Plugins screen shows the instance's trust, for admins (`GET /api/plugins/trust`, `plugins.read`): first, in
      plain words, what trusted and untrusted plugins may do, how many of each kind run and whether untrusted plugins
      are allowed; then, in technical details closed until opened, the keys it trusts by name and fingerprint (the
-     first 8 characters of each key's SHA-256, never the key), whether approvals are on and whether development
-     folders are loaded. Its bar says "Trust: signed only", "Trust: signed + approved" or "Development".
+     first 8 characters of each key's SHA-256, never the key), whether approvals are on, whether development
+     folders are loaded, and each approved package's hash.
 6. **Trusted by approval** (to be built). For operators who don't sign, an approval flow the operator switches on per
    instance (an environment setting, off by default; its name is chosen when it is built). With it on, an admin may
    install a package no trusted key signed:

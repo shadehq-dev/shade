@@ -51,13 +51,11 @@ test('an installed package’s collection has its own tables, and screens like a
 })
 
 /*
- * Trust made visible (decision 0007): the instance's trust above the list and in the bar, and each plugin's badge, as
- * SHADE worked them out.
+ * Trust made visible (decision 0007): the instance's trust above the list, and each plugin's badge, as SHADE worked
+ * them out.
  */
 test('shows the instance’s trust and each plugin’s trust badge', async ({ page }) => {
   await page.goto('/plugins')
-  // No development folders and no approvals on the test instance: signed packages only.
-  await expect(page.getByTestId('trust-indicator')).toHaveText('Trust: signed only')
   const trust = page.getByTestId('instance-trust')
   // First what trusted and untrusted mean, and what runs, in plain words.
   await expect(trust.getByTestId('instance-trust-summary')).toHaveText('Trusted plugins run with full access to this instance. Untrusted plugins run in a sandbox and can only do what you agreed to when installing them.')
@@ -76,6 +74,8 @@ test('shows the instance’s trust and each plugin’s trust badge', async ({ pa
   expect(await (await page.request.get('/api/plugins/trust')).text()).not.toContain(publicKey)
   await expect(trust.getByTestId('instance-trust-approvals')).toContainText('Off')
   await expect(trust.getByTestId('instance-trust-development')).toContainText('None')
+  // Approved packages' hashes are listed here once approvals exist; with approvals off there are none.
+  await expect(trust.getByTestId('instance-trust-hashes')).toHaveCount(0)
 
   // The installed package's badge says Trusted; what that means, and who signed it, on a tap or click.
   const badge = page.getByTestId('plugin-dev-probe').getByTestId('plugin-trust')
@@ -85,6 +85,8 @@ test('shows the instance’s trust and each plugin’s trust badge', async ({ pa
   const meaning = page.getByTestId('plugin-trust-meaning')
   await expect(meaning).toContainText('This plugin runs with full access to this instance.')
   await expect(meaning).toContainText('Signed by shade-tests-packages.')
+  // Only the plain sentence and who signed it: no hash in the popover.
+  await expect(meaning).not.toContainText('hash')
 })
 
 test('a package installed with full access runs on the instance, and an update waits for a restart', async ({ page }) => {
