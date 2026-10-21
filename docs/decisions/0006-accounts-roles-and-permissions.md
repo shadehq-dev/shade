@@ -1,16 +1,17 @@
-# 0006 — Accounts, roles and permissions: Better Auth within bounds, SHADE decides
+# 0006 — The team and users: sign-in, roles and permissions; Better Auth within bounds
 
-**Status: Proposed** (20 October 2026). Consolidates who signs in and what they may do: old records 0016 (Better Auth),
-old 0069 (Better Auth within bounds), old 0036 (custom roles), old 0041 section 1 (data tokens), with the parts of
-old 0007 (the auth rules kept from the Go attempt), old 0008 (the AI cannot draft the layout), old 0031 point 6 (MCP's
-safety), old 0054 point 5 (failed sign-ins audited), old 0055 points 1 and 2 (the plugin role) and old 0070 point 5
-(`visitors.groups`).
+**Status: Proposed** (20 October 2026; names revised 21 October 2026). Consolidates who signs in and what they may do:
+old records 0016 (Better Auth), old 0069 (Better Auth within bounds), old 0036 (custom roles), old 0041 section 1 (data
+tokens), with the parts of old 0007 (the auth rules kept from the Go attempt), old 0008 (the AI cannot draft the
+layout), old 0031 point 6 (MCP's safety), old 0054 point 5 (failed sign-ins audited), old 0055 points 1 and 2 (the
+plugin role) and old 0070 point 5 (`visitors.groups`).
 
 ## Context
-Editors had a hand-written sign-in (sessions, passwords, API tokens, the last-admin guard). Visitor accounts were needed
-for bookings, orders and memberships, with confirmation, password reset and more. Better Auth provides these, runs in
-the API's process on SHADE's own database (no identity server per client), has a Drizzle adapter for Postgres and
-configurable table names, and its plugins cover where SHADE may go (organisations, an OAuth 2.1 provider, SSO).
+The team (was editors) had a hand-written sign-in (sessions, passwords, API tokens, the last-admin guard). User accounts
+were needed for bookings, orders and memberships, with confirmation, password reset and more. Better Auth provides
+these, runs in the API's process on SHADE's own database (no identity server per client), has a Drizzle adapter for
+Postgres and configurable table names, and its plugins cover where SHADE may go (organisations, an OAuth 2.1 provider,
+SSO).
 
 Reviewed on 18 October 2026, it still fits. But it moves fast, and had a steady stream of security advisories in 2026,
 mostly in plugins SHADE doesn't use: device authorisation, the OIDC provider and MCP plugins (refresh-token replay, weak
@@ -28,26 +29,42 @@ What changed against the old records:
   read and not draft.
 - Releases go through GitHub ([0020](0020-releases-licence-and-names.md)), not RG Digital's own server; the advisory
   check is one of its gates.
-- Visitor groups are in [0011](0011-visitors-routes-and-groups.md); what a plugin acting as itself may do is in
-  [0008](0008-one-capabilities-declaration.md). This record keeps the role and the permission they rest on.
+- User roles (was visitor groups) are in [0011](0011-visitors-routes-and-groups.md); what a plugin acting as itself may
+  do is in [0008](0008-one-capabilities-declaration.md). This record keeps the role and the permission they rest on.
+- **Names** (Dimitri, 21 October 2026; the glossary is shade-docs `content/3.developers/0.glossary.md`): the **team**
+  and **team members** (was editors, as people; `editor` stays a role), **users** (was visitor accounts: a visitor who
+  signed in; a visitor is anyone on a frontend), the team's actions `team.*` (was `users.*`) and the users' `users.*`
+  (was `visitors.*`, so `users.roles` was `visitors.groups`), `build.report` (was `deploy.report`), `rebuild.*` (was
+  `deploy.*`), a token's **kind** (the column `api_tokens.scope` becomes `kind`), `SHADE_ADMIN_URL` (was `PUBLIC_URL`).
+  The team's tables, today `users` and `auth_*`, leave the `users` names in the team PR; the users' tables, today
+  `visitors` and `visitor_*`, take them in the users PR: two steps in one release. Where code still uses an old name it
+  is renamed by the naming pull requests ([0004](0004-the-code-and-the-api.md) point 18); the file paths, modules and
+  tables named below are today's.
 
 ## Decision
-1. **Better Auth answers "who is this"; SHADE decides "what may they do".** Better Auth signs in **editors** and
-   **visitors**, as two separate instances with their own tables, cookies, signing keys and paths. A visitor account
-   never reaches the admin. SHADE keeps its own roles, permissions (`can()`, `assertCan`, deny by default), custom
-   roles, API tokens, the plugin actor and the audit log.
-2. **Editors** (`shade/features/users/server/auth.ts`).
+1. **Better Auth answers "who is this"; SHADE decides "what may they do".** Better Auth signs in **the team** and
+   **users**, as two separate instances with their own tables, cookies, signing keys and paths. A user account never
+   reaches the admin. SHADE keeps its own roles, permissions (`can()`, `assertCan`, deny by default), custom roles, API
+   tokens, the plugin actor and the audit log.
+   - **One user account per instance, kept by core.** Sign-in, its security, and privacy's export and erase are core's;
+     plugins never keep accounts of their own. A plugin declares roles for users and may keep a profile table keyed to
+     the account ([0011](0011-visitors-routes-and-groups.md)).
+   - **Actions and abilities never cross.** What team members may do are **actions**, checked by `can()` in the admin,
+     the admin API, tokens and services. What users may do are **abilities**, checked on user routes and by `inScope`
+     ([0011](0011-visitors-routes-and-groups.md)). An ability never passes `can()`, and an action never opens a user
+     route.
+2. **The team** (`shade/features/users/server/auth.ts`; the team part, renamed by the team PR).
    - Better Auth 1.7 on SHADE's tables: `users` (its user model, with `role`, `active` and `last_login_at` as SHADE's
      fields), `auth_sessions`, `auth_accounts` (the `credential` account holds the password), `auth_verifications`,
      `auth_two_factors` and `auth_passkeys`. Ids are uuids. Telemetry is off.
-   - Sign-up is off; admins create editors (and invite them with a link that works for a week). Inactive and AI users
-     get no session, refused like a wrong password.
+   - Sign-up is off; admins create team members (and invite them with a link that works for a week). Inactive and AI
+     accounts get no session, refused like a wrong password.
    - The API's own routes call `auth.api`, add audit entries and forward the session cookie (`shade.session_token`,
      signed with `APP_SECRET`). Only the passkey endpoints are mounted (`/api/auth/passkey/*`), because the WebAuthn
      ceremonies run in the browser.
-   - **Two-factor** (TOTP with backup codes) and **passkeys**: editors set them up on the account page; admins can reset
-     someone's two-factor, never their own. Passkeys are bound to the host of `PUBLIC_URL`, which must be the address
-     editors use.
+   - **Two-factor** (TOTP with backup codes) and **passkeys**: team members set them up on the account page; admins can
+     reset someone's two-factor, never their own. Passkeys are bound to the host of `SHADE_ADMIN_URL` (was
+     `PUBLIC_URL`), which must be the address the team uses.
    - The rules carried from the first hand-written sign-in, and from the Go attempt that was reverted
      ([0004](0004-the-code-and-the-api.md)): every bad sign-in fails the same way and in the same time (a dummy hash for
      unknown accounts); the last active admin is never removed, demoted or deleted, under row locks, also when two are
@@ -55,26 +72,27 @@ What changed against the old records:
    - Every new session, however opened, is audited as `users.login`; each failed sign-in (a refused password, a wrong
      two-factor or backup code) as `users.login-failed`, with the address tried and the IP as a keyed hash; turning
      two-factor on or off and adding or removing passkeys as `users.security`.
-3. **Visitors** (`shade/features/visitors/server/auth.ts`): a second Better Auth instance, separate in every way.
+3. **Users** (`shade/features/visitors/server/auth.ts`; the users part, renamed by the users PR): a second Better Auth
+   instance, separate in every way.
    - Its own tables (`visitors`, `visitor_sessions`, `visitor_accounts`, `visitor_verifications`), its own cookie
      (`shade_visitor.*`), its own signing key (derived from `APP_SECRET`), its own path: only the public role mounts it,
-     at `/api/v1/visitor/auth/*`. A visitor's session never verifies as an editor's, also with the cookie renamed, and
-     the other way round.
-   - Off until an admin switches visitor accounts on (the Visitors screen); switching on needs email. While off, the
-     endpoints answer 404.
-   - Sign-up is open while accounts are on; a visitor needs a confirmed address to sign in (point 8). Visitors reset a
+     at `/api/v1/visitor/auth/*`. A user's session never verifies as a team member's, also with the cookie renamed,
+     and the other way round.
+   - Off until an admin switches user accounts on (the Users screen, today Visitors); switching on needs email. While
+     off, the endpoints answer 404.
+   - Sign-up is open while accounts are on; a user needs a confirmed address to sign in (point 8). Users reset a
      forgotten password by email and can delete their own account (a stale session needs the password). Admins list
-     visitors, correct a name, resend the confirmation, sign a visitor out, send a link to choose a password, and delete
-     an account on request; the audit entry keeps no name or address.
-   - Emails go out through the email service in the language of the page the visitor came from (`linkLanguage`), else
-     the site's default. A failed send is logged, never shown to the visitor.
-   - CORS sends cookies for the Site URL's origin only, on the visitor accounts' endpoints and the plugins' visitor
-     routes ([0011](0011-visitors-routes-and-groups.md)).
+     users, correct a name, resend the confirmation, sign a user out, send a link to choose a password, and delete an
+     account on request; the audit entry keeps no name or address.
+   - Emails go out through the email service in the language of the page the user came from (`linkLanguage`), else the
+     site's default. A failed send is logged, never shown to the user.
+   - CORS sends cookies for the Site URL's origin only, on the user accounts' endpoints and the plugins' user routes
+     ([0011](0011-visitors-routes-and-groups.md)).
 4. **Only reviewed parts of Better Auth.** Better Auth's core (email and password, sessions, email confirmation and
    password reset), two-factor and passkeys, nothing else:
-   - editors: the plugins `two-factor` (Better Auth's), `passkey` (`@better-auth/passkey`) and `shade-sign-in` (SHADE's
+   - the team: the plugins `two-factor` (Better Auth's), `passkey` (`@better-auth/passkey`) and `shade-sign-in` (SHADE's
      own hook that audits a sign-in once two-factor has decided);
-   - visitors: no plugins, only the core.
+   - users: no plugins, only the core.
 
    `scripts/architecture/better-auth.test.ts` lists both exactly and fails when a plugin is added or removed without
    updating that list and this record. The `oidc-provider`, `mcp` and `device-authorization` plugins are never used: the
@@ -87,7 +105,7 @@ What changed against the old records:
    reviewed change too: no social sign-in (`socialProviders`), no session cookie cache (`session.cookieCache`), no
    secondary storage (`secondaryStorage`, also now that every instance has Redis), no account linking
    (`account.accountLinking`), rate-limit records never in the database (`rateLimit.storage`), Better Auth's limiter off
-   for visitors; sign-up off for editors (`disableSignUp`); for visitors a confirmed address
+   for users; sign-up off for the team (`disableSignUp`); for users a confirmed address
    (`requireEmailVerification`), Better Auth's `/verify-email` off with `beforeEmailVerification` refusing it, no
    sign-in on confirming (`autoSignInAfterVerification: false`), a reset that confirms (`onPasswordReset`) and ends
    every session (`revokeSessionsOnPasswordReset`), and Better Auth's reset redirect `GET /reset-password/:token`
@@ -105,7 +123,7 @@ What changed against the old records:
    `packages/`, `e2e/` and `scripts/` (imports, re-exports, `import()`, `require()` and type imports, in TypeScript,
    JavaScript, Vue, Svelte and Astro files), and checks that this record names every file and module above. Everything
    else asks those files: the users service tells Better Auth's refusals from failures with `isAuthRefusal`, plugins get
-   a visitor from `resolveVisitorSession`, the visitor routes confirm an address with `confirmVisitorAddress`. Errors
+   the user from `resolveVisitorSession`, the user routes confirm an address with `confirmVisitorAddress`. Errors
    that are not Better Auth's own refusals (a password that cannot be checked, a database that is down) go to the API's
    error handler (`onAPIError`) and into the error log ([0019](0019-errors-alerts-and-security-testing.md)).
 6. **Pinned and watched.** `better-auth` and `@better-auth/passkey` are pinned to exactly 1.7.10 (`shade/package.json`),
@@ -124,8 +142,8 @@ What changed against the old records:
      each advisory that covers it and why it does or does not touch SHADE. An advisory that touches SHADE's parts holds
      the release until Better Auth is upgraded or the advisory's workaround is in place.
 7. **SHADE's own limits stay in front.** SHADE's rate limits on signing in and signing up run before Better Auth sees
-   the request, so a bypass in Better Auth's limiter doesn't open sign-in. Better Auth's limiter is off for visitors and
-   stays behind SHADE's for editors (in each process's memory; it only sees the passkey endpoints).
+   the request, so a bypass in Better Auth's limiter doesn't open sign-in. Better Auth's limiter is off for users and
+   stays behind SHADE's for the team (in each process's memory; it only sees the passkey endpoints).
    - Counted per address: an IPv4 address as it is; an IPv6 address by its /64 network; an IPv4-mapped IPv6 address as
      the IPv4 address it carries, in either spelling (`::ffff:203.0.113.7`, `::ffff:cb00:7107`), so one client never has
      two budgets (`rateLimitSubject`, `apps/api/src/http/client-ip.ts`).
@@ -135,17 +153,17 @@ What changed against the old records:
      `visitorAuthAction`).
    - And per account, however many addresses ask, because a /48 holds 65,536 /64s (see the numbers). The reset links'
      budget is separate, so sign-up and resend requests, which anyone can send for any address, never keep the owner
-     from choosing a password. For visitors SHADE's limiter is the only one, so a request for these actions without an
+     from choosing a password. For users SHADE's limiter is the only one, so a request for these actions without an
      email address is refused before Better Auth sees it.
    - Accepted: anyone can use up one account's budget and keep its owner from signing in for a quarter hour, or from a
      reset link for up to an hour. It only delays: the attacker must keep asking, never gets the link, each refusal is
      audited (`protection.rate-limited`), and an admin can still send the owner a link to choose a password, which no
-     visitor budget limits.
+     user budget limits.
    - The counters live in Postgres today (`rate_limits`, an upsert per attempt). They move behind a rate-limit interface
      that counts in Redis ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md); to be built), keeping one
      atomic count per attempt, the /64 and mapped-address rules, and the per-account limits. A Redis restart resets
      counters; the per-account limits and the audit of refusals still hold.
-8. **A visitor's address is confirmed by its owner, not by a link.** Visitor sign-up is open, so someone could sign up
+8. **A user's address is confirmed by its owner, not by a link.** User sign-up is open, so someone could sign up
    first with another person's address and a password of their own (pre-account hijacking). Once that address is
    confirmed they could sign in and download everything kept for it (`/api/v1/visitor/account/data`: form submissions,
    orders, bookings, also from before the account). A GET of a link proves nothing: a mail scanner (Outlook Safe Links,
@@ -170,78 +188,81 @@ What changed against the old records:
      account page also takes a `?token=` off the address bar on load, from links sent before this change;
    - signing up with an address that has an account gets Better Auth's generic answer and sends the address a link to
      choose a password (`onExistingUserSignUp`, the `exists` email);
-   - an admin never confirms an address by hand: that would confirm whatever password the account has. The Visitors
-     screen's **Send a link to choose a password** sends Better Auth's reset email instead
+   - an admin never confirms an address by hand: that would confirm whatever password the account has. The Users
+     screen's (today Visitors) **Send a link to choose a password** sends Better Auth's reset email instead
      (`POST /api/visitors/:id/password-link`, `sendVisitorPasswordLink`, audited as `visitors.password-link`).
      `PATCH /api/visitors/:id` takes only the name and refuses `emailVerified`.
 
    The data export (`exportOwnPersonalData`) asks only for a confirmed address: with the above, only the owner gets one.
-   Visitor groups go only to confirmed accounts ([0011](0011-visitors-routes-and-groups.md)).
-9. **Password hashing has a limit.** Editors and visitors share the process's places (`PASSWORD_HASH_CONCURRENCY`, 2 by
-   default; a hash takes about 128 MiB) but wait in lines of their own, and a freed place goes to the editors' line
-   first, so a flood of visitor sign-ins never keeps an editor out for longer than one hash. Each line holds at most 50
+   User roles go only to confirmed accounts ([0011](0011-visitors-routes-and-groups.md)).
+9. **Password hashing has a limit.** The team and users share the process's places (`PASSWORD_HASH_CONCURRENCY`, 2 by
+   default; a hash takes about 128 MiB) but wait in lines of their own, and a freed place goes to the team's line
+   first, so a flood of user sign-ins never keeps a team member out for longer than one hash. Each line holds at most 50
    (`PASSWORD_HASH_LINE`) and none waits longer than 10 seconds; past either the request fails with 503 (`UNAVAILABLE`,
    recorded in the error log), never as a wrong password. Hashes are SHADE's scrypt format (`crypto.ts`, plugged into
    Better Auth).
-10. **Roles.** `UserRole` is what an account can have: `admin` (everything), `editor` (content, publishing, media and
-    deploys; no users, tokens, settings or audit log) and `ai` (reads and drafts; never publishes, deletes, uploads or
-    touches the site's configuration; `media.update` limited to alt text). `Role` is `UserRole` plus `plugin`, the role
-    of a plugin acting as itself, which no account can have (the user schemas and the database enum refuse it): its
-    rights come only from what its plugin declares ([0008](0008-one-capabilities-declaration.md)). A person's name may
-    not start with `plugin:`.
+10. **Roles of the team.** `UserRole` (the team's role type, renamed by the team PR) is what a team account can have:
+    `admin` (everything), `editor` (content, publishing, media and rebuilds; no team, tokens, settings or audit log) and
+    `ai` (reads and drafts; never publishes, deletes, uploads or touches the site's configuration; `media.update`
+    limited to alt text). `Role` is `UserRole` plus `plugin`, the role of a plugin acting as itself, which no account
+    can have (the team's schemas and the database enum refuse it): its rights come only from what its plugin declares
+    ([0008](0008-one-capabilities-declaration.md)). A person's name may not start with `plugin:`. These roles, and
+    custom roles, are the team's only; users have the roles plugins declare
+    ([0011](0011-visitors-routes-and-groups.md)).
 11. **Custom roles**: a named set of actions, stored in `custom_roles` (a key such as `blog-editor`, a name, a
     description, its actions), made on the Roles screen by admins.
-    - It replaces an editor's defaults: an editor with a custom role has exactly its actions. Admins, AI users and
-      plugins cannot get one.
+    - It replaces an editor's defaults: a team member with the `editor` role and a custom role has exactly its actions.
+      Admins, AI accounts and plugins cannot get one.
     - It may hold every registered action (core's, each collection's, the plugins'), except what stays with admins:
-      `users.*`, `roles.*`, `tokens.*`, `audit.*`, `errors.*`, `plugins.*`, `settings.update`, `private.read` and
-      `visitors.groups`. `settings.read` may be held (for the settings screens), never the records behind
-      `private.read`.
+      `users.*` (the team's, `team.*` after the team PR), `roles.*`, `tokens.*`, `audit.*`, `errors.*`, `plugins.*`,
+      `settings.update`, `private.read` and `visitors.groups` (`users.roles` after the users PR). `settings.read` may be
+      held (for the settings screens), never the records behind `private.read`.
     - Deny by default stays: an action a role does not list is refused, actions of plugins that are off are refused, and
       an action that no longer exists (a removed plugin) is ignored.
     - It takes effect at once: the API reads the roles at start, after each change, and every few seconds in other
       processes (to be announced between containers through Redis instead,
-      [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)). A user's permissions follow their role on
-      their next request; the admin's `useCan` gets them from `/api/auth/me`.
-    - A role in use cannot be deleted: its users are listed first, to move them.
-    - Every change is audited (`roles.create`, `roles.update`, `roles.delete`, and `users.update` when a user's role
-      changes), and raises the `admins` security alert.
+      [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)). A team member's permissions follow their role
+      on their next request; the admin's `useCan` gets them from `/api/auth/me`.
+    - A role in use cannot be deleted: its team members are listed first, to move them.
+    - Every change is audited (`roles.create`, `roles.update`, `roles.delete`, and `users.update` when a team member's
+      role changes), and raises the `admins` security alert.
 12. **API tokens are SHADE's own**, for systems, not people: hashed, shown once, with expiry, revocation and last use
-    tracked; managed on the API tokens screen with `tokens.manage`, where a token's kind and, for a data token, its
+    tracked; managed on the API tokens screen with `tokens.manage`, where a token's **kind** (the column `scope` today,
+    `kind` after the tokens PR) and, for a data token, its
     collections and their access are chosen.
     - **read**: only reads, whatever its owner may do. **build**: reads like a read token and may report builds
-      (`deploy.report`); no other token does. **mcp**: for AI users' MCP clients; a user leaving the `ai` role loses
-      them.
+      (`build.report`, was `deploy.report`); no other token does. **mcp**: for AI accounts' MCP clients; an account
+      leaving the `ai` role loses them.
     - **data**: grants per collection, `read` or `write`, for other systems to manage content at
       `/api/v1/data/collections/<slug>/…` (list, read, create, update, delete, publish, unpublish), in the OpenAPI
       document. It acts as its owner, with the owner's permissions **and** only what its grants allow: `read` allows
-      `collections.<slug>.read`; `write` also create, update, delete and publish. Nothing else (no media, users or
+      `collections.<slug>.read`; `write` also create, update, delete and publish. Nothing else (no media, team, users or
       settings), never a collection whose entries have an address
-      ([0005](0005-collections-fields-languages-and-media.md)). The same services, checks and audit as editors, with
+      ([0005](0005-collections-fields-languages-and-media.md)). The same services, checks and audit as the team, with
       `via: api`.
     - Better Auth's API keys plugin is not used: it would add a plugin without adding anything needed.
 13. **The AI drafts, a person decides.** MCP is a route group of the API with its own token, actor and rate limit
     ([0004](0004-the-code-and-the-api.md)). Its safety comes from these permission checks, not from a process: deny by
     default, drafts only, and `MCP_FORBIDDEN_ACTIONS` (`shade/features/ai/server/mcp/tools.ts`), which no tool may use
     whatever the `ai` role becomes: plugins, releases, uploading and deleting media, settings, `private.read`,
-    `visitors.groups`, users, tokens, the audit and error logs, deploys; and publishing or deleting any collection's
-    entries, a plugin's included (`isMcpForbidden`). The AI cannot draft the site's header and footer: the website
-    plugin's navigation and footer give it `read` only.
+    `visitors.groups` (user roles), the team, tokens, the audit and error logs, rebuilds; and publishing or deleting any
+    collection's entries, a plugin's included (`isMcpForbidden`). The AI cannot draft the site's header and footer: the
+    website plugin's navigation and footer give it `read` only.
 
 ### The numbers
 
 | What | Value | Where |
 | --- | --- | --- |
-| Editors' password sign-in | 10 per address per 15 minutes, and 20 per account | `signInLimit`, `accountLimit` (`controllers/auth.ts`) |
-| Editors' code step, passkey sign-in (each endpoint), reset and confirmation links | 10 per address per 15 minutes; reset emails also 3 per account an hour | `signInLimit`, `accountLimit` |
-| Visitors' Better Auth actions (sign-in, sign-up, reset …) | 10 per address per minute, each action its own budget | `visitor.auth.<action>` (`controllers/visitors.ts`) |
-| Visitors' sign-in per account | 20 per 15 minutes | `visitor.auth.sign-in-account` (`ACCOUNT_LIMITS`) |
-| Sign-up and confirmation emails to one visitor address | 3 an hour, together | `visitor.auth.email-account` (`ACCOUNT_LIMITS`) |
-| Reset links to one visitor address | 3 an hour, a budget of their own | `visitor.auth.reset-account` (`ACCOUNT_LIMITS`) |
-| Confirming a visitor's address | 10 per address per minute, and 10 per link a quarter hour | `visitor.account.confirm` (`routes/visitor.ts`), `visitor.account.confirm-link` (`controllers/visitors.ts`) |
-| Visitors reading their session | 120 per address per minute | `visitor.auth.read` |
+| The team's password sign-in | 10 per address per 15 minutes, and 20 per account | `signInLimit`, `accountLimit` (`controllers/auth.ts`) |
+| The team's code step, passkey sign-in (each endpoint), reset and confirmation links | 10 per address per 15 minutes; reset emails also 3 per account an hour | `signInLimit`, `accountLimit` |
+| Users' Better Auth actions (sign-in, sign-up, reset …) | 10 per address per minute, each action its own budget | `visitor.auth.<action>` (`controllers/visitors.ts`) |
+| Users' sign-in per account | 20 per 15 minutes | `visitor.auth.sign-in-account` (`ACCOUNT_LIMITS`) |
+| Sign-up and confirmation emails to one user address | 3 an hour, together | `visitor.auth.email-account` (`ACCOUNT_LIMITS`) |
+| Reset links to one user address | 3 an hour, a budget of their own | `visitor.auth.reset-account` (`ACCOUNT_LIMITS`) |
+| Confirming a user's address | 10 per address per minute, and 10 per link a quarter hour | `visitor.account.confirm` (`routes/visitor.ts`), `visitor.account.confirm-link` (`controllers/visitors.ts`) |
+| Users reading their session | 120 per address per minute | `visitor.auth.read` |
 | What an address is | IPv4 as it is, IPv6 by its /64, IPv4-mapped IPv6 as its IPv4 | `rateLimitSubject` |
-| Emails a visitor's inbox gets from requests | at most 6 an hour (3 sign-up and confirmation, 3 reset) | `ACCOUNT_LIMITS` |
+| Emails a user's inbox gets from requests | at most 6 an hour (3 sign-up and confirmation, 3 reset) | `ACCOUNT_LIMITS` |
 | Password hashes at once, and waiting | 2 places; 50 per line, 10 seconds each, then 503 | `PASSWORD_HASH_CONCURRENCY`, `PASSWORD_HASH_LINE` (`crypto.ts`) |
 | The pinned and reviewed version | `better-auth` and `@better-auth/passkey` 1.7.10 | `shade/package.json`, `REVIEWED_VERSION` |
 
@@ -259,7 +280,7 @@ versions, both are given (repository / Advisory Database).
 | GHSA-r4xp-prcw-77qf (September) | OAuth Proxy accepts a forged profile | 1.7.7 | Past it; the plugin is not used |
 | GHSA-xg6x-h9c9-2m83 (April) | Two-factor skipped through the session cookie cache | 1.4.6 / 1.4.9 | Past it; no cookie cache either |
 | GHSA-p6v2-xcpg-h6xw (May) | The limiter keys IPv6 addresses one by one | 1.4.17 | Past it; SHADE's limiter in front, by /64 |
-| GHSA-qq9h-g4jm-xgf3 (June) | Pre-account hijacking after magic link or email OTP sign-in | 1.6.22, 1.7.0-beta.10 | Past it; no magic link or email OTP. Visitors' own case: point 8 |
+| GHSA-qq9h-g4jm-xgf3 (June) | Pre-account hijacking after magic link or email OTP sign-in | 1.6.22, 1.7.0-beta.10 | Past it; no magic link or email OTP. Users' own case: point 8 |
 | GHSA-g38m-r43w-p2q7 (May) | OAuth sign-in links to an account registered in advance | 1.6.11, 1.7.0-beta.4 | Past it; no social sign-in |
 | GHSA-2vg6-77g8-24mp (May) | Deleted users stay signed in with secondary storage | 1.6.11 | Past it; no secondary storage |
 | GHSA-wxw3-q3m9-c3jr (May) | OAuth state in a cookie accepted forged | 1.6.2 | Past it; no OAuth |
@@ -269,14 +290,14 @@ versions, both are given (repository / Advisory Database).
 | `@better-auth/sso`, `@better-auth/scim`, `@better-auth/stripe` (eight in 2026) | SSO, SCIM and Stripe plugins | — | Not installed |
 
 In the reviewed parts of 1.7.10: `onAPIError.onError` is awaited and what it throws is only logged (1.7.9), so the
-visitors' failures on the server's side reach the error log through `handleVisitorAuth`; a password reset spends its
+users' failures on the server's side reach the error log through `handleVisitorAuth`; a password reset spends its
 token only with the new password saved and ends the sessions before writing it, `onPasswordReset` still after (1.7.8);
 the Drizzle adapter's database-backed rate limits hold under concurrency (1.7.7); prefixed cookies are always `Secure`.
 `hooks.before` still sees `/reset-password/:token`, `disabledPaths` and `beforeEmailVerification` work as before, and
 other spellings of `sign-in` still answer 404. 1.7.11 (19 October) is not reviewed.
 
 ## Rejected alternatives
-- **Keeping the hand-written sign-in.** Visitors need confirmation, reset and later more; Better Auth gives them
+- **Keeping the hand-written sign-in.** Users need confirmation, reset and later more; Better Auth gives them
   reviewed and maintained. Its rules were carried over as requirements and tests.
 - **Better Auth deciding permissions** (its admin, organisation, API key or access-control plugins). They would sit
   beside `can()` and the audit log, so a check could pass one and not the other.
@@ -288,11 +309,14 @@ other spellings of `sign-in` still answer 404. 1.7.11 (19 October) is not review
 - **Confirming an address by opening a link (a GET).** Mail scanners open links; a stranger who signed up first would
   get the account confirmed with their password.
 - **Admins confirming an address by hand.** It confirms whatever password the account has, whoever chose it.
-- **One budget for every visitor email.** Anyone could keep an owner from the reset that gives the address back.
-- **Roles per user as their own lists of actions.** Named sets are seen, reused and audited as one thing; a user keeps
-  one fixed role plus at most one custom role.
-- **Custom roles for admins, AI users or plugins.** Admin stays everything, `ai` keeps its hard limits, and a plugin's
-  rights come from its declaration only.
+- **One budget for every user email.** Anyone could keep an owner from the reset that gives the address back.
+- **Roles per team member as their own lists of actions.** Named sets are seen, reused and audited as one thing; a team
+  member keeps one fixed role plus at most one custom role.
+- **Custom roles for admins, AI accounts or plugins.** Admin stays everything, `ai` keeps its hard limits, and a
+  plugin's rights come from its declaration only.
+- **Per-plugin account tables** (each plugin signing its own users in): one person would have two sign-ins, and
+  privacy and sign-in security would be built again in every plugin, unseen by core. One account per instance, kept by
+  core; a plugin keeps roles and at most a profile table ([0011](0011-visitors-routes-and-groups.md)).
 
 ## Threat model
 | Threat | Defence | Proven by |
@@ -304,13 +328,13 @@ other spellings of `sign-in` still answer 404. 1.7.11 (19 October) is not review
 | Guessing passwords around a limit: rotating IPv6 addresses in a /64 or /64s in a /48, mixing IPv4 and mapped spellings, a burst at once, another spelling of the path | SHADE's limiter in front, by `rateLimitSubject`, counted in one statement, by the normalised path, and per account | `apps/api/src/routes/auth-limits.test.ts`: "is limited per IPv6 /64: a fresh address in the same network gets no new budget", "counts an IPv4-mapped IPv6 address as its IPv4 address", "holds under a burst of attempts at once: each one is counted in one statement (unlike GHSA-44jh-23m7-hpcf)", "is counted however the path is spelled", "gets no budget of its own from another spelling of the path", "limits signing in to 20 a quarter hour for one address, from 21 networks; other accounts still get in"; `apps/api/src/http/client-ip.test.ts`: "counts every address of one /64 as one, and the next /64 apart (decision 0006)" |
 | A rate-limit counter reset by a Redis restart letting a burst through | Per-account limits and audited refusals still hold; counting stays atomic per attempt | To be built with the Redis interface; the Postgres limits are proven by `auth-limits.test.ts` until it moves |
 | Keeping the owner from a reset by spending the inbox's budget | Reset links have a budget of their own | `auth-limits.test.ts`: "gives reset emails a budget of their own, so sign-up and resend requests never keep the owner from a reset", "sends one inbox 3 sign-up and confirmation emails an hour together; other inboxes still get theirs" |
-| Pre-account hijacking with open visitor sign-up | Confirming takes the token and the password; Better Auth's link is off; a reset confirms and ends every session; a second sign-up sends the owner a link | `shade/features/visitors/server/visitors.test.ts`: "never confirms through Better Auth's own link, however it is reached (decision 0006)", "gives the address to its owner when someone signed up with it first (pre-account hijacking, decision 0006)", "ends every session when the password is reset, so nobody keeps a way in (decision 0006)", "sends the password link as a reset email that confirms the address once used"; `apps/api/src/routes/visitor-confirm.test.ts`: "gives a stranger who signed up with someone else’s address nothing, even when the link is opened", "runs the whole flow from the email as sent: sign-up, the link in it, the account page with a wrong and the right password", "refuses another site’s page, malformed input, and works only while accounts are on", "limits guessing the password with one link to ten a quarter hour, however many addresses ask" |
+| Pre-account hijacking with open user sign-up | Confirming takes the token and the password; Better Auth's link is off; a reset confirms and ends every session; a second sign-up sends the owner a link | `shade/features/visitors/server/visitors.test.ts`: "never confirms through Better Auth's own link, however it is reached (decision 0006)", "gives the address to its owner when someone signed up with it first (pre-account hijacking, decision 0006)", "ends every session when the password is reset, so nobody keeps a way in (decision 0006)", "sends the password link as a reset email that confirms the address once used"; `apps/api/src/routes/visitor-confirm.test.ts`: "gives a stranger who signed up with someone else’s address nothing, even when the link is opened", "runs the whole flow from the email as sent: sign-up, the link in it, the account page with a wrong and the right password", "refuses another site’s page, malformed input, and works only while accounts are on", "limits guessing the password with one link to ten a quarter hour, however many addresses ask" |
 | A reset token in a log, analytics or browser history | The token travels in the fragment; Better Auth's redirect answers 404; a reset with the token in the query string is refused (400) | `visitors.test.ts`: "leads to the account page the visitor came from, on the site only, with the token in the fragment (decision 0006)"; `apps/api/src/routes/visitor-reset.test.ts`: "runs the whole reset from the email as sent: the token only in the fragment, Better Auth’s redirect refused" (which also posts the token in the query string and expects 400), "sends the visitor the site’s account page with the token in the fragment, and the reset works", "refuses an editor without the permission (403), an unknown visitor (404), and no session (401)" |
-| A visitor's session reaching the admin, or an editor's the visitor routes | Two instances with their own cookies and keys | `visitors.test.ts`: "keeps visitors out of the admin: an editor session is not a visitor session, and the other way round" |
+| A user's session reaching the admin, or a team member's the user routes | Two instances with their own cookies and keys | `visitors.test.ts`: "keeps visitors out of the admin: an editor session is not a visitor session, and the other way round" |
 | Telling accounts apart by timing or by the answer | Every bad sign-in fails the same way; reset links never say whether an account exists | `shade/features/users/server/users.test.ts`: "fails every bad sign-in identically, without revealing accounts by timing"; `password-links.test.ts`: "never tells whether an account exists, and sends nothing to unknown, inactive or AI accounts" |
 | Locking every admin out | The last active admin is never removed, under row locks | `users.test.ts`: "never removes the last active admin and blocks self-lockout", "keeps one admin when two are demoted at the same moment", "never deletes the last active admin" |
-| A flood of visitor sign-ins keeping editors out, or exhausting memory | Two lines, editors first, at most 50 waiting and 10 seconds each, then 503 | `shade/features/users/server/crypto-limit.test.ts`: "keeps at most 50 waiting in each line, refuses the next as UNAVAILABLE, and lets editors go first", "refuses a hash that waited 10 seconds as UNAVAILABLE and takes it out of the line" |
-| A custom role reaching what stays with admins, an admin or AI user given one, or a role in use deleted | The Roles service refuses them | `shade/features/users/server/roles.test.ts`: "keeps users, tokens, the audit log, settings and plugins with admins", "lets a role read the settings, but not the records with personal data behind them", "refuses admins' actions, unknown actions and keys, roles for non-editors, and deleting a role in use" |
+| A flood of user sign-ins keeping the team out, or exhausting memory | Two lines, the team first, at most 50 waiting and 10 seconds each, then 503 | `shade/features/users/server/crypto-limit.test.ts`: "keeps at most 50 waiting in each line, refuses the next as UNAVAILABLE, and lets editors go first", "refuses a hash that waited 10 seconds as UNAVAILABLE and takes it out of the line" |
+| A custom role reaching what stays with admins, an admin or AI account given one, or a role in use deleted | The Roles service refuses them | `shade/features/users/server/roles.test.ts`: "keeps users, tokens, the audit log, settings and plugins with admins", "lets a role read the settings, but not the records with personal data behind them", "refuses admins' actions, unknown actions and keys, roles for non-editors, and deleting a role in use" |
 | A role taken away still working | Roles take effect on the next request | `roles.test.ts`: "changes take effect at once, and the role can be taken away"; e2e `roles.spec.ts`: "a custom role gives an editor exactly the chosen actions" |
 | An account given the `plugin` role to escape custom roles, or a person passing as a plugin | `UserRole` refuses `plugin`; `UserName` refuses `plugin:` names | `shade/platform/permissions.test.ts`: "cannot be given to an account, so it never gets a custom role either (0006)"; `users.test.ts`: "never lets a person pass as a plugin: no "plugin:" names, and the audit log marks a plugin by its role (decision 0008)" |
 | A token doing more than its kind | Read tokens only read; only build tokens report builds; data tokens reach their collections within their owner's role | `permissions.test.ts`: "only read, whatever the owner may do", "never report builds; only a build token does", "reach only their collections, read or write, within the role of their owner"; `apps/api/src/routes/data.test.ts`: "refuses everything else: other collections, writing with a read grant, no token"; `users.test.ts`: "creates, scopes, expires and revokes API tokens" |
@@ -319,26 +343,27 @@ other spellings of `sign-in` still answer 404. 1.7.11 (19 October) is not review
 What is left: the owner's own mailbox. Whoever reads it can confirm or reset any account for that address, as with every
 email-based sign-in. A confirmed account whose password the stranger chose can still come about, but only with the
 owner's help (entering a password the stranger gave them, or passing the link on); the confirmation email says to ignore
-it when one didn't make an account, and a reset ends it. Better Auth's limiter for editors keeps its counts per process:
-a second line only, SHADE's is the one that holds. The advisory check reads GitHub; reviewing what it finds stays a
-person's work. Signed plugins and `shade-site` could import Better Auth or reach the visitors' auth through the API's
-process: a trusted plugin has full access ([0007](0007-trusted-and-untrusted-plugins.md)); the official plugins and the
-site can run the same import scan (`modulesIn` in `better-auth.test.ts`) in their own tests, and until they do their
-reviews check it.
+it when one didn't make an account, and a reset ends it. Better Auth's limiter for the team keeps its counts per
+process: a second line only, SHADE's is the one that holds. The advisory check reads GitHub; reviewing what it finds
+stays a person's work. Trusted plugins and `shade-site` could import Better Auth or reach the users' auth through the
+API's process: a trusted plugin can do anything that process can
+([0007](0007-trusted-and-untrusted-plugins.md)); the official plugins and the site can run the same import scan
+(`modulesIn` in `better-auth.test.ts`) in their own tests, and until they do their reviews check it.
 
 ## Consequences
 - A new Better Auth plugin, a new import of it, a changed security option or another version is a reviewed change: the
   test fails until its list, `REVIEWED_VERSION` and this record say so.
-- The way out stays open. SHADE owns its users, roles, custom roles, API tokens and visitor tables, and its own password
+- The way out stays open. SHADE owns its team, roles, custom roles, API tokens and user tables, and its own password
   hashes (scrypt). Replacing Better Auth means swapping the session and sign-in layer (the two auth files,
-  `auth_sessions`, `auth_accounts`, `auth_verifications`, `auth_two_factors`, `auth_passkeys` and the visitors' session
+  `auth_sessions`, `auth_accounts`, `auth_verifications`, `auth_two_factors`, `auth_passkeys` and the users' session
   and account tables), not the accounts.
-- Every frontend with visitor accounts needs the account page's confirm and reset steps, read from the fragment
+- Every frontend with user accounts needs the account page's confirm and reset steps, read from the fragment
   (`location.hash`) and cleared with `history.replaceState` (shade-site's `AccountPage.astro` does; shade-docs: the
-  visitors page). A visitor who resets is signed out on every device.
+  visitors page). A user who resets is signed out on every device.
 - New tables `custom_roles` and `users.custom_role`; the actor carries the custom role's key. Review workflows build on
   custom roles that may update but not publish ([0012](0012-drafts-schedules-reviews-and-releases.md)).
-- `api_tokens` has a `grants` column and the scopes `read`, `build`, `mcp` and `data`.
+- `api_tokens` has a `grants` column and the kinds `read`, `build`, `mcp` and `data` (in its `scope` column until the
+  tokens PR renames it `kind`).
 - The rate-limit interface and Redis counting, and announcing role changes between containers, are to be built
   ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)). `better-auth.test.ts` and
   `better-auth-advisories.mjs` read this record (they named the old one): they move with the references rewrite.

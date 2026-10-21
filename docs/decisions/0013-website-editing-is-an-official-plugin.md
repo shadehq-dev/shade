@@ -1,10 +1,10 @@
 # 0013 — Website editing is an official plugin
 
-**Status: Proposed** (20 October 2026). Consolidates the old records 0059 (website editing as a plugin, with its "since
-then" note on read-model prefixes), old 0047 (points 1–2, the Preview address and the reasoning on preview and
-deploys), old 0021 (posts and item pages), old 0008 (the layout), old 0042 section 1 (the own-site switch), old 0043
-point 3, old 0012's redirect notes, old 0018's built part (custom CSS), old 0049's amendment and old 0044 point 9 as it
-bears on `website`.
+**Status: Proposed** (20 October 2026; names revised 21 October 2026). Consolidates the old records 0059 (website
+editing as a plugin, with its "since then" note on read-model prefixes), old 0047 (points 1–2, the Preview address and
+the reasoning on preview and deploys), old 0021 (posts and item pages), old 0008 (the layout), old 0042 section 1 (the
+own-site switch), old 0043 point 3, old 0012's redirect notes, old 0018's built part (custom CSS), old 0049's amendment
+and old 0044 point 9 as it bears on `website`.
 
 ## Context
 SHADE runs underneath client systems ([0001](0001-what-shade-is.md)). It started as a website editor, and the website
@@ -14,7 +14,7 @@ attempt to move the website out (old 0043 point 3, the first draft of old 0047) 
 blocks, layout, theme, redirects, preview and forms in core and only moved SHADE's own site and analytics out.
 
 The cleanup that followed gave core front doors for references and paths ([0004](0004-the-code-and-the-api.md)), let
-plugins add parts through slots and act as themselves ([0008](0008-one-capabilities-declaration.md),
+plugins add manifest parts and act as themselves ([0008](0008-one-capabilities-declaration.md),
 [0009](0009-the-sdk-contract-and-where-plugins-appear.md)), keep collections with tables of their own and promise their
 names, and made core store node trees ([0014](0014-pages-are-a-typed-node-tree.md)). What old 0047 found threaded
 through became a handful of named dependencies, and website editing moved into a plugin (old 0059, built and accepted on
@@ -33,6 +33,17 @@ What changed from the old records:
 - Old 0059's review of 20 October found that the pages' publish and delete grants became the plugin's own collection
   actions (`collections.website-pages.publish` and so on); what a plugin may be granted is in
   [0008](0008-one-capabilities-declaration.md).
+- **Names** (Dimitri, 21 October 2026; the glossary is shade-docs `content/3.developers/0.glossary.md`): the **content
+  API** (was the read API) and its `read` manifest part (was the read-API slot); **manifest parts** (was slots);
+  `content.read` (was `site.read`); `Published*` shapes (was `Public*`); **rebuild** (asking the frontends to build),
+  **build** (what a frontend runs; it reports with `build.report`, was `deploy.report`), **build hook** (a frontend's
+  webhook, was the deploy webhook), and "deploy" only for shipping a new SHADE image; `rebuild.request` (was
+  `deploy.request`); the scheduled-publish schedule (was the schedules job); team members (was editors, except the
+  `editor` role and the visual editor); user accounts (was visitor accounts). Where code still uses an old name (the
+  route `/api/plugins/website/deploys/report`, the actions `website.deploys.*`, the Deploys screen) it is renamed by the
+  naming pull requests ([0004](0004-the-code-and-the-api.md) point 18).
+- **Forms** (Dimitri, 21 October 2026): core keeps only the forms intake; a forms plugin owns the form builder; this
+  plugin only places a form on a page ([0010](0010-services-shade-gives-plugins.md)).
 - The editor's own decisions (C1, C5, C6) were reserved as old numbers old 0066–old 0068. They are not decided yet;
   under the new numbering each gets the next free number when it is.
 
@@ -49,10 +60,11 @@ What changed from the old records:
 
    Their permissions are the collections' own (`collections.website-pages.read`, `.publish`, …). The plugin's other
    actions are `website.theme.read`, `website.theme.update`, `website.styles.read`, `website.styles.update`,
-   `website.redirects.read`, `website.redirects.manage`, `website.deploys.read` and `website.deploys.trigger`. Editors
-   get the theme's and styles' read, redirects and deploys by default; changing the theme and the styles is the admins'.
-   Its `uses` (what its own reader reads, [0008](0008-one-capabilities-declaration.md)) are `site.read`, `media.read`
-   and the read action of each of its four collections.
+   `website.redirects.read`, `website.redirects.manage`, `website.deploys.read` and `website.deploys.trigger` (its
+   builds; renamed by the rebuild/build PR). The `editor` role gets the theme's and styles' read, redirects and builds
+   by default; changing the theme and the styles is the admins'. Its `uses` (what its own reader reads,
+   [0008](0008-one-capabilities-declaration.md)) are `content.read` (was `site.read`), `media.read` and the read action
+   of each of its four collections.
 3. **The layout.** There is no separate "Globals" concept. The header navigation and the footer are the plugin's
    navigation and footer entries, saved through the collection service like any singleton, with their version history,
    and read through the public shapes `NavigationContent` and `FooterContent` with `getPublishedLayout`
@@ -119,8 +131,8 @@ What changed from the old records:
      result counts only while what it checked is what is published: core refuses with CONFLICT when the page was saved
      meanwhile (and the publish named no version); the plugin when its components, the styles it reads (the sheet's
      global parts and the local styles of the trees it renders, never another page's) or the languages changed.
-   - The schedules job runs each due schedule on the API's own pool, not in the job runner's transaction, so a later
-     schedule's precheck never runs while an earlier publish's row locks are held.
+   - The scheduled-publish schedule runs each due scheduled publish on the API's own pool, not in the schedule runner's
+     transaction, so a later one's precheck never runs while an earlier publish's row locks are held.
 8. **Redirects**, kept by hand and following moved addresses and the plugin switch.
    - One redirect per old path, normalised without a trailing slash, to a site path or a full http(s) URL, 301 or 302.
    - No chains: adding a redirect points older redirects past it, and loops are refused.
@@ -131,50 +143,53 @@ What changed from the old records:
    - A switched-off plugin's item pages redirect too, as the admin chose when switching it off (`onPluginSwitch`).
    - On the site, the build turns redirects into static redirect pages (`Astro.redirect` in the catch-all route); a page
      at the same path wins.
-   - The Redirects screen, with `website.redirects.read` and `website.redirects.manage` (editors too, never the AI).
-     Adding and removing one is audited and rebuilds the site.
-9. **Deploys and preview.**
-   - The plugin's part of every rebuild calls the site's deploy webhook and keeps the deploy log. The builder reports
-     back with the site's build token (`POST /api/plugins/website/deploys/report`).
-   - The deploy webhook is a secret setting of the plugin (it usually holds a token: stored encrypted, never sent to the
+   - The Redirects screen, with `website.redirects.read` and `website.redirects.manage` (the `editor` role too, never
+     the AI). Adding and removing one is audited and rebuilds the site.
+9. **Builds and preview.**
+   - The plugin's part of every rebuild calls the site's build hook and keeps its build log. The builder reports back
+     with `build.report` (was `deploy.report`), using the site's build token
+     (`POST /api/plugins/website/deploys/report`, renamed by the rebuild/build PR).
+   - The build hook is a secret setting of the plugin (it usually holds a token: stored encrypted, never sent to the
      browser). It may call public addresses, or the site runner's `/rebuild` on the internal network, nothing else.
-     Empty means no deploys.
+     Empty means no builds are asked for.
    - The **Preview address** is a setting of the plugin: where the site's preview server answers
      (`<address>/preview?token=…`). A static site's own domain answers 404 for `/preview` (its Caddy sends drafts
      nowhere), so preview needs the preview server's address. Empty: the editor shows no live preview and says why.
-     Whether preview and deploys work depends on whether a site answers, not on a switch.
+     Whether preview and builds work depends on whether a site answers, not on a switch.
    - The admin may frame only the origins the plugins that are on name (`adminFrames`), here the Preview address.
-10. **Its read models**, served under its own prefix: `/api/v1/content/website/pages`, `/pages/by-slug`, `/preview`,
-    `/redirects`, `/theme.css` and `/styles.css`. Its keys of the site data (`GET /api/v1/content/site`) are `theme`,
-    `fontFaces`, `navigation`, `footer`, `links` and `clientCss`. Nothing is live, so the old unprefixed addresses are
-    gone without aliases.
+10. **Its read models**, served through the content API under its own prefix: `/api/v1/content/website/pages`,
+    `/pages/by-slug`, `/preview`, `/redirects`, `/theme.css` and `/styles.css`. Its keys of the site data (`GET
+    /api/v1/content/site`) are `theme`, `fontFaces`, `navigation`, `footer`, `links` and `clientCss`. Nothing is live,
+    so the old unprefixed addresses are gone without aliases.
 11. **Its MCP tools**, safe for the AI, drafting only, from blocks only: `website_list_pages`, `website_get_page`,
     `website_get_layout`, `website_create_draft_page`, `website_add_block`, `website_update_block_props`,
     `website_move_block`, `website_remove_block_from_draft` and `website_translate_block`. A block edit given the
     version from `website_get_page` is refused when the draft changed since.
-12. **Its admin parts**: the Theme, Redirects and Deploys screens under its sidebar group "Site", dashboard widgets
-    (pages, the site's deploys) and the accessibility panel beside a page.
+12. **Its admin parts**: the Theme, Redirects and Deploys (its builds) screens under its sidebar group "Site", dashboard
+    widgets (pages, the site's builds) and the accessibility panel beside a page.
 13. **The old visual editor is dropped, not moved**, with the layout's live preview editor. The new editor is built in
     the plugin (editor plan, track C): C1 canvas and transport over the real frontend, C2 structure, C3 style panel, C4
     data and logic, C5 components as data, C6 roles and locks enforced by the API, C7 interactions, C8 versions, reviews
     and publishing, C9 SHADE's site rebuilt on the new renderer. All of it is to be built.
 14. **What core keeps**, for any collection and any plugin:
-    - the node tree and the blocks field ([0014](0014-pages-are-a-typed-node-tree.md)); forms and the form builder
-      ([0010](0010-services-shade-gives-plugins.md)); data sources
-      ([0005](0005-collections-fields-languages-and-media.md));
+    - the node tree and the blocks field ([0014](0014-pages-are-a-typed-node-tree.md)); the forms intake
+      ([0010](0010-services-shade-gives-plugins.md): the form builder goes to a forms plugin, and this plugin only
+      places a form on a page); data sources ([0005](0005-collections-fields-languages-and-media.md));
     - the paths registry: where entries with an address live, for any collection, and where each was last public
       (`public_paths`, per language);
     - preview tokens and the preview bridge protocol;
-    - the Site URL, which emails, CORS and visitor accounts need ([0017](0017-frontends-and-the-rendering-core.md));
-    - visitor accounts, consent, privacy, retention and media;
-    - the shapes SHADE's renderers read (`PublicPage`, `PublicSiteData`, the layout's and the theme's), in the SDK.
+    - the Site URL, which emails, CORS and user accounts need ([0017](0017-frontends-and-the-rendering-core.md));
+    - user accounts, consent, privacy, retention and media;
+    - the shapes SHADE's renderers read (`PublishedPage`, `PublishedSiteData`, was `PublicPage` and
+      `PublicSiteData`; the layout's and the theme's), in the SDK.
 15. **What core gives a plugin for this**, each through the SDK and in its contract
     ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)):
-    - **a read-API slot** (`read`): a plugin's read models under `/api/v1/content/<plugin>/…`, a prefix core adds from
-      the plugin's name, served like core's (a read or build token, the same limits, CORS and caching), and keys of the
-      site data. A plugin named like one of core's read segments (`site`, `blocks`, `media`, `data`, `collections`,
-      `plugin-sites`, `openapi.json`) serves no read models, and core's site keys are never a plugin's. Two plugins
-      never meet on a route, since each has its own prefix; site keys are first come, first served.
+    - **the content API's `read` manifest part** (was the read-API slot): a plugin's read models under
+      `/api/v1/content/<plugin>/…`, a prefix core adds from the plugin's name, served like core's (a read or build
+      token, the same limits, CORS and caching), and keys of the site data. A plugin named like one of core's read
+      segments (`site`, `blocks`, `media`, `data`, `collections`, `plugin-sites`, `openapi.json`) serves no read models,
+      and core's site keys are never a plugin's. Two plugins never meet on a route, since each has its own prefix; site
+      keys are first come, first served.
       - A read model runs as the **plugin's reader** (`pluginReader`): the plugin's own actor, reading only. It reads
         what its `uses` list and what is published on the site, never writes, never another plugin's drafts, whoever's
         token called it.
@@ -185,18 +200,18 @@ What changed from the old records:
         and with its own headers.
       - Core hard-codes no plugin's path: an untrusted plugin reads a read model by its path
         (`shade.content.read('/website/pages')`).
-    - **the paths slot** (`paths`): a plugin's address sources and item paths, counted while it is on. After a publish
+    - **the `paths` manifest part**: a plugin's address sources and item paths, counted while it is on. After a publish
       core compares where entries with an address are with where they were (`public_paths`), remembers it and fires
       **`onAddressesMoved`**.
     - **preview tokens per plugin** (`createPreviewToken`, `readPreviewToken`): signed with the API's secret, naming the
       plugin that made them. A token is read back only by that plugin, in code SHADE called as it.
-    - **a deploy trigger**: a plugin's `rebuild` target runs once per burst of rebuild requests, after the other
-      frontends' webhooks, as the plugin. What a target asks for itself is dropped, so rebuilds can't loop.
-      `requestRebuild` asks for one after a change of the plugin's own and needs `deploy.request` in the `uses` of the
-      plugin's own actor (old 0059 made `deploy.request` grantable to plugins:
+    - **a rebuild target** (capability `rebuild`): a plugin's `rebuild` target runs once per burst of rebuild requests,
+      after the other frontends' build hooks, as the plugin. What a target asks for itself is dropped, so rebuilds can't
+      loop. `requestRebuild` asks for one after a change of the plugin's own and needs `rebuild.request` (was
+      `deploy.request`) in the `uses` of the plugin's own actor (old 0059 made `deploy.request` grantable to plugins:
       [0008](0008-one-capabilities-declaration.md)).
-    - smaller slots: `saveChecks` (checks on saving a collection's entries, in the save's transaction, called as the
-      plugin's code like `publishChecks`); `publishPrechecks` (a publish check's slow work, before the publish's
+    - smaller manifest parts: `saveChecks` (checks on saving a collection's entries, in the save's transaction, called
+      as the plugin's code like `publishChecks`); `publishPrechecks` (a publish check's slow work, before the publish's
       transaction, on the version being published; its result reaches the check as `entry.prechecked`, and core refuses
       with CONFLICT when the entry was saved meanwhile); `mediaUsers`; `adminFrames`; the hook **`onPluginSwitch`**
       (fired after a plugin is switched, with where the admin sent its item pages while it is off); and a collection's
@@ -205,11 +220,11 @@ What changed from the old records:
       (`dist/accessibility-worker.mjs`) and its budget; `@shadestack/a11y` is published with SHADE.
     - **the versions waiting to be published** (`versionsAwaitingPublish`).
 16. **Core never names the plugin.** The three dependencies on the website's parts went first: the AI's page tools are
-    the plugin's through the `mcp` slot; delivery gets the layout through the read-API slot; redirects follow the plugin
-    switch through `onPluginSwitch`. The architecture test refuses any part of core named `pages`, `layout`, `theme`,
-    `redirects` or `deploys`, and any import of one. `scripts/plugin-names.mjs` knows `website`; because it is an
-    everyday word (Open Graph's `og:type`, "the website" in a sentence), it is flagged only as the plugin names itself:
-    its namespaces (`website-…`, `website_…`, `website.…`) and its folder (`plugins/website`).
+    the plugin's through the `mcp` manifest part; delivery gets the layout through the `read` manifest part; redirects
+    follow the plugin switch through `onPluginSwitch`. The architecture test refuses any part of core named `pages`,
+    `layout`, `theme`, `redirects` or `deploys`, and any import of one. `scripts/plugin-names.mjs` knows `website`;
+    because it is an everyday word (Open Graph's `og:type`, "the website" in a sentence), it is flagged only as the
+    plugin names itself: its namespaces (`website-…`, `website_…`, `website.…`) and its folder (`plugins/website`).
 17. **The SDK keeps its promise** ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)). The names that went with
     the website (`createRedirect`, `getPublicPage`, `listPublicPages`, `listPublicRedirects` in
     `@shadestack/plugin-sdk/testing`) stay, deprecated, and read the route of whichever plugin that is on serves it. The
@@ -230,33 +245,35 @@ What changed from the old records:
   With the coupling gone, keeping them in core would make every instance carry a website it may never have, against
   [0001](0001-what-shade-is.md).
 - **The "own website" switch** (old 0042 section 1): a site setting that hid theme, layout, redirects, preview and the
-  site's deploys on an instance without SHADE's site. What it really switched was preview and deploys, and those depend
-  on whether a site answers (the Preview address, the deploy webhook), not on a switch. An instance without a site
+  site's builds on an instance without SHADE's site. What it really switched was preview and builds, and those depend
+  on whether a site answers (the Preview address, the build hook), not on a switch. An instance without a site
   simply has no website plugin.
 - **Moving the old visual editor into the plugin.** It is replaced by the new editor (editor plan); moving it would be
   work thrown away, and nothing live depends on it.
 - **A separate "Globals" concept** for header and footer (old 0008): a second save and publish flow, with its own API
-  shape and permissions, duplicating what the collection service does for every singleton. Editors see header and footer
-  on every page, so editing them in place is clearer.
+  shape and permissions, duplicating what the collection service does for every singleton. Team members see header and
+  footer on every page, so editing them in place is clearer.
 - **Unprefixed read models** (old 0059 point 2 before its "since then" note): read routes and site keys first come,
   first served, so a second plugin keeping a website (a shop's own pages) could clash. A prefix per plugin settles it
   for routes.
-- **Core's own analytics, forms or the Astro site in this plugin** (old 0043 point 3's list): forms stay in core because
-  systems collect submissions too ([0010](0010-services-shade-gives-plugins.md)); analytics is its own plugin
+- **Core's own analytics, forms or the Astro site in this plugin** (old 0043 point 3's list): the forms intake stays in
+  core because systems collect submissions too, and the form builder is a forms plugin of its own, so a site without
+  this plugin can still show forms ([0010](0010-services-shade-gives-plugins.md)); analytics is its own plugin
   ([0018](0018-privacy-and-the-european-market.md)); SHADE's site is a frontend in its own repository
   ([0017](0017-frontends-and-the-rendering-core.md)).
 
 ## Threat model
 Attackers: a plugin's code that uses what SHADE gives it (the SDK and the context it is called with), written with a bug
-or carelessly (the website plugin's own included); a read or build token in a site's build; an editor with fewer rights
-than the website's screens need; the AI tools writing what a prompt injection asked for; and anyone who can make a page
-publish (a release, a schedule, a review).
+or carelessly (the website plugin's own included); a read or build token in a site's build; a team member with fewer
+rights than the website's screens need; the AI tools writing what a prompt injection asked for; and anyone who can make
+a page publish (a release, a scheduled publish, a review).
 
 Not an attacker these checks can stop: trusted code ([0007](0007-trusted-and-untrusted-plugins.md)) that sets out to get
 around them. It runs in the API's process and can reach what the process can (the database's own connection, the app
-secret that signs preview tokens, core's deploy port on every context), so the rows on preview tokens and rebuilds hold
-for code that goes through the SDK (`createPreviewToken`, `readPreviewToken`, `requestRebuild`). Against such code the
-defence is who may make a plugin trusted (a trusted key or the approval flow) and the review before that.
+secret that signs preview tokens, core's rebuild port (today `deploy`) on every context), so the rows on preview tokens
+and rebuilds hold for code that goes through the SDK (`createPreviewToken`, `readPreviewToken`, `requestRebuild`).
+Against such code the defence is who may make a plugin trusted (a trusted key or the approval flow) and the review
+before that.
 
 | Threat | Defence | Proven by |
 | --- | --- | --- |
@@ -265,19 +282,19 @@ defence is who may make a plugin trusted (a trusted key or the approval flow) an
 | A plugin taking over core's read routes or site keys, or another plugin's | Each plugin's routes are under its own prefix; a plugin named like a core segment serves none; core's site keys and a second claimant of a site key are refused at validation and at load | `read-api.test.ts`: "refuses core's read routes and site keys, and paths it can't serve", "refuses a second plugin on the same site key" |
 | A switched-off plugin still serving the site | Read models, site parts and address sources count only while their plugin is on | `read-api.test.ts`: "needs site.read, and serves nothing while the plugin is off"; `moves.test.ts`: "counts a plugin's sources only while the plugin is on" |
 | One plugin reading another's preview links through the SDK | A preview token names the plugin that made it and is read back only by it, in code SHADE called as it | `preview.test.ts`: "gives a token back only to the plugin that issued it, and only to code SHADE called as that plugin" |
-| A public route rebuilding the site on every call | `requestRebuild` needs `deploy.request` in `uses` for the plugin's own actor; a read token asks for nothing; bursts are gathered (also for a request on `ctx.deploy` itself, past the SDK) | `rebuild.test.ts`: "needs deploy.request in the uses of the plugin's own actor, and refuses a read token and no actor"; `frontends.test.ts`: "calls the frontends' webhooks, then each plugin's rebuild target that is on, once per burst (decision 0013)" |
+| A public route rebuilding the site on every call | `requestRebuild` needs `rebuild.request` (was `deploy.request`) in `uses` for the plugin's own actor; a read token asks for nothing; bursts are gathered (also for a request on `ctx.deploy` itself, past the SDK) | `rebuild.test.ts`: "needs deploy.request in the uses of the plugin's own actor, and refuses a read token and no actor"; `frontends.test.ts`: "calls the frontends' webhooks, then each plugin's rebuild target that is on, once per burst (decision 0013)" |
 | A rebuild target making the site rebuild forever | What a rebuild target asks for itself (`requestRebuild`, `ctx.deploy.request`) is dropped | `frontends.test.ts`: "never takes a rebuild asked for from inside a rebuild target, so a target can't make rebuilds loop" |
-| The deploy webhook reaching into the server's network | Only public addresses, or the site runner's `/rebuild`; a refused one is logged as a failed deploy | `plugins/website/server/deploys.test.ts`: "calls an internal address only for the site runner's /rebuild" |
-| A forged build report | Only the site's build token reports; a read token or a session is refused | `plugins/website/server/deploys.test.ts`: "records the build report on the deploys sent before the build started"; `plugins/website/e2e/website.spec.ts`: "takes build reports from the site's build token only" |
+| The build hook reaching into the server's network | Only public addresses, or the site runner's `/rebuild`; a refused one is logged as a failed build | `plugins/website/server/deploys.test.ts`: "calls an internal address only for the site runner's /rebuild" |
+| A forged build report | Only the site's build token reports (`build.report`); a read token or a session is refused | `plugins/website/server/deploys.test.ts`: "records the build report on the deploys sent before the build started"; `plugins/website/e2e/website.spec.ts`: "takes build reports from the site's build token only" |
 | A page published with an accessibility error, or past the check | The publish check runs on every publish route, as the plugin's code, in a worker with a budget; errors, a timeout, a failed worker or an `internal` stop refuse with VALIDATION and go to the error log | `plugins/website/server/accessibility.test.ts`: "refuses a page with an accessibility error, with its issues", "refuses a run past its budget, or one that failed, and writes it to the error log", "refuses with VALIDATION and writes the error log when core's own route publishes, not only the plugin's code"; `save-checks.test.ts`: "runs a publish check as its plugin's code too, with the caller's actor, from core's context"; core's `accessibility.test.ts`: "stops a worker past its budget, and says so", "says a worker failed when it throws, exits without an answer, or answers with no report" |
 | Slow checks holding up every publish, or the server | The check runs before the styles compile (the styles' row is locked only for its upsert); at most two workers at once, each with memory limits | `plugins/website/server/accessibility.test.ts`: "holds nothing other publishes need while a page's check runs…"; core's `accessibility.test.ts`: "runs at most maxWorkers checks at once…", "gives each worker limits on its memory" |
-| A check waiting for a worker holding a pooled connection and the page's row lock (or a release's) for up to 30 seconds, so publishes queue and run out of connections | The worker run is a publish precheck, before the publish's transaction (and a release's), on the version being published; in the transaction only the version (core: CONFLICT when saved meanwhile) and the check's input (the plugin: CONFLICT when components, the styles it reads or languages changed) are compared; the schedules job publishes each due schedule on the API's pool | `publish-prechecks.test.ts`: "runs before the publish's transaction, on the version being published, …", "lets the entry save while its precheck runs, then refuses with CONFLICT; …", "prechecks each item of a release before the release's transaction, …", "runs a due schedule's precheck after the schedules before it committed, never inside the schedules job's transaction"; `plugins/website/server/accessibility.test.ts`: "checks a page before its publish locks anything: …", "uses a precheck's result only for what it checked, …" |
+| A check waiting for a worker holding a pooled connection and the page's row lock (or a release's) for up to 30 seconds, so publishes queue and run out of connections | The worker run is a publish precheck, before the publish's transaction (and a release's), on the version being published; in the transaction only the version (core: CONFLICT when saved meanwhile) and the check's input (the plugin: CONFLICT when components, the styles it reads or languages changed) are compared; the scheduled-publish schedule publishes each due one on the API's pool | `publish-prechecks.test.ts`: "runs before the publish's transaction, on the version being published, …", "lets the entry save while its precheck runs, then refuses with CONFLICT; …", "prechecks each item of a release before the release's transaction, …", "runs a due schedule's precheck after the schedules before it committed, never inside the schedules job's transaction"; `plugins/website/server/accessibility.test.ts`: "checks a page before its publish locks anything: …", "uses a precheck's result only for what it checked, …" |
 | A release (or any publish) refused for ever because another page's local styles changed while its check ran | The check's input, and so what is compared, holds only the styles the page reads: the sheet's global parts and the local styles of its own tree and its components' | `plugins/website/server/accessibility.test.ts`: "compares only the styles a page reads: …"; `plugins/website/e2e/website.spec.ts`: "publishes a release of two pages when the first one dropped a styled node" |
 | A page whose component changed under it | `validateTree` against the library as it is now, before the check | `plugins/website/server/accessibility.test.ts`: "refuses a page whose component changed in the library since it was saved" |
 | Styles that inject CSS | Saving validates against the allow-list; publishing compiles and refuses a stored sheet that doesn't (written past the gate) | `plugins/website/server/styles.test.ts`: "stores what validation gives back…", "compiles the styles when a page is published, and refuses styles that don't compile" |
 | A node's local styles reattached to a new node with its id | Saving a page removes its gone nodes' local styles in the save's transaction; saving the sheet stores none of nodes that are gone; deleting a page removes its own | `plugins/website/server/styles.test.ts`: "removes a node's local styles when a saved page no longer has it…", "stores no local styles of nodes a page doesn't have…", "removes a page's local styles with the page" |
 | A draft (an AI's included) taking styling off the live site | A node is gone only when neither the working copy nor the published version has it; publishing removes what it dropped | `plugins/website/server/styles.test.ts`: "keeps the local styles of a node the live page still has when a draft removes it, until it is gone from both" |
-| A later draft taking styling off a version waiting to go live (in a release, a schedule or a review) | A waiting version counts as shown too (`versionsAwaitingPublish`), on saving a page, saving the sheet and publishing; each reads it again with the entry's row locked (`FOR SHARE` against the save's `FOR UPDATE`) and refuses with CONFLICT when a save came in between | `plugins/website/server/styles.test.ts`: "keeps the local styles of a node a version waiting to be published has (a review, a release, a schedule), until nothing holds it"; `waiting.test.ts`: "names the versions an open release, a pending schedule and a pending review hold, and none once they are done", "leaves out unpublishing: …", "never keeps a version a save is replacing: …" |
+| A later draft taking styling off a version waiting to go live (in a release, a scheduled publish or a review) | A waiting version counts as shown too (`versionsAwaitingPublish`), on saving a page, saving the sheet and publishing; each reads it again with the entry's row locked (`FOR SHARE` against the save's `FOR UPDATE`) and refuses with CONFLICT when a save came in between | `plugins/website/server/styles.test.ts`: "keeps the local styles of a node a version waiting to be published has (a review, a release, a schedule), until nothing holds it"; `waiting.test.ts`: "names the versions an open release, a pending schedule and a pending review hold, and none once they are done", "leaves out unpublishing: …", "never keeps a version a save is replacing: …" |
 | A save check's write surviving a refused save | Save checks run in the save's transaction | `save-checks.test.ts`: "undoes what a check wrote when the save is refused" |
 | A page hiding the account page, the preview, search or the islands' path | Slugs and item addresses may not start with the site's own segments (`RESERVED_SLUGS`) | `plugins/website/server/read.test.ts`: "keeps page and item addresses apart from the languages, the site and each other"; `plugins/website/e2e/website.spec.ts`: "edits pages as entries of its collection, with the site's own paths kept free" |
 | The client's CSS breaking out of its style element | Refused on save; the theme is for admins | `plugins/website/server/theme.test.ts`: "is for admins, and never closes its style element" |
@@ -295,7 +312,7 @@ transaction, so when the website plugin's redirects can't be written the plugin 
 error goes to the error log.
 
 ## Consequences
-- An instance without the plugin has no pages, layout, theme, posts or redirects. Its read API answers the site data
+- An instance without the plugin has no pages, layout, theme, posts or redirects. Its content API answers the site data
   without them, and `/api/v1/content/website/pages` is 404.
 - Plugins whose pages are the website's (commerce's item pages, appointments' booking block on a page) install it in
   their tests; their own code names no collection of it.
@@ -303,8 +320,9 @@ error goes to the error log.
 - `GET /api/v1/content/site` takes a plugin's keys as it gives them, checking the shapes SHADE's renderers read. The
   stricter check the old globals service ran before publishing is gone; the plugin's navigation and footer definitions
   must keep matching `NavigationContent` and `FooterContent`.
-- The site runner reports builds to `/api/plugins/website/deploys/report`.
-- An instance with SHADE's site sets two addresses in the plugin (the Preview address, the deploy webhook) beside the
+- The site runner reports builds (`build.report`) to `/api/plugins/website/deploys/report` until the rebuild/build PR
+  renames the route.
+- An instance with SHADE's site sets two addresses in the plugin (the Preview address, the build hook) beside the
   Site URL in core; one without a site sets none and loses nothing.
 - Custom CSS can break after a block's markup changes; the new editor's classes replace it (C3).
 - The old visual editor's browser tests went with it; the blocks' translations, comparisons and data blocks keep their

@@ -1,8 +1,9 @@
 # 0016 — Accessibility is checked on the tree; only WCAG failures block publishing
 
-**Status: Proposed** (20 October 2026). Consolidates the old records 0065 (accessibility checked on the tree) and
-old 0072 (only WCAG failures block), with the accessibility part of old 0019 and its implemented axe checks, the server
-run of old 0059 point 2, old 0063's images without alt, and the website editor plan's security rule 5 and step B6.
+**Status: Proposed** (20 October 2026; names revised 21 October 2026). Consolidates the old records 0065 (accessibility
+checked on the tree) and old 0072 (only WCAG failures block), with the accessibility part of old 0019 and its
+implemented axe checks, the server run of old 0059 point 2, old 0063's images without alt, and the website editor plan's
+security rule 5 and step B6.
 
 ## Context
 SHADE's commitment is WCAG 2.1 AA ([0018](0018-privacy-and-the-european-market.md)). The European Accessibility Act
@@ -31,11 +32,15 @@ What changed from the old records:
 - Old 0065 said the renderers' conformance suite runs the checker's contract fixture. The fixture and the checker's test
   exist; the renderers don't run it yet, so that part is marked "to be built".
 - Package names are `@shadestack/…` ([0020](0020-releases-licence-and-names.md)).
+- **Names** (Dimitri, 21 October 2026; the glossary is shade-docs `content/3.developers/0.glossary.md`): a person who
+  works in the admin is a team member (was "editor"; "the editor" here is the website editor); the worker container role
+  and a worker thread are always named in full. Where code still uses an old name it is renamed by the naming pull
+  requests ([0004](0004-the-code-and-the-api.md) point 18).
 
 ## Decision
 1. **A framework-free package, `@shadestack/a11y`** (`packages/a11y`). It depends on `@shadestack/tree` and
    `@shadestack/styles` and nothing else. It knows nothing of core, the database or a framework, so the editor (to show
-   issues as an editor works) and the publish service (to decide) both use it. It is published with SHADE.
+   issues as a team member works) and the publish service (to decide) both use it. It is published with SHADE.
 2. **One function, `checkAccessibility(input)`, gives `{ errors, warnings }`.** Its input is the page as it will be
    published: the page's tree (`{ id, tree }`, the id its local styles are keyed by), the layout around it (parts before
    and after the page, and whether the layout wraps the page in `<main>`), the component library by name, the site's
@@ -53,7 +58,7 @@ What changed from the old records:
      language.
    - The same issue is listed once with how often it occurs (`occurrences`), in document order, at most 200 errors and
      200 warnings (`maxIssues`), the last saying how many more there were; errors past the cap still block.
-   - Messages quote an editor's text on one line, cut at 40 characters, as plain text.
+   - Messages quote a team member's text on one line, cut at 40 characters, as plain text.
 3. **It checks the rendered page** (`render.ts`), which reaches where Webflow stops:
    - **inside components:** an instance is replaced by its component's tree; the instance's slot content stands where
      the component's slots are (or their fallback); a binding that reads `props.<name>` gets the instance's literal (or
@@ -144,16 +149,16 @@ What changed from the old records:
    marked as a code component, one that contains itself, an instance of a variant, and a page past the limits. An
    exception inside a rule becomes an `internal` error; the function never throws for what it is given. A colour it
    can't compute is a `contrast-unresolved` warning, never a silent pass.
-7. **The publish service decides; it runs off the request path, with a time budget.** The editor runs the checker as an
-   editor works, in a Web Worker after typing stops, never on the main thread; that run is advisory and a report sent by
-   the editor is never trusted. The website plugin runs it on the server on every publish route
+7. **The publish service decides; it runs off the request path, with a time budget.** The editor runs the checker as a
+   team member works, in a Web Worker after typing stops, never on the main thread; that run is advisory and a report
+   sent by the editor is never trusted. The website plugin runs it on the server on every publish route
    ([0013](0013-website-editing-is-an-official-plugin.md)):
    - with the stored page, its layout parts, the component library (trees, tree ids, defaults; the registered blocks and
      the frontend's code components marked `code: true` from the registry), the styles and the site's languages;
    - after `validateTree` on the page against the library's interfaces as they are now, which checks attribute values
      the checker doesn't repeat;
-   - in a worker thread (`node:worker_threads`, no dependency; named apart from the worker container role in
-     [0002](0002-an-instance-anywhere-docker-runs.md)), through `checkAccessibilityOnServer` and
+   - in a worker thread (`node:worker_threads`, no dependency; always named apart from the `worker` container role
+     of [0002](0002-an-instance-anywhere-docker-runs.md)), through `checkAccessibilityOnServer` and
      `dist/accessibility-worker.mjs`, with a 30-second budget; at most two at once per API process, each with memory
      limits; a check waiting for its turn counts against its budget;
    - as a publish precheck, before the publish's transaction, so it holds no pooled connection or row lock;
@@ -192,7 +197,7 @@ What changed from the old records:
 - **Running the check on the request path**: it is synchronous and bounded, but a worker with a budget keeps one slow
   page from holding the API.
 - **A component-blind audit** (Webflow's four checks that skip components): problems hide in components, slots and
-  branches an editor doesn't see.
+  branches a team member doesn't see.
 - **Inferring a code component from a missing tree**: a record that lost its tree would pass unseen; the library says
   `code: true`.
 - **Taking two Ifs with opposite-looking conditions as exclusive**: conditions aren't comparable yet; one If and its
@@ -203,9 +208,9 @@ What changed from the old records:
   reported, and refused at publish.
 
 ## Threat model
-Attackers: an editor who wants a page published that the checker should stop (to save time, or because a client asked),
-a compromised editor account, the AI tools writing what a prompt injection asked for, anyone who can call the publish
-API directly, and in-process code that hands the checker a crafted tree, library or styles.
+Attackers: a team member who wants a page published that the checker should stop (to save time, or because a client
+asked), a compromised team member's account, the AI tools writing what a prompt injection asked for, anyone who can call
+the publish API directly, and in-process code that hands the checker a crafted tree, library or styles.
 
 | Threat | Defence | Proven by |
 | --- | --- | --- |
@@ -231,7 +236,7 @@ API directly, and in-process code that hands the checker a crafted tree, library
 | A getter or a Proxy that throws, or shows the checker something else than the renderer | The checker reads copies; a throwing getter is an input error; the publish service checks and renders the same stored JSON | `packages/a11y/src/check.test.ts`: "refuses a tree holding __proto__, a tree too deep or too large, and a getter that throws" |
 | Making the check slow by size: a component that uses itself, a library built to multiply, deep nesting, thousands of uses of one id, many breakpoints and container queries, deep trees of focusable elements, see-through gradients over see-through gradients | Every node read is a step, at most four per allowed rendered node; nested components and depth bounded; pairs compared at most 256 times; an id reference finds one element; labels read at most 256 per id; headings walked once per list and level; styles computed once per element; gradients bounded before compositing; the server runs it in a worker with a budget | `packages/a11y/src/check.test.ts`: "refuses, quickly, a library that multiplies components rendering nothing (an empty tree, an If known to be false)", "refuses, quickly, a library built to multiply (ten instances of a component holding ten of another…)", "refuses a component that contains itself, directly or through another", "refuses components nested deeper than the limit", "resolves twenty thousand references to one id in linear time, in three languages", "reads fifteen thousand labels pointing at one id in linear time"; `packages/a11y/src/styling.test.ts`: "checks 45,000 texts with 8 breakpoints, 32 container queries and 2000 classes of 20 rules in seconds, not minutes", "checks 480 nested focusable elements, with hover and focus styles, 8 breakpoints and 32 container queries, quickly", "warns about see-through gradients over see-through gradients without compositing them all" |
 | Burying errors in a flood of issues, or a huge answer | At most `maxIssues` of each severity, the last saying how many more; errors past the cap still block | `packages/a11y/src/check.test.ts`: "lists at most maxIssues of each, and still blocks publishing past them" |
-| Markup or a huge text in a message, carried into the editor or the AI's context | Messages quote an editor's text on one line, cut at 40 characters, as plain text | `packages/a11y/src/check.test.ts`: "quotes an editor's text on one line and cut short, as plain text" |
+| Markup or a huge text in a message, carried into the editor or the AI's context | Messages quote a team member's text on one line, cut at 40 characters, as plain text | `packages/a11y/src/check.test.ts`: "quotes an editor's text on one line and cut short, as plain text" |
 | A renderer drifting from what the checker read (classes on another element, an unset `alt` written as text) | The renderers' contract fixture, checked by the checker | `packages/a11y/src/contract.test.ts` (each case of `renderer-contract.json`); the renderers' conformance suite running it is to be built |
 | SHADE's own admin screens or site failing WCAG 2.1 AA | axe in the browser tests, failing on any violation | `e2e/tests/zz-a11y.spec.ts` ("… meets WCAG 2.1 AA" per screen, "an entry with blocks meets WCAG 2.1 AA in its editor"); shade-site's `e2e/a11y.spec.ts` ("… meets WCAG 2.1 AA" per page, "text over photos meets WCAG 2.1 AA"); `e2e/tests/render-dom.spec.ts`: "the widgets pass axe (WCAG 2.1 AA)" |
 

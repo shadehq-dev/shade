@@ -1,10 +1,10 @@
 # 0019 — Errors, alerts and security testing
 
-**Status: Proposed** (20 October 2026). Consolidates how SHADE notices problems and tests its own security:
-old records 0054 (the error log and security alerts), old 0071 (security testing built in), old 0056 (point 4: browser
-reports of plugins' admin parts), old 0055 (point 6: plugin refusals counted per plugin), old 0070 (the visitor-groups
-alert rule), old 0016 (the password hash queue answering 503 into the log), old 0069 (the advisory check as a release
-gate) and the platform plan's security rules for every step.
+**Status: Proposed** (20 October 2026; names revised 21 October 2026). Consolidates how SHADE notices problems and tests
+its own security: old records 0054 (the error log and security alerts), old 0071 (security testing built in), old 0056
+(point 4: browser reports of plugins' admin parts), old 0055 (point 6: plugin refusals counted per plugin), old 0070
+(the visitor-groups alert rule), old 0016 (the password hash queue answering 503 into the log), old 0069 (the advisory
+check as a release gate) and the platform plan's security rules for every step.
 
 ## Context
 Errors used to be written to the console only; nothing was kept, grouped or reported. A client's software is SHADE, the
@@ -25,17 +25,26 @@ What changed against the old records:
   instance with made-up data, not "the Coolify test instance".
 - Old 0071's pipeline ran on RG Digital's runner (old 0046); releases now use GitHub's runners
   ([0020](0020-releases-licence-and-names.md)).
-- Core's jobs (`errors.alerts`, `retention.purge`) run on the admin role with the single-runner lock today. They move to
-  the worker role and a Redis lease ([0002](0002-an-instance-anywhere-docker-runs.md),
-  [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)). To be built.
+- Core's schedules (`errors.alerts`, `retention.purge`) run on the `admin` container role with the single-runner lock
+  today. They move to the `worker` container role and a Redis lease, with no fallback to `admin`: the deployment
+  template always has a worker, and with no worker heartbeat the admin shows a clear error
+  ([0002](0002-an-instance-anywhere-docker-runs.md), [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)).
+  To be built.
 - Health per plugin with alerts joins the alert rules ([0010](0010-services-shade-gives-plugins.md)). To be built.
 - `@shadecms/client` is `@shadestack/client` (old 0074).
+- **Names** (Dimitri, 21 October 2026; the glossary is shade-docs `content/3.developers/0.glossary.md`): **team
+  members** (was editors) use the admin; a **user** is a visitor who signed in (was a visitor with an account); **user
+  roles** (was visitor groups); **schedules** (was jobs) for timed work, "job" now only a queued job; **processes** (was
+  supervised services); **capabilities** (was abilities, in the declaration); the admin's plugin places are a **feature
+  part** of the manifest (was a slot); **container role** always in full. Where code still uses an old name (the
+  `visitor-groups` rule, `source: 'job'`) it is renamed by the naming pull requests
+  ([0004](0004-the-code-and-the-api.md) point 18).
 
 ## Decision
 1. **Security rules for every step** (platform plan). A step that can't meet them waits:
-   - deny by default: every ability a plugin has is declared in its manifest and checked by core when it loads; anything
-     not declared is refused ([0008](0008-one-capabilities-declaration.md));
-   - consent covers it: a new ability appears on the install consent screen, and an update that asks for more asks
+   - deny by default: every capability a plugin has is declared in its manifest's `capabilities` and checked by core
+     when it loads; anything not declared is refused ([0008](0008-one-capabilities-declaration.md));
+   - consent covers it: a new capability appears on the install consent screen, and an update that asks for more asks
      again;
    - untrusted plugins get only what their declaration allows them ([0007](0007-trusted-and-untrusted-plugins.md));
    - the SDK is a contract, not a sandbox: a trusted plugin can do anything the process can, and the services make the
@@ -46,27 +55,29 @@ What changed against the old records:
    - the architecture test stays at 0 layer lines and 0 cycles ([0004](0004-the-code-and-the-api.md));
    - every record and step has a threat model whose rows name real tests, checked to exist; "to be built" where the code
      doesn't exist yet.
-2. **An error log in core** (`shade/features/errors`, a foundation part using audit, settings, services, email, privacy
-   and retention). Its `error_log` table holds one row per group of the same error:
+2. **An error log in core** (`shade/features/errors`, a foundation part using audit, settings, the capability registry
+   (today `features/services`), email, privacy and retention). Its `error_log` table holds one row per group of the same
+   error:
    - grouped by a fingerprint: source and plugin, the error's name and its top five stack frames, normalised (no line
      numbers, hosts, folders or build hashes; the code's own frames before libraries' and Node's); an error without
      frames groups by its message with ids and numbers taken out;
    - first and last seen, a count, and a count per hour (`error_log_hours`) for the screen's last 14 days;
    - one sample, the latest: name, message, stack, request id, method and path without the query string;
-   - its source: `api`, `hook`, `job`, `plugin:<name>`, `sandbox` or `site`, with the plugin and the hook or job;
+   - its source: `api`, `hook`, `job` (a schedule's run), `plugin:<name>`, `sandbox` or `site`, with the plugin and the
+     hook or schedule;
      whether a browser reported it (`reported: 'browser'`); SHADE's version; when it was resolved and reopened.
    - **Nothing personal.** Request bodies, headers, cookies and IP addresses are never passed in. What is kept is
      scrubbed: email and IP addresses, query strings, credentials in URLs (`scheme://[credentials]@`), SHADE's API
      tokens (`shd_…`), bearer and basic credentials, and payment providers' keys (`live_…`, `test_…`,
      `sk_live_…`, `sk_test_…`).
 3. **Where errors are caught**, each still logged to the console too (`apps/api/src/bootstrap/capture.ts`):
-   - `onError`: every 500 and every 503 (`UNAVAILABLE`, such as too many passwords waiting: 50 per line, editors' and
-     visitors' lines apart, 10 seconds each; `PASSWORD_HASH_LINE`), with the request's id, method and path. The
-     visitors' Better Auth endpoints pass on every error that isn't one of Better Auth's own refusals (`onAPIError`);
+   - `onError`: every 500 and every 503 (`UNAVAILABLE`, such as too many passwords waiting: 50 per line, the team's and
+     users' lines apart, 10 seconds each; `PASSWORD_HASH_LINE`), with the request's id, method and path. The users'
+     Better Auth endpoints pass on every error that isn't one of Better Auth's own refusals (`onAPIError`);
    - MCP tool calls: an error that isn't a `ShadeError` (`scope: 'mcp:<tool>'`); the model still reads only "Internal
      error";
    - the hook runner (`source: 'hook'`); a failing `onErrorReported` handler is only logged, never reported to itself;
-   - the job runner (`source: 'job'`, with the job's plugin), for core's jobs and the plugins';
+   - the schedule runner (`source: 'job'`, with the schedule's plugin), for core's schedules and the plugins';
    - the plugin loader: a package left out at start, an untrusted plugin that can't be loaded (`plugin:<name>`), and a
      catalog that doesn't load at all;
    - the sandbox: an untrusted plugin's process that stops by itself, and a sync that can't start them;
@@ -86,14 +97,14 @@ What changed against the old records:
      past 100 new site groups an hour, a new one counts in one overflow group. `@shadestack/client` offers
      `reportErrors({ visitorUrl })`, off until the site calls it: uncaught errors and rejections, without credentials
      (`text/plain`, `keepalive`, no preflight), each once and at most five per page load.
-   - **Plugins' admin parts** (old 0056 point 4): each widget, panel and settings section is mounted in its own error
-     boundary; a failure is reported once per part and message to `POST /api/errors/plugin-parts`, stored as
-     `plugin:<name>` with the part as its scope and the admin's path without query string, never who was signed in.
-     Signed-in editors only, of parts an installed trusted plugin has while it is on (else NOT_FOUND); 16 KB, 30 reports
-     per account in ten minutes, the session routes' origin check, an overflow group past 50 new groups an hour. Its
-     fingerprint includes the part, so a report never lands in a group the plugin's server code made: it can't overwrite
-     that group's sample or reopen it once resolved. The count of the hour's new groups, and a known group's shortcut
-     past it, only look at groups browsers reported.
+   - **Plugins' admin parts** (the manifest's `admin` feature part; old 0056 point 4): each widget, panel and settings
+     section is mounted in its own error boundary; a failure is reported once per part and message to
+     `POST /api/errors/plugin-parts`, stored as `plugin:<name>` with the part as its scope and the admin's path without
+     query string, never who was signed in. Signed-in team members only, of parts an installed trusted plugin has while
+     it is on (else NOT_FOUND); 16 KB, 30 reports per account in ten minutes, the session routes' origin check, an
+     overflow group past 50 new groups an hour. Its fingerprint includes the part, so a report never lands in a group
+     the plugin's server code made: it can't overwrite that group's sample or reopen it once resolved. The count of the
+     hour's new groups, and a known group's shortcut past it, only look at groups browsers reported.
    - A browser's text is never quoted in an alert or email; on the Errors screen it is shown as text, to admins only. An
      `onErrorReported` listener gets `group.reported` and treats a browser's text as such.
 6. **Security signals:**
@@ -101,19 +112,21 @@ What changed against the old records:
      with the address tried and the IP as a keyed hash;
    - permission refusals (`FORBIDDEN` from `assertCan`, carrying the action) are counted per account per hour in
      `permission_refusals`; a plugin acting as itself is no account: its refusals are counted per plugin per hour in
-     `plugin_refusals`, by the API and by `recordError` when a plugin's job or hook failed on one (old 0055 point 6).
-7. **Security alerts**, checked every minute by the `errors.alerts` job (as the system):
+     `plugin_refusals`, by the API and by `recordError` when a plugin's schedule or hook failed on one (old 0055 point
+     6).
+7. **Security alerts**, checked every minute by the `errors.alerts` schedule (as the system):
    - `failed-sign-ins`: ten or more within 15 minutes;
    - `rate-limited`: three or more `protection.rate-limited` entries within an hour;
    - `new-token`: a new API token (the audit action `tokens.manage`, created);
    - `plugins`: a plugin installed or held by its limits (`plugins.install`, `plugins.limit`);
-   - `admins`: a user created as an admin, a role or custom role change, an admin made active again (`users.manage` with
-     `meta.role`, `meta.changes.role`, `meta.changes.customRole` or `meta.changes.active`), a custom role created or
-     changed (`roles.create`, `roles.update`);
+   - `admins`: a team member created as an admin, a role or custom role change, an admin made active again
+     (`users.manage` with `meta.role`, `meta.changes.role`, `meta.changes.customRole` or `meta.changes.active`), a
+     custom role created or changed (`roles.create`, `roles.update`);
    - `permission-refusals`: one account refused 20 or more times within an hour (accounts only: anyone on the internet
      can make a plugin's public route try what its grants leave out);
    - `plugin-refusals`: one plugin acting as itself refused 10 or more times within an hour, naming the plugin;
-   - `visitor-groups`: a visitor given a group that assigns others (old 0070);
+   - `visitor-groups`: a user given a role that can give others (`canGive`, was `assigns`; old 0070). The rule keeps
+     its key until the users pull request;
    - `new-error`: a new error group. Browser errors are counted ("N new errors reported from browsers, see Errors"),
      never quoted; a server-side error is quoted scrubbed and cut to 120 characters;
    - to be built: health per plugin ([0010](0010-services-shade-gives-plugins.md)).
@@ -133,25 +146,29 @@ What changed against the old records:
    client says so) is to be built.
 9. **Security testing built in** (old 0071):
    - **An access-control test of every route** (`apps/api/src/routes/access.test.ts` with `access-table.ts`): the real
-     app, both roles, core's fixture plugins, a signed webhook, an untrusted plugin through the sandbox's wrapper; every
-     route called as nobody, a visitor, an editor, an editor with a custom role, read and build tokens, data tokens
-     (write, read only, an owner who may only read), an MCP token and one whose owner is no longer an ai user, and an
-     admin. Collection routes on a collection not granted; review requests, schedules and visitor notes on real rows;
+     app, both container roles, core's fixture plugins, a signed webhook, an untrusted plugin through the sandbox's
+     wrapper; every route called as nobody, a user (a signed-in visitor), an editor, an editor with a custom role, read
+     and build tokens, data tokens (write, read only, an owner who may only read), an MCP token and one whose owner is
+     no longer an ai team member, and an admin. Collection routes on a collection not granted; review requests,
+     scheduled publishes and visitor notes on real rows;
      MCP with a real `tools/list`. A route missing from the table fails, and so does a route registered for every method
      unless it is known middleware; every route of the OpenAPI document is among them; the public role serves none of
-     the admin role's. Each call sends input that passes the route's schema (the controllers parse first), so the
-     permission check is what answers. Beside it, `shade/exports/service-access.test.ts` holds every function
+     the `admin` container role's. Each call sends input that passes the route's schema (the controllers parse first),
+     so the permission check is what answers. Beside it, `shade/exports/service-access.test.ts` holds every function
      `@shadestack/core/services` and the plugin SDK export that takes a context or a database to `service-access.ts`: it
      refuses nobody, and an editor whose role grants nothing, before it reads or writes, or says why it needs no actor,
-     or why its callers check first. The worker role's jobs join the table once that role exists; to be built.
-   - **A deployment template** (`deploy/compose.yml`), host-neutral: Postgres and the roles as separate containers, no
+     or why its callers check first. The `worker` container role joins the table once it exists (it serves `/health`
+     only); to be built.
+   - **A deployment template** (`deploy/compose.yml`), host-neutral: Postgres and the container roles as separate
+     containers, always with a worker once that role exists (`all`, everything in one process, is for development), no
      published port (the database's least of all), Postgres pinned by digest, a read-only filesystem for the API with
      writable volumes only for uploads and plugin packages and a `tmpfs` for `/tmp`, all capabilities dropped,
      `no-new-privileges`, memory, CPU and process limits, never privileged, never the host's network or the Docker
      socket. The image itself runs as a non-root user from a base pinned by digest
      ([0002](0002-an-instance-anywhere-docker-runs.md)). `scripts/deploy-template.test.ts` fails when one goes;
      `pnpm deploy:smoke` starts a built image with exactly those settings and checks both roles, `security.txt`,
-     `create-admin`, signing in and an upload. Redis and the worker container join it; to be built.
+     `create-admin`, signing in and an upload. Redis and the worker container join it, and the smoke test checks that
+     the admin shows a clear error while no worker heartbeat comes in; to be built.
    - **`/.well-known/security.txt`** (RFC 9116) on every role (`SHADE_SECURITY_CONTACT`, RG Digital's
      `info@rg-digital.dev` by default), expiring a year after the day it is asked for, canonical at the admin's address,
      Dutch and English; a `SECURITY.md` in each repository. Public repositories get GitHub's private vulnerability
@@ -169,7 +186,9 @@ What changed against the old records:
    - **Release gates** ([0020](0020-releases-licence-and-names.md)): no unreviewed Better Auth advisory (`pnpm
      advisories:better-auth`, [0006](0006-accounts-roles-and-permissions.md)), Trivy clean of fixable high findings on
      the release image, the access-control test and the threat-model tests green, the template's smoke test passed.
-     Manual release steps until the pipeline on GitHub's runners exists.
+     Each release also ships the advisory list that the admin approval's vulnerability check reads, so approving a
+     package makes no outside call ([0007](0007-trusted-and-untrusted-plugins.md)). Manual release steps until the
+     pipeline on GitHub's runners exists.
    - None of the tools goes into the image clients run. Adding one asks Dimitri first.
 10. **Internal security testing instead of a paid pentest.** With no budget or legal entity yet, there is no paid
     external penetration test. Instead: manual sessions against a staging instance (the practice is in shade-docs,
@@ -185,7 +204,7 @@ What changed against the old records:
 | Refused actions by one account | 20 within the hour | `REFUSAL_SURGE` |
 | Refused actions by one plugin acting as itself | 10 within the hour | `PLUGIN_REFUSAL_SURGE` |
 | One alert and one email per rule | per hour; repeats counted on the alert | `ALERT_THROTTLE_MS` |
-| How often the rules are checked | every minute | `ALERTS_INTERVAL_MS`, job `errors.alerts` |
+| How often the rules are checked | every minute | `ALERTS_INTERVAL_MS`, schedule `errors.alerts` |
 | Lines an alert keeps, accounts it keeps | 10, 100 | `alerts.ts` |
 | A server-side error's message in an alert | at most 120 characters, scrubbed | `alerts.ts` |
 | New site groups per hour before the overflow group | 100 | `SITE_GROUPS_PER_HOUR` (`errors.ts`) |
@@ -217,13 +236,13 @@ What changed against the old records:
 | Personal data and secrets in the log (addresses, passwords, tokens, keys) | Capture points never pass bodies, headers, cookies or IPs; `scrub` on what is kept | `shade/features/errors/server/errors.test.ts`: "stores nothing personal: no body, no address, no query string"; `fingerprint.test.ts`: "takes out email addresses, IP addresses, tokens and query strings", "takes out credentials in URLs, basic credentials and payment providers' keys"; `apps/api/src/http/errors.test.ts`: "records a 500 with the request id, method and path, never the body, its query string or the address" |
 | Other sites' pages writing to the log | Site reports from the Site URL's origin only; size- and rate-limited, validated, path only | `apps/api/src/http/errors.test.ts`: "takes a site error from the site's origin only, and keeps the page's path only", "refuses a report that is too large or malformed, and more than 30 from one address in ten minutes" |
 | A flood of made-up errors filling the log (a forged `Origin`) | One overflow group past 100 new groups an hour; known groups keep counting | `errors.test.ts`: "takes made-up site errors in one overflow group past the hourly limit, and keeps counting the groups it has" |
-| Visitors or editors writing into admins' inboxes through alerts | Browser reports counted, never quoted; server errors quoted scrubbed and short | `shade/features/errors/server/alerts.test.ts`: "never quotes a site error in an alert, and quotes a server error scrubbed and cut short", "never quotes what an editor's browser reports of a plugin's admin part, and still quotes the plugin's server errors (decision 0019)" |
+| Visitors, users or team members writing into admins' inboxes through alerts | Browser reports counted, never quoted; server errors quoted scrubbed and short | `shade/features/errors/server/alerts.test.ts`: "never quotes a site error in an alert, and quotes a server error scrubbed and cut short", "never quotes what an editor's browser reports of a plugin's admin part, and still quotes the plugin's server errors (decision 0019)" |
 | An editor's report hiding a plugin's real server error, or reopening it once resolved | A report's fingerprint includes the part | `errors.test.ts`: "keeps a report apart from the plugin's server-side groups: it never merges into one, overwrites its sample or reopens it" |
-| Made-up admin-part reports, or reports from another site's page with an editor's cookie | Signed-in editors only, of parts an installed plugin has; limits; the session routes' origin check; plugin actors refused | `apps/api/src/http/controllers/plugin-part-errors.test.ts`: "refuses anyone not signed in, a plugin acting as itself, parts nobody has and input that is off", "takes at most 16 KB, and 30 reports per account in ten minutes", "refuses a report another site's page sends, before anything is read"; `errors.test.ts`: "counts made-up errors past the hourly limit in one overflow group…" |
+| Made-up admin-part reports, or reports from another site's page with a team member's cookie | Signed-in team members only, of parts an installed plugin has; limits; the session routes' origin check; plugin actors refused | `apps/api/src/http/controllers/plugin-part-errors.test.ts`: "refuses anyone not signed in, a plugin acting as itself, parts nobody has and input that is off", "takes at most 16 KB, and 30 reports per account in ten minutes", "refuses a report another site's page sends, before anything is read"; `errors.test.ts`: "counts made-up errors past the hourly limit in one overflow group…" |
 | Someone other than an admin reading or changing the log | `errors.read` and `errors.manage` are admins' only: no custom role, MCP or read token | `errors.test.ts`: "shows the log to admins only, and changes it only with errors.manage"; `apps/api/src/http/errors.test.ts`: "serves the Errors screen's routes to signed-in admins only"; `alerts.test.ts`: "refuses everyone but admins" |
 | Silencing the alarms | Switching a rule off is audited and emailed to every active admin; a failing rule stops no other | `alerts.test.ts`: "emails every active admin when an admin switches a rule off, not when one is switched on", "runs each rule in its own savepoint: a failing rule stops neither the others nor the mark, and nothing is emailed twice" |
 | The same alert emailed again and again | One alert and one email per rule per hour; emails only after the check commits, on its own pool | `alerts.test.ts`: "emails every active admin about a burst of failed sign-ins, in their language, once per hour", "throttles the %s rule to one alert and one email per hour, counting repeats on it" (`it.each` over `ALERT_RULES`, `plugin-refusals` included), "the job checks on its own pool, so it commits before it emails…" |
-| Password guessing or a surge of refusals going unseen | Failed sign-ins audited one by one; burst, rate-limit, refusal, token, plugin, admin and visitor-group rules | `shade/features/users/server/users.test.ts`: "audits every failed sign-in with the address tried and the IP hashed (decision 0019)"; `alerts.test.ts`: "raises the rules over audited events: rate limits, tokens, plugins, admins", "raises a surge of permission refusals and a new error group", "raises the admins rule for custom roles and for an admin made active again, not for an editor", "raises the visitor-groups rule for a group that assigns others when given…" |
+| Password guessing or a surge of refusals going unseen | Failed sign-ins audited one by one; burst, rate-limit, refusal, token, plugin, admin and user-role (`visitor-groups`) rules | `shade/features/users/server/users.test.ts`: "audits every failed sign-in with the address tried and the IP hashed (decision 0019)"; `alerts.test.ts`: "raises the rules over audited events: rate limits, tokens, plugins, admins", "raises a surge of permission refusals and a new error group", "raises the admins rule for custom roles and for an admin made active again, not for an editor", "raises the visitor-groups rule for a group that assigns others when given…" |
 | Anyone on the internet raising the accounts' alert through a plugin's public route | A plugin actor's refusals count per plugin, with its own rule | `apps/api/src/http/errors.test.ts`: "counts a refusal of a plugin acting as itself for the plugin, never for the accounts' alert (decision 0008)"; `alerts.test.ts`: "raises an alert naming the plugin when a plugin acting as itself is refused 10 times within an hour (decision 0008)", "counts a plugin's refusal reported from its job or hook for that plugin" |
 | The log as a way to slow or break the API | `recordError` never throws; `onError` and MCP never wait; a failing forwarder is never recorded again | `errors.test.ts`: "never throws, even when the database is gone"; `apps/api/src/http/errors.test.ts`: "answers a 500 and a refusal at once, without waiting for the error log"; `apps/api/src/bootstrap/capture.test.ts`: "records nothing for an onErrorReported handler that throws…" |
 | A crash leaving no trace | Unhandled rejections recorded, then exit 1 after at most a second | `capture.test.ts`: "records an unhandled rejection, then stops the process with exit code 1", "stops the process even when the error log does not answer, after a short wait" |
@@ -239,7 +258,7 @@ What changed against the old records:
 | Input that crashes an endpoint or slips past validation | Schemathesis from the OpenAPI document on staging | To be built (staging) |
 | Header, cookie, CSP or CORS mistakes behind the real proxy | ZAP on staging; the manual checklist | To be built (staging); the checklist in shade-docs |
 | An attack nobody notices | Internal sessions on staging check that alerts reach an admin | To be built (staging) |
-| A plugin failing quietly (a dead supervised service, a stuck queue) | Health per plugin with alerts | To be built ([0010](0010-services-shade-gives-plugins.md)) |
+| A plugin failing quietly (a dead process, a stuck queue) | Health per plugin with alerts | To be built ([0010](0010-services-shade-gives-plugins.md)) |
 
 **What is left:** a site or admin-part report is still text an outsider chose, shown to admins on the Errors screen (as
 text; Vue escapes it; never in alerts). Errors before the runtime exists stay console-only. Internal testing finds less
@@ -251,7 +270,8 @@ than an outside tester would.
 - The alert rules read the audit log by action and summary; a service that changes how it audits those actions changes
   what the rules see. `alerts.test.ts` covers each rule and its throttling.
 - Every new route needs a line in the access table; that is the point.
-- The template gains Redis and the worker container with the worker role.
+- The template gains Redis and, with the worker container role, a worker container it always has. Core's and plugins'
+  schedules, queued jobs and processes run only there; with no worker heartbeat the admin shows a clear error.
 - Some scanner findings will be noise; the baselines and the first-look rule keep that from blocking work.
 
 ## Revisit when

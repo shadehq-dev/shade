@@ -1,26 +1,30 @@
 # 0007 — Plugins are trusted or untrusted
 
-**Status: Proposed** (20 October 2026). Consolidates how plugins reach an instance and how far they are trusted: old
-records old 0044 (installed plugins), old 0034 and old 0040 (the sandbox, signatures, blocks and admin pages), old 0011
-(switching on and off, settings, the guided turn-off, uninstall), old 0031 points 1 and 2 (the SDK and the native and
-sandboxed kinds, EmDash as prior art), with old 0050's "What this is not", old 0053 point 8, old 0055 point 2, old 0056
-point 9, old 0057 point 6 and old 0017's amendment (clients get plugins).
+**Status: Proposed** (20 October 2026; names revised 21 October 2026). Consolidates how plugins reach an instance and
+how far they are trusted: old records old 0044 (installed plugins), old 0034 and old 0040 (the sandbox, signatures,
+blocks and admin pages), old 0011 (switching on and off, settings, the guided turn-off, uninstall), old 0031 points 1
+and 2 (the SDK and the native and sandboxed kinds, EmDash as prior art), with old 0050's "What this is not", old 0053
+point 8, old 0055 point 2, old 0056 point 9, old 0057 point 6 and old 0017's amendment (clients get plugins).
 
 ## Context
 A client's system is SHADE, the official plugins it needs and a plugin of its own ([0001](0001-what-shade-is.md)).
 Plugins started as a catalog built into every image and switched on and off by admins. Then every plugin became a
 package installed per instance, so a client owns the code made for them; a package signed by a trusted key runs inside
-the API with full access. Beside it, plugins an admin uploads run in a `workerd` sandbox with a few capabilities. The
-old records named these two kinds three ways: native and sandboxed, signed and unsigned, installed and uploaded.
+the API and can do anything the API's process can. Beside it, plugins an admin uploads run in a `workerd` sandbox with
+a few capabilities. The old records named these two kinds three ways: native and sandboxed, signed and unsigned,
+installed and uploaded.
 
 Why uploads are allowed at all (old 0031, Dimitri): SHADE is self-hosted. Owners should choose what they run, with
 SHADE regulating what custom plugins can do. An SDK alone cannot enforce that: a plugin in the API's process could
 import a database driver, read the environment or the disk. So code nobody reviewed runs in a separate process behind a
-gate, and code with full access is signed or approved.
+gate, and trusted code is signed or approved.
 
 Dimitri chose (20 October 2026) to name them by what they are given:
-- **trusted**: runs in the API's process with full access;
-- **untrusted**: runs in the `workerd` sandbox with only what it was given.
+- **trusted**: runs in the API's process and can do anything that process can;
+- **untrusted**: runs in the sandbox (the `workerd` runtime) with only what it was given.
+
+Whether a plugin is trusted rests on two facts about its package: it is **signed** by a key the operator trusts, or
+**approved** by an admin. Those are facts, never names of a kind.
 
 What changed against the old records:
 - A signature is one way to become trusted. The other is an admin approval flow the operator switches on per instance
@@ -29,28 +33,35 @@ What changed against the old records:
   RG Digital runs, on Coolify or anywhere else ([0002](0002-an-instance-anywhere-docker-runs.md)); nothing in core
   assumes RG Digital or Coolify.
 - Old 0044 point 3 said an unsigned package runs sandboxed. It does not: a package's Node code cannot be sandboxed, so
-  an unsigned, unapproved package is not run at all, and only sandbox files (format 1) are untrusted (point 1).
+  an unsigned, unapproved package is not run at all, and only sandbox packages (format 1) are untrusted (point 1).
 - What a plugin may do is one capabilities declaration ([0008](0008-one-capabilities-declaration.md)), replacing the
   sandbox's three capabilities and the signed abilities list. This record keeps how plugins arrive and run.
+- **Names** (Dimitri, 21 October 2026; the glossary is shade-docs `content/3.developers/0.glossary.md`): trusted and
+  untrusted are the only names of the two kinds (was signed and unsigned, native and sandboxed, installed and uploaded,
+  "full access"); **sandbox package** (format 1, was "plugin file") and **server package** (format 2, was "package");
+  "the sandbox" is only the runtime; `schedules` (was `jobs`); `kv` (was key-value storage); user routes and user roles
+  (was visitor routes and visitor groups); team members (was editors). Where code still uses an old name it is renamed
+  by the naming pull requests ([0004](0004-the-code-and-the-api.md) point 18).
 - The plugin switch, custom roles and the sandbox reload will be announced between containers through Redis instead of
   polling ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md); to be built). Plugin data stays in
   Postgres; the old idea of a SQLite file per sandboxed plugin is dropped there.
 
 ## Decision
 1. **Two kinds of plugin.**
-   - **Trusted**: a package that a trusted key signed (point 5) or that an admin approved (point 6). It runs inside the
-     API's process, with its own tables and migrations, routes, jobs, hooks, admin screens, blocks, collections, MCP
-     tools and core's services. Its declaration ([0008](0008-one-capabilities-declaration.md)) bounds what core grants
-     it (`uses`, what it may do acting as itself, its hosts on the SDK's fetch), not what its code can technically do:
-     it runs with full access, and the consent screen says plainly that it can read and change everything.
-   - **Untrusted**: a plugin file written for the sandbox, run in `workerd` behind a gate (point 7). It reaches only
-     what its declaration lists and the admin approved.
-   - A package that is neither signed by a trusted key nor approved does not run: there is no way to run a package's
-     Node code in the sandbox. A sandbox plugin file is always untrusted, whoever signed it.
+   - **Trusted**: a server package that a trusted key signed (point 5) or that an admin approved (point 6). It runs
+     inside the API's process, with its own tables and migrations, routes, schedules, hooks, admin screens, blocks,
+     collections, MCP tools and core's capabilities. Its declaration ([0008](0008-one-capabilities-declaration.md))
+     bounds what core grants it (`uses`, what it may do acting as itself, its hosts on the SDK's fetch), not what its
+     code can technically do: it can do anything the API's process can, and the consent screen says plainly that it can
+     read and change everything.
+   - **Untrusted**: a sandbox package, written for the sandbox and run in `workerd` behind a gate (point 7). It reaches
+     only what its declaration lists and the admin approved.
+   - A server package that is neither signed by a trusted key nor approved does not run: there is no way to run a
+     server package's Node code in the sandbox. A sandbox package is always untrusted, whoever signed it.
 2. **Every plugin is installed; none is built in.** A plugin is one package file, installed on an instance in the admin
-   (or by the operator). The official plugins are packages like any other; a fresh instance has none.
-   - A package (format 2, `<name>-<version>.shade-plugin.json`, made by `shade-plugin build`) holds: its server code,
-     one bundled ES module (`plugin.mjs`) loaded by the API on the instance's own SDK, `zod` and `drizzle-orm`
+   (or by the operator). The official plugins are server packages like any other; a fresh instance has none.
+   - A server package (format 2, `<name>-<version>.shade-plugin.json`, made by `shade-plugin build`) holds: its server
+     code, one bundled ES module (`plugin.mjs`) loaded by the API on the instance's own SDK, `zod` and `drizzle-orm`
      (`SHARED_MODULES`, through a Node resolve hook; a package importing other modules SHADE doesn't share is left out,
      reason `modules`); its SQL migrations, applied on install and update, only adding (removing a plugin keeps its
      tables until an admin deletes its data); its collections' generated tables
@@ -61,21 +72,22 @@ What changed against the old records:
      email source); its declaration, signed with the rest.
    - Installs, updates and removals take effect after a restart the admin asks for. A plugin is updated on its own,
      without a new SHADE image, in the same waves as SHADE's updates ([0002](0002-an-instance-anywhere-docker-runs.md)).
-   - A package says which SHADE versions it works with (`shade`); SHADE refuses one made for another version. Its
+   - A server package says which SHADE versions it works with (`shade`); SHADE refuses one made for another version. Its
      versions, the SDK's promise and plugins that require plugins are in
      [0009](0009-the-sdk-contract-and-where-plugins-appear.md).
    - At start the API loads what still checks out and leaves out the rest, with the reason on the Plugins screen and in
      the log (`invalid`, `signature`, `shade`, `modules`, `abilities`, `requires`), so one bad package never stops an
      instance.
 3. **Core never knows a plugin.** No code, table, migration, text, build step or test of core names a plugin or reaches
-   into a plugin's folder; core only offers the slots any plugin fills. A plugin brings its collections' tables, its
-   texts, its styles and its tests (unit and Postgres tests with `@shadestack/plugin-sdk/testing`, browser tests that
-   install the package on a test instance). Core's tests use fixture plugins (`shade/platform/plugins/fixtures`:
-   `content-probe`, `dev-probe`, `entry-probe`, `lead-probe`, `package-probe`, `loader-test`, `slot-probe`,
-   `test-consent`, `visitor-probe`), never a real one. `scripts/plugin-names.mjs` keeps it true: an ESLint rule for code
-   and a check of every other file, with the official plugins' names and those in the workspace's `plugins/` folder;
-   `website`, an everyday word, is flagged only as the plugin names itself (`website-…`, `website_…`, `website.…`,
-   `plugins/website`). Outside a plugin's own folder, a plugin's name may only appear in comments.
+   into a plugin's folder; core only offers the manifest parts any plugin fills. A plugin brings its collections'
+   tables, its texts, its styles and its tests (unit and Postgres tests with `@shadestack/plugin-sdk/testing`, browser
+   tests that install the package on a test instance). Core's tests use fixture plugins
+   (`shade/platform/plugins/fixtures`: `content-probe`, `dev-probe`, `entry-probe`, `lead-probe`, `package-probe`,
+   `loader-test`, `slot-probe`, `test-consent`, `visitor-probe`), never a real one. `scripts/plugin-names.mjs` keeps it
+   true: an ESLint rule for code and a check of every other file, with the official plugins' names and those in the
+   workspace's `plugins/` folder; `website`, an everyday word, is flagged only as the plugin names itself (`website-…`,
+   `website_…`, `website.…`, `plugins/website`). Outside a plugin's own folder, a plugin's name may only appear in
+   comments.
    - A plugin's browser tests run on the test instance with the plugin installed: `SHADE_E2E_PLUGINS` names the plugins,
      and `@shadestack/e2e/plugin-config` gives a plugin's Playwright config. `checkPluginTexts` (the SDK's testing
      entry) checks a plugin's texts the way core checks its own.
@@ -112,17 +124,19 @@ What changed against the old records:
      scoped to the plugin), the modules it imports (`importedModules`) and its declaration
      ([0008](0008-one-capabilities-declaration.md));
    - the admin confirms by typing the plugin's name;
+   - SHADE shows a vulnerability check too: the package's modules and dependencies against the advisory list shipped
+     with each SHADE release. It makes no outside call and, like the other checks, it is information;
    - SHADE records the package's hash (SHA-256 of the file), the approver and the time, audits it (`plugins.approve`)
      and raises the `plugins` security alert to every admin ([0019](0019-errors-alerts-and-security-testing.md)).
 
    Any change to the code makes it untrusted until approved again: a package whose hash is not approved and that no
    trusted key signed is left out at start. The approved version keeps running until the new one is approved. **The
    checks are information, not a sandbox.** They catch mistakes and show what the code says it does; they do not stop
-   code that sets out to do more. Approving gives the same full access as signing.
+   code that sets out to do more. Approving makes the package trusted, as signing does.
 7. **Untrusted plugins run in the sandbox.**
-   - **The file**: one JSON file, `<name>.shade-plugin.json` (format 1): `name` (kebab-case, not a trusted plugin's
-     name), `version`, `description`, `author`, its declaration (its hosts among it), `settings` in SHADE's settings
-     format with `secrets`, `routes` (`{ method, path, auth: 'public' | 'session', rateLimit }`), `hooks`
+   - **The sandbox package**: one JSON file, `<name>.shade-plugin.json` (format 1): `name` (kebab-case, not a trusted
+     plugin's name), `version`, `description`, `author`, its declaration (its hosts among it), `settings` in SHADE's
+     settings format with `secrets`, `routes` (`{ method, path, auth: 'public' | 'session', rateLimit }`), `hooks`
      (`onEntryPublish`, `onEntryUnpublish`, `onPublish`, `onUnpublish`), and `code`: one ES module in the Workers format
      (`export default { fetch(request, env) }`), which may import `shade`, a small module SHADE adds (`connect(env)`),
      to call SHADE.
@@ -135,7 +149,7 @@ What changed against the old records:
      sends everything to the API's **bridge** on 127.0.0.1: `/rpc` for calls into SHADE, each checked against what the
      admin approved; `/egress` for its `fetch`, only to its declared hosts, over https, with a time and size limit.
      Hosts are public host names, never IP addresses or names of the local network.
-   - **What it gets**: its own key-value storage (in Postgres), its own settings with secrets, and what its declaration
+   - **What it gets**: its own `kv` storage (in Postgres), its own settings with secrets, and what its declaration
      allows: reading published content and the read models of plugins by their path, emailing the instance's admins
      (never other addresses, so no spam or phishing in the client's name), calling its hosts, blocks built from existing
      blocks, and admin pages described with fields.
@@ -146,13 +160,13 @@ What changed against the old records:
    - **Admin pages described with fields**: a slug, a title in Dutch and English, an icon and fields, rendered by SHADE
      as a form under the plugin's sidebar group, for admins only, saved into the plugin's storage under the page's slug.
      No plugin code runs in the admin.
-   - **What it does not get, for now**: writing content, drafts, users, form submissions, orders or any personal data,
-     jobs, routes for signed-in visitors, visitor groups, `uses`, `requires` and `shares`, admin parts in Vue, and the
-     hook `onErrorReported`. A later decision may open one of these as a capability of its own (old 0034's "later" list
-     named writing content and jobs); never full access. Its page hooks hear only public content, by id, for entries of
-     collections with an address.
+   - **What it does not get, for now**: writing content, drafts, team members or user accounts, form submissions,
+     orders or any personal data, schedules, user routes, user roles, `uses`, `requires` and `shares`, admin parts in
+     Vue, and the hook `onErrorReported`. A later decision may open one of these as a capability of its own (old 0034's
+     "later" list named writing content and jobs); never what a trusted plugin can do. Its page hooks hear only
+     public content, by id, for entries of collections with an address.
    - **Its routes**: public ones under `/api/v1/visitor/<name>/…`, each with a rate limit; session ones under
-     `/api/plugins/<name>/…`, which get the editor's id and role.
+     `/api/plugins/<name>/…`, which get the team member's id and role.
    - **Limits**: 10 seconds per call into the plugin, 1 MB per bridge call, a rate limit per plugin on the bridge. Each
      process's V8 heap is capped through `workerd`'s `v8Flags` (`--max-old-space-size`, `SANDBOX_MEMORY_MB`, 128 by
      default). A watchdog in the API reads each process's CPU time and resident memory every few seconds (Linux `/proc`,
@@ -161,18 +175,20 @@ What changed against the old records:
      screen ("Stopped: it used too much CPU"), in the audit log (`plugins.limit`) and in a security alert. On Windows
      and macOS (development) only the heap cap applies. A process that stops by itself goes to the error log as source
      `sandbox`.
-   - **Upload and consent**: off by default. The Plugins screen's "Allow uploaded plugins" switch, for admins, with a
-     warning; without it, uploads are refused. Upload, consent (the declaration in plain words, Dutch and English),
-     confirm by typing the name; installed switched off, then switched on. An update asking for more asks again.
-     Removing deletes the plugin, its storage and its settings after a typed confirmation, with an export of its storage
-     offered first. Every step is audited.
-   - A plugin file may carry a signature too, made the same way. One signed by a trusted key installs while uploads are
-     off, and the consent says who signed it; it still runs in the sandbox, untrusted, and consent is still asked: a
+   - **Upload and consent**: off by default. The Plugins screen's switch for untrusted plugins (today worded "Allow
+     uploaded plugins"; its admin wording becomes about untrusted plugins in the capabilities and trust PR), for admins,
+     with a warning; without it, uploads are refused. Upload, consent (the declaration in plain words, Dutch and
+     English), confirm by typing the name; installed switched off, then switched on. An update asking for more asks
+     again. Removing deletes the plugin, its storage and its settings after a typed confirmation, with an export of its
+     storage offered first. Every step is audited.
+   - A sandbox package may carry a signature too, made the same way. One signed by a trusted key installs while uploads
+     are off, and the consent says who signed it; it still runs in the sandbox, untrusted, and consent is still asked: a
      signature says who made it, not what it may do. A key the instance doesn't trust counts as unsigned, and the
      consent screen says so. An update of such a plugin that is unsigned, or signed by another key, counts as unsigned
      and is warned about.
-   - The Plugins screen lists untrusted plugins with a badge (today *Uploaded*). A plugin that needs more memory than
-     its cap runs out of memory in its own process only; the API and other plugins carry on.
+   - The Plugins screen lists untrusted plugins with a badge (today *Uploaded*, renamed in the capabilities and trust
+     PR). A plugin that needs more memory than its cap runs out of memory in its own process only; the API and other
+     plugins carry on.
    - Its blocks join the public site data, and the block registry gains them at runtime, loaded the way custom roles are
      (re-read after a change, in every process).
    - Installing, switching or removing one reloads the sandbox in that process; the other processes follow within
@@ -180,7 +196,7 @@ What changed against the old records:
 8. **Lifecycle, for both kinds.**
    - **On and off at runtime**, by admins (`plugins.manage`). A `plugins` row holds each plugin's state and settings; no
      row means off. No rebuild and no migration at switch time.
-   - **Off means unreachable, enforced on the server**: routes answer 404; jobs, hooks and AI tools stop; its
+   - **Off means unreachable, enforced on the server**: routes answer 404; schedules, hooks and AI tools stop; its
      permissions are refused (`can` refuses actions of plugins that are off, for admins too); its admin pages, sidebar
      entries, parts and blocks are hidden. The switch (`shade/platform/plugins/switch.ts`) is browser-safe: the server
      sets it from the `plugins` table, the admin from the catalog endpoint; because `can` refuses, sidebar entries and
@@ -215,15 +231,16 @@ What changed against the old records:
      may hold personal data. The backup reads the collections without the plugin's own permissions, which are refused
      while it is off. Then its tables are truncated and its entries deleted (versions and translations follow); the
      tables stay, empty. Its name is typed again.
-   - Privacy requests (find, export, erase a visitor's data) reach plugins that are off too
+   - Privacy requests (find, export, erase a user's or visitor's data) reach plugins that are off too
      ([0018](0018-privacy-and-the-european-market.md)).
 9. **The SDK is a contract, not a sandbox.** `@shadestack/plugin-sdk` is the one entry a plugin imports; behind it core
    can change ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)). In the words of the old record, kept as they
    were: "A trusted plugin (decision old 0044) runs inside the API's process with full access: it could import core's
    files or read memory. The SDK's surface is the contract and keeps honest code from reaching too far by accident; it
    is not a sandbox. Untrusted code runs as an uploaded plugin, in its own process (decisions old 0034, old 0040)."
-   Against trusted code that sets out to get around SHADE's checks, the defence is who may sign or approve, and the
-   review before.
+   The quotation keeps its old words: "full access" there means trusted, "an uploaded plugin" untrusted. Against
+   trusted code that sets out to get around SHADE's checks, the defence is who may sign or approve, and the review
+   before.
 
 **Prior art: Cloudflare's EmDash** (MIT, Astro-based, 1.0 in September 2026), which also runs on Node without
 Cloudflare's services: native plugins in the main process with full access, shipped with a redeploy; sandboxed plugins
@@ -238,43 +255,46 @@ registry is on the AT Protocol, its admin JSON is Block Kit, and on Cloudflare i
 ## Rejected alternatives
 - **A catalog built into every image.** Every client got every plugin's code, a client could not own the code made for
   them, and nobody else could ship a plugin. Replaced by installed packages.
-- **Unsigned uploads with full access, as WordPress has.** Full access to the database and the vault's secrets from code
-  nobody reviewed is WordPress's main security problem. Code with full access is signed or approved.
+- **Unsigned uploads that can do anything, as WordPress has.** Reaching the database and the vault's secrets from code
+  nobody reviewed is WordPress's main security problem. Trusted code is signed or approved.
 - **Isolating plugins with a Postgres role and schema each, a Node permission-model process, and admin screens in a
   sandboxed iframe** (the first sketch). Large, and `workerd` gives a stronger boundary for what untrusted plugins need;
   trusted plugins need full use of core's services.
-- **cgroups or a container per sandboxed plugin.** They need privileges a hosted container doesn't have; a process per
+- **cgroups or a container per untrusted plugin.** They need privileges a hosted container doesn't have; a process per
   plugin with a heap cap and a watchdog does without. A plugin needing a container of its own declares a side container
   ([0002](0002-an-instance-anywhere-docker-runs.md)).
-- **Running a package's Node code untrusted.** Node in the API's process cannot be contained; untrusted code is written
-  for the sandbox.
-- **Trusting by the automated checks alone.** They read the code; they are no boundary.
+- **Running a server package's Node code untrusted.** Node in the API's process cannot be contained; untrusted code is
+  written for the sandbox.
+- **Trusting by the automated checks alone** (the vulnerability check included). They read the code; they are no
+  boundary.
+- **A vulnerability check that calls an outside service at approval.** The advisory list ships with each SHADE release,
+  so an instance needs no outside service ([0001](0001-what-shade-is.md)).
 - **A signature as a licence check, or through a registry or outside service.** Trust is a key the operator lists.
-- **A SQLite file per sandboxed plugin.** Data stays in Postgres
+- **A SQLite file per untrusted plugin.** Data stays in Postgres
   ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)).
 - **A marketplace now.** Clients install from their operator; third-party plugins at scale need a review step first.
 
 ## Threat model
 | Threat | Defence | Proven by |
 | --- | --- | --- |
-| An unsigned or tampered package running with full access | Only packages a trusted key signed install and load; a change after signing breaks the signature | `shade/features/plugin-manager/server/packages.test.ts`: "installs only what a trusted key signed, for this SHADE, sharing only what SHADE shares"; `shade/plugin-sdk/tools/package.test.ts`: "signs a package so an instance trusting the key accepts it, and refuses it once changed"; `shade/features/plugin-manager/server/signatures.test.ts`: "refuses a file changed after signing, and counts unknown keys and no signature as unsigned", "writes the same JSON whatever the order of the keys" |
+| An unsigned or tampered server package running as trusted | Only packages a trusted key signed install and load; a change after signing breaks the signature | `shade/features/plugin-manager/server/packages.test.ts`: "installs only what a trusted key signed, for this SHADE, sharing only what SHADE shares"; `shade/plugin-sdk/tools/package.test.ts`: "signs a package so an instance trusting the key accepts it, and refuses it once changed"; `shade/features/plugin-manager/server/signatures.test.ts`: "refuses a file changed after signing, and counts unknown keys and no signature as unsigned", "writes the same JSON whatever the order of the keys" |
 | A package whose key the operator removed still running | Every start checks packages again and leaves out what no longer checks out, saying why | `packages.test.ts`: "loads at start only what still checks out against the trusted keys", "says why it left a package out at start, on the Plugins screen too, and asks no restart for it" |
 | A changed package keeping its approval | The approval is for one hash; another hash is untrusted until approved again | To be built |
 | Approval with a stolen session, or unseen | Re-authentication; audited; alert to every admin | To be built |
 | A plugin reading the instance's environment (database URL, `APP_SECRET`) | `shade-plugin build` refuses code that reads environment variables; secrets are sealed settings | `package.test.ts`: "refuses a plugin whose own code reads environment variables: its secrets are encrypted settings" |
 | A plugin reading another's secrets, or secrets sent back to the browser | Sealed, sent once, never returned; read only by their own plugin | `shade/features/plugin-manager/server/plugins.test.ts`: "keeps secrets encrypted and never sends them back" |
 | A package unpacked outside its folder | Paths are checked before unpacking | `shade/features/plugin-manager/shared/packages.test.ts`: "refuses a path that would leave the plugin folder when unpacked, and a package without plugin.mjs" |
-| A sandboxed plugin reaching data, the environment or hosts it was not given | No environment, the gate, calls checked against what was approved, https to its own hosts only | `apps/api/src/sandbox/host.test.ts`: "keeps the plugin inside: no environment, no capabilities it was not given, only its own hosts over https", "passes only what workerd needs to start, never the API's secrets"; `shade/features/plugin-manager/server/uploads.test.ts`: "lets the plugin call only what it was given" |
-| A sandboxed plugin calling the local network | Hosts are public names, never IP addresses or local names | `shade/features/plugin-manager/shared/uploads.test.ts`: "may not be IP addresses or names of the local network" |
-| Another process on the server calling a sandboxed plugin | Its port answers only SHADE | `host.test.ts`: "answers only SHADE: another process on the server gets 403 from the plugin's port" |
-| A sandboxed plugin using the server's CPU or memory | A process each, a heap cap, a watchdog that stops it and switches it off | `host.test.ts`: "runs each plugin in its own process, and the watchdog stops one that uses too much CPU (decision 0007)", "caps the V8 heap of each plugin process", "averages CPU over the window and checks resident memory at once"; `uploads.test.ts`: "is switched off with the reason when the sandbox stops it, and switching it on clears that (decision 0007)" |
+| An untrusted plugin reaching data, the environment or hosts it was not given | No environment, the gate, calls checked against what was approved, https to its own hosts only | `apps/api/src/sandbox/host.test.ts`: "keeps the plugin inside: no environment, no capabilities it was not given, only its own hosts over https", "passes only what workerd needs to start, never the API's secrets"; `shade/features/plugin-manager/server/uploads.test.ts`: "lets the plugin call only what it was given" |
+| An untrusted plugin calling the local network | Hosts are public names, never IP addresses or local names | `shade/features/plugin-manager/shared/uploads.test.ts`: "may not be IP addresses or names of the local network" |
+| Another process on the server calling an untrusted plugin | Its port answers only SHADE | `host.test.ts`: "answers only SHADE: another process on the server gets 403 from the plugin's port" |
+| An untrusted plugin using the server's CPU or memory | A process each, a heap cap, a watchdog that stops it and switches it off | `host.test.ts`: "runs each plugin in its own process, and the watchdog stops one that uses too much CPU (decision 0007)", "caps the V8 heap of each plugin process", "averages CPU over the window and checks resident memory at once"; `uploads.test.ts`: "is switched off with the reason when the sandbox stops it, and switching it on clears that (decision 0007)" |
 | Uploads without the admin allowing them, or an update quietly asking for more | The switch is off by default; an update asking more asks again | `uploads.test.ts`: "refuses uploads until an admin allows them", "installs after the typed consent, switched off, in the catalog", "asks again when an update asks for more, and keeps the switch and settings"; e2e `plugins-uploaded.spec.ts`: "uploads a plugin, consents, runs it in the sandbox and removes it" |
-| A signed sandbox plugin's update losing its signature unseen | It counts as unsigned and is warned about | `uploads.test.ts`: "installs a plugin signed with a trusted key while uploads are off, and warns when an update loses it (decision 0007)"; e2e `plugins-uploaded.spec.ts`: "installs a plugin signed with a trusted key while uploads are off" |
+| A signed sandbox package's update losing its signature unseen | It counts as unsigned and is warned about | `uploads.test.ts`: "installs a plugin signed with a trusted key while uploads are off, and warns when an update loses it (decision 0007)"; e2e `plugins-uploaded.spec.ts`: "installs a plugin signed with a trusted key while uploads are off" |
 | Untrusted code reaching visitors or the admin | Blocks only from built-in blocks; admin pages from fields; no Vue parts | `shade/features/plugin-manager/server/plugin-blocks.test.ts`: "refuses templates with other blocks than built-in ones, unknown fields, or invalid props"; `shade/features/plugin-manager/server/admin-parts.test.ts`: "leaves admin parts to plugins with full access: an uploaded plugin may not have them" |
-| An untrusted plugin asking for visitor routes, `uses`, form submissions, `requires` or `shares`, or visitor groups | Not parts it may have; refused at load | `shade/platform/plugins/loader.test.ts`: "refuses visitor routes in an uploaded plugin: they keep public and session routes (decision 0011)", "leaves uses to plugins with full access: an uploaded plugin may not declare them (platform plan, rule 3)", "leaves form submissions to plugins with full access, and needs an onSubmission function (decision 0010)", "leaves requires and shares to plugins with full access: an uploaded plugin may not declare them", "refuses every part an uploaded plugin may not have, not only the ones listed once"; `shade/features/visitors/server/plugin-slot.test.ts`: "is no part of an uploaded plugin, which keeps public and session routes (platform plan rule 3)" |
+| An untrusted plugin asking for user routes, `uses`, form submissions, `requires` or `shares`, or user roles | Not parts it may have; refused at load | `shade/platform/plugins/loader.test.ts`: "refuses visitor routes in an uploaded plugin: they keep public and session routes (decision 0011)", "leaves uses to plugins with full access: an uploaded plugin may not declare them (platform plan, rule 3)", "leaves form submissions to plugins with full access, and needs an onSubmission function (decision 0010)", "leaves requires and shares to plugins with full access: an uploaded plugin may not declare them", "refuses every part an uploaded plugin may not have, not only the ones listed once"; `shade/features/visitors/server/plugin-slot.test.ts`: "is no part of an uploaded plugin, which keeps public and session routes (platform plan rule 3)" |
 | An untrusted plugin taking a trusted plugin's name | Refused | `uploads.test.ts`: "refuses the name of a built-in plugin" |
 | A plugin's name inside core | The plugin names rule | `scripts/plugin-names.test.ts`: "finds no plugin’s name in core’s other files" |
-| A switched-off plugin's jobs still running | Jobs of a plugin that is off wait | `loader.test.ts`: "runs core jobs, which belong to no plugin, while the jobs of a switched-off plugin wait" |
+| A switched-off plugin's schedules still running | Schedules of a plugin that is off wait | `loader.test.ts`: "runs core jobs, which belong to no plugin, while the jobs of a switched-off plugin wait" |
 | Someone other than an admin installing, switching or removing plugins | `plugins.manage`, admins only, no custom role, never a plugin | `plugins.test.ts`: "leaves plugin management to admins" |
 | One failing plugin leaving others half-registered | Loading is all or nothing per plugin, and keeps those loaded before | `loader.test.ts`: "is all-or-nothing: a failing plugin leaves nothing registered", "keeps the plugins loaded before when registering fails halfway" |
 
@@ -283,18 +303,23 @@ Not covered: trusted code that sets out to get around SHADE's checks (point 9).
 ## Consequences
 - Clients get plugins, installed per instance and updated on their own; the image stays one for every client.
 - Words: "trusted" and "untrusted" replace "signed" and "unsigned", "native" and "sandboxed", "installed" and "uploaded"
-  in the docs, the admin and new code. Code names that carry the old words (`setUploadedPlugins`, "Allow uploaded
-  plugins", `uploads.ts`) stay until they are renamed with a deprecation where the SDK promises them.
-- The approval flow (an environment setting, the screen, the hash record, the `plugins.approve` audit and its alert, the
+  (and "full access") in the docs, the admin and new code; "sandbox package" and "server package" name the files. Code
+  names that carry the old words (`setUploadedPlugins`, "Allow uploaded plugins", `uploads.ts`) are renamed by the
+  naming pull requests (the capabilities and trust PR, [0004](0004-the-code-and-the-api.md) point 18). SDK names among
+  them change directly in `contract.json` with a release note while 0.1.0 is unreleased
+  ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)).
+- The approval flow (an environment setting, the screen, the hash record, the vulnerability check on the shipped
+  advisory list, the `plugins.approve` audit and its alert, the
   start-up check) is to be built.
 - The sandbox's dependency `workerd` has a native binary per operating system and needs glibc: the image is Debian slim,
   not Alpine.
-- The developer docs have a page on writing an untrusted (uploaded) plugin; the user guide explains uploading and the
-  consent.
-- New tables were the plugins, the installed packages, the uploaded plugins and their storage, and `plugin_backups`.
+- The developer docs have a page on writing an untrusted plugin (a sandbox package); the user guide explains uploading
+  and the consent.
+- New tables were the plugins, the installed server packages, the untrusted plugins and their storage, and
+  `plugin_backups`.
 
 ## Revisit when
 - Clients want plugins from third parties at scale: a review step or a marketplace, not just a key or an approval.
 - A plugin needs a part this model can't load at runtime.
 - An operator wants untrusted plugins with more than the sandbox gives: a capability of its own
-  ([0008](0008-one-capabilities-declaration.md)), never full access without a signature or an approval.
+  ([0008](0008-one-capabilities-declaration.md)), never trust without a signature or an approval.

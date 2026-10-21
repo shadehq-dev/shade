@@ -5,10 +5,10 @@ and what would make us look again. Read the ones that touch a change before maki
 new record.
 
 ## Start here
-SHADE runs underneath client systems. It gives every project the same base: sign-in, accounts and permissions, the
-admin, a versioned API, collections and media, the audit and error logs, privacy and security. Each project adds the
-official plugins it needs, a plugin of its own and a frontend of its own. Website editing is one of those plugins, and
-it is optional.
+SHADE runs underneath client systems. It gives every project the same base: sign-in for the team and for users,
+permissions, the admin, a versioned API, collections and media, the audit and error logs, privacy and security. Each
+project adds the official plugins it needs, a plugin of its own and a frontend of its own. Website editing is one of
+those plugins, and it is optional.
 
 SHADE is self-hosted. An instance is one image, Postgres and Redis, and it runs anywhere Docker runs. Each client has
 an instance of their own, and a client can always leave with everything needed to run it.
@@ -23,6 +23,12 @@ Read these first:
 Many records describe direction that is not built yet. They say so plainly with "to be built", in the decision and
 in the threat model.
 
+The words the records use were settled with Dimitri on 21 October 2026: the team and users, trusted and untrusted
+plugins, capabilities, manifest parts, schedules, processes, the content API, rebuilds and builds, the kernel and its
+layers. The glossary lists each with its Dutch admin word and what it replaces (shade-docs
+`content/3.developers/0.glossary.md`). Where the code still uses an older name, the record says so; the naming pull
+requests rename it ([0004](0004-the-code-and-the-api.md) point 18). File names keep the words they were written with.
+
 ## The records
 
 | Record | Title | Status |
@@ -32,13 +38,13 @@ in the threat model.
 | [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) | Postgres holds every record; Redis holds only work in flight | Proposed |
 | [0004](0004-the-code-and-the-api.md) | The code: TypeScript, one core by feature, layers, and the API app | Proposed |
 | [0005](0005-collections-fields-languages-and-media.md) | Collections, field kinds, languages, media and data sources | Proposed |
-| [0006](0006-accounts-roles-and-permissions.md) | Accounts, roles and permissions: Better Auth within bounds, SHADE decides | Proposed |
+| [0006](0006-accounts-roles-and-permissions.md) | The team and users: sign-in, roles and permissions; Better Auth within bounds | Proposed |
 | [0007](0007-trusted-and-untrusted-plugins.md) | Plugins are trusted or untrusted | Proposed |
 | [0008](0008-one-capabilities-declaration.md) | One capabilities declaration, and plugins act as themselves | Proposed |
 | [0009](0009-the-sdk-contract-and-where-plugins-appear.md) | The plugin SDK: its contract, what it offers, and where plugins appear | Proposed |
-| [0010](0010-services-shade-gives-plugins.md) | Services SHADE gives plugins | Proposed |
-| [0011](0011-visitors-routes-and-groups.md) | Visitors: plugin routes for signed-in visitors, and groups | Proposed |
-| [0012](0012-drafts-schedules-reviews-and-releases.md) | Drafts, schedules, reviews and releases | Proposed |
+| [0010](0010-services-shade-gives-plugins.md) | Capabilities SHADE gives plugins | Proposed |
+| [0011](0011-visitors-routes-and-groups.md) | Users: accounts on the frontends, their roles, and plugin routes | Proposed |
+| [0012](0012-drafts-schedules-reviews-and-releases.md) | Drafts, scheduled publish, reviews and releases | Proposed |
 | [0013](0013-website-editing-is-an-official-plugin.md) | Website editing is an official plugin | Proposed |
 | [0014](0014-pages-are-a-typed-node-tree.md) | Pages are a typed node tree; expressions are data, never code | Proposed |
 | [0015](0015-styles-and-interactions.md) | Styles and interactions are typed data, compiled once | Proposed |

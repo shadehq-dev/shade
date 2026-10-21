@@ -1,9 +1,10 @@
 # 0014 — Pages are a typed node tree; expressions are data, never code
 
-**Status: Proposed** (20 October 2026). Consolidates the old records 0060 (the typed node tree), old 0058 (core keeps
-the node tree; components are data), old 0061 (expressions as a typed tree, with its amendments by old 0063 and
-old 0064), with what still holds of old 0013 (loops over data sources), old 0052 point 2 as amended, old 0014 (islands
-as a node type), old 0041 (blocks as data) and the website editor plan's security rules 1, 2 and 6 and steps B1 and B2.
+**Status: Proposed** (20 October 2026; names revised 21 October 2026). Consolidates the old records 0060 (the typed node
+tree), old 0058 (core keeps the node tree; components are data), old 0061 (expressions as a typed tree, with its
+amendments by old 0063 and old 0064), with what still holds of old 0013 (loops over data sources), old 0052 point 2 as
+amended, old 0014 (islands as a node type), old 0041 (blocks as data) and the website editor plan's security rules 1, 2
+and 6 and steps B1 and B2.
 
 ## Context
 The new visual editor (`docs/website-editor-plan-2026-10-18.md`) replaces the block editor completely. Its pages are not
@@ -38,6 +39,11 @@ What changed from the old records:
 - Old 0058's AI rows pointed at core's `tools.test.ts`; the page tools are the website plugin's now, tested in its
   `mcp.test.ts`.
 - Package names are `@shadestack/…`, not `@shadecms/…` ([0020](0020-releases-licence-and-names.md)).
+- **Names** (Dimitri, 21 October 2026; the glossary is shade-docs `content/3.developers/0.glossary.md`): a person who
+  works in the admin is a team member (was "editor"; "the editor" here is the website editor); a visitor who signed in
+  is a user, and the scope name `visitor` in a server island holds the user's projection; a plugin's routes for users
+  are user routes (was "visitor routes"); the content API (was "read API"). Where code still uses an old name it is
+  renamed by the naming pull requests ([0004](0004-the-code-and-the-api.md) point 18).
 
 ## Decision
 ### The tree (`@shadestack/tree`)
@@ -55,10 +61,10 @@ What changed from the old records:
      a binding gives: a list (`entry.products`) or a source (`props.feed`, a component's `source` property);
    - `slot`: where an instance's content goes, only in a component's own tree;
    - `island`: a part rendered per visitor on the server (`server`) or hydrated in the browser with state (`client`).
-     Only inside a server island may a binding read the visitor, and only inside a client island its state: a client
-     island's content reaches the browser as it is, so it never reads the visitor. Islands don't nest, and don't stand
-     where only some tags or only text may (a list, a table row, a select). Personal content still renders on the
-     server, in server islands only ([0017](0017-frontends-and-the-rendering-core.md));
+     Only inside a server island may a binding read the signed-in user (`visitor` in scope), and only inside a client
+     island its state: a client island's content reaches the browser as it is, so it never reads the user. Islands don't
+     nest, and don't stand where only some tags or only text may (a list, a table row, a select). Personal content still
+     renders on the server, in server islands only ([0017](0017-frontends-and-the-rendering-core.md));
    - `embed`: raw HTML (editor plan rule 1), behind a separate permission (`validateTree`'s `embeds`). Refused when the
      stored string holds `<script`, an `on…=` attribute, a `javascript:`/`vbscript:` URL (also with a tab or newline
      in the scheme, or written with character references such as `&#x61;`) or `srcdoc`; at most 20,000 characters;
@@ -171,7 +177,7 @@ What changed from the old records:
     It returns the normalised node tree. A caller still sending the old form (a list) has it converted first. Issue
     paths are block paths (`content.0.props.title`), which the old editors place on their fields.
 11. **The block view for old consumers until C9.** `toBlockTree` (and `blockView` for any stored form) gives what they
-    read: the public read API (its output is unchanged), the old field editor (`FieldBlocks` converts at its edges),
+    read: the content API (its output is unchanged), the old field editor (`FieldBlocks` converts at its edges),
     translations and references. The block view holds only blocks: a node that isn't a component, a prop that isn't a
     literal and any other slot are left out, so a tree stored past the gate can't reach the site with more than blocks.
     Inputs take both forms; a stored block tree (one written by an older image) is converted when read and stored
@@ -258,7 +264,7 @@ What changed from the old records:
     - `navigate` (a URL through the link scheme allow-list: a literal when saved, or a binding that is never nothing,
       its known texts checked when saved and what it gives checked with `url` before going);
     - `submitForm` (a form of the island, by its id);
-    - `callRoute` (a plugin's visitor route through `callVisitorRoute`, [0011](0011-visitors-routes-and-groups.md), with
+    - `callRoute` (a plugin's user route through `callVisitorRoute`, [0011](0011-visitors-routes-and-groups.md), with
       a route path of letters, digits, `-` and `_` segments only that can't leave the plugin's routes, and a body of
       checked expressions; the dispatcher's own checks (session, origin, rate limits) still decide);
     - `playInteraction` (an `action` interaction of the island's tree, [0015](0015-styles-and-interactions.md)).
@@ -291,9 +297,9 @@ What changed from the old records:
   Every limit refuses past it; none passes what it didn't check.
 
 ## Threat model
-Attackers: an editor with fewer rights than the page needs, a compromised editor account, the AI tools writing what a
-prompt injection asked for, a plugin's code, anyone who can write the database directly or call the API with a crafted
-tree, and data (an entry, a plugin's answer, a visitor's projection) shaped to trip the interpreter.
+Attackers: a team member with fewer rights than the page needs, a compromised team member's account, the AI tools
+writing what a prompt injection asked for, a plugin's code, anyone who can write the database directly or call the API
+with a crafted tree, and data (an entry, a plugin's answer, a user's projection) shaped to trip the interpreter.
 
 | Threat | Defence | Proven by |
 | --- | --- | --- |
@@ -331,7 +337,7 @@ tree, and data (an entry, a plugin's answer, a visitor's projection) shaped to t
 
 Not covered here: who may lift a lock (C6, to be built), what a renderer outputs (the rendering core's conformance
 suite, [0017](0017-frontends-and-the-rendering-core.md)), styles and interactions
-([0015](0015-styles-and-interactions.md)). A trusted plugin's visitor route still does what its code does
+([0015](0015-styles-and-interactions.md)). A trusted plugin's user route still does what its code does
 ([0011](0011-visitors-routes-and-groups.md)).
 
 ## Consequences
@@ -345,7 +351,7 @@ suite, [0017](0017-frontends-and-the-rendering-core.md)), styles and interaction
   server and its islands' runtime runs actions in the browser ([0017](0017-frontends-and-the-rendering-core.md)).
 - The editor's `fx` bar (C4) parses with `parseFormula`, checks as it is typed, underlines with the spans, and offers
   `FUNCTIONS`' signatures for autocomplete. Core builds a `TypeEnvironment` from the collection's fields, the site's
-  settings, the visitor projection and the data sources; the website plugin (C5) one from a component's properties with
+  settings, the user's projection and the data sources; the website plugin (C5) one from a component's properties with
   `propertyTypes`.
 - C5 computes a library component's nesting part with `describeComponent` and stores it with the component (again when
   it changes, and the instances using it are checked again); a code component declares it.

@@ -1,11 +1,11 @@
 # 0020 — Releases, docs, licence and names
 
-**Status: Proposed** (20 October 2026). Consolidates how SHADE is released, documented, licensed and named:
-old records 0023 (licence and ownership), old 0073 (public, with an AGPL future), old 0024 (the rename to SHADE),
-old 0074 (the names shadehq.dev, @shadestack, shadehq-dev), old 0045 (the docs repository), old 0046 (release
-infrastructure, replaced), old 0057 (point 5: the release script, the registry, `init --registry`), old 0069 (point 3:
-the advisory check before each release), old 0017 (build once, version and channel tags) and old 0042 (section 2:
-publishing the packages later).
+**Status: Proposed** (20 October 2026; names revised 21 October 2026). Consolidates how SHADE is released, documented,
+licensed and named: old records 0023 (licence and ownership), old 0073 (public, with an AGPL future), old 0024 (the
+rename to SHADE), old 0074 (the names shadehq.dev, @shadestack, shadehq-dev), old 0045 (the docs repository), old 0046
+(release infrastructure, replaced), old 0057 (point 5: the release script, the registry, `init --registry`), old 0069
+(point 3: the advisory check before each release), old 0017 (build once, version and channel tags) and old 0042 (section
+2: publishing the packages later).
 
 ## Context
 Every client runs the same SHADE image ([0002](0002-an-instance-anywhere-docker-runs.md)); plugins are installed
@@ -34,6 +34,11 @@ What changed against the old records:
 - Old 0045's docs address `shade-docs.rg-digital.dev` is now `docs.shadehq.dev` (old 0074).
 - Old 0023 point 6 named "their server and Coolify app where they host it themselves": now their server, however it runs
   Docker.
+- **Names** (Dimitri, 21 October 2026; the glossary is shade-docs `content/3.developers/0.glossary.md`): `SHADE_API_URL`
+  and `SHADE_ADMIN_URL` (was `PUBLIC_URL`); **team** (was editors) and **users** (was visitors with an account), so the
+  `shade_visitor.*` cookies are the users'; trusted and untrusted plugins, **server packages** and **sandbox packages**;
+  **deploy** means only shipping a new SHADE image. Where code still uses an old name it is renamed by the naming pull
+  requests ([0004](0004-the-code-and-the-api.md) point 18).
 
 ## Decision
 1. **Releases** (replacing old 0046):
@@ -69,6 +74,9 @@ What changed against the old records:
      why each advisory does or doesn't touch SHADE; one that touches SHADE's parts holds the release
      ([0006](0006-accounts-roles-and-permissions.md)). The other gates are in
      [0019](0019-errors-alerts-and-security-testing.md).
+   - **The advisory list ships with each release**: the list of known vulnerable packages that the admin approval's
+     vulnerability check reads ([0007](0007-trusted-and-untrusted-plugins.md)) is part of the release, so approving a
+     server package on an instance makes no outside call.
    - A client who leaves gets the image version they run and their plugin packages with source
      ([0001](0001-what-shade-is.md)); they never depend on our accounts.
    - **SHADE's site image** (`shade-site`, the runner) is built and released from its own repository, as SHADE's image
@@ -156,6 +164,12 @@ What changed against the old records:
 4. **Names** (old 0024, old 0074):
    - **SHADE**, renamed from its first name in October 2026 as a clean break: no fallbacks for old names. The full name is
      Self-Hostable Adaptive Data Engine. How SHADE is described (no category word) is in [0001](0001-what-shade-is.md).
+   - **The words for SHADE's parts were revised on 21 October 2026** (team and users, trusted and untrusted plugins,
+     capabilities, manifest parts, schedules and processes, the content API, rebuild and build, the layers). The
+     glossary in shade-docs (`content/3.developers/0.glossary.md`) lists each with its Dutch admin word and what it
+     replaces; the naming pull requests that rename the code are listed in
+     [0004](0004-the-code-and-the-api.md) point 18. The same clean break holds: nothing is live, so there are no aliases
+     or fallbacks for the old names.
    - **Domain** `shadehq.dev`: the site at `www.shadehq.dev`, the docs at `docs.shadehq.dev`, SHADE's own instance at
      `admin.shadehq.dev`. Examples reach an instance at an `admin.` host (`admin.example.com`).
    - **npm scope** `@shadestack`; the core package is `@shadestack/core` (entry points `@shadestack/core/services` and
@@ -167,15 +181,17 @@ What changed against the old records:
    - **The frontend option** `adminOrigin` (the admin's origin a preview accepts messages from and may be framed by),
      with `data-admin-origin` on the site.
    - **Code and runtime names:** `Shade*` in code (`ShadeError`, `ShadePlugin`, `createShadeClient`, `useShade`);
-     environment variables `SHADE_*` (`SHADE_API_ROLE`, `SHADE_API_URL`, `SHADE_API_TOKEN`, `SHADE_VISITOR_URL`,
-     `SHADE_MEDIA_BASE_URL`, `SHADE_TEST_*`) and the site's build secret `shade_api_token`; cookies `shade.*` (editors),
-     `shade_visitor.*` (visitors), `shade_admin_locale`; browser storage `shade-cart`, `shade-checkout-attempt`,
+     environment variables `SHADE_*` (`SHADE_API_ROLE`, `SHADE_API_URL`, `SHADE_ADMIN_URL`, `SHADE_API_TOKEN`,
+     `SHADE_VISITOR_URL`, `SHADE_MEDIA_BASE_URL`, `SHADE_TEST_*`; `SHADE_API_URL` and `SHADE_ADMIN_URL` replace
+     `PUBLIC_URL`, in the addresses PR) and the site's build secret `shade_api_token`; cookies `shade.*` (the team),
+     `shade_visitor.*` (users), `shade_admin_locale`; browser storage `shade-cart`, `shade-checkout-attempt`,
      `shade-consent`, the `shade:cart` and `shade:consent` events; CSS classes `.shade-*`, `data-shade-*` attributes,
      the meta tags `shade-visitor-api` and `shade-preview`, the preview bridge's `source: 'shade'`; key derivation: the
-     vault's HKDF salt `shade` with purposes `shade:secrets` and `shade:plugin-settings`, and the visitor-auth key
+     vault's HKDF salt `shade` with purposes `shade:secrets` and `shade:plugin-settings`, and the users' auth key
      `shade:visitor-auth:`; default hosts `shade-api` and `shade-preview`; API tokens prefixed `shd_` (older `vsl_`
      tokens are refused).
-   - **Not renamed:** environment variables (none named `cms`), Docker images (`shade`, `shade-site`, `shade-preview`,
+   - **Not renamed:** environment variables keep the `SHADE_` prefix (none was named `cms`; `PUBLIC_URL` is replaced
+     by `SHADE_API_URL` and `SHADE_ADMIN_URL`, above), Docker images (`shade`, `shade-site`, `shade-preview`,
      `shade-site-runner`), database names (`shade`, `shade_e2e_*`, `shade_test_*`), plugins' package names
      (`shade-plugin-*`), and history: `docs/archive` and the dated plans keep the names they were written with.
    - Names follow the wording rule: no category word for SHADE, and no name that repeats a word.

@@ -1,11 +1,11 @@
 # 0018 — Privacy and the European market
 
-**Status: Proposed** (20 October 2026). Consolidates what being built for Dutch and European clients means:
-old records 0019 (the Dutch and European market), old 0026 (retention), old 0027 (the consent banner), old 0028,
-old 0029 and old 0030 (VAT and shipping in the shop), old 0012 (implementation notes: analytics; one time zone per
-site), old 0025 (analytics in core, replaced), old 0041 (section 2: analytics for other sites), old 0047 (the analytics
-plan), old 0054 (point 7: retention and privacy of the error log), old 0053 (point 2: visitor tables covered by personal
-data sources), old 0070 (memberships are personal data) and old 0020 (email providers).
+**Status: Proposed** (20 October 2026; names revised 21 October 2026). Consolidates what being built for Dutch and
+European clients means: old records 0019 (the Dutch and European market), old 0026 (retention), old 0027 (the consent
+banner), old 0028, old 0029 and old 0030 (VAT and shipping in the shop), old 0012 (implementation notes: analytics; one
+time zone per site), old 0025 (analytics in core, replaced), old 0041 (section 2: analytics for other sites), old 0047
+(the analytics plan), old 0054 (point 7: retention and privacy of the error log), old 0053 (point 2: visitor tables
+covered by personal data sources), old 0070 (memberships are personal data) and old 0020 (email providers).
 
 ## Context
 Most clients are Dutch businesses; SHADE aims at the European market. That shapes the admin's language, privacy,
@@ -22,24 +22,32 @@ What changed against the old records:
   (France) is a second driver (old 0020, [0010](0010-services-shade-gives-plugins.md)).
 - Redis is now on every instance ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)). It holds only work
   in flight: anything that must be exported or erased stays in Postgres, so privacy and retention keep one place to
-  look.
-- The retention job runs on the admin role with the single-runner lock today; it moves to the worker role and a Redis
-  lease with the other core jobs. To be built.
+  look. A plugin's kv data is in Postgres too; Redis only speeds up its counters and expiring keys.
+- The retention purge is one of core's schedules. It runs on the `admin` container role with the single-runner lock
+  today; it moves to the worker container role and a Redis lease with core's other schedules, with no fallback to the
+  `admin` role. To be built.
+- **Names** (Dimitri, 21 October 2026; the glossary is shade-docs `content/3.developers/0.glossary.md`): team members
+  (was editors) use the admin; a **visitor** is anyone on a frontend, a **user** a visitor who signed in; **user
+  accounts** (was visitor accounts), one per instance, kept by core; **user roles** declared in the manifest part
+  `users` (was visitor groups, `visitorGroups`), and their memberships; `content.read` (was `site.read`); **calendars**
+  (was scheduling); **schedules** (was jobs) for timed work; **capabilities** (was services) for email and payments.
+  Where code still uses an old name it is renamed by the naming pull requests ([0004](0004-the-code-and-the-api.md)
+  point 18).
 - Accessibility (old 0019's section) is SHADE's commitment here; how it is enforced on what editors build is
   [0016](0016-accessibility-blocks-only-wcag-failures.md).
 - The shop's rules (old 0028–old 0030) live in the official plugin `commerce` (`shade-plugin-commerce`), not in core.
 
 ## Decision
 1. **The admin in Dutch and English** (old 0019). Every admin text goes through translation keys; Dutch and English
-   ship, more European languages can be added as files. Each editor picks their admin language (the default follows the
-   browser); dates, numbers and currency are formatted for it, EUR by default. Plugins bring their own admin texts in
-   their `admin/` part, in both languages. This is separate from content languages
+   ship, more European languages can be added as files. Each team member picks their admin language (the default follows
+   the browser); dates, numbers and currency are formatted for it, EUR by default. Plugins bring their own admin texts
+   in their `admin/` part, in both languages. This is separate from content languages
    ([0005](0005-collections-fields-languages-and-media.md)). The admin translates with Nuxt's i18n module
    (`@nuxtjs/i18n`, a dependency of `apps/admin`).
 2. **Accessibility is a commitment: WCAG 2.1 AA** for what visitors use (blocks and components, the site's live parts,
-   visitor flows such as checkout, booking and sign-in) and for SHADE's own admin screens. Editors' pages are checked on
-   publish ([0016](0016-accessibility-blocks-only-wcag-failures.md)); SHADE's own screens and site are checked with axe
-   in the browser tests (`e2e/a11y.ts`).
+   visitor flows such as checkout, booking and sign-in) and for SHADE's own admin screens. Pages the team builds are
+   checked on publish ([0016](0016-accessibility-blocks-only-wcag-failures.md)); SHADE's own screens and site are
+   checked with axe in the browser tests (`e2e/a11y.ts`).
 3. **Privacy by default.**
    - Each client's data is on their own instance, chosen in an EU region; clients' data is never combined
      ([0002](0002-an-instance-anywhere-docker-runs.md)).
@@ -52,16 +60,20 @@ What changed against the old records:
      paid payments) is counted instead of deleted. A source that keeps nothing personal says why (`keepReason`). A
      lookup is audited without the address. The Personal data screen also finds failed sign-in entries of the audit log
      by the address tried (`users.login-failed`, `shade/features/users/server/kept-data.ts`; old 0054 point 7).
-   - **Visitors' tables are covered.** A plugin table with a foreign key to visitor accounts (`visitorReference`) must
-     be in the `tables` of one of the plugin's personal data sources that erases, or the plugin doesn't load (old 0053
-     point 2). Privacy keeps a registry of account tables (`registerAccountTable`), so the check names no other part. A
-     visitor's id kept in a plain column without the foreign key can't be checked: that is the plugin's own fault, and
-     the plugins guide says so.
-   - **Visitors get their own data**: a signed-in visitor with a confirmed address downloads what is kept for that
-     address (`GET /api/v1/visitor/account/data`), and can delete their own account
+   - **One account per instance, kept by core.** A user signs in once for the whole instance; sign-in, its security and
+     the privacy export and erase of an account are core's, never a plugin's own
      ([0011](0011-visitors-routes-and-groups.md)).
-   - **Visitor memberships** (`visitor_memberships`) are personal data: kept while the account exists, found, exported,
-     erased, and gone with the account (old 0070).
+   - **Tables referring to user accounts are covered.** A plugin table with a foreign key to user accounts (today
+     `visitorReference`) must be in the `tables` of one of the plugin's personal data sources that erases, or the plugin
+     doesn't load (old 0053 point 2). A plugin may keep one profile table keyed to the account (the `users` part's
+     `profile: { table, column }`), erased with the account. Privacy keeps a registry of account tables
+     (`registerAccountTable`), so the check names no other part. A user's id kept in a plain column without the foreign
+     key can't be checked: that is the plugin's own fault, and the plugins guide says so.
+   - **Users get their own data**: a user with a confirmed address downloads what is kept for that address
+     (`GET /api/v1/visitor/account/data`), and can delete their own account
+     ([0011](0011-visitors-routes-and-groups.md)).
+   - **User role memberships** (today `visitor_memberships`) are personal data: kept while the account exists, found,
+     exported, erased, and gone with the account (old 0070).
    - **Postgres holds whatever must be exported or erased**
      ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)). Nothing personal lives only in Redis.
    - Plain deletion, no anonymisation: the counts in the audit log show it happened.
@@ -78,7 +90,7 @@ What changed against the old records:
    | Unpaid payments (`unpaid-payments`) | 90 | 30 | the payment |
    | Backups of uninstalled plugins (`plugin-backups`) | 90 | 7 | uninstalling |
    | Expired API tokens (`expired-tokens`) | 90 | 1 | expiry |
-   | Expired sessions, editors' and visitors' (`expired-sessions`, `expired-visitor-sessions`) | 1 | 1 | expiry |
+   | Expired sessions, the team's and users' (`expired-sessions`, `expired-visitor-sessions`) | 1 | 1 | expiry |
    | Request protection (`request-protection`: rate-limit windows, idempotency keys) | 1, fixed | — | the window |
    | Appointments (plugin `appointments`) | 365 | 1 | the end of the appointment |
    | Orders (plugin `commerce.orders`), lines and reservations with them | 2557 (7 years) | 2557 | the order |
@@ -90,8 +102,9 @@ What changed against the old records:
      is audited.
    - Core and plugins register their kinds (`registerRetention`; a plugin's manifest `retention`, keys prefixed with the
      plugin's name). A plugin's kinds apply while it is switched off too, since switching off keeps the data.
-   - A core job, `retention.purge`, runs hourly with the single-runner lock, today on the API's `admin` role (and
-     `all`); on the worker role with a Redis lease once those are built. Each kind is deleted in its own transaction;
+   - A core schedule, `retention.purge`, runs hourly with the single-runner lock, today on the API's `admin` container
+     role (and `all`); on the `worker` container role with a Redis lease once those are built, and then never on
+     `admin`. Each kind is deleted in its own transaction;
      one that fails doesn't stop the others. Each clean-up that deleted something leaves an audit entry with the count,
      never the data.
    - Admins see what the next clean-up deletes (every kind's purge run in a transaction that is rolled back) and can run
@@ -100,7 +113,7 @@ What changed against the old records:
    by retention and by analytics for their days. One instance is one business. A time zone stored in a calendar is
    ignored.
 6. **A consent banner in core, for plugins** (old 0027). SHADE's own parts need no consent: analytics set no cookie and
-   keep nothing that identifies a visitor past the day, and the visitor sign-in cookie is strictly necessary.
+   keep nothing that identifies a visitor past the day, and the users' sign-in cookie is strictly necessary.
    - Plugins declare consent categories in their manifest (`consent.categories`: a key, a label and a description in
      Dutch and English). The site sees them as `<plugin>.<key>`, only for plugins that are on.
    - The site shows the banner only when at least one category exists, never in the editor's preview. Without such
@@ -127,14 +140,14 @@ What changed against the old records:
    - Its routes keep their visitor URLs (`/api/v1/visitor/analytics/hit`, `script.js`); the hit route answers 204
      whatever the body, only its rate limit answers 429. Its beacon is rendered through the plugins' head part and
      hashed by the Content-Security-Policy like any inline script; `script.js` is a cross-origin public route.
-   - Its tables are in its own migrations (the registered sites in `analytics_sites`); reading needs `site.read` and
-     managing `settings.update` (core actions).
-   - **Its screen** (`/plugins/analytics/analytics`, a sidebar entry for those with `site.read`): totals, a daily chart,
-     the top pages and the top referrers over 7, 30 or 90 days, one site at a time. Its editors' routes are the plugin's
-     session routes under `/api/plugins/analytics/…` (`/report`, `/sites`).
-8. **EU-first providers** behind SHADE's services ([0010](0010-services-shade-gives-plugins.md)): Mollie for payments
-   (Dutch; card data never touches the instance), SMTP as the default email (any EU host, Microsoft 365, Scaleway TEM)
-   with Brevo (France) as a second driver, and error forwarding only to a server the client picks
+   - Its tables are in its own migrations (the registered sites in `analytics_sites`); reading needs `content.read`
+     (was `site.read`) and managing `settings.update` (core actions).
+   - **Its screen** (`/plugins/analytics/analytics`, a sidebar entry for those with `content.read`): totals, a daily
+     chart, the top pages and the top referrers over 7, 30 or 90 days, one site at a time. The team's routes for it are
+     the plugin's session routes under `/api/plugins/analytics/…` (`/report`, `/sites`).
+8. **EU-first providers** behind SHADE's capabilities ([0010](0010-services-shade-gives-plugins.md)): Mollie for
+   payments (Dutch; card data never touches the instance), SMTP as the default email (any EU host, Microsoft 365,
+   Scaleway TEM) with Brevo (France) as a second driver, and error forwarding only to a server the client picks
    ([0019](0019-errors-alerts-and-security-testing.md); the forwarding plugin is to be built, and its docs say to keep
    it in the EU).
 9. **The shop's tax and shipping rules** (the commerce plugin; old 0028, old 0029, old 0030):
@@ -189,13 +202,13 @@ What changed against the old records:
 | Threat | Defence | Proven by |
 | --- | --- | --- |
 | Personal data or secrets in the error log (addresses, IPs, tokens, credentials in URLs, payment keys) | Capture points pass no bodies, headers, cookies or IPs; paths lose their query string; `scrub` takes the rest out | `shade/features/errors/server/errors.test.ts`: "stores nothing personal: no body, no address, no query string"; `fingerprint.test.ts`: "takes out email addresses, IP addresses, tokens and query strings", "takes out credentials in URLs, basic credentials and payment providers' keys" |
-| A plugin keeping visitors' data the privacy tools can't find or erase | The loader refuses a visitor-referring table not covered by an erasing personal data source | `shade/platform/plugins/loader.test.ts`: "refuses a table referring to visitor accounts unless a personal data source erases it (decision 0011)" |
+| A plugin keeping users' data the privacy tools can't find or erase | The loader refuses a table referring to user accounts not covered by an erasing personal data source | `shade/platform/plugins/loader.test.ts`: "refuses a table referring to visitor accounts unless a personal data source erases it (decision 0011)" |
 | Erasing one person taking someone else's data, or deleting what the law keeps | Erase matches the address only; legal records are counted, not deleted | `shade/features/privacy/server/privacy.test.ts`: "deletes everything about the person and nothing about anyone else", "counts what the law keeps instead of deleting it" |
 | The privacy lookup itself leaking who was looked up, or used by a non-admin | Admins only; the audit entry keeps no address | `privacy.test.ts`: "finds what is kept about one address, without case, and audits the lookup without the address", "is for admins only, and needs a real address" |
-| A stranger downloading what is kept for someone's address | Export only for a signed-in visitor with a confirmed address; confirming needs the token and the account's password ([0006](0006-accounts-roles-and-permissions.md)) | `privacy.test.ts`: "hands a signed-in visitor their own data, only for a verified address"; `apps/api/src/routes/visitor-confirm.test.ts` |
+| A stranger downloading what is kept for someone's address | Export only for a user with a confirmed address; confirming needs the token and the account's password ([0006](0006-accounts-roles-and-permissions.md)) | `privacy.test.ts`: "hands a signed-in visitor their own data, only for a verified address"; `apps/api/src/routes/visitor-confirm.test.ts` |
 | A retention job deleting too much, or an admin setting a period below the legal minimum | Periods never below the minimum, audited; each kind in its own transaction; the latest and published versions kept | `shade/features/retention/server/retention.test.ts`: "lets admins change periods, never below the minimum, and audits the change", "deletes what is older than its period, keeps the rest, and audits the count", "thins out old versions, never the latest or the published one…", "follows a changed period, and keeps going when one kind fails", "is only for admins and the system" |
-| A visitor's groups kept after they asked to be forgotten | Memberships registered as personal data, erased, gone with the account | `shade/features/visitors/server/groups.test.ts`: "is personal data: found, exported to the visitor, erased, and gone with the account" |
-| The privacy screen naming the wrong person in security alerts | Alerts are found by the account's id kept on each alert, never by a name in other text | `shade/features/errors/server/alerts.test.ts`: "finds the alerts about an editor by the account's id, never by a name other text contains" |
+| A user's roles kept after they asked to be forgotten | Role memberships registered as personal data, erased, gone with the account | `shade/features/visitors/server/groups.test.ts`: "is personal data: found, exported to the visitor, erased, and gone with the account" |
+| The privacy screen naming the wrong person in security alerts | Alerts are found by the team member's account id kept on each alert, never by a name in other text | `shade/features/errors/server/alerts.test.ts`: "finds the alerts about an editor by the account's id, never by a name other text contains" |
 | Analytics identifying or following a visitor | No cookie, no IP or browser string stored; a daily keyed hash deleted the next day | `plugins/analytics/server/analytics.test.ts`: "counts views, and visitors once a day, without keeping who they are"; `plugins/analytics/e2e/site/analytics.spec.ts`: "counts a page view without cookies" |
 | Another site's page counting hits under a registered site's key | A hit counts only when its `Origin` is the registered site's | `analytics.test.ts`: "counts another site registered with a key, only from its own address (decision 0018)" |
 | Made-up paths filling the analytics tables | Only addresses the site has are counted; bots and the site's own tools ignored | `analytics.test.ts`: "counts only addresses the site has, once it knows them", "ignores bots and the site's own tools" |
@@ -208,8 +221,9 @@ What changed against the old records:
 ## Consequences
 - An instance that upgrades deletes data past its period within the hour after start; release notes say so when a kind
   is added.
-- Every new table holding personal data registers with privacy and retention, or (for plugins with visitor tables)
-  doesn't load. This is a security rule for every step ([0019](0019-errors-alerts-and-security-testing.md)).
+- Every new table holding personal data registers with privacy and retention, or (for plugins with tables referring to
+  user accounts) doesn't load. This is a security rule for every step
+  ([0019](0019-errors-alerts-and-security-testing.md)).
 - The first plugin with a consent category adds a browser test of its own use of the banner.
 - Orders from before the VAT changes have no VAT breakdown. Countries outside the shop's 14 (`SHIPPING_COUNTRIES`) are
   not offered.

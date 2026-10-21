@@ -1,8 +1,9 @@
-# 0012 — Drafts, schedules, reviews and releases
+# 0012 — Drafts, scheduled publish, reviews and releases
 
-**Status: Proposed** (20 October 2026). Consolidates the old records 0035, old 0037 and old 0038, with the workflow
-parts of old 0003 (drafts and history), old 0036 (review workflows build on custom roles) and old 0059 (point 2: publish
-prechecks and `versionsAwaitingPublish`; the schedules job on the API's pool).
+**Status: Proposed** (20 October 2026; names revised 21 October 2026). Consolidates the old records 0035, old 0037 and
+old 0038, with the workflow parts of old 0003 (drafts and history), old 0036 (review workflows build on custom roles)
+and old 0059 (point 2: publish prechecks and `versionsAwaitingPublish`; the scheduled-publish schedule on the API's
+pool).
 
 ## Context
 Dimitri chose the editorial workflow in October 2026: "publish on 1 December at 09:00, followed by a rebuild" (scheduled
@@ -17,9 +18,16 @@ after scheduling went live unreviewed. Both now publish the version saved when i
 What changed with this rewrite:
 - Pages are no longer core's: the page editor and `pages.publish` of old 0035 are the website plugin's pages collection
   and its `collections.<slug>.publish` action. Nothing else about the workflow changed.
-- The schedules job is to move to the worker role with a Redis lease ([0002](0002-an-instance-anywhere-docker-runs.md),
-  [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)); today it runs on the admin role with Postgres's
-  single-runner lock.
+- The scheduled-publish schedule (core's own timed work; was "the schedules job") is to move to the worker container
+  role with a Redis lease ([0002](0002-an-instance-anywhere-docker-runs.md),
+  [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)), with no fallback to the admin container role;
+  today it runs on the admin container role with Postgres's single-runner lock.
+- **Names** (Dimitri, 21 October 2026; the glossary is shade-docs `content/3.developers/0.glossary.md`): **scheduled
+  publish** (was scheduled publishing, "schedules"); "schedule" alone now names timed work, so core's run that publishes
+  them is the scheduled-publish schedule (was the schedules job); **rebuild** (was deploy: asking the frontends to
+  build; "deploy" now means only shipping a new SHADE image); team members (was editors, except the `editor` role and
+  the entry editor). Where code still uses an old name (`scheduled_publications`, `/api/schedules`, `schedules.test.ts`)
+  it is renamed by the naming pull requests ([0004](0004-the-code-and-the-api.md) point 18), or keeps it.
 
 ## Decision
 ### Drafts and versions
@@ -40,23 +48,25 @@ What changed with this rewrite:
    pooled connection and no row lock. Its result reaches the check as `entry.prechecked`; in the transaction core
    refuses with CONFLICT when the entry was saved meanwhile (unless the publish named a version by id).
 
-### Scheduled publishing
-5. **Per page or entry, publish or unpublish at a time.** An editor who may publish it (`collections.<slug>.publish`)
-   schedules it from the entry editor (and the website plugin's page editor). Only collections with drafts.
+### Scheduled publish
+5. **Per page or entry, publish or unpublish at a time.** A team member who may publish it
+   (`collections.<slug>.publish`) schedules it from the entry editor (and the website plugin's page editor). Only
+   collections with drafts.
 6. **The time is the site's time zone** (Site settings, *Time zone*, Europe/Amsterdam by default), entered as a date and
    a time, stored as an instant, in the future and at most a year ahead.
 7. **One of each per item**: at most one pending publish and one pending unpublish; scheduling again replaces the
    pending one. Both together make "live from … until …".
-8. **What is published is the version saved when it was scheduled.** Later edits are not part of it: the editor marks
-   the schedule "edited since", and scheduling again takes the newer version.
-9. **It runs as the editor who scheduled it, with their rights at that moment** (their custom role then included). An
-   editor who was deactivated or lost the permission makes it fail visibly. The publish is audited as theirs, noted as
-   scheduled.
-10. **A core job checks every minute** on the single-runner lock, so a schedule runs within about a minute. It runs each
-    due schedule on the API's own pool, not inside the job runner's transaction, so a later schedule's precheck never
-    runs while an earlier publish's row locks are held. A schedule publishes in its own transaction and is marked done
-    after it: a process that stops between the two publishes the same version again a minute later, which changes
-    nothing. Publishing requests the rebuild as usual (the deploy debounce applies).
+8. **What is published is the version saved when it was scheduled.** Later edits are not part of it: the entry editor
+   marks the schedule "edited since", and scheduling again takes the newer version.
+9. **It runs as the team member who scheduled it, with their rights at that moment** (their custom role then included).
+   A team member who was deactivated or lost the permission makes it fail visibly. The publish is audited as theirs,
+   noted as scheduled.
+10. **A core schedule checks every minute** (the scheduled-publish schedule), on the single-runner lock, so a scheduled
+    publish runs within about a minute. It runs each due one on the API's own pool, not inside the schedule runner's
+    transaction, so a later schedule's precheck never runs while an earlier publish's row locks are held. A schedule
+    publishes in its own transaction and is marked done after it: a process that stops between the two publishes the
+    same version again a minute later, which changes nothing. Publishing requests the rebuild as usual (the rebuild
+    debounce applies).
 11. **Pending, done, failed or canceled** stay visible beside the item; a failed one names the reason (required fields
     left empty). A schedule can be canceled before it runs; one whose page or entry was deleted is canceled when its
     time comes. Table `scheduled_publications`, routes under `/api/schedules`.
@@ -80,18 +90,18 @@ What changed with this rewrite:
     review queue (`assertSignedIn`).
 
 ### Releases
-18. **A release is a named list of pages and entries** ("Spring campaign"), each to be published or unpublished. Editors
-    add content from the editor (**Add to release**) and remove it on the release's screen. An item is in at most one
-    open release.
+18. **A release is a named list of pages and entries** ("Spring campaign"), each to be published or unpublished. Team
+    members add content from the editor (**Add to release**) and remove it on the release's screen. An item is in at
+    most one open release.
 19. **What goes live is the version saved when it was added**; later edits are marked "edited since", and adding again
     takes the newer version.
 20. **All or nothing.** Publishing a release publishes and unpublishes every item in one transaction (the publish
     services' nested transactions become savepoints). When one item cannot go live (required fields empty, missing alt
-    text, no permission, deleted), nothing goes live and the release lists which items failed and why. Deploys and
+    text, no permission, deleted), nothing goes live and the release lists which items failed and why. Rebuilds and
     plugin hooks run once, after the commit. Each item's prechecks run before that transaction.
 21. **Now or at a set time.** **Publish now**, or a time through the scheduler (a schedule whose target is the release),
-    run as the editor who scheduled it with their rights then; when it fails, the release stays open with the reason.
-    Deleting a release cancels its schedule.
+    run as the team member who scheduled it with their rights then; when it fails, the release stays open with the
+    reason. Deleting a release cancels its schedule.
 22. **Permissions.** `releases.read` and `releases.manage` (admins and editors; never the `ai` role, never over MCP,
     never grantable to a plugin, [0008](0008-one-capabilities-declaration.md)). Publishing also needs the publish
     permission of every item, checked per item: a custom role that may publish only posts cannot publish a release with
@@ -103,7 +113,7 @@ What changed with this rewrite:
 ### Not now
 - An overview of everything scheduled across the site (the API lists it).
 - Scheduling a specific older version.
-- Email notifications to reviewers and writers (the badge and the editor show the state); a notification channel may
+- Email notifications to reviewers and writers (the badge and the entry editor show the state); a `notify` channel may
   carry them later ([0010](0010-services-shade-gives-plugins.md)).
 - Reviewing several items as one (that is a release).
 - Reverting a whole release in one step.
@@ -112,10 +122,10 @@ What changed with this rewrite:
 ## Rejected alternatives
 - **Publishing the latest version at run time** (how schedules and releases first worked): edits made after scheduling
   or adding went live unreviewed, as the scheduler (the second architecture review).
-- **Running a schedule with the rights the editor had when scheduling**: an editor who lost the right, or was
+- **Running a scheduled publish with the rights the team member had when scheduling**: one who lost the right, or was
   deactivated, would still publish.
-- **Running due schedules inside the schedules job's transaction**: a schedule's precheck would wait while an earlier
-  publish's row locks are held.
+- **Running due scheduled publishes inside the scheduled-publish schedule's transaction**: a schedule's precheck would
+  wait while an earlier publish's row locks are held.
 - **Reviewers chosen per request**: reviewers are those who may publish the item; nothing to keep in sync.
 - **A separate AI change review**: one queue and one comparison for every review.
 - **A release partly published**: all or nothing in one transaction, so a campaign never goes half live.
@@ -123,7 +133,7 @@ What changed with this rewrite:
 ## Threat model
 | Threat | Defence | Proven by |
 | --- | --- | --- |
-| A schedule publishing with rights the editor lost, or after they were deactivated | Runs as the editor with their rights at run time; fails visibly | `schedules.test.ts`: "cancels when the page is gone, and fails visibly when the editor was deactivated", "runs with the custom role the editor has then (decision 0006)" |
+| A scheduled publish with rights the team member lost, or after they were deactivated | Runs as the team member with their rights at run time; fails visibly | `schedules.test.ts`: "cancels when the page is gone, and fails visibly when the editor was deactivated", "runs with the custom role the editor has then (decision 0006)" |
 | Scheduling in the past, too far ahead, without drafts, or without the right | Refused | `schedules.test.ts`: "refuses times in the past or more than a year ahead, collections without drafts, and editors without the right" |
 | Edits made after scheduling or adding going live unreviewed | The version saved when scheduled or added is published | `schedules.test.ts`: "publishes the version saved when it was scheduled; later edits wait (decision 0012)"; `releases.test.ts`: "publishes the version saved when an item was added; later edits wait (decision 0012)" |
 | A review approving a different version than was reviewed | Approve publishes the submitted version, as the reviewer | `reviews.test.ts`: "a writer submits, a reviewer approves: the submitted version is published, by the reviewer"; e2e `reviews.spec.ts`: "a writer submits for review, a reviewer sends back and then approves" |
@@ -134,10 +144,10 @@ What changed with this rewrite:
 | A release half published | One transaction; nothing goes live when one item fails | `releases.test.ts`: "publishes and unpublishes everything in it at once, with deploys and hooks after the commit", "publishes nothing when one item cannot go live, and says which and why"; e2e `releases.spec.ts`: "pages and an entry added to a release go live together" |
 | An item with no publish permission going live in a release | Checked per item | `releases.test.ts`: "publishes nothing when one item cannot go live, and says which and why" (a custom role that may publish pages only) |
 | The AI, MCP or a plugin managing releases | `releases.*` never for `ai`, MCP or plugins | `releases.test.ts`: "keeps an item in one open release, and refuses the ai role"; `loader.test.ts`: "can never grant what stays with admins … the rest of MCP's forbidden list" |
-| A scheduled release running with rights the editor lost | Runs as the scheduler with their rights then | `releases.test.ts`: "goes live at a set time through the scheduler, as the editor who scheduled it" |
+| A scheduled release running with rights the team member lost | Runs as the scheduler with their rights then | `releases.test.ts`: "goes live at a set time through the scheduler, as the editor who scheduled it" |
 | A later save taking a waiting version's data away (local styles) | `versionsAwaitingPublish` with the row locked; CONFLICT when a save came in between | `waiting.test.ts`: "names the versions an open release, a pending schedule and a pending review hold, and none once they are done", "never keeps a version a save is replacing: …", "leaves out unpublishing: …" |
 | A slow check holding a pooled connection and row locks, so publishes queue | Prechecks before the transaction; CONFLICT when the entry was saved meanwhile | `publish-prechecks.test.ts`: "runs before the publish's transaction, on the version being published, …", "lets the entry save while its precheck runs, then refuses with CONFLICT; …", "prechecks each item of a release before the release's transaction, …", "runs a due schedule's precheck after the schedules before it committed, never inside the schedules job's transaction" |
-| A schedule run twice by two replicas | The jobs' single-runner lock (to be a Redis lease) | `shade/platform/plugins/loader.test.ts`: "skips a run when another process holds the job lock, and reports errors"; the lease: to be built |
+| A scheduled publish run twice by two replicas | The schedules' single-runner lock (to be a Redis lease) | `shade/platform/plugins/loader.test.ts`: "skips a run when another process holds the job lock, and reports errors"; the lease: to be built |
 
 ## Consequences
 - The website plugin's pages, a plugin's own collections and core's collections share one workflow; plugins build on
@@ -146,9 +156,9 @@ What changed with this rewrite:
 - The AI changes screen stays, for the history of the AI's changes; reviewing them also happens on the Reviews screen
   (old 0037).
 - The scheduler accepts a release as a target; the publish services run inside a release's transaction and hold back
-  their deploy requests and hooks until it commits.
+  their rebuild requests and hooks until it commits.
 
 ## Revisit when
 - A client needs reviewer emails, release rollback, or releases of media, the theme or settings.
 - A site needs an overview of everything scheduled.
-- The worker role and Redis leases are built: move the schedules job there.
+- The worker container role and Redis leases are built: move the scheduled-publish schedule there.

@@ -1,7 +1,8 @@
 # 0009 — The plugin SDK: its contract, what it offers, and where plugins appear
 
-**Status: Proposed** (20 October 2026). Consolidates the old records 0031 (points 1, 4 and its consequences), old 0050,
-old 0056 and old 0057, with the SDK's parts of old 0044 (point 5), old 0047, old 0053, old 0055, old 0059 and old 0070.
+**Status: Proposed** (20 October 2026; names revised 21 October 2026). Consolidates the old records 0031 (points 1, 4
+and its consequences), old 0050, old 0056 and old 0057, with the SDK's parts of old 0044 (point 5), old 0047, old 0053,
+old 0055, old 0059 and old 0070.
 
 ## Context
 Every plugin, official or a client's own, is built on one package: `@shadestack/plugin-sdk`. It began (old 0031) as one
@@ -20,6 +21,15 @@ What changed with this rewrite:
 - Publishing goes to npm under the owned `@shadestack` scope, with GitHub's runners, not to RG Digital's own registry
   (old 0046, old 0057 point 5). How releases work is in [0020](0020-releases-licence-and-names.md); this record keeps
   what the SDK's package promises.
+- 0.1.0 has no release date, so the deprecation rule binds from the first release; before it, names change directly
+  (point 6).
+- **Names** (Dimitri, 21 October 2026; the glossary is shade-docs `content/3.developers/0.glossary.md`): the
+  **manifest** is the `definePlugin` object in a plugin's `plugin.ts`, and its top-level keys are **manifest parts**:
+  **core parts** (was "kernel parts", `KERNEL_PARTS`) and **feature parts** (was "slots", `PluginSlot`); user routes,
+  user roles and user accounts (was visitor routes, visitor groups and visitor accounts); team members (was editors);
+  the content API (was the read API); `Published*` shapes (was `Public*`); `content.read` (was `site.read`); rebuild and
+  `rebuild.request` (was `deploy.request`). Where code still uses an old name it is renamed by the naming pull requests
+  ([0004](0004-the-code-and-the-api.md) point 18).
 
 ## Decision
 1. **One entry for plugins.** `@shadestack/plugin-sdk` is the only package a plugin imports from SHADE, beside its own
@@ -30,16 +40,19 @@ What changed with this rewrite:
    from `features/plugins`, old 0031 point 4), so "plugins" means the plugins themselves.
 2. **Core's tables are not in the SDK.** A plugin reaches core's data through services that check permissions, validate,
    write in a transaction and audit (old 0050 point 1, old 0055 point 4). In place of the tables:
-   - `userReference(name)`: a column referring to an editor, set to null when the editor is deleted;
-   - `visitorReference(name)`: a column referring to a visitor account, on delete cascade
+   - `userReference(name)`: today a column referring to a team member, set to null when the team member is deleted;
+   - `visitorReference(name)`: today a column referring to a user account, on delete cascade
      ([0011](0011-visitors-routes-and-groups.md));
+   - the two swap meaning in two steps of one release: the team PR gives the team's reference a team name, and the
+     users PR makes `userReference` the user account's ([0004](0004-the-code-and-the-api.md) point 18);
    - `isSitePath(db, path)`, `getPaymentById` (also inside a transaction), `collectionReferences` (the core tables a
      collection's columns may point at: `media`);
    - the content services: `listEntries`, `getEntry`, `createEntry`, `saveEntry`, `publishEntry`, `unpublishEntry`,
      `deleteEntry`, `listMedia`, `getMedia`, `uploadMedia`, each checking the context's actor;
    - `actAsPlugin(ctx)`: the context of the plugin's own actor, for a data source that reads with the plugin's grants
      ([0008](0008-one-capabilities-declaration.md) holds the plugin actor);
-   - for visitors: `ownedBy`, `inScope`, `assignVisitorGroup` ([0011](0011-visitors-routes-and-groups.md)).
+   - for users: `ownedBy`, `inScope`, `assignVisitorGroup` (giving user roles; renamed by the users PR)
+     ([0011](0011-visitors-routes-and-groups.md)).
 
    Tests keep `tables` from `@shadestack/plugin-sdk/testing`, to seed and check an instance, and make a proper plugin
    context with `pluginContext`. The testing harness is for tests and follows core's services more loosely than the SDK
@@ -53,18 +66,21 @@ What changed with this rewrite:
    `@shadestack/plugin-sdk/contract`). It lists per entry every name a plugin may rely on, with `since` (the SHADE
    version that added it) and its kind:
    - each entry point's exports, values and types alike, as TypeScript sees them (`tools/exports.ts`);
-   - the manifest's parts (`manifest`): the kernel's and every feature's slot;
+   - the manifest's parts (`manifest`): the core parts and every feature part;
    - the admin host's names a plugin's admin screens use without importing them: `ADMIN_HOST_IMPORTS`,
      `ADMIN_VUE_IMPORTS` and `ADMIN_HOST_COMPONENTS`.
 
    `sdk.test.ts` holds the SDK to it with `contractProblems`: a name the SDK has that the contract does not list fails,
    so does one of another kind, and so does a listed name that is gone without a deprecation; an entry point that is
    gone counts as all its names gone. The first contract is SHADE 0.1.0's: every name, `since: "0.1.0"`.
-6. **A name goes only after a deprecation kept for a minor version.** It gets `deprecated: { in, use?, note? }` in the
-   contract and a `@deprecated` tag on its declaration (the test checks both agree). It may be listed as `removed` no
-   earlier than the next minor (`earliestRemoval`); the test refuses an earlier removal, a removal without a
-   deprecation, a deprecation dated before the name was added, and a removal whose deprecating version was never
-   released (no `date` in `releases`). A plugin that uses a deprecated name is warned about by name:
+6. **A name goes only after a deprecation kept for a minor version, from the first release.** 0.1.0 has no release
+   date. Until it is released, SDK names change directly in `contract.json` with a release note, without deprecations;
+   the naming pull requests ([0004](0004-the-code-and-the-api.md) point 18) do so. From the first release, a name gets
+   `deprecated: { in, use?, note? }` in the contract and a `@deprecated` tag on its declaration (the test checks both
+   agree). It may be listed as `removed` no earlier than the next minor (`earliestRemoval`); the test refuses an earlier
+   removal, a removal without a deprecation, a deprecation dated before the name was added, and a removal whose
+   deprecating version was never released (no `date` in `releases`). A plugin that uses a deprecated name is warned
+   about by name:
    - when the API loads it (`pluginDeprecationWarnings` in `apps/api/src/plugin-packages.ts`): the manifest parts it
      sets and the SDK names its `plugin.mjs` imports (`sdkImportsOf`);
    - when `shade-plugin build` packages it, the same plus the admin host names its screens use
@@ -77,8 +93,8 @@ What changed with this rewrite:
    - From 1.0, removing or changing a name is a major version: the test allows a removal only in an `x.0.0`, and only a
      whole minor version after its deprecation. A plugin's `shade` range (`^1.4.0`) then promises every 1.x from 1.4.
    - Before 1.0 (now, 0.1.0), a minor version may still break plugins, and `^0.1.0` means 0.1.x only. Already true:
-     every name is in the contract, nothing goes without a deprecation kept for a minor version, every change is in the
-     changelog.
+     every name is in the contract and every change is in the changelog. From the first release, nothing goes without a
+     deprecation kept for a minor version (point 6).
 8. **A changelog written from the contract** (`shade/plugin-sdk/CHANGELOG.md`, `pnpm sdk:changelog`, `changelogOf`):
    what each version added, deprecated and removed, with the release's notes (`releases` in the contract). `sdk.test.ts`
    fails while the file differs.
@@ -117,18 +133,19 @@ What changed with this rewrite:
       ([0008](0008-one-capabilities-declaration.md)) still holds.
     - At install, whose collection a grant names is settled by the plugin that declares or shares it, else by the
       namespace rule over every installed plugin (old 0057 point 7).
-    - `shares.visitorGroups`: groups a requiring plugin may check ([0011](0011-visitors-routes-and-groups.md)).
+    - shared roles (today `shares.visitorGroups`): user roles whose abilities a requiring plugin may check
+      ([0011](0011-visitors-routes-and-groups.md)).
     - Any other key is refused. Both are capabilities on the consent, naming both plugins ("Read Shelf items, drafts
       included (shared by the shelf plugin)"); an update that starts using a shared collection, or a provider that
       shares more, asks again.
-12. **Where a plugin appears in the admin** (the manifest's `admin` part, the plugin manager's slot,
+12. **Where a plugin appears in the admin** (the manifest's `admin` part, the plugin manager's feature part,
     `features/plugin-manager/shared/admin-parts.ts`, each a `.vue` file compiled by `shade-plugin build` into
     `admin-dist/`):
     - pages and sidebar entries under `/plugins/<name>/`, in "Extensions", or in a sidebar group of its own
       (`sidebar: { group: { label, icon }, entries }`) after core's groups;
     - `widgets`: dashboard cards, `{ id, label, file, requires, size }`, `size` `small` (default), `medium` or `large`;
     - `panels`: beside the entry editor of the named collections, `{ id, label, file, requires, collections }`; it gets
-      the entry read-only (`PluginPanelProps`), changes it only through the API with the editor's rights and emits
+      the entry read-only (`PluginPanelProps`), changes it only through the API with the team member's rights and emits
       `changed` so the editor reloads the entry (unless it has unsaved changes, whose save then meets the usual
       conflict). Only core's collections and the plugin's own, not yet a shared collection of a required plugin (see
       Revisit when);
@@ -137,22 +154,23 @@ What changed with this rewrite:
 
     `label` is a translation key of the plugin's texts or plain text.
 13. **Who sees what.** Nothing of a plugin shows while it is off. Widgets and panels need `requires` (nothing shows to
-    everyone by default): one of the plugin's own actions, a core action, or an action of core's or the plugin's own
-    collections. Settings sections are plugin configuration and show to admins only (`plugins.manage`; Dimitri's rule:
-    only admins do anything plugin-related); they take no `requires`. The API sends them only to admins
+    every team member by default): one of the plugin's own actions, a core action, or an action of core's or the
+    plugin's own collections. Settings sections are plugin configuration and show to admins only (`plugins.manage`;
+    Dimitri's rule: only admins do anything plugin-related); they take no `requires`. The API sends them only to admins
     (`pluginPackagesAdmin`), and every route a section calls checks `plugins.manage` itself: the plugin's session routes
     start with `assertPluginAdmin(ctx)`, or the section saves through core's `PUT /api/plugins/catalog/<name>/settings`.
     Hiding is a convenience; the API decides.
-14. **Checked strictly.** The slot's schema (`PluginAdminPart`) refuses a key SHADE doesn't know at every level; ids are
-    kebab-case and unique per kind; files are `.vue` inside the plugin's folder (no `..`, no absolute path); `requires`
-    must be known; paths and badges have no `.` or `..` segment, `//`, backslash or `%` (`adminPathProblem`); `locales`
-    is a folder inside the plugin's. Every problem is listed at once and a load with one bad part registers nothing.
+14. **Checked strictly.** The feature part's schema (`PluginAdminPart`) refuses a key SHADE doesn't know at every level;
+    ids are kebab-case and unique per kind; files are `.vue` inside the plugin's folder (no `..`, no absolute path);
+    `requires` must be known; paths and badges have no `.` or `..` segment, `//`, backslash or `%` (`adminPathProblem`);
+    `locales` is a folder inside the plugin's. Every problem is listed at once and a load with one bad part registers
+    nothing.
 15. **Contained failures.** Each widget, panel and settings section is mounted in its own error boundary and `Suspense`
     (`PluginPart`). A failure shows a notice naming the part, never the error, and is reported once per part and message
     to `POST /api/errors/plugin-parts` (`reportPluginPartError`): stored as `source: 'plugin:<name>'`, the part as
     scope, the admin's path without query string, never who was signed in, marked `reported: 'browser'`, with a
-    fingerprint that includes the part. The route takes signed-in editors only, parts of trusted plugins that are on
-    (`pluginHasAdminPart`, NOT_FOUND otherwise), 16 KB at most, 30 reports per account in ten minutes, the session
+    fingerprint that includes the part. The route takes signed-in team members only, parts of trusted plugins that are
+    on (`pluginHasAdminPart`, NOT_FOUND otherwise), 16 KB at most, 30 reports per account in ten minutes, the session
     routes' origin check, and an overflow group past 50 new groups an hour. Errors a plugin's code raises outside Vue (a
     timer, a promise nobody waits for) are not Vue's to catch, so no part boundary reports them. How the error log
     treats browser reports is [0019](0019-errors-alerts-and-security-testing.md).
@@ -161,8 +179,8 @@ What changed with this rewrite:
     `EntryForm` is built on it), `FieldRenderer`, and every field kind's editor. They are part of the contract;
     `apps/admin/scripts/plugin-host.test.ts` checks the admin has each.
 17. **Where a package shows is on the consent, for information.** Widgets, panels and settings sections give a plugin no
-    data access its admin code did not have, but a widget runs by itself in every eligible editor's session each time
-    the dashboard loads. So `shade-plugin build` writes the places (widgets' ids, panels' collections, settings
+    data access its admin code did not have, but a widget runs by itself in every eligible team member's session each
+    time the dashboard loads. So `shade-plugin build` writes the places (widgets' ids, panels' collections, settings
     sections' ids) into the package, covered by the signature or approval hash; the consent lists them under "Where it
     shows in the admin", marks the new ones, and asks nothing for them; at start a package that shows in more places
     than its list says is left out (`unlistedAdminPlaces`). In [0008](0008-one-capabilities-declaration.md) this is an
@@ -178,15 +196,19 @@ What changed with this rewrite:
     plugin's markup (`html`, `:root`, `body`, `.dark .card`) matches nothing. The scoping keeps a package's mistakes off
     the admin's screens; it does not contain a hostile package, whose code can add styles of its own at runtime.
 19. **The rest of the SDK's surface**, listed here and used by [0013](0013-website-editing-is-an-official-plugin.md) and
-    others: the read-API slot (`read`, models under `/api/v1/content/<plugin>/…`), `paths` with the `onAddressesMoved`
-    hook, `createPreviewToken` and `readPreviewToken`, the `rebuild` target and `requestRebuild`, `saveChecks`,
+    others: the content API's manifest part (`read` today; read models under `/api/v1/content/<plugin>/…`, the
+    `content` capability), `paths` with the `onAddressesMoved` hook, `createPreviewToken` and `readPreviewToken`, the
+    `rebuild` target and `requestRebuild` (the `rebuild` capability), `saveChecks`,
     `publishChecks`, `publishPrechecks`, `mediaUsers`, `adminFrames`, the `onPluginSwitch` hook,
     `versionsAwaitingPublish`, a head part for a plugin's site parts (an Astro component in every page's `<head>` while
     the plugin is on, old 0047), `crossOrigin: true` on a public route (`Cross-Origin-Resource-Policy: cross-origin`),
     and `callVisitorRoute` in `@shadestack/client`. Deprecated names kept by the promise: `createRedirect`,
-    `getPublicPage`, `listPublicPages`, `listPublicRedirects` in `/testing` (old 0059 point 10).
+    `getPublicPage`, `listPublicPages`, `listPublicRedirects` in `/testing` (old 0059 point 10); the shapes they give
+    are the `Published*` ones (was `Public*`), and before 0.1.0 is released they may go directly (point 6).
 20. **Untrusted plugins get none of points 10-18.** They may not have `requires`, `shares`, `uses` or any `admin` part;
-    they keep admin pages described with fields, for admins only ([0007](0007-trusted-and-untrusted-plugins.md)).
+    they keep admin pages described with fields, for admins only ([0007](0007-trusted-and-untrusted-plugins.md)). A
+    sandbox package declares its capabilities like a server package does
+    ([0008](0008-one-capabilities-declaration.md)).
 
 ## Rejected alternatives
 - **Core's tables in the SDK** (as first built): every core table, users and API tokens included, for three real uses.
@@ -198,7 +220,7 @@ What changed with this rewrite:
 - **Settings tabs for core's own settings now**: it would change every admin's screen and the plugins' browser tests for
   no need yet; Settings is reorganised when the need shows.
 - **Listing nothing on the consent for admin places**, since a trusted plugin's access covers them: listing is safer, an
-  admin sees that a widget runs on every editor's dashboard.
+  admin sees that a widget runs on every team member's dashboard.
 - **A sub-layer for plugin CSS** (`@layer utilities.plugins`, this step's first fix): by the cascade's layer rules a
   class directly in the admin's `utilities` layer beats every rule of its sub-layers, so a plugin's `md:block` lost to
   the admin's `hidden`; and unscoped `<style>` blocks still applied everywhere.
@@ -230,18 +252,18 @@ What changed with this rewrite:
 | Publishing what the packages don't use (tests, `.env`, fixtures) or something broken | Staged with only the files the entry points reach; the tarball checked | `release-packages.test.ts`: "takes exactly the files its entry points reach …", "stages the SDK as its folder: core through core's package at SHADE's exact version, no core file in it", "refuses an SDK tarball that holds core's files, …", "stages SHADE's own SDK without core's files …", "refuses a version other than SHADE's, a dependency that is not published, …" |
 | Publishing by mistake, over plain http, or a token in a repository | `private` packages; only the script publishes, only with `--publish`, only to an https registry it is given | `release-packages.test.ts`: "publishes only to an https registry it is given", "is a dry run unless told to publish, whatever registry the environment names" |
 | A new plugin installing someone else's `@shadestack/plugin-sdk` (dependency confusion) | Today `init` writes a range only with a registry it is given, else the workspace's SDK; once the scope is published on npm ([0020](0020-releases-licence-and-names.md)), the scope is SHADE's own | `template.test.ts`: "depends on the published SDK of this SHADE version from the registry it is given, else on the workspace's, never on the public npm registry …"; the npm form: to be built |
-| Using a package registry to get code onto an instance | An instance never installs from a registry: only signed or approved packages ([0007](0007-trusted-and-untrusted-plugins.md)) | `packages.test.ts`: "installs only what a trusted key signed, …" |
+| Using a package registry to get code onto an instance | An instance never installs from a registry: only trusted (signed or approved) packages ([0007](0007-trusted-and-untrusted-plugins.md)) | `packages.test.ts`: "installs only what a trusted key signed, …" |
 | An admin part SHADE doesn't check slipping through | Strict schema at every level; a bad load registers nothing | `admin-parts.test.ts`: "refuses a key it does not know, at every level …", "lists every problem at once, and a load with one bad part registers nothing" |
-| A widget or panel shown to every editor | `requires` required, and known | `admin-parts.test.ts`: "refuses a widget or panel without requires …", "refuses requires that are another plugin's, undeclared, or unknown to SHADE" |
-| A plugin's configuration shown to or changed by an editor or custom role | Sections to `plugins.manage` holders only; every section route checks it | `admin-parts.test.ts`: "refuses a settings section with requires …", "hands every signed-in editor the widgets and panels, and settings sections to admins only"; `plugin-sdk/server.test.ts`: "lets admins through, and refuses everyone else …"; e2e `slots.spec.ts`: "shows an editor only the parts their role may see, and plugin settings to admins only" |
-| A panel changing an entry with more than the editor's rights | Saving goes through the API as the editor | e2e `slots.spec.ts`: "puts its panel beside the form editor: it reads the entry, and changes it only through the API" |
+| A widget or panel shown to every team member | `requires` required, and known | `admin-parts.test.ts`: "refuses a widget or panel without requires …", "refuses requires that are another plugin's, undeclared, or unknown to SHADE" |
+| A plugin's configuration shown to or changed by a team member with the editor role or a custom role | Sections to `plugins.manage` holders only; every section route checks it | `admin-parts.test.ts`: "refuses a settings section with requires …", "hands every signed-in editor the widgets and panels, and settings sections to admins only"; `plugin-sdk/server.test.ts`: "lets admins through, and refuses everyone else …"; e2e `slots.spec.ts`: "shows an editor only the parts their role may see, and plugin settings to admins only" |
+| A panel changing an entry with more than the team member's rights | Saving goes through the API as the team member | e2e `slots.spec.ts`: "puts its panel beside the form editor: it reads the entry, and changes it only through the API" |
 | A part's file reaching outside the plugin's folder at build | `.vue` inside the folder only | `admin-parts.test.ts`: "refuses ids that are not kebab-case …, and files outside the plugin's folder" |
 | One failing plugin breaking the dashboard, the editor or Settings | Own error boundary and `Suspense` per part | e2e `slots.spec.ts`: "… a widget that throws leaves the dashboard working, its error in the log", "puts its panel beside the form editor: …", "gives an admin its settings section as a tab of Settings" |
-| An editor's text quoted in admins' alert emails as a plugin's error | Reports marked `reported: 'browser'`, counted, never quoted | `alerts.test.ts`: "never quotes what an editor's browser reports of a plugin's admin part, and still quotes the plugin's server errors" |
+| A team member's text quoted in admins' alert emails as a plugin's error | Reports marked `reported: 'browser'`, counted, never quoted | `alerts.test.ts`: "never quotes what an editor's browser reports of a plugin's admin part, and still quotes the plugin's server errors" |
 | A report hiding a plugin's server error or reopening it | The fingerprint includes the part | `errors.test.ts`: "keeps a report apart from the plugin's server-side groups …" |
 | Reports made up for a plugin that is off | `pluginHasAdminPart` knows enabled plugins' parts only | `admin-parts.test.ts`: "knows the loaded plugins' widgets, panels and settings sections, and nothing else" |
-| Flooding the error log or the inboxes with made-up reports | Signed-in editors only, 30 per account in ten minutes, 16 KB, an overflow group past 50 an hour | `errors.test.ts`: "takes reports from signed-in editors only …", "counts made-up errors past the hourly limit in one overflow group …"; `plugin-part-errors.test.ts`: "refuses anyone not signed in …", "takes at most 16 KB, and 30 reports per account in ten minutes" |
-| Another site sending reports with an editor's cookie | The session routes' origin check | `plugin-part-errors.test.ts`: "refuses a report another site's page sends, before anything is read" |
+| Flooding the error log or the inboxes with made-up reports | Signed-in team members only, 30 per account in ten minutes, 16 KB, an overflow group past 50 an hour | `errors.test.ts`: "takes reports from signed-in editors only …", "counts made-up errors past the hourly limit in one overflow group …"; `plugin-part-errors.test.ts`: "refuses anyone not signed in …", "takes at most 16 KB, and 30 reports per account in ten minutes" |
+| Another site sending reports with a team member's cookie | The session routes' origin check | `plugin-part-errors.test.ts`: "refuses a report another site's page sends, before anything is read" |
 | A report carrying personal data | Only the error, part and path without query | `errors.test.ts`: "records a failing widget as the plugin's error …" |
 | A package's stylesheet restyling the admin | Every rule under the plugin's root; markup inside `PluginScope` | `scope-css.test.ts`: "puts every style rule under the plugin's root, …"; `package.test.ts`: "compiles dashboard widgets, entry panels and settings sections like pages …"; e2e `slots.spec.ts`: "applies a package's stylesheet to the plugin's own markup only, …" |
 | A stylesheet reaching past the scoping (`@scope (body)`, `@import`, `@keyframes spin`) | The build refuses them; Tailwind's own output exempt | `scope-css.test.ts`: "refuses @scope and @import, …", "refuses a global name without the plugin's prefix …", "takes Tailwind's own keyframes and registered properties …"; `package.test.ts`: "builds Tailwind's own keyframes, and refuses a global name of the plugin's own without its prefix" |
@@ -251,7 +273,8 @@ What changed with this rewrite:
 | A host component a plugin's screens rely on missing from the admin | The admin is checked against `ADMIN_HOST_COMPONENTS` | `apps/admin/scripts/plugin-host.test.ts` |
 
 ## Consequences
-- Adding a name to the SDK means adding it to `contract.json` with `since` and running `pnpm sdk:changelog`;
+- Adding a name to the SDK means adding it to `contract.json` with `since` and running `pnpm sdk:changelog`; renaming
+  one before 0.1.0 is released means changing it there directly, with a release note (point 6);
   `sdk.test.ts` reads every entry point with TypeScript (about five seconds) and says which.
 - The SDK's tarball holds its own files and depends on `@shadestack/core` and `@shadestack/astro` at SHADE's exact
   version; a plugin installs `@shadestack/astro` even without a site part.
@@ -270,14 +293,16 @@ What changed with this rewrite:
   the declared ones, what routes return and to whom, the data kept.
 
 ## What this is not
-A sandbox. A trusted plugin runs in the API's process with full access: it could import core's files or read memory
-([0007](0007-trusted-and-untrusted-plugins.md)). The SDK's surface and its contract keep honest code from reaching too
-far by accident and keep it working across versions; they do not stop code that sets out to do more. A trusted plugin's
-admin code runs in the editor's browser with the editor's session; the error boundary keeps a failing part from breaking
-a screen, not a hostile one from doing what the editor may do.
+A sandbox. A trusted plugin runs in the API's process and can do anything it can: it could import core's files or read
+memory ([0007](0007-trusted-and-untrusted-plugins.md)). The SDK's surface and its contract keep honest code from
+reaching too far by accident and keep it working across versions; they do not stop code that sets out to do more. A
+trusted plugin's admin code runs in the team member's browser with their session; the error boundary keeps a failing
+part from breaking a screen, not a hostile one from doing what the team member may do.
 
 ## Revisit when
 - SHADE reaches 1.0: the major-version rule of point 7 binds every removal; the release notes say so.
+- 0.1.0 gets a release date: from then on renames go through deprecations (point 6), and the naming pull requests
+  should have landed before it.
 - The first release is published ([0020](0020-releases-licence-and-names.md)): compare with the last tag's contract, and
   move the official plugins to the published SDK.
 - The SDK stops being made of core's files: drop `INTERNAL_EXPORT` and keep the core dependency for entry points only.

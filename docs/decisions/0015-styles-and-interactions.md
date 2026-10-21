@@ -1,8 +1,9 @@
 # 0015 — Styles and interactions are typed data, compiled once
 
-**Status: Proposed** (20 October 2026). Consolidates the old records 0062 (styles and the CSS compiler, with old 0065's
-amendment), old 0064 (the interactions runtime, with its settled questions), what still holds of old 0018 (layered
-design) and old 0019's WCAG criteria for motion, and the website editor plan's steps B3 and B5.
+**Status: Proposed** (20 October 2026; names revised 21 October 2026). Consolidates the old records 0062 (styles and the
+CSS compiler, with old 0065's amendment), old 0064 (the interactions runtime, with its settled questions), what still
+holds of old 0018 (layered design) and old 0019's WCAG criteria for motion, and the website editor plan's steps B3 and
+B5.
 
 ## Context
 The editor plan's research (`docs/website-editor-plan-2026-10-18.md`) found that what makes Oxygen 6, Bricks, Webflow
@@ -31,6 +32,9 @@ What changed from the old records:
 - The packages are built. Storing interactions in the website plugin, and the renderers writing and loading them, are
   not: they are marked "to be built" below. Storing styles is built
   ([0013](0013-website-editing-is-an-official-plugin.md)).
+- **Names** (Dimitri, 21 October 2026; the glossary is shade-docs `content/3.developers/0.glossary.md`): a person who
+  works in the admin is a team member (was "editor"; "the editor" here is the website editor). Where code still uses an
+  old name it is renamed by the naming pull requests ([0004](0004-the-code-and-the-api.md) point 18).
 
 ## Decision
 ### Styles (`@shadestack/styles`)
@@ -285,10 +289,10 @@ What changed from the old records:
 - **Clicks on any input or a `div` with a `tabindex`**: only elements whose click the keyboard reaches.
 
 ## Threat model
-Attackers: an editor with fewer rights than styles or interactions need, a compromised editor account, the AI tools
-writing what a prompt injection asked for, anyone who can send crafted styles or interactions to the API, in-process
-code that hands the validators or the compiler a crafted object (the website plugin, AI tools, the editor's code), and
-anything that changes the page's JSON on the way (a stale cache, a proxy).
+Attackers: a team member with fewer rights than styles or interactions need, a compromised team member's account,
+the AI tools writing what a prompt injection asked for, anyone who can send crafted styles or interactions to the API,
+in-process code that hands the validators or the compiler a crafted object (the website plugin, AI tools, the editor's
+code), and anything that changes the page's JSON on the way (a stale cache, a proxy).
 
 | Threat | Defence | Proven by |
 | --- | --- | --- |
@@ -320,9 +324,9 @@ anything that changes the page's JSON on the way (a stale cache, a proxy).
 | A stale or edited JSON in the page (offsets out of order, longer self-starting motion) | The runtime checks it again and starts nothing, reporting it | `packages/interactions/src/runtime.test.ts`: "does nothing outside a browser, and nothing but report JSON it cannot read", "refuses keyframe offsets that go back …"; `e2e/tests/interactions.spec.ts`: "refuses keyframe offsets out of order before binding anything, which animate() would throw on" |
 | A cached page that differs per visitor (an interaction JSON from one visitor's Ifs) | `pageInteractions` takes the static set of trees a page can render, worked out at publish | the contract on `pageInteractions`; the renderers' conformance check is to be built |
 
-Not covered here: who may change styles and interactions (C6), and content an editor animates or styles out of sight (it
-stays in the page for assistive technology). The accessibility checker can read the interactions to warn about content
-that starts hidden (`opacity: 0` first) with `once: false` and no other way to reveal it
+Not covered here: who may change styles and interactions (C6), and content a team member animates or styles out of sight
+(it stays in the page for assistive technology). The accessibility checker can read the interactions to warn about
+content that starts hidden (`opacity: 0` first) with `once: false` and no other way to reveal it
 ([0016](0016-accessibility-blocks-only-wcag-failures.md)); it doesn't yet (to be built). The Custom CSS field is the
 website plugin's ([0013](0013-website-editing-is-an-official-plugin.md)).
 

@@ -1,9 +1,9 @@
 # 0005 — Collections, field kinds, languages, media and data sources
 
-**Status: Proposed** (20 October 2026). Consolidates SHADE's data model: old records 0003 (collections as tables),
-old 0052 (field kinds and the blocks field), old 0015 (multi-language), old 0022 (S3 storage) and old 0013 (data
-sources), with the parts of old 0058 (point 7 and its amendment of old 0052), old 0043 (point 7), old 0044 (point 9) and
-old 0051 that are about data.
+**Status: Proposed** (20 October 2026; names revised 21 October 2026). Consolidates SHADE's data model: old records 0003
+(collections as tables), old 0052 (field kinds and the blocks field), old 0015 (multi-language), old 0022 (S3 storage)
+and old 0013 (data sources), with the parts of old 0058 (point 7 and its amendment of old 0052), old 0043 (point 7),
+old 0044 (point 9) and old 0051 that are about data.
 
 ## Context
 Every client keeps different data: team members, products, events, bookings, orders. Writing a module for each kind
@@ -17,13 +17,18 @@ client, so languages were part of the model before launch.
 What changed against the old records:
 - Pages, navigation, footer and posts are no longer core's built-in collections: they are the website plugin's
   ([0013](0013-website-editing-is-an-official-plugin.md)). Core's one built-in collection is `forms`
-  (`shade/features/entries/shared/builtin/forms.ts`).
+  (`shade/features/entries/shared/builtin/forms.ts`) today. It moves to the forms plugin, which owns the form builder;
+  core keeps only the forms intake ([0010](0010-services-shade-gives-plugins.md); to be built).
 - The blocks field stores node trees, not block lists. The tree, its gate and its operations are in
   [0014](0014-pages-are-a-typed-node-tree.md); this record keeps what the field is.
 - Data blocks became Each nodes over data sources. Data sources stay in core.
 - The part that plans tables is named by its own name, entries, so no general word for SHADE's insides creeps in.
 - Postgres stays the only database of record; Redis holds only work in flight
   ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)). Nothing in this record lives in Redis.
+- **Names** (Dimitri, 21 October 2026; the glossary is shade-docs `content/3.developers/0.glossary.md`): team members
+  (was editors, as people), the content API (was the read API, `/api/v1/content`), `Published*` shapes (was `Public*`),
+  the team part (was the users part, `features/users`), the forms intake (was the form feature). Where code still uses
+  an old name it is renamed by the naming pull requests ([0004](0004-the-code-and-the-api.md) point 18).
 
 ## Decision
 1. **Collections are defined in code.** `defineCollection`, versioned in git, reviewed in pull requests.
@@ -129,8 +134,10 @@ What changed against the old records:
      and cropped in place (same id, alt text and focal point). A used item cannot be deleted; an unused one goes with
      every stored file, and files the storage would not delete are remembered and deleted later.
    - Media is stored on the local volume or in an S3-compatible bucket (AWS, Scaleway, Hetzner, Cloudflare R2, MinIO,
-     RustFS), behind `StorageDriver` (`shade/features/media/server/storage/`). Nothing outside the driver knows which
-     client it is.
+     RustFS), behind `StorageDriver` (`shade/features/media/server/storage/`; the `files` port and its drivers after the
+     ports PR). Nothing outside the driver knows which client it is. The local volume serves one container only: once an
+     instance runs more than one container, S3 is required for files
+     ([0002](0002-an-instance-anywhere-docker-runs.md), scaling).
    - S3 goes through **`@aws-sdk/client-s3`** (`storage/s3.ts`), the SDK AWS maintains and Cloudflare recommends for R2,
      which any developer taking over an instance knows. It uses four commands: PutObject, GetObject, DeleteObject and
      HeadObject.
@@ -144,8 +151,8 @@ What changed against the old records:
      (with `SHADE_TEST_S3_ACCESS_KEY_ID` and `SHADE_TEST_S3_SECRET_ACCESS_KEY`) is set and makes its own bucket; it was
      run against RustFS (`rustfs/rustfs`, Apache 2.0), since MinIO no longer publishes a public image. CI runs only the
      unit tests: no extra image pull per run.
-   - Private file storage per plugin will use the same drivers ([0010](0010-services-shade-gives-plugins.md); to be
-     built).
+   - Private file storage per plugin (the capability `files`) will use the same drivers
+     ([0010](0010-services-shade-gives-plugins.md); to be built).
 9. **"Who uses this?" is answered by the parts that know** (`shade/features/references`). The registry holds questions,
    not data: `findMediaUsers(db, mediaId)` and `hasContent(db)`. A part that can answer registers when it loads
    (`registerMediaUsers`, `registerContentCheck`, by name; registering a name again replaces it); the asking part reads
@@ -153,11 +160,12 @@ What changed against the old records:
    - Entries answers for every collection, plugins' included, so plugins register nothing for their collections. A
      plugin that keeps media ids elsewhere (the website plugin's web fonts) answers through the `mediaUsers` slot.
    - A data token's collections are those with collection actions (`collections.<slug>.read` in the permission
-     registry): the users part asks the permission registry, not entries. Data tokens never reach collections whose
-     entries have an address of their own (`linkable`), as they never reached pages.
+     registry): the team part (today `users`) asks the permission registry, not entries. Data tokens never reach
+     collections whose entries have an address of their own (`linkable`), as they never reached pages.
 10. **Data sources.** Plugins and core register named sources (`shade/features/data/server/sources.ts`); renderers and
     blocks use them instead of calling APIs themselves. A source declares:
-    - **parameters** editors may change, as a Zod schema with editor fields, validated and capped (at most 100 items);
+    - **parameters** team members may change, as a Zod schema with editor fields, validated and capped (at most 100
+      items);
     - **an item shape**: the fields that come out;
     - **a resolver**: server code returning published content and public fields only;
     - **a mode**: at build (baked into static pages; publishing the data rebuilds the site), live, or both; and which
@@ -174,13 +182,14 @@ What changed against the old records:
     - Plugins add sources through `dataSources` in their manifest, named `<plugin>.<name>`. A switched-off plugin's
       sources disappear. A plugin's source runs with the context of whoever asked
       ([0008](0008-one-capabilities-declaration.md)).
-    - `GET /api/v1/content/data/:name?parameters=<json>&locale=` resolves a source and answers `{ items, fields }`, so
+    - The content API's `GET /api/v1/content/data/:name?parameters=<json>&locale=` resolves a source and answers
+      `{ items, fields }`, so
       the site shows option labels, dates and numbers in the page's language. A source that is gone renders no items;
       other errors fail the build.
-    - Editors control a loop in levels: **settings** (generated from the parameters), **what to show** (`showsFields`
-      blocks such as Cards: up to 12 fields with optional labels, from the item shape, checked on save; a new source
-      starts with its first three showable fields), and **design the item** (a loop is an Each node over the source,
-      checked against the registry of sources, the source and its parameters by `eachSourceIssues`).
+    - Team members control a loop in levels: **settings** (generated from the parameters), **what to show**
+      (`showsFields` blocks such as Cards: up to 12 fields with optional labels, from the item shape, checked on save; a
+      new source starts with its first three showable fields), and **design the item** (a loop is an Each node over the
+      source, checked against the registry of sources, the source and its parameters by `eachSourceIssues`).
     - The List and Cards blocks stay registered blocks and render as today until editor plan C5's starter components; a
       List's item template keeps its `{ bind: '<field>' }` values as the List block's data. A loop's source and settings
       are checked when content is saved, so a build never meets one it cannot resolve.
@@ -198,7 +207,8 @@ What changed against the old records:
 
     To be built: live sources (fetched through a rate-limited visitor route or rendered as a server island,
     [0017](0017-frontends-and-the-rendering-core.md)), and labels in "what to show" translated per language by item id.
-    No custom queries and no code from editors, ever: the AI sets parameters and bindings like any validated setting.
+    No custom queries and no code from team members, ever: the AI sets parameters and bindings like any validated
+    setting.
 11. **All of it lives in Postgres** ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)): collections,
     versions, translations, media rows and references. A client who needs data that lives elsewhere gets a data source
     over it, not a second database.
@@ -214,7 +224,7 @@ What changed against the old records:
 - **Our own S3 signer** (about 80 lines with `node:crypto`) and **`aws4fetch`** (signing only). The official SDK is
   maintained by AWS, recommended for R2, and known to whoever takes an instance over; its few MB in the image are the
   price.
-- **Custom queries or code from editors in data sources.** Parameters, filters and bindings only, all validated.
+- **Custom queries or code from team members in data sources.** Parameters, filters and bindings only, all validated.
 - **Media and settings importing entries** to ask what refers to them: against the layers. The references registry
   answers instead.
 - **A second database for a plugin's or a client's data.** Loses transactions, foreign keys, privacy and retention
@@ -226,8 +236,8 @@ What changed against the old records:
 | An oversized request body | The API refuses bodies over its limit with 413 | `apps/api/src/bootstrap/app.test.ts`: "rejects bodies over the limit with 413" |
 | Prototype keys or an oversized tree in a blocks field | The gate refuses `__proto__` before any schema reads the input, and size and depth on the raw input | `shade/blocks/node-tree.test.ts`: "refuses prototype keys anywhere, before any schema reads the input", "refuses oversized and too deeply nested trees cheaply, without overflowing the stack" |
 | A value that doesn't fit its column: an option not offered, media of the wrong kind, a reference to nothing | Each field kind validates; the collection service checks references and media kinds | `shade/features/entries/server/collections.test.ts`: "validates select options and enforces collection permissions", "checks that media is the kind its field takes, in fields and in blocks", "checks references exist on save and alt text on publish" |
-| Two editors overwriting each other | Concurrent edits are guarded | `collections.test.ts`: "guards concurrent edits and skips snapshots for unchanged saves" |
-| A draft reaching the public API, or filtering on private fields to learn them | Public reads give published versions and public fields only | `collections.test.ts`: "keeps drafts off the public API until published, and restores old versions as new ones", "lets the public API filter, search and sort only on public fields" |
+| Two team members overwriting each other | Concurrent edits are guarded | `collections.test.ts`: "guards concurrent edits and skips snapshots for unchanged saves" |
+| A draft reaching the content API, or filtering on private fields to learn them | Public reads give published versions and public fields only | `collections.test.ts`: "keeps drafts off the public API until published, and restores old versions as new ones", "lets the public API filter, search and sort only on public fields" |
 | A data source returning drafts, private fields or more than 100 items | Resolvers read published, public fields; parameters validated and capped | `shade/features/data/server/sources.test.ts`: "offers a source per public collection, with settings and item fields", "resolves published items with validated, capped settings, in a language" |
 | A switched-off plugin's source still answering | Sources of a plugin that is off disappear | `sources.test.ts`: "takes plugin sources, which disappear while their plugin is off" |
 | A loop over a source that doesn't exist, or with parameters it refuses | `eachSourceIssues` checks an Each against the registry | `sources.test.ts`: "checks the loops of a node tree over its data sources: Each nodes (decision 0014)" |
@@ -246,8 +256,8 @@ What the tree's gate refuses beyond this (scripts, embeds, bindings) is in [0014
   and columns ([0002](0002-an-instance-anywhere-docker-runs.md)).
 - Every collection has `_locales` tables where it has translatable fields; a one-language site stores nothing extra.
 - The image carries the AWS SDK (a few MB of `@aws-sdk/*` and `@smithy/*`), also for clients who store media locally.
-- Plugins mostly contribute data sources and a few specialised components; editors compose the rest (old 0013). With
-  components as data ([0014](0014-pages-are-a-typed-node-tree.md)) this holds more than ever.
+- Plugins mostly contribute data sources and a few specialised components; team members compose the rest (old 0013).
+  With components as data ([0014](0014-pages-are-a-typed-node-tree.md)) this holds more than ever.
 - `findMediaReferences` (media ids inside a blocks value) is exported from `exports/core.ts` and the SDK, no longer
   re-exported by the media service (old 0051).
 - What was a compile error between parts is a missing registration: `references.test.ts` checks that loading SHADE
