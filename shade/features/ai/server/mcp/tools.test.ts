@@ -21,7 +21,7 @@ import { createUser } from '../../../users/server/users'
 import type { User } from '../../../users/shared/auth'
 import { createDraftEntryTool, getEntryTool, listCollectionsTool, listEntriesTool, updateDraftEntryTool } from './collection-tools'
 import { handleMcpHttpRequest } from './http'
-import { createMcpServer, type McpServerOptions } from './server'
+import { createMcpServer, MCP_MAX_TOOL_INPUT_ELEMENTS, type McpServerOptions } from './server'
 import { defineTool, type McpToolSpec } from './spec'
 import {
   isMcpForbidden,
@@ -342,6 +342,16 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
         // Either a JSON-RPC error or an error result, depending on the SDK version; never a success.
         expect(response.error ?? (response.result as { isError?: boolean }).isError, name).toBeTruthy()
       }
+    })
+
+    it('refuses arguments with more elements than MCP_MAX_TOOL_INPUT_ELEMENTS before any tool runs (GHSA-46jr-4wx8-v453)', async () => {
+      const page = await pageWithBlocks()
+      const tooMany = Array.from({ length: MCP_MAX_TOOL_INPUT_ELEMENTS + 1 }, () => 0)
+      const refused = await callTool('update_draft_entry', { collection: PAGES, id: page.id, data: { title: tooMany }, baseVersionId: page.meta.latestVersionId })
+      expect(refused.isError).toBe(true)
+      expect(refused.content[0]!.text).toMatch(/maximum of 100000 elements/)
+      expect((await getEntry(admin(), PAGES, page.id)).meta.latestVersionId).toBe(page.meta.latestVersionId)
+      expect(await test.db.select().from(tables.errorLog)).toEqual([])
     })
 
     it('refuses every tool for non-ai actors, even admins, and outside MCP', async () => {
