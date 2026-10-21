@@ -106,6 +106,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   inspectPluginPackage: checks(),
   installSandboxPackage: checks(),
   installPluginPackage: checks(),
+  instanceTrust: checks({ trustedPluginKeys: [], pluginApprovals: false, devPlugins: [] }),
   listAiChanges: checks(),
   listAlerts: checks(),
   listApiTokens: checks(),

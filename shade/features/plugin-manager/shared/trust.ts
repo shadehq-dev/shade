@@ -3,13 +3,12 @@ import type { PluginTrustLevel } from '../../../kernel/plugins/trust'
 import { AcceptedCapabilities } from './capabilities'
 
 /*
- * Trust as the admin sees it (decision 0007): the instance's indicator, each plugin's badge, and the approval flow's
- * checks and inputs. Browser-safe.
- *
- * Scaffold (plugin platform, Phase 3): no route serves these yet.
+ * Trust as the admin sees it (decision 0007): the instance's trust card (`GET /api/plugins/trust`), each plugin's badge
+ * (`PluginInfo.trust`), and the approval flow's checks and inputs (to be built with the approval flow, plugin platform
+ * design §7.1 pull request 11). Browser-safe.
  */
 
-/** The instance's trust indicator (`GET /api/plugins/trust`, `InstanceTrustCard`). */
+/** The instance's trust (`GET /api/plugins/trust`, `InstanceTrustCard`). */
 export interface TrustInfo {
   /** `SHADE_TRUSTED_PLUGIN_KEYS`: each key's name and the first 8 characters of its SHA-256. */
   keys: { name: string, fingerprint: string }[]
@@ -22,7 +21,7 @@ export interface TrustInfo {
   counts: { trusted: number, untrusted: number }
 }
 
-/** One plugin's trust badge (`PluginTrustBadge`). */
+/** One plugin's trust badge (`PluginTrustBadge`), from what SHADE worked out (`trustOf`); never a folder's path. */
 export type PluginTrustView
   = | { level: 'trusted', by: 'signature', signedBy: string }
     | { level: 'trusted', by: 'approval', approvedBy: string | null, approvedAt: string, hash: string }

@@ -41,7 +41,7 @@ import {
   type VisitorAuth
 } from '@shadestack/core/services'
 import { createDb, type Database } from '@shadestack/core/db'
-import { installedPlugins, isPluginOn, loadDevPlugins, loadPlugins, setUntrustedPlugins, startSchedules, withDevPlugins, withRequirementsMet, type LoadedPlugins, type ShadePlugin } from '@shadestack/core/plugins'
+import { installedPlugins, isPluginOn, loadDevPlugins, loadPlugins, setUntrustedPlugins, startSchedules, trustOf, withDevPlugins, withRequirementsMet, type LoadedPlugins, type PluginTrust, type ShadePlugin } from '@shadestack/core/plugins'
 import type { PluginPackageLeftOut } from '@shadestack/core/schema'
 import type { Config } from '../config'
 import { SandboxHost, slowReloadWarning } from '../sandbox/host'
@@ -84,6 +84,11 @@ export interface Runtime {
   installedPackages(): readonly LoadedPluginPackage[]
   /** The server packages this process left out at start: name → the version and why (decisions 0007, 0011). */
   leftOutPackages(): Readonly<Record<string, PluginPackageLeftOut>>
+  /**
+   * The trusted plugins this process runs, by name → their trust as `trustOf` worked it out at start (decision 0007):
+   * signed server packages and development folders. The Plugins page's badges.
+   */
+  pluginTrust(): Readonly<Record<string, PluginTrust>>
   /**
    * Re-reads the untrusted plugins and which plugins are on, and brings the sandbox in line (decision 0007). Runs at
    * start, every few seconds, and right after an admin installs, removes or switches one. `cause` names what asked
@@ -140,9 +145,10 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
   let loadedPackages: Record<string, string> = {}
   let installedPackages: LoadedPluginPackage[] = []
   let leftOutPackages: Record<string, PluginPackageLeftOut> = {}
+  let pluginTrust: Record<string, PluginTrust> = {}
 
   async function loadInstalledAndDevPlugins(): Promise<{ list: ShadePlugin[], dirs: Record<string, string> }> {
-    const { packages, skipped } = await pluginPackagesForStart(db, config.trustedPluginKeys)
+    const { packages, skipped, trust } = await pluginPackagesForStart(db, config.trustedPluginKeys)
     for (const { name, detail } of skipped) {
       console.warn(`[plugins] not loading the ${name} package: ${detail}`)
       await runtime.reportError({ source: `plugin:${name}`, plugin: name, error: loadFailure(`The ${name} package was not loaded: ${detail}`) }, { hooks: false })
@@ -174,6 +180,15 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
     loadedPackages = Object.fromEntries(running.map(({ plugin }) => [plugin.name, plugin.version]))
     // Deprecated names of the SDK they use (decision 0009): they still work; the log names the plugin to move.
     const devLoaded = dev.filter(({ plugin }) => met.plugins.includes(plugin))
+    // Their trust, as worked out at this start (decision 0007): a folder replaces a package of the same name. Approvals
+    // wait for the approval flow (plugin platform design §7.1, pull request 11).
+    pluginTrust = {
+      ...Object.fromEntries(running.flatMap(({ plugin, pkg }) => trust[pkg.name] ? [[plugin.name, trust[pkg.name]!]] : [])),
+      ...Object.fromEntries(devLoaded.flatMap(({ plugin, dir }) => {
+        const folder = trustOf({ format: 2, file: {}, trustedKeys: config.trustedPluginKeys, approvals: [], approvalsOn: false, devFolder: dir })
+        return folder ? [[plugin.name, folder]] : []
+      }))
+    }
     for (const warning of pluginDeprecationWarnings([...running, ...devLoaded])) console.warn(`[plugins] ${warning}`)
     return { list: met.plugins, dirs: { ...Object.fromEntries(running.map(({ plugin, dir }) => [plugin.name, dir])), ...withDev.dirs } }
   }
@@ -328,6 +343,9 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
     },
     leftOutPackages() {
       return leftOutPackages
+    },
+    pluginTrust() {
+      return pluginTrust
     },
     async startJobs() {
       if (stopJobs || !config.serveAdmin) return

@@ -13,7 +13,7 @@ import { CORE_PARTS, PLUGIN_ROUTE_AUTHS, routeAuthKind, type AnyPlugin, type Plu
 import { namespaceProblem, pluginKey, repeatProblems, shortKeyProblem, snakeName } from './names'
 import { manifestParts } from './manifest-parts'
 import { capabilityProblems, servicesOfCapabilities } from './capabilities'
-import type { PluginTrustLevel } from './trust'
+import { trustClaimProblems, TRUST_CLAIM_KEYS, type PluginTrustLevel } from './trust'
 import { orderByRequirements, requiredPlugins, requirementProblems, requiresShapeProblems } from './requires'
 import { isPluginOn, setPluginRequirements, setPluginServices } from './switch'
 import { ContentSources, mergeContentSources } from '../content-sources'
@@ -176,12 +176,13 @@ function dirOf(plugin: ShadePlugin, options: Pick<LoadPluginsOptions, 'pluginsDi
 export const RESERVED_NAMES: ReadonlySet<string> = new Set([
   ...CORE_ACTIONS.map(action => action.split('.')[0]!),
   'collections', 'plugins', 'visitor', 'public', 'api', 'auth', 'account', 'mcp', 'core', 'shade', 'admin',
-  // The areas for managing plugins under `/api/plugins` (cleanup step 7b; `capabilities`, decision 0008).
-  'catalog', 'packages', 'uploads', 'capabilities',
+  // The areas for managing plugins under `/api/plugins` (cleanup step 7b; `capabilities`, decision 0008; `trust`,
+  // decision 0007).
+  'catalog', 'packages', 'uploads', 'capabilities', 'trust',
   'payments', 'email', 'forms', 'visitors', 'scheduling', 'consent', 'privacy', 'retention', 'data', 'ai',
   'pages', 'navigation', 'footer', 'posts'
-  // TODO: add 'trust', 'approvals' and 'processes' (the plugin platform's management areas under
-  // `/api/plugins`) with the PRs that mount them (plugin platform design §6); adding them now would refuse plugin names.
+  // TODO: add 'approvals' and 'processes' (the plugin platform's management areas under `/api/plugins`) with the PRs
+  // that mount them (plugin platform design §6); adding them now would refuse plugin names.
 ])
 
 /** The manifest keys a plugin sets. */
@@ -192,6 +193,7 @@ const partsOf = (plugin: ShadePlugin) => Object.keys(plugin).filter(key => (plug
  * - Every key is a core part (`CORE_PARTS`) or the key of a registered feature part (`manifest-parts.ts`): a part whose feature
  *   isn't loaded is refused, never ignored.
  * - `name` is kebab-case and not reserved (`RESERVED_NAMES`).
+ * - No `trust`, `trusted` or `approval` key (`trustClaimProblems`): SHADE works trust out itself (decision 0007).
  * - `capabilities` (decision 0008) names capabilities and parameters SHADE knows, and asks for no required one the
  *   plugin's trust doesn't allow or SHADE doesn't offer yet (`capabilityProblems`; `trust` is untrusted for the sandbox's
  *   plugins). The manifest's `services` is gone: a plugin declares the email, payments or users capability instead.
@@ -212,7 +214,11 @@ export function validatePlugin(plugin: ShadePlugin, trust: PluginTrustLevel = pl
   if (plugin.shade !== undefined && !isVersionRange(plugin.shade)) problems.push(`shade "${plugin.shade}" must be a version range such as ^${SHADE_VERSION}`)
   const featureParts = manifestParts()
   const known = new Set([...CORE_PARTS, ...featureParts.map(part => part.key)])
+  // Trust is SHADE's to decide (decision 0007): a manifest claiming it is refused, even if a feature took the key.
+  const claims = trustClaimProblems(plugin as unknown as Record<string, unknown>)
+  problems.push(...claims)
   for (const key of partsOf(plugin)) {
+    if ((TRUST_CLAIM_KEYS as readonly string[]).includes(key)) continue
     // The foundation services became capabilities (decision 0008 point 1).
     if (key === 'services') problems.push('services is gone: declare the email, payments or users capability instead (capabilities: { email: {} })')
     else if (!known.has(key)) problems.push(`"${key}" is not a part SHADE knows (is the feature that owns it loaded? see exports/plugins.ts)`)

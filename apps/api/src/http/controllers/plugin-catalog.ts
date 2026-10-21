@@ -29,7 +29,7 @@ const stamp = () => new Date().toISOString().slice(0, 10)
  * The Plugins page (routes/api.ts: /api/plugins/catalog; decision 0007). `catalog` is a reserved plugin name, so this
  * never meets `/api/plugins/<name>/*`, where the plugins' own routes live (controllers/plugins.ts).
  */
-export const index = async (c: Ctx) => c.json(await listPlugins(c.var.ctx))
+export const index = async (c: Ctx) => c.json(await listPlugins(c.var.ctx, c.var.runtime.pluginTrust()))
 /** Names of the plugins that are on: the admin hides what belongs to the others. Any signed-in user. */
 export const enabled = async (c: Ctx) => c.json(await listEnabledPlugins(c.var.ctx))
 /** The installed plugins and the ones that are on, for the admin's switch. */

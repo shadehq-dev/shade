@@ -83,7 +83,6 @@
       "notAPlugin": "Dit is geen SHADE-sandboxpakket",
       "installed": "{name} is geïnstalleerd. Zet hem aan wanneer je zover bent.",
       "installFailed": "Kon de plugin niet installeren",
-      "badge": "Niet vertrouwd",
       "remove": "Verwijderen",
       "removeTitle": "{name} verwijderen?",
       "removeDescription": "De plugin, de gegevens die hij bewaarde en zijn instellingen worden definitief verwijderd. Download eerst zijn gegevens als je ze wilt houden.",
@@ -122,7 +121,6 @@
       "stopped": "Gestopt door SHADE omdat de plugin te veel processorkracht of geheugen gebruikte. Zet hem weer aan als het is opgelost.",
       "signedOnly": "Niet-vertrouwde plugins staan uit, maar sandboxpakketten die ondertekend zijn met een sleutel die deze installatie vertrouwt, kunnen worden geïnstalleerd ({keys}).",
       "uploadSigned": "Ondertekende plugin uploaden",
-      "signedBy": "Ondertekend door {key}",
       "page": {
         "save": "Bewaren",
         "saved": "Bewaard",
@@ -231,29 +229,37 @@
     "none": "Er zijn nog geen plugins geïnstalleerd.",
     "trust": {
       "title": "Vertrouwen",
-      "description": "Welke plugins deze omgeving vertrouwt, en hoe.",
-      "keys": "Vertrouwde sleutels",
-      "noKeys": "Geen vertrouwde sleutels: alleen niet-vertrouwde plugins kunnen worden geïnstalleerd.",
-      "approvals": "Goedkeuringen",
-      "approvalsOn": "Aan",
-      "approvalsOff": "Uit",
-      "untrusted": "Niet-vertrouwde plugins",
-      "allowed": "Toegestaan",
-      "notAllowed": "Niet toegestaan",
-      "countsTitle": "Plugins",
-      "counts": "{trusted} vertrouwd, {untrusted} niet-vertrouwd",
-      "indicator": {
-        "signedOnly": "Vertrouwen: alleen ondertekend",
-        "signedAndApproved": "Vertrouwen: ondertekend + goedgekeurd",
-        "development": "Ontwikkeling"
+      "summary": "Vertrouwde plugins draaien met volledige toegang tot deze omgeving. Niet-vertrouwde plugins draaien in een sandbox en kunnen alleen wat je bij het installeren hebt toegestaan.",
+      "running": "Nu actief: {trusted} vertrouwd, {untrusted} niet-vertrouwd.",
+      "untrustedAllowed": "Niet-vertrouwde plugins zijn toegestaan in deze omgeving.",
+      "untrustedNotAllowed": "Niet-vertrouwde plugins zijn niet toegestaan in deze omgeving. Een beheerder kan ze hieronder toestaan.",
+      "technical": {
+        "title": "Technische details",
+        "help": "Om na te gaan wie een plugin ondertekende, of waarom een plugin niet vertrouwd wordt.",
+        "keys": "Vertrouwde sleutels",
+        "fingerprint": "De eerste 8 tekens van de SHA-256 van de sleutel",
+        "noKeys": "Geen vertrouwde sleutels: alleen niet-vertrouwde plugins kunnen worden geïnstalleerd.",
+        "approvals": "Goedkeuringen",
+        "approvalsOn": "Aan",
+        "approvalsOff": "Uit",
+        "approvalsOffHelp": "Alleen serverpakketten die met een vertrouwde sleutel zijn ondertekend, draaien.",
+        "development": "Ontwikkelmappen",
+        "developmentOn": "Geladen",
+        "developmentOff": "Geen",
+        "hashes": "Goedgekeurde pakketten",
+        "hash": "Hash van het pakket"
       },
       "badge": {
-        "signed": "Vertrouwd · ondertekend door {name}",
-        "approved": "Vertrouwd · goedgekeurd door {name}, {date}",
-        "untrusted": "Niet-vertrouwd · sandbox",
-        "untrustedSigned": "Niet-vertrouwd · sandbox, ondertekend door {name}",
-        "development": "Ontwikkeling",
-        "hash": "Hash van het pakket: {hash}"
+        "trusted": "Vertrouwd",
+        "untrusted": "Niet vertrouwd",
+        "meaning": {
+          "signature": "Deze plugin draait met volledige toegang tot deze omgeving.",
+          "approval": "Deze plugin draait met volledige toegang tot deze omgeving, omdat een beheerder hem heeft goedgekeurd.",
+          "development": "Deze plugin draait met volledige toegang tot deze omgeving, geladen uit een map op de computer van een ontwikkelaar.",
+          "untrusted": "Deze plugin draait in een sandbox en kan alleen wat je bij het installeren hebt toegestaan."
+        },
+        "signedBy": "Ondertekend door {name}.",
+        "approvedBy": "Goedgekeurd door {name} op {date}."
       }
     },
     "capabilities": {

@@ -15,6 +15,11 @@ point 7 (the switch, the badge and the kv), the threat rows' test files and *Con
 *Amended* on 21 October 2026: point 2's reasons a package is left out at start gain `capabilities`, with the
 capabilities declaration ([0008](0008-one-capabilities-declaration.md)).
 
+*Amended* on 21 October 2026: trust is visible (the plugin platform's trust pull request): point 1 (SHADE works trust
+out with `trustOf`, and refuses a plugin that claims it), point 3 (`trust` is a reserved name), point 5 (the instance's
+trust on the Plugins screen), point 7 (a trust badge for every plugin, replacing the *Untrusted* badge) and two threat
+rows (trust claimed by a plugin; a signed sandbox package).
+
 ## Context
 A client's system is SHADE, the official plugins it needs and a plugin of its own ([0001](0001-what-shade-is.md)).
 Plugins started as a catalog built into every image and switched on and off by admins. Then every plugin became a
@@ -67,6 +72,11 @@ What changed against the old records:
      only what its declaration lists and the admin approved.
    - A server package that is neither signed by a trusted key nor approved does not run: there is no way to run a
      server package's Node code in the sandbox. A sandbox package is always untrusted, whoever signed it.
+   - **SHADE works trust out, never the plugin.** `trustOf` (`shade/kernel/plugins/trust.ts`) decides from the package
+     and the instance's state only (its format, its signature against the trusted keys, the approvals, a development
+     folder), at install and at every start. Nothing a plugin writes is read for it: a manifest, sandbox package or
+     server package with a `trust`, `trusted` or `approval` key is refused (`trustClaimProblems`, beside the strict
+     schemas).
 2. **Every plugin is installed; none is built in.** A plugin is one package file, installed on an instance in the admin
    (or by the operator). The official plugins are server packages like any other; a fresh instance has none.
    - A server package (format 2, `<name>-<version>.shade-plugin.json`, made by `shade-plugin build`) holds: its server
@@ -101,7 +111,8 @@ What changed against the old records:
      and `@shadestack/e2e/plugin-config` gives a plugin's Playwright config. `checkPluginTexts` (the SDK's testing
      entry) checks a plugin's texts the way core checks its own.
    - A plugin may not take a name core reserves (`RESERVED_NAMES` in `shade/kernel/plugins/loader.ts`: core's action
-     namespaces, parts, built-in collections and URL prefixes). `analytics` left that list when analytics became a
+     namespaces, parts, built-in collections and URL prefixes, among them the areas for managing plugins under
+     `/api/plugins`: `catalog`, `packages`, `uploads`, `capabilities` and `trust`). `analytics` left that list when analytics became a
      plugin (old 0047).
 4. **Plugins live in their own repositories, joined in one workspace.** `shade` holds core, the SDK and the fixtures.
    Each official plugin has its own repository under `shadehq-dev` (`shade-plugin-website`, `shade-plugin-commerce`,
@@ -124,6 +135,11 @@ What changed against the old records:
      instance and a new one is made. Tools: `plugin-keys` (a key pair) and `sign-plugin <file> <private key>` in the
      API's console, and `shade-plugin sign` (key from `SHADE_PLUGIN_SIGNING_KEY`).
    - A client who leaves adds their own key and signs their own plugins from then on ([0001](0001-what-shade-is.md)).
+   - The Plugins screen shows the instance's trust, for admins (`GET /api/plugins/trust`, `plugins.read`): first, in
+     plain words, what trusted and untrusted plugins may do, how many of each kind run and whether untrusted plugins
+     are allowed; then, in technical details closed until opened, the keys it trusts by name and fingerprint (the
+     first 8 characters of each key's SHA-256, never the key), whether approvals are on, whether development
+     folders are loaded, and each approved package's hash.
 6. **Trusted by approval** (to be built). For operators who don't sign, an approval flow the operator switches on per
    instance (an environment setting, off by default; its name is chosen when it is built). With it on, an admin may
    install a package no trusted key signed:
@@ -195,8 +211,10 @@ What changed against the old records:
      signature says who made it, not what it may do. A key the instance doesn't trust counts as unsigned, and the
      consent screen says so. An update of such a plugin that is unsigned, or signed by another key, counts as unsigned
      and is warned about.
-   - The Plugins screen lists untrusted plugins with a badge (*Untrusted*). A plugin that needs more memory than its
-     cap runs out of memory in its own process only; the API and other plugins carry on.
+   - The Plugins screen gives every plugin a trust badge, as SHADE worked it out, in plain words: *Trusted* or
+     *Untrusted*. Tapped or clicked, it says in one sentence what that means, and who signed or approved the package
+     where that is known (a signed sandbox package stays untrusted). A plugin that needs more memory than its cap runs out of memory in its own process
+     only; the API and other plugins carry on.
    - Its blocks join the public site data, and the block registry gains them at runtime, loaded the way custom roles are
      (re-read after a change, in every process).
    - Installing, switching or removing one reloads the sandbox in that process; the other processes follow within
@@ -288,6 +306,8 @@ registry is on the AT Protocol, its admin JSON is Block Kit, and on Cloudflare i
 | Threat | Defence | Proven by |
 | --- | --- | --- |
 | An unsigned or tampered server package running as trusted | Only packages a trusted key signed install and load; a change after signing breaks the signature | `shade/features/plugin-manager/server/packages.test.ts`: "installs only what a trusted key signed, for this SHADE, sharing only what SHADE shares"; `shade/plugin-sdk/tools/package.test.ts`: "signs a package so an instance trusting the key accepts it, and refuses it once changed"; `shade/features/plugin-manager/server/signatures.test.ts`: "refuses a file changed after signing, and counts unknown keys and no signature as unsigned", "writes the same JSON whatever the order of the keys" |
+| A plugin claiming trust in its manifest or package | Trust is worked out from the package and the instance's state only (`trustOf`); a `trust`, `trusted` or `approval` key is refused | `shade/kernel/plugins/trust.test.ts`: "never reads trust from the manifest: trust, trusted and approval keys are refused", "does not run a server package that no trusted key signed and nobody approved"; `packages.test.ts`: "works trust out from the package and the trusted keys, and refuses a package that claims it (decision 0007)" |
+| A signed sandbox package running as trusted | The package's format sets the ceiling: a sandbox package is untrusted whoever signed it | `trust.test.ts`: "keeps a sandbox package untrusted, even when a trusted key signed it" |
 | A package whose key the operator removed still running | Every start checks packages again and leaves out what no longer checks out, saying why | `packages.test.ts`: "loads at start only what still checks out against the trusted keys", "says why it left a package out at start, on the Plugins screen too, and asks no restart for it" |
 | A changed package keeping its approval | The approval is for one hash; another hash is untrusted until approved again | To be built |
 | Approval with a stolen session, or unseen | Re-authentication with the password and two-factor or a passkey; audited; alert to every admin | To be built |

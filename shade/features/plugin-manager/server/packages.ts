@@ -9,6 +9,7 @@ import { satisfiesVersion } from '../../../kernel/plugins/compat'
 import type { ShadePlugin } from '../../../kernel/plugins/define'
 import { installedPlugins, isUntrustedPlugin } from '../../../kernel/plugins/loader'
 import { requiredPlugins, requiresRangeProblem } from '../../../kernel/plugins/requires'
+import { trustClaimProblems, trustOf, TRUST_CLAIM_KEYS, type PluginTrust } from '../../../kernel/plugins/trust'
 import { SHADE_VERSION } from '../../../kernel/version'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
 import { ADMIN_STYLE_PATH, adminModulePath, type PluginPackageAdmin, type PluginPackageSite } from '../shared/admin-host'
@@ -89,41 +90,54 @@ export function importedModules(code: string): string[] {
 }
 
 /**
- * Checks a package as it was uploaded and says what installing it would do. The signature is checked over the file
- * exactly as uploaded (parsing would change the signed bytes).
- * - VALIDATION: not a package (the issues say where), made for another SHADE version, or importing a module the
- *   instance doesn't share (a library that should have been bundled, or a part of zod or drizzle SHADE doesn't share).
+ * Checks a package as it was uploaded and says what installing it would do. Its trust is worked out by `trustOf`
+ * (decision 0007), over the file exactly as uploaded (parsing would change the signed bytes).
+ * - VALIDATION: not a package (the issues say where), a package claiming trust itself (`trust`, `trusted` or
+ *   `approval`), made for another SHADE version, or importing a module the instance doesn't share (a library that
+ *   should have been bundled, or a part of zod or drizzle SHADE doesn't share).
  * - FORBIDDEN: not signed with a key this instance trusts. A trusted plugin needs a signature; there is no unsigned way
  *   (the admin approval of decision 0007 is to be built).
  * - CONFLICT-free by design: a package may replace the development folder of the same name, or update an installed one;
  *   an untrusted plugin of the same name must be removed first (VALIDATION).
  */
-function checkPackage(file: unknown, trusted: readonly TrustedPluginKey[]): { pkg: PluginPackageFile, signedBy: string } {
+function checkPackage(file: unknown, trusted: readonly TrustedPluginKey[]): { pkg: PluginPackageFile, signedBy: string, trust: PluginTrust } {
   const checked = checkedPackage(file, trusted)
   if ('error' in checked) throw checked.error
   return checked
 }
 
+/**
+ * Why a server package that `trustOf` doesn't trust is refused, in the words the admin and the log have always had:
+ * changed after signing (VALIDATION), signed with a key this instance doesn't trust, or not signed (FORBIDDEN).
+ */
+function signatureRefusal(file: Record<string, unknown>, trusted: readonly TrustedPluginKey[]): ShadeError {
+  let signature: ReturnType<typeof signatureOf>
+  try {
+    signature = signatureOf(file, trusted)
+  } catch (error) {
+    if (isShadeError(error)) return error
+    throw error
+  }
+  return forbidden(signature.status === 'unknown'
+    ? `This package is signed with "${signature.key}", a key this instance does not trust`
+    : 'Only server packages signed with a trusted key can be installed as trusted plugins')
+}
+
 /** checkPackage's checks, saying which one failed: the reason a package is left out at start. */
-function checkedPackage(file: unknown, trusted: readonly TrustedPluginKey[]): { pkg: PluginPackageFile, signedBy: string } | { reason: PluginPackageLeftOutReason, error: ShadeError } {
+function checkedPackage(file: unknown, trusted: readonly TrustedPluginKey[]): { pkg: PluginPackageFile, signedBy: string, trust: PluginTrust } | { reason: PluginPackageLeftOutReason, error: ShadeError } {
   const parsed = PluginPackageFile.safeParse(file)
   if (!parsed.success) return { reason: 'invalid', error: fromZodError(parsed.error) }
   const pkg = parsed.data
-  let signature: ReturnType<typeof signatureOf>
-  try {
-    signature = signatureOf(file as Record<string, unknown>, trusted)
-  } catch (error) {
-    if (isShadeError(error)) return { reason: 'signature', error }
-    throw error
+  const whole = file as Record<string, unknown>
+  // Nothing in a package is read for its trust; one that claims it is refused (belt-and-braces: the schema strips them).
+  const claimed = TRUST_CLAIM_KEYS.filter(key => Object.hasOwn(whole, key))
+  if (claimed.length) {
+    const claims = trustClaimProblems(whole)
+    return { reason: 'invalid', error: validation('Invalid input', claimed.map((key, at) => ({ path: key, message: claims[at]! }))) }
   }
-  if (signature.status !== 'trusted') {
-    return {
-      reason: 'signature',
-      error: forbidden(signature.status === 'unknown'
-        ? `This package is signed with "${signature.key}", a key this instance does not trust`
-        : 'Only server packages signed with a trusted key can be installed as trusted plugins')
-    }
-  }
+  // Approvals are the approval flow's, still to be built (plugin platform design §7.1, pull request 11): none yet.
+  const trust = trustOf({ format: 2, file: whole, trustedKeys: trusted, approvals: [], approvalsOn: false, devFolder: null })
+  if (trust?.level !== 'trusted' || trust.by !== 'signature') return { reason: 'signature', error: signatureRefusal(whole, trusted) }
   if (!satisfiesVersion(SHADE_VERSION, pkg.shade)) {
     return { reason: 'shade', error: validation('Invalid input', [{ path: 'shade', message: `This package works with SHADE ${pkg.shade}; this is SHADE ${SHADE_VERSION}` }]) }
   }
@@ -131,7 +145,7 @@ function checkedPackage(file: unknown, trusted: readonly TrustedPluginKey[]): { 
   if (foreign.length) {
     return { reason: 'modules', error: validation('Invalid input', [{ path: 'files.plugin.mjs', message: `This package imports modules this SHADE doesn't share: ${foreign.join(', ')}` }]) }
   }
-  return { pkg, signedBy: signature.key! }
+  return { pkg, signedBy: trust.key, trust }
 }
 
 /** An error in words, for the log and the Plugins screen: its issues when it has them ("Invalid input" says nothing). */
@@ -429,20 +443,26 @@ export async function latestRestartRequest(db: DbOrTx): Promise<Date | null> {
 }
 
 /**
- * The packages to load at start: every installed one that still checks out (its signature against this instance's
- * trusted keys, its SHADE version, its imports); the others are left out with the reason, so the API can say why, in
- * its log and on the Plugins screen (listPluginPackages). No permission check: start-up.
+ * The packages to load at start: every installed one that still checks out (its trust worked out again by `trustOf`
+ * against this instance's trusted keys, its SHADE version, its imports), with that trust by name (`trust`: the Plugins
+ * page's badges); the others are left out with the reason, so the API can say why, in its log and on the Plugins screen
+ * (listPluginPackages). No permission check: start-up.
  */
-export async function pluginPackagesForStart(db: DbOrTx, trusted: readonly TrustedPluginKey[]): Promise<{ packages: PluginPackageFile[], skipped: ({ name: string } & PluginPackageLeftOut)[] }> {
+export async function pluginPackagesForStart(db: DbOrTx, trusted: readonly TrustedPluginKey[]): Promise<{ packages: PluginPackageFile[], skipped: ({ name: string } & PluginPackageLeftOut)[], trust: Record<string, PluginTrust> }> {
   const rows = await db.select().from(pluginPackages).orderBy(pluginPackages.name)
   const packages: PluginPackageFile[] = []
   const skipped: ({ name: string } & PluginPackageLeftOut)[] = []
+  const trust: Record<string, PluginTrust> = {}
   for (const row of rows) {
     const checked = checkedPackage(row.package, trusted)
-    if ('error' in checked) skipped.push({ name: row.name, version: row.version, reason: checked.reason, detail: detailOf(checked.error) })
-    else packages.push(checked.pkg)
+    if ('error' in checked) {
+      skipped.push({ name: row.name, version: row.version, reason: checked.reason, detail: detailOf(checked.error) })
+    } else {
+      packages.push(checked.pkg)
+      trust[checked.pkg.name] = checked.trust
+    }
   }
-  return { packages, skipped }
+  return { packages, skipped, trust }
 }
 
 /** What a loaded package's manifest does beyond what its admin agreed to (`unlistedCapabilities`). */
