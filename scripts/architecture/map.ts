@@ -42,6 +42,8 @@ export const PARTS: Record<string, Part> = {
   'consent': { layer: 'foundation', role: 'consent categories' },
   // Core needs it itself (decision 0019): the API, hooks, jobs, plugins and sites report to it; alerts email admins.
   'errors': { layer: 'foundation', uses: ['audit', 'settings', 'services', 'email', 'privacy', 'retention'], role: 'the error log and security alerts' },
+  // A provider behind the `kv` capability (decisions 0003 point 4, 0010): plugins' key-value storage, in Postgres.
+  'kv': { layer: 'foundation', uses: ['audit', 'privacy', 'retention'], role: 'the key-value storage of plugins, with atomic counters (kv)' },
 
   'fields': { layer: 'content', role: 'field types' },
   // Entries store block trees and validate them with the block system (blocks fields, the content model).

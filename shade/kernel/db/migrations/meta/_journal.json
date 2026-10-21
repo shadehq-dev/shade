@@ -64,6 +64,13 @@
       "when": 1792472882514,
       "tag": "0008_site_tables_to_a_plugin",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1792599385611,
+      "tag": "0009_plugin_manager_plugin_platform_tables",
+      "breakpoints": true
     }
   ]
 }
