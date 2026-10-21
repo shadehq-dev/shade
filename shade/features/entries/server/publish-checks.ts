@@ -4,7 +4,7 @@ import type { DbOrTx } from '../../../platform/db'
 /**
  * Checks a plugin adds before an entry of its collection is published, beyond what fields can say on their own: rules
  * across entries, such as the shop's "a SKU belongs to one product", and the website's accessibility check (decision
- * 0059). Registered by the plugin loader from the manifest's `publishChecks`; `publishEntry` runs them in its
+ * 0013). Registered by the plugin loader from the manifest's `publishChecks`; `publishEntry` runs them in its
  * transaction (`tx`) and refuses with their issues. `ctx` is the publishing caller's context (its actor, its worker
  * checks), made for the plugin whose manifest has the check (`asPlugin`, as core calls a plugin's hooks), so every
  * route that publishes (the entry routes, releases, schedules) runs them alike, and the check may use what needs the
@@ -14,7 +14,7 @@ import type { DbOrTx } from '../../../platform/db'
 export type PublishCheck = (tx: DbOrTx, entry: { id: string, data: Record<string, unknown>, prechecked?: unknown }, ctx: ServiceContext) => Promise<{ path: string, message: string }[]>
 
 /**
- * Slow work a plugin's publish check needs (decision 0059: the website's accessibility check, in a worker thread for up
+ * Slow work a plugin's publish check needs (decision 0013: the website's accessibility check, in a worker thread for up
  * to 30 seconds), run before `publishEntry`'s transaction rather than in it, so it holds no pooled connection and no
  * row lock while it runs or waits for a worker. It gets the version about to be published (`versionId`, its `data`)
  * and the caller's context made for the plugin (`asPlugin`, `ctx.db` outside any transaction of the publish's); what

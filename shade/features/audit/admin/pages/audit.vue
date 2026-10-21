@@ -64,7 +64,7 @@ const open = computed({
 })
 
 /**
- * Who did it: "Plugin <name>" for a plugin acting as itself (decision 0055; recorded as such, never read from a name,
+ * Who did it: "Plugin <name>" for a plugin acting as itself (decision 0008; recorded as such, never read from a name,
  * which anyone could choose), else the person's or token's name, else the system.
  */
 const who = (entry: AuditEntry) => entry.actorPlugin ? t('audit.plugin', { name: entry.actorPlugin }) : entry.actorName ?? t('audit.nobody')

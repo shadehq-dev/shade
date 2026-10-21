@@ -68,7 +68,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/audit', users.audit)
     .get('/audit/actions', users.auditActions)
 
-  // Custom roles (decision 0036).
+  // Custom roles (decision 0006).
   api.get('/roles', roles.index)
     .get('/roles/actions', roles.actions)
     .post('/roles', roles.store)
@@ -76,7 +76,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .delete('/roles/:key', roles.destroy)
 
   // Settings, languages, data sources, block types. (A website's theme, layout previews, deploys, pages and redirects
-  // are the website plugin's routes since decision 0059.)
+  // are the website plugin's routes since decision 0013.)
   api.get('/settings', settings.show)
     .get('/settings/public', settings.publicSettings)
     .patch('/settings', settings.update)
@@ -84,13 +84,13 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/data-sources', settings.dataSources)
     .get('/blocks', settings.blockTypes)
 
-  // Scheduled publishing (decision 0035).
+  // Scheduled publishing (decision 0012).
   api.get('/schedules', schedules.index)
     .get('/schedules/upcoming', schedules.upcoming)
     .post('/schedules', schedules.store)
     .post('/schedules/:id/cancel', schedules.cancel)
 
-  // Review workflows (decision 0037).
+  // Review workflows (decision 0012).
   api.get('/reviews', reviews.queue)
     .get('/reviews/count', reviews.count)
     .get('/reviews/for', reviews.forItem)
@@ -99,13 +99,13 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/reviews/:id/send-back', reviews.sendBack)
     .post('/reviews/:id/withdraw', reviews.withdraw)
 
-  // Frontends besides SHADE's own site (decision 0041).
+  // Frontends besides SHADE's own site (decision 0017).
   api.get('/frontends', frontends.index)
     .post('/frontends', frontends.store)
     .put('/frontends/:id', frontends.update)
     .delete('/frontends/:id', frontends.destroy)
 
-  // Releases (decision 0038).
+  // Releases (decision 0012).
   api.get('/releases', releases.index)
     .get('/releases/for', releases.forItem)
     .post('/releases', releases.store)
@@ -133,7 +133,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/check', uploadedPlugins.fileLimit, uploadedPlugins.check)
     .post('', uploadedPlugins.fileLimit, uploadedPlugins.install)
 
-  // Plugin packages with full access (up to 10 MB; decision 0044): the same checks, with their own size limit.
+  // Plugin packages with full access (up to 10 MB; decision 0007): the same checks, with their own size limit.
   routes(app, { prefix: '/api/plugins/packages', middleware: [browser, withSession()] })
     .post('/check', pluginPackages.fileLimit, pluginPackages.check)
     .post('', pluginPackages.fileLimit, pluginPackages.install)
@@ -158,7 +158,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
 
   // Managing plugins (cleanup step 7b): three areas under `/api/plugins`, whose names no plugin may take
   // (`RESERVED_NAMES`), so they never meet a plugin's own routes (`/api/plugins/<name>/*`, below).
-  // Uploaded plugins (decision 0034).
+  // Uploaded plugins (decision 0007).
   api.group({ prefix: '/plugins/uploads' }, group => group
     .get('/settings', uploadedPlugins.settings)
     .put('/settings', uploadedPlugins.updateSettings)
@@ -168,7 +168,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/:name/pages/:slug', uploadedPlugins.page)
     .put('/:name/pages/:slug', uploadedPlugins.savePage))
 
-  // Installed packages (decision 0044), the restart they need and their compiled admin files (roadmap 15.3).
+  // Installed packages (decision 0007), the restart they need and their compiled admin files (roadmap 15.3).
   api.group({ prefix: '/plugins/packages' }, group => group
     .get('', pluginPackages.index)
     .get('/admin', pluginPackages.admin)
@@ -176,7 +176,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .delete('/:name', pluginPackages.destroy)
     .get('/:name/:version/*', pluginPackages.file))
 
-  // The Plugins page: every plugin, its switch and settings, turning off and backups (decision 0011).
+  // The Plugins page: every plugin, its switch and settings, turning off and backups (decision 0007).
   api.group({ prefix: '/plugins/catalog' }, group => group
     .get('', pluginCatalog.index)
     .get('/enabled', pluginCatalog.enabled)
@@ -222,7 +222,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/:id/submissions', forms.submissions)
     .get('/:id/submissions.csv', forms.exportCsv)
     .delete('/:id/submissions/:submission', forms.destroy)
-    // The plugins a form's submissions go to (decision 0055).
+    // The plugins a form's submissions go to (decision 0010).
     .post('/:id/submissions/:submission/resend', forms.resend)
     .get('/:id/plugins', forms.plugins)
     .post('/:id/plugins', forms.connect)
@@ -236,8 +236,8 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   api.post('/privacy/find', privacy.find)
     .post('/privacy/erase', privacy.erase)
 
-  // The error log and security alerts (decision 0054). Plugins' admin parts that failed in an editor's browser
-  // (decision 0056): any signed-in editor, 16 KB, 30 per account in ten minutes.
+  // The error log and security alerts (decision 0019). Plugins' admin parts that failed in an editor's browser
+  // (decision 0019): any signed-in editor, 16 KB, 30 per account in ten minutes.
   api.post('/errors/plugin-parts', errors.reportLimit, errors.partLimit, errors.reportPart)
   api.get('/errors', errors.index)
     .put('/errors/:id/resolved', errors.resolve)

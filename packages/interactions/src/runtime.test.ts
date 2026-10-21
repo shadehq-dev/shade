@@ -53,7 +53,7 @@ function samplePage() {
 const states = (element: FakeElement) => element.animations.map(animation => animation.playState)
 const last = (element: FakeElement): FakeAnimation => element.animations.at(-1)!
 
-describe('the interactions runtime (decision 0064)', () => {
+describe('the interactions runtime (decision 0015)', () => {
   it('plays load interactions on start, building keyframes from typed parts only', () => {
     const page = samplePage()
     startInteractions(pageOf(interaction()), page.host)

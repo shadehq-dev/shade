@@ -1,4 +1,4 @@
-// Every feature's plugin slot, as the API loads them (decision 0048).
+// Every feature's plugin slot, as the API loads them (decision 0004).
 import '../../../exports/plugin-slots'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../platform/context'
@@ -37,7 +37,7 @@ const builtIn = definePlugin({
   name: 'billing',
   version: '1.0.0',
   description: 'Sends invoices.',
-  // Read models (decision 0059), which core serves under the plugin's prefix: /api/v1/content/billing/…
+  // Read models (decision 0013), which core serves under the plugin's prefix: /api/v1/content/billing/…
   read: {
     routes: [
       { path: '/invoices', summary: 'Its query back', handler: async (_ctx, request) => ({ query: request.query }) },
@@ -152,7 +152,7 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     expect(audit.find(entry => entry.action === 'plugins.install')?.meta).toMatchObject({ version: '1.0.0', capabilities: ['network:request'], hosts: ['api.open-meteo.com'] })
   })
 
-  it('adds its blocks built from existing blocks: for editors and the site while it is on (decision 0040)', async () => {
+  it('adds its blocks built from existing blocks: for editors and the site while it is on (decision 0007)', async () => {
     await updateUploadSettings(as(), { allowUploads: true })
     const withBlock = file({
       blocks: [{
@@ -181,7 +181,7 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     expect(publicBlockTemplates()['weather.forecast-card']).toEqual([expect.objectContaining({ type: 'cta', props: expect.objectContaining({ headline: 'Weather in {{city}}' }) })])
   })
 
-  it('adds admin pages described with fields, saved into its own storage (decision 0040)', async () => {
+  it('adds admin pages described with fields, saved into its own storage (decision 0007)', async () => {
     await updateUploadSettings(as(), { allowUploads: true })
     const withPage = file({
       adminPages: [{
@@ -218,7 +218,7 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     await expect(getUploadedPluginPage(as('editor'), 'weather', 'stations')).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
-  it('installs a plugin signed with a trusted key while uploads are off, and warns when an update loses it (decision 0040)', async () => {
+  it('installs a plugin signed with a trusted key while uploads are off, and warns when an update loses it (decision 0007)', async () => {
     expect(await getUploadSettings(as())).toEqual({ allowUploads: false, trustedKeys: ['rg-digital'] })
     const signed = signPluginFile(file(), keys.privateKeyPem, 'rg-digital')
     await expect(checkPluginFile(as(), file())).rejects.toMatchObject({ code: 'FORBIDDEN' })
@@ -245,7 +245,7 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     expect((await listPlugins(as())).find(plugin => plugin.name === 'weather')?.uploaded).toMatchObject({ signedBy: null })
   })
 
-  it('is switched off with the reason when the sandbox stops it, and switching it on clears that (decision 0040)', async () => {
+  it('is switched off with the reason when the sandbox stops it, and switching it on clears that (decision 0007)', async () => {
     await updateUploadSettings(as(), { allowUploads: true })
     await installPluginFile(as(), { file: file(), confirmName: 'weather' })
     await reload()
@@ -349,7 +349,7 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
   })
 
   it('passes hooks about public content only, with ids rather than content; its page hooks hear entries with an address', async () => {
-    // Pages: entries with an address of their own (`linkable`, the website plugin's, decision 0059); posts: public.
+    // Pages: entries with an address of their own (`linkable`, the website plugin's, decision 0013); posts: public.
     const before = listCollections()
     registerCollections([probePages, probePosts])
     try {

@@ -6,7 +6,7 @@ import type { CustomRole } from '../../shared/roles'
 /**
  * Creates a user (starting with `defaultRole`), or edits name, email and role of `user` when given. A new user without
  * a password can get the invitation at once (decision 16; on by default, shown when email is set up). On one's own
- * row (`self`) the role is locked: nobody changes their own role. Editors can get a custom role (decision 0036).
+ * row (`self`) the role is locked: nobody changes their own role. Editors can get a custom role (decision 0006).
  */
 const props = defineProps<{ user?: User | null, defaultRole?: UserRole, self?: boolean }>()
 const emit = defineEmits<{ saved: [user: User] }>()

@@ -16,7 +16,7 @@ export interface ShadeOptions {
   /** A Content-Security-Policy in every built page. Off with `false`. */
   contentSecurity?: Partial<ContentSecurityOptions> | false
   /**
-   * Plugin folders in development mode (`SHADE_DEV_PLUGINS`, decision 0044) whose blocks `astro dev` shows too, next
+   * Plugin folders in development mode (`SHADE_DEV_PLUGINS`, decision 0007) whose blocks `astro dev` shows too, next
    * to those of the packages installed on SHADE.
    */
   devPlugins?: readonly string[]
@@ -25,8 +25,8 @@ export interface ShadeOptions {
 }
 
 /**
- * One integration for an Astro site on SHADE (decisions 0032, 0042): `integrations: [shade()]` in `astro.config`.
- * - Takes Astro's `site` from SHADE's Site URL setting (decision 0049), unless `site` is set in `astro.config`.
+ * One integration for an Astro site on SHADE (decision 0017): `integrations: [shade()]` in `astro.config`.
+ * - Takes Astro's `site` from SHADE's Site URL setting (decision 0017), unless `site` is set in `astro.config`.
  * - Fetches the block components of the plugin packages installed on SHADE, compiled with the site
  *   (`virtual:shade/plugin-sites`).
  * - Declares the environment SHADE needs (`SHADE_API_URL`, `SHADE_API_TOKEN`, `SHADE_VISITOR_URL`, read through

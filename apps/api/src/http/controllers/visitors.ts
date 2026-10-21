@@ -23,12 +23,12 @@ import { body, param, query } from '../input'
 import { forwardAuthHeaders } from '../middleware/auth'
 import { applyRateLimit } from '../middleware/protection'
 
-/** Switching visitor accounts on, the visitors, deleting one (routes/api.ts: /api/visitors; decision 0016). */
+/** Switching visitor accounts on, the visitors, deleting one (routes/api.ts: /api/visitors; decision 0006). */
 export const settings = async (c: Ctx) => c.json(await getVisitorAccountSettings(c.var.ctx))
 export const updateSettings = async (c: Ctx) => c.json(await updateVisitorAccountSettings(c.var.ctx, await body(c, VisitorAccountSettings)))
 export const index = async (c: Ctx) => c.json(await listVisitors(c.var.ctx, query(c, VisitorListQuery)))
 // Helping a visitor: a typo in the name, the confirmation email again, a link to choose a password, signing out
-// everywhere. Never confirming an address by hand (decision 0069).
+// everywhere. Never confirming an address by hand (decision 0006).
 export const update = async (c: Ctx) => c.json(await updateVisitor(c.var.ctx, param(c, 'id'), await body(c, UpdateVisitorInput)))
 
 export async function resendConfirmation(c: Ctx) {
@@ -51,7 +51,7 @@ export async function sendPasswordLink(c: Ctx) {
 
 export const signOut = async (c: Ctx) => c.json(await signOutVisitor(c.var.ctx, param(c, 'id')))
 
-// Visitor groups (decision 0070): the groups plugins declare, a visitor's, giving and taking one. `visitors.groups`.
+// Visitor groups (decision 0011): the groups plugins declare, a visitor's, giving and taking one. `visitors.groups`.
 export const groupOptions = async (c: Ctx) => c.json(await listVisitorGroupOptions(c.var.ctx))
 export const groups = async (c: Ctx) => c.json(await listVisitorMemberships(c.var.ctx, param(c, 'id')))
 export const giveGroup = async (c: Ctx) => c.json(await giveVisitorGroup(c.var.ctx, param(c, 'id'), await body(c, GiveVisitorGroupInput)))
@@ -63,15 +63,15 @@ export async function destroy(c: Ctx) {
 }
 
 /**
- * Visitor accounts (routes/visitor.ts; decision 0016): Better Auth's own endpoints, while an admin has switched them
- * on. Rate-limited here, in Postgres for every process, before Better Auth sees the request (decision 0069): each
+ * Visitor accounts (routes/visitor.ts; decision 0006): Better Auth's own endpoints, while an admin has switched them
+ * on. Rate-limited here, in Postgres for every process, before Better Auth sees the request (decision 0006): each
  * action (sign-in, sign-up, reset …) 10 times a minute per IP (an IPv6 address by its /64), reading the session 120
  * times. On top, per account however many addresses ask (`ACCOUNT_LIMITS`): 20 sign-ins a quarter hour, 3 sign-up and
  * confirmation emails an hour, and 3 reset links an hour of their own. The action is read from the path as a router
  * would match it (repeated slashes as one, any case), so another spelling of `sign-in` never gets a budget of its own.
  * Better Auth's `verify-email` is never reached: confirming an address takes the password too (`confirm` below). Nor
  * is its `GET /reset-password/:token`: the reset email's link is the site's account page with the token in the
- * fragment (`resetLink`), and that redirect would put the token in the site's query string (decision 0069). For the
+ * fragment (`resetLink`), and that redirect would put the token in the site's query string (decision 0006). For the
  * same reason a reset that carries its token in the query string, which Better Auth would accept, is refused.
  */
 export async function auth(c: Ctx) {
@@ -99,7 +99,7 @@ export async function auth(c: Ctx) {
 }
 
 /**
- * Budgets per account (decision 0069), on top of the per-IP ones: guessing one visitor's password from many networks
+ * Budgets per account (decision 0006), on top of the per-IP ones: guessing one visitor's password from many networks
  * (a /48 holds 65,536 /64s), and flooding one inbox. Higher than one person needs, so their own typos never lock them
  * out. Sign-up and the confirmation again share one email budget; a reset link has its own, so sign-up and resend
  * requests (which anyone can send for any address) never keep the owner from choosing a password.
@@ -120,7 +120,7 @@ export function visitorAuthAction(path: string): string {
 }
 
 /**
- * Confirming an address (routes/visitor.ts: `POST /api/v1/visitor/account/confirm`; decision 0069): the token from the
+ * Confirming an address (routes/visitor.ts: `POST /api/v1/visitor/account/confirm`; decision 0006): the token from the
  * email with the account's password, from the site's account page; signs in. 404 while accounts are off; 403 from
  * another site's page (signing a browser in to someone else's account); rate limited per IP in the route, and here
  * per link (10 a quarter hour, however many addresses ask).

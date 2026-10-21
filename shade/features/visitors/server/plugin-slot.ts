@@ -24,7 +24,7 @@ declare module '../../../platform/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
   interface ShadePlugin<N extends string = string> {
     /**
-     * The plugin's visitor groups (decision 0070), by short name: people with different jobs on the frontend, such as
+     * The plugin's visitor groups (decision 0011), by short name: people with different jobs on the frontend, such as
      * staff of a location and their managers. Each gives `abilities`, has those of the groups it `includes`, may be
      * given for one row of one of the plugin's tables (`scope: 'locations'` for `<plugin>_locations`, a table with an
      * `id`), and lets its members give and take the groups it `assigns` (groups it includes, in their own scope).
@@ -75,7 +75,7 @@ function includeCycles(groups: ReturnType<typeof visitorGroupsOf>): string[][] {
 const tablesOf = (plugin: { db?: { tables?: Record<string, PgTable> } }) => new Map(Object.values(plugin.db?.tables ?? {}).map(table => [getTableName(table), table] as const))
 
 /**
- * Every problem of a plugin's `visitorGroups` and the abilities its visitor routes need (decision 0070): a malformed
+ * Every problem of a plugin's `visitorGroups` and the abilities its visitor routes need (decision 0011): a malformed
  * part, an unknown or prototype name, too many names, unknown keys, `includes` of a group it doesn't have or in a
  * cycle, `assigns` of a group that is not below it (itself, its level or above), a scope that is not one of the
  * plugin's own tables, groups per different tables that include each other or give one ability, a scoped group
@@ -175,7 +175,7 @@ registerPluginSlot({
   validate: (plugin, problems) => {
     problems.push(...visitorGroupProblems(plugin))
   },
-  // Another plugin's abilities only through a group it shares, when this plugin requires it (decision 0070).
+  // Another plugin's abilities only through a group it shares, when this plugin requires it (decision 0011).
   validateAll: (plugins, problems) => {
     problems.push(...sharedVisitorAbilityProblems(plugins).map(entry => entry.problem))
   },

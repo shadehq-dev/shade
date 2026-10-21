@@ -33,7 +33,7 @@ describe('the report', () => {
     for (const rule of RULE_IDS) expect(RULES[rule].title.length).toBeGreaterThan(10)
   })
 
-  it('blocks only WCAG failures and what it can\'t read: the client\'s other choices are warnings (decision 0072)', () => {
+  it('blocks only WCAG failures and what it can\'t read: the client\'s other choices are warnings (decision 0016)', () => {
     const errors = RULE_IDS.filter(rule => RULES[rule].severity === 'error')
     expect(errors).toEqual([
       // It fails closed on what it can't read.
@@ -305,7 +305,7 @@ describe('failing closed on the rest of the input', () => {
     expect(checkAccessibility({ page, styles, colors: { text: '#111111', background: { kind: 'var', name: 'paper' } } }).errors).toEqual([])
   })
 
-  it('warns about page colours it can\'t resolve in every mode, and the text on them, and still publishes (decision 0072)', () => {
+  it('warns about page colours it can\'t resolve in every mode, and the text on them, and still publishes (decision 0016)', () => {
     const text = { version: 2 as const, nodes: [{ id: 'main', type: 'element' as const, tag: 'main', children: [{ id: 'h1', type: 'element' as const, tag: 'h1', children: [{ id: 't', type: 'text' as const, value: { kind: 'literal' as const, value: { en: 'Title' } } }] }] }] }
     for (const colors of [{ text: 'red' }, { background: { kind: 'var', name: 'missing' } }, { background: { kind: 'var', name: 'gap' } }]) {
       const report = checkAccessibility({ page: { id: 'page-1', tree: text }, styles, colors: colors as never })
@@ -326,7 +326,7 @@ describe('failing closed on the rest of the input', () => {
     expect(canPublish(report)).toBe(false)
   })
 
-  // Decision 0059: the website's pages hold blocks, code components whose variants their frontend renders.
+  // Decision 0013: the website's pages hold blocks, code components whose variants their frontend renders.
   it('leaves a code component\'s variant to its frontend: unchecked like the component, never refused', () => {
     const tree = { version: 2 as const, nodes: [{ id: 'hero', type: 'component' as const, component: 'hero', variant: 'centered' }] }
     const report = checkAccessibility({ page: { id: 'page-1', tree }, components: { hero: { code: true } } })

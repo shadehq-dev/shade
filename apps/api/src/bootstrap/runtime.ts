@@ -66,7 +66,7 @@ export interface Runtime {
   readonly storage: StorageDriver
   /** Better Auth for editors (sessions, passwords), created on first use. */
   readonly auth: EditorAuth
-  /** Better Auth for visitors (decision 0016): a separate instance, served on the public role. Created on first use. */
+  /** Better Auth for visitors (decision 0006): a separate instance, served on the public role. Created on first use. */
   readonly visitorAuth: VisitorAuth
   readonly deploy: DeployTrigger
   /** Encrypts stored secrets (plugin settings), keyed from APP_SECRET. */
@@ -77,14 +77,14 @@ export interface Runtime {
    * process (the public role, a second replica) is followed.
    */
   plugins(): Promise<LoadedPlugins>
-  /** The installed plugin packages this process loaded at start: name → version (decision 0044). */
+  /** The installed plugin packages this process loaded at start: name → version (decision 0007). */
   loadedPackages(): Readonly<Record<string, string>>
   /** The same packages with their manifests and files: their admin screens and site parts (roadmap 15.3). */
   installedPackages(): readonly LoadedPluginPackage[]
-  /** The installed packages this process left out at start: name → the version and why (decisions 0044, 0053). */
+  /** The installed packages this process left out at start: name → the version and why (decisions 0007, 0011). */
   leftOutPackages(): Readonly<Record<string, PluginPackageLeftOut>>
   /**
-   * Re-reads the uploaded plugins and which plugins are on, and brings the sandbox in line (decision 0034). Runs at
+   * Re-reads the uploaded plugins and which plugins are on, and brings the sandbox in line (decision 0007). Runs at
    * start, every few seconds, and right after an admin installs, removes or switches one. `cause` names what asked
    * for it (and the time its own steps took) in the warning logged when it is slow.
    */
@@ -92,24 +92,24 @@ export interface Runtime {
   /** Starts the plugins' background jobs (admin role only). Stopped by `close()`. */
   startJobs(): Promise<void>
   /**
-   * The site's origin, from the Site URL setting: the one place for the site's address (decision 0049). Visitor
+   * The site's origin, from the Site URL setting: the one place for the site's address (decision 0017). Visitor
    * routes allow it (CORS), visitor sign-in trusts it, the admin frames its /preview. Re-read at most every 10 seconds,
    * so a change made on another process is followed.
    */
   siteOrigin(): Promise<string>
   /**
-   * The origins plugins' admin screens frame (decision 0059: the website plugin's Preview address), for the admin's
+   * The origins plugins' admin screens frame (decision 0013: the website plugin's Preview address), for the admin's
    * Content-Security-Policy; re-read at most every 10 seconds.
    */
   adminFrames(): Promise<string[]>
-  /** Signs and reads preview tokens with APP_SECRET (decision 0059): every request's context has it. */
+  /** Signs and reads preview tokens with APP_SECRET (decision 0013): every request's context has it. */
   readonly previews: PreviewTokens
-  /** The accessibility check's worker thread (decision 0059), when the server knows its worker script. */
+  /** The accessibility check's worker thread (decision 0013), when the server knows its worker script. */
   readonly checks?: WorkerChecks
   /** Hook runner that waits for the plugins to load. */
   hooks: HookRunner
   /**
-   * Records an error in the error log (decision 0054); the capture point logs it to the console itself. Never throws.
+   * Records an error in the error log (decision 0019); the capture point logs it to the console itself. Never throws.
    * `hooks: false` while the plugins load: the `onErrorReported` hook waits for them, so it would wait for itself.
    */
   reportError(report: ErrorReport, options?: { hooks?: boolean }): Promise<void>
@@ -157,7 +157,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
     for (const { plugin, dir } of dev) console.info(`[plugins] development: ${plugin.name} ${plugin.version} from ${dir}`)
     const withDev = withDevPlugins(installed.map(({ plugin }) => plugin), dev)
     // A plugin whose required plugins are missing, of another version, left out themselves or in a cycle is left out
-    // too (decision 0057), so the rest still start; the loader would refuse the whole set.
+    // too (decision 0009), so the rest still start; the loader would refuse the whole set.
     const met = withRequirementsMet(withDev.plugins)
     const unmet: ({ name: string } & PluginPackageLeftOut)[] = []
     for (const { plugin, problem } of met.leftOut) {
@@ -171,7 +171,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
     installedPackages = running.map(({ plugin, pkg }) => ({ plugin, pkg }))
     for (const { plugin } of running) console.info(`[plugins] installed package: ${plugin.name} ${plugin.version}`)
     loadedPackages = Object.fromEntries(running.map(({ plugin }) => [plugin.name, plugin.version]))
-    // Deprecated names of the SDK they use (decision 0057): they still work; the log names the plugin to move.
+    // Deprecated names of the SDK they use (decision 0009): they still work; the log names the plugin to move.
     const devLoaded = dev.filter(({ plugin }) => met.plugins.includes(plugin))
     for (const warning of pluginDeprecationWarnings([...running, ...devLoaded])) console.warn(`[plugins] ${warning}`)
     return { list: met.plugins, dirs: { ...Object.fromEntries(running.map(({ plugin, dir }) => [plugin.name, dir])), ...withDev.dirs } }
@@ -193,7 +193,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
   const systemContext = (name: string): ServiceContext => ({ ...baseContext(runtime, 'cli'), actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name } })
   const previews = createPreviewTokens(config.APP_SECRET)
   const checks = options.accessibilityWorker ? createWorkerChecks({ workerUrl: options.accessibilityWorker }) : undefined
-  // What fails is recorded in the error log (decision 0054; capture.ts).
+  // What fails is recorded in the error log (decision 0019; capture.ts).
   const report: ReportError = error => runtime.reportError(error)
   const onHookError = hookFailures(report)
 
@@ -242,7 +242,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
       return deploy
     },
     plugins() {
-      // The installed packages (decision 0044); in development, plugin folders from SHADE_DEV_PLUGINS join them or
+      // The installed packages (decision 0007); in development, plugin folders from SHADE_DEV_PLUGINS join them or
       // replace one of the same name.
       plugins ??= loadInstalledAndDevPlugins().then(({ list, dirs }) => {
         return loadPlugins(list, {
@@ -267,7 +267,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
       return plugins
     },
     async reloadUploadedPlugins(cause) {
-      // Over its CPU or memory cap, a plugin is stopped and switched off for every process (decision 0040).
+      // Over its CPU or memory cap, a plugin is stopped and switched off for every process (decision 0007).
       sandbox ??= new SandboxHost(baseContext(runtime, 'api'), {
         limits: { memoryMb: config.SANDBOX_MEMORY_MB, cpuPercent: config.SANDBOX_CPU_PERCENT },
         onLimit: async (name, reason) => {
@@ -304,7 +304,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
       }
       step('reading the uploaded plugins')
       await refreshPluginSwitch(db)
-      // Custom roles (decision 0036) follow the same rhythm: changes made by another process apply within seconds.
+      // Custom roles (decision 0006) follow the same rhythm: changes made by another process apply within seconds.
       await loadCustomRoles(db)
       step('reading the switches and roles')
       try {
@@ -331,10 +331,10 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
     async startJobs() {
       if (stopJobs || !config.serveAdmin) return
       const { jobs } = await runtime.plugins()
-      // Core jobs (retention, decision 0026; email retries, known issue 3.8; left-behind media files; scheduled publishing,
-      // decision 0035; security alerts, decision 0054) run next to the plugins' jobs, with the same single-runner lock.
+      // Core jobs (retention, decision 0018; email retries, known issue 3.8; left-behind media files; scheduled publishing,
+      // decision 0012; security alerts, decision 0019) run next to the plugins' jobs, with the same single-runner lock.
       // Core's jobs act as the system admin; a plugin's job as the plugin's own actor, with only what its `uses`
-      // lists (`startPluginJobs`, decision 0055).
+      // lists (`startPluginJobs`, decision 0008).
       const all = [RETENTION_JOB, EMAIL_RETRY_JOB, MEDIA_ORPHANS_JOB, schedulesJob(runtime.db), alertsJob(runtime.db), ...jobs]
       stopJobs = startPluginJobs(all, name => ({
         ...baseContext(runtime, 'cli'),
@@ -365,7 +365,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
       if (switchTimer) clearInterval(switchTimer)
       await sandbox?.close()
       if (deploy) await deploy.flush()
-      // Form submissions still being sent to plugins (decision 0055): each handler has at most its timeout.
+      // Form submissions still being sent to plugins (decision 0010): each handler has at most its timeout.
       await settleFormDeliveries()
       await closeDb()
     }

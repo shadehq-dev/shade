@@ -18,7 +18,7 @@ export interface ValidateBlockTreeOptions {
   /** Maximum total number of blocks in the tree. Default 500. */
   maxBlocks?: number
   /**
-   * Field names of a data source's items, for checking bindings inside data blocks (decision 0013). Returns
+   * Field names of a data source's items, for checking bindings inside data blocks (decision 0005). Returns
    * undefined for an unknown source (reported as an issue). Without it, bindings are only checked for placement.
    */
   sourceFields?: (source: string) => readonly { name: string, kind: string }[] | undefined
@@ -234,7 +234,7 @@ const inBlockView = (issues: readonly TreeIssue[]): ValidationIssue[] => issues.
 
 /**
  * What a blocks field's node tree may hold until website editing comes (platform plan step 7, editor plan C9): blocks
- * only, the block profile of decision 0058. Every node a component naming a registered block type (`validateTree`
+ * only, the block profile of decision 0014. Every node a component naming a registered block type (`validateTree`
  * checks the name), its props literal values, its child blocks in the slot `children`, no style classes and no locks.
  * So the block view (`toBlockTree`) holds exactly what is stored, and the site renders it as before.
  */
@@ -264,7 +264,7 @@ export function blockProfileIssues(tree: NodeTree): ValidationIssue[] {
 }
 
 /**
- * Validates a blocks field's value (decision 0058): the gate before it is stored. It takes a node tree, or an old
+ * Validates a blocks field's value (decision 0014): the gate before it is stored. It takes a node tree, or an old
  * block tree (a list, from a caller still sending the old form), which is converted first. Checks, in order:
  * 1. **The node tree's gate**, `@shadestack/tree`'s `validateTree` with the registry's node types (`blockTreeRules`):
  *    size and depth on the raw input, no `__proto__` keys, the strict shapes, unique ids, known components, props and

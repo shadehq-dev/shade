@@ -7,7 +7,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { closureOf, exportedAs, exportTarget, importedModules, LICENCE_TITLES, licenceFor, licenceProblems, packedProblems, releaseOptions, releasePackages, shadeVersion, stagePlan, stagePlans, stagedProblems, tarballPaths, workspacePackages } from './release-packages.mjs'
 
 /*
- * The release of the SDK and the framework packages (decisions 0046, 0057; `pnpm release:packages`). Publishing needs
+ * The release of the SDK and the framework packages (decisions 0009, 0020; `pnpm release:packages`). Publishing needs
  * RG Digital's registry, so what is tested is how a package is staged and checked: on a small repository of its own
  * here, and on SHADE's own packages by the dry run (`pnpm release:packages --dry-run`).
  */
@@ -66,7 +66,7 @@ describe('staging a package to publish', () => {
     expect([...bare.keys()]).toEqual(['tsx'])
   })
 
-  it('stages the SDK as its folder: core through core\'s package at SHADE\'s exact version, no core file in it (decision 0057)', () => {
+  it('stages the SDK as its folder: core through core\'s package at SHADE\'s exact version, no core file in it (decision 0009)', () => {
     const workspace = workspacePackages(repo)
     const sdk = stagePlan(workspace.find(each => each.manifest.name === '@x/sdk')!, workspace, '0.4.0', 'https://packages.example.org/', repo)
     expect(sdk.problems).toEqual([])
@@ -211,7 +211,7 @@ describe('staging a package to publish', () => {
   })
 })
 
-describe('licences (decision 0073)', () => {
+describe('licences (decision 0020)', () => {
   const shadeRepo = fileURLToPath(new URL('..', import.meta.url))
   // A workspace of its own: the root, core, the SDK inside it, a framework package, an app.
   const licensed = mkdtempSync(join(tmpdir(), 'shade-licence-test-'))

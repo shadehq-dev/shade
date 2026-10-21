@@ -1,7 +1,7 @@
 import { LanguageCode, urlProblem, WEB_SCHEMES } from '@shadestack/tree'
 
 /*
- * A sitemap (decision 0063, editor plan "What the web packages own"): the sitemap protocol's XML for a site's pages,
+ * A sitemap (decision 0017, editor plan "What the web packages own"): the sitemap protocol's XML for a site's pages,
  * with each page's addresses in its other languages (`xhtml:link` with `hreflang`, as search engines read them).
  * Framework-free, so each package serves it its own way (an Astro endpoint, Next's `app/sitemap.xml/route.ts`, a Nuxt
  * server route, a SvelteKit `+server.ts`). Every address is an absolute http(s) URL (others are left out and

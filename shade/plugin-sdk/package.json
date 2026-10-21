@@ -13,7 +13,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "What a SHADE plugin may use of core (decisions 0031, 0044). The only package a plugin imports from SHADE.",
+  "description": "What a SHADE plugin may use of core (decision 0009). The only package a plugin imports from SHADE.",
   "exports": {
     "./server": "./server.ts",
     "./shared": "./shared.ts",

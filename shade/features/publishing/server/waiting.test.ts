@@ -15,7 +15,7 @@ import { cancelSchedule, createSchedule } from './schedules'
 import { versionsAwaitingPublish } from './waiting'
 
 /*
- * The versions waiting to be published (decision 0059; the SDK's `versionsAwaitingPublish`): what a plugin keeps beside
+ * The versions waiting to be published (decision 0013; the SDK's `versionsAwaitingPublish`): what a plugin keeps beside
  * an entry's versions (the website's local styles of its nodes) stays while one of them has it.
  */
 describe.skipIf(!TEST_DATABASE_URL)('versions waiting to be published', () => {

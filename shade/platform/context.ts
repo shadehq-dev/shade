@@ -22,7 +22,7 @@ export interface ServiceContext {
   vault?: Vault
   /**
    * The plugin whose code runs with this context (its routes, hooks, jobs, payment handlers, data sources; decision
-   * 0050), set by core when it calls the plugin (`asPlugin`). Its own settings are all `getPluginSettings` gives it.
+   * 0009), set by core when it calls the plugin (`asPlugin`). Its own settings are all `getPluginSettings` gives it.
    * Code can set it on a context of its own making, so what decides what a plugin may do asks `pluginOfContext`.
    */
   plugin?: string
@@ -39,19 +39,19 @@ export interface ServiceContext {
    * a local stand-in.
    */
   providerUrls?: Readonly<Record<string, string>>
-  /** Keys uploaded plugins may be signed with (`SHADE_TRUSTED_PLUGIN_KEYS`, decision 0040); none when not set. */
+  /** Keys uploaded plugins may be signed with (`SHADE_TRUSTED_PLUGIN_KEYS`, decision 0007); none when not set. */
   trustedPluginKeys?: readonly { name: string, publicKey: string }[]
-  /** Signs and reads preview tokens with the instance's secret (decision 0059); the API sets it. */
+  /** Signs and reads preview tokens with the instance's secret (decision 0013); the API sets it. */
   previews?: PreviewTokens
   /**
-   * Checks in a worker thread with a time budget (decision 0059): the accessibility check on publish. The API sets it;
+   * Checks in a worker thread with a time budget (decision 0013): the accessibility check on publish. The API sets it;
    * without it (scripts, tests) a check runs in this thread.
    */
   checks?: WorkerChecks
 }
 
 /**
- * The contexts core made for a plugin's code, with the plugin each was made for (decision 0055). `ctx.plugin` is
+ * The contexts core made for a plugin's code, with the plugin each was made for (decision 0008). `ctx.plugin` is
  * only a property: a plugin's code can set it on a context of its own making (`Object.create(ctx, { plugin: … })`,
  * `{ ...ctx, plugin: … }`). What reads the plugin to decide what code may do (`actAsPlugin`, `getPluginSettings`)
  * asks `pluginOfContext` instead, which only knows the contexts `asPlugin` and `asPluginItself` made.
@@ -78,10 +78,10 @@ export function pluginOfContext(ctx: object): string | null {
 }
 
 /**
- * The context a plugin's code gets: `ctx` with `plugin` set (decision 0050). Without spreading, so lazy parts (storage,
+ * The context a plugin's code gets: `ctx` with `plugin` set (decision 0009). Without spreading, so lazy parts (storage,
  * deploy) stay lazy. Recorded as made for the plugin (`pluginOfContext`).
  *
- * Another plugin's own actor never carries over (decision 0055): when plugin A's job or public route writes an entry,
+ * Another plugin's own actor never carries over (decision 0008): when plugin A's job or public route writes an entry,
  * plugin B's hook for it acts as B, with B's `uses`, and is audited as `plugin:B`. An editor's, a token's or the
  * system's actor stays: the hook runs for whoever caused the event, with their own rights.
  */
@@ -94,7 +94,7 @@ export function asPlugin<C extends ServiceContext>(ctx: C, plugin: string): C {
 }
 
 /**
- * The context for a plugin's own work that nobody signed in started (decision 0055): `asPlugin`, acting as the
+ * The context for a plugin's own work that nobody signed in started (decision 0008): `asPlugin`, acting as the
  * plugin's own actor whatever `ctx` had, so it may do what its `uses` lists and nothing more. Its jobs, its public and
  * visitor routes, its payment handlers (a provider's webhook) and its form submissions. Recorded like `asPlugin`'s.
  */
@@ -107,7 +107,7 @@ export function asPluginItself<C extends ServiceContext>(ctx: C, plugin: string)
 
 /**
  * The visitor of the request each context was made for, with the plugin whose visitor route it is: the plugin
- * dispatcher records both on the context of a visitor route before the handler runs (decision 0070). What acts for a
+ * dispatcher records both on the context of a visitor route before the handler runs (decision 0011). What acts for a
  * visitor (`assignVisitorGroup`) asks `requestVisitorOf`, so a job, a public route, a session route or a context a
  * plugin made up never acts as a visitor whose id it merely knows, and another plugin's code in that request (its
  * hooks, called through `asPlugin`) never acts as the visitor of a route that isn't its own.
@@ -137,7 +137,7 @@ export function requestVisitorOf(ctx: object): string | null {
 }
 
 /**
- * A context derived from `ctx` for the request of `visitor` (decision 0070): what the plugin dispatcher hands a visitor
+ * A context derived from `ctx` for the request of `visitor` (decision 0011): what the plugin dispatcher hands a visitor
  * route, for tests (`@shadestack/plugin-sdk/testing`). `ctx` is a context made for the plugin
  * (`pluginContext(ctx, 'shop')`), whose visitor route it stands for; it stays unbound itself.
  */

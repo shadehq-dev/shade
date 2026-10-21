@@ -73,7 +73,7 @@ export function renderDrizzleSchema(plans: readonly CollectionPlan[], options: {
   const pgCore = [...used.pgCore].sort()
   imports.push(`import { ${[...pgCore, 'type AnyPgColumn'].join(', ')} } from 'drizzle-orm/pg-core'`)
   if (plugin) {
-    // Core's tables a collection points at (media), from the SDK's `collectionReferences` (decision 0050).
+    // Core's tables a collection points at (media), from the SDK's `collectionReferences` (decision 0009).
     const names = [...used.helpers, ...(used.coreTables.size ? ['collectionReferences'] : [])].sort()
     if (names.length) imports.push(`import {\n${names.map(name => `  ${name}`).join(',\n')}\n} from '@shadestack/plugin-sdk/server'`)
     if (used.coreTables.size) imports.push('', `const { ${[...used.coreTables].sort().join(', ')} } = collectionReferences`)
@@ -228,7 +228,7 @@ function builder(name: string, type: ColumnType, used: Used): string {
 /** Plan defaults are raw SQL; the generated schema uses Drizzle's JS defaults. */
 function renderDefault(value: string): string {
   if (value === `'[]'::jsonb`) return '[]'
-  // A JSON default (a blocks field's empty node tree, decision 0058) as a JavaScript literal.
+  // A JSON default (a blocks field's empty node tree, decision 0014) as a JavaScript literal.
   const json = /^'(.*)'::jsonb$/.exec(value)
   if (json) return jsLiteral(JSON.parse(json[1]!.replace(/''/g, '\'')))
   if (value === 'true' || value === 'false' || /^-?\d+(\.\d+)?$/.test(value)) return value

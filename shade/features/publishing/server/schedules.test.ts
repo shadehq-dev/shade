@@ -70,7 +70,7 @@ describe.skipIf(!TEST_DATABASE_URL)('scheduled publishing', () => {
     expect(audit[0]!.summary).toContain('Scheduled')
   })
 
-  it('publishes the version saved when it was scheduled; later edits wait (decision 0035, amended)', async () => {
+  it('publishes the version saved when it was scheduled; later edits wait (decision 0012)', async () => {
     const eva = await editor()
     const post = await createEntry(as(eva), POSTS, { data: { title: 'Scheduled', slug: 'scheduled', date: '2026-12-01' } })
     const scheduled = await createSchedule(as(eva), { target: { type: 'entry', collection: POSTS, id: post.id }, action: 'publish', ...inMinutes(10) })
@@ -135,7 +135,7 @@ describe.skipIf(!TEST_DATABASE_URL)('scheduled publishing', () => {
     expect((await getPage(admin, kept.id)).status).toBe('draft')
   })
 
-  it('runs with the custom role the editor has then (decision 0036)', async () => {
+  it('runs with the custom role the editor has then (decision 0006)', async () => {
     const actions = ['site.read', 'collections.entry-probe-pages.read', 'collections.entry-probe-pages.create', 'collections.entry-probe-pages.update', 'collections.entry-probe-pages.publish']
     await createCustomRole(system(), { key: 'page-publisher', name: 'Page publisher', actions })
     const pia = await createUser(system(), { email: 'pia@example.test', name: 'Pia', role: 'editor', customRole: 'page-publisher', password: 'a-long-enough-password' })

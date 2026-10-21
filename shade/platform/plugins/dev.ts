@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url'
 import type { ShadePlugin } from './define'
 
 /*
- * Development mode (decision 0044, roadmap 15.1): plugins loaded from folders that may live outside this repository,
+ * Development mode (decision 0007, roadmap 15.1): plugins loaded from folders that may live outside this repository,
  * in their own (`SHADE_DEV_PLUGINS=../shade-plugin-appointments,…`), as if they were installed. Unsigned, so never in
  * production. The API and the admin's dev server both read the setting.
  */
@@ -23,7 +23,7 @@ export function devPluginFolders(value: string, repoRoot: string): string[] {
 /** Why the setting is refused, or null: folders load unsigned code, so production never takes them. */
 export function devPluginsRefusal(nodeEnv: string | undefined, folders: readonly string[]): string | null {
   return nodeEnv === 'production' && folders.length
-    ? 'SHADE_DEV_PLUGINS is for development only: production installs signed plugins (decision 0044)'
+    ? 'SHADE_DEV_PLUGINS is for development only: production installs signed plugins (decision 0007)'
     : null
 }
 

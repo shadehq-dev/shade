@@ -37,7 +37,7 @@ describe('nodes', () => {
     expect(TreeNode.safeParse({ id: 'x', type: 'element', tag: 'div', classes: ['a b'] }).success).toBe(false)
   })
 
-  it('name SHADE\'s widgets with a colon no library, plugin or code component can use (decision 0063)', () => {
+  it('name SHADE\'s widgets with a colon no library, plugin or code component can use (decision 0017)', () => {
     for (const name of ['shade:dialog', 'shade:menu-item']) expect(ComponentName.safeParse(name).success, name).toBe(true)
     for (const name of ['shade:', 'acme:dialog', 'shade:Dialog', 'shade:dialog.x', 'shade:constructor', 'shade::x']) expect(ComponentName.safeParse(name).success, name).toBe(false)
   })

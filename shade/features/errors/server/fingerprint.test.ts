@@ -8,7 +8,7 @@ const v8 = (file: string, line: number) => [
   '    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)'
 ].join('\n')
 
-describe('fingerprints (decision 0054)', () => {
+describe('fingerprints (decision 0019)', () => {
   it('groups the same error across deploys: no line numbers, hosts, folders or build hashes', () => {
     const before = fingerprint({ source: 'api', name: 'TypeError', message: 'Cannot read properties of undefined (reading \'id\')', stack: v8('/srv/old/app/orders-3fa9b2c1.mjs', 10) })
     const after = fingerprint({ source: 'api', name: 'TypeError', message: 'Cannot read properties of undefined (reading \'name\')', stack: v8('/srv/new/app/orders-9d8e7f6a.mjs', 52) })
@@ -32,7 +32,7 @@ describe('fingerprints (decision 0054)', () => {
   })
 })
 
-describe('what the log keeps (decision 0054)', () => {
+describe('what the log keeps (decision 0019)', () => {
   it('takes out email addresses, IP addresses, tokens and query strings', () => {
     const text = 'duplicate key for ann.de.vries+shop@example.org from 203.0.113.7 and 2001:db8::8a2e:370:7334 '
       + 'at https://admin.example.org/api/v1/content/site?token=shd_abcdef123&email=bob@example.org (Bearer abc.def.ghi) shd_secret_value'

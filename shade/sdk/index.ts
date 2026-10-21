@@ -38,7 +38,7 @@ export interface ShadeClient {
   pages(): Promise<PublicPageSummary[]>
   /** Every redirect of the site (the build makes a redirect page for each). */
   redirects(): Promise<{ from: string, to: string, status: 301 | 302 }[]>
-  /** Every block type with its props as JSON Schema, to render block trees in another framework (decision 0041). */
+  /** Every block type with its props as JSON Schema, to render block trees in another framework (decision 0017). */
   blocks(): Promise<PublicBlockType[]>
   /** One published page by its slug in a language (`""` = home). Throws ShadeApiError 404 when missing. */
   page(slug: string, locale?: string): Promise<PublicPage>
@@ -46,7 +46,7 @@ export interface ShadeClient {
   media(ids: string[], locale?: string): Promise<PublicMedia[]>
   /** Draft page for a signed preview token. Throws 401 when the token is invalid or expired. */
   preview(token: string): Promise<PublicPage>
-  /** Items of a data source with a data block's settings, in a language, and how to show their fields (0013). */
+  /** Items of a data source with a data block's settings, in a language, and how to show their fields (0005). */
   data(source: string, parameters?: Record<string, unknown>, locale?: string): Promise<DataResult>
   /**
    * Published entries of a collection with `publicApi`. Type the data with the collection definition:
@@ -78,7 +78,7 @@ export interface CollectionClient<T> {
 
 /**
  * Where the site's pages, redirects and preview are read: the website plugin's read models, under its prefix
- * (`/api/v1/content/<plugin>/…`, decision 0059). Core's server knows no plugin's paths; this client is a site's.
+ * (`/api/v1/content/<plugin>/…`, decision 0013). Core's server knows no plugin's paths; this client is a site's.
  */
 const SITE_READS = '/website'
 

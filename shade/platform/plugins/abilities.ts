@@ -4,9 +4,9 @@ import { pluginSlots } from './slots'
 import { sharedVisitorGroupsOf } from './visitor-groups'
 
 /*
- * What a plugin can do beyond the admin, as the install consent screen lists it (decision 0053; the platform plan's
+ * What a plugin can do beyond the admin, as the install consent screen lists it (decision 0008; the platform plan's
  * security rule 2): routes for anyone and for signed-in visitors, visitors' data, the submissions of forms an admin
- * connects to it, outside addresses, background work, and what the plugin's own actor may do (`uses`, decision 0055).
+ * connects to it, outside addresses, background work, and what the plugin's own actor may do (`uses`, decision 0008).
  * `shade-plugin build` writes them into the package, where the signature covers them; installing shows them and asks
  * again when an update can do more; the API refuses a package whose manifest can do more than its list says.
  * Browser-safe: the package schema (plugin-manager/shared/packages.ts) uses it.
@@ -21,25 +21,25 @@ const Names = z.array(z.string().min(1).max(300)).max(500)
 /**
  * A plugin's abilities by kind, each a list of names:
  * - `visitorRoutes`: its routes for signed-in visitors, as `<METHOD> <path>` (the plugin sees who they are), with the
- *   ability a route needs after it (`GET /bookings (bookings.read)`, decision 0070);
- * - `visitorGroups`: its visitor groups (decision 0070), one line per group, scope, ability (those of included groups
+ *   ability a route needs after it (`GET /bookings (bookings.read)`, decision 0011);
+ * - `visitorGroups`: its visitor groups (decision 0011), one line per group, scope, ability (those of included groups
  *   too) and group it assigns (`visitorGroupAbilityLines`), so widening any of them is a new line;
  * - `visitorTables`: its tables referring to visitor accounts (`visitorReference`);
  * - `personalData`: its personal data sources, by key;
  * - `formSubmissions`: `onSubmission` when it can receive the submissions of forms an admin connects to it
- *   (`forms.onSubmission`, decision 0055);
+ *   (`forms.onSubmission`, decision 0010);
  * - `publicRoutes`: its routes anyone can call, as `<METHOD> <path>`;
- * - `readRoutes`: what it adds to the read API that sites build from (decision 0059), as `GET /api/v1/content/<name><path>`
+ * - `readRoutes`: what it adds to the read API that sites build from (decision 0013), as `GET /api/v1/content/<name><path>`
  *   and `site <key>` for a part of the site data;
  * - `rebuilds`: `rebuild` when it takes part in every rebuild of the frontends (the manifest's `rebuild`);
  * - `outsideSources`: outside addresses its site parts or admin screens load from, as `<site|admin> <kind> <source>`;
  * - `jobs`: its background jobs, by name;
- * - `uses`: the actions its own actor may perform in its jobs and its public and visitor routes (decision 0055), such
- *   as `collections.posts.read`; with a required plugin's shared collections among them (decision 0057);
+ * - `uses`: the actions its own actor may perform in its jobs and its public and visitor routes (decision 0008), such
+ *   as `collections.posts.read`; with a required plugin's shared collections among them (decision 0009);
  * - `sharedCollections`: its collections that plugins requiring it may be granted (`shares.collections`, decision
- *   0057), by slug;
+ *   0009), by slug;
  * - `sharedVisitorGroups`: its visitor groups whose abilities plugins requiring it may check (`shares.visitorGroups`,
- *   decision 0070), by name.
+ *   decision 0011), by name.
  * Strict: a kind this SHADE doesn't know is refused, never ignored, so nothing goes unshown.
  */
 export const PluginAbilities = z.strictObject({

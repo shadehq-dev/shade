@@ -12,7 +12,7 @@ const probe = fileURLToPath(new URL('../../platform/plugins/fixtures/package-pro
 const scratch = fileURLToPath(new URL('../../.data/package-test', import.meta.url))
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 
-describe('packaging a plugin (decision 0044)', () => {
+describe('packaging a plugin (decision 0007)', () => {
   it('puts the bundled server code, migrations, compiled admin pages, texts and site sources in one file', async () => {
     const pkg = await buildPluginPackage(probe)
     expect(pkg).toMatchObject({ format: 2, name: 'dev-probe', version: '0.0.1', shade: '*' })
@@ -34,12 +34,12 @@ describe('packaging a plugin (decision 0044)', () => {
     expect(paths.some(path => path.startsWith('server/'))).toBe(false)
   })
 
-  it('writes what the plugin can do beyond the admin into the package, covered by its signature (decision 0053)', async () => {
+  it('writes what the plugin can do beyond the admin into the package, covered by its signature (decision 0008)', async () => {
     const visitorProbe = fileURLToPath(new URL('../../platform/plugins/fixtures/visitor-probe', import.meta.url))
     const pkg = await buildPluginPackage(visitorProbe)
     expect(pkg.abilities).toEqual({
       visitorRoutes: ['DELETE /notes/:id', 'GET /members/ping (ping)', 'GET /notes', 'GET /tasks (tasks.read)', 'POST /groups (tasks.manage)', 'POST /notes'],
-      // Its visitor groups (decision 0070): each group, scope, ability and what it assigns, a line each.
+      // Its visitor groups (decision 0011): each group, scope, ability and what it assigns, a line each.
       visitorGroups: ['helper', 'helper per places', 'helper: tasks.read', 'keeper', 'keeper assigns helper', 'keeper per places', 'keeper: tasks.manage', 'keeper: tasks.read', 'member', 'member everywhere', 'member: ping'],
       sharedVisitorGroups: ['helper'],
       visitorTables: ['visitor_probe_notes'],
@@ -74,7 +74,7 @@ describe('packaging a plugin (decision 0044)', () => {
     await expect(buildPluginPackage(probe)).resolves.toMatchObject({ name: 'dev-probe' })
   })
 
-  it('refuses a plugin whose shipped code imports the SDK’s testing entry; its tests and e2e/ may (decision 0070)', async () => {
+  it('refuses a plugin whose shipped code imports the SDK’s testing entry; its tests and e2e/ may (decision 0011)', async () => {
     const dir = join(scratch, 'test-helper-user')
     for (const folder of ['server', 'site', 'e2e']) mkdirSync(join(dir, folder), { recursive: true })
     const plugin = (imports: string) => writeFileSync(join(dir, 'plugin.ts'), [
@@ -128,7 +128,7 @@ describe('packaging a plugin (decision 0044)', () => {
     expect(page).toMatch(/export\s*\{\s*\w+ as default\s*\}/)
     // Its Tailwind classes, on the admin's own variables, without Tailwind's theme or base styles.
     const css = files['admin-dist/style.css']!
-    // In the admin's utilities layer, and only inside the plugin's own markup (decision 0056): never on the admin's
+    // In the admin's utilities layer, and only inside the plugin's own markup (decision 0009): never on the admin's
     // own screens, and inside its markup after the admin's classes, at their specificity.
     const root = ':where([data-shade-plugin=dev-probe])'
     expect(css).toMatch(/@layer utilities\{[^]*:where\(\[data-shade-plugin=dev-probe\]\) \.text-muted\{color:var\(--ui-text-muted\)\}/)
@@ -140,7 +140,7 @@ describe('packaging a plugin (decision 0044)', () => {
     expect(css.split(root).length).toBeGreaterThan(2)
   })
 
-  it('compiles dashboard widgets, entry panels and settings sections like pages, on the admin’s host (decision 0056)', async () => {
+  it('compiles dashboard widgets, entry panels and settings sections like pages, on the admin’s host (decision 0009)', async () => {
     const slots = fileURLToPath(new URL('../../platform/plugins/fixtures/slot-probe', import.meta.url))
     const { files, abilities } = await buildPluginPackage(slots)
     // One module each, sharing chunks of the package's own: nothing else is imported, everything comes from the host.
@@ -159,7 +159,7 @@ describe('packaging a plugin (decision 0044)', () => {
     // Admin parts are no ability: they act in the admin with the editor's own rights. Its session routes aren't either.
     expect(abilities).toEqual({})
     // Its stylesheet applies inside its own markup only, its responsive classes as in any Tailwind project (decision
-    // 0056): `hidden` and `md:block` both under its root, in the admin's utilities layer, the variant after the base.
+    // 0009): `hidden` and `md:block` both under its root, in the admin's utilities layer, the variant after the base.
     const css = files['admin-dist/style.css']!
     const root = ':where([data-shade-plugin=slot-probe])'
     const hidden = css.indexOf(`${root} .hidden{display:none}`)
@@ -171,7 +171,7 @@ describe('packaging a plugin (decision 0044)', () => {
     expect(css).not.toMatch(/(^|[{}])body\{/)
   })
 
-  it('builds Tailwind’s own keyframes, and refuses a global name of the plugin’s own without its prefix (decision 0056)', async () => {
+  it('builds Tailwind’s own keyframes, and refuses a global name of the plugin’s own without its prefix (decision 0009)', async () => {
     const dir = join(scratch, 'spin-probe')
     mkdirSync(join(dir, 'admin'), { recursive: true })
     const page = (style: string) => writeFileSync(join(dir, 'admin', 'Spin.vue'), `<template><div class="animate-spin shadow-sm">x</div></template>\n<style>\n${style}\n</style>\n`)
@@ -191,7 +191,7 @@ describe('packaging a plugin (decision 0044)', () => {
     expect(css).toContain(':where([data-shade-plugin=spin-probe]) .slow{animation:3s spin-probe-spin}')
   })
 
-  it('warns, naming the plugin, about each deprecated name it uses: of the SDK, the manifest and the admin host (decision 0057)', async () => {
+  it('warns, naming the plugin, about each deprecated name it uses: of the SDK, the manifest and the admin host (decision 0009)', async () => {
     const deprecated = (since: string, use?: string) => ({ since: '0.1.0', kind: 'value', deprecated: { in: since, ...(use ? { use } : {}) } })
     const contract = {
       entries: {
@@ -214,7 +214,7 @@ describe('packaging a plugin (decision 0044)', () => {
     expect(none).toEqual([])
   })
 
-  it('writes the plugins it builds on into the package, covered by its signature (decision 0057)', async () => {
+  it('writes the plugins it builds on into the package, covered by its signature (decision 0009)', async () => {
     const dir = join(scratch, 'reader')
     mkdirSync(dir, { recursive: true })
     writeFileSync(join(dir, 'plugin.ts'), [

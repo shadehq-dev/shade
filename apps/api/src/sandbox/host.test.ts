@@ -6,7 +6,7 @@ import { sandboxCrashes } from '../bootstrap/capture'
 import { configOf, overLimit, sandboxEnv, SandboxHost, slowReloadWarning, type ProcessUsage } from './host'
 
 /*
- * The sandbox for real (decision 0034): workerd runs a plugin, which reaches SHADE only through the bridge. The
+ * The sandbox for real (decision 0007): workerd runs a plugin, which reaches SHADE only through the bridge. The
  * plugin below tries what it may and what it may not.
  */
 const CODE = `
@@ -73,7 +73,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox', () => {
       // Rounds are run by hand below.
       watchIntervalMs: 3_600_000,
       onLimit: (plugin, reason) => void stopped.push([plugin, reason]),
-      // What the runtime does with a crash (decision 0054): the error log, here the test database's.
+      // What the runtime does with a crash (decision 0019): the error log, here the test database's.
       onCrash: sandboxCrashes(async (report) => {
         await recordError({ db: test.db, hooks: noopHooks, actor: null, via: 'api' } as never, report)
       })
@@ -131,7 +131,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox', () => {
     expect(heard?.value).toEqual({ hook: 'onPublish', payload: { pageId: 'p1', slug: 'about' } })
   })
 
-  it('runs each plugin in its own process, and the watchdog stops one that uses too much CPU (decision 0040)', async () => {
+  it('runs each plugin in its own process, and the watchdog stops one that uses too much CPU (decision 0007)', async () => {
     // Only the new plugin starts; a sync queued behind it reports how long it waited (a slow switch says so).
     const [first, second] = await Promise.all([
       host.sync([{ name: 'counter', code: CODE }, { name: 'busy', code: CODE }]),
@@ -158,7 +158,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox', () => {
     expect((await call('/count')).status).toBe(200)
   })
 
-  it('records a plugin process that stops by itself in the error log as source sandbox (decision 0054)', async () => {
+  it('records a plugin process that stops by itself in the error log as source sandbox (decision 0019)', async () => {
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
     process.kill(host.pids.counter!)
     await vi.waitFor(async () => expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ source: 'sandbox', plugin: 'counter', name: 'SandboxCrash' }]), { timeout: 10_000 })
@@ -175,7 +175,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox', () => {
   })
 })
 
-describe('sandbox limits (decision 0040)', () => {
+describe('sandbox limits (decision 0007)', () => {
   it('caps the V8 heap of each plugin process', () => {
     expect(configOf(4000, { name: 'counter', port: 5000, token: 't', inbound: 'i' }, '2026-10-14', 128)).toContain('v8Flags = [ "--max-old-space-size=128" ]')
   })

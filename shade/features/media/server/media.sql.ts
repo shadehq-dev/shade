@@ -23,7 +23,7 @@ export const media = pgTable('media', {
   index('media_mime_idx').on(t.mime)
 ])
 
-/** Alt text in the site's other languages (decision 0015); the default language is `media.alt`. */
+/** Alt text in the site's other languages (decision 0005); the default language is `media.alt`. */
 export const mediaLocales = pgTable('media_locales', {
   id: id(),
   parentId: uuid('parent_id').notNull().references(() => media.id, { onDelete: 'cascade' }),

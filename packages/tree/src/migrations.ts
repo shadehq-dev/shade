@@ -38,7 +38,7 @@ export class MigrationError extends Error {
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
 
 /**
- * Version 1 to 2 (decision 0061): every expression placeholder `{ expr }` (in a binding, and an Each's key) is parsed
+ * Version 1 to 2 (decision 0014): every expression placeholder `{ expr }` (in a binding, and an Each's key) is parsed
  * with the formula bar's grammar into the AST. One that doesn't parse stops the migration with its problem. Islands
  * and elements gain nothing: version 1 had no events. Walks the version 1 node shapes, never a literal's insides, so a
  * literal that happens to look like a placeholder stays as it is.
@@ -111,7 +111,7 @@ export function expressionsToAst(stored: Record<string, unknown>): Record<string
 
 /** Every migration, oldest first. */
 export const MIGRATIONS: readonly Migration[] = [
-  { from: 1, to: 2, description: 'Expressions become the expressions\' AST (decision 0061); elements in client islands may answer events', migrate: expressionsToAst }
+  { from: 1, to: 2, description: 'Expressions become the expressions\' AST (decision 0014); elements in client islands may answer events', migrate: expressionsToAst }
 ]
 
 export type MigrateTreeResult

@@ -79,7 +79,7 @@ const VECTORS = [
   '<img src="https://ok.example/a.png" style="position:fixed">'
 ]
 
-describe('sanitizeEmbed (decision 0063)', () => {
+describe('sanitizeEmbed (decision 0017)', () => {
   it('keeps nothing that runs, loads or styles, for every known vector', () => {
     for (const vector of VECTORS) assertInert(vector)
   })
@@ -136,7 +136,7 @@ describe('sanitizeEmbed (decision 0063)', () => {
   })
 
   // What a browser would build differently from the elements given would make a framework's hydration mismatch, and
-  // put edit mode's markers on the wrong nodes (decision 0063): the tree's own nesting rules apply.
+  // put edit mode's markers on the wrong nodes (decision 0017): the tree's own nesting rules apply.
   it('gives only elements a browser builds as they are: the tree\'s nesting rules, as a browser applies them', () => {
     // A link in a link: unwrapped (no interactive content in a link), its text kept.
     expect(clean('<a href="/a">one <a href="/b">two</a> three</a>')).toBe('<a href="/a">one two three</a>')

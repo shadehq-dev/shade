@@ -21,7 +21,7 @@ const site = { links: {}, blockTemplates: { 'shop.offer': [{ id: 'cta', type: 'c
 
 const html = (props: Record<string, unknown>) => renderToString(createSSRApp({ render: () => h(ShadeBlocks, { page, site, ...props }) }))
 
-describe('ShadeBlocks for Vue and Nuxt (decision 0042)', () => {
+describe('ShadeBlocks for Vue and Nuxt (decision 0017)', () => {
   it('renders the content blocks, the layout blocks around their children, and templates', async () => {
     const out = await html({})
     expect(out).toContain('<h1 class="shade-hero__headline">Welkom</h1>')

@@ -9,7 +9,7 @@ import * as core from './core'
 import { SERVICE_ACCESS } from './service-access'
 
 /*
- * Every service checks who calls it before it does anything (decision 0071, point 1; CLAUDE.md: every service starts
+ * Every service checks who calls it before it does anything (decision 0019; CLAUDE.md: every service starts
  * with a permission check). The services are the functions `@shadestack/core/services` and the plugin SDK's server
  * entry export whose first parameter is a context or a database, found by the type checker (so a `{ db }`, a `Pick` of
  * the context, a generic `C extends ServiceContext` or a re-export under another name are found too), so a new one is
@@ -111,7 +111,7 @@ async function outcome(name: string, actor: unknown, args: readonly unknown[]): 
   }
 }
 
-describe('every service checks who calls it (decision 0071)', () => {
+describe('every service checks who calls it (decision 0019)', () => {
   beforeAll(() => {
     // The built-in collections (forms), so the collection services know the slug they are given.
     clearCollections()

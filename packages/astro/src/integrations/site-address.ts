@@ -1,5 +1,5 @@
 /**
- * The site's address is the Site URL setting in SHADE: the one place for it (decision 0049). Astro's `site` (asset
+ * The site's address is the Site URL setting in SHADE: the one place for it (decision 0017). Astro's `site` (asset
  * and island URLs, `import.meta.env.SITE`) is taken from there at build, so it can never differ from the canonical
  * links and the sitemap, which use the same setting.
  */

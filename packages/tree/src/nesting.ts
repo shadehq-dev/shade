@@ -163,7 +163,7 @@ export function placementProblem(place: Place, node: TreeNode, rules: TreeRules 
       if (place.noInteractive && isInteractive(node)) {
         return { code: 'interactive', message: `${what} is interactive and cannot be inside ${place.noInteractive}: no interactive element inside another` }
       }
-      // Events run in the browser, on a client island's state: nowhere else (decision 0061).
+      // Events run in the browser, on a client island's state: nowhere else (decision 0014).
       if (node.events?.length) {
         if (place.island !== 'client') return { code: 'event', message: `${what} answers events, which run only inside a client island` }
         for (const handler of node.events) {

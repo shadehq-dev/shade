@@ -12,7 +12,7 @@ import { createBridge } from './bridge'
 import { GATE_SOURCE, INBOUND_SOURCE, SHADE_MODULE_SOURCE } from './workers'
 
 /*
- * The sandbox for uploaded plugins (decisions 0034, 0040): one workerd child process per plugin that is on, its worker
+ * The sandbox for uploaded plugins (decision 0007): one workerd child process per plugin that is on, its worker
  * on its own port on 127.0.0.1 behind its own gate worker that leads only to the bridge. Each process has a capped V8
  * heap, and a watchdog stops a plugin whose process uses too much CPU or memory over time. `sync` brings the
  * processes in line with the installed plugins (restarting a plugin whose code changed); `route` and `hook` call into
@@ -76,7 +76,7 @@ export interface SandboxOptions {
   limits?: SandboxLimits
   /** Called after the watchdog stopped a plugin, with the reason; the runtime switches it off. */
   onLimit?: (plugin: string, reason: string) => void | Promise<void>
-  /** A plugin's process stopped by itself (it crashed): the error log records it (decision 0054). */
+  /** A plugin's process stopped by itself (it crashed): the error log records it (decision 0019). */
   onCrash?: (plugin: string, code: number | null) => void
   sampler?: UsageSampler
   watchIntervalMs?: number
@@ -390,7 +390,7 @@ const SANDBOX_ENV = ['PATH', 'Path', 'SystemRoot', 'SYSTEMROOT', 'windir', 'TEMP
 
 /**
  * The environment of a plugin's workerd process: only what it needs to start, so DATABASE_URL, APP_SECRET, storage
- * and payment keys are out of reach even if a plugin escaped workerd's isolation (decision 0034: workerd is one
+ * and payment keys are out of reach even if a plugin escaped workerd's isolation (decision 0007: workerd is one
  * layer, not the only one).
  */
 export function sandboxEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {

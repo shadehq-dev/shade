@@ -4,7 +4,7 @@ import { users } from '../../users/server'
 import type { PluginFile } from '../shared/uploads'
 
 /**
- * Plugins an admin uploaded (decision 0034), run in the sandbox. Their switch and settings are rows of `plugins`
+ * Plugins an admin uploaded (decision 0007), run in the sandbox. Their switch and settings are rows of `plugins`
  * like an installed package's.
  */
 export const uploadedPlugins = pgTable('uploaded_plugins', {
@@ -14,9 +14,9 @@ export const uploadedPlugins = pgTable('uploaded_plugins', {
   manifest: jsonb('manifest').$type<Omit<PluginFile, 'code'>>().notNull(),
   code: text('code').notNull(),
   installedBy: uuid('installed_by').references(() => users.id, { onDelete: 'set null' }),
-  /** The trusted key its file was signed with when it was installed (decision 0040); null when unsigned. */
+  /** The trusted key its file was signed with when it was installed (decision 0007); null when unsigned. */
   signedBy: text('signed_by'),
-  /** Why the sandbox's watchdog stopped it and switched it off (decision 0040); cleared when it is switched on. */
+  /** Why the sandbox's watchdog stopped it and switched it off (decision 0007); cleared when it is switched on. */
   stoppedReason: text('stopped_reason'),
   createdAt: createdAt(),
   updatedAt: updatedAt()
@@ -30,7 +30,7 @@ export const uploadedPluginData = pgTable('uploaded_plugin_data', {
   updatedAt: updatedAt()
 }, t => [primaryKey({ columns: [t.plugin, t.key] })])
 
-/** One row: whether admins may upload plugins at all (off by default, decision 0034). */
+/** One row: whether admins may upload plugins at all (off by default, decision 0007). */
 export const pluginUploads = pgTable('plugin_uploads', {
   id: smallint('id').primaryKey().default(1),
   allowed: boolean('allowed').notNull().default(false),

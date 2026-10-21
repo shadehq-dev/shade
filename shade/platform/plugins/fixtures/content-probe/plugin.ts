@@ -3,12 +3,12 @@ import * as z from 'zod'
 
 const limit = { limit: 60, windowMs: 60_000, key: 'ip' } as const
 const Title = z.object({ title: z.string().trim().min(1).max(100) })
-/** The posts it reads and adds: the entry-probe fixture's, which it shares with the plugins that require it (decision 0057). */
+/** The posts it reads and adds: the entry-probe fixture's, which it shares with the plugins that require it (decision 0009). */
 const POSTS = 'entry-probe-posts'
 const slugOf = (title: string) => `${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${Date.now().toString(36)}`
 
 /**
- * A fixture of core's tests (decision 0055): a plugin that reads and writes posts through the SDK's content services
+ * A fixture of core's tests (decision 0008): a plugin that reads and writes posts through the SDK's content services
  * as itself, in its public and visitor routes and its job, with exactly the grants it declares in `uses`. It may read
  * and add posts, never publish them. The API's tests load it; no instance ever has it.
  */

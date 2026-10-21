@@ -25,7 +25,7 @@ const refused = (interaction: unknown, code: InteractionIssueCode, given = optio
 /** `fadeIn` with its keyframes swapped for these. */
 const withFrames = (...keyframes: unknown[]) => fadeIn({ animation: { kind: 'keyframes', keyframes: keyframes as never, timing: { duration: ms(400) } } })
 
-describe('validateInteractions (decision 0064)', () => {
+describe('validateInteractions (decision 0015)', () => {
   it('accepts every trigger, keyframes and a timeline, and gives back a plain copy', () => {
     const interactions: Interaction[] = [
       fadeIn(),

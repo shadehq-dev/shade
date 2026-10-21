@@ -4,7 +4,7 @@ import { createdAt, id, updatedAt } from '../../../platform/db/columns'
 import { users } from '../../../platform/identity/identity.sql'
 
 /*
- * Visitor accounts (decision 0016): a second Better Auth instance with its own tables and cookie, so a visitor
+ * Visitor accounts (decision 0006): a second Better Auth instance with its own tables and cookie, so a visitor
  * can never reach the admin. Same shapes as the editors' `auth_*` tables, under Better Auth's field names.
  */
 
@@ -67,7 +67,7 @@ export const visitorVerifications = pgTable('visitor_verifications', {
 ])
 
 /**
- * Visitors' groups (decision 0070): which visitor is in which plugin's group, for which scope. Core's own table, so a
+ * Visitors' groups (decision 0011): which visitor is in which plugin's group, for which scope. Core's own table, so a
  * plugin gives and takes groups only through `assignVisitorGroup` and admins on the visitor's screen. Read on every
  * request of a visitor route that needs an ability, never kept in the session: a group taken away counts at once.
  */

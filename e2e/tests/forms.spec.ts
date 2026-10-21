@@ -20,7 +20,7 @@ test('reads, downloads and deletes form submissions', async ({ page }) => {
   const csv = await (await page.request.get(`/api/forms/${created.id}/submissions.csv`)).text()
   expect(csv).toContain('Sent,Naam,E-mail')
 
-  // The inbox (decision 0025): new until read, counted in the sidebar, answered by email.
+  // The inbox (decision 0010): new until read, counted in the sidebar, answered by email.
   await expect(row.getByText('New', { exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: /Form submissions/ })).toContainText(/\d/)
   await expect(row.getByRole('link', { name: 'Reply by email' })).toHaveAttribute('href', /^mailto:ann%40example\.test\?subject=Re%3A%20/)
@@ -53,7 +53,7 @@ test('shows a field only when it applies, and lets a draft have fewer items than
 })
 
 test('connects a plugin to a form, shows what it was sent, sends a failed one again, and disconnects it', async ({ page }) => {
-  // Core's lead-probe fixture can receive submissions (decision 0055); it fails a submission named "fail-once" once.
+  // Core's lead-probe fixture can receive submissions (decision 0010); it fails a submission named "fail-once" once.
   const title = `Offerte ${Date.now()}`
   const created = await (await page.request.post('/api/collections/forms', { data: { data: {
     title,

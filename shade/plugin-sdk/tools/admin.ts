@@ -12,7 +12,7 @@ import { ADMIN_HOST_GLOBAL, ADMIN_HOST_IMPORTS, ADMIN_STYLE_PATH, ADMIN_VUE_IMPO
 import { scopeStylesheet } from './scope-css'
 
 /*
- * Compiling a plugin's admin pages for a package (decision 0044, roadmap 15.3). Each page becomes an ES module the
+ * Compiling a plugin's admin pages for a package (decision 0007, roadmap 15.3). Each page becomes an ES module the
  * admin imports at runtime. It brings no Vue, Nuxt UI or composables of its own:
  * - `vue` is a module that reads the admin's Vue from the host global (shared/admin-host.ts), so the page and the
  *   admin share one Vue; its `resolveComponent` finds the admin's components (Nuxt UI's, SHADE's) by name;
@@ -21,7 +21,7 @@ import { scopeStylesheet } from './scope-css'
  * - everything else a page imports (its own components, its shared part, zod) is bundled.
  * Its CSS: the Tailwind classes its files use, compiled against the admin's theme (admin-theme.css) without the theme
  * itself, the pages' own <style> blocks and the CSS of what they bundle, in one stylesheet scoped to the plugin's own
- * markup (`scopeStylesheet`, decision 0056).
+ * markup (`scopeStylesheet`, decision 0009).
  */
 
 const HOST = 'shade-admin-host'
@@ -107,7 +107,7 @@ async function tailwindCss(files: string[]): Promise<string> {
 
 /**
  * Compiles the admin pages of the plugin `name` in `dir` (`admin.pages[].file`, relative to it), and its other screen
- * parts the same way (widgets, panels, settings sections: `adminFilesOf`, decision 0056). Returns the package files:
+ * parts the same way (widgets, panels, settings sections: `adminFilesOf`, decision 0009). Returns the package files:
  * one module per page (at `adminModulePath(file)`), the chunks they share, and the stylesheet (ADMIN_STYLE_PATH).
  */
 export async function compileAdminPages(dir: string, name: string, pageFiles: readonly string[]): Promise<Record<string, string>> {

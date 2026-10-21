@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { close, createIndex } from 'pagefind'
 
 /**
- * Site search (decisions 0012, 0020): after the build, Pagefind indexes the built pages into static files under
+ * Site search (decision 0017): after the build, Pagefind indexes the built pages into static files under
  * `/pagefind`, which the Search block queries in the visitor's browser. No server or database at runtime.
  * - Only `<main>` is indexed (the layout marks it `data-pagefind-body`), so header and footer do not match.
  * - Pages are grouped by their `<html lang>`, so each language searches its own pages.

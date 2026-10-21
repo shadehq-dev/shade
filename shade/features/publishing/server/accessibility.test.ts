@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ACCESSIBILITY_BUDGET_MS, checkAccessibilityOnServer, createWorkerChecks, inThreadChecks } from './accessibility'
 
 /*
- * The accessibility check on the server (decision 0059): in a worker thread with a 30-second budget, so a page that
+ * The accessibility check on the server (decision 0013): in a worker thread with a 30-second budget, so a page that
  * takes long to check never holds up the API; a run past the budget, or one that stopped, is said so and never
  * passes as a report. The workers here are small scripts of their own (data URLs); the API's own worker
  * (`accessibility-worker.ts`, built as dist/accessibility-worker.mjs) runs `checkAccessibility`, which the website

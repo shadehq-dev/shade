@@ -36,7 +36,7 @@ import { plugins as pluginsTable } from './plugins.sql'
 import { pluginUploads, uploadedPluginData, uploadedPlugins } from './uploads.sql'
 
 /*
- * Uploaded plugins (decision 0034): checking a plugin file, the admin's consent, installing and removing, and what a
+ * Uploaded plugins (decision 0007): checking a plugin file, the admin's consent, installing and removing, and what a
  * sandboxed plugin may call (the bridge). The sandbox itself (workerd, the bridge's HTTP side) is the API's
  * (apps/api/src/sandbox); this file holds the rules.
  */
@@ -79,7 +79,7 @@ function pathOf(pattern: string, params: Record<string, string>): string {
 function hookPayload(hook: SandboxHook, payload: unknown): unknown {
   const value = payload as { collection?: string, entry?: { id?: string, data?: Record<string, unknown> } }
   if (hook === 'onEntryPublish' || hook === 'onEntryUnpublish') return { collection: value.collection, id: value.entry?.id }
-  // A page: an entry with an address of its own (decision 0059: the website plugin's pages), by its slug.
+  // A page: an entry with an address of its own (decision 0013: the website plugin's pages), by its slug.
   const slugField = value.collection ? getCollection(value.collection)?.slugField : undefined
   const slug = slugField ? value.entry?.data?.[slugField] : undefined
   return { pageId: value.entry?.id, slug: typeof slug === 'string' ? slug : '' }
@@ -87,8 +87,8 @@ function hookPayload(hook: SandboxHook, payload: unknown): unknown {
 
 /**
  * The entry hook an uploaded plugin's hook listens to: its own, or for the page hooks of its format (`onPublish`,
- * `onUnpublish`, decision 0034) the entry hooks of collections whose entries have an address of their own
- * (`linkable`: the website plugin's pages, decision 0059).
+ * `onUnpublish`, decision 0007) the entry hooks of collections whose entries have an address of their own
+ * (`linkable`: the website plugin's pages, decision 0013).
  */
 const ENTRY_HOOK: Record<SandboxHook, 'onEntryPublish' | 'onEntryUnpublish'> = { onEntryPublish: 'onEntryPublish', onEntryUnpublish: 'onEntryUnpublish', onPublish: 'onEntryPublish', onUnpublish: 'onEntryUnpublish' }
 
@@ -168,7 +168,7 @@ export function uploadedPluginOf(row: Pick<UploadedRow, 'name' | 'version' | 'ma
     ...(manifest.capabilities.includes('email:send') ? { services: ['email' as const] } : {}),
     ...(manifest.settings?.fields.length ? { settings: { fields: manifest.settings.fields as unknown as FieldDescriptor[], secrets: manifest.settings.secrets } } : {}),
     ...(routes.length ? { server: { routes } } : {}),
-    // Blocks built from existing blocks (decision 0040): kept registered while it is off, like an installed package's
+    // Blocks built from existing blocks (decision 0007): kept registered while it is off, like an installed package's
     // blocks, so pages holding them stay valid; hidden on the site and in the editor while it is off.
     ...(manifest.blocks?.length ? { blocks: { definitions: manifest.blocks.map(block => pluginBlockDefinition(row.name, block)) } } : {}),
     hooks,
@@ -177,7 +177,7 @@ export function uploadedPluginOf(row: Pick<UploadedRow, 'name' | 'version' | 'ma
 }
 
 /**
- * Switches an uploaded plugin off because the sandbox's watchdog stopped it (decision 0040), and keeps the reason for
+ * Switches an uploaded plugin off because the sandbox's watchdog stopped it (decision 0007), and keeps the reason for
  * the Plugins screen. Run by the system (the API process that saw it), not by an editor: no permission of its own.
  * Audit `plugins.limit`, next to the switch's own `plugins.disable`.
  */
@@ -228,7 +228,7 @@ async function signatureAllowing(ctx: ServiceContext, file: unknown): Promise<Pl
   return signature
 }
 
-/** Allows or refuses uploads (decision 0034: off by default). Permission: `plugins.manage`. Audit `plugins.uploads`. */
+/** Allows or refuses uploads (decision 0007: off by default). Permission: `plugins.manage`. Audit `plugins.uploads`. */
 export async function updateUploadSettings(ctx: ServiceContext, input: z.input<typeof UploadSettings>): Promise<UploadSettings> {
   assertCan(ctx.actor, 'plugins.manage')
   const { allowUploads } = parseInput(UploadSettings, input)
@@ -310,9 +310,9 @@ export async function checkPluginFile(ctx: ServiceContext, file: unknown): Promi
 }
 
 /**
- * Installs a plugin file, or updates the installed plugin of that name (decision 0034).
+ * Installs a plugin file, or updates the installed plugin of that name (decision 0007).
  * - Permission: `plugins.manage`. FORBIDDEN while uploads are not allowed, unless it is signed with a trusted key
- *   (decision 0040; the consent is asked all the same). Who signed it is kept with it.
+ *   (decision 0007; the consent is asked all the same). Who signed it is kept with it.
  * - The consent: `confirmName` must be the plugin's name (VALIDATION otherwise).
  * - A new plugin is installed switched off; an update keeps its switch and settings.
  * - Audit `plugins.install` with the version, capabilities and hosts consented to.
@@ -419,7 +419,7 @@ const textOf = (params: Record<string, unknown>, name: string, max: number) => {
 }
 
 /**
- * One call of a sandboxed plugin, checked against what the admin consented to (decision 0034). The plugin acts as
+ * One call of a sandboxed plugin, checked against what the admin consented to (decision 0008). The plugin acts as
  * itself: content is read as the most limited role (`ai`), and only what is public.
  * - `storage.get|set|delete|list`: its own key-value store (values up to 256 KB, 10,000 keys).
  * - `settings.get`: its own settings, secrets included.
@@ -464,7 +464,7 @@ export async function sandboxCall(ctx: BridgeContext, plugin: string, method: st
     }
     case 'settings.get':
       return settingsOf(ctx, plugin)
-    // A plugin's read models (decision 0059), under its prefix, as the read API answers them: the site's pages are one
+    // A plugin's read models (decision 0013), under its prefix, as the read API answers them: the site's pages are one
     // plugin's. Core names no plugin's paths: the caller does.
     case 'content.read':
       need('content:read')

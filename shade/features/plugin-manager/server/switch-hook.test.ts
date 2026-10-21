@@ -1,4 +1,4 @@
-// Every feature's plugin slot, as the API loads them (decision 0048).
+// Every feature's plugin slot, as the API loads them (decision 0004).
 import '../../../exports/plugin-slots'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../platform/context'
@@ -10,7 +10,7 @@ import { refreshPluginSwitch } from './plugins'
 import { setPluginEnabled, turnOffPlugin } from './turn-off'
 
 /*
- * The plugin switch as a hook (decision 0059: plugin-manager → redirects became `onPluginSwitch`): the plugins
+ * The plugin switch as a hook (decision 0013: plugin-manager → redirects became `onPluginSwitch`): the plugins
  * hear a plugin switched on or off, with where the admin sent its item pages while it is off; the website plugin's
  * redirects follow it. Every plugin that is on after the switch hears it: the plugin itself only when switched on.
  */

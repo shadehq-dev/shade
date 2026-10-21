@@ -7,7 +7,7 @@ const columns = { id: 'c1', type: 'columns', variant: '2', props: {}, children: 
 const offer = { id: 'o1', type: 'shop.offer', props: { product: 'Zeilcursus' } } as BlockNode
 const templates = { 'shop.offer': [{ id: 'cta', type: 'cta', variant: 'card', props: { headline: 'Nu: {{product}}' } }] as BlockNode[] }
 
-describe('prepareBlocks (decision 0042)', () => {
+describe('prepareBlocks (decision 0017)', () => {
   it('keeps the tree, and marks every block for the editor only in the preview', () => {
     const plain = prepareBlocks([columns])
     expect(plain[0]).toMatchObject({ id: 'c1', type: 'columns', children: [{ type: 'column', children: [{ type: 'hero', props: { headline: 'Welkom' } }] }] })

@@ -1,7 +1,7 @@
 import type { BlockNode } from '../types'
 
 /*
- * Block trees as SHADE stored them before decision 0058 (the blocks field's old value): every one of the 17 standard
+ * Block trees as SHADE stored them before decision 0014 (the blocks field's old value): every one of the 17 standard
  * blocks with realistic content, nested blocks (a section holding columns holding blocks, a grid), the data blocks (a
  * List with an item template whose props show the item's fields, Cards showing chosen fields), a plugin's block and a
  * page's text in another language. Each is exactly what the old save stored: variants set, repeater items with ids,
@@ -134,7 +134,7 @@ export const grid: BlockNode = {
   children: [cta, download]
 }
 
-/** A List (decision 0013): its children are the item template, their props showing the item's fields. */
+/** A List (decision 0005): its children are the item template, their props showing the item's fields. */
 export const list: BlockNode = {
   id: 'list-1',
   type: 'list',
@@ -180,7 +180,7 @@ export const pluginBlock: BlockNode = {
 export const withPluginBlock: BlockNode[] = [{ ...section, id: 'section-2', props: { ...section.props, anchor: '' }, children: [pluginBlock] }]
 
 /**
- * The page's text in English (a `pages_locales` row's `content`, decision 0015): by block id, repeater items by item
+ * The page's text in English (a `pages_locales` row's `content`, decision 0005): by block id, repeater items by item
  * id. It stays as it is: node trees keep the block ids.
  */
 export const englishText = {

@@ -18,7 +18,7 @@ import type { Database } from '../../../platform/db'
 import type { BackgroundJob } from '../../../platform/plugins/loader'
 
 /*
- * Scheduled publishing (decision 0035): publish or unpublish a page or entry at a time in the site's time zone. The
+ * Scheduled publishing (decision 0012): publish or unpublish a page or entry at a time in the site's time zone. The
  * core job (`schedulesJob`) runs what is due every minute, as the editor who scheduled it.
  */
 
@@ -91,12 +91,12 @@ function scheduleOf(row: Row, timeZone: string, names: ReadonlyMap<string, strin
 }
 
 /**
- * Schedules a publish or unpublish (decision 0035).
+ * Schedules a publish or unpublish (decision 0012).
  * - Permission: the publish permission of the page or entry (`collections.<slug>.publish`);
  *   NOT_FOUND when it does not exist; VALIDATION for a collection without drafts.
  * - The date and time are in the site's time zone; VALIDATION unless they lie in the future, at most a year ahead.
  * - Replaces a pending schedule of the same action for the same item (canceled, "Replaced").
- * - A publish keeps the latest version now: that is what goes live (decision 0035, amended October 2026); edits
+ * - A publish keeps the latest version now: that is what goes live (decision 0012); edits
  *   made later wait for a new schedule or a publish. VALIDATION when nothing was saved yet; CONFLICT when it was
  *   saved again while it was being scheduled (the version is read again with the entry's row locked).
  * - Audit `publishing.schedule`.
@@ -168,7 +168,7 @@ export async function listUpcomingSchedules(ctx: ServiceContext): Promise<Schedu
  * already ran or was canceled. Audit `publishing.unschedule`.
  */
 export async function cancelSchedule(ctx: ServiceContext, id: string): Promise<Schedule> {
-  // Nobody signed in is refused before the schedule is looked up (decision 0071).
+  // Nobody signed in is refused before the schedule is looked up (decision 0019).
   assertSignedIn(ctx.actor)
   const t = scheduledPublications
   const [row] = await ctx.db.select().from(t).where(eq(t.id, id))
@@ -241,7 +241,7 @@ export async function runDueSchedules(ctx: ServiceContext, now = new Date()): Pr
  * The core job that runs due schedules (admin role, with the jobs' single-runner lock). It runs them on `db` (the API's
  * own pool), not on the job runner's transaction, which only holds that lock: each publish commits by itself, so a
  * later schedule's publish prechecks (the website's accessibility check, which may wait for a worker for up to 30
- * seconds) never run inside a transaction that still holds an earlier publish's row locks (decision 0059).
+ * seconds) never run inside a transaction that still holds an earlier publish's row locks (decision 0013).
  */
 export function schedulesJob(db: Database): BackgroundJob {
   return {

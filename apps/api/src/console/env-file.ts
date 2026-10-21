@@ -1,6 +1,7 @@
 /**
- * Writes a new env file for a self-hosted SHADE (SHADE_ENV_FILE; shade-docs: Self-hosting without Coolify): the
- * variables to fill in, with a freshly generated APP_SECRET, readable by its owner only.
+ * Writes a new env file for a self-hosted SHADE (SHADE_ENV_FILE; shade-docs:
+ * content/1.getting-started/3.self-hosting.md): the variables to fill in, with a freshly generated APP_SECRET,
+ * readable by its owner only.
  *
  * Usage (on the server, in the production container: `node console/env-file.mjs …`):
  *   pnpm env:new /etc/shade/shade.env --url https://admin.example.com

@@ -7,7 +7,7 @@ import { serviceStatus } from '../features/services/server'
 
 /**
  * Registered block types without their Zod schemas, for the editor and MCP. Permission: `site.read`. Blocks of
- * plugins that are off are left out (decision 0011), and so are personal blocks while visitor accounts are off
+ * plugins that are off are left out (decision 0007), and so are personal blocks while visitor accounts are off
  * (decision 22); pages keep them.
  */
 export async function listBlockTypes(ctx: ServiceContext): Promise<SerializedBlockDefinition[]> {
@@ -17,7 +17,7 @@ export async function listBlockTypes(ctx: ServiceContext): Promise<SerializedBlo
 }
 
 /**
- * Every block type that can appear on the site, for other frameworks (decision 0041; `GET /api/v1/content/blocks`):
+ * Every block type that can appear on the site, for other frameworks (decision 0017; `GET /api/v1/content/blocks`):
  * fields, variants, defaults and the props as JSON Schema. Blocks of plugins that are off are left out. Permission:
  * `site.read` (a read token).
  */

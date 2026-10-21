@@ -35,7 +35,7 @@ function aiCollection(slug: string, need: 'read' | 'write'): CollectionConfig {
 
 /**
  * The working copy; singletons have the single id "1". With `locale` (one of the site's other languages, decision
- * 0015): the text in that language, the default language's where there is none (listed in `meta.missing`).
+ * 0005): the text in that language, the default language's where there is none (listed in `meta.missing`).
  */
 async function readEntry(ctx: ServiceContext, config: CollectionConfig, id: string, locale?: string): Promise<Entry> {
   if (!config.singleton) return getEntry(ctx, config.slug, id, locale ? { locale } : {})

@@ -1,5 +1,7 @@
 # Architecture review — 17 October 2026 (second pass)
 
+*Decision numbers here are the earlier records', listed in [the decisions index](decisions/index.md#earlier-records).*
+
 A second read-through of all of SHADE, after the architecture cleanup (steps 1–8, roadmap 15.6) and the same day's
 test, secrets and `SHADE_ENV_FILE` work. Same four areas as [the first review](architecture-review-2026-10.md)
 (platform and extensions; content and publishing; services and people; apps, packages and the repositories around

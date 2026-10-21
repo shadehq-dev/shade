@@ -3,7 +3,7 @@ import { createdAt, id, updatedAt } from '../../../platform/db/columns'
 import { users } from '../../users/server'
 
 /**
- * Plugin packages installed with full access (decision 0044): signed by a trusted key, loaded by the API at start.
+ * Plugin packages installed with full access (decision 0007): signed by a trusted key, loaded by the API at start.
  * `package` is the file as it was signed, signature included, so every start checks it again (a key taken out of
  * SHADE_TRUSTED_PLUGIN_KEYS stops its packages from loading). Their switch and settings are rows of `plugins`.
  */
@@ -20,7 +20,7 @@ export const pluginPackages = pgTable('plugin_packages', {
 })
 
 /**
- * Restarts an admin asked for (decision 0044: installed, updated and removed packages take effect after a restart).
+ * Restarts an admin asked for (decision 0007: installed, updated and removed packages take effect after a restart).
  * Every API process that started before the latest request stops gracefully, and the platform starts it again.
  */
 export const instanceRestarts = pgTable('instance_restarts', {

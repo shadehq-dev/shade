@@ -1,7 +1,7 @@
 import * as z from 'zod'
 
 /*
- * Visitor groups as the admin sees them (decision 0070): the groups plugins declare, and a visitor's memberships.
+ * Visitor groups as the admin sees them (decision 0011): the groups plugins declare, and a visitor's memberships.
  * Plugins declare groups in their manifests (`visitorGroups`); admins give and take them on the visitor's screen.
  */
 

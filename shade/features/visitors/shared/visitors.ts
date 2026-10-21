@@ -2,7 +2,7 @@ import * as z from 'zod'
 import { Id, ListQuery, Timestamp } from '../../../platform/common'
 
 /*
- * Visitor accounts (decisions 0012, 0016): people sign up on the site (customers, members). Off until an admin
+ * Visitor accounts (decisions 0006, 0011): people sign up on the site (customers, members). Off until an admin
  * switches them on; they need email for confirming addresses and resetting passwords.
  */
 
@@ -28,7 +28,7 @@ export interface VisitorAccountSettingsView extends VisitorAccountSettings {
 }
 
 /**
- * What an admin may change for a visitor: a typo in the name. Never the address's confirmation (decision 0069): that
+ * What an admin may change for a visitor: a typo in the name. Never the address's confirmation (decision 0006): that
  * would confirm whatever password the account has, whoever chose it; the admin sends a link to choose a password
  * instead. Anything else, `emailVerified` included, is refused.
  */
@@ -38,7 +38,7 @@ export const UpdateVisitorInput = z.strictObject({
 export type UpdateVisitorInput = z.infer<typeof UpdateVisitorInput>
 
 /**
- * Confirming an address (decision 0069): the token from the confirmation email and the password the account was
+ * Confirming an address (decision 0006): the token from the confirmation email and the password the account was
  * created with. Following the link alone confirms nothing, so a mail scanner opening it, or someone who signed up with
  * another person's address, never gets a confirmed account.
  */

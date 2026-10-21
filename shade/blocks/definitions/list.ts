@@ -3,7 +3,7 @@ import { defineBlock } from '../define'
 import { shortText } from './_shared'
 
 /**
- * Repeats its blocks for every item of a data source (decision 0013): a collection's published entries, or a
+ * Repeats its blocks for every item of a data source (decision 0005): a collection's published entries, or a
  * plugin's data. Blocks inside are the item template; their props can show an item field (`{ bind: 'title' }`).
  * The source and its settings are edited in the inspector's Data section.
  */
@@ -18,7 +18,7 @@ export const list = defineBlock({
     source: z.union([z.literal(''), z.string().max(100).regex(/^(collection:[a-z][a-z0-9-]*|[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*)$/)]),
     /** The source's settings (sort, limit, filters), validated by the source. */
     parameters: z.record(z.string(), z.unknown()),
-    /** Loads the items on every visit (a server island, decision 0014) instead of at publish. */
+    /** Loads the items on every visit (a server island, decision 0017) instead of at publish. */
     live: z.boolean().default(false),
     columns: z.enum(['1', '2', '3', '4']),
     /** Shown when the source has no items. */

@@ -30,7 +30,7 @@ describe('postWebhook', () => {
     for (const url of ['http://169.254.169.254/latest', 'http://127.0.0.1:4000/', 'http://[::1]/', 'http://10.0.0.5/']) {
       expect(await postWebhook(url, { allowInternal: false, fetch: fetchImpl })).toMatchObject({ ok: false, status: null })
     }
-    expect(await postWebhook('http://coolify/deploy', { allowInternal: false, fetch: fetchImpl, resolve: async () => ['172.18.0.4'] })).toMatchObject({ ok: false })
+    expect(await postWebhook('http://deployer/deploy', { allowInternal: false, fetch: fetchImpl, resolve: async () => ['172.18.0.4'] })).toMatchObject({ ok: false })
     expect(called).toBe(0)
   })
 
@@ -50,7 +50,7 @@ describe('postWebhook', () => {
     }
     expect(urls).toEqual(['http://shade-site:8081/rebuild?token=abc', 'http://10.0.0.5:8081/rebuild'])
     // A public builder (another host's deploy webhook) may have any path.
-    expect(await postWebhook('https://coolify.example/api/v1/deploy?uuid=1', { allowInternal: 'rebuild', fetch: fetchImpl, resolve: publicHost })).toMatchObject({ ok: true })
+    expect(await postWebhook('https://deploy.example/api/v1/deploy?uuid=1', { allowInternal: 'rebuild', fetch: fetchImpl, resolve: publicHost })).toMatchObject({ ok: true })
   })
 
   it('refuses other schemes', async () => {

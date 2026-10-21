@@ -1,7 +1,7 @@
 import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes } from 'node:crypto'
 
 /**
- * Encrypts secrets stored in the database (plugin API keys, webhook signing secrets; decision 0011), with
+ * Encrypts secrets stored in the database (plugin API keys, webhook signing secrets; decision 0007), with
  * AES-256-GCM under a key derived from the instance's APP_SECRET. Changing APP_SECRET makes stored secrets
  * unreadable: they have to be entered again.
  */

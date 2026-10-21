@@ -154,7 +154,7 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     expect(font.storageKey).toMatch(/\.woff2$/)
     expect((await listMedia(admin(), { mime: 'font/woff2' })).items.map(item => item.id)).toEqual([font.id])
 
-    // A plugin uses it beyond its collections (decision 0059: the website plugin's theme): a use like any other.
+    // A plugin uses it beyond its collections (decision 0013: the website plugin's theme): a use like any other.
     expect(await getMediaUsage(admin(), font.id)).toEqual([])
     fontInUse = font.id
     expect(await getMediaUsage(admin(), font.id)).toEqual([{ kind: 'plugin', collection: null, id: 'font-probe', title: 'Theme', in: ['latest', 'published'], locations: ['webFonts.Inter'] }])

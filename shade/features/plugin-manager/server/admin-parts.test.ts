@@ -13,7 +13,7 @@ import { adminFrameOrigins, pluginHasAdminPart } from './admin-parts'
 import { pluginPackagesAdmin, type LoadedPluginPackage } from './packages'
 
 /*
- * The admin's parts of a plugin (decision 0056): checked by their slot like every part of the manifest, refused
+ * The admin's parts of a plugin (decision 0009): checked by their slot like every part of the manifest, refused
  * whole when anything is off, and handed to the admin with settings sections for admins only.
  */
 
@@ -44,7 +44,7 @@ const section = { id: 'general', label: 'General', file: 'admin/Settings.vue' }
 
 afterEach(() => resetPermissions())
 
-describe('the admin slot (decision 0056)', () => {
+describe('the admin slot (decision 0009)', () => {
   it('takes widgets, panels, settings sections and a sidebar group of the plugin’s own', () => {
     expect(() => validatePlugin(withAdmin({
       widgets: [widget, { ...widget, id: 'site', requires: 'site.read', size: 'large' }],
@@ -213,7 +213,7 @@ describe('the admin parts the server knows of', () => {
   })
 })
 
-describe('frames in the admin (the adminFrames slot, decision 0059)', () => {
+describe('frames in the admin (the adminFrames slot, decision 0013)', () => {
   const plugin = (name: string, adminFrames: unknown): ShadePlugin => ({ name, version: '1.0.0', description: 'Test', adminFrames: adminFrames as ShadePlugin['adminFrames'] })
   const ctx = { db: unusedDb, actor: null, via: 'admin' } as unknown as ServiceContext
 

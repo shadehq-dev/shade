@@ -1,6 +1,6 @@
 /**
  * The few words the site's frame says itself, not the editors: accessible names in the header and the skip link.
- * Dutch for Dutch pages, English otherwise (decision 0019), following the page's own language.
+ * Dutch for Dutch pages, English otherwise (decision 0018), following the page's own language.
  */
 const WORDS = {
   nl: { skipToContent: 'Naar de inhoud', menu: 'Menu', mainNavigation: 'Hoofdmenu', language: 'Taal', newTab: '(opent in een nieuw tabblad)' },

@@ -36,8 +36,8 @@ export interface DeployTriggerOptions {
  *   a minute = one rebuild.
  * - The wait is capped (`maxWaitMs`, 2 minutes after the first request of a burst) so a constant stream of
  *   edits still deploys.
- * - On fire: every other frontend's deploy webhook (decision 0041), then the rebuild target of every plugin that is on
- *   (the manifest's `rebuild`, decision 0059: the website plugin calls the site's own deploy webhook and keeps its
+ * - On fire: every other frontend's deploy webhook (decision 0017), then the rebuild target of every plugin that is on
+ *   (the manifest's `rebuild`, decision 0013: the website plugin calls the site's own deploy webhook and keeps its
  *   deploy log), each given the burst's reasons and the first editor who asked. A target's own requests for a rebuild
  *   (`requestRebuild`, `ctx.deploy.request`) are dropped, so rebuilds never loop.
  * - Only one rebuild in flight: a burst that completes while one is running waits for it, then fires (never two
@@ -63,7 +63,7 @@ export function createDeployTrigger(options: DeployTriggerOptions): DeployTrigge
   let running: Promise<void> = Promise.resolve()
 
   async function call(burst: string[], requestedById: string | null): Promise<void> {
-    // Other frontends rebuild too (decision 0041); their outcome is kept on each frontend.
+    // Other frontends rebuild too (decision 0017); their outcome is kept on each frontend.
     await deployFrontends(db, fetchImpl, options.resolve)
     for (const target of rebuildTargets()) {
       try {

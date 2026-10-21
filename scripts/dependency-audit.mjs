@@ -1,4 +1,4 @@
-// Known vulnerabilities in what SHADE installs (decision 0071, point 4): `pnpm audit --prod` on the lockfile, failing
+// Known vulnerabilities in what SHADE installs (decision 0019): `pnpm audit --prod` on the lockfile, failing
 // on a high or critical advisory that has no recorded reason. A reason is recorded in `dependency-audit.json` next
 // to the lockfile, by the advisory's GHSA id, for the projects it may reach (`importers`, the first step of pnpm's
 // paths); a finding through any other project still fails. Reasons whose advisory is gone are listed, to be removed.

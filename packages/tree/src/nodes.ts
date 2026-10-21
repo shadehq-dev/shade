@@ -7,7 +7,7 @@ import { isVoid } from './html'
 import { ImageLiteral, SourceLiteral, Translated, valueOf, type JsonValue, type Value } from './values'
 
 /*
- * The node tree (decision 0060): a page, a layout part or a component's own tree is a list of nodes, each with an id
+ * The node tree (decision 0014): a page, a layout part or a component's own tree is a list of nodes, each with an id
  * unique in its tree. Eight node types; the first seven match what a developer writes in code one to one:
  *
  * | Node        | Is                                               | In code                           |
@@ -33,7 +33,7 @@ import { ImageLiteral, SourceLiteral, Translated, valueOf, type JsonValue, type 
 /**
  * The tree format's version. Each change to the format raises it and comes with a migration (`migrations.ts`).
  * - 1: the first format, with expressions as `{ expr }` placeholders;
- * - 2: expressions are `@shadestack/expressions`' AST (decision 0061); elements inside client islands answer events with
+ * - 2: expressions are `@shadestack/expressions`' AST (decision 0014); elements inside client islands answer events with
  *   actions (`events`); a list state may say what its items are (`items`).
  */
 export const SCHEMA_VERSION = 2
@@ -123,7 +123,7 @@ export interface IfNode {
  * each item's nodes when the list changes. `empty` shows when there are no items.
  *
  * `source` is either a data source with its parameters, written in the tree (`{ kind: 'literal', value: { source:
- * 'collection:posts', parameters } }`: the renderer fetches its items on the server, decision 0013), or a binding
+ * 'collection:posts', parameters } }`: the renderer fetches its items on the server, decision 0005), or a binding
  * whose expression gives a list (`entry.products`) or a source (`props.feed`, a component's `source` property: its
  * items, fetched the same way). Either way an item is one of the source's or the list's items.
  */
@@ -160,7 +160,7 @@ export interface StateDeclaration {
 
 /**
  * A part of the page that is not static:
- * - `server`: rendered on the server for each visitor, with their session (personal content, decision 0014); the rest
+ * - `server`: rendered on the server for each visitor, with their session (personal content, decision 0017); the rest
  *   of the page stays static, and a placeholder shows meanwhile. Only inside a server island may bindings read
  *   `visitor`;
  * - `client`: rendered with the page and hydrated in the browser, holding `state`, which only bindings inside it may

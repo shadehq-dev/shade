@@ -10,7 +10,7 @@ import { DEFAULT_SETTINGS } from '../shared/settings'
 import { getPublicSettings, getSettings, updateSettings } from './settings'
 
 /*
- * The site settings (decision 0015). The theme and the deploy webhook are the website plugin's (decision 0059): its
+ * The site settings (decision 0005). The theme and the deploy webhook are the website plugin's (decision 0013): its
  * own table, and a secret setting of the plugin.
  */
 describe.skipIf(!TEST_DATABASE_URL)('site settings', () => {
@@ -51,12 +51,12 @@ describe.skipIf(!TEST_DATABASE_URL)('site settings', () => {
 
   it('no longer keeps a deploy webhook or a Preview address: they are settings of a plugin', async () => {
     // Sent anyway (an old admin screen): dropped, never stored.
-    await updateSettings(context(), { siteName: 'Voorbeeld', deployWebhookUrl: 'https://coolify.example.com/hook', previewUrl: 'https://preview.example.com' } as never)
+    await updateSettings(context(), { siteName: 'Voorbeeld', deployWebhookUrl: 'https://deploy.example.com/hook', previewUrl: 'https://preview.example.com' } as never)
     const settings = await getSettings(context())
     expect(settings.siteName).toBe('Voorbeeld')
     expect(settings).not.toHaveProperty('deployWebhookUrl')
     expect(settings).not.toHaveProperty('previewUrl')
-    expect(JSON.stringify((await test.db.select().from(tables.settings))[0]!.values)).not.toContain('coolify')
+    expect(JSON.stringify((await test.db.select().from(tables.settings))[0]!.values)).not.toContain('deploy.example.com')
   })
 
   it('lets every editor read the name, URL and languages, not the rest (decision 15)', async () => {

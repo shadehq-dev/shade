@@ -58,7 +58,7 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
   })
   beforeEach(async () => {
     test = await createTestDatabase()
-    // Collections with blocks, a slug, a singleton (decision 0059: the built-in collections are forms only).
+    // Collections with blocks, a slug, a singleton (decision 0013: the built-in collections are forms only).
     await loadEntryProbe(test.db)
     deploys = []
     hooks = []
@@ -105,7 +105,7 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     expect(hooks).toContain('onEntryPublish')
   })
 
-  it('validates block trees on save and stores the normalised tree, as a node tree (decision 0058)', async () => {
+  it('validates block trees on save and stores the normalised tree, as a node tree (decision 0014)', async () => {
     const page = await createPage('Home', '', [{ ...hero('h1', '  Hi  '), variant: undefined }])
     expect(page.data.content).toEqual(toNodeTree([{ ...hero('h1', 'Hi') }]))
     // A node tree is taken as it is, and normalised the same way.
@@ -154,7 +154,7 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     expect(edited.meta.hasUnpublishedChanges).toBe(true)
 
     const live = await getPublicEntry(admin(), PAGES, 'pricing')
-    // The public API keeps the block view (decision 0058): the site's renderers read blocks.
+    // The public API keeps the block view (decision 0014): the site's renderers read blocks.
     expect((live.data.content as BlockNode[])[0]!.props.headline).toBe('Version one')
     expect((await listPublicEntries(admin(), PAGES, {})).items.map(item => item.id)).toEqual([page.id])
 

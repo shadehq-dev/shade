@@ -23,7 +23,7 @@ function optionalPackageInstalled(name: string, file: string): boolean {
 
 export interface ClientPluginSidebarEntry {
   plugin: string
-  /** The plugin's own sidebar group (decision 0056); without one, the entry is in "Extensions". */
+  /** The plugin's own sidebar group (decision 0009); without one, the entry is in "Extensions". */
   group?: { label: string, icon: string } | null
   label: string
   icon: string
@@ -34,7 +34,7 @@ export interface ClientPluginSidebarEntry {
 }
 
 /**
- * A development plugin's dashboard widgets, entry panels and settings sections (decision 0056), as plain data; their
+ * A development plugin's dashboard widgets, entry panels and settings sections (decision 0009), as plain data; their
  * components are in `#build/shade-dev-plugin-parts.mjs`, by `<plugin>/<kind>/<id>`.
  */
 export interface ClientPluginParts {
@@ -53,7 +53,7 @@ export interface ClientPluginPermissions {
 /**
  * Plugins in the admin's build:
  * - development mode only: the plugin folders of SHADE_DEV_PLUGINS, their pages, texts, sidebar entries and group,
- *   dashboard widgets, entry panels and settings sections (decision 0056), permissions and collections through public
+ *   dashboard widgets, entry panels and settings sections (decision 0009), permissions and collections through public
  *   runtime config (plain data only — plugin manifests import server code and must
  *   not reach the browser bundle); installed packages' come from the API at runtime (usePluginPackages);
  * - always: the map of the admin's components that installed packages' compiled pages use.
@@ -61,7 +61,7 @@ export interface ClientPluginPermissions {
 export default defineNuxtModule({
   meta: { name: 'shade-plugins' },
   async setup(_options, nuxt) {
-    // Development mode (decision 0044): the dev server builds the plugin folders in SHADE_DEV_PLUGINS (from the
+    // Development mode (decision 0007): the dev server builds the plugin folders in SHADE_DEV_PLUGINS (from the
     // repository's .env) into the admin, so a change shows at once. A build never does: installed packages' screens
     // load at runtime (usePluginPackages). Manifests import server code; only plain data from them reaches the browser.
     const { devPluginFolders, loadDevPlugins } = await import('@shadestack/core/plugins')
@@ -118,7 +118,7 @@ export default defineNuxtModule({
         grants: Object.fromEntries(Object.entries(plugin.permissions!.grants ?? {}).map(([role, list]) => [role, [...(list ?? [])]]))
       }))
 
-    // Their dashboard widgets, entry panels and settings sections (decision 0056): plain data through the runtime
+    // Their dashboard widgets, entry panels and settings sections (decision 0009): plain data through the runtime
     // config, their components through a template the admin imports them from, each the first time it is shown.
     const parts: ClientPluginParts[] = plugins.filter(plugin => plugin.admin?.widgets?.length || plugin.admin?.panels?.length || plugin.admin?.settings?.length).map((plugin) => {
       const view = adminPartsView(plugin.admin, file => file, true)

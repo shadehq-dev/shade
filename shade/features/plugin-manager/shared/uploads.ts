@@ -1,7 +1,7 @@
 import * as z from 'zod'
 
 /*
- * Uploaded plugins (decision 0034): one JSON file with the manifest and the code, run in a sandbox. Browser-safe:
+ * Uploaded plugins (decision 0007): one JSON file with the manifest and the code, run in a sandbox. Browser-safe:
  * the Plugins screen checks a file with the same schema before it is sent.
  */
 
@@ -48,7 +48,7 @@ export const UploadSettingField = z.discriminatedUnion('kind', [
 export type UploadSettingField = z.infer<typeof UploadSettingField>
 
 /**
- * A field of a block built from existing blocks (decision 0040): what editors fill in. Text-like values can go into
+ * A field of a block built from existing blocks (decision 0007): what editors fill in. Text-like values can go into
  * the template's text as `{{name}}`; any value as a whole with `{ "$field": "name" }`.
  */
 const BlockFieldBase = { ...SettingBase }
@@ -83,7 +83,7 @@ export type UploadBlock = z.infer<typeof UploadBlock>
 const AdminText = (max: number) => z.object({ en: Text(max), nl: Text(max).optional() }).strict()
 
 /**
- * An admin page described with fields (decision 0040): a form SHADE renders in the admin, for admins. What is saved
+ * An admin page described with fields (decision 0007): a form SHADE renders in the admin, for admins. What is saved
  * is kept in the plugin's own storage under `admin:<slug>`, where its code reads it.
  */
 export const UploadAdminPage = z.object({
@@ -122,12 +122,12 @@ export const PluginFile = z.object({
   }).strict().optional(),
   routes: z.array(UploadRoute).max(30).default([]),
   hooks: z.array(SandboxHook).max(SANDBOX_HOOKS.length).default([]),
-  /** Blocks built from existing blocks, registered as `<name>.<block>` (decision 0040). */
+  /** Blocks built from existing blocks, registered as `<name>.<block>` (decision 0007). */
   blocks: z.array(UploadBlock).max(10).default([]),
-  /** Admin pages described with fields (decision 0040). */
+  /** Admin pages described with fields (decision 0007). */
   adminPages: z.array(UploadAdminPage).max(5).default([]),
   code: z.string().min(1).max(MAX_PLUGIN_FILE_BYTES),
-  /** Ed25519 over the file without this field, as canonical JSON, with the key named here (decision 0040). */
+  /** Ed25519 over the file without this field, as canonical JSON, with the key named here (decision 0007). */
   signature: z.object({
     key: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/, 'Use the key\'s name, such as rg-digital'),
     value: z.base64().max(200)
@@ -162,7 +162,7 @@ export const PluginFile = z.object({
 export type PluginFile = z.infer<typeof PluginFile>
 
 /**
- * Who signed a plugin file (decision 0040): a key this instance trusts, a key it does not know (counted as unsigned),
+ * Who signed a plugin file (decision 0007): a key this instance trusts, a key it does not know (counted as unsigned),
  * or nobody.
  */
 export interface PluginSignatureStatus {
@@ -199,9 +199,9 @@ export interface UploadedPluginInfo {
   capabilities: UploadCapability[]
   hosts: string[]
   installedAt: string
-  /** Why the sandbox stopped it and switched it off: it used too much CPU or memory (decision 0040). */
+  /** Why the sandbox stopped it and switched it off: it used too much CPU or memory (decision 0007). */
   stoppedReason: string | null
-  /** The trusted key it was signed with when it was installed, if any (decision 0040). */
+  /** The trusted key it was signed with when it was installed, if any (decision 0007). */
   signedBy: string | null
 }
 
@@ -238,6 +238,6 @@ export type UploadSettings = z.infer<typeof UploadSettings>
 
 /** The upload settings as the Plugins screen sees them: with the names of the keys this instance trusts. */
 export interface UploadSettingsInfo extends UploadSettings {
-  /** Plugins signed with one of these install even while uploads are not allowed (decision 0040). */
+  /** Plugins signed with one of these install even while uploads are not allowed (decision 0007). */
   trustedKeys: string[]
 }

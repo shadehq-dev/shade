@@ -1,7 +1,7 @@
 import * as z from 'zod'
 import { FooterContent, NavigationContent } from './layout'
 
-/** What the preview bridge posts to `/preview/layout` (decision 0008): the token and the unsaved layout. */
+/** What the preview bridge posts to `/preview/layout` (decision 0013): the token and the unsaved layout. */
 export const PreviewLayoutBody = z.object({
   token: z.string().min(1).max(2000),
   navigation: NavigationContent.optional(),

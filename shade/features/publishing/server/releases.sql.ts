@@ -3,7 +3,7 @@ import { createdAt, id } from '../../../platform/db/columns'
 import { users } from '../../users/server'
 
 /**
- * Releases (decision 0038): pages and entries published (or unpublished) together, in one transaction. A release is
+ * Releases (decision 0012): pages and entries published (or unpublished) together, in one transaction. A release is
  * `open` until it is published; `error` keeps why the last attempt failed.
  */
 export const releases = pgTable('releases', {
@@ -27,7 +27,7 @@ export const releaseItems = pgTable('release_items', {
   entryId: text('entry_id').notNull(),
   /** `publish` or `unpublish`. */
   action: text('action').notNull().default('publish'),
-  /** The version a publish puts live: the latest when it was added (0038, amended). Null: unpublish, or older rows (the latest then). */
+  /** The version a publish puts live: the latest when it was added (0012). Null: unpublish, or older rows (the latest then). */
   versionId: text('version_id'),
   addedBy: uuid('added_by').references(() => users.id, { onDelete: 'set null' }),
   addedAt: timestamp('added_at', { withTimezone: true }).notNull().defaultNow()

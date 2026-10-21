@@ -9,9 +9,9 @@ function inAmsterdam(minutes: number): { date: string, time: string } {
 }
 
 /*
- * Scheduled publishing (decision 0035): an editor schedules an entry from the button in the entry editor's bar; the
+ * Scheduled publishing (decision 0012): an editor schedules an entry from the button in the entry editor's bar; the
  * core job publishes it at that time (within about a minute), as them. A second schedule is canceled before it runs.
- * The entries are the entry-probe fixture's (decision 0059).
+ * The entries are the entry-probe fixture's (decision 0013).
  */
 test('schedules an entry to be published, and the job publishes it', async ({ page }) => {
   test.setTimeout(240_000)

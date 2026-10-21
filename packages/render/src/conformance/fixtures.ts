@@ -4,7 +4,7 @@ import type { LibraryComponent, RenderInput } from '../resolve'
 import { bound, el, ex, lit, text, tree } from '../test-helpers'
 
 /*
- * The conformance suite's fixtures (decision 0063): trees with the HTML every renderer must give for them, the core's
+ * The conformance suite's fixtures (decision 0017): trees with the HTML every renderer must give for them, the core's
  * `pageHtml` and the four frameworks' alike (after `normalizeHtml`). It replaces frontend plan step 10's block parity
  * test for the node tree. Each fixture says what it holds to; XSS and URL fixtures are among them, so a renderer that
  * lets a script, an event handler or a script URL through fails here, whatever its own tests say.

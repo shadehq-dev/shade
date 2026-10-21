@@ -1,7 +1,7 @@
 import { boolean, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
 import { createdAt, id } from '../../../platform/db/columns'
 
-/** Frontends besides SHADE's own site (decision 0041): their origin for CORS, their deploy webhook. */
+/** Frontends besides SHADE's own site (decision 0017): their origin for CORS, their deploy webhook. */
 export const frontends = pgTable('frontends', {
   id: id(),
   name: text('name').notNull(),

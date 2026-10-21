@@ -25,7 +25,7 @@ export interface Handler {
   scope: LiveScope
 }
 
-/** What went wrong while evaluating, without the data's values (decision 0054). */
+/** What went wrong while evaluating, without the data's values (decision 0019). */
 export interface TemplateIssue {
   code: string
   /** The part of the expression that failed (`args.0`). */

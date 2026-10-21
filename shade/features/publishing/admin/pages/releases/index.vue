@@ -5,7 +5,7 @@ import type { Release } from '../../../shared/releases'
 definePageMeta({ can: 'releases.read' })
 
 /**
- * Releases (decision 0038): open ones, with how many pages and entries they hold and when they go live, and the ones
+ * Releases (decision 0012): open ones, with how many pages and entries they hold and when they go live, and the ones
  * published before. *New release* starts one; pages and entries are added from their editor.
  */
 const { t, locale } = useI18n()

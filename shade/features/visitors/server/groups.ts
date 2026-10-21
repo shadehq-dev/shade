@@ -15,11 +15,11 @@ import { normalizeUuid, toIso } from '../../../platform/service-helpers'
 import { recordAudit } from '../../audit/server'
 import { GiveVisitorGroupInput, type VisitorGroupOption, type VisitorMembership } from '../shared/groups'
 import { visitorMemberships, visitors as visitorsTable } from './visitors.sql'
-// What this part keeps about people (the memberships are personal data, decision 0070).
+// What this part keeps about people (the memberships are personal data, decision 0011).
 import './kept-data'
 
 /*
- * Visitor groups (decision 0070): plugins declare them (the visitors slot registers them here), core keeps who is in
+ * Visitor groups (decision 0011): plugins declare them (the visitors slot registers them here), core keeps who is in
  * which (`visitor_memberships`) and checks them before a plugin's code runs. Groups are given and taken in two ways
  * only, both audited: by admins on the visitor's screen (`visitors.groups`), and by visitors whose group `assigns`
  * lower ones, through the SDK's `assignVisitorGroup`, in their own scopes and the plugin's own groups only.
@@ -73,7 +73,7 @@ export function registerVisitorGroups(plugin: { name: string, visitorGroups?: un
 }
 
 /**
- * True when a membership fits its group as the plugin declares it now (decision 0070): for a scoped group, a scope
+ * True when a membership fits its group as the plugin declares it now (decision 0011): for a scoped group, a scope
  * given for that same table; for a group without one, no scope. One given before the group had a scope, for another
  * table, or before its scope was removed gives nothing (routes, `inScope`, `assigns`): an update never widens what an
  * existing member may do. The admin sees it marked, and can take it.
@@ -87,7 +87,7 @@ const seesGroups = (plugin: string) => [...groups.values()].some(group => group.
   || (plugins.get(plugin)?.requires ?? []).some(required => (plugins.get(required)?.shares.length ?? 0) > 0)
 
 /**
- * The groups `plugin` can see, by stored name, with the name it knows each by (decision 0070): its own by their short
+ * The groups `plugin` can see, by stored name, with the name it knows each by (decision 0011): its own by their short
  * name, and the groups shared by the plugins it requires as `<plugin>:<group>`, their abilities named the same way.
  */
 function visibleGroups(plugin: string): Map<string, { group: string, abilities: string[], source: RegisteredGroup }> {
@@ -105,7 +105,7 @@ function visibleGroups(plugin: string): Map<string, { group: string, abilities: 
 }
 
 /**
- * A visitor's groups as `plugin` sees them (decision 0070), read from the memberships now: what a visitor route's
+ * A visitor's groups as `plugin` sees them (decision 0011), read from the memberships now: what a visitor route's
  * `request.visitor.groups` holds, and what its `{ visitor: '<ability>' }` is checked against. Another plugin's groups
  * only when a plugin it requires shares them.
  */
@@ -184,7 +184,7 @@ async function writeChange(tx: DbOrTx, ctx: ServiceContext, change: {
         change: change.take ? 'take' : 'give',
         group: group.stored,
         scope,
-        // A group whose members give groups themselves is a security alert when given (decision 0054).
+        // A group whose members give groups themselves is a security alert when given (decision 0019).
         assigns: group.assigns.length > 0,
         by: 'visitor' in change.by ? { visitor: change.by.visitor } : { user: change.by.user }
       }
@@ -193,7 +193,7 @@ async function writeChange(tx: DbOrTx, ctx: ServiceContext, change: {
   return changed
 }
 
-/** The change a plugin asks for through `assignVisitorGroup` (decision 0070). */
+/** The change a plugin asks for through `assignVisitorGroup` (decision 0011). */
 export const AssignVisitorGroupInput = z.strictObject({
   visitor: z.union([z.strictObject({ id: z.string().max(100) }), z.strictObject({ email: z.string().trim().max(320) })]),
   group: z.string().min(1).max(200),
@@ -202,7 +202,7 @@ export const AssignVisitorGroupInput = z.strictObject({
 })
 
 /**
- * A visitor gives or takes a group of `plugin` (decision 0070), as the SDK's `assignVisitorGroup` asks; core checks,
+ * A visitor gives or takes a group of `plugin` (decision 0011), as the SDK's `assignVisitorGroup` asks; core checks,
  * from the memberships now, never from what the plugin hands over:
  * - the group is `plugin`'s own, never another plugin's (shared or not): FORBIDDEN;
  * - the giver is in a group of `plugin` that `assigns` it, which `validatePlugin` keeps to the groups it includes, so
@@ -219,7 +219,7 @@ export async function assignVisitorGroupAs(ctx: ServiceContext, plugin: string, 
   const by = normalizeUuid(byVisitorId)
   if (!by) throw forbidden('Only a signed-in visitor gives groups')
   // Only the visitor of the request this context was made for: never a job, a public or session route, or an id a
-  // plugin took from a request body (decision 0070).
+  // plugin took from a request body (decision 0011).
   if (normalizeUuid(requestVisitorOf(ctx) ?? '') !== by) throw forbidden('Only the signed-in visitor of this request gives groups')
   if (change.group.includes(':') && !change.group.startsWith(`${plugin}:`)) throw forbidden('A plugin gives only its own visitor groups')
   const group = groups.get(change.group.includes(':') ? change.group : storedVisitorGroup(plugin, change.group))
@@ -259,7 +259,7 @@ const optionOf = (group: RegisteredGroup): Omit<VisitorGroupOption, 'scopes'> =>
 const SCOPE_OPTIONS = 200
 
 /**
- * Every loaded plugin's visitor groups (decision 0070), with what each gives and assigns, and the rows it can be given
+ * Every loaded plugin's visitor groups (decision 0011), with what each gives and assigns, and the rows it can be given
  * for (a location, a team) when it has a scope. Permission `visitors.groups`.
  */
 export async function listVisitorGroupOptions(ctx: ServiceContext): Promise<VisitorGroupOption[]> {
@@ -288,7 +288,7 @@ async function scopeLabels(db: DbOrTx, rows: { groupName: string, scope: string 
 }
 
 /**
- * A visitor's groups, for the admin (decision 0070): each with its scope and who gave it; one of a plugin that is not
+ * A visitor's groups, for the admin (decision 0011): each with its scope and who gave it; one of a plugin that is not
  * loaded any more is marked `known: false`, one whose group's scope changed since `outdated` (both give nothing, and
  * can only be taken). Permission `visitors.groups`.
  * NOT_FOUND.
@@ -327,7 +327,7 @@ export async function listVisitorMemberships(ctx: ServiceContext, visitorId: str
 }
 
 /**
- * An admin gives a visitor a group (decision 0070): any loaded plugin's, for one of its scope rows when it has a scope,
+ * An admin gives a visitor a group (decision 0011): any loaded plugin's, for one of its scope rows when it has a scope,
  * to an account with a confirmed address. Permission `visitors.groups`. NOT_FOUND; VALIDATION for an unknown group or
  * scope; CONFLICT when the visitor has it already. Audited as `visitors.groups`; a group that assigns others raises a
  * security alert.
@@ -348,7 +348,7 @@ export async function giveVisitorGroup(ctx: ServiceContext, visitorId: string, i
   return listVisitorMemberships(ctx, visitorId)
 }
 
-/** An admin takes a group from a visitor (decision 0070), at once. Permission `visitors.groups`. NOT_FOUND. Audited. */
+/** An admin takes a group from a visitor (decision 0011), at once. Permission `visitors.groups`. NOT_FOUND. Audited. */
 export async function takeVisitorGroup(ctx: ServiceContext, visitorId: string, membershipId: string): Promise<VisitorMembership[]> {
   assertCan(ctx.actor, 'visitors.groups')
   const visitorKey = normalizeUuid(visitorId)
@@ -369,7 +369,7 @@ export async function takeVisitorGroup(ctx: ServiceContext, visitorId: string, m
 }
 
 /**
- * Removes every membership of a plugin's groups (uninstalling it, decision 0070): installed again, nobody has its
+ * Removes every membership of a plugin's groups (uninstalling it, decision 0011): installed again, nobody has its
  * groups until they are given again. Returns how many went.
  */
 export async function forgetVisitorGroupsOf(db: DbOrTx, plugin: string): Promise<number> {

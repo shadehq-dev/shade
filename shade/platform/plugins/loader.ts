@@ -36,7 +36,7 @@ export interface BackgroundJob {
 
 /** The plugins loaded at start (packages, development folders; on or off), for the plugins service. Empty until `loadPlugins` ran. */
 let startPlugins: readonly ShadePlugin[] = []
-/** Plugins admins uploaded (decision 0034), set at start and after every change by `setUploadedPlugins`. */
+/** Plugins admins uploaded (decision 0007), set at start and after every change by `setUploadedPlugins`. */
 let uploaded: readonly ShadePlugin[] = []
 /** The route table of the last `loadPlugins`, which `setUploadedPlugins` adds the uploaded plugins' routes to. */
 let routeTable: Map<string, { plugin: string, route: PluginRoute }> | undefined
@@ -55,7 +55,7 @@ export function isUploadedPlugin(name: string): boolean {
 }
 
 /**
- * What an uploaded plugin may have (decision 0034): these kernel parts, and the parts of slots that accept uploaded
+ * What an uploaded plugin may have (decision 0007): these kernel parts, and the parts of slots that accept uploaded
  * plugins (settings, blocks built from existing blocks). An allowlist, so a part added to plugins later stays closed
  * to uploaded ones until it is allowed.
  */
@@ -63,7 +63,7 @@ const UPLOADED_KERNEL_PARTS = ['name', 'version', 'description', 'shade', 'servi
 const uploadedParts = () => new Set([...UPLOADED_KERNEL_PARTS, ...pluginSlots().filter(slot => slot.uploaded).map(slot => slot.key)])
 
 /**
- * Replaces the uploaded plugins (decision 0034): they join the plugins loaded at start (the Plugins screen, the switch, settings),
+ * Replaces the uploaded plugins (decision 0007): they join the plugins loaded at start (the Plugins screen, the switch, settings),
  * the route table and the hooks, without a restart. They may only have what an uploaded plugin can have
  * (`uploadedParts`): settings, routes, hooks, email and blocks built from existing blocks. A name a plugin loaded at start has, or one that fails
  * `validatePlugin`, is refused (Error) and nothing changes.
@@ -76,7 +76,7 @@ export function setUploadedPlugins(plugins: readonly ShadePlugin[], onHookError:
     if (other.length || plugin.services?.some(service => service !== 'email')) {
       throw new Error(`Uploaded plugin "${plugin.name}" may only have settings, routes, hooks, email and blocks built from existing blocks`)
     }
-    // Visitor identity is for plugins with full access only (decision 0053; 0034 unchanged).
+    // Visitor identity is for plugins with full access only (decision 0011; 0007 unchanged).
     if (plugin.server?.routes.some(route => route.auth !== 'public' && route.auth !== 'session')) {
       throw new Error(`Uploaded plugin "${plugin.name}" may only have public and session routes`)
     }
@@ -105,7 +105,7 @@ export function setUploadedPlugins(plugins: readonly ShadePlugin[], onHookError:
  * - One timer per job (`setInterval(...).unref()`); a tick is skipped while the previous run is still going.
  * - Each run gets a fresh ServiceContext from `contextFactory(jobName)` (the caller uses `via: 'cli'` and the
  *   system actor, for core's jobs). A plugin's job runs as the plugin's own actor instead, whatever the factory
- *   gives: it may do what the plugin's `uses` lists and nothing more (decision 0055), never what an admin may.
+ *   gives: it may do what the plugin's `uses` lists and nothing more (decision 0008), never what an admin may.
  * - With several admin replicas only one runs a job at a time: each run holds `pg_try_advisory_lock` on the job
  *   name and skips when another process has it.
  * - Errors are reported with the job name and never crash the process.
@@ -185,10 +185,10 @@ const partsOf = (plugin: ShadePlugin) => Object.keys(plugin).filter(key => (plug
  * - `name` is kebab-case and not reserved (`RESERVED_NAMES`).
  * - Table names start with `<snake_name>_`.
  * - Every action starts with `<name>.`; grants only reference the plugin's own actions, and never to the `plugin` role.
- * - `uses` (decision 0055) lists core actions, collections' actions and the plugin's own, each once, none that stays
+ * - `uses` (decision 0008) lists core actions, collections' actions and the plugin's own, each once, none that stays
  *   with admins (`pluginUseProblem`); whether each exists is checked once the catalog is registered.
  * - Route paths start with `/`, method + path unique; every route has a known auth mode; public routes declare a
- *   rate limit, and only visitor routes count per visitor (decision 0053).
+ *   rate limit, and only visitor routes count per visitor (decision 0011).
  * - Then each slot's own checks (block types, collections, publish checks, MCP tools, settings, consent, the admin's
  *   pages, sidebar, widgets, panels and settings sections, …).
  */
@@ -224,7 +224,7 @@ export function validatePlugin(plugin: ShadePlugin): void {
   }
   problems.push(...repeatProblems('job', (plugin.jobs ?? []).map(job => job.name)))
   for (const [role, granted] of Object.entries(plugin.permissions?.grants ?? {})) {
-    // A plugin's actor holds its own plugin's `uses` only (decision 0055): no plugin grants to every plugin.
+    // A plugin's actor holds its own plugin's `uses` only (decision 0008): no plugin grants to every plugin.
     if (role === 'plugin') problems.push('permissions.grants cannot grant to the plugin role: list what the plugin itself does in uses')
     for (const action of granted ?? []) {
       if (!actions.has(action)) problems.push(`grant of "${action}" to ${role} is not one of the plugin's own actions`)
@@ -253,7 +253,7 @@ export function validatePlugin(plugin: ShadePlugin): void {
     if (route.crossOrigin && auth !== 'public') problems.push(`route ${key}: only public routes may be cross-origin`)
     if (typeof route.auth === 'object' && route.auth !== null) problems.push(...visitorAbilityAuthProblems(key, route.auth))
     else if (route.auth !== undefined && !PLUGIN_ROUTE_AUTHS.includes(auth)) problems.push(`route ${key}: auth "${String(route.auth)}" is not one of ${PLUGIN_ROUTE_AUTHS.join(', ')}, or { visitor: '<ability>' }`)
-    // Anyone on the internet can call a public route: it needs a limit, as an uploaded plugin's does (decision 0053).
+    // Anyone on the internet can call a public route: it needs a limit, as an uploaded plugin's does (decision 0011).
     if (auth === 'public' && !route.rateLimit) problems.push(`route ${key}: a public route needs a rate limit`)
     if (route.rateLimit) problems.push(...rateLimitProblems(key, auth, route.rateLimit))
     // A webhook is called by a provider's server, never by a visitor's browser.
@@ -268,7 +268,7 @@ export function validatePlugin(plugin: ShadePlugin): void {
 }
 
 /**
- * What is wrong with a visitor route's `{ visitor: '<ability>' }` (decision 0070): only that key, naming an ability of
+ * What is wrong with a visitor route's `{ visitor: '<ability>' }` (decision 0011): only that key, naming an ability of
  * the plugin's own (`bookings.read`) or of a plugin it requires (`appointments:bookings.read`). Whether one of the
  * plugin's groups gives it, or a shared group of the required plugin, is the visitors part's check (its slot).
  */
@@ -278,11 +278,11 @@ function visitorAbilityAuthProblems(key: string, auth: object): string[] {
   return [`route ${key}: { visitor: ${JSON.stringify(String(auth.visitor)).slice(0, 120)} } is not an ability: lowercase words joined by dots (bookings.read), or <plugin>:<ability> for a plugin it requires`]
 }
 
-/** What a plugin may share, each a list of its own names (decisions 0057, 0070). */
+/** What a plugin may share, each a list of its own names (decisions 0009, 0011). */
 const SHARE_KINDS: Readonly<Record<string, string>> = { collections: 'collection slugs', visitorGroups: 'visitor group names' }
 
 /**
- * What is wrong with `shares` (decisions 0057, 0070): `collections` and `visitorGroups`, each a list of names given
+ * What is wrong with `shares` (decisions 0009, 0011): `collections` and `visitorGroups`, each a list of names given
  * once. Whether each is one of the plugin's own is the check of the slot that owns them (collections, visitors). Any
  * other key is refused, never ignored.
  */
@@ -290,7 +290,7 @@ function sharesProblems(plugin: ShadePlugin): string[] {
   const shares = plugin.shares as unknown
   if (shares === undefined) return []
   if (!isPlainObject(shares)) return ['shares must be { collections: [...], visitorGroups: [...] }']
-  const problems = Object.keys(shares).filter(key => !Object.hasOwn(SHARE_KINDS, key)).map(key => `shares.${key}: a plugin can share only its collections and its visitor groups (decisions 0057, 0070)`)
+  const problems = Object.keys(shares).filter(key => !Object.hasOwn(SHARE_KINDS, key)).map(key => `shares.${key}: a plugin can share only its collections and its visitor groups (decisions 0009, 0011)`)
   for (const [kind, what] of Object.entries(SHARE_KINDS)) {
     const names = shares[kind]
     if (names === undefined) continue
@@ -301,7 +301,7 @@ function sharesProblems(plugin: ShadePlugin): string[] {
 }
 
 /**
- * What a route may count its rate limit by (decision 0053): a public route per IP only, since anyone can send a new
+ * What a route may count its rate limit by (decision 0011): a public route per IP only, since anyone can send a new
  * token or none; a visitor route per IP or per visitor; an editor's or the site build's route per IP or per token.
  */
 const RATE_LIMIT_KEYS: Record<PluginRouteAuthKind, readonly string[]> = { public: ['ip'], visitor: ['ip', 'visitor'], session: ['ip', 'token'], token: ['ip', 'token'] }
@@ -322,18 +322,18 @@ function rateLimitProblems(key: string, auth: PluginRouteAuthKind, limit: NonNul
 }
 
 /**
- * Loads every installed plugin once at API start (decision 0011: all are loaded, their tables exist; the
+ * Loads every installed plugin once at API start (decision 0007: all are loaded, their tables exist; the
  * plugin switch decides which are on).
  *
  * Steps, in order, all before the API serves requests:
  * 1. The given plugins (packages and development folders), rejecting duplicate names, and plugins whose required
- *    plugins (`requires`, decision 0057) are not among them, are of a version outside the range, or require each
+ *    plugins (`requires`, decision 0009) are not among them, are of a version outside the range, or require each
  *    other in a cycle. Required plugins come first in everything below, so their parts are registered first.
  * 2. `validatePlugin` each, and check that no action or block type is already taken.
  * 3. Migrations (`options.migrate`): each plugin with `db` runs drizzle's migrator on
  *    `<pluginsDir>/<name>/<db.migrationsFolder>` with its own history table `__drizzle_migrations_<snake_name>`.
  * 4. Permissions: `registerActions(name, permissions.actions, permissions.grants)`; once every slot registered (the
- *    collections' actions too), the plugin's own actor gets exactly its `uses` (`setPluginGrants`, decision 0055),
+ *    collections' actions too), the plugin's own actor gets exactly its `uses` (`setPluginGrants`, decision 0008),
  *    and an action SHADE doesn't know refuses the whole load.
  * 5. Routes: build the route table (the API dispatches `/api/plugins/<name>/*` and `/api/v1/visitor/<name>/*`).
  * 6. Hooks: `createHookRunner(plugins, onHookError)`.
@@ -342,7 +342,7 @@ function rateLimitProblems(key: string, auth: PluginRouteAuthKind, limit: NonNul
  *    retention, personal data, consent; `slots.ts`). The collections slot's `finish` registers the content model once
  *    every plugin's blocks and tables are.
  *
- * The admin's parts (pages, sidebar, widgets, panels, settings sections; decision 0056) are checked by their slot and
+ * The admin's parts (pages, sidebar, widgets, panels, settings sections; decision 0009) are checked by their slot and
  * shown by the admin: development plugins' built in by its Nuxt module (`apps/admin/modules/shade-plugins.ts`),
  * installed packages' read from the API at runtime.
  * Loading is all-or-nothing: every check runs before anything is registered, so a failing plugin leaves the
@@ -354,7 +354,7 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
     if (names.has(plugin.name)) throw new Error(`Plugin "${plugin.name}" is given twice`)
     names.add(plugin.name)
   }
-  // The plugins they build on (decision 0057): there, of a version in range, never in a cycle; and loaded first.
+  // The plugins they build on (decision 0009): there, of a version in range, never in a cycle; and loaded first.
   const unmet = requirementProblems(all as readonly ShadePlugin[])
   if (unmet.length) throw new Error(`The plugins' requirements are not met:\n- ${[...new Set(unmet.map(entry => entry.problem))].join('\n- ')}`)
   const plugins: readonly ShadePlugin[] = orderByRequirements(all as readonly ShadePlugin[])
@@ -490,7 +490,7 @@ export function matchPluginRoute(
   return null
 }
 
-/** The installed plugins that are on, by name: the site renders their site parts' `head` (decision 0047). */
+/** The installed plugins that are on, by name: the site renders their site parts' `head` (decision 0009). */
 export function pluginsOn(): string[] {
   return installedPlugins().filter(plugin => isPluginOn(plugin.name)).map(plugin => plugin.name)
 }

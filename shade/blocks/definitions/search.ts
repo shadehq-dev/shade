@@ -2,7 +2,7 @@ import * as z from 'zod'
 import { defineBlock } from '../define'
 import { shortText } from './_shared'
 
-/** Site search (decisions 0012, 0020): a search box over the published pages, in the page's language. */
+/** Site search (decision 0017): a search box over the published pages, in the page's language. */
 export const search = defineBlock({
   type: 'search',
   label: 'Search',

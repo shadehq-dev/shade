@@ -7,7 +7,7 @@ import type { UploadedPluginPage } from '../../../../shared/uploads'
 definePageMeta({ can: 'plugins.manage' })
 
 /**
- * An admin page of an uploaded plugin (decision 0040): a form described with fields in the plugin file, rendered with
+ * An admin page of an uploaded plugin (decision 0007): a form described with fields in the plugin file, rendered with
  * the standard field components. What is saved goes to the plugin's own storage; no plugin code runs here.
  */
 const route = useRoute()

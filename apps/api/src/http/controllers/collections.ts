@@ -17,7 +17,7 @@ import type { Ctx } from '../env'
 import { body, param, query } from '../input'
 
 const RestoreBody = z.object({ baseVersionId: Id.nullable() })
-/** `locale`: read in one of the site's other languages (decision 0015); default: the default language. */
+/** `locale`: read in one of the site's other languages (decision 0005); default: the default language. */
 const Locale = z.object({ locale: z.string().max(10).optional() })
 const Read = Locale.extend({ depth: z.coerce.number().int().min(0).max(2).default(0) })
 

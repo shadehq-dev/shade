@@ -117,7 +117,7 @@ describe('validatePlugin', () => {
     }))).toThrow(/declared twice/)
   })
 
-  it('allows cross-origin answers on public routes only (decision 0047)', () => {
+  it('allows cross-origin answers on public routes only (decision 0010)', () => {
     const handler = async () => null
     expect(() => validatePlugin(testPlugin('my-shop', {
       server: { routes: [{ method: 'GET', path: '/script.js', auth: 'session', crossOrigin: true, handler }] }
@@ -127,7 +127,7 @@ describe('validatePlugin', () => {
     }))).not.toThrow()
   })
 
-  it('requires a rate limit on public routes, counted by what callers cannot change, with a real limit and window (decision 0053)', () => {
+  it('requires a rate limit on public routes, counted by what callers cannot change, with a real limit and window (decision 0011)', () => {
     const handler = async () => null
     const routes = (...list: NonNullable<ShadePlugin['server']>['routes']) => ({ server: { routes: list } })
     expect(() => validatePlugin(testPlugin('my-shop', routes({ method: 'GET', path: '/stock', auth: 'public', handler }))))
@@ -170,7 +170,7 @@ describe('validatePlugin', () => {
       .toThrow(/a visitor route cannot be a webhook/)
   })
 
-  it('refuses a table referring to visitor accounts unless a personal data source erases it (decision 0053)', () => {
+  it('refuses a table referring to visitor accounts unless a personal data source erases it (decision 0011)', () => {
     const notes = pgTable('my_shop_notes', { id: serial('id').primaryKey(), visitorId: visitorReference('visitor_id').notNull() })
     const db = { tables: { notes }, migrationsFolder: 'migrations' }
     const source = { key: 'notes', label: 'x', find: async () => [], erase: async () => 0 }
@@ -197,7 +197,7 @@ describe('validatePlugin', () => {
     expect(error).toMatch(/block type "x"/)
   })
 
-  it('rejects collections without their generated tables (decision 0044, point 9)', () => {
+  it('rejects collections without their generated tables (decision 0007)', () => {
     const collection = { slug: 'my-shop-items' } as never
     expect(() => validatePlugin(testPlugin('my-shop', { collections: [collection] }))).toThrow(/"my-shop-items" has no tables: run shade-plugin collections/)
     expect(() => validatePlugin(testPlugin('my-shop', {
@@ -238,7 +238,7 @@ describe('publish checks and uploaded plugins (architecture review, bug 3)', () 
   })
 })
 
-describe('the SHADE versions a plugin works with (decision 0044)', () => {
+describe('the SHADE versions a plugin works with (decision 0007)', () => {
   it('rejects a range it cannot read', () => {
     expect(() => validatePlugin(testPlugin('bad-range', { shade: 'latest' }))).toThrow(/shade "latest" must be a version range/)
   })
@@ -282,7 +282,7 @@ describe('loadPlugins', () => {
     expect(activeMcpTools()).toHaveLength(MCP_TOOLS.length)
   })
 
-  it('refuses a part no kernel code or feature slot owns, instead of ignoring it (decision 0048)', () => {
+  it('refuses a part no kernel code or feature slot owns, instead of ignoring it (decision 0004)', () => {
     expect(() => validatePlugin({ ...testPlugin('unknown-part'), widgets: [] } as never)).toThrow(/"widgets" is not a part SHADE knows/)
   })
 
@@ -324,7 +324,7 @@ describe('loadPlugins', () => {
     }
   })
 
-  it('refuses visitor routes in an uploaded plugin: they keep public and session routes (decision 0053)', async () => {
+  it('refuses visitor routes in an uploaded plugin: they keep public and session routes (decision 0011)', async () => {
     const loaded = await loadPlugins([], { db: unusedDb, migrate: false, pluginsDir })
     const route = { method: 'GET' as const, path: '/mine', auth: 'visitor' as const, handler: async () => null }
     const upload = { name: 'upload-visitor', version: '1.0.0', description: 'x', sandbox: true, server: { routes: [route] } }
@@ -431,7 +431,7 @@ describe('createHookRunner', () => {
     expect(onError).toHaveBeenCalledWith('broken', 'onMediaUpload', expect.any(Error))
   })
 
-  it('tells each handler which plugin it runs as (decision 0050)', async () => {
+  it('tells each handler which plugin it runs as (decision 0009)', async () => {
     const seen: (string | undefined)[] = []
     const runner = createHookRunner([
       { name: 'first', hooks: { onMediaUpload: async (ctx) => { seen.push(ctx.plugin) } } },
@@ -443,7 +443,7 @@ describe('createHookRunner', () => {
     expect(ctx.plugin).toBeUndefined()
   })
 
-  it('runs another plugin’s hook as that plugin when a plugin acting as itself caused it, else as the caller (decision 0055)', async () => {
+  it('runs another plugin’s hook as that plugin when a plugin acting as itself caused it, else as the caller (decision 0008)', async () => {
     const seen: Record<string, ServiceContext['actor']> = {}
     const runner = createHookRunner([
       { name: 'alpha', hooks: { onMediaUpload: async (ctx) => { seen.alpha = ctx.actor } } },
@@ -641,7 +641,7 @@ describe('one way to register (cleanup step 6)', () => {
   })
 })
 
-describe('a plugin acting as itself, with what it declares in uses (decision 0055)', () => {
+describe('a plugin acting as itself, with what it declares in uses (decision 0008)', () => {
   afterEach(async () => {
     await loadPlugins([], { db: unusedDb, migrate: false, pluginsDir })
     clearCollections()
@@ -679,7 +679,7 @@ describe('a plugin acting as itself, with what it declares in uses (decision 005
     // The forms collection reaches the visitors' submissions (personal data) and where notifications go.
     const forms = ['read', 'create', 'update', 'publish', 'delete'].map(verb => `collections.forms.${verb}`)
     // Everything MCP never reaches either, but uploading media (decided with Dimitri) and asking for a rebuild of the
-    // site (a website plugin's own changes, decision 0059).
+    // site (a website plugin's own changes, decision 0013).
     const mcp = MCP_FORBIDDEN_ACTIONS.filter(action => !PLUGIN_GRANTABLE_MCP_FORBIDDEN.includes(action))
     expect(MCP_FORBIDDEN_ACTIONS.length - mcp.length).toBe(2)
     for (const action of [...named, ...forms, ...mcp]) {
@@ -736,7 +736,7 @@ describe('a plugin acting as itself, with what it declares in uses (decision 005
     expect(() => setUploadedPlugins([sandboxed])).toThrow('may only have settings, routes, hooks, email and blocks')
   })
 
-  it('leaves form submissions to plugins with full access, and needs an onSubmission function (decision 0055)', () => {
+  it('leaves form submissions to plugins with full access, and needs an onSubmission function (decision 0010)', () => {
     const onSubmission = async () => {}
     const boxed = testPlugin('boxed', { permissions: undefined, forms: { onSubmission }, server: { routes: [] } } as never)
     expect(() => setUploadedPlugins([boxed])).toThrow('may only have settings, routes, hooks, email and blocks')
@@ -745,7 +745,7 @@ describe('a plugin acting as itself, with what it declares in uses (decision 005
   })
 })
 
-describe('plugins that build on other plugins, and the collections they share (decision 0057)', () => {
+describe('plugins that build on other plugins, and the collections they share (decision 0009)', () => {
   afterEach(() => {
     clearCollections()
     resetPermissions()
@@ -765,12 +765,12 @@ describe('plugins that build on other plugins, and the collections they share (d
     expect(() => validatePlugin(testPlugin('needy', { requires: { Shelf: '^1.0.0' } }))).toThrow('requires "Shelf": not a plugin name')
     expect(() => validatePlugin(testPlugin('needy', { requires: { shelf: 'latest' } }))).toThrow('Plugin "needy" requires "shelf" "latest": a plugin requires another with a range within one major version of it')
     expect(() => validatePlugin(testPlugin('needy', { requires: { needy: '^1.0.0' } }))).toThrow('a plugin cannot require itself')
-    // Within one major version (decision 0057): an exact version, a caret range (for 0.x within the minor) or a tilde range.
+    // Within one major version (decision 0009): an exact version, a caret range (for 0.x within the minor) or a tilde range.
     expect(() => validatePlugin(testPlugin('needy', { requires: { 'shelf': '^1.0.0', 'shelf-extra': '~1.2.0', 'shelf-plus': '1.2.0', 'shelf-zero': '^0.2.0' } }))).not.toThrow()
     // Not *, x, an open end or a range across major versions, each refused naming the plugins and the rule.
     for (const range of ['*', 'x', '1.x', '>=1.0.0', '>1.0.0', '>=1.0.0 <3.0.0', '1.x || 2.x', '^1.0.0 || ^2.0.0']) {
       expect(() => validatePlugin(testPlugin('needy', { requires: { shelf: range } })), range)
-        .toThrow(`Plugin "needy" requires "shelf" "${range}": a plugin requires another with a range within one major version of it, an exact version (1.2.0), ^1.2.0 or ~1.2.0 (decision 0057)`)
+        .toThrow(`Plugin "needy" requires "shelf" "${range}": a plugin requires another with a range within one major version of it, an exact version (1.2.0), ^1.2.0 or ~1.2.0 (decision 0009)`)
     }
   })
 
@@ -894,7 +894,7 @@ describe('plugins that build on other plugins, and the collections they share (d
   })
 })
 
-describe('jobs run as their plugin, never as an admin (decision 0055)', () => {
+describe('jobs run as their plugin, never as an admin (decision 0008)', () => {
   it('hands a plugin’s job its own actor whatever the context factory gives, and core’s jobs the factory’s', async () => {
     vi.useFakeTimers()
     try {

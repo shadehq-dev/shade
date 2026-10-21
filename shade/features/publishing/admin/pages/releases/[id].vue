@@ -5,7 +5,7 @@ import type { ReleaseItem, ReleaseWithItems } from '../../../shared/releases'
 definePageMeta({ can: 'releases.read' })
 
 /**
- * One release (decision 0038): what it publishes and unpublishes, *Publish now* (all or nothing; when an item cannot
+ * One release (decision 0012): what it publishes and unpublishes, *Publish now* (all or nothing; when an item cannot
  * go live, nothing does and the reasons are shown), a scheduled time, renaming and deleting. Published releases are
  * read-only, as a record.
  */

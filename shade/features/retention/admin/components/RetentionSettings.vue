@@ -2,7 +2,7 @@
 import type { RetentionOverview } from '../../shared/retention'
 
 /**
- * Settings card: how long each kind of personal data is kept, in days (decision 0026). Core and plugin kinds, each
+ * Settings card: how long each kind of personal data is kept, in days (decision 0018). Core and plugin kinds, each
  * with its default and minimum; fixed periods are shown but not editable. Saved on its own with PUT /api/retention.
  * *Check what goes* shows per kind what the next clean-up deletes (GET /api/retention/preview, nothing deleted);
  * *Clean up now* runs it at once (POST /api/retention/run) instead of waiting for the hourly job.

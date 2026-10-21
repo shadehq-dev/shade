@@ -26,7 +26,7 @@ export const DataQuery = Locale.extend({
  * Served by the admin role: it is build traffic, not visitor traffic.
  */
 export const site = async (c: Ctx) => c.json(await getPublicSite(c.var.ctx, query(c, Locale).locale))
-/** Every block type with its props as JSON Schema, for other frameworks (decision 0041). */
+/** Every block type with its props as JSON Schema, for other frameworks (decision 0017). */
 export const blocks = async (c: Ctx) => c.json(await listPublicBlockTypes(c.var.ctx))
 
 /** `?ids=<uuid>,<uuid>&locale=en` */
@@ -35,7 +35,7 @@ export async function media(c: Ctx) {
   return c.json(await getPublicMedia(c.var.ctx, ids, locale))
 }
 
-/** Items of a data source for a data block, and how to show their fields: `?parameters=<json>&locale=en` (0013). */
+/** Items of a data source for a data block, and how to show their fields: `?parameters=<json>&locale=en` (0005). */
 export async function data(c: Ctx) {
   const { parameters, locale } = query(c, DataQuery)
   const name = param(c, 'name')
@@ -48,7 +48,7 @@ export const entries = async (c: Ctx) => c.json(await listPublicEntries(c.var.ct
 export const entry = async (c: Ctx) => c.json(await getPublicEntry(c.var.ctx, param(c, 'slug'), param(c, 'idOrSlug'), query(c, Locale)))
 
 /**
- * A plugin's read model (decision 0059): the route a plugin that is on registered for this path under its prefix
+ * A plugin's read model (decision 0013): the route a plugin that is on registered for this path under its prefix
  * (`/api/v1/content/<plugin>/…`), run as the plugin's
  * reader in a read-only transaction once the token holds `site.read` (`readPluginModel`). JSON, or the plugin's own
  * answer of an allowed type, never kept by a cache and never sniffed, with only the headers set here. Its own status

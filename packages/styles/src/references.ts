@@ -7,7 +7,7 @@ import type { StyleSheet } from './model'
  * to show and for saving to clean up (C3, platform step 7). An element naming a class the styles don't have is
  * harmless: it just gets no styles. Saving a tree removes the local styles of its nodes that are gone
  * (`orphanLocalStyles`) in the same transaction, so a node given a removed node's id never brings its styles back
- * (decision 0062).
+ * (decision 0015).
  */
 
 /** What the site's trees use: every class id their elements name, and every tree's node ids. */

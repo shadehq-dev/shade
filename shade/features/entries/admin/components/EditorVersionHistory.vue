@@ -108,7 +108,7 @@ function fetchVersion(id: string): Promise<LoadedVersion> {
   return loaded
 }
 
-/** A version's blocks: its node tree (decision 0058), or an old block tree. */
+/** A version's blocks: its node tree (decision 0014), or an old block tree. */
 function contentOf(version: LoadedVersion): unknown {
   const content = version.content ?? version.data?.content
   return Array.isArray(content) || isNodeTree(content) ? content : null

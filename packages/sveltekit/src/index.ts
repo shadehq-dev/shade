@@ -1,10 +1,10 @@
 import { findPage as findPageAt, shadeFromEnv as fromEnv, type PublicPage, type ShadeClient } from '@shadestack/client'
 
 /**
- * `@shadestack/sveltekit`: SHADE for a SvelteKit site (decision 0042).
+ * `@shadestack/sveltekit`: SHADE for a SvelteKit site (decision 0017).
  * - `ShadeBlocks`: a page's blocks; a site's own components per block type.
  * - `ShadePreview`: the draft in SHADE's visual editor.
- * - `ShadeTree`: a page of the new website editor, resolved by `@shadestack/render`'s `resolvePage` (decision 0063), with
+ * - `ShadeTree`: a page of the new website editor, resolved by `@shadestack/render`'s `resolvePage` (decision 0017), with
  *   its client islands hydrated by Svelte; `ShadeHead` writes its `headData` in `<svelte:head>`;
  *   `setHeaders(cacheHeaders(result))` in the `load` function for a page that is the visitor's own.
  * - `shadeFromEnv(env)` (pass `$env/dynamic/private`) and `findPage()` for a catch-all route (`[...slug]`).

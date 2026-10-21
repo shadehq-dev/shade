@@ -5,10 +5,10 @@ import { parseEnv } from 'node:util'
 
 /*
  * Where the API's variables come from, before config.ts parses them (the first wins):
- * 1. the process's environment (the platform's: Coolify, Docker, systemd);
- * 2. SHADE_ENV_FILE: a file of `NAME=value` lines outside the app, for self-hosting (shade-docs: Self-hosting
- *    without Coolify). Read in production too, and checked first: it must exist, and on Linux and macOS no one but
- *    its owner and group may read it, and no one but its owner change it;
+ * 1. the process's environment (set by whatever runs it: Docker, a container host, systemd);
+ * 2. SHADE_ENV_FILE: a file of `NAME=value` lines outside the app, for self-hosting (shade-docs:
+ *    content/1.getting-started/3.self-hosting.md). Read in production too, and checked first: it must exist, and on
+ *    Linux and macOS no one but its owner and group may read it, and no one but its owner change it;
  * 3. in development only, the repository's `.env`.
  * config.ts then refuses an env file inside a folder SHADE serves (`servedFolderProblem`).
  */

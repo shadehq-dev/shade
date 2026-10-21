@@ -9,7 +9,7 @@ describe('what must come first', () => {
     expect(rulesOf(checkPage(inMain(el('details', {}, [summary(), el('p', {}, [txt('Body')])]))))).toEqual([])
   })
 
-  it('warns about a summary after other content, pointing at the summary (decision 0072)', () => {
+  it('warns about a summary after other content, pointing at the summary (decision 0016)', () => {
     const report = checkPage(inMain(el('details', {}, [el('p', {}, [txt('Body')]), summary('More', 'late')])))
     expect(issuesOf(report, 'summary-first')).toMatchObject([{ severity: 'warning', nodeId: 'late' }])
     expect(report.errors).toEqual([])
@@ -107,7 +107,7 @@ describe('ids', () => {
 })
 
 describe('landmarks', () => {
-  it('warns about a second main, and about none (decision 0072)', () => {
+  it('warns about a second main, and about none (decision 0016)', () => {
     const report = checkPage([el('main', {}, [el('h1', {}, [txt('A')])]), el('main', {}, [], { id: 'second' })])
     expect(issuesOf(report, 'main-one')).toMatchObject([{ severity: 'warning', nodeId: 'second' }])
     expect(report.errors).toEqual([])
@@ -128,7 +128,7 @@ describe('landmarks', () => {
     expect(issuesOf(report, 'main-one')).toMatchObject([{ nodeId: 'inner', instances: [{ nodeId: 'shell' }] }])
   })
 
-  it('asks for a label on each nav when there is more than one, as a warning (decision 0072)', () => {
+  it('asks for a label on each nav when there is more than one, as a warning (decision 0016)', () => {
     const one = checkPage(inMain(el('nav', {}, [el('a', { href: '/' }, [txt('Home')])])))
     expect(issuesOf(one, 'nav-label')).toEqual([])
     const two = checkPage({
@@ -160,7 +160,7 @@ describe('nesting on the rendered page', () => {
     return checkPage({ page, components: after, unchecked: true })
   }
 
-  it('warns about a link in a link when a component inside a link now renders one (decision 0072)', () => {
+  it('warns about a link in a link when a component inside a link now renders one (decision 0016)', () => {
     const page = inMain(el('p', {}, [el('a', { href: '/news' }, [txt('News: '), use('teaser', {}, 'teaser-1')], { id: 'outer' })]))
     const report = changedComponents(page, { teaser: { nodes: [el('span', {}, [txt('Read')])] } }, { teaser: { nodes: [el('a', { href: '/read' }, [txt('Read')], { id: 'inner' })] } })
     expect(issuesOf(report, 'nesting')).toMatchObject([{ severity: 'warning', nodeId: 'inner', component: 'teaser', instances: [{ nodeId: 'teaser-1' }] }])

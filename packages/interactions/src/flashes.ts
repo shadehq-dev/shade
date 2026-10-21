@@ -2,7 +2,7 @@ import { milliseconds, type Interaction, type InteractionKeyframe, type Timing }
 import { computedOffsets, type Direction, type Easing } from './runtime'
 
 /*
- * No flashing (WCAG 2.3.1, decision 0064): an interaction may not make anything flash more than three times in any
+ * No flashing (WCAG 2.3.1, decision 0015): an interaction may not make anything flash more than three times in any
  * second. A flash is a pair of opposing changes of what a visitor sees as light and dark at a place, which an
  * interaction makes through `opacity`, `color` or `backgroundColor`, and through movement that hides a node: `scale`
  * reaching (nearly) 0, a `blur` or a translate far enough to hide it count as opacity 0 does (`HIDING`). Smaller

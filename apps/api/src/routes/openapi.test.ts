@@ -24,7 +24,7 @@ interface Document {
   paths: Record<string, Record<string, Operation>>
 }
 
-describe.skipIf(!TEST_DATABASE_URL)('the versioned API and its OpenAPI document (decision 0039)', () => {
+describe.skipIf(!TEST_DATABASE_URL)('the versioned API and its OpenAPI document (decision 0004)', () => {
   let test: TestDatabase
   beforeEach(async () => {
     test = await createTestDatabase()

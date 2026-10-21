@@ -25,7 +25,7 @@ import { definePlugin, loadDevPlugins, setPluginSwitch, setUploadedPlugins, type
 import { serve, type ServerType } from '@hono/node-server'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-// The collections with tables beside forms (decision 0059: the built-in collections are forms only): the entry-probe fixture's.
+// The collections with tables beside forms (decision 0013: the built-in collections are forms only): the entry-probe fixture's.
 import { loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../../../shade/platform/plugins/fixtures/entry-probe/testing'
 import { visitorProbeNotes } from '../../../../shade/platform/plugins/fixtures/visitor-probe/server/notes.sql'
 import { createApp } from '../bootstrap/app'
@@ -35,7 +35,7 @@ import { apiDocument } from '../http/openapi'
 import { ACCESS, ACTORS, type Actor } from './access-table'
 
 /*
- * Every route against every kind of actor (decision 0071, point 1). The real app (both roles, on a test database,
+ * Every route against every kind of actor (decision 0019). The real app (both roles, on a test database,
  * with core's fixture plugins) lists every route it serves; each is called as each actor of `ACTORS` and must answer
  * what `access-table.ts` says. A route missing from the table fails, so each new route is decided on purpose; a route
  * in the table that the app no longer serves fails too. Plugin routes are the fixture plugins' (their editor, token,
@@ -85,7 +85,7 @@ const accessProbe = definePlugin({
 
 /** What the uploaded plugin's routes passed to the sandbox, for the check that only a session route names its caller. */
 const sandboxed: SandboxRouteRequest[] = []
-/** An uploaded plugin (decision 0034) whose sandbox answers every route, recording what it was given. */
+/** An uploaded plugin (decision 0007) whose sandbox answers every route, recording what it was given. */
 const sandboxProbe = uploadedPluginOf({
   name: 'sandbox-probe',
   version: '1.0.0',
@@ -242,7 +242,7 @@ function concrete(pattern: string, params: Record<string, string> = {}): string 
     .replace(/\/\*$/, '/sweep')
 }
 
-describe.skipIf(!TEST_DATABASE_URL)('every route against every kind of actor (decision 0071)', () => {
+describe.skipIf(!TEST_DATABASE_URL)('every route against every kind of actor (decision 0019)', () => {
   let test: TestDatabase
   let loaded: LoadedPlugins
   let runtime: Runtime
@@ -288,7 +288,7 @@ describe.skipIf(!TEST_DATABASE_URL)('every route against every kind of actor (de
     })
 
     system = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', hooks: noopHooks, deploy: { request: () => {}, flush: async () => {} } } as unknown as ServiceContext
-    // A custom role that may read media and the posts, nothing else (decision 0036).
+    // A custom role that may read media and the posts, nothing else (decision 0006).
     await createCustomRole(system, { key: 'media-reader', name: 'Media reader', actions: ['media.read', `collections.${POSTS}.read`] })
     const admin = await createUser(system, { email: 'admin@example.test', name: 'Admin', role: 'admin', password: PASSWORD })
     await createUser(system, { email: 'editor@example.test', name: 'Editor', role: 'editor', password: PASSWORD })
@@ -302,7 +302,7 @@ describe.skipIf(!TEST_DATABASE_URL)('every route against every kind of actor (de
     credentials.set('read', await token('read', admin.id))
     credentials.set('build', await token('build', admin.id))
     credentials.set('data', await token('data', admin.id, { [POSTS]: 'write' }))
-    // A data token that may only read the posts, and one whose owner's role may only read them (decision 0041).
+    // A data token that may only read the posts, and one whose owner's role may only read them (decision 0006).
     credentials.set('data-read', await token('data', admin.id, { [POSTS]: 'read' }))
     credentials.set('data-custom', await token('data', custom.id, { [POSTS]: 'write' }))
     credentials.set('mcp', await token('mcp', ai.id))
@@ -450,7 +450,7 @@ describe.skipIf(!TEST_DATABASE_URL)('every route against every kind of actor (de
     expect(wrong).toEqual([])
   }, 600_000)
 
-  it('passes the caller to an uploaded plugin on its session routes only (decision 0034)', async () => {
+  it('passes the caller to an uploaded plugin on its session routes only (decision 0007)', async () => {
     sandboxed.length = 0
     const headers = { 'x-forwarded-for': nextAddress(), 'content-type': 'application/json', ...credentials.get('admin') }
     expect((await request('/api/v1/visitor/sandbox-probe/open', { headers: { ...headers, origin: SITE } })).status).toBe(200)
@@ -458,7 +458,7 @@ describe.skipIf(!TEST_DATABASE_URL)('every route against every kind of actor (de
     expect(sandboxed.map(({ path, actor }) => ({ path, role: actor?.role ?? null }))).toEqual([{ path: '/open', role: null }, { path: '/editors', role: 'admin' }])
   })
 
-  it('lists every route of the OpenAPI document among the routes it checks (decision 0039)', () => {
+  it('lists every route of the OpenAPI document among the routes it checks (decision 0004)', () => {
     const routes = new Set(servedRoutes(api))
     const document = apiDocument(runtime.config, loaded.plugins) as { paths: Record<string, Record<string, unknown>> }
     const described = Object.entries(document.paths).flatMap(([path, methods]) =>
@@ -467,7 +467,7 @@ describe.skipIf(!TEST_DATABASE_URL)('every route against every kind of actor (de
     expect(described.filter(route => !routes.has(route))).toEqual([])
   })
 
-  it('serves none of the admin role\'s routes on the public role (decision 0033)', () => {
+  it('serves none of the admin role\'s routes on the public role (decision 0002)', () => {
     const publicRuntime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), SHADE_API_ROLE: 'public' }))
     Object.assign(publicRuntime, { plugins: async () => loaded })
     const served = servedRoutes(createApp(publicRuntime))

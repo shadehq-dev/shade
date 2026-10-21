@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url'
 export interface ContentSecurityOptions {
   /** Where the browser calls SHADE (forms, analytics, visitor accounts, shop): SHADE_VISITOR_URL or SHADE_API_URL. */
   visitorApiUrl: string
-  /** Where SHADE serves media: images of live data blocks (decision 0014) come from there. */
+  /** Where SHADE serves media: images of live data blocks (decision 0017) come from there. */
   mediaBaseUrl?: string
 }
 

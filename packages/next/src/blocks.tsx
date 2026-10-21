@@ -95,7 +95,7 @@ function renderBlock(block: RenderBlock, context: HtmlContext, components: Shade
 }
 
 /**
- * A page's blocks (decision 0042): SHADE's content blocks as HTML (style them with `@shadestack/client/blocks.css`), the
+ * A page's blocks (decision 0017): SHADE's content blocks as HTML (style them with `@shadestack/client/blocks.css`), the
  * layout blocks as elements, blocks built from existing blocks as their template, and a site's own `components` for
  * any type it wants to render itself. Blocks that need data SHADE's Astro site resolves itself (forms, data blocks,
  * personal blocks, search) render nothing unless the site gives a component for them. Works as a server component.

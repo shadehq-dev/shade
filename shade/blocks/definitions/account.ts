@@ -3,7 +3,7 @@ import { defineBlock } from '../define'
 import { shortText } from './_shared'
 
 /**
- * Who is signed in (decisions 0014, 0016): a signed-in visitor sees a greeting and a link to their account, anyone
+ * Who is signed in (decisions 0006, 0017): a signed-in visitor sees a greeting and a link to their account, anyone
  * else a link to sign in or create one. Personal: rendered per visitor as a server island, around a static page.
  * Needs visitor accounts to be on.
  */

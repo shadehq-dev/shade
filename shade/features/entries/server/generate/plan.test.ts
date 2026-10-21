@@ -15,7 +15,7 @@ const column = (table: TablePlan, name: string): ColumnPlan => {
 }
 const mainOf = (fields: readonly FieldDescriptor[], extra?: Partial<CollectionConfig>) => planCollection(collection(fields, extra)).main
 
-// Collections shaped like a site's (the built-in collections are forms only, decision 0059).
+// Collections shaped like a site's (the built-in collections are forms only, decision 0013).
 const link = [{ kind: 'text', name: 'label', label: 'Label' }, { kind: 'link', name: 'link', label: 'Link' }] as const
 const navigationCollection = defineCollection({
   slug: 'navigation',
@@ -186,7 +186,7 @@ describe('planCollection — system columns and versions', () => {
 })
 
 // The golden test (the generated schema matches the whole content model, plugins' collections included) lives in
-// apps/api/src/console/collections.test.ts: core never imports plugins (decision 0009).
+// apps/api/src/console/collections.test.ts: core never imports plugins (decision 0004).
 describe('renderDrizzleSchema', () => {
   const builtins = () => renderDrizzleSchema([pagesCollection, navigationCollection, footerCollection, formsCollection].map(planCollection))
 

@@ -1,7 +1,7 @@
 import { addComponent, createResolver, defineNuxtModule } from '@nuxt/kit'
 
 /**
- * The custom elements SHADE's pages hold: the islands' wrapper and the widgets (decision 0063). Exactly these: any
+ * The custom elements SHADE's pages hold: the islands' wrapper and the widgets (decision 0017). Exactly these: any
  * other `shade-` tag stays a Vue component (`<shade-tree>`, `<shade-blocks>` and a site's own `Shade…` components
  * written in kebab case).
  */
@@ -13,8 +13,8 @@ export function shadeCustomElements(previous?: (tag: string) => unknown): (tag: 
 }
 
 /**
- * The Nuxt module (decision 0042): `modules: ['@shadestack/nuxt/module']` in `nuxt.config`. Registers `<ShadeBlocks>`,
- * `<ShadePreview>` and `<ShadeTree>` (decision 0063) everywhere, adds the blocks' and the rendering core's
+ * The Nuxt module (decision 0017): `modules: ['@shadestack/nuxt/module']` in `nuxt.config`. Registers `<ShadeBlocks>`,
+ * `<ShadePreview>` and `<ShadeTree>` (decision 0017) everywhere, adds the blocks' and the rendering core's
  * stylesheets, tells Vue which `shade-…` tags are custom elements (`SHADE_ELEMENTS`), and lets Nuxt compile SHADE's packages (they ship
  * TypeScript source). The read client needs `SHADE_API_URL` and `SHADE_API_TOKEN` on the server (`shadeFromEnv()`).
  */

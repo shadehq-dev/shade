@@ -12,8 +12,8 @@ import { doc, routes, type DescribedRoute, type RouteGroup } from '../http/route
 /**
  * The read API for the site build and the /preview server (admin role: build traffic, not visitor traffic). Every
  * route needs a read- or build-scope API token; no cookies are read. Served at `/api/v1/content` (described in the
- * OpenAPI document, decision 0039; `/api/v1/public` until cleanup step 7c). Core's routes first; then the read models
- * plugins add through the read API's slot (decision 0059), each under its plugin's prefix (`/api/v1/content/<plugin>/…`),
+ * OpenAPI document, decision 0004; `/api/v1/public` until cleanup step 7c). Core's routes first; then the read models
+ * plugins add through the read API's slot (decision 0013), each under its plugin's prefix (`/api/v1/content/<plugin>/…`),
  * with the same token, limits and caching.
  */
 export function contentRoutes(app: Hono<AppEnv>, config: Config, document?: DescribedRoute[]): void {

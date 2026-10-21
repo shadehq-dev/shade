@@ -12,7 +12,7 @@
   },
   "private": true,
   "type": "module",
-  "description": "The website editor's interactions: triggers, targets, keyframes and timelines as data, their validation, the page's JSON and one small runtime on the Web Animations API (decision 0064). Framework-free.",
+  "description": "The website editor's interactions: triggers, targets, keyframes and timelines as data, their validation, the page's JSON and one small runtime on the Web Animations API (decision 0015). Framework-free.",
   "exports": {
     ".": "./src/index.ts",
     "./runtime": "./src/runtime.ts"

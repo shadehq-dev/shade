@@ -16,7 +16,7 @@ const isItem = (value: unknown): value is Record<string, unknown> => !!value && 
 
 /**
  * A block's props with a unique `id` on every item of its repeater props (existing ids kept, missing or repeated ones
- * new), so translations of an item's text stay with that item when items move (decision 0015). Returns the same
+ * new), so translations of an item's text stay with that item when items move (decision 0005). Returns the same
  * object when every item already has its own id.
  */
 export function withItemIds(type: string, props: Record<string, unknown>): Record<string, unknown> {
@@ -49,7 +49,7 @@ export function withItemIds(type: string, props: Record<string, unknown>): Recor
 
 /**
  * The tree without the blocks of plugins that are off, children included: what the public site may show. Pages keep
- * those blocks ("hidden", decision 0011) and show them again when the plugin is switched back on. Returns the same
+ * those blocks ("hidden", decision 0007) and show them again when the plugin is switched back on. Returns the same
  * tree when nothing was left out.
  */
 export function withoutUnavailableBlocks(tree: BlockTree): BlockTree {

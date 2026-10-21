@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { pluginRootSelector, scopeStylesheet, topLevelRules } from './scope-css'
 
 /*
- * A package's stylesheet applies to the plugin's own markup only (decision 0056): every style rule under
+ * A package's stylesheet applies to the plugin's own markup only (decision 0009): every style rule under
  * `:where([data-shade-plugin="<name>"])`, at the specificity it had, in the layer it had.
  */
 

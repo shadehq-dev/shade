@@ -10,7 +10,7 @@ registerService({ name: 'test-mail', configured: async () => state.mailConfigure
 registerService({ name: 'test-accounts', enabled: async () => state.accountsOn, dependsOn: ['test-mail'] })
 registerService({ name: 'test-stats', enabled: async () => state.statsOn })
 
-describe('the foundation services in one shape (decision 0012, cleanup step 5)', () => {
+describe('the foundation services in one shape (decision 0010, cleanup step 5)', () => {
   afterEach(() => {
     Object.assign(state, { mailConfigured: true, accountsOn: false, statsOn: true })
     setPluginServices([])

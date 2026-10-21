@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Removing an uploaded plugin (decision 0034): its code, its stored data and its settings are deleted. The stored
+ * Removing an uploaded plugin (decision 0007): its code, its stored data and its settings are deleted. The stored
  * data can be downloaded first. Confirmed by typing the plugin's name.
  */
 const props = defineProps<{ name: string, title: string }>()

@@ -1,5 +1,7 @@
 # Layer plan (October 2026)
 
+*Decision numbers here are the earlier records', listed in [the decisions index](decisions/index.md#earlier-records).*
+
 The plan to bring the layer lines of the architecture test (decision 0048) from 39 to 0, by giving each layer small
 lower-level parts the layer above can use, instead of parts reaching sideways or upwards into whole features. It
 follows the third front-door pass of the second architecture review (`architecture-review-2026-10-17.md`); the 48

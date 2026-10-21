@@ -7,7 +7,7 @@ import type { FieldDescriptor } from '@shadestack/core/schema'
  * FieldRepeater (nested fields), so every form in the admin goes through here. Shows the server's validation
  * message for this field's `path` (provided by the enclosing form, see useFieldIssues).
  * In another language than the default, fields that are the same in every language are locked, and text that is
- * not translated yet says so (decision 0015).
+ * not translated yet says so (decision 0005).
  */
 const props = defineProps<{
   field: FieldDescriptor

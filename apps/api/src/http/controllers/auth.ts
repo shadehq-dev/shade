@@ -53,7 +53,7 @@ export async function login(c: Ctx) {
   const input = await body(c, LoginInput)
   const limited = await signInLimit(c, 'auth.login') ?? await accountLimit(c, 'auth.login-account', input.email, 20, 15 * 60_000)
   if (limited) return limited
-  // A refusal is audited with the IP hashed (decision 0054).
+  // A refusal is audited with the IP hashed (decision 0019).
   const result = await signIn(c.var.ctx, c.var.runtime.auth, input, c.req.raw.headers, { ip: requestMeta(c).ip })
   forwardAuthHeaders(c, result.headers)
   return c.json(result.value)
@@ -104,7 +104,7 @@ export const me = async (c: Ctx) => c.json(await getCurrentUser(c.var.ctx))
 /**
  * Better Auth's own endpoints, for the paths the browser needs (passkeys); everything else stays unreachable. The path
  * is read as a router would match it (repeated slashes as one, any case, no trailing slash), so another spelling of a
- * sign-in endpoint is still counted by SHADE's limit, before Better Auth sees it (decision 0069).
+ * sign-in endpoint is still counted by SHADE's limit, before Better Auth sees it (decision 0006).
  */
 export async function betterAuth(c: Ctx, next: Next) {
   const path = editorAuthPath(c.req.path)
@@ -122,7 +122,7 @@ export function editorAuthPath(path: string): string {
   return path.slice('/api/auth'.length).replace(/\/{2,}/g, '/').toLowerCase()
 }
 
-// The editor's admin language, so emails to them use it (decision 0019).
+// The editor's admin language, so emails to them use it (decision 0018).
 export const setLocale = async (c: Ctx) => c.json(await setOwnLocale(c.var.ctx, await body(c, SetOwnLocaleInput)))
 export const updateProfile = async (c: Ctx) => c.json(await updateOwnProfile(c.var.ctx, await body(c, UpdateOwnProfileInput)))
 export const changeEmail = async (c: Ctx) => c.json(await requestEmailChange(c.var.ctx, await body(c, RequestEmailChangeInput)))

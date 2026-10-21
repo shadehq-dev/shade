@@ -34,7 +34,7 @@ registerPluginSlot({
   key: 'mcp',
   /**
    * `safe-for-ai` tools: a fixed action granted to `ai` (one of the plugin's own, or a verb of one of its own
-   * collections that the collection's `access.ai` grants, decision 0059), never one MCP may not reach
+   * collections that the collection's `access.ai` grants, decision 0013), never one MCP may not reach
    * (`isMcpForbidden`), name prefixed `<snake_name>_` (no collisions with core tools); read-only tools use a `.read`
    * action.
    */

@@ -5,7 +5,7 @@ import { ShadeClientIsland, ShadeWidgets } from './island'
 import { renderNodes } from './nodes'
 
 /**
- * A page of the new website editor (decision 0063): the resolved tree of `resolvePage` (`@shadestack/render`) as React
+ * A page of the new website editor (decision 0017): the resolved tree of `resolvePage` (`@shadestack/render`) as React
  * elements, in a server component. Client islands hydrate as client components; server islands render inline, with
  * the visitor the page passed to `resolvePage` (resolve on a dynamic route, with the visitor's projection, for pages
  * that have them). Link `@shadestack/render/render.css` and the site's compiled styles once in the root layout.

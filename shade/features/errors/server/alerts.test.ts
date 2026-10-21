@@ -19,7 +19,7 @@ import { countPermissionRefusal, countPluginRefusal, recordError, reportPluginPa
 
 const MINUTE = 60_000
 
-describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0054)', () => {
+describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
   let test: TestDatabase
   let sent: Parameters<EmailDriver['send']>[0][]
   /** Every test's clock: the job looked last at T, the events happen after it. */
@@ -132,7 +132,7 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0054)', () => {
     expect(alerts.find(alert => alert.rule === 'new-error')!.items[0]).toBe('api: Error: Something broke')
   })
 
-  it('raises an alert naming the plugin when a plugin acting as itself is refused 10 times within an hour (decision 0055)', async () => {
+  it('raises an alert naming the plugin when a plugin acting as itself is refused 10 times within an hour (decision 0008)', async () => {
     expect(PLUGIN_REFUSAL_SURGE).toBe(10)
     for (let i = 0; i < PLUGIN_REFUSAL_SURGE - 1; i++) await countPluginRefusal(test.db, 'shop', 'collections.posts.publish', at(0.5))
     // Another plugin's refusals are its own: they never add up to the shop's.
@@ -280,7 +280,7 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0054)', () => {
     expect(sent.find(message => message.to.includes('bob@example.org'))!.text).toContain('- site: 2 new browser errors, see Errors in the admin')
   })
 
-  it('never quotes what an editor’s browser reports of a plugin’s admin part, and still quotes the plugin’s server errors (decision 0056)', async () => {
+  it('never quotes what an editor’s browser reports of a plugin’s admin part, and still quotes the plugin’s server errors (decision 0019)', async () => {
     const ed = await user('ed@example.org')
     const editor: Actor = { id: ed.id, role: 'editor', name: 'Ed' }
     // Any signed-in editor may post this, with any text: it looks like a trusted plugin's error.
@@ -300,7 +300,7 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0054)', () => {
     expect(sent.find(message => message.to.includes('bob@example.org'))!.text).toContain('- plugins\' admin parts: 2 new errors reported from editors\' browsers')
   })
 
-  it('raises the visitor-groups rule for a group that assigns others when given, never for one that assigns none or when taken (decision 0070)', async () => {
+  it('raises the visitor-groups rule for a group that assigns others when given, never for one that assigns none or when taken (decision 0011)', async () => {
     await audit('visitors.groups', 'Gave the visitor group shop:staff in locations 1', at(0.5), { change: 'give', group: 'shop:staff', scope: '1', assigns: false })
     await audit('visitors.groups', 'Took the visitor group shop:manager in locations 1', at(0.5), { change: 'take', group: 'shop:manager', scope: '1', assigns: true })
     expect(await checkAlerts(context(), at(1))).toEqual([])

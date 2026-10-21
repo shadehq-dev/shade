@@ -1,7 +1,7 @@
 import type { BlockNode } from './types'
 
 /*
- * Blocks built from existing blocks (decision 0040): an uploaded plugin's block is a template, a tree of built-in
+ * Blocks built from existing blocks (decision 0007): an uploaded plugin's block is a template, a tree of built-in
  * blocks whose props may take the block's own field values. Browser- and site-safe: the site expands these blocks
  * when it renders them, with the templates it gets with the site's data, so no plugin code reaches visitors.
  *

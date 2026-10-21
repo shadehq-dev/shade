@@ -3,7 +3,7 @@ import { LanguageCode, urlProblem, WEB_SCHEMES } from '@shadestack/tree'
 import { scriptJson } from './page'
 
 /*
- * Head data (decision 0063, editor plan "What the web packages own"): a page's title, description, canonical address,
+ * Head data (decision 0017, editor plan "What the web packages own"): a page's title, description, canonical address,
  * its addresses in the other languages (`hreflang`), Open Graph and its structured data (JSON-LD), checked once here
  * and written by each framework through its own head API (Astro's `<head>`, Next's `Metadata` and a JSON-LD script,
  * Nuxt's `useHead`, Svelte's `<svelte:head>`). Text is plain text (the frameworks escape it); every address is an

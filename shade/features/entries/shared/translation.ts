@@ -5,7 +5,7 @@ type Data = Record<string, unknown>
 interface Node { id: string, props: Data, children?: Node[] }
 
 /**
- * The text of one language to send to the server (decision 0015), from the entry as the editor shows it in that
+ * The text of one language to send to the server (decision 0005), from the entry as the editor shows it in that
  * language (`data`: the server's translation laid over the default language).
  *
  * Translatable fields only: group members as objects, repeater items as `{ id, …members }`, a blocks field as
@@ -15,7 +15,7 @@ interface Node { id: string, props: Data, children?: Node[] }
  * copy; a save replaces the language's text, so everything else is sent.
  */
 export function toTranslation(fields: readonly FieldDescriptor[], data: Data, loaded: Data, missing: ReadonlySet<string>): Data {
-  // Blocks fields in their block view (decision 0058): translations are by block id, `missing` holds block paths.
+  // Blocks fields in their block view (decision 0014): translations are by block id, `missing` holds block paths.
   const viewed = withBlockViews(fields, loaded)
   const unchangedFallback = (path: string, value: unknown) => missing.has(path) && same(value, at(viewed, path))
   return collect(fields, withBlockViews(fields, data), '', unchangedFallback)

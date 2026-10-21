@@ -6,7 +6,7 @@ import { buildPluginPackage, signPluginPackage } from '../../shade/plugin-sdk/to
 
 /*
  * Makes the e2e tests' plugin packages, `dev-probe-0.0.1`, `dev-probe-0.0.2` and `dev-probe-0.0.3` (which can do more:
- * a route for signed-in visitors, decision 0053, and grants for its own actor, decision 0055, so its consent asks
+ * a route for signed-in visitors, decision 0011, and grants for its own actor, decision 0008, so its consent asks
  * again), from
  * shade/platform/plugins/fixtures/package-probe, signed with a new key whose private half is not kept:
  *   pnpm --filter @shadestack/e2e exec node --import tsx fixtures/make-packages.ts
@@ -20,7 +20,7 @@ const keys = generatePluginKeys()
 
 /** 0.0.3's extra route. */
 const visitorRoute = 'routes: [\n      { method: \'GET\', path: \'/mine\', auth: \'visitor\', handler: async () => ({ mine: true }) },'
-/** 0.0.3's grants for its own actor (decision 0055). */
+/** 0.0.3's grants for its own actor (decision 0008). */
 const uses = 'shade: \'*\',\n  uses: [\'collections.posts.read\', \'media.update\'],'
 
 for (const version of ['0.0.1', '0.0.2', '0.0.3']) {

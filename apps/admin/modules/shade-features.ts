@@ -6,7 +6,7 @@ import type { NuxtPage } from 'nuxt/schema'
 
 /**
  * Mounts the admin part of every core feature (`shade/features/<name>/admin/`), the way the app's own `app/`
- * folder is mounted (decision 0009):
+ * folder is mounted (decision 0004):
  * - `pages/`       routes, with Nuxt's file naming (`[id].vue` → `:id`, `index.vue` → the folder's path),
  * - `components/`  auto-imported by file name (no folder prefix),
  * - `composables/` and `utils/` auto-imported,
@@ -22,12 +22,12 @@ export default defineNuxtModule({
     const adminDirs = readdirSync(featuresDir)
       .map(name => join(featuresDir, name, 'admin'))
       .filter(dir => existsSync(dir))
-    // Field types keep their editor component in fields/<kind>/admin (decision 0009).
+    // Field types keep their editor component in fields/<kind>/admin (decision 0004).
     const fieldsDir = resolve(nuxt.options.rootDir, '../../shade/fields')
     const fieldAdminDirs = readdirSync(fieldsDir)
       .map(name => join(fieldsDir, name, 'admin'))
       .filter(dir => existsSync(dir))
-    // The blocks field's editor is the block system's (decision 0052): shade/blocks/admin, mounted like a field type's.
+    // The blocks field's editor is the block system's (decision 0005): shade/blocks/admin, mounted like a field type's.
     const blocksAdminDir = resolve(nuxt.options.rootDir, '../../shade/blocks/admin')
     fieldAdminDirs.push(blocksAdminDir)
     // Global, because FieldRenderer resolves them by the name each field type gives (`component`).
@@ -62,7 +62,7 @@ export default defineNuxtModule({
   }
 })
 
-/** Admin languages (decision 0019). Every locales folder has one file per language. */
+/** Admin languages (decision 0018). Every locales folder has one file per language. */
 export const ADMIN_LOCALES = ['en', 'nl'] as const
 
 /** Nuxt's file-to-route naming for one folder: `collections/[slug]/[id].vue` → `/collections/:slug()/:id()`. */

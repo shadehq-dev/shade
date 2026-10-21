@@ -7,13 +7,13 @@ import type { FormPlugins, FormSubmission, SubmissionForm } from '../../shared/f
 definePageMeta({ can: 'collections.forms.read' })
 
 /**
- * What visitors sent through the forms of the form builder (decision 0012): pick a form, read its submissions
+ * What visitors sent through the forms of the form builder (decision 0010): pick a form, read its submissions
  * (newest first, one column per field), download them as CSV, or delete one when someone asks.
- * It is also the inbox (decision 0025, since the contact form plugin merged into forms): new submissions are marked,
+ * It is also the inbox (decision 0010, since the contact form plugin merged into forms): new submissions are marked,
  * can be shown alone, marked read or unread, and answered by email (the first answer that is an address).
  * The selector lists every form, and deleted forms that still have submissions (decision 8): those can be read,
  * downloaded and deleted all at once.
- * Plugins that can receive submissions are connected to a form here, and disconnected (decision 0055): connecting is
+ * Plugins that can receive submissions are connected to a form here, and disconnected (decision 0010): connecting is
  * the consent per form, and only admins (`plugins.manage`) do it. Each submission shows what its plugins were sent,
  * and an admin can send one that failed again; editors see where the submissions go and change nothing about it.
  */
@@ -48,7 +48,7 @@ const items = computed(() => forms.value.map(form => ({
 })))
 const current = computed(() => forms.value.find(form => form.id === formId.value))
 
-/** The plugins connected to the chosen form, and those that could be (decision 0055). */
+/** The plugins connected to the chosen form, and those that could be (decision 0010). */
 const { data: formPlugins, refresh: refreshPlugins } = await useFetch<FormPlugins>(() => `/api/forms/${formId.value}/plugins`, {
   immediate: !!formId.value && !current.value?.deleted,
   watch: [formId],
@@ -57,7 +57,7 @@ const { data: formPlugins, refresh: refreshPlugins } = await useFetch<FormPlugin
 // A deleted form has no plugins (its address answers 404): nothing to show or send again.
 const connectedPlugins = computed(() => current.value && !current.value.deleted ? formPlugins.value?.connected ?? [] : [])
 const availablePlugins = computed(() => current.value && !current.value.deleted ? formPlugins.value?.available ?? [] : [])
-// Connecting, disconnecting and sending again are for admins (decision 0055): editors see where submissions go.
+// Connecting, disconnecting and sending again are for admins (decision 0010): editors see where submissions go.
 const managesPlugins = computed(() => can('plugins.manage'))
 const showPlugins = computed(() => connectedPlugins.value.length > 0 || (availablePlugins.value.length > 0 && managesPlugins.value))
 const pluginToConnect = ref<string | undefined>()

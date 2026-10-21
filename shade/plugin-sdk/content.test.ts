@@ -30,10 +30,10 @@ import {
 } from './server'
 
 /*
- * The SDK's content services (decision 0055) are core's own: a plugin acting as itself may do exactly what its
+ * The SDK's content services (decision 0008) are core's own: a plugin acting as itself may do exactly what its
  * manifest's `uses` lists, each write is audited with the plugin's name, and code running for an editor keeps the
  * editor's rights, never the plugin's on top. The collections are the entry-probe fixture's pages and posts, which it
- * shares with the plugins that require it (decision 0057): core's own collections are forms only (decision 0059).
+ * shares with the plugins that require it (decision 0009): core's own collections are forms only (decision 0013).
  */
 
 const requires = { 'entry-probe': '^0.1.0' }
@@ -50,7 +50,7 @@ const writer = definePlugin({
 const idle = definePlugin({ name: 'sdk-idle', version: '1.0.0', description: 'Test only' })
 /** May read the media library, and nothing else. */
 const viewer = definePlugin({ name: 'sdk-viewer', version: '1.0.0', description: 'Test only', uses: ['media.read'] })
-/** May upload to the media library, and add, publish and delete pages (decided with Dimitri, 0055). */
+/** May upload to the media library, and add, publish and delete pages (decided with Dimitri, 0008). */
 const publisher = definePlugin({
   name: 'sdk-publisher',
   version: '1.0.0',
@@ -94,7 +94,7 @@ const shelf = definePlugin({
 
 const photo = async () => new Uint8Array(await sharp({ create: { width: 40, height: 30, channels: 3, background: '#3a7' } }).png().toBuffer())
 
-describe.skipIf(!TEST_DATABASE_URL)('the plugin SDK’s content services (decision 0055)', () => {
+describe.skipIf(!TEST_DATABASE_URL)('the plugin SDK’s content services (decision 0008)', () => {
   let test: TestDatabase
   let root: string
   let hooks: ServiceContext['hooks']

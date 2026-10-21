@@ -1,6 +1,6 @@
 import { expect, test } from '../test'
 
-// The entry-probe fixture's pages (decision 0059: the built-in collections are forms only): fields and blocks.
+// The entry-probe fixture's pages (decision 0013: the built-in collections are forms only): fields and blocks.
 const PAGES = '/api/collections/entry-probe-pages'
 
 test('compares an older version of an entry with the newest one, field by field', async ({ page }) => {

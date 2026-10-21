@@ -13,7 +13,7 @@ import { validateBlocksValue, validateBlockTree } from './validate'
 import './index'
 
 /*
- * The blocks field's node trees (decision 0058): the conversion between the old block tree and the node tree, the
+ * The blocks field's node trees (decision 0014): the conversion between the old block tree and the node tree, the
  * gate (`validateBlocksValue`), the operations on node trees and the comparison reviews read.
  */
 
@@ -66,7 +66,7 @@ describe('the conversion between block trees and node trees', () => {
     expect(toBlockTree(toNodeTree([bare]))).toEqual([bare])
   })
 
-  it('keeps a List\'s bindings as the values they were: the List renders as before (decision 0013)', () => {
+  it('keeps a List\'s bindings as the values they were: the List renders as before (decision 0005)', () => {
     const node = blockToNode(list)
     const template = node.slots!.children![0] as TreeNode & { type: 'component' }
     expect(template.props!.headline).toEqual(literal({ bind: 'title' }))

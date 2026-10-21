@@ -3,7 +3,7 @@ import { defineBlock } from '../define'
 import { shortText } from './_shared'
 
 /**
- * Items of a data source as cards, showing the fields editors choose (decision 0013, level 2 "what to show"):
+ * Items of a data source as cards, showing the fields editors choose (decision 0005, level 2 "what to show"):
  * which fields, in what order, with what labels. The source, its settings and the fields are edited in the
  * inspector's Data section. For a card designed with blocks, use the List block.
  */
@@ -18,11 +18,11 @@ export const cards = defineBlock({
     source: z.union([z.literal(''), z.string().max(100).regex(/^(collection:[a-z][a-z0-9-]*|[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*)$/)]),
     /** The source's settings (sort, limit, filters), validated by the source. */
     parameters: z.record(z.string(), z.unknown()),
-    /** Loads the items on every visit (a server island, decision 0014) instead of at publish. */
+    /** Loads the items on every visit (a server island, decision 0017) instead of at publish. */
     live: z.boolean().default(false),
     /** The item fields shown, in order; an empty label shows the value alone. Checked against the source on save. */
     show: z.array(z.strictObject({
-      /** Stable id, so the label's translations stay with it (decision 0015). Given on save. */
+      /** Stable id, so the label's translations stay with it (decision 0005). Given on save. */
       id: z.string().max(40).optional(),
       field: z.string().regex(/^[a-zA-Z]\w*$/).max(64),
       label: shortText(80)

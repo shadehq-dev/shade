@@ -16,7 +16,7 @@ import { errorLog, permissionRefusals, pluginRefusals, securityAlerts } from './
 import { scrub } from './fingerprint'
 
 /*
- * Security alerts (decision 0054): rules over what core already records (the audit log, the error log, the
+ * Security alerts (decision 0019): rules over what core already records (the audit log, the error log, the
  * permission refusals). A job checks them every minute; a rule that sees something raises an alert, listed on the
  * Errors screen and emailed to every active admin, at most once per rule per hour (repeats within the hour are counted
  * on the same alert). Admins switch rules on and off in Settings; every rule is on until switched off.
@@ -32,7 +32,7 @@ export const RATE_LIMITED_REPEAT = { count: 3, windowMs: HOUR_MS }
 /** Permission refusals by one account within an hour that make a surge. */
 export const REFUSAL_SURGE = 20
 /**
- * Permission refusals of one plugin acting as itself within an hour that make a surge (decision 0055): a plugin that
+ * Permission refusals of one plugin acting as itself within an hour that make a surge (decision 0008): a plugin that
  * keeps trying what its `uses` leave out is broken, or is being pushed (anyone can call its public routes).
  */
 export const PLUGIN_REFUSAL_SURGE = 10
@@ -114,7 +114,7 @@ const RULES: Record<AlertRule, AlertCheck> = {
       sql`(${auditLog.meta}->'changes'->'active'->>'to' = 'true' and exists (select 1 from ${users} where ${users.id}::text = ${auditLog.targetId} and ${users.role} = 'admin'))`
     ))
   )!),
-  // A visitor given a group that lets its members give groups (decision 0070), as an admin role change is above.
+  // A visitor given a group that lets its members give groups (decision 0011), as an admin role change is above.
   'visitor-groups': audited(and(
     eq(auditLog.action, 'visitors.groups'),
     sql`${auditLog.meta}->>'change' = 'give'`,
@@ -133,7 +133,7 @@ const RULES: Record<AlertRule, AlertCheck> = {
       actorIds: accountIds(rows.map(row => row.actorId))
     }
   },
-  // Counted by the plugin's name: a plugin's actor is no account (decision 0055).
+  // Counted by the plugin's name: a plugin's actor is no account (decision 0008).
   'plugin-refusals': async (db, since, now) => {
     const hour = new Date(Math.floor(now.getTime() / HOUR_MS) * HOUR_MS)
     const rows = await db.select({ plugin: pluginRefusals.plugin, count: pluginRefusals.count, lastAction: pluginRefusals.lastAction })
@@ -147,7 +147,7 @@ const RULES: Record<AlertRule, AlertCheck> = {
       actorIds: []
     }
   },
-  // What a browser wrote (a site's visitors; a plugin's admin part in an editor's browser, decision 0056) is the
+  // What a browser wrote (a site's visitors; a plugin's admin part in an editor's browser, decision 0019) is the
   // browser's text, or an attacker's: never quoted, only counted. A server-side error is quoted, scrubbed and cut short.
   'new-error': async (db, since, now) => {
     const filter = and(gt(errorLog.firstSeenAt, since), lte(errorLog.firstSeenAt, now))

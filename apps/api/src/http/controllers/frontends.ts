@@ -3,7 +3,7 @@ import { FrontendInput } from '@shadestack/core/schema'
 import type { Ctx } from '../env'
 import { body, param } from '../input'
 
-/** Frontends besides SHADE's own site (routes/api.ts: /api/frontends; decision 0041). */
+/** Frontends besides SHADE's own site (routes/api.ts: /api/frontends; decision 0017). */
 export const index = async (c: Ctx) => c.json(await listFrontends(c.var.ctx))
 export const store = async (c: Ctx) => c.json(await createFrontend(c.var.ctx, await body(c, FrontendInput)), 201)
 export const update = async (c: Ctx) => c.json(await updateFrontend(c.var.ctx, param(c, 'id'), await body(c, FrontendInput)))

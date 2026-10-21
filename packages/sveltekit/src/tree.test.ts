@@ -7,7 +7,7 @@ import { cacheHeaders } from './index'
 import ShadeHead from './ShadeHead.svelte'
 import ShadeTree from './ShadeTree.svelte'
 
-describe('ShadeTree for SvelteKit: the conformance suite (decision 0063)', () => {
+describe('ShadeTree for SvelteKit: the conformance suite (decision 0017)', () => {
   for (const fixture of FIXTURES) {
     it(`${fixture.name}: ${fixture.checks}`, () => {
       const html = render(ShadeTree, { props: { result: resolvePage(fixture.input) } }).body

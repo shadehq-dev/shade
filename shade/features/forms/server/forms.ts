@@ -18,7 +18,7 @@ import { deliveriesOf, sendSubmissionToPlugins } from './deliveries'
 import { formSubmissions } from './forms.sql'
 
 /*
- * The form builder (decision 0012). Editors build forms in the `forms` collection; visitors send them through
+ * The form builder (decision 0010). Editors build forms in the `forms` collection; visitors send them through
  * `submitForm` (public); editors read the submissions. Only published forms take submissions, and only their
  * fields: anything else a visitor sends is ignored.
  */
@@ -97,7 +97,7 @@ function checkValue(field: PublicFormField, raw: unknown, issues: { path: string
  * - a form with a consent checkbox refuses a submission without it (VALIDATION on `consent`);
  * - only a keyed hash of the IP is kept.
  * Once it is stored and committed, each plugin connected to the form receives it in the background, as the plugin
- * itself (decision 0055, `deliveries.ts`): the answer never waits for a plugin, and one that fails or takes longer
+ * itself (decision 0010, `deliveries.ts`): the answer never waits for a plugin, and one that fails or takes longer
  * than its timeout is recorded as a failed delivery and in the error log; the submission is kept. It is emailed to
  * the form's addresses (reply-to: the first email field); a failure is logged, never shown to the visitor.
  */
@@ -133,7 +133,7 @@ export async function submitForm(ctx: ServiceContext, id: string, input: z.input
     await recordAudit(tx, ctx, { action: 'forms.submit', targetType: 'form', targetId: form.id, summary: `Received a submission of "${form.title}"` })
     return inserted!
   })
-  // Stored and committed: the connected plugins get it in the background (decision 0055), never holding up the answer.
+  // Stored and committed: the connected plugins get it in the background (decision 0010), never holding up the answer.
   sendSubmissionToPlugins(ctx, row, form.title)
 
   if (notify.length) {
@@ -141,7 +141,7 @@ export async function submitForm(ctx: ServiceContext, id: string, input: z.input
       const site = await readSiteSettings(ctx.db)
       const replyTo = form.fields.find(field => field.type === 'email' && answers.find(answer => answer.id === field.id)?.value)
       const oneLine = (text: string) => text.replace(/[\r\n]+/g, ' ').trim()
-      // In each recipient's own language (decision 0019): an editor's admin language, else the site's.
+      // In each recipient's own language (decision 0018): an editor's admin language, else the site's.
       for (const { language, to } of await languageGroups(ctx.db, notify)) {
         const dutch = language === 'nl'
         await sendEmail(ctx, {
@@ -192,7 +192,7 @@ export async function listFormSubmissions(ctx: ServiceContext, formId: string, q
   const pageIds = [...new Set(rows.map(row => row.pageId).filter((id): id is string => !!id))]
   const system = Object.create(ctx, { actor: { value: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'System' } } }) as ServiceContext
   const titles = pageIds.length ? await addressTitles(system, languagesOf(await readSiteSettings(ctx.db)), pageIds) : new Map<string, string>()
-  // What the connected plugins were sent (decision 0055).
+  // What the connected plugins were sent (decision 0010).
   const deliveries = await deliveriesOf(ctx, rows.map(row => row.id))
   return { items: rows.map(row => toSubmission(row, titles, deliveries)), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
 }
@@ -258,7 +258,7 @@ export async function exportFormSubmissions(ctx: ServiceContext, formId: string)
 }
 
 /**
- * Marks a submission read or unread (the inbox, decision 0025). Permission `collections.forms.read`: reading is what
+ * Marks a submission read or unread (the inbox, decision 0010). Permission `collections.forms.read`: reading is what
  * it records. NOT_FOUND for another form's or an unknown submission. Not audited: it changes nothing a visitor sent.
  */
 export async function markFormSubmission(ctx: ServiceContext, formId: string, id: string, input: z.input<typeof MarkSubmissionInput>): Promise<FormSubmission> {

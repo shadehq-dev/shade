@@ -3,7 +3,7 @@ import { clientIp, rateLimitSubject } from './client-ip'
 
 describe('clientIp', () => {
   it('takes the address our proxy appended, not what the visitor wrote', () => {
-    // Coolify's Traefik on the Docker network appended the visitor (203.0.113.7) after a made-up entry.
+    // A reverse proxy on the Docker network appended the visitor (203.0.113.7) after a made-up entry.
     expect(clientIp('1.2.3.4, 203.0.113.7', '10.0.1.5')).toBe('203.0.113.7')
     // Through the site's Caddy as well: Traefik and Caddy are internal.
     expect(clientIp('203.0.113.7, 10.0.1.3', '10.0.1.9')).toBe('203.0.113.7')
@@ -38,7 +38,7 @@ describe('rateLimitSubject', () => {
     expect(rateLimitSubject(' 203.0.113.7 ')).toBe('203.0.113.7')
   })
 
-  it('counts every address of one /64 as one, and the next /64 apart (decision 0069)', () => {
+  it('counts every address of one /64 as one, and the next /64 apart (decision 0006)', () => {
     const subjects = ['2001:db8:1:2::a', '2001:db8:1:2::b', '2001:db8:1:2:ffff:ffff:ffff:ffff', '2001:0DB8:0001:0002:0:0:0:1', '2001:db8:1:2::1.2.3.4']
     expect(new Set(subjects.map(rateLimitSubject))).toEqual(new Set(['2001:db8:1:2::/64']))
     expect(rateLimitSubject('2001:db8:1:3::a')).toBe('2001:db8:1:3::/64')

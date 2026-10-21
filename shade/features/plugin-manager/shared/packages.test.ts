@@ -3,7 +3,7 @@ import { PluginPackageFile } from './packages'
 
 const pkg = (files: Record<string, string>) => ({ format: 2, name: 'notes', version: '1.0.0', shade: '^0.1.0', description: 'Notes', files })
 
-describe('a plugin package (decision 0044)', () => {
+describe('a plugin package (decision 0007)', () => {
   it('accepts files inside the plugin folder', () => {
     expect(PluginPackageFile.safeParse(pkg({ 'plugin.mjs': 'export default {}', 'migrations/meta/_journal.json': '{}', 'admin/locales/nl.json': '{}' })).success).toBe(true)
   })

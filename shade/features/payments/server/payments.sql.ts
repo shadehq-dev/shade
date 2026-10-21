@@ -2,7 +2,7 @@ import { index, integer, pgTable, text, timestamp, uniqueIndex } from 'drizzle-o
 import { createdAt, id, updatedAt } from '../../../platform/db/columns'
 
 /**
- * Payments (decisions 0006, 0012): one per hosted checkout. The status follows the provider (re-fetched on every
+ * Payments (decision 0010): one per hosted checkout. The status follows the provider (re-fetched on every
  * webhook, never taken from the request); `handled_status` is the last status the plugin that asked for the
  * payment processed, so a failed handler is retried on the provider's next webhook.
  */

@@ -1,4 +1,4 @@
-# SHADE's production setup, the one an instance starts from (decision 0071, point 2): Postgres, the API's `admin` role
+# SHADE's production setup, the one an instance starts from (decision 0019): Postgres, the API's `admin` role
 # (editors, the admin screens, the site's read API, MCP, uploads) and its `public` role (visitor-facing routes), as
 # separate containers. Coolify can deploy this file as a Docker Compose resource; `docker compose` runs it on a server
 # of your own. Set the variables below in Coolify's environment (or a `.env` next to this file, never committed).
@@ -15,7 +15,7 @@
 # - memory, CPU and process limits on every container;
 # - restart unless stopped, and the image's health check.
 #
-# The image is SHADE's one image (apps/api/Dockerfile, decision 0017): set SHADE_IMAGE to the version to run. Without
+# The image is SHADE's one image (apps/api/Dockerfile, decision 0002): set SHADE_IMAGE to the version to run. Without
 # it, `docker compose build` builds it from this repository.
 
 x-api: &api

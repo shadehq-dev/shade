@@ -1,5 +1,5 @@
 /*
- * What a field produces (decision 0052): the columns and tables a field type plans for its value, and the modes its
+ * What a field produces (decision 0005): the columns and tables a field type plans for its value, and the modes its
  * schema validates in. The content engine (features/entries) plans whole collections from these; a field type only
  * describes its own part, so it needs nothing of the engine.
  */
@@ -38,7 +38,7 @@ export interface ColumnPlan {
   /** The `<link>_kind` column of a link field (rendered with `linkKindCheck`). */
   linkKind?: boolean
   references?: { table: string, column: 'id', onDelete: 'cascade' | 'set null' | 'restrict' }
-  /** Stores text in the default language; other languages go to the table's `locales` table (decision 0015). */
+  /** Stores text in the default language; other languages go to the table's `locales` table (decision 0005). */
   translatable?: boolean
 }
 
@@ -60,7 +60,7 @@ export interface TablePlan {
   /** Child tables (repeaters, join tables) whose `parent_id` references this table. */
   children: TablePlan[]
   /**
-   * Text in the other languages (decision 0015): `<table>_locales` with `parent_id` (→ this row, cascade), `locale`
+   * Text in the other languages (decision 0005): `<table>_locales` with `parent_id` (→ this row, cascade), `locale`
    * and the translatable columns, nullable. Only when this table has translatable columns.
    */
   locales?: TablePlan

@@ -5,7 +5,7 @@ import { registerRetention } from '../../retention/server'
 import { pluginBackups } from './plugins.sql'
 
 /*
- * What the plugin manager keeps about people, and for how long (decisions 0019, 0026): the backups of uninstalled
+ * What the plugin manager keeps about people, and for how long (decision 0018): the backups of uninstalled
  * plugins. Registered by the plugin manager itself (cleanup step 5), so privacy and retention never read its tables.
  */
 

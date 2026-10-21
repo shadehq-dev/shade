@@ -1,7 +1,7 @@
 import * as z from 'zod'
 import { Id } from '../../../platform/common'
 
-/* Scheduled publishing (decision 0035): publish or unpublish a page or an entry at a time in the site's time zone. */
+/* Scheduled publishing (decision 0012): publish or unpublish a page or an entry at a time in the site's time zone. */
 
 export const ScheduleAction = z.enum(['publish', 'unpublish'])
 export type ScheduleAction = z.infer<typeof ScheduleAction>
@@ -9,7 +9,7 @@ export type ScheduleAction = z.infer<typeof ScheduleAction>
 export const ScheduleStatus = z.enum(['pending', 'done', 'failed', 'canceled'])
 export type ScheduleStatus = z.infer<typeof ScheduleStatus>
 
-/** What is scheduled: an entry of a collection with drafts (pages too), or a release (decision 0038; publish only). */
+/** What is scheduled: an entry of a collection with drafts (pages too), or a release (decision 0012; publish only). */
 export const ScheduleTarget = z.discriminatedUnion('type', [
   z.object({ type: z.literal('entry'), collection: z.string().min(1).max(100), id: z.string().min(1).max(100) }),
   z.object({ type: z.literal('release'), id: Id })

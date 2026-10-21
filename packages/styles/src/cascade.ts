@@ -13,7 +13,7 @@ import { PSEUDO_ELEMENTS, STATES, type Breakpoint, type PseudoElement, type Stat
  * 3. **Sources**: the classes in their listed order, then local styles: a node's own styles win over its classes
  *    in the same state and condition. So a class's tablet value wins over a node's own base value on a tablet, as
  *    in Webstudio and in hand-written CSS with media queries; the origin rules say so (`class`), and the editor sets
- *    the node's own value at the tablet to win there (decision 0062).
+ *    the node's own value at the tablet to win there (decision 0015).
  * 4. Pseudo-elements last; they style other boxes, so their place only keeps the output stable.
  *
  * Several states can hold at once, as the browser matches them: `:focus-visible` only ever with `:focus`, and a

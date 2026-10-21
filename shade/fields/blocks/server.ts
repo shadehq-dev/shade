@@ -6,7 +6,7 @@ import type { ServerFieldType } from '../server-types'
 
 /**
  * The column's value as stored: a node tree (an old block tree, a list, converted; an older schema version migrated),
- * or, in a `_locales` table, the field's text in one language, `{ [blockId]: { prop: value } }` (decision 0015), which
+ * or, in a `_locales` table, the field's text in one language, `{ [blockId]: { prop: value } }` (decision 0005), which
  * passes as it is: translations are by block id, and node trees keep the block ids.
  */
 function stored(value: unknown): unknown {
@@ -15,7 +15,7 @@ function stored(value: unknown): unknown {
 }
 
 /**
- * A node tree in one jsonb column (decision 0058). An old block tree (a list) read from a table no migration converted
+ * A node tree in one jsonb column (decision 0014). An old block tree (a list) read from a table no migration converted
  * (a plugin's) is converted when read, and every write stores a node tree. References are found in the block view, so
  * their locations are block paths (`0.children.1.props.image`), as before.
  */

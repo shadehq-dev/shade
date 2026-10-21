@@ -3,7 +3,7 @@ import { Id, ListQuery, Timestamp } from '../../../platform/common'
 import { PaymentStatus } from '../../../platform/ports'
 
 /*
- * The payments service (decisions 0006, 0012): plugins that charge money (the shop, bookings, tickets, donations)
+ * The payments service (decision 0010): plugins that charge money (the shop, bookings, tickets, donations)
  * start a hosted checkout through one interface; the client enters the provider's API key in the admin. Card data
  * never reaches SHADE.
  */

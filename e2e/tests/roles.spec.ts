@@ -1,9 +1,9 @@
 import { expect, test } from '../test'
 
 /*
- * Custom roles (decision 0036): an admin creates "Blog editor" with only the posts' actions on the Roles screen and
+ * Custom roles (decision 0006): an admin creates "Blog editor" with only the posts' actions on the Roles screen and
  * gives it to an editor; that editor sees and may do only that. The posts and pages are the entry-probe fixture's
- * (decision 0059).
+ * (decision 0013).
  */
 test('a custom role gives an editor exactly the chosen actions', async ({ page, browser }) => {
   const stamp = Date.now()

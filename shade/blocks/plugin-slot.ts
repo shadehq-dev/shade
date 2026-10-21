@@ -23,7 +23,7 @@ registerPluginSlot({
     for (const block of plugin.blocks?.definitions ?? []) {
       const problem = namespaceProblem(plugin.name, 'block type', block.type, 'dot')
       if (problem) problems.push(problem)
-      // Uploaded plugins (decision 0040): no components of their own.
+      // Uploaded plugins (decision 0007): no components of their own.
       if (plugin.sandbox && !block.template) problems.push(`block "${block.type}" must be built from existing blocks`)
     }
     problems.push(...repeatProblems('block type', (plugin.blocks?.definitions ?? []).map(block => block.type)))

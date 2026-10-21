@@ -10,14 +10,14 @@ import { flashSteps } from './flashes'
 import { nodesById } from './validate'
 
 /*
- * From a site's interactions to what one page needs (decision 0064): the interactions of the trees the page renders
+ * From a site's interactions to what one page needs (decision 0015): the interactions of the trees the page renders
  * (its own, and its components'), with defaults filled in, times in milliseconds and breakpoint scopes as width
  * bands, written as a small JSON the runtime reads. No code is generated. A page without interactions gets nothing,
  * and its renderer loads no runtime.
  *
  * A renderer (B4):
  * 1. calls `pageInteractions(interactions, treeIds, styles)` at publish, with every tree the page can render (decided
- *    when it is published, never per visitor: the JSON is part of the static page, 0004); when it gives null, the
+ *    when it is published, never per visitor: the JSON is part of the static page, 0017); when it gives null, the
  *    page loads no runtime;
  * 2. writes `data-shade-interaction="<tree id>:<node id>"` (`interactionAttribute`) on every node of
  *    `interactionNodes(interactions, treeId)`, as it writes `data-shade-style`; the tree refuses every
@@ -183,7 +183,7 @@ export function pageInteraction(treeId: string, interaction: Interaction, styles
  * What a page needs of a site's validated interactions (`validateInteractions`' copy): the interactions of `treeIds`,
  * or null when there are none, so the page loads no runtime. `treeIds` is every tree the page can render (its own and
  * its components', whatever an If shows), worked out at publish: never the trees one visitor's page showed, which
- * would make the JSON, and the cached page, differ per visitor (0004).
+ * would make the JSON, and the cached page, differ per visitor (0017).
  */
 export function pageInteractions(interactions: SiteInteractions, treeIds: readonly string[], styles: Pick<StyleSheet, 'base' | 'breakpoints'>): PageInteractions | null {
   const out: PageInteraction[] = []

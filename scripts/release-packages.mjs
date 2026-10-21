@@ -1,4 +1,4 @@
-// Publishes the plugin SDK and the framework packages to RG Digital's package registry (decisions 0046, 0057):
+// Publishes the plugin SDK and the framework packages to the package registry (decision 0020):
 //
 //   pnpm release:packages [--dry-run]                         → packs every package and checks it, publishes nothing
 //   pnpm release:packages --publish --registry <https URL>    → the same, then publishes each (the release runner only)
@@ -14,7 +14,7 @@
 // - a file it imports from another published package (the plugin SDK, which is made of core's files, importing them)
 //   is imported through that package, never copied: the relative import becomes `<package>/<subpath>`, by that
 //   package's `exports`, else `<package>/internal/<path>` (`INTERNAL_EXPORT`, which that package then has as published,
-//   with the files it gives so), and the package is a dependency at SHADE's exact version (decision 0057);
+//   with the files it gives so), and the package is a dependency at SHADE's exact version (decision 0020);
 // - a file of no published package (a repository script the SDK's test database uses) is copied in, at its path in
 //   the repository, and the imports between the files are rewritten to their places;
 // - its dependencies are what its files import, at the versions their own package.json gives (`workspace:` → that
@@ -23,7 +23,7 @@
 //   relative import resolves inside the package and every other import is a dependency, a peer, Node's own or the
 //   framework's (`astro:`, `$app/`, `#imports`); it holds no file of another published package, and every file it
 //   imports from one is given by that package as published, which it depends on at SHADE's exact version;
-// - and it carries its own licence (decision 0073): the SDK and the framework packages their own LICENSE.md
+// - and it carries its own licence (decision 0020): the SDK and the framework packages their own LICENSE.md
 //   (FSL-1.1-ALv2), core the root's (BUSL-1.1), with the matching `license` field.
 import { spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
@@ -42,7 +42,7 @@ const packageFolders = repo => ['shade', 'shade/plugin-sdk', ...(existsSync(join
 const readJson = file => JSON.parse(readFileSync(file, 'utf8'))
 const posix = path => path.split(sep).join('/')
 
-/** SHADE's version (shade/platform/version.ts): every package published moves with it (decision 0057). */
+/** SHADE's version (shade/platform/version.ts): every package published moves with it (decision 0020). */
 export function shadeVersion(repo = root) {
   const match = /SHADE_VERSION = '([^']+)'/.exec(readFileSync(join(repo, 'shade/platform/version.ts'), 'utf8'))
   if (!match) throw new Error('No SHADE_VERSION in shade/platform/version.ts')
@@ -50,7 +50,7 @@ export function shadeVersion(repo = root) {
 }
 
 /**
- * Each package's licence (decision 0073): the plugin SDK and the framework packages (`packages/`) FSL-1.1-ALv2, each
+ * Each package's licence (decision 0020): the plugin SDK and the framework packages (`packages/`) FSL-1.1-ALv2, each
  * with its own LICENSE.md; everything else, core, the apps, the tests and the root, BUSL-1.1 under the root's
  * LICENSE.md. A licence text is known by its title.
  */
@@ -75,7 +75,7 @@ export function allPackageFolders(repo = root) {
 }
 
 /**
- * What is wrong with the packages' licences (decision 0073): a `license` field other than the rule's, a LICENSE.md
+ * What is wrong with the packages' licences (decision 0020): a `license` field other than the rule's, a LICENSE.md
  * (the package's own, else the root's) of another licence, an FSL text that differs from the others.
  */
 export function licenceProblems(repo = root) {
@@ -286,7 +286,7 @@ export function exportTarget(exports, subpath) {
  * How a package that another package of the release reaches into gives the files its `exports` don't:
  * `<name>/internal/<path>`, a TypeScript file by its path without `.ts` (`@shadestack/core/internal/platform/context`).
  * Only in the package as published, and only when another package imports it so: the plugin SDK, made of core's files
- * (decision 0057). Never a name to rely on: the SDK's own entry points are the contract.
+ * (decision 0009). Never a name to rely on: the SDK's own entry points are the contract.
  */
 export const INTERNAL_EXPORT = { './internal/*': './*.ts' }
 
@@ -448,7 +448,7 @@ export function stagedProblems(stage, packageJson) {
 
 /**
  * What is wrong with a package as packed (its tarball's paths, `listed`), besides its imports (`stagedProblems`): a
- * file of another published workspace package in it (the SDK holding core's files, decision 0057), a package it
+ * file of another published workspace package in it (the SDK holding core's files, decision 0020), a package it
  * imports files of that is not a dependency at SHADE's exact version, and an import of another package's file that
  * the other package as published doesn't give (its exports lead to no file it holds).
  */
@@ -529,7 +529,7 @@ function rewritten(text, rewrites) {
 /** Stages, packs and checks every package to publish; publishes them unless it is a dry run. Returns what it did. */
 export function releasePackages({ dryRun = true, registry, repo = root, log = console.info } = {}) {
   if (!dryRun) {
-    if (!registry) throw new Error('Publishing needs the registry: --registry <https URL> or SHADE_REGISTRY_URL (decision 0046)')
+    if (!registry) throw new Error('Publishing needs the registry: --registry <https URL> or SHADE_REGISTRY_URL (decision 0020)')
     if (!/^https:\/\//.test(registry)) throw new Error(`The registry must be an https:// address, not ${registry}`)
   }
   const version = shadeVersion(repo)
@@ -550,7 +550,7 @@ export function releasePackages({ dryRun = true, registry, repo = root, log = co
         if (rewrites) writeFileSync(join(stage, to), rewritten(readFileSync(from, 'utf8'), rewrites))
         else copyFileSync(from, join(stage, to))
       }
-      // Its own licence (decision 0073): the package's LICENSE.md, else the repository's (core's).
+      // Its own licence (decision 0020): the package's LICENSE.md, else the repository's (core's).
       const licenceFile = licenceFileOf(each.folder, repo)
       if (licenceFile) copyFileSync(licenceFile, join(stage, 'LICENSE.md'))
       writeFileSync(join(stage, 'package.json'), `${JSON.stringify(plan.packageJson, null, 2)}\n`)
@@ -569,7 +569,7 @@ export function releasePackages({ dryRun = true, registry, repo = root, log = co
       const packed = tarballEntries(join(out, tarball))
       const packedLicence = { field: JSON.parse(packed.get('package/package.json') ?? '{}').license ?? null, file: packed.has('package/LICENSE.md') ? licenceOfText(packed.get('package/LICENSE.md')) : null }
       const expectedLicence = licenceFor(each.folder)
-      if (packedLicence.field !== expectedLicence || packedLicence.file !== expectedLicence) problems.push(`${each.manifest.name}: packed with license ${packedLicence.field} and LICENSE.md ${packedLicence.file ?? 'missing or unknown'}, not ${expectedLicence} (decision 0073)`)
+      if (packedLicence.field !== expectedLicence || packedLicence.file !== expectedLicence) problems.push(`${each.manifest.name}: packed with license ${packedLicence.field} and LICENSE.md ${packedLicence.file ?? 'missing or unknown'}, not ${expectedLicence} (decision 0020)`)
       const through = [...new Set(plan.imports.map(entry => entry.provider))]
       results.push({ name: each.manifest.name, version: plan.packageJson.version, licence: packedLicence, files: listed.length, paths: listed, copied: plan.copied, through, tarball: join(out, tarball), dependencies: plan.packageJson.dependencies })
       log(`${each.manifest.name}@${plan.packageJson.version}: ${listed.length} files, ${Object.keys(plan.packageJson.dependencies).length} dependencies${through.length ? `, imports ${new Set(plan.imports.map(entry => entry.file)).size} files of ${through.join(', ')} through ${through.length > 1 ? 'them' : 'it'}` : ''}${plan.copied.length ? `, ${plan.copied.length} repository files copied in (${plan.copied.join(', ')})` : ''}`)

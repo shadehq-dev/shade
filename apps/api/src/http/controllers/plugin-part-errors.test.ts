@@ -15,7 +15,7 @@ import { onError } from '../errors'
 import * as errors from './errors'
 
 /*
- * POST /api/errors/plugin-parts (decision 0056): what the admin's error boundaries send when a plugin's widget, panel
+ * POST /api/errors/plugin-parts (decision 0009): what the admin's error boundaries send when a plugin's widget, panel
  * or settings section fails. The platform plan's rule 5 for a new route: an input schema, a body limit, a rate limit,
  * the session routes' origin check. Not audited: the error log is its own record, and holds no personal data.
  */

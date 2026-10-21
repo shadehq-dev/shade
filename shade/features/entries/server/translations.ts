@@ -15,12 +15,12 @@ import type { Data, ItemIds, Row } from './mapping'
 import { childTable, column, type Side } from './model'
 
 /*
- * Text in the site's other languages (decision 0015, "Implementation design"). The default language lives in the
+ * Text in the site's other languages (decision 0005, "Implementation design"). The default language lives in the
  * entry's own columns; every other language is a `Translation`: the same shape as entry data, holding only
  * translatable fields — group members as objects, repeater items as `{ id, …members }` (matched to the stored item
  * by id), a blocks field as `{ [blockId]: { prop: value } }`, where a block's repeater prop is again a list of
  * `{ id, …members }` (matched by the item's id). Stored per table in its `<table>_locales` table. A blocks field's
- * node tree (decision 0058) keeps the block ids, so its translations stay as they were: they are laid over its block
+ * node tree (decision 0014) keeps the block ids, so its translations stay as they were: they are laid over its block
  * view (`blockView`) by id.
  */
 
@@ -203,7 +203,7 @@ export function applyTranslation(fields: readonly FieldDescriptor[], data: Data,
         return merged.data
       })
     } else if (field.kind === 'blocks' && isTranslatable(field)) {
-      // Translated in the block view (by block id, as stored per language), stored as a node tree again (decision 0058).
+      // Translated in the block view (by block id, as stored per language), stored as a node tree again (decision 0014).
       out[field.name] = toNodeTree(translateTree(blockView(value), (translated as Record<string, Data> | undefined) ?? {}, at(field.name), missing))
     } else if (isTranslatable(field)) {
       if (!isEmpty(translated)) out[field.name] = translated

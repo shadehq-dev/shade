@@ -9,7 +9,7 @@ import type { AttributeValues, ResolvedElement, ResolvedNode } from './resolved'
  * (`runtime.url`), so rich text can never carry a script, a style or an attribute of its own. Like everything the
  * core gives, it is elements and texts, never HTML.
  *
- * Where the text node stands decides how much is kept, so the browser builds exactly these elements (decision 0063):
+ * Where the text node stands decides how much is kept, so the browser builds exactly these elements (decision 0017):
  * - `block` (where blocks may stand: a `div`, a section): all of it;
  * - `inline` (in a paragraph, a heading, a button): its texts and marks, its blocks joined by line breaks;
  * - `text` (an `option`, a text area): its text only, blocks on lines of their own.

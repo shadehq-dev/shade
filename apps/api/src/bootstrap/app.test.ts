@@ -24,10 +24,10 @@ describe('api app', () => {
     expect(loadConfig({ ...base, SHADE_VISITOR_URL: 'https://example.org/' }).visitorUrl).toBe('https://example.org')
   })
 
-  it('says SITE_URL is no longer read: the site\'s address is the Site URL setting (decision 0049)', () => {
+  it('says SITE_URL is no longer read: the site\'s address is the Site URL setting (decision 0017)', () => {
     expect(legacyEnvWarnings({ SITE_URL: 'https://example.org', LEGACY_X: '1' })).toEqual([
       'LEGACY_X is ignored: SHADE reads SHADE_X (compare your .env with .env.example)',
-      'SITE_URL is ignored: the site\'s address is the Site URL in Settings (decision 0049)'
+      'SITE_URL is ignored: the site\'s address is the Site URL in Settings (decision 0017)'
     ])
     expect(legacyEnvWarnings({})).toEqual([])
   })

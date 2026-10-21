@@ -1,4 +1,4 @@
-// Collections with tables beside forms (decision 0059: the built-in collections are forms only): the entry-probe fixture's.
+// Collections with tables beside forms (decision 0013: the built-in collections are forms only): the entry-probe fixture's.
 import { loadEntryProbe, resetEntryProbe } from '../../../../shade/platform/plugins/fixtures/entry-probe/testing'
 import { createApiToken, createUser, noopHooks, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
@@ -8,7 +8,7 @@ import { createRuntime } from '../bootstrap/runtime'
 import { loadConfig } from '../config'
 
 /*
- * Data tokens (decision 0041): another system manages the collections its token was given, read or write, as the
+ * Data tokens (decision 0006): another system manages the collections its token was given, read or write, as the
  * token's owner, through /api/v1/data; nothing else.
  */
 describe.skipIf(!TEST_DATABASE_URL)('the data API', () => {

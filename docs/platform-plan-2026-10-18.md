@@ -1,5 +1,7 @@
 # Platform plan (October 2026)
 
+*Decision numbers here are the earlier records', listed in [the decisions index](decisions/index.md#earlier-records).*
+
 The plan to make SHADE a secure base for client-specific software. Most of RG Digital's clients get systems and
 extensions, not websites (Dimitri, 18 October 2026), so the platform is the core and website editing is the optional
 part. A client's software is

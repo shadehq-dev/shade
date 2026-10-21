@@ -8,7 +8,7 @@ export type Action = MiddlewareHandler<AppEnv> | ((c: Ctx) => Response | Promise
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 /**
- * What a route of the versioned API does and takes, for its OpenAPI document (decision 0039): written next to the
+ * What a route of the versioned API does and takes, for its OpenAPI document (decision 0004): written next to the
  * route with `doc(...)`, from the same schemas the controller parses with.
  */
 export interface RouteDoc {
@@ -52,7 +52,7 @@ interface GroupOptions {
 
 /**
  * A group of routes sharing a path prefix and middleware, like Laravel's
- * `Route::prefix('api')->middleware([...])->group(...)` (decision 0033). The group's middleware runs on its own
+ * `Route::prefix('api')->middleware([...])->group(...)` (decision 0004). The group's middleware runs on its own
  * routes only: each route is registered with the middleware in front of its action, so a route is protected by the
  * group it is written in, never by a list of paths kept elsewhere.
  */

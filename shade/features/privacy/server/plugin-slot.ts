@@ -8,7 +8,7 @@ declare module '../../../platform/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
   interface ShadePlugin<N extends string = string> {
     /**
-     * Personal data the plugin keeps about people, by email address (decision 0019): what to show and export when
+     * Personal data the plugin keeps about people, by email address (decision 0018): what to show and export when
      * someone asks, and how to erase it, or why the law keeps it (`keepReason`). Used also while the plugin is off.
      * Keys are short; SHADE registers them as `<plugin>.<key>`. Labels are admin translation keys.
      */
@@ -28,7 +28,7 @@ registerPluginSlot({
       if (!source.erase && !source.keepReason) problems.push(`personal data source "${source.key}" needs erase or a keepReason`)
     }
     problems.push(...repeatProblems('personal data source', (plugin.personalData ?? []).map(source => source.key)))
-    // A table referring to a visitor's account holds that visitor's data: a source must find and erase it (0053).
+    // A table referring to a visitor's account holds that visitor's data: a source must find and erase it (0011).
     const erased = new Set((plugin.personalData ?? []).filter(source => source.erase).flatMap(source => (source.tables ?? []).map(table => getTableName(table))))
     for (const table of Object.values(plugin.db?.tables ?? {})) {
       if (refersToAccount(table) && !erased.has(getTableName(table))) {

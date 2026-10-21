@@ -6,7 +6,7 @@ import { users } from '../../../platform/identity/identity.sql'
 export const apiTokenScopeEnum = pgEnum('api_token_scope', enumValues(ApiTokenScope))
 
 /*
- * Better Auth's tables (decision 0016), under its field names. Better Auth answers "who is this"; roles,
+ * Better Auth's tables (decision 0006), under its field names. Better Auth answers "who is this"; roles,
  * permissions and the audit log stay SHADE's own.
  */
 
@@ -97,7 +97,7 @@ export const apiTokens = pgTable('api_tokens', {
   /** First characters of the raw token, for display. */
   prefix: text('prefix').notNull(),
   scope: apiTokenScopeEnum('scope').notNull(),
-  /** A data token's collections and access (decision 0041); `{}` for other scopes. */
+  /** A data token's collections and access (decision 0006); `{}` for other scopes. */
   grants: jsonb('grants').$type<Record<string, 'read' | 'write'>>().notNull().default({}),
   lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
   expiresAt: timestamp('expires_at', { withTimezone: true }),

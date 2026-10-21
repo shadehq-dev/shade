@@ -22,7 +22,7 @@ declare module '../../../platform/plugins/define' {
      */
     publishChecks?: Record<string, PublishCheck>
     /**
-     * Slow work a publish check of the same collection needs, by collection slug (decision 0059: the website's
+     * Slow work a publish check of the same collection needs, by collection slug (decision 0013: the website's
      * accessibility check in a worker thread), run before the publish's transaction on the version being published, so
      * it holds no connection or row lock while it runs. What it gives reaches the plugin's publish checks as
      * `entry.prechecked`; they decide in the transaction, and core refuses with CONFLICT when the entry was saved
@@ -31,7 +31,7 @@ declare module '../../../platform/plugins/define' {
     publishPrechecks?: Record<string, PublishPrecheck>
     /**
      * Checks before an entry of one of the plugin's collections is saved (created, saved, restored), by collection slug,
-     * in the save's transaction (decision 0059): rules the fields can't say (the website's reserved addresses, one item
+     * in the save's transaction (decision 0013): rules the fields can't say (the website's reserved addresses, one item
      * template per collection), and tidying what belongs to the entry (its local styles of nodes that are gone). Issues
      * refuse the save with VALIDATION.
      */
@@ -54,7 +54,7 @@ registerPluginSlot({
       if (!plugin.db?.collectionTables?.[collection.slug]) problems.push(`collection "${collection.slug}" has no tables: run shade-plugin collections and its db:generate, and declare db.collectionTables`)
     }
     problems.push(...repeatProblems('collection', (plugin.collections ?? []).map(collection => collection.slug)))
-    // What it shares with the plugins that require it (decision 0057): its own collections only.
+    // What it shares with the plugins that require it (decision 0009): its own collections only.
     const own = new Set((plugin.collections ?? []).map(collection => collection.slug))
     const shared = plugin.shares?.collections
     for (const slug of Array.isArray(shared) ? shared : []) {
@@ -67,8 +67,8 @@ registerPluginSlot({
     }
   },
   // The content model as a whole: built-in and plugins' collections that refer to each other and to blocks. And a
-  // plugin's own actor (decision 0055) may be granted core's collections, its own and those shared by a plugin it
-  // requires (decision 0057), never any other plugin's.
+  // plugin's own actor (decision 0008) may be granted core's collections, its own and those shared by a plugin it
+  // requires (decision 0009), never any other plugin's.
   validateAll: (plugins, problems) => {
     problems.push(...contentModelProblems(plugins))
     problems.push(...sharedUseProblems(plugins).map(entry => entry.problem))

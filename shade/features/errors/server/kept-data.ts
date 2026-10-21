@@ -7,7 +7,7 @@ import { registerRetention } from '../../retention/server'
 import { errorLog, errorLogHours, permissionRefusals, pluginRefusals, securityAlerts } from './errors.sql'
 
 /*
- * What the errors part keeps, and for how long (decisions 0019, 0026, 0054): the error log, the permission refusals
+ * What the errors part keeps, and for how long (decisions 0018, 0019): the error log, the permission refusals
  * per account and hour, and the security alerts. Registered by the part itself, so privacy and retention never read
  * its tables.
  */

@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * One resolved node of `@shadestack/render` (decision 0063) and its children, as Svelte elements. Recursive. Text is
+   * One resolved node of `@shadestack/render` (decision 0017) and its children, as Svelte elements. Recursive. Text is
    * written as text, which Svelte escapes; attributes as the core checked them, never an `on…` one; never `{@html}`.
    * An element whose tag can't be written, or an attribute whose name can't, is left out (`isWritableTag`,
    * `writableAttributes`), as in every renderer.

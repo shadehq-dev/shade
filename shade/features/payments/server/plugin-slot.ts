@@ -8,8 +8,8 @@ declare module '../../../platform/plugins/define' {
   interface ShadePlugin<N extends string = string> {
     /**
      * Payments the plugin started (`createCheckout` with `source: <plugin name>`): `onStatus` runs for every change
-     * the provider reports (paid, failed, expired…). Throwing makes the provider retry the webhook (decision 0012).
-     * It acts as the plugin's own actor, with what `uses` lists (decision 0055).
+     * the provider reports (paid, failed, expired…). Throwing makes the provider retry the webhook (decision 0010).
+     * It acts as the plugin's own actor, with what `uses` lists (decision 0008).
      */
     payments?: { onStatus: (ctx: ServiceContext, payment: Payment) => Promise<void> }
   }

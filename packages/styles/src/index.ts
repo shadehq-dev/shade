@@ -1,5 +1,5 @@
 /**
- * `@shadestack/styles`: the website editor's styles (decision 0062, editor plan B3). Framework-free, with no
+ * `@shadestack/styles`: the website editor's styles (decision 0015, editor plan B3). Framework-free, with no
  * dependencies. Styles live beside the node trees (`@shadestack/tree`), keyed by class id and node id.
  *
  * - **The model** (`model.ts`): classes and local styles, each with rules per breakpoint or container query, state

@@ -1,4 +1,4 @@
-// What core's content tests share (decision 0059): the entry-probe fixture's collections registered with the built-in
+// What core's content tests share (decision 0013): the entry-probe fixture's collections registered with the built-in
 // ones, the fixture loaded with its migrations (its collections' tables) on a test database, and switched on. Only
 // tests import it.
 import { fileURLToPath } from 'node:url'

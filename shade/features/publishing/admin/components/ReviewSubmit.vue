@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * "Submit for review" (decision 0037), where a writer who may not publish would have *Publish*: saves pending changes
+ * "Submit for review" (decision 0012), where a writer who may not publish would have *Publish*: saves pending changes
  * first (`save`), then submits the latest version with an optional note. Below 2xl it shows its icon, its name stays
  * for screen readers and the tooltip (the page editor's bar is narrow).
  */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { canonicalJson, generatePluginKeys, parseTrustedKeys, signatureOf, signPluginFile } from './signatures'
 
-describe('signed plugin files (decision 0040)', () => {
+describe('signed plugin files (decision 0007)', () => {
   const keys = generatePluginKeys()
   const trusted = [{ name: 'rg-digital', publicKey: keys.publicKey }]
   const file = { format: 1, name: 'weather', version: '1.0.0', description: 'The weather', code: 'export default {}' }

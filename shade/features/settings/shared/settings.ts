@@ -6,7 +6,7 @@ export const LanguageCode = z.string().regex(/^[a-z]{2,3}(-[A-Z]{2})?$/, 'A lang
 export type LanguageCode = z.infer<typeof LanguageCode>
 
 /**
- * The site's languages (decision 0015): every page exists in all of them. `visible: false` while a language is being
+ * The site's languages (decision 0005): every page exists in all of them. `visible: false` while a language is being
  * prepared: editors translate, visitors do not see it yet.
  */
 export const Languages = z.object({
@@ -46,7 +46,7 @@ export const TimeZone = z.string().max(64).refine((zone) => {
 export const SiteSettings = z.object({
   siteName: z.string().trim().min(1).max(120),
   /**
-   * The site's address, without trailing slash: the one place for it (decision 0049). Canonical links, the sitemap,
+   * The site's address, without trailing slash: the one place for it (decision 0017). Canonical links, the sitemap,
    * Astro's `site`, and the origin the visitor routes and visitor sign-in accept.
    */
   siteUrl: z.url().regex(/[^/]$/, 'No trailing slash'),

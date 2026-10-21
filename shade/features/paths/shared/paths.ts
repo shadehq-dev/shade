@@ -20,7 +20,7 @@ export type PublicPageSummary = z.infer<typeof PublicPageSummary>
 /**
  * A site path: starts with `/`, no host, no query or fragment, no `..`. Stored without a trailing slash. Written as
  * visitors see it (`/café`), so no `%` codes: a site build decodes paths and could not match an encoded one. The
- * paths part's (decision 0059): redirects (the website plugin) and turning a plugin off (`redirectItemsTo`) take it.
+ * paths part's (decision 0013): redirects (the website plugin) and turning a plugin off (`redirectItemsTo`) take it.
  */
 export const RedirectPath = z.string().trim().min(1).max(500)
   .regex(/^\/[^\s?#%]*$/, 'A path starting with /, without spaces, ?, # or %')

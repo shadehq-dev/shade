@@ -1,7 +1,7 @@
 import type { DbOrTx } from '../../../platform/db'
 
 /*
- * What email asks of users without importing them (decision 0048; users registers at load): the admin language an
+ * What email asks of users without importing them (decision 0004; users registers at load): the admin language an
  * editor chose, so emails to the business are written in it. Until users registers, nobody has chosen one.
  */
 

@@ -6,7 +6,7 @@ import { withRequirementsMet } from '../../../platform/plugins/requires'
 import { loadPlugins, setUploadedPlugins, validatePlugin } from '../../../exports/plugins'
 
 /*
- * The manifest's `visitorGroups` (decision 0070), checked when a plugin loads and when `shade-plugin build` packages
+ * The manifest's `visitorGroups` (decision 0011), checked when a plugin loads and when `shade-plugin build` packages
  * it: names, includes, scopes, assigns, the abilities its routes need, and what a plugin that requires it may check.
  */
 
@@ -32,7 +32,7 @@ function shop(extra: Partial<ShadePlugin> = {}, name = 'shop'): ShadePlugin {
 
 const groupsWith = (groups: unknown) => shop({ visitorGroups: groups as never })
 
-describe('visitor groups in the manifest (decision 0070)', () => {
+describe('visitor groups in the manifest (decision 0011)', () => {
   it('accepts layered groups with a scope on one of the plugin\'s own tables, and routes that need their abilities', () => {
     expect(() => validatePlugin(shop())).not.toThrow()
   })

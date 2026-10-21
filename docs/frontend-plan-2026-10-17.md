@@ -1,5 +1,7 @@
 # Frontend plan (October 2026)
 
+*Decision numbers here are the earlier records', listed in [the decisions index](decisions/index.md#earlier-records).*
+
 The plan for checking and updating every frontend: the admin (and the plugins' screens), SHADE's own site and
 `@shadecms/astro`, `@shadecms/client` and the framework packages, and their dependency versions. Approved by Dimitri
 on 17 October 2026; each step is one pull request, ticked off here and in the roadmap as it lands.

@@ -7,7 +7,7 @@ const at = (collection: string, id: string, locale: string, slug: string): Publi
   collection, id, locale, slug, path: pathOf(languages, locale, slug), title: id, noindex: false, publishedAt: '2026-10-01T00:00:00.000Z', updatedAt: '2026-10-01T00:00:00.000Z'
 })
 
-describe('public addresses (decision 0048, cleanup step 4)', () => {
+describe('public addresses (decision 0004, cleanup step 4)', () => {
   it('builds paths per language: the default at /<slug>, others under their code', () => {
     expect(pathOf(languages, 'nl', 'over-ons')).toBe('/over-ons')
     expect(pathOf(languages, 'nl', '')).toBe('/')

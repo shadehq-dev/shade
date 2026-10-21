@@ -14,7 +14,7 @@ const photo: PublicMedia = {
 }
 const context = { media: { [photo.id]: photo }, links: { 'p-about': '/about' } }
 
-describe('content blocks as HTML (decision 0042)', () => {
+describe('content blocks as HTML (decision 0017)', () => {
   it('renders rich text with the same nodes and marks as the site, escaped, with safe links only', () => {
     const doc = { type: 'doc', content: [
       { type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'Title <b>' }] },

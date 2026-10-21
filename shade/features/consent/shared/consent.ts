@@ -1,7 +1,7 @@
 import * as z from 'zod'
 
 /*
- * Consent (decisions 0019 and 0027). SHADE's own parts need no consent: analytics set no cookies and store nothing
+ * Consent (decision 0018). SHADE's own parts need no consent: analytics set no cookies and store nothing
  * about a visitor, and the visitor-account cookie is needed for signing in. Plugins that add something needing
  * consent (an embedded map or video, a marketing pixel) declare a category; the site shows its consent banner only
  * while at least one switched-on plugin has one.

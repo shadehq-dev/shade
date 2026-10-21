@@ -5,7 +5,7 @@ import type { Known, RenderedElement, RenderedText } from './render'
 import { hasOwnText, literal, textIn, type Language } from './text'
 
 /*
- * The language of parts (WCAG 3.1.2). A text is stored per language (decision 0015), and a language's page shows the
+ * The language of parts (WCAG 3.1.2). A text is stored per language (decision 0005), and a language's page shows the
  * default language's text where a text has none of its own: then the English page reads a Dutch sentence, and a
  * screen reader pronounces it as English unless an element around it says `lang="nl"`. Where the tree marks a part
  * with `lang`, the mark should match: a text marked `fr` that has its own English and Dutch texts is not French.

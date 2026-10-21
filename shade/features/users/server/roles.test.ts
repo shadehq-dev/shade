@@ -7,7 +7,7 @@ import type { Action } from '../../../platform/actions'
 import { can, registerCollectionActions, resetPermissions } from '../../../platform/permissions'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { builtinCollections, clearCollections, registerCollections } from '../../entries/shared'
-// Collections with a site's pages and posts (decision 0059: no longer built in): the entry-probe fixture's.
+// Collections with a site's pages and posts (decision 0013: no longer built in): the entry-probe fixture's.
 import { probeCollections } from '../../../platform/plugins/fixtures/entry-probe/shared/collections'
 import { isAssignable } from '../shared/roles'
 import { createEditorAuth, type EditorAuth } from './auth'

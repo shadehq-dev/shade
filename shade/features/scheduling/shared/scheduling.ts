@@ -2,7 +2,7 @@ import * as z from 'zod'
 import { Id, Timestamp } from '../../../platform/common'
 
 /*
- * Scheduling and availability (decision 0012): plugins that book time (appointments, rentals, classes) keep a
+ * Scheduling and availability (decision 0010): plugins that book time (appointments, rentals, classes) keep a
  * calendar here: when it is open, how long a slot is, how many bookings fit in one, and the days it is closed.
  * The service answers which slots are free and reserves them without overbooking.
  */

@@ -1,5 +1,5 @@
 /*
- * The interactions runtime (decision 0064): one small script, in plain TypeScript on the Web Animations API, that a
+ * The interactions runtime (decision 0015): one small script, in plain TypeScript on the Web Animations API, that a
  * renderer (B4) loads only on pages with interactions. It reads the page's interactions as JSON (`page.ts` writes
  * them; no code is generated), binds their triggers to the elements a renderer marked with
  * `data-shade-interaction="<tree id>:<node id>"` and plays their keyframes and timelines.

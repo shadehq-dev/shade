@@ -10,7 +10,7 @@ import { generatePluginKeys } from '../shade/features/plugin-manager/server/sign
 import { buildPluginPackage, signPluginPackage } from '../shade/plugin-sdk/tools/package'
 
 /*
- * Plugins in the browser tests' instances (decision 0044), installed as packages as a client's instance has them:
+ * Plugins in the browser tests' instances (decision 0007), installed as packages as a client's instance has them:
  * - a plugin's own browser tests: its repository points its Playwright config at this harness
  *   (`pluginE2eConfig`, `pluginSiteE2eConfig` in plugin-config.ts), which sets SHADE_E2E_PLUGINS to its folder;
  * - core's fixture plugins the site tests need (test-consent), and those core's own browser tests install

@@ -1,7 +1,7 @@
 /*
- * Every rule the checker has, with its severity, in one place (decisions 0065 and 0072). **Errors block publishing;
- * warnings are shown and don't.** The line between them (0072):
- * - an **error** is a failure of WCAG 2.1 AA (decision 0019) the checker can see in the tree and the styles (an image
+ * Every rule the checker has, with its severity, in one place (decision 0016). **Errors block publishing;
+ * warnings are shown and don't.** The line between them (0016):
+ * - an **error** is a failure of WCAG 2.1 AA (decision 0016) the checker can see in the tree and the styles (an image
  *   without alt text, text that fails contrast, a link, button or field without a name, focusable content hidden from
  *   screen readers, a focus outline taken away with nothing else showing focus), or a page the checker can't read at
  *   all (it fails closed: a tree, component or styles it can't read is never let through);

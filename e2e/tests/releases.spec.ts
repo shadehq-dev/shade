@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '../test'
 
 /*
- * Releases (decision 0038): two pages and a post (the entry-probe fixture's, decision 0059) are added to one release
+ * Releases (decision 0012): two pages and a post (the entry-probe fixture's, decision 0013) are added to one release
  * from their editors, and go live together with Publish now on the release's screen.
  */
 

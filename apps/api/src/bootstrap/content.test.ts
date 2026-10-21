@@ -11,7 +11,7 @@ describe('registerContentModel', () => {
     resetPermissions()
   })
 
-  it('registers the built-in collections and their permissions: forms, and nothing of a website (decision 0059)', () => {
+  it('registers the built-in collections and their permissions: forms, and nothing of a website (decision 0013)', () => {
     registerContentModel()
     expect(getCollection('forms')?.labels.plural).toBe('Forms')
     expect(can(actor('admin'), 'collections.forms.publish')).toBe(true)

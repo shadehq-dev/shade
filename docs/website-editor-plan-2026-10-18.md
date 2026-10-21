@@ -1,5 +1,7 @@
 # Website editor plan (October 2026)
 
+*Decision numbers here are the earlier records', listed in [the decisions index](decisions/index.md#earlier-records).*
+
 The plan for SHADE's new visual editor, which replaces the block editor completely. Nothing has been built with the
 block editor yet, so nothing needs migrating.
 

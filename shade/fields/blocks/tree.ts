@@ -34,7 +34,7 @@ export const BlockTree = z.array(BlockNode).max(500)
 export type BlockTree = BlockNode[]
 
 /**
- * A prop value that shows a field of the current item, inside a data block's item template (decision 0013):
+ * A prop value that shows a field of the current item, inside a data block's item template (decision 0005):
  * `{ bind: 'title' }`. Only whole props are bound; the field must be in the data source's item shape.
  */
 export const Binding = z.strictObject({ bind: z.string().min(1).max(60).regex(/^[A-Za-z_][\w]*$/) })
@@ -46,7 +46,7 @@ export const isBinding = (value: unknown): value is Binding => Binding.safeParse
 const AS_TEXT = new Set(['text', 'textarea', 'email', 'url', 'slug', 'number', 'date', 'select'])
 
 /**
- * Whether a block field (`target`, its kind) can show an item field of kind `source` (decision 0013): text props
+ * Whether a block field (`target`, its kind) can show an item field of kind `source` (decision 0005): text props
  * take anything that reads as text, rich text also takes plain text, and every other kind only its own (an image an
  * image, a link a link). The bind menu offers only these, and saving refuses the rest.
  */

@@ -67,7 +67,7 @@ function toUser(row: Pick<UserRow, keyof typeof publicUserColumns>): User {
     email: row.email,
     name: row.name,
     role: row.role,
-    // The role's name and actions from the roles the API loaded (decision 0036).
+    // The role's name and actions from the roles the API loaded (decision 0006).
     customRole: row.customRole && row.role === 'editor' ? customRoleOf(row.customRole) ?? { key: row.customRole, name: row.customRole, actions: [] } : null,
     active: row.active,
     twoFactorEnabled: row.twoFactorEnabled,
@@ -92,11 +92,11 @@ function toApiToken(row: Omit<typeof apiTokens.$inferSelect, 'tokenHash'>): ApiT
   }
 }
 
-/** The actor a user acts as: their role, and their custom role when they are an editor (decision 0036). */
+/** The actor a user acts as: their role, and their custom role when they are an editor (decision 0006). */
 export const actorOf = (user: Pick<UserRow, 'id' | 'role' | 'name'> & { customRole?: string | null }): Actor =>
   ({ id: user.id, role: user.role, name: user.name, ...(user.role === 'editor' && user.customRole ? { customRole: user.customRole } : {}) })
 
-/** A custom role may be given to editors only, and must exist (decision 0036). */
+/** A custom role may be given to editors only, and must exist (decision 0006). */
 async function checkCustomRole(db: DbOrTx, role: string, key: string): Promise<void> {
   if (role !== 'editor') throw validation('Invalid input', [{ path: 'customRole', message: 'Only editors can have a custom role' }])
   const [found] = await db.select({ key: customRoles.key }).from(customRoles).where(eq(customRoles.key, key))
@@ -121,7 +121,7 @@ async function loadUser(ctx: ServiceContext, userId: string): Promise<User> {
  *   which emails have accounts; inactive and ai users are refused only after the password check (auth.ts).
  * - Editors with two-factor get `twoFactorRequired` and a short-lived cookie for `verifyTwoFactor`; no session yet.
  * - New sessions set `last_login_at` and are audited as `users.login` (auth.ts); every refusal is audited as
- *   `users.login-failed`, with the email address tried and the IP hashed (`request.ip`, decision 0054).
+ *   `users.login-failed`, with the email address tried and the IP hashed (`request.ip`, decision 0019).
  * - `headers`: the request's headers (IP and user agent are stored with the session). Returns the cookies to set.
  */
 export async function signIn(ctx: ServiceContext, auth: EditorAuth, input: LoginInput, headers: Headers, request: { ip?: string | null } = {}): Promise<AuthResult<LoginResponse>> {
@@ -167,7 +167,7 @@ export async function verifyTwoFactor(ctx: ServiceContext, auth: EditorAuth, inp
 }
 
 /**
- * Audits a refused sign-in (decision 0054): the address tried (lowercase) and the IP as a keyed hash, like a successful
+ * Audits a refused sign-in (decision 0019): the address tried (lowercase) and the IP as a keyed hash, like a successful
  * sign-in's. Kept for the audit log's period; the alert rules count them.
  */
 async function signInFailed(ctx: ServiceContext, attempt: { email: string | null, method: string, ip?: string | null }): Promise<void> {
@@ -323,7 +323,7 @@ export async function resolveApiToken(
   if (row.scope === 'read') return { ...actorOf(row.user), readOnly: true }
   // A build token reads, and reports builds (`deploy.report`).
   if (row.scope === 'build') return { ...actorOf(row.user), readOnly: true, build: true }
-  // A data token only reaches its collections (decision 0041).
+  // A data token only reaches its collections (decision 0006).
   if (row.scope === 'data') return { ...actorOf(row.user), grants: row.grants ?? {} }
   return actorOf(row.user)
 }
@@ -486,7 +486,7 @@ export async function updateUser(ctx: ServiceContext, id: string, input: UpdateU
         email: changes.email ?? before.email,
         name: changes.name ?? before.name,
         role,
-        // Custom roles are for editors only (decision 0036): another role clears it.
+        // Custom roles are for editors only (decision 0006): another role clears it.
         customRole: role === 'editor' ? (changes.customRole !== undefined ? changes.customRole : before.customRole) : null,
         active: changes.active ?? before.active
       }
@@ -637,7 +637,7 @@ export async function listApiTokens(ctx: ServiceContext): Promise<ApiToken[]> {
 export async function createApiToken(ctx: ServiceContext, input: z.input<typeof CreateApiTokenInput>): Promise<CreatedApiToken> {
   assertCan(ctx.actor, 'tokens.manage')
   const { name, scope, userId, expiresAt, grants } = parseInput(CreateApiTokenInput, input)
-  // A data token names its collections (decision 0041); the other scopes have none.
+  // A data token names its collections (decision 0006); the other scopes have none.
   if (scope === 'data') {
     const slugs = Object.keys(grants)
     if (!slugs.length) throw validation('Invalid input', [{ path: 'grants', message: 'Choose at least one collection' }])

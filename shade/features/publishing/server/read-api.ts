@@ -7,7 +7,7 @@ import { isPluginOn } from '../../../platform/plugins/switch'
 import { PUBLISHED_ONLY } from './preview'
 
 /*
- * The read API's slot for plugins (decision 0059): a plugin adds read models under its own prefix,
+ * The read API's slot for plugins (decision 0013): a plugin adds read models under its own prefix,
  * `/api/v1/content/<plugin>`, served like core's own (a read or build token, the same body limit, CORS and caching),
  * and parts of the site data (`GET /api/v1/content/site`). The prefix follows from the plugin's name, for every plugin
  * alike, so core knows no plugin's paths and two plugins never meet (the website plugin's pages are at

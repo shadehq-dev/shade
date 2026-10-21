@@ -1,7 +1,7 @@
 import * as z from 'zod'
 import type { AiChange } from './ai-changes'
 
-/* Review workflows (decision 0037): a writer submits a version for review; a reviewer approves (publishes) or sends it back. */
+/* Review workflows (decision 0012): a writer submits a version for review; a reviewer approves (publishes) or sends it back. */
 
 export const ReviewStatus = z.enum(['pending', 'approved', 'sent-back', 'withdrawn', 'superseded'])
 export type ReviewStatus = z.infer<typeof ReviewStatus>
@@ -45,7 +45,7 @@ export interface ReviewRequest {
   decidedAt: string | null
 }
 
-/** What waits for a reviewer: review requests, and the AI's changes nobody reviewed yet (decision 0037). */
+/** What waits for a reviewer: review requests, and the AI's changes nobody reviewed yet (decision 0012). */
 export interface ReviewQueue {
   requests: ReviewRequest[]
   aiChanges: AiChange[]

@@ -31,7 +31,7 @@ describe('a new plugin repository (shade-plugin init)', () => {
     expect(Object.keys(pkg.files)).toEqual(expect.arrayContaining(['plugin.mjs', 'admin-dist/admin/OpeningTimesPage.mjs', 'admin-dist/style.css', 'admin/locales/nl.json', 'shared/schema.ts']))
   })
 
-  it('depends on the published SDK of this SHADE version from the registry it is given, else on the workspace’s, never on the public npm registry (decision 0057)', () => {
+  it('depends on the published SDK of this SHADE version from the registry it is given, else on the workspace’s, never on the public npm registry (decision 0020)', () => {
     const sdkOf = (dir: string) => (JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { dependencies: Record<string, string> }).dependencies['@shadestack/plugin-sdk']
     // No registry given: a bare range would be looked up on the public registry, where anyone may publish the name.
     const dir = join(scratch, 'shade-plugin-opening-times')

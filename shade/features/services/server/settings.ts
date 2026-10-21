@@ -6,7 +6,7 @@ import { SYSTEM_ACTOR_ID } from '../../audit/server'
 import { serviceSettings } from './services.sql'
 
 /*
- * Reading and writing a foundation service's settings (decision 0012). Services validate their own settings;
+ * Reading and writing a foundation service's settings (decision 0010). Services validate their own settings;
  * this only stores them, sealing secrets with the vault and never returning them in the clear except to
  * server code that needs them (`readServiceSecrets`).
  */

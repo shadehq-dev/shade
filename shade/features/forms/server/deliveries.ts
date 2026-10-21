@@ -13,7 +13,7 @@ import { FormPluginInput, type FormPlugins, type FormSubmission, type PluginForm
 import { formPluginConnections, formSubmissionDeliveries, formSubmissions } from './forms.sql'
 
 /*
- * Form submissions for plugins (decision 0055). Forms are made by admins at runtime, so a plugin cannot ask for one
+ * Form submissions for plugins (decision 0010). Forms are made by admins at runtime, so a plugin cannot ask for one
  * in its manifest: a plugin that can receive submissions (`forms.onSubmission`, the `formSubmissions` ability on its
  * install consent) gets the submissions of the forms an admin connects to it on the Form submissions screen, which is
  * the consent per form. Connecting, disconnecting and sending again are for admins (`plugins.manage`): where visitors'
@@ -72,7 +72,7 @@ export async function listFormPlugins(ctx: ServiceContext, formId: string): Prom
 
 /**
  * Connects a plugin to a form: from now on it receives the form's submissions. Permission `plugins.manage` (admins
- * only, decision 0055): it sends visitors' personal data to a plugin, which is the admins' to decide, as installing
+ * only, decision 0010): it sends visitors' personal data to a plugin, which is the admins' to decide, as installing
  * the plugin was; an editor who may change forms may not. VALIDATION for a plugin that cannot receive submissions (no
  * `forms.onSubmission`, or not loaded); NOT_FOUND for an unknown form. Connecting again changes nothing. Audited
  * (`forms.connect`).

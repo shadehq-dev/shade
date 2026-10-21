@@ -4,7 +4,7 @@ import { listCollections } from '../shared'
 import { column, resolveModel } from './model'
 
 /*
- * How long old versions are kept (decisions 0019, 0026). Registered by entries itself (cleanup step 5), so retention
+ * How long old versions are kept (decision 0018). Registered by entries itself (cleanup step 5), so retention
  * never reads collections' tables.
  */
 

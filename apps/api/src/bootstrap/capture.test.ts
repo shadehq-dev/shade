@@ -9,10 +9,10 @@ import { hookFailures, onUnhandledRejection, sandboxCrashes } from './capture'
 import { createRuntime, type Runtime } from './runtime'
 
 /*
- * The capture points of the API process (decision 0054), each on a real runtime whose error log is a test database:
+ * The capture points of the API process (decision 0019), each on a real runtime whose error log is a test database:
  * what fails ends up in the log with its source, and a failing forwarder never feeds itself.
  */
-describe.skipIf(!TEST_DATABASE_URL)('where the API catches what fails (decision 0054)', () => {
+describe.skipIf(!TEST_DATABASE_URL)('where the API catches what fails (decision 0019)', () => {
   let test: TestDatabase
   let runtime: Runtime
   beforeEach(async () => {

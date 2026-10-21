@@ -3,8 +3,8 @@ import { updatedAt } from '../../../platform/db/columns'
 import { users } from '../../users/server'
 
 /**
- * Settings of the foundation services (decision 0012): email, later payments and the rest. One row per service;
- * no row means not set up. Secrets are sealed with the vault, like plugin secrets (0011).
+ * Settings of the foundation services (decision 0010): email, later payments and the rest. One row per service;
+ * no row means not set up. Secrets are sealed with the vault, like plugin secrets (0007).
  */
 export const serviceSettings = pgTable('service_settings', {
   /** `email`, `payments`. */

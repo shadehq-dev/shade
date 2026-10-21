@@ -2,7 +2,7 @@ import { childLists, SourceLiteral, type TreeNode } from '@shadestack/tree'
 import type { LibraryComponent } from './resolve'
 
 /*
- * The data sources a page needs (decision 0013), so the caller can fetch their items before rendering, which is
+ * The data sources a page needs (decision 0005), so the caller can fetch their items before rendering, which is
  * synchronous: every source an Each names in the tree, every `source` property an instance sets, and every
  * component's default for one, through the components the page uses. A source an expression computes is only known
  * while rendering; it is looked up like the others and gives no items when the caller didn't fetch it.

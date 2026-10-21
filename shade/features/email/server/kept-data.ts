@@ -5,7 +5,7 @@ import { registerRetention } from '../../retention/server'
 import { emailLog } from './email.sql'
 
 /*
- * What email keeps about people, and for how long (decisions 0019, 0026): the log of sent emails. Registered by
+ * What email keeps about people, and for how long (decision 0018): the log of sent emails. Registered by
  * email itself (cleanup step 5), so privacy and retention never read its table.
  */
 

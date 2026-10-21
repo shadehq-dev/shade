@@ -8,7 +8,7 @@ import { ShadeJsonLd, shadeMetadata, shadeNoStore, ShadeTree } from './tree'
 
 vi.mock('next/server', () => ({ connection: vi.fn(async () => {}) }))
 
-describe('ShadeTree for Next.js: the conformance suite (decision 0063)', () => {
+describe('ShadeTree for Next.js: the conformance suite (decision 0017)', () => {
   for (const fixture of FIXTURES) {
     it(`${fixture.name}: ${fixture.checks}`, () => {
       const html = renderToStaticMarkup(<ShadeTree result={resolvePage(fixture.input)} />)

@@ -5,8 +5,8 @@ import { visitorProbePlaces, visitorProbeTasks } from './server/places.sql'
 import { changeGroup, GroupChangeInput, listTasks } from './server/tasks'
 
 /**
- * A fixture of core's tests (decision 0053): routes for signed-in visitors on a table whose rows belong to a
- * visitor, covered by its personal data; and visitor groups (decision 0070): helpers read a place's tasks, keepers
+ * A fixture of core's tests (decision 0011): routes for signed-in visitors on a table whose rows belong to a
+ * visitor, covered by its personal data; and visitor groups (decision 0011): helpers read a place's tasks, keepers
  * also give the helper group in their places, members ping. The API's tests load it, and the browser tests install it as a package
  * (e2e/server.ts, e2e/plugins.ts); no instance ever has it.
  */
@@ -41,7 +41,7 @@ export default definePlugin({
     helper: { scope: 'places', abilities: ['tasks.read'] },
     keeper: { scope: 'places', includes: ['helper'], abilities: ['tasks.manage'], assigns: ['helper'] }
   },
-  // Plugins that require it may check what its helpers may do (decision 0070).
+  // Plugins that require it may check what its helpers may do (decision 0011).
   shares: { visitorGroups: ['helper'] },
   db: {
     tables: { visitorProbeNotes, visitorProbePlaces, visitorProbeTasks },

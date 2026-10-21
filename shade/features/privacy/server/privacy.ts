@@ -7,7 +7,7 @@ import { recordAudit } from '../../audit/server'
 import { PersonQuery, type ErasedPersonalData, type PersonalData } from '../shared/privacy'
 
 /*
- * Personal data per person (decision 0019, known issue 2.7). Core and plugins register sources: each finds what it
+ * Personal data per person (decision 0018, known issue 2.7). Core and plugins register sources: each finds what it
  * keeps about an email address, and erases it, or says why the law makes it keep it. Plugin sources apply also
  * while the plugin is switched off: switching off keeps the data.
  */
@@ -25,7 +25,7 @@ export interface PersonalDataSource {
   keepReason?: string
   /**
    * The plugin's tables this source finds and erases. A plugin table with a column referring to an account
-   * (`visitorReference`) must be listed in a source that erases, or the plugin does not load (decision 0053).
+   * (`visitorReference`) must be listed in a source that erases, or the plugin does not load (decision 0011).
    */
   tables?: readonly PgTable[]
 }
@@ -33,7 +33,7 @@ export interface PersonalDataSource {
 const sources = new Map<string, PersonalDataSource>()
 
 /**
- * Tables whose rows are people's own accounts (visitors, decision 0053), by name, registered by the part that owns
+ * Tables whose rows are people's own accounts (visitors, decision 0011), by name, registered by the part that owns
  * them. A plugin table referring to one holds that person's data, so the plugin must say how it is found and erased.
  * By name, not by object: a plugin package's copy of a table still counts.
  */
@@ -95,7 +95,7 @@ async function collect(ctx: ServiceContext, email: string) {
  * A visitor's own data, for them to download from their account page (GDPR article 15 and 20): the same as an admin
  * finds for their address. No permission of SHADE's: the caller passes the signed-in visitor's account, and only a
  * confirmed address is accepted (UNAUTHORIZED otherwise). Confirming takes the link from the email and the account's
- * password (decision 0069), and a password reset confirms by replacing the password and ending every session, so
+ * password (decision 0006), and a password reset confirms by replacing the password and ending every session, so
  * nobody gets someone else's data by signing up with their address. Audited without the address.
  */
 export async function exportOwnPersonalData(ctx: ServiceContext, visitor: { email: string, emailVerified: boolean } | null): Promise<PersonalData> {

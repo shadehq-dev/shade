@@ -7,7 +7,7 @@ import type { Paginated } from '../../../../platform/common'
 definePageMeta({ can: 'settings.update' })
 
 /**
- * The payments service (decisions 0006, 0012): the Mollie API key plugins take payments with, whether payments
+ * The payments service (decision 0010): the Mollie API key plugins take payments with, whether payments
  * run in test mode, and the payments taken (filtered by status and plugin). The key is never shown: the field says
  * whether one is stored; typing replaces it, *Remove key* removes it. Replacing or removing the key while payments
  * still need it (open ones, paid ones not fully refunded: `needKey`) warns first (decision 3).

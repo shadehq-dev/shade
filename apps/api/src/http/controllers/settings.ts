@@ -18,7 +18,7 @@ export const languages = async (c: Ctx) => c.json(await getLanguages(c.var.ctx))
 // Raw: the service keeps only the keys that were sent (parsing here would fill in defaults and reset the rest).
 export const update = async (c: Ctx) => c.json(await updateSettings(c.var.ctx, await rawBody(c) as UpdateSiteSettingsInput))
 
-/** Data sources for data blocks: settings forms and item fields (decision 0013). */
+/** Data sources for data blocks: settings forms and item fields (decision 0005). */
 export const dataSources = async (c: Ctx) => c.json(await listDataSources(c.var.ctx))
 /** Block types with their fields and variants, for the blocks field's editor. */
 export const blockTypes = async (c: Ctx) => c.json(await listBlockTypes(c.var.ctx))

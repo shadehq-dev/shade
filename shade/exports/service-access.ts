@@ -1,5 +1,5 @@
 /**
- * Who may call each service that `@shadestack/core/services` and the plugin SDK's server entry export (decision 0071,
+ * Who may call each service that `@shadestack/core/services` and the plugin SDK's server entry export (decision 0019,
  * point 1; CLAUDE.md: every service starts with a permission check). `service-access.test.ts` finds every exported
  * function whose first parameter is a context or a database and holds it to its line here; a service missing from this
  * table fails, so each new one is decided on purpose. One line per service, A–Z within each group:
@@ -38,7 +38,7 @@ const ID = '00000000-0000-4000-8000-0000000000a1'
 /** A built-in collection, so the collection services get as far as their permission check. */
 const FORMS = 'forms'
 
-const PLUGIN_SERVICE = 'a shared service plugins call after their own checks (decision 0012; said in its comment)'
+const PLUGIN_SERVICE = 'a shared service plugins call after their own checks (decision 0010; said in its comment)'
 const PLUGIN_CONTEXT = 'only works with the context SHADE gave a plugin\'s code, and refuses any other'
 const PROTECTION = 'the API\'s request protection (rate limits, idempotency keys), before anyone is known'
 const PLUGIN_LOADER = 'the plugin loader\'s own reads, at start and when plugins change'
@@ -211,7 +211,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
 
   // Refused for their own reasons.
   exportOwnPersonalData: refuses('UNAUTHORIZED', undefined, 'a visitor\'s own data: refused unless its visitor is signed in with a confirmed address', [null]),
-  getPluginSettings: refuses('FORBIDDEN', 'FORBIDDEN', 'a plugin\'s settings, for that plugin\'s own code only (decision 0050)'),
+  getPluginSettings: refuses('FORBIDDEN', 'FORBIDDEN', 'a plugin\'s settings, for that plugin\'s own code only (decision 0009)'),
 
   // The target decides the permission.
   approveReview: readsFirst('the review request\'s collection decides the permission'),
@@ -223,7 +223,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   addressTitles: open('the titles of published addresses only, which the site shows anyway'),
   adminFrameOrigins: open(CORE_WORK),
   assignVisitorGroup: open(PLUGIN_CONTEXT),
-  assignVisitorGroupAs: open(`${PLUGIN_CONTEXT}, for the visitor of its request (decision 0070)`),
+  assignVisitorGroupAs: open(`${PLUGIN_CONTEXT}, for the visitor of its request (decision 0011)`),
   availableSlots: open(PLUGIN_SERVICE),
   cancelBooking: open(PLUGIN_SERVICE),
   cancelPayment: open(PLUGIN_SERVICE),
@@ -238,10 +238,10 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   pluginSiteParts: open('runs inside getPublicSite, after its site.read check'),
   publicAddresses: open('published addresses only, which the site shows anyway'),
   readPreviewToken: open(PLUGIN_CONTEXT),
-  recordError: open('the error log\'s capture points (decision 0054): records, never shows'),
+  recordError: open('the error log\'s capture points (decision 0019): records, never shows'),
   refundPayment: open(PLUGIN_SERVICE),
   reportError: open(PLUGIN_CONTEXT),
-  reportSiteError: open('the site\'s browser errors (decision 0054): the API allows the site\'s origin only, rate limited'),
+  reportSiteError: open('the site\'s browser errors (decision 0019): the API allows the site\'s origin only, rate limited'),
   requestPasswordReset: open('signing in: anonymous by definition, the answer never says whether an account exists'),
   requestRebuild: open(PLUGIN_CONTEXT),
   reserveSlot: open(PLUGIN_SERVICE),
@@ -259,7 +259,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   verifyTwoFactor: open('signing in: the short-lived cookie from signIn is the proof'),
 
   // Context helpers: not services, they return a marked copy of the context and read nothing.
-  actAsPlugin: open('not a service: marks the context as its plugin\'s own work (decision 0055); reads nothing'),
+  actAsPlugin: open('not a service: marks the context as its plugin\'s own work (decision 0008); reads nothing'),
   asPlugin: open('not a service: marks the context as a plugin\'s; reads nothing'),
   asPluginItself: open('not a service: marks the context as a plugin acting as itself; reads nothing'),
   visitorRouteContext: open('not a service: binds the visitor of a visitor route to the context; reads nothing'),
@@ -268,15 +268,15 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   abandonIdempotent: internal(PROTECTION),
   alertsJob: internal(CORE_WORK),
   allowedHostsOf: internal('the sandbox\'s egress check reads which hosts an uploaded plugin may call'),
-  countPermissionRefusal: internal('the error log counts refusals where they happen (decision 0054): writes a counter, shows nothing'),
-  countPluginRefusal: internal('the error log counts refusals where they happen (decision 0054): writes a counter, shows nothing'),
+  countPermissionRefusal: internal('the error log counts refusals where they happen (decision 0019): writes a counter, shows nothing'),
+  countPluginRefusal: internal('the error log counts refusals where they happen (decision 0019): writes a counter, shows nothing'),
   createDeployTrigger: internal(SERVER_START),
   createEditorAuth: internal(SERVER_START),
   createVisitorAuth: internal(SERVER_START),
   deployFrontends: internal('the deploy trigger calls it with each rebuild, after the rebuild\'s own check'),
   finishIdempotent: internal(PROTECTION),
   frontendOrigins: internal('the visitor routes\' CORS allow-list; never sent out'),
-  getPaymentById: internal('a payment for its plugin, which checks its own permission first (decisions 0012 and 0050; said in its comment)'),
+  getPaymentById: internal('a payment for its plugin, which checks its own permission first (decisions 0009 and 0010; said in its comment)'),
   hasPublicAddress: internal(SETTLED),
   hitRateLimit: internal(PROTECTION),
   isEmailConfigured: internal('whether email is set up: a yes or no, no data'),
@@ -300,6 +300,6 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   schedulesJob: internal(CORE_WORK),
   startIdempotent: internal(PROTECTION),
   uploadedPluginsVersion: internal(PLUGIN_LOADER),
-  versionsAwaitingPublish: internal('the version ids a release, schedule or review holds for an entry, read by a plugin\'s save inside its own checked service (decision 0059); ids only, no content'),
-  visitorGroupsFor: internal('a visitor\'s groups for a plugin, read by a visitor route that knows its visitor already (decision 0070)')
+  versionsAwaitingPublish: internal('the version ids a release, schedule or review holds for an entry, read by a plugin\'s save inside its own checked service (decision 0013); ids only, no content'),
+  visitorGroupsFor: internal('a visitor\'s groups for a plugin, read by a visitor route that knows its visitor already (decision 0011)')
 }

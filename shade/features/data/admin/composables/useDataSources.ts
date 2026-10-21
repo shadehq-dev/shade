@@ -1,7 +1,7 @@
 import type { DataSourceInfo } from '../../shared/sources'
 
 /**
- * Data sources for data blocks (decision 0013), from `GET /api/data-sources`: their settings forms and item
+ * Data sources for data blocks (decision 0005), from `GET /api/data-sources`: their settings forms and item
  * fields. Loaded once and shared; `byName` for lookups. Names, descriptions and field labels come in the admin's
  * language (`useLabel`, known issue 3.3).
  */

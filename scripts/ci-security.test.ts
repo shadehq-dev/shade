@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { GITLEAKS, TRIVY } from './security-scan.mjs'
 
 /*
- * The CI jobs of decision 0071 (.github/workflows/ci.yml, `security` and `image`), read as text: GitHub Actions
+ * The CI jobs of decision 0019 (.github/workflows/ci.yml, `security` and `image`), read as text: GitHub Actions
  * cannot run them while it is off, so what they must keep is checked here. A job is the block under its two-space
  * key, a step each `- ` at six spaces in it.
  */
@@ -22,7 +22,7 @@ function steps(job: string): string[] {
   return block.split(/^ {6}- /m).slice(1)
 }
 
-describe('the security CI jobs (decision 0071)', () => {
+describe('the security CI jobs (decision 0019)', () => {
   it('runs gitleaks and Trivy at the versions the local scans pin', () => {
     expect(steps('security').filter(step => step.includes(GITLEAKS))).toHaveLength(1)
     expect(steps('image').filter(step => step.includes(TRIVY))).toHaveLength(2)

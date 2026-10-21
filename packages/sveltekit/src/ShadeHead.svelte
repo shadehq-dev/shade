@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * A page's head data (`headData` of `@shadestack/render`, decision 0063) in `<svelte:head>`: title, meta, links and
+   * A page's head data (`headData` of `@shadestack/render`, decision 0017) in `<svelte:head>`: title, meta, links and
    * structured data. Each structured data object is `scriptJson`'s output (no `<`, `>` or `&` in it, so nothing can
    * end its script), the one text written as it is: Svelte would escape a script's text and break the JSON. One that
    * isn't (`isScriptJson`) is left out.

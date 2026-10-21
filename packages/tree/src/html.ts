@@ -262,7 +262,7 @@ export const TAGS: Readonly<Record<string, TagSpec>> = {
     interactive: 'always',
     attributes: {
       ...formControl,
-      // No `file` (uploads are a form handler's) and no `password` (sign-in is SHADE's visitor accounts, decision 0016).
+      // No `file` (uploads are a form handler's) and no `password` (sign-in is SHADE's visitor accounts, decision 0006).
       type: oneOf('text', 'email', 'tel', 'url', 'number', 'search', 'checkbox', 'radio', 'date', 'time', 'datetime-local', 'month', 'week', 'range', 'color', 'hidden', 'submit', 'reset', 'button'),
       value: str,
       placeholder: text,

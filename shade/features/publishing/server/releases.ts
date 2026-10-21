@@ -28,8 +28,8 @@ import { releaseItems, releases as releasesTable } from './releases.sql'
 import { scheduledPublications } from './schedules.sql'
 
 /*
- * Releases (decision 0038): pages and entries published or unpublished together, now or at a set time (a schedule
- * whose target is the release, decision 0035). All or nothing: every item goes live in one transaction.
+ * Releases (decision 0012): pages and entries published or unpublished together, now or at a set time (a schedule
+ * whose target is the release, decision 0012). All or nothing: every item goes live in one transaction.
  */
 
 type Row = typeof releasesTable.$inferSelect
@@ -208,7 +208,7 @@ export async function releaseOfItem(ctx: ServiceContext, query: z.input<typeof R
  * Adds a page or entry to an open release, to publish or unpublish it.
  * - Permission: `releases.manage` and reading the item. NOT_FOUND (release, item); VALIDATION for a collection
  *   without drafts; CONFLICT when the release is published or the item is already in an open release.
- * - A publish keeps the latest version now: that is what goes live (decision 0038, amended October 2026); edits made
+ * - A publish keeps the latest version now: that is what goes live (decision 0012); edits made
  *   later are not part of it until the item is added again. VALIDATION when nothing was saved yet; CONFLICT when it
  *   was saved again while it was being added (the version is read again with the entry's row locked).
  * - Audit `releases.add`.
@@ -260,7 +260,7 @@ function reasonOf(error: unknown): string {
 const isLive = (item: ItemRow, state: ItemState) => state.status === 'published' && state.publishedVersionId === (item.versionId ?? state.latestVersionId)
 
 /**
- * The prechecks of the release's publish items (decision 0059), run before its transaction so slow checks (the website's
+ * The prechecks of the release's publish items (decision 0013), run before its transaction so slow checks (the website's
  * accessibility check) hold no lock and no connection while they run; by item id. An item whose prechecks failed is
  * left out: in the transaction its publish runs them again, and refuses as quickly (no version, an invalid one).
  */

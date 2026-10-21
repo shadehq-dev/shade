@@ -7,9 +7,9 @@ import type { ActualNames } from '../contract'
 import { sdkExports } from './exports'
 
 /*
- * What this SHADE actually offers plugins, in the contract's entries (decision 0057): each SDK entry point's exports,
+ * What this SHADE actually offers plugins, in the contract's entries (decision 0009): each SDK entry point's exports,
  * the manifest's parts (the kernel's and every feature's slot), and the admin host's imports and components, which a
- * plugin's admin screens use without importing them (decision 0056). For `sdk.test.ts` and the contract's tools.
+ * plugin's admin screens use without importing them (decision 0009). For `sdk.test.ts` and the contract's tools.
  */
 
 /** The contract's entries that are not entry points of the SDK. */

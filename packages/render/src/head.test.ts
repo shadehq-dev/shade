@@ -6,7 +6,7 @@ import { bound, ex, lit, tree } from './test-helpers'
 import { isScriptJson } from './names'
 import { scriptJson } from './page'
 
-describe('headData (decision 0063)', () => {
+describe('headData (decision 0017)', () => {
   it('gives the title, description, canonical, hreflang and Open Graph', () => {
     expect(headData({
       title: '  Over   ons\n',

@@ -9,7 +9,7 @@ import { baseContext } from './context'
 
 const SITE = 'https://www.example.test'
 
-describe.skipIf(!TEST_DATABASE_URL)('the error log over HTTP (decision 0054)', () => {
+describe.skipIf(!TEST_DATABASE_URL)('the error log over HTTP (decision 0019)', () => {
   let test: TestDatabase
   beforeEach(async () => {
     test = await createTestDatabase()
@@ -87,7 +87,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log over HTTP (decision 0054)', (
     }
   })
 
-  it('counts a refusal of a plugin acting as itself for the plugin, never for the accounts’ alert (decision 0055)', async () => {
+  it('counts a refusal of a plugin acting as itself for the plugin, never for the accounts’ alert (decision 0008)', async () => {
     const res = await app().request('/test/refuse-plugin', { method: 'POST' })
     expect(res.status).toBe(403)
     await app().request('/test/refuse-plugin', { method: 'POST' })

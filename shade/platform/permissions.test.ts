@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { assertCan, can, registerActions, registerCollectionActions, resetPermissions, ROLE_PERMISSIONS, setPluginGrants } from './permissions'
 import { pluginActor } from './actor'
 import { ShadeError } from './errors'
-// Collections with a site's pages (decision 0059: no longer built in): the entry-probe fixture's.
+// Collections with a site's pages (decision 0013: no longer built in): the entry-probe fixture's.
 import { probeCollections } from './plugins/fixtures/entry-probe/shared/collections'
 
 const actor = (role: Actor['role']): Actor => ({ id: '00000000-0000-4000-8000-000000000000', role, name: role })
@@ -62,7 +62,7 @@ describe('editor role', () => {
   })
 })
 
-describe('data tokens (decision 0041)', () => {
+describe('data tokens (decision 0006)', () => {
   it('reach only their collections, read or write, within the role of their owner', () => {
     registerCollectionActions([{ slug: 'posts' }, { slug: 'forms' }] as never)
     try {
@@ -171,7 +171,7 @@ describe('collection actions', () => {
   })
 })
 
-describe('plugin actors (decision 0055)', () => {
+describe('plugin actors (decision 0008)', () => {
   afterEach(() => resetPermissions())
 
   it('hold nothing by default, and are refused with what to declare', () => {
@@ -199,8 +199,8 @@ describe('plugin actors (decision 0055)', () => {
   })
 })
 
-describe('the plugin role is no user’s (decision 0055)', () => {
-  it('cannot be given to an account, so it never gets a custom role either (0036)', () => {
+describe('the plugin role is no user’s (decision 0008)', () => {
+  it('cannot be given to an account, so it never gets a custom role either (0006)', () => {
     expect(CreateUserInput.safeParse({ email: 'bot@example.test', name: 'Bot', role: 'plugin' }).success).toBe(false)
     expect(UpdateUserInput.safeParse({ role: 'plugin' }).success).toBe(false)
     // A plugin actor that says it has a custom role still holds only its plugin's grants.

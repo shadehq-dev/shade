@@ -13,7 +13,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "The website editor's page tree: node types, values, events and actions, validation, schema versions, tree operations and comparison per node (decisions 0060, 0061). Framework-free.",
+  "description": "The website editor's page tree: node types, values, events and actions, validation, schema versions, tree operations and comparison per node (decision 0014). Framework-free.",
   "exports": {
     ".": "./src/index.ts",
     "./html": "./src/html.ts"

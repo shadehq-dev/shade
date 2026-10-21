@@ -24,7 +24,7 @@ import { pluginBackups, plugins as pluginsTable } from './plugins.sql'
 import { uploadedPlugins } from './uploads.sql'
 
 /*
- * Turning a plugin off is a guided flow (decision 0011): the impact report, the plugin's guards, what happens to
+ * Turning a plugin off is a guided flow (decision 0007): the impact report, the plugin's guards, what happens to
  * its blocks, an optional export, a typed confirmation when it holds data. Uninstall is the only destructive step:
  * it backs the data up (`plugin_backups`), then deletes it with the plugin's settings.
  */
@@ -126,9 +126,9 @@ function withoutBlocks(tree: BlockNode[], prefix: string): BlockNode[] {
  *   until the entry is published again).
  * - `redirectItemsTo`: every public item page of its collections should redirect there (302) while it is off. The
  *   switch's hook (`onPluginSwitch`) carries it with the item pages' paths, and the plugin that keeps redirects (the
- *   website plugin, decision 0059) makes them, and removes them when the plugin is switched on again.
+ *   website plugin, decision 0013) makes them, and removes them when the plugin is switched on again.
  * - Audit `plugins.disable` with the choices.
- * - Afterwards the other active admins get an email saying who switched it off and what was chosen (decision 0011,
+ * - Afterwards the other active admins get an email saying who switched it off and what was chosen (decision 0007,
  *   step 6), in their own admin language. Best effort: without email, or when it fails, the switch still stands.
  */
 export async function turnOffPlugin(ctx: ServiceContext, name: string, input: z.input<typeof TurnOffPluginInput>): Promise<PluginImpact> {
@@ -149,7 +149,7 @@ export async function turnOffPlugin(ctx: ServiceContext, name: string, input: z.
       const entry = await getEntry(ctx, user.collection, user.id)
       const patch: Record<string, unknown> = {}
       for (const field of config.fields) {
-        // On the block view, stored as a node tree again (decision 0058).
+        // On the block view, stored as a node tree again (decision 0014).
         if (field.kind === 'blocks') patch[field.name] = toNodeTree(withoutBlocks(blockView(entry.data[field.name]), `${name}.`))
       }
       await saveEntry(ctx, user.collection, user.id, { data: { ...entry.data, ...patch }, baseVersionId: entry.meta.latestVersionId ?? null, note: `Removed the ${name} plugin's blocks` } as never)
@@ -180,7 +180,7 @@ const OFF_WORDS = {
   }
 }
 
-/** Tells the other active admins that a plugin was switched off (decision 0011, step 6). Never throws. */
+/** Tells the other active admins that a plugin was switched off (decision 0007, step 6). Never throws. */
 async function notifyAdmins(ctx: ServiceContext, name: string, done: { blocks: 'hide' | 'remove', removedFrom: number, redirectItemsTo: string | null, redirected: number }): Promise<void> {
   try {
     if (!await isEmailConfigured(ctx.db)) return
@@ -244,7 +244,7 @@ async function collectPluginData(ctx: ServiceContext, plugin: ShadePlugin): Prom
     tablesData[getTableName(calendarBookings)] = bookingRows
     rows += calendarRows.length + bookingRows.length
   }
-  // Who is in its visitor groups (decision 0070), core's table.
+  // Who is in its visitor groups (decision 0011), core's table.
   const memberships = await visitorGroupsBackupOf(ctx.db, plugin.name)
   if (memberships.length) {
     tablesData[getTableName(visitorMemberships)] = memberships
@@ -265,15 +265,15 @@ async function collectPluginData(ctx: ServiceContext, plugin: ShadePlugin): Prom
 
 /**
  * Uninstalls a plugin: backs up its data, then deletes its tables' rows and its settings (secrets included).
- * - Permission: `plugins.manage`. CONFLICT while it is on, or while a plugin that is on requires it (decision 0057);
+ * - Permission: `plugins.manage`. CONFLICT while it is on, or while a plugin that is on requires it (decision 0009);
  *   VALIDATION unless `confirm` is its name.
  * - Its tables stay (empty), so switching it on again starts fresh. Its collections' entries are deleted too (with
  *   their versions and translations); their item pages were already gone when it was switched off, redirected
  *   if the admin chose so.
  * - The plugin's `onUninstall` runs after the backup, before anything is removed; if it throws, nothing is.
- * - Its form connections go, with its deliveries that did not get through (decision 0055): installed again, it receives
+ * - Its form connections go, with its deliveries that did not get through (decision 0010): installed again, it receives
  *   no submissions until an admin connects it to a form again.
- * - So do the memberships of its visitor groups (decision 0070), backed up with its data.
+ * - So do the memberships of its visitor groups (decision 0011), backed up with its data.
  * - Audit `plugins.uninstall` with the backup id and how many form connections and failed deliveries went.
  */
 export async function uninstallPlugin(ctx: ServiceContext, name: string, input: z.input<typeof UninstallPluginInput>): Promise<PluginBackupSummary> {
@@ -289,11 +289,11 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
     const rows = await tx.select().from(pluginsTable)
     const row = rows.find(candidate => candidate.name === name)
     if (row?.enabled) throw conflict(`Switch the ${name} plugin off before uninstalling it`)
-    // Plugins that build on it (decision 0057) would lose what they use: they go first.
+    // Plugins that build on it (decision 0009) would lose what they use: they go first.
     const dependents = enabledDependents(name, new Map(rows.map(candidate => [candidate.name, candidate])))
     if (dependents.length) throw conflict(`${dependents.map(other => `"${other}"`).join(', ')} need "${name}": switch them off first`)
     const [saved] = await tx.insert(pluginBackups).values({ plugin: name, version: plugin.version, rows: backup.rows, data: backup.data, createdBy: userIdOf(ctx) }).returning()
-    // The plugin's own clean-up (decision 0011), with the backup safe; if it fails, nothing is removed.
+    // The plugin's own clean-up (decision 0007), with the backup safe; if it fails, nothing is removed.
     if (plugin.onUninstall) await plugin.onUninstall(Object.create(ctx, { db: { value: tx } }) as ServiceContext)
     const pluginTables = Object.values(plugin.db?.tables ?? {})
     // Together, so references between the plugin's own tables do not get in the way.
@@ -301,13 +301,13 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
     // Its calendars in the scheduling service; their bookings go with them (cascade). Otherwise a reinstall would find
     // those times still taken, with no appointment to cancel.
     await tx.delete(calendarsTable).where(eq(calendarsTable.source, name))
-    // Its visitor groups' memberships (decision 0070): installed again, nobody has its groups until they are given again.
+    // Its visitor groups' memberships (decision 0011): installed again, nobody has its groups until they are given again.
     const groupMemberships = await forgetVisitorGroupsOf(tx, name)
     // Collections: deleting the main rows deletes their versions, items and translations (cascade).
     for (const collection of plugin.collections ?? []) {
       if (getCollection(collection.slug)) await tx.delete(resolveModel(collection.slug).main.table)
     }
-    // The forms connected to it (decision 0055): installed again, it receives no submissions until an admin connects
+    // The forms connected to it (decision 0010): installed again, it receives no submissions until an admin connects
     // it again, and nothing that failed before is sent to it.
     const forms = await forgetFormPlugin(tx, name)
     await tx.delete(pluginsTable).where(eq(pluginsTable.name, name))
@@ -366,7 +366,7 @@ export async function setPluginEnabled(ctx: ServiceContext, name: string, input:
   const { enabled } = parseInput(SetPluginEnabledInput, input)
   // NOT_FOUND for names outside the catalog, before anything changes.
   await pluginInfo(ctx.db, name)
-  // Switching an uploaded plugin on again clears why the sandbox stopped it (decision 0040).
+  // Switching an uploaded plugin on again clears why the sandbox stopped it (decision 0007).
   if (enabled) {
     await switchPlugin(ctx, name, true, undefined, async (tx) => {
       await tx.update(uploadedPlugins).set({ stoppedReason: null }).where(and(eq(uploadedPlugins.name, name), isNotNull(uploadedPlugins.stoppedReason)))

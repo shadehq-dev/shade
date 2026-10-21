@@ -8,7 +8,7 @@ import { apiTokens, authSessions, authVerifications } from './users.sql'
 import { users as usersTable } from '../../../platform/identity/identity.sql'
 
 /*
- * What users keep about editors, and for how long (decisions 0019, 0026): their accounts, what they did (the audit
+ * What users keep about editors, and for how long (decision 0018): their accounts, what they did (the audit
  * log, found by their account), API tokens and sign-ins; and the admin language they chose, for email.
  * Registered by users itself (cleanup step 5), so privacy and retention never read its tables.
  */
@@ -24,7 +24,7 @@ registerPersonalData({
 })
 
 // What an editor did, by their account: the record of who changed what, kept for its retention period. Failed
-// sign-ins with the address are found too (decision 0054), whether or not it is an account's.
+// sign-ins with the address are found too (decision 0019), whether or not it is an account's.
 registerPersonalData({
   key: 'audit-log',
   label: 'privacy.kinds.auditLog',
@@ -51,7 +51,7 @@ registerRetention({
     .returning({ id: apiTokens.id })).length
 })
 
-// Editors' sessions and sign-in codes (decision 0016): Better Auth refuses expired ones but never deletes them, and
+// Editors' sessions and sign-in codes (decision 0006): Better Auth refuses expired ones but never deletes them, and
 // they hold an IP address and a browser.
 registerRetention({
   key: 'expired-sessions',
@@ -66,7 +66,7 @@ registerRetention({
   }
 })
 
-// The admin language an editor chose, so emails to the business are written in it (decision 0019).
+// The admin language an editor chose, so emails to the business are written in it (decision 0018).
 const chosen = (locale: string | null) => (locale === 'nl' || locale === 'en' ? locale : null)
 setEditorLanguages({
   byEmail: async (db, emails) => new Map(emails.length

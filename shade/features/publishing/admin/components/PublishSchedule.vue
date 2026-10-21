@@ -2,7 +2,7 @@
 import type { ScheduleTarget } from '../../shared/schedules'
 
 /**
- * Scheduled publishing for one page or entry (decision 0035).
+ * Scheduled publishing for one page or entry (decision 0012).
  * - `inline`: a section with a heading and the form, for the page editor's Inspector (*Page* tab), where there is
  *   room; the editor's top bar has none left.
  * - Otherwise a button for an editor's bar, showing how many are pending, that opens the form in a dialog.

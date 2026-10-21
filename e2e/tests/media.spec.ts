@@ -77,7 +77,7 @@ test('keeps a PDF as a document and links it from a Download block', async ({ pa
   await expect(detail).not.toContainText('×')
   await detail.getByRole('button', { name: 'Close' }).click()
 
-  // A page with a Download block (the entry-probe fixture's pages, decision 0059): the file field opens the library
+  // A page with a Download block (the entry-probe fixture's pages, decision 0013): the file field opens the library
   // with documents only.
   const created = await page.request.post('/api/collections/entry-probe-pages', { data: { data: { title: 'Prijzen', slug: `prijzen-${Date.now()}` } } })
   const { id } = await created.json() as { id: string }

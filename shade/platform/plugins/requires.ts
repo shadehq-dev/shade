@@ -2,7 +2,7 @@ import { isRangeWithinMajor, satisfiesVersion } from './compat'
 import { sharedVisitorGroupsOf, visitorAbilityRef, visitorGroupAbilities, visitorGroupsOf } from './visitor-groups'
 
 /*
- * Plugins that build on other plugins (decision 0057): a manifest's `requires` names them with the versions it works
+ * Plugins that build on other plugins (decision 0009): a manifest's `requires` names them with the versions it works
  * with (`{ website: '^1.0.0' }`), each a range within one major version of it (`isRangeWithinMajor`: `1.2.0`,
  * `^1.2.0`, `~1.2.0`; never `*`, an open end or a range across major versions). The loader refuses a plugin whose required plugins are missing or of another
  * version, and plugins that require each other in a cycle; it loads the required ones first. Browser-safe, no imports
@@ -14,15 +14,15 @@ export interface RequiringPlugin {
   name: string
   version: string
   requires?: Readonly<Record<string, string>> | unknown
-  /** What its own actor may do (decision 0055): `collections.<slug>.<verb>` names a collection, maybe another plugin's. */
+  /** What its own actor may do (decision 0008): `collections.<slug>.<verb>` names a collection, maybe another plugin's. */
   uses?: readonly string[] | unknown
   /** Its own collections, by slug (the collections slot). */
   collections?: readonly { slug: string }[] | unknown
-  /** What it shares with the plugins that require it (decisions 0057, 0070). */
+  /** What it shares with the plugins that require it (decisions 0009, 0011). */
   shares?: { collections?: readonly string[] | unknown, visitorGroups?: readonly string[] | unknown } | unknown
-  /** Its visitor groups (decision 0070, the visitors slot). */
+  /** Its visitor groups (decision 0011, the visitors slot). */
   visitorGroups?: unknown
-  /** Its routes, whose `auth: { visitor: '<plugin>:<ability>' }` may name a required plugin's ability (decision 0070). */
+  /** Its routes, whose `auth: { visitor: '<plugin>:<ability>' }` may name a required plugin's ability (decision 0011). */
   server?: { routes?: readonly { method?: unknown, path?: unknown, auth?: unknown }[] | unknown } | unknown
 }
 
@@ -51,7 +51,7 @@ export function sharedCollectionsOf(plugin: Pick<RequiringPlugin, 'shares'>): st
 }
 
 /**
- * `uses` that name another plugin's collection (decisions 0055, 0057), each with the plugin it is about: a plugin's own
+ * `uses` that name another plugin's collection (decisions 0008, 0009), each with the plugin it is about: a plugin's own
  * actor may act on core's collections, on its own, and on those a plugin it requires shares. Any other plugin's
  * collection is refused: that data is the other plugin's to offer. The collections slot refuses the whole set with
  * these; the API's start leaves such a plugin out instead (`withRequirementsMet`).
@@ -88,9 +88,9 @@ export function sharedUseProblems(plugins: readonly RequiringPlugin[]): { plugin
 
 /**
  * Visitor routes that need an ability of another plugin (`auth: { visitor: 'appointments:bookings.read' }`, decision
- * 0070), each with the plugin it is about: only one a plugin it requires gives through a group it shares
+ * 0011), each with the plugin it is about: only one a plugin it requires gives through a group it shares
  * (`shares.visitorGroups`). Another plugin's groups are that plugin's to offer, as its collections are (decision
- * 0057). The visitors slot refuses the whole set with these; the API's start leaves such a plugin out instead
+ * 0009). The visitors slot refuses the whole set with these; the API's start leaves such a plugin out instead
  * (`withRequirementsMet`), so an update of the required plugin that shares less never stops the instance.
  */
 export function sharedVisitorAbilityProblems(plugins: readonly RequiringPlugin[]): { plugin: string, problem: string }[] {
@@ -119,12 +119,12 @@ export function sharedVisitorAbilityProblems(plugins: readonly RequiringPlugin[]
 
 /**
  * What is wrong with one range `plugin` requires `name` with, or null: it must be a range within one major version of
- * `name` (decision 0057), so a patch or minor release of `name` needs no new release of `plugin`, and a major one is
+ * `name` (decision 0009), so a patch or minor release of `name` needs no new release of `plugin`, and a major one is
  * never taken unseen. For the manifest (validatePlugin) and a package's `requires` (installing).
  */
 export function requiresRangeProblem(plugin: string, name: string, range: unknown): string | null {
   if (typeof range === 'string' && isRangeWithinMajor(range)) return null
-  return `Plugin "${plugin}" requires "${name}" ${JSON.stringify(typeof range === 'string' ? range : String(range))}: a plugin requires another with a range within one major version of it, an exact version (1.2.0), ^1.2.0 or ~1.2.0 (decision 0057), so a patch or minor release of "${name}" needs no new release of "${plugin}"; not *, x, an open end such as >=1.0.0, or a range across major versions`
+  return `Plugin "${plugin}" requires "${name}" ${JSON.stringify(typeof range === 'string' ? range : String(range))}: a plugin requires another with a range within one major version of it, an exact version (1.2.0), ^1.2.0 or ~1.2.0 (decision 0009), so a patch or minor release of "${name}" needs no new release of "${plugin}"; not *, x, an open end such as >=1.0.0, or a range across major versions`
 }
 
 /** What is wrong with a manifest's `requires` on its own (validatePlugin): its shape, the names and the ranges. */
@@ -132,7 +132,7 @@ export function requiresShapeProblems(plugin: RequiringPlugin): string[] {
   const requires = plugin.requires
   if (requires === undefined) return []
   if (Array.isArray(requires)) {
-    return [`requires names each plugin with the versions it works with, { '<plugin>': '<range>' } such as { ${requires.map(name => `'${String(name)}': '^1.0.0'`).join(', ') || `'website': '^1.0.0'`} } (decision 0057), not a list`]
+    return [`requires names each plugin with the versions it works with, { '<plugin>': '<range>' } such as { ${requires.map(name => `'${String(name)}': '^1.0.0'`).join(', ') || `'website': '^1.0.0'`} } (decision 0009), not a list`]
   }
   if (!requires || typeof requires !== 'object') return ['requires must be { \'<plugin>\': \'<range>\' }']
   const problems: string[] = []
@@ -222,7 +222,7 @@ export function orderByRequirements<P extends RequiringPlugin>(plugins: readonly
  * The plugins of a set whose requirements are met, and those left out with why: a plugin whose required plugin is
  * missing, of another version, in a cycle, or itself left out; or one granted a collection of another plugin that it
  * does not require or that no longer shares it (an update of that plugin shares less), or whose visitor route needs an
- * ability no shared group of that plugin gives any more (decision 0070). For the API's start, which
+ * ability no shared group of that plugin gives any more (decision 0011). For the API's start, which
  * leaves such a plugin out (and says why) instead of not starting at all.
  */
 export function withRequirementsMet<P extends RequiringPlugin>(plugins: readonly P[]): { plugins: P[], leftOut: { plugin: P, problem: string }[] } {

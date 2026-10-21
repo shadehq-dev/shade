@@ -1,5 +1,5 @@
 {
-  "description": "What the accessibility checker (decision 0065) assumes the renderers (B4) render, as fixtures: a page tree with its components (and their property defaults), and the HTML it renders in English, class attributes as the checker reads them. The checker's own test renders each case with its expansion; B4's conformance suite runs the same cases against every renderer, comparing the HTML (attribute order and whitespace between tags aside), so the checker and the renderers can't drift apart.",
+  "description": "What the accessibility checker (decision 0016) assumes the renderers (B4) render, as fixtures: a page tree with its components (and their property defaults), and the HTML it renders in English, class attributes as the checker reads them. The checker's own test renders each case with its expansion; B4's conformance suite runs the same cases against every renderer, comparing the HTML (attribute order and whitespace between tags aside), so the checker and the renderers can't drift apart.",
   "cases": [
     {
       "name": "an instance's classes go on every top element of its component, after the element's own",

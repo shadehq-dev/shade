@@ -1,7 +1,7 @@
 import type { DbOrTx } from '../../../platform/db'
 
 /*
- * "Who uses this?" (decision 0051). A part low on the map sometimes has to know what refers to its data: media, which
+ * "Who uses this?" (decision 0004). A part low on the map sometimes has to know what refers to its data: media, which
  * entries use an image; settings, whether there is any content before the default language may change. The parts that
  * hold those references (entries, for every collection, plugins' own included) sit above them, so they answer here:
  * each registers its answer when it loads, and the asking part reads them all without importing the answering one.

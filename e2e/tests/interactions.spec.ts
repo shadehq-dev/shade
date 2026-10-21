@@ -3,7 +3,7 @@ import ts from 'typescript'
 import { expect, test, type Page } from '../test'
 
 /*
- * The interactions runtime (decision 0064, `@shadestack/interactions/runtime`) in a real browser: the Web Animations
+ * The interactions runtime (decision 0015, `@shadestack/interactions/runtime`) in a real browser: the Web Animations
  * API, the keyboard, hover and focus, an intersection observer and `prefers-reduced-motion`. The unit tests run it
  * on a fake DOM; this runs the same file, transpiled as it is (it imports nothing), on a page served from a made-up
  * origin, so it needs nothing of SHADE's server. The page's JSON is written by the package's own
@@ -78,7 +78,7 @@ async function open(page: Page) {
   await page.waitForFunction('window.ready === true')
 }
 
-test.describe('the interactions runtime in a browser (decision 0064)', () => {
+test.describe('the interactions runtime in a browser (decision 0015)', () => {
   test('plays on load from typed keyframes, to the end', async ({ page }) => {
     await open(page)
     const [intro] = await animations(page, 'title')

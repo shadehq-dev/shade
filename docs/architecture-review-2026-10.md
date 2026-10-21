@@ -1,5 +1,7 @@
 # Architecture review — October 2026
 
+*Decision numbers here are the earlier records', listed in [the decisions index](decisions/index.md#earlier-records).*
+
 A read-through of all of SHADE after roadmap 15.5 (plugins installed, catalog gone), before 15.6 decides what
 the website is. Four areas were reviewed separately (platform and extensions; content and publishing; services and
 people; apps and packages) and an import graph of `shade/` was computed. Line references are as of `main` at

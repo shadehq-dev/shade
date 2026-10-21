@@ -44,7 +44,7 @@ const admin = (): SidebarLink[] => [
   { label: t('app.nav.settings'), icon: 'i-lucide-settings', to: '/settings', requires: 'settings.read' }
 ]
 
-/** Admin pages of uploaded plugins that are on (decision 0040), after the Plugins link; admins only. */
+/** Admin pages of uploaded plugins that are on (decision 0007), after the Plugins link; admins only. */
 const pluginPages = ref<UploadedPluginPageLink[]>([])
 async function loadPluginPages() {
   if (!can('plugins.manage')) return
@@ -84,10 +84,10 @@ const pluginSidebar = computed<ClientPluginSidebarEntry[]>(() => {
   return [...builtIn, ...installed]
 })
 const badges = ref<Record<string, number>>({})
-/** Core screens with a count of new items (the forms inbox, decision 0025), next to the plugins' own. */
+/** Core screens with a count of new items (the forms inbox, decision 0010), next to the plugins' own. */
 const coreBadges: { to: string, badge: string, requires: Action }[] = [
   { to: '/form-submissions', badge: '/api/forms/submissions/unread-count', requires: 'collections.forms.read' as Action },
-  // What waits for the reviewer (decision 0037).
+  // What waits for the reviewer (decision 0012).
   { to: '/reviews', badge: '/api/reviews/count', requires: 'site.read' as Action }
 ]
 async function loadBadges() {
@@ -126,7 +126,7 @@ const collectionLinks = computed<SidebarLink[]>(() => useCollections().groups.ma
 
 /**
  * The plugins' own screens, in a group of their own instead of among the content (frontend plan step 6): "Extensions",
- * then a group for each plugin that names one (`admin.sidebar.group`, decision 0056), after core's groups.
+ * then a group for each plugin that names one (`admin.sidebar.group`, decision 0009), after core's groups.
  */
 const pluginGroup = computed<SidebarLink[]>(() => {
   const children = visible(moduleLinks.value)
@@ -248,7 +248,7 @@ const groups = computed<CommandPaletteGroup[]>(() => [
 
     <UDashboardSearch :groups="groups" />
 
-    <!-- A plugin's page is the plugin's own markup (decision 0056): its package's stylesheet applies there only. -->
+    <!-- A plugin's page is the plugin's own markup (decision 0009): its package's stylesheet applies there only. -->
     <PluginScope :plugin="pagePlugin">
       <slot />
     </PluginScope>

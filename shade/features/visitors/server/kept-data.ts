@@ -6,11 +6,11 @@ import { visitorMemberships, visitorSessions, visitorVerifications, visitors as 
 import './account-table'
 
 /*
- * What visitor accounts keep about visitors, and for how long (decisions 0016, 0019, 0026). Registered by visitors
+ * What visitor accounts keep about visitors, and for how long (decisions 0006, 0018). Registered by visitors
  * itself (cleanup step 5), so privacy and retention never read its tables.
  */
 
-// Their visitor groups (decision 0070): which groups of which plugins, for which scope, and when. Kept while the
+// Their visitor groups (decision 0011): which groups of which plugins, for which scope, and when. Kept while the
 // account exists (they go with it, on delete cascade); a visitor can see and download them, and erasing removes them.
 // Registered before the account, so the count says how many went.
 registerPersonalData({

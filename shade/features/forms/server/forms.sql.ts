@@ -4,7 +4,7 @@ import { createdAt, id } from '../../../platform/db/columns'
 import { forms } from '../../entries/server'
 
 /**
- * What visitors sent through a form (decision 0012). The labels are kept with the values, so a submission still
+ * What visitors sent through a form (decision 0010). The labels are kept with the values, so a submission still
  * reads right after the form changed or was deleted.
  */
 export const formSubmissions = pgTable('form_submissions', {
@@ -18,7 +18,7 @@ export const formSubmissions = pgTable('form_submissions', {
   ipHash: text('ip_hash'),
   /** Consent the visitor gave (the checkbox's text and when), if asked (known issue 2.8). */
   consent: jsonb('consent').$type<GivenConsent>(),
-  /** Opened in the admin (the inbox's read/unread; decision 0025). */
+  /** Opened in the admin (the inbox's read/unread; decision 0010). */
   read: boolean('read').notNull().default(false),
   createdAt: createdAt()
 }, t => [
@@ -26,7 +26,7 @@ export const formSubmissions = pgTable('form_submissions', {
 ])
 
 /**
- * The plugins an admin connected to a form (decision 0055): each receives the form's submissions
+ * The plugins an admin connected to a form (decision 0010): each receives the form's submissions
  * (`forms.onSubmission`). Connecting is the consent per form; it goes with the form.
  */
 export const formPluginConnections = pgTable('form_plugin_connections', {

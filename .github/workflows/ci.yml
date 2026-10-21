@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-  # Better Auth's security advisories, weekly and by hand (decision 0069, point 3): the `advisories` job only.
+  # Better Auth's security advisories, weekly and by hand (decision 0006): the `advisories` job only.
   schedule:
     - cron: '17 6 * * 1'
   workflow_dispatch:
@@ -78,7 +78,7 @@ jobs:
 
   security:
     name: Secrets and known vulnerabilities
-    # Decision 0071, point 4: gitleaks over the whole history (scripts/security-scan.mjs pins the same image), and
+    # Decision 0019: gitleaks over the whole history (scripts/security-scan.mjs pins the same image), and
     # pnpm audit on the lockfile, failing on a high or critical advisory with no reason in dependency-audit.json.
     if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -108,7 +108,7 @@ jobs:
 
   image:
     name: The image, scanned and started as the deployment template runs it
-    # Decision 0071, points 2 and 5: Trivy on the image (OS and Node packages; a high or critical finding with a fix
+    # Decision 0019: Trivy on the image (OS and Node packages; a high or critical finding with a fix
     # fails) and on the Dockerfile, then the smoke test with deploy/compose.yml's settings (pnpm deploy:smoke).
     if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -145,8 +145,8 @@ jobs:
 
   advisories:
     name: Better Auth's security advisories
-    # Weekly and by hand (decision 0069, point 3): fails when an advisory covers an installed Better Auth version and
-    # 0069 doesn't name it (exit 1), or when GitHub can't be read (exit 2). Reviewing what it finds stays a person's work.
+    # Weekly and by hand (decision 0006): fails when an advisory covers an installed Better Auth version and
+    # 0006 doesn't name it (exit 1), or when GitHub can't be read (exit 2). Reviewing what it finds stays a person's work.
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 5

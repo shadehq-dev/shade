@@ -14,7 +14,7 @@ function app(routes: Record<string, PluginRoute>) {
 describe('plugins’ visitor routes', () => {
   const script = (): Promise<Response> => Promise.resolve(new Response('console.log(1)', { headers: { 'content-type': 'text/javascript' } }))
 
-  it('may be loaded by other sites when the route says so, and stay same-origin otherwise (decision 0047)', async () => {
+  it('may be loaded by other sites when the route says so, and stay same-origin otherwise (decision 0010)', async () => {
     const api = app({
       'GET /probe/script.js': { method: 'GET', path: '/script.js', auth: 'public', crossOrigin: true, handler: script },
       'GET /probe/plain.js': { method: 'GET', path: '/plain.js', auth: 'public', handler: script }

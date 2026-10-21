@@ -47,7 +47,7 @@ export interface TreeIssue {
 
 export interface ValidateTreeOptions extends TreeRules {
   /**
-   * The site's languages (decision 0015). With them, every text must have the default language's and may only have
+   * The site's languages (decision 0005). With them, every text must have the default language's and may only have
    * these languages'; without them, a text needs at least one language.
    */
   languages?: { default: LanguageCode, others?: readonly LanguageCode[] }
@@ -57,7 +57,7 @@ export interface ValidateTreeOptions extends TreeRules {
    */
   expressions?: ExpressionChecker
   /**
-   * Whether a plugin has this visitor route (decision 0053), for `callRoute` actions: the API passes the installed
+   * Whether a plugin has this visitor route (decision 0011), for `callRoute` actions: the API passes the installed
    * plugins' routes with `auth: 'visitor'` or `'public'`. Without it, every route call is refused (deny by default).
    */
   visitorRoutes?: (plugin: string, method: RouteMethod, route: string) => boolean
@@ -573,7 +573,7 @@ export function propertyProblem(property: ComponentProperty, value: JsonValue): 
     case 'class':
       return ClassId.safeParse(value).success ? null : 'takes a style class'
     case 'data':
-      // A registered node type's own value (decision 0058): its JSON shape was checked by the node's schema; the type's
+      // A registered node type's own value (decision 0014): its JSON shape was checked by the node's schema; the type's
       // own schema (core's block registry) checks the rest.
       return null
   }

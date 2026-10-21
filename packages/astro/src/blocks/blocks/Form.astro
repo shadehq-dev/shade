@@ -1,6 +1,6 @@
 ---
 /**
- * The Form block (decision 0012): a form from the form builder. Its fields come from the site (`context.forms`,
+ * The Form block (decision 0010): a form from the form builder. Its fields come from the site (`context.forms`,
  * resolved per page like data blocks); a small script posts the values as JSON to the visitor API (address in the
  * page's `shade-visitor-api` meta tag), with the time the form was open, and shows the result in an aria-live
  * region. A honeypot field for bots; labels on every field; theme variables only.
@@ -14,7 +14,7 @@ const { id, variant, props, context } = Astro.props
 const form = props.form ? context.forms?.[props.form] : undefined
 const field = (name: string) => `form-${id}-${name}`
 
-/** The block's own words, in the page's language (Dutch and English, decision 0019; English otherwise). */
+/** The block's own words, in the page's language (Dutch and English, decision 0018; English otherwise). */
 const WORDS = {
   nl: { choose: 'Kies…', sending: 'Bezig met versturen…', tooMany: 'Je hebt net al een paar keer verstuurd. Probeer het over een paar minuten opnieuw.', failed: 'Het versturen is niet gelukt. Controleer de velden en probeer het opnieuw.', offline: 'Het versturen is niet gelukt. Probeer het later opnieuw.' },
   en: { choose: 'Choose…', sending: 'Sending…', tooMany: 'You just sent this a few times. Please try again in a few minutes.', failed: 'Sending did not work. Check the fields and try again.', offline: 'Sending did not work. Please try again later.' }

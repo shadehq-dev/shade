@@ -9,7 +9,7 @@ import { UpdateRetentionInput, type RetentionOverview } from '../shared/retentio
 import { idempotencyKeys, rateLimits } from '../../../platform/protection/protection.sql'
 
 /*
- * Retention (decision 0026). Every kind of personal data has a period; a job deletes what is older (`purgeExpired`,
+ * Retention (decision 0018). Every kind of personal data has a period; a job deletes what is older (`purgeExpired`,
  * run hourly by the API's admin role). Core registers its own kinds below; plugins add theirs with the manifest's
  * `retention` field (registered by the plugin loader, keys prefixed with the plugin name). A plugin's data is
  * cleaned up also while the plugin is switched off: switching off keeps the data, so its period still applies.

@@ -4,7 +4,7 @@ import { defineBlock } from '../define'
 import { shortText } from './_shared'
 
 /**
- * A form built in the form builder (decision 0012): the editor picks one of the forms; the site renders its fields
+ * A form built in the form builder (decision 0010): the editor picks one of the forms; the site renders its fields
  * and posts to `/api/v1/visitor/forms/<id>/submit`. Its fields, button, message and consent checkbox are edited on the
  * form itself (the checkbox moved there from the block, decision 9, so the server can require it).
  */

@@ -16,10 +16,10 @@ import { matchPluginRead, pluginSiteParts, runAsReader } from './read-api'
 
 /*
  * Core's read models for the public API (the site build and /preview): the site data, media, and what plugins add
- * through the read API's slot (decision 0059: the website plugin's pages, layout, theme and redirects). Callers are API
+ * through the read API's slot (decision 0013: the website plugin's pages, layout, theme and redirects). Callers are API
  * tokens with the `read` scope, whose user needs `site.read` and `media.read`. Never expose drafts here.
  *
- * Languages (decision 0015): the default language lives at `/<slug>`, every visible other language at `/<code>/<slug>`.
+ * Languages (decision 0005): the default language lives at `/<slug>`, every visible other language at `/<code>/<slug>`.
  * Hidden languages ("being prepared") are not public.
  */
 
@@ -63,7 +63,7 @@ export async function getPublicSite(ctx: ServiceContext, locale?: string): Promi
   }) }
 }
 
-/** The templates of blocks built from existing blocks whose plugin is on (decision 0040), by type, for the site. */
+/** The templates of blocks built from existing blocks whose plugin is on (decision 0007), by type, for the site. */
 export function publicBlockTemplates(): Record<string, BlockTree> {
   return Object.fromEntries(listBlocks().filter(block => block.template && isAvailable(block.type)).map(block => [block.type, block.template as BlockTree]))
 }

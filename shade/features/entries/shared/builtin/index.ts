@@ -4,9 +4,9 @@ import { formsCollection } from './forms'
 export { formsCollection }
 
 /**
- * Collections every instance has: the forms of the form builder (decision 0012). Their tables are part of the
+ * Collections every instance has: the forms of the form builder (decision 0010). Their tables are part of the
  * generated schema like any other. The website's pages, navigation, footer and posts are the website plugin's since
- * decision 0059.
+ * decision 0013.
  */
 export const builtinCollections = [formsCollection] as const
 

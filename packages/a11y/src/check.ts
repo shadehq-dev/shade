@@ -12,16 +12,16 @@ import { checkStyles } from './styling'
 import { languagesOf } from './text'
 
 /*
- * The checker's one entry point (decision 0065). The editor runs it as an editor types (to show the issues on the
+ * The checker's one entry point (decision 0016). The editor runs it as an editor types (to show the issues on the
  * nodes) and the publish service runs it on every publish, on the server: only the publish service's run decides,
  * and it publishes only when `errors` is empty.
  *
  * It fails closed. Whatever it can't read (a tree that isn't a tree, styles that don't validate, a component that
  * isn't in the library or contains itself, a page past the limits) is an error (a colour it can't resolve is only a
- * warning, decision 0072: the page can be read, the contrast is checked by hand), so it blocks publishing instead of
+ * warning, decision 0016: the page can be read, the contrast is checked by hand), so it blocks publishing instead of
  * passing unchecked. It reads plain copies of what it is given (a migrated, parsed tree; `validateStyles`' copy), so
  * a getter or a Proxy can't show it one page and the renderer another. An exception inside a rule becomes an
- * `internal` error rather than an empty report; the caller reports it to the error log (decision 0054).
+ * `internal` error rather than an empty report; the caller reports it to the error log (decision 0019).
  */
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -49,7 +49,7 @@ function readPartTree(tree: unknown): { tree: NodeTree } | { problem: string } {
  * One of the page's own colours as the caller gives it: a hex colour, or a colour value of the styles (`{ kind:
  * 'color', hex }`, `{ kind: 'var', name }`), with whether it comes to a colour in every mode. Anything else is null, an
  * input error: the caller gave something that isn't a colour. One that is a colour the checker can't resolve (a hex
- * it can't read, a variable missing in a mode or of another type) is a `contrast-unresolved` warning (decision 0072):
+ * it can't read, a variable missing in a mode or of another type) is a `contrast-unresolved` warning (decision 0016):
  * the contrast of the text on it is checked by hand.
  */
 function readColor(value: unknown, styles: Pick<StyleSheet, 'variables'>): { input: ColorInput, resolves: boolean } | null {
@@ -204,7 +204,7 @@ function run(input: CheckInput, reporter: Reporter): void {
 }
 
 /**
- * Checks a page for accessibility (decision 0065): the page's tree with its layout, inside its components and through
+ * Checks a page for accessibility (decision 0016): the page's tree with its layout, inside its components and through
  * every branch, against its styles in every mode and its languages. Errors block publishing; warnings don't
  * (`canPublish`). Never throws for what it is given: what it can't read is an error in the report.
  */

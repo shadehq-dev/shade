@@ -8,8 +8,8 @@ import { createRuntime } from '../bootstrap/runtime'
 import { loadConfig } from '../config'
 
 /*
- * Blocks as data (decision 0041): another framework gets every block type with its props as JSON Schema, with a read
- * token. The theme as CSS variables is the website plugin's read model (`/theme.css`, decision 0059).
+ * Blocks as data (decision 0017): another framework gets every block type with its props as JSON Schema, with a read
+ * token. The theme as CSS variables is the website plugin's read model (`/theme.css`, decision 0013).
  */
 describe.skipIf(!TEST_DATABASE_URL)('blocks for other frameworks', () => {
   let test: TestDatabase

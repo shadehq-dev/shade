@@ -154,7 +154,7 @@ const columns = computed<TableColumn<User>[]>(() => [
     cell: ({ row }) => h('div', undefined, [
       h('p', { class: 'flex items-center gap-2 font-medium text-highlighted' }, [
         row.original.name,
-        // An editor's custom role (decision 0036).
+        // An editor's custom role (decision 0006).
         row.original.customRole ? h(UBadge, { variant: 'subtle', color: 'info', size: 'sm' }, () => row.original.customRole!.name) : null
       ]),
       h('p', { class: 'text-muted' }, row.original.email)

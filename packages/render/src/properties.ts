@@ -3,7 +3,7 @@ import type { ComponentProperty } from '@shadestack/tree'
 import { isRichText } from './richtext'
 
 /*
- * A component property's value as a binding gave it, held to the property's declared type (decision 0063). The save
+ * A component property's value as a binding gave it, held to the property's declared type (decision 0017). The save
  * gate types a binding where it can, but it maps a choice to text, a link to a link, a URL or text, and it can't see
  * what an entry, a plugin's data source or a tree stored past it actually holds. So the rendering core checks every
  * bound value it knows before a component (or one of SHADE's widgets) reads it: a choice is one of its choices, a

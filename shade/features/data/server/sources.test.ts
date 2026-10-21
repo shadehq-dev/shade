@@ -120,7 +120,7 @@ describe.skipIf(!TEST_DATABASE_URL)('data sources', () => {
     ])
   })
 
-  it('checks the loops of a node tree over its data sources: Each nodes (decisions 0013, 0058)', () => {
+  it('checks the loops of a node tree over its data sources: Each nodes (decision 0014)', () => {
     const each = (id: string, source: string, parameters?: Record<string, unknown>): TreeNode => ({
       id,
       type: 'each',

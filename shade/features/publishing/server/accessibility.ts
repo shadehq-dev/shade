@@ -4,13 +4,13 @@ import type { ServiceContext } from '../../../platform/context'
 import type { WorkerCheckResult, WorkerChecks } from '../../../platform/ports'
 
 /*
- * The accessibility check on publish (decisions 0065, 0059): `@shadestack/a11y`'s `checkAccessibility` on the server,
+ * The accessibility check on publish (decisions 0013, 0016): `@shadestack/a11y`'s `checkAccessibility` on the server,
  * in a worker thread with a time budget, so a page that takes long to check never holds up the API, and a run past the
  * budget doesn't publish. The API makes the worker checks (`ServiceContext.checks`) with the worker script of its
  * build (`accessibility-worker.ts`); scripts and tests without one check in this thread.
  */
 
-/** The budget of one check on publish: 30 seconds (decision 0059). */
+/** The budget of one check on publish: 30 seconds (decision 0013). */
 export const ACCESSIBILITY_BUDGET_MS = 30_000
 
 /** What the worker is given and gives back: the input as plain data (a component library as a record, never a function). */
@@ -96,7 +96,7 @@ export type ServerAccessibilityResult
     | { status: 'failed', error: string }
 
 /**
- * Checks a page's accessibility on the server (decision 0059; `@shadestack/plugin-sdk/server`): `checkAccessibility` in a
+ * Checks a page's accessibility on the server (decision 0013; `@shadestack/plugin-sdk/server`): `checkAccessibility` in a
  * worker thread with a time budget (30 seconds by default), through the context's worker checks; without them (a
  * script, a test) in this thread. Never throws: a run past the budget is `timeout`, a worker that failed `failed`, and
  * the caller doesn't publish either. The input is plain data: give the component library as a record.

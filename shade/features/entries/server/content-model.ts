@@ -4,7 +4,7 @@ import type { ShadePlugin } from '../../../platform/plugins/define'
 import { builtinCollections, clearCollections, registerCollections, validateCollections, type CollectionConfig } from '../shared'
 
 /*
- * The content model: the built-in collections and those of the installed plugins (decision 0044), registered as a
+ * The content model: the built-in collections and those of the installed plugins (decision 0007), registered as a
  * whole by the plugin loader once every plugin's blocks and tables are (cleanup step 6), with their
  * `collections.<slug>.<verb>` permissions.
  */

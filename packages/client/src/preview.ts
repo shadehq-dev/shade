@@ -1,5 +1,5 @@
 /**
- * The preview bridge to SHADE's visual editor, for a site in any framework (decision 0042). The site's preview route
+ * The preview bridge to SHADE's visual editor, for a site in any framework (decision 0017). The site's preview route
  * renders the draft with every block in an element with `data-block-id` (a renderer does this with `preview: true`),
  * and starts the bridge in the browser. The protocol is `AdminToPreviewMessage` / `PreviewToAdminMessage`.
  *

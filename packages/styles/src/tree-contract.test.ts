@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-// The node tree (decision 0060), read by path in this test only: styles name its class ids and node ids as strings,
+// The node tree (decision 0014), read by path in this test only: styles name its class ids and node ids as strings,
 // so this checks the two packages agree on them and on the attributes only renderers may write.
 import { ClassId, NodeId, SCHEMA_VERSION, validateTree } from '../../tree/src'
 import { CLASS_ID, isName, isReserved, NODE_ID, RESERVED_CLASS_PREFIXES } from './names'

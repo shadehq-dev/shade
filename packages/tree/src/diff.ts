@@ -7,7 +7,7 @@ export interface Parent {
 }
 
 /**
- * One difference between two versions of a tree, by node id (reviews, version history and AI changes, decision 0037):
+ * One difference between two versions of a tree, by node id (reviews, version history and AI changes, decision 0012):
  * - `added`, `removed`: with the node (and its subtree) as it is in the version that has it;
  * - `moved`: to another parent or list, or reordered among the siblings it kept (adding or removing a node next to it
  *   doesn't move it);

@@ -15,21 +15,21 @@ import { defaultBodyLimit } from '../http/middleware/body-limit'
 import { rateLimit } from '../http/middleware/protection'
 import { doc, routes, type DescribedRoute } from '../http/router'
 
-/** The one visitor prefix (decision 0039; the unversioned `/api/visitor` went in cleanup step 7). */
+/** The one visitor prefix (decision 0004; the unversioned `/api/visitor` went in cleanup step 7). */
 const PREFIX = '/api/v1/visitor'
 
 /**
  * Visitor-facing routes (public role), under their own prefix so a proxy can send them to the public role by path.
  * Browsers on the site call them cross-origin: CORS allows the site's origin only. Visitor accounts and the plugins'
- * visitor routes (`auth: 'visitor'`, decision 0053) send the session cookie (CORS with credentials, the plugins'
+ * visitor routes (`auth: 'visitor'`, decision 0011) send the session cookie (CORS with credentials, the plugins'
  * routes for the site's own origin only); every other visitor route works without credentials. Each route has its
  * own rate limit.
  *
- * Served at `/api/v1/visitor` (described in the OpenAPI document, decision 0039). Visitor sign-in (Better Auth's
+ * Served at `/api/v1/visitor` (described in the OpenAPI document, decision 0004). Visitor sign-in (Better Auth's
  * endpoints) is at `/api/v1/visitor/auth`, left out of the document: its paths are Better Auth's protocol, not SHADE's API.
  */
 export function visitorRoutes(app: Hono<AppEnv>, config: Config, document?: DescribedRoute[]): void {
-  // The site's own origin, and those of the other frontends (decision 0041), read again at most every 10 seconds.
+  // The site's own origin, and those of the other frontends (decision 0017), read again at most every 10 seconds.
   let known: { origins: Set<string>, at: number } = { origins: new Set(), at: 0 }
   const origin = async (requested: string, c: Context<AppEnv>): Promise<string | null> => {
     if (requested === await c.var.runtime.siteOrigin().catch(() => null)) return requested
@@ -64,13 +64,13 @@ export function visitorRoutes(app: Hono<AppEnv>, config: Config, document?: Desc
   })
 
   routes(app, { prefix: PREFIX, middleware: [defaultBodyLimit(config)], ...(document ? { document: { routes: document, tag: 'Visitor', auth: 'none' } } : {}) })
-    // Visitor accounts (decision 0016): Better Auth's endpoints, limited per action inside. Before the plugins' routes.
+    // Visitor accounts (decision 0006): Better Auth's endpoints, limited per action inside. Before the plugins' routes.
     .on(['GET', 'POST'], '/auth/*', visitors.auth)
-    // The form builder's forms (decision 0012): five submissions per visitor per ten minutes.
+    // The form builder's forms (decision 0010): five submissions per visitor per ten minutes.
     .post('/forms/:id/submit', doc({ summary: 'Sends a form', body: FormSubmitInput }), rateLimit({ limit: 5, windowMs: 10 * 60_000, key: 'ip', name: 'forms.submit' }), forms.submit)
-    // Browser errors from the site's own pages (decision 0054): the site's origin only, 16 KB, 30 per IP per ten minutes.
+    // Browser errors from the site's own pages (decision 0019): the site's origin only, 16 KB, 30 per IP per ten minutes.
     .post('/errors', doc({ summary: 'Reports a browser error from the site (no body, cookie or address is kept)', body: SiteErrorInput }), errors.siteOrigin, errors.reportLimit, rateLimit({ limit: 30, windowMs: 10 * 60_000, key: 'ip', name: 'errors.report' }), errors.report)
-    // Confirming an address with the link's token and the account's password (decision 0069): 10 per IP a minute.
+    // Confirming an address with the link's token and the account's password (decision 0006): 10 per IP a minute.
     .post('/account/confirm', doc({ summary: 'Confirms a visitor\'s address with the token from the email and the account\'s password, and signs in', body: ConfirmVisitorAddressInput }), rateLimit({ limit: 10, windowMs: 60_000, key: 'ip', name: 'visitor.account.confirm', audit: 'api' }), visitors.confirm)
     // A signed-in visitor's own data (GDPR articles 15 and 20).
     .get('/account/data', doc({ summary: 'A signed-in visitor\'s own data, as JSON', auth: 'visitorSession' }), rateLimit({ limit: 10, windowMs: 60 * 60_000, key: 'ip', name: 'visitor.data' }), privacy.ownData)

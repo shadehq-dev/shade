@@ -52,7 +52,7 @@ function errorText(error: ShadeError): string {
 
 /**
  * Runs one tool call with every check; never throws, so a failing tool cannot break the transport. Like the API's
- * `onError` (decision 0054), neither waited for: a permission refusal is counted for the ai user (the surge alert),
+ * `onError` (decision 0019), neither waited for: a permission refusal is counted for the ai user (the surge alert),
  * anything that is not a ShadeError is recorded in the error log (`source: 'api'`, `scope: 'mcp:<tool>'`).
  */
 async function callTool(spec: McpToolSpec, contextFactory: McpContextFactory, args: unknown): Promise<CallToolResult> {

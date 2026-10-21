@@ -1,7 +1,7 @@
 /**
  * Why an expression could not be evaluated (or compiled): never a silent fallback. `path` points at the part of the
  * expression that failed (`args.0`, '' for its top), when the interpreter knows it; the formula bar maps it back to the
- * formula's text (`parseFormula`'s and `formatFormula`'s spans). Renderers report it (the error log, decision 0054)
+ * formula's text (`parseFormula`'s and `formatFormula`'s spans). Renderers report it (the error log, decision 0019)
  * and show nothing in its place.
  */
 export class ExpressionError extends Error {

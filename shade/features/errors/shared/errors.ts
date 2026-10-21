@@ -2,7 +2,7 @@ import * as z from 'zod'
 import { ListQuery } from '../../../platform/common'
 
 /*
- * The error log and security alerts (decision 0054): browser-safe types and input schemas, for the API, the admin's
+ * The error log and security alerts (decision 0019): browser-safe types and input schemas, for the API, the admin's
  * Errors screen and the site's error reports.
  */
 
@@ -12,7 +12,7 @@ import { ListQuery } from '../../../platform/common'
  */
 export type ErrorSource = 'api' | 'hook' | 'job' | 'sandbox' | 'site' | `plugin:${string}`
 
-/** Who wrote an error's sample: SHADE's own code, or a browser (decisions 0054, 0056). */
+/** Who wrote an error's sample: SHADE's own code, or a browser (decision 0019). */
 export type ErrorReporter = 'server' | 'browser'
 
 /** One group of errors: the same error (by fingerprint), however often it happened. */
@@ -25,8 +25,8 @@ export interface ErrorGroup {
   scope: string | null
   /**
    * Who wrote the sample: `server`, SHADE's own code; `browser`, a site's visitors (`site`) or a plugin's admin part in
-   * an editor's browser (decision 0056). A browser's name, message and stack are its text, or an attacker's: an
-   * `onErrorReported` forwarder sends them on as such, and nothing quotes them in an alert or an email (0054).
+   * an editor's browser (decision 0019). A browser's name, message and stack are its text, or an attacker's: an
+   * `onErrorReported` forwarder sends them on as such, and nothing quotes them in an alert or an email (0019).
    */
   reported: ErrorReporter
   name: string
@@ -73,13 +73,13 @@ export const SiteErrorInput = z.object({
 })
 export type SiteErrorInput = z.infer<typeof SiteErrorInput>
 
-/** The places of the admin a plugin's screen parts fill (decision 0056), each in an error boundary of its own. */
+/** The places of the admin a plugin's screen parts fill (decision 0009), each in an error boundary of its own. */
 export const ADMIN_PART_KINDS = ['widget', 'panel', 'settings'] as const
 export type AdminPartKind = (typeof ADMIN_PART_KINDS)[number]
 
 /**
  * What the admin reports when a plugin's dashboard widget, entry panel or settings section fails in an editor's
- * browser (`POST /api/errors/plugin-parts`, decision 0056): which part of which plugin, the error, and the admin's
+ * browser (`POST /api/errors/plugin-parts`, decision 0019): which part of which plugin, the error, and the admin's
  * path. Small, and never the screen's data, a cookie or who was signed in.
  */
 export const PluginPartErrorInput = z.object({
@@ -98,15 +98,15 @@ export type PluginPartErrorInput = z.infer<typeof PluginPartErrorInput>
 export const SITE_ERROR_BODY_LIMIT = 16 * 1024
 
 /**
- * The security alert rules (decision 0054), each over what core records:
+ * The security alert rules (decision 0019), each over what core records:
  * - `failed-sign-ins`: a burst of failed sign-ins;
  * - `rate-limited`: repeated rate-limit refusals (`protection.rate-limited`);
  * - `new-token`: a new API token;
  * - `plugins`: a plugin installed, or held by its limits;
  * - `admins`: a new admin, or a role change;
  * - `permission-refusals`: a surge of permission refusals by one account;
- * - `plugin-refusals`: a surge of permission refusals of one plugin acting as itself (decision 0055);
- * - `visitor-groups`: a visitor given a group whose members give groups themselves (`assigns`, decision 0070), by an
+ * - `plugin-refusals`: a surge of permission refusals of one plugin acting as itself (decision 0008);
+ * - `visitor-groups`: a visitor given a group whose members give groups themselves (`assigns`, decision 0011), by an
  *   admin or by another visitor;
  * - `new-error`: a new error group.
  */

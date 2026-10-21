@@ -12,7 +12,7 @@ import { SYSTEM_ACTOR_ID } from '../../../platform/actor'
 
 /**
  * Id of the synthetic actor used by CLI scripts (`apps/api/src/console/create-admin.ts`) before any user exists, by
- * core's jobs and by plugins acting as themselves (decision 0055). Kept in the kernel (`platform/actor.ts`).
+ * core's jobs and by plugins acting as themselves (decision 0008). Kept in the kernel (`platform/actor.ts`).
  * Not a real row, so `recordAudit` stores it as a null actorId with the actor's name.
  */
 export { SYSTEM_ACTOR_ID }
@@ -43,7 +43,7 @@ export async function recordAudit(
   await tx.insert(auditLog).values({
     actorId: ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null,
     actorName: ctx.actor?.name ?? null,
-    // Told apart by the actor's role, not its name: anyone could be called `plugin:commerce` (decision 0055).
+    // Told apart by the actor's role, not its name: anyone could be called `plugin:commerce` (decision 0008).
     actorPlugin: ctx.actor?.role === 'plugin' ? ctx.actor.plugin ?? null : null,
     action: entry.action,
     targetType: entry.targetType,

@@ -1,11 +1,11 @@
 /*
- * The SDK's promise to plugin authors (`@shadestack/plugin-sdk/contract`, decision 0057). `contract.json` lists every
+ * The SDK's promise to plugin authors (`@shadestack/plugin-sdk/contract`, decision 0009). `contract.json` lists every
  * name a plugin may rely on, with the SHADE version that added it: each entry point's exports (values and types), the
- * manifest's parts, and the admin host's imports and components (decision 0056). `sdk.test.ts` holds the SDK to it, so
+ * manifest's parts, and the admin host's imports and components (decision 0009). `sdk.test.ts` holds the SDK to it, so
  * a name is never removed or renamed by accident; the changelog (`CHANGELOG.md`) is written from it, so it cannot
  * drift. No imports but the list: the API, `shade-plugin` and the tests read it alike.
  *
- * The rules (decision 0057):
+ * The rules (decision 0009):
  * - A name is added with `since`, the SHADE version it first ships in.
  * - A name is removed or renamed only after a deprecation: `deprecated.in` says since when, `deprecated.use` what to
  *   use instead. A deprecated name keeps working for at least one minor version; SHADE warns, naming the plugin, when
@@ -213,7 +213,7 @@ export function changelogOf(contract: SdkContract = SDK_CONTRACT): string {
   const lines = [
     '# Changelog of the plugin SDK',
     '',
-    'What each SHADE version added to the plugin SDK\'s contract, deprecated or removed (decision 0057): the names of',
+    'What each SHADE version added to the plugin SDK\'s contract, deprecated or removed (decision 0009): the names of',
     '`@shadestack/plugin-sdk`\'s entry points, the manifest\'s parts and the admin host\'s imports and components. Written',
     'from `contract.json` by `pnpm sdk:changelog`; `sdk.test.ts` fails when this file differs from it.',
     ''

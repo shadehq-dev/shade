@@ -10,7 +10,7 @@ import { fieldType, isTranslatable } from '../../../fields'
  * drizzle-kit then diffs that schema against the database and writes the SQL migration.
  */
 
-// Field types plan with these (decision 0052); here for the engine's own callers.
+// Field types plan with these (decision 0005); here for the engine's own callers.
 export type { ColumnPlan, ColumnType, IndexPlan, TablePlan }
 
 export interface CollectionPlan {

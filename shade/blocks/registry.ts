@@ -13,7 +13,7 @@ type AnyBlockDefinition = BlockDefinition<any, any>
  */
 const builtins = (): [string, BlockDefinition][] => builtinBlocks.map(block => [block.type, block as unknown as BlockDefinition])
 const registry = new Map<string, BlockDefinition>(builtins())
-/** Blocks registered while the API runs: those of uploaded plugins, replaced as a whole when they change (0040). */
+/** Blocks registered while the API runs: those of uploaded plugins, replaced as a whole when they change (0007). */
 let runtime = new Map<string, BlockDefinition>()
 
 /** Adds a block type. Throws when the type name is already registered (modules must namespace). */
@@ -25,7 +25,7 @@ export function registerBlock(definition: AnyBlockDefinition): void {
 }
 
 /**
- * Replaces the blocks registered at runtime (uploaded plugins' blocks built from existing blocks, decision 0040).
+ * Replaces the blocks registered at runtime (uploaded plugins' blocks built from existing blocks, decision 0007).
  * Throws when a type is already registered by a built-in block or a native plugin.
  */
 export function setRuntimeBlocks(definitions: readonly AnyBlockDefinition[]): void {
@@ -51,5 +51,5 @@ export function listBlocks(): BlockDefinition[] {
   return [...registry.values(), ...runtime.values()]
 }
 
-// The blocks field finds paths inside block trees through the registry (decision 0052): fields sit below blocks.
+// The blocks field finds paths inside block trees through the registry (decision 0005): fields sit below blocks.
 setBlockFields(type => getBlock(type)?.fields)

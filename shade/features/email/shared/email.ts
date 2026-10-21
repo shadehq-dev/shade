@@ -2,7 +2,7 @@ import * as z from 'zod'
 import { Timestamp, Id, ListQuery } from '../../../platform/common'
 
 /*
- * The email service (decisions 0012, 0020): plugins and core send plain-text mail through one interface; the
+ * The email service (decision 0010): plugins and core send plain-text mail through one interface; the
  * client chooses the driver (SMTP or Brevo) and enters its settings in the admin.
  */
 

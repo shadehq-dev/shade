@@ -1,8 +1,8 @@
-// Every feature's plugin slot, so plugins load with all their parts (decision 0048).
+// Every feature's plugin slot, so plugins load with all their parts (decision 0004).
 import './plugin-slots'
 
 export * from '../platform/context'
-// The actor a plugin acts as when no editor started its work (decision 0055).
+// The actor a plugin acts as when no editor started its work (decision 0008).
 export { pluginActor, pluginReader } from '../platform/actor'
 export * from '../features/users/server/auth'
 export * from '../features/users/server/crypto'

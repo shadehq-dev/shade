@@ -4,9 +4,9 @@ import * as z from 'zod'
 import { visitorProbeNotes } from './notes.sql'
 
 /*
- * A signed-in visitor's own notes (decision 0053): every query is narrowed with `ownedBy`, so a visitor only ever
+ * A signed-in visitor's own notes (decision 0011): every query is narrowed with `ownedBy`, so a visitor only ever
  * reads, adds and deletes their own. A visitor is not an actor: the routes decide by `request.visitor`, and the
- * audit entries name the plugin acting as itself (`plugin:visitor-probe`, decision 0055). It needs no `uses`: it only
+ * audit entries name the plugin acting as itself (`plugin:visitor-probe`, decision 0008). It needs no `uses`: it only
  * touches its own table.
  */
 

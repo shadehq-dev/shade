@@ -13,7 +13,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "The website editor's rendering core (decision 0063): resolves a stored node tree with its components, data, visitor and language into plain elements, client island templates and head data; the embed sanitiser, the islands' runtime and SHADE's accessible widgets. Framework-free; the framework packages render what it gives.",
+  "description": "The website editor's rendering core (decision 0017): resolves a stored node tree with its components, data, visitor and language into plain elements, client island templates and head data; the embed sanitiser, the islands' runtime and SHADE's accessible widgets. Framework-free; the framework packages render what it gives.",
   "exports": {
     ".": "./src/index.ts",
     "./island": "./src/island-entry.ts",

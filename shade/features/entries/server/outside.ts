@@ -3,7 +3,7 @@ import type { ValidationIssue } from '../../../platform/common'
 import type { ServiceContext } from '../../../platform/context'
 
 /*
- * What entries asks of the parts above it, without importing them (decision 0048): they register here at load.
+ * What entries asks of the parts above it, without importing them (decision 0004): they register here at load.
  * - Where linked entries live (publishing): which collections have public addresses, so their entries can be
  *   linked, and the paths of linked entries for entries' public reads. Until publishing registers, nothing can be
  *   linked and links resolve to nothing, as on an instance without a site.
@@ -24,7 +24,7 @@ export interface DataBlockChecks {
   /** Problems with the data blocks in a validated block tree (the block view), at `base`. */
   issues(tree: readonly { type: string }[], base: string): ValidationIssue[]
   /**
-   * Problems with the Each nodes of a node tree that loop over a data source written in the tree (decision 0058:
+   * Problems with the Each nodes of a node tree that loop over a data source written in the tree (decision 0014:
    * loops over core's data sources are Each nodes): a source that doesn't exist, parameters it refuses. At `base`.
    */
   eachIssues(tree: NodeTree, base: string): ValidationIssue[]

@@ -19,7 +19,7 @@ import { instanceRestarts, pluginPackages } from './packages.sql'
 import { plugins as pluginsTable } from './plugins.sql'
 
 /*
- * Plugin packages installed with full access (decision 0044): a package signed by a trusted key is stored here and
+ * Plugin packages installed with full access (decision 0007): a package signed by a trusted key is stored here and
  * loaded by the API at its next start (installs, updates and removals take effect after a restart, which an admin
  * asks for here too). The API unpacks and imports them (apps/api/src/plugin-packages.ts); this file decides what may
  * be installed.
@@ -36,23 +36,23 @@ export interface PluginPackageSummary {
   /** `installed`: an earlier version of the package; `development`: the plugin loaded from its own folder. */
   replaces: 'development' | 'installed' | null
   previousVersion: string | null
-  /** What it can do beyond the admin, as signed in the package (decision 0053). */
+  /** What it can do beyond the admin, as signed in the package (decision 0008). */
   abilities: PluginAbilities
   /** Those the installed version could not do; all of them for a new install (or one replacing a development folder). */
   newAbilities: PluginAbilities
   /** True when it can do something the installed version could not, or nothing is installed: the consent is asked again. */
   asksForMore: boolean
   /**
-   * Where it shows in the admin besides its pages (decision 0056), for information: no new data access, so nothing
+   * Where it shows in the admin besides its pages (decision 0009), for information: no new data access, so nothing
    * is asked again for them.
    */
   adminPlaces: PluginAdminPlaces
   /** Those the installed version did not show in; all of them for a new install. */
   newAdminPlaces: PluginAdminPlaces
-  /** The plugins it builds on (decision 0057): each with the versions it works with and the version installed. */
+  /** The plugins it builds on (decision 0009): each with the versions it works with and the version installed. */
   requires: { name: string, range: string, installed: string }[]
   /**
-   * The shared collections of those plugins its own actor may act on (decision 0057), by plugin: the consent names
+   * The shared collections of those plugins its own actor may act on (decision 0009), by plugin: the consent names
    * both plugins. Each action is also among `abilities.uses`, where an update that adds one asks again.
    */
   sharedUses: { plugin: string, collection: string, actions: string[] }[]
@@ -125,7 +125,7 @@ function checkedPackage(file: unknown, trusted: readonly TrustedPluginKey[]): { 
 /** An error in words, for the log and the Plugins screen: its issues when it has them ("Invalid input" says nothing). */
 const detailOf = (error: ShadeError) => error.issues?.length ? error.issues.map(issue => issue.message).join('; ') : error.message
 
-/** Where a package lists it shows in the admin (decision 0056); a package made before the list shows in none. */
+/** Where a package lists it shows in the admin (decision 0009); a package made before the list shows in none. */
 const adminPlacesOfPackage = (pkg: { adminPlaces?: unknown }): PluginAdminPlaces => {
   const parsed = PluginAdminPlaces.safeParse(pkg.adminPlaces ?? {})
   return parsed.success ? adminPlacesBeyond(parsed.data, {}) : {}
@@ -178,7 +178,7 @@ interface InstalledForRequirements {
 }
 
 /**
- * The installed plugins, for the requirement checks (decision 0057): the packages (also those waiting for a restart,
+ * The installed plugins, for the requirement checks (decision 0009): the packages (also those waiting for a restart,
  * from their signed files) and the plugins this process runs from development folders.
  */
 async function installedForRequirements(db: DbOrTx): Promise<Map<string, InstalledForRequirements>> {
@@ -225,7 +225,7 @@ function ownerOf(slug: string, plugins: ReadonlyMap<string, Pick<InstalledForReq
 }
 
 /**
- * What a package builds on, checked against what is installed (decision 0057), for the consent screen. VALIDATION,
+ * What a package builds on, checked against what is installed (decision 0009), for the consent screen. VALIDATION,
  * naming both plugins, when:
  * - it requires a plugin with a range that isn't within one major version (`*`, `>=1.0.0`, `1.x || 2.x`);
  * - a plugin it requires is not installed, or is of a version outside its range;
@@ -296,10 +296,10 @@ export async function inspectPluginPackage(ctx: ServiceContext, file: unknown): 
 /**
  * Installs a package, or updates an installed one, with full access; it runs after the next restart.
  * - Permission: `plugins.manage`. Errors as `checkPackage`.
- * - The consent (decision 0053): `accepted` is what the admin agreed to on the consent screen, the summary's
+ * - The consent (decision 0008): `accepted` is what the admin agreed to on the consent screen, the summary's
  *   `abilities`. It must cover every ability the installed version could not do (all of them for a new install), or
  *   VALIDATION: an update that can do more is consented to again.
- * - Audit `plugins.install`, with the abilities, the plugins it requires and the shared collections it uses (0057).
+ * - Audit `plugins.install`, with the abilities, the plugins it requires and the shared collections it uses (0009).
  */
 export async function installPluginPackage(ctx: ServiceContext, file: unknown, accepted: PluginAbilities = {}): Promise<PluginPackageSummary> {
   assertCan(ctx.actor, 'plugins.manage')
@@ -331,12 +331,12 @@ export async function installPluginPackage(ctx: ServiceContext, file: unknown, a
 /**
  * Removes an installed package: it is switched off now and stops running after the next restart. Its tables, data
  * and settings stay, like a plugin that is switched off; installed again, it starts off. Permission:
- * `plugins.manage`. NOT_FOUND. CONFLICT while a plugin that is on requires it (decision 0057). Audit `plugins.remove`.
+ * `plugins.manage`. NOT_FOUND. CONFLICT while a plugin that is on requires it (decision 0009). Audit `plugins.remove`.
  */
 export async function removePluginPackage(ctx: ServiceContext, name: string): Promise<void> {
   assertCan(ctx.actor, 'plugins.manage')
   await ctx.db.transaction(async (tx) => {
-    // One switch at a time (switchPlugin's lock): a plugin that builds on it (decision 0057) is not switched on meanwhile.
+    // One switch at a time (switchPlugin's lock): a plugin that builds on it (decision 0009) is not switched on meanwhile.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugins'))`)
     const dependents = enabledDependents(name, new Map((await tx.select().from(pluginsTable)).map(row => [row.name, row])))
     if (dependents.length) throw conflict(`${dependents.map(other => `"${other}"`).join(', ')} need "${name}": switch them off first`)
@@ -410,7 +410,7 @@ export async function pluginPackagesForStart(db: DbOrTx, trusted: readonly Trust
 
 /**
  * What a loaded package's manifest can do that its signed list of abilities leaves out (nothing when the list covers
- * it). The API refuses to load a package for which this is not empty (decision 0053): the consent the admin gave
+ * it). The API refuses to load a package for which this is not empty (decision 0008): the consent the admin gave
  * covered the list, not the code.
  */
 export function unlistedAbilities(plugin: ShadePlugin, pkg: PluginPackageFile): PluginAbilities {
@@ -418,7 +418,7 @@ export function unlistedAbilities(plugin: ShadePlugin, pkg: PluginPackageFile): 
 }
 
 /**
- * Where a loaded package's manifest shows in the admin that its signed list leaves out (decision 0056; nothing when
+ * Where a loaded package's manifest shows in the admin that its signed list leaves out (decision 0009; nothing when
  * the list covers it). The API refuses to load a package for which this is not empty, as for its abilities: what the
  * consent screen showed is what runs.
  */
@@ -459,7 +459,7 @@ function textsOf(plugin: ShadePlugin, pkg: PluginPackageFile, kind?: 'labels' | 
 
 /**
  * What the admin needs of the loaded packages to show their screens (roadmap 15.3): their pages (the compiled
- * modules' URLs), sidebar entries and group, dashboard widgets and entry panels (decision 0056), permissions, texts
+ * modules' URLs), sidebar entries and group, dashboard widgets and entry panels (decision 0009), permissions, texts
  * and stylesheet. Every signed-in user: the sidebar, the dashboard and the entry editor are built from it; what they
  * show is decided by the actions, as for every screen, and what a part reads or changes by the API, with the editor's
  * own rights. Settings sections are plugin configuration: only admins (`plugins.manage`) get them. UNAUTHORIZED

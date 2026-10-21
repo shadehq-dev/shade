@@ -1,5 +1,5 @@
 /**
- * `@shadestack/interactions`: the website editor's interactions (decision 0064, editor plan B5). Framework-free.
+ * `@shadestack/interactions`: the website editor's interactions (decision 0015, editor plan B5). Framework-free.
  * Interactions live beside the node trees (`@shadestack/tree`) as styles (`@shadestack/styles`) do, keyed by tree id,
  * and name the nodes of their own tree.
  *

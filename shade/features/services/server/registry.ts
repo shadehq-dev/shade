@@ -2,7 +2,7 @@ import type { DbOrTx } from '../../../platform/db'
 import { isServiceNeeded } from '../../../platform/plugins/switch'
 
 /*
- * The foundation services (decision 0012) in one shape (cleanup step 5): email, payments, visitor accounts
+ * The foundation services (decision 0010) in one shape (cleanup step 5): email, payments, visitor accounts
  * (and plugins' own). Each registers here what the rest of SHADE asks of every service alike: whether it is set up, whether it
  * is switched on, and which other services it needs. The plugin manager reads it to tell whether a plugin's services
  * are ready; a service asks it what still needs it before it may stop working.
@@ -61,7 +61,7 @@ export async function missingDependencies(db: DbOrTx, name: string): Promise<str
 
 /**
  * What needs `name` to keep working right now: services that depend on it and are switched on, and whether a plugin
- * that is on needs it. A service that is about to stop working checks this first (decision 0012).
+ * that is on needs it. A service that is about to stop working checks this first (decision 0010).
  */
 export async function neededBy(db: DbOrTx, name: string): Promise<{ services: string[], plugins: boolean }> {
   const dependants: string[] = []
