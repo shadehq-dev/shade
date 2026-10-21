@@ -34,7 +34,7 @@ export default defineConfig({
       test: {
         name: 'db',
         environment: 'node',
-        // A test database is a copy of a migrated template (platform/db/testing.ts); under load that can still take
+        // A test database is a copy of a migrated template (kernel/db/testing.ts); under load that can still take
         // longer than the default 10 seconds.
         hookTimeout: 30_000,
         // Password hashing and many databases at once make some tests take seconds, well past the default 5.

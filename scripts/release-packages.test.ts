@@ -22,7 +22,7 @@ function write(path: string, text: string) {
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
 
 // A core with a feature, an SDK inside it that reaches into core, and a framework package on core.
-write('shade/platform/version.ts', 'export const SHADE_VERSION = \'0.4.0\'\n')
+write('shade/kernel/version.ts', 'export const SHADE_VERSION = \'0.4.0\'\n')
 write('shade/package.json', json({ name: '@x/shade', version: '0.4.0', license: 'BUSL-1.1', private: true, type: 'module', exports: { './blocks': './blocks.ts' }, publishConfig: { access: 'restricted' }, dependencies: { 'zod': '^4.0.0', '@x/sdk': 'workspace:*' }, devDependencies: { vitest: '^5.0.0' } }))
 write('shade/blocks.ts', 'import * as z from \'zod\'\nimport { helper } from \'./features/helper\'\n// import nothing from \'left-pad\'\nexport const blocks = [helper, z]\n')
 write('shade/features/helper.ts', 'export const helper = \'import x from "not-a-module"\'\n')

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui'
 import type { Payment, PaymentSettingsView } from '../../shared/payments'
-import type { Paginated } from '../../../../platform/common'
+import type { Paginated } from '../../../../kernel/common'
 
 // The route refuses what the sidebar hides (the API refuses it anyway).
 definePageMeta({ can: 'settings.update' })

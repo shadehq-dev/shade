@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { ServiceContext } from '../../../platform/context'
+import type { ServiceContext } from '../../../kernel/context'
 import { hasAddresses, pathOf, publicAddresses, registerAddressSource, type PublicAddress } from './addresses'
 
 const languages = { default: 'nl', visible: ['en'] }

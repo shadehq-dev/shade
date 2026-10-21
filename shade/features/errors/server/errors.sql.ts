@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import { id } from '../../../platform/db/columns'
+import { id } from '../../../kernel/db/columns'
 
 /**
  * The error log (decision 0019): one row per group of the same error (its fingerprint), with a count and one

@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { Id } from '../platform/common'
+import { Id } from '../kernel/common'
 
 /**
  * Link target used by link fields, navigation and blocks.
@@ -26,8 +26,8 @@ export const LinkValue = z.discriminatedUnion('kind', [
 ])
 export type LinkValue = z.infer<typeof LinkValue>
 
-// Reference to a media item; in platform, so the settings (a lower layer) use it too.
-export { ImageValue } from '../platform/common'
+// Reference to a media item; in the kernel, so the settings (a lower layer) use it too.
+export { ImageValue } from '../kernel/common'
 
 /**
  * TipTap/ProseMirror document JSON. Deliberately loose: the editor owns the node structure, and the site's rich

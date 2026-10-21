@@ -8,12 +8,12 @@ import { buildPluginPackage, signPluginPackage } from '../../shade/plugin-sdk/to
  * Makes the e2e tests' plugin packages, `dev-probe-0.0.1`, `dev-probe-0.0.2` and `dev-probe-0.0.3` (which can do more:
  * a route for signed-in visitors, decision 0011, and grants for its own actor, decision 0008, so its consent asks
  * again), from
- * shade/platform/plugins/fixtures/package-probe, signed with a new key whose private half is not kept:
+ * shade/kernel/plugins/fixtures/package-probe, signed with a new key whose private half is not kept:
  *   pnpm --filter @shadestack/e2e exec node --import tsx fixtures/make-packages.ts
  * Then put the printed public key in e2e/fixtures/trusted-keys.ts (PACKAGE_TEST_KEY).
  */
 const repo = fileURLToPath(new URL('../../', import.meta.url))
-const source = join(repo, 'shade/platform/plugins/fixtures/package-probe')
+const source = join(repo, 'shade/kernel/plugins/fixtures/package-probe')
 // Inside the shade package, so the plugin's imports of the SDK and zod resolve while it is built.
 const scratch = join(repo, 'shade/.data/make-packages')
 const keys = generatePluginKeys()

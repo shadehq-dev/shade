@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
 import type { AiChange } from '../../../publishing/shared'
-import type { Paginated } from '../../../../platform/common'
+import type { Paginated } from '../../../../kernel/common'
 import { diffEntryData, type FieldChange } from '../../../entries/shared'
 
 // The route refuses what the sidebar hides (the API refuses it anyway).

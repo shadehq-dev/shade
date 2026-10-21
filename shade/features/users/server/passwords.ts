@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm'
-import type { DbOrTx } from '../../../platform/db'
+import type { DbOrTx } from '../../../kernel/db'
 import { hashPassword } from './crypto'
 import { authAccounts, authSessions } from './users.sql'
 

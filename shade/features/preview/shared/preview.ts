@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { Id, Timestamp } from '../../../platform/common'
+import { Id, Timestamp } from '../../../kernel/common'
 
 /**
  * Payload inside a signed preview token (decision 0013): the plugin that issued it, the record it previews

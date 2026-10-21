@@ -1,12 +1,12 @@
 import { asc, count, eq } from 'drizzle-orm'
 import type * as z from 'zod'
-import type { ServiceContext } from '../../../platform/context'
-import type { DbOrTx } from '../../../platform/db'
-import { conflict, notFound, parseInput, validation } from '../../../platform/errors'
-import { assertCan, listActions, setCustomRoles } from '../../../platform/permissions'
+import type { ServiceContext } from '../../../kernel/context'
+import type { DbOrTx } from '../../../kernel/db'
+import { conflict, notFound, parseInput, validation } from '../../../kernel/errors'
+import { assertCan, listActions, setCustomRoles } from '../../../kernel/permissions'
 import { recordAudit } from '../../audit/server'
 import { CreateCustomRoleInput, isAssignable, UpdateCustomRoleInput, type CustomRole } from '../shared/roles'
-import { customRoles, users as usersTable } from '../../../platform/identity/identity.sql'
+import { customRoles, users as usersTable } from '../../../kernel/identity/identity.sql'
 
 /*
  * Custom roles (decision 0006): named sets of actions for editors, kept in `custom_roles`. The permission check reads

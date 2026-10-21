@@ -4,13 +4,13 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { twoFactor } from 'better-auth/plugins'
 import { eq } from 'drizzle-orm'
-import type { Database } from '../../../platform/db'
+import type { Database } from '../../../kernel/db'
 import { recordAudit } from '../../audit/server'
-import { createVault } from '../../../platform/vault'
+import { createVault } from '../../../kernel/vault'
 import { hashPassword, verifyPassword } from './crypto'
 import { authAccounts, authPasskeys, authSessions, authTwoFactors, authVerifications } from './users.sql'
-import { users } from '../../../platform/identity/identity.sql'
-import { INTERNAL_NETWORKS } from '../../../platform/internal-networks'
+import { users } from '../../../kernel/identity/identity.sql'
+import { INTERNAL_NETWORKS } from '../../../kernel/internal-networks'
 
 /** How long an editor's session lasts without activity. */
 export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 14

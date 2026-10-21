@@ -1,20 +1,20 @@
 import { fileURLToPath } from 'node:url'
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import type { ServiceContext } from '../../../platform/context'
+import type { ServiceContext } from '../../../kernel/context'
 import * as tables from '../../../exports/tables'
 import { loadPlugins, loadDevPlugins, type ShadePlugin } from '../../../exports/plugins'
-import { asPlugin, bindRequestVisitor } from '../../../platform/context'
-import { pluginActor } from '../../../platform/actor'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
-import { createHookRunner, noopHooks } from '../../../platform/hooks'
-import { can, isForbiddenToPlugins } from '../../../platform/permissions'
+import { asPlugin, bindRequestVisitor } from '../../../kernel/context'
+import { pluginActor } from '../../../kernel/actor'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../kernel/db/testing'
+import { createHookRunner, noopHooks } from '../../../kernel/hooks'
+import { can, isForbiddenToPlugins } from '../../../kernel/permissions'
 import { assignVisitorGroup, inScope } from '../../../plugin-sdk/server'
 import { checkAlerts } from '../../errors/server/alerts'
 import { erasePersonalData, exportOwnPersonalData, findPersonalData } from '../../privacy/server/privacy'
 import { isAssignable } from '../../users/shared/roles'
 import { forgetVisitorGroupsOf } from './index'
-import { visitorProbeTasks } from '../../../platform/plugins/fixtures/visitor-probe/server/places.sql'
+import { visitorProbeTasks } from '../../../kernel/plugins/fixtures/visitor-probe/server/places.sql'
 import { assignVisitorGroupAs, giveVisitorGroup, listVisitorGroupOptions, listVisitorMemberships, takeVisitorGroup, visitorGroupsFor } from './groups'
 
 /*
@@ -23,7 +23,7 @@ import { assignVisitorGroupAs, giveVisitorGroup, listVisitorGroupOptions, listVi
  * screen; a visitor only through the SDK's `assignVisitorGroup`.
  */
 
-const fixtures = fileURLToPath(new URL('../../../platform/plugins/fixtures', import.meta.url))
+const fixtures = fileURLToPath(new URL('../../../kernel/plugins/fixtures', import.meta.url))
 
 /** Builds on the probe: reads what its helpers may do, through the group it shares. */
 const reader: ShadePlugin = {

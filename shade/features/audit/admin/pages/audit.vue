@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui'
-import type { Paginated } from '../../../../platform/common'
-import type { UserSummary } from '../../../../platform/actor'
+import type { Paginated } from '../../../../kernel/common'
+import type { UserSummary } from '../../../../kernel/actor'
 import type { AuditEntry } from '../../shared/audit'
 
 // The route refuses what the sidebar hides (the API refuses it anyway).

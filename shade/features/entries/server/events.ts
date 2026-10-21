@@ -3,7 +3,7 @@
 // moved addresses, pages passes them on as its page hooks.
 import type { Entry } from '../shared/entries'
 
-declare module '../../../platform/events' {
+declare module '../../../kernel/events' {
   interface CoreEvents {
     /** A new version of an entry was saved: created, saved, restored, or saved in another language (`entry.meta.locale`). */
     'entry.saved': { collection: string, entry: Entry }

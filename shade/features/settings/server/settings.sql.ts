@@ -4,7 +4,7 @@
 import type { SiteSettings } from '../shared/settings'
 import { sql } from 'drizzle-orm'
 import { check, integer, jsonb, pgTable, uuid } from 'drizzle-orm/pg-core'
-import { updatedAt } from '../../../platform/db/columns'
+import { updatedAt } from '../../../kernel/db/columns'
 import { users } from '../../users/server'
 
 /** Single row (id = 1). Missing row means DEFAULT_SETTINGS. */

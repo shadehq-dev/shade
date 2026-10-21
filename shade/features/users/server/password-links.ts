@@ -1,9 +1,9 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { and, eq, gt, like } from 'drizzle-orm'
-import type { ServiceContext } from '../../../platform/context'
-import { conflict, notFound, parseInput, validation } from '../../../platform/errors'
-import { assertCan, assertSignedIn } from '../../../platform/permissions'
-import { isUniqueViolation, normalizeUuid } from '../../../platform/service-helpers'
+import type { ServiceContext } from '../../../kernel/context'
+import { conflict, notFound, parseInput, validation } from '../../../kernel/errors'
+import { assertCan, assertSignedIn } from '../../../kernel/permissions'
+import { isUniqueViolation, normalizeUuid } from '../../../kernel/service-helpers'
 import { recordAudit } from '../../audit/server'
 import { isEmailConfigured, sendEmail } from '../../email/server'
 import { readSiteSettings } from '../../settings/server'
@@ -11,7 +11,7 @@ import { ConfirmEmailChangeInput, ForgotPasswordInput, RequestEmailChangeInput, 
 import { verifyPassword } from './crypto'
 import { setPasswordOf } from './passwords'
 import { authAccounts, authVerifications } from './users.sql'
-import { users as usersTable } from '../../../platform/identity/identity.sql'
+import { users as usersTable } from '../../../kernel/identity/identity.sql'
 
 /*
  * Links for editors. Password links (known issue 3.5): "forgot your password" and invitations. Both email a one-time link to

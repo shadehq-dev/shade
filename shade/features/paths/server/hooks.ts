@@ -2,7 +2,7 @@
 // `HookPayloads`). Types only; loaded by its service and by `exports/plugin-slots.ts`.
 import type { AddressMove } from './moves'
 
-declare module '../../../platform/hooks' {
+declare module '../../../kernel/hooks' {
   interface HookPayloads {
     /**
      * Entries with an address are not where they were (decision 0013), after a publish: each move, by entry and

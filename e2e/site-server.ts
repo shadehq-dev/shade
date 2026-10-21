@@ -40,7 +40,7 @@ import { builtinCollections, registerCollections } from '@shadestack/core/collec
 import { createDb, runMigrations, type Database } from '@shadestack/core/db'
 import * as tables from '@shadestack/core/tables'
 
-import { helloBlock } from '../shade/platform/plugins/fixtures/package-probe/shared/block'
+import { helloBlock } from '../shade/kernel/plugins/fixtures/package-probe/shared/block'
 import { PACKAGE_TEST_KEY } from './fixtures/trusted-keys'
 import { installE2ePlugins, packE2ePlugins, registerE2ePlugins, seedE2ePluginSites, type E2ePlugin } from './plugins'
 import { PREVIEW_FILE, SITE_TOKEN_FILE } from './site-paths'
@@ -113,7 +113,7 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
   const db = createDb(databaseUrl, { max: 1 })
   const ctx = seedContext(db)
   try {
-    await runMigrations(db, `${root}shade/platform/db/migrations`)
+    await runMigrations(db, `${root}shade/kernel/db/migrations`)
     const password = randomBytes(18).toString('base64url')
     const admin = await createUser(ctx, { email: 'site@shade.test', name: 'Site Admin', role: 'admin', password })
     await updateSettings(ctx, {
@@ -220,7 +220,7 @@ async function main(): Promise<void> {
   if (!existsSync(join(siteDir, 'astro.config.mjs'))) throw new Error(`SHADE's site is not at ${siteDir}: run the site tests in the SHADE workspace (its site/ folder), or set SHADE_SITE_DIR`)
   const databaseUrl = await prepareDatabase(testServer())
   rmSync(uploads, { recursive: true, force: true })
-  const { plugins, trustedKey } = await packE2ePlugins([`${root}shade/platform/plugins/fixtures/test-consent`])
+  const { plugins, trustedKey } = await packE2ePlugins([`${root}shade/kernel/plugins/fixtures/test-consent`])
   const token = await seed(databaseUrl, plugins)
   await startFakeMollie(molliePort)
 
@@ -234,7 +234,7 @@ async function main(): Promise<void> {
     SHADE_API_ROLE: 'all',
     HOST: '127.0.0.1',
     PORT: apiPort,
-    MIGRATIONS_DIR: `${root}shade/platform/db/migrations`,
+    MIGRATIONS_DIR: `${root}shade/kernel/db/migrations`,
     PUBLIC_URL: apiUrl,
     DATABASE_URL: databaseUrl,
     APP_SECRET: appSecret,

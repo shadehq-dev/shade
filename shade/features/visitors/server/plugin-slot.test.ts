@@ -1,8 +1,8 @@
 import { pgTable, text, uuid } from 'drizzle-orm/pg-core'
 import { describe, expect, it } from 'vitest'
-import type { ShadePlugin } from '../../../platform/plugins/define'
-import { abilitiesBeyond, pluginAbilities } from '../../../platform/plugins/abilities'
-import { withRequirementsMet } from '../../../platform/plugins/requires'
+import type { ShadePlugin } from '../../../kernel/plugins/define'
+import { abilitiesBeyond, pluginAbilities } from '../../../kernel/plugins/abilities'
+import { withRequirementsMet } from '../../../kernel/plugins/requires'
 import { loadPlugins, setUploadedPlugins, validatePlugin } from '../../../exports/plugins'
 
 /*

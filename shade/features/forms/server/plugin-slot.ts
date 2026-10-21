@@ -1,9 +1,9 @@
-import type { ServiceContext } from '../../../platform/context'
-import { registerPluginSlot } from '../../../platform/plugins/slots'
+import type { ServiceContext } from '../../../kernel/context'
+import { registerPluginSlot } from '../../../kernel/plugins/slots'
 import type { PluginFormSubmission } from '../shared/forms'
 import { registerSubmissionHandler, unregisterSubmissionHandler } from './deliveries'
 
-declare module '../../../platform/plugins/define' {
+declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
   interface ShadePlugin<N extends string = string> {
     /**

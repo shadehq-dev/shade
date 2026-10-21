@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { ListQuery } from '../../../platform/common'
+import { ListQuery } from '../../../kernel/common'
 
 /*
  * The error log and security alerts (decision 0019): browser-safe types and input schemas, for the API, the admin's

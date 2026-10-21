@@ -1,5 +1,5 @@
 import { boolean, index, integer, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core'
-import { createdAt, id, updatedAt } from '../../../platform/db/columns'
+import { createdAt, id, updatedAt } from '../../../kernel/db/columns'
 import { users } from '../../users/server'
 
 /**
@@ -12,7 +12,7 @@ export const plugins = pgTable('plugins', {
   enabled: boolean('enabled').notNull().default(false),
   /** Values of the plugin's settings, except secrets. */
   settings: jsonb('settings').$type<Record<string, unknown>>().notNull().default({}),
-  /** Secret settings by name, each sealed with the vault (platform/vault.ts). Never sent to the browser. */
+  /** Secret settings by name, each sealed with the vault (kernel/vault.ts). Never sent to the browser. */
   secrets: jsonb('secrets').$type<Record<string, string>>().notNull().default({}),
   updatedBy: uuid('updated_by').references(() => users.id, { onDelete: 'set null' }),
   updatedAt: updatedAt()

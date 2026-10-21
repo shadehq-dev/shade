@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { asNodeTree, blockView, diffBlockNodes, isNodeTree } from '../../../../blocks'
 import type { BlockNode } from '../../../../blocks'
-import type { Paginated } from '../../../../platform/common'
+import type { Paginated } from '../../../../kernel/common'
 import { diffEntryData, type FieldChange } from '../../shared/diff'
 import type { FieldDescriptor } from '../../../../fields'
 

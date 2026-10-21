@@ -32,7 +32,7 @@ export function inlineScriptHashes(html: string): string[] {
 }
 
 /*
- * Plugins' outside hosts, as in shade/platform/content-sources.ts. Copied, not imported: this file is loaded with
+ * Plugins' outside hosts, as in shade/kernel/content-sources.ts. Copied, not imported: this file is loaded with
  * the Astro config, and importing the shade package there breaks the build's later hooks. The test checks that both
  * accept the same hosts.
  */

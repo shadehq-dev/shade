@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { Id, ListQuery, Timestamp } from '../../../platform/common'
+import { Id, ListQuery, Timestamp } from '../../../kernel/common'
 
 /**
  * Accepted upload types. SVG is deliberately excluded: it can carry scripts and is served

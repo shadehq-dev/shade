@@ -1,5 +1,5 @@
 import { ilike, lt, sql } from 'drizzle-orm'
-import { likePattern, toIso } from '../../../platform/service-helpers'
+import { likePattern, toIso } from '../../../kernel/service-helpers'
 import { registerPersonalData } from '../../privacy/server'
 import { registerRetention } from '../../retention/server'
 import { pluginBackups } from './plugins.sql'

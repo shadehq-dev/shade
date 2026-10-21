@@ -1,4 +1,4 @@
-import { isPluginOn } from '../../../platform/plugins/switch'
+import { isPluginOn } from '../../../kernel/plugins/switch'
 import { siteText, type PublicConsentCategory } from '../shared/consent'
 import { pluginConsentCategories } from './plugin-slot'
 

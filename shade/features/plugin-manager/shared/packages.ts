@@ -1,10 +1,10 @@
 import * as z from 'zod'
-import { CORE_ACTIONS } from '../../../platform/actions'
-import { isForbiddenToPlugins } from '../../../platform/permissions'
-import { PluginAbilities } from '../../../platform/plugins/abilities'
+import { CORE_ACTIONS } from '../../../kernel/actions'
+import { isForbiddenToPlugins } from '../../../kernel/permissions'
+import { PluginAbilities } from '../../../kernel/plugins/abilities'
 import { PluginAdminPlaces } from './admin-parts'
 
-export { PLUGIN_ABILITY_KINDS, type PluginAbilityKind } from '../../../platform/plugins/abilities'
+export { PLUGIN_ABILITY_KINDS, type PluginAbilityKind } from '../../../kernel/plugins/abilities'
 
 /*
  * A plugin package (decision 0007): one file, `<name>-<version>.shade-plugin.json`, made by `shade-plugin build` and

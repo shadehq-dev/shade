@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { validatePlugin } from '../../platform/plugins/loader'
-import { SHADE_VERSION } from '../../platform/version'
+import { validatePlugin } from '../../kernel/plugins/loader'
+import { SHADE_VERSION } from '../../kernel/version'
 
 /*
  * A new plugin repository (decision 0007; roadmap 15.1): `shade-plugin init <name>` writes a plugin that

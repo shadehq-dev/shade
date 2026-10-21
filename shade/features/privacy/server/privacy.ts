@@ -1,8 +1,8 @@
 import { getTableName } from 'drizzle-orm'
 import type { PgTable } from 'drizzle-orm/pg-core'
-import type { ServiceContext } from '../../../platform/context'
-import { parseInput, unauthorized } from '../../../platform/errors'
-import { assertCan } from '../../../platform/permissions'
+import type { ServiceContext } from '../../../kernel/context'
+import { parseInput, unauthorized } from '../../../kernel/errors'
+import { assertCan } from '../../../kernel/permissions'
 import { recordAudit } from '../../audit/server'
 import { PersonQuery, type ErasedPersonalData, type PersonalData } from '../shared/privacy'
 

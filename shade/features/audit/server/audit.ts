@@ -1,18 +1,18 @@
-import type { DbOrTx } from '../../../platform/db'
+import type { DbOrTx } from '../../../kernel/db'
 import { AuditAction, AuditQuery, type AuditEntry } from '../shared/audit'
-import type { Paginated } from '../../../platform/common'
+import type { Paginated } from '../../../kernel/common'
 import { and, asc, count, desc, eq, gte, ilike, lt, type SQL } from 'drizzle-orm'
 import type * as z from 'zod'
-import type { ServiceContext } from '../../../platform/context'
-import { parseInput } from '../../../platform/errors'
-import { assertCan } from '../../../platform/permissions'
-import { likePattern, pageOf, toIso } from '../../../platform/service-helpers'
+import type { ServiceContext } from '../../../kernel/context'
+import { parseInput } from '../../../kernel/errors'
+import { assertCan } from '../../../kernel/permissions'
+import { likePattern, pageOf, toIso } from '../../../kernel/service-helpers'
 import { auditLog } from './audit.sql'
-import { SYSTEM_ACTOR_ID } from '../../../platform/actor'
+import { SYSTEM_ACTOR_ID } from '../../../kernel/actor'
 
 /**
  * Id of the synthetic actor used by CLI scripts (`apps/api/src/console/create-admin.ts`) before any user exists, by
- * core's jobs and by plugins acting as themselves (decision 0008). Kept in the kernel (`platform/actor.ts`).
+ * core's jobs and by plugins acting as themselves (decision 0008). Kept in the kernel (`kernel/actor.ts`).
  * Not a real row, so `recordAudit` stores it as a null actorId with the actor's name.
  */
 export { SYSTEM_ACTOR_ID }

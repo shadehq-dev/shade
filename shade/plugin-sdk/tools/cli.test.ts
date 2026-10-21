@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { signatureOf } from '../../features/plugin-manager/server/signatures'
 import { run } from './cli'
 
-const probe = fileURLToPath(new URL('../../platform/plugins/fixtures/package-probe', import.meta.url))
+const probe = fileURLToPath(new URL('../../kernel/plugins/fixtures/package-probe', import.meta.url))
 const scratch = fileURLToPath(new URL('../../.data/cli-test', import.meta.url))
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 

@@ -1,8 +1,8 @@
-import { inNamespace, repeatProblems } from '../../../platform/plugins/names'
-import { registerPluginSlot } from '../../../platform/plugins/slots'
+import { inNamespace, repeatProblems } from '../../../kernel/plugins/names'
+import { registerPluginSlot } from '../../../kernel/plugins/slots'
 import { clearPluginAddresses, registerAddressSource, registerItemPaths, type AddressSource, type ItemPaths } from './addresses'
 
-declare module '../../../platform/plugins/define' {
+declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
   interface ShadePlugin<N extends string = string> {
     /**

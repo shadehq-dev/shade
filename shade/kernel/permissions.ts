@@ -293,6 +293,6 @@ export function registerCollectionActions(
       roleGrants[role]?.push(...granted.map(verb => `collections.${collection.slug}.${verb}`))
     }
   }
-  // Collection actions are typed per instance through ActionRegistry (`platform/actions.ts`).
+  // Collection actions are typed per instance through ActionRegistry (`kernel/actions.ts`).
   registerActions('collections', actions as never[], roleGrants as never)
 }

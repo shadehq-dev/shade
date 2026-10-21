@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { BlockId, BlockTree } from '../../../blocks'
-import { Id } from '../../../platform/common'
+import { Id } from '../../../kernel/common'
 import { PublicMedia } from '../../media/shared'
 import { ClientCss, ThemeTokens } from '../../settings/shared'
 

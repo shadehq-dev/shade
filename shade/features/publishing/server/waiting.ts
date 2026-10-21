@@ -1,5 +1,5 @@
 import { and, eq, isNotNull } from 'drizzle-orm'
-import type { DbOrTx } from '../../../platform/db'
+import type { DbOrTx } from '../../../kernel/db'
 import { releaseItems, releases } from './releases.sql'
 import { reviewRequests } from './reviews.sql'
 import { scheduledPublications } from './schedules.sql'

@@ -1,6 +1,6 @@
 import type { GivenConsent } from '../../consent/shared/consent'
 import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import { createdAt, id } from '../../../platform/db/columns'
+import { createdAt, id } from '../../../kernel/db/columns'
 import { forms } from '../../entries/server'
 
 /**

@@ -1,11 +1,11 @@
 import { and, eq, inArray, isNotNull, lt, sql } from 'drizzle-orm'
-import { toIso } from '../../../platform/service-helpers'
+import { toIso } from '../../../kernel/service-helpers'
 import { setEditorLanguages } from '../../email/server'
 import { registerPersonalData } from '../../privacy/server'
 import { registerRetention } from '../../retention/server'
 import { auditLog } from '../../audit/server'
 import { apiTokens, authSessions, authVerifications } from './users.sql'
-import { users as usersTable } from '../../../platform/identity/identity.sql'
+import { users as usersTable } from '../../../kernel/identity/identity.sql'
 
 /*
  * What users keep about editors, and for how long (decision 0018): their accounts, what they did (the audit

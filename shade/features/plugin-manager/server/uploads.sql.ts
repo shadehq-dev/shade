@@ -1,5 +1,5 @@
 import { boolean, jsonb, pgTable, primaryKey, smallint, text, uuid } from 'drizzle-orm/pg-core'
-import { createdAt, updatedAt } from '../../../platform/db/columns'
+import { createdAt, updatedAt } from '../../../kernel/db/columns'
 import { users } from '../../users/server'
 import type { PluginFile } from '../shared/uploads'
 

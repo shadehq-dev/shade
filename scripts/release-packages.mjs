@@ -42,10 +42,10 @@ const packageFolders = repo => ['shade', 'shade/plugin-sdk', ...(existsSync(join
 const readJson = file => JSON.parse(readFileSync(file, 'utf8'))
 const posix = path => path.split(sep).join('/')
 
-/** SHADE's version (shade/platform/version.ts): every package published moves with it (decision 0020). */
+/** SHADE's version (shade/kernel/version.ts): every package published moves with it (decision 0020). */
 export function shadeVersion(repo = root) {
-  const match = /SHADE_VERSION = '([^']+)'/.exec(readFileSync(join(repo, 'shade/platform/version.ts'), 'utf8'))
-  if (!match) throw new Error('No SHADE_VERSION in shade/platform/version.ts')
+  const match = /SHADE_VERSION = '([^']+)'/.exec(readFileSync(join(repo, 'shade/kernel/version.ts'), 'utf8'))
+  if (!match) throw new Error('No SHADE_VERSION in shade/kernel/version.ts')
   return match[1]
 }
 
@@ -284,7 +284,7 @@ export function exportTarget(exports, subpath) {
 
 /**
  * How a package that another package of the release reaches into gives the files its `exports` don't:
- * `<name>/internal/<path>`, a TypeScript file by its path without `.ts` (`@shadestack/core/internal/platform/context`).
+ * `<name>/internal/<path>`, a TypeScript file by its path without `.ts` (`@shadestack/core/internal/kernel/context`).
  * Only in the package as published, and only when another package imports it so: the plugin SDK, made of core's files
  * (decision 0009). Never a name to rely on: the SDK's own entry points are the contract.
  */

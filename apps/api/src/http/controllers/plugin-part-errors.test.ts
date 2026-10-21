@@ -6,7 +6,7 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shade
 import * as tables from '@shadestack/core/tables'
 import { Hono } from 'hono'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import slotProbe from '../../../../../shade/platform/plugins/fixtures/slot-probe/plugin'
+import slotProbe from '../../../../../shade/kernel/plugins/fixtures/slot-probe/plugin'
 import { createApp } from '../../bootstrap/app'
 import { createRuntime } from '../../bootstrap/runtime'
 import { loadConfig } from '../../config'

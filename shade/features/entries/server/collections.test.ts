@@ -1,13 +1,13 @@
 import { blockView, toNodeTree } from '../../../blocks'
 import * as tables from '../../../exports/tables'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../kernel/db/testing'
 import type { BlockNode } from '../../../blocks/types'
 import type { Entry } from '../shared/entries'
-import type { ErrorCode } from '../../../platform/common'
+import type { ErrorCode } from '../../../kernel/common'
 import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ServiceContext } from '../../../platform/context'
-import { loadEntryProbe, MENU, PAGES, POSTS, resetEntryProbe } from '../../../platform/plugins/fixtures/entry-probe/testing'
+import type { ServiceContext } from '../../../kernel/context'
+import { loadEntryProbe, MENU, PAGES, POSTS, resetEntryProbe } from '../../../kernel/plugins/fixtures/entry-probe/testing'
 import {
   createEntry,
   deleteEntry,

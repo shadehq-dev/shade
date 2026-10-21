@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FieldDescriptor } from '../../../../../entries/shared'
-import type { ValidationIssue } from '../../../../../../platform/common'
+import type { ValidationIssue } from '../../../../../../kernel/common'
 import type { UploadedPluginPage } from '../../../../shared/uploads'
 
 // The route refuses what the sidebar hides (the API refuses it anyway).

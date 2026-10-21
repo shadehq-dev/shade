@@ -26,7 +26,7 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     # Speed over safety: the data lives in memory and is thrown away. Many test databases at once, each a copy of a
-    # migrated template (shade/platform/db/testing.ts).
+    # migrated template (shade/kernel/db/testing.ts).
     command: postgres -c max_locks_per_transaction=256 -c max_connections=400 -c fsync=off -c synchronous_commit=off -c full_page_writes=off
     environment:
       POSTGRES_USER: shade

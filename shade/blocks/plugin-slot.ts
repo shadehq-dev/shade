@@ -1,9 +1,9 @@
-import { namespaceProblem, repeatProblems } from '../platform/plugins/names'
-import { registerPluginSlot } from '../platform/plugins/slots'
+import { namespaceProblem, repeatProblems } from '../kernel/plugins/names'
+import { registerPluginSlot } from '../kernel/plugins/slots'
 import type { BlockDefinition } from './define'
 import { getBlock, registerBlock, setRuntimeBlocks, unregisterBlock } from './registry'
 
-declare module '../platform/plugins/define' {
+declare module '../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
   interface ShadePlugin<N extends string = string> {
     blocks?: {

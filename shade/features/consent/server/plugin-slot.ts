@@ -1,8 +1,8 @@
-import { pluginKey } from '../../../platform/plugins/names'
-import { registerPluginSlot } from '../../../platform/plugins/slots'
+import { pluginKey } from '../../../kernel/plugins/names'
+import { registerPluginSlot } from '../../../kernel/plugins/slots'
 import { ConsentCategory } from '../shared/consent'
 
-declare module '../../../platform/plugins/define' {
+declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
   interface ShadePlugin<N extends string = string> {
     /**

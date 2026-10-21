@@ -1,7 +1,7 @@
 import type { BlockNode, BlockTree } from '../types'
 import { getBlock } from '../registry'
 import { textLists } from '../define'
-import { isAvailable } from '../../platform/plugins/switch'
+import { isAvailable } from '../../kernel/plugins/switch'
 
 /** Random block id: 12 url-safe characters (~71 bits). */
 export function createBlockId(): string {

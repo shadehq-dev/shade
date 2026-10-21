@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
 import type { UserRole, User } from '../../shared/auth'
-import type { Paginated } from '../../../../platform/common'
+import type { Paginated } from '../../../../kernel/common'
 
 definePageMeta({ can: 'users.read' })
 const { t } = useI18n()

@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { Timestamp, Id, ListQuery } from '../../../platform/common'
+import { Timestamp, Id, ListQuery } from '../../../kernel/common'
 
 /*
  * The email service (decision 0010): plugins and core send plain-text mail through one interface; the

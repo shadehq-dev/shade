@@ -1,8 +1,8 @@
 // Every feature's part of the manifest, so the manifest's parts are all known.
 import '../../exports/plugin-slots'
 import { ADMIN_HOST_COMPONENTS, ADMIN_HOST_IMPORTS, ADMIN_VUE_IMPORTS } from '../../features/plugin-manager/shared/admin-host'
-import { KERNEL_PARTS } from '../../platform/plugins/define'
-import { pluginSlots } from '../../platform/plugins/slots'
+import { KERNEL_PARTS } from '../../kernel/plugins/define'
+import { pluginSlots } from '../../kernel/plugins/slots'
 import type { ActualNames } from '../contract'
 import { sdkExports } from './exports'
 

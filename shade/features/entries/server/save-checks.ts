@@ -1,6 +1,6 @@
-import type { ValidationIssue } from '../../../platform/common'
-import { asPlugin, type ServiceContext } from '../../../platform/context'
-import type { DbOrTx } from '../../../platform/db'
+import type { ValidationIssue } from '../../../kernel/common'
+import { asPlugin, type ServiceContext } from '../../../kernel/context'
+import type { DbOrTx } from '../../../kernel/db'
 
 /**
  * Rules a collection's owner adds for saving its entries, beyond what fields can say on their own (decision 0004,

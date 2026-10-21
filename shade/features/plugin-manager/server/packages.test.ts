@@ -1,18 +1,18 @@
 import { fileURLToPath } from 'node:url'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import type { ServiceContext } from '../../../platform/context'
-import { pluginActor } from '../../../platform/actor'
+import type { ServiceContext } from '../../../kernel/context'
+import { pluginActor } from '../../../kernel/actor'
 import * as tables from '../../../exports/tables'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
-import { noopHooks } from '../../../platform/hooks'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../kernel/db/testing'
+import { noopHooks } from '../../../kernel/hooks'
 import { buildPluginPackage, signPluginPackage, type PluginPackage } from '../../../plugin-sdk/tools/package'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
-import { loadDevPlugins } from '../../../platform/plugins/dev'
+import { loadDevPlugins } from '../../../kernel/plugins/dev'
 import { importedModules, inspectPluginPackage, installPluginPackage, latestRestartRequest, listPluginPackages, pluginPackageFile, pluginPackagesAdmin, pluginPackagesForStart, pluginPackagesSite, removePluginPackage, requestRestart, unlistedAbilities, unlistedAdminPlaces, type LoadedPluginPackage } from './packages'
 import { generatePluginKeys } from './signatures'
 
-const probe = fileURLToPath(new URL('../../../platform/plugins/fixtures/dev-probe', import.meta.url))
+const probe = fileURLToPath(new URL('../../../kernel/plugins/fixtures/dev-probe', import.meta.url))
 
 describe('importedModules', () => {
   it('finds the bare modules a bundle imports, not its relative ones', () => {
@@ -33,7 +33,7 @@ describe('importedModules', () => {
 
 describe('a package’s list of what it can do, against its manifest (decision 0008)', () => {
   it('finds what the manifest can do that the signed list leaves out, so the API refuses to load it', async () => {
-    const dir = fileURLToPath(new URL('../../../platform/plugins/fixtures/visitor-probe', import.meta.url))
+    const dir = fileURLToPath(new URL('../../../kernel/plugins/fixtures/visitor-probe', import.meta.url))
     const [dev] = await loadDevPlugins([dir])
     const pkg = await buildPluginPackage(dir)
     expect(unlistedAbilities(dev!.plugin, pkg)).toEqual({})
@@ -57,7 +57,7 @@ describe('a package’s list of what it can do, against its manifest (decision 0
   }, 60_000)
 
   it('lists what the plugin’s own actor may do, and refuses code that does more than its signed list (decision 0008)', async () => {
-    const dir = fileURLToPath(new URL('../../../platform/plugins/fixtures/content-probe', import.meta.url))
+    const dir = fileURLToPath(new URL('../../../kernel/plugins/fixtures/content-probe', import.meta.url))
     const [dev] = await loadDevPlugins([dir])
     const pkg = await buildPluginPackage(dir)
     expect(pkg.abilities).toEqual({
@@ -72,7 +72,7 @@ describe('a package’s list of what it can do, against its manifest (decision 0
   }, 60_000)
 
   it('lists receiving form submissions, and refuses code that receives them when its signed list does not say so (decision 0010)', async () => {
-    const dir = fileURLToPath(new URL('../../../platform/plugins/fixtures/lead-probe', import.meta.url))
+    const dir = fileURLToPath(new URL('../../../kernel/plugins/fixtures/lead-probe', import.meta.url))
     const [dev] = await loadDevPlugins([dir])
     const pkg = await buildPluginPackage(dir)
     // `shade-plugin build` writes it into the list the signature covers.
@@ -83,7 +83,7 @@ describe('a package’s list of what it can do, against its manifest (decision 0
   }, 60_000)
 
   it('lists where it shows in the admin, and finds the places its signed list leaves out (decision 0009)', async () => {
-    const dir = fileURLToPath(new URL('../../../platform/plugins/fixtures/slot-probe', import.meta.url))
+    const dir = fileURLToPath(new URL('../../../kernel/plugins/fixtures/slot-probe', import.meta.url))
     const [dev] = await loadDevPlugins([dir])
     const pkg = await buildPluginPackage(dir)
     expect(pkg.adminPlaces).toEqual({ widgets: ['admins', 'broken', 'everyone'], panels: ['forms'], settings: ['broken', 'general'] })
@@ -108,7 +108,7 @@ describe('a loaded package’s admin screens and site part (roadmap 15.3)', () =
   })
 
   beforeAll(async () => {
-    const dir = fileURLToPath(new URL('../../../platform/plugins/fixtures/package-probe', import.meta.url))
+    const dir = fileURLToPath(new URL('../../../kernel/plugins/fixtures/package-probe', import.meta.url))
     const [dev] = await loadDevPlugins([dir])
     loaded = [{ plugin: dev!.plugin, pkg: await buildPluginPackage(dir) }]
   }, 60_000)

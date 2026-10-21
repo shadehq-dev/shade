@@ -18,7 +18,7 @@ import { loadConfig } from '../config'
  */
 
 const SITE = 'https://www.example.test'
-const fixtures = fileURLToPath(new URL('../../../../shade/platform/plugins/fixtures', import.meta.url))
+const fixtures = fileURLToPath(new URL('../../../../shade/kernel/plugins/fixtures', import.meta.url))
 
 /** Requires the probe and checks what its helpers may do, through the group the probe shares. */
 const reader = definePlugin({

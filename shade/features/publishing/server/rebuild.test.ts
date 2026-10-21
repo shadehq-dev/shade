@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { asPlugin, type ServiceContext } from '../../../platform/context'
-import { pluginActor } from '../../../platform/actor'
-import { resetPermissions, setPluginGrants } from '../../../platform/permissions'
+import { asPlugin, type ServiceContext } from '../../../kernel/context'
+import { pluginActor } from '../../../kernel/actor'
+import { resetPermissions, setPluginGrants } from '../../../kernel/permissions'
 import { requestRebuild } from './rebuild'
 
 /*

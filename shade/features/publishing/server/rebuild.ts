@@ -1,8 +1,8 @@
-import type { ServiceContext } from '../../../platform/context'
-import { pluginOfContext } from '../../../platform/context'
-import { forbidden, unauthorized } from '../../../platform/errors'
-import { can } from '../../../platform/permissions'
-import { isPluginOn } from '../../../platform/plugins/switch'
+import type { ServiceContext } from '../../../kernel/context'
+import { pluginOfContext } from '../../../kernel/context'
+import { forbidden, unauthorized } from '../../../kernel/errors'
+import { can } from '../../../kernel/permissions'
+import { isPluginOn } from '../../../kernel/plugins/switch'
 
 /*
  * Rebuilds (decision 0013): core's deploy trigger gathers every request for a rebuild of the frontends into one burst

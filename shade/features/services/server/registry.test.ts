@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import type { DbOrTx } from '../../../platform/db'
-import { setPluginServices, setPluginSwitch } from '../../../platform/plugins/switch'
+import type { DbOrTx } from '../../../kernel/db'
+import { setPluginServices, setPluginSwitch } from '../../../kernel/plugins/switch'
 import { missingDependencies, neededBy, readyServices, registerService, serviceStatus } from './registry'
 
 const db = {} as DbOrTx

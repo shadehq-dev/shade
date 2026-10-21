@@ -1,4 +1,4 @@
-import type { DbOrTx } from '../../../platform/db'
+import type { DbOrTx } from '../../../kernel/db'
 
 /*
  * "Who uses this?" (decision 0004). A part low on the map sometimes has to know what refers to its data: media, which

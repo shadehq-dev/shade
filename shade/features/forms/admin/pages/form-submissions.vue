@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui'
-import type { Paginated } from '../../../../platform/common'
+import type { Paginated } from '../../../../kernel/common'
 import type { FormPlugins, FormSubmission, SubmissionForm } from '../../shared/forms'
 
 // The route refuses what the sidebar hides (the API refuses it anyway).

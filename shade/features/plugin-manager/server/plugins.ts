@@ -1,14 +1,14 @@
 import { eq, sql } from 'drizzle-orm'
 import type * as z from 'zod'
-import { pluginOfContext, type ServiceContext } from '../../../platform/context'
-import type { DbOrTx } from '../../../platform/db'
-import { conflict, forbidden, fromZodError, notFound, parseInput } from '../../../platform/errors'
-import { assertCan, assertSignedIn } from '../../../platform/permissions'
-import { installedPlugins } from '../../../platform/plugins/loader'
-import { pluginsRequiring, requiredPlugins } from '../../../platform/plugins/requires'
-import type { ShadePlugin } from '../../../platform/plugins/define'
-import { setPluginSwitch } from '../../../platform/plugins/switch'
-import { openSealed } from '../../../platform/vault'
+import { pluginOfContext, type ServiceContext } from '../../../kernel/context'
+import type { DbOrTx } from '../../../kernel/db'
+import { conflict, forbidden, fromZodError, notFound, parseInput } from '../../../kernel/errors'
+import { assertCan, assertSignedIn } from '../../../kernel/permissions'
+import { installedPlugins } from '../../../kernel/plugins/loader'
+import { pluginsRequiring, requiredPlugins } from '../../../kernel/plugins/requires'
+import type { ShadePlugin } from '../../../kernel/plugins/define'
+import { setPluginSwitch } from '../../../kernel/plugins/switch'
+import { openSealed } from '../../../kernel/vault'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
 import { type FieldDescriptor, buildEntrySchema, getCollection, type CollectionConfig } from '../../entries/shared'
 import { resolveModel } from '../../entries/server'
@@ -23,7 +23,7 @@ import { plugins as pluginsTable } from './plugins.sql'
 
 /*
  * Switching plugins on and off, and their settings (decision 0007). Every plugin of the catalog is loaded at
- * start; the `plugins` table says which are on, and the plugin switch (platform/plugins/switch.ts) enforces it.
+ * start; the `plugins` table says which are on, and the plugin switch (kernel/plugins/switch.ts) enforces it.
  */
 
 type PluginRow = typeof pluginsTable.$inferSelect

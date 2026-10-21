@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url'
 import { builtinBlocks } from '../../blocks/definitions'
 import { planCollection, renderDrizzleSchema } from '../../features/entries/server/generate'
 import { validateCollections } from '../../features/entries/shared/registry'
-import type { ShadePlugin } from '../../platform/plugins/define'
+import type { ShadePlugin } from '../../kernel/plugins/define'
 
 /*
  * A plugin's collections get tables of their own (decision 0007): `shade-plugin collections` writes their

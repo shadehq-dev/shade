@@ -1,5 +1,5 @@
 import { jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import { createdAt, id, updatedAt } from '../../../platform/db/columns'
+import { createdAt, id, updatedAt } from '../../../kernel/db/columns'
 import { users } from '../../users/server'
 
 /**

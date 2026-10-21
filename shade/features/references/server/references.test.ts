@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { DbOrTx } from '../../../platform/db'
+import type { DbOrTx } from '../../../kernel/db'
 import { findMediaUsers, hasContent, referenceSources, registerContentCheck, registerMediaUsers, type MediaUser } from './references'
 
 const db = {} as DbOrTx

@@ -2,7 +2,7 @@
 import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
 import type { Entry, EntryFilter } from '../../../../shared/entries'
 import type { FieldDescriptor } from '../../../../../../fields'
-import type { Paginated } from '../../../../../../platform/common'
+import type { Paginated } from '../../../../../../kernel/common'
 import { fieldType } from '../../../../../../fields'
 
 /**

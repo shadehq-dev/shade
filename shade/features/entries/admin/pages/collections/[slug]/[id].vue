@@ -3,7 +3,7 @@ import { buildEntrySchema, toTranslation } from '../../../../shared'
 import { hasTranslatable } from '../../../../../../fields'
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { Entry } from '../../../../shared/entries'
-import type { ValidationIssue } from '../../../../../../platform/common'
+import type { ValidationIssue } from '../../../../../../kernel/common'
 
 /**
  * Generic edit screen for an entry: `new`, an entry id, or `singleton`.

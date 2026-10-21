@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FieldDescriptor } from '../../../entries/shared'
-import type { ValidationIssue } from '../../../../platform/common'
+import type { ValidationIssue } from '../../../../kernel/common'
 import type { PluginInfo } from '../../shared/plugins'
 
 /**

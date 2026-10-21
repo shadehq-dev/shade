@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui'
-import type { Paginated } from '../../../../platform/common'
+import type { Paginated } from '../../../../kernel/common'
 import type { ErrorGroup, ErrorStatus, SecurityAlert } from '../../shared/errors'
 
 // The route refuses what the sidebar hides (the API refuses it anyway).

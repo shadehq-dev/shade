@@ -6,7 +6,7 @@ import { createConfigForNuxt } from '@nuxt/eslint-config/flat'
 import { pluginNamesPlugin } from './scripts/plugin-names.mjs'
 
 const SERVER_ONLY = ['drizzle-orm', 'drizzle-orm/*', 'postgres', 'sharp', '@modelcontextprotocol/*', 'node:*']
-const SERVER_PARTS = ['**/server', '**/server/**', '**/platform/db', '**/platform/db/**']
+const SERVER_PARTS = ['**/server', '**/server/**', '**/kernel/db', '**/kernel/db/**']
 
 /** Code inside shade/ never imports the package's own entry points. */
 const INSIDE = { group: ['@shadestack/core/*'], message: 'Inside shade/, import the defining file by relative path.' }
@@ -93,10 +93,10 @@ export default createConfigForNuxt({
   { files: ['shade/features/*/shared/**/*.test.ts'], rules: restrict(INSIDE, SHARED_RULE) },
   { files: ['shade/features/*/admin/**/*.test.ts', 'shade/fields/*/admin/**/*.test.ts'], rules: restrict(INSIDE, BROWSER_RULE) },
   // Core's fixture plugins are written like any plugin: only the SDK, and the browser parts' own rules on top.
-  { files: ['shade/platform/plugins/fixtures/*/*.ts'], rules: restrict(INSIDE, SDK_ROOT) },
-  { files: ['shade/platform/plugins/fixtures/*/server/**'], rules: restrict(INSIDE, SDK_DEEP) },
-  { files: ['shade/platform/plugins/fixtures/*/shared/**'], rules: restrict(INSIDE, SDK_DEEP, SHARED_RULE) },
-  { files: ['shade/platform/plugins/fixtures/*/admin/**', 'shade/platform/plugins/fixtures/*/site/**'], rules: restrict(INSIDE, SDK_DEEP, BROWSER_RULE) },
+  { files: ['shade/kernel/plugins/fixtures/*/*.ts'], rules: restrict(INSIDE, SDK_ROOT) },
+  { files: ['shade/kernel/plugins/fixtures/*/server/**'], rules: restrict(INSIDE, SDK_DEEP) },
+  { files: ['shade/kernel/plugins/fixtures/*/shared/**'], rules: restrict(INSIDE, SDK_DEEP, SHARED_RULE) },
+  { files: ['shade/kernel/plugins/fixtures/*/admin/**', 'shade/kernel/plugins/fixtures/*/site/**'], rules: restrict(INSIDE, SDK_DEEP, BROWSER_RULE) },
   // Browser tests run on several servers at once: each spec takes `test` from e2e/test.ts, which picks its worker's.
   {
     files: ['e2e/tests/**/*.spec.ts'],

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FieldOf } from '../../descriptor'
-import type { Paginated } from '../../../platform/common'
+import type { Paginated } from '../../../kernel/common'
 
 /** What the picker shows of a linked entry (the collections API's entries). */
 interface LinkedEntry { id: string, data: Record<string, unknown>, meta: { status: 'draft' | 'published' } }

@@ -4,8 +4,8 @@ import { createVisitorAuth, pluginActor, publishEntry, SYSTEM_ACTOR_ID, type Ser
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { loadDevPlugins, startPluginJobs, type LoadedPlugins } from '@shadestack/core/plugins'
 // The posts the probe reads and adds are the entry-probe fixture's (decision 0013: no built-in posts).
-import { loadEntryProbe, resetEntryProbe } from '../../../../shade/platform/plugins/fixtures/entry-probe/testing'
-import { entryProbePosts } from '../../../../shade/platform/plugins/fixtures/entry-probe/server/collections.generated.sql'
+import { loadEntryProbe, resetEntryProbe } from '../../../../shade/kernel/plugins/fixtures/entry-probe/testing'
+import { entryProbePosts } from '../../../../shade/kernel/plugins/fixtures/entry-probe/server/collections.generated.sql'
 import { desc, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../bootstrap/app'
@@ -20,7 +20,7 @@ import { loadConfig } from '../config'
  */
 
 const SITE = 'https://www.example.test'
-const fixtures = fileURLToPath(new URL('../../../../shade/platform/plugins/fixtures', import.meta.url))
+const fixtures = fileURLToPath(new URL('../../../../shade/kernel/plugins/fixtures', import.meta.url))
 
 describe.skipIf(!TEST_DATABASE_URL)('a plugin acting as itself (decision 0008)', () => {
   let test: TestDatabase

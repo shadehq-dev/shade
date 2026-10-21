@@ -1,5 +1,5 @@
 import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client, S3ServiceException, type S3ClientConfig } from '@aws-sdk/client-s3'
-import { validation } from '../../../../platform/errors'
+import { validation } from '../../../../kernel/errors'
 import type { StorageDriver } from './types'
 
 export interface S3StorageOptions {

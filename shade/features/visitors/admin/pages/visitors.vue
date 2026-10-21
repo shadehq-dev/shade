@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui'
-import type { Paginated } from '../../../../platform/common'
+import type { Paginated } from '../../../../kernel/common'
 import type { Visitor, VisitorAccountSettingsView } from '../../shared/visitors'
 
 // The route refuses what the sidebar hides (the API refuses it anyway).
