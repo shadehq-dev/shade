@@ -1,36 +1,16 @@
-import { createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify, type KeyObject } from 'node:crypto'
+import { createPrivateKey, generateKeyPairSync, sign } from 'node:crypto'
 import { validation } from '../../../kernel/errors'
+import { canonicalJson, publicKeyOf, signatureMatches, signedBytes, type TrustedPluginKey } from '../../../kernel/plugins/signing'
 import type { PluginSignatureStatus } from '../shared/untrusted'
 
 /*
  * Signed sandbox packages and server packages (decision 0007, points 5 and 7): an Ed25519 signature over the file
  * without its `signature`, as canonical JSON. An instance trusts the public keys in its own configuration
- * (`SHADE_TRUSTED_PLUGIN_KEYS`), by name. Node's own crypto: no dependency, no registry, no external service.
+ * (`SHADE_TRUSTED_PLUGIN_KEYS`), by name. Node's own crypto: no dependency, no registry, no external service. The canonical
+ * JSON and the check of a signature are the kernel's (`kernel/plugins/signing.ts`), which `trustOf` uses too.
  */
 
-/** A trusted key as the configuration gives it: a name and the raw 32-byte Ed25519 public key in base64. */
-export interface TrustedPluginKey {
-  name: string
-  publicKey: string
-}
-
-/** JSON with object keys sorted at every level: the same bytes for the same value, whatever order it was written in. */
-export function canonicalJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`
-  if (value && typeof value === 'object') {
-    const entries = Object.entries(value as Record<string, unknown>).filter(([, member]) => member !== undefined).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    return `{${entries.map(([key, member]) => `${JSON.stringify(key)}:${canonicalJson(member)}`).join(',')}}`
-  }
-  return JSON.stringify(value)
-}
-
-/** What is signed: the file without its `signature`. */
-export function signedBytes(file: Record<string, unknown>): Buffer {
-  const { signature: _signature, ...rest } = file
-  return Buffer.from(canonicalJson(rest), 'utf8')
-}
-
-const publicKeyOf = (raw: string): KeyObject => createPublicKey({ key: { kty: 'OKP', crv: 'Ed25519', x: Buffer.from(raw, 'base64').toString('base64url') }, format: 'jwk' })
+export { canonicalJson, signedBytes, type TrustedPluginKey }
 
 /** Parses `name=key,name=key` (the configuration's format); throws on a key that is not a 32-byte Ed25519 key. */
 export function parseTrustedKeys(text: string): TrustedPluginKey[] {
@@ -58,8 +38,7 @@ export function signatureOf(file: Record<string, unknown>, trusted: readonly Tru
   const key = typeof signature.key === 'string' ? signature.key : ''
   const known = trusted.find(candidate => candidate.name === key)
   if (!known) return { status: 'unknown', key: key || null }
-  const value = typeof signature.value === 'string' ? Buffer.from(signature.value, 'base64') : Buffer.alloc(0)
-  if (value.length !== 64 || !verify(null, signedBytes(file), publicKeyOf(known.publicKey), value)) {
+  if (!signatureMatches(file, known, signature.value)) {
     throw validation('The signature does not match: the file was changed after it was signed', [{ path: 'signature', message: `Not signed by ${known.name} as it is now` }])
   }
   return { status: 'trusted', key: known.name }

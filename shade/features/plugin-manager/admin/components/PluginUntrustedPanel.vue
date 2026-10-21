@@ -7,7 +7,7 @@ import { MAX_SANDBOX_PACKAGE_BYTES, type PluginConsent, type UntrustedPluginSett
  * (PluginConsentModal), where the admin installs it by typing its name. With untrusted plugins off, sandbox packages signed with a key
  * this instance trusts can still be uploaded (decision 0007).
  */
-const emit = defineEmits<{ installed: [] }>()
+const emit = defineEmits<{ installed: [], changed: [] }>()
 
 const { t } = useI18n()
 const toast = useToast()
@@ -24,6 +24,8 @@ async function allow(allowUntrusted: boolean) {
   try {
     await $fetch('/api/plugins/uploads/settings', { method: 'PUT', body: { allowUntrusted } })
     await refresh()
+    // The instance's trust card says whether untrusted plugins are allowed.
+    emit('changed')
   } catch (error) {
     toast.add({ title: t('plugins.untrusted.saveFailed'), description: apiErrorMessage(error), color: 'error' })
   } finally {

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { PluginBackupSummary, PluginInfo } from '../../shared/plugins'
+import { trustIndicator, type TrustInfo } from '../../shared/trust'
 
 // The route refuses what the sidebar hides (the API refuses it anyway).
 definePageMeta({ can: 'plugins.read' })
@@ -9,8 +10,10 @@ definePageMeta({ can: 'plugins.read' })
  * settings. Admins only (`plugins.read` to see, `plugins.manage` to change). A plugin that needs setup cannot be
  * switched on; requirements are named. Switching off is the guided turn-off (PluginTurnOffModal). A plugin that is
  * off but holds data shows "Off, data kept" with export and uninstall; uninstall backups are listed below.
- * Switching reloads the plugin switch, so the sidebar follows at once. Untrusted plugins (decision 0007) are marked,
- * show what they may do, and are removed instead of uninstalled; admins allow and upload them above the list.
+ * Switching reloads the plugin switch, so the sidebar follows at once. Untrusted plugins (decision 0007) show what
+ * they may do, and are removed instead of uninstalled; admins allow and upload them above the list. Trust is visible
+ * (decision 0007): the instance's trust in a card at the top and in the bar (InstanceTrustCard), and each plugin's in
+ * its badge (PluginTrustBadge), both as SHADE worked them out.
  */
 const { t, te } = useI18n()
 const can = useCan()
@@ -19,7 +22,10 @@ const { reload: reloadSwitch } = usePluginSwitch()
 
 useSeoMeta({ title: () => t('plugins.title') })
 
-const { data: plugins, error, refresh } = await useFetch<PluginInfo[]>('/api/plugins/catalog', { default: () => [] })
+const { data: plugins, error, refresh: refreshPlugins } = await useFetch<PluginInfo[]>('/api/plugins/catalog', { default: () => [] })
+const { data: trust, refresh: refreshTrust } = await useFetch<TrustInfo>('/api/plugins/trust')
+/** The plugins and the counts and switch of the trust card change together. */
+const refresh = () => Promise.all([refreshPlugins(), refreshTrust()])
 const manage = computed(() => can('plugins.manage'))
 const busy = ref<string | null>(null)
 const settingsOf = ref<PluginInfo | null>(null)
@@ -107,6 +113,16 @@ const servicePath = (service: string) => (service === 'visitor-accounts' ? '/vis
         <template #leading>
           <UDashboardSidebarCollapse />
         </template>
+        <template #right>
+          <UBadge
+            v-if="trust"
+            :label="t(`plugins.trust.indicator.${trustIndicator(trust)}`)"
+            :color="trust.development ? 'info' : 'neutral'"
+            variant="subtle"
+            icon="i-lucide-shield-check"
+            data-testid="trust-indicator"
+          />
+        </template>
       </UDashboardNavbar>
     </template>
 
@@ -115,8 +131,9 @@ const servicePath = (service: string) => (service === 'visitor-accounts' ? '/vis
         <p class="text-sm text-muted">
           {{ t('plugins.intro') }}
         </p>
+        <InstanceTrustCard v-if="trust" :trust="trust" />
         <PluginPackagesPanel v-if="manage" @changed="refresh" />
-        <PluginUntrustedPanel v-if="manage" @installed="refresh" />
+        <PluginUntrustedPanel v-if="manage" @installed="refresh" @changed="refreshTrust" />
         <ListError v-if="error" :error="error" @retry="refresh()" />
         <ListEmpty v-else-if="!plugins.length" icon="i-lucide-puzzle" :title="t('plugins.none')" />
         <UCard v-for="plugin in plugins" :key="plugin.name" :data-testid="`plugin-${plugin.name}`">
@@ -151,12 +168,7 @@ const servicePath = (service: string) => (service === 'visitor-accounts' ? '/vis
                   variant="subtle"
                   :label="t('plugins.status.needsSetup')"
                 />
-                <UBadge
-                  v-if="plugin.untrusted"
-                  color="info"
-                  variant="subtle"
-                  :label="t('plugins.untrusted.badge')"
-                />
+                <PluginTrustBadge v-if="plugin.trust" :trust="plugin.trust" />
                 <span class="text-xs text-dimmed">{{ plugin.version }}</span>
               </div>
               <p class="mt-1 text-sm text-muted">
@@ -169,10 +181,8 @@ const servicePath = (service: string) => (service === 'visitor-accounts' ? '/vis
                   <ULink :to="servicePath(service)" class="underline">{{ t(`plugins.services.${service}`) }}</ULink>
                 </template>
               </p>
+              <!-- Who signed its sandbox package is on its trust badge. -->
               <p v-if="plugin.untrusted" class="mt-1 text-xs text-muted">
-                <template v-if="plugin.untrusted.signedBy">
-                  {{ t('plugins.untrusted.signedBy', { key: plugin.untrusted.signedBy }) }} ·
-                </template>
                 {{ plugin.untrusted.author ? t('plugins.untrusted.consent.author', { author: plugin.untrusted.author }) : t('plugins.untrusted.consent.noAuthor') }}
                 ·
                 {{ [t('plugins.untrusted.capabilities.kv'), ...plugin.untrusted.capabilities.map(capability => t(`plugins.untrusted.capabilities.${capability.replace(':', '_')}`))].join(' · ') }}

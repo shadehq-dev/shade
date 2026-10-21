@@ -8,6 +8,7 @@ import { capabilityRefusal, servicesOfCapabilities } from '../../../kernel/plugi
 import { installedPlugins } from '../../../kernel/plugins/loader'
 import { pluginsRequiring, requiredPlugins } from '../../../kernel/plugins/requires'
 import type { ShadePlugin } from '../../../kernel/plugins/define'
+import type { PluginTrust } from '../../../kernel/plugins/trust'
 import { setPluginSwitch } from '../../../kernel/plugins/switch'
 import { openSealed } from '../../../kernel/vault'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
@@ -21,6 +22,7 @@ import './kept-data'
 import './hooks'
 import { readyServices } from '../../services/server'
 import { plugins as pluginsTable } from './plugins.sql'
+import { pluginTrustView } from './trust-info'
 
 /*
  * Switching plugins on and off, and their settings (decision 0007). Every plugin of the catalog is loaded at
@@ -75,7 +77,7 @@ function needsSetup(plugin: ShadePlugin, row: PluginRow | undefined, ready: Read
   return (!!plugin.settings && !completeness(plugin, row).success) || missingServices(plugin, ready).length > 0
 }
 
-function infoOf(plugin: ShadePlugin, all: Map<string, PluginRow>, data: boolean, ready: ReadonlySet<string>): PluginInfo {
+function infoOf(plugin: ShadePlugin, all: Map<string, PluginRow>, data: boolean, ready: ReadonlySet<string>, trust: Readonly<Record<string, PluginTrust>>): PluginInfo {
   const row = all.get(plugin.name)
   const secrets = secretNames(plugin)
   return {
@@ -96,18 +98,23 @@ function infoOf(plugin: ShadePlugin, all: Map<string, PluginRow>, data: boolean,
           secrets: Object.fromEntries([...secrets].map(name => [name, !!row?.secrets[name]]))
         }
       : null,
+    trust: pluginTrustView(plugin, trust),
     untrusted: plugin.sandbox
       ? { author: plugin.sandbox.author, capabilities: [...plugin.sandbox.capabilities] as UntrustedPluginInfo['capabilities'], hosts: [...plugin.sandbox.hosts], installedAt: plugin.sandbox.installedAt, stoppedReason: plugin.sandbox.stoppedReason ?? null, signedBy: plugin.sandbox.signedBy ?? null }
       : null
   }
 }
 
-/** Every plugin of the catalog with its state. Permission: `plugins.read`. */
-export async function listPlugins(ctx: ServiceContext): Promise<PluginInfo[]> {
+/**
+ * Every plugin of the catalog with its state. `trust`: what the API worked out at start for its trusted plugins (name →
+ * `trustOf`'s answer), for their badges; an untrusted plugin's comes from its sandbox package. Permission:
+ * `plugins.read`.
+ */
+export async function listPlugins(ctx: ServiceContext, trust: Readonly<Record<string, PluginTrust>> = {}): Promise<PluginInfo[]> {
   assertCan(ctx.actor, 'plugins.read')
   const all = await rows(ctx.db)
   const ready = await readyServices(ctx.db)
-  return Promise.all(installedPlugins().map(async plugin => infoOf(plugin, all, await holdsData(ctx.db, plugin), ready)))
+  return Promise.all(installedPlugins().map(async plugin => infoOf(plugin, all, await holdsData(ctx.db, plugin), ready, trust)))
 }
 
 /** Names of the plugins that are on, for the admin's plugin switch. Any signed-in user. */
@@ -126,7 +133,7 @@ export async function listEnabledPlugins(ctx: ServiceContext): Promise<string[]>
 /** A plugin as the Plugins screen shows it. NOT_FOUND for names outside the catalog. */
 export async function pluginInfo(db: DbOrTx, name: string): Promise<PluginInfo> {
   const plugin = pluginNamed(name)
-  return infoOf(plugin, await rows(db), await holdsData(db, plugin), await readyServices(db))
+  return infoOf(plugin, await rows(db), await holdsData(db, plugin), await readyServices(db), {})
 }
 
 /**
@@ -280,7 +287,7 @@ export async function updatePluginSettings(ctx: ServiceContext, name: string, in
       meta: { settings: changed }
     })
   })
-  return infoOf(plugin, await rows(ctx.db), await holdsData(ctx.db, plugin), await readyServices(ctx.db))
+  return infoOf(plugin, await rows(ctx.db), await holdsData(ctx.db, plugin), await readyServices(ctx.db), {})
 }
 
 /**

@@ -1,7 +1,9 @@
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { expect, test } from '../test'
 import { toasts } from '../helpers'
 import { e2eAuthFile } from '../servers'
+import { PACKAGE_TEST_KEY } from '../fixtures/trusted-keys'
 
 /*
  * Server packages of trusted plugins (decision 0007). e2e/server.ts installs `dev-probe` 0.0.1, signed by a key the test
@@ -46,6 +48,28 @@ test('an installed package’s collection has its own tables, and screens like a
   await page.getByRole('link', { name: 'Probe items' }).click()
   await expect(page).toHaveURL(/\/collections\/dev-probe-items$/)
   await expect(page.getByText(title)).toBeVisible()
+})
+
+/*
+ * Trust made visible (decision 0007): the instance's trust above the list and in the bar, and each plugin's badge, as
+ * SHADE worked them out.
+ */
+test('shows the instance’s trust and each plugin’s trust badge', async ({ page }) => {
+  await page.goto('/plugins')
+  // No development folders and no approvals on the test instance: signed packages only.
+  await expect(page.getByTestId('trust-indicator')).toHaveText('Trust: signed only')
+  const trust = page.getByTestId('instance-trust')
+  // Each trusted key by its name and fingerprint, never the key itself.
+  const [name, publicKey] = PACKAGE_TEST_KEY.split(/=(.*)/s) as [string, string]
+  const fingerprint = createHash('sha256').update(Buffer.from(publicKey, 'base64')).digest('hex').slice(0, 8)
+  await expect(trust.getByTestId('instance-trust-keys')).toContainText(`${name} ${fingerprint}`)
+  await expect(trust.getByTestId('instance-trust-keys')).not.toContainText(publicKey)
+  expect(await (await page.request.get('/api/plugins/trust')).text()).not.toContain(publicKey)
+  await expect(trust.getByTestId('instance-trust-approvals')).toContainText('Off')
+  await expect(trust.getByTestId('instance-trust-counts')).toContainText(/^Plugins\s*\d+ trusted, \d+ untrusted$/)
+
+  // The installed package's badge: trusted, signed by the key that signed it.
+  await expect(page.getByTestId('plugin-dev-probe').getByTestId('plugin-trust')).toHaveText('Trusted · signed by shade-tests-packages')
 })
 
 test('a package installed with full access runs on the instance, and an update waits for a restart', async ({ page }) => {

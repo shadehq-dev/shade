@@ -427,6 +427,32 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
     expect(later.skipped).toEqual([{ name: 'dev-probe', version: '0.0.2', reason: 'signature', detail: 'Not signed by rg-digital as it is now' }])
   })
 
+  it('works trust out from the package and the trusted keys, and refuses a package that claims it (decision 0007)', async () => {
+    // At start, each package that still checks out with the trust `trustOf` worked out: the Plugins page's badge.
+    expect((await pluginPackagesForStart(test.db, trustedPluginKeys)).trust).toEqual({ 'dev-probe': { level: 'trusted', by: 'signature', key: 'rg-digital' } })
+    expect((await pluginPackagesForStart(test.db, [])).trust).toEqual({})
+    // A package never says it is trusted: signed or not, one that tries is refused, naming the key.
+    for (const key of ['trust', 'trusted', 'approval']) {
+      const claim = { [key]: key === 'approval' ? { id: 'a1' } : true } as Partial<PluginPackage>
+      await expect(inspectPluginPackage(ctx(), signed(claim))).rejects.toMatchObject({
+        code: 'VALIDATION',
+        issues: [{ path: key, message: `"${key}" is not allowed: SHADE decides whether a plugin is trusted, never the plugin` }]
+      })
+      await expect(inspectPluginPackage(ctx(), { ...pkg, ...claim })).rejects.toMatchObject({ code: 'VALIDATION' })
+      await expect(installPluginPackage(ctx(), signed(claim))).rejects.toMatchObject({ code: 'VALIDATION' })
+    }
+    // And one stored with a claim is left out at start as not a package SHADE reads.
+    await test.db.insert(tables.pluginPackages).values({ name: 'claims-trust', version: '0.0.1', package: signed({ name: 'claims-trust', trusted: true } as Partial<PluginPackage>) as unknown as Record<string, unknown>, signedBy: 'rg-digital' })
+    try {
+      const { packages, skipped, trust } = await pluginPackagesForStart(test.db, trustedPluginKeys)
+      expect(packages.map(item => item.name)).toEqual(['dev-probe'])
+      expect(skipped).toEqual([{ name: 'claims-trust', version: '0.0.1', reason: 'invalid', detail: '"trusted" is not allowed: SHADE decides whether a plugin is trusted, never the plugin' }])
+      expect(Object.keys(trust)).toEqual(['dev-probe'])
+    } finally {
+      await test.db.delete(tables.pluginPackages).where(eq(tables.pluginPackages.name, 'claims-trust'))
+    }
+  })
+
   it('says why it left a package out at start, on the Plugins screen too, and asks no restart for it', async () => {
     // Stored as they would be by an older SHADE or by hand: each fails one check.
     const broken = {

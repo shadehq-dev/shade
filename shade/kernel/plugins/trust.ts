@@ -1,10 +1,14 @@
+import { packageHash, verifiedSigner } from './signing'
+
 /*
  * Whether a plugin is trusted or untrusted (decision 0007): SHADE decides it from the package and the instance's
  * state (the keys in the environment, the approvals table), never from anything a plugin writes. A sandbox package
  * (format 1) is always untrusted; a server package (format 2) is trusted, signed or approved, or doesn't run.
  *
- * Scaffold (plugin platform, Phase 3): the types and signatures. Nothing calls `trustOf` yet: the plugin manager still
- * decides with `checkedPackage` and `pluginPackagesForStart`. Browser-safe types; worked out on the server only.
+ * The plugin manager decides with `trustOf` at install and at every start (`checkedPackage`, `pluginPackagesForStart`),
+ * and the API for development folders. Approvals are read here already, but nothing passes any until the approval flow
+ * is built (plugin platform design §7.1, pull request 11): `approvalsOn` is false everywhere until then.
+ * The types are browser-safe (`import type`); the functions run on the server only (`signing.ts` uses node:crypto).
  */
 
 /** A plugin's trust level (decision 0007). */
@@ -58,17 +62,26 @@ export interface TrustInput {
  * from `ctx`.
  */
 export function trustOf(input: TrustInput): PluginTrust | null {
-  void input
-  // TODO: A sandbox package is always untrusted. A server package: trusted key signature, else an approved
-  // unrevoked hash when `approvalsOn`, else null (left out). Development only from `devFolder`. Never read the manifest
-  // (plugin platform design §2.1, §2.2).
-  throw new Error('Not built yet: trustOf')
+  const { format, file, trustedKeys, approvals, approvalsOn, devFolder } = input
+  // A signature says who made a sandbox package, never what it may do (decision 0007 point 7).
+  if (format === 1) return { level: 'untrusted', by: 'sandbox', signedBy: verifiedSigner(file, trustedKeys) }
+  // Set only outside production (`devPluginsRefusal`): the plugin runs from its own folder, not from a package.
+  if (devFolder !== null) return { level: 'trusted', by: 'development', folder: devFolder }
+  // A server package's file that says it is something else is no server package.
+  if (file.format !== 2) return null
+  const signer = verifiedSigner(file, trustedKeys)
+  if (signer) return { level: 'trusted', by: 'signature', key: signer }
+  if (approvalsOn) {
+    // An approval is for exactly this file: one changed byte is another hash.
+    const hash = packageHash(file)
+    const approval = approvals.find(candidate => candidate.revokedAt === null && candidate.hash === hash && candidate.name === file.name)
+    if (approval) return { level: 'trusted', by: 'approval', approvalId: approval.id, hash, approvedBy: approval.approvedBy, approvedAt: approval.approvedAt }
+  }
+  return null
 }
 
 /** The keys of a manifest or package that claim trust (`TRUST_CLAIM_KEYS`), each as a problem. */
 export function trustClaimProblems(manifest: Readonly<Record<string, unknown>>): string[] {
-  void manifest
-  // TODO: Refuse `trust`, `trusted` and `approval` keys at the top level (belt-and-braces beside the strict
-  // schemas) (plugin platform design §2.1 rule 4).
-  throw new Error('Not built yet: trustClaimProblems')
+  return TRUST_CLAIM_KEYS.filter(key => Object.hasOwn(manifest, key))
+    .map(key => `"${key}" is not allowed: SHADE decides whether a plugin is trusted, never the plugin`)
 }

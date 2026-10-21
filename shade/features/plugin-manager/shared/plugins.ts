@@ -1,6 +1,7 @@
 import * as z from 'zod'
 import type { FieldDescriptor } from '../../entries/shared'
 import { RedirectTarget } from '../../paths/shared'
+import type { PluginTrustView } from './trust'
 import type { UntrustedPluginInfo } from './untrusted'
 
 /** A plugin of the catalog as the Plugins page sees it (decision 0007). */
@@ -31,6 +32,11 @@ export interface PluginInfo {
     /** Secret setting name → whether it holds a value (the value itself never leaves the server). */
     secrets: Record<string, boolean>
   } | null
+  /**
+   * Whether it is trusted and how (decision 0007), as SHADE worked it out (`trustOf`): its badge on the Plugins page.
+   * Null where the caller doesn't know it (the answers of switching and settings; the list has it).
+   */
+  trust: PluginTrustView | null
   /** Set for an untrusted plugin (decision 0007): what it may do. Removed with "Remove", not uninstalled. */
   untrusted: UntrustedPluginInfo | null
 }
