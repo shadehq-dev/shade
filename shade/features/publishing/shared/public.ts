@@ -85,7 +85,7 @@ export const PublicSiteData = z.object({
   /** Whether visitors can have accounts (decision 0006): without them personal blocks (the Account block) render nothing. */
   visitorAccounts: z.boolean().default(false),
   /**
-   * Blocks built from existing blocks (uploaded plugins that are on, decision 0007), by type: the built-in blocks the
+   * Blocks built from existing blocks (untrusted plugins that are on, decision 0007), by type: the built-in blocks the
    * site renders instead, with the block's values filled in (`expandTemplate`).
    */
   blockTemplates: z.record(z.string(), BlockTree).default({})

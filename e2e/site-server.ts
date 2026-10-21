@@ -1,7 +1,7 @@
 /**
  * The test instance and SHADE's site on it, for site browser tests (site.config.ts): `shade-site`'s own, and the plugins'.
  * 1. A fresh database `<db>_site` with an admin, a read token, the site's settings in Dutch and English, an image, a
- *    price list, two forms, an uploaded plugin's and an installed package's blocks, and a visitor. The pages, their
+ *    price list, two forms, an untrusted plugin's and a server package's blocks, and a visitor. The pages, their
  *    navigation and footer, the theme and the redirects are a plugin's (decision 0013): the website plugin's
  *    `e2e/site-seed.ts` makes them once the API has loaded it (the site's own tests install it, siteE2eConfig).
  * 2. The built API (`pnpm --filter @shadestack/api build` first; it serves the built admin too).
@@ -144,7 +144,7 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
       notify: 'info@voorbeeld.test'
     } })
     await publishEntry(ctx, 'forms', contactForm.id, {})
-    // An uploaded plugin with a block built from existing blocks (decision 0007), switched on, on the website's
+    // An untrusted plugin with a block built from existing blocks (decision 0007), switched on, on the website's
     // /afspraak. The API loads it from the database at start; here its block is registered so the page can be saved.
     const offerBlock = {
       name: 'offer',
@@ -160,7 +160,7 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
     })
     await db.insert(tables.plugins).values({ name: 'offer-kit', enabled: true, settings: {} })
     setRuntimeBlocks([pluginBlockDefinition('offer-kit', offerBlock)])
-    // An installed plugin package (decision 0007), switched on, on /afspraak too: the site build fetches its block's
+    // A trusted plugin's server package (decision 0007), switched on, on /afspraak too: the site build fetches its block's
     // component from the API and compiles it with the site (roadmap 15.3). Registered here so the page can be saved.
     const probe = JSON.parse(readFileSync(`${root}e2e/fixtures/dev-probe-0.0.1.shade-plugin.json`, 'utf8')) as Record<string, unknown>
     await db.insert(tables.pluginPackages).values({ name: 'dev-probe', version: '0.0.1', package: probe, signedBy: 'shade-tests-packages' })

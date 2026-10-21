@@ -211,7 +211,7 @@ export interface PluginAdminPartsView {
 }
 
 /**
- * The places of an `admin` part for the admin, with each file's module from `moduleOf` (an installed package's URL).
+ * The places of an `admin` part for the admin, with each file's module from `moduleOf` (a server package's URL).
  * Settings sections only when `admin` is true: plugin configuration is for admins only.
  */
 export function adminPartsView(part: PluginAdmin | undefined, moduleOf: (file: string) => string, admin: boolean): PluginAdminPartsView {

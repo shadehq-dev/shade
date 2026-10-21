@@ -9,7 +9,8 @@ point 8, old 0055 point 2, old 0056 point 9, old 0057 point 6 and old 0017's ame
 *Amended* in place on 21 October 2026, settled with Dimitri: point 6 (approving needs two-factor or a passkey), its
 threat row and a rejected alternative.
 
-*Amended* on 21 October 2026: paths and names updated for naming pull requests 2 and 3 ([0004](0004-the-code-and-the-api.md) point 18).
+*Amended* on 21 October 2026: paths and names updated for naming pull requests 2, 3 and 4 ([0004](0004-the-code-and-the-api.md) point 18):
+point 7 (the switch, the badge and the kv), the threat rows' test files and *Consequences*.
 
 ## Context
 A client's system is SHADE, the official plugins it needs and a plugin of its own ([0001](0001-what-shade-is.md)).
@@ -164,7 +165,7 @@ What changed against the old records:
      `<plugin>.<name>` while the plugin is on; the site expands the template with the values when it renders, so no
      plugin code reaches visitors and any framework can render it.
    - **Admin pages described with fields**: a slug, a title in Dutch and English, an icon and fields, rendered by SHADE
-     as a form under the plugin's sidebar group, for admins only, saved into the plugin's storage under the page's slug.
+     as a form under the plugin's sidebar group, for admins only, saved into the plugin's kv under the page's slug.
      No plugin code runs in the admin.
    - **What it does not get, for now**: writing content, drafts, team members or user accounts, form submissions,
      orders or any personal data, schedules, user routes, user roles, `uses`, `requires` and `shares`, admin parts in
@@ -181,20 +182,18 @@ What changed against the old records:
      screen ("Stopped: it used too much CPU"), in the audit log (`plugins.limit`) and in a security alert. On Windows
      and macOS (development) only the heap cap applies. A process that stops by itself goes to the error log as source
      `sandbox`.
-   - **Upload and consent**: off by default. The Plugins screen's switch for untrusted plugins (today worded "Allow
-     uploaded plugins"; its admin wording becomes about untrusted plugins in the capabilities and trust PR), for admins,
-     with a warning; without it, uploads are refused. Upload, consent (the declaration in plain words, Dutch and
-     English), confirm by typing the name; installed switched off, then switched on. An update asking for more asks
-     again. Removing deletes the plugin, its storage and its settings after a typed confirmation, with an export of its
-     storage offered first. Every step is audited.
+   - **Upload and consent**: off by default. The Plugins screen's switch for untrusted plugins ("Allow untrusted
+     plugins"), for admins, with a warning; without it, uploads are refused. Upload, consent (the declaration in plain
+     words, Dutch and English), confirm by typing the name; installed switched off, then switched on. An update asking
+     for more asks again. Removing deletes the plugin, its kv and its settings after a typed confirmation, with an
+     export of its kv offered first. Every step is audited.
    - A sandbox package may carry a signature too, made the same way. One signed by a trusted key installs while uploads
      are off, and the consent says who signed it; it still runs in the sandbox, untrusted, and consent is still asked: a
      signature says who made it, not what it may do. A key the instance doesn't trust counts as unsigned, and the
      consent screen says so. An update of such a plugin that is unsigned, or signed by another key, counts as unsigned
      and is warned about.
-   - The Plugins screen lists untrusted plugins with a badge (today *Uploaded*, renamed in the capabilities and trust
-     PR). A plugin that needs more memory than its cap runs out of memory in its own process only; the API and other
-     plugins carry on.
+   - The Plugins screen lists untrusted plugins with a badge (*Untrusted*). A plugin that needs more memory than its
+     cap runs out of memory in its own process only; the API and other plugins carry on.
    - Its blocks join the public site data, and the block registry gains them at runtime, loaded the way custom roles are
      (re-read after a change, in every process).
    - Installing, switching or removing one reloads the sandbox in that process; the other processes follow within
@@ -292,15 +291,15 @@ registry is on the AT Protocol, its admin JSON is Block Kit, and on Cloudflare i
 | A plugin reading the instance's environment (database URL, `APP_SECRET`) | `shade-plugin build` refuses code that reads environment variables; secrets are sealed settings | `package.test.ts`: "refuses a plugin whose own code reads environment variables: its secrets are encrypted settings" |
 | A plugin reading another's secrets, or secrets sent back to the browser | Sealed, sent once, never returned; read only by their own plugin | `shade/features/plugin-manager/server/plugins.test.ts`: "keeps secrets encrypted and never sends them back" |
 | A package unpacked outside its folder | Paths are checked before unpacking | `shade/features/plugin-manager/shared/packages.test.ts`: "refuses a path that would leave the plugin folder when unpacked, and a package without plugin.mjs" |
-| An untrusted plugin reaching data, the environment or hosts it was not given | No environment, the gate, calls checked against what was approved, https to its own hosts only | `apps/api/src/sandbox/host.test.ts`: "keeps the plugin inside: no environment, no capabilities it was not given, only its own hosts over https", "passes only what workerd needs to start, never the API's secrets"; `shade/features/plugin-manager/server/uploads.test.ts`: "lets the plugin call only what it was given" |
-| An untrusted plugin calling the local network | Hosts are public names, never IP addresses or local names | `shade/features/plugin-manager/shared/uploads.test.ts`: "may not be IP addresses or names of the local network" |
+| An untrusted plugin reaching data, the environment or hosts it was not given | No environment, the gate, calls checked against what was approved, https to its own hosts only | `apps/api/src/sandbox/host.test.ts`: "keeps the plugin inside: no environment, no capabilities it was not given, only its own hosts over https", "passes only what workerd needs to start, never the API's secrets"; `shade/features/plugin-manager/server/untrusted.test.ts`: "lets the plugin call only what it was given" |
+| An untrusted plugin calling the local network | Hosts are public names, never IP addresses or local names | `shade/features/plugin-manager/shared/untrusted.test.ts`: "may not be IP addresses or names of the local network" |
 | Another process on the server calling an untrusted plugin | Its port answers only SHADE | `host.test.ts`: "answers only SHADE: another process on the server gets 403 from the plugin's port" |
-| An untrusted plugin using the server's CPU or memory | A process each, a heap cap, a watchdog that stops it and switches it off | `host.test.ts`: "runs each plugin in its own process, and the watchdog stops one that uses too much CPU (decision 0007)", "caps the V8 heap of each plugin process", "averages CPU over the window and checks resident memory at once"; `uploads.test.ts`: "is switched off with the reason when the sandbox stops it, and switching it on clears that (decision 0007)" |
-| Uploads without the admin allowing them, or an update quietly asking for more | The switch is off by default; an update asking more asks again | `uploads.test.ts`: "refuses uploads until an admin allows them", "installs after the typed consent, switched off, in the catalog", "asks again when an update asks for more, and keeps the switch and settings"; e2e `plugins-uploaded.spec.ts`: "uploads a plugin, consents, runs it in the sandbox and removes it" |
-| A signed sandbox package's update losing its signature unseen | It counts as unsigned and is warned about | `uploads.test.ts`: "installs a plugin signed with a trusted key while uploads are off, and warns when an update loses it (decision 0007)"; e2e `plugins-uploaded.spec.ts`: "installs a plugin signed with a trusted key while uploads are off" |
+| An untrusted plugin using the server's CPU or memory | A process each, a heap cap, a watchdog that stops it and switches it off | `host.test.ts`: "runs each plugin in its own process, and the watchdog stops one that uses too much CPU (decision 0007)", "caps the V8 heap of each plugin process", "averages CPU over the window and checks resident memory at once"; `untrusted.test.ts`: "is switched off with the reason when the sandbox stops it, and switching it on clears that (decision 0007)" |
+| Uploads without the admin allowing them, or an update quietly asking for more | The switch is off by default; an update asking more asks again | `untrusted.test.ts`: "refuses uploads until an admin allows them", "installs after the typed consent, switched off, in the catalog", "asks again when an update asks for more, and keeps the switch and settings"; e2e `plugins-untrusted.spec.ts`: "uploads a plugin, consents, runs it in the sandbox and removes it" |
+| A signed sandbox package's update losing its signature unseen | It counts as unsigned and is warned about | `untrusted.test.ts`: "installs a plugin signed with a trusted key while uploads are off, and warns when an update loses it (decision 0007)"; e2e `plugins-untrusted.spec.ts`: "installs a plugin signed with a trusted key while uploads are off" |
 | Untrusted code reaching visitors or the admin | Blocks only from built-in blocks; admin pages from fields; no Vue parts | `shade/features/plugin-manager/server/plugin-blocks.test.ts`: "refuses templates with other blocks than built-in ones, unknown fields, or invalid props"; `shade/features/plugin-manager/server/admin-parts.test.ts`: "leaves admin parts to plugins with full access: an uploaded plugin may not have them" |
 | An untrusted plugin asking for user routes, `uses`, form submissions, `requires` or `shares`, or user roles | Not parts it may have; refused at load | `shade/kernel/plugins/loader.test.ts`: "refuses visitor routes in an uploaded plugin: they keep public and session routes (decision 0011)", "leaves uses to plugins with full access: an uploaded plugin may not declare them (platform plan, rule 3)", "leaves form submissions to plugins with full access, and needs an onSubmission function (decision 0010)", "leaves requires and shares to plugins with full access: an uploaded plugin may not declare them", "refuses every part an uploaded plugin may not have, not only the ones listed once"; `shade/features/visitors/server/manifest.test.ts`: "is no part of an uploaded plugin, which keeps public and session routes (platform plan rule 3)" |
-| An untrusted plugin taking a trusted plugin's name | Refused | `uploads.test.ts`: "refuses the name of a built-in plugin" |
+| An untrusted plugin taking a trusted plugin's name | Refused | `untrusted.test.ts`: "refuses the name of a built-in plugin" |
 | A plugin's name inside core | The plugin names rule | `scripts/plugin-names.test.ts`: "finds no plugin’s name in core’s other files" |
 | A switched-off plugin's schedules still running | Schedules of a plugin that is off wait | `loader.test.ts`: "runs core jobs, which belong to no plugin, while the jobs of a switched-off plugin wait" |
 | Someone other than an admin installing, switching or removing plugins | `plugins.manage`, admins only, no custom role, never a plugin | `plugins.test.ts`: "leaves plugin management to admins" |
@@ -311,10 +310,13 @@ Not covered: trusted code that sets out to get around SHADE's checks (point 9).
 ## Consequences
 - Clients get plugins, installed per instance and updated on their own; the image stays one for every client.
 - Words: "trusted" and "untrusted" replace "signed" and "unsigned", "native" and "sandboxed", "installed" and "uploaded"
-  (and "full access") in the docs, the admin and new code; "sandbox package" and "server package" name the files. Code
-  names that carry the old words (`setUploadedPlugins`, "Allow uploaded plugins", `uploads.ts`) are renamed by the
-  naming pull requests (the capabilities and trust PR, [0004](0004-the-code-and-the-api.md) point 18). SDK names among
-  them change directly in `contract.json` with a release note while 0.1.0 is unreleased
+  (and "full access") in the docs, the admin and new code; "sandbox package" and "server package" name the files. The
+  capabilities and trust pull request ([0004](0004-the-code-and-the-api.md) point 18) renamed the code names that
+  carried the old words and that nothing stores or signs (`setUntrustedPlugins`, was `setUploadedPlugins`; "Allow
+  untrusted plugins", was "Allow uploaded plugins"; `untrusted.ts`, was `uploads.ts`; the bridge's `kv.*`). What is
+  signed or stored keeps its name until the capabilities declaration is built or the plugin host tables are renamed
+  (the list is in [0004](0004-the-code-and-the-api.md) point 18). Test names keep their old words until the code they
+  test changes. SDK names among them change directly in `contract.json` with a release note while 0.1.0 is unreleased
   ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)).
 - The approval flow (an environment setting, the screen, the hash record, the vulnerability check on the shipped
   advisory list, the `plugins.approve` audit and its alert, the

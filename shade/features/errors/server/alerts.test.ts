@@ -107,7 +107,7 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
     for (let i = 0; i < RATE_LIMITED_REPEAT.count; i++) await audit('protection.rate-limited', 'Refused requests to auth.login', at(0.5))
     await audit('tokens.manage', 'Created read token Site for ed@example.org', at(0.5))
     await audit('tokens.manage', 'Revoked token Old', at(0.5))
-    await audit('plugins.limit', 'Stopped the uploaded plugin shop: over its memory cap', at(0.5))
+    await audit('plugins.limit', 'Stopped the untrusted plugin shop: over its memory cap', at(0.5))
     await audit('users.manage', 'Updated user ed@example.org', at(0.5), { changes: { role: { from: 'editor', to: 'admin' } } })
     await audit('users.manage', 'Updated user ed@example.org', at(0.5), { changes: { name: { from: 'Ed', to: 'Eddie' } } })
     await audit('users.manage', 'Created user new@example.org (admin)', at(0.5), { email: 'new@example.org', role: 'admin' })

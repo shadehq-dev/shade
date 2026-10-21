@@ -236,8 +236,8 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
 
     const audit = await test.db.select().from(tables.auditLog)
     expect(audit.map(entry => entry.summary)).toEqual(expect.arrayContaining([
-      'Installed the dev-probe package 0.0.1 (full access, signed by rg-digital)',
-      'Updated the dev-probe package from 0.0.1 to 0.0.2 (full access, signed by rg-digital)'
+      'Installed the dev-probe package 0.0.1 (trusted, signed by rg-digital)',
+      'Updated the dev-probe package from 0.0.1 to 0.0.2 (trusted, signed by rg-digital)'
     ]))
     expect(audit.find(entry => entry.summary.startsWith('Installed'))?.meta).toMatchObject({ abilities: { publicRoutes: ['GET /hello'] } })
 
@@ -396,7 +396,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
       expect(packages.map(item => item.name)).toEqual(['dev-probe'])
       expect(skipped).toEqual([
         { name: 'not-a-package', version: '0.0.1', reason: 'invalid', detail: expect.any(String) },
-        { name: 'not-signed', version: '0.0.1', reason: 'signature', detail: 'Only packages signed with a trusted key can be installed with full access' },
+        { name: 'not-signed', version: '0.0.1', reason: 'signature', detail: 'Only server packages signed with a trusted key can be installed as trusted plugins' },
         { name: 'old-shade', version: '0.0.1', reason: 'shade', detail: expect.stringMatching(/^This package works with SHADE \^99\.0\.0; this is SHADE /) },
         { name: 'pads-left', version: '0.0.1', reason: 'modules', detail: 'This package imports modules this SHADE doesn\'t share: left-pad' }
       ])

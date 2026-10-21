@@ -1,7 +1,7 @@
 import type { PluginAdminPartsView } from './admin-parts'
 
 /*
- * Admin screens of installed plugin packages (decision 0007, roadmap 15.3). `shade-plugin build` compiles a plugin's
+ * Admin screens of server packages (decision 0007, roadmap 15.3). `shade-plugin build` compiles a plugin's
  * admin pages into ES modules that bring no Vue, Nuxt UI or composables of their own: they take the admin's, from a
  * global the admin sets before it imports a page (the "host"). A page is written like a page of a SHADE feature: the
  * names below are used without importing them (as Nuxt's auto-imports), and `vue` may be imported as usual.
@@ -75,7 +75,7 @@ export const PLUGIN_ROOT_ATTRIBUTE = 'data-shade-plugin'
 export const pluginPortalId = (plugin: string) => `shade-plugin-portal-${plugin}`
 
 /**
- * What the admin needs of an installed package to show its screens: read at start from the API. Its places on the
+ * What the admin needs of a server package to show its screens: read at start from the API. Its places on the
  * dashboard, in the entry editor and on Settings, and its sidebar group, are `PluginAdminPartsView`'s (decision 0009).
  */
 export interface PluginPackageAdmin extends PluginAdminPartsView {

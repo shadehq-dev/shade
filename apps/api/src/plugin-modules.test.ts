@@ -68,7 +68,7 @@ describe('installed plugin packages run on the API\'s own modules (decision 0007
         'export default { loaded: typeof testing.visitorRouteContext }'
       ].join('\n'))
       const helper = (...flags: string[]) => run(['--import', 'tsx', 'src/__fixtures__/check-test-entries.ts', inside, ...flags])
-      expect(helper()).toEqual({ error: 'An installed plugin package may not import @shadestack/plugin-sdk/testing: the SDK\'s testing entries are for tests only' })
+      expect(helper()).toEqual({ error: 'A server package may not import @shadestack/plugin-sdk/testing: the SDK\'s testing entries are for tests only' })
       // Without the hooks it would load.
       expect(helper('--no-hooks')).toEqual({ loaded: 'function' })
       // Nor by its path, built from a module's address.

@@ -6,7 +6,7 @@ import { e2eDatabaseName } from '../servers'
 
 /**
  * What the sandbox's watchdog leaves when a plugin used too much CPU (decision 0007): switched off, with the reason.
- * Written to the e2e database directly; `stopUploadedPlugin` itself is tested in uploads.test.ts.
+ * Written to the e2e database directly; `stopUntrustedPlugin` itself is tested in untrusted.test.ts.
  */
 async function stopLikeTheWatchdog(name: string, reason: string): Promise<void> {
   // This worker's server's database (servers.ts), on the run's Postgres server as server.ts chose it.
@@ -22,19 +22,19 @@ async function stopLikeTheWatchdog(name: string, reason: string): Promise<void> 
 }
 
 /*
- * Uploaded plugins (decision 0007): allowed by an admin, checked, consented to, installed switched off, set up and
+ * Untrusted plugins (decision 0007): allowed by an admin, checked, consented to, installed switched off, set up and
  * switched on; then it answers visitors from the sandbox (workerd), keeping its own data; finally removed.
  */
 test('uploads a plugin, consents, runs it in the sandbox and removes it', async ({ page }) => {
   // Start clean, whatever an earlier run left.
   await page.request.post('/api/plugins/catalog/greeter/turn-off', { data: { confirm: 'greeter' } })
   await page.request.post('/api/plugins/uploads/greeter/remove', { data: { confirmName: 'greeter' } })
-  await page.request.put('/api/plugins/uploads/settings', { data: { allowUploads: false } })
+  await page.request.put('/api/plugins/uploads/settings', { data: { allowUntrusted: false } })
 
   await page.goto('/plugins')
   const uploads = page.getByTestId('plugin-uploads')
   await expect(uploads.getByRole('button', { name: 'Upload a plugin' })).toHaveCount(0)
-  await uploads.getByRole('switch', { name: 'Allow uploaded plugins' }).click()
+  await uploads.getByRole('switch', { name: 'Allow untrusted plugins' }).click()
   await expect(uploads.getByText('Only upload plugins you trust')).toBeVisible()
 
   // The file is checked, then the consent shows what it asks for.
@@ -49,7 +49,7 @@ test('uploads a plugin, consents, runs it in the sandbox and removes it', async 
 
   // Installed, switched off, and it needs its greeting first.
   const card = page.getByTestId('plugin-greeter')
-  await expect(card.getByText('Uploaded', { exact: true })).toBeVisible()
+  await expect(card.getByText('Untrusted', { exact: true })).toBeVisible()
   await expect(card.getByText('Needs setup')).toBeVisible()
   expect((await page.request.get('/api/v1/visitor/greeter/greet')).status()).toBe(404)
 
@@ -95,23 +95,23 @@ test('uploads a plugin, consents, runs it in the sandbox and removes it', async 
   await remove.getByRole('button', { name: 'Remove' }).click()
   await expect(page.getByTestId('plugin-greeter')).toHaveCount(0)
 
-  await page.request.put('/api/plugins/uploads/settings', { data: { allowUploads: false } })
+  await page.request.put('/api/plugins/uploads/settings', { data: { allowUntrusted: false } })
 })
 
 /*
- * Signed plugins (decision 0007): with uploads off, a plugin signed with a key the instance trusts can still be
+ * Signed sandbox packages (decision 0007): with untrusted plugins off, one signed with a key the instance trusts can still be
  * uploaded; the consent says who signed it, and so does its card.
  */
 test('installs a plugin signed with a trusted key while uploads are off', async ({ page }) => {
   await page.request.post('/api/plugins/uploads/greeter-signed/remove', { data: { confirmName: 'greeter-signed' } })
-  await page.request.put('/api/plugins/uploads/settings', { data: { allowUploads: false } })
+  await page.request.put('/api/plugins/uploads/settings', { data: { allowUntrusted: false } })
 
   await page.goto('/plugins')
   const uploads = page.getByTestId('plugin-uploads')
   await expect(uploads.getByTestId('plugin-uploads-signed')).toContainText('shade-tests')
-  // An unsigned file is refused while uploads are off.
+  // An unsigned file is refused while untrusted plugins are off.
   await uploads.getByTestId('plugin-upload-input').setInputFiles('fixtures/greeter.shade-plugin.json')
-  await expect(page.getByText('Uploaded plugins are not allowed on this instance', { exact: true })).toBeVisible()
+  await expect(page.getByText('Untrusted plugins are not allowed on this instance', { exact: true })).toBeVisible()
 
   await uploads.getByTestId('plugin-upload-input').setInputFiles('fixtures/greeter-signed.shade-plugin.json')
   const consent = page.getByRole('dialog', { name: 'Install greeter-signed?' })
@@ -129,8 +129,8 @@ test('installs a plugin signed with a trusted key while uploads are off', async 
 })
 
 /*
- * Admin pages described with fields (decision 0007): an uploaded plugin's page in the sidebar, a form SHADE renders;
- * what is saved lands in the plugin's own storage.
+ * Admin pages described with fields (decision 0007): an untrusted plugin's page in the sidebar, a form SHADE renders;
+ * what is saved lands in the plugin's own kv.
  */
 test('shows the admin page of an uploaded plugin and keeps what is saved for the plugin', async ({ page }) => {
   const plugin = {
@@ -148,7 +148,7 @@ test('shows the admin page of an uploaded plugin and keeps what is saved for the
   }
   await page.request.post('/api/plugins/catalog/stations/turn-off', { data: { confirm: 'stations' } })
   await page.request.post('/api/plugins/uploads/stations/remove', { data: { confirmName: 'stations' } })
-  await page.request.put('/api/plugins/uploads/settings', { data: { allowUploads: true } })
+  await page.request.put('/api/plugins/uploads/settings', { data: { allowUntrusted: true } })
   expect((await page.request.post('/api/plugins/uploads', { data: { file: plugin, confirmName: 'stations' } })).status()).toBe(201)
   expect((await page.request.put('/api/plugins/catalog/stations/enabled', { data: { enabled: true } })).ok()).toBe(true)
 
@@ -167,5 +167,5 @@ test('shows the admin page of an uploaded plugin and keeps what is saved for the
 
   await page.request.post('/api/plugins/catalog/stations/turn-off', { data: { confirm: 'stations' } })
   await page.request.post('/api/plugins/uploads/stations/remove', { data: { confirmName: 'stations' } })
-  await page.request.put('/api/plugins/uploads/settings', { data: { allowUploads: false } })
+  await page.request.put('/api/plugins/uploads/settings', { data: { allowUntrusted: false } })
 })

@@ -12,7 +12,7 @@ import { createBridge } from './bridge'
 import { GATE_SOURCE, INBOUND_SOURCE, SHADE_MODULE_SOURCE } from './workers'
 
 /*
- * The sandbox for uploaded plugins (decision 0007): one workerd child process per plugin that is on, its worker
+ * The sandbox for untrusted plugins (decision 0007): one workerd child process per plugin that is on, its worker
  * on its own port on 127.0.0.1 behind its own gate worker that leads only to the bridge. Each process has a capped V8
  * heap, and a watchdog stops a plugin whose process uses too much CPU or memory over time. `sync` brings the
  * processes in line with the installed plugins (restarting a plugin whose code changed); `route` and `hook` call into
@@ -21,7 +21,7 @@ import { GATE_SOURCE, INBOUND_SOURCE, SHADE_MODULE_SOURCE } from './workers'
 
 const CALL_TIMEOUT_MS = 10_000
 const START_TIMEOUT_MS = 20_000
-/** A reload of the uploaded plugins slower than this is logged with where the time went. */
+/** A reload of the untrusted plugins slower than this is logged with where the time went. */
 export const SLOW_RELOAD_MS = 2_000
 /** How often the watchdog samples, and over how many samples it averages CPU (a minute at the default interval). */
 const WATCH_INTERVAL_MS = 5_000
@@ -150,7 +150,7 @@ const inbound :Workerd.Worker = (
 }
 
 /**
- * The log line for a reload of the uploaded plugins that took longer than `SLOW_RELOAD_MS` (`action`: what caused
+ * The log line for a reload of the untrusted plugins that took longer than `SLOW_RELOAD_MS` (`action`: what caused
  * it), with each step's time, slowest first; null when it was quick. So a switch that hangs says where it waited.
  */
 export function slowReloadWarning(action: string, steps: Readonly<Record<string, number>>, thresholdMs = SLOW_RELOAD_MS): string | null {

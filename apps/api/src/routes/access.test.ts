@@ -16,12 +16,12 @@ import {
   noopHooks,
   submitForReview,
   SYSTEM_ACTOR_ID,
-  uploadedPluginOf,
+  untrustedPluginOf,
   type SandboxRouteRequest,
   type ServiceContext
 } from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
-import { definePlugin, loadDevPlugins, setPluginSwitch, setUploadedPlugins, type LoadedPlugins } from '@shadestack/core/plugins'
+import { definePlugin, loadDevPlugins, setPluginSwitch, setUntrustedPlugins, type LoadedPlugins } from '@shadestack/core/plugins'
 import { serve, type ServerType } from '@hono/node-server'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -40,7 +40,7 @@ import { ACCESS, ACTORS, type Actor } from './access-table'
  * what `access-table.ts` says. A route missing from the table fails, so each new route is decided on purpose; a route
  * in the table that the app no longer serves fails too. Plugin routes are the fixture plugins' (their editor, token,
  * public and visitor routes, with the grants their manifests list), this test's own plugin's (a token route and a
- * webhook) and an uploaded plugin's, through the same wrapper the sandbox's plugins get (`uploadedPluginOf`).
+ * webhook) and an untrusted plugin's, through the same wrapper the sandbox's plugins get (`untrustedPluginOf`).
  *
  * Each call carries what the actor's own client would send (the admin's origin for /api, the site's for the visitor
  * routes) and input that passes the route's schema (`INPUT`; an empty JSON body when the schema takes it), from an
@@ -83,10 +83,10 @@ const accessProbe = definePlugin({
   }
 })
 
-/** What the uploaded plugin's routes passed to the sandbox, for the check that only a session route names its caller. */
-const sandboxed: SandboxRouteRequest[] = []
-/** An uploaded plugin (decision 0007) whose sandbox answers every route, recording what it was given. */
-const sandboxProbe = uploadedPluginOf({
+/** What the untrusted plugin's routes passed to the sandbox, for the check that only a session route names its caller. */
+const passed: SandboxRouteRequest[] = []
+/** An untrusted plugin (decision 0007) whose sandbox answers every route, recording what it was given. */
+const sandboxProbe = untrustedPluginOf({
   name: 'sandbox-probe',
   version: '1.0.0',
   createdAt: new Date(),
@@ -107,7 +107,7 @@ const sandboxProbe = uploadedPluginOf({
   } as never
 }, {
   route: async (_plugin, request) => {
-    sandboxed.push(request)
+    passed.push(request)
     return Response.json({ ok: true })
   },
   hook: async () => {}
@@ -174,13 +174,13 @@ const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown), quer
   'PUT /api/plugins/catalog/:name/enabled': { body: { enabled: true } },
   'PUT /api/plugins/catalog/:name/settings': { body: { values: {} } },
   'POST /api/plugins/catalog/:name/uninstall': { body: { confirm: 'no-such-plugin' } },
-  'POST /api/plugins/packages': { body: { file: 'not a package', acceptFullAccess: true } },
+  'POST /api/plugins/packages': { body: { file: 'not a package', acceptTrusted: true } },
   'POST /api/plugins/packages/check': { body: { file: 'not a package' } },
   'POST /api/plugins/uploads': { body: { file: 'not a plugin', confirmName: 'no-such-plugin' } },
   'POST /api/plugins/uploads/check': { body: { file: 'not a plugin' } },
   'POST /api/plugins/uploads/:name/remove': { body: { confirmName: 'no-such-plugin' } },
   'PUT /api/plugins/uploads/:name/pages/:slug': { body: { values: {} } },
-  'PUT /api/plugins/uploads/settings': { body: { allowUploads: false } },
+  'PUT /api/plugins/uploads/settings': { body: { allowUntrusted: false } },
   'POST /api/privacy/erase': { body: { email: 'nobody@example.test' } },
   'POST /api/privacy/find': { body: { email: 'nobody@example.test' } },
   'POST /api/releases': { body: { name: 'Sweep' } },
@@ -266,8 +266,8 @@ describe.skipIf(!TEST_DATABASE_URL)('every route against every kind of actor (de
     writeFileSync(join(scratch, '200.html'), '<!DOCTYPE html><html><head></head><body></body></html>')
     const plugins = await loadDevPlugins(['content-probe', 'visitor-probe', 'slot-probe'].map(name => `${fixtures}/${name}`))
     loaded = await loadEntryProbe(test.db, { plugins: [...plugins.map(({ plugin }) => plugin), accessProbe] })
-    // The uploaded plugin joins as the runtime adds uploaded plugins, and is switched on with the others.
-    setUploadedPlugins([sandboxProbe])
+    // The untrusted plugin joins as the runtime adds untrusted plugins, and is switched on with the others.
+    setUntrustedPlugins([sandboxProbe])
     const names = [...loaded.plugins.map(plugin => plugin.name), sandboxProbe.name]
     setPluginSwitch(names, names)
 
@@ -322,7 +322,7 @@ describe.skipIf(!TEST_DATABASE_URL)('every route against every kind of actor (de
     expect(settings.status, await settings.clone().text()).toBe(200)
   })
   afterAll(async () => {
-    setUploadedPlugins([])
+    setUntrustedPlugins([])
     resetEntryProbe()
     await new Promise(resolve => server ? server.close(resolve) : resolve(undefined))
     await runtime?.close().catch(() => {})
@@ -451,11 +451,11 @@ describe.skipIf(!TEST_DATABASE_URL)('every route against every kind of actor (de
   }, 600_000)
 
   it('passes the caller to an uploaded plugin on its session routes only (decision 0007)', async () => {
-    sandboxed.length = 0
+    passed.length = 0
     const headers = { 'x-forwarded-for': nextAddress(), 'content-type': 'application/json', ...credentials.get('admin') }
     expect((await request('/api/v1/visitor/sandbox-probe/open', { headers: { ...headers, origin: SITE } })).status).toBe(200)
     expect((await request('/api/plugins/sandbox-probe/editors', { method: 'POST', headers: { ...headers, origin: ADMIN }, body: '{}' })).status).toBe(200)
-    expect(sandboxed.map(({ path, actor }) => ({ path, role: actor?.role ?? null }))).toEqual([{ path: '/open', role: null }, { path: '/editors', role: 'admin' }])
+    expect(passed.map(({ path, actor }) => ({ path, role: actor?.role ?? null }))).toEqual([{ path: '/open', role: null }, { path: '/editors', role: 'admin' }])
   })
 
   it('lists every route of the OpenAPI document among the routes it checks (decision 0004)', () => {

@@ -13,7 +13,7 @@ type AnyBlockDefinition = BlockDefinition<any, any>
  */
 const builtins = (): [string, BlockDefinition][] => builtinBlocks.map(block => [block.type, block as unknown as BlockDefinition])
 const registry = new Map<string, BlockDefinition>(builtins())
-/** Blocks registered while the API runs: those of uploaded plugins, replaced as a whole when they change (0007). */
+/** Blocks registered while the API runs: those of untrusted plugins, replaced as a whole when they change (0007). */
 let runtime = new Map<string, BlockDefinition>()
 
 /** Adds a block type. Throws when the type name is already registered (modules must namespace). */
@@ -25,8 +25,8 @@ export function registerBlock(definition: AnyBlockDefinition): void {
 }
 
 /**
- * Replaces the blocks registered at runtime (uploaded plugins' blocks built from existing blocks, decision 0007).
- * Throws when a type is already registered by a built-in block or a native plugin.
+ * Replaces the blocks registered at runtime (untrusted plugins' blocks built from existing blocks, decision 0007).
+ * Throws when a type is already registered by a built-in block or a trusted plugin.
  */
 export function setRuntimeBlocks(definitions: readonly AnyBlockDefinition[]): void {
   const next = new Map<string, BlockDefinition>()

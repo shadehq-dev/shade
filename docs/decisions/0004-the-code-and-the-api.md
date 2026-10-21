@@ -11,7 +11,8 @@ naming pull requests of 21 October 2026 (point 18).
 scheduler, the process supervisor and the queue consumer in the kernel), point 7 (the manifest parts' code names) and
 point 18 (the code names, and what each naming pull request renames).
 
-*Amended* on 21 October 2026: paths and names updated for naming pull requests 2 and 3 (point 18).
+*Amended* on 21 October 2026: paths and names updated for naming pull requests 2, 3 and 4 (point 18; for pull request
+4, its rename-only part).
 
 ## Context
 The code went through several shapes:
@@ -193,8 +194,10 @@ What changed against the old records:
     2. platform → kernel (`shade/platform/` → `shade/kernel/`), and the layer map (point 5);
     3. manifest parts: slots → feature parts, kernel parts → core parts (the code names in the table below), `jobs` →
        `schedules`, `contentSecurity` → `allowedSources`;
-    4. capabilities and trust: the `capabilities` declaration's names, trusted and untrusted, sandbox and server
-       packages, the manifest's `services` key gone, the sandbox bridge's `storage.*` → `kv.*`;
+    4. capabilities and trust: trusted and untrusted, sandbox and server packages, the sandbox bridge's `storage.*` →
+       `kv.*` (done: the names nothing stores or signs); the `capabilities` declaration's names and the manifest's
+       `services` key gone come with building the declaration ([0008](0008-one-capabilities-declaration.md)), since
+       they change signed package fields and behaviour (below the table);
     5. the plugin host tables;
     6. the team;
     7. users (both steps of the swap with the team's names, in one release);
@@ -217,10 +220,29 @@ What changed against the old records:
     | `plugin-slot.ts` (in each feature) | `manifest.ts` | 3 (done) |
     | `platform/plugins/slots.ts` | `kernel/plugins/manifest-parts.ts` | 3 (done) |
     | `shade/exports/plugin-slots.ts` | `shade/exports/manifest-parts.ts` | 3 (done) |
-    | the sandbox bridge's `storage.*` | `kv.*` | 4 |
+    | the sandbox bridge's `storage.*` (and the `shade` module's `storage`) | `kv.*` (`kv`) | 4 (done) |
+    | `features/plugin-manager/shared/uploads.ts`, `server/uploads.ts`, `controllers/uploaded-plugins.ts`, `PluginUploadPanel.vue`, e2e `plugins-uploaded.spec.ts` | `untrusted.ts`, `untrusted.ts`, `untrusted-plugins.ts`, `PluginUntrustedPanel.vue`, `plugins-untrusted.spec.ts` | 4 (done) |
+    | `setUploadedPlugins`, `isUploadedPlugin`, `UPLOADED_CORE_PARTS`, a feature part's `uploaded` | `setUntrustedPlugins`, `isUntrustedPlugin`, `UNTRUSTED_CORE_PARTS`, `untrusted` | 4 (done) |
+    | `uploadedPluginOf`, `stopUploadedPlugin`, `removeUploadedPlugin`, `reloadUploadedPlugins` and the other `*Uploaded*` services; `UploadedPluginInfo` and `PluginInfo.uploaded` | `untrustedPluginOf`, `stopUntrustedPlugin`, `removeUntrustedPlugin`, `reloadUntrustedPlugins`, `*Untrusted*`; `UntrustedPluginInfo`, `PluginInfo.untrusted` | 4 (done) |
+    | `PluginFile` (format 1), `checkPluginFile`, `installPluginFile`, `UploadCapability` and the other `Upload*` schemas | `SandboxPackageFile`, `checkSandboxPackage`, `installSandboxPackage`, `SandboxCapability`, `Sandbox*` | 4 (done) |
+    | `getUploadSettings`, `UploadSettings` and its `allowUploads`; the server package install's `acceptFullAccess` | `getUntrustedPluginSettings`, `UntrustedPluginSettings`, `allowUntrusted`; `acceptTrusted` | 4 (done) |
     | the website plugin's `deployWebhookUrl` | `buildHookUrl` | 9 |
     | `asPlugin` | `forPlugin`: runs plugin code for whoever caused the event, with their rights | 12 |
     | `asPluginItself` | `asPlugin`: acts as the plugin's own actor | 12 |
+
+    Naming pull request 4 renamed only names nothing stores or signs. Left for building the capabilities declaration
+    ([0008](0008-one-capabilities-declaration.md)), because they are signed or stored: the `capabilities` declaration
+    and its capability names; the signed `abilities` of a server package and its kinds (`jobs`, `outsideSources`,
+    `visitorRoutes`…); a sandbox package's `capabilities` values (`content:read`, `email:send`, `network:request`); the
+    package `format` values and every field inside a `.shade-plugin.json`; the manifest's `services` key (removing it
+    changes behaviour, with capability settings); and the e2e fixtures signed with today's names
+    (`greeter-signed.shade-plugin.json`, whose code still calls `shade.storage`, and `UPLOAD_TEST_KEY` in
+    `e2e/fixtures/trusted-keys.ts`). Left for naming pull request 5 (the plugin host tables): `uploaded_plugins`,
+    `uploaded_plugin_data` and `plugin_uploads`, with their Drizzle names (`uploadedPlugins`, `uploadedPluginData`,
+    `pluginUploads`) and `uploads.sql.ts`; `uploaded_plugin_data` moves into `plugin_kv`. Kept as they are: the
+    admin API's `/api/plugins/uploads` (its name is a reserved plugin name, `RESERVED_NAMES`, so renaming it changes
+    which names a plugin may take), the audit action `plugins.uploads` (stored), the `PluginPackage*` names of server
+    packages, and `signPluginFile`, which signs both kinds of package.
 
     The two `asPlugin` names swap in one pull request. New kernel parts get their names from the start: `Scheduler`
     (`kernel/schedules/scheduler.ts`), `ProcessSupervisor` (`kernel/processes/supervisor.ts`) and `QueueConsumer`

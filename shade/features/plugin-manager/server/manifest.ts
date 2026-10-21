@@ -26,7 +26,7 @@ declare module '../../../kernel/plugins/define' {
      * "Extensions", or in a group of its own), cards on the dashboard, panels beside the entry editor and sections of
      * the Settings screen. Each a .vue file compiled like its pages. Widgets and panels show to editors who may
      * perform their `requires`, settings sections to admins only; nothing shows while the plugin is off. Not for
-     * uploaded plugins, which describe their admin pages with fields instead (decision 0007).
+     * untrusted plugins, which describe their admin pages with fields instead (decision 0007).
      */
     admin?: PluginAdmin<N>
     /**
@@ -57,8 +57,8 @@ registerManifestPart({
       if (route.webhook && !secrets.has(route.webhook.secret)) problems.push(`webhook route ${route.path}: "${route.webhook.secret}" is not a secret setting`)
     }
   },
-  // Uploaded plugins have settings too; stored like any plugin's.
-  uploaded: () => {}
+  // Untrusted plugins have settings too; stored like any plugin's.
+  untrusted: () => {}
 })
 
 const COLLECTION_VERBS = new Set(['read', 'create', 'update', 'publish', 'delete'])
@@ -83,7 +83,7 @@ function requiresProblem(plugin: ShadePlugin, where: string, action: string, col
 /*
  * The admin's parts of a plugin (decision 0009): checked like every part of the manifest (decision 0004), all at
  * once and before anything loads. Nothing is registered on the server: the admin reads the parts (development
- * plugins' at build time, installed packages' from the API). Uploaded plugins may not have this part (no `uploaded`):
+ * plugins' at build time, server packages' from the API). Untrusted plugins may not have this part (no `untrusted`):
  * they describe their admin pages with fields (decision 0007), and admin slots for them would need a decision of
  * their own (platform plan, rule 3).
  */

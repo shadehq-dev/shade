@@ -1,10 +1,10 @@
 import { createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify, type KeyObject } from 'node:crypto'
 import { validation } from '../../../kernel/errors'
-import type { PluginSignatureStatus } from '../shared/uploads'
+import type { PluginSignatureStatus } from '../shared/untrusted'
 
 /*
- * Signed plugin files (decision 0007, point 7): an Ed25519 signature over the file without its
- * `signature`, as canonical JSON. An instance trusts the public keys in its own configuration
+ * Signed sandbox packages and server packages (decision 0007, points 5 and 7): an Ed25519 signature over the file
+ * without its `signature`, as canonical JSON. An instance trusts the public keys in its own configuration
  * (`SHADE_TRUSTED_PLUGIN_KEYS`), by name. Node's own crypto: no dependency, no registry, no external service.
  */
 
@@ -46,7 +46,7 @@ export function parseTrustedKeys(text: string): TrustedPluginKey[] {
 }
 
 /**
- * Who signed a plugin file, as far as this instance can tell.
+ * Who signed a sandbox package or a server package, as far as this instance can tell.
  * - `trusted`: signed with a trusted key, and the signature matches.
  * - `unknown`: signed with a key this instance does not trust (treated as unsigned).
  * - `unsigned`: no signature.
@@ -72,7 +72,7 @@ export function generatePluginKeys(): { privateKeyPem: string, publicKey: string
   return { privateKeyPem: privateKey.export({ format: 'pem', type: 'pkcs8' }) as string, publicKey: Buffer.from(jwk.x, 'base64url').toString('base64') }
 }
 
-/** Signs a plugin file with a private key (PEM) under the key's name; an earlier signature is replaced. */
+/** Signs a sandbox package or a server package with a private key (PEM) under the key's name; an earlier one is replaced. */
 export function signPluginFile<T extends Record<string, unknown>>(file: T, privateKeyPem: string, keyName: string): T & { signature: { key: string, value: string } } {
   const { signature: _old, ...rest } = file
   const value = sign(null, signedBytes(rest), createPrivateKey(privateKeyPem)).toString('base64')

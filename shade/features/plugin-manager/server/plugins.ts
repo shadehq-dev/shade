@@ -13,7 +13,7 @@ import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
 import { type FieldDescriptor, buildEntrySchema, getCollection, type CollectionConfig } from '../../entries/shared'
 import { resolveModel } from '../../entries/server'
 import { UpdatePluginSettingsInput, type PluginInfo } from '../shared/plugins'
-import type { UploadedPluginInfo } from '../shared/uploads'
+import type { UntrustedPluginInfo } from '../shared/untrusted'
 import { deliverMissedPaymentStatuses } from '../../payments/server'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data'
@@ -48,7 +48,7 @@ export async function refreshPluginSwitch(db: DbOrTx): Promise<void> {
 
 /** What the admin switches on and off: the installed plugins and the ones that are on. Any signed-in user. */
 export async function getSwitches(ctx: ServiceContext): Promise<{ known: string[], plugins: string[] }> {
-  // Every installed plugin, whatever kind (a package, a development folder, an uploaded one): the admin's switch
+  // Every installed plugin, whatever kind (a server package, a development folder, a sandbox package): the admin's switch
   // knows them all, so a plugin that is off is off there too (cleanup step 6).
   return { known: installedPlugins().map(plugin => plugin.name), plugins: await listEnabledPlugins(ctx) }
 }
@@ -94,8 +94,8 @@ function infoOf(plugin: ShadePlugin, all: Map<string, PluginRow>, data: boolean,
           secrets: Object.fromEntries([...secrets].map(name => [name, !!row?.secrets[name]]))
         }
       : null,
-    uploaded: plugin.sandbox
-      ? { author: plugin.sandbox.author, capabilities: [...plugin.sandbox.capabilities] as UploadedPluginInfo['capabilities'], hosts: [...plugin.sandbox.hosts], installedAt: plugin.sandbox.installedAt, stoppedReason: plugin.sandbox.stoppedReason ?? null, signedBy: plugin.sandbox.signedBy ?? null }
+    untrusted: plugin.sandbox
+      ? { author: plugin.sandbox.author, capabilities: [...plugin.sandbox.capabilities] as UntrustedPluginInfo['capabilities'], hosts: [...plugin.sandbox.hosts], installedAt: plugin.sandbox.installedAt, stoppedReason: plugin.sandbox.stoppedReason ?? null, signedBy: plugin.sandbox.signedBy ?? null }
       : null
   }
 }

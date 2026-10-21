@@ -21,7 +21,7 @@ import { PLUGIN_ROOT_ATTRIBUTE } from '../../features/plugin-manager/shared/admi
  * the admin's own. `@scope` (`@scope (body)` would reach the whole page) and `@import` (a stylesheet loaded
  * unscoped) are refused anywhere. A selector naming what is outside the plugin's markup (`html`, `:root`, `body`,
  * `.dark .card`) no longer matches: dark mode is Tailwind's `dark:` variant. This keeps mistakes out of the admin's
- * screens, not a hostile plugin: its code runs in the admin with full access (0009, "What this is not").
+ * screens, not a hostile plugin: its code runs in the admin as a trusted plugin (0009, "What this is not").
  */
 
 /** At-rules that select no elements, and cannot sit inside a style rule: they stay global. */

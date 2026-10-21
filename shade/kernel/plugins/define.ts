@@ -115,7 +115,7 @@ export interface PluginRoute {
    * - `visitor`: a visitor signed in with a confirmed address (decision 0011), handed over as `request.visitor`;
    *   anyone else gets 401. `{ visitor: '<ability>' }` also needs one of the visitor's groups to give that ability
    *   (decision 0011): 403 otherwise, before the handler runs, read from the visitor's memberships on every request. The visitor is not an actor: `ctx.actor` is the plugin's own (decision 0008), as on
-   *   public routes. Only plugins with full access (installed packages); the site's
+   *   public routes. Only trusted plugins (server packages); the site's
    *   browser sends the session cookie, a request that changes something must come from the site's origin, and a
    *   request from another site (`Sec-Fetch-Site: cross-site`) is refused whatever its method. A visitor `GET` route
    *   must never change anything: the visitor's browser sends the cookie when another site links to it. Use `POST`,
@@ -173,7 +173,7 @@ export interface ShadePlugin<N extends string = string> {
   description: string
   /**
    * The SHADE versions it works with (decision 0007), e.g. `^0.1.0`: the loader refuses it on any other. Required for
-   * installed packages; plugins in the image may leave it out while they move with core.
+   * server packages; plugins in the image may leave it out while they move with core.
    */
   shade?: string
 
@@ -257,14 +257,14 @@ export interface ShadePlugin<N extends string = string> {
    * an editor caused, keep the editor's own rights; these never add to them. Admins' actions (users, tokens, roles,
    * settings, theme, plugins, the audit and error logs), the forms collection (visitors' submissions) and everything
    * MCP never reaches (uploading media, publishing and deleting pages, redirects, releases, deploys) can never be
-   * listed. Not for uploaded plugins.
+   * listed. Not for untrusted plugins.
    */
   uses?: readonly PluginUse<N>[]
 
   hooks?: HookHandlers
 
   /**
-   * Set only for plugins an admin uploaded (decision 0007), by the code that builds them from the plugin file:
+   * Set only for untrusted plugins (decision 0007), by the code that builds them from their sandbox package:
    * they run in the sandbox, with what the admin consented to.
    */
   sandbox?: { author: string | null, capabilities: readonly string[], hosts: readonly string[], installedAt: string, stoppedReason?: string | null, signedBy?: string | null }

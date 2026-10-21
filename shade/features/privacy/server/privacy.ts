@@ -35,7 +35,7 @@ const sources = new Map<string, PersonalDataSource>()
 /**
  * Tables whose rows are people's own accounts (visitors, decision 0011), by name, registered by the part that owns
  * them. A plugin table referring to one holds that person's data, so the plugin must say how it is found and erased.
- * By name, not by object: a plugin package's copy of a table still counts.
+ * By name, not by object: a server package's copy of a table still counts.
  */
 const accountTables = new Set<string>()
 

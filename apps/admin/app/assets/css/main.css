@@ -1,7 +1,7 @@
 @import "tailwindcss" theme(static);
 @import "@nuxt/ui";
 
-/* Admin parts of features live outside this app; installed plugin packages bring their own CSS. */
+/* Admin parts of features live outside this app; server packages bring their own CSS. */
 @source "../../../../../shade/features";
 /* Plugin folders in development mode (modules/shade-plugins.ts writes it; empty otherwise). */
 @import "./dev-plugins.css";

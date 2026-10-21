@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url'
 import { SHARED_MODULES } from '@shadestack/core/schema'
 
 /*
- * Installed plugin packages (decision 0007) run on the API's own SDK, zod and drizzle (SHARED_MODULES): a package's
+ * Server packages (decision 0007) run on the API's own SDK, zod and drizzle (SHARED_MODULES): a package's
  * imports of them resolve to the re-exports in shared-modules/, which the production build emits as separate files
  * sharing their code with server.mjs (scripts/build.mjs). Lives at src/ like server.ts, so `./shared-modules/` is the
  * same relative path in the source and in dist/.

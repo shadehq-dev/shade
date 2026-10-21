@@ -69,7 +69,7 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
   }
   try {
     await runMigrations(db, `${root}shade/kernel/db/migrations`)
-    // A plugin package installed with full access (decision 0007), switched on: the API loads it at start, from the
+    // A trusted plugin's server package (decision 0007), switched on: the API loads it at start, from the
     // production build, so its route proves a package runs on the API's own SDK there. The UI test updates it.
     const probe = JSON.parse(readFileSync(`${root}e2e/fixtures/dev-probe-0.0.1.shade-plugin.json`, 'utf8')) as Record<string, unknown>
     await db.insert(tables.pluginPackages).values({ name: 'dev-probe', version: '0.0.1', package: probe, signedBy: 'shade-tests-packages' })

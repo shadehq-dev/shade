@@ -78,7 +78,7 @@ export interface BlockDefinition<
    */
   personal?: boolean
   /**
-   * A block built from existing blocks (an uploaded plugin's, decision 0007): the site renders these built-in blocks
+   * A block built from existing blocks (an untrusted plugin's, decision 0007): the site renders these built-in blocks
    * instead, with this block's field values filled in (`expandTemplate`). It has no component of its own.
    */
   template?: readonly BlockNode[]

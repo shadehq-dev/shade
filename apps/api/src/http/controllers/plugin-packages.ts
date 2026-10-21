@@ -7,24 +7,24 @@ import type { Ctx } from '../env'
 import { body, param } from '../input'
 
 /*
- * Plugin packages with full access (routes/api.ts: /api/plugins/packages; decision 0007). Installs, updates and
+ * Trusted plugins' server packages (routes/api.ts: /api/plugins/packages; decision 0007). Installs, updates and
  * removals take effect after a restart, which `restart` asks every API process for.
  */
 
-/** Route middleware: a package (up to 10 MB) wrapped in JSON. */
+/** Route middleware: a server package (up to 10 MB) wrapped in JSON. */
 export const fileLimit = bodyLimit({
   maxSize: MAX_PLUGIN_PACKAGE_BYTES * 2,
   onError: () => {
-    throw validation('The plugin package is larger than 10 MB')
+    throw validation('The server package is larger than 10 MB')
   }
 })
 
 const CheckBody = z.object({ file: z.unknown() })
 /**
- * Installing gives the package full access: the admin's consent is part of the request, with what the consent screen
+ * Installing makes the plugin trusted: the admin's consent is part of the request, with what the consent screen
  * listed the plugin can do (`acceptAbilities`, decision 0008), which must cover what this version newly can.
  */
-const InstallBody = z.object({ file: z.unknown(), acceptFullAccess: z.literal(true, { message: 'Agree to give this plugin full access' }), acceptAbilities: PluginAbilities.optional() })
+const InstallBody = z.object({ file: z.unknown(), acceptTrusted: z.literal(true, { message: 'Agree to trust this plugin' }), acceptAbilities: PluginAbilities.optional() })
 
 /** What installing would do, for the consent screen; nothing is stored. */
 export const check = async (c: Ctx) => c.json(await inspectPluginPackage(c.var.ctx, (await body(c, CheckBody)).file))

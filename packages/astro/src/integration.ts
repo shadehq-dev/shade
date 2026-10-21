@@ -20,14 +20,14 @@ export interface ShadeOptions {
    * to those of the packages installed on SHADE.
    */
   devPlugins?: readonly string[]
-  /** The blocks of the plugin packages installed on SHADE. Off with `false` (a site that uses none). */
+  /** The blocks of the server packages installed on SHADE. Off with `false` (a site that uses none). */
   plugins?: boolean
 }
 
 /**
  * One integration for an Astro site on SHADE (decision 0017): `integrations: [shade()]` in `astro.config`.
  * - Takes Astro's `site` from SHADE's Site URL setting (decision 0017), unless `site` is set in `astro.config`.
- * - Fetches the block components of the plugin packages installed on SHADE, compiled with the site
+ * - Fetches the block components of the server packages installed on SHADE, compiled with the site
  *   (`virtual:shade/plugin-sites`).
  * - Declares the environment SHADE needs (`SHADE_API_URL`, `SHADE_API_TOKEN`, `SHADE_VISITOR_URL`, read through
  *   `astro:env/server`) and lets Vite compile SHADE's packages (they ship TypeScript and `.astro` source).

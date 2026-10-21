@@ -12,7 +12,7 @@ import * as pluginCatalog from '../http/controllers/plugin-catalog'
 import { pluginDispatcher } from '../http/controllers/plugins'
 import * as privacy from '../http/controllers/privacy'
 import * as pluginPackages from '../http/controllers/plugin-packages'
-import * as uploadedPlugins from '../http/controllers/uploaded-plugins'
+import * as untrustedPlugins from '../http/controllers/untrusted-plugins'
 import * as retention from '../http/controllers/retention'
 import * as frontends from '../http/controllers/frontends'
 import * as releases from '../http/controllers/releases'
@@ -128,12 +128,12 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/:id/usage', media.usage)
     .post('/:id/crop', media.crop))
 
-  // Plugin files (up to 1 MB) to check and install: the same checks, with their own size limit.
+  // Sandbox packages (up to 1 MB) to check and install: the same checks, with their own size limit.
   routes(app, { prefix: '/api/plugins/uploads', middleware: [browser, withSession()] })
-    .post('/check', uploadedPlugins.fileLimit, uploadedPlugins.check)
-    .post('', uploadedPlugins.fileLimit, uploadedPlugins.install)
+    .post('/check', untrustedPlugins.fileLimit, untrustedPlugins.check)
+    .post('', untrustedPlugins.fileLimit, untrustedPlugins.install)
 
-  // Plugin packages with full access (up to 10 MB; decision 0007): the same checks, with their own size limit.
+  // Server packages (up to 10 MB; decision 0007): the same checks, with their own size limit.
   routes(app, { prefix: '/api/plugins/packages', middleware: [browser, withSession()] })
     .post('/check', pluginPackages.fileLimit, pluginPackages.check)
     .post('', pluginPackages.fileLimit, pluginPackages.install)
@@ -158,17 +158,17 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
 
   // Managing plugins (cleanup step 7b): three areas under `/api/plugins`, whose names no plugin may take
   // (`RESERVED_NAMES`), so they never meet a plugin's own routes (`/api/plugins/<name>/*`, below).
-  // Uploaded plugins (decision 0007).
+  // Untrusted plugins (decision 0007), under the area's name `uploads`.
   api.group({ prefix: '/plugins/uploads' }, group => group
-    .get('/settings', uploadedPlugins.settings)
-    .put('/settings', uploadedPlugins.updateSettings)
-    .get('/pages', uploadedPlugins.pages)
-    .post('/:name/remove', uploadedPlugins.remove)
-    .get('/:name/export', uploadedPlugins.exportData)
-    .get('/:name/pages/:slug', uploadedPlugins.page)
-    .put('/:name/pages/:slug', uploadedPlugins.savePage))
+    .get('/settings', untrustedPlugins.settings)
+    .put('/settings', untrustedPlugins.updateSettings)
+    .get('/pages', untrustedPlugins.pages)
+    .post('/:name/remove', untrustedPlugins.remove)
+    .get('/:name/export', untrustedPlugins.exportData)
+    .get('/:name/pages/:slug', untrustedPlugins.page)
+    .put('/:name/pages/:slug', untrustedPlugins.savePage))
 
-  // Installed packages (decision 0007), the restart they need and their compiled admin files (roadmap 15.3).
+  // Server packages (decision 0007), the restart they need and their compiled admin files (roadmap 15.3).
   api.group({ prefix: '/plugins/packages' }, group => group
     .get('', pluginPackages.index)
     .get('/admin', pluginPackages.admin)

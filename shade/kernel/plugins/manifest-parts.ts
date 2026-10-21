@@ -29,10 +29,10 @@ export interface ManifestPart {
   /** Runs once every plugin registered (the content model is registered as a whole). */
   finish?: (plugins: readonly ShadePlugin[]) => void
   /**
-   * Uploaded plugins (decision 0007) may have this part: called with all of them whenever they change. Without it,
-   * an uploaded plugin with this part is refused.
+   * Untrusted plugins (decision 0007) may have this part: called with all of them whenever they change. Without it,
+   * an untrusted plugin with this part is refused.
    */
-  uploaded?: (plugins: readonly ShadePlugin[]) => void
+  untrusted?: (plugins: readonly ShadePlugin[]) => void
   /**
    * What the plugin's part lets it do that the install consent screen lists (`abilities.ts`, decision 0008): personal
    * data it keeps, tables referring to visitors. Read when a package is built and again when it is loaded.

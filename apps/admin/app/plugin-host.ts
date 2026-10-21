@@ -4,7 +4,7 @@ import { components } from '#build/shade-plugin-components.mjs'
 import PluginScope from '~/components/plugin/PluginScope.vue'
 
 /*
- * The host for installed packages' admin pages (roadmap 15.3). A page compiled by `shade-plugin build` brings no Vue,
+ * The host for server packages' admin pages (roadmap 15.3). A page compiled by `shade-plugin build` brings no Vue,
  * components or composables of its own: it reads them from this global, set before the admin imports a page
  * (usePluginPackages). The names in `imports` are exactly ADMIN_HOST_IMPORTS (shared/admin-host.ts in core);
  * plugin-host.test.ts checks that.

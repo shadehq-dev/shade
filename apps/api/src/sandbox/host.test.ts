@@ -18,8 +18,8 @@ export default {
     const reply = (value, status = 200) => new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json' } })
     const attempt = async (run) => { try { return { ok: await run() } } catch (error) { return { error: error.code ?? error.message } } }
     if (url.pathname === '/count') {
-      const count = ((await shade.storage.get('count')) ?? 0) + 1
-      await shade.storage.set('count', count)
+      const count = ((await shade.kv.get('count')) ?? 0) + 1
+      await shade.kv.set('count', count)
       return reply({ count, actor: request.headers.get('x-shade-actor') })
     }
     if (url.pathname === '/settings') return reply(await shade.settings())
@@ -39,7 +39,7 @@ export default {
       })
     }
     if (url.pathname.startsWith('/__shade/hooks/')) {
-      await shade.storage.set('heard', { hook: url.pathname.split('/').pop(), payload: await request.json() })
+      await shade.kv.set('heard', { hook: url.pathname.split('/').pop(), payload: await request.json() })
       return reply({ ok: true })
     }
     return reply({ path: url.pathname }, 404)
@@ -198,7 +198,7 @@ describe('slowReloadWarning', () => {
   it('names what was slow, slowest first, leaving out steps that took no time', () => {
     expect(slowReloadWarning('switching greeter on', {
       'saving the switch': 30,
-      'reading the uploaded plugins': 0,
+      'reading the untrusted plugins': 0,
       'waiting for earlier syncs': 9_800,
       'starting greeter': 170
     })).toBe('[sandbox] switching greeter on took 10.0 s: waiting for earlier syncs 9.8 s, starting greeter 0.2 s, saving the switch 0.0 s')

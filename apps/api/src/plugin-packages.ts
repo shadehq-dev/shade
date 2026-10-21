@@ -7,7 +7,7 @@ import { hasAdminPlaces, type PluginPackageFile, type PluginPackageLeftOut } fro
 import { deprecationWarningsOf, SDK_CONTRACT, type SdkContract } from '@shadestack/plugin-sdk/contract'
 
 /*
- * Installed plugin packages at start (decision 0007): each is unpacked into `<root>/<name>@<version>/` (the folder
+ * Server packages at start (decision 0007): each is unpacked into `<root>/<name>@<version>/` (the folder
  * is emptied first, so a removed or updated package leaves nothing behind) and its plugin.mjs imported. The module
  * hooks (plugin-modules.ts) give it the API's own SDK, zod and drizzle. Package paths were checked to stay inside the
  * package (PluginPackageFile), so unpacking never writes outside its folder.

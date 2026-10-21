@@ -7,9 +7,9 @@ import { PluginAdminPlaces } from './admin-parts'
 export { PLUGIN_ABILITY_KINDS, type PluginAbilityKind } from '../../../kernel/plugins/abilities'
 
 /*
- * A plugin package (decision 0007): one file, `<name>-<version>.shade-plugin.json`, made by `shade-plugin build` and
- * installed with full access when it is signed by a trusted key. Format 2; format 1 is the sandboxed plugin file of
- * decision 0007 (uploads.ts). Its `files` mirror the plugin's folder, so installing is unpacking them.
+ * A server package (decision 0007): one file, `<name>-<version>.shade-plugin.json`, made by `shade-plugin build` and
+ * installed as a trusted plugin when it is signed by a trusted key. Format 2; format 1 is the sandbox package of
+ * decision 0007 (untrusted.ts). Its `files` mirror the plugin's folder, so installing is unpacking them.
  */
 
 /**
@@ -36,7 +36,7 @@ export function pluginUseText(action: string): { key: string, params: Record<str
   return { key: 'plugins.packages.consent.uses.own', params: { action } }
 }
 
-/** The largest package SHADE accepts. */
+/** The largest server package SHADE accepts. */
 export const MAX_PLUGIN_PACKAGE_BYTES = 10 * 1024 * 1024
 
 /**
@@ -77,7 +77,7 @@ export const PluginPackageFile = z.object({
 })
 export type PluginPackageFile = z.infer<typeof PluginPackageFile>
 
-/** An installed package as the Plugins screen shows it. */
+/** A server package as the Plugins screen shows it. */
 export interface InstalledPluginPackage {
   name: string
   version: string
@@ -93,7 +93,7 @@ export interface InstalledPluginPackage {
 }
 
 /**
- * Why the API left an installed package out at start (it runs without it):
+ * Why the API left a server package out at start (it runs without it):
  * - `invalid`: the stored file is not a package this SHADE reads.
  * - `signature`: not (or no longer) signed by a key this instance trusts, or changed after it was signed.
  * - `shade`: made for other SHADE versions than this one.

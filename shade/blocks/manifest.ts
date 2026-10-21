@@ -7,7 +7,7 @@ declare module '../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
   interface ShadePlugin<N extends string = string> {
     blocks?: {
-      /** Block definitions; types must be `<name>.<block>`. Uploaded plugins: only blocks built from existing blocks. */
+      /** Block definitions; types must be `<name>.<block>`. Untrusted plugins: only blocks built from existing blocks. */
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       definitions: BlockDefinition<any, any>[]
     }
@@ -23,7 +23,7 @@ registerManifestPart({
     for (const block of plugin.blocks?.definitions ?? []) {
       const problem = namespaceProblem(plugin.name, 'block type', block.type, 'dot')
       if (problem) problems.push(problem)
-      // Uploaded plugins (decision 0007): no components of their own.
+      // Untrusted plugins (decision 0007): no components of their own.
       if (plugin.sandbox && !block.template) problems.push(`block "${block.type}" must be built from existing blocks`)
     }
     problems.push(...repeatProblems('block type', (plugin.blocks?.definitions ?? []).map(block => block.type)))
@@ -40,6 +40,6 @@ registerManifestPart({
       registered.push(block.type)
     }
   },
-  // Kept registered while an uploaded plugin is off, like other plugins' blocks, so pages holding them stay valid.
-  uploaded: plugins => setRuntimeBlocks(plugins.flatMap(plugin => plugin.blocks?.definitions ?? []))
+  // Kept registered while an untrusted plugin is off, like other plugins' blocks, so pages holding them stay valid.
+  untrusted: plugins => setRuntimeBlocks(plugins.flatMap(plugin => plugin.blocks?.definitions ?? []))
 })

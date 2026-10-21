@@ -59,12 +59,13 @@ const Env = z.object({
 
   MIGRATE_ON_START: bool.default(false),
   MIGRATIONS_DIR: z.string().default('../../shade/kernel/db/migrations'),
-  /** Uploaded plugins (decision 0007): the V8 heap per plugin process in MB, and its CPU cap in percent of one core. */
+  /** Untrusted plugins (decision 0007): the V8 heap per plugin process in MB, and its CPU cap in percent of one core. */
   SANDBOX_MEMORY_MB: z.coerce.number().int().min(16).max(4096).default(128),
   SANDBOX_CPU_PERCENT: z.coerce.number().int().min(1).max(400).default(50),
   /**
-   * Keys uploaded plugins may be signed with (decision 0007): `name=<Ed25519 public key, base64>`, comma-separated.
-   * A plugin signed with one installs even while uploads are not allowed. `pnpm --filter @shadestack/api plugin:keys`.
+   * Keys plugins may be signed with (decision 0007): `name=<Ed25519 public key, base64>`, comma-separated. A server
+   * package signed with one is trusted; a sandbox package signed with one installs even while untrusted plugins are
+   * not allowed. `pnpm --filter @shadestack/api plugin:keys`.
    */
   SHADE_TRUSTED_PLUGIN_KEYS: z.string().default(''),
   /**
@@ -72,7 +73,7 @@ const Env = z.object({
    * repository (`../plugins/appointments` in the workspace). A folder's plugin replaces an installed one of the same name.
    */
   SHADE_DEV_PLUGINS: z.string().default(''),
-  /** Where installed plugin packages are unpacked at start (decision 0007); emptied every start. */
+  /** Where server packages are unpacked at start (decision 0007); emptied every start. */
   PLUGIN_PACKAGES_DIR: z.string().default('.data/plugin-packages'),
   DEPLOY_DEBOUNCE_MS: z.coerce.number().int().min(0).default(30_000),
   /** A steady stream of changes still deploys this long after the first one (at least the debounce). */
@@ -114,7 +115,7 @@ export interface Config extends Env {
   /** `SHADE_DEV_PLUGINS`, as absolute folders; empty in production (refused there). */
   devPlugins: string[]
   /**
-   * Whether a restart an admin asks for (installed plugin packages, decision 0007) stops this process, for the
+   * Whether a restart an admin asks for (server packages, decision 0007) stops this process, for the
    * container's host to start it again: in production, where it is restarted. In development `pnpm dev` would not.
    */
   restartOnRequest: boolean

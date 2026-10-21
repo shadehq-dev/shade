@@ -2,13 +2,13 @@
 import type { PluginAbilities } from '../../../../kernel/plugins/abilities'
 import { ADMIN_PLACE_KINDS, type AdminPlaceKind, type PluginAdminPlaces } from '../../shared/admin-parts'
 import { MAX_PLUGIN_PACKAGE_BYTES, PLUGIN_ABILITY_KINDS, pluginUseText, type InstalledPluginPackage, type PluginAbilityKind } from '../../shared/packages'
-import type { UploadSettingsInfo } from '../../shared/uploads'
+import type { UntrustedPluginSettingsInfo } from '../../shared/untrusted'
 
 /**
- * Plugin packages with full access (decision 0007): signed by a key this instance trusts, they run like SHADE's own
+ * Server packages of trusted plugins (decision 0007): signed by a key this instance trusts, they run like SHADE's own
  * plugins. A chosen package is checked by the API first; the consent lists what it can do beyond the admin, in plain
  * words, with what an update newly can marked (decision 0008), each action its own actor may perform in plain words
- * too (decision 0008), and the admin installs it after agreeing to full access and to that list. Where it shows in the
+ * too (decision 0008), and the admin installs it after agreeing to trust it and to that list. Where it shows in the
  * admin besides its pages (dashboard cards, entry panels, settings sections) is listed for information (decision
  * 0009): nothing to agree to. Installs, updates and removals take effect after a restart, which this panel asks for.
  */
@@ -34,7 +34,7 @@ const emit = defineEmits<{ changed: [] }>()
 const { t } = useI18n()
 const toast = useToast()
 const { data, refresh } = await useFetch<{ packages: InstalledPluginPackage[], restartPending: boolean }>('/api/plugins/packages', { default: () => ({ packages: [], restartPending: false }) })
-const { data: settings } = await useFetch<UploadSettingsInfo>('/api/plugins/uploads/settings', { default: () => ({ allowUploads: false, trustedKeys: [] }) })
+const { data: settings } = await useFetch<UntrustedPluginSettingsInfo>('/api/plugins/uploads/settings', { default: () => ({ allowUntrusted: false, trustedKeys: [] }) })
 
 const input = ref<HTMLInputElement | null>(null)
 const checking = ref(false)
@@ -96,8 +96,8 @@ async function install() {
   if (!pending.value) return
   installing.value = true
   try {
-    // What the admin agreed to: full access, and what the consent listed it can do.
-    await $fetch('/api/plugins/packages', { method: 'POST', body: { file: pending.value.file, acceptFullAccess: true, acceptAbilities: pending.value.summary.abilities } })
+    // What the admin agreed to: trusting it, and what the consent listed it can do.
+    await $fetch('/api/plugins/packages', { method: 'POST', body: { file: pending.value.file, acceptTrusted: true, acceptAbilities: pending.value.summary.abilities } })
     toast.add({ title: t('plugins.packages.installed', { name: pending.value.summary.name }), color: 'success' })
     pending.value = null
     await refresh()
@@ -240,8 +240,8 @@ async function restart() {
             color="error"
             variant="subtle"
             icon="i-lucide-shield-alert"
-            :title="t('plugins.packages.consent.fullAccess')"
-            :description="t('plugins.packages.consent.fullAccessHelp')"
+            :title="t('plugins.packages.consent.trusted')"
+            :description="t('plugins.packages.consent.trustedHelp')"
           />
           <div data-testid="plugin-package-abilities">
             <p class="font-medium text-highlighted">

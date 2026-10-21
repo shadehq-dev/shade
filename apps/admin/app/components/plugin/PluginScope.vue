@@ -4,7 +4,7 @@ import { PLUGIN_ROOT_ATTRIBUTE } from '@shadestack/core/schema'
 
 /**
  * Where a plugin's own markup is (decision 0009): its pages (the layout), widgets, panels and settings sections
- * (PluginPart) render inside `data-shade-plugin="<name>"`, the only place an installed package's stylesheet applies
+ * (PluginPart) render inside `data-shade-plugin="<name>"`, the only place a server package's stylesheet applies
  * (`shade-plugin build` scopes it there). Its modals, menus and popovers open in a container of its own at the end of
  * the page, marked the same way (`pluginPortal`), and so do the overlays it opens with `useOverlay` (the plugin host).
  * Without a plugin it adds nothing: the admin's own screens keep the admin's portal. `display: contents`: the wrapper

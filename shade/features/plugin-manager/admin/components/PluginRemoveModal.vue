@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Removing an uploaded plugin (decision 0007): its code, its stored data and its settings are deleted. The stored
+ * Removing an untrusted plugin (decision 0007): its code, its stored data and its settings are deleted. The stored
  * data can be downloaded first. Confirmed by typing the plugin's name.
  */
 const props = defineProps<{ name: string, title: string }>()
@@ -20,10 +20,10 @@ async function remove() {
   busy.value = true
   try {
     await $fetch(`/api/plugins/uploads/${props.name}/remove`, { method: 'POST', body: { confirmName: confirmText.value.trim() } })
-    toast.add({ title: t('plugins.uploads.removed', { name: props.title }), color: 'success' })
+    toast.add({ title: t('plugins.untrusted.removed', { name: props.title }), color: 'success' })
     emit('done')
   } catch (error) {
-    toast.add({ title: t('plugins.uploads.removeFailed'), description: apiErrorMessage(error), color: 'error' })
+    toast.add({ title: t('plugins.untrusted.removeFailed'), description: apiErrorMessage(error), color: 'error' })
   } finally {
     busy.value = false
   }
@@ -31,11 +31,11 @@ async function remove() {
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="t('plugins.uploads.removeTitle', { name: title })">
+  <UModal v-model:open="open" :title="t('plugins.untrusted.removeTitle', { name: title })">
     <template #body>
       <div class="flex flex-col gap-4 text-sm">
         <p class="text-muted">
-          {{ t('plugins.uploads.removeDescription') }}
+          {{ t('plugins.untrusted.removeDescription') }}
         </p>
         <UButton
           :to="`/api/plugins/uploads/${name}/export`"
@@ -46,9 +46,9 @@ async function remove() {
           size="sm"
           icon="i-lucide-download"
           class="self-start"
-          :label="t('plugins.uploads.exportData')"
+          :label="t('plugins.untrusted.exportData')"
         />
-        <UFormField :label="t('plugins.uploads.confirmName', { name })" name="confirmName">
+        <UFormField :label="t('plugins.untrusted.confirmName', { name })" name="confirmName">
           <UInput v-model="confirmText" autocomplete="off" class="w-full" />
         </UFormField>
       </div>
@@ -63,7 +63,7 @@ async function remove() {
         />
         <UButton
           color="error"
-          :label="t('plugins.uploads.remove')"
+          :label="t('plugins.untrusted.remove')"
           :loading="busy"
           :disabled="confirmText.trim() !== name"
           @click="remove"

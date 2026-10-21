@@ -5,7 +5,7 @@ import { getBlock } from './registry'
 
 /*
  * The registry's node types (decision 0014): every registered block type (core's 17 standard blocks, a plugin's own,
- * an uploaded plugin's built from existing ones) is a component a node tree may name, as `@shadestack/tree` sees it.
+ * an untrusted plugin's built from existing ones) is a component a node tree may name, as `@shadestack/tree` sees it.
  * Its props are `data` properties (plain JSON the block's own Zod schema checks, `validateBlocksValue`), its child
  * blocks stand in the slot `children` (when it takes children), and its variants are its own. It renders with its own
  * code (the Astro components, `html.ts`) until editor plan C9, so the tree sees it as a plain flow element: the

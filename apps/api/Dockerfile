@@ -7,7 +7,7 @@
 #   public  visitor-facing routes: forms, checkout, webhooks              (one or more containers)
 # `all` runs both in one process (development, small sites, self-hosting): the default when SHADE_API_ROLE is not set.
 #
-# Debian slim, not Alpine: workerd, the sandbox for uploaded plugins (decision 0007), needs glibc.
+# Debian slim, not Alpine: workerd, the sandbox for untrusted plugins (decision 0007), needs glibc.
 # The base is pinned to a digest, so every build of a version is the same image (decision 0002); to take Node's
 # patches, look up the tag's digest (`docker buildx imagetools inspect node:22-bookworm-slim`) and update both lines.
 

@@ -10,7 +10,7 @@ scheduler, the process supervisor and the queue consumer live, and their names),
 point 19 (the queue consumer), point 23 (health measured by SHADE), with their rejected alternatives, threat rows and
 consequences.
 
-*Amended* on 21 October 2026: paths and names updated for naming pull requests 2 and 3 ([0004](0004-the-code-and-the-api.md) point 18).
+*Amended* on 21 October 2026: paths and names updated for naming pull requests 2, 3 and 4 ([0004](0004-the-code-and-the-api.md) point 18).
 
 ## Context
 Plugins cover many kinds of client systems, and several need the same building blocks: a shop, bookings, event tickets
@@ -181,9 +181,9 @@ What changed with this rewrite:
 12. **Retention and privacy as capabilities core keeps.** A plugin registers its kinds of personal data
     (`registerRetention`, the manifest's `retention`, keys prefixed with its name) and its personal data sources; core
     purges and exports them ([0018](0018-privacy-and-the-european-market.md)).
-13. **`kv` for untrusted plugins.** Each untrusted plugin has its own kv store (`storage.get/set/delete/list`), in
-    Postgres (`uploaded_plugin_data`). The sandbox bridge's `storage.*` becomes `kv.*` in the naming pull requests
-    ([0004](0004-the-code-and-the-api.md) point 18).
+13. **`kv` for untrusted plugins.** Each untrusted plugin has its own kv store (`kv.get/set/delete/list`, through the
+    `shade` module's `kv`), in Postgres (`uploaded_plugin_data` until the plugin host tables are renamed). The sandbox
+    bridge's `storage.*` became `kv.*` in naming pull request 4 ([0004](0004-the-code-and-the-api.md) point 18).
 14. **Schedules** (capability `schedule`, manifest part `schedules`, was `jobs`). A plugin's `schedules` run on an interval
     (`{ name, intervalMs, run }`), one timer per schedule, a tick skipped while the previous run goes on, as the
     plugin's own actor. With several replicas only one runs a schedule at a time (`pg_try_advisory_xact_lock` on its

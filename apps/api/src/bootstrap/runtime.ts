@@ -13,10 +13,10 @@ import {
   loadCustomRoles,
   limitPasswordHashing,
   pluginPackagesForStart,
-  listUploadedPluginRows,
-  stopUploadedPlugin,
-  uploadedPluginOf,
-  uploadedPluginsVersion,
+  listUntrustedPluginRows,
+  stopUntrustedPlugin,
+  untrustedPluginOf,
+  untrustedPluginsVersion,
   RETENTION_JOB,
   alertsJob,
   EMAIL_RETRY_JOB,
@@ -40,7 +40,7 @@ import {
   type VisitorAuth
 } from '@shadestack/core/services'
 import { createDb, type Database } from '@shadestack/core/db'
-import { isPluginOn, loadDevPlugins, loadPlugins, setUploadedPlugins, startSchedules, withDevPlugins, withRequirementsMet, type LoadedPlugins, type ShadePlugin } from '@shadestack/core/plugins'
+import { isPluginOn, loadDevPlugins, loadPlugins, setUntrustedPlugins, startSchedules, withDevPlugins, withRequirementsMet, type LoadedPlugins, type ShadePlugin } from '@shadestack/core/plugins'
 import type { PluginPackageLeftOut } from '@shadestack/core/schema'
 import type { Config } from '../config'
 import { SandboxHost, slowReloadWarning } from '../sandbox/host'
@@ -49,7 +49,7 @@ import { registerPluginModules } from '../plugin-modules'
 import { baseContext } from '../http/context'
 import { hookFailures, jobFailures, sandboxCrashes, type ReportError } from './capture'
 
-/** What asked for a reload of the uploaded plugins, and how long its own steps before it took (in milliseconds). */
+/** What asked for a reload of the untrusted plugins, and how long its own steps before it took (in milliseconds). */
 export interface ReloadCause {
   action: string
   steps?: Record<string, number>
@@ -77,18 +77,18 @@ export interface Runtime {
    * process (the public role, a second replica) is followed.
    */
   plugins(): Promise<LoadedPlugins>
-  /** The installed plugin packages this process loaded at start: name → version (decision 0007). */
+  /** The server packages this process loaded at start: name → version (decision 0007). */
   loadedPackages(): Readonly<Record<string, string>>
   /** The same packages with their manifests and files: their admin screens and site parts (roadmap 15.3). */
   installedPackages(): readonly LoadedPluginPackage[]
-  /** The installed packages this process left out at start: name → the version and why (decisions 0007, 0011). */
+  /** The server packages this process left out at start: name → the version and why (decisions 0007, 0011). */
   leftOutPackages(): Readonly<Record<string, PluginPackageLeftOut>>
   /**
-   * Re-reads the uploaded plugins and which plugins are on, and brings the sandbox in line (decision 0007). Runs at
+   * Re-reads the untrusted plugins and which plugins are on, and brings the sandbox in line (decision 0007). Runs at
    * start, every few seconds, and right after an admin installs, removes or switches one. `cause` names what asked
    * for it (and the time its own steps took) in the warning logged when it is slow.
    */
-  reloadUploadedPlugins(cause?: ReloadCause): Promise<void>
+  reloadUntrustedPlugins(cause?: ReloadCause): Promise<void>
   /** Starts core's jobs and the plugins' schedules (admin role only). Stopped by `close()`. */
   startJobs(): Promise<void>
   /**
@@ -178,8 +178,8 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
   }
   const vault = createVault(config.APP_SECRET, 'shade:plugin-settings')
   let sandbox: SandboxHost | undefined
-  let uploadedVersion: string | undefined
-  let uploadedRows: Awaited<ReturnType<typeof listUploadedPluginRows>> = []
+  let untrustedVersion: string | undefined
+  let untrustedRows: Awaited<ReturnType<typeof listUntrustedPluginRows>> = []
   let site: { origin: string, at: number } | undefined
   async function addresses() {
     if (!site || Date.now() - site.at > 10_000) {
@@ -242,7 +242,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
       return deploy
     },
     plugins() {
-      // The installed packages (decision 0007); in development, plugin folders from SHADE_DEV_PLUGINS join them or
+      // The server packages (decision 0007); in development, plugin folders from SHADE_DEV_PLUGINS join them or
       // replace one of the same name.
       plugins ??= loadInstalledAndDevPlugins().then(({ list, dirs }) => {
         return loadPlugins(list, {
@@ -257,22 +257,22 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
         await runtime.reportError({ source: 'api', scope: 'loading the plugins', error }, { hooks: false })
         throw error
       }).then(async (loaded) => {
-        await runtime.reloadUploadedPlugins({ action: 'starting the uploaded plugins' })
+        await runtime.reloadUntrustedPlugins({ action: 'starting the untrusted plugins' })
         switchTimer = setInterval(() => {
-          runtime.reloadUploadedPlugins().catch(error => reportOnce('plugin-switch', '[plugins] could not re-read which plugins are on', error))
+          runtime.reloadUntrustedPlugins().catch(error => reportOnce('plugin-switch', '[plugins] could not re-read which plugins are on', error))
         }, PLUGIN_SWITCH_REFRESH_MS)
         switchTimer.unref()
         return loaded
       })
       return plugins
     },
-    async reloadUploadedPlugins(cause) {
+    async reloadUntrustedPlugins(cause) {
       // Over its CPU or memory cap, a plugin is stopped and switched off for every process (decision 0007).
       sandbox ??= new SandboxHost(baseContext(runtime, 'api'), {
         limits: { memoryMb: config.SANDBOX_MEMORY_MB, cpuPercent: config.SANDBOX_CPU_PERCENT },
         onLimit: async (name, reason) => {
-          await stopUploadedPlugin(baseContext(runtime, 'cli'), name, reason)
-          await runtime.reloadUploadedPlugins({ action: `stopping ${name} over its limits` })
+          await stopUntrustedPlugin(baseContext(runtime, 'cli'), name, reason)
+          await runtime.reloadUntrustedPlugins({ action: `stopping ${name} over its limits` })
         },
         onCrash: sandboxCrashes(report)
       })
@@ -282,39 +282,39 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
         steps[name] = Date.now() - at
         at = Date.now()
       }
-      const version = await uploadedPluginsVersion(db)
-      if (version !== uploadedVersion) {
-        const rows = await listUploadedPluginRows(db)
-        // One plugin that no longer passes the checks (an installed package took its name) is left out, not all of them.
+      const version = await untrustedPluginsVersion(db)
+      if (version !== untrustedVersion) {
+        const rows = await listUntrustedPluginRows(db)
+        // One plugin that no longer passes the checks (a trusted plugin took its name) is left out, not all of them.
         const accepted: ShadePlugin[] = []
         for (const row of rows) {
-          const plugin = uploadedPluginOf(row, sandbox)
+          const plugin = untrustedPluginOf(row, sandbox)
           try {
-            setUploadedPlugins([...accepted, plugin], onHookError)
+            setUntrustedPlugins([...accepted, plugin], onHookError)
             accepted.push(plugin)
           } catch (error) {
-            if (reportOnce(`uploaded:${row.name}`, `[plugins] the uploaded ${row.name} plugin cannot be loaded`, error)) {
+            if (reportOnce(`untrusted:${row.name}`, `[plugins] the untrusted ${row.name} plugin cannot be loaded`, error)) {
               await runtime.reportError({ source: `plugin:${row.name}`, plugin: row.name, error }, { hooks: false })
             }
           }
         }
-        setUploadedPlugins(accepted, onHookError)
-        uploadedRows = rows.filter(row => accepted.some(plugin => plugin.name === row.name))
-        uploadedVersion = version
+        setUntrustedPlugins(accepted, onHookError)
+        untrustedRows = rows.filter(row => accepted.some(plugin => plugin.name === row.name))
+        untrustedVersion = version
       }
-      step('reading the uploaded plugins')
+      step('reading the untrusted plugins')
       await refreshPluginSwitch(db)
       // Custom roles (decision 0006) follow the same rhythm: changes made by another process apply within seconds.
       await loadCustomRoles(db)
       step('reading the switches and roles')
       try {
-        const timing = await sandbox.sync(uploadedRows.filter(row => isPluginOn(row.name)).map(row => ({ name: row.name, code: row.code })))
+        const timing = await sandbox.sync(untrustedRows.filter(row => isPluginOn(row.name)).map(row => ({ name: row.name, code: row.code })))
         steps['waiting for earlier syncs'] = timing.queuedMs
         steps['stopping processes'] = timing.stopMs
         for (const [name, ms] of Object.entries(timing.startMs)) steps[`starting ${name}`] = ms
       } catch (error) {
         step('the sync that failed (queue and starts)')
-        if (reportOnce('sandbox', '[sandbox] uploaded plugins could not start', error)) await runtime.reportError({ source: 'sandbox', error }, { hooks: false })
+        if (reportOnce('sandbox', '[sandbox] untrusted plugins could not start', error)) await runtime.reportError({ source: 'sandbox', error }, { hooks: false })
       }
       const warning = slowReloadWarning(cause?.action ?? 'the regular re-read of the plugins', steps)
       if (warning) console.warn(warning)

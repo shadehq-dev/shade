@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { CommandPaletteGroup, NavigationMenuItem } from '@nuxt/ui'
-import type { Action, UploadedPluginPageLink } from '@shadestack/core/schema'
+import type { Action, UntrustedPluginPageLink } from '@shadestack/core/schema'
 import type { ClientPluginSidebarEntry } from '~~/modules/shade-plugins'
 
 const open = ref(false)
@@ -44,11 +44,11 @@ const admin = (): SidebarLink[] => [
   { label: t('app.nav.settings'), icon: 'i-lucide-settings', to: '/settings', requires: 'settings.read' }
 ]
 
-/** Admin pages of uploaded plugins that are on (decision 0007), after the Plugins link; admins only. */
-const pluginPages = ref<UploadedPluginPageLink[]>([])
+/** Admin pages of untrusted plugins that are on (decision 0007), after the Plugins link; admins only. */
+const pluginPages = ref<UntrustedPluginPageLink[]>([])
 async function loadPluginPages() {
   if (!can('plugins.manage')) return
-  pluginPages.value = await $fetch<UploadedPluginPageLink[]>('/api/plugins/uploads/pages').catch(() => [])
+  pluginPages.value = await $fetch<UntrustedPluginPageLink[]>('/api/plugins/uploads/pages').catch(() => [])
 }
 onMounted(() => void loadPluginPages())
 // Switching a plugin on or off shows or hides its pages once the admin moves on.
@@ -75,7 +75,7 @@ function visible(items: SidebarLink[]): NavigationMenuItem[] {
 
 // Plugin entries, declared in each plugin's manifest. Their labels are translation keys (plain text also works);
 // entries of plugins that are off disappear because their `requires` action is refused.
-// Installed packages' entries (roadmap 15.3) come from the API, development plugins' from the build; a package that
+// Server packages' entries (roadmap 15.3) come from the API, development plugins' from the build; a package that
 // replaces a development plugin replaces its entries too.
 const packages = usePluginPackages().packages
 const pluginSidebar = computed<ClientPluginSidebarEntry[]>(() => {

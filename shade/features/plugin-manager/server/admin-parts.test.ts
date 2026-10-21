@@ -6,7 +6,7 @@ import { resetPermissions } from '../../../kernel/permissions'
 import type { ShadePlugin } from '../../../kernel/plugins/define'
 import { pluginAbilities } from '../../../kernel/plugins/abilities'
 import { setPluginSwitch } from '../../../kernel/plugins/switch'
-import { loadPlugins, setUploadedPlugins, validatePlugin } from '../../../exports/plugins'
+import { loadPlugins, setUntrustedPlugins, validatePlugin } from '../../../exports/plugins'
 import { adminFilesOf, adminPartsView, type PluginAdmin } from '../shared/admin-parts'
 import { loadDevPlugins } from '../../../kernel/plugins/dev'
 import { adminFrameOrigins, pluginHasAdminPart } from './admin-parts'
@@ -141,9 +141,9 @@ describe('the admin slot (decision 0009)', () => {
   it('leaves admin parts to plugins with full access: an uploaded plugin may not have them', () => {
     const uploaded = { name: 'uploaded-slots', version: '1.0.0', description: 'Test' }
     for (const admin of [{ widgets: [widget] }, { panels: [panel] }, { settings: [section] }, { sidebar: { group: { label: 'X' }, entries: [] } }]) {
-      expect(() => setUploadedPlugins([{ ...uploaded, admin } as ShadePlugin]), Object.keys(admin)[0]).toThrow(/may only have/)
+      expect(() => setUntrustedPlugins([{ ...uploaded, admin } as ShadePlugin]), Object.keys(admin)[0]).toThrow(/may only have/)
     }
-    setUploadedPlugins([])
+    setUntrustedPlugins([])
   })
 
   it('asks no new consent: its parts run in the admin with the editor’s own rights, so they are no ability', () => {

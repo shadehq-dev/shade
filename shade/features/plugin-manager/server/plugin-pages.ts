@@ -6,41 +6,41 @@ import { assertCan } from '../../../kernel/permissions'
 import { isPluginOn } from '../../../kernel/plugins/switch'
 import { recordAudit } from '../../audit/server'
 import { type FieldDescriptor, buildEntrySchema, type CollectionConfig } from '../../entries/shared'
-import { adminPageKey, SaveUploadedPluginPageInput, type UploadAdminPage, type UploadedPluginPage, type UploadedPluginPageLink } from '../shared/uploads'
+import { adminPageKey, SaveUntrustedPluginPageInput, type SandboxAdminPage, type UntrustedPluginPage, type UntrustedPluginPageLink } from '../shared/untrusted'
 import { uploadedPluginData, uploadedPlugins } from './uploads.sql'
 
 /*
- * Admin pages of uploaded plugins (decision 0007): forms described with fields in the plugin file, rendered
- * by SHADE in the admin, for admins. What is saved goes to the plugin's own storage under `admin:<slug>`, where its
- * code reads it with `shade.storage.get('admin:<slug>')`. No plugin code runs in the admin.
+ * Admin pages of untrusted plugins (decision 0007): forms described with fields in the sandbox package, rendered
+ * by SHADE in the admin, for admins. What is saved goes to the plugin's own kv under `admin:<slug>`, where its
+ * code reads it with `shade.kv.get('admin:<slug>')`. No plugin code runs in the admin.
  */
 
-const linkOf = (plugin: string, page: UploadAdminPage): UploadedPluginPageLink => ({
+const linkOf = (plugin: string, page: SandboxAdminPage): UntrustedPluginPageLink => ({
   plugin,
   slug: page.slug,
   title: page.title,
   icon: page.icon ?? 'i-lucide-puzzle'
 })
 
-const schemaOf = (page: UploadAdminPage) =>
+const schemaOf = (page: SandboxAdminPage) =>
   buildEntrySchema({ slug: 'plugin-page', labels: { singular: 'Page', plural: 'Pages' }, fields: page.fields as unknown as FieldDescriptor[] } as unknown as CollectionConfig, 'publish')
 
-async function pageOf(ctx: ServiceContext, plugin: string, slug: string): Promise<UploadAdminPage> {
+async function pageOf(ctx: ServiceContext, plugin: string, slug: string): Promise<SandboxAdminPage> {
   const [row] = await ctx.db.select({ manifest: uploadedPlugins.manifest }).from(uploadedPlugins).where(eq(uploadedPlugins.name, plugin))
   const page = row?.manifest.adminPages?.find(candidate => candidate.slug === slug)
   if (!page) throw notFound('Page not found')
   return page
 }
 
-/** The admin pages of uploaded plugins that are on, for the sidebar. Permission: `plugins.manage`. */
-export async function listUploadedPluginPages(ctx: ServiceContext): Promise<UploadedPluginPageLink[]> {
+/** The admin pages of untrusted plugins that are on, for the sidebar. Permission: `plugins.manage`. */
+export async function listUntrustedPluginPages(ctx: ServiceContext): Promise<UntrustedPluginPageLink[]> {
   assertCan(ctx.actor, 'plugins.manage')
   const rows = await ctx.db.select({ name: uploadedPlugins.name, manifest: uploadedPlugins.manifest }).from(uploadedPlugins).orderBy(asc(uploadedPlugins.name))
   return rows.filter(row => isPluginOn(row.name)).flatMap(row => (row.manifest.adminPages ?? []).map(page => linkOf(row.name, page)))
 }
 
 /** One admin page with its fields and what was saved. Permission: `plugins.manage`. NOT_FOUND. */
-export async function getUploadedPluginPage(ctx: ServiceContext, plugin: string, slug: string): Promise<UploadedPluginPage> {
+export async function getUntrustedPluginPage(ctx: ServiceContext, plugin: string, slug: string): Promise<UntrustedPluginPage> {
   assertCan(ctx.actor, 'plugins.manage')
   const page = await pageOf(ctx, plugin, slug)
   const d = uploadedPluginData
@@ -49,13 +49,13 @@ export async function getUploadedPluginPage(ctx: ServiceContext, plugin: string,
 }
 
 /**
- * Saves an admin page: its values, checked against its fields, into the plugin's storage.
+ * Saves an admin page: its values, checked against its fields, into the plugin's kv.
  * - Permission: `plugins.manage`. NOT_FOUND; VALIDATION with an issue per field.
  * - Audit `plugins.page`.
  */
-export async function saveUploadedPluginPage(ctx: ServiceContext, plugin: string, slug: string, input: z.input<typeof SaveUploadedPluginPageInput>): Promise<UploadedPluginPage> {
+export async function saveUntrustedPluginPage(ctx: ServiceContext, plugin: string, slug: string, input: z.input<typeof SaveUntrustedPluginPageInput>): Promise<UntrustedPluginPage> {
   assertCan(ctx.actor, 'plugins.manage')
-  const { values } = parseInput(SaveUploadedPluginPageInput, input)
+  const { values } = parseInput(SaveUntrustedPluginPageInput, input)
   const page = await pageOf(ctx, plugin, slug)
   const known = Object.fromEntries(page.fields.map(field => [field.name, values[field.name]]))
   const parsed = schemaOf(page).safeParse(known)
@@ -67,5 +67,5 @@ export async function saveUploadedPluginPage(ctx: ServiceContext, plugin: string
       .onConflictDoUpdate({ target: [d.plugin, d.key], set: { value, updatedAt: new Date() } })
     await recordAudit(tx, ctx, { action: 'plugins.page', targetType: 'plugin', targetId: plugin, summary: `Saved "${page.title.en}" of the ${plugin} plugin`, meta: { page: slug } })
   })
-  return getUploadedPluginPage(ctx, plugin, slug)
+  return getUntrustedPluginPage(ctx, plugin, slug)
 }

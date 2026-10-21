@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { ShadePlugin } from '../../../kernel/plugins/define'
 import { abilitiesBeyond, pluginAbilities } from '../../../kernel/plugins/abilities'
 import { withRequirementsMet } from '../../../kernel/plugins/requires'
-import { loadPlugins, setUploadedPlugins, validatePlugin } from '../../../exports/plugins'
+import { loadPlugins, setUntrustedPlugins, validatePlugin } from '../../../exports/plugins'
 
 /*
  * The manifest's `visitorGroups` (decision 0011), checked when a plugin loads and when `shade-plugin build` packages
@@ -115,8 +115,8 @@ describe('visitor groups in the manifest (decision 0011)', () => {
 
   it('is no part of an uploaded plugin, which keeps public and session routes (platform plan rule 3)', () => {
     const uploaded = { name: 'up', version: '1.0.0', description: 'x', sandbox: { author: null, capabilities: [], hosts: [], installedAt: new Date().toISOString() } }
-    expect(() => setUploadedPlugins([{ ...uploaded, visitorGroups: { fan: {} } } as ShadePlugin])).toThrow('may only have settings, routes, hooks, email and blocks')
-    expect(() => setUploadedPlugins([{ ...uploaded, server: { routes: [{ method: 'GET', path: '/x', auth: { visitor: 'x' }, handler: async () => null }] } } as ShadePlugin])).toThrow('may only have public and session routes')
+    expect(() => setUntrustedPlugins([{ ...uploaded, visitorGroups: { fan: {} } } as ShadePlugin])).toThrow('may only have settings, routes, hooks, email and blocks')
+    expect(() => setUntrustedPlugins([{ ...uploaded, server: { routes: [{ method: 'GET', path: '/x', auth: { visitor: 'x' }, handler: async () => null }] } } as ShadePlugin])).toThrow('may only have public and session routes')
   })
 
   it('lists the groups on the consent, one line per scope, ability and assigns, so an update that widens them asks again', () => {
