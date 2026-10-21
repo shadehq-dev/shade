@@ -33,26 +33,26 @@ requests rename it ([0004](0004-the-code-and-the-api.md) point 18). File names k
 
 | Record | Title | Status |
 | --- | --- | --- |
-| [0001](0001-what-shade-is.md) | What SHADE is, and how it is described | Proposed |
-| [0002](0002-an-instance-anywhere-docker-runs.md) | An instance: one image, Postgres and Redis, anywhere Docker runs | Proposed |
-| [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) | Postgres holds every record; Redis holds only work in flight | Proposed |
-| [0004](0004-the-code-and-the-api.md) | The code: TypeScript, one core by feature, layers, and the API app | Proposed |
-| [0005](0005-collections-fields-languages-and-media.md) | Collections, field kinds, languages, media and data sources | Proposed |
-| [0006](0006-accounts-roles-and-permissions.md) | The team and users: sign-in, roles and permissions; Better Auth within bounds | Proposed |
-| [0007](0007-trusted-and-untrusted-plugins.md) | Plugins are trusted or untrusted | Proposed |
-| [0008](0008-one-capabilities-declaration.md) | One capabilities declaration, and plugins act as themselves | Proposed |
-| [0009](0009-the-sdk-contract-and-where-plugins-appear.md) | The plugin SDK: its contract, what it offers, and where plugins appear | Proposed |
-| [0010](0010-services-shade-gives-plugins.md) | Capabilities SHADE gives plugins | Proposed |
-| [0011](0011-visitors-routes-and-groups.md) | Users: accounts on the frontends, their roles, and plugin routes | Proposed |
-| [0012](0012-drafts-schedules-reviews-and-releases.md) | Drafts, scheduled publish, reviews and releases | Proposed |
-| [0013](0013-website-editing-is-an-official-plugin.md) | Website editing is an official plugin | Proposed |
-| [0014](0014-pages-are-a-typed-node-tree.md) | Pages are a typed node tree; expressions are data, never code | Proposed |
-| [0015](0015-styles-and-interactions.md) | Styles and interactions are typed data, compiled once | Proposed |
-| [0016](0016-accessibility-blocks-only-wcag-failures.md) | Accessibility is checked on the tree; only WCAG failures block publishing | Proposed |
-| [0017](0017-frontends-and-the-rendering-core.md) | Frontends: any framework, one rendering core | Proposed |
-| [0018](0018-privacy-and-the-european-market.md) | Privacy and the European market | Proposed |
-| [0019](0019-errors-alerts-and-security-testing.md) | Errors, alerts and security testing | Proposed |
-| [0020](0020-releases-licence-and-names.md) | Releases, docs, licence and names | Proposed |
+| [0001](0001-what-shade-is.md) | What SHADE is, and how it is described | Accepted |
+| [0002](0002-an-instance-anywhere-docker-runs.md) | An instance: one image, Postgres and Redis, anywhere Docker runs | Accepted |
+| [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) | Postgres holds every record; Redis holds only work in flight | Accepted |
+| [0004](0004-the-code-and-the-api.md) | The code: TypeScript, one core by feature, layers, and the API app | Accepted |
+| [0005](0005-collections-fields-languages-and-media.md) | Collections, field kinds, languages, media and data sources | Accepted |
+| [0006](0006-accounts-roles-and-permissions.md) | The team and users: sign-in, roles and permissions; Better Auth within bounds | Accepted |
+| [0007](0007-trusted-and-untrusted-plugins.md) | Plugins are trusted or untrusted | Accepted |
+| [0008](0008-one-capabilities-declaration.md) | One capabilities declaration, and plugins act as themselves | Accepted |
+| [0009](0009-the-sdk-contract-and-where-plugins-appear.md) | The plugin SDK: its contract, what it offers, and where plugins appear | Accepted |
+| [0010](0010-services-shade-gives-plugins.md) | Capabilities SHADE gives plugins | Accepted |
+| [0011](0011-visitors-routes-and-groups.md) | Users: accounts on the frontends, their roles, and plugin routes | Accepted |
+| [0012](0012-drafts-schedules-reviews-and-releases.md) | Drafts, scheduled publish, reviews and releases | Accepted |
+| [0013](0013-website-editing-is-an-official-plugin.md) | Website editing is an official plugin | Accepted |
+| [0014](0014-pages-are-a-typed-node-tree.md) | Pages are a typed node tree; expressions are data, never code | Accepted |
+| [0015](0015-styles-and-interactions.md) | Styles and interactions are typed data, compiled once | Accepted |
+| [0016](0016-accessibility-blocks-only-wcag-failures.md) | Accessibility is checked on the tree; only WCAG failures block publishing | Accepted |
+| [0017](0017-frontends-and-the-rendering-core.md) | Frontends: any framework, one rendering core | Accepted |
+| [0018](0018-privacy-and-the-european-market.md) | Privacy and the European market | Accepted |
+| [0019](0019-errors-alerts-and-security-testing.md) | Errors, alerts and security testing | Accepted |
+| [0020](0020-releases-licence-and-names.md) | Releases, docs, licence and names | Accepted |
 
 Each record starts as Proposed. Dimitri accepts each one; its Status line then reads `**Status: Accepted**` with the
 date.

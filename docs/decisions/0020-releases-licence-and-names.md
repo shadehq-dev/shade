@@ -1,6 +1,6 @@
 # 0020 — Releases, docs, licence and names
 
-**Status: Proposed** (20 October 2026; names revised 21 October 2026). Consolidates how SHADE is released, documented,
+**Status: Accepted** (21 October 2026; written 20 October 2026, names revised 21 October 2026). Consolidates how SHADE is released, documented,
 licensed and named: old records 0023 (licence and ownership), old 0073 (public, with an AGPL future), old 0024 (the
 rename to SHADE), old 0074 (the names shadehq.dev, @shadestack, shadehq-dev), old 0045 (the docs repository), old 0046
 (release infrastructure, replaced), old 0057 (point 5: the release script, the registry, `init --registry`), old 0069

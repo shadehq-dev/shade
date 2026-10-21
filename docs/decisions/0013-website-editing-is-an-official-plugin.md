@@ -1,6 +1,6 @@
 # 0013 — Website editing is an official plugin
 
-**Status: Proposed** (20 October 2026; names revised 21 October 2026). Consolidates the old records 0059 (website
+**Status: Accepted** (21 October 2026; written 20 October 2026, names revised 21 October 2026). Consolidates the old records 0059 (website
 editing as a plugin, with its "since then" note on read-model prefixes), old 0047 (points 1–2, the Preview address and
 the reasoning on preview and deploys), old 0021 (posts and item pages), old 0008 (the layout), old 0042 section 1 (the
 own-site switch), old 0043 point 3, old 0012's redirect notes, old 0018's built part (custom CSS), old 0049's amendment

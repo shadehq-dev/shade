@@ -1,6 +1,6 @@
 # 0016 — Accessibility is checked on the tree; only WCAG failures block publishing
 
-**Status: Proposed** (20 October 2026; names revised 21 October 2026). Consolidates the old records 0065 (accessibility
+**Status: Accepted** (21 October 2026; written 20 October 2026, names revised 21 October 2026). Consolidates the old records 0065 (accessibility
 checked on the tree) and old 0072 (only WCAG failures block), with the accessibility part of old 0019 and its
 implemented axe checks, the server run of old 0059 point 2, old 0063's images without alt, and the website editor plan's
 security rule 5 and step B6.

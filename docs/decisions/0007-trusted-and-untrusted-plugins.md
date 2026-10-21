@@ -1,6 +1,6 @@
 # 0007 — Plugins are trusted or untrusted
 
-**Status: Proposed** (20 October 2026; names revised 21 October 2026). Consolidates how plugins reach an instance and
+**Status: Accepted** (21 October 2026; written 20 October 2026, names revised 21 October 2026). Consolidates how plugins reach an instance and
 how far they are trusted: old records old 0044 (installed plugins), old 0034 and old 0040 (the sandbox, signatures,
 blocks and admin pages), old 0011 (switching on and off, settings, the guided turn-off, uninstall), old 0031 points 1
 and 2 (the SDK and the native and sandboxed kinds, EmDash as prior art), with old 0050's "What this is not", old 0053

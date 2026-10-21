@@ -1,6 +1,6 @@
 # 0004 — The code: TypeScript, one core by feature, layers, and the API app
 
-**Status: Proposed** (20 October 2026; names revised 21 October 2026). Consolidates how SHADE's code is built and laid
+**Status: Accepted** (21 October 2026; written 20 October 2026, names revised 21 October 2026). Consolidates how SHADE's code is built and laid
 out: old records 0001 (TypeScript on Node), old 0007 (the Go backend rejected), old 0009 (one core package by feature),
 old 0048 (layers, front doors and the architecture test, amended by old 0056), old 0051 (references), old 0052 (its
 layer lines), old 0033 (the API as its own app, which replaced old 0010 and kept old 0002's roles), old 0039 (the

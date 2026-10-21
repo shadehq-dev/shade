@@ -1,6 +1,6 @@
 # 0002 — An instance: one image, Postgres and Redis, anywhere Docker runs
 
-**Status: Proposed** (20 October 2026; names revised 21 October 2026). Consolidates what an instance is and how it runs
+**Status: Accepted** (21 October 2026; written 20 October 2026, names revised 21 October 2026). Consolidates what an instance is and how it runs
 and is updated: old records 0005 (one server per client, the small-server budget), old 0017 (one image for every
 client), old 0043 (points 5 and 7), old 0044 (point 7), old 0002, old 0010 and old 0033 (the container roles), old 0001
 and old 0010 (measured memory), old 0040 (section 1, on privileges), old 0058 (point 11) and old 0059 (point 7) on

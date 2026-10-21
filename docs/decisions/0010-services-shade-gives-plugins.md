@@ -1,6 +1,6 @@
 # 0010 — Capabilities SHADE gives plugins
 
-**Status: Proposed** (20 October 2026; names revised 21 October 2026). Consolidates the old records 0006, old 0012 (its
+**Status: Accepted** (21 October 2026; written 20 October 2026, names revised 21 October 2026). Consolidates the old records 0006, old 0012 (its
 decision, update and the implementation notes of the services that stay in core), old 0020 (email), old 0025 (one form
 feature), the service parts of old 0026, old 0034, old 0047 and old 0055 (point 7 and payment handlers), and adds the
 services Dimitri chose on 20 October 2026.

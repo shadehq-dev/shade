@@ -1,6 +1,6 @@
 # 0005 — Collections, field kinds, languages, media and data sources
 
-**Status: Proposed** (20 October 2026; names revised 21 October 2026). Consolidates SHADE's data model: old records 0003
+**Status: Accepted** (21 October 2026; written 20 October 2026, names revised 21 October 2026). Consolidates SHADE's data model: old records 0003
 (collections as tables), old 0052 (field kinds and the blocks field), old 0015 (multi-language), old 0022 (S3 storage)
 and old 0013 (data sources), with the parts of old 0058 (point 7 and its amendment of old 0052), old 0043 (point 7),
 old 0044 (point 9) and old 0051 that are about data.

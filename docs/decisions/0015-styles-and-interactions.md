@@ -1,6 +1,6 @@
 # 0015 — Styles and interactions are typed data, compiled once
 
-**Status: Proposed** (20 October 2026; names revised 21 October 2026). Consolidates the old records 0062 (styles and the
+**Status: Accepted** (21 October 2026; written 20 October 2026, names revised 21 October 2026). Consolidates the old records 0062 (styles and the
 CSS compiler, with old 0065's amendment), old 0064 (the interactions runtime, with its settled questions), what still
 holds of old 0018 (layered design) and old 0019's WCAG criteria for motion, and the website editor plan's steps B3 and
 B5.

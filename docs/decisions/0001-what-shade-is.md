@@ -1,6 +1,6 @@
 # 0001 — What SHADE is, and how it is described
 
-**Status: Proposed** (20 October 2026; names revised 21 October 2026). Consolidates what SHADE is for and the words used
+**Status: Accepted** (21 October 2026; written 20 October 2026, names revised 21 October 2026). Consolidates what SHADE is for and the words used
 for it: old records 0043 (points 1, 2, 3, 4 and 6), old 0032 (points 1 and 6, the three levels of use), old 0025 (what
 plugins are for), old 0047 and old 0059 (website editing is a plugin), old 0070 (the market), old 0024 and old 0074 (the
 name and the wording rule), and the platform plan's proposal on how SHADE describes itself.

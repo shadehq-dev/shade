@@ -1,6 +1,6 @@
 # 0006 — The team and users: sign-in, roles and permissions; Better Auth within bounds
 
-**Status: Proposed** (20 October 2026; names revised 21 October 2026). Consolidates who signs in and what they may do:
+**Status: Accepted** (21 October 2026; written 20 October 2026, names revised 21 October 2026). Consolidates who signs in and what they may do:
 old records 0016 (Better Auth), old 0069 (Better Auth within bounds), old 0036 (custom roles), old 0041 section 1 (data
 tokens), with the parts of old 0007 (the auth rules kept from the Go attempt), old 0008 (the AI cannot draft the
 layout), old 0031 point 6 (MCP's safety), old 0054 point 5 (failed sign-ins audited), old 0055 points 1 and 2 (the

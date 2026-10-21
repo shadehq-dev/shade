@@ -1,6 +1,6 @@
 # 0009 — The plugin SDK: its contract, what it offers, and where plugins appear
 
-**Status: Proposed** (20 October 2026; names revised 21 October 2026). Consolidates the old records 0031 (points 1, 4
+**Status: Accepted** (21 October 2026; written 20 October 2026, names revised 21 October 2026). Consolidates the old records 0031 (points 1, 4
 and its consequences), old 0050, old 0056 and old 0057, with the SDK's parts of old 0044 (point 5), old 0047, old 0053,
 old 0055, old 0059 and old 0070.
 

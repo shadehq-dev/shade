@@ -1,6 +1,6 @@
 # 0003 — Postgres holds every record; Redis holds only work in flight
 
-**Status: Proposed** (20 October 2026; names revised 21 October 2026). Consolidates the two stores every instance has
+**Status: Accepted** (21 October 2026; written 20 October 2026, names revised 21 October 2026). Consolidates the two stores every instance has
 and what goes in each: old record old 0043 (point 7, Postgres the only database), and the places where processes share
 state today: old 0011 (the plugin switch re-read every 5 seconds, the advisory lock on switching), old 0036 (custom
 roles re-read), old 0049 (the Site URL read at most every 10 seconds), old 0034 (the sandbox reload across processes),

@@ -1,6 +1,6 @@
 # 0019 — Errors, alerts and security testing
 
-**Status: Proposed** (20 October 2026; names revised 21 October 2026). Consolidates how SHADE notices problems and tests
+**Status: Accepted** (21 October 2026; written 20 October 2026, names revised 21 October 2026). Consolidates how SHADE notices problems and tests
 its own security: old records 0054 (the error log and security alerts), old 0071 (security testing built in), old 0056
 (point 4: browser reports of plugins' admin parts), old 0055 (point 6: plugin refusals counted per plugin), old 0070
 (the visitor-groups alert rule), old 0016 (the password hash queue answering 503 into the log), old 0069 (the advisory

@@ -1,6 +1,6 @@
 # 0011 — Users: accounts on the frontends, their roles, and plugin routes
 
-**Status: Proposed** (20 October 2026; names revised 21 October 2026). Consolidates the old records 0053 and old 0070,
+**Status: Accepted** (21 October 2026; written 20 October 2026, names revised 21 October 2026). Consolidates the old records 0053 and old 0070,
 with the visitor parts of old 0014, old 0016, old 0055 and old 0069.
 
 ## Context

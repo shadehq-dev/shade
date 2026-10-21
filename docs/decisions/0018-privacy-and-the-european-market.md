@@ -1,6 +1,6 @@
 # 0018 — Privacy and the European market
 
-**Status: Proposed** (20 October 2026; names revised 21 October 2026). Consolidates what being built for Dutch and
+**Status: Accepted** (21 October 2026; written 20 October 2026, names revised 21 October 2026). Consolidates what being built for Dutch and
 European clients means: old records 0019 (the Dutch and European market), old 0026 (retention), old 0027 (the consent
 banner), old 0028, old 0029 and old 0030 (VAT and shipping in the shop), old 0012 (implementation notes: analytics; one
 time zone per site), old 0025 (analytics in core, replaced), old 0041 (section 2: analytics for other sites), old 0047

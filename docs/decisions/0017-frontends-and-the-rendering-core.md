@@ -1,6 +1,6 @@
 # 0017 — Frontends: any framework, one rendering core
 
-**Status: Proposed** (20 October 2026; names revised 21 October 2026). Consolidates how frontends use SHADE: old records
+**Status: Accepted** (21 October 2026; written 20 October 2026, names revised 21 October 2026). Consolidates how frontends use SHADE: old records
 0004 (static by default), old 0014 (server islands and on-demand routes), old 0032 (any framework over the API), old
 0041 (sections 1, 3 and 4: data tokens, blocks as data, more than one frontend), old 0042 (section 2: packages per
 framework), old 0047 (points 3 and 4: the Astro components and SHADE's site out of core; the test instance), old 0049

@@ -1,6 +1,6 @@
 # 0012 — Drafts, scheduled publish, reviews and releases
 
-**Status: Proposed** (20 October 2026; names revised 21 October 2026). Consolidates the old records 0035, old 0037 and
+**Status: Accepted** (21 October 2026; written 20 October 2026, names revised 21 October 2026). Consolidates the old records 0035, old 0037 and
 old 0038, with the workflow parts of old 0003 (drafts and history), old 0036 (review workflows build on custom roles)
 and old 0059 (point 2: publish prechecks and `versionsAwaitingPublish`; the scheduled-publish schedule on the API's
 pool).

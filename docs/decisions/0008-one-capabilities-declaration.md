@@ -1,6 +1,6 @@
 # 0008 — One capabilities declaration, and plugins act as themselves
 
-**Status: Proposed** (20 October 2026; names revised 21 October 2026). Consolidates what a plugin declares it can do,
+**Status: Accepted** (21 October 2026; written 20 October 2026, names revised 21 October 2026). Consolidates what a plugin declares it can do,
 how an admin agrees to it, and who a plugin is when it acts: old record 0055 (plugins act as themselves), with old 0053
 point 5 (the signed abilities and the consent), old 0034's capabilities and consent, old 0040 section 3 (blocks and
 admin pages on the consent), old 0056 point 7 (`adminPlaces`), old 0057 point 7 (`sharedCollections`), old 0070 point 1

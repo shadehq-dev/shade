@@ -1,6 +1,6 @@
 # 0014 — Pages are a typed node tree; expressions are data, never code
 
-**Status: Proposed** (20 October 2026; names revised 21 October 2026). Consolidates the old records 0060 (the typed node
+**Status: Accepted** (21 October 2026; written 20 October 2026, names revised 21 October 2026). Consolidates the old records 0060 (the typed node
 tree), old 0058 (core keeps the node tree; components are data), old 0061 (expressions as a typed tree, with its
 amendments by old 0063 and old 0064), with what still holds of old 0013 (loops over data sources), old 0052 point 2 as
 amended, old 0014 (islands as a node type), old 0041 (blocks as data) and the website editor plan's security rules 1, 2
