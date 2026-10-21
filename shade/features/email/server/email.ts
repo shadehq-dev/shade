@@ -5,6 +5,7 @@ import type { ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
 import { conflict, parseInput } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
+import { requireCapability } from '../../../kernel/plugins/capabilities'
 import { pageOf, toIso } from '../../../kernel/service-helpers'
 import { recordAudit } from '../../audit/server'
 import { readServiceSecrets, readServiceSettings, writeServiceSettings, neededBy, registerService } from '../../services/server'
@@ -134,6 +135,8 @@ const reasonOf = (error: unknown) => (error instanceof Error ? error.message : S
  *   screen shows mails that never left.
  */
 export async function sendEmail(ctx: ServiceContext, input: z.input<typeof EmailMessage>, source: string, options: { retry?: boolean, link?: boolean } = {}): Promise<void> {
+  // A plugin sends email only with the email capability (decision 0008); core's own mail passes.
+  await requireCapability(ctx, 'email')
   const refused = async (error: unknown) => {
     const raw = (input ?? {}) as { to?: unknown, subject?: unknown }
     await ctx.db.insert(emailLog).values({

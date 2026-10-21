@@ -1,19 +1,18 @@
 import * as z from 'zod'
-import { routeAuthKind, routeVisitorAbility, type ShadePlugin } from './define'
-import { manifestParts } from './manifest-parts'
-import { sharedVisitorGroupsOf } from './visitor-groups'
+import { abilitiesOfCapabilities, derivedCapabilities, LEGACY_ABILITY_KINDS } from './capabilities'
+import type { ShadePlugin } from './define'
 
 /*
- * What a plugin can do beyond the admin, as the install consent screen lists it (decision 0008; the platform plan's
- * security rule 2): routes for anyone and for signed-in visitors, visitors' data, the submissions of forms an admin
- * connects to it, outside addresses, background work, and what the plugin's own actor may do (`uses`, decision 0008).
- * `shade-plugin build` writes them into the package, where the signature covers them; installing shows them and asks
- * again when an update can do more; the API refuses a package whose manifest can do more than its list says.
- * Browser-safe: the package schema (plugin-manager/shared/packages.ts) uses it.
+ * The signed `abilities` of server packages built before the capabilities declaration (decision 0008, *Consequences*):
+ * what a plugin could do beyond the admin, by kind. The declaration (`capabilities.ts`) replaced them; this file stays
+ * only to read and compare the packages built before. `capabilitiesFromAbilities` reads such a list as capabilities,
+ * and `pluginAbilities` says what a manifest does in the old kinds (its derived capabilities read backwards, with its
+ * `uses`), so a package built before is compared in the terms its admin agreed to and keeps loading while its manifest
+ * does nothing its list leaves out. Browser-safe: the package schema (plugin-manager/shared/packages.ts) uses it.
  */
 
 /** The kinds of abilities, in the order the consent screen shows them. */
-export const PLUGIN_ABILITY_KINDS = ['visitorRoutes', 'visitorGroups', 'visitorTables', 'personalData', 'formSubmissions', 'publicRoutes', 'readRoutes', 'rebuilds', 'outsideSources', 'jobs', 'uses', 'sharedCollections', 'sharedVisitorGroups'] as const
+export const PLUGIN_ABILITY_KINDS = LEGACY_ABILITY_KINDS
 export type PluginAbilityKind = (typeof PLUGIN_ABILITY_KINDS)[number]
 
 const Names = z.array(z.string().min(1).max(300)).max(500)
@@ -72,31 +71,12 @@ export function normalizeAbilities(abilities: Readonly<Partial<Record<PluginAbil
 }
 
 /**
- * What a plugin's manifest can do: its public and visitor routes, its allowed sources, schedules and the actions its
- * own actor may perform (the core parts), and what each feature's manifest part adds (`ManifestPart.abilities`: personal
- * data, tables referring to visitors).
+ * What a plugin's manifest does, in the old kinds: its derived capabilities (`derivedCapabilities`) read back into the
+ * kinds they replaced (`abilitiesOfCapabilities`), and the actions its own actor may perform (`uses`). What the old
+ * list never said (session and token routes, admin places, payments) is left out, as it was.
  */
 export function pluginAbilities(plugin: ShadePlugin): PluginAbilities {
-  const routes = plugin.server?.routes ?? []
-  const found: Partial<Record<PluginAbilityKind, string[]>> = {
-    visitorRoutes: routes.filter(route => routeAuthKind(route) === 'visitor').map((route) => {
-      const ability = routeVisitorAbility(route)
-      return `${route.method} ${route.path}${ability ? ` (${ability})` : ''}`
-    }),
-    publicRoutes: routes.filter(route => routeAuthKind(route) === 'public').map(route => `${route.method} ${route.path}`),
-    outsideSources: (['site', 'admin'] as const).flatMap(side => Object.entries(plugin.allowedSources?.[side] ?? {})
-      .flatMap(([kind, sources]) => (sources as readonly string[] | undefined ?? []).map(source => `${side} ${kind} ${source}`))),
-    jobs: (plugin.schedules ?? []).map(schedule => schedule.name),
-    uses: [...(plugin.uses ?? [])],
-    sharedCollections: [...(plugin.shares?.collections ?? [])],
-    sharedVisitorGroups: sharedVisitorGroupsOf(plugin)
-  }
-  for (const part of manifestParts()) {
-    for (const [kind, names] of Object.entries(part.abilities?.(plugin) ?? {}) as [PluginAbilityKind, string[] | undefined][]) {
-      found[kind] = [...(found[kind] ?? []), ...(names ?? [])]
-    }
-  }
-  return normalizeAbilities(found)
+  return normalizeAbilities({ ...abilitiesOfCapabilities(derivedCapabilities(plugin)), uses: [...(plugin.uses ?? [])] })
 }
 
 /** What `abilities` has that `listed` doesn't (nothing when `listed` covers it). No list is an empty one. */

@@ -233,7 +233,9 @@ describe('publish checks and uploaded plugins (architecture review, bug 3)', () 
     ] as Partial<ShadePlugin>[]) {
       expect(() => setUntrustedPlugins([uploaded(extra)]), Object.keys(extra)[0]).toThrow(/may only have/)
     }
-    expect(() => setUntrustedPlugins([uploaded({ services: ['email'], hooks: {} })])).not.toThrow()
+    expect(() => setUntrustedPlugins([uploaded({ capabilities: { email: {} }, hooks: {} })])).not.toThrow()
+    // Its capabilities too (decision 0008): one only trusted plugins may have is refused, whatever the sandbox package said.
+    expect(() => setUntrustedPlugins([uploaded({ capabilities: { payments: {} } })])).toThrow(/requires the payments capability, which needs a trusted plugin/)
     setUntrustedPlugins([])
   })
 })

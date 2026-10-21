@@ -5,6 +5,8 @@ with the visitor parts of old 0014, old 0016, old 0055 and old 0069.
 
 *Amended* on 21 October 2026: paths and names updated for naming pull requests 2 and 3 ([0004](0004-the-code-and-the-api.md) point 18).
 
+*Amended* on 21 October 2026: the capabilities declaration is built ([0008](0008-one-capabilities-declaration.md)); "What changed with this rewrite" says so.
+
 ## Context
 A **visitor** is anyone on a client's frontend. A **user** is a visitor who signed in: a customer who books, the staff
 of one location, a manager. Users are never team members. The team runs SHADE in the admin, with roles and permissions
@@ -25,7 +27,7 @@ What changed with this rewrite:
 - "Uploaded plugins" are untrusted plugins ([0007](0007-trusted-and-untrusted-plugins.md)); the signed abilities kinds
   (`visitorRoutes`, `publicRoutes`, `visitorTables`, `visitorGroups`, `sharedVisitorGroups`) are entries of the one
   capabilities declaration ([0008](0008-one-capabilities-declaration.md)): the capability `users` (and `http` for the
-  routes). The code still calls the list `abilities`.
+  routes), as built; a package built before is read through its signed `abilities`.
 - Path routing for `/api/v1/visitor/*` on a frontend's own domain was "planned for Coolify"; it is any reverse proxy's
   job, host-neutral ([0002](0002-an-instance-anywhere-docker-runs.md)).
 - Rate-limit counters move behind an interface to Redis

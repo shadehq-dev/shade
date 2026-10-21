@@ -8,7 +8,7 @@ import { assertCan } from '../../../kernel/permissions'
 import { likePattern, normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers'
 import { recordAudit } from '../../audit/server'
 import { isEmailConfigured, sendEmail } from '../../email/server'
-import { readServiceSettings, writeServiceSettings, missingDependencies, registerService } from '../../services/server'
+import { readServiceSettings, writeServiceSettings, missingDependencies, neededBy, registerService } from '../../services/server'
 import { readSiteSettings } from '../../settings/server'
 import { settingsIn } from '../../settings/shared'
 import { UpdateVisitorInput, VisitorAccountSettings, VisitorListQuery, type Visitor, type VisitorAccountSettingsView } from '../shared/visitors'
@@ -46,6 +46,8 @@ export async function updateVisitorAccountSettings(ctx: ServiceContext, input: z
   assertCan(ctx.actor, 'settings.update')
   const settings = parseInput(VisitorAccountSettings, input)
   if (settings.enabled && (await missingDependencies(ctx.db, SERVICE)).includes('email')) throw conflict('Set up email first: visitors confirm their address by email')
+  // A plugin that is on and requires the users capability needs accounts (capability settings, decision 0008 point 1).
+  if (!settings.enabled && (await neededBy(ctx.db, SERVICE)).plugins) throw conflict('Visitor accounts are still needed by a plugin with user roles or routes: switch it off first')
   await ctx.db.transaction(async (tx) => {
     await writeServiceSettings(tx, ctx, SERVICE, settings, {})
     await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'service', targetId: SERVICE, summary: `Switched visitor accounts ${settings.enabled ? 'on' : 'off'}` })

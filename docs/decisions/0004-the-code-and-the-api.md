@@ -14,6 +14,10 @@ point 18 (the code names, and what each naming pull request renames).
 *Amended* on 21 October 2026: paths and names updated for naming pull requests 2, 3 and 4 (point 18; for pull request
 4, its rename-only part).
 
+*Amended* on 21 October 2026: point 18 says what building the capabilities declaration renamed and removed (the
+`capabilities` declaration, the manifest's `services` key), and what it reads as before (signed `abilities`, a
+sandbox package's `capabilities` values).
+
 ## Context
 The code went through several shapes:
 - **The backend's language.** Go or Rust would use less memory per request on small servers (old 0001). In phase 11 the
@@ -197,7 +201,7 @@ What changed against the old records:
     4. capabilities and trust: trusted and untrusted, sandbox and server packages, the sandbox bridge's `storage.*` →
        `kv.*` (done: the names nothing stores or signs); the `capabilities` declaration's names and the manifest's
        `services` key gone come with building the declaration ([0008](0008-one-capabilities-declaration.md)), since
-       they change signed package fields and behaviour (below the table);
+       they change signed package fields and behaviour (below the table; done with the capabilities pull request);
     5. the plugin host tables;
     6. the team;
     7. users (both steps of the swap with the team's names, in one release);
@@ -235,7 +239,11 @@ What changed against the old records:
     and its capability names; the signed `abilities` of a server package and its kinds (`jobs`, `outsideSources`,
     `visitorRoutes`…); a sandbox package's `capabilities` values (`content:read`, `email:send`, `network:request`); the
     package `format` values and every field inside a `.shade-plugin.json`; the manifest's `services` key (removing it
-    changes behaviour, with capability settings). (`greeter-signed.shade-plugin.json` was re-signed with a new test
+    changes behaviour, with capability settings). Building the declaration (done) added the manifest's and the
+    packages' `capabilities`, a server package's signed `uses` and `bundled`, and removed the manifest's `services` key;
+    it reads what is stored as it is: a server package's signed `abilities` and their kinds, and a sandbox package's
+    `capabilities` values, each as the capabilities they became (`capabilitiesFromAbilities`,
+    `capabilitiesFromLegacyFile`). (`greeter-signed.shade-plugin.json` was re-signed with a new test
     key on 21 October 2026, so its code calls `shade.kv`.) Left for naming pull request 5 (the plugin host tables): `uploaded_plugins`,
     `uploaded_plugin_data` and `plugin_uploads`, with their Drizzle names (`uploadedPlugins`, `uploadedPluginData`,
     `pluginUploads`) and `uploads.sql.ts`; `uploaded_plugin_data` moves into `plugin_kv`. Kept as they are: the

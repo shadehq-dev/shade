@@ -3,8 +3,9 @@ import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
 import { generatePluginKeys, signatureOf } from '../../features/plugin-manager/server/signatures'
+import { asksForMore } from '../../kernel/plugins/capabilities'
 import { compileAdminPages } from './admin'
-import { buildPluginPackage, signPluginPackage } from './package'
+import { buildPluginPackage, bundledPackagesOf, loadPluginManifest, neededDeclaration, signPluginPackage } from './package'
 
 // Core's fixture plugin: server code, a table with its migration, an admin page with texts, a site block.
 const probe = fileURLToPath(new URL('../../kernel/plugins/fixtures/package-probe', import.meta.url))
@@ -37,25 +38,86 @@ describe('packaging a plugin (decision 0007)', () => {
   it('writes what the plugin can do beyond the admin into the package, covered by its signature (decision 0008)', async () => {
     const visitorProbe = fileURLToPath(new URL('../../kernel/plugins/fixtures/visitor-probe', import.meta.url))
     const pkg = await buildPluginPackage(visitorProbe)
-    expect(pkg.abilities).toEqual({
-      visitorRoutes: ['DELETE /notes/:id', 'GET /members/ping (ping)', 'GET /notes', 'GET /tasks (tasks.read)', 'POST /groups (tasks.manage)', 'POST /notes'],
-      // Its visitor groups (decision 0011): each group, scope, ability and what it assigns, a line each.
-      visitorGroups: ['helper', 'helper per places', 'helper: tasks.read', 'keeper', 'keeper assigns helper', 'keeper per places', 'keeper: tasks.manage', 'keeper: tasks.read', 'member', 'member everywhere', 'member: ping'],
-      sharedVisitorGroups: ['helper'],
-      visitorTables: ['visitor_probe_notes'],
-      personalData: ['notes'],
-      publicRoutes: ['GET /ping']
+    // Its capabilities declaration, resolved: each capability with the lines its parts give it (decision 0008).
+    expect(pkg.capabilities).toEqual({
+      http: { need: 'required', params: {}, lines: ['DELETE /notes/:id (user)', 'GET /members/ping (user: ping)', 'GET /notes (user)', 'GET /ping (public)', 'GET /tasks (user: tasks.read)', 'POST /groups (user: tasks.manage)', 'POST /notes (user)'] },
+      // Its user roles (decision 0011): each role, scope, ability and what it assigns, a line each; its user routes and
+      // the roles it shares; its tables referring to user accounts.
+      users: {
+        need: 'required',
+        params: {},
+        lines: [
+          'role helper', 'role helper per places', 'role helper: tasks.read', 'role keeper', 'role keeper assigns helper', 'role keeper per places', 'role keeper: tasks.manage', 'role keeper: tasks.read',
+          'role member', 'role member everywhere', 'role member: ping',
+          'route DELETE /notes/:id', 'route GET /members/ping (ping)', 'route GET /notes', 'route GET /tasks (tasks.read)', 'route POST /groups (tasks.manage)', 'route POST /notes',
+          'shared role helper', 'table visitor_probe_notes'
+        ]
+      },
+      personalData: { need: 'required', params: {}, lines: ['notes'] }
     })
-    // The package-probe: one public route, nothing of visitors.
-    expect((await buildPluginPackage(probe)).abilities).toEqual({ publicRoutes: ['GET /hello'] })
+    // What its own actor may do, beside the declaration; and no abilities, which only packages built before carry.
+    expect(pkg.uses).toEqual([])
+    expect(pkg.abilities).toBeUndefined()
+    // The package-probe: one public route, nothing of users.
+    expect((await buildPluginPackage(probe)).capabilities).toEqual({ http: { need: 'required', params: {}, lines: ['GET /hello (public)', 'GET /notes (session)'] } })
 
-    // Signed with the rest: a list changed after signing (to hide a visitor route) no longer verifies.
+    // Signed with the rest: a declaration changed after signing (to hide a user route) no longer verifies.
     const keys = generatePluginKeys()
     const trusted = [{ name: 'rg-digital', publicKey: keys.publicKey }]
     const signed = signPluginPackage(pkg, keys.privateKeyPem, 'rg-digital')
     expect(signatureOf(signed as unknown as Record<string, unknown>, trusted).status).toBe('trusted')
-    const hidden = { ...signed, abilities: { ...signed.abilities, visitorRoutes: [] } }
+    const hidden = { ...signed, capabilities: { ...signed.capabilities, users: { ...signed.capabilities!.users!, lines: [] } } }
     expect(() => signatureOf(hidden as unknown as Record<string, unknown>, trusted)).toThrow(/changed after it was signed/)
+    // So does one with its uses changed.
+    expect(() => signatureOf({ ...signed, uses: ['media.read'] } as unknown as Record<string, unknown>, trusted)).toThrow(/changed after it was signed/)
+  })
+
+  it('refuses a manifest whose parts need a capability it does not declare, naming it (decision 0008)', async () => {
+    // A folder for each version: a manifest is imported once per path.
+    let made = 0
+    let dir = ''
+    const plugin = (capabilities: string) => {
+      dir = join(scratch, `undeclared-${made++}`)
+      mkdirSync(dir, { recursive: true })
+      writeFileSync(join(dir, 'plugin.ts'), [
+        'import { definePlugin } from \'@shadestack/plugin-sdk/server\'',
+        `export default definePlugin({ name: 'undeclared', version: '0.0.1', shade: '*', description: 'Declares too little',${capabilities}`,
+        '  server: { routes: [{ method: \'GET\', path: \'/count\', auth: \'public\', rateLimit: { limit: 60, windowMs: 60000, key: \'ip\' }, handler: async () => null }] },',
+        '  schedules: [{ name: \'tidy\', intervalMs: 60000, run: async () => {} }] })',
+        ''
+      ].join('\n'))
+    }
+    plugin('')
+    await expect(buildPluginPackage(dir)).rejects.toThrow(/does not declare what its manifest needs:\n- its manifest needs the http capability for GET \/count \(public\): add capabilities\.http\n- its manifest needs the schedule capability for tidy \(every 60 s\): add capabilities\.schedule/)
+    plugin(' capabilities: { http: {} },')
+    await expect(buildPluginPackage(dir)).rejects.toThrow(/add capabilities\.schedule/)
+    // `shade-plugin capabilities` prints what it needs, keeping what it declares.
+    expect(neededDeclaration(await loadPluginManifest(dir))).toEqual({ http: {}, schedule: {} })
+    plugin(' capabilities: { http: {}, schedule: { need: \'optional\' } },')
+    const pkg = await buildPluginPackage(dir)
+    expect(pkg.capabilities).toEqual({
+      http: { need: 'required', params: {}, lines: ['GET /count (public)'] },
+      schedule: { need: 'optional', params: {}, lines: ['tidy (every 60 s)'] }
+    })
+    // A capability or parameter SHADE does not know is refused, never ignored.
+    plugin(' capabilities: { http: {}, schedule: {}, telepathy: {} },')
+    await expect(buildPluginPackage(dir)).rejects.toThrow(/capabilities\.telepathy is not a capability this SHADE knows/)
+    plugin(' capabilities: { http: { hosts: [] }, schedule: {} },')
+    await expect(buildPluginPackage(dir)).rejects.toThrow(/capabilities\.http/)
+  })
+
+  it('writes the packages it bundles, by name and version, for the advisory check (decision 0007)', () => {
+    const root = join(scratch, 'bundled')
+    mkdirSync(join(root, 'node_modules', '@scope', 'kit', 'lib'), { recursive: true })
+    mkdirSync(join(root, 'node_modules', 'left-pad'), { recursive: true })
+    writeFileSync(join(root, 'node_modules', '@scope', 'kit', 'package.json'), '{ "name": "@scope/kit", "version": "2.1.0" }')
+    writeFileSync(join(root, 'node_modules', 'left-pad', 'package.json'), '{ "name": "left-pad", "version": "1.3.0" }')
+    expect(bundledPackagesOf([
+      join(root, 'server', 'index.ts'),
+      join(root, 'node_modules', '@scope', 'kit', 'lib', 'a.js'),
+      join(root, 'node_modules', '@scope', 'kit', 'lib', 'b.js'),
+      join(root, 'node_modules', 'left-pad', 'index.js')
+    ])).toEqual(['@scope/kit@2.1.0', 'left-pad@1.3.0'])
   })
 
   it('refuses a plugin whose own code reads environment variables: its secrets are encrypted settings', async () => {
@@ -80,7 +142,7 @@ describe('packaging a plugin (decision 0007)', () => {
     const plugin = (imports: string) => writeFileSync(join(dir, 'plugin.ts'), [
       'import { definePlugin } from \'@shadestack/plugin-sdk/server\'',
       imports,
-      'export default definePlugin({ name: \'test-helper-user\', version: \'0.0.1\', shade: \'*\', description: \'Imports a test helper\',',
+      'export default definePlugin({ name: \'test-helper-user\', version: \'0.0.1\', shade: \'*\', description: \'Imports a test helper\', capabilities: { http: {} },',
       '  server: { routes: [{ method: \'GET\', path: \'/x\', handler: async () => null }] } })',
       ''
     ].join('\n'))
@@ -142,7 +204,7 @@ describe('packaging a plugin (decision 0007)', () => {
 
   it('compiles dashboard widgets, entry panels and settings sections like pages, on the admin’s host (decision 0009)', async () => {
     const slots = fileURLToPath(new URL('../../kernel/plugins/fixtures/slot-probe', import.meta.url))
-    const { files, abilities } = await buildPluginPackage(slots)
+    const { files, capabilities } = await buildPluginPackage(slots)
     // One module each, sharing chunks of the package's own: nothing else is imported, everything comes from the host.
     for (const name of ['FormPage', 'EveryoneWidget', 'AdminsWidget', 'BrokenWidget', 'FactsPanel', 'BrokenPanel', 'SettingsSection', 'BrokenSettings']) {
       const module = files[`admin-dist/admin/${name}.mjs`]!
@@ -156,8 +218,10 @@ describe('packaging a plugin (decision 0007)', () => {
     // Its forms are the admin's own field components, found by name on the host (ADMIN_HOST_COMPONENTS).
     expect(files['admin-dist/admin/FormPage.mjs']).toContain('"FieldForm"')
     expect(files['admin-dist/admin/SettingsSection.mjs']).toContain('"FieldForm"')
-    // Admin parts are no ability: they act in the admin with the editor's own rights. Its session routes aren't either.
-    expect(abilities).toEqual({})
+    // Admin parts ask nothing: they act in the admin with the editor's own rights, listed for information only
+    // (adminPlaces); its session routes are in http.
+    expect(Object.keys(capabilities ?? {})).toEqual(['http', 'adminPlaces'])
+    expect(asksForMore({ http: capabilities!.http }, capabilities!)).toEqual([])
     // Its stylesheet applies inside its own markup only, its responsive classes as in any Tailwind project (decision
     // 0009): `hidden` and `md:block` both under its root, in the admin's utilities layer, the variant after the base.
     const css = files['admin-dist/style.css']!

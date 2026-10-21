@@ -195,6 +195,8 @@ const servicePath = (service: string) => (service === 'visitor-accounts' ? '/vis
               <p v-if="plugin.requiredBy.length" class="mt-1 text-xs text-muted">
                 {{ t('plugins.requiredBy', { names: plugin.requiredBy.map(titleNamed).join(', ') }) }}
               </p>
+              <!-- Its capabilities (decision 0008): active or skipped, with a switch for each optional one. -->
+              <PluginCapabilitiesList :plugin="plugin.name" class="mt-1" />
             </div>
             <div class="flex items-center gap-2">
               <UButton

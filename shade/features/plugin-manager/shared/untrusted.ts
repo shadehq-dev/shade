@@ -1,11 +1,15 @@
 import * as z from 'zod'
+import { AcceptedCapabilities, PluginCapabilitiesShape, type CapabilityConsent } from './capabilities'
 
 /*
  * Untrusted plugins (decision 0007): a sandbox package, one JSON file with the manifest and the code, run in the
  * sandbox. Browser-safe: the Plugins screen checks a file with the same schema before it is sent.
  */
 
-/** What an untrusted plugin may ask for. Its own kv and settings need no capability. */
+/**
+ * What an untrusted plugin could ask for before the capabilities declaration (decision 0008): a sandbox package's list,
+ * still read (`capabilitiesFromLegacyFile`), with its kv always there. Its settings need no capability.
+ */
 export const SANDBOX_CAPABILITIES = ['content:read', 'email:send', 'network:request'] as const
 export const SandboxCapability = z.enum(SANDBOX_CAPABILITIES)
 export type SandboxCapability = z.infer<typeof SandboxCapability>
@@ -114,7 +118,12 @@ export const SandboxPackageFile = z.object({
   version: z.string().regex(/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/, 'Use a version such as 1.0.0').max(40),
   description: Text(300),
   author: Text(100).optional(),
-  capabilities: z.array(SandboxCapability).max(SANDBOX_CAPABILITIES.length).default([]),
+  /**
+   * What it may do (decision 0008): the capabilities declaration, as a manifest's (`{ http: {}, kv: { data: … },
+   * network: { hosts: [...] } }`), each checked against untrusted trust when installed; or, in a package built before,
+   * a list of `content:read`, `email:send` and `network:request` (with `network.hosts`).
+   */
+  capabilities: z.union([z.array(SandboxCapability).max(SANDBOX_CAPABILITIES.length), PluginCapabilitiesShape]).default([]),
   network: z.object({ hosts: z.array(Host).min(1).max(20) }).strict().optional(),
   settings: z.object({
     fields: z.array(SandboxSettingField).max(30),
@@ -136,13 +145,18 @@ export const SandboxPackageFile = z.object({
   const unique = (values: readonly string[], path: string) => {
     if (new Set(values).size !== values.length) issue.addIssue({ code: 'custom', path: [path], message: 'Listed twice' })
   }
-  unique(file.capabilities, 'capabilities')
   unique(file.hooks, 'hooks')
-  if (file.capabilities.includes('network:request') && !file.network) {
-    issue.addIssue({ code: 'custom', path: ['network'], message: 'network:request needs the hosts it may call' })
-  }
-  if (file.network && !file.capabilities.includes('network:request')) {
-    issue.addIssue({ code: 'custom', path: ['capabilities'], message: 'Hosts are listed but network:request is not asked for' })
+  if (Array.isArray(file.capabilities)) {
+    unique(file.capabilities, 'capabilities')
+    if (file.capabilities.includes('network:request') && !file.network) {
+      issue.addIssue({ code: 'custom', path: ['network'], message: 'network:request needs the hosts it may call' })
+    }
+    if (file.network && !file.capabilities.includes('network:request')) {
+      issue.addIssue({ code: 'custom', path: ['capabilities'], message: 'Hosts are listed but network:request is not asked for' })
+    }
+  } else if (file.network) {
+    // The declaration names its hosts itself: capabilities.network.hosts.
+    issue.addIssue({ code: 'custom', path: ['network'], message: 'List the hosts in capabilities.network.hosts' })
   }
   const fields = file.settings?.fields ?? []
   unique(fields.map(field => field.name), 'settings')
@@ -188,6 +202,8 @@ export interface PluginConsent {
   installed: { version: string, capabilities: SandboxCapability[], hosts: string[], blocks: string[], adminPages: string[] } | null
   /** Asks for more than the installed version: the admin consents again. */
   asksForMore: boolean
+  /** The consent generated from its capabilities declaration (decision 0008), what the screen shows. */
+  consent: CapabilityConsent
   signature: PluginSignatureStatus
   /** The installed version was signed with a trusted key and this one is not (or by another key): warned about. */
   losesSignature: boolean
@@ -207,8 +223,10 @@ export interface UntrustedPluginInfo {
 
 export const InstallPluginInput = z.object({
   file: z.unknown(),
-  /** The plugin's name, typed by the admin: the consent. */
-  confirmName: z.string().max(40)
+  /** The plugin's name, typed by the admin: the consent, to its required capabilities among the rest. */
+  confirmName: z.string().max(40),
+  /** Its optional capabilities the admin switched on (or off) on the consent (decision 0008); off when not named. */
+  accepted: AcceptedCapabilities.optional()
 })
 export type InstallPluginInput = z.infer<typeof InstallPluginInput>
 

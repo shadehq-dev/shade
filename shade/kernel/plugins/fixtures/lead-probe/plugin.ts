@@ -13,6 +13,8 @@ export default definePlugin({
   version: '0.1.0',
   shade: '*',
   description: 'Test only: a plugin receiving form submissions.',
+  // What it may do (decision 0008): what its parts need, and email, optional, for the Plugins page's switch.
+  capabilities: { forms: {}, email: { need: 'optional' } },
   forms: {
     onSubmission: async (_ctx, submission) => {
       if (submission.fields[0]?.value === 'fail-once' && !refused.has(submission.id)) {

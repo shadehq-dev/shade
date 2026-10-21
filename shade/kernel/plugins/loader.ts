@@ -12,6 +12,8 @@ import { clearPluginGrants, listActions, pluginUseProblem, registerActions, setP
 import { CORE_PARTS, PLUGIN_ROUTE_AUTHS, routeAuthKind, type AnyPlugin, type PluginRoute, type PluginRouteAuthKind, type ShadePlugin } from './define'
 import { namespaceProblem, pluginKey, repeatProblems, shortKeyProblem, snakeName } from './names'
 import { manifestParts } from './manifest-parts'
+import { capabilityProblems, servicesOfCapabilities } from './capabilities'
+import type { PluginTrustLevel } from './trust'
 import { orderByRequirements, requiredPlugins, requirementProblems, requiresShapeProblems } from './requires'
 import { isPluginOn, setPluginRequirements, setPluginServices } from './switch'
 import { ContentSources, mergeContentSources } from '../content-sources'
@@ -62,7 +64,7 @@ export function isUntrustedPlugin(name: string): boolean {
  * plugins (settings, blocks built from existing blocks). An allowlist, so a part added to plugins later stays closed
  * to untrusted ones until it is allowed.
  */
-const UNTRUSTED_CORE_PARTS = ['name', 'version', 'description', 'shade', 'services', 'server', 'hooks', 'sandbox']
+const UNTRUSTED_CORE_PARTS = ['name', 'version', 'description', 'shade', 'capabilities', 'server', 'hooks', 'sandbox']
 const untrustedParts = () => new Set([...UNTRUSTED_CORE_PARTS, ...manifestParts().filter(part => part.untrusted).map(part => part.key)])
 
 /**
@@ -76,14 +78,16 @@ export function setUntrustedPlugins(plugins: readonly ShadePlugin[], onHookError
     if (startPlugins.some(other => other.name === plugin.name)) throw new Error(`Untrusted plugin "${plugin.name}" has the name of a trusted plugin`)
     const allowed = untrustedParts()
     const other = partsOf(plugin).filter(key => !allowed.has(key))
-    if (other.length || plugin.services?.some(service => service !== 'email')) {
+    if (other.length) {
       throw new Error(`Untrusted plugin "${plugin.name}" may only have settings, routes, hooks, email and blocks built from existing blocks`)
     }
     // Visitor identity is for trusted plugins only (decision 0011; 0007 unchanged).
     if (plugin.server?.routes.some(route => route.auth !== 'public' && route.auth !== 'session')) {
       throw new Error(`Untrusted plugin "${plugin.name}" may only have public and session routes`)
     }
-    validatePlugin(plugin)
+    // Its capabilities against its trust (decision 0008): a sandbox package asking for one only trusted plugins have is
+    // refused at install already; this is the second wall.
+    validatePlugin(plugin, 'untrusted')
   }
   // All or nothing: the feature parts first, back to the plugins before when one throws; the route table only after.
   try {
@@ -99,7 +103,7 @@ export function setUntrustedPlugins(plugins: readonly ShadePlugin[], onHookError
     }
   }
   untrusted = plugins
-  setPluginServices(installedPlugins().map(plugin => [plugin.name, plugin.services ?? []] as const))
+  setPluginServices(installedPlugins().map(plugin => [plugin.name, servicesOfCapabilities(plugin.capabilities)] as const))
   untrustedHooks = createHookRunner(plugins, onHookError)
 }
 
@@ -172,8 +176,8 @@ function dirOf(plugin: ShadePlugin, options: Pick<LoadPluginsOptions, 'pluginsDi
 export const RESERVED_NAMES: ReadonlySet<string> = new Set([
   ...CORE_ACTIONS.map(action => action.split('.')[0]!),
   'collections', 'plugins', 'visitor', 'public', 'api', 'auth', 'account', 'mcp', 'core', 'shade', 'admin',
-  // The areas for managing plugins under `/api/plugins` (cleanup step 7b).
-  'catalog', 'packages', 'uploads',
+  // The areas for managing plugins under `/api/plugins` (cleanup step 7b; `capabilities`, decision 0008).
+  'catalog', 'packages', 'uploads', 'capabilities',
   'payments', 'email', 'forms', 'visitors', 'scheduling', 'consent', 'privacy', 'retention', 'data', 'ai',
   'pages', 'navigation', 'footer', 'posts'
   // TODO: add 'trust', 'approvals' and 'processes' (the plugin platform's management areas under
@@ -188,6 +192,9 @@ const partsOf = (plugin: ShadePlugin) => Object.keys(plugin).filter(key => (plug
  * - Every key is a core part (`CORE_PARTS`) or the key of a registered feature part (`manifest-parts.ts`): a part whose feature
  *   isn't loaded is refused, never ignored.
  * - `name` is kebab-case and not reserved (`RESERVED_NAMES`).
+ * - `capabilities` (decision 0008) names capabilities and parameters SHADE knows, and asks for no required one the
+ *   plugin's trust doesn't allow or SHADE doesn't offer yet (`capabilityProblems`; `trust` is untrusted for the sandbox's
+ *   plugins). The manifest's `services` is gone: a plugin declares the email, payments or users capability instead.
  * - Table names start with `<snake_name>_`.
  * - Every action starts with `<name>.`; grants only reference the plugin's own actions, and never to the `plugin` role.
  * - `uses` (decision 0008) lists core actions, collections' actions and the plugin's own, each once, none that stays
@@ -197,7 +204,7 @@ const partsOf = (plugin: ShadePlugin) => Object.keys(plugin).filter(key => (plug
  * - Then each feature part's own checks (block types, collections, publish checks, MCP tools, settings, consent, the admin's
  *   pages, sidebar, widgets, panels and settings sections, …).
  */
-export function validatePlugin(plugin: ShadePlugin): void {
+export function validatePlugin(plugin: ShadePlugin, trust: PluginTrustLevel = plugin.sandbox ? 'untrusted' : 'trusted'): void {
   const { name } = plugin
   const problems: string[] = []
   if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(name)) problems.push(`name "${name}" must be kebab-case`)
@@ -206,11 +213,13 @@ export function validatePlugin(plugin: ShadePlugin): void {
   const featureParts = manifestParts()
   const known = new Set([...CORE_PARTS, ...featureParts.map(part => part.key)])
   for (const key of partsOf(plugin)) {
-    if (!known.has(key)) problems.push(`"${key}" is not a part SHADE knows (is the feature that owns it loaded? see exports/plugins.ts)`)
+    // The foundation services became capabilities (decision 0008 point 1).
+    if (key === 'services') problems.push('services is gone: declare the email, payments or users capability instead (capabilities: { email: {} })')
+    else if (!known.has(key)) problems.push(`"${key}" is not a part SHADE knows (is the feature that owns it loaded? see exports/plugins.ts)`)
   }
-  // TODO: validateCapabilities (plugin platform design §3.5, §7.1 PR 2): resolve the declaration and refuse what its
-  // trust doesn't allow, once `capabilities` is a core part.
-  // problems.push(...validateCapabilities(resolveCapabilities(plugin), trust, env).refused)
+  // The capabilities declaration (decision 0008): strict, and checked against the plugin's trust (§3.5 of the plugin
+  // platform design): a required capability its trust doesn't allow, or this SHADE doesn't offer yet, is refused.
+  problems.push(...capabilityProblems(plugin, trust))
 
   for (const table of Object.values(plugin.db?.tables ?? {})) {
     const problem = namespaceProblem(name, 'table', getTableName(table), 'snake')
@@ -413,7 +422,7 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
   }
   const { routes, schedules } = registered
   startPlugins = plugins
-  setPluginServices(installedPlugins().map(plugin => [plugin.name, plugin.services ?? []] as const))
+  setPluginServices(installedPlugins().map(plugin => [plugin.name, servicesOfCapabilities(plugin.capabilities)] as const))
   setPluginRequirements(plugins.map(plugin => [plugin.name, Object.keys(requiredPlugins(plugin))] as const))
   routeTable = routes
 

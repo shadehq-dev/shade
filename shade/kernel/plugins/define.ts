@@ -199,12 +199,6 @@ export interface ShadePlugin<N extends string = string> {
    */
   shares?: { collections?: readonly string[], visitorGroups?: readonly string[] }
 
-  /**
-   * Foundation services (decision 0010) that must be ready before this plugin can be switched on, and that stay on
-   * while it is: any registered service (`email`, `payments`, `visitor-accounts`, …).
-   */
-  services?: readonly string[]
-
   /** Runs after the plugin was switched on, with the admin's context. Errors are logged, not returned. */
   onEnable?: (ctx: ServiceContext) => Promise<void>
   /** Runs after the plugin was switched off. */
@@ -285,16 +279,22 @@ export interface ShadePlugin<N extends string = string> {
    */
   allowedSources?: { site?: ContentSources, admin?: ContentSources }
 
+  /**
+   * What the plugin may do (decision 0008 point 1): each capability required (the default) or optional, with its
+   * parameters, such as `{ http: {}, email: {}, network: { hosts: ['api.example.com'] } }`. Strict: a capability or
+   * parameter SHADE doesn't know is refused. Each capability is allowed for trusted plugins, untrusted ones or both;
+   * the loader refuses a required one the plugin's trust doesn't allow. `shade-plugin build` refuses a manifest whose
+   * parts need a capability it doesn't declare (its routes `http`, its schedules `schedule`, its user roles `users`…) and
+   * writes the declaration into the package, where the signature covers it; the install consent and the Plugins page
+   * are generated from it, and an update that asks for more asks again. Needing email, payments or user accounts is a
+   * capability too (`email`, `payments`, `users`; the manifest's `services` key is gone).
+   */
+  capabilities?: PluginCapabilities
   /*
-   * The plugin platform's core parts (decision 0008, 0010 points 16 and 23), typed ahead of being built. Not in
+   * The plugin platform's other core parts (decision 0010 points 16 and 23), typed ahead of being built. Not in
    * `CORE_PARTS` yet, so the loader still refuses a manifest that sets one as a part SHADE doesn't know: accepting
    * them before they do anything would let a plugin declare what SHADE ignores.
    */
-  /**
-   * Not loaded yet (plugin platform, capabilities declaration). What the plugin may do: each capability required or
-   * optional, with its parameters (decision 0008 point 1).
-   */
-  capabilities?: PluginCapabilities
   /**
    * Not loaded yet (plugin platform, supervisor). Long-running work on the worker container role, each in its own worker
    * thread (decision 0010 point 16); needs the `process` capability.
@@ -328,11 +328,11 @@ export interface PluginRouteCache {
 
 /**
  * The core parts: the parts of a manifest the kernel itself handles; every other key is a feature part (`manifest-parts.ts`).
- * TODO: add `capabilities`, `processes` and `health` as each is built (plugin platform design §6, §7.1 PRs 2,
- * 10 and 14), with their contract entries (`plugin-sdk/contract.json`, manifest parts).
+ * TODO: add `processes` and `health` as each is built (plugin platform design §6, §7.1 PRs 10 and 14), with their
+ * contract entries (`plugin-sdk/contract.json`, manifest parts).
  */
 export const CORE_PARTS: readonly string[] = [
-  'name', 'version', 'description', 'shade', 'requires', 'shares', 'services', 'onEnable', 'onDisable', 'onUninstall', 'guards',
+  'name', 'version', 'description', 'shade', 'requires', 'shares', 'capabilities', 'onEnable', 'onDisable', 'onUninstall', 'guards',
   'db', 'server', 'permissions', 'uses', 'hooks', 'sandbox', 'schedules', 'allowedSources'
 ]
 

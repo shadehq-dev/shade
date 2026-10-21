@@ -9,6 +9,8 @@ import '../blocks/manifest'
 import '../features/ai/server/mcp/manifest'
 import '../features/consent/server/manifest'
 import '../features/data/server/manifest'
+// The email capability (decision 0008): email registers the capability it gives.
+import '../features/email/server/manifest'
 import '../features/entries/server/manifest'
 import '../features/forms/server/manifest'
 import '../features/media/server/manifest'

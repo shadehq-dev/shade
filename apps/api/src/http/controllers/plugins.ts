@@ -1,5 +1,5 @@
-import { asPlugin, bindRequestVisitor, forbidden, isVisitorAccountsOn, readPluginSettings, notFound, pluginActor, resolveVisitorSession, unauthorized, visitorGroupsFor, type ServiceContext } from '@shadestack/core/services'
-import { DEFAULT_VISITOR_RATE_LIMIT, isPluginOn, matchPluginRoute, routeAuthKind, routeVisitorAbility, visitorAbilityRef, VISITOR_ROUTE_IP_LIMIT, type PluginRequest, type PluginRouteAuthKind, type PluginVisitor } from '@shadestack/core/plugins'
+import { asPlugin, bindRequestVisitor, capabilityActive, forbidden, isVisitorAccountsOn, readPluginSettings, notFound, pluginActor, resolveVisitorSession, unauthorized, visitorGroupsFor, type ServiceContext } from '@shadestack/core/services'
+import { DEFAULT_VISITOR_RATE_LIMIT, installedPlugins, isPluginOn, matchPluginRoute, routeAuthKind, routeVisitorAbility, visitorAbilityRef, VISITOR_ROUTE_IP_LIMIT, type PluginRequest, type PluginRouteAuthKind, type PluginVisitor } from '@shadestack/core/plugins'
 import type { Context } from 'hono'
 import { contextFromSession, contextFromToken, forwardAuthHeaders, requestMeta } from '../middleware/auth'
 import { applyRateLimit, applyWebhookSignature, withIdempotency } from '../middleware/protection'
@@ -19,7 +19,8 @@ const SAFE_METHODS = new Set(['GET', 'HEAD'])
  *   A visitor route never answers on the admin mount, so a visitor's session never reaches the admin (decisions 0006, 0011). One that needs an ability answers 403 unless one of the visitor's groups gives it (decision 0011), read
  *   from the memberships on every request, before the handler runs.
  * Authentication happens after matching because the route decides its own auth mode.
- * Routes of plugins that are switched off answer 404, like unknown ones (decision 0007).
+ * Routes of plugins that are switched off answer 404, like unknown ones (decision 0007), and so do those of a plugin
+ * whose optional `http` capability an admin left off (decision 0008).
  * Who the handler acts as: on session and token routes the editor or token (their own rights, never more); on public
  * and visitor routes, which no editor calls, the plugin's own actor, with what its `uses` lists (decision 0008).
  */
@@ -30,6 +31,16 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
     const match = matchPluginRoute(loaded.routes, c.req.method, c.req.param('name') ?? '', c.req.path.slice(prefix.length) || '/')
     const auth = match ? routeAuthKind(match.route) : 'session'
     if (!match || !allowed.includes(auth) || !isPluginOn(match.plugin)) throw notFound('Unknown plugin route')
+    // Routes are the http capability: while an optional one is off, they are not there (decision 0008).
+    const declared = installedPlugins().find(plugin => plugin.name === match.plugin)?.capabilities
+    if (declared?.http?.need === 'optional' && !await capabilityActive(c.var.runtime.db, match.plugin, 'http')) {
+      throw notFound('Unknown plugin route')
+    }
+    // User routes are the users capability: while an optional one is skipped (off, or users' accounts off), they are
+    // not there either; a required one needs accounts on before the plugin is switched on (decision 0008).
+    if (auth === 'visitor' && declared?.users?.need === 'optional' && !await capabilityActive(c.var.runtime.db, match.plugin, 'users')) {
+      throw notFound('Unknown plugin route')
+    }
     const { route } = match
     const limitName = `${match.plugin}:${route.method} ${route.path}`
 

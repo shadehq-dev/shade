@@ -68,6 +68,8 @@ export * from '../features/plugin-manager/server/packages'
 export * from '../features/plugin-manager/server/plugin-blocks'
 export * from '../features/plugin-manager/server/plugin-pages'
 export * from '../features/plugin-manager/server/admin-parts'
+// Each plugin's capabilities on this instance (decision 0008): their states, the optional switch, and the refusals.
+export { assertCapability, capabilityActive, capabilityStates, hasCapability, needCapability, setOptionalCapability } from '../features/plugin-manager/server/capabilities'
 export * from '../features/data/server/sources'
 export * from '../features/email/server/email'
 export * from '../features/payments/server/payments'

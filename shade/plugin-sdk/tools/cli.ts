@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { generatePluginKeys } from '../../features/plugin-manager/server/signatures'
 import { generatePluginCollections } from './collections'
-import { buildPluginPackage, packageFileName, signPluginPackage, type PluginPackage } from './package'
+import { buildPluginPackage, loadPluginManifest, neededDeclaration, packageFileName, signPluginPackage, type PluginPackage } from './package'
 import { createPluginRepository } from './template'
 
 /*
@@ -13,6 +13,7 @@ import { createPluginRepository } from './template'
  *   shade-plugin keys --out <private key file>              → prints the public key for SHADE_TRUSTED_PLUGIN_KEYS
  *   shade-plugin init <name> [--out <folder>] [--registry <url>] → a new plugin repository, ./shade-plugin-<name>
  *   shade-plugin collections [folder]                       → server/collections.generated.sql.ts
+ *   shade-plugin capabilities [folder]                      → prints the capabilities declaration its manifest needs
  * `sign` reads the private key from --key, else from SHADE_PLUGIN_SIGNING_KEY (CI keeps it as a secret). `init` writes
  * an .npmrc for the package registry (decision 0020) from --registry, else SHADE_REGISTRY_URL, when given.
  */
@@ -22,7 +23,8 @@ const USAGE = `Usage:
   shade-plugin sign <package> --name <key name> [--key <private key file>]
   shade-plugin keys --out <private key file>
   shade-plugin init <name> [--out <folder>] [--registry <url>]
-  shade-plugin collections [folder]`
+  shade-plugin collections [folder]
+  shade-plugin capabilities [folder]`
 
 /** Runs one command; returns the exit code. `log` and `fail` print (tests pass their own). */
 export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env, log = console.info, fail = console.error): Promise<number> {
@@ -70,6 +72,12 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env, 
     if (command === 'collections') {
       const { file, collections } = await generatePluginCollections(resolve(positionals[0] ?? '.'))
       log(`Wrote ${file}: the tables of ${collections} collection(s). Next: pnpm db:generate, then review the migration.`)
+      return 0
+    }
+    if (command === 'capabilities') {
+      // What its parts need (decision 0008), with what it declares already: to paste into the manifest's `capabilities`.
+      const plugin = await loadPluginManifest(resolve(positionals[0] ?? '.'))
+      log(`capabilities: ${JSON.stringify(neededDeclaration(plugin), null, 2)}`)
       return 0
     }
     if (command === 'init') {

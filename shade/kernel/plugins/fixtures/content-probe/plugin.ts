@@ -17,6 +17,8 @@ export default definePlugin({
   version: '0.1.0',
   shade: '*',
   description: 'Test only: a plugin reading and adding posts as itself.',
+  // What it may do (decision 0008): what its parts need, declared.
+  capabilities: { http: {}, schedule: {}, users: {} },
   requires: { 'entry-probe': '^0.1.0' },
   uses: ['collections.entry-probe-posts.read', 'collections.entry-probe-posts.create'],
   server: {

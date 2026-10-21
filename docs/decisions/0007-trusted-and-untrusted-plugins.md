@@ -12,6 +12,9 @@ threat row and a rejected alternative.
 *Amended* on 21 October 2026: paths and names updated for naming pull requests 2, 3 and 4 ([0004](0004-the-code-and-the-api.md) point 18):
 point 7 (the switch, the badge and the kv), the threat rows' test files and *Consequences*.
 
+*Amended* on 21 October 2026: point 2's reasons a package is left out at start gain `capabilities`, with the
+capabilities declaration ([0008](0008-one-capabilities-declaration.md)).
+
 ## Context
 A client's system is SHADE, the official plugins it needs and a plugin of its own ([0001](0001-what-shade-is.md)).
 Plugins started as a catalog built into every image and switched on and off by admins. Then every plugin became a
@@ -82,8 +85,8 @@ What changed against the old records:
      versions, the SDK's promise and plugins that require plugins are in
      [0009](0009-the-sdk-contract-and-where-plugins-appear.md).
    - At start the API loads what still checks out and leaves out the rest, with the reason on the Plugins screen and in
-     the log (`invalid`, `signature`, `shade`, `modules`, `abilities`, `requires`), so one bad package never stops an
-     instance.
+     the log (`invalid`, `signature`, `shade`, `modules`, `capabilities`, `abilities` for a package built before the
+     capabilities declaration, `requires`), so one bad package never stops an instance.
 3. **Core never knows a plugin.** No code, table, migration, text, build step or test of core names a plugin or reaches
    into a plugin's folder; core only offers the manifest parts any plugin fills. A plugin brings its collections'
    tables, its texts, its styles and its tests (unit and Postgres tests with `@shadestack/plugin-sdk/testing`, browser

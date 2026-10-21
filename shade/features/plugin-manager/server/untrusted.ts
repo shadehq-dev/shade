@@ -6,6 +6,7 @@ import { conflict, forbidden, fromZodError, notFound, parseInput, validation } f
 import type { HookHandlers } from '../../../kernel/hooks'
 import { assertCan } from '../../../kernel/permissions'
 import { readCapped } from '../../../kernel/read-capped'
+import { CAPABILITY_NAMES, SANDBOX_CAPABILITY_OF, type PluginCapabilities, type ResolvedCapabilities } from '../../../kernel/plugins/capabilities'
 import type { PluginRequest, PluginRoute, ShadePlugin } from '../../../kernel/plugins/define'
 import { installedPlugins, isUntrustedPlugin, validatePlugin } from '../../../kernel/plugins/loader'
 import { likePattern } from '../../../kernel/service-helpers'
@@ -17,18 +18,21 @@ import { getCollection } from '../../entries/shared'
 import type { FieldDescriptor } from '../../entries/shared'
 import { readPluginModel } from '../../publishing/server'
 import { switchPlugin } from './plugins'
+import { agreedOptional, capabilityActive, capabilityConsent, declaredCapabilities, needCapability, optionalOn, recordCapabilityStates } from './capabilities'
+import { pluginCapabilities } from './capabilities.sql'
+import { sandboxCapabilitiesOf, undeclaredSandboxCapabilities, type SandboxManifest } from './sandbox-capabilities'
+import type { AcceptedCapabilities } from '../shared/capabilities'
 import { pluginBlockDefinition, pluginBlockIssues } from './plugin-blocks'
 import { signatureOf } from './signatures'
 import {
   InstallPluginInput,
   SandboxPackageFile,
   RemoveUntrustedPluginInput,
-  SANDBOX_CAPABILITIES,
+  SandboxCapability,
   UntrustedPluginSettings,
   type PluginConsent,
   type PluginSignatureStatus,
   type SandboxHook,
-  type SandboxCapability,
   type UntrustedPluginSettingsInfo
 } from '../shared/untrusted'
 import { users } from '../../users/server'
@@ -117,7 +121,29 @@ const readQueryOf = (query: unknown): Record<string, string> => {
 /** Only entries of collections with a public API, the same ones `content:read` may read. */
 const publicCollection = (collection: string | undefined) => !!collection && !!getCollection(collection)?.publicApi
 
-/** The catalog entry for an untrusted plugin: its settings, its routes passed to the sandbox, its hooks. */
+/** A sandbox package's capabilities, or none when this SHADE cannot read its declaration (it gets nothing then). */
+function readCapabilities(manifest: SandboxManifest): ResolvedCapabilities {
+  try {
+    return sandboxCapabilitiesOf(manifest)
+  } catch {
+    return {}
+  }
+}
+
+/** The sandbox's names (`content:read`, `email:send`, `network:request`) of what a declaration has, sorted. */
+function sandboxNames(resolved: ResolvedCapabilities): SandboxCapability[] {
+  return CAPABILITY_NAMES.filter(name => resolved[name] && SANDBOX_CAPABILITY_OF[name]).map(name => SandboxCapability.parse(SANDBOX_CAPABILITY_OF[name])).sort()
+}
+
+/** The hosts a declaration's `network` names. */
+const hostsOf = (resolved: ResolvedCapabilities): string[] => (Array.isArray(resolved.network?.params.hosts) ? resolved.network.params.hosts as string[] : [])
+
+/** A resolved declaration written back as a manifest's `capabilities` (each entry's need and parameters). */
+function declarationOf(resolved: ResolvedCapabilities): PluginCapabilities {
+  return Object.fromEntries(CAPABILITY_NAMES.filter(name => resolved[name]).map(name => [name, { ...(resolved[name]!.need === 'optional' ? { need: 'optional' } : {}), ...resolved[name]!.params }])) as PluginCapabilities
+}
+
+/** The catalog entry for an untrusted plugin: its settings, its routes passed to the sandbox, its hooks, its capabilities. */
 export function untrustedPluginOf(row: Pick<UntrustedRow, 'name' | 'version' | 'manifest' | 'createdAt'> & { stoppedReason?: string | null, signedBy?: string | null }, sandbox: SandboxCaller): ShadePlugin {
   const { manifest } = row
   const routes: PluginRoute[] = manifest.routes.map(route => ({
@@ -161,18 +187,20 @@ export function untrustedPluginOf(row: Pick<UntrustedRow, 'name' | 'version' | '
       }
     }
   }
+  const resolved = readCapabilities(manifest)
   return {
     name: row.name,
     version: row.version,
     description: manifest.description,
-    ...(manifest.capabilities.includes('email:send') ? { services: ['email' as const] } : {}),
+    // Its declaration (decision 0008), which the loader checks again against untrusted trust (`setUntrustedPlugins`).
+    capabilities: declarationOf(resolved),
     ...(manifest.settings?.fields.length ? { settings: { fields: manifest.settings.fields as unknown as FieldDescriptor[], secrets: manifest.settings.secrets } } : {}),
     ...(routes.length ? { server: { routes } } : {}),
     // Blocks built from existing blocks (decision 0007): kept registered while it is off, like a trusted plugin's
     // blocks, so pages holding them stay valid; hidden on the site and in the editor while it is off.
     ...(manifest.blocks?.length ? { blocks: { definitions: manifest.blocks.map(block => pluginBlockDefinition(row.name, block)) } } : {}),
     hooks,
-    sandbox: { author: manifest.author ?? null, capabilities: manifest.capabilities, hosts: manifest.network?.hosts ?? [], installedAt: row.createdAt.toISOString(), stoppedReason: row.stoppedReason ?? null, signedBy: row.signedBy ?? null }
+    sandbox: { author: manifest.author ?? null, capabilities: sandboxNames(resolved), hosts: hostsOf(resolved), installedAt: row.createdAt.toISOString(), stoppedReason: row.stoppedReason ?? null, signedBy: row.signedBy ?? null }
   }
 }
 
@@ -248,6 +276,18 @@ function parseSandboxPackage(file: unknown): SandboxPackageFile {
   const plugin = parsed.data
   const blockIssues = pluginBlockIssues(plugin.blocks)
   if (blockIssues.length) throw validation('This is not a valid SHADE sandbox package', blockIssues)
+  // Its capabilities (decision 0008): a declaration this SHADE reads, covering its routes, blocks and admin pages, and
+  // nothing an untrusted plugin may not have (a required one is refused in one sentence; an optional one is skipped).
+  let resolved: ResolvedCapabilities
+  try {
+    resolved = sandboxCapabilitiesOf(plugin)
+  } catch (error) {
+    throw validation('This is not a valid SHADE sandbox package', [{ path: 'capabilities', message: error instanceof Error ? error.message : String(error) }])
+  }
+  const undeclared = undeclaredSandboxCapabilities(plugin, resolved)
+  if (undeclared.length) throw validation('This is not a valid SHADE sandbox package', undeclared.map(message => ({ path: 'capabilities', message })))
+  const refused = capabilityConsent({ plugin: plugin.name, version: plugin.version, trust: 'untrusted', resolved, installed: null }).refused
+  if (refused.length) throw validation(refused.join('; '), refused.map(message => ({ path: 'capabilities', message })))
   if (installedPlugins().some(other => other.name === plugin.name && !isUntrustedPlugin(other.name))) {
     throw validation(`"${plugin.name}" is the name of a trusted plugin`, [{ path: 'name', message: 'Taken by a trusted plugin' }])
   }
@@ -259,19 +299,21 @@ function parseSandboxPackage(file: unknown): SandboxPackageFile {
   return plugin
 }
 
-function consentOf(file: SandboxPackageFile, installed: UntrustedRow | undefined, signature: PluginSignatureStatus): PluginConsent {
-  const hosts = file.network?.hosts ?? []
-  const before = installed
+function consentOf(file: SandboxPackageFile, installed: UntrustedRow | undefined, signature: PluginSignatureStatus, on: ReadonlySet<string> = new Set()): PluginConsent {
+  const resolved = sandboxCapabilitiesOf(file)
+  const previous = installed ? readCapabilities(installed.manifest) : null
+  const hosts = hostsOf(resolved)
+  const before = installed && previous
     ? {
         version: installed.version,
-        capabilities: installed.manifest.capabilities,
-        hosts: installed.manifest.network?.hosts ?? [],
+        capabilities: sandboxNames(previous),
+        hosts: hostsOf(previous),
         blocks: (installed.manifest.blocks ?? []).map(block => block.label),
         adminPages: (installed.manifest.adminPages ?? []).map(page => page.title.en)
       }
     : null
-  const blocks = file.blocks.map(block => block.label)
-  const adminPages = file.adminPages.map(page => page.title.en)
+  // The consent generated from the declaration (decision 0008): each capability, with what is new marked.
+  const capabilities = capabilityConsent({ plugin: file.name, version: file.version, trust: 'untrusted', resolved, installed: previous, on: on as ReadonlySet<never> })
   // A new route (a public one most of all) or hook is more the plugin can do, so an update asks again.
   const routeKey = (route: { method: string, path: string, auth: string }) => `${route.method} ${route.path} ${route.auth}`
   const routesBefore = new Set((installed?.manifest.routes ?? []).map(routeKey))
@@ -282,15 +324,15 @@ function consentOf(file: SandboxPackageFile, installed: UntrustedRow | undefined
     version: file.version,
     description: file.description,
     author: file.author ?? null,
-    capabilities: [...file.capabilities].sort(),
+    capabilities: sandboxNames(resolved),
     hosts,
     routes: file.routes.map(route => ({ method: route.method, path: route.path, auth: route.auth })),
     hooks: file.hooks,
-    blocks,
-    adminPages,
+    blocks: file.blocks.map(block => block.label),
+    adminPages: file.adminPages.map(page => page.title.en),
     installed: before,
-    asksForMore: !before || file.capabilities.some(capability => !before.capabilities.includes(capability)) || hosts.some(host => !before.hosts.includes(host))
-      || blocks.some(block => !before.blocks.includes(block)) || adminPages.some(page => !before.adminPages.includes(page)) || newRoutesOrHooks,
+    asksForMore: !before || capabilities.asksForMore || newRoutesOrHooks,
+    consent: capabilities,
     signature,
     losesSignature: !!installed?.signedBy && (signature.status !== 'trusted' || signature.key !== installed.signedBy)
   }
@@ -300,28 +342,31 @@ function consentOf(file: SandboxPackageFile, installed: UntrustedRow | undefined
  * What a sandbox package asks for, for the consent screen, and who signed it. Nothing is stored.
  * - Permission: `plugins.manage`. FORBIDDEN while untrusted plugins are not allowed, unless it is signed with a trusted
  *   key.
- * - VALIDATION when the file is not a valid sandbox package (the issues say where), or a trusted key's signature does not
- *   match (the file changed after signing).
+ * - VALIDATION when the file is not a valid sandbox package (the issues say where), its declaration asks for what an
+ *   untrusted plugin may not have (one sentence each, decision 0008), or a trusted key's signature does not match (the
+ *   file changed after signing).
  */
 export async function checkSandboxPackage(ctx: ServiceContext, file: unknown): Promise<PluginConsent> {
   assertCan(ctx.actor, 'plugins.manage')
   const plugin = parseSandboxPackage(file)
   const signature = await signatureAllowing(ctx, file)
   const [installed] = await ctx.db.select().from(uploadedPlugins).where(eq(uploadedPlugins.name, plugin.name))
-  return consentOf(plugin, installed, signature)
+  return consentOf(plugin, installed, signature, installed ? await optionalOn(ctx.db, plugin.name) : new Set())
 }
 
 /**
  * Installs a sandbox package, or updates the untrusted plugin of that name (decision 0007).
  * - Permission: `plugins.manage`. FORBIDDEN while untrusted plugins are not allowed, unless it is signed with a trusted key
  *   (decision 0007; the consent is asked all the same). Who signed it is kept with it.
- * - The consent: `confirmName` must be the plugin's name (VALIDATION otherwise).
+ * - The consent: `confirmName` must be the plugin's name (VALIDATION otherwise). Typing it agrees to its required
+ *   capabilities; its optional ones are on only when `accepted` says so (an update keeps what was switched on), and the
+ *   states are recorded (`plugin_capabilities`, decision 0008).
  * - A new plugin is installed switched off; an update keeps its switch and settings.
  * - Audit `plugins.install` with the version, capabilities and hosts consented to.
  */
 export async function installSandboxPackage(ctx: ServiceContext, input: z.input<typeof InstallPluginInput>): Promise<PluginConsent> {
   assertCan(ctx.actor, 'plugins.manage')
-  const { file, confirmName } = parseInput(InstallPluginInput, input)
+  const { file, confirmName, accepted } = parseInput(InstallPluginInput, input)
   const plugin = parseSandboxPackage(file)
   const signature = await signatureAllowing(ctx, file)
   const signedBy = signature.status === 'trusted' ? signature.key : null
@@ -330,15 +375,27 @@ export async function installSandboxPackage(ctx: ServiceContext, input: z.input<
   return ctx.db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugins'))`)
     const [installed] = await tx.select().from(uploadedPlugins).where(eq(uploadedPlugins.name, plugin.name))
-    const consent = consentOf(plugin, installed, signature)
+    const consent = consentOf(plugin, installed, signature, installed ? await optionalOn(tx, plugin.name) : new Set())
+    // The typed name agrees to every required capability; optional ones as the admin switched them, else as they were
+    // (off for a new one).
+    const agreed: AcceptedCapabilities = { ...Object.fromEntries(consent.consent.capabilities.map(item => [item.name, { on: item.need === 'required' || item.on }])), ...accepted }
+    const on = agreedOptional(consent.consent, agreed)
     await tx.insert(uploadedPlugins).values({ name: plugin.name, version: plugin.version, manifest, code, signedBy, installedBy: userIdOf(ctx) })
       .onConflictDoUpdate({ target: uploadedPlugins.name, set: { version: plugin.version, manifest, code, signedBy, installedBy: userIdOf(ctx), updatedAt: new Date() } })
+    await recordCapabilityStates(tx, ctx, plugin.name, consent.consent, sandboxCapabilitiesOf(plugin), on)
     await recordAudit(tx, ctx, {
       action: 'plugins.install',
       targetType: 'plugin',
       targetId: plugin.name,
       summary: installed ? `Updated the untrusted ${plugin.name} plugin to ${plugin.version}` : `Installed the untrusted ${plugin.name} plugin ${plugin.version}`,
-      meta: { version: plugin.version, previous: installed?.version ?? null, capabilities: consent.capabilities, hosts: consent.hosts, signedBy }
+      meta: {
+        version: plugin.version,
+        previous: installed?.version ?? null,
+        capabilities: consent.capabilities,
+        hosts: consent.hosts,
+        declared: consent.consent.capabilities.map(item => ({ name: item.name, need: item.need, on: item.need === 'required' || on.has(item.name), lines: item.lines })),
+        signedBy
+      }
     })
     return consent
   })
@@ -360,6 +417,7 @@ export async function removeUntrustedPlugin(ctx: ServiceContext, name: string, i
     const stored = await tx.select({ count: sql<number>`count(*)::int` }).from(uploadedPluginData).where(eq(uploadedPluginData.plugin, name))
     await tx.delete(uploadedPlugins).where(eq(uploadedPlugins.name, name))
     await tx.delete(pluginsTable).where(eq(pluginsTable.name, name))
+    await tx.delete(pluginCapabilities).where(eq(pluginCapabilities.plugin, name))
     await recordAudit(tx, ctx, { action: 'plugins.remove', targetType: 'plugin', targetId: name, summary: `Removed the untrusted ${name} plugin`, meta: { version: row.version, storedItems: stored[0]?.count ?? 0 } })
   })
 }
@@ -383,18 +441,20 @@ const MAX_KEY = 200
 const MAX_VALUE_BYTES = 256 * 1024
 const MAX_KEYS = 10_000
 
-/** The plugin's capabilities as installed (what the admin consented to). NOT_FOUND for an unknown plugin. */
-async function capabilitiesOf(db: DbOrTx, plugin: string): Promise<SandboxCapability[]> {
-  const [row] = await db.select({ manifest: uploadedPlugins.manifest }).from(uploadedPlugins).where(eq(uploadedPlugins.name, plugin))
+/** That the untrusted plugin is installed: NOT_FOUND otherwise, before anything else is looked at. */
+async function assertUntrusted(db: DbOrTx, plugin: string): Promise<void> {
+  const [row] = await db.select({ name: uploadedPlugins.name }).from(uploadedPlugins).where(eq(uploadedPlugins.name, plugin))
   if (!row) throw notFound('Plugin not found')
-  return row.manifest.capabilities.filter((capability): capability is SandboxCapability => (SANDBOX_CAPABILITIES as readonly string[]).includes(capability))
 }
 
-/** The hosts an untrusted plugin may call, when it has `network:request`. */
+/**
+ * The hosts an untrusted plugin may call: those its `network` capability names, while it has it (decision 0008; a
+ * package built before, its `network.hosts` with `network:request`). None otherwise.
+ */
 export async function allowedHostsOf(db: DbOrTx, plugin: string): Promise<string[]> {
-  const [row] = await db.select({ manifest: uploadedPlugins.manifest }).from(uploadedPlugins).where(eq(uploadedPlugins.name, plugin))
-  if (!row || !row.manifest.capabilities.includes('network:request')) return []
-  return row.manifest.network?.hosts ?? []
+  const declared = await declaredCapabilities(db, plugin)
+  if (declared?.trust !== 'untrusted' || !declared.resolved.network || !await capabilityActive(db, plugin, 'network')) return []
+  return hostsOf(declared.resolved)
 }
 
 /** The plugin's own settings, secrets opened, from its manifest (the catalog need not be loaded). */
@@ -421,29 +481,31 @@ const textOf = (params: Record<string, unknown>, name: string, max: number) => {
 }
 
 /**
- * One call of an untrusted plugin, checked against what the admin consented to (decision 0008). The plugin acts as
- * itself: content is read as the most limited role (`ai`), and only what is public.
- * - `kv.get|set|delete|list`: its own kv (values up to 256 KB, 10,000 keys).
+ * One call of an untrusted plugin, checked against what the admin consented to (decision 0008): each method first
+ * checks the capability behind it (`needCapability`: declared, allowed for untrusted plugins and, when optional,
+ * switched on). The plugin acts as itself: content is read as the most limited role (`ai`), and only what is public.
+ * - `kv.get|set|delete|list` (`kv`): its own kv (values up to 256 KB, 10,000 keys). A package built before always has it.
  * - `settings.get`: its own settings, secrets included.
- * - `content.read|entries|entry` (`content:read`): a plugin's read model as the read API serves it, by its path under
- *   `/api/v1/content` (`/<plugin>/…`, JSON only), and published entries of collections with a public API.
- * - `email.admins` (`email:send`): a notification to the instance's admins, never to other addresses.
- * FORBIDDEN for a capability it does not have, VALIDATION for bad parameters, NOT_FOUND for an unknown method.
+ * - `content.read|entries|entry` (`content`, was `content:read`): a plugin's read model as the read API serves it, by
+ *   its path under `/api/v1/content` (`/<plugin>/…`, JSON only), and published entries of collections with a public API.
+ * - `email.admins` (`email`, was `email:send`): a notification to the instance's admins, never to other addresses.
+ * NOT_FOUND for an unknown plugin or method, FORBIDDEN for a capability it does not have (counted for the plugin),
+ * VALIDATION for bad parameters.
  */
 export async function sandboxCall(ctx: BridgeContext, plugin: string, method: string, params: Record<string, unknown> = {}): Promise<unknown> {
-  const capabilities = await capabilitiesOf(ctx.db, plugin)
-  const need = (capability: SandboxCapability) => {
-    if (!capabilities.includes(capability)) throw forbidden(`The ${plugin} plugin did not ask for ${capability}`)
-  }
+  await assertUntrusted(ctx.db, plugin)
+  const need = (capability: 'kv' | 'content' | 'email') => needCapability(ctx.db, plugin, capability)
   const data = uploadedPluginData
   const reader: ServiceContext = { ...ctx, actor: { id: SYSTEM_ACTOR_ID, role: 'ai', name: `Plugin ${plugin}` }, via: 'api' } as ServiceContext
 
   switch (method) {
     case 'kv.get': {
+      await need('kv')
       const [row] = await ctx.db.select({ value: data.value }).from(data).where(and(eq(data.plugin, plugin), eq(data.key, keyOf(params))))
       return row?.value ?? null
     }
     case 'kv.set': {
+      await need('kv')
       const key = keyOf(params)
       const value = params.value
       if (value === undefined) throw validation('A value is required (use kv.delete to remove a key)')
@@ -457,9 +519,11 @@ export async function sandboxCall(ctx: BridgeContext, plugin: string, method: st
       return null
     }
     case 'kv.delete':
+      await need('kv')
       await ctx.db.delete(data).where(and(eq(data.plugin, plugin), eq(data.key, keyOf(params))))
       return null
     case 'kv.list': {
+      await need('kv')
       const prefix = typeof params.prefix === 'string' ? params.prefix.slice(0, MAX_KEY) : ''
       const rows = await ctx.db.select({ key: data.key }).from(data).where(and(eq(data.plugin, plugin), like(data.key, `${likePattern(prefix)}%`))).orderBy(asc(data.key)).limit(1000)
       return rows.map(row => row.key)
@@ -469,17 +533,17 @@ export async function sandboxCall(ctx: BridgeContext, plugin: string, method: st
     // A plugin's read models (decision 0013), under its prefix, as the read API answers them: the site's pages are one
     // plugin's. Core names no plugin's paths: the caller does.
     case 'content.read':
-      need('content:read')
+      await need('content')
       // Published content only: a preview token it passes opens no draft (`content:read` reads what is published).
       return jsonOnly(await readPluginModel(reader, textOf(params, 'path', 500), readQueryOf(params.query), { publishedOnly: true }))
     case 'content.entries':
-      need('content:read')
+      await need('content')
       return listPublicEntries(reader, textOf(params, 'collection', 100), (params.query ?? {}) as never)
     case 'content.entry':
-      need('content:read')
+      await need('content')
       return getPublicEntry(reader, textOf(params, 'collection', 100), textOf(params, 'id', 200), typeof params.locale === 'string' ? { locale: params.locale } : {})
     case 'email.admins': {
-      need('email:send')
+      await need('email')
       const subject = textOf(params, 'subject', 200)
       const text = textOf(params, 'text', 20_000)
       const admins = await ctx.db.select({ email: users.email }).from(users).where(and(eq(users.role, 'admin'), eq(users.active, true)))

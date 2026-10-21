@@ -9,6 +9,8 @@ old 0055, old 0059 and old 0070.
 
 *Amended* on 21 October 2026: paths and names updated for naming pull requests 2 and 3 ([0004](0004-the-code-and-the-api.md) point 18).
 
+*Amended* on 21 October 2026: the capabilities declaration is built ([0008](0008-one-capabilities-declaration.md)); "What changed with this rewrite" says so.
+
 ## Context
 Every plugin, official or a client's own, is built on one package: `@shadestack/plugin-sdk`. It began (old 0031) as one
 entry point so plugins stopped importing core's internal files by relative path; commerce and appointments then used
@@ -21,8 +23,9 @@ What changed with this rewrite:
 - "Uploaded" and "signed" plugins are now untrusted and trusted plugins ([0007](0007-trusted-and-untrusted-plugins.md)).
   What the old records gave only to "plugins with full access" is for trusted plugins.
 - The signed abilities kinds this record's parts added (`adminPlaces`, `sharedCollections`, `sharedVisitorGroups`)
-  become entries of the one capabilities declaration of [0008](0008-one-capabilities-declaration.md). The code still
-  calls the list `abilities`; the rename is to be built.
+  become entries of the one capabilities declaration of [0008](0008-one-capabilities-declaration.md), as built
+  (`adminPlaces`, `sharedCollections`, and `users` for shared roles); a package built before is read through its signed
+  `abilities`.
 - Publishing goes to npm under the owned `@shadestack` scope, with GitHub's runners, not to RG Digital's own registry
   (old 0046, old 0057 point 5). How releases work is in [0020](0020-releases-licence-and-names.md); this record keeps
   what the SDK's package promises.

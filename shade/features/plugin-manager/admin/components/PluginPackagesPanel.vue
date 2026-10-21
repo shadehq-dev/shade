@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import type { PluginAbilities } from '../../../../kernel/plugins/abilities'
 import { ADMIN_PLACE_KINDS, type AdminPlaceKind, type PluginAdminPlaces } from '../../shared/admin-parts'
-import { MAX_PLUGIN_PACKAGE_BYTES, PLUGIN_ABILITY_KINDS, pluginUseText, type InstalledPluginPackage, type PluginAbilityKind } from '../../shared/packages'
+import type { CapabilityConsent } from '../../shared/capabilities'
+import { MAX_PLUGIN_PACKAGE_BYTES, pluginUseText, type InstalledPluginPackage } from '../../shared/packages'
 import type { UntrustedPluginSettingsInfo } from '../../shared/untrusted'
 
 /**
  * Server packages of trusted plugins (decision 0007): signed by a key this instance trusts, they run like SHADE's own
- * plugins. A chosen package is checked by the API first; the consent lists what it can do beyond the admin, in plain
- * words, with what an update newly can marked (decision 0008), each action its own actor may perform in plain words
- * too (decision 0008), and the admin installs it after agreeing to trust it and to that list. Where it shows in the
+ * plugins. A chosen package is checked by the API first; the consent is generated from its capabilities declaration,
+ * in plain words, with what an update newly asks for marked and a switch for each optional capability (decision 0008),
+ * each action its own actor may perform in plain words too (decision 0008), and the admin installs it after agreeing to
+ * trust it and to that list. Where it shows in the
  * admin besides its pages (dashboard cards, entry panels, settings sections) is listed for information (decision
  * 0009): nothing to agree to. Installs, updates and removals take effect after a restart, which this panel asks for.
  */
@@ -20,8 +21,9 @@ interface PackageSummary {
   signedBy: string
   replaces: 'development' | 'installed' | null
   previousVersion: string | null
-  abilities: PluginAbilities
-  newAbilities: PluginAbilities
+  consent: CapabilityConsent
+  uses: string[]
+  newUses: string[]
   asksForMore: boolean
   adminPlaces: PluginAdminPlaces
   newAdminPlaces: PluginAdminPlaces
@@ -44,9 +46,9 @@ const installing = ref(false)
 const removing = ref<string | null>(null)
 const restarting = ref(false)
 
-/** The kinds of abilities the pending package has, in the consent screen's order. */
-const abilityKinds = computed(() => PLUGIN_ABILITY_KINDS.filter(kind => pending.value?.summary.abilities[kind]?.length))
-const isNewAbility = (kind: PluginAbilityKind, name: string) => !!pending.value?.summary.previousVersion && !!pending.value.summary.newAbilities[kind]?.includes(name)
+/** The optional capabilities the admin switched on, by name; an update starts from what was on. */
+const optionalOn = ref<Record<string, boolean>>({})
+const isNewUse = (use: string) => !!pending.value?.summary.previousVersion && !!pending.value.summary.newUses.includes(use)
 /** Where the pending package shows in the admin besides its pages, in the consent screen's order (decision 0009). */
 const placeKinds = computed(() => ADMIN_PLACE_KINDS.filter(kind => pending.value?.summary.adminPlaces?.[kind]?.length))
 const isNewPlace = (kind: AdminPlaceKind, name: string) => !!pending.value?.summary.previousVersion && !!pending.value.summary.newAdminPlaces?.[kind]?.includes(name)
@@ -84,6 +86,7 @@ async function chosen(event: Event) {
   try {
     const summary = await $fetch<PackageSummary>('/api/plugins/packages/check', { method: 'POST', body: { file } })
     accepted.value = false
+    optionalOn.value = Object.fromEntries(summary.consent.capabilities.filter(item => item.need === 'optional').map(item => [item.name, item.on]))
     pending.value = { file, summary }
   } catch (error) {
     toast.add({ title: t('plugins.packages.notAPackage'), description: apiErrorMessage(error), color: 'error' })
@@ -96,8 +99,9 @@ async function install() {
   if (!pending.value) return
   installing.value = true
   try {
-    // What the admin agreed to: trusting it, and what the consent listed it can do.
-    await $fetch('/api/plugins/packages', { method: 'POST', body: { file: pending.value.file, acceptTrusted: true, acceptAbilities: pending.value.summary.abilities } })
+    // What the admin agreed to: trusting it, each capability the consent listed (optional ones as switched), its uses.
+    const capabilities = Object.fromEntries(pending.value.summary.consent.capabilities.map(item => [item.name, { on: item.need === 'required' || !!optionalOn.value[item.name] }]))
+    await $fetch('/api/plugins/packages', { method: 'POST', body: { file: pending.value.file, acceptTrusted: true, accepted: { capabilities, uses: pending.value.summary.uses } } })
     toast.add({ title: t('plugins.packages.installed', { name: pending.value.summary.name }), color: 'success' })
     pending.value = null
     await refresh()
@@ -243,39 +247,37 @@ async function restart() {
             :title="t('plugins.packages.consent.trusted')"
             :description="t('plugins.packages.consent.trustedHelp')"
           />
-          <div data-testid="plugin-package-abilities">
-            <p class="font-medium text-highlighted">
-              {{ t('plugins.packages.consent.abilities.title') }}
+          <!-- The consent generated from its capabilities declaration (decision 0008). -->
+          <CapabilityConsentList
+            v-model:on="optionalOn"
+            :consent="pending.summary.consent"
+            :update="!!pending.summary.previousVersion"
+            :previous-version="pending.summary.previousVersion"
+            test-prefix="plugin-package"
+          />
+          <!-- What its own actor may do with core's actions (decision 0008 point 4): not a capability, worded per action. -->
+          <div v-if="pending.summary.uses.length" data-testid="plugin-package-uses">
+            <p class="text-muted">
+              {{ t('plugins.packages.consent.abilities.uses') }}
             </p>
-            <p v-if="pending.summary.previousVersion && pending.summary.asksForMore" class="mt-1 text-warning" data-testid="plugin-package-asks-more">
-              {{ t('plugins.packages.consent.abilities.more', { version: pending.summary.previousVersion }) }}
-            </p>
-            <ul v-if="abilityKinds.length" class="mt-1 flex list-disc flex-col gap-2 pl-5 text-muted">
-              <li v-for="kind in abilityKinds" :key="kind" :data-testid="`plugin-package-ability-${kind}`">
-                {{ t(`plugins.packages.consent.abilities.${kind}`) }}
-                <span class="mt-1 flex flex-wrap gap-1">
-                  <span
-                    v-for="name in pending.summary.abilities[kind]"
-                    :key="name"
-                    class="inline-flex items-center gap-1"
-                    :data-testid="kind === 'uses' ? `plugin-package-use-${name}` : undefined"
-                  >
-                    <span v-if="kind === 'uses'">{{ useWords(name) }}</span>
-                    <code class="rounded bg-elevated px-1 text-xs text-default">{{ name }}</code>
-                    <UBadge
-                      v-if="isNewAbility(kind, name)"
-                      color="warning"
-                      variant="subtle"
-                      size="sm"
-                      :label="t('plugins.packages.consent.abilities.new')"
-                    />
-                  </span>
-                </span>
+            <ul class="mt-1 flex list-disc flex-col gap-1 pl-5 text-muted">
+              <li
+                v-for="use in pending.summary.uses"
+                :key="use"
+                class="inline-flex flex-wrap items-center gap-1"
+                :data-testid="`plugin-package-use-${use}`"
+              >
+                <span>{{ useWords(use) }}</span>
+                <code class="rounded bg-elevated px-1 text-xs text-default">{{ use }}</code>
+                <UBadge
+                  v-if="isNewUse(use)"
+                  color="warning"
+                  variant="subtle"
+                  size="sm"
+                  :label="t('plugins.capabilities.new')"
+                />
               </li>
             </ul>
-            <p v-else class="mt-1 text-muted">
-              {{ t('plugins.packages.consent.abilities.none') }}
-            </p>
           </div>
           <div v-if="pending.summary.requires?.length" data-testid="plugin-package-requires">
             <p class="font-medium text-highlighted">
@@ -308,7 +310,7 @@ async function restart() {
                       color="neutral"
                       variant="subtle"
                       size="sm"
-                      :label="t('plugins.packages.consent.abilities.new')"
+                      :label="t('plugins.capabilities.new')"
                     />
                   </span>
                 </span>
@@ -337,7 +339,7 @@ async function restart() {
           />
           <UButton
             :label="pending?.summary.previousVersion ? t('plugins.packages.consent.update') : t('plugins.packages.consent.install')"
-            :disabled="!accepted"
+            :disabled="!accepted || !!pending?.summary.consent.refused.length"
             :loading="installing"
             data-testid="plugin-package-confirm"
             @click="install"

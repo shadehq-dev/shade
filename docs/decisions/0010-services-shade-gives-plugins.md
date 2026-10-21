@@ -12,6 +12,9 @@ consequences.
 
 *Amended* on 21 October 2026: paths and names updated for naming pull requests 2, 3 and 4 ([0004](0004-the-code-and-the-api.md) point 18).
 
+*Amended* on 21 October 2026: the consequence on the manifest's `services` key, which went with the capabilities pull
+request.
+
 ## Context
 Plugins cover many kinds of client systems, and several need the same building blocks: a shop, bookings, event tickets
 and donations all take payments; forms, orders and bookings all send email. Built per plugin, each would be solved
@@ -310,9 +313,10 @@ parameters in [0008](0008-one-capabilities-declaration.md).
 - Plugins stay small and consistent: one payment integration, one email provider, one form inbox.
 - The providers' interfaces are contracts several plugins rely on; they are in the SDK's contract
   ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)).
-- The manifest's `services` key and `features/services` go in the capabilities PR
-  ([0004](0004-the-code-and-the-api.md) point 18); a plugin that lists `services` declares the matching capabilities
-  instead.
+- The manifest's `services` key went with the capabilities PR ([0004](0004-the-code-and-the-api.md) point 18): a
+  plugin declares the `email`, `payments` or `users` capability instead, and a manifest with `services` is refused at
+  load. `features/services` stays as the registry the capability settings are checked in, fed from the declaration,
+  until that check moves into the capability registry.
 - `nodemailer` is a dependency of every instance; Brevo needs none. Today the client picks either driver on the Email
   screen; making SMTP the preselected default there is to be built.
 - The plugin-specific notes of old 0006 and old 0012 are documented in shade-docs

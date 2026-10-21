@@ -267,10 +267,57 @@
         "admin": "Switched off by an admin",
         "trust": "Needs a trusted plugin",
         "unavailable": "This SHADE does not offer it yet",
-        "invalid": "Its parameters are not valid"
+        "invalid": "Its parameters are not valid",
+        "needsSetup": "Needs user accounts switched on (Visitors screen)"
       },
       "keeps": "Keeps: {data}",
-      "switchLabel": "{name} on"
+      "switchLabel": "{name} on",
+      "consentTitle": "What it may do",
+      "consentMore": "This version asks for more than {version}: what is new is marked.",
+      "new": "New",
+      "refused": "It cannot be installed here",
+      "optionalHelp": "Optional: it works without it, and stays off unless you switch it on.",
+      "skippedBefore": "Skipped: {reason}",
+      "trust": {
+        "trusted": "A trusted plugin: it runs inside SHADE, so beyond what it declares here it could read and change everything.",
+        "untrusted": "An untrusted plugin: it runs in the sandbox and gets only what it declares here."
+      },
+      "personal": {
+        "none": "nothing about a person",
+        "user": "data of user accounts, found, exported and erased with the account",
+        "person": "personal data, which people can ask to see and have erased"
+      },
+      "retention": "kept as long as {kind} says",
+      "keepsData": "Keeps: {purpose}; {personal}",
+      "loadFailed": "The capabilities could not be loaded",
+      "switchedOn": "The {name} capability is on",
+      "switchedOff": "The {name} capability is off",
+      "switchFailed": "The capability could not be switched",
+      "describe": {
+        "http": "Routes on its own addresses: for anyone on the internet, for signed-in users, or in the admin",
+        "schedule": "Does work in the background on its own, on a schedule",
+        "kv": "Keep its own data",
+        "queue": "Queues work to do in the background, tried again when it fails",
+        "process": "Keeps processes running in the background",
+        "network": "Connects to these internet addresses, over https",
+        "files": "Keeps private files",
+        "webhooks": "Sends signed messages to outside addresses (webhooks)",
+        "live": "Sends live updates to browsers",
+        "notify": "Sends notifications",
+        "email": "Sends email through this site’s email provider; an untrusted plugin only to the admins of this site",
+        "payments": "Takes payments through the payment provider’s checkout, and refunds them",
+        "users": "Users: it sees which user is signed in on its routes for users, gives user roles, and keeps data that belongs to user accounts (deleted with the account)",
+        "content": "Reads the published content of the site; with addresses listed, adds to what the site and other frontends read when they build",
+        "rebuild": "Takes part in every new build of the site and the other frontends",
+        "forms": "Can receive the submissions of forms you connect to it",
+        "personalData": "Keeps personal data, which people can ask to see and have erased",
+        "allowedSources": "Lets the site or the admin load from these outside addresses",
+        "sharedCollections": "Shares these collections with plugins that build on it: those plugins may then be granted them, and their own consent says so",
+        "adminPlaces": "Shows in these places of the admin, for information: they run with the editor’s own rights",
+        "sideContainer": "Runs a container of its own next to SHADE",
+        "blocks": "Adds blocks for editors, made of SHADE’s own blocks",
+        "adminPages": "Adds pages for admins, forms SHADE shows"
+      }
     },
     "health": {
       "title": "Health",

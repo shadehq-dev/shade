@@ -1,6 +1,5 @@
 import { inspectPluginPackage, installPluginPackage, listPluginPackages, pluginPackageFile, pluginPackagesAdmin, pluginPackagesSite, removePluginPackage, requestRestart, validation } from '@shadestack/core/services'
-import { PluginAbilities } from '@shadestack/core/plugins'
-import { MAX_PLUGIN_PACKAGE_BYTES } from '@shadestack/core/schema'
+import { MAX_PLUGIN_PACKAGE_BYTES, PackageConsentInput } from '@shadestack/core/schema'
 import { bodyLimit } from 'hono/body-limit'
 import * as z from 'zod'
 import type { Ctx } from '../env'
@@ -22,15 +21,16 @@ export const fileLimit = bodyLimit({
 const CheckBody = z.object({ file: z.unknown() })
 /**
  * Installing makes the plugin trusted: the admin's consent is part of the request, with what the consent screen
- * listed the plugin can do (`acceptAbilities`, decision 0008), which must cover what this version newly can.
+ * listed (`accepted`, decision 0008): every capability that asks again, optional ones on or off, and the actions its
+ * own actor newly may perform.
  */
-const InstallBody = z.object({ file: z.unknown(), acceptTrusted: z.literal(true, { message: 'Agree to trust this plugin' }), acceptAbilities: PluginAbilities.optional() })
+const InstallBody = z.object({ file: z.unknown(), acceptTrusted: z.literal(true, { message: 'Agree to trust this plugin' }), accepted: PackageConsentInput.optional() })
 
 /** What installing would do, for the consent screen; nothing is stored. */
 export const check = async (c: Ctx) => c.json(await inspectPluginPackage(c.var.ctx, (await body(c, CheckBody)).file))
 export async function install(c: Ctx) {
-  const { file, acceptAbilities } = await body(c, InstallBody)
-  return c.json(await installPluginPackage(c.var.ctx, file, acceptAbilities), 201)
+  const { file, accepted } = await body(c, InstallBody)
+  return c.json(await installPluginPackage(c.var.ctx, file, accepted), 201)
 }
 export const index = async (c: Ctx) => c.json(await listPluginPackages(c.var.ctx, c.var.runtime.loadedPackages(), c.var.runtime.leftOutPackages()))
 
