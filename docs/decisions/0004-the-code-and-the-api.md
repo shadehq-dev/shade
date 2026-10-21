@@ -235,9 +235,8 @@ What changed against the old records:
     and its capability names; the signed `abilities` of a server package and its kinds (`jobs`, `outsideSources`,
     `visitorRoutes`…); a sandbox package's `capabilities` values (`content:read`, `email:send`, `network:request`); the
     package `format` values and every field inside a `.shade-plugin.json`; the manifest's `services` key (removing it
-    changes behaviour, with capability settings); and the e2e fixtures signed with today's names
-    (`greeter-signed.shade-plugin.json`, whose code still calls `shade.storage`, and `UPLOAD_TEST_KEY` in
-    `e2e/fixtures/trusted-keys.ts`). Left for naming pull request 5 (the plugin host tables): `uploaded_plugins`,
+    changes behaviour, with capability settings). (`greeter-signed.shade-plugin.json` was re-signed with a new test
+    key on 21 October 2026, so its code calls `shade.kv`.) Left for naming pull request 5 (the plugin host tables): `uploaded_plugins`,
     `uploaded_plugin_data` and `plugin_uploads`, with their Drizzle names (`uploadedPlugins`, `uploadedPluginData`,
     `pluginUploads`) and `uploads.sql.ts`; `uploaded_plugin_data` moves into `plugin_kv`. Kept as they are: the
     admin API's `/api/plugins/uploads` (its name is a reserved plugin name, `RESERVED_NAMES`, so renaming it changes
