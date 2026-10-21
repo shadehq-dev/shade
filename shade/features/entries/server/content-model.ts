@@ -1,6 +1,6 @@
 import { listBlocks } from '../../../blocks'
-import { listActions, registerCollectionActions, unregisterActions } from '../../../platform/permissions'
-import type { ShadePlugin } from '../../../platform/plugins/define'
+import { listActions, registerCollectionActions, unregisterActions } from '../../../kernel/permissions'
+import type { ShadePlugin } from '../../../kernel/plugins/define'
 import { builtinCollections, clearCollections, registerCollections, validateCollections, type CollectionConfig } from '../shared'
 
 /*

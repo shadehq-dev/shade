@@ -1,7 +1,7 @@
 import { ApiTokenScope } from '../shared/auth'
 import { boolean, index, integer, jsonb, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import { createdAt, enumValues, id, updatedAt } from '../../../platform/db/columns'
-import { users } from '../../../platform/identity/identity.sql'
+import { createdAt, enumValues, id, updatedAt } from '../../../kernel/db/columns'
+import { users } from '../../../kernel/identity/identity.sql'
 
 export const apiTokenScopeEnum = pgEnum('api_token_scope', enumValues(ApiTokenScope))
 

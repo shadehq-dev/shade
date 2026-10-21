@@ -1,5 +1,5 @@
-import type { DbOrTx } from '../../../platform/db'
-import { registerPluginSlot } from '../../../platform/plugins/slots'
+import type { DbOrTx } from '../../../kernel/db'
+import { registerPluginSlot } from '../../../kernel/plugins/slots'
 
 /**
  * Where a plugin uses a media item outside its collections' fields (decision 0013): the website plugin's theme, whose
@@ -17,7 +17,7 @@ export interface PluginMediaUse {
 
 export type PluginMediaUsers = (db: DbOrTx, mediaId: string) => Promise<PluginMediaUse[]>
 
-declare module '../../../platform/plugins/define' {
+declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
   interface ShadePlugin<N extends string = string> {
     /** Where the plugin uses a media item beyond its collections' fields (decision 0013), for the item's usage. */

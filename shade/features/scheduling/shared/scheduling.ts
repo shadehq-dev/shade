@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { Id, Timestamp } from '../../../platform/common'
+import { Id, Timestamp } from '../../../kernel/common'
 
 /*
  * Scheduling and availability (decision 0010): plugins that book time (appointments, rentals, classes) keep a

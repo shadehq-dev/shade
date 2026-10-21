@@ -9,14 +9,14 @@ import { media, publicMediaById } from '../features/media/server'
 import { users } from '../features/users/server'
 import { assignVisitorGroupAs } from '../features/visitors/server/groups'
 import { visitors } from '../features/visitors/server/visitors.sql'
-import { asPluginItself, pluginOfContext, type ServiceContext } from '../platform/context'
-import { forbidden, unauthorized } from '../platform/errors'
-import { assertCan } from '../platform/permissions'
+import { asPluginItself, pluginOfContext, type ServiceContext } from '../kernel/context'
+import { forbidden, unauthorized } from '../kernel/errors'
+import { assertCan } from '../kernel/permissions'
 
 import { recordError } from '../features/errors/server'
 import type { PublicMedia } from '../features/media/shared/media'
-import type { PluginVisitor, PluginVisitorGroup } from '../platform/plugins/define'
-import { normalizeUuid } from '../platform/service-helpers'
+import type { PluginVisitor, PluginVisitorGroup } from '../kernel/plugins/define'
+import { normalizeUuid } from '../kernel/service-helpers'
 // Every part of the manifest (each feature's slot declares its own, decision 0004).
 import '../exports/plugin-slots'
 
@@ -34,9 +34,9 @@ export {
   type PluginVisitor,
   type PluginVisitorGroup,
   type ShadePlugin
-} from '../platform/plugins/define'
+} from '../kernel/plugins/define'
 // Visitor groups (decision 0011): what the manifest's `visitorGroups` declares.
-export type { PluginVisitorGroupDefinition, PluginVisitorGroups } from '../platform/plugins/visitor-groups'
+export type { PluginVisitorGroupDefinition, PluginVisitorGroups } from '../kernel/plugins/visitor-groups'
 export type { PluginMcpTool } from '../features/ai/server/mcp/plugin-slot'
 // The admin's parts: pages, sidebar entries and group, dashboard widgets, entry panels, settings sections (decision 0009).
 export type { PluginAdmin, PluginAdminPage, PluginPanel, PluginSettingsSection, PluginSidebarEntry, PluginSidebarGroup, PluginWidget, PluginWidgetSize } from '../features/plugin-manager/shared/admin-parts'
@@ -44,7 +44,7 @@ export type { PluginAdmin, PluginAdminPage, PluginPanel, PluginSettingsSection, 
 export type { PluginFormSubmission } from '../features/forms/shared/forms'
 
 // Services: context, permissions, errors, audit, hooks.
-export type { ServiceContext } from '../platform/context'
+export type { ServiceContext } from '../kernel/context'
 /**
  * The context for the plugin's own work, acting as itself (decision 0008): `ctx` with the plugin's own actor, which
  * may do exactly what the manifest's `uses` lists, audited as `plugin:<name>`. Core already hands this to the
@@ -75,17 +75,17 @@ export function actAsPlugin<C extends ServiceContext>(ctx: C): C {
 export function assertPluginAdmin(ctx: Pick<ServiceContext, 'actor'>): void {
   assertCan(ctx.actor, 'plugins.manage')
 }
-export { SHADE_VERSION } from '../platform/version'
-export { assertCan } from '../platform/permissions'
-export { ShadeError, conflict, forbidden, isShadeError, notFound, parseInput, unauthorized, validation } from '../platform/errors'
+export { SHADE_VERSION } from '../kernel/version'
+export { assertCan } from '../kernel/permissions'
+export { ShadeError, conflict, forbidden, isShadeError, notFound, parseInput, unauthorized, validation } from '../kernel/errors'
 export { recordAudit, SYSTEM_ACTOR_ID } from '../features/audit/server/audit'
-export type { HookHandler, HookName, HookPayloads } from '../platform/hooks'
-export { likePattern, normalizeUuid, pageOf, toIso, toIsoOrNull } from '../platform/service-helpers'
+export type { HookHandler, HookName, HookPayloads } from '../kernel/hooks'
+export { likePattern, normalizeUuid, pageOf, toIso, toIsoOrNull } from '../kernel/service-helpers'
 
 // The database: the plugin's own tables use these columns. Core's tables are not part of the SDK (decision 0009): a
 // plugin reads and writes core's data through the services below; tests seed it through `testing`'s `tables`.
-export type { DbOrTx } from '../platform/db'
-export { createdAt, id } from '../platform/db/columns'
+export type { DbOrTx } from '../kernel/db'
+export { createdAt, id } from '../kernel/db/columns'
 /** The core tables a collection's columns may refer to (image and file fields: `media`), for `shade-plugin collections`. */
 export const collectionReferences = { media }
 /** A column referring to an editor (`created_by`, `updated_by`), set to null when the editor is deleted. */
@@ -195,12 +195,12 @@ export type { EntryVersion, PublicEntry } from '../features/entries/shared/entri
 export type { PluginRead, PluginReadRequest, PluginReadRoute } from '../features/publishing/server/read-api'
 export { requestRebuild, type RebuildBurst, type RebuildTarget } from '../features/publishing/server/rebuild'
 export { createPreviewToken, readPreviewToken } from '../features/publishing/server/preview'
-export type { PreviewTokenClaims } from '../platform/ports'
+export type { PreviewTokenClaims } from '../kernel/ports'
 export { ACCESSIBILITY_BUDGET_MS, checkAccessibilityOnServer, type ServerAccessibilityResult } from '../features/publishing/server/accessibility'
 export { languagesOf, pathOf, publicAddresses, type AddressMove, type AddressSource, type ItemPaths, type PublicAddress, type PublicLanguages } from '../features/paths/server'
 export type { PluginMediaUse, PluginMediaUsers } from '../features/media/server/plugin-slot'
 /** A deploy webhook an admin entered (a site's own): POSTed with no redirects and only public addresses but a runner's `/rebuild`. */
-export { isMaskedWebhook, maskWebhook, postWebhook, type WebhookResult } from '../platform/webhooks'
+export { isMaskedWebhook, maskWebhook, postWebhook, type WebhookResult } from '../kernel/webhooks'
 /**
  * Media as the read API gives it, by id, in a language (`undefined`: the default one) the caller checked is public.
  * Permission `media.read`. Items that don't exist are left out.
@@ -223,10 +223,10 @@ export async function reportError(ctx: ServiceContext, error: unknown, scope?: s
 // The blocks field's node trees and their block view (decision 0014), and the blocks' operations, for a plugin's tools.
 export { asNodeTree, blockToNode, blockTreeRules, blockView, createBlockNode, findBlockNode, getBlock, insertBlockNode, listBlocks, moveBlockNode, removeBlockNode, toNodeTree, TreeOperationError, updateBlockNode, validateBlocksValue, withoutUnavailableBlocks } from '../blocks'
 export { findEntryLinks, findMediaReferences } from '../fields/blocks/server'
-export { isAvailable } from '../platform/plugins/switch'
+export { isAvailable } from '../kernel/plugins/switch'
 
 // Foundation services (decision 0010).
 export { languageGroups, sendEmail } from '../features/email/server/email'
 export { cancelPayment, createCheckout, getPaymentById, refundPayment } from '../features/payments/server/payments'
 export { availableSlots, cancelBooking, ensureCalendar, reserveSlot, updateCalendar } from '../features/scheduling/server/scheduling'
-export { addDays, localParts, zonedInstant } from '../platform/time'
+export { addDays, localParts, zonedInstant } from '../kernel/time'

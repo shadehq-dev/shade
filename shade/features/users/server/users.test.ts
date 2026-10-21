@@ -1,14 +1,14 @@
 import * as tables from '../../../exports/tables'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../kernel/db/testing'
 import type { UserRole, User } from '../shared/auth'
-import type { ErrorCode } from '../../../platform/common'
+import type { ErrorCode } from '../../../kernel/common'
 import { and, eq, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { ServiceContext } from '../../../platform/context'
+import type { ServiceContext } from '../../../kernel/context'
 import { createEditorAuth, SESSION_TTL_SECONDS, type EditorAuth } from './auth'
 import { verifyPassword } from './crypto'
-import { noopHooks } from '../../../platform/hooks'
-import { can } from '../../../platform/permissions'
+import { noopHooks } from '../../../kernel/hooks'
+import { can } from '../../../kernel/permissions'
 import { listAudit, recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import {
   changePassword,
@@ -27,9 +27,9 @@ import {
   updateOwnProfile,
   updateUser
 } from './users'
-import { pluginActor } from '../../../platform/actor'
+import { pluginActor } from '../../../kernel/actor'
 
-// Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see platform/db/testing).
+// Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see kernel/db/testing).
 
 const PASSWORD = 'a long enough password'
 const DAY = 24 * 60 * 60 * 1000

@@ -7,7 +7,7 @@ import { compileAdminPages } from './admin'
 import { buildPluginPackage, signPluginPackage } from './package'
 
 // Core's fixture plugin: server code, a table with its migration, an admin page with texts, a site block.
-const probe = fileURLToPath(new URL('../../platform/plugins/fixtures/package-probe', import.meta.url))
+const probe = fileURLToPath(new URL('../../kernel/plugins/fixtures/package-probe', import.meta.url))
 // Inside the repository, so the bundle's imports of the SDK, zod and drizzle resolve as they will on an instance.
 const scratch = fileURLToPath(new URL('../../.data/package-test', import.meta.url))
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))
@@ -35,7 +35,7 @@ describe('packaging a plugin (decision 0007)', () => {
   })
 
   it('writes what the plugin can do beyond the admin into the package, covered by its signature (decision 0008)', async () => {
-    const visitorProbe = fileURLToPath(new URL('../../platform/plugins/fixtures/visitor-probe', import.meta.url))
+    const visitorProbe = fileURLToPath(new URL('../../kernel/plugins/fixtures/visitor-probe', import.meta.url))
     const pkg = await buildPluginPackage(visitorProbe)
     expect(pkg.abilities).toEqual({
       visitorRoutes: ['DELETE /notes/:id', 'GET /members/ping (ping)', 'GET /notes', 'GET /tasks (tasks.read)', 'POST /groups (tasks.manage)', 'POST /notes'],
@@ -141,7 +141,7 @@ describe('packaging a plugin (decision 0007)', () => {
   })
 
   it('compiles dashboard widgets, entry panels and settings sections like pages, on the admin’s host (decision 0009)', async () => {
-    const slots = fileURLToPath(new URL('../../platform/plugins/fixtures/slot-probe', import.meta.url))
+    const slots = fileURLToPath(new URL('../../kernel/plugins/fixtures/slot-probe', import.meta.url))
     const { files, abilities } = await buildPluginPackage(slots)
     // One module each, sharing chunks of the package's own: nothing else is imported, everything comes from the host.
     for (const name of ['FormPage', 'EveryoneWidget', 'AdminsWidget', 'BrokenWidget', 'FactsPanel', 'BrokenPanel', 'SettingsSection', 'BrokenSettings']) {

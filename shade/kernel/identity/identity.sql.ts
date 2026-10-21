@@ -4,7 +4,7 @@ import { createdAt, enumValues, id, updatedAt } from '../db/columns'
 
 /*
  * Who can act in SHADE, as the kernel knows it (decision 0004): the editors' table, their roles and the surfaces a
- * call comes through. What an actor is (`platform/actor.ts`) is stored here, so every part may refer to a user
+ * call comes through. What an actor is (`kernel/actor.ts`) is stored here, so every part may refer to a user
  * (audit's actor, a version's author) without using the users part. Signing in, tokens and managing editors stay
  * in the users part (features/users), with Better Auth's tables.
  */

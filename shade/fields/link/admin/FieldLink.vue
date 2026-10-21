@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { FieldOf } from '../../descriptor'
 import { LinkValue } from '../../values'
-import type { Paginated } from '../../../platform/common'
+import type { Paginated } from '../../../kernel/common'
 
 /**
  * Link picker in a popover.

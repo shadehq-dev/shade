@@ -3,7 +3,7 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shade
 import { definePlugin, type LoadedPlugins } from '@shadestack/core/plugins'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 // A plugin with read models only, loaded with core's entry-probe fixture as the other API tests load plugins.
-import { loadEntryProbe, resetEntryProbe } from '../../../../shade/platform/plugins/fixtures/entry-probe/testing'
+import { loadEntryProbe, resetEntryProbe } from '../../../../shade/kernel/plugins/fixtures/entry-probe/testing'
 import { createApp } from '../bootstrap/app'
 import { createRuntime } from '../bootstrap/runtime'
 import { loadConfig } from '../config'

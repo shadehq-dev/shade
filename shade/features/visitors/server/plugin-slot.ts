@@ -1,9 +1,9 @@
 import { getTableColumns, getTableName } from 'drizzle-orm'
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
-import { routeVisitorAbility } from '../../../platform/plugins/define'
-import { snakeName } from '../../../platform/plugins/names'
-import { sharedVisitorAbilityProblems } from '../../../platform/plugins/requires'
-import { registerPluginSlot } from '../../../platform/plugins/slots'
+import { routeVisitorAbility } from '../../../kernel/plugins/define'
+import { snakeName } from '../../../kernel/plugins/names'
+import { sharedVisitorAbilityProblems } from '../../../kernel/plugins/requires'
+import { registerPluginSlot } from '../../../kernel/plugins/slots'
 import {
   includedVisitorGroups,
   isPlainObject,
@@ -17,10 +17,10 @@ import {
   VISITOR_GROUP_KEYS,
   VISITOR_GROUP_LIMITS,
   type PluginVisitorGroups
-} from '../../../platform/plugins/visitor-groups'
+} from '../../../kernel/plugins/visitor-groups'
 import { registerVisitorGroups, resetVisitorGroups } from './groups'
 
-declare module '../../../platform/plugins/define' {
+declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
   interface ShadePlugin<N extends string = string> {
     /**

@@ -4,9 +4,9 @@
  * and may only shrink.
  *
  * - A part may use any part in a lower layer, and the parts of its own layer listed in `uses`.
- * - Platform uses nothing: it is the kernel the rest plugs into.
+ * - The kernel uses nothing: the rest plugs into it.
  * - Another part is entered through its front door: `index.ts`, `shared/index.ts` or `server/index.ts` in its folder.
- *   Platform's modules are all front doors (the kernel's API), and the entry points may reach anywhere: assembling
+ *   The kernel's modules are all front doors (its API), and the entry points may reach anywhere: assembling
  *   SHADE's packages is their job.
  * - Runtime imports never form a cycle, apart from the ones in INTENDED_CYCLES.
  *
@@ -14,7 +14,7 @@
  * named as their folders are today. Change it in a pull request like any other rule.
  */
 
-export const LAYERS = ['platform', 'foundation', 'content', 'publishing', 'capabilities', 'entry'] as const
+export const LAYERS = ['kernel', 'foundation', 'content', 'publishing', 'management', 'entry'] as const
 export type Layer = (typeof LAYERS)[number]
 
 export interface Part {
@@ -26,7 +26,7 @@ export interface Part {
 }
 
 export const PARTS: Record<string, Part> = {
-  'platform': { layer: 'platform', role: 'the kernel: database, context, errors, permissions, hooks, jobs, vault, registries, identity' },
+  'kernel': { layer: 'kernel', role: 'the kernel: database, context, errors, permissions, hooks, jobs, vault, registries, identity' },
 
   'audit': { layer: 'foundation', role: 'the audit log' },
   'settings': { layer: 'foundation', uses: ['audit', 'users', 'references'], role: 'site settings and languages' },
@@ -36,7 +36,7 @@ export const PARTS: Record<string, Part> = {
   'media': { layer: 'foundation', uses: ['audit', 'settings', 'users', 'references'], role: 'the media library' },
   'privacy': { layer: 'foundation', uses: ['audit'], role: 'the registry of personal data' },
   'retention': { layer: 'foundation', uses: ['audit', 'settings', 'services'], role: 'the registry of what is deleted after a period' },
-  // Who uses what, answered by the parts that know (decision 0004): uses nothing but platform.
+  // Who uses what, answered by the parts that know (decision 0004): uses nothing but the kernel.
   'references': { layer: 'foundation', role: 'who uses what: media users, whether there is content' },
   // Below content: forms ask consent with their texts, and the public site data carries the categories.
   'consent': { layer: 'foundation', role: 'consent categories' },
@@ -55,13 +55,13 @@ export const PARTS: Record<string, Part> = {
   'publishing': { layer: 'publishing', uses: ['rendering'], role: 'delivery: the read API and its plugin slot, preview tokens, the accessibility check on publish, rebuilds, frontends, schedules, reviews, releases' },
   'rendering': { layer: 'publishing', role: 'how blocks render the public site: render context, links, images, data items' },
 
-  'scheduling': { layer: 'capabilities', role: 'calendars and bookings' },
-  'payments': { layer: 'capabilities', role: 'payments' },
-  'visitors': { layer: 'capabilities', role: 'visitor accounts' },
-  'ai': { layer: 'capabilities', role: 'MCP tools and AI changes' },
+  'scheduling': { layer: 'management', role: 'calendars and bookings' },
+  'payments': { layer: 'management', role: 'payments' },
+  'visitors': { layer: 'management', role: 'visitor accounts' },
+  'ai': { layer: 'management', role: 'MCP tools and AI changes' },
   // Payments it delivers missed statuses of; scheduling's calendars and the visitor groups' memberships (decision 0011)
   // of a plugin it backs up and removes.
-  'plugin-manager': { layer: 'capabilities', uses: ['payments', 'scheduling', 'visitors'], role: 'installing and switching plugins' },
+  'plugin-manager': { layer: 'management', uses: ['payments', 'scheduling', 'visitors'], role: 'installing and switching plugins' },
 
   'exports': { layer: 'entry', role: 'the package\'s entry points' },
   'plugin-sdk': { layer: 'entry', uses: ['exports'], role: 'the plugin SDK' },
@@ -78,7 +78,7 @@ export const INTENDED_CYCLES: readonly ((files: readonly string[]) => boolean)[]
 export const FRONT_DOORS = ['index.ts', 'shared/index.ts', 'server/index.ts'] as const
 
 /** Parts whose every module is a front door, and parts that may enter any other part's modules. */
-export const OPEN_PARTS: readonly string[] = ['platform']
+export const OPEN_PARTS: readonly string[] = ['kernel']
 export const ASSEMBLERS: readonly string[] = ['exports', 'plugin-sdk']
 
 /**

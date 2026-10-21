@@ -2,7 +2,7 @@
 // `HookPayloads`). Types only; loaded by its service and by `exports/plugin-slots.ts`.
 import type { ErrorGroup } from '../shared/errors'
 
-declare module '../../../platform/hooks' {
+declare module '../../../kernel/hooks' {
   interface HookPayloads {
     /**
      * An error was recorded in the error log (decision 0019), after it was stored: the group with its latest sample,

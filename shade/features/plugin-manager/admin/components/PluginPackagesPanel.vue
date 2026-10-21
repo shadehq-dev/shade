@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PluginAbilities } from '../../../../platform/plugins/abilities'
+import type { PluginAbilities } from '../../../../kernel/plugins/abilities'
 import { ADMIN_PLACE_KINDS, type AdminPlaceKind, type PluginAdminPlaces } from '../../shared/admin-parts'
 import { MAX_PLUGIN_PACKAGE_BYTES, PLUGIN_ABILITY_KINDS, pluginUseText, type InstalledPluginPackage, type PluginAbilityKind } from '../../shared/packages'
 import type { UploadSettingsInfo } from '../../shared/uploads'

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { registerActions, resetPermissions, setCustomRoles } from '../platform/permissions'
+import { registerActions, resetPermissions, setCustomRoles } from '../kernel/permissions'
 import { assertPluginAdmin } from './server'
 
 /*

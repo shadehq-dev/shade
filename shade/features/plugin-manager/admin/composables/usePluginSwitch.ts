@@ -1,4 +1,4 @@
-import { setPluginSwitch } from '../../../../platform/plugins/switch'
+import { setPluginSwitch } from '../../../../kernel/plugins/switch'
 
 /**
  * Which plugins are on, in the admin (decision 0007): sets the shared plugin switch, so `useCan` refuses the

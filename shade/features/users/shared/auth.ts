@@ -1,8 +1,8 @@
 import * as z from 'zod'
-import { Actor, Role, RoleKey, TokenGrants, UserRole, Via } from '../../../platform/actor'
-import { Id, ListQuery, Timestamp } from '../../../platform/common'
+import { Actor, Role, RoleKey, TokenGrants, UserRole, Via } from '../../../kernel/actor'
+import { Id, ListQuery, Timestamp } from '../../../kernel/common'
 
-// Who performs a call is the kernel's (platform/actor.ts); re-exported here, where users and tokens are made.
+// Who performs a call is the kernel's (kernel/actor.ts); re-exported here, where users and tokens are made.
 export { Actor, Role, RoleKey, TokenGrants, UserRole, Via }
 
 const Email = z.email().max(254).transform(value => value.trim().toLowerCase())

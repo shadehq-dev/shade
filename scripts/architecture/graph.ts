@@ -101,7 +101,7 @@ export function readGraph(root: string): Graph {
   return { files, imports }
 }
 
-/** The part a file belongs to: `features/<name>/…` → name, otherwise its top folder (`platform`, `blocks`, …). */
+/** The part a file belongs to: `features/<name>/…` → name, otherwise its top folder (`kernel`, `blocks`, …). */
 export function partOf(file: string): string {
   const segments = file.split('/')
   return segments[0] === 'features' ? segments[1]! : segments[0]!

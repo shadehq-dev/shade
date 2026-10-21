@@ -52,7 +52,7 @@ ENV NODE_ENV=production \
 
 # server.mjs, console/ (create-admin), admin/ (the admin screens), node_modules/ (sharp, workerd).
 COPY --from=build /out/app ./
-COPY --from=build /repo/shade/platform/db/migrations ./migrations
+COPY --from=build /repo/shade/kernel/db/migrations ./migrations
 
 # Uploaded media (local storage driver). Mount a persistent volume here.
 RUN mkdir -p /app/data/uploads && chown -R node:node /app/data

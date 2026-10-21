@@ -1,6 +1,6 @@
 import type { NodeTree } from '@shadestack/tree'
-import type { ValidationIssue } from '../../../platform/common'
-import type { ServiceContext } from '../../../platform/context'
+import type { ValidationIssue } from '../../../kernel/common'
+import type { ServiceContext } from '../../../kernel/context'
 
 /*
  * What entries asks of the parts above it, without importing them (decision 0004): they register here at load.

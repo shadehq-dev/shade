@@ -1,5 +1,5 @@
-import { asPlugin, type ServiceContext } from '../../../platform/context'
-import type { DbOrTx } from '../../../platform/db'
+import { asPlugin, type ServiceContext } from '../../../kernel/context'
+import type { DbOrTx } from '../../../kernel/db'
 
 /**
  * Checks a plugin adds before an entry of its collection is published, beyond what fields can say on their own: rules

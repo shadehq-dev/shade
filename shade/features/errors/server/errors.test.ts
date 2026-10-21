@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs'
 import { eq, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { Actor } from '../../../platform/actor'
-import type { ServiceContext } from '../../../platform/context'
+import type { Actor } from '../../../kernel/actor'
+import type { ServiceContext } from '../../../kernel/context'
 import * as tables from '../../../exports/tables'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
-import { noopHooks, type HookRunner } from '../../../platform/hooks'
-import { listActions, setCustomRoles } from '../../../platform/permissions'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../kernel/db/testing'
+import { noopHooks, type HookRunner } from '../../../kernel/hooks'
+import { listActions, setCustomRoles } from '../../../kernel/permissions'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { isAssignable } from '../../users/shared/roles'
 import { personalDataSources } from '../../privacy/server/privacy'
@@ -199,7 +199,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log (decision 0019)', () => {
     expect((await listErrors(context(admin), { source: 'site' })).items[0]).toMatchObject({ reported: 'browser' })
 
     // The rows as they were before the column: the migration marks the site's groups only.
-    const migration = readFileSync(new URL('../../../platform/db/migrations/0005_errors_error_log_reported.sql', import.meta.url), 'utf8')
+    const migration = readFileSync(new URL('../../../kernel/db/migrations/0005_errors_error_log_reported.sql', import.meta.url), 'utf8')
     await test.db.execute(sql.raw('ALTER TABLE "error_log" DROP COLUMN "reported"'))
     for (const statement of migration.split('--> statement-breakpoint')) await test.db.execute(sql.raw(statement))
     expect((await test.db.select().from(tables.errorLog)).map(group => [group.source, group.reported]).sort()).toEqual([['api', 'server'], ['site', 'browser']])

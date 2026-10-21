@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { Id } from '../../../platform/common'
+import { Id } from '../../../kernel/common'
 import type { FieldDescriptor } from '../../entries/shared'
 import { PublicMedia } from '../../media/shared'
 

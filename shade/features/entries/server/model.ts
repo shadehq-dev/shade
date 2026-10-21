@@ -3,7 +3,7 @@ import { getCollection, propertyName, type CollectionConfig } from '../shared'
 import type { FieldDescriptor } from '../../../fields'
 import { getTableColumns, getTableName, sql } from 'drizzle-orm'
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
-import { notFound } from '../../../platform/errors'
+import { notFound } from '../../../kernel/errors'
 import { collectionTables as collectionTablesTable } from './collections.generated.sql'
 
 /*

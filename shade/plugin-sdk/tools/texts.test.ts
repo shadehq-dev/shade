@@ -2,11 +2,11 @@ import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
-import { loadDevPlugins } from '../../platform/plugins/dev'
+import { loadDevPlugins } from '../../kernel/plugins/dev'
 import { createPluginRepository } from './template'
 import { checkPluginTexts, definitionTexts, serverMessages } from './texts'
 
-const probe = fileURLToPath(new URL('../../platform/plugins/fixtures/package-probe', import.meta.url))
+const probe = fileURLToPath(new URL('../../kernel/plugins/fixtures/package-probe', import.meta.url))
 const scratch = fileURLToPath(new URL('../../.data/texts-test', import.meta.url))
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 

@@ -1,5 +1,5 @@
 import { pgTable, text } from 'drizzle-orm/pg-core'
-import { updatedAt } from '../../../platform/db/columns'
+import { updatedAt } from '../../../kernel/db/columns'
 
 /**
  * Where every entry with an address was last public, per language (`<id>:<locale>` → `/en/about-us`), so SHADE can

@@ -1,5 +1,5 @@
 // Collections with tables beside forms (decision 0013: the built-in collections are forms only): the entry-probe fixture's.
-import { loadEntryProbe, resetEntryProbe } from '../../../../shade/platform/plugins/fixtures/entry-probe/testing'
+import { loadEntryProbe, resetEntryProbe } from '../../../../shade/kernel/plugins/fixtures/entry-probe/testing'
 import { createApiToken, createUser, noopHooks, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'

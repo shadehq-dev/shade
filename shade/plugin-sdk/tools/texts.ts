@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { ShadePlugin } from '../../platform/plugins/define'
+import type { ShadePlugin } from '../../kernel/plugins/define'
 // The manifest's feature parts (blocks, collections), declared by their slots.
 import type {} from '../../exports/plugin-slots'
 

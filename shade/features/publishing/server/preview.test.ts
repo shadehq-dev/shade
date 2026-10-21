@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { asPlugin, type ServiceContext } from '../../../platform/context'
-import { noopHooks } from '../../../platform/hooks'
+import { asPlugin, type ServiceContext } from '../../../kernel/context'
+import { noopHooks } from '../../../kernel/hooks'
 import { createPreviewToken, createPreviewTokens, PREVIEW_TOKEN_TTL_SECONDS, PUBLISHED_ONLY, readPreviewToken, signPreviewToken, verifyPreviewToken } from './preview'
 import { runAsReader } from './read-api'
 

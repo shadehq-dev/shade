@@ -1,14 +1,14 @@
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
-import type { Actor } from '../../../platform/actor'
-import { pluginOfContext, type ServiceContext } from '../../../platform/context'
-import { resetPermissions } from '../../../platform/permissions'
-import type { ShadePlugin } from '../../../platform/plugins/define'
-import { pluginAbilities } from '../../../platform/plugins/abilities'
-import { setPluginSwitch } from '../../../platform/plugins/switch'
+import type { Actor } from '../../../kernel/actor'
+import { pluginOfContext, type ServiceContext } from '../../../kernel/context'
+import { resetPermissions } from '../../../kernel/permissions'
+import type { ShadePlugin } from '../../../kernel/plugins/define'
+import { pluginAbilities } from '../../../kernel/plugins/abilities'
+import { setPluginSwitch } from '../../../kernel/plugins/switch'
 import { loadPlugins, setUploadedPlugins, validatePlugin } from '../../../exports/plugins'
 import { adminFilesOf, adminPartsView, type PluginAdmin } from '../shared/admin-parts'
-import { loadDevPlugins } from '../../../platform/plugins/dev'
+import { loadDevPlugins } from '../../../kernel/plugins/dev'
 import { adminFrameOrigins, pluginHasAdminPart } from './admin-parts'
 import { pluginPackagesAdmin, type LoadedPluginPackage } from './packages'
 
@@ -22,7 +22,7 @@ const unusedDb = {} as never
 /** Core's fixture plugin in every place of the admin, loaded from its folder as a development plugin is. */
 let slotProbe: ShadePlugin
 beforeAll(async () => {
-  const [loaded] = await loadDevPlugins([fileURLToPath(new URL('../../../platform/plugins/fixtures/slot-probe', import.meta.url))])
+  const [loaded] = await loadDevPlugins([fileURLToPath(new URL('../../../kernel/plugins/fixtures/slot-probe', import.meta.url))])
   slotProbe = loaded!.plugin
 })
 

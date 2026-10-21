@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { SHADE_VERSION } from '../platform/version'
+import { SHADE_VERSION } from '../kernel/version'
 import { changelogOf, contractProblems, SDK_CONTRACT } from './contract'
 import { CHANGELOG_PATH } from './tools/changelog'
 import { actualContractNames } from './tools/contract-names'
@@ -40,7 +40,7 @@ describe('the plugin SDK’s contract (decision 0009)', () => {
 
 describe('core’s fixture plugins, written like any plugin', () => {
   const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-  const pluginsDir = join(root, 'platform', 'plugins', 'fixtures')
+  const pluginsDir = join(root, 'kernel', 'plugins', 'fixtures')
   const sources = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name)
     if (entry.isDirectory()) return entry.name === 'migrations' ? [] : sources(path)

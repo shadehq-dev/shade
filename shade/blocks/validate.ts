@@ -2,7 +2,7 @@ import { inputProblem, validateTree, type IssueCode, type NodeTree, type TreeIss
 import { bindingFits, BlockTree, isBinding, type BlockNode } from './types'
 import { BLOCK_SLOT, blockPath, toBlockTree, toNodeTree, type FieldDescriptor } from '../fields'
 import { blockTreeRules } from './components'
-import type { ValidationIssue } from '../platform/common'
+import type { ValidationIssue } from '../kernel/common'
 import type { BlockDefinition } from './define'
 import { nestingProblem } from './nesting'
 import { getBlock } from './registry'

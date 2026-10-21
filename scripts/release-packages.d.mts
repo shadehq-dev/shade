@@ -26,7 +26,7 @@ export interface StagePlan {
 }
 /** How a package gives files another package of the release imports and its exports don't. */
 export const INTERNAL_EXPORT: Record<string, string>
-/** SHADE's version, from shade/platform/version.ts. */
+/** SHADE's version, from shade/kernel/version.ts. */
 export function shadeVersion(repo?: string): string
 /** The title (first line) of each licence's LICENSE.md, by its SPDX id. */
 export const LICENCE_TITLES: { 'BUSL-1.1': string, 'FSL-1.1-ALv2': string }

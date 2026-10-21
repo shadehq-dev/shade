@@ -2,14 +2,14 @@ import '../../../blocks'
 // The ai part registers its pending changes with the review queue when it loads, as it does in the API.
 import '../../ai/server/ai-changes'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createPage, getPage, loadEntryProbe, PAGES, resetEntryProbe, saveDraft } from '../../../platform/plugins/fixtures/entry-probe/testing'
+import { createPage, getPage, loadEntryProbe, PAGES, resetEntryProbe, saveDraft } from '../../../kernel/plugins/fixtures/entry-probe/testing'
 import type { BlockNode } from '../../../blocks/types'
-import type { ServiceContext } from '../../../platform/context'
-import { pluginActor } from '../../../platform/actor'
+import type { ServiceContext } from '../../../kernel/context'
+import { pluginActor } from '../../../kernel/actor'
 import * as tables from '../../../exports/tables'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
-import { noopHooks } from '../../../platform/hooks'
-import { setCustomRoles } from '../../../platform/permissions'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../kernel/db/testing'
+import { noopHooks } from '../../../kernel/hooks'
+import { setCustomRoles } from '../../../kernel/permissions'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { createUser } from '../../users/server/users'
 import type { User } from '../../users/shared/auth'
@@ -107,7 +107,7 @@ describe.skipIf(!TEST_DATABASE_URL)('review workflows', () => {
 
   it('refuses what cannot be reviewed', async () => {
     const page = await createPage(asReviewer(), { title: 'Live', slug: 'live' })
-    const { publishPage } = await import('../../../platform/plugins/fixtures/entry-probe/testing')
+    const { publishPage } = await import('../../../kernel/plugins/fixtures/entry-probe/testing')
     await publishPage(asReviewer(), page.id, {})
     await expect(submitForReview(asWriter(), { collection: PAGES, id: page.id })).rejects.toMatchObject({ code: 'CONFLICT' })
     await expect(submitForReview(asBot(), { collection: 'navigation', id: '1' })).rejects.toMatchObject({ code: 'FORBIDDEN' })

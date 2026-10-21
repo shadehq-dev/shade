@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Media } from '../../shared/media'
-import type { Paginated } from '../../../../platform/common'
+import type { Paginated } from '../../../../kernel/common'
 import { ALLOWED_DOCUMENT_MIME, ALLOWED_FONT_MIME, ALLOWED_IMAGE_MIME, isImageMime } from '../../shared/media'
 
 /**

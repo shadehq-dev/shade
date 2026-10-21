@@ -1,8 +1,8 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import type { ServiceContext } from '../../../platform/context'
-import { pluginOfContext } from '../../../platform/context'
-import { unauthorized } from '../../../platform/errors'
-import type { PreviewTokenClaims, PreviewTokens } from '../../../platform/ports'
+import type { ServiceContext } from '../../../kernel/context'
+import { pluginOfContext } from '../../../kernel/context'
+import { unauthorized } from '../../../kernel/errors'
+import type { PreviewTokenClaims, PreviewTokens } from '../../../kernel/ports'
 import { PreviewTokenPayload } from '../../preview/shared'
 
 /** Preview links are valid for 10 minutes. */

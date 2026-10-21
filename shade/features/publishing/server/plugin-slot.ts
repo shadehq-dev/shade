@@ -1,9 +1,9 @@
-import { repeatProblems } from '../../../platform/plugins/names'
-import { registerPluginSlot } from '../../../platform/plugins/slots'
+import { repeatProblems } from '../../../kernel/plugins/names'
+import { registerPluginSlot } from '../../../kernel/plugins/slots'
 import { clearPluginReads, CORE_READ_SEGMENTS, CORE_SITE_KEYS, pluginReadPath, registerPluginRead, type PluginRead } from './read-api'
 import { clearRebuildTargets, registerRebuildTarget, type RebuildTarget } from './rebuild'
 
-declare module '../../../platform/plugins/define' {
+declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
   interface ShadePlugin<N extends string = string> {
     /**

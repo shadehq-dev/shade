@@ -16,7 +16,7 @@ import { loadConfig } from '../config'
  */
 
 const SITE = 'https://www.example.test'
-const fixtures = fileURLToPath(new URL('../../../../shade/platform/plugins/fixtures', import.meta.url))
+const fixtures = fileURLToPath(new URL('../../../../shade/kernel/plugins/fixtures', import.meta.url))
 
 /** Hands back what the dispatcher gave the handler; a session route, and a route that is idempotent. */
 const echo = definePlugin({

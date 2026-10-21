@@ -1,6 +1,6 @@
-import { isPluginOn } from '../../../../platform/plugins/switch'
-import { namespaceProblem } from '../../../../platform/plugins/names'
-import { registerPluginSlot } from '../../../../platform/plugins/slots'
+import { isPluginOn } from '../../../../kernel/plugins/switch'
+import { namespaceProblem } from '../../../../kernel/plugins/names'
+import { registerPluginSlot } from '../../../../kernel/plugins/slots'
 import type { McpToolSpec } from './spec'
 import { isMcpForbidden, MCP_TOOLS } from './tools'
 
@@ -13,7 +13,7 @@ export interface PluginMcpTool {
   exposure: 'safe-for-ai' | 'admin-only'
 }
 
-declare module '../../../../platform/plugins/define' {
+declare module '../../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
   interface ShadePlugin<N extends string = string> {
     mcp?: {

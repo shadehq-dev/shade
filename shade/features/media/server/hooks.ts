@@ -2,7 +2,7 @@
 // `HookPayloads`). Types only; loaded by its service and by `exports/plugin-slots.ts`.
 import type { Media } from '../shared/media'
 
-declare module '../../../platform/hooks' {
+declare module '../../../kernel/hooks' {
   /** Fired by the media service after an upload. */
   interface HookPayloads {
     onMediaUpload: { media: Media }

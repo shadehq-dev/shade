@@ -26,8 +26,8 @@ import { serve, type ServerType } from '@hono/node-server'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 // The collections with tables beside forms (decision 0013: the built-in collections are forms only): the entry-probe fixture's.
-import { loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../../../shade/platform/plugins/fixtures/entry-probe/testing'
-import { visitorProbeNotes } from '../../../../shade/platform/plugins/fixtures/visitor-probe/server/notes.sql'
+import { loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../../../shade/kernel/plugins/fixtures/entry-probe/testing'
+import { visitorProbeNotes } from '../../../../shade/kernel/plugins/fixtures/visitor-probe/server/notes.sql'
 import { createApp } from '../bootstrap/app'
 import { createRuntime, type Runtime } from '../bootstrap/runtime'
 import { loadConfig } from '../config'
@@ -53,7 +53,7 @@ import { ACCESS, ACTORS, type Actor } from './access-table'
 
 const SITE = 'https://www.example.test'
 const ADMIN = 'http://localhost:3000'
-const fixtures = fileURLToPath(new URL('../../../../shade/platform/plugins/fixtures', import.meta.url))
+const fixtures = fileURLToPath(new URL('../../../../shade/kernel/plugins/fixtures', import.meta.url))
 const ID = '00000000-0000-4000-8000-00000000c0de'
 const PASSWORD = 'a-long-enough-password'
 const WEBHOOK_SECRET = 'the-access-probe-signing-secret'

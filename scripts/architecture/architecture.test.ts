@@ -74,9 +74,9 @@ describe('the architecture checks', () => {
   })
 
   it('allows lower layers and listed parts of the same layer, nothing else', () => {
-    expect(mayUse(PARTS, 'entries', 'platform')).toBe(true)
+    expect(mayUse(PARTS, 'entries', 'kernel')).toBe(true)
     expect(mayUse(PARTS, 'data', 'entries')).toBe(true)
-    expect(mayUse(PARTS, 'platform', 'entries')).toBe(false)
+    expect(mayUse(PARTS, 'kernel', 'entries')).toBe(false)
     expect(mayUse(PARTS, 'entries', 'publishing')).toBe(false)
     expect(mayUse(PARTS, 'entries', 'data')).toBe(false)
   })
@@ -99,7 +99,7 @@ describe('the architecture checks', () => {
 
   it('finds an upward import, a deep import and a runtime cycle, and ignores type-only cycles', () => {
     const found = check(graph([
-      ['platform/hooks.ts', 'features/forms/server/forms.ts'],
+      ['kernel/hooks.ts', 'features/forms/server/forms.ts'],
       ['features/forms/server/forms.ts', 'features/entries/server/collections.ts'],
       ['features/entries/server/collections.ts', 'features/forms/server/forms.ts'],
       ['features/data/server/index.ts', 'features/blocks/shared/index.ts', true],
@@ -109,7 +109,7 @@ describe('the architecture checks', () => {
     expect(found.layer).toEqual([
       'features/blocks/shared/index.ts -> features/data/server/index.ts',
       'features/entries/server/collections.ts -> features/forms/server/forms.ts',
-      'platform/hooks.ts -> features/forms/server/forms.ts'
+      'kernel/hooks.ts -> features/forms/server/forms.ts'
     ])
     expect(found.door).toContain('features/forms/server/forms.ts -> features/entries/server/collections.ts')
     expect(found.cycle).toEqual(['features/entries/server/collections.ts | features/forms/server/forms.ts'])

@@ -1,5 +1,5 @@
-import type { DbOrTx } from '../../../platform/db'
-import { isServiceNeeded } from '../../../platform/plugins/switch'
+import type { DbOrTx } from '../../../kernel/db'
+import { isServiceNeeded } from '../../../kernel/plugins/switch'
 
 /*
  * The foundation services (decision 0010) in one shape (cleanup step 5): email, payments, visitor accounts

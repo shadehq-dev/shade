@@ -1,13 +1,13 @@
-import { namespaceProblem, repeatProblems } from '../../../platform/plugins/names'
-import { sharedUseProblems } from '../../../platform/plugins/requires'
-import { registerPluginSlot } from '../../../platform/plugins/slots'
+import { namespaceProblem, repeatProblems } from '../../../kernel/plugins/names'
+import { sharedUseProblems } from '../../../kernel/plugins/requires'
+import { registerPluginSlot } from '../../../kernel/plugins/slots'
 import type { CollectionConfig } from '../shared'
 import { contentModelProblems, registerContentModel } from './content-model'
 import { registerCollectionTables, unregisterCollectionTables } from './model'
 import { registerPublishCheck, registerPublishPrecheck, unregisterPublishChecks, unregisterPublishPrechecks, type PublishCheck, type PublishPrecheck } from './publish-checks'
 import { registerSaveCheck, unregisterSaveChecks, type SaveCheck } from './save-checks'
 
-declare module '../../../platform/plugins/define' {
+declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
   interface ShadePlugin<N extends string = string> {
     /**

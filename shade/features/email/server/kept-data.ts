@@ -1,5 +1,5 @@
 import { lt, sql } from 'drizzle-orm'
-import { toIso } from '../../../platform/service-helpers'
+import { toIso } from '../../../kernel/service-helpers'
 import { registerPersonalData } from '../../privacy/server'
 import { registerRetention } from '../../retention/server'
 import { emailLog } from './email.sql'

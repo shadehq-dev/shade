@@ -1,5 +1,5 @@
-import type { ServiceContext } from '../../../../platform/context'
-import type { Action } from '../../../../platform/actions'
+import type { ServiceContext } from '../../../../kernel/context'
+import type { Action } from '../../../../kernel/actions'
 import type * as z from 'zod'
 
 /**

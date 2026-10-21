@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { Id } from '../../platform/common'
+import { Id } from '../../kernel/common'
 import { REQUIRED, type BaseField } from '../base'
 import type { SharedFieldType } from '../types'
 

@@ -3,7 +3,7 @@ import { join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { beforeAll, describe, expect, it } from 'vitest'
-import type { Database } from '../../shade/platform/db'
+import type { Database } from '../../shade/kernel/db'
 import { createEditorAuth } from '../../shade/features/users/server/auth'
 import { createVisitorAuth } from '../../shade/features/visitors/server/auth'
 

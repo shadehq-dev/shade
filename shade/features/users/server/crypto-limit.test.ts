@@ -1,4 +1,4 @@
-import { isShadeError } from '../../../platform/errors'
+import { isShadeError } from '../../../kernel/errors'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 /**

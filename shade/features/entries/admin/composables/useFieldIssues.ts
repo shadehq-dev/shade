@@ -1,5 +1,5 @@
 import type { InjectionKey, Ref } from 'vue'
-import type { ValidationIssue } from '../../../../platform/common'
+import type { ValidationIssue } from '../../../../kernel/common'
 
 /*
  * Server VALIDATION issues shown next to the fields they belong to. A form (EntryForm, BlockForm) provides the

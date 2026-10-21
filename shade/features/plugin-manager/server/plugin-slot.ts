@@ -1,12 +1,12 @@
-import { CORE_ACTIONS } from '../../../platform/actions'
-import type { ServiceContext } from '../../../platform/context'
-import type { ShadePlugin } from '../../../platform/plugins/define'
-import { repeatProblems } from '../../../platform/plugins/names'
-import { registerPluginSlot } from '../../../platform/plugins/slots'
+import { CORE_ACTIONS } from '../../../kernel/actions'
+import type { ServiceContext } from '../../../kernel/context'
+import type { ShadePlugin } from '../../../kernel/plugins/define'
+import { repeatProblems } from '../../../kernel/plugins/names'
+import { registerPluginSlot } from '../../../kernel/plugins/slots'
 import { builtinCollections, type FieldDescriptor } from '../../entries/shared'
 import { adminPathProblem, PluginAdminPart, sidebarEntriesOf, type PluginAdmin } from '../shared/admin-parts'
 
-declare module '../../../platform/plugins/define' {
+declare module '../../../kernel/plugins/define' {
   interface ShadePlugin<N extends string = string> {
     /**
      * Settings edited on the Plugins page with the standard field components (decision 0007). A plugin whose

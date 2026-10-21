@@ -1,11 +1,11 @@
 import { deployFrontends } from './frontends'
-import type { DeployTrigger } from '../../../platform/ports'
-import { asPlugin, type ServiceContext } from '../../../platform/context'
-import type { Database } from '../../../platform/db'
+import type { DeployTrigger } from '../../../kernel/ports'
+import { asPlugin, type ServiceContext } from '../../../kernel/context'
+import type { Database } from '../../../kernel/db'
 import { SYSTEM_ACTOR_ID } from '../../audit/server'
 import { rebuildTargets } from './rebuild'
 
-// The deploy port is the kernel's (platform/ports.ts); `createDeployTrigger` implements it.
+// The deploy port is the kernel's (kernel/ports.ts); `createDeployTrigger` implements it.
 export type { DeployTrigger }
 
 export interface DeployTriggerOptions {

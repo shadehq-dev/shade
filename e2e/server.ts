@@ -68,7 +68,7 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
     hooks: noopHooks
   }
   try {
-    await runMigrations(db, `${root}shade/platform/db/migrations`)
+    await runMigrations(db, `${root}shade/kernel/db/migrations`)
     // A plugin package installed with full access (decision 0007), switched on: the API loads it at start, from the
     // production build, so its route proves a package runs on the API's own SDK there. The UI test updates it.
     const probe = JSON.parse(readFileSync(`${root}e2e/fixtures/dev-probe-0.0.1.shade-plugin.json`, 'utf8')) as Record<string, unknown>
@@ -103,7 +103,7 @@ async function main(): Promise<void> {
   const databaseUrl = await prepareDatabase(
     testServer()
   )
-  const { plugins, trustedKey } = await packE2ePlugins(e2ePluginFolders().length ? [] : [`${root}shade/platform/plugins/fixtures/entry-probe`, `${root}shade/platform/plugins/fixtures/visitor-probe`, `${root}shade/platform/plugins/fixtures/lead-probe`, `${root}shade/platform/plugins/fixtures/slot-probe`])
+  const { plugins, trustedKey } = await packE2ePlugins(e2ePluginFolders().length ? [] : [`${root}shade/kernel/plugins/fixtures/entry-probe`, `${root}shade/kernel/plugins/fixtures/visitor-probe`, `${root}shade/kernel/plugins/fixtures/lead-probe`, `${root}shade/kernel/plugins/fixtures/slot-probe`])
   await seed(databaseUrl, plugins)
   rmSync(uploads, { recursive: true, force: true })
 
@@ -116,7 +116,7 @@ async function main(): Promise<void> {
       SHADE_API_ROLE: 'all',
       HOST: '127.0.0.1',
       PORT: port,
-      MIGRATIONS_DIR: `${root}shade/platform/db/migrations`,
+      MIGRATIONS_DIR: `${root}shade/kernel/db/migrations`,
       ADMIN_DIST: `${root}apps/admin/.output/public`,
       PUBLIC_URL: `http://localhost:${port}`,
       DATABASE_URL: databaseUrl,

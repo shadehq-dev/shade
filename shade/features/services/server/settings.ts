@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
-import type { ServiceContext } from '../../../platform/context'
-import type { DbOrTx } from '../../../platform/db'
-import { openSealed } from '../../../platform/vault'
+import type { ServiceContext } from '../../../kernel/context'
+import type { DbOrTx } from '../../../kernel/db'
+import { openSealed } from '../../../kernel/vault'
 import { SYSTEM_ACTOR_ID } from '../../audit/server'
 import { serviceSettings } from './services.sql'
 

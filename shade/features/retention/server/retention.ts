@@ -1,12 +1,12 @@
 import { lt } from 'drizzle-orm'
-import type { ServiceContext } from '../../../platform/context'
-import type { DbOrTx } from '../../../platform/db'
-import { parseInput, validation } from '../../../platform/errors'
-import { assertCan } from '../../../platform/permissions'
+import type { ServiceContext } from '../../../kernel/context'
+import type { DbOrTx } from '../../../kernel/db'
+import { parseInput, validation } from '../../../kernel/errors'
+import { assertCan } from '../../../kernel/permissions'
 import { recordAudit, auditLog } from '../../audit/server'
 import { readServiceSettings, writeServiceSettings } from '../../services/server'
 import { UpdateRetentionInput, type RetentionOverview } from '../shared/retention'
-import { idempotencyKeys, rateLimits } from '../../../platform/protection/protection.sql'
+import { idempotencyKeys, rateLimits } from '../../../kernel/protection/protection.sql'
 
 /*
  * Retention (decision 0018). Every kind of personal data has a period; a job deletes what is older (`purgeExpired`,

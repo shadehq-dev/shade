@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { Id, ListQuery, Timestamp } from '../../../platform/common'
+import { Id, ListQuery, Timestamp } from '../../../kernel/common'
 
 /*
  * Versions the AI wrote (decision 23): any collection's, listed on the "AI changes" page and in the review queue

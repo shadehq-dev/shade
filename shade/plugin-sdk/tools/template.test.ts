@@ -2,10 +2,10 @@ import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
-import { loadDevPlugins } from '../../platform/plugins/dev'
-import { validatePlugin } from '../../platform/plugins/loader'
+import { loadDevPlugins } from '../../kernel/plugins/dev'
+import { validatePlugin } from '../../kernel/plugins/loader'
 import { buildPluginPackage } from './package'
-import { SHADE_VERSION } from '../../platform/version'
+import { SHADE_VERSION } from '../../kernel/version'
 import { createPluginRepository } from './template'
 
 // Inside the repository, so the new plugin's imports of the SDK resolve as they do in the workspace.

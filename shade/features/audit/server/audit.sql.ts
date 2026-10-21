@@ -1,6 +1,6 @@
 import { index, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core'
-import { createdAt, id } from '../../../platform/db/columns'
-import { users, viaEnum } from '../../../platform/identity/identity.sql'
+import { createdAt, id } from '../../../kernel/db/columns'
+import { users, viaEnum } from '../../../kernel/identity/identity.sql'
 
 export const auditLog = pgTable('audit_log', {
   id: id(),

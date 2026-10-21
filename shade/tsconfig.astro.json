@@ -11,7 +11,7 @@
     "jsx": "preserve"
   },
   "include": [
-    "platform/plugins/fixtures/*/site",
+    "kernel/plugins/fixtures/*/site",
     "plugin-sdk/site.ts"
   ]
 }

@@ -1,9 +1,9 @@
 import { sql } from 'drizzle-orm'
 import type * as z from 'zod'
-import { pluginReader } from '../../../platform/actor'
-import { asPlugin, type ServiceContext } from '../../../platform/context'
-import { assertCan } from '../../../platform/permissions'
-import { isPluginOn } from '../../../platform/plugins/switch'
+import { pluginReader } from '../../../kernel/actor'
+import { asPlugin, type ServiceContext } from '../../../kernel/context'
+import { assertCan } from '../../../kernel/permissions'
+import { isPluginOn } from '../../../kernel/plugins/switch'
 import { PUBLISHED_ONLY } from './preview'
 
 /*

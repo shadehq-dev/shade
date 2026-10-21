@@ -13,7 +13,7 @@ export const builtinCollections = [formsCollection] as const
 // Type-level registration of `collections.<slug>.<verb>` for the built-in collections, so
 // `can(actor, 'collections.forms.publish')` type-checks and typos do not. Plugins register theirs next to their
 // collections. Registered at runtime with `registerCollectionActions`.
-declare module '../../../../platform/actions' {
+declare module '../../../../kernel/actions' {
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type
   interface ActionRegistry extends Record<CollectionAction<(typeof builtinCollections)[number]['slug']>, true> {}
 }

@@ -1,5 +1,5 @@
 import { index, integer, pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
-import { createdAt, id, updatedAt } from '../../../platform/db/columns'
+import { createdAt, id, updatedAt } from '../../../kernel/db/columns'
 
 /**
  * Payments (decision 0010): one per hosted checkout. The status follows the provider (re-fetched on every

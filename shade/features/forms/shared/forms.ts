@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { Id, ListQuery, Timestamp } from '../../../platform/common'
+import { Id, ListQuery, Timestamp } from '../../../kernel/common'
 import { ConsentText, GivenConsent } from '../../consent/shared/consent'
 
 /*

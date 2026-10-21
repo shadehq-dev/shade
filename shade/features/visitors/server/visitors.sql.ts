@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { boolean, check, index, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
-import { createdAt, id, updatedAt } from '../../../platform/db/columns'
-import { users } from '../../../platform/identity/identity.sql'
+import { createdAt, id, updatedAt } from '../../../kernel/db/columns'
+import { users } from '../../../kernel/identity/identity.sql'
 
 /*
  * Visitor accounts (decision 0006): a second Better Auth instance with its own tables and cookie, so a visitor

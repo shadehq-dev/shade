@@ -1,5 +1,5 @@
 import { eq, inArray, lt } from 'drizzle-orm'
-import { toIso } from '../../../platform/service-helpers'
+import { toIso } from '../../../kernel/service-helpers'
 import { registerPersonalData } from '../../privacy/server'
 import { registerRetention } from '../../retention/server'
 import { visitorMemberships, visitorSessions, visitorVerifications, visitors as visitorsTable } from './visitors.sql'

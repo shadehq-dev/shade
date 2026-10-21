@@ -1,7 +1,7 @@
-import { asPlugin, type ServiceContext } from '../../../platform/context'
-import { fromZodError, notFound } from '../../../platform/errors'
-import { assertCan } from '../../../platform/permissions'
-import { isAvailable } from '../../../platform/plugins/switch'
+import { asPlugin, type ServiceContext } from '../../../kernel/context'
+import { fromZodError, notFound } from '../../../kernel/errors'
+import { assertCan } from '../../../kernel/permissions'
+import { isAvailable } from '../../../kernel/plugins/switch'
 import { fieldType } from '../../../fields'
 import { listPublicEntries, setDataBlockChecks } from '../../entries/server'
 import { itemPathsOf } from '../../paths/server'
@@ -9,7 +9,7 @@ import { type EntryFilter, type FieldDescriptor, buildEntrySchema, getCollection
 import { getBlock, isDataBlock } from '../../../blocks'
 import type { BlockNode } from '../../../blocks'
 import { walkNodes, type NodeTree } from '@shadestack/tree'
-import type { ValidationIssue } from '../../../platform/common'
+import type { ValidationIssue } from '../../../kernel/common'
 import { DataSourceName, MAX_ITEMS, itemFieldsOf, type DataItem, type DataSourceInfo, type ItemField } from '../shared/sources'
 
 /*

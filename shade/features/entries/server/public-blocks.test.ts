@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { toNodeTree, type BlockNode } from '../../../blocks'
 import type { FieldDescriptor } from '../../../fields'
-import { setPluginSwitch } from '../../../platform/plugins/switch'
+import { setPluginSwitch } from '../../../kernel/plugins/switch'
 import { publicBlockViews } from './public-blocks'
 
 /*

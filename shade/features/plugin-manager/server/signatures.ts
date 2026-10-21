@@ -1,5 +1,5 @@
 import { createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify, type KeyObject } from 'node:crypto'
-import { validation } from '../../../platform/errors'
+import { validation } from '../../../kernel/errors'
 import type { PluginSignatureStatus } from '../shared/uploads'
 
 /*

@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
-import { createdAt, id } from '../../../platform/db/columns'
+import { createdAt, id } from '../../../kernel/db/columns'
 import { users } from '../../users/server'
 
 /**

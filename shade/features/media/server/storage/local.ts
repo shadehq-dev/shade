@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { mkdir, readFile, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { validation } from '../../../../platform/errors'
+import { validation } from '../../../../kernel/errors'
 import type { StorageDriver } from './types'
 
 export interface LocalStorageOptions {

@@ -8,7 +8,7 @@ export function pageOf(query: { page: number, perPage: number }): { limit: numbe
   return { limit: query.perPage, offset: (query.page - 1) * query.perPage }
 }
 
-/** Timestamps travel as ISO strings (`Timestamp` in `platform/common.ts`). */
+/** Timestamps travel as ISO strings (`Timestamp` in `kernel/common.ts`). */
 export const toIso = (date: Date): string => date.toISOString()
 export const toIsoOrNull = (date: Date | null): string | null => (date ? date.toISOString() : null)
 

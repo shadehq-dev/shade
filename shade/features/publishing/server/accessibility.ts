@@ -1,7 +1,7 @@
 import { Worker, type ResourceLimits } from 'node:worker_threads'
 import { checkAccessibility, type AccessibilityReport, type CheckInput } from '@shadestack/a11y'
-import type { ServiceContext } from '../../../platform/context'
-import type { WorkerCheckResult, WorkerChecks } from '../../../platform/ports'
+import type { ServiceContext } from '../../../kernel/context'
+import type { WorkerCheckResult, WorkerChecks } from '../../../kernel/ports'
 
 /*
  * The accessibility check on publish (decisions 0013, 0016): `@shadestack/a11y`'s `checkAccessibility` on the server,

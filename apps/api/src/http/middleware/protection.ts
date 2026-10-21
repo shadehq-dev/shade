@@ -17,7 +17,7 @@ import type { Via } from '@shadestack/core/schema'
 
 /*
  * Request protection around routes: rate limits, idempotency keys and webhook signatures. The decisions and the
- * storage are services (shade/platform/protection); these helpers turn them into HTTP. Each `apply…` returns the
+ * storage are services (shade/kernel/protection); these helpers turn them into HTTP. Each `apply…` returns the
  * response to send instead of running the handler, or null to go on; the middleware wrappers use them for whole
  * routes, the plugin dispatcher calls them per matched route.
  */

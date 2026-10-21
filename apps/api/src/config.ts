@@ -58,7 +58,7 @@ const Env = z.object({
   ADMIN_DIST: z.string().default('../admin/.output/public'),
 
   MIGRATE_ON_START: bool.default(false),
-  MIGRATIONS_DIR: z.string().default('../../shade/platform/db/migrations'),
+  MIGRATIONS_DIR: z.string().default('../../shade/kernel/db/migrations'),
   /** Uploaded plugins (decision 0007): the V8 heap per plugin process in MB, and its CPU cap in percent of one core. */
   SANDBOX_MEMORY_MB: z.coerce.number().int().min(16).max(4096).default(128),
   SANDBOX_CPU_PERCENT: z.coerce.number().int().min(1).max(400).default(50),

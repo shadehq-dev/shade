@@ -1,8 +1,8 @@
 import * as z from 'zod'
 import { listBlocks, serializeBlock, type PublicBlockType, type SerializedBlockDefinition } from './index'
-import type { ServiceContext } from '../platform/context'
-import { assertCan } from '../platform/permissions'
-import { isAvailable } from '../platform/plugins/switch'
+import type { ServiceContext } from '../kernel/context'
+import { assertCan } from '../kernel/permissions'
+import { isAvailable } from '../kernel/plugins/switch'
 import { serviceStatus } from '../features/services/server'
 
 /**

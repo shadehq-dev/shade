@@ -7,27 +7,27 @@
 import '../blocks'
 import { matchPluginRead, pluginReadPath, pluginReadRoutes, readPluginModel } from '../exports/core'
 import { installedPlugins } from '../exports/plugins'
-import { asPlugin as pluginContext, type ServiceContext } from '../platform/context'
-import { notFound } from '../platform/errors'
+import { asPlugin as pluginContext, type ServiceContext } from '../kernel/context'
+import { notFound } from '../kernel/errors'
 
-export { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../platform/db/testing'
+export { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../kernel/db/testing'
 // Core's tables, to seed and check an instance in tests; plugin code itself uses the services (decision 0009).
 export * as tables from '../exports/tables'
-export { noopHooks } from '../platform/hooks'
+export { noopHooks } from '../kernel/hooks'
 /**
  * A context for a plugin's own tests, as core makes one when it calls the plugin (routes, hooks, data sources): the
  * given actor stays, and the plugin's code may read its own settings (`getPluginSettings`), which it may only on a
  * context core made for it (decision 0008). `pluginContext(ctx, 'shop')`.
  */
-export { asPlugin as pluginContext } from '../platform/context'
+export { asPlugin as pluginContext } from '../kernel/context'
 /**
  * The context a plugin's visitor route gets when `visitor` calls it (decision 0011), for testing services that give
  * visitor groups: `assignVisitorGroup` gives only as the visitor of the request its context was made for.
  * `visitorRouteContext(pluginContext(ctx, 'shop'), request.visitor)`.
  */
-export { visitorRouteContext } from '../platform/context'
-export { createVault } from '../platform/vault'
-export { registerCollectionActions, resetPermissions } from '../platform/permissions'
+export { visitorRouteContext } from '../kernel/context'
+export { createVault } from '../kernel/vault'
+export { registerCollectionActions, resetPermissions } from '../kernel/permissions'
 export { builtinCollections, clearCollections, registerCollections } from '../features/entries/shared'
 export { isPluginOn, loadPlugins, setPluginSwitch, validatePlugin } from '../exports/plugins'
 // A plugin's texts in both admin languages, as SHADE checks its own (tools/texts.ts).

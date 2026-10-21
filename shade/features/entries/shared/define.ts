@@ -1,11 +1,11 @@
 import type { FieldDescriptor } from '../../../fields'
-import type { GrantableRole } from '../../../platform/actor'
+import type { GrantableRole } from '../../../kernel/actor'
 
 /** What can be done with a collection's entries. Each verb is a permission: `collections.<slug>.<verb>`. */
 export const COLLECTION_VERBS = ['read', 'create', 'update', 'publish', 'delete'] as const
 export type CollectionVerb = (typeof COLLECTION_VERBS)[number]
 
-/** Permission name for a verb on a collection. Typed through `ActionRegistry` (`platform/actions.ts`). */
+/** Permission name for a verb on a collection. Typed through `ActionRegistry` (`kernel/actions.ts`). */
 export type CollectionAction<S extends string = string> = `collections.${S}.${CollectionVerb}`
 
 /**

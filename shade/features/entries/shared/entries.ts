@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { Id, ListQuery, Timestamp } from '../../../platform/common'
+import { Id, ListQuery, Timestamp } from '../../../kernel/common'
 import type { PublicMedia } from '../../media/shared'
 
 /*

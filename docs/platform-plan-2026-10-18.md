@@ -25,7 +25,7 @@ A review of the codebase on 18 October found SHADE already close to a platform:
 
 Four things hold it back:
 1. **A frontend can't build on SHADE's visitor accounts.** A plugin's visitor routes are `auth: 'public'` only
-   (`shade/platform/plugins/define.ts`, `PluginRoute.auth`), so a plugin route can't tell which visitor is signed in.
+   (`shade/kernel/plugins/define.ts`, `PluginRoute.auth`), so a plugin route can't tell which visitor is signed in.
    Today the official plugins work around this:
    - commerce uses unguessable order ids;
    - appointments uses an HMAC cancel token sent as a link.
@@ -49,7 +49,7 @@ Four things hold it back:
 A fifth point is the contract with plugin authors outside RG Digital:
 - the SDK and the framework packages are `private`;
 - they're linked from the workspace;
-- before 1.0, every minor version may break them (`shade/platform/version.ts`).
+- before 1.0, every minor version may break them (`shade/kernel/version.ts`).
 
 ## Security rules for every step
 
@@ -116,7 +116,7 @@ other. These are estimates.
   - B1's tree types are merged before B2–B6 and step 6 start;
   - step 5's SDK names are merged before track C starts.
 - **Shared files are worked on by one agent at a time:**
-  - the plugin manifest (`platform/plugins/define.ts`);
+  - the plugin manifest (`kernel/plugins/define.ts`);
   - the SDK exports (`plugin-sdk/*.ts`, `sdk.test.ts`);
   - the admin layout (`apps/admin/app/layouts/default.vue`).
 
@@ -308,7 +308,7 @@ Each step's decision is written as `Proposed` in its first PR and becomes `Accep
   - `admin.settings`: a section of the Settings screen, which becomes tabs;
   - `admin.sidebar.group`: a plugin's own named sidebar group, placed after core's groups, instead of always
     "Extensions".
-- **Checked like every manifest part:** a slot validated by the loader (`platform/plugins/slots.ts`, decision 0048).
+- **Checked like every manifest part:** a slot validated by the loader (`kernel/plugins/slots.ts`, decision 0048).
   An unknown key is still refused.
 - **Contained failures:** each widget, panel and settings section is mounted inside an error boundary, so one
   failing plugin can't break a screen. Its error goes to the error log (step 2) as `plugin:<name>`.

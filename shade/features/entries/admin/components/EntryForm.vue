@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { CollectionConfig } from '../../shared'
-import type { ValidationIssue } from '../../../../platform/common'
+import type { ValidationIssue } from '../../../../kernel/common'
 import type { FieldTranslating } from '../composables/useFieldIssues'
 
 /**

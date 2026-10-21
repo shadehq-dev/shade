@@ -1,7 +1,7 @@
 // The hooks this part fires (decision 0004: the part that fires a hook declares it on the kernel's
 // `HookPayloads`). Types only; loaded by its service and by `exports/plugin-slots.ts`.
 
-declare module '../../../platform/hooks' {
+declare module '../../../kernel/hooks' {
   interface HookPayloads {
     /**
      * A plugin was switched on or off (decisions 0007, 0013), after the switch: every plugin that is on then hears it,

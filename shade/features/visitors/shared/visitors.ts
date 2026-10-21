@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { Id, ListQuery, Timestamp } from '../../../platform/common'
+import { Id, ListQuery, Timestamp } from '../../../kernel/common'
 
 /*
  * Visitor accounts (decisions 0006, 0011): people sign up on the site (customers, members). Off until an admin

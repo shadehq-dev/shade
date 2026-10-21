@@ -1,6 +1,6 @@
-import type { ServiceContext } from '../../../platform/context'
-import type { DbOrTx } from '../../../platform/db'
-import { isPluginOn } from '../../../platform/plugins/switch'
+import type { ServiceContext } from '../../../kernel/context'
+import type { DbOrTx } from '../../../kernel/db'
+import { isPluginOn } from '../../../kernel/plugins/switch'
 import type { SiteSettings } from '../../settings/shared'
 import type { PublicPageSummary } from '../shared'
 

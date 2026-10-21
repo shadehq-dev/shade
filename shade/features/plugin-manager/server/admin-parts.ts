@@ -1,6 +1,6 @@
-import { installedPlugins, isUploadedPlugin } from '../../../platform/plugins/loader'
-import { isPluginOn } from '../../../platform/plugins/switch'
-import { asPlugin, type ServiceContext } from '../../../platform/context'
+import { installedPlugins, isUploadedPlugin } from '../../../kernel/plugins/loader'
+import { isPluginOn } from '../../../kernel/plugins/switch'
+import { asPlugin, type ServiceContext } from '../../../kernel/context'
 import type { AdminPartKind } from '../../errors/shared'
 
 /*

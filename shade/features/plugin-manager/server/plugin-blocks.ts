@@ -1,7 +1,7 @@
 import * as z from 'zod'
 import type { BlockDefinition, BlockNode } from '../../../blocks'
 import { getBlock, expandTemplate, templateFieldRefs, validateBlockTree } from '../../../blocks'
-import type { ValidationIssue } from '../../../platform/common'
+import type { ValidationIssue } from '../../../kernel/common'
 import type { FieldDescriptor } from '../../entries/shared'
 import { ImageValue, LinkValue } from '../../entries/shared'
 import type { UploadBlock, UploadBlockField } from '../shared/uploads'
