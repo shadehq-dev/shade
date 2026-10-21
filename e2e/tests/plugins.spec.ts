@@ -1,3 +1,4 @@
+import { toasts } from '../helpers'
 import { expect, test } from '../test'
 
 /*
@@ -63,7 +64,7 @@ test('shows a plugin\'s capabilities, and switches an optional one on and off (d
   await expect(email).toContainText('Switched off by an admin')
   await email.getByRole('switch', { name: 'email on' }).click()
   await expect(email).toContainText('Active')
-  await expect(page.getByText('The email capability is on')).toBeVisible()
+  await expect(toasts(page).getByText('The email capability is on', { exact: true })).toBeVisible()
   // Its state is the instance's: the API says so too, and the audit log has it.
   const states = await (await page.request.get('/api/plugins/capabilities/lead-probe')).json() as { capabilities: { name: string, state: string }[] }
   expect(states.capabilities.find(capability => capability.name === 'email')?.state).toBe('active')
