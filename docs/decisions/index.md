@@ -59,8 +59,12 @@ date.
 
 ## How records change
 - **A proposed record may be edited** until it is accepted.
-- **An accepted record is not rewritten.** It changes only through a new record. The only edits allowed to it are
-  metadata:
+- **Until 0.1.0 is released, an accepted record may be amended in place** when Dimitri settles a change: the body is
+  edited, and a short dated *Amended* note under the Status line lists the points that changed. Nothing is live
+  before then, so one current text beats a chain of records (the same reason SDK names change directly,
+  [0009](0009-the-sdk-contract-and-where-plugins-appear.md)).
+- **After that, an accepted record is not rewritten.** It changes only through a new record. The only edits allowed to
+  it are metadata:
   - **its Status line**, directly under the title, in one of these forms, with any date or context sentence after
     it: `**Status: Accepted**`, `**Status: Accepted, amended by [NNNN](…)**`,
     `**Status: Replaced in part by [NNNN](…) (point N)**`, `**Status: Replaced by [NNNN](…)**`,
