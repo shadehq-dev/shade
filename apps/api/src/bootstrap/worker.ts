@@ -17,7 +17,7 @@ export const WORKER_MISSING_AFTER_MS = 2 * 60_000
 /** Starts the background work; resolves to a function that stops it gracefully. */
 export async function startBackground(runtime: Runtime): Promise<() => Promise<void>> {
   void runtime
-  // TODO(Dimitri): `Scheduler`, `ProcessSupervisor`, relay, health checks, heartbeat key; subscribe to `plugins` and
+  // TODO: `Scheduler`, `ProcessSupervisor`, relay, health checks, heartbeat key; subscribe to `plugins` and
   // `restart` (plugin platform design §4.1, §4.4 lifecycle, §4.6).
   throw new Error('Not built yet: startBackground')
 }

@@ -35,7 +35,7 @@ export const KV_MAX_MAX_VALUE_BYTES = 1024 * 1024
 /** The kv of the plugin core made `ctx` for; FORBIDDEN without the `kv` capability. */
 export function pluginKv(ctx: ServiceContext): PluginKv {
   void ctx
-  // TODO(Dimitri): `pluginOfContext`; quotas in the transaction; atomic increment; capability check (plugin platform
+  // TODO: `pluginOfContext`; quotas in the transaction; atomic increment; capability check (plugin platform
   // design §4.9 kv, §3.5). Foundation can't import the plugin manager's `assertCapability`: reach it through a kernel
   // registry or port.
   throw new Error('Not built yet: pluginKv')

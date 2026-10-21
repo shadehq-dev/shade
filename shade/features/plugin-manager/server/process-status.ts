@@ -26,7 +26,7 @@ export interface ProcessStatusView {
 /** Writes one status change (upsert per plugin, process and holder), the error scrubbed and cut to 500 characters. */
 export async function recordProcessStatus(db: DbOrTx, change: ProcessStatusChange): Promise<void> {
   void [db, change]
-  // TODO(Dimitri): Upsert per holder; scrub errors; `plugins.read` and `plugins.manage`; restart via the `plugins` message
+  // TODO: Upsert per holder; scrub errors; `plugins.read` and `plugins.manage`; restart via the `plugins` message
   // (plugin platform design §4.4, status table).
   throw new Error('Not built yet: recordProcessStatus')
 }
@@ -34,7 +34,7 @@ export async function recordProcessStatus(db: DbOrTx, change: ProcessStatusChang
 /** Every plugin's processes on every worker (`plugins.read`). */
 export async function listProcessStatus(ctx: ServiceContext): Promise<ProcessStatusView[]> {
   void ctx
-  // TODO(Dimitri): Upsert per holder; scrub errors; `plugins.read` and `plugins.manage`; restart via the `plugins` message
+  // TODO: Upsert per holder; scrub errors; `plugins.read` and `plugins.manage`; restart via the `plugins` message
   // (plugin platform design §4.4, §5 item 5).
   throw new Error('Not built yet: listProcessStatus')
 }
@@ -42,7 +42,7 @@ export async function listProcessStatus(ctx: ServiceContext): Promise<ProcessSta
 /** An admin's Restart of a failed process (`plugins.manage`), carried to the workers by the `plugins` message. */
 export async function requestProcessRestart(ctx: ServiceContext, plugin: string, process: string): Promise<void> {
   void [ctx, plugin, process]
-  // TODO(Dimitri): Upsert per holder; scrub errors; `plugins.read` and `plugins.manage`; restart via the `plugins` message
+  // TODO: Upsert per holder; scrub errors; `plugins.read` and `plugins.manage`; restart via the `plugins` message
   // (plugin platform design §4.4 lifecycle).
   throw new Error('Not built yet: requestProcessRestart')
 }

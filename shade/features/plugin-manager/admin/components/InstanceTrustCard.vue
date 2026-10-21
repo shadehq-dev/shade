@@ -8,7 +8,7 @@ import type { TrustInfo } from '../../shared/trust'
  */
 const { t } = useI18n()
 
-// TODO(Dimitri): `useFetch<TrustInfo>('/api/plugins/trust')` (`plugins.read`) once the route exists (plugin platform
+// TODO: `useFetch<TrustInfo>('/api/plugins/trust')` (`plugins.read`) once the route exists (plugin platform
 // design §5 item 1); the compact badge in the navbar's #right slot reads `indicator`.
 const trust = ref<TrustInfo | null>(null)
 

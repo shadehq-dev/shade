@@ -27,7 +27,7 @@ export type ProcessThreadCommand = { type: 'stop' }
 /** Runs the process in this thread until it is told to stop. */
 export async function runProcessThread(data: ProcessThreadData, post: (message: ProcessThreadMessage) => void): Promise<void> {
   void [data, post]
-  // TODO(Dimitri): Register module hooks, import the plugin, find the process, build the context (`asPlugin`, today
+  // TODO: Register module hooks, import the plugin, find the process, build the context (`asPlugin`, today
   // `asPluginItself`; own pool max 2), run with signal, post heartbeat every 5 s (plugin platform design §4.4, thread
   // entry).
   throw new Error('Not built yet: runProcessThread')

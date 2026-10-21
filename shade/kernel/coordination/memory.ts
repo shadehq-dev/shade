@@ -18,7 +18,7 @@ export interface CoordinationClock {
 /** The five ports (leases, queue, messages, counters, cache) in memory, for one test. */
 export function memoryCoordination(clock?: CoordinationClock): CoordinationPorts {
   void clock
-  // TODO(Dimitri): In-memory with an injectable clock; same semantics as Redis (NX, TTL, compare-and-delete, tokens)
+  // TODO: In-memory with an injectable clock; same semantics as Redis (NX, TTL, compare-and-delete, tokens)
   // (plugin platform design §4.2, §4.5).
   throw new Error('Not built yet: memoryCoordination')
 }

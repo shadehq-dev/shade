@@ -328,7 +328,7 @@ export interface PluginRouteCache {
 
 /**
  * The core parts: the parts of a manifest the kernel itself handles; every other key is a feature part (`manifest-parts.ts`).
- * TODO(Dimitri): add `capabilities`, `processes` and `health` as each is built (plugin platform design §6, §7.1 PRs 2,
+ * TODO: add `capabilities`, `processes` and `health` as each is built (plugin platform design §6, §7.1 PRs 2,
  * 10 and 14), with their contract entries (`plugin-sdk/contract.json`, manifest parts).
  */
 export const CORE_PARTS: readonly string[] = [

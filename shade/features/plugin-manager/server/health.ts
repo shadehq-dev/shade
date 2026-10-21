@@ -42,7 +42,7 @@ export const HEALTH_CHECK_TIMEOUT_MS = 10_000
 /** One plugin's health (`plugins.read`). */
 export async function pluginHealth(ctx: ServiceContext, plugin: string): Promise<PluginHealth> {
   void [ctx, plugin]
-  // TODO(Dimitri): Build health from processes, schedules, dead letters, route and sandbox errors and failed webhooks;
+  // TODO: Build health from processes, schedules, dead letters, route and sandbox errors and failed webhooks;
   // call each `health` check every 5 minutes with a 10 s limit, no answer counts as unhealthy (plugin platform design
   // §4.9 health).
   throw new Error('Not built yet: pluginHealth')
@@ -51,7 +51,7 @@ export async function pluginHealth(ctx: ServiceContext, plugin: string): Promise
 /** Calls every plugin's `health` check every 5 minutes on the worker until `signal` aborts, storing each answer. */
 export async function runHealthChecks(host: HealthCheckHost, signal: AbortSignal): Promise<void> {
   void [host, signal]
-  // TODO(Dimitri): Build health from processes, schedules, dead letters, route and sandbox errors and failed webhooks;
+  // TODO: Build health from processes, schedules, dead letters, route and sandbox errors and failed webhooks;
   // call each `health` check every 5 minutes with a 10 s limit, no answer counts as unhealthy (plugin platform design
   // §4.9 health: the last answer in `plugin_health_checks`; untrusted plugins' through the bridge).
   throw new Error('Not built yet: runHealthChecks')

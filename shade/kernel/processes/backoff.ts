@@ -16,6 +16,6 @@ export const BACKOFF_JITTER = 0.2
  */
 export function backoffDelay(restarts: number, random: () => number): number {
   void [restarts, random]
-  // TODO(Dimitri): `min(1000·2^(n−1), 300000)` plus 0–20 % jitter (plugin platform design §4.4, "The numbers").
+  // TODO: `min(1000·2^(n−1), 300000)` plus 0–20 % jitter (plugin platform design §4.4, "The numbers").
   throw new Error('Not built yet: backoffDelay')
 }

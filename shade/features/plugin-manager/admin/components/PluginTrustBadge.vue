@@ -17,7 +17,7 @@ const badge = computed((): { label: string, color: 'success' | 'warning' | 'neut
   }
   if (trust.by === 'signature') return { label: t('plugins.trust.badge.signed', { name: trust.signedBy }), color: 'success' }
   if (trust.by === 'approval') {
-    // TODO(Dimitri): the approver's name rather than their id, once `TrustInfo` carries it (plugin platform design §5 item 2).
+    // TODO: the approver's name rather than their id, once `TrustInfo` carries it (plugin platform design §5 item 2).
     return { label: t('plugins.trust.badge.approved', { name: trust.approvedBy ?? '—', date: formatDate(trust.approvedAt) }), color: 'warning', hash: trust.hash }
   }
   return { label: t('plugins.trust.badge.development'), color: 'info' }

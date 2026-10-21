@@ -2,7 +2,7 @@
  * The Lua scripts of the Redis driver (decision 0003 point 3): each runs atomically on Redis.
  *
  * Scaffold (plugin platform, Phase 3): each script only raises "Not built yet", so one run by mistake fails loudly.
- * TODO(Dimitri): Lua for compare-and-delete, compare-and-extend, counter with first PEXPIRE (plugin platform design
+ * TODO: Lua for compare-and-delete, compare-and-extend, counter with first PEXPIRE (plugin platform design
  * §4.2, §4.5).
  */
 

@@ -14,7 +14,7 @@ interface HealthView {
   own: { ok: boolean, note: string | null, checkedAt: string } | null
 }
 
-// TODO(Dimitri): `useFetch<HealthView>(`/api/plugins/${props.plugin}/health`)` once the route exists (plugin platform
+// TODO: `useFetch<HealthView>(`/api/plugins/${props.plugin}/health`)` once the route exists (plugin platform
 // design §5 item 4).
 const health = ref<HealthView | null>(null)
 void props.plugin

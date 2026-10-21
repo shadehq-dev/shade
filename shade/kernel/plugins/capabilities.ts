@@ -188,20 +188,20 @@ export type CapabilityLocale = 'en' | 'nl'
  */
 export function registerCapability<P>(definition: CapabilityDefinition<P>): void {
   void definition
-  // TODO(Dimitri): Registry as `manifest-parts.ts`; replace on re-register (plugin platform design §3.3, §6).
+  // TODO: Registry as `manifest-parts.ts`; replace on re-register (plugin platform design §3.3, §6).
   throw new Error('Not built yet: registerCapability')
 }
 
 /** Every registered capability definition, in the order the features registered them. */
 export function capabilityDefinitions(): readonly CapabilityDefinition[] {
-  // TODO(Dimitri): Registry as `manifest-parts.ts`; replace on re-register (plugin platform design §3.3, §6).
+  // TODO: Registry as `manifest-parts.ts`; replace on re-register (plugin platform design §3.3, §6).
   throw new Error('Not built yet: capabilityDefinitions')
 }
 
 /** A plugin's declaration resolved: each entry parsed by its definition, with its lines, normalised. */
 export function resolveCapabilities(plugin: ShadePlugin): ResolvedCapabilities {
   void plugin
-  // TODO(Dimitri): Parse each entry with its definition's schema (strict); lines from `def.lines`; normalise
+  // TODO: Parse each entry with its definition's schema (strict); lines from `def.lines`; normalise
   // (plugin platform design §3.1, §3.3).
   throw new Error('Not built yet: resolveCapabilities')
 }
@@ -209,7 +209,7 @@ export function resolveCapabilities(plugin: ShadePlugin): ResolvedCapabilities {
 /** What the manifest's parts need, as capabilities with their lines, for the build and start checks. */
 export function derivedCapabilities(plugin: ShadePlugin): ResolvedCapabilities {
   void plugin
-  // TODO(Dimitri): Lines the manifest's parts need (routes, schedules, feature parts), for build and start checks
+  // TODO: Lines the manifest's parts need (routes, schedules, feature parts), for build and start checks
   // (plugin platform design §3.3; replaces `pluginAbilities`).
   throw new Error('Not built yet: derivedCapabilities')
 }
@@ -217,7 +217,7 @@ export function derivedCapabilities(plugin: ShadePlugin): ResolvedCapabilities {
 /** What `derived` has that `declared` leaves out: capabilities, and lines of capabilities both have. */
 export function capabilitiesBeyond(derived: ResolvedCapabilities, declared: ResolvedCapabilities): ResolvedCapabilities {
   void [derived, declared]
-  // TODO(Dimitri): Lines and capabilities in derived but not declared (plugin platform design §3.3, §3.4; replaces
+  // TODO: Lines and capabilities in derived but not declared (plugin platform design §3.3, §3.4; replaces
   // `abilitiesBeyond`).
   throw new Error('Not built yet: capabilitiesBeyond')
 }
@@ -225,7 +225,7 @@ export function capabilitiesBeyond(derived: ResolvedCapabilities, declared: Reso
 /** Checks a declaration against the plugin's trust and this instance: what is refused, skipped and active. */
 export function validateCapabilities(resolved: ResolvedCapabilities, trust: PluginTrustLevel, env: CapabilityEnvironment): CapabilityValidation {
   void [resolved, trust, env]
-  // TODO(Dimitri): §3.5 rules; return refused, skipped and active; wording through `capabilityRefusal` (plugin
+  // TODO: §3.5 rules; return refused, skipped and active; wording through `capabilityRefusal` (plugin
   // platform design §3.5).
   throw new Error('Not built yet: validateCapabilities')
 }
@@ -233,28 +233,28 @@ export function validateCapabilities(resolved: ResolvedCapabilities, trust: Plug
 /** What an update asks for beyond what was agreed to; empty when it asks nothing again. */
 export function asksForMore(prev: ResolvedCapabilities, next: ResolvedCapabilities): string[] {
   void [prev, next]
-  // TODO(Dimitri): New capability, new line, optional to required, `def.wider` (plugin platform design §3.4).
+  // TODO: New capability, new line, optional to required, `def.wider` (plugin platform design §3.4).
   throw new Error('Not built yet: asksForMore')
 }
 
 /** The plain sentence that refuses (or explains skipping) a capability, in English or Dutch. */
 export function capabilityRefusal(plugin: string, capability: CapabilityName, why: CapabilityRefusalReason, locale: CapabilityLocale): string {
   void [plugin, capability, why, locale]
-  // TODO(Dimitri): English and Dutch sentences of §3.5 (plugin platform design §3.5).
+  // TODO: English and Dutch sentences of §3.5 (plugin platform design §3.5).
   throw new Error('Not built yet: capabilityRefusal')
 }
 
 /** An old server package's signed `abilities` (by kind) read as capabilities. */
 export function capabilitiesFromAbilities(abilities: Readonly<Record<string, readonly string[] | undefined>>): ResolvedCapabilities {
   void abilities
-  // TODO(Dimitri): §3.3 and §3.8 mappings (plugin platform design §3.3: publicRoutes → http, jobs → schedule, …).
+  // TODO: §3.3 and §3.8 mappings (plugin platform design §3.3: publicRoutes → http, jobs → schedule, …).
   throw new Error('Not built yet: capabilitiesFromAbilities')
 }
 
 /** An old sandbox package's capabilities (`content:read`, `email:send`, `network:request`) read as capabilities. */
 export function capabilitiesFromLegacyFile(file: { capabilities: readonly string[], network?: { hosts: readonly string[] } }): ResolvedCapabilities {
   void file
-  // TODO(Dimitri): §3.3 and §3.8 mappings (plugin platform design §3.8: content:read → content, email:send → email,
+  // TODO: §3.3 and §3.8 mappings (plugin platform design §3.8: content:read → content, email:send → email,
   // network:request with network.hosts → network.hosts, kv always added as required with today's limits).
   throw new Error('Not built yet: capabilitiesFromLegacyFile')
 }

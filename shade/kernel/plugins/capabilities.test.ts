@@ -8,7 +8,7 @@ import { describe, it } from 'vitest'
 describe('validateCapabilities: trust, optional and skipped (decision 0008)', () => {
   it.todo('refuses a required capability its trust does not allow, in one sentence: readme-cards requires the process capability, which needs a trusted plugin')
   it.todo('skips an optional capability its trust does not allow, and says why (trust)')
-  // TODO(Dimitri): an `it.each` over required/optional × untrusted/trusted × allowed for untrusted/trusted/both.
+  // TODO: an `it.each` over required/optional × untrusted/trusted × allowed for untrusted/trusted/both.
   it.todo('gives {need} {capability} to an {trust} plugin: {expected}')
   it.todo('refuses a capability or parameter this SHADE does not know')
   it.todo('refuses user or token routes in http for an untrusted plugin, and keeps public and session routes')

@@ -36,7 +36,7 @@ export interface RedisPorts {
 /** Connects to `REDIS_URL` and builds the five ports; keys prefixed `shade:<area>:`. */
 export function createRedisPorts(url: string): RedisPorts {
   void url
-  // TODO(Dimitri): ioredis client plus a subscriber connection; prefixes; Lua scripts; reconnect calls `onReconnect`
+  // TODO: ioredis client plus a subscriber connection; prefixes; Lua scripts; reconnect calls `onReconnect`
   // (plugin platform design §4.2, §4.5, §4.7).
   throw new Error('Not built yet: createRedisPorts')
 }

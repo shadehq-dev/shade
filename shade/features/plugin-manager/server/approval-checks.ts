@@ -13,7 +13,7 @@ export const RISKY_NODE_MODULES = ['child_process', 'worker_threads', 'fs', 'net
 /** The checks of one server package (its files, `bundled` list and declaration) against the shipped advisory list. */
 export function approvalChecks(pkg: Readonly<Record<string, unknown>>, advisories: AdvisoryList): ApprovalChecks {
   void [pkg, advisories]
-  // TODO(Dimitri): The seven checks of §2.3, information only (plugin platform design §2.3 step 2: imports, code doing
+  // TODO: The seven checks of §2.3, information only (plugin platform design §2.3 step 2: imports, code doing
   // more than declared, known-vulnerable dependencies, outbound hosts, no testing entries, environment reads,
   // stylesheet scoped).
   throw new Error('Not built yet: approvalChecks')

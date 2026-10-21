@@ -19,7 +19,7 @@ export interface InstanceTrustConfig {
 /** The trust indicator (`plugins.read`): keys by name and fingerprint, approvals, untrusted plugins allowed, counts. */
 export async function instanceTrust(ctx: ServiceContext, config: InstanceTrustConfig): Promise<TrustInfo> {
   void [ctx, config]
-  // TODO(Dimitri): Keys (names and fingerprints), approvals, untrusted plugins allowed, counts (plugin platform design
+  // TODO: Keys (names and fingerprints), approvals, untrusted plugins allowed, counts (plugin platform design
   // §5 item 1).
   throw new Error('Not built yet: instanceTrust')
 }

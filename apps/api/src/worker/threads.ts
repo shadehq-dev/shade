@@ -18,7 +18,7 @@ export interface NodeThreadFactoryOptions {
 /** A `ThreadFactory` on `node:worker_threads`. */
 export function nodeThreadFactory(options: NodeThreadFactoryOptions): ThreadFactory {
   void options
-  // TODO(Dimitri): `new Worker(process-thread, { workerData, resourceLimits })`; heartbeat via `MessagePort`; `stop`,
+  // TODO: `new Worker(process-thread, { workerData, resourceLimits })`; heartbeat via `MessagePort`; `stop`,
   // `terminate` (plugin platform design §4.4: resourceLimits maxOldGenerationSizeMb memoryMb, maxYoungGenerationSizeMb
   // min(16, memoryMb / 4), stackSizeMb 4).
   throw new Error('Not built yet: nodeThreadFactory')

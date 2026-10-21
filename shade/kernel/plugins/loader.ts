@@ -176,7 +176,7 @@ export const RESERVED_NAMES: ReadonlySet<string> = new Set([
   'catalog', 'packages', 'uploads',
   'payments', 'email', 'forms', 'visitors', 'scheduling', 'consent', 'privacy', 'retention', 'data', 'ai',
   'pages', 'navigation', 'footer', 'posts'
-  // TODO(Dimitri): add 'trust', 'approvals' and 'processes' (the plugin platform's management areas under
+  // TODO: add 'trust', 'approvals' and 'processes' (the plugin platform's management areas under
   // `/api/plugins`) with the PRs that mount them (plugin platform design §6); adding them now would refuse plugin names.
 ])
 

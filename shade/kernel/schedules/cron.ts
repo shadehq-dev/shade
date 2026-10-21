@@ -21,7 +21,7 @@ export interface CronSchedule {
 /** Parses a five-field cron expression; throws with a plain message for six fields, seconds or unknown names. */
 export function parseCron(expr: string): CronSchedule {
   void expr
-  // TODO(Dimitri): 5 fields; next run through `croner` 10.0.1 in the schedule's time zone (PR 7); the clock-change rules
+  // TODO: 5 fields; next run through `croner` 10.0.1 in the schedule's time zone (PR 7); the clock-change rules
   // of §4.8 (plugin platform design §4.8).
   throw new Error('Not built yet: parseCron')
 }
@@ -33,7 +33,7 @@ export function parseCron(expr: string): CronSchedule {
  */
 export function nextRun(cron: CronSchedule, timeZone: string, after: Date): Date {
   void [cron, timeZone, after]
-  // TODO(Dimitri): 5 fields; next run through `croner` 10.0.1 in the schedule's time zone (PR 7); the clock-change rules
+  // TODO: 5 fields; next run through `croner` 10.0.1 in the schedule's time zone (PR 7); the clock-change rules
   // of §4.8 (plugin platform design §4.8).
   throw new Error('Not built yet: nextRun')
 }

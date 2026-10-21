@@ -11,7 +11,7 @@ import type { CoordinationPorts } from '../ports'
 /** Registers the contract's cases for one implementation; `make` gives fresh ports for each case. */
 export function coordinationContract(name: string, make: () => CoordinationPorts | Promise<CoordinationPorts>): void {
   void make
-  // TODO(Dimitri): each case makes its ports with `make` and checks them (plugin platform design §4.2, §4.5, §8).
+  // TODO: each case makes its ports with `make` and checks them (plugin platform design §4.2, §4.5, §8).
   describe(`the leases of ${name}`, () => {
     it.todo('gives a lease to one holder at a time')
     it.todo('lets another holder take over after the lease expires')

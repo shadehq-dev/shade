@@ -50,14 +50,14 @@ export class Scheduler {
   /** Starts running `schedules` until `stop`. */
   start(schedules: readonly ScheduledWork[]): void {
     void [this.#options, schedules]
-    // TODO(Dimitri): Due-time dedupe, lease hold, skip while running, plugins off skip, `asPlugin` (today
+    // TODO: Due-time dedupe, lease hold, skip while running, plugins off skip, `asPlugin` (today
     // `asPluginItself`), `onError`, abort on lost lease (plugin platform design §4.5, §4.8).
     throw new Error('Not built yet: Scheduler.start')
   }
 
   /** Stops every timer and aborts runs in progress (graceful shutdown). */
   async stop(): Promise<void> {
-    // TODO(Dimitri): Due-time dedupe, lease hold, skip while running, plugins off skip, `asPlugin` (today
+    // TODO: Due-time dedupe, lease hold, skip while running, plugins off skip, `asPlugin` (today
     // `asPluginItself`), `onError`, abort on lost lease (plugin platform design §4.5, §4.8).
     throw new Error('Not built yet: Scheduler.stop')
   }

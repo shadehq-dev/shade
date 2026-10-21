@@ -96,7 +96,7 @@ export class ProcessSupervisor {
   /** Brings running processes in line with what should run (plugins on, capability active, trusted). */
   async sync(wanted: readonly WantedProcess[]): Promise<void> {
     void [this.#options, wanted]
-    // TODO(Dimitri): The §4.4 state machine, numbers, heartbeat, stop timeout, budget, lease standby and takeover,
+    // TODO: The §4.4 state machine, numbers, heartbeat, stop timeout, budget, lease standby and takeover,
     // `onStatus` per change (plugin platform design §4.4, §4.5).
     throw new Error('Not built yet: ProcessSupervisor.sync')
   }
@@ -104,14 +104,14 @@ export class ProcessSupervisor {
   /** An admin's Restart: starts the process again and clears `failed`. */
   async restart(plugin: string, process: string): Promise<void> {
     void [plugin, process]
-    // TODO(Dimitri): The §4.4 state machine, numbers, heartbeat, stop timeout, budget, lease standby and takeover,
+    // TODO: The §4.4 state machine, numbers, heartbeat, stop timeout, budget, lease standby and takeover,
     // `onStatus` per change (plugin platform design §4.4: Restart clears `failed`).
     throw new Error('Not built yet: ProcessSupervisor.restart')
   }
 
   /** Graceful shutdown: stops every process (abort, wait its stop timeout, terminate). */
   async stopAll(): Promise<void> {
-    // TODO(Dimitri): The §4.4 state machine, numbers, heartbeat, stop timeout, budget, lease standby and takeover,
+    // TODO: The §4.4 state machine, numbers, heartbeat, stop timeout, budget, lease standby and takeover,
     // `onStatus` per change (plugin platform design §4.4: stop posts `stop`, waits `stopTimeoutMs`, then terminates).
     throw new Error('Not built yet: ProcessSupervisor.stopAll')
   }

@@ -13,7 +13,7 @@ import type { PluginCapabilityView } from '../shared/capabilities'
 /** A plugin's capabilities with their states, for the Plugins page (`plugins.read`). */
 export async function capabilityStates(ctx: ServiceContext, plugin: string): Promise<PluginCapabilityView[]> {
   void [ctx, plugin]
-  // TODO(Dimitri): States table; asks again if wider; FORBIDDEN with the reason, counted per plugin (plugin platform
+  // TODO: States table; asks again if wider; FORBIDDEN with the reason, counted per plugin (plugin platform
   // design §3.5).
   throw new Error('Not built yet: capabilityStates')
 }
@@ -25,7 +25,7 @@ export async function capabilityStates(ctx: ServiceContext, plugin: string): Pro
  */
 export async function setOptionalCapability(ctx: ServiceContext, plugin: string, capability: CapabilityName, on: boolean): Promise<PluginCapabilityView> {
   void [ctx, plugin, capability, on]
-  // TODO(Dimitri): States table; asks again if wider; FORBIDDEN with the reason, counted per plugin (plugin platform
+  // TODO: States table; asks again if wider; FORBIDDEN with the reason, counted per plugin (plugin platform
   // design §3.5).
   throw new Error('Not built yet: setOptionalCapability')
 }
@@ -36,7 +36,7 @@ export async function setOptionalCapability(ctx: ServiceContext, plugin: string,
  */
 export async function assertCapability(ctx: ServiceContext, capability: CapabilityName): Promise<void> {
   void [ctx, capability]
-  // TODO(Dimitri): States table; asks again if wider; FORBIDDEN with the reason, counted per plugin (plugin platform
+  // TODO: States table; asks again if wider; FORBIDDEN with the reason, counted per plugin (plugin platform
   // design §3.5: counted in `plugin_refusals`, recorded once per hour in the error log as `plugin:<name>`).
   throw new Error('Not built yet: assertCapability')
 }
@@ -44,7 +44,7 @@ export async function assertCapability(ctx: ServiceContext, capability: Capabili
 /** The bridge's check before each of an untrusted plugin's calls, as `need()` in `sandboxCall` (FORBIDDEN). */
 export async function needCapability(db: DbOrTx, plugin: string, capability: CapabilityName): Promise<void> {
   void [db, plugin, capability]
-  // TODO(Dimitri): States table; asks again if wider; FORBIDDEN with the reason, counted per plugin (plugin platform
+  // TODO: States table; asks again if wider; FORBIDDEN with the reason, counted per plugin (plugin platform
   // design §2.6, §3.5).
   throw new Error('Not built yet: needCapability')
 }

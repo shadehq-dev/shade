@@ -30,7 +30,7 @@ export const ProcessParamsSchema = z.strictObject({
 /**
  * The shape of the manifest's `capabilities`: each entry strict, with its `need`. Each capability's own parameters are
  * checked by its definition (`CapabilityDefinition.params`), so this checks the names and `need` only.
- * TODO(Dimitri): build each entry's schema from the registered definitions (plugin platform design §3.1, §3.5).
+ * TODO: build each entry's schema from the registered definitions (plugin platform design §3.1, §3.5).
  */
 export const PluginCapabilitiesShape = z.partialRecord(CapabilityNameSchema, z.looseObject({ need: CapabilityNeedSchema.optional() }))
 

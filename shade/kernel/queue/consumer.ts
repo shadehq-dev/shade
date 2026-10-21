@@ -49,14 +49,14 @@ export class QueueConsumer {
   /** Starts claiming and running the jobs of `queues` until `stop`. */
   start(queues: readonly ConsumedQueue[]): void {
     void [this.#options, queues]
-    // TODO(Dimitri): Claim, run as the plugin's own actor, retry with backoff, dead letters past `retries` (§4.6); built
+    // TODO: Claim, run as the plugin's own actor, retry with backoff, dead letters past `retries` (§4.6); built
     // with the queue's first user (plugin platform design §4.6).
     throw new Error('Not built yet: QueueConsumer.start')
   }
 
   /** Stops claiming and waits for the jobs in progress (graceful shutdown). */
   async stop(): Promise<void> {
-    // TODO(Dimitri): Claim, run as the plugin's own actor, retry with backoff, dead letters past `retries` (§4.6); built
+    // TODO: Claim, run as the plugin's own actor, retry with backoff, dead letters past `retries` (§4.6); built
     // with the queue's first user (plugin platform design §4.6).
     throw new Error('Not built yet: QueueConsumer.stop')
   }

@@ -16,7 +16,7 @@ watch(open, (value) => {
   if (!value) emit('close')
 })
 
-// TODO(Dimitri): the checks from `GET /api/plugins/approvals/:name`, and whether this admin has two-factor or a passkey
+// TODO: the checks from `GET /api/plugins/approvals/:name`, and whether this admin has two-factor or a passkey
 // (plugin platform design §2.3 steps 2 and 4).
 const checks = ref<ApprovalChecks | null>(null)
 const hasSecondFactor = ref(false)
@@ -25,7 +25,7 @@ const password = ref('')
 const code = ref('')
 const typedName = ref('')
 
-// TODO(Dimitri): `POST /api/plugins/approvals/reauthenticate` for a ticket, then `POST /api/plugins/approvals/:name/approve`
+// TODO: `POST /api/plugins/approvals/reauthenticate` for a ticket, then `POST /api/plugins/approvals/:name/approve`
 // with `{ hash, ticket, typedName, accepted, acknowledged }` (plugin platform design §2.3 steps 4 and 5).
 function approve() {
   void [props.pending, checks.value, acknowledged.value, password.value, code.value]
@@ -46,7 +46,7 @@ function approve() {
         <h3 class="font-medium">
           {{ t('plugins.approval.checks') }}
         </h3>
-        <!-- TODO(Dimitri): one item per finding of every check, not only the undeclared hosts (plugin platform design §2.3 step 5). -->
+        <!-- TODO: one item per finding of every check, not only the undeclared hosts (plugin platform design §2.3 step 5). -->
         <UCheckboxGroup v-model="acknowledged" :items="checks?.hosts.undeclared ?? []" :legend="t('plugins.approval.acknowledge')" />
         <template v-if="hasSecondFactor">
           <h3 class="font-medium">

@@ -15,26 +15,26 @@ export type KvParams = Omit<CapabilityEntry, 'need'> & { maxKeys?: number, maxVa
 
 /** The `kv` capability's strict parameter schema: `maxKeys` (max 100 000), `maxValueBytes` (max 1 MB), `data`. */
 export function kvParamsSchema(): z.ZodType<KvParams> {
-  // TODO(Dimitri): `data` rules of §3.6 (plugin platform design §3.2 kv, §3.6).
+  // TODO: `data` rules of §3.6 (plugin platform design §3.2 kv, §3.6).
   throw new Error('Not built yet: kvParamsSchema')
 }
 
 /** How SHADE knows the `kv` capability: allowed for both kinds, optional, with its data declaration. */
 export function kvCapability(): CapabilityDefinition<KvParams> {
-  // TODO(Dimitri): `data` rules of §3.6 (plugin platform design §3.2 kv, §3.6): the kv definition, registered with
+  // TODO: `data` rules of §3.6 (plugin platform design §3.2 kv, §3.6): the kv definition, registered with
   // `registerCapability` from this file once it is listed in `exports/manifest-parts.ts`.
   throw new Error('Not built yet: kvCapability')
 }
 
 /** Registers kv's privacy entry: a user's keys (`personal: 'user'`) are found, exported and erased with the account. */
 export function registerKvPrivacy(): void {
-  // TODO(Dimitri): `data` rules of §3.6 (plugin platform design §3.6: the privacy entry for `personal: 'user'`).
+  // TODO: `data` rules of §3.6 (plugin platform design §3.6: the privacy entry for `personal: 'user'`).
   throw new Error('Not built yet: registerKvPrivacy')
 }
 
 /** Deletes a plugin's kv rows older than its retention kind's period (by `updated_at`); returns how many. */
 export async function purgeKv(db: Database, plugin: string, before: Date): Promise<number> {
   void [db, plugin, before]
-  // TODO(Dimitri): `data` rules of §3.6 (plugin platform design §3.6: the retention purge, kv rows by `updated_at`).
+  // TODO: `data` rules of §3.6 (plugin platform design §3.6: the retention purge, kv rows by `updated_at`).
   throw new Error('Not built yet: purgeKv')
 }

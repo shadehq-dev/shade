@@ -18,7 +18,7 @@ export interface ApprovalSetting {
 /** Stores an uploaded server package as pending (one per name; a new upload replaces it); nothing runs. */
 export async function submitForApproval(ctx: ServiceContext, setting: ApprovalSetting, file: Readonly<Record<string, unknown>>): Promise<PendingApproval> {
   void [ctx, setting, file]
-  // TODO(Dimitri): §2.3 steps; `plugins.manage` plus `assertSignedIn`; NOT_FOUND when the setting is off; lock,
+  // TODO: §2.3 steps; `plugins.manage` plus `assertSignedIn`; NOT_FOUND when the setting is off; lock,
   // transaction, audit (plugin platform design §2.3 step 1: `plugin_package_pending`, audited `plugins.approval-requested`).
   throw new Error('Not built yet: submitForApproval')
 }
@@ -26,7 +26,7 @@ export async function submitForApproval(ctx: ServiceContext, setting: ApprovalSe
 /** The pending packages, each with its checks. */
 export async function listPendingApprovals(ctx: ServiceContext, setting: ApprovalSetting): Promise<(PendingApproval & { checks: ApprovalChecks })[]> {
   void [ctx, setting]
-  // TODO(Dimitri): §2.3 steps; `plugins.manage` plus `assertSignedIn`; NOT_FOUND when the setting is off; lock,
+  // TODO: §2.3 steps; `plugins.manage` plus `assertSignedIn`; NOT_FOUND when the setting is off; lock,
   // transaction, audit (plugin platform design §2.3 step 2).
   throw new Error('Not built yet: listPendingApprovals')
 }
@@ -37,7 +37,7 @@ export async function listPendingApprovals(ctx: ServiceContext, setting: Approva
  */
 export async function reauthenticateForApproval(ctx: ServiceContext, setting: ApprovalSetting, sessionId: string, input: ReauthenticateForApprovalInput): Promise<{ ticket: string, expiresAt: string }> {
   void [ctx, setting, sessionId, input]
-  // TODO(Dimitri): §2.3 steps; `plugins.manage` plus `assertSignedIn`; NOT_FOUND when the setting is off; lock,
+  // TODO: §2.3 steps; `plugins.manage` plus `assertSignedIn`; NOT_FOUND when the setting is off; lock,
   // transaction, audit (plugin platform design §2.3 step 4: ticket in the cache port as a SHA-256 hash, 5 attempts per
   // account per 15 minutes, failures audited `plugins.approve-failed`).
   throw new Error('Not built yet: reauthenticateForApproval')
@@ -46,7 +46,7 @@ export async function reauthenticateForApproval(ctx: ServiceContext, setting: Ap
 /** Approves a pending package: records the approval, makes it the installed package, audits `plugins.approve`. */
 export async function approvePluginPackage(ctx: ServiceContext, setting: ApprovalSetting, sessionId: string, name: string, input: ApprovePluginInput): Promise<{ approvalId: string }> {
   void [ctx, setting, sessionId, name, input]
-  // TODO(Dimitri): §2.3 steps; `plugins.manage` plus `assertSignedIn`; NOT_FOUND when the setting is off; lock,
+  // TODO: §2.3 steps; `plugins.manage` plus `assertSignedIn`; NOT_FOUND when the setting is off; lock,
   // transaction, audit (plugin platform design §2.3 step 5: under `shade:plugin-packages`, insert `plugin_approvals`,
   // upsert `plugin_packages`, delete the pending row, record capability states; step 6: the `plugins` alert).
   throw new Error('Not built yet: approvePluginPackage')
@@ -55,7 +55,7 @@ export async function approvePluginPackage(ctx: ServiceContext, setting: Approva
 /** Revokes an approval: the package is left out at the next start (reason `approval`). */
 export async function revokePluginApproval(ctx: ServiceContext, setting: ApprovalSetting, approvalId: string): Promise<void> {
   void [ctx, setting, approvalId]
-  // TODO(Dimitri): §2.3 steps; `plugins.manage` plus `assertSignedIn`; NOT_FOUND when the setting is off; lock,
+  // TODO: §2.3 steps; `plugins.manage` plus `assertSignedIn`; NOT_FOUND when the setting is off; lock,
   // transaction, audit (plugin platform design §2.3 step 9: sets `revoked_at`, audited `plugins.revoke`).
   throw new Error('Not built yet: revokePluginApproval')
 }

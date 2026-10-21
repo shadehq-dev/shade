@@ -8,7 +8,7 @@ import type { PendingApproval } from '../../shared/trust'
  */
 const { t } = useI18n()
 
-// TODO(Dimitri): the pending list from the approvals routes, and the upload (`POST /api/plugins/approvals`); shown only
+// TODO: the pending list from the approvals routes, and the upload (`POST /api/plugins/approvals`); shown only
 // when `TrustInfo.approvalsOn` (plugin platform design §2.3, §5 item 6).
 const pending = ref<PendingApproval[]>([])
 const reviewing = ref<PendingApproval | null>(null)

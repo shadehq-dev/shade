@@ -22,7 +22,7 @@ interface ProcessRow {
   lastErrorAt: string | null
 }
 
-// TODO(Dimitri): `useFetch<ProcessRow[]>('/api/plugins/processes')`, refreshed every 10 s while the page is open
+// TODO: `useFetch<ProcessRow[]>('/api/plugins/processes')`, refreshed every 10 s while the page is open
 // (plugin platform design §5 item 5).
 const processes = ref<ProcessRow[]>([])
 
@@ -38,7 +38,7 @@ const columns: TableColumn<ProcessRow>[] = [
   { id: 'actions' }
 ]
 
-// TODO(Dimitri): `POST` the restart for `plugins.manage` (`requestProcessRestart`), then refresh (plugin platform design
+// TODO: `POST` the restart for `plugins.manage` (`requestProcessRestart`), then refresh (plugin platform design
 // §5 item 5).
 function restart(row: ProcessRow) {
   void row

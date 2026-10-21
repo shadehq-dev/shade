@@ -12,12 +12,12 @@ const { t } = useI18n()
 const can = useCan()
 const manage = computed(() => can('plugins.manage'))
 
-// TODO(Dimitri): `useFetch<PluginCapabilityView[]>(`/api/plugins/${props.plugin}/capabilities`)` once the route exists
+// TODO: `useFetch<PluginCapabilityView[]>(`/api/plugins/${props.plugin}/capabilities`)` once the route exists
 // (plugin platform design §5 item 3).
 const capabilities = ref<PluginCapabilityView[]>([])
 const open = ref(false)
 
-// TODO(Dimitri): `PATCH /api/plugins/:name/capabilities/:capability` with `{ on }`; a switch that widens shows the
+// TODO: `PATCH /api/plugins/:name/capabilities/:capability` with `{ on }`; a switch that widens shows the
 // consent again (plugin platform design §3.5).
 function toggle(capability: PluginCapabilityView, on: boolean) {
   void [props.plugin, capability, on]

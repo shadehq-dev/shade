@@ -59,7 +59,7 @@ export interface TrustInput {
  */
 export function trustOf(input: TrustInput): PluginTrust | null {
   void input
-  // TODO(Dimitri): A sandbox package is always untrusted. A server package: trusted key signature, else an approved
+  // TODO: A sandbox package is always untrusted. A server package: trusted key signature, else an approved
   // unrevoked hash when `approvalsOn`, else null (left out). Development only from `devFolder`. Never read the manifest
   // (plugin platform design §2.1, §2.2).
   throw new Error('Not built yet: trustOf')
@@ -68,7 +68,7 @@ export function trustOf(input: TrustInput): PluginTrust | null {
 /** The keys of a manifest or package that claim trust (`TRUST_CLAIM_KEYS`), each as a problem. */
 export function trustClaimProblems(manifest: Readonly<Record<string, unknown>>): string[] {
   void manifest
-  // TODO(Dimitri): Refuse `trust`, `trusted` and `approval` keys at the top level (belt-and-braces beside the strict
+  // TODO: Refuse `trust`, `trusted` and `approval` keys at the top level (belt-and-braces beside the strict
   // schemas) (plugin platform design §2.1 rule 4).
   throw new Error('Not built yet: trustClaimProblems')
 }
