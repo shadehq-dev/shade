@@ -190,5 +190,6 @@
   "Only the signed-in visitor of this request gives groups": "Alleen de ingelogde bezoeker van dit verzoek geeft groepen",
   "The visitor has this group already": "De bezoeker heeft deze groep al",
   "Your visitor groups do not allow this": "Je bezoekersgroepen staan dit niet toe",
-  "\"query\" must hold at most 20 texts of at most 500 characters": "\"query\" mag hoogstens 20 teksten van hoogstens 500 tekens bevatten"
+  "\"query\" must hold at most 20 texts of at most 500 characters": "\"query\" mag hoogstens 20 teksten van hoogstens 500 tekens bevatten",
+  "Give a two-factor code or a passkey, not both and never neither": "Geef een tweestapscode of een passkey, niet allebei en nooit geen van beide"
 }

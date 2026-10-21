@@ -5,6 +5,8 @@ import type { GrantableRole } from '../actor'
 import type { ContentSources } from '../content-sources'
 import type { ServiceContext } from '../context'
 import type { HookHandlers } from '../hooks'
+import type { PluginProcess } from '../processes/supervisor'
+import type { PluginCapabilities } from './capabilities'
 
 /** Actions of plugin `N`: registered names (via `ActionRegistry` augmentation) in its namespace. */
 export type PluginAction<N extends string> = Extract<Action, PluginActionName<N>>
@@ -282,9 +284,53 @@ export interface ShadePlugin<N extends string = string> {
    * while the plugin is on. Each source is `https://` plus a host name (`https://*.example.com` for its subdomains).
    */
   allowedSources?: { site?: ContentSources, admin?: ContentSources }
+
+  /*
+   * The plugin platform's core parts (decision 0008, 0010 points 16 and 23), typed ahead of being built. Not in
+   * `CORE_PARTS` yet, so the loader still refuses a manifest that sets one as a part SHADE doesn't know: accepting
+   * them before they do anything would let a plugin declare what SHADE ignores.
+   */
+  /**
+   * Not loaded yet (plugin platform, capabilities declaration). What the plugin may do: each capability required or
+   * optional, with its parameters (decision 0008 point 1).
+   */
+  capabilities?: PluginCapabilities
+  /**
+   * Not loaded yet (plugin platform, supervisor). Long-running work on the worker container role, each in its own worker
+   * thread (decision 0010 point 16); needs the `process` capability.
+   */
+  processes?: readonly PluginProcess[]
+  /**
+   * Not loaded yet (plugin platform, health). The plugin's own health check (decision 0010 point 23), for what only it
+   * knows, such as an expired provider key: called every 5 minutes on the worker, as the plugin's own actor, with a
+   * 10 s limit; no answer in time counts as unhealthy. Not a capability.
+   */
+  health?: PluginHealthCheck
 }
 
-/** The core parts: the parts of a manifest the kernel itself handles; every other key is a feature part (`manifest-parts.ts`). */
+/**
+ * A plugin's own health check (decision 0010 point 23): `ok` and an optional note for the Plugins page. SHADE measures
+ * the rest of a plugin's health itself; this is only what the plugin alone knows.
+ */
+export type PluginHealthCheck = (ctx: ServiceContext, signal: AbortSignal) => Promise<{ ok: boolean, note?: string }>
+
+/**
+ * How long a public `GET` route's answer may be cached (decision 0010 point 22): the dispatcher sets
+ * `Cache-Control: public, max-age=…, stale-while-revalidate=…` from it on 200 answers and drops the plugin's own
+ * header. Typed ahead of being built: not on `PluginRoute` yet, so no route declares a cache SHADE ignores.
+ */
+export interface PluginRouteCache {
+  /** At most 86400. */
+  maxAgeSeconds: number
+  /** At most 86400. */
+  staleWhileRevalidateSeconds?: number
+}
+
+/**
+ * The core parts: the parts of a manifest the kernel itself handles; every other key is a feature part (`manifest-parts.ts`).
+ * TODO(Dimitri): add `capabilities`, `processes` and `health` as each is built (plugin platform design §6, §7.1 PRs 2,
+ * 10 and 14), with their contract entries (`plugin-sdk/contract.json`, manifest parts).
+ */
 export const CORE_PARTS: readonly string[] = [
   'name', 'version', 'description', 'shade', 'requires', 'shares', 'services', 'onEnable', 'onDisable', 'onUninstall', 'guards',
   'db', 'server', 'permissions', 'uses', 'hooks', 'sandbox', 'schedules', 'allowedSources'

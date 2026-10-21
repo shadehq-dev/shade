@@ -15,6 +15,13 @@ import { loadEnvFiles } from './env-file'
 async function main(): Promise<void> {
   loadEnvFiles()
   const config = loadConfig()
+  // The worker container role (decision 0002 point 3) is decided but not built: refused before anything starts.
+  // TODO(Dimitri): `startBackground(runtime)` (bootstrap/worker.ts) and the `/health`-only app (plugin platform design
+  // §4.1, §7.1 PR 6).
+  if (config.SHADE_API_ROLE === 'worker') {
+    console.error('[shade] SHADE_API_ROLE=worker is not built yet: use admin, public or all')
+    process.exit(1)
+  }
   // The accessibility check's worker (decision 0013): built next to the server, or its source under tsx.
   const runtime = createRuntime(config, { accessibilityWorker: new URL(import.meta.url.endsWith('.ts') ? './accessibility-worker.ts' : './accessibility-worker.mjs', import.meta.url) })
   // A promise nobody waited for that failed (decision 0019): logged, recorded in the error log (waiting a second at

@@ -1,7 +1,7 @@
 import { pluginActor, type Actor, type Via } from './actor'
 import type { Database } from './db'
 import type { HookRunner } from './hooks'
-import type { DeployTrigger, EmailDriver, PaymentProvider, PreviewTokens, StorageDriver, WorkerChecks } from './ports'
+import type { Cache, Counters, DeployTrigger, EmailDriver, Leases, Messages, PaymentProvider, PreviewTokens, StorageDriver, WorkerChecks, WorkQueue } from './ports'
 import type { Vault } from './vault'
 
 /**
@@ -48,6 +48,20 @@ export interface ServiceContext {
    * without it (scripts, tests) a check runs in this thread.
    */
   checks?: WorkerChecks
+  /*
+   * The ports for work in flight (decision 0003 point 3), made by the API's Redis driver. Not set yet: the plugin
+   * platform's Redis pull request sets them.
+   */
+  /** Leases: the single-runner lock of schedules and singleton processes. */
+  leases?: Leases
+  /** The queue's jobs in flight. */
+  queue?: WorkQueue
+  /** Messages between containers ("re-read"). */
+  messages?: Messages
+  /** Rate-limit counters. */
+  counters?: Counters
+  /** A cache of values that can be rebuilt (approval tickets, read models). */
+  cache?: Cache
 }
 
 /**

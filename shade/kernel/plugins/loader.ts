@@ -176,6 +176,8 @@ export const RESERVED_NAMES: ReadonlySet<string> = new Set([
   'catalog', 'packages', 'uploads',
   'payments', 'email', 'forms', 'visitors', 'scheduling', 'consent', 'privacy', 'retention', 'data', 'ai',
   'pages', 'navigation', 'footer', 'posts'
+  // TODO(Dimitri): add 'trust', 'approvals' and 'processes' (the plugin platform's management areas under
+  // `/api/plugins`) with the PRs that mount them (plugin platform design §6); adding them now would refuse plugin names.
 ])
 
 /** The manifest keys a plugin sets. */
@@ -206,6 +208,9 @@ export function validatePlugin(plugin: ShadePlugin): void {
   for (const key of partsOf(plugin)) {
     if (!known.has(key)) problems.push(`"${key}" is not a part SHADE knows (is the feature that owns it loaded? see exports/plugins.ts)`)
   }
+  // TODO: validateCapabilities (plugin platform design §3.5, §7.1 PR 2): resolve the declaration and refuse what its
+  // trust doesn't allow, once `capabilities` is a core part.
+  // problems.push(...validateCapabilities(resolveCapabilities(plugin), trust, env).refused)
 
   for (const table of Object.values(plugin.db?.tables ?? {})) {
     const problem = namespaceProblem(name, 'table', getTableName(table), 'snake')

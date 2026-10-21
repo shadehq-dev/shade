@@ -16,6 +16,11 @@ export * from '../kernel/protection/protection'
 export * from '../features/publishing/server/preview'
 export * from '../features/publishing/server/accessibility'
 export type { PreviewTokenClaims, PreviewTokens, WorkerCheckResult, WorkerChecks } from '../kernel/ports'
+// The plugin platform's ports and the supervisor's thread types (decisions 0003, 0010), for the API's drivers; types only
+// until they are built. Its services (approvals, capabilities, process status, health, trust) join this entry when
+// built: every service exported here must refuse before it does anything (service-access.test.ts).
+export type { Cache, CoordinationPorts, Counters, Lease, Leases, Messages, QueuedJob, ShadeChannel, ShadeMessage, WorkQueue } from '../kernel/ports'
+export type { ProcessThread, ThreadFactory } from '../kernel/processes/supervisor'
 export * from '../features/ai/server/ai-changes'
 export * from '../features/audit/server/audit'
 export * from '../blocks/service'
