@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { routeAuthKind, routeVisitorAbility, type ShadePlugin } from './define'
-import { pluginSlots } from './slots'
+import { manifestParts } from './manifest-parts'
 import { sharedVisitorGroupsOf } from './visitor-groups'
 
 /*
@@ -32,9 +32,11 @@ const Names = z.array(z.string().min(1).max(300)).max(500)
  * - `readRoutes`: what it adds to the read API that sites build from (decision 0013), as `GET /api/v1/content/<name><path>`
  *   and `site <key>` for a part of the site data;
  * - `rebuilds`: `rebuild` when it takes part in every rebuild of the frontends (the manifest's `rebuild`);
- * - `outsideSources`: outside addresses its site parts or admin screens load from, as `<site|admin> <kind> <source>`;
- * - `jobs`: its background jobs, by name;
- * - `uses`: the actions its own actor may perform in its jobs and its public and visitor routes (decision 0008), such
+ * - `outsideSources`: outside addresses its site parts or admin screens load from (the manifest's `allowedSources`), as
+ *   `<site|admin> <kind> <source>`;
+ * - `jobs`: its schedules (the manifest's `schedules`), by name. Both kinds keep their names here, since they are
+ *   signed into packages, until the capabilities declaration replaces this list (decision 0008);
+ * - `uses`: the actions its own actor may perform in its schedules and its public and visitor routes (decision 0008), such
  *   as `collections.posts.read`; with a required plugin's shared collections among them (decision 0009);
  * - `sharedCollections`: its collections that plugins requiring it may be granted (`shares.collections`, decision
  *   0009), by slug;
@@ -70,8 +72,8 @@ export function normalizeAbilities(abilities: Readonly<Partial<Record<PluginAbil
 }
 
 /**
- * What a plugin's manifest can do: its public and visitor routes, its outside addresses, jobs and the actions its
- * own actor may perform (the kernel's parts), and what each feature's slot adds (`PluginSlot.abilities`: personal
+ * What a plugin's manifest can do: its public and visitor routes, its allowed sources, schedules and the actions its
+ * own actor may perform (the core parts), and what each feature's manifest part adds (`ManifestPart.abilities`: personal
  * data, tables referring to visitors).
  */
 export function pluginAbilities(plugin: ShadePlugin): PluginAbilities {
@@ -82,15 +84,15 @@ export function pluginAbilities(plugin: ShadePlugin): PluginAbilities {
       return `${route.method} ${route.path}${ability ? ` (${ability})` : ''}`
     }),
     publicRoutes: routes.filter(route => routeAuthKind(route) === 'public').map(route => `${route.method} ${route.path}`),
-    outsideSources: (['site', 'admin'] as const).flatMap(side => Object.entries(plugin.contentSecurity?.[side] ?? {})
+    outsideSources: (['site', 'admin'] as const).flatMap(side => Object.entries(plugin.allowedSources?.[side] ?? {})
       .flatMap(([kind, sources]) => (sources as readonly string[] | undefined ?? []).map(source => `${side} ${kind} ${source}`))),
-    jobs: (plugin.jobs ?? []).map(job => job.name),
+    jobs: (plugin.schedules ?? []).map(schedule => schedule.name),
     uses: [...(plugin.uses ?? [])],
     sharedCollections: [...(plugin.shares?.collections ?? [])],
     sharedVisitorGroups: sharedVisitorGroupsOf(plugin)
   }
-  for (const slot of pluginSlots()) {
-    for (const [kind, names] of Object.entries(slot.abilities?.(plugin) ?? {}) as [PluginAbilityKind, string[] | undefined][]) {
+  for (const part of manifestParts()) {
+    for (const [kind, names] of Object.entries(part.abilities?.(plugin) ?? {}) as [PluginAbilityKind, string[] | undefined][]) {
       found[kind] = [...(found[kind] ?? []), ...(names ?? [])]
     }
   }

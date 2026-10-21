@@ -18,7 +18,7 @@ import { createEntry, getEntry, publishEntry, saveEntry } from './collections'
 import type { PublishCheck, PublishPrecheck } from './publish-checks'
 
 /*
- * A plugin's publish prechecks (the `publishPrechecks` slot, decision 0013): slow work a publish check needs (the
+ * A plugin's publish prechecks (the `publishPrechecks` feature part, decision 0013): slow work a publish check needs (the
  * website's accessibility check in a worker thread) runs before the publish's transaction, on the version being
  * published, so it holds no row lock and no pooled connection while it runs or waits; the check in the transaction
  * gets what it gave, and core refuses with CONFLICT when the entry was saved meanwhile.
@@ -172,7 +172,7 @@ describe.skipIf(!TEST_DATABASE_URL)('publish prechecks', () => {
       await test.db.insert(scheduledPublications).values({ targetType: 'entry', collection: PAGES, targetId: page.id, action: 'publish', versionId: page.meta.latestVersionId, runAt: new Date(due.getTime() + at), createdBy: eva.id })
     }
     const { begun, release } = hold('Zomer')
-    // As `startPluginJobs` runs a job: in a transaction that holds the single-runner lock.
+    // As `startSchedules` runs a job: in a transaction that holds the single-runner lock.
     const running = test.db.transaction(async (tx) => {
       await schedulesJob(test.db).run(Object.create(context('job'), { db: { value: tx } }) as ServiceContext)
     })

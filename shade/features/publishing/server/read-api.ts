@@ -7,7 +7,7 @@ import { isPluginOn } from '../../../kernel/plugins/switch'
 import { PUBLISHED_ONLY } from './preview'
 
 /*
- * The read API's slot for plugins (decision 0013): a plugin adds read models under its own prefix,
+ * The read API's manifest part for plugins (decision 0013): a plugin adds read models under its own prefix,
  * `/api/v1/content/<plugin>`, served like core's own (a read or build token, the same body limit, CORS and caching),
  * and parts of the site data (`GET /api/v1/content/site`). The prefix follows from the plugin's name, for every plugin
  * alike, so core knows no plugin's paths and two plugins never meet (the website plugin's pages are at
@@ -71,13 +71,13 @@ const sites = new Map<string, NonNullable<PluginRead['site']>>()
 /** Where a plugin's read model is served, under `/api/v1/content`: its prefix and the route's path, `/<plugin>/pages`. */
 export const pluginReadPath = (plugin: string, path: string): string => `/${plugin}${path}`
 
-/** Adds a plugin's read models (under its prefix) and site parts (the `read` slot). */
+/** Adds a plugin's read models (under its prefix) and site parts (the `read` feature part). */
 export function registerPluginRead(plugin: string, read: PluginRead): void {
   for (const route of read.routes ?? []) routes.set(pluginReadPath(plugin, route.path), { plugin, route })
   if (read.site) sites.set(plugin, read.site)
 }
 
-/** Forgets every plugin's read models and site parts (the slot's reset). */
+/** Forgets every plugin's read models and site parts (the feature part's reset). */
 export function clearPluginReads(): void {
   routes.clear()
   sites.clear()

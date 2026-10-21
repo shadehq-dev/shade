@@ -41,7 +41,7 @@ export default definePlugin({
       } }
     ]
   },
-  jobs: [
+  schedules: [
     { name: 'write-post', intervalMs: 3_600_000, run: async (ctx) => {
       await createEntry(ctx, POSTS, { data: { title: 'Written by a job', slug: slugOf('job') } })
     } }

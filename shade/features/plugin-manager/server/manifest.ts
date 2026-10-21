@@ -2,7 +2,7 @@ import { CORE_ACTIONS } from '../../../kernel/actions'
 import type { ServiceContext } from '../../../kernel/context'
 import type { ShadePlugin } from '../../../kernel/plugins/define'
 import { repeatProblems } from '../../../kernel/plugins/names'
-import { registerPluginSlot } from '../../../kernel/plugins/slots'
+import { registerManifestPart } from '../../../kernel/plugins/manifest-parts'
 import { builtinCollections, type FieldDescriptor } from '../../entries/shared'
 import { adminPathProblem, PluginAdminPart, sidebarEntriesOf, type PluginAdmin } from '../shared/admin-parts'
 
@@ -39,7 +39,7 @@ declare module '../../../kernel/plugins/define' {
   }
 }
 
-registerPluginSlot({
+registerManifestPart({
   key: 'settings',
   /** Field names unique; `secrets` name top-level text fields; webhook routes name one of them. */
   validate: (plugin, problems) => {
@@ -87,7 +87,7 @@ function requiresProblem(plugin: ShadePlugin, where: string, action: string, col
  * they describe their admin pages with fields (decision 0007), and admin slots for them would need a decision of
  * their own (platform plan, rule 3).
  */
-registerPluginSlot({
+registerManifestPart({
   key: 'admin',
   validate: (plugin, problems) => {
     if (plugin.admin === undefined) return
@@ -129,7 +129,7 @@ registerPluginSlot({
   }
 })
 
-registerPluginSlot({
+registerManifestPart({
   key: 'adminFrames',
   validate: (plugin, problems) => {
     if (plugin.adminFrames !== undefined && typeof plugin.adminFrames !== 'function') problems.push('adminFrames must be a function (ctx) giving origins')

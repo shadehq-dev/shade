@@ -30,7 +30,7 @@ export interface AdminPolicyOptions {
    * /preview its editors frame); none without one.
    */
   frameOrigins: readonly string[]
-  /** Outside hosts plugins' admin screens load from (`contentSecurity.admin` in their manifests). */
+  /** Outside hosts plugins' admin screens load from (`allowedSources.admin` in their manifests). */
   sources?: ContentSources
 }
 

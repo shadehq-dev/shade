@@ -1,6 +1,6 @@
 import { namespaceProblem, repeatProblems } from '../../../kernel/plugins/names'
 import { sharedUseProblems } from '../../../kernel/plugins/requires'
-import { registerPluginSlot } from '../../../kernel/plugins/slots'
+import { registerManifestPart } from '../../../kernel/plugins/manifest-parts'
 import type { CollectionConfig } from '../shared'
 import { contentModelProblems, registerContentModel } from './content-model'
 import { registerCollectionTables, unregisterCollectionTables } from './model'
@@ -45,7 +45,7 @@ let checked: string[] = []
 let saveChecked: string[] = []
 let prechecked: string[] = []
 
-registerPluginSlot({
+registerManifestPart({
   key: 'collections',
   validate: (plugin, problems) => {
     for (const collection of plugin.collections ?? []) {
@@ -86,7 +86,7 @@ registerPluginSlot({
   finish: plugins => registerContentModel(plugins)
 })
 
-registerPluginSlot({
+registerManifestPart({
   key: 'publishChecks',
   validate: (plugin, problems) => {
     const own = new Set((plugin.collections ?? []).map(collection => collection.slug))
@@ -106,7 +106,7 @@ registerPluginSlot({
   }
 })
 
-registerPluginSlot({
+registerManifestPart({
   key: 'publishPrechecks',
   validate: (plugin, problems) => {
     const own = new Set((plugin.collections ?? []).map(collection => collection.slug))
@@ -127,7 +127,7 @@ registerPluginSlot({
   }
 })
 
-registerPluginSlot({
+registerManifestPart({
   key: 'saveChecks',
   validate: (plugin, problems) => {
     const own = new Set((plugin.collections ?? []).map(collection => collection.slug))

@@ -70,7 +70,7 @@ export {
   updatePluginSettings
 } from '../exports/core'
 
-// What the read API's slot and the paths registry need in a plugin's tests (decision 0013): where entries live, the
+// What the read API's manifest part and the paths registry need in a plugin's tests (decision 0013): where entries live, the
 // moves that follow a publish, preview tokens and worker checks as the API makes them.
 export { createPreviewTokens, createWorkerChecks, followPublicPaths, getPublicSite, inThreadChecks, pluginReader, readPluginModel, updateSettings, uploadMedia } from '../exports/core'
 

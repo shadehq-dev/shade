@@ -20,11 +20,14 @@ export function hookFailures(report: ReportError): (plugin: string, hook: string
   }
 }
 
-/** `startPluginJobs`' `onError`: a job that failed (`source: 'job'`), with its plugin (none for core's jobs). */
-export function jobFailures(report: ReportError, jobs: readonly { name: string, plugin?: string }[]): (name: string, error: unknown) => void {
+/**
+ * `startSchedules`' `onError`: a plugin's schedule or a core job that failed, with its plugin (none for core's jobs).
+ * The error log keeps `source: 'job'` for both.
+ */
+export function jobFailures(report: ReportError, schedules: readonly { name: string, plugin?: string }[]): (name: string, error: unknown) => void {
   return (name, error) => {
     console.error(`[plugins] job ${name} failed`, error)
-    const plugin = jobs.find(job => job.name === name)?.plugin ?? null
+    const plugin = schedules.find(schedule => schedule.name === name)?.plugin ?? null
     void report({ source: 'job', plugin, scope: name, error })
   }
 }

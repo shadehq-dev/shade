@@ -1,7 +1,7 @@
 import { getTableName } from 'drizzle-orm'
 import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core'
 import { pluginKey, repeatProblems, shortKeyProblem } from '../../../kernel/plugins/names'
-import { registerPluginSlot } from '../../../kernel/plugins/slots'
+import { registerManifestPart } from '../../../kernel/plugins/manifest-parts'
 import { isAccountTable, registerPersonalData, unregisterPersonalData, type PersonalDataSource } from './privacy'
 
 declare module '../../../kernel/plugins/define' {
@@ -19,7 +19,7 @@ declare module '../../../kernel/plugins/define' {
 /** The sources registered through plugins, so a new load can forget them. */
 let registered: string[] = []
 
-registerPluginSlot({
+registerManifestPart({
   key: 'personalData',
   validate: (plugin, problems) => {
     for (const source of plugin.personalData ?? []) {

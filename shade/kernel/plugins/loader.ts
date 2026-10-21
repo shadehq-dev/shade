@@ -9,9 +9,9 @@ import type { Database } from '../db'
 import { runMigrations } from '../db/migrate'
 import { createHookRunner, type HookRunner } from '../hooks'
 import { clearPluginGrants, listActions, pluginUseProblem, registerActions, setPluginGrants, unregisterActions } from '../permissions'
-import { KERNEL_PARTS, PLUGIN_ROUTE_AUTHS, routeAuthKind, type AnyPlugin, type PluginRoute, type PluginRouteAuthKind, type ShadePlugin } from './define'
+import { CORE_PARTS, PLUGIN_ROUTE_AUTHS, routeAuthKind, type AnyPlugin, type PluginRoute, type PluginRouteAuthKind, type ShadePlugin } from './define'
 import { namespaceProblem, pluginKey, repeatProblems, shortKeyProblem, snakeName } from './names'
-import { pluginSlots } from './slots'
+import { manifestParts } from './manifest-parts'
 import { orderByRequirements, requiredPlugins, requirementProblems, requiresShapeProblems } from './requires'
 import { isPluginOn, setPluginRequirements, setPluginServices } from './switch'
 import { ContentSources, mergeContentSources } from '../content-sources'
@@ -22,12 +22,15 @@ export interface LoadedPlugins {
   /** Route table keyed by `<METHOD> /<plugin-name><path>`, matched by the API's dispatcher. */
   routes: ReadonlyMap<string, { plugin: string, route: PluginRoute }>
   hooks: HookRunner
-  /** Background jobs of every plugin, prefixed with the plugin name (`commerce.release-reservations`). */
-  jobs: readonly BackgroundJob[]
+  /** Schedules of every plugin, prefixed with the plugin name (`commerce.release-reservations`). */
+  schedules: readonly BackgroundSchedule[]
 }
 
-/** A periodic job. Plugin jobs name their plugin and skip their ticks while it is off; core jobs have none. */
-export interface BackgroundJob {
+/**
+ * Periodic work: a plugin's schedule or one of core's own jobs (retention, email retries, …). A plugin's schedule names
+ * its plugin and skips its ticks while it is off; core's jobs have none.
+ */
+export interface BackgroundSchedule {
   name: string
   plugin?: string
   intervalMs: number
@@ -41,7 +44,7 @@ let uploaded: readonly ShadePlugin[] = []
 /** The route table of the last `loadPlugins`, which `setUploadedPlugins` adds the uploaded plugins' routes to. */
 let routeTable: Map<string, { plugin: string, route: PluginRoute }> | undefined
 let uploadedHooks: HookRunner = { run: async () => {} }
-/** The actions the last load registered, forgotten before the plugins load again (like every slot's registrations). */
+/** The actions the last load registered, forgotten before the plugins load again (like every feature part's registrations). */
 let loadedActions: string[] = []
 
 /** Every installed plugin: those loaded at start (packages, development folders), then the uploaded ones. */
@@ -55,12 +58,12 @@ export function isUploadedPlugin(name: string): boolean {
 }
 
 /**
- * What an uploaded plugin may have (decision 0007): these kernel parts, and the parts of slots that accept uploaded
+ * What an uploaded plugin may have (decision 0007): these core parts, and the feature parts that accept uploaded
  * plugins (settings, blocks built from existing blocks). An allowlist, so a part added to plugins later stays closed
  * to uploaded ones until it is allowed.
  */
-const UPLOADED_KERNEL_PARTS = ['name', 'version', 'description', 'shade', 'services', 'server', 'hooks', 'sandbox']
-const uploadedParts = () => new Set([...UPLOADED_KERNEL_PARTS, ...pluginSlots().filter(slot => slot.uploaded).map(slot => slot.key)])
+const UPLOADED_CORE_PARTS = ['name', 'version', 'description', 'shade', 'services', 'server', 'hooks', 'sandbox']
+const uploadedParts = () => new Set([...UPLOADED_CORE_PARTS, ...manifestParts().filter(part => part.uploaded).map(part => part.key)])
 
 /**
  * Replaces the uploaded plugins (decision 0007): they join the plugins loaded at start (the Plugins screen, the switch, settings),
@@ -82,11 +85,11 @@ export function setUploadedPlugins(plugins: readonly ShadePlugin[], onHookError:
     }
     validatePlugin(plugin)
   }
-  // All or nothing: the slots first, back to the plugins before when one throws; the route table only after.
+  // All or nothing: the feature parts first, back to the plugins before when one throws; the route table only after.
   try {
-    for (const slot of pluginSlots()) slot.uploaded?.(plugins)
+    for (const part of manifestParts()) part.uploaded?.(plugins)
   } catch (error) {
-    for (const slot of pluginSlots()) slot.uploaded?.(uploaded)
+    for (const part of manifestParts()) part.uploaded?.(uploaded)
     throw error
   }
   if (routeTable) {
@@ -101,44 +104,44 @@ export function setUploadedPlugins(plugins: readonly ShadePlugin[], onHookError:
 }
 
 /**
- * Runs plugin jobs, and core jobs such as retention, on their intervals (admin role only).
- * - One timer per job (`setInterval(...).unref()`); a tick is skipped while the previous run is still going.
- * - Each run gets a fresh ServiceContext from `contextFactory(jobName)` (the caller uses `via: 'cli'` and the
- *   system actor, for core's jobs). A plugin's job runs as the plugin's own actor instead, whatever the factory
+ * Runs plugins' schedules, and core jobs such as retention, on their intervals (admin role only).
+ * - One timer per schedule (`setInterval(...).unref()`); a tick is skipped while the previous run is still going.
+ * - Each run gets a fresh ServiceContext from `contextFactory(name)` (the caller uses `via: 'cli'` and the
+ *   system actor, for core's jobs). A plugin's schedule runs as the plugin's own actor instead, whatever the factory
  *   gives: it may do what the plugin's `uses` lists and nothing more (decision 0008), never what an admin may.
- * - With several admin replicas only one runs a job at a time: each run holds `pg_try_advisory_lock` on the job
+ * - With several admin replicas only one runs a schedule at a time: each run holds `pg_try_advisory_lock` on its
  *   name and skips when another process has it.
- * - Errors are reported with the job name and never crash the process.
- * - Jobs of plugins that are switched off skip their ticks.
+ * - Errors are reported with the schedule's name and never crash the process.
+ * - Schedules of plugins that are switched off skip their ticks.
  * @returns a stop function for graceful shutdown.
  */
-export function startPluginJobs(
-  jobs: readonly BackgroundJob[],
-  contextFactory: (jobName: string) => ServiceContext,
-  onError: (jobName: string, error: unknown) => void = (name, error) => console.error(`[plugins] job ${name} failed`, error)
+export function startSchedules(
+  schedules: readonly BackgroundSchedule[],
+  contextFactory: (name: string) => ServiceContext,
+  onError: (name: string, error: unknown) => void = (name, error) => console.error(`[plugins] schedule ${name} failed`, error)
 ): () => void {
-  const timers = jobs.map((job) => {
+  const timers = schedules.map((schedule) => {
     let running = false
     const tick = async () => {
-      if (running || (job.plugin && !isPluginOn(job.plugin))) return
+      if (running || (schedule.plugin && !isPluginOn(schedule.plugin))) return
       running = true
-      const ctx = contextFactory(job.name)
+      const ctx = contextFactory(schedule.name)
       // A transaction pins one connection, so the session lock and its release happen on the same one.
       try {
         await ctx.db.transaction(async (tx) => {
-          const [row] = await tx.execute<{ locked: boolean }>(sql`select pg_try_advisory_xact_lock(hashtext(${job.name})) as locked`)
+          const [row] = await tx.execute<{ locked: boolean }>(sql`select pg_try_advisory_xact_lock(hashtext(${schedule.name})) as locked`)
           if (!row?.locked) return
           const run: ServiceContext = { ...ctx, db: tx as unknown as Database }
-          // A plugin's job: a context core made for the plugin, acting as itself (so `actAsPlugin` takes it too).
-          await job.run(job.plugin ? asPluginItself(run, job.plugin) : run)
+          // A plugin's schedule: a context core made for the plugin, acting as itself (so `actAsPlugin` takes it too).
+          await schedule.run(schedule.plugin ? asPluginItself(run, schedule.plugin) : run)
         })
       } catch (error) {
-        onError(job.name, error)
+        onError(schedule.name, error)
       } finally {
         running = false
       }
     }
-    const timer = setInterval(() => void tick(), job.intervalMs)
+    const timer = setInterval(() => void tick(), schedule.intervalMs)
     timer.unref()
     return timer
   })
@@ -180,7 +183,7 @@ const partsOf = (plugin: ShadePlugin) => Object.keys(plugin).filter(key => (plug
 
 /**
  * Checks a manifest before anything is registered. Throws an Error listing every problem:
- * - Every key is a kernel part (`KERNEL_PARTS`) or the key of a registered slot (`slots.ts`): a part whose feature
+ * - Every key is a core part (`CORE_PARTS`) or the key of a registered feature part (`manifest-parts.ts`): a part whose feature
  *   isn't loaded is refused, never ignored.
  * - `name` is kebab-case and not reserved (`RESERVED_NAMES`).
  * - Table names start with `<snake_name>_`.
@@ -189,7 +192,7 @@ const partsOf = (plugin: ShadePlugin) => Object.keys(plugin).filter(key => (plug
  *   with admins (`pluginUseProblem`); whether each exists is checked once the catalog is registered.
  * - Route paths start with `/`, method + path unique; every route has a known auth mode; public routes declare a
  *   rate limit, and only visitor routes count per visitor (decision 0011).
- * - Then each slot's own checks (block types, collections, publish checks, MCP tools, settings, consent, the admin's
+ * - Then each feature part's own checks (block types, collections, publish checks, MCP tools, settings, consent, the admin's
  *   pages, sidebar, widgets, panels and settings sections, …).
  */
 export function validatePlugin(plugin: ShadePlugin): void {
@@ -198,8 +201,8 @@ export function validatePlugin(plugin: ShadePlugin): void {
   if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(name)) problems.push(`name "${name}" must be kebab-case`)
   if (RESERVED_NAMES.has(name)) problems.push(`name "${name}" is reserved by core`)
   if (plugin.shade !== undefined && !isVersionRange(plugin.shade)) problems.push(`shade "${plugin.shade}" must be a version range such as ^${SHADE_VERSION}`)
-  const slots = pluginSlots()
-  const known = new Set([...KERNEL_PARTS, ...slots.map(slot => slot.key)])
+  const featureParts = manifestParts()
+  const known = new Set([...CORE_PARTS, ...featureParts.map(part => part.key)])
   for (const key of partsOf(plugin)) {
     if (!known.has(key)) problems.push(`"${key}" is not a part SHADE knows (is the feature that owns it loaded? see exports/plugins.ts)`)
   }
@@ -209,8 +212,8 @@ export function validatePlugin(plugin: ShadePlugin): void {
     if (problem) problems.push(problem)
   }
   for (const side of ['site', 'admin'] as const) {
-    const sources = plugin.contentSecurity?.[side]
-    if (sources && !ContentSources.safeParse(sources).success) problems.push(`content security sources for the ${side} must be https:// host names, by kind (img, media, frame, connect, script, style, font)`)
+    const sources = plugin.allowedSources?.[side]
+    if (sources && !ContentSources.safeParse(sources).success) problems.push(`allowedSources for the ${side} must be https:// host names, by kind (img, media, frame, connect, script, style, font)`)
   }
 
   const actions = new Set<string>(plugin.permissions?.actions ?? [])
@@ -218,11 +221,11 @@ export function validatePlugin(plugin: ShadePlugin): void {
     const problem = namespaceProblem(name, 'action', action, 'dot')
     if (problem) problems.push(problem)
   }
-  for (const job of plugin.jobs ?? []) {
-    const problem = shortKeyProblem('job', job.name)
+  for (const schedule of plugin.schedules ?? []) {
+    const problem = shortKeyProblem('schedule', schedule.name)
     if (problem) problems.push(problem)
   }
-  problems.push(...repeatProblems('job', (plugin.jobs ?? []).map(job => job.name)))
+  problems.push(...repeatProblems('schedule', (plugin.schedules ?? []).map(schedule => schedule.name)))
   for (const [role, granted] of Object.entries(plugin.permissions?.grants ?? {})) {
     // A plugin's actor holds its own plugin's `uses` only (decision 0008): no plugin grants to every plugin.
     if (role === 'plugin') problems.push('permissions.grants cannot grant to the plugin role: list what the plugin itself does in uses')
@@ -262,7 +265,7 @@ export function validatePlugin(plugin: ShadePlugin): void {
 
   problems.push(...requiresShapeProblems(plugin))
   problems.push(...sharesProblems(plugin))
-  for (const slot of slots) slot.validate?.(plugin, problems)
+  for (const part of featureParts) part.validate?.(plugin, problems)
 
   if (problems.length) throw new Error(`Plugin "${name}" is invalid:\n- ${problems.join('\n- ')}`)
 }
@@ -270,7 +273,7 @@ export function validatePlugin(plugin: ShadePlugin): void {
 /**
  * What is wrong with a visitor route's `{ visitor: '<ability>' }` (decision 0011): only that key, naming an ability of
  * the plugin's own (`bookings.read`) or of a plugin it requires (`appointments:bookings.read`). Whether one of the
- * plugin's groups gives it, or a shared group of the required plugin, is the visitors part's check (its slot).
+ * plugin's groups gives it, or a shared group of the required plugin, is the visitors feature part's check.
  */
 function visitorAbilityAuthProblems(key: string, auth: object): string[] {
   if (!isPlainObject(auth) || Object.keys(auth).some(part => part !== 'visitor')) return [`route ${key}: auth must be 'visitor' or { visitor: '<ability>' }, nothing else`]
@@ -283,7 +286,7 @@ const SHARE_KINDS: Readonly<Record<string, string>> = { collections: 'collection
 
 /**
  * What is wrong with `shares` (decisions 0009, 0011): `collections` and `visitorGroups`, each a list of names given
- * once. Whether each is one of the plugin's own is the check of the slot that owns them (collections, visitors). Any
+ * once. Whether each is one of the plugin's own is the check of the feature part that owns them (collections, visitors). Any
  * other key is refused, never ignored.
  */
 function sharesProblems(plugin: ShadePlugin): string[] {
@@ -332,17 +335,17 @@ function rateLimitProblems(key: string, auth: PluginRouteAuthKind, limit: NonNul
  * 2. `validatePlugin` each, and check that no action or block type is already taken.
  * 3. Migrations (`options.migrate`): each plugin with `db` runs drizzle's migrator on
  *    `<pluginsDir>/<name>/<db.migrationsFolder>` with its own history table `__drizzle_migrations_<snake_name>`.
- * 4. Permissions: `registerActions(name, permissions.actions, permissions.grants)`; once every slot registered (the
+ * 4. Permissions: `registerActions(name, permissions.actions, permissions.grants)`; once every feature part registered (the
  *    collections' actions too), the plugin's own actor gets exactly its `uses` (`setPluginGrants`, decision 0008),
  *    and an action SHADE doesn't know refuses the whole load.
  * 5. Routes: build the route table (the API dispatches `/api/plugins/<name>/*` and `/api/v1/visitor/<name>/*`).
  * 6. Hooks: `createHookRunner(plugins, onHookError)`.
- * 7. Jobs: collected into `jobs`; the API's admin role starts them (`startPluginJobs`) — never the public role.
- * 8. Every slot registers its part (blocks, data sources, collection tables, publish checks, payments, MCP tools,
- *    retention, personal data, consent; `slots.ts`). The collections slot's `finish` registers the content model once
+ * 7. Schedules: collected into `schedules`; the API's admin role starts them (`startSchedules`) — never the public role.
+ * 8. Every feature part registers itself (blocks, data sources, collection tables, publish checks, payments, MCP tools,
+ *    retention, personal data, consent; `manifest-parts.ts`). The collections feature part's `finish` registers the content model once
  *    every plugin's blocks and tables are.
  *
- * The admin's parts (pages, sidebar, widgets, panels, settings sections; decision 0009) are checked by their slot and
+ * The admin's parts (pages, sidebar, widgets, panels, settings sections; decision 0009) are checked by their feature part and
  * shown by the admin: development plugins' built in by its Nuxt module (`apps/admin/modules/shade-plugins.ts`),
  * installed packages' read from the API at runtime.
  * Loading is all-or-nothing: every check runs before anything is registered, so a failing plugin leaves the
@@ -369,8 +372,8 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
     for (const action of plugin.permissions?.actions ?? []) {
       if (taken.has(action)) throw new Error(`Plugin "${plugin.name}": action "${action}" is already registered`)
     }
-    for (const slot of pluginSlots()) {
-      const [conflict] = slot.conflicts?.(plugin) ?? []
+    for (const part of manifestParts()) {
+      const [conflict] = part.conflicts?.(plugin) ?? []
       if (conflict) throw new Error(`Plugin "${plugin.name}": ${conflict}`)
     }
     if (options.migrate && plugin.db) {
@@ -383,7 +386,7 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
 
   // Checks across the plugins (the content model), before anything registers.
   const catalogProblems: string[] = []
-  for (const slot of pluginSlots()) slot.validateAll?.(plugins, catalogProblems)
+  for (const part of manifestParts()) part.validateAll?.(plugins, catalogProblems)
   if (catalogProblems.length) throw new Error(`The plugins do not fit together:\n- ${catalogProblems.join('\n- ')}`)
 
   if (options.migrate) {
@@ -403,7 +406,7 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
     registerCatalog(startPlugins)
     throw error
   }
-  const { routes, jobs } = registered
+  const { routes, schedules } = registered
   startPlugins = plugins
   setPluginServices(installedPlugins().map(plugin => [plugin.name, plugin.services ?? []] as const))
   setPluginRequirements(plugins.map(plugin => [plugin.name, Object.keys(requiredPlugins(plugin))] as const))
@@ -418,15 +421,15 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
       await uploadedHooks.run(ctx, name, payload)
     }
   }
-  return { plugins, routes, hooks, jobs }
+  return { plugins, routes, hooks, schedules }
 }
 
-/** Forgets what the last load registered and registers `plugins`: actions, routes, jobs and every slot's part. */
-function registerCatalog(plugins: readonly ShadePlugin[]): { routes: Map<string, { plugin: string, route: PluginRoute }>, jobs: BackgroundJob[] } {
+/** Forgets what the last load registered and registers `plugins`: actions, routes, schedules and every feature part. */
+function registerCatalog(plugins: readonly ShadePlugin[]): { routes: Map<string, { plugin: string, route: PluginRoute }>, schedules: BackgroundSchedule[] } {
   const routes = new Map<string, { plugin: string, route: PluginRoute }>()
-  const jobs: BackgroundJob[] = []
-  const slots = pluginSlots()
-  for (const slot of slots) slot.reset?.()
+  const schedules: BackgroundSchedule[] = []
+  const featureParts = manifestParts()
+  for (const part of featureParts) part.reset?.()
   unregisterActions(loadedActions)
   loadedActions = []
   clearPluginGrants()
@@ -436,13 +439,13 @@ function registerCatalog(plugins: readonly ShadePlugin[]): { routes: Map<string,
       loadedActions.push(...plugin.permissions.actions)
     }
     for (const route of plugin.server?.routes ?? []) routes.set(`${route.method} /${plugin.name}${route.path}`, { plugin: plugin.name, route })
-    for (const job of plugin.jobs ?? []) jobs.push({ ...job, name: pluginKey(plugin.name, job.name), plugin: plugin.name })
-    for (const slot of slots) slot.register?.(plugin)
+    for (const schedule of plugin.schedules ?? []) schedules.push({ ...schedule, name: pluginKey(plugin.name, schedule.name), plugin: plugin.name })
+    for (const part of featureParts) part.register?.(plugin)
   }
-  for (const slot of slots) slot.finish?.(plugins)
+  for (const part of featureParts) part.finish?.(plugins)
   // Only now is every action registered, collections' included: an unknown one throws, and the load is undone.
   for (const plugin of plugins) setPluginGrants(plugin.name, (plugin.uses ?? []) as readonly string[])
-  return { routes, jobs }
+  return { routes, schedules }
 }
 
 /**
@@ -500,5 +503,5 @@ export function pluginsOn(): string[] {
  * admin, those of every installed plugin (the admin is one app, loaded before a plugin is switched on).
  */
 export function pluginContentSources(side: 'site' | 'admin'): ContentSources {
-  return mergeContentSources(installedPlugins().filter(plugin => side === 'admin' || isPluginOn(plugin.name)).map(plugin => plugin.contentSecurity?.[side]))
+  return mergeContentSources(installedPlugins().filter(plugin => side === 'admin' || isPluginOn(plugin.name)).map(plugin => plugin.allowedSources?.[side]))
 }

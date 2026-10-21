@@ -3,7 +3,7 @@
  * - Identifiers that other code names (actions in `can()`, block types in page content, data sources, collection
  *   slugs in URLs, tables in SQL, MCP tools) are written in full by the plugin and checked: `<name>.…`
  *   (actions, block types, data sources), `<name>-…` (collection slugs) or `<snake_name>_…` (tables, MCP tools).
- * - Keys only SHADE itself uses (jobs, retention kinds, personal data sources, consent categories) are written short
+ * - Keys only SHADE itself uses (schedules, retention kinds, personal data sources, consent categories) are written short
  *   (`orders`) and registered as `<name>.<key>` (`commerce.orders`).
  */
 

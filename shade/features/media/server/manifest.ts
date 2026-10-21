@@ -1,5 +1,5 @@
 import type { DbOrTx } from '../../../kernel/db'
-import { registerPluginSlot } from '../../../kernel/plugins/slots'
+import { registerManifestPart } from '../../../kernel/plugins/manifest-parts'
 
 /**
  * Where a plugin uses a media item outside its collections' fields (decision 0013): the website plugin's theme, whose
@@ -32,7 +32,7 @@ export function pluginMediaUsers(): [string, PluginMediaUsers][] {
   return [...users]
 }
 
-registerPluginSlot({
+registerManifestPart({
   key: 'mediaUsers',
   validate: (plugin, problems) => {
     if (plugin.mediaUsers !== undefined && typeof plugin.mediaUsers !== 'function') problems.push('mediaUsers must be a function (db, mediaId)')

@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url'
 import * as tables from '@shadestack/core/tables'
 import { createVisitorAuth, pluginActor, publishEntry, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
-import { loadDevPlugins, startPluginJobs, type LoadedPlugins } from '@shadestack/core/plugins'
+import { loadDevPlugins, startSchedules, type LoadedPlugins } from '@shadestack/core/plugins'
 // The posts the probe reads and adds are the entry-probe fixture's (decision 0013: no built-in posts).
 import { loadEntryProbe, resetEntryProbe } from '../../../../shade/kernel/plugins/fixtures/entry-probe/testing'
 import { entryProbePosts } from '../../../../shade/kernel/plugins/fixtures/entry-probe/server/collections.generated.sql'
@@ -96,11 +96,11 @@ describe.skipIf(!TEST_DATABASE_URL)('a plugin acting as itself (decision 0008)',
     const value = runtime()
     // What the API's runtime gives every job (core's need the system admin).
     const factory = (): ServiceContext => ({ ...baseContext(value, 'cli'), actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'job' } })
-    const [job] = loaded.jobs
+    const [job] = loaded.schedules
     expect(job?.name).toBe('content-probe.write-post')
     const errors: unknown[] = []
     const [draft] = await test.db.select({ id: entryProbePosts.id }).from(entryProbePosts).limit(1)
-    const stop = startPluginJobs([
+    const stop = startSchedules([
       { ...job!, intervalMs: 50 },
       // A job of the same plugin that publishes, which its uses leave out.
       { name: 'content-probe.publish', plugin: 'content-probe', intervalMs: 50, run: async (ctx) => {

@@ -1,6 +1,6 @@
 import { createHookRunner, type HookHandlers } from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
-import type { BackgroundJob } from '@shadestack/core/plugins'
+import type { BackgroundSchedule } from '@shadestack/core/plugins'
 import * as tables from '@shadestack/core/tables'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '../config'
@@ -32,9 +32,9 @@ describe.skipIf(!TEST_DATABASE_URL)('where the API catches what fails (decision 
   })
 
   /** The runtime with these plugins loaded: their hooks run through the runtime's hook runner and its `onError`. */
-  function withPlugins(plugins: { name: string, hooks?: HookHandlers }[], jobs: BackgroundJob[] = []) {
+  function withPlugins(plugins: { name: string, hooks?: HookHandlers }[], schedules: BackgroundSchedule[] = []) {
     const hooks = createHookRunner(plugins, hookFailures(report => runtime.reportError(report)))
-    Object.assign(runtime, { plugins: vi.fn(async () => ({ plugins: [], routes: new Map(), hooks, jobs })) })
+    Object.assign(runtime, { plugins: vi.fn(async () => ({ plugins: [], routes: new Map(), hooks, schedules })) })
   }
   const logged = () => test.db.select().from(tables.errorLog)
 

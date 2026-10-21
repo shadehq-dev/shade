@@ -13,7 +13,7 @@ import type { AddressMove } from './moves'
 import { hasAddresses, isSitePath } from '.'
 
 /*
- * The paths slot and moved addresses (decision 0013): a plugin's address sources say where entries live while it is
+ * The paths feature part and moved addresses (decision 0013): a plugin's address sources say where entries live while it is
  * on; after a publish core compares where they are with where they were, remembers it, and tells the plugins
  * (`onAddressesMoved`), whose redirects follow. The entry-probe fixture gives its pages an address at their slug.
  */

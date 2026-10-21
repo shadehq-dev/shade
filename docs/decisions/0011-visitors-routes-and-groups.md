@@ -3,6 +3,8 @@
 **Status: Accepted** (21 October 2026; written 20 October 2026, names revised 21 October 2026). Consolidates the old records 0053 and old 0070,
 with the visitor parts of old 0014, old 0016, old 0055 and old 0069.
 
+*Amended* on 21 October 2026: paths and names updated for naming pull requests 2 and 3 ([0004](0004-the-code-and-the-api.md) point 18).
+
 ## Context
 A **visitor** is anyone on a client's frontend. A **user** is a visitor who signed in: a customer who books, the staff
 of one location, a manager. Users are never team members. The team runs SHADE in the admin, with roles and permissions
@@ -108,8 +110,8 @@ What changed with this rewrite:
     the frontend's server and the user routes, never on the team's side (old 0014).
 
 ### User roles
-11. **A plugin declares its user roles** in its manifest part `users` (was `visitorGroups`, the visitors feature's
-    slot):
+11. **A plugin declares its user roles** in its manifest part `users` (was `visitorGroups`, a feature part of the
+    visitors feature):
 
     ```ts
     users: {
@@ -244,23 +246,23 @@ What changed with this rewrite:
 | Making the OpenAPI document fail or rebuild on every request | Kept until a plugin switches; falls back to core's routes | `apps/api/src/http/openapi.test.ts`, `apps/api/src/routes/openapi.test.ts` |
 | A user calling a staff route without the role | 403 before the handler; 401 first without a session | `plugin-visitor-groups.test.ts`: "answers 403 before the handler to a visitor without the group, and lets a member in"; e2e `visitor-groups.spec.ts`; appointments `e2e/site/staff.spec.ts`: "without signing in, or without a group, …" |
 | Staff of location A reading location B | `inScope` with the memberships' scopes | `plugin-visitor-groups.test.ts`: "keeps a helper of one place to that place's rows (inScope) …"; `groups.test.ts`: "narrows rows to the scopes …"; appointments `service.test.ts`: "shows staff the appointments of their own location only, …", `staff.spec.ts`: "a staff member sees and cancels the appointments of their own location only" |
-| A manager making themselves or others a manager, giving staff elsewhere, or another plugin's role | `assignVisitorGroup`'s checks; `canGive` (today `assigns`) kept below by the loader | `plugin-visitor-groups.test.ts`: "lets a keeper give the helper group in their own place only, never their own level, another plugin's group or to themselves"; `groups.test.ts`: "lets a keeper give and take …"; `plugin-slot.test.ts`: "refuses assigns of a group at the same level or above, …"; appointments `service.test.ts`: "lets a manager give and take the staff group in their own location only, …" |
+| A manager making themselves or others a manager, giving staff elsewhere, or another plugin's role | `assignVisitorGroup`'s checks; `canGive` (today `assigns`) kept below by the loader | `plugin-visitor-groups.test.ts`: "lets a keeper give the helper group in their own place only, never their own level, another plugin's group or to themselves"; `groups.test.ts`: "lets a keeper give and take …"; `manifest.test.ts`: "refuses assigns of a group at the same level or above, …"; appointments `service.test.ts`: "lets a manager give and take the staff group in their own location only, …" |
 | A plugin without `canGive` giving roles, or another way | The SDK's only write path; the table is outside the SDK | `plugin-visitor-groups.test.ts`: "refuses a plugin without assigns giving groups, its own or another plugin's"; `groups.test.ts`: "refuses giving groups through the SDK for a plugin without assigns, …" |
 | A plugin giving roles in a schedule, on a public or session route, or with a `by` from the body | Only as the request's own user | `groups.test.ts`: "gives groups only as the signed-in visitor of the request: …"; `plugin-visitor-groups.test.ts`: "gives groups only as the visitor who called the route: …" |
 | Another plugin's hook giving roles as the request's user | `requestVisitorOf` answers only for the route's plugin | `groups.test.ts`: "never lets another plugin's hook, run inside a plugin's visitor request, give groups as that request's visitor" |
 | Shipped code making a user route's context with `visitorRouteContext` | The build refuses the import; the API's module hooks refuse loading it | `plugin-sdk/tools/package.test.ts`: "refuses a plugin whose shipped code imports the SDK's testing entry; …"; `plugin-modules.test.ts`: "never loads the SDK's testing entries for a package, however it names them …" |
 | A manager giving staff while an admin takes their manager role | The giver's memberships read `FOR SHARE` | `groups.test.ts`: "makes a giver's group taken away while they give count: …" |
-| An update changing a scope so members count everywhere or in the wrong rows | A membership counts only while it fits the role as declared now | `groups.test.ts`: "counts a membership only while it fits its group's scope as declared now: …", "matches no row for a scope that is no id of a uuid column, …"; `plugin-slot.test.ts`: "refuses groups per different tables that include each other or give one ability, …" |
+| An update changing a scope so members count everywhere or in the wrong rows | A membership counts only while it fits the role as declared now | `groups.test.ts`: "counts a membership only while it fits its group's scope as declared now: …", "matches no row for a scope that is no id of a uuid column, …"; `manifest.test.ts`: "refuses groups per different tables that include each other or give one ability, …" |
 | A route with an unreadable ability letting every user in | 403; the loader refuses it first | `plugin-visitor-groups.test.ts`: "closes a route whose ability SHADE cannot read, …" |
-| A plugin reading another plugin's roles | Only its own, or shared roles of a required plugin | `groups.test.ts`: "shows each plugin its own groups and the shared groups of the plugins it requires, never any other"; `plugin-visitor-groups.test.ts`: "shows a plugin another plugin's groups only when …"; `plugin-slot.test.ts`: "refuses a route needing an ability no group gives, and another plugin's ability unless …" |
+| A plugin reading another plugin's roles | Only its own, or shared roles of a required plugin | `groups.test.ts`: "shows each plugin its own groups and the shared groups of the plugins it requires, never any other"; `plugin-visitor-groups.test.ts`: "shows a plugin another plugin's groups only when …"; `manifest.test.ts`: "refuses a route needing an ability no group gives, and another plugin's ability unless …" |
 | A removed member keeping access with an old session | Memberships read on every request | `plugin-visitor-groups.test.ts`: "refuses a removed member at once, with the session they still have"; e2e `visitor-groups.spec.ts` |
-| An update quietly adding a powerful role or ability | A line each on the consent; a new line asks again | `packages.test.ts`: "asks again when an update adds a visitor group, an ability of one, or widens what a group assigns …"; `plugin-slot.test.ts`: "lists the groups on the consent, …" |
-| A manifest with prototype names, unknown keys or oversized lists | Short names, own entries, unknown keys refused, limits | `plugin-slot.test.ts`: "refuses prototype names, unknown keys, malformed parts and oversized lists", "refuses includes of an unknown group, of itself, and includes in a cycle" |
+| An update quietly adding a powerful role or ability | A line each on the consent; a new line asks again | `packages.test.ts`: "asks again when an update adds a visitor group, an ability of one, or widens what a group assigns …"; `manifest.test.ts`: "lists the groups on the consent, …" |
+| A manifest with prototype names, unknown keys or oversized lists | Short names, own entries, unknown keys refused, limits | `manifest.test.ts`: "refuses prototype names, unknown keys, malformed parts and oversized lists", "refuses includes of an unknown group, of itself, and includes in a cycle" |
 | Giving a role that gives roles without the admins knowing | Audited; an alert | `groups.test.ts`: "raises a security alert when a group that assigns others is given, …"; `alerts.test.ts`: "raises the visitor-groups rule …" |
 | A team member with the `editor` role, a custom role or a plugin giving roles in the admin | `visitors.groups` (`users.roles`) is the admin's alone | `groups.test.ts`: "lets admins only give and take groups: a permission no custom role and no plugin can hold" |
 | Squatting an address to inherit a role given to it | Roles go to confirmed accounts | `groups.test.ts`: "gives a scoped group only for a row of its scope table, …, to a confirmed account, once" |
 | A user's roles kept after they asked to be forgotten | Registered personal data | `groups.test.ts`: "is personal data: found, exported to the visitor, erased, and gone with the account" |
-| An untrusted plugin asking for user roles | Not one of its parts | `plugin-slot.test.ts`: "is no part of an uploaded plugin, …" |
+| An untrusted plugin asking for user roles | Not one of its parts | `manifest.test.ts`: "is no part of an uploaded plugin, …" |
 | A burst of requests passing a user route's limit after Redis restarts, once counters live there | Per-user and per-IP limits stay; what a restart resets is in [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) | to be built |
 
 ## Consequences

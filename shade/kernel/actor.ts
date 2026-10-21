@@ -12,7 +12,7 @@ export type UserRole = z.infer<typeof UserRole>
 
 /**
  * Who an actor is: a user's role, or `plugin` for a plugin doing its own work, which no editor started (decision
- * 0008): its jobs and its public and visitor routes. A plugin actor may do exactly what its manifest's `uses` lists.
+ * 0008): its schedules and its public and visitor routes. A plugin actor may do exactly what its manifest's `uses` lists.
  * No user ever has the `plugin` role, and it never gets a custom role.
  */
 export const Role = z.enum([...UserRole.options, 'plugin'])
@@ -67,7 +67,7 @@ export const Actor = z.object({
 export type Actor = z.infer<typeof Actor>
 
 /**
- * The actor a plugin acts as when no editor started its work (decision 0008): its jobs, its public and visitor routes.
+ * The actor a plugin acts as when no editor started its work (decision 0008): its schedules, its public and visitor routes.
  * It holds exactly the actions the plugin's manifest lists in `uses`, nothing by default. Its name, `plugin:<name>`,
  * is what the audit log records.
  */

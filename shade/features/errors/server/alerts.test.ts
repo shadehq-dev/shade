@@ -377,7 +377,7 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
     } } }
     // The job checks at the current time: a minute after the last check.
     vi.setSystemTime(at(1))
-    // As `startPluginJobs` runs it: inside a transaction that only holds the single-runner lock, rolled back here.
+    // As `startSchedules` runs it: inside a transaction that only holds the single-runner lock, rolled back here.
     await test.db.transaction(async (tx) => {
       await job.run({ ...ctx, db: tx as unknown as ServiceContext['db'] })
       tx.rollback()

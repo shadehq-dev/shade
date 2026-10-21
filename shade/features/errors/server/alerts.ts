@@ -5,7 +5,7 @@ import type { Database, DbOrTx } from '../../../kernel/db'
 import { parseInput } from '../../../kernel/errors'
 import { users } from '../../../kernel/identity/identity.sql'
 import { assertCan } from '../../../kernel/permissions'
-import type { BackgroundJob } from '../../../kernel/plugins/loader'
+import type { BackgroundSchedule } from '../../../kernel/plugins/loader'
 import { normalizeUuid, toIso } from '../../../kernel/service-helpers'
 import { auditLog, recordAudit } from '../../audit/server'
 import { isEmailConfigured, languageGroups, sendEmail } from '../../email/server'
@@ -383,7 +383,7 @@ export const ALERTS_INTERVAL_MS = 60_000
  * (the API's own pool), not on the job runner's transaction, which only holds the single-runner lock: the check
  * commits by itself before its emails go out.
  */
-export function alertsJob(db: Database): BackgroundJob {
+export function alertsJob(db: Database): BackgroundSchedule {
   return {
     name: 'errors.alerts',
     intervalMs: ALERTS_INTERVAL_MS,

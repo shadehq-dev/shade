@@ -14,7 +14,7 @@ import { createEntry, listEntries, listPublicEntries, publishEntry } from '../..
 import { getPublicSite, readPluginModel } from './public'
 
 /*
- * The read API's slot (decision 0013): a plugin's read models under its own prefix, /api/v1/content/<plugin>, and its
+ * The read API's manifest part (decision 0013): a plugin's read models under its own prefix, /api/v1/content/<plugin>, and its
  * parts of the site data, served to a read token, run as the plugin's reader: what its `uses` let it read, never a
  * write, never another plugin's drafts. Core's own read routes and site keys stay core's, and two plugins never share
  * one.

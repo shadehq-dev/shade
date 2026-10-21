@@ -3,7 +3,7 @@ import { join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { build } from 'esbuild'
 // Every feature's part of the manifest, so the checks and the abilities below see them all.
-import '../../exports/plugin-slots'
+import '../../exports/manifest-parts'
 import { signPluginFile } from '../../features/plugin-manager/server/signatures'
 import { adminFilesOf, adminPlacesOf } from '../../features/plugin-manager/shared/admin-parts'
 import { PluginPackageFile } from '../../features/plugin-manager/shared/packages'

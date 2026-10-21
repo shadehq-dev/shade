@@ -61,18 +61,18 @@ const live = (entry: { plugin?: string }) => !entry.plugin || isPluginOn(entry.p
 /**
  * Adds a source. Sources registered earlier win a path that two of them claim in a language (a page wins over an
  * item at the same address). Registering a name again replaces it, in its place. `plugin`: the plugin that gives it
- * (the `paths` slot), whose sources count only while it is on.
+ * (the `paths` feature part), whose sources count only while it is on.
  */
 export function registerAddressSource(source: AddressSource, plugin?: string): void {
   sources.set(source.name, { ...(plugin ? { plugin } : {}), source })
 }
 
-/** Adds a plugin's item paths (the `paths` slot). */
+/** Adds a plugin's item paths (the `paths` feature part). */
 export function registerItemPaths(plugin: string, paths: ItemPaths): void {
   itemPathSources.set(plugin, paths)
 }
 
-/** Forgets the plugins' sources and item paths (the slot's reset); core's own stay. */
+/** Forgets the plugins' sources and item paths (the feature part's reset); core's own stay. */
 export function clearPluginAddresses(): void {
   for (const [name, entry] of sources) if (entry.plugin) sources.delete(name)
   itemPathSources.clear()

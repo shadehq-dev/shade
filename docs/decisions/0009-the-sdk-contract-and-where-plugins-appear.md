@@ -7,6 +7,8 @@ old 0055, old 0059 and old 0070.
 *Amended* in place on 21 October 2026, settled with Dimitri: the code names of core parts and feature parts
 (*Context*, names).
 
+*Amended* on 21 October 2026: paths and names updated for naming pull requests 2 and 3 ([0004](0004-the-code-and-the-api.md) point 18).
+
 ## Context
 Every plugin, official or a client's own, is built on one package: `@shadestack/plugin-sdk`. It began (old 0031) as one
 entry point so plugins stopped importing core's internal files by relative path; commerce and appointments then used
@@ -28,8 +30,8 @@ What changed with this rewrite:
   (point 6).
 - **Names** (Dimitri, 21 October 2026; the glossary is shade-docs `content/3.developers/0.glossary.md`): the
   **manifest** is the `definePlugin` object in a plugin's `plugin.ts`, and its top-level keys are **manifest parts**:
-  **core parts** (was "kernel parts"; `KERNEL_PARTS` becomes `CORE_PARTS`) and **feature parts** (was "slots";
-  `PluginSlot` becomes `ManifestPart`, and each feature's `plugin-slot.ts` its `manifest.ts`); user routes,
+  **core parts** (was "kernel parts"; `KERNEL_PARTS` is now `CORE_PARTS`) and **feature parts** (was "slots";
+  `PluginSlot` is now `ManifestPart`, and each feature's `plugin-slot.ts` its `manifest.ts`); user routes,
   user roles and user accounts (was visitor routes, visitor groups and visitor accounts); team members (was editors);
   the content API (was the read API); `Published*` shapes (was `Public*`); `content.read` (was `site.read`); rebuild and
   `rebuild.request` (was `deploy.request`). Where code still uses an old name it is renamed by the naming pull requests
@@ -114,7 +116,7 @@ What changed with this rewrite:
 10. **Plugins depend on plugins: `requires`.** The manifest names each required plugin with a range:
     `requires: { website: '^1.0.0' }` (a list is refused with a message saying so).
     - The range stays within one major version (Dimitri, 19 October 2026: "with in major, ensures that no rerelease is
-      needed for patch fixes"): an exact version, `^` or `~` (`isRangeWithinMajor`, `platform/plugins/compat.ts`). `*`,
+      needed for patch fixes"): an exact version, `^` or `~` (`isRangeWithinMajor`, `kernel/plugins/compat.ts`). `*`,
       `x`, an open end and ranges across majors are refused naming both plugins (`requiresRangeProblem`), by
       `validatePlugin` (load and `shade-plugin build`) and at install. The `shade` range keeps npm's forms.
     - Required plugins load first; a cycle is refused (`Plugins "hen" → "egg" → "hen" require each other in a

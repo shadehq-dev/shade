@@ -13,7 +13,7 @@ import { adminFrameOrigins, pluginHasAdminPart } from './admin-parts'
 import { pluginPackagesAdmin, type LoadedPluginPackage } from './packages'
 
 /*
- * The admin's parts of a plugin (decision 0009): checked by their slot like every part of the manifest, refused
+ * The admin's parts of a plugin (decision 0009): checked by their feature part like every part of the manifest, refused
  * whole when anything is off, and handed to the admin with settings sections for admins only.
  */
 

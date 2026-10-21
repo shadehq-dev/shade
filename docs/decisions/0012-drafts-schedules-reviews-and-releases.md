@@ -5,6 +5,8 @@ old 0038, with the workflow parts of old 0003 (drafts and history), old 0036 (re
 and old 0059 (point 2: publish prechecks and `versionsAwaitingPublish`; the scheduled-publish schedule on the API's
 pool).
 
+*Amended* on 21 October 2026: paths and names updated for naming pull requests 2 and 3 ([0004](0004-the-code-and-the-api.md) point 18).
+
 ## Context
 Dimitri chose the editorial workflow in October 2026: "publish on 1 December at 09:00, followed by a rebuild" (scheduled
 publishing); "a role that writes but cannot publish, 'submit for review', approve or send back with a comment, in the
@@ -147,7 +149,7 @@ What changed with this rewrite:
 | A scheduled release running with rights the team member lost | Runs as the scheduler with their rights then | `releases.test.ts`: "goes live at a set time through the scheduler, as the editor who scheduled it" |
 | A later save taking a waiting version's data away (local styles) | `versionsAwaitingPublish` with the row locked; CONFLICT when a save came in between | `waiting.test.ts`: "names the versions an open release, a pending schedule and a pending review hold, and none once they are done", "never keeps a version a save is replacing: …", "leaves out unpublishing: …" |
 | A slow check holding a pooled connection and row locks, so publishes queue | Prechecks before the transaction; CONFLICT when the entry was saved meanwhile | `publish-prechecks.test.ts`: "runs before the publish's transaction, on the version being published, …", "lets the entry save while its precheck runs, then refuses with CONFLICT; …", "prechecks each item of a release before the release's transaction, …", "runs a due schedule's precheck after the schedules before it committed, never inside the schedules job's transaction" |
-| A scheduled publish run twice by two replicas | The schedules' single-runner lock (to be a Redis lease) | `shade/platform/plugins/loader.test.ts`: "skips a run when another process holds the job lock, and reports errors"; the lease: to be built |
+| A scheduled publish run twice by two replicas | The schedules' single-runner lock (to be a Redis lease) | `shade/kernel/plugins/loader.test.ts`: "skips a run when another process holds the job lock, and reports errors"; the lease: to be built |
 
 ## Consequences
 - The website plugin's pages, a plugin's own collections and core's collections share one workflow; plugins build on

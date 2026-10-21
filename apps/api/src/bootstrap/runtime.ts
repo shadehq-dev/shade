@@ -40,7 +40,7 @@ import {
   type VisitorAuth
 } from '@shadestack/core/services'
 import { createDb, type Database } from '@shadestack/core/db'
-import { isPluginOn, loadDevPlugins, loadPlugins, setUploadedPlugins, startPluginJobs, withDevPlugins, withRequirementsMet, type LoadedPlugins, type ShadePlugin } from '@shadestack/core/plugins'
+import { isPluginOn, loadDevPlugins, loadPlugins, setUploadedPlugins, startSchedules, withDevPlugins, withRequirementsMet, type LoadedPlugins, type ShadePlugin } from '@shadestack/core/plugins'
 import type { PluginPackageLeftOut } from '@shadestack/core/schema'
 import type { Config } from '../config'
 import { SandboxHost, slowReloadWarning } from '../sandbox/host'
@@ -89,7 +89,7 @@ export interface Runtime {
    * for it (and the time its own steps took) in the warning logged when it is slow.
    */
   reloadUploadedPlugins(cause?: ReloadCause): Promise<void>
-  /** Starts the plugins' background jobs (admin role only). Stopped by `close()`. */
+  /** Starts core's jobs and the plugins' schedules (admin role only). Stopped by `close()`. */
   startJobs(): Promise<void>
   /**
    * The site's origin, from the Site URL setting: the one place for the site's address (decision 0017). Visitor
@@ -330,16 +330,16 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
     },
     async startJobs() {
       if (stopJobs || !config.serveAdmin) return
-      const { jobs } = await runtime.plugins()
+      const { schedules } = await runtime.plugins()
       // Core jobs (retention, decision 0018; email retries, known issue 3.8; left-behind media files; scheduled publishing,
-      // decision 0012; security alerts, decision 0019) run next to the plugins' jobs, with the same single-runner lock.
-      // Core's jobs act as the system admin; a plugin's job as the plugin's own actor, with only what its `uses`
-      // lists (`startPluginJobs`, decision 0008).
-      const all = [RETENTION_JOB, EMAIL_RETRY_JOB, MEDIA_ORPHANS_JOB, schedulesJob(runtime.db), alertsJob(runtime.db), ...jobs]
-      stopJobs = startPluginJobs(all, name => ({
+      // decision 0012; security alerts, decision 0019) run next to the plugins' schedules, with the same single-runner lock.
+      // Core's jobs act as the system admin; a plugin's schedule as the plugin's own actor, with only what its `uses`
+      // lists (`startSchedules`, decision 0008).
+      const all = [RETENTION_JOB, EMAIL_RETRY_JOB, MEDIA_ORPHANS_JOB, schedulesJob(runtime.db), alertsJob(runtime.db), ...schedules]
+      stopJobs = startSchedules(all, name => ({
         ...baseContext(runtime, 'cli'),
         actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name }
-      }), jobFailures(report, jobs))
+      }), jobFailures(report, schedules))
     },
     async reportError(error, options = {}) {
       try {

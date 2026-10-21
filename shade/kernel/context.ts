@@ -21,7 +21,7 @@ export interface ServiceContext {
   /** Encrypts stored secrets (plugin settings). Only services that store secrets need it. */
   vault?: Vault
   /**
-   * The plugin whose code runs with this context (its routes, hooks, jobs, payment handlers, data sources; decision
+   * The plugin whose code runs with this context (its routes, hooks, schedules, payment handlers, data sources; decision
    * 0009), set by core when it calls the plugin (`asPlugin`). Its own settings are all `getPluginSettings` gives it.
    * Code can set it on a context of its own making, so what decides what a plugin may do asks `pluginOfContext`.
    */
@@ -81,7 +81,7 @@ export function pluginOfContext(ctx: object): string | null {
  * The context a plugin's code gets: `ctx` with `plugin` set (decision 0009). Without spreading, so lazy parts (storage,
  * deploy) stay lazy. Recorded as made for the plugin (`pluginOfContext`).
  *
- * Another plugin's own actor never carries over (decision 0008): when plugin A's job or public route writes an entry,
+ * Another plugin's own actor never carries over (decision 0008): when plugin A's schedule or public route writes an entry,
  * plugin B's hook for it acts as B, with B's `uses`, and is audited as `plugin:B`. An editor's, a token's or the
  * system's actor stays: the hook runs for whoever caused the event, with their own rights.
  */
@@ -95,7 +95,7 @@ export function asPlugin<C extends ServiceContext>(ctx: C, plugin: string): C {
 
 /**
  * The context for a plugin's own work that nobody signed in started (decision 0008): `asPlugin`, acting as the
- * plugin's own actor whatever `ctx` had, so it may do what its `uses` lists and nothing more. Its jobs, its public and
+ * plugin's own actor whatever `ctx` had, so it may do what its `uses` lists and nothing more. Its schedules, its public and
  * visitor routes, its payment handlers (a provider's webhook) and its form submissions. Recorded like `asPlugin`'s.
  */
 export function asPluginItself<C extends ServiceContext>(ctx: C, plugin: string): C {

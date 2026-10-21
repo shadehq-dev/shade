@@ -6,6 +6,8 @@ client), old 0043 (points 5 and 7), old 0044 (point 7), old 0002, old 0010 and o
 and old 0010 (measured memory), old 0040 (section 1, on privileges), old 0058 (point 11) and old 0059 (point 7) on
 migrations, and old 0065 (point 7, worker threads).
 
+*Amended* on 21 October 2026: paths and names updated for naming pull requests 2 and 3 ([0004](0004-the-code-and-the-api.md) point 18).
+
 ## Context
 Each client always had an instance of their own: their own server, database, uploads, secrets and backups (old 0005).
 Every client runs the same image at some version, pulled from a registry and updated in waves (old 0017). Plugins are
@@ -187,7 +189,7 @@ The deployment template's settings and its smoke test are in [0019](0019-errors-
 | Threat | Defence | Proven by |
 | --- | --- | --- |
 | A container role serving routes of another container role (the public container role, exposed to visitors, serving the team's routes) | Each container role registers only its own route groups | `apps/api/src/routes/access.test.ts`: "serves none of the admin role's routes on the public role (decision 0002)" |
-| Two copies of a schedule running at once on several replicas | Today a Postgres advisory lock per schedule (`pg_try_advisory_xact_lock`); with the worker container role, a Redis lease ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)) | `shade/platform/plugins/loader.test.ts`: "skips a run when another process holds the job lock, and reports errors"; the lease: to be built |
+| Two copies of a schedule running at once on several replicas | Today a Postgres advisory lock per schedule (`pg_try_advisory_xact_lock`); with the worker container role, a Redis lease ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)) | `shade/kernel/plugins/loader.test.ts`: "skips a run when another process holds the job lock, and reports errors"; the lease: to be built |
 | A worker container serving HTTP routes | The worker container role serves `/health` only | To be built |
 | Background work silently not running (no worker) | No fallback; the worker's heartbeat, and a clear error in the admin without one | To be built |
 | A side container started without an operator's approval | The adapter starts nothing without an approval recorded for that instance; the default adapter refuses | To be built |

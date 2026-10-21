@@ -13,8 +13,8 @@ import { can, isForbiddenToPlugins, listActions, PLUGIN_GRANTABLE_MCP_FORBIDDEN,
 import { CORE_ACTIONS } from '../actions'
 import { pluginActor } from '../actor'
 import type { ShadePlugin } from './define'
-// Through the entry that loads every feature's slot first, as the API does.
-import { activeMcpTools, loadPlugins, matchPluginRoute, pluginContentSources, setUploadedPlugins, startPluginJobs, validatePlugin } from '../../exports/plugins'
+// Through the entry that loads every feature's manifest part first, as the API does.
+import { activeMcpTools, loadPlugins, matchPluginRoute, pluginContentSources, setUploadedPlugins, startSchedules, validatePlugin } from '../../exports/plugins'
 import { isPluginOn, setPluginSwitch } from './switch'
 import { pluginsRequiring, requiresPlugin, sharedUseProblems, withRequirementsMet } from './requires'
 import { registerRetention, retentionTargets, unregisterRetention } from '../../features/retention/server/retention'
@@ -226,7 +226,7 @@ describe('publish checks and uploaded plugins (architecture review, bug 3)', () 
       { retention: [] },
       { personalData: [] },
       { consent: { categories: [] } },
-      { contentSecurity: {} },
+      { allowedSources: {} },
       { guards: async () => [] },
       { onEnable: async () => {} },
       { services: ['payments' as const] }
@@ -287,8 +287,8 @@ describe('loadPlugins', () => {
   })
 
   it('prefixes job names with the plugin name', async () => {
-    const loaded = await loadPlugins([testPlugin('jobs-test', { jobs: [{ name: 'tidy', intervalMs: 1000, run: async () => {} }] })], { db: unusedDb, migrate: false, pluginsDir })
-    expect(loaded.jobs.map(job => job.name)).toEqual(['jobs-test.tidy'])
+    const loaded = await loadPlugins([testPlugin('jobs-test', { schedules: [{ name: 'tidy', intervalMs: 1000, run: async () => {} }] })], { db: unusedDb, migrate: false, pluginsDir })
+    expect(loaded.schedules.map(schedule => schedule.name)).toEqual(['jobs-test.tidy'])
   })
 
   it('is all-or-nothing: a failing plugin leaves nothing registered', async () => {
@@ -303,7 +303,7 @@ describe('loadPlugins', () => {
     const twice = (extra: Partial<ShadePlugin>) => () => validatePlugin(testPlugin('twice', extra))
     expect(twice({ blocks: { definitions: [block('twice.card'), block('twice.card')] } })).toThrow(/block type "twice\.card" is declared twice/)
     expect(twice({ retention: [retentionKind, retentionKind] })).toThrow(/retention kind "items" is declared twice/)
-    expect(twice({ jobs: [{ name: 'tidy', intervalMs: 1000, run: async () => {} }, { name: 'tidy', intervalMs: 5000, run: async () => {} }] })).toThrow(/job "tidy" is declared twice/)
+    expect(twice({ schedules: [{ name: 'tidy', intervalMs: 1000, run: async () => {} }, { name: 'tidy', intervalMs: 5000, run: async () => {} }] })).toThrow(/schedule "tidy" is declared twice/)
     expect(twice({ db: { tables: {}, collectionTables: { pages: {} } } as never })).toThrow(/collection table "pages" must start with "twice-"/)
   })
 
@@ -482,15 +482,15 @@ describe('consent categories', () => {
 describe('content security sources', () => {
   it('refuses sources that are not https host names', () => {
     for (const source of ['http://maps.example.com', 'https://maps.example.com/embed', '*', `'unsafe-inline'`, 'https://*']) {
-      expect(() => validatePlugin(testPlugin('csp-bad', { contentSecurity: { site: { frame: [source] } } }))).toThrow(/https:\/\/ host names/)
+      expect(() => validatePlugin(testPlugin('csp-bad', { allowedSources: { site: { frame: [source] } } }))).toThrow(/https:\/\/ host names/)
     }
-    expect(() => validatePlugin(testPlugin('csp-good', { contentSecurity: { site: { frame: ['https://*.maps.example.com'] }, admin: { img: ['https://tiles.example.com:8443'] } } }))).not.toThrow()
+    expect(() => validatePlugin(testPlugin('csp-good', { allowedSources: { site: { frame: ['https://*.maps.example.com'] }, admin: { img: ['https://tiles.example.com:8443'] } } }))).not.toThrow()
   })
 
   it('adds the sources of plugins that are on to the site, and of every plugin to the admin', async () => {
     await loadPlugins([
-      testPlugin('csp-maps', { contentSecurity: { site: { frame: ['https://maps.example.com'], img: ['https://tiles.example.com'] }, admin: { img: ['https://tiles.example.com'] } } }),
-      testPlugin('csp-video', { contentSecurity: { site: { frame: ['https://video.example.com', 'https://maps.example.com'] } } })
+      testPlugin('csp-maps', { allowedSources: { site: { frame: ['https://maps.example.com'], img: ['https://tiles.example.com'] }, admin: { img: ['https://tiles.example.com'] } } }),
+      testPlugin('csp-video', { allowedSources: { site: { frame: ['https://video.example.com', 'https://maps.example.com'] } } })
     ], { db: unusedDb, migrate: false, pluginsDir })
     expect(pluginContentSources('site')).toEqual({ img: ['https://tiles.example.com'], frame: ['https://maps.example.com', 'https://video.example.com'] })
     setPluginSwitch(['csp-maps', 'csp-video'], ['csp-video'])
@@ -515,7 +515,7 @@ describe('startPluginJobs', () => {
         transaction: async (work: (tx: unknown) => Promise<void>) => work({ execute: async () => [{ locked: true }] })
       }
       const contexts: string[] = []
-      const stop = startPluginJobs([{
+      const stop = startSchedules([{
         name: 'demo.job',
         plugin: 'demo',
         intervalMs: 100,
@@ -555,7 +555,7 @@ describe('startPluginJobs', () => {
       const fakeDb = { transaction: async (work: (tx: unknown) => Promise<void>) => work({ execute: async () => [{ locked: true }] }) }
       const core = vi.fn(async () => {})
       const plugin = vi.fn(async () => {})
-      const stop = startPluginJobs([
+      const stop = startSchedules([
         { name: 'retention.purge', intervalMs: 100, run: core },
         { name: 'demo.job', plugin: 'demo', intervalMs: 100, run: plugin }
       ], () => ({ db: fakeDb }) as unknown as ServiceContext)
@@ -578,7 +578,7 @@ describe('startPluginJobs', () => {
       const onError = vi.fn()
       let locked = false
       const fakeDb = { transaction: async (work: (tx: unknown) => Promise<void>) => work({ execute: async () => [{ locked }] }) }
-      const stop = startPluginJobs([{ name: 'demo.locked', plugin: 'demo', intervalMs: 100, run }], () => ({ db: fakeDb }) as unknown as ServiceContext, onError)
+      const stop = startSchedules([{ name: 'demo.locked', plugin: 'demo', intervalMs: 100, run }], () => ({ db: fakeDb }) as unknown as ServiceContext, onError)
       await vi.advanceTimersByTimeAsync(100)
       expect(run).not.toHaveBeenCalled()
       locked = true
@@ -611,7 +611,7 @@ describe('one way to register (cleanup step 6)', () => {
 
   it('writes keys only SHADE uses short, and registers them under the plugin’s name', async () => {
     expect(() => validatePlugin(testPlugin('short', { retention: [{ ...kept, key: 'short.items' }] }))).toThrow(/retention kind "short\.items" must be a short key/)
-    expect(() => validatePlugin(testPlugin('short', { jobs: [{ name: 'Tidy Up', intervalMs: 1000, run: async () => {} }] }))).toThrow(/job "Tidy Up" must be a short key/)
+    expect(() => validatePlugin(testPlugin('short', { schedules: [{ name: 'Tidy Up', intervalMs: 1000, run: async () => {} }] }))).toThrow(/schedule "Tidy Up" must be a short key/)
     expect(() => validatePlugin(testPlugin('short', { retention: [{ ...kept, defaultDays: 1 }] }))).toThrow(/its default is below its minimum/)
     await loadPlugins([testPlugin('short', { retention: [kept] })], { db: unusedDb, migrate: false, pluginsDir })
     expect(retentionTargets().map(target => target.key)).toContain('short.items')
@@ -902,7 +902,7 @@ describe('jobs run as their plugin, never as an admin (decision 0008)', () => {
       const seen: Record<string, ServiceContext['actor']> = {}
       let made: { plugin: string | null, ctxPlugin: string | undefined, inTransaction: boolean } | undefined
       const admin = { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'system' } as const
-      const stop = startPluginJobs([
+      const stop = startSchedules([
         { name: 'retention.purge', intervalMs: 100, run: async (ctx) => {
           seen.core = ctx.actor
         } },

@@ -7,6 +7,8 @@ time zone per site), old 0025 (analytics in core, replaced), old 0041 (section 2
 (the analytics plan), old 0054 (point 7: retention and privacy of the error log), old 0053 (point 2: visitor tables
 covered by personal data sources), old 0070 (memberships are personal data) and old 0020 (email providers).
 
+*Amended* on 21 October 2026: paths and names updated for naming pull requests 2 and 3 ([0004](0004-the-code-and-the-api.md) point 18).
+
 ## Context
 Most clients are Dutch businesses; SHADE aims at the European market. That shapes the admin's language, privacy,
 accessibility and the providers behind SHADE's services. The GDPR asks for personal data to be kept no longer than
@@ -202,7 +204,7 @@ What changed against the old records:
 | Threat | Defence | Proven by |
 | --- | --- | --- |
 | Personal data or secrets in the error log (addresses, IPs, tokens, credentials in URLs, payment keys) | Capture points pass no bodies, headers, cookies or IPs; paths lose their query string; `scrub` takes the rest out | `shade/features/errors/server/errors.test.ts`: "stores nothing personal: no body, no address, no query string"; `fingerprint.test.ts`: "takes out email addresses, IP addresses, tokens and query strings", "takes out credentials in URLs, basic credentials and payment providers' keys" |
-| A plugin keeping users' data the privacy tools can't find or erase | The loader refuses a table referring to user accounts not covered by an erasing personal data source | `shade/platform/plugins/loader.test.ts`: "refuses a table referring to visitor accounts unless a personal data source erases it (decision 0011)" |
+| A plugin keeping users' data the privacy tools can't find or erase | The loader refuses a table referring to user accounts not covered by an erasing personal data source | `shade/kernel/plugins/loader.test.ts`: "refuses a table referring to visitor accounts unless a personal data source erases it (decision 0011)" |
 | Erasing one person taking someone else's data, or deleting what the law keeps | Erase matches the address only; legal records are counted, not deleted | `shade/features/privacy/server/privacy.test.ts`: "deletes everything about the person and nothing about anyone else", "counts what the law keeps instead of deleting it" |
 | The privacy lookup itself leaking who was looked up, or used by a non-admin | Admins only; the audit entry keeps no address | `privacy.test.ts`: "finds what is kept about one address, without case, and audits the lookup without the address", "is for admins only, and needs a real address" |
 | A stranger downloading what is kept for someone's address | Export only for a user with a confirmed address; confirming needs the token and the account's password ([0006](0006-accounts-roles-and-permissions.md)) | `privacy.test.ts`: "hands a signed-in visitor their own data, only for a verified address"; `apps/api/src/routes/visitor-confirm.test.ts` |

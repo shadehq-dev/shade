@@ -11,6 +11,8 @@ naming pull requests of 21 October 2026 (point 18).
 scheduler, the process supervisor and the queue consumer in the kernel), point 7 (the manifest parts' code names) and
 point 18 (the code names, and what each naming pull request renames).
 
+*Amended* on 21 October 2026: paths and names updated for naming pull requests 2 and 3 (point 18).
+
 ## Context
 The code went through several shapes:
 - **The backend's language.** Go or Rust would use less memory per request on small servers (old 0001). In phase 11 the
@@ -61,9 +63,9 @@ What changed against the old records:
    - one folder per field kind under `shade/fields/`, holding everything that kind needs; entries look kinds up, never
      switch over them ([0005](0005-collections-fields-languages-and-media.md));
    - the kernel (service context, errors, permissions, database client, the plugin loader, languages, the vault, the
-     ports) in `shade/platform/` (the kernel PR renames the folder `shade/kernel/`, point 18);
+     ports) in `shade/kernel/` (was `shade/platform/`, renamed by naming pull request 2, point 18);
    - one Drizzle config reads every `*.sql.ts`; the migrations folder and its history stay where they are
-     (`shade/platform/db/migrations`). Core's history started again with one baseline, `0000_baseline`, before any
+     (`shade/kernel/db/migrations`). Core's history started again with one baseline, `0000_baseline`, before any
      client ran SHADE (old 0044); from then on migrations only add ([0002](0002-an-instance-anywhere-docker-runs.md)),
      with the renames of point 18 as the one exception while nothing is live.
    Beside it: `apps/api`, `apps/admin`, and the published packages in `packages/` (`tree`, `expressions`, `styles`,
@@ -99,7 +101,7 @@ What changed against the old records:
    - a **registry** in a lower layer that the higher part registers into. "Who uses this?" is answered this way: the
      `references` registry in foundation holds questions (`findMediaUsers`, `hasContent`); entries registers the answers
      for every collection, plugins' included. A plugin that keeps media ids outside its collections' fields answers
-     through its manifest's `mediaUsers` part (`shade/features/media/server/plugin-slot.ts`), which feeds the same
+     through its manifest's `mediaUsers` part (`shade/features/media/server/manifest.ts`), which feeds the same
      registry ([0005](0005-collections-fields-languages-and-media.md); old 0051). The paths registry, save and publish
      checks, the capability registry and the manifest's feature parts follow the same pattern;
    - an **event** the lower part sends and the higher part listens to;
@@ -108,9 +110,9 @@ What changed against the old records:
    Types the kernel must name are declared by the part that owns them, by module augmentation (`HookPayloads`, and each
    feature's part of the plugin manifest, `ShadePlugin`). The manifest is the `definePlugin` object of a plugin's
    `plugin.ts`; its top-level keys are **manifest parts**: **core parts**, which the kernel handles itself (today
-   `KERNEL_PARTS`, `CORE_PARTS` after point 18), and **feature parts**, each declared by its feature with how it is
-   checked and registered (today a "slot": `plugin-slot.ts`, `PluginSlot`, `platform/plugins/slots.ts`; after point 18
-   `manifest.ts`, `ManifestPart`, `kernel/plugins/manifest-parts.ts`). The admin's plugin parts are such a feature
+   `CORE_PARTS`), and **feature parts**, each declared by its feature with how it is checked and registered (its
+   `manifest.ts`, a `ManifestPart`, registered in `kernel/plugins/manifest-parts.ts`; called "slots" until naming pull
+   request 3). The admin's plugin parts are such a feature
    part too: `admin` left the kernel's parts and is the plugin manager's (old 0056 point 3, amending old 0048).
 8. **The architecture test** (`scripts/architecture/architecture.test.ts`, part of `pnpm test`) reads every import with
    the TypeScript compiler and fails on an import the map doesn't allow, an import past a front door, a new runtime
@@ -209,12 +211,12 @@ What changed against the old records:
 
     | Today | New | Pull request |
     | --- | --- | --- |
-    | `shade/platform/` | `shade/kernel/` | 2 |
-    | `KERNEL_PARTS` | `CORE_PARTS` | 3 |
-    | `PluginSlot` | `ManifestPart` | 3 |
-    | `plugin-slot.ts` (in each feature) | `manifest.ts` | 3 |
-    | `platform/plugins/slots.ts` | `kernel/plugins/manifest-parts.ts` | 3 |
-    | `shade/exports/plugin-slots.ts` | `shade/exports/manifest-parts.ts` | 3 |
+    | `shade/platform/` | `shade/kernel/` | 2 (done) |
+    | `KERNEL_PARTS` | `CORE_PARTS` | 3 (done) |
+    | `PluginSlot` | `ManifestPart` | 3 (done) |
+    | `plugin-slot.ts` (in each feature) | `manifest.ts` | 3 (done) |
+    | `platform/plugins/slots.ts` | `kernel/plugins/manifest-parts.ts` | 3 (done) |
+    | `shade/exports/plugin-slots.ts` | `shade/exports/manifest-parts.ts` | 3 (done) |
     | the sandbox bridge's `storage.*` | `kv.*` | 4 |
     | the website plugin's `deployWebhookUrl` | `buildHookUrl` | 9 |
     | `asPlugin` | `forPlugin`: runs plugin code for whoever caused the event, with their rights | 12 |

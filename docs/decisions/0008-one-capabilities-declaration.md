@@ -10,12 +10,14 @@ consent says full access) and old 0031 point 2 (permissions in the manifest, app
 *Amended* in place on 21 October 2026, settled with Dimitri: point 1 (health is not a capability), point 2 (the
 feature parts' code names) and point 6 (the context helpers' new names).
 
+*Amended* on 21 October 2026: paths and names updated for naming pull requests 2 and 3 ([0004](0004-the-code-and-the-api.md) point 18).
+
 ## Context
 A plugin's consent screen is where an admin learns what a plugin will do on their instance. Until now SHADE said it in
 three lists, each grown in its own step:
 - **The sandbox's capabilities**: `content:read`, `email:send` and `network:request` with `network.hosts`, chosen from a
   fixed list in the plugin file; its blocks and admin pages listed from the file itself.
-- **The signed abilities** of a package (`shade/platform/plugins/abilities.ts`), written by `shade-plugin build` from
+- **The signed abilities** of a package (`shade/kernel/plugins/abilities.ts`), written by `shade-plugin build` from
   the manifest and covered by the signature: `visitorRoutes`, `visitorGroups`, `visitorTables`, `personalData`,
   `formSubmissions`, `publicRoutes`, `readRoutes`, `rebuilds`, `outsideSources`, `jobs`, `uses`, `sharedCollections` and
   `sharedVisitorGroups`; and beside them `adminPlaces`, listed for information.
@@ -42,7 +44,7 @@ built. The plugin actor below replaced both.
 
 The review of 20 October 2026 found two things the old records never said, recorded here: old 0059 made `deploy.request`
 (now `rebuild.request`) grantable to plugins (`PLUGIN_GRANTABLE_MCP_FORBIDDEN = ['media.upload', 'deploy.request']` in
-`shade/platform/permissions.ts`), and the grants to publish and delete the site's pages (`collections.pages.publish`,
+`shade/kernel/permissions.ts`), and the grants to publish and delete the site's pages (`collections.pages.publish`,
 `collections.pages.delete`) went with the pages: they are now the website plugin's own collection actions, which only it
 can hold. The theme and redirect actions likewise became the website plugin's own
 ([0013](0013-website-editing-is-an-official-plugin.md)).
@@ -65,7 +67,7 @@ admins only, which can be relaxed later.
    | Capability | What it lets the plugin do | Allowed for | Parameters | Today (was) |
    | --- | --- | --- | --- | --- |
    | `http` | routes anyone can call; routes for users too, with `users` | both (untrusted: public and session routes only) | each route, its auth and its rate limit | `publicRoutes` |
-   | `schedule` | timed work, by interval or cron expression | trusted | each schedule; its interval, or a cron expression (to be built) | `jobs` (manifest part `jobs`, becoming `schedules`) |
+   | `schedule` | timed work, by interval or cron expression | trusted | each schedule; its interval, or a cron expression (to be built) | `jobs` (manifest part `schedules`) |
    | `kv` | its own key-value storage with atomic counters, in Postgres | both | — | untrusted plugins' storage (`keyValue` as proposed) |
    | `queue` | a job queue with retries and dead letters | trusted | retries, retention | to be built |
    | `process` | long-running work on the worker container role, each in a worker thread (manifest part `processes`) | trusted | memory, restarts | to be built (was `services`, supervised services) |
@@ -89,7 +91,7 @@ admins only, which can be relaxed later.
    | `blocks` | blocks built from existing blocks | untrusted | the blocks | listed from the sandbox package |
    | `adminPages` | admin pages described with fields, admins only | untrusted | the pages | listed from the sandbox package |
    | `personalData` | personal data sources | trusted | the sources, retention | `personalData` |
-   | `allowedSources` | outside addresses its site parts and admin screens load from (manifest part `allowedSources`) | trusted | `<site\|admin> <kind> <source>` | `outsideSources` (manifest part `contentSecurity`) |
+   | `allowedSources` | outside addresses its site parts and admin screens load from (manifest part `allowedSources`) | trusted | `<site\|admin> <kind> <source>` | `outsideSources` (manifest part `allowedSources`) |
    | `sharedCollections` | collections plugins requiring it may be granted | trusted | the collections | `sharedCollections` |
    | `adminPlaces` | where it shows in the admin, for information | trusted | widgets, panels, settings sections | `adminPlaces` |
    | `sideContainer` | a side container (a headless browser, another runtime) | trusted | the image, memory | to be built |
@@ -113,8 +115,7 @@ admins only, which can be relaxed later.
    - Installing sends what the admin agreed to; installing refuses unless that covers every capability the installed
      version did not have (all of them on a new install). The installed version is read inside the install's
      transaction, under a lock. Each feature part of the manifest lists its own part of the declaration (today
-     `PluginSlot.abilities`, `shade/platform/plugins/slots.ts`; `ManifestPart` in `kernel/plugins/manifest-parts.ts`
-     after the naming pull requests), so the list grows with the feature parts, not in one place.
+     `ManifestPart.abilities`, `shade/kernel/plugins/manifest-parts.ts`), so the list grows with the feature parts, not in one place.
    - **An update that asks for more asks again**: a new capability, a new host, route, role, ability or table, a wider
      parameter, or an optional capability made required. Taking something away asks nothing. Entries that are for
      information (`adminPlaces`) are listed, new ones marked, and ask nothing: they give the plugin no data access it
@@ -166,19 +167,19 @@ admins only, which can be relaxed later.
    what is scheduled to publish; `media.upload` is "Upload images, PDF files and fonts to the media library";
    `rebuild.request` (was `deploy.request`) is "Ask for a new build of the site and the other frontends after a change
    of its own". `uses-words.test.ts` pins them all, in both languages.
-6. **The plugin actor.** `Actor.role` includes `'plugin'` (`shade/platform/actor.ts`). A plugin's work that no team
+6. **The plugin actor.** `Actor.role` includes `'plugin'` (`shade/kernel/actor.ts`). A plugin's work that no team
    member started runs as `pluginActor(name)`:
    `{ id: SYSTEM_ACTOR_ID, role: 'plugin', name: 'plugin:<name>', plugin: name }`.
-   - **Its schedules**: `startPluginJobs` gives a plugin's schedule its own actor, whatever the context factory gives:
+   - **Its schedules**: `startSchedules` gives a plugin's schedule its own actor, whatever the context factory gives:
      it makes the schedule's context with `asPluginItself`, on the run's transaction, so a schedule is a recorded
      plugin context too; core's own schedules (retention, email retries, media clean-up, scheduled publish, alerts) keep
      the system admin. Queued jobs (the `queue` capability, to be built) run as the plugin the same way.
-     `SYSTEM_ACTOR_ID` lives in the kernel (`shade/platform/actor.ts`).
+     `SYSTEM_ACTOR_ID` lives in the kernel (`shade/kernel/actor.ts`).
    - **Its public and user routes**: the dispatcher (`apps/api/src/http/controllers/plugins.ts`) sets the plugin's
      actor. On a user route the user is no actor (`request.user`, was `request.visitor`;
      [0011](0011-visitors-routes-and-groups.md)).
    - **Its payment handlers** (`payments.onStatus`) and **form deliveries** act as the plugin itself (`asPluginItself`,
-     `shade/platform/context.ts`): a provider's webhook, or a status passed on when the plugin is switched on again, is
+     `shade/kernel/context.ts`): a provider's webhook, or a status passed on when the plugin is switched on again, is
      nobody's doing, not the admin's who switched it on.
    - **Session and token routes, and hooks a team member caused**, act as the team member, token or system that caused
      them, with their own rights. A plugin's grants never add to a team member's.
@@ -258,25 +259,25 @@ admins only, which can be relaxed later.
 | A package gaining user identity, users' data or new routes without the admin knowing | The consent lists the signed declaration; installing needs consent to all that is new | `shade/features/plugin-manager/server/packages.test.ts`: "installs only with consent to what it can do, and asks again when an update can do more (decision 0008)", "takes effect after a restart: listed as waiting until this process runs that version"; e2e `plugins-packages.spec.ts`: "a package installed with full access runs on the instance, and an update waits for a restart" |
 | A package whose declaration hides what its code does | The signature covers the list; at start a manifest that does more is left out | `shade/plugin-sdk/tools/package.test.ts`: "writes what the plugin can do beyond the admin into the package, covered by its signature (decision 0008)"; `apps/api/src/plugin-packages.test.ts`: "refuses a package whose manifest can do more than its signed list of abilities says"; `packages.test.ts`: "finds what the manifest can do that the signed list leaves out, so the API refuses to load it" |
 | A declaration with a kind this SHADE cannot show | The schema is strict | `packages.test.ts`: "installs only what a trusted key signed, for this SHADE, sharing only what SHADE shares" |
-| An untrusted plugin taking a capability allowed only for trusted plugins | "Allowed for" checked at load and install | To be built (today: `shade/platform/plugins/loader.test.ts`: "refuses every part an uploaded plugin may not have, not only the ones listed once") |
+| An untrusted plugin taking a capability allowed only for trusted plugins | "Allowed for" checked at load and install | To be built (today: `shade/kernel/plugins/loader.test.ts`: "refuses every part an uploaded plugin may not have, not only the ones listed once") |
 | A trusted plugin calling a host it did not declare through the SDK | The SDK's `fetch` refuses undeclared hosts | To be built |
 | An optional capability the admin left off used anyway | SHADE refuses what it gives while it is off | To be built |
 | A sandboxed plugin calling what it was not given | Every bridge call checked against what the admin approved | `shade/features/plugin-manager/server/uploads.test.ts`: "lets the plugin call only what it was given"; `apps/api/src/sandbox/host.test.ts`: "keeps the plugin inside: no environment, no capabilities it was not given, only its own hosts over https" |
 | Anyone on the internet using a public route to make the plugin act | The route keeps its rate limit ([0011](0011-visitors-routes-and-groups.md)), and the plugin may only do what it declared and the admin agreed to | `apps/api/src/routes/plugin-actor.test.ts`: "lets it write what its uses list, audited with the plugin’s name, and refuses what they do not (403)" |
 | A plugin's schedule or public route doing more with core's content than agreed | `can` gives a plugin actor exactly its `uses` | `loader.test.ts`: "gives the plugin’s actor exactly its uses: nothing by default, nothing another plugin declared"; `shade/plugin-sdk/content.test.ts`: "refuses a plugin’s actor without the grant and allows it with the grant"; `apps/api/src/routes/plugin-actor.test.ts`: "lets it write what its uses list, audited with the plugin’s name, and refuses what they do not (403)" |
-| A schedule keeping an admin's rights | `startPluginJobs` replaces the factory's actor | `loader.test.ts`: "hands a plugin’s job its own actor whatever the context factory gives, and core’s jobs the factory’s"; `plugin-actor.test.ts`: "runs its job as the plugin’s actor though the API hands jobs the system admin, so a job may not do more than uses list" |
+| A schedule keeping an admin's rights | `startSchedules` replaces the factory's actor | `loader.test.ts`: "hands a plugin’s job its own actor whatever the context factory gives, and core’s jobs the factory’s"; `plugin-actor.test.ts`: "runs its job as the plugin’s actor though the API hands jobs the system admin, so a job may not do more than uses list" |
 | A public or user route running as nobody or as an admin | The dispatcher sets the plugin's actor | `plugin-actor.test.ts`: "runs a public route as the plugin’s own actor, not as nobody and not as an admin", "runs a visitor route as the plugin’s actor too; the visitor is still no actor" |
 | A payment handler running as nobody, or as the admin who switched the plugin on | `asPluginItself` | `shade/features/payments/server/payments.test.ts`: "follows the provider on webhooks and tells the plugin each change once, as the plugin itself", "passes on a status that came in while the plugin was off as the plugin itself, not as the admin who switched it on" |
 | A data source reading more than its plugin's grants, or as another plugin | `actAsPlugin` gives only the recorded plugin's actor | `content.test.ts`: "lets a data source read with the plugin’s own grants through actAsPlugin, and with nothing more" |
 | A plugin's code naming another plugin in a context of its own making, to use its grants or read its settings | Core records the contexts it makes (`pluginOfContext`) | `content.test.ts`: "never lets a plugin’s code pick the plugin actAsPlugin acts as"; `shade/features/plugin-manager/server/plugins.test.ts`: "keeps secrets encrypted and never sends them back" (the spread, the missing name and the bare `{ db, vault }`) |
 | Plugin B's hook using plugin A's grants, audited as A | `asPlugin` swaps a foreign plugin actor for B's own | `loader.test.ts`: "runs another plugin's hook as that plugin when a plugin acting as itself caused it, else as the caller (decision 0008)"; `content.test.ts`: "runs another plugin’s hook as that plugin, with its own uses and its own name in the audit log" |
 | A plugin lifting a team member above their rights in a session route or hook | Those keep the team member's actor | `content.test.ts`: "keeps an editor to their own rights in the plugin’s code: the plugin’s grants never add to them" |
-| A manifest asking for admins' actions, forms, or the rest of MCP's forbidden list | Refused at load; `can` refuses them whatever was set | `loader.test.ts`: "can never grant what stays with admins: users, roles, tokens, settings, plugins, the logs, forms, the rest of MCP’s forbidden list"; `shade/platform/permissions.test.ts`: "hold exactly what their plugin was granted, and never what stays with admins" |
+| A manifest asking for admins' actions, forms, or the rest of MCP's forbidden list | Refused at load; `can` refuses them whatever was set | `loader.test.ts`: "can never grant what stays with admins: users, roles, tokens, settings, plugins, the logs, forms, the rest of MCP’s forbidden list"; `shade/kernel/permissions.test.ts`: "hold exactly what their plugin was granted, and never what stays with admins" |
 | A grant of another plugin's action or unshared collection, an undeclared own action, or an unknown action | Refused at load; the load is undone | `loader.test.ts`: "refuses another plugin’s actions, undeclared own actions, repeats and what is not a list", "grants core’s collections and the plugin’s own, never another plugin’s", "refuses an action SHADE does not know at load, and keeps the plugins loaded before", "grants a required plugin’s shared collections, never one it does not share, nor any of a plugin not required" |
 | One plugin granting every plugin | The loader and `registerActions` refuse grants to the plugin role | `loader.test.ts`: "refuses default grants to the plugin role: no plugin grants every plugin"; `permissions.test.ts`: "are never given actions through a plugin's or a collection's default grants" |
 | A plugin uploading media, publishing and deleting entries, or rebuilding the site without the admin knowing | Only with the grant in its signed `uses`, each worded on the consent; audited as `plugin:<name>` | `content.test.ts`: "uploads media as the plugin itself only with media.upload, and reads the library only with media.read", "publishes and deletes pages as the plugin itself only when its uses list them"; `shade/features/publishing/server/rebuild.test.ts`: "needs deploy.request in the uses of the plugin’s own actor, and refuses a read token and no actor"; `shade/features/plugin-manager/server/uses-words.test.ts`: "words uploading media, and publishing and deleting any collection’s entries, plainly (decided with Dimitri)" |
 | A consent that says less than a grant allows | Each grant's words say what it reaches | `uses-words.test.ts`: "says all a grant allows: media.update replaces and crops files, site.read reaches data sources and schedules", "words each core action a plugin can hold, each collection verb, and the plugin’s own actions, in English and Dutch" |
-| An update quietly gaining grants, form submissions or user roles | Each is in the signed list; the consent marks what is new and asks again | `packages.test.ts`: "asks again when an update's own actor may do more (decision 0008)", "lists receiving form submissions on the consent, and asks again when an update starts to (decision 0010)", "asks again when an update adds a visitor group, an ability of one, or widens what a group assigns (decision 0011)"; `shade/features/visitors/server/plugin-slot.test.ts`: "lists the groups on the consent, one line per scope, ability and assigns, so an update that widens them asks again" |
+| An update quietly gaining grants, form submissions or user roles | Each is in the signed list; the consent marks what is new and asks again | `packages.test.ts`: "asks again when an update's own actor may do more (decision 0008)", "lists receiving form submissions on the consent, and asks again when an update starts to (decision 0010)", "asks again when an update adds a visitor group, an ability of one, or widens what a group assigns (decision 0011)"; `shade/features/visitors/server/manifest.test.ts`: "lists the groups on the consent, one line per scope, ability and assigns, so an update that widens them asks again" |
 | Code doing more with grants or form submissions than its signed list | Left out at start | `packages.test.ts`: "lists what the plugin's own actor may do, and refuses code that does more than its signed list (decision 0008)", "lists receiving form submissions, and refuses code that receives them when its signed list does not say so (decision 0010)" |
 | A consent hiding whose data a plugin reaches | The consumer's consent names the plugin it builds on and the shared collections it uses | `packages.test.ts`: "installs a plugin that builds on another only next to a version it works with, naming both and the shared collections it uses (decision 0009)"; e2e `plugins-packages.spec.ts`: "a plugin that builds on another: its consent names both plugins and the shared collections it uses, and it is left out at start while the other is missing (decision 0009)" |
 | An update quietly adding places in the admin, or code showing in more places than listed | Listed for information, signed, checked at start | `packages.test.ts`: "lists where an update shows in the admin for information, and asks nothing again for it (decision 0009)", "lists where it shows in the admin, and finds the places its signed list leaves out (decision 0009)"; `plugin-packages.test.ts`: "refuses a package whose manifest shows in more places of the admin than its signed list says (decision 0009)"; `shade/features/plugin-manager/server/admin-parts.test.ts`: "asks no new consent: its parts run in the admin with the editor’s own rights, so they are no ability" |

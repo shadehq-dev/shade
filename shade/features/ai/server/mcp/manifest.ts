@@ -1,6 +1,6 @@
 import { isPluginOn } from '../../../../kernel/plugins/switch'
 import { namespaceProblem } from '../../../../kernel/plugins/names'
-import { registerPluginSlot } from '../../../../kernel/plugins/slots'
+import { registerManifestPart } from '../../../../kernel/plugins/manifest-parts'
 import type { McpToolSpec } from './spec'
 import { isMcpForbidden, MCP_TOOLS } from './tools'
 
@@ -30,7 +30,7 @@ export function activeMcpTools(): McpToolSpec[] {
   return [...MCP_TOOLS, ...[...pluginTools.values()].filter(tool => isPluginOn(tool.plugin)).map(tool => tool.spec)]
 }
 
-registerPluginSlot({
+registerManifestPart({
   key: 'mcp',
   /**
    * `safe-for-ai` tools: a fixed action granted to `ai` (one of the plugin's own, or a verb of one of its own

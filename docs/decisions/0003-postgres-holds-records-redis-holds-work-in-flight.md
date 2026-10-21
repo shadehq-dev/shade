@@ -10,6 +10,8 @@ old 0026 and old 0035 (jobs on the single-runner lock), old 0054 (the alerts job
 *Amended* in place on 21 October 2026, settled with Dimitri: point 3 (who takes a schedule's lease, and what `croner`
 does).
 
+*Amended* on 21 October 2026: paths and names updated for naming pull requests 2 and 3 ([0004](0004-the-code-and-the-api.md) point 18).
+
 ## Context
 Postgres has been SHADE's only database. Old 0043 point 7 closed the roadmap item "other databases": splitting plugin
 data into other databases would lose the transactions, foreign keys, privacy and retention queries and the single backup
@@ -26,11 +28,11 @@ Several processes of one instance already share state, all through Postgres:
   (`apps/api/src/server.ts`).
 - **Schedules** (core's and plugins', called jobs until 21 October 2026) run on the `admin` container role. With several
   replicas, one runs a schedule at a time: each run holds `pg_try_advisory_xact_lock` on the schedule's name
-  (`shade/platform/plugins/loader.ts`). The retention purge (old 0026), the scheduled-publish schedule (old 0035) and
+  (`shade/kernel/plugins/loader.ts`). The retention purge (old 0026), the scheduled-publish schedule (old 0035) and
   the security alerts schedule (old 0054) use it. The alerts schedule does its checking on the API's pool, not in the
   schedule runner's transaction, so it commits before it emails. Plugin switching is serialised with an advisory lock
   (`shade:plugins`), so a plugin and its requirement cannot be switched off together.
-- **Rate limits** are fixed-window counters in Postgres (`rate_limits`, `shade/platform/protection/protection.sql.ts`),
+- **Rate limits** are fixed-window counters in Postgres (`rate_limits`, `shade/kernel/protection/protection.sql.ts`),
   each attempt counted in one statement (an upsert), so a burst at once never passes the limit (old 0069 point 4).
   Sign-in limits count IPv4 addresses as they are, IPv6 by /64, IPv4-mapped addresses as IPv4, and per account
   (old 0069). Visitor routes are counted per IP before the session is read (old 0053 point 3).
@@ -120,11 +122,11 @@ What changed against the old records:
 ## Threat model
 | Threat | Defence | Proven by |
 | --- | --- | --- |
-| A burst of sign-in attempts passing a limit at once | Each attempt counted in one atomic step: today a Postgres upsert, later a Redis increment | `apps/api/src/routes/auth-limits.test.ts`: "holds under a burst of attempts at once: each one is counted in one statement (unlike GHSA-44jh-23m7-hpcf)"; `shade/platform/protection/protection.test.ts`: "never lets concurrent requests past the limit" |
+| A burst of sign-in attempts passing a limit at once | Each attempt counted in one atomic step: today a Postgres upsert, later a Redis increment | `apps/api/src/routes/auth-limits.test.ts`: "holds under a burst of attempts at once: each one is counted in one statement (unlike GHSA-44jh-23m7-hpcf)"; `shade/kernel/protection/protection.test.ts`: "never lets concurrent requests past the limit" |
 | Guessing passwords around the limits from many addresses | Per-account limits beside per-address ones; IPv6 by /64; mapped addresses as IPv4 | `auth-limits.test.ts`: "limits signing in to 20 a quarter hour for one address, from 21 networks; other accounts still get in", "is limited per IPv6 /64: a fresh address in the same network gets no new budget", "counts an IPv4-mapped IPv6 address as its IPv4 address"; `apps/api/src/http/middleware/protection.test.ts`: "limits one account however many addresses ask for it" |
 | A counter reset by a Redis restart letting a burst through | Counters reset only with Redis; the per-account limits and the window still hold for the next attempts; a Redis restart is logged | To be built (until then counters are in Postgres and survive restarts) |
 | A forged message between containers (a fake "plugin switched" or "restart") | Redis only on the instance's network, with a password; a message only says "re-read", and the process reads the truth from Postgres | To be built |
-| A lease lost mid-run, so a schedule runs twice | Schedules and queued jobs are idempotent; a lease is renewed while the work runs and checked before it commits | To be built; today: `shade/platform/plugins/loader.test.ts`: "skips a run when another process holds the job lock, and reports errors" |
+| A lease lost mid-run, so a schedule runs twice | Schedules and queued jobs are idempotent; a lease is renewed while the work runs and checked before it commits | To be built; today: `shade/kernel/plugins/loader.test.ts`: "skips a run when another process holds the job lock, and reports errors" |
 | Work lost when Redis is lost | Queues are re-fed from Postgres outbox rows not marked done; dead letters are in Postgres | To be built |
 | A plugin reaching Redis directly (reading another plugin's queue, flushing counters) | No Redis client in the SDK or core; the client only in `apps/api`; a lint rule; untrusted plugins have no network access to it | To be built |
 | Records kept only in Redis, so a backup or an erase misses them | Everything that must survive is in Postgres (point 1), kv included (point 4); review of each provider against it | Review; no test |

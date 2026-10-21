@@ -1,6 +1,6 @@
-// Every feature's plugin slot, as the API loads them (decision 0004).
+// Every feature's manifest part, as the API loads them (decision 0004).
 import * as tables from '../../../exports/tables'
-import '../../../exports/plugin-slots'
+import '../../../exports/manifest-parts'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../kernel/context'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../kernel/db/testing'

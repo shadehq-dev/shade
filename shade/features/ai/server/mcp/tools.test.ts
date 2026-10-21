@@ -38,7 +38,7 @@ import {
 
 /*
  * Core's MCP tools: collections, block types, data sources and media. The page tools are the website plugin's
- * (decision 0013), registered through the `mcp` slot; its tests are its own. The collections under test are the
+ * (decision 0013), registered through the `mcp` feature part; its tests are its own. The collections under test are the
  * entry-probe fixture's:
  * - pages: ai read + write, the ai role reads, creates and updates;
  * - menu: ai read only, although the ai role may update;

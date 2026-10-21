@@ -1,5 +1,5 @@
 import { repeatProblems } from '../../../kernel/plugins/names'
-import { registerPluginSlot } from '../../../kernel/plugins/slots'
+import { registerManifestPart } from '../../../kernel/plugins/manifest-parts'
 import { clearPluginReads, CORE_READ_SEGMENTS, CORE_SITE_KEYS, pluginReadPath, registerPluginRead, type PluginRead } from './read-api'
 import { clearRebuildTargets, registerRebuildTarget, type RebuildTarget } from './rebuild'
 
@@ -26,7 +26,7 @@ const READ_PATH = /^(?:\/(?:[a-z0-9][a-z0-9.-]{0,63}|:[a-z][A-Za-z0-9]{0,31})){1
 /** A site data key: camelCase. */
 const SITE_KEY = /^[a-z][A-Za-z0-9]{0,39}$/
 
-registerPluginSlot({
+registerManifestPart({
   key: 'read',
   validate: (plugin, problems) => {
     const read = plugin.read as unknown
@@ -83,7 +83,7 @@ registerPluginSlot({
   })
 })
 
-registerPluginSlot({
+registerManifestPart({
   key: 'rebuild',
   validate: (plugin, problems) => {
     if (plugin.rebuild !== undefined && typeof plugin.rebuild !== 'function') problems.push('rebuild must be a function (ctx, burst)')

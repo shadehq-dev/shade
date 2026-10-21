@@ -1,5 +1,5 @@
-// Every feature's plugin slot, so plugins load with all their parts (decision 0004).
-import './plugin-slots'
+// Every feature's manifest part, so plugins load with all their parts (decision 0004).
+import './manifest-parts'
 
 export * from '../kernel/context'
 // The actor a plugin acts as when no editor started its work (decision 0008).

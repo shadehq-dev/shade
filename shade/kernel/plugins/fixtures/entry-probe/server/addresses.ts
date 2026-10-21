@@ -4,7 +4,7 @@ import { PAGES, POSTS } from '../shared/collections'
 import { entryProbePages, entryProbePosts } from './collections.generated.sql'
 
 /*
- * Where the fixture's entries live, as a plugin that keeps a website gives them (the `paths` slot, decision 0013), so
+ * Where the fixture's entries live, as a plugin that keeps a website gives them (the `paths` feature part, decision 0013), so
  * core's tests can link to them and read their paths: published pages at their slug, published posts at
  * `/posts/<slug>`, in every public language (the default language's slug in all of them).
  */

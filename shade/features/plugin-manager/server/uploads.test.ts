@@ -1,5 +1,5 @@
-// Every feature's plugin slot, as the API loads them (decision 0004).
-import '../../../exports/plugin-slots'
+// Every feature's manifest part, as the API loads them (decision 0004).
+import '../../../exports/manifest-parts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../kernel/context'
 import * as tables from '../../../exports/tables'

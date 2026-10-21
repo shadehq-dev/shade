@@ -5,8 +5,8 @@ import type { PluginAction } from '../../../kernel/plugins/define'
 /*
  * Where a plugin appears in the admin (decision 0009): its pages and sidebar entries (decision 0007), a sidebar group of
  * its own, cards on the dashboard (`widgets`), panels beside the entry editor (`panels`) and sections of the Settings
- * screen (`settings`). The manifest's `admin` part, declared on `ShadePlugin` by the plugin manager's slot
- * (server/plugin-slot.ts), which checks it with `PluginAdminPart` below. Every screen part is a Vue file compiled like a
+ * screen (`settings`). The manifest's `admin` part, declared on `ShadePlugin` by the plugin manager's feature part
+ * (server/manifest.ts), which checks it with `PluginAdminPart` below. Every screen part is a Vue file compiled like a
  * page (`shade-plugin build`) and shown only while the plugin is on; widgets and panels only to editors who may perform
  * their `requires`, settings sections only to admins. Browser-safe: the admin's screens use the types and views.
  */
@@ -117,7 +117,7 @@ const Icon = z.string().max(100).regex(/^i-[a-z0-9]+(-[a-z0-9]+)*$/, 'must be an
 /** A folder inside the plugin's folder (its admin texts): relative, forward slashes, no `.` or `..` segment. */
 const Folder = z.string().max(300).regex(/^(?:\.\/)?(?:(?!\.{1,2}(?:\/|$))[\w.@-]+\/)*(?!\.{1,2}\/?$)[\w.@-]+\/?$/, 'must be a folder inside the plugin\'s folder')
 
-// Their paths are checked with the plugin's name (`adminPathProblem`, server/plugin-slot.ts).
+// Their paths are checked with the plugin's name (`adminPathProblem`, server/manifest.ts).
 const SidebarEntry = z.strictObject({ label: Label, icon: Icon, to: z.string().max(300), requires: Requires, badge: z.string().max(300).optional() })
 
 /**

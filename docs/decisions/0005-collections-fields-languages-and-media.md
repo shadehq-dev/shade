@@ -5,6 +5,8 @@
 and old 0013 (data sources), with the parts of old 0058 (point 7 and its amendment of old 0052), old 0043 (point 7),
 old 0044 (point 9) and old 0051 that are about data.
 
+*Amended* on 21 October 2026: paths and names updated for naming pull requests 2 and 3 ([0004](0004-the-code-and-the-api.md) point 18).
+
 ## Context
 Every client keeps different data: team members, products, events, bookings, orders. Writing a module for each kind
 would never end, and a generic table of entries with a JSON blob per row would be simple but leave the data
@@ -158,7 +160,7 @@ What changed against the old records:
    (`registerMediaUsers`, `registerContentCheck`, by name; registering a name again replaces it); the asking part reads
    every answer without knowing who gave it.
    - Entries answers for every collection, plugins' included, so plugins register nothing for their collections. A
-     plugin that keeps media ids elsewhere (the website plugin's web fonts) answers through the `mediaUsers` slot.
+     plugin that keeps media ids elsewhere (the website plugin's web fonts) answers through the `mediaUsers` manifest part.
    - A data token's collections are those with collection actions (`collections.<slug>.read` in the permission
      registry): the team part (today `users`) asks the permission registry, not entries. Data tokens never reach
      collections whose entries have an address of their own (`linkable`), as they never reached pages.
@@ -263,7 +265,7 @@ What the tree's gate refuses beyond this (scripts, embeds, bindings) is in [0014
 - What was a compile error between parts is a missing registration: `references.test.ts` checks that loading SHADE
   (`exports/core.ts`) registers the entries part's answers, and tests that call media or settings directly load entries,
   as the API does. Lower parts ask, higher parts register: the pattern of address sources (`paths`), save and publish
-  checks and plugin slots.
+  checks and the manifest's feature parts.
 - A plugin brings its collections' tables in its own migrations; core's migrations hold none of a plugin's.
 
 ## Revisit when
