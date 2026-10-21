@@ -1,17 +1,21 @@
-# SHADE's production setup, the one an instance starts from (decision 0019): Postgres, the API's `admin` role
-# (editors, the admin screens, the site's read API, MCP, uploads) and its `public` role (visitor-facing routes), as
-# separate containers. Coolify can deploy this file as a Docker Compose resource; `docker compose` runs it on a server
+# SHADE's production setup, the one an instance starts from (decision 0019): Postgres, Redis (work in flight: leases,
+# the queue, messages between containers, counters and the cache; decision 0003), the API's `admin` role (editors, the
+# admin screens, the site's read API, MCP, uploads) and its `public` role (visitor-facing routes), as separate
+# containers. Coolify can deploy this file as a Docker Compose resource; `docker compose` runs it on a server
 # of your own. Set the variables below in Coolify's environment (or a `.env` next to this file, never committed).
 # POSTGRES_PASSWORD goes into the database's address as it is, so it must be URL-safe: letters and digits only
-# (`openssl rand -hex 32`); a base64 password's `/`, `+` or `=` stops the API from starting.
+# (`openssl rand -hex 32`); a base64 password's `/`, `+` or `=` stops the API from starting. REDIS_PASSWORD goes into
+# REDIS_URL the same way: letters and digits only.
 #
 # What every instance keeps, held by scripts/deploy-template.test.ts and started exactly like this before a release
 # (scripts/deploy-smoke.mjs):
-# - no published ports: Postgres is reached only on this network, and the API only through the proxy (Coolify's
+# - no published ports: Postgres and Redis are reached only on this network, and the API only through the proxy (Coolify's
 #   Traefik: give `admin` the admin's domain, and `public` the path `/api/v1/visitor` on it, or a domain of its own);
 # - the API's filesystem is read-only: writable are only the data volume (`/app/data`: uploaded media and the
 #   server packages) and a tmpfs for `/tmp`;
-# - every Linux capability dropped and `no-new-privileges`, for the API; the image runs as the `node` user;
+# - every Linux capability dropped and `no-new-privileges`, for the API and Redis; the image runs as the `node` user;
+# - Redis with a password, `noeviction` (a full Redis refuses writes instead of dropping a lease, which would let a
+#   schedule run twice) and no persistence: it holds only what can be rebuilt (decision 0003 point 5);
 # - memory, CPU and process limits on every container;
 # - restart unless stopped, and the image's health check.
 #
@@ -37,6 +41,8 @@ x-api: &api
   depends_on:
     postgres:
       condition: service_healthy
+    redis:
+      condition: service_healthy
 
 services:
   postgres:
@@ -60,11 +66,38 @@ services:
       timeout: 5s
       retries: 20
 
+  redis:
+    image: redis:8.10-alpine@sha256:3811787313eba226a2ef38658c6ccb91cd5e110edc89c37767de373120a0e5a0
+    restart: unless-stopped
+    # The password reaches redis-server from the environment, not its command line; redis-cli (the health check)
+    # reads the same variable.
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?Set REDIS_PASSWORD (openssl rand -hex 32)}
+    command: ['sh', '-c', 'exec redis-server --requirepass "$$REDISCLI_AUTH" --maxmemory 64mb --maxmemory-policy noeviction --appendonly no --save ""']
+    # Started as the image's own redis user, so it needs no capability at all; nothing is written but its tmpfs.
+    user: redis
+    read_only: true
+    tmpfs:
+      - /data:size=16m,uid=999,gid=1000,mode=0700
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 64
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
   admin:
     <<: *api
     environment:
       SHADE_API_ROLE: admin
       DATABASE_URL: postgres://shade:${POSTGRES_PASSWORD}@postgres:5432/shade
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       APP_SECRET: ${APP_SECRET:?Set APP_SECRET (openssl rand -base64 48)}
       PUBLIC_URL: ${PUBLIC_URL:?Set PUBLIC_URL (https://admin.example.com)}
       SHADE_VISITOR_URL: ${SHADE_VISITOR_URL:-}
@@ -80,6 +113,7 @@ services:
     environment:
       SHADE_API_ROLE: public
       DATABASE_URL: postgres://shade:${POSTGRES_PASSWORD}@postgres:5432/shade
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       APP_SECRET: ${APP_SECRET:?Set APP_SECRET (openssl rand -base64 48)}
       PUBLIC_URL: ${PUBLIC_URL:?Set PUBLIC_URL (https://admin.example.com)}
       SHADE_VISITOR_URL: ${SHADE_VISITOR_URL:-}
@@ -93,6 +127,8 @@ services:
       - /app/data:size=128m,uid=1000,gid=1000,mode=0755
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
       admin:
         condition: service_healthy

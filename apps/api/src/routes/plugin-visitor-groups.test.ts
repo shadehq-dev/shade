@@ -92,7 +92,7 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor groups on plugins’ visitor routes
   })
 
   function app() {
-    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32) }))
+    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }))
     Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE, plugins: async () => loaded })
     const visitorAuth = createVisitorAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: runtime.config.visitorUrl, siteOrigin: async () => SITE, sendMail: async () => {} })
     Object.defineProperty(runtime, 'visitorAuth', { value: visitorAuth })

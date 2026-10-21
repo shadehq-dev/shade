@@ -2,7 +2,7 @@ import type { ServiceContext } from '@shadestack/core/services'
 import type { Via } from '@shadestack/core/schema'
 import type { Runtime } from '../bootstrap/runtime'
 
-/** ServiceContext without an actor; auth middleware fills `actor`. Storage, deploy and hooks resolve lazily. */
+/** ServiceContext without an actor; auth middleware fills `actor`. Storage, deploy, hooks and the Redis ports resolve lazily. */
 export function baseContext(runtime: Runtime, via: Via): ServiceContext {
   return {
     db: runtime.db,
@@ -21,6 +21,22 @@ export function baseContext(runtime: Runtime, via: Via): ServiceContext {
     ...(runtime.config.MOLLIE_API_URL ? { providerUrls: { mollie: runtime.config.MOLLIE_API_URL } } : {}),
     trustedPluginKeys: runtime.config.trustedPluginKeys,
     previews: runtime.previews,
-    ...(runtime.checks ? { checks: runtime.checks } : {})
+    ...(runtime.checks ? { checks: runtime.checks } : {}),
+    // The ports for work in flight (decision 0003), on Redis; made on first use, like storage. Nothing uses them yet.
+    get leases() {
+      return runtime.redis.ports.leases
+    },
+    get queue() {
+      return runtime.redis.ports.queue
+    },
+    get messages() {
+      return runtime.redis.ports.messages
+    },
+    get counters() {
+      return runtime.redis.ports.counters
+    },
+    get cache() {
+      return runtime.redis.ports.cache
+    }
   }
 }

@@ -276,6 +276,7 @@ describe.skipIf(!TEST_DATABASE_URL)('every route against every kind of actor (de
     runtime = createRuntime(loadConfig({
       DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test',
       APP_SECRET: 'x'.repeat(32),
+      REDIS_URL: 'redis://:test@127.0.0.1:1',
       PUBLIC_URL: ADMIN,
       ADMIN_DIST: scratch,
       STORAGE_LOCAL_ROOT: join(scratch, 'uploads'),
@@ -470,7 +471,7 @@ describe.skipIf(!TEST_DATABASE_URL)('every route against every kind of actor (de
   })
 
   it('serves none of the admin role\'s routes on the public role (decision 0002)', () => {
-    const publicRuntime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), SHADE_API_ROLE: 'public' }))
+    const publicRuntime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1', SHADE_API_ROLE: 'public' }))
     Object.assign(publicRuntime, { plugins: async () => loaded })
     const served = servedRoutes(createApp(publicRuntime))
     expect(served.filter(route => !/^[A-Z]+ (\/health|\/\.well-known\/security\.txt|\/api\/v1\/openapi\.json|\/api\/v1\/visitor(\/|$))/.test(route))).toEqual([])

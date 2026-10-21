@@ -47,6 +47,7 @@ import { PREVIEW_FILE, SITE_TOKEN_FILE } from './site-paths'
 import { startFakeMollie } from './fake-mollie'
 import { startSiteImages } from './site-images'
 import { ensureTestDatabase, testDatabaseUrl } from '../scripts/test-database.mjs'
+import { ensureTestRedis, testRedisUrl } from '../scripts/test-redis.mjs'
 import { nameSuffix, portOffset } from '../scripts/test-slot.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
@@ -55,6 +56,12 @@ function testServer(): string {
   if (process.env.E2E_DATABASE_URL) return process.env.E2E_DATABASE_URL
   ensureTestDatabase()
   return testDatabaseUrl()
+}
+/** The run's Redis (decision 0003: the API refuses to start without one): E2E_REDIS_URL, else the tests' (test-redis.mjs). */
+function testRedis(): string {
+  if (process.env.E2E_REDIS_URL) return process.env.E2E_REDIS_URL
+  ensureTestRedis()
+  return testRedisUrl()
 }
 /** SHADE's site (`shade-site`): SHADE_SITE_DIR, else `site/` next to SHADE, as in the SHADE workspace. */
 const siteDir = resolve(process.env.SHADE_SITE_DIR ?? join(root, '..', 'site'))
@@ -237,6 +244,7 @@ async function main(): Promise<void> {
     MIGRATIONS_DIR: `${root}shade/kernel/db/migrations`,
     PUBLIC_URL: apiUrl,
     DATABASE_URL: databaseUrl,
+    REDIS_URL: testRedis(),
     APP_SECRET: appSecret,
     STORAGE_DRIVER: 'local',
     STORAGE_LOCAL_ROOT: uploads,

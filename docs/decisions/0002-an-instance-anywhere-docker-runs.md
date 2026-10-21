@@ -8,6 +8,10 @@ migrations, and old 0065 (point 7, worker threads).
 
 *Amended* on 21 October 2026: paths and names updated for naming pull requests 2 and 3 ([0004](0004-the-code-and-the-api.md) point 18).
 
+*Amended* on 22 October 2026 (the Redis pull request, plugin platform design §7.1 item 4): the deployment template has
+its Redis service and `config.ts` its required `REDIS_URL` (point 11's budget line, *Consequences*); the worker service
+comes with the worker container role.
+
 ## Context
 Each client always had an instance of their own: their own server, database, uploads, secrets and backups (old 0005).
 Every client runs the same image at some version, pulled from a registry and updated in waves (old 0017). Plugins are
@@ -135,7 +139,7 @@ What changed against the old records (Dimitri's direction, 20 and 21 October 202
     | --- | --- |
     | The host's own tools (on Coolify: its app, proxy, Postgres and Redis) | from a few MB (plain Docker) to 0.5–1 GB (Coolify) |
     | Postgres for the instance | 100–250 MB |
-    | Redis for the instance | to be measured; capped with `maxmemory` |
+    | Redis for the instance | `maxmemory` 64 MB, the container capped at 128 MB (`deploy/compose.yml`); its use to be measured |
     | API `admin` and `public`, or one `all` | ~85 MB each (old 0001); 77–81 MB measured for the bundle (old 0010); cap with `NODE_OPTIONS=--max-old-space-size` |
     | API `worker` | to be measured; at least as an `admin` process, plus each process's memory limit |
     | Each untrusted plugin's workerd process | heap capped at `SANDBOX_MEMORY_MB` (128 by default) ([0007](0007-trusted-and-untrusted-plugins.md)) |
@@ -198,8 +202,9 @@ The deployment template's settings and its smoke test are in [0019](0019-errors-
 | One client's data reaching another | One database, one Redis and one set of secrets per instance; nothing shared | By construction; no test |
 
 ## Consequences
-- The deployment template gains a Redis service and a worker service. `config.ts` gains the Redis address (to be built)
-  and the `worker` value of `SHADE_API_ROLE` (today `admin`, `public`, `all`).
+- The deployment template gains a Redis service (built: `deploy/compose.yml`, held by `scripts/deploy-template.test.ts`)
+  and a worker service (to be built). `config.ts` gains the Redis address (built: `REDIS_URL`, required) and the
+  `worker` value of `SHADE_API_ROLE` (accepted, refused at start until the worker container role is built).
 - The docs' deployment and self-hosting pages describe plain Docker Compose first and Coolify as RG Digital's way, not
   the only one. CLAUDE.md's "one Docker deployment on Coolify" changes with them.
 - An instance with more than one container stores files in S3.

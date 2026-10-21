@@ -27,10 +27,13 @@ interface Service {
   network_mode?: string
   restart?: string
   environment?: Record<string, string | null>
+  user?: string
+  command?: string[] | string
+  depends_on?: Record<string, { condition: string }>
 }
 
 function template(): Record<string, Service> {
-  const env = { ...process.env, POSTGRES_PASSWORD: 'password', APP_SECRET: 'x'.repeat(48), PUBLIC_URL: 'https://admin.example.test' }
+  const env = { ...process.env, POSTGRES_PASSWORD: 'password', REDIS_PASSWORD: 'redispassword', APP_SECRET: 'x'.repeat(48), PUBLIC_URL: 'https://admin.example.test' }
   const result = spawnSync('docker', ['compose', '-p', 'shade-template-test', '-f', `${root}deploy/compose.yml`, 'config', '--format', 'json'], { env, encoding: 'utf8' })
   if (result.error || result.status !== 0) throw new Error(`docker compose could not read deploy/compose.yml: ${result.error?.message ?? result.stderr}`)
   return (JSON.parse(result.stdout) as { services: Record<string, Service> }).services
@@ -40,8 +43,8 @@ const services = template()
 const API = ['admin', 'public'] as const
 
 describe('the deployment template (decision 0019)', () => {
-  it('runs Postgres and the two roles as separate containers', () => {
-    expect(Object.keys(services).sort()).toEqual(['admin', 'postgres', 'public'])
+  it('runs Postgres, Redis and the two roles as separate containers', () => {
+    expect(Object.keys(services).sort()).toEqual(['admin', 'postgres', 'public', 'redis'])
     expect(services.admin!.environment?.SHADE_API_ROLE).toBe('admin')
     expect(services.public!.environment?.SHADE_API_ROLE).toBe('public')
     // Only the admin role migrates; the public role starts after it.
@@ -53,8 +56,32 @@ describe('the deployment template (decision 0019)', () => {
     for (const [name, service] of Object.entries(services)) expect(service.ports ?? [], name).toEqual([])
   })
 
-  it('pins Postgres by its digest', () => {
+  it('pins Postgres and Redis by their digests', () => {
     expect(services.postgres!.image).toMatch(/^postgres:16-alpine@sha256:[0-9a-f]{64}$/)
+    expect(services.redis!.image).toMatch(/^redis:[0-9.]+-alpine@sha256:[0-9a-f]{64}$/)
+  })
+
+  it('runs Redis with a password, refusing writes when full instead of evicting, and keeping nothing on disk (decision 0003)', () => {
+    const redis = services.redis!
+    const command = [redis.command ?? []].flat().join(' ')
+    // The password comes from the environment, not the command line, and is required.
+    expect(redis.environment?.REDISCLI_AUTH).toBe('redispassword')
+    expect(command).toContain('--requirepass "$$REDISCLI_AUTH"')
+    // An evicted lease would let a schedule run twice: a full Redis fails writes loudly instead.
+    expect(command).toMatch(/--maxmemory \d+mb/)
+    expect(command).toContain('--maxmemory-policy noeviction')
+    // Everything in it can be rebuilt (decision 0003 point 5).
+    expect(command).toContain('--appendonly no')
+    expect(command).toContain('--save ""')
+    // Its own unprivileged user, every capability dropped, a read-only filesystem.
+    expect(redis.user).toBe('redis')
+    expect(redis.cap_drop).toEqual(['ALL'])
+    expect(redis.read_only).toBe(true)
+  })
+
+  it.each(API)('gives the %s role the instance\'s Redis, and starts it once Redis is healthy', (name) => {
+    expect(services[name]!.environment?.REDIS_URL).toBe('redis://:redispassword@redis:6379')
+    expect(services[name]!.depends_on?.redis?.condition).toBe('service_healthy')
   })
 
   it.each(API)('gives the %s role a read-only filesystem, writable only in its data and /tmp', (name) => {
@@ -99,5 +126,10 @@ describe('the deployment template (decision 0019)', () => {
     expect(services.admin!.environment?.DATABASE_URL).toBe('postgres://shade:password@postgres:5432/shade')
     const password = 'a1'.repeat(32)
     expect(new URL(`postgres://shade:${password}@postgres:5432/shade`).password).toBe(password)
+  })
+
+  it('asks for a Redis password its address can hold', () => {
+    const hint = /REDIS_PASSWORD:\?Set REDIS_PASSWORD \(([^)]*)\)/.exec(readFileSync(`${root}deploy/compose.yml`, 'utf8'))?.[1]
+    expect(hint).toMatch(/^openssl rand -hex \d+$/)
   })
 })

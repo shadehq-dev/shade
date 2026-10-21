@@ -1,9 +1,10 @@
 import { runMigrations, type Database } from '@shadestack/core/db'
 import { visitorUrlWarning } from '../config'
+import type { RedisPorts } from '../redis/driver'
 import type { Runtime } from './runtime'
 
 /**
- * Start-up, before the first request is served: the database check, core migrations (admin role,
+ * Start-up, before the first request is served: the database and Redis checks, core migrations (admin role,
  * MIGRATE_ON_START), then the plugins (their own migrations, permissions, blocks, routes), then the content model,
  * which may use plugin blocks. Core jobs and plugins' schedules start last, on the admin role. Each step is logged, so a start that hangs
  * shows where.
@@ -12,6 +13,8 @@ export async function start(runtime: Runtime): Promise<void> {
   const { config } = runtime
   console.info('[shade] starting: checking the database')
   await checkDatabase(runtime.db, config.DATABASE_URL)
+  console.info('[shade] checking Redis')
+  await checkRedis(runtime.redis, config.REDIS_URL)
   if (config.MIGRATE_ON_START && config.serveAdmin) {
     console.info(`[shade] applying migrations from ${config.MIGRATIONS_DIR}`)
     await runMigrations(runtime.db, config.MIGRATIONS_DIR)
@@ -41,12 +44,31 @@ export async function checkDatabase(db: Database, url: string): Promise<void> {
   }
 }
 
+/**
+ * Redis answers (decision 0003 point 2: the API refuses to start without it); fails with what to check (REDIS_URL,
+ * the development Redis) instead of a bare driver error, never with the password.
+ */
+export async function checkRedis(redis: Pick<RedisPorts, 'ping'>, url: string, timeoutMs = 10_000): Promise<void> {
+  try {
+    await redis.ping(timeoutMs)
+  } catch (cause) {
+    const password = new URL(url).password
+    const message = cause instanceof Error ? cause.message : String(cause)
+    const reason = password ? message.replaceAll(password, '***') : message
+    throw new Error(
+      `Cannot reach Redis at ${redact(url)}: ${reason}. Check REDIS_URL and its password; in development it must match `
+      + 'docker-compose.yml (redis://:shade@localhost:6379) and Redis must run (docker compose up -d redis).',
+      { cause }
+    )
+  }
+}
+
 function redact(url: string): string {
   try {
     const parsed = new URL(url)
     if (parsed.password) parsed.password = '***'
     return parsed.toString()
   } catch {
-    return '(DATABASE_URL is not a valid URL)'
+    return '(not a valid URL)'
   }
 }

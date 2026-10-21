@@ -1,21 +1,23 @@
 import { globSync, readFileSync } from 'node:fs'
 import { defineConfig } from 'vitest/config'
 import { testDatabaseUrl } from './scripts/test-database.mjs'
+import { testRedisUrl } from './scripts/test-redis.mjs'
 import { testSlot } from './scripts/test-slot.mjs'
 
 const INCLUDE = ['shade/**/*.test.ts', 'apps/api/src/**/*.test.ts', 'apps/admin/scripts/**/*.test.ts', 'packages/*/src/**/*.test.ts', 'packages/*/src/**/*.test.tsx', 'scripts/**/*.test.ts']
 // The SvelteKit package's tests need Svelte's compiler, the Astro components' tests Astro's: their own projects below.
 const EXCLUDE = ['packages/sveltekit/**', 'packages/astro/src/blocks/**', 'packages/astro/src/tree/**', '**/node_modules/**']
 
-/** Test files that need Postgres (they make a test database), and the rest. Decided by what a file uses. */
+/** Test files that need Postgres (they make a test database) or the test Redis, and the rest. Decided by what a file uses. */
 const files = INCLUDE.flatMap(pattern => globSync(pattern, { exclude: EXCLUDE })).map(file => file.replaceAll('\\', '/'))
-const needsDatabase = (file: string) => /createTestDatabase|TEST_DATABASE_URL/.test(readFileSync(file, 'utf8'))
+const needsDatabase = (file: string) => /createTestDatabase|TEST_DATABASE_URL|TEST_REDIS_URL/.test(readFileSync(file, 'utf8'))
 const database = files.filter(needsDatabase)
 
 /*
  * Three projects, all run by `pnpm test`:
  * - `unit`: no database, seconds (`pnpm test:unit`);
- * - `db`: Postgres integration tests (`pnpm test:db`), on the test container or SHADE_TEST_DATABASE_URL;
+ * - `db`: Postgres integration tests (`pnpm test:db`), on the test container or SHADE_TEST_DATABASE_URL, and the Redis
+ *   driver's, on the test Redis or SHADE_TEST_REDIS_URL;
  * - `sveltekit`: the SvelteKit package;
  * - `astro`: the Astro package's components (the block parity test, the node tree's conformance suite).
  * One file or a name: `pnpm test <path or part of it>`, `pnpm test -t "<test name>"`. Only what changed since main:
@@ -41,9 +43,10 @@ export default defineConfig({
         testTimeout: 30_000,
         include: database,
         // Their server: SHADE_TEST_DATABASE_URL (environment or .env), else the `postgres-test` container, started
-        // first (scripts/test-database.mjs).
-        globalSetup: ['scripts/test-database-setup.ts'],
-        env: { SHADE_TEST_DATABASE_URL: testDatabaseUrl(), SHADE_TEST_SLOT: String(testSlot()) }
+        // first (scripts/test-database.mjs); and their Redis: SHADE_TEST_REDIS_URL, else the `redis-test` container's
+        // database of this slot (scripts/test-redis.mjs).
+        globalSetup: ['scripts/test-database-setup.ts', 'scripts/test-redis-setup.ts'],
+        env: { SHADE_TEST_DATABASE_URL: testDatabaseUrl(), SHADE_TEST_REDIS_URL: testRedisUrl(), SHADE_TEST_SLOT: String(testSlot()) }
       }
     }, 'packages/sveltekit/vitest.config.ts', 'packages/astro/vitest.config.ts']
   }

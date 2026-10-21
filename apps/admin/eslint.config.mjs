@@ -15,13 +15,19 @@ export default withNuxt(
     }
   },
   {
+    // Only the API's Redis driver imports a Redis client (decision 0003); the admin never does.
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [{ group: ['ioredis', 'ioredis/*'], message: 'Only apps/api/src/redis/ imports a Redis client (decision 0003).' }] }]
+    }
+  },
+  {
     // The admin screens run in the browser: they reach the server only through /api (CLAUDE.md, decision 0004).
     files: ['app/**'],
     rules: {
       'no-restricted-imports': ['error', {
         patterns: [{
           // Everything server-side; `@shadestack/core/permissions` is browser-safe and stays allowed.
-          regex: '^(@shadestack/core/services(/.*)?|@shadestack/core/(db|mcp|plugins)(/.*)?|drizzle-orm(/.*)?|postgres|sharp|(~~|[.][.])/server/.*)$',
+          regex: '^(@shadestack/core/services(/.*)?|@shadestack/core/(db|mcp|plugins)(/.*)?|drizzle-orm(/.*)?|postgres|sharp|ioredis(/.*)?|(~~|[.][.])/server/.*)$',
           message: 'Admin screens call /api; only @shadestack/core/permissions and browser-safe parts may be imported.'
         }]
       }]

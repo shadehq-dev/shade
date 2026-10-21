@@ -16,6 +16,7 @@ import * as tables from '@shadestack/core/tables'
 import { PACKAGE_TEST_KEY, REQUIRES_TEST_KEY, UPLOAD_TEST_KEY } from './fixtures/trusted-keys'
 import { e2ePluginFolders, installE2ePlugins, packE2ePlugins, type E2ePlugin } from './plugins'
 import { ensureTestDatabase, testDatabaseUrl } from '../scripts/test-database.mjs'
+import { ensureTestRedis, testRedisUrl } from '../scripts/test-redis.mjs'
 import { e2eDatabaseName, e2ePort } from './servers'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
@@ -24,6 +25,12 @@ function testServer(): string {
   if (process.env.E2E_DATABASE_URL) return process.env.E2E_DATABASE_URL
   ensureTestDatabase()
   return testDatabaseUrl()
+}
+/** The run's Redis (decision 0003: the API refuses to start without one): E2E_REDIS_URL, else the tests' (test-redis.mjs). */
+function testRedis(): string {
+  if (process.env.E2E_REDIS_URL) return process.env.E2E_REDIS_URL
+  ensureTestRedis()
+  return testRedisUrl()
 }
 const serverEntry = `${root}apps/api/dist/server.mjs`
 /** This server's place among the run's (servers.ts): its database, folders and port follow from it. */
@@ -120,6 +127,7 @@ async function main(): Promise<void> {
       ADMIN_DIST: `${root}apps/admin/.output/public`,
       PUBLIC_URL: `http://localhost:${port}`,
       DATABASE_URL: databaseUrl,
+      REDIS_URL: testRedis(),
       APP_SECRET: randomBytes(48).toString('base64'),
       STORAGE_DRIVER: 'local',
       STORAGE_LOCAL_ROOT: uploads,

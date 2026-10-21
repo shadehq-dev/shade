@@ -53,7 +53,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugins’ routes for signed-in visitors (d
 
   /** The real app (both roles), on the test database, with the plugins above. */
   function app() {
-    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32) }))
+    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }))
     Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE, plugins: async () => loaded })
     // Visitor sign-in on the test database too (the runtime's own is made on its configured one).
     const visitorAuth = createVisitorAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: runtime.config.visitorUrl, siteOrigin: async () => SITE, sendMail: async () => {} })
@@ -261,7 +261,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugins’ routes for signed-in visitors (d
     const own = await (await call(api, 'GET', '/account/data', { cookie })).json() as { kinds: { key: string, records: unknown[] }[] }
     expect(own.kinds.find(kind => kind.key === 'visitor-probe.notes')?.records).toMatchObject([{ text: 'Mine' }])
 
-    const admin: ServiceContext = { ...baseContext(createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32) })), 'admin'), db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Admin' } }
+    const admin: ServiceContext = { ...baseContext(createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' })), 'admin'), db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Admin' } }
     const erased = await erasePersonalData(admin, { email: 'ann@example.test' })
     expect(erased.deleted['visitor-account']).toBe(1)
     expect(await test.db.$count(tables.visitors)).toBe(0)

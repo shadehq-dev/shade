@@ -8,6 +8,26 @@ import { securityContacts } from './http/security-txt'
 
 const bool = z.enum(['true', 'false', '1', '0', '']).transform(value => value === 'true' || value === '1')
 
+/** Said when REDIS_URL is missing: what it is, and how development gets one. */
+export const REDIS_URL_MISSING = 'REDIS_URL is required: every instance has a Redis (decision 0003), e.g. redis://:<password>@redis:6379. '
+  + 'In development: docker compose up -d redis, and REDIS_URL=redis://:shade@localhost:6379 in .env (.env.example).'
+
+/** What is wrong with a Redis address, or null: `redis://` or `rediss://`, with a password, and a database number if any. */
+export function redisUrlProblem(value: string): string | null {
+  let url: URL
+  try {
+    url = new URL(value)
+  } catch {
+    return 'REDIS_URL is not an address: redis://:<password>@<host>:6379'
+  }
+  if (url.protocol !== 'redis:' && url.protocol !== 'rediss:') return `REDIS_URL must start with redis:// or rediss://, not ${url.protocol}//`
+  if (!url.hostname) return 'REDIS_URL has no host: redis://:<password>@<host>:6379'
+  if (!url.password) return 'REDIS_URL needs the password Redis is started with: redis://:<password>@<host>:6379 (decision 0003 point 2)'
+  const database = url.pathname.replace(/^\//, '')
+  if (database && !/^\d+$/.test(database)) return `REDIS_URL's database is a number (redis://…:6379/0), not "${database}"`
+  return null
+}
+
 /**
  * Every environment variable the API and its console commands read, parsed once at start. Nothing else reads
  * `process.env` for its settings (the sandbox only passes the system's own variables, such as PATH, on to workerd).
@@ -93,14 +113,19 @@ const Env = z.object({
    */
   SHADE_SECURITY_CONTACT: z.string().max(1000).default(''),
 
-  /*
-   * The plugin platform (decisions 0003, 0007, 0010), read ahead of being built: nothing uses these yet.
-   */
   /**
-   * Redis (decision 0003 point 2): `redis://` or `rediss://`, with a password. Optional until the Redis pull request,
-   * which makes it required and refuses to start without it.
+   * The instance's Redis (decision 0003 point 2), required: `redis://` or `rediss://`, with its password
+   * (`redis://:<password>@redis:6379`, a database number after the last `/` if wanted). Start-up also refuses one that
+   * does not answer (bootstrap/start.ts).
    */
-  REDIS_URL: z.union([z.literal(''), z.url({ protocol: /^rediss?$/ })]).default(''),
+  REDIS_URL: z.string({ error: REDIS_URL_MISSING }).min(1, REDIS_URL_MISSING).superRefine((value, context) => {
+    const problem = value ? redisUrlProblem(value) : null
+    if (problem) context.addIssue({ code: 'custom', message: problem })
+  }),
+
+  /*
+   * The plugin platform (decisions 0007, 0010), read ahead of being built: nothing uses these yet.
+   */
   /** The admin approval flow for server packages no trusted key signed (decision 0007 point 6); off by default. */
   SHADE_PLUGIN_APPROVAL: bool.default(false),
   /** The sum of processes' `memoryMb` a worker container may start (decision 0010 point 16). */

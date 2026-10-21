@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { legacyEnvWarnings } from './config'
+import { describe, expect, it, vi } from 'vitest'
+import { legacyEnvWarnings, loadConfig, REDIS_URL_MISSING, redisUrlProblem } from './config'
 
 describe('legacyEnvWarnings', () => {
   it('names each variable still called LEGACY_ and what SHADE reads instead', () => {
@@ -13,9 +13,44 @@ describe('legacyEnvWarnings', () => {
   })
 })
 
+/** What loadConfig prints before it exits, for an environment it refuses. */
+function refusal(env: NodeJS.ProcessEnv): string[] {
+  const errors: string[] = []
+  const error = vi.spyOn(console, 'error').mockImplementation((message: string) => void errors.push(message))
+  const exit = vi.spyOn(process, 'exit').mockImplementation(() => {
+    throw new Error('exit')
+  })
+  try {
+    expect(() => loadConfig(env)).toThrow('exit')
+    return errors
+  } finally {
+    error.mockRestore()
+    exit.mockRestore()
+  }
+}
+
+const BASE = { DATABASE_URL: 'postgres://shade:shade@localhost:5432/shade', APP_SECRET: 'x'.repeat(32) }
+
 // Scaffold (plugin platform, Phase 3): added cases as `it.todo`, filled in when each is built. The tests above keep
 // their assertions.
 describe('the plugin platform\'s settings (decisions 0003, 0007)', () => {
-  it.todo('refuses to start without REDIS_URL')
+  it('refuses to start without REDIS_URL', () => {
+    expect(refusal(BASE)).toEqual([`[config] REDIS_URL: ${REDIS_URL_MISSING}`])
+    expect(refusal({ ...BASE, REDIS_URL: '' })).toEqual([`[config] REDIS_URL: ${REDIS_URL_MISSING}`])
+    // The message names the development Redis.
+    expect(REDIS_URL_MISSING).toContain('docker compose up -d redis')
+    expect(loadConfig({ ...BASE, REDIS_URL: 'redis://:secret@redis:6379' }).REDIS_URL).toBe('redis://:secret@redis:6379')
+  })
+
+  it('refuses a Redis address without a password, of another kind, or with a database that is not a number', () => {
+    expect(redisUrlProblem('redis://redis:6379')).toContain('needs the password')
+    expect(redisUrlProblem('redis://user@redis:6379')).toContain('needs the password')
+    expect(redisUrlProblem('http://:secret@redis:6379')).toContain('redis:// or rediss://')
+    expect(redisUrlProblem('redis:6379')).toBeTruthy()
+    expect(redisUrlProblem('redis://:secret@redis:6379/cache')).toContain('database is a number')
+    for (const good of ['redis://:secret@redis:6379', 'rediss://default:secret@redis.example:6380/2', 'redis://:secret@localhost']) expect(redisUrlProblem(good), good).toBeNull()
+    expect(refusal({ ...BASE, REDIS_URL: 'redis://localhost:6379' })[0]).toContain('[config] REDIS_URL: REDIS_URL needs the password')
+  })
+
   it.todo('reads SHADE_PLUGIN_APPROVAL as off by default')
 })

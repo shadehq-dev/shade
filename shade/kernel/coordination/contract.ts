@@ -1,22 +1,276 @@
-import { describe, it } from 'vitest'
-import type { CoordinationPorts } from '../ports'
+import { describe, expect, it } from 'vitest'
+import type { CoordinationPorts, ShadeMessage } from '../ports'
 
 /*
- * The contract every implementation of the ports for work in flight keeps (decision 0003 point 3): run on the memory
- * ports (`memory.ts`, unit) and on the Redis driver (`apps/api/src/redis/driver.ts`, in the db project). For tests only.
+ * The contract every implementation of the ports for work in flight keeps (decision 0003 point 3; plugin platform
+ * design §4.2, §4.5, §8): run on the memory ports (`leases.test.ts`, unit) and on the Redis driver
+ * (`apps/api/src/redis/driver.test.ts`, in the db project). For tests only.
  *
- * Scaffold (plugin platform, Phase 3): the cases as `it.todo`; `make` is not called yet.
+ * Times are a few hundred milliseconds: on Redis they pass for real (its keys expire on the server), on the memory
+ * ports a test clock moves.
  */
 
-/** Registers the contract's cases for one implementation; `make` gives fresh ports for each case. */
-export function coordinationContract(name: string, make: () => CoordinationPorts | Promise<CoordinationPorts>): void {
-  void make
-  // TODO: each case makes its ports with `make` and checks them (plugin platform design §4.2, §4.5, §8).
+/** One implementation, fresh for a case. */
+export interface CoordinationHarness {
+  ports: CoordinationPorts
+  /** Lets `ms` pass: real time on Redis, the test clock on the memory ports. */
+  wait(ms: number): Promise<void>
+  /** Drops the connection messages arrive on, as a network failure would, and lets it come back. */
+  reconnect(): Promise<void>
+  /** Closes connections and removes what the case stored. */
+  close?(): Promise<void>
+}
+
+/** The base time to live of the cases: long enough for a loaded machine, short enough to wait for. */
+const TTL = 400
+
+/** Waits (in real time) until `check` passes, for what arrives asynchronously (messages). */
+async function eventually(check: () => void | Promise<void>, timeoutMs = 3000): Promise<void> {
+  const until = Date.now() + timeoutMs
+  for (;;) {
+    try {
+      await check()
+      return
+    } catch (error) {
+      if (Date.now() > until) throw error
+      await new Promise(resolve => setTimeout(resolve, 10))
+    }
+  }
+}
+
+/** Registers the contract's cases for one implementation; `make` gives a fresh one for each case. */
+export function coordinationContract(name: string, make: () => CoordinationHarness | Promise<CoordinationHarness>): void {
+  const run = (test: (harness: CoordinationHarness) => Promise<void>) => async () => {
+    const harness = await make()
+    try {
+      await test(harness)
+    } finally {
+      await harness.close?.()
+    }
+  }
+
   describe(`the leases of ${name}`, () => {
-    it.todo('gives a lease to one holder at a time')
-    it.todo('lets another holder take over after the lease expires')
-    it.todo('renews and releases only for the holder')
-    it.todo('raises the fencing token on every new holder')
-    it.todo('aborts lost when a renewal fails')
+    it('gives a lease to one holder at a time', run(async ({ ports: { leases } }) => {
+      const holders = ['a', 'b', 'c', 'd', 'e']
+      const taken = await Promise.all(holders.map(holder => leases.acquire('schedule:purge', TTL, holder)))
+      expect(taken.filter(Boolean)).toHaveLength(1)
+      expect((await leases.holderOf('schedule:purge'))?.holder).toBe(holders[taken.findIndex(Boolean)])
+      expect(await leases.acquire('schedule:purge', TTL, 'f')).toBeNull()
+      // Another name is another lease; a holder's name may contain ':'.
+      expect(await leases.acquire('schedule:other', TTL, 'worker:1')).not.toBeNull()
+      expect((await leases.holderOf('schedule:other'))?.holder).toBe('worker:1')
+      expect(await leases.holderOf('schedule:none')).toBeNull()
+    }))
+
+    it('lets another holder take over after the lease expires', run(async ({ ports: { leases }, wait }) => {
+      expect(await leases.acquire('process:x', TTL, 'a')).not.toBeNull()
+      await wait(TTL / 2)
+      expect(await leases.acquire('process:x', TTL, 'b')).toBeNull()
+      await wait(TTL)
+      expect(await leases.holderOf('process:x')).toBeNull()
+      const taken = await leases.acquire('process:x', TTL, 'b')
+      expect(taken).not.toBeNull()
+      const holder = await leases.holderOf('process:x')
+      expect(holder?.holder).toBe('b')
+      expect(Math.abs(holder!.expiresAt - taken!.expiresAt)).toBeLessThan(TTL / 2)
+    }))
+
+    it('renews and releases only for the holder', run(async ({ ports: { leases }, wait }) => {
+      const a = (await leases.acquire('job', TTL, 'a'))!
+      await wait(TTL * 0.6)
+      const before = a.expiresAt
+      expect(await a.renew()).toBe(true)
+      expect(a.expiresAt).toBeGreaterThanOrEqual(before)
+      await wait(TTL * 0.6)
+      // Renewed: still a's, past its first time to live.
+      expect(await leases.acquire('job', TTL, 'b')).toBeNull()
+      await wait(TTL * 1.5)
+      const b = (await leases.acquire('job', TTL, 'b'))!
+      expect(b).not.toBeNull()
+      // a lost it: it can neither extend nor give up b's lease.
+      expect(await a.renew()).toBe(false)
+      await a.release()
+      expect((await leases.holderOf('job'))?.holder).toBe('b')
+      await b.release()
+      expect(b.lost.aborted).toBe(true)
+      expect(await leases.holderOf('job')).toBeNull()
+      expect(await leases.acquire('job', TTL, 'c')).not.toBeNull()
+    }))
+
+    it('raises the fencing token on every new holder', run(async ({ ports: { leases }, wait }) => {
+      const a = (await leases.acquire('fenced', TTL, 'a'))!
+      await a.release()
+      const b = (await leases.acquire('fenced', TTL, 'b'))!
+      expect(b.token).toBeGreaterThan(a.token)
+      await wait(TTL * 1.5)
+      const c = (await leases.acquire('fenced', TTL, 'c'))!
+      expect(c.token).toBeGreaterThan(b.token)
+      expect(Number.isInteger(c.token)).toBe(true)
+    }))
+
+    it('aborts lost when a renewal fails', run(async ({ ports: { leases }, wait }) => {
+      const a = (await leases.acquire('lost', TTL, 'a'))!
+      await wait(TTL * 1.5)
+      expect(await leases.acquire('lost', TTL, 'b')).not.toBeNull()
+      expect(a.lost.aborted).toBe(false)
+      expect(await a.renew()).toBe(false)
+      expect(a.lost.aborted).toBe(true)
+
+      // `hold` renews on its own until its signal aborts, then gives the lease up.
+      const stop = new AbortController()
+      const held = (await leases.hold('held', TTL, 'a', stop.signal))!
+      expect(held).not.toBeNull()
+      await wait(TTL * 2.5)
+      expect(held.lost.aborted).toBe(false)
+      expect(await leases.acquire('held', TTL, 'b')).toBeNull()
+      stop.abort()
+      expect(held.lost.aborted).toBe(true)
+      await wait(1)
+      let taken = null
+      await eventually(async () => expect(taken ??= await leases.acquire('held', TTL, 'b')).not.toBeNull())
+      // Nothing to hold when it is taken, or when the signal already aborted.
+      expect(await leases.hold('held', TTL, 'c', new AbortController().signal)).toBeNull()
+      expect(await leases.hold('free', TTL, 'c', AbortSignal.abort())).toBeNull()
+    }))
+  })
+
+  describe(`the queue of ${name}`, () => {
+    it('gives each job to one consumer, and forgets it once acked', run(async ({ ports: { queue } }) => {
+      const id = await queue.add('mail', { to: 'a@example.test', n: 1.5, list: [] })
+      expect(await queue.depth('mail')).toEqual({ ready: 1, delayed: 0, claimed: 0 })
+      const [job, ...rest] = await queue.claim('mail', 'c1', { max: 10, visibilityMs: 60_000 })
+      expect(rest).toEqual([])
+      expect(job).toMatchObject({ id, queue: 'mail', payload: { to: 'a@example.test', n: 1.5, list: [] }, attempt: 1 })
+      expect(job!.enqueuedAt).toBeGreaterThan(0)
+      expect(await queue.claim('mail', 'c2', { max: 10, visibilityMs: 60_000 })).toEqual([])
+      expect(await queue.depth('mail')).toEqual({ ready: 0, delayed: 0, claimed: 1 })
+      await queue.ack('mail', id)
+      expect(await queue.depth('mail')).toEqual({ ready: 0, delayed: 0, claimed: 0 })
+      // Acking twice, or an unknown job, changes nothing.
+      await queue.ack('mail', id)
+      await queue.ack('mail', 'unknown')
+    }))
+
+    it('claims at most max jobs, oldest first', run(async ({ ports: { queue } }) => {
+      for (const n of [1, 2, 3]) await queue.add('q', { n })
+      expect((await queue.claim('q', 'c1', { max: 2, visibilityMs: 60_000 })).map(job => job.payload)).toEqual([{ n: 1 }, { n: 2 }])
+      expect((await queue.claim('q', 'c1', { max: 2, visibilityMs: 60_000 })).map(job => job.payload)).toEqual([{ n: 3 }])
+    }))
+
+    it('gives a job nobody acked to another consumer after its visibility time', run(async ({ ports: { queue }, wait }) => {
+      const id = await queue.add('q', { n: 1 })
+      expect(await queue.claim('q', 'c1', { max: 1, visibilityMs: TTL })).toHaveLength(1)
+      expect(await queue.claim('q', 'c2', { max: 1, visibilityMs: TTL })).toEqual([])
+      await wait(TTL * 1.5)
+      const [again] = await queue.claim('q', 'c2', { max: 1, visibilityMs: TTL })
+      expect(again).toMatchObject({ id, attempt: 1 })
+      await queue.ack('q', id)
+      expect(await queue.depth('q')).toEqual({ ready: 0, delayed: 0, claimed: 0 })
+    }))
+
+    it('holds a delayed job until it is due, and retries with the attempt raised', run(async ({ ports: { queue }, wait }) => {
+      const id = await queue.add('q', { n: 1 }, { delayMs: TTL })
+      expect(await queue.depth('q')).toEqual({ ready: 0, delayed: 1, claimed: 0 })
+      expect(await queue.claim('q', 'c1', { max: 1, visibilityMs: 60_000 })).toEqual([])
+      await wait(TTL * 1.5)
+      const [job] = await queue.claim('q', 'c1', { max: 1, visibilityMs: 60_000 })
+      expect(job).toMatchObject({ id, attempt: 1 })
+      await queue.retry('q', job!, TTL)
+      expect(await queue.depth('q')).toEqual({ ready: 0, delayed: 1, claimed: 0 })
+      expect(await queue.claim('q', 'c1', { max: 1, visibilityMs: 60_000 })).toEqual([])
+      await wait(TTL * 1.5)
+      const [retried] = await queue.claim('q', 'c1', { max: 1, visibilityMs: 60_000 })
+      expect(retried).toMatchObject({ id, attempt: 2, payload: { n: 1 }, enqueuedAt: job!.enqueuedAt })
+    }))
+
+    it('keeps one job per dedupe key until it is acked', run(async ({ ports: { queue } }) => {
+      const id = await queue.add('q', { n: 1 }, { dedupeKey: 'order-7' })
+      expect(await queue.add('q', { n: 2 }, { dedupeKey: 'order-7' })).toBe(id)
+      expect(await queue.depth('q')).toEqual({ ready: 1, delayed: 0, claimed: 0 })
+      const [job] = await queue.claim('q', 'c1', { max: 5, visibilityMs: 60_000 })
+      expect(await queue.add('q', { n: 3 }, { dedupeKey: 'order-7' })).toBe(id)
+      await queue.ack('q', job!.id)
+      expect(await queue.add('q', { n: 4 }, { dedupeKey: 'order-7' })).not.toBe(id)
+      await expect(queue.add('q', {}, { dedupeKey: 'two\nlines' })).rejects.toThrow('one line')
+    }))
+  })
+
+  describe(`the messages of ${name}`, () => {
+    it('tells every subscriber of a channel, and no one after they unsubscribe', run(async ({ ports: { messages } }) => {
+      const first: ShadeMessage[] = []
+      const second: ShadeMessage[] = []
+      const roles: ShadeMessage[] = []
+      const stopFirst = await messages.subscribe('plugins', message => first.push(message))
+      await messages.subscribe('plugins', message => second.push(message))
+      await messages.subscribe('roles', message => roles.push(message))
+      await messages.publish('plugins', { kind: 'switched', version: '3' })
+      await eventually(() => expect([first, second]).toEqual([[{ kind: 'switched', version: '3' }], [{ kind: 'switched', version: '3' }]]))
+      expect(roles).toEqual([])
+      await stopFirst()
+      await messages.publish('plugins', { kind: 'installed' })
+      await eventually(() => expect(second).toHaveLength(2))
+      expect(second[1]).toEqual({ kind: 'installed' })
+      expect(first).toHaveLength(1)
+    }))
+
+    it('carries only kind and version: a message says re-read, never the truth', run(async ({ ports: { messages } }) => {
+      const got: ShadeMessage[] = []
+      await messages.subscribe('site', message => got.push(message))
+      await messages.publish('site', { kind: 'changed', siteUrl: 'https://evil.example' } as ShadeMessage)
+      await eventually(() => expect(got).toEqual([{ kind: 'changed' }]))
+      await expect(messages.publish('site', { version: '1' } as unknown as ShadeMessage)).rejects.toThrow('re-read')
+    }))
+
+    it('runs onReconnect after a lost connection, and still delivers afterwards', run(async ({ ports: { messages }, reconnect }) => {
+      const got: ShadeMessage[] = []
+      let reconnected = 0
+      await messages.subscribe('restart', message => got.push(message), () => reconnected++)
+      expect(reconnected).toBe(0)
+      await reconnect()
+      await eventually(() => expect(reconnected).toBe(1))
+      await messages.publish('restart', { kind: 'requested' })
+      await eventually(() => expect(got).toEqual([{ kind: 'requested' }]))
+    }))
+  })
+
+  describe(`the counters of ${name}`, () => {
+    it('counts every hit of a burst once, in a fixed window', run(async ({ ports: { counters }, wait }) => {
+      const hits = await Promise.all(Array.from({ length: 20 }, () => counters.hit('sign-in:203.0.113.7', { limit: 5, windowMs: TTL })))
+      expect(hits.map(hit => hit.count).sort((a, b) => a - b)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1))
+      expect(hits.filter(hit => hit.allowed)).toHaveLength(5)
+      const resetAt = hits[0]!.resetAt
+      expect(new Set(hits.map(hit => hit.resetAt)).size).toBeLessThanOrEqual(2)
+      expect(resetAt).toBeGreaterThan(0)
+      await wait(TTL * 1.5)
+      expect(await counters.hit('sign-in:203.0.113.7', { limit: 5, windowMs: TTL })).toMatchObject({ count: 1, allowed: true })
+    }))
+
+    it('starts a counter again when it is reset', run(async ({ ports: { counters } }) => {
+      await counters.hit('k', { limit: 1, windowMs: 60_000 })
+      expect(await counters.hit('k', { limit: 1, windowMs: 60_000 })).toMatchObject({ count: 2, allowed: false })
+      await counters.reset('k')
+      expect(await counters.hit('k', { limit: 1, windowMs: 60_000 })).toMatchObject({ count: 1, allowed: true })
+    }))
+  })
+
+  describe(`the cache of ${name}`, () => {
+    it('keeps a value for its time to live, and never without one', run(async ({ ports: { cache }, wait }) => {
+      await cache.set('openapi', { paths: { '/a': 1 } }, TTL)
+      expect(await cache.get('openapi')).toEqual({ paths: { '/a': 1 } })
+      expect(await cache.get('missing')).toBeNull()
+      await wait(TTL * 1.5)
+      expect(await cache.get('openapi')).toBeNull()
+      await expect(cache.set('forever', 1, 0)).rejects.toThrow('time to live')
+      await cache.set('gone', 'x', 60_000)
+      await cache.delete('gone')
+      expect(await cache.get('gone')).toBeNull()
+    }))
+
+    it('gives a single-use value once', run(async ({ ports: { cache } }) => {
+      await cache.set('ticket', { session: 's1', hash: 'h' }, 60_000)
+      const taken = await Promise.all([cache.take('ticket'), cache.take('ticket')])
+      expect(taken.filter(Boolean)).toEqual([{ session: 's1', hash: 'h' }])
+      expect(await cache.get('ticket')).toBeNull()
+    }))
   })
 }

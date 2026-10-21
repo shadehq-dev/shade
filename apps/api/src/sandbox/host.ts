@@ -389,9 +389,9 @@ export class SandboxHost implements SandboxCaller {
 const SANDBOX_ENV = ['PATH', 'Path', 'SystemRoot', 'SYSTEMROOT', 'windir', 'TEMP', 'TMP', 'TMPDIR', 'LANG', 'TZ']
 
 /**
- * The environment of a plugin's workerd process: only what it needs to start, so DATABASE_URL, APP_SECRET, storage
- * and payment keys are out of reach even if a plugin escaped workerd's isolation (decision 0007: workerd is one
- * layer, not the only one).
+ * The environment of a plugin's workerd process: only what it needs to start, so DATABASE_URL, REDIS_URL, APP_SECRET,
+ * storage and payment keys are out of reach even if a plugin escaped workerd's isolation (decision 0007: workerd is
+ * one layer, not the only one).
  */
 export function sandboxEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return Object.fromEntries(SANDBOX_ENV.filter(name => env[name] !== undefined).map(name => [name, env[name]]))

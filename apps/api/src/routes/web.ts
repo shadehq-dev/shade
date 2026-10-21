@@ -17,8 +17,12 @@ const NO_PLUGINS: readonly ShadePlugin[] = []
  * (admin role). And the versioned API's OpenAPI document (every role; decision 0004).
  */
 export function webRoutes(app: Hono<AppEnv>, config: Config): void {
-  /** Liveness probe for Docker or the container host. Does not touch the database. */
-  app.get('/health', c => c.json({ ok: true, role: config.SHADE_API_ROLE }))
+  /**
+   * Liveness probe for Docker or the container host. Does not touch the database. Reports whether Redis answers
+   * (decision 0003: every instance has one) within a second, `up` or `down`, without failing: a Redis that is away
+   * does not make the process unhealthy, and its restart would not bring Redis back.
+   */
+  app.get('/health', async c => c.json({ ok: true, role: config.SHADE_API_ROLE, redis: await c.var.runtime.redis.healthy() ? 'up' : 'down' }))
   /** Where to report a security hole (RFC 9116, decision 0019), on every role. */
   app.get('/.well-known/security.txt', c => c.body(securityTxt(config.securityContacts, new Date(), config.PUBLIC_URL), 200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=86400' }))
   /**

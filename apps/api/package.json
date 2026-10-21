@@ -18,10 +18,11 @@
   "dependencies": {
     "@hono/node-server": "^2.1.3",
     "@iconify-json/lucide": "^1.2.145",
-    "@shadestack/plugin-sdk": "workspace:*",
     "@shadestack/core": "workspace:*",
+    "@shadestack/plugin-sdk": "workspace:*",
     "drizzle-orm": "^0.45.3",
     "hono": "^4.13.13",
+    "ioredis": "6.0.0",
     "sharp": "^0.35.5",
     "workerd": "^1.20261014.1",
     "zod": "^4.6.7"

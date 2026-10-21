@@ -1,7 +1,7 @@
 // The release smoke test of decision 0019: starts a built image with exactly the deployment template's
 // settings (deploy/compose.yml: read-only filesystem, every capability dropped, no published ports, limits) and checks
-// that SHADE works inside them: both roles healthy, security.txt, the admin's page, signing in, and an upload, which
-// writes to the data volume and through sharp. A change that makes SHADE write outside its volumes fails here.
+// that SHADE works inside them: both roles healthy and reaching Redis, security.txt, the admin's page, signing in, and
+// an upload, which writes to the data volume and through sharp. A change that makes SHADE write outside its volumes fails here.
 //
 //   node scripts/deploy-smoke.mjs --image <image>     (or SHADE_IMAGE; build it with `docker build -f apps/api/Dockerfile .`)
 //
@@ -30,6 +30,7 @@ const env = {
   ...process.env,
   SHADE_IMAGE: image,
   POSTGRES_PASSWORD: randomBytes(24).toString('hex'),
+  REDIS_PASSWORD: randomBytes(24).toString('hex'),
   APP_SECRET: randomBytes(48).toString('base64'),
   PUBLIC_URL
 }
@@ -80,9 +81,19 @@ try {
   }
   const postgres = inspect('postgres')
   check('postgres: no published port', !Object.values(postgres.HostConfig.PortBindings ?? {}).some(bindings => bindings?.length))
+  const redis = inspect('redis')
+  check('redis: no published port', !Object.values(redis.HostConfig.PortBindings ?? {}).some(bindings => bindings?.length))
+  check('redis: read-only filesystem, every capability dropped', redis.HostConfig.ReadonlyRootfs === true && JSON.stringify(redis.HostConfig.CapDrop) === '["ALL"]')
+  const policy = compose(['exec', '-T', 'redis', 'redis-cli', 'config', 'get', 'maxmemory-policy']).stdout.trim().split('\n').at(-1)
+  check('redis: refuses writes when full instead of evicting (noeviction)', policy === 'noeviction', policy)
+  const open = compose(['exec', '-T', 'redis', 'sh', '-c', 'REDISCLI_AUTH= redis-cli ping 2>&1']).stdout.trim()
+  check('redis: asks for its password', /NOAUTH/.test(open), open)
 
   const health = inside('public', 'const r = await fetch("http://127.0.0.1:4000/health"); console.log(JSON.stringify({ status: r.status, body: await r.json() }))')
   check('public: answers its health check as the public role', health.status === 200 && health.body.role === 'public', JSON.stringify(health))
+  check('public: reaches Redis', health.body.redis === 'up', JSON.stringify(health))
+  const adminHealth = inside('admin', 'const r = await fetch("http://127.0.0.1:4000/health"); console.log(JSON.stringify({ status: r.status, body: await r.json() }))')
+  check('admin: reaches Redis', adminHealth.status === 200 && adminHealth.body.redis === 'up', JSON.stringify(adminHealth))
   const security = inside('public', 'const r = await fetch("http://127.0.0.1:4000/.well-known/security.txt"); console.log(JSON.stringify({ status: r.status, text: await r.text() }))')
   check('public: serves security.txt', security.status === 200 && /^Contact: /m.test(security.text), JSON.stringify(security))
 

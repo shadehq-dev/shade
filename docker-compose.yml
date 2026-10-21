@@ -1,6 +1,10 @@
-# Local development only: Postgres. SHADE and the site run on the host via `pnpm dev`.
+# Local development only: Postgres and Redis (decision 0003). SHADE and the site run on the host via `pnpm dev`.
 # - `postgres`: the development database (`pnpm dev` starts it), kept in a volume.
 # - `postgres-test`: the tests' server (scripts/test-database.mjs starts it): throwaway databases only, in memory.
+# - `redis`: the development Redis (`pnpm dev` starts it; REDIS_URL=redis://:shade@localhost:6379 in .env).
+# - `redis-test`: the tests' Redis (scripts/test-redis.mjs starts it): one database per test slot, nothing on disk.
+# Both Redis keep the deployment template's settings (deploy/compose.yml): a password, `noeviction` (a full Redis
+# refuses writes instead of dropping a lease) and no persistence (it holds only work in flight).
 services:
   postgres:
     image: postgres:16-alpine
@@ -38,6 +42,34 @@ services:
       - /var/lib/postgresql/data
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U shade -d shade']
+      interval: 2s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:8.10-alpine
+    restart: unless-stopped
+    command: redis-server --requirepass shade --maxmemory 64mb --maxmemory-policy noeviction --appendonly no --save ""
+    # Only this machine reaches it.
+    ports:
+      - '127.0.0.1:6379:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', '-a', 'shade', '--no-auth-warning', 'ping']
+      interval: 2s
+      timeout: 5s
+      retries: 20
+
+  redis-test:
+    image: redis:8.10-alpine
+    restart: unless-stopped
+    # Many test APIs and the driver's tests at once, each slot in its own database (0 to 15).
+    command: redis-server --requirepass shade --maxmemory 256mb --maxmemory-policy noeviction --appendonly no --save "" --databases 16
+    ports:
+      - '127.0.0.1:6380:6379'
+    tmpfs:
+      - /data
+    healthcheck:
+      test: ['CMD', 'redis-cli', '-a', 'shade', '--no-auth-warning', 'ping']
       interval: 2s
       timeout: 5s
       retries: 20

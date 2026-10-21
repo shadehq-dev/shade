@@ -1,7 +1,7 @@
 // @ts-check
 // Lints everything outside apps/admin (which has its own Nuxt-aware config). Same style as the admin, plus the
-// folder rules of decision 0004 (browser parts never reach server code) and decision 0007 (core never
-// names a plugin: scripts/plugin-names.mjs).
+// folder rules of decision 0004 (browser parts never reach server code), decision 0007 (core never
+// names a plugin: scripts/plugin-names.mjs) and decision 0003 (only the API's Redis driver imports a Redis client).
 import { createConfigForNuxt } from '@nuxt/eslint-config/flat'
 import { pluginNamesPlugin } from './scripts/plugin-names.mjs'
 
@@ -34,8 +34,18 @@ const BROWSER_RULE = {
   message: 'admin/ and site/ run in the browser or the site build: no server code (decision 0004). Use shared/ or the API.'
 }
 
-// A later `no-restricted-imports` replaces an earlier one for the same file, so each group lists all its patterns.
-const restrict = (...patterns) => ({ 'no-restricted-imports': ['error', { patterns }] })
+/*
+ * Redis is reached only through the ports on the service context (decision 0003 point 3): its client, `ioredis`, is
+ * imported only by the API's driver (`apps/api/src/redis/`), never by core, plugins, sites, scripts or tests.
+ */
+const NO_REDIS = {
+  group: ['ioredis', 'ioredis/*'],
+  message: 'Only apps/api/src/redis/ imports a Redis client; everything else uses the ports on the service context (decision 0003).'
+}
+
+// A later `no-restricted-imports` replaces an earlier one for the same file, so each group lists all its patterns
+// (and every group keeps Redis's client out).
+const restrict = (...patterns) => ({ 'no-restricted-imports': ['error', { patterns: [...patterns, NO_REDIS] }] })
 
 export default createConfigForNuxt({
   features: {
@@ -54,6 +64,8 @@ export default createConfigForNuxt({
       'shade/no-plugin-names': 'error'
     }
   },
+  // Everywhere first; the groups below each repeat it with their own patterns.
+  { rules: restrict() },
   {
     // The rule itself names them; a plugin repository's own files are its to name.
     files: ['scripts/plugin-names.mjs'],
@@ -101,7 +113,7 @@ export default createConfigForNuxt({
   {
     files: ['e2e/tests/**/*.spec.ts'],
     rules: {
-      'no-restricted-imports': ['error', { paths: [{ name: '@playwright/test', message: 'Import from ../test: it points each worker at its own server (e2e/servers.ts).' }] }]
+      'no-restricted-imports': ['error', { paths: [{ name: '@playwright/test', message: 'Import from ../test: it points each worker at its own server (e2e/servers.ts).' }], patterns: [NO_REDIS] }]
     }
   },
   // Sites read content through the sdk over HTTP, never core or the database: the Astro package's components too.
@@ -112,5 +124,7 @@ export default createConfigForNuxt({
       regex: '^(@shadestack/core/(core|db|mcp|plugins)|@shadestack/core/(core|db|mcp)/.*|drizzle-orm(/.*)?|postgres|sharp|@modelcontextprotocol/.*)$',
       message: 'Sites read content through the sdk over HTTP, never core or the database (CLAUDE.md).'
     })
-  }
+  },
+  // The Redis driver: the one place that imports Redis's client (decision 0003 point 3).
+  { files: ['apps/api/src/redis/**'], rules: { 'no-restricted-imports': 'off' } }
 )

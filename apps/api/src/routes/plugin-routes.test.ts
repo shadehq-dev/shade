@@ -6,7 +6,7 @@ import { loadConfig } from '../config'
 
 // postgres.js connects lazily: a public plugin route without a rate limit touches no database.
 function app(routes: Record<string, PluginRoute>) {
-  const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), SHADE_API_ROLE: 'public' }))
+  const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1', SHADE_API_ROLE: 'public' }))
   const loaded = { plugins: [], hooks: new Map(), schedules: [], routes: new Map(Object.entries(routes).map(([key, route]) => [key, { plugin: 'probe', route }])) }
   return createApp(Object.assign(runtime, { plugins: async () => loaded as unknown as LoadedPlugins }))
 }
