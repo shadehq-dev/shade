@@ -229,31 +229,41 @@
     "none": "No plugins are installed yet.",
     "trust": {
       "title": "Trust",
-      "description": "Which plugins this instance trusts, and how.",
-      "keys": "Trusted keys",
-      "fingerprint": "The first 8 characters of the key’s SHA-256",
-      "noKeys": "No trusted keys: only untrusted plugins can be installed.",
-      "approvals": "Approvals",
-      "approvalsOn": "On",
-      "approvalsOff": "Off",
-      "approvalsOffHelp": "Only server packages signed with a trusted key run.",
-      "untrusted": "Untrusted plugins",
-      "allowed": "Allowed",
-      "notAllowed": "Not allowed",
-      "countsTitle": "Plugins",
-      "counts": "{trusted} trusted, {untrusted} untrusted",
+      "summary": "Trusted plugins run with full access to this instance. Untrusted plugins run in a sandbox and can only do what you agreed to when installing them.",
+      "running": "Running now: {trusted} trusted, {untrusted} untrusted.",
+      "untrustedAllowed": "Untrusted plugins are allowed on this instance.",
+      "untrustedNotAllowed": "Untrusted plugins are not allowed on this instance. An admin can allow them below.",
+      "technical": {
+        "title": "Technical details",
+        "help": "For checking who signed a plugin, or why a plugin is not trusted.",
+        "keys": "Trusted keys",
+        "fingerprint": "The first 8 characters of the key’s SHA-256",
+        "noKeys": "No trusted keys: only untrusted plugins can be installed.",
+        "approvals": "Approvals",
+        "approvalsOn": "On",
+        "approvalsOff": "Off",
+        "approvalsOffHelp": "Only server packages signed with a trusted key run.",
+        "development": "Development folders",
+        "developmentOn": "Loaded",
+        "developmentOff": "None"
+      },
+      "badge": {
+        "trusted": "Trusted",
+        "untrusted": "Untrusted",
+        "meaning": {
+          "signature": "This plugin runs with full access to this instance.",
+          "approval": "This plugin runs with full access to this instance, because an admin approved it.",
+          "development": "This plugin runs with full access to this instance, loaded from a folder on a developer’s computer.",
+          "untrusted": "This plugin runs in a sandbox and can only do what you agreed to when installing it."
+        },
+        "signedBy": "Signed by {name}.",
+        "approvedBy": "Approved by {name} on {date}.",
+        "hash": "Package hash: {hash}"
+      },
       "indicator": {
         "signedOnly": "Trust: signed only",
         "signedAndApproved": "Trust: signed + approved",
         "development": "Development"
-      },
-      "badge": {
-        "signed": "Trusted · signed by {name}",
-        "approved": "Trusted · approved by {name}, {date}",
-        "untrusted": "Untrusted · sandbox",
-        "untrustedSigned": "Untrusted · sandbox, signed by {name}",
-        "development": "Development",
-        "hash": "Package hash: {hash}"
       }
     },
     "capabilities": {

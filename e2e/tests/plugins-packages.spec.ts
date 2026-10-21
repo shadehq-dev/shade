@@ -59,17 +59,32 @@ test('shows the instance’s trust and each plugin’s trust badge', async ({ pa
   // No development folders and no approvals on the test instance: signed packages only.
   await expect(page.getByTestId('trust-indicator')).toHaveText('Trust: signed only')
   const trust = page.getByTestId('instance-trust')
-  // Each trusted key by its name and fingerprint, never the key itself.
+  // First what trusted and untrusted mean, and what runs, in plain words.
+  await expect(trust.getByTestId('instance-trust-summary')).toHaveText('Trusted plugins run with full access to this instance. Untrusted plugins run in a sandbox and can only do what you agreed to when installing them.')
+  await expect(trust.getByTestId('instance-trust-counts')).toHaveText(/^Running now: \d+ trusted, \d+ untrusted\.$/)
+  await expect(trust.getByTestId('instance-trust-untrusted')).toHaveText(/^Untrusted plugins are (not )?allowed on this instance\./)
+
+  // The keys, approvals and development folders are technical details, closed until opened.
   const [name, publicKey] = PACKAGE_TEST_KEY.split(/=(.*)/s) as [string, string]
   const fingerprint = createHash('sha256').update(Buffer.from(publicKey, 'base64')).digest('hex').slice(0, 8)
+  await expect(trust.getByTestId('instance-trust-keys')).toBeHidden()
+  await trust.getByRole('button', { name: 'Technical details' }).click()
+  await expect(trust.getByText('For checking who signed a plugin, or why a plugin is not trusted.')).toBeVisible()
+  // Each trusted key by its name and fingerprint, never the key itself.
   await expect(trust.getByTestId('instance-trust-keys')).toContainText(`${name} ${fingerprint}`)
   await expect(trust.getByTestId('instance-trust-keys')).not.toContainText(publicKey)
   expect(await (await page.request.get('/api/plugins/trust')).text()).not.toContain(publicKey)
   await expect(trust.getByTestId('instance-trust-approvals')).toContainText('Off')
-  await expect(trust.getByTestId('instance-trust-counts')).toContainText(/^Plugins\s*\d+ trusted, \d+ untrusted$/)
+  await expect(trust.getByTestId('instance-trust-development')).toContainText('None')
 
-  // The installed package's badge: trusted, signed by the key that signed it.
-  await expect(page.getByTestId('plugin-dev-probe').getByTestId('plugin-trust')).toHaveText('Trusted · signed by shade-tests-packages')
+  // The installed package's badge says Trusted; what that means, and who signed it, on a tap or click.
+  const badge = page.getByTestId('plugin-dev-probe').getByTestId('plugin-trust')
+  await expect(badge).toHaveText('Trusted')
+  await expect(badge).toHaveAccessibleName('Trusted: This plugin runs with full access to this instance.')
+  await badge.click()
+  const meaning = page.getByTestId('plugin-trust-meaning')
+  await expect(meaning).toContainText('This plugin runs with full access to this instance.')
+  await expect(meaning).toContainText('Signed by shade-tests-packages.')
 })
 
 test('a package installed with full access runs on the instance, and an update waits for a restart', async ({ page }) => {

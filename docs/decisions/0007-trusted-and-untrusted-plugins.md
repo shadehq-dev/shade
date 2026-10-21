@@ -135,10 +135,11 @@ What changed against the old records:
      instance and a new one is made. Tools: `plugin-keys` (a key pair) and `sign-plugin <file> <private key>` in the
      API's console, and `shade-plugin sign` (key from `SHADE_PLUGIN_SIGNING_KEY`).
    - A client who leaves adds their own key and signs their own plugins from then on ([0001](0001-what-shade-is.md)).
-   - The Plugins screen shows the instance's trust, for admins: the keys it trusts by name and fingerprint (the first 8
-     characters of each key's SHA-256, never the key), whether approvals are on, whether untrusted plugins are allowed,
-     and how many plugins of each kind run; its bar says "Trust: signed only", "Trust: signed + approved" or
-     "Development" (`GET /api/plugins/trust`, `plugins.read`).
+   - The Plugins screen shows the instance's trust, for admins (`GET /api/plugins/trust`, `plugins.read`): first, in
+     plain words, what trusted and untrusted plugins may do, how many of each kind run and whether untrusted plugins
+     are allowed; then, in technical details closed until opened, the keys it trusts by name and fingerprint (the
+     first 8 characters of each key's SHA-256, never the key), whether approvals are on and whether development
+     folders are loaded. Its bar says "Trust: signed only", "Trust: signed + approved" or "Development".
 6. **Trusted by approval** (to be built). For operators who don't sign, an approval flow the operator switches on per
    instance (an environment setting, off by default; its name is chosen when it is built). With it on, an admin may
    install a package no trusted key signed:
@@ -210,9 +211,9 @@ What changed against the old records:
      signature says who made it, not what it may do. A key the instance doesn't trust counts as unsigned, and the
      consent screen says so. An update of such a plugin that is unsigned, or signed by another key, counts as unsigned
      and is warned about.
-   - The Plugins screen gives every plugin a trust badge, as SHADE worked it out: *Trusted · signed by …*,
-     *Trusted · approved by …* (with the hash), *Development*, or *Untrusted · sandbox* (with who signed the sandbox
-     package, if a trusted key did). A plugin that needs more memory than its cap runs out of memory in its own process
+   - The Plugins screen gives every plugin a trust badge, as SHADE worked it out, in plain words: *Trusted* or
+     *Untrusted*. Tapped or clicked, it says in one sentence what that means, and who signed or approved the package
+     where that is known (a signed sandbox package stays untrusted). A plugin that needs more memory than its cap runs out of memory in its own process
      only; the API and other plugins carry on.
    - Its blocks join the public site data, and the block registry gains them at runtime, loaded the way custom roles are
      (re-read after a change, in every process).

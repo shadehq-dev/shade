@@ -2,62 +2,83 @@
 import type { TrustInfo } from '../../shared/trust'
 
 /**
- * The instance's trust (decision 0007), a card at the top of the Plugins page: the keys it trusts (names and the first
- * 8 characters of each key's SHA-256, never the key), whether approvals are on, whether untrusted plugins are allowed,
- * and how many plugins of each kind run. The page fetches it (`GET /api/plugins/trust`, `plugins.read`) and shows the
- * compact indicator in its bar.
+ * The instance's trust (decision 0007), a card at the top of the Plugins page. First what trusted and untrusted mean,
+ * in plain words; then what runs (how many of each kind) and whether untrusted plugins are allowed. The keys this
+ * instance trusts (names and the first 8 characters of each key's SHA-256, never the key), approvals and development
+ * folders are technical: they sit in a section that is closed until opened, for checking who signed a plugin or why
+ * one isn't trusted. The page fetches it (`GET /api/plugins/trust`, `plugins.read`).
  */
 defineProps<{ trust: TrustInfo }>()
 
 const { t } = useI18n()
+const open = ref(false)
 </script>
 
 <template>
-  <UPageCard
-    :title="t('plugins.trust.title')"
-    :description="t('plugins.trust.description')"
-    variant="subtle"
-    data-testid="instance-trust"
-  >
-    <dl class="grid gap-3 text-sm sm:grid-cols-2">
-      <div data-testid="instance-trust-keys">
-        <dt class="text-muted">
-          {{ t('plugins.trust.keys') }}
-        </dt>
-        <dd v-if="trust.keys.length">
-          <span v-for="key in trust.keys" :key="key.name" class="block">
-            {{ key.name }} <code class="text-muted" :title="t('plugins.trust.fingerprint')">{{ key.fingerprint }}</code>
-          </span>
-        </dd>
-        <dd v-else class="text-muted">
-          {{ t('plugins.trust.noKeys') }}
-        </dd>
+  <UPageCard :title="t('plugins.trust.title')" variant="subtle" data-testid="instance-trust">
+    <div class="flex flex-col gap-3 text-sm">
+      <p class="text-muted" data-testid="instance-trust-summary">
+        {{ t('plugins.trust.summary') }}
+      </p>
+      <div class="flex flex-col gap-1">
+        <p data-testid="instance-trust-counts">
+          {{ t('plugins.trust.running', { trusted: trust.counts.trusted, untrusted: trust.counts.untrusted }) }}
+        </p>
+        <p data-testid="instance-trust-untrusted">
+          {{ trust.untrustedAllowed ? t('plugins.trust.untrustedAllowed') : t('plugins.trust.untrustedNotAllowed') }}
+        </p>
       </div>
-      <div data-testid="instance-trust-approvals">
-        <dt class="text-muted">
-          {{ t('plugins.trust.approvals') }}
-        </dt>
-        <dd class="flex flex-col items-start gap-1">
-          <UBadge
-            :label="trust.approvalsOn ? t('plugins.trust.approvalsOn') : t('plugins.trust.approvalsOff')"
-            :color="trust.approvalsOn ? 'success' : 'neutral'"
-            variant="subtle"
-          />
-          <span v-if="!trust.approvalsOn" class="text-xs text-muted">{{ t('plugins.trust.approvalsOffHelp') }}</span>
-        </dd>
-      </div>
-      <div data-testid="instance-trust-untrusted">
-        <dt class="text-muted">
-          {{ t('plugins.trust.untrusted') }}
-        </dt>
-        <dd>{{ trust.untrustedAllowed ? t('plugins.trust.allowed') : t('plugins.trust.notAllowed') }}</dd>
-      </div>
-      <div data-testid="instance-trust-counts">
-        <dt class="text-muted">
-          {{ t('plugins.trust.countsTitle') }}
-        </dt>
-        <dd>{{ t('plugins.trust.counts', { trusted: trust.counts.trusted, untrusted: trust.counts.untrusted }) }}</dd>
-      </div>
-    </dl>
+      <UCollapsible v-model:open="open" data-testid="instance-trust-technical">
+        <UButton
+          color="neutral"
+          variant="ghost"
+          size="sm"
+          class="-ms-2.5"
+          trailing-icon="i-lucide-chevron-down"
+          :label="t('plugins.trust.technical.title')"
+        />
+        <template #content>
+          <div class="flex flex-col gap-3 pt-2">
+            <p class="text-xs text-muted">
+              {{ t('plugins.trust.technical.help') }}
+            </p>
+            <dl class="grid gap-3 sm:grid-cols-2">
+              <div data-testid="instance-trust-keys">
+                <dt class="text-muted">
+                  {{ t('plugins.trust.technical.keys') }}
+                </dt>
+                <dd v-if="trust.keys.length">
+                  <span v-for="key in trust.keys" :key="key.name" class="block">
+                    {{ key.name }} <code class="text-muted" :title="t('plugins.trust.technical.fingerprint')">{{ key.fingerprint }}</code>
+                  </span>
+                </dd>
+                <dd v-else class="text-muted">
+                  {{ t('plugins.trust.technical.noKeys') }}
+                </dd>
+              </div>
+              <div data-testid="instance-trust-approvals">
+                <dt class="text-muted">
+                  {{ t('plugins.trust.technical.approvals') }}
+                </dt>
+                <dd class="flex flex-col items-start gap-1">
+                  <UBadge
+                    :label="trust.approvalsOn ? t('plugins.trust.technical.approvalsOn') : t('plugins.trust.technical.approvalsOff')"
+                    :color="trust.approvalsOn ? 'success' : 'neutral'"
+                    variant="subtle"
+                  />
+                  <span v-if="!trust.approvalsOn" class="text-xs text-muted">{{ t('plugins.trust.technical.approvalsOffHelp') }}</span>
+                </dd>
+              </div>
+              <div data-testid="instance-trust-development">
+                <dt class="text-muted">
+                  {{ t('plugins.trust.technical.development') }}
+                </dt>
+                <dd>{{ trust.development ? t('plugins.trust.technical.developmentOn') : t('plugins.trust.technical.developmentOff') }}</dd>
+              </div>
+            </dl>
+          </div>
+        </template>
+      </UCollapsible>
+    </div>
   </UPageCard>
 </template>

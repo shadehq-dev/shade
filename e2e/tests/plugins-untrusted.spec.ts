@@ -52,7 +52,8 @@ test('uploads a plugin, consents, runs it in the sandbox and removes it', async 
   // Installed, switched off, and it needs its greeting first.
   const card = page.getByTestId('plugin-greeter')
   // Its trust badge (decision 0007): untrusted, from a sandbox package nobody signed.
-  await expect(card.getByTestId('plugin-trust')).toHaveText('Untrusted · sandbox')
+  await expect(card.getByTestId('plugin-trust')).toHaveText('Untrusted')
+  await expect(card.getByTestId('plugin-trust')).toHaveAccessibleName('Untrusted: This plugin runs in a sandbox and can only do what you agreed to when installing it.')
   await expect(card.getByText('Needs setup')).toBeVisible()
   expect((await page.request.get('/api/v1/visitor/greeter/greet')).status()).toBe(404)
 
@@ -123,8 +124,12 @@ test('installs a plugin signed with a trusted key while uploads are off', async 
   await consent.getByRole('button', { name: 'Install' }).click()
 
   const card = page.getByTestId('plugin-greeter-signed')
-  // Its trust badge says who signed it, and that it stays untrusted (decision 0007).
-  await expect(card.getByTestId('plugin-trust')).toHaveText('Untrusted · sandbox, signed by shade-tests')
+  // Its trust badge says it stays untrusted, and its popover who signed it (decision 0007).
+  await expect(card.getByTestId('plugin-trust')).toHaveText('Untrusted')
+  await card.getByTestId('plugin-trust').click()
+  await expect(page.getByTestId('plugin-trust-meaning')).toContainText('This plugin runs in a sandbox and can only do what you agreed to when installing it.')
+  await expect(page.getByTestId('plugin-trust-meaning')).toContainText('Signed by shade-tests.')
+  await page.keyboard.press('Escape')
   await card.getByRole('button', { name: 'Remove' }).click()
   const remove = page.getByRole('dialog', { name: 'Remove greeter-signed?' })
   await remove.getByLabel('Type greeter-signed to confirm').fill('greeter-signed')
