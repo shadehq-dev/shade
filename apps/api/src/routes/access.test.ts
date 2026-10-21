@@ -474,3 +474,10 @@ describe.skipIf(!TEST_DATABASE_URL)('every route against every kind of actor (de
     expect(served.filter(route => !/^[A-Z]+ (\/health|\/\.well-known\/security\.txt|\/api\/v1\/openapi\.json|\/api\/v1\/visitor(\/|$))/.test(route))).toEqual([])
   })
 })
+
+// Scaffold (plugin platform, Phase 3): added cases as `it.todo`, filled in when each is built. The tests above keep
+// their assertions.
+describe('the worker container role (plugin platform, decision 0002 point 3)', () => {
+  it.todo('the worker container role serves only /health')
+  it.todo('runs no schedules or queued jobs on the admin container role')
+})

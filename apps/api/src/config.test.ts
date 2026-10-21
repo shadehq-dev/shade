@@ -12,3 +12,10 @@ describe('legacyEnvWarnings', () => {
     expect(legacyEnvWarnings({ SHADE_API_ROLE: 'all' })).toEqual([])
   })
 })
+
+// Scaffold (plugin platform, Phase 3): added cases as `it.todo`, filled in when each is built. The tests above keep
+// their assertions.
+describe('the plugin platform\'s settings (decisions 0003, 0007)', () => {
+  it.todo('refuses to start without REDIS_URL')
+  it.todo('reads SHADE_PLUGIN_APPROVAL as off by default')
+})

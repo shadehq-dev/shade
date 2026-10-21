@@ -27,3 +27,10 @@ describe('plugins’ visitor routes', () => {
     expect(plain.headers.get('cross-origin-resource-policy')).toBe('same-origin')
   })
 })
+
+// Scaffold (plugin platform, Phase 3): added cases as `it.todo`, filled in when each is built. The tests above keep
+// their assertions.
+describe('plugin routes\' cache headers (plugin platform, decision 0010 point 22)', () => {
+  it.todo('sets the declared cache headers on public GET routes only, and no-store on user and session routes')
+  it.todo('serves a plugin\'s SVG with a CSP that runs no script')
+})
