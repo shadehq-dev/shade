@@ -6,6 +6,9 @@ blocks and admin pages), old 0011 (switching on and off, settings, the guided tu
 and 2 (the SDK and the native and sandboxed kinds, EmDash as prior art), with old 0050's "What this is not", old 0053
 point 8, old 0055 point 2, old 0056 point 9, old 0057 point 6 and old 0017's amendment (clients get plugins).
 
+*Amended* in place on 21 October 2026, settled with Dimitri: point 6 (approving needs two-factor or a passkey), its
+threat row and a rejected alternative.
+
 ## Context
 A client's system is SHADE, the official plugins it needs and a plugin of its own ([0001](0001-what-shade-is.md)).
 Plugins started as a catalog built into every image and switched on and off by admins. Then every plugin became a
@@ -118,7 +121,8 @@ What changed against the old records:
 6. **Trusted by approval** (to be built). For operators who don't sign, an approval flow the operator switches on per
    instance (an environment setting, off by default; its name is chosen when it is built). With it on, an admin may
    install a package no trusted key signed:
-   - the admin signs in again (password, and two-factor where they have it);
+   - the admin signs in again with their password and with two-factor or a passkey. An admin with neither is told to
+     set one up first, and cannot approve until they have;
    - SHADE shows the automated checks: what `shade-plugin build` checks (no environment variables read, no import of the
      SDK's testing entries, only shared modules imported, the code doing no more than its declaration, a stylesheet
      scoped to the plugin), the modules it imports (`importedModules`) and its declaration
@@ -267,6 +271,8 @@ registry is on the AT Protocol, its admin JSON is Block Kit, and on Cloudflare i
   written for the sandbox.
 - **Trusting by the automated checks alone** (the vulnerability check included). They read the code; they are no
   boundary.
+- **Approving with the password alone** (two-factor only where the admin had it, as first written). A stolen or
+  guessed password would be enough to make code trusted.
 - **A vulnerability check that calls an outside service at approval.** The advisory list ships with each SHADE release,
   so an instance needs no outside service ([0001](0001-what-shade-is.md)).
 - **A signature as a licence check, or through a registry or outside service.** Trust is a key the operator lists.
@@ -280,7 +286,7 @@ registry is on the AT Protocol, its admin JSON is Block Kit, and on Cloudflare i
 | An unsigned or tampered server package running as trusted | Only packages a trusted key signed install and load; a change after signing breaks the signature | `shade/features/plugin-manager/server/packages.test.ts`: "installs only what a trusted key signed, for this SHADE, sharing only what SHADE shares"; `shade/plugin-sdk/tools/package.test.ts`: "signs a package so an instance trusting the key accepts it, and refuses it once changed"; `shade/features/plugin-manager/server/signatures.test.ts`: "refuses a file changed after signing, and counts unknown keys and no signature as unsigned", "writes the same JSON whatever the order of the keys" |
 | A package whose key the operator removed still running | Every start checks packages again and leaves out what no longer checks out, saying why | `packages.test.ts`: "loads at start only what still checks out against the trusted keys", "says why it left a package out at start, on the Plugins screen too, and asks no restart for it" |
 | A changed package keeping its approval | The approval is for one hash; another hash is untrusted until approved again | To be built |
-| Approval with a stolen session, or unseen | Re-authentication; audited; alert to every admin | To be built |
+| Approval with a stolen session, or unseen | Re-authentication with the password and two-factor or a passkey; audited; alert to every admin | To be built |
 | A plugin reading the instance's environment (database URL, `APP_SECRET`) | `shade-plugin build` refuses code that reads environment variables; secrets are sealed settings | `package.test.ts`: "refuses a plugin whose own code reads environment variables: its secrets are encrypted settings" |
 | A plugin reading another's secrets, or secrets sent back to the browser | Sealed, sent once, never returned; read only by their own plugin | `shade/features/plugin-manager/server/plugins.test.ts`: "keeps secrets encrypted and never sends them back" |
 | A package unpacked outside its folder | Paths are checked before unpacking | `shade/features/plugin-manager/shared/packages.test.ts`: "refuses a path that would leave the plugin folder when unpacked, and a package without plugin.mjs" |

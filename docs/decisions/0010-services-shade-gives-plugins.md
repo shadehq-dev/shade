@@ -5,6 +5,11 @@ decision, update and the implementation notes of the services that stay in core)
 feature), the service parts of old 0026, old 0034, old 0047 and old 0055 (point 7 and payment handlers), and adds the
 services Dimitri chose on 20 October 2026.
 
+*Amended* in place on 21 October 2026, settled with Dimitri: point 13 (the bridge's `kv.*`), point 16 (where the
+scheduler, the process supervisor and the queue consumer live, and their names), point 17 (cron through `croner`),
+point 19 (the queue consumer), point 23 (health measured by SHADE), with their rejected alternatives, threat rows and
+consequences.
+
 ## Context
 Plugins cover many kinds of client systems, and several need the same building blocks: a shop, bookings, event tickets
 and donations all take payments; forms, orders and bookings all send email. Built per plugin, each would be solved
@@ -175,7 +180,8 @@ What changed with this rewrite:
     (`registerRetention`, the manifest's `retention`, keys prefixed with its name) and its personal data sources; core
     purges and exports them ([0018](0018-privacy-and-the-european-market.md)).
 13. **`kv` for untrusted plugins.** Each untrusted plugin has its own kv store (`storage.get/set/delete/list`), in
-    Postgres (`uploaded_plugin_data`).
+    Postgres (`uploaded_plugin_data`). The sandbox bridge's `storage.*` becomes `kv.*` in the naming pull requests
+    ([0004](0004-the-code-and-the-api.md) point 18).
 14. **Schedules** (capability `schedule`, manifest part `schedules`, was `jobs`). A plugin's `jobs` run on an interval
     (`{ name, intervalMs, run }`), one timer per schedule, a tick skipped while the previous run goes on, as the
     plugin's own actor. With several replicas only one runs a schedule at a time (`pg_try_advisory_xact_lock` on its
@@ -194,17 +200,26 @@ parameters in [0008](0008-one-capabilities-declaration.md).
     role, each in a worker thread (`node:worker_threads`), restarted with backoff, with a memory limit, a maximum number
     of restarts and a graceful stop. Processes never run outside the worker. A singleton process runs once per instance
     through a Redis lease. Each process's status is kept in a Postgres table and shown in the admin.
+    - Three parts of the kernel run background work, beside the plugin loader, since core's own schedules use them
+      too: `Scheduler` in `kernel/schedules/scheduler.ts`, `ProcessSupervisor` in `kernel/processes/supervisor.ts` and
+      `QueueConsumer` in `kernel/queue/consumer.ts`. They use the ports only.
+    - "Worker" stays out of their names, so they are not confused with the worker container role or worker threads.
 17. **Cron or interval schedules**: a schedule may give a cron expression instead of an interval. The single-runner
     lock moves to a Redis lease, and schedules to the worker container role, with no fallback to the admin container
     role: the deployment template always has a worker, `all` runs everything for development, and with no worker
     heartbeat the admin shows a clear error ([0002](0002-an-instance-anywhere-docker-runs.md)).
+    - Cron expressions are read by the `croner` library, pinned to exactly 10.0.1. It has the MIT licence, no
+      dependencies of its own, and works out time zones through Node's `Intl`.
+    - `croner` only works out the next run time. SHADE's own `Scheduler`, with its leases, decides who runs.
+    - `croner` is added to `shade/package.json` when the scheduler is scaffolded, not before.
 18. **`kv` with atomic counters for every plugin**, trusted plugins too: a plugin's keys stored in Postgres (as the
     sandbox's are: durable, in backups, found and erased by privacy), with atomic increments, exported and erased with
     the plugin's data. Redis only speeds up its counters and expiring keys, and holds nothing kv can't rebuild from
     Postgres.
 19. **A job queue with retries and a dead-letter list** (`queue`): work in flight in Redis; a job that fails past its
     retries is written to a dead-letter list in Postgres, shown in the admin, where it can be sent again or dropped.
-    Form deliveries (point 10) move onto it.
+    The kernel's `QueueConsumer` runs the jobs on the worker container role (point 16). Form deliveries (point 10)
+    move onto it.
 20. **Outgoing signed webhooks** (`webhooks`, outgoing only): a plugin sends events to other systems; each request is
     signed so the receiver can check it came from this instance, retried, and logged in a delivery log in Postgres. Only
     public addresses, as the website plugin's build hook already allows. How it is signed is decided when it is built.
@@ -212,8 +227,15 @@ parameters in [0008](0008-one-capabilities-declaration.md).
     publicly, exported and erased with its data.
 22. **Cache headers on routes**: a plugin's public route declares how long its answer may be cached; core sets the
     headers, and never for user or session routes (always `no-store`).
-23. **Health per plugin with alerts**: a plugin reports its health (and its processes report theirs); core shows it on
-    the Plugins page and alerts admins through the alert rules of [0019](0019-errors-alerts-and-security-testing.md).
+23. **Health per plugin with alerts**, measured by SHADE, not reported by the plugin:
+    - Core builds each plugin's health from what it observes: its processes' status and restarts, its schedules' last
+      results, the jobs in its dead-letter list, error rates on its routes and errors in the sandbox, and its failed
+      outgoing webhooks. This holds for trusted and untrusted plugins alike.
+    - A plugin may add a `health` check function, for what only it knows, such as an expired key at a provider. The
+      worker container role calls it every few minutes, with a time limit. No answer in time counts as unhealthy.
+    - The Plugins page shows both, and admins are alerted through the alert rules of
+      [0019](0019-errors-alerts-and-security-testing.md).
+    - Health is not a capability ([0008](0008-one-capabilities-declaration.md)): watching a plugin gives it nothing.
 24. **Live updates** (`live`): server-sent events a plugin sends to users or team members, fanned out between
     containers through Redis, each stream checked like the route it belongs to.
 25. **Notifications beyond email** (`notify`): one `notify` interface with channels as drivers; SMTP email is the
@@ -232,6 +254,12 @@ parameters in [0008](0008-one-capabilities-declaration.md).
 - **Card data on the server**: it would pull the instance into PCI DSS scope.
 - **Rich HTML email**: plain text only; no templates to sanitise.
 - **A date library** for scheduling: `Intl` handles the time zones.
+- **`cron-parser`** for cron expressions: it pulls in luxon, a date library.
+- **A cron parser of SHADE's own**: it would get the nights the clocks change for summer time wrong, running a schedule
+  twice or not at all.
+- **Health only as each plugin reports it**: a plugin that hangs or crashes reports nothing, and one that fails could
+  still report itself healthy. Measured health covers untrusted plugins too.
+- **Health as a capability**: it gives the plugin nothing, so there is nothing to agree to.
 - **A time zone per calendar**: one instance is one business; nothing could set it anyway.
 - **Two form features** (a contact form plugin beside the form builder): they did almost the same thing.
 - **Team members other than admins connecting forms to plugins**: connecting sends personal data, which is an admin's
@@ -267,6 +295,8 @@ parameters in [0008](0008-one-capabilities-declaration.md).
 | A submission handler with more than the plugin's grants | It runs as the plugin's own actor | `deliveries.test.ts`: "sends each submission of a connected form once, as the plugin itself, with its fields" |
 | An untrusted plugin reaching another's kv or hosts it was not given | Its own store, its own hosts over https | `apps/api/src/sandbox/host.test.ts`: "runs the plugin, with its own storage and the editor who called", "keeps the plugin inside: no environment, no capabilities it was not given, only its own hosts over https" |
 | A schedule running twice at once on two replicas | The single-runner lock (`pg_try_advisory_xact_lock` in `startPluginJobs`); later a Redis lease | `shade/platform/plugins/loader.test.ts`: "skips a run when another process holds the job lock, and reports errors"; the lease: to be built |
+| A schedule run twice, or not at all, on a night the clocks change | `croner` 10.0.1 works out the next run time in the schedule's time zone through `Intl` | to be built |
+| A plugin failing while it says it is healthy, or hanging so it says nothing | Health measured by core from what it observes; a `health` check that gives no answer in time counts as unhealthy | to be built |
 | A process escaping its memory limit, or restarting forever | Worker thread limits, maximum restarts, backoff | to be built |
 | A singleton process running twice | A Redis lease | to be built |
 | A webhook sent to an internal address | Only public addresses | to be built |
@@ -292,6 +322,7 @@ parameters in [0008](0008-one-capabilities-declaration.md).
   an Idempotency-Key. Appointments' booking block has a honeypot, a fill-time check and a rate limit.
 - The new capabilities each need their table or Redis use designed when built, with this record's threat rows turned
   into tests.
+- `croner` 10.0.1 becomes a dependency of `shade`, pinned exactly, when the scheduler is scaffolded.
 
 ## Revisit when
 - A second provider of any capability is needed (Stripe, another mail API, another channel): write it as a driver.

@@ -4,6 +4,9 @@
 and its consequences), old 0050, old 0056 and old 0057, with the SDK's parts of old 0044 (point 5), old 0047, old 0053,
 old 0055, old 0059 and old 0070.
 
+*Amended* in place on 21 October 2026, settled with Dimitri: the code names of core parts and feature parts
+(*Context*, names).
+
 ## Context
 Every plugin, official or a client's own, is built on one package: `@shadestack/plugin-sdk`. It began (old 0031) as one
 entry point so plugins stopped importing core's internal files by relative path; commerce and appointments then used
@@ -25,7 +28,8 @@ What changed with this rewrite:
   (point 6).
 - **Names** (Dimitri, 21 October 2026; the glossary is shade-docs `content/3.developers/0.glossary.md`): the
   **manifest** is the `definePlugin` object in a plugin's `plugin.ts`, and its top-level keys are **manifest parts**:
-  **core parts** (was "kernel parts", `KERNEL_PARTS`) and **feature parts** (was "slots", `PluginSlot`); user routes,
+  **core parts** (was "kernel parts"; `KERNEL_PARTS` becomes `CORE_PARTS`) and **feature parts** (was "slots";
+  `PluginSlot` becomes `ManifestPart`, and each feature's `plugin-slot.ts` its `manifest.ts`); user routes,
   user roles and user accounts (was visitor routes, visitor groups and visitor accounts); team members (was editors);
   the content API (was the read API); `Published*` shapes (was `Public*`); `content.read` (was `site.read`); rebuild and
   `rebuild.request` (was `deploy.request`). Where code still uses an old name it is renamed by the naming pull requests

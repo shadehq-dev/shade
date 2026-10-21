@@ -7,6 +7,9 @@ admin pages on the consent), old 0056 point 7 (`adminPlaces`), old 0057 point 7 
 (visitor groups on the consent), old 0059 point 5 (`requestRebuild` needs `deploy.request`), old 0044 point 2 (the
 consent says full access) and old 0031 point 2 (permissions in the manifest, approved like a phone app's).
 
+*Amended* in place on 21 October 2026, settled with Dimitri: point 1 (health is not a capability), point 2 (the
+feature parts' code names) and point 6 (the context helpers' new names).
+
 ## Context
 A plugin's consent screen is where an admin learns what a plugin will do on their instance. Until now SHADE said it in
 three lists, each grown in its own step:
@@ -91,6 +94,9 @@ admins only, which can be relaxed later.
    | `adminPlaces` | where it shows in the admin, for information | trusted | widgets, panels, settings sections | `adminPlaces` |
    | `sideContainer` | a side container (a headless browser, another runtime) | trusted | the image, memory | to be built |
 
+   **Health is not a capability.** SHADE measures every plugin's health from what it observes, and a plugin's own
+   `health` check needs no declaration ([0010](0010-services-shade-gives-plugins.md) point 23).
+
    **The manifest's `services` key goes away.** Needing email, payments or user accounts is a capability (`email`,
    `payments`, `users`), and capability settings replace the "foundation services": a plugin is switched on only once
    the capabilities it needs are set up, and a capability cannot be switched off while a plugin that is on needs it (the
@@ -107,8 +113,8 @@ admins only, which can be relaxed later.
    - Installing sends what the admin agreed to; installing refuses unless that covers every capability the installed
      version did not have (all of them on a new install). The installed version is read inside the install's
      transaction, under a lock. Each feature part of the manifest lists its own part of the declaration (today
-     `PluginSlot.abilities`, `shade/platform/plugins/slots.ts`), so the list grows with the feature parts, not in one
-     place.
+     `PluginSlot.abilities`, `shade/platform/plugins/slots.ts`; `ManifestPart` in `kernel/plugins/manifest-parts.ts`
+     after the naming pull requests), so the list grows with the feature parts, not in one place.
    - **An update that asks for more asks again**: a new capability, a new host, route, role, ability or table, a wider
      parameter, or an optional capability made required. Taking something away asks nothing. Entries that are for
      information (`adminPlaces`) are listed, new ones marked, and ask nothing: they give the plugin no data access it
@@ -180,9 +186,12 @@ admins only, which can be relaxed later.
      as B, with B's own grants, audited as `plugin:B` (`asPlugin` swaps a foreign plugin actor for the hook's own). A
      plugin never acts with another plugin's grants.
    - **Its data sources** run with the context of whoever asked (a read token, the preview, a team member), through
-     `asPlugin`. A source that needs the plugin's own grants asks with the SDK's `actAsPlugin(ctx)` (the context helpers
-     are renamed in their own PR, [0004](0004-the-code-and-the-api.md) point 18). Its read models run
+     `asPlugin`. A source that needs the plugin's own grants asks with the SDK's `actAsPlugin(ctx)`. Its read models run
      as the plugin's reader, reading only ([0013](0013-website-editing-is-an-official-plugin.md)).
+   - **The context helpers' names** are settled. The context helpers PR ([0004](0004-the-code-and-the-api.md) point
+     18) swaps them in one change: `asPlugin` becomes `forPlugin` (runs plugin code for whoever caused the event, with
+     their rights), and `asPluginItself` becomes `asPlugin` (acts as the plugin's own actor). Until then this record
+     uses today's names.
    - **Personal data sources, guards and `onEnable`/`onDisable`** get the caller's context unchanged: the admin who
      looks up, erases or exports, opens the turn-off flow or switches the plugin (or the user's own context for their
      export).
