@@ -689,8 +689,13 @@ export function capabilitiesFromLegacyFile(file: LegacySandboxFile): ResolvedCap
 /** The sandbox bridge's names for the capabilities it checks, as old sandbox packages list them. */
 export const SANDBOX_CAPABILITY_OF: Partial<Record<CapabilityName, string>> = { content: 'content:read', email: 'email:send', network: 'network:request' }
 
-/** The foundation service each capability needs set up before a plugin that has it is switched on (decision 0010). */
-export const CAPABILITY_SERVICE: Partial<Record<CapabilityName, string>> = { email: 'email', payments: 'payments', users: 'visitor-accounts' }
+/**
+ * The foundation service each capability needs set up before a plugin that has it is switched on (decision 0010): the
+ * services the manifest's `services` key named. `users` joins with the users pull request, which makes users' accounts
+ * a capability setting (decision 0011): today a plugin with user routes switches on with visitor accounts off, its
+ * public routes working and its user routes answering 401, as before.
+ */
+export const CAPABILITY_SERVICE: Partial<Record<CapabilityName, string>> = { email: 'email', payments: 'payments' }
 
 /**
  * The foundation services a declaration needs (capability settings, decision 0008 point 1): those of its required
