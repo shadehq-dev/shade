@@ -18,6 +18,11 @@ ports are on every request's context (on Redis, and in memory for tests, one con
 anything; `pnpm lint` keeps `ioredis` in `apps/api/src/redis/`; the development and test compose files and the
 deployment template have Redis with `noeviction` and no persistence. The *Threat model* says what proves each.
 
+*Amended* on 22 October 2026, settled with Dimitri: the Redis server SHADE ships is **Valkey** (BSD-licensed, the Linux
+Foundation's fork of Redis 7.2, speaking the same protocol), because Redis 8 changed its licence to AGPLv3, RSALv2 or
+SSPL, and SHADE promises clients no licence questions (point 2; *Rejected alternatives*). "Redis" stays the name of the
+role in code, settings and docs (`REDIS_URL`, the `redis` service); any server that speaks the Redis protocol works.
+
 ## Context
 Postgres has been SHADE's only database. Old 0043 point 7 closed the roadmap item "other databases": splitting plugin
 data into other databases would lose the transactions, foreign keys, privacy and retention queries and the single backup
@@ -71,7 +76,8 @@ What changed against the old records:
 2. **Redis is required on every instance**, as part of it ([0002](0002-an-instance-anywhere-docker-runs.md)). The API
    refuses to start without it, so no plugin and no part of core needs a fallback. It is reached only on the instance's
    own network, with a password, at an address `config.ts` reads (`REDIS_URL`; refused at start when it is missing,
-   has no password or does not answer).
+   has no password or does not answer). The server is Valkey (BSD-licensed), which SHADE's compose files and
+   deployment template ship; any server that speaks the Redis protocol works.
 3. **Redis is always behind SHADE's own ports.** The kernel declares the ports, as interfaces only; the providers in
    foundation (kv, files, notify, live, webhooks) use them; the Redis client and the drivers that implement the ports
    live only in `apps/api` (`apps/api/src/redis/`). Core and plugins never import a Redis client; a lint rule keeps it
@@ -112,6 +118,10 @@ What changed against the old records:
 ## Rejected alternatives
 - **Redis optional.** Every plugin and capability using it would need a Postgres fallback, tested both ways. Requiring
   it costs one small container per instance.
+- **Redis 8 as the server** (Dimitri, 22 October 2026). Redis 8 is licensed AGPLv3, RSALv2 or SSPL (Redis 7.4
+  RSALv2 or SSPL only), so every client would inherit a licence question, which SHADE promises they never have. Valkey
+  is BSD-licensed, speaks the same protocol and runs the same commands and Lua, so the drivers and the ports do not
+  change.
 - **Redis as a store of record.** It is not in the backup, export or erase; persistence settings vary by host; and a
   record split between two stores loses transactions and foreign keys. So kv lives in Postgres too.
 - **A second database per plugin** (old 0043 point 7), or a SQLite file per untrusted plugin (old 0044's open idea).

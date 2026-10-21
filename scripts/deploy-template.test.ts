@@ -58,15 +58,16 @@ describe('the deployment template (decision 0019)', () => {
 
   it('pins Postgres and Redis by their digests', () => {
     expect(services.postgres!.image).toMatch(/^postgres:16-alpine@sha256:[0-9a-f]{64}$/)
-    expect(services.redis!.image).toMatch(/^redis:[0-9.]+-alpine@sha256:[0-9a-f]{64}$/)
+    // Valkey, the BSD-licensed server of the Redis protocol (decision 0003).
+    expect(services.redis!.image).toMatch(/^valkey\/valkey:[0-9.]+-alpine@sha256:[0-9a-f]{64}$/)
   })
 
   it('runs Redis with a password, refusing writes when full instead of evicting, and keeping nothing on disk (decision 0003)', () => {
     const redis = services.redis!
     const command = [redis.command ?? []].flat().join(' ')
     // The password comes from the environment, not the command line, and is required.
-    expect(redis.environment?.REDISCLI_AUTH).toBe('redispassword')
-    expect(command).toContain('--requirepass "$$REDISCLI_AUTH"')
+    expect(redis.environment?.VALKEYCLI_AUTH).toBe('redispassword')
+    expect(command).toContain('--requirepass "$$VALKEYCLI_AUTH"')
     // An evicted lease would let a schedule run twice: a full Redis fails writes loudly instead.
     expect(command).toMatch(/--maxmemory \d+mb/)
     expect(command).toContain('--maxmemory-policy noeviction')
@@ -74,7 +75,7 @@ describe('the deployment template (decision 0019)', () => {
     expect(command).toContain('--appendonly no')
     expect(command).toContain('--save ""')
     // Its own unprivileged user, every capability dropped, a read-only filesystem.
-    expect(redis.user).toBe('redis')
+    expect(redis.user).toBe('valkey')
     expect(redis.cap_drop).toEqual(['ALL'])
     expect(redis.read_only).toBe(true)
   })

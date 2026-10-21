@@ -84,9 +84,9 @@ try {
   const redis = inspect('redis')
   check('redis: no published port', !Object.values(redis.HostConfig.PortBindings ?? {}).some(bindings => bindings?.length))
   check('redis: read-only filesystem, every capability dropped', redis.HostConfig.ReadonlyRootfs === true && JSON.stringify(redis.HostConfig.CapDrop) === '["ALL"]')
-  const policy = compose(['exec', '-T', 'redis', 'redis-cli', 'config', 'get', 'maxmemory-policy']).stdout.trim().split('\n').at(-1)
+  const policy = compose(['exec', '-T', 'redis', 'valkey-cli', 'config', 'get', 'maxmemory-policy']).stdout.trim().split('\n').at(-1)
   check('redis: refuses writes when full instead of evicting (noeviction)', policy === 'noeviction', policy)
-  const open = compose(['exec', '-T', 'redis', 'sh', '-c', 'REDISCLI_AUTH= redis-cli ping 2>&1']).stdout.trim()
+  const open = compose(['exec', '-T', 'redis', 'sh', '-c', 'VALKEYCLI_AUTH= valkey-cli ping 2>&1']).stdout.trim()
   check('redis: asks for its password', /NOAUTH/.test(open), open)
 
   const health = inside('public', 'const r = await fetch("http://127.0.0.1:4000/health"); console.log(JSON.stringify({ status: r.status, body: await r.json() }))')
