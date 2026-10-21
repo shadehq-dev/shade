@@ -9,6 +9,7 @@ function app(env: Record<string, string> = {}) {
   const config = loadConfig({
     DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test',
     APP_SECRET: 'x'.repeat(32),
+    REDIS_URL: 'redis://:test@127.0.0.1:1',
     ...env
   })
   return createApp(Object.assign(createRuntime(config), { siteOrigin: async () => 'https://www.example.test' }))
@@ -20,7 +21,7 @@ describe('api app', () => {
     expect(visitorUrlWarning('https://example.org', 'https://example.org')).toBeNull()
     // Locally the ports differ, the host does not.
     expect(visitorUrlWarning('http://localhost:3000', 'http://localhost:4321')).toBeNull()
-    const base = { DATABASE_URL: 'postgres://x', APP_SECRET: 'x'.repeat(32), PUBLIC_URL: 'https://admin.example.org' }
+    const base = { DATABASE_URL: 'postgres://x', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1', PUBLIC_URL: 'https://admin.example.org' }
     expect(loadConfig({ ...base, SHADE_VISITOR_URL: 'https://example.org/' }).visitorUrl).toBe('https://example.org')
   })
 
@@ -39,7 +40,7 @@ describe('api app', () => {
       throw new Error('exit')
     })
     try {
-      expect(() => loadConfig({ DATABASE_URL: 'postgres://x', APP_SECRET: 'x'.repeat(32), STORAGE_DRIVER: 's3', STORAGE_S3_BUCKET: 'media' })).toThrow('exit')
+      expect(() => loadConfig({ DATABASE_URL: 'postgres://x', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1', STORAGE_DRIVER: 's3', STORAGE_S3_BUCKET: 'media' })).toThrow('exit')
       expect(errors).toEqual([
         '[config] STORAGE_S3_ACCESS_KEY_ID: STORAGE_S3_ACCESS_KEY_ID is required when STORAGE_DRIVER is s3',
         '[config] STORAGE_S3_SECRET_ACCESS_KEY: STORAGE_S3_SECRET_ACCESS_KEY is required when STORAGE_DRIVER is s3',
@@ -52,16 +53,17 @@ describe('api app', () => {
   })
 
   it('sends visitors email links on the address they use, the site in a real deployment', () => {
-    const runtime = (env: Record<string, string>) => createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), PUBLIC_URL: 'https://admin.example.test', ...env }))
+    const runtime = (env: Record<string, string>) => createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1', PUBLIC_URL: 'https://admin.example.test', ...env }))
     expect(runtime({ SHADE_VISITOR_URL: 'https://www.example.test/' }).visitorAuth.options.baseURL).toBe('https://www.example.test')
     // Without it, visitors call the API directly (local development), as the site's build does.
     expect(runtime({}).visitorAuth.options.baseURL).toBe('https://admin.example.test')
   })
 
-  it('answers the health check with its role', async () => {
+  it('answers the health check with its role, and whether Redis answers', async () => {
+    // Its Redis (port 1) was never reached: down, and the process itself still answers.
     const res = await app({ SHADE_API_ROLE: 'public' }).request('/health')
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ ok: true, role: 'public' })
+    expect(await res.json()).toEqual({ ok: true, role: 'public', redis: 'down' })
   })
 
   it('sends a policy that loads nothing with API answers', async () => {

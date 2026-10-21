@@ -19,7 +19,7 @@ describe.skipIf(!TEST_DATABASE_URL)('where the API catches what fails (decision 
     test = await createTestDatabase()
     vi.spyOn(console, 'error').mockImplementation(() => {})
     // Nothing listens on port 1: the runtime's own pool is never used, its error log is the test database.
-    runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32) }))
+    runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }))
     Object.assign(runtime, { db: test.db })
     // No plugins until a test loads its own: a report's onErrorReported hooks never reach the real loader, whose
     // failure (on the unused pool) would be a second row in the log.

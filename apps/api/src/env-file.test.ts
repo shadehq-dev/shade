@@ -57,7 +57,7 @@ describe('SHADE_ENV_FILE', () => {
       throw new Error('exit')
     })
     try {
-      expect(() => loadConfig({ DATABASE_URL: 'postgres://x', APP_SECRET: 'x'.repeat(32), STORAGE_LOCAL_ROOT: uploads, SHADE_ENV_FILE: join(uploads, 'shade.env') })).toThrow('exit')
+      expect(() => loadConfig({ DATABASE_URL: 'postgres://x', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1', STORAGE_LOCAL_ROOT: uploads, SHADE_ENV_FILE: join(uploads, 'shade.env') })).toThrow('exit')
       expect(errors.join('\n')).toMatch(/which SHADE serves: keep it outside every served folder/)
     } finally {
       error.mockRestore()

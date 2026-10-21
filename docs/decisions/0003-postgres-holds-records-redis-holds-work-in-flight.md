@@ -12,6 +12,17 @@ does).
 
 *Amended* on 21 October 2026: paths and names updated for naming pull requests 2 and 3 ([0004](0004-the-code-and-the-api.md) point 18).
 
+*Amended* on 22 October 2026 (the Redis pull request, plugin platform design §7.1 item 4): point 2's address and point
+3's ports and lint rule are built. `REDIS_URL` is required and start-up refuses a Redis that does not answer; the five
+ports are on every request's context (on Redis, and in memory for tests, one contract for both), not yet used by
+anything; `pnpm lint` keeps `ioredis` in `apps/api/src/redis/`; the development and test compose files and the
+deployment template have Redis with `noeviction` and no persistence. The *Threat model* says what proves each.
+
+*Amended* on 22 October 2026, settled with Dimitri: the Redis server SHADE ships is **Valkey** (BSD-licensed, the Linux
+Foundation's fork of Redis 7.2, speaking the same protocol), because Redis 8 changed its licence to AGPLv3, RSALv2 or
+SSPL, and SHADE promises clients no licence questions (point 2; *Rejected alternatives*). "Redis" stays the name of the
+role in code, settings and docs (`REDIS_URL`, the `redis` service); any server that speaks the Redis protocol works.
+
 ## Context
 Postgres has been SHADE's only database. Old 0043 point 7 closed the roadmap item "other databases": splitting plugin
 data into other databases would lose the transactions, foreign keys, privacy and retention queries and the single backup
@@ -64,11 +75,14 @@ What changed against the old records:
    ([0018](0018-privacy-and-the-european-market.md)).
 2. **Redis is required on every instance**, as part of it ([0002](0002-an-instance-anywhere-docker-runs.md)). The API
    refuses to start without it, so no plugin and no part of core needs a fallback. It is reached only on the instance's
-   own network, with a password, at an address `config.ts` reads (to be built).
+   own network, with a password, at an address `config.ts` reads (`REDIS_URL`; refused at start when it is missing,
+   has no password or does not answer). The server is Valkey (BSD-licensed), which SHADE's compose files and
+   deployment template ship; any server that speaks the Redis protocol works.
 3. **Redis is always behind SHADE's own ports.** The kernel declares the ports, as interfaces only; the providers in
    foundation (kv, files, notify, live, webhooks) use them; the Redis client and the drivers that implement the ports
-   live only in `apps/api`. Core and plugins never import a Redis client; a lint rule keeps it out of plugins and out of
-   everything but `apps/api`'s drivers (to be built). The ports:
+   live only in `apps/api` (`apps/api/src/redis/`). Core and plugins never import a Redis client; a lint rule keeps it
+   out of plugins and out of everything but `apps/api`'s drivers (`eslint.config.mjs`). The ports (all built and on the
+   service context; what uses each moves onto it in its own pull request, point 6):
    - **Leases**: the single-runner lock of core's and plugins' schedules, and singleton processes. A lease has an owner
      and an expiry and is renewed while the work runs. Replaces the advisory locks of schedules. The kernel's
      `Scheduler` takes a schedule's lease; the `croner` library only works out when a cron schedule is next due
@@ -104,6 +118,10 @@ What changed against the old records:
 ## Rejected alternatives
 - **Redis optional.** Every plugin and capability using it would need a Postgres fallback, tested both ways. Requiring
   it costs one small container per instance.
+- **Redis 8 as the server** (Dimitri, 22 October 2026). Redis 8 is licensed AGPLv3, RSALv2 or SSPL (Redis 7.4
+  RSALv2 or SSPL only), so every client would inherit a licence question, which SHADE promises they never have. Valkey
+  is BSD-licensed, speaks the same protocol and runs the same commands and Lua, so the drivers and the ports do not
+  change.
 - **Redis as a store of record.** It is not in the backup, export or erase; persistence settings vary by host; and a
   record split between two stores loses transactions and foreign keys. So kv lives in Postgres too.
 - **A second database per plugin** (old 0043 point 7), or a SQLite file per untrusted plugin (old 0044's open idea).
@@ -125,10 +143,10 @@ What changed against the old records:
 | A burst of sign-in attempts passing a limit at once | Each attempt counted in one atomic step: today a Postgres upsert, later a Redis increment | `apps/api/src/routes/auth-limits.test.ts`: "holds under a burst of attempts at once: each one is counted in one statement (unlike GHSA-44jh-23m7-hpcf)"; `shade/kernel/protection/protection.test.ts`: "never lets concurrent requests past the limit" |
 | Guessing passwords around the limits from many addresses | Per-account limits beside per-address ones; IPv6 by /64; mapped addresses as IPv4 | `auth-limits.test.ts`: "limits signing in to 20 a quarter hour for one address, from 21 networks; other accounts still get in", "is limited per IPv6 /64: a fresh address in the same network gets no new budget", "counts an IPv4-mapped IPv6 address as its IPv4 address"; `apps/api/src/http/middleware/protection.test.ts`: "limits one account however many addresses ask for it" |
 | A counter reset by a Redis restart letting a burst through | Counters reset only with Redis; the per-account limits and the window still hold for the next attempts; a Redis restart is logged | To be built (until then counters are in Postgres and survive restarts) |
-| A forged message between containers (a fake "plugin switched" or "restart") | Redis only on the instance's network, with a password; a message only says "re-read", and the process reads the truth from Postgres | To be built |
-| A lease lost mid-run, so a schedule runs twice | Schedules and queued jobs are idempotent; a lease is renewed while the work runs and checked before it commits | To be built; today: `shade/kernel/plugins/loader.test.ts`: "skips a run when another process holds the job lock, and reports errors" |
+| A forged message between containers (a fake "plugin switched" or "restart") | Redis only on the instance's network, with a password; a message only says "re-read", and the process reads the truth from Postgres | The message: `shade/kernel/coordination/contract.ts` (run on the memory ports and on Redis): "carries only kind and version: a message says re-read, never the truth"; the password: `scripts/deploy-template.test.ts`: "runs Redis with a password, refusing writes when full instead of evicting, and keeping nothing on disk (decision 0003)"; the re-read: to be built (messages replacing polling) |
+| A lease lost mid-run, so a schedule runs twice | Schedules and queued jobs are idempotent; a lease is renewed while the work runs and checked before it commits; a full Redis refuses writes (`noeviction`) instead of evicting a lease | The lease: `shade/kernel/coordination/contract.ts`: "aborts lost when a renewal fails", "raises the fencing token on every new holder"; schedules on leases: to be built; today: `shade/kernel/plugins/loader.test.ts`: "skips a run when another process holds the job lock, and reports errors" |
 | Work lost when Redis is lost | Queues are re-fed from Postgres outbox rows not marked done; dead letters are in Postgres | To be built |
-| A plugin reaching Redis directly (reading another plugin's queue, flushing counters) | No Redis client in the SDK or core; the client only in `apps/api`; a lint rule; untrusted plugins have no network access to it | To be built |
+| A plugin reaching Redis directly (reading another plugin's queue, flushing counters) | No Redis client in the SDK or core; the client only in `apps/api`; a lint rule; untrusted plugins have no network access to it; Redis only on the instance's network, with a password | `scripts/redis-imports.test.ts`: "refuses ioredis in shade/plugin-sdk/server.ts", "allows it in the API's Redis driver"; `scripts/deploy-template.test.ts`: "publishes no port, the database's least of all" |
 | Records kept only in Redis, so a backup or an erase misses them | Everything that must survive is in Postgres (point 1), kv included (point 4); review of each provider against it | Review; no test |
 
 ## Consequences

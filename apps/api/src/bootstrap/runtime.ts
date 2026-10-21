@@ -48,6 +48,7 @@ import { SandboxHost, slowReloadWarning } from '../sandbox/host'
 import { importPluginPackages, pluginDeprecationWarnings, unpackPluginPackages } from '../plugin-packages'
 import { registerPluginModules } from '../plugin-modules'
 import { baseContext } from '../http/context'
+import { createRedisPorts, type RedisPorts } from '../redis/driver'
 import { hookFailures, jobFailures, sandboxCrashes, type ReportError } from './capture'
 
 /** What asked for a reload of the untrusted plugins, and how long its own steps before it took (in milliseconds). */
@@ -108,6 +109,13 @@ export interface Runtime {
    * Content-Security-Policy; re-read at most every 10 seconds.
    */
   adminFrames(): Promise<string[]>
+  /**
+   * The instance's Redis (decision 0003): the five ports for work in flight (leases, queue, messages, counters, cache)
+   * on every request's context, its health and its connections. Made on first use; start-up checks that it answers.
+   * Nothing uses the ports yet: messages replace polling, the worker takes leases and rate limits move to counters in
+   * their own pull requests (plugin platform design §7.1).
+   */
+  readonly redis: RedisPorts
   /** Signs and reads preview tokens with APP_SECRET (decision 0013): every request's context has it. */
   readonly previews: PreviewTokens
   /** The accessibility check's worker thread (decision 0013), when the server knows its worker script. */
@@ -129,6 +137,8 @@ export interface RuntimeOptions {
    * tsx), from server.ts. Without it (tests) checks run in the calling thread.
    */
   accessibilityWorker?: URL
+  /** The ports for work in flight, instead of a Redis at REDIS_URL (tests: the memory ports). */
+  redis?: RedisPorts
 }
 
 export function createRuntime(config: Config, options: RuntimeOptions = {}): Runtime {
@@ -139,6 +149,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
   let auth: EditorAuth | undefined
   let visitorAuth: VisitorAuth | undefined
   let deploy: DeployTrigger | undefined
+  let redis: RedisPorts | undefined
   let plugins: Promise<LoadedPlugins> | undefined
   let stopJobs: (() => void) | undefined
   let switchTimer: ReturnType<typeof setInterval> | undefined
@@ -223,6 +234,11 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
     },
     previews,
     ...(checks ? { checks } : {}),
+    get redis() {
+      // Its connection errors are logged once per outage; the client reconnects on its own.
+      redis ??= options.redis ?? createRedisPorts(config.REDIS_URL, { onError: redisErrors() })
+      return redis
+    },
     get auth() {
       auth ??= createEditorAuth({ db, secret: config.APP_SECRET, baseURL: config.PUBLIC_URL })
       return auth
@@ -394,6 +410,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
       if (deploy) await deploy.flush()
       // Form submissions still being sent to plugins (decision 0010): each handler has at most its timeout.
       await settleFormDeliveries()
+      await redis?.close()
       await closeDb()
     }
   }
@@ -417,6 +434,22 @@ function reportOnce(key: string, message: string, error: unknown): boolean {
   reported.add(key)
   console.error(message, error)
   return true
+}
+
+/**
+ * Logs Redis's connection errors, the same one at most once a minute, not at every reconnection attempt. The
+ * address's password never reaches the log (ioredis's errors carry the host and port only).
+ */
+function redisErrors(): (error: Error) => void {
+  let last = ''
+  let at = 0
+  return (error) => {
+    // The same error again within a minute is the same outage.
+    if (error.message === last && Date.now() - at < 60_000) return
+    last = error.message
+    at = Date.now()
+    console.error(`[redis] ${error.message}`)
+  }
 }
 
 /** A plugin the loader left out, as an error for the log (`plugin:<name>`). */

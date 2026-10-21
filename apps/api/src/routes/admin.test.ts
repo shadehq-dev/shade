@@ -30,6 +30,7 @@ function app(env: Record<string, string> = {}) {
   const runtime = createRuntime(loadConfig({
     DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test',
     APP_SECRET: 'x'.repeat(32),
+    REDIS_URL: 'redis://:test@127.0.0.1:1',
     ADMIN_DIST: dist,
     ...env
   }))

@@ -33,7 +33,7 @@ describe.skipIf(!TEST_DATABASE_URL)('confirming a visitor’s address', () => {
 
   /** The real app on the test database; the visitors' emails are kept here instead of sent. */
   function app() {
-    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32) }))
+    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }))
     const visitorAuth = createVisitorAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000', siteOrigin: async () => SITE, sendMail: async mail => void mails.push(mail) })
     Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE })
     Object.defineProperty(runtime, 'visitorAuth', { value: visitorAuth })
@@ -47,7 +47,7 @@ describe.skipIf(!TEST_DATABASE_URL)('confirming a visitor’s address', () => {
    */
   async function appWithInbox(inbox: Sent[]) {
     await test.db.insert(tables.serviceSettings).values({ name: 'email', settings: { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'site@example.test', smtp: { host: 'smtp.example.test', port: 587, secure: false, username: '' } } })
-    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32) }))
+    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }))
     const ctx = { ...baseContext(runtime, 'api'), db: test.db, mail: { send: async (message: Sent) => void inbox.push(message) } }
     const visitorAuth = createVisitorAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000', siteOrigin: async () => SITE, sendMail: mail => sendVisitorMail(ctx, mail) })
     Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE })

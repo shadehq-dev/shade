@@ -16,10 +16,13 @@ export * from '../kernel/protection/protection'
 export * from '../features/publishing/server/preview'
 export * from '../features/publishing/server/accessibility'
 export type { PreviewTokenClaims, PreviewTokens, WorkerCheckResult, WorkerChecks } from '../kernel/ports'
-// The plugin platform's ports and the supervisor's thread types (decisions 0003, 0010), for the API's drivers; types only
-// until they are built. Its services (approvals, capabilities, process status, health, trust) join this entry when
-// built: every service exported here must refuse before it does anything (service-access.test.ts).
+// The plugin platform's ports and the supervisor's thread types (decisions 0003, 0010), for the API's drivers. Its
+// services (approvals, capabilities, process status, health, trust) join this entry when built: every service exported
+// here must refuse before it does anything (service-access.test.ts).
 export type { Cache, CoordinationPorts, Counters, Lease, Leases, Messages, QueuedJob, ShadeChannel, ShadeMessage, WorkQueue } from '../kernel/ports'
+// The rules the Redis driver shares with the memory ports (decision 0003 point 3): leases on a store, and the checks.
+export { checkTtl, leasesOn, leaseValue, systemClock, type CoordinationClock, type LeaseStore } from '../kernel/coordination/leases'
+export { checkDedupeKey, DEDUPE_TTL_MS, manualClock, memoryCoordination, readMessage, type ManualClock, type MemoryCoordination } from '../kernel/coordination/memory'
 export type { ProcessThread, ThreadFactory } from '../kernel/processes/supervisor'
 export * from '../features/ai/server/ai-changes'
 export * from '../features/audit/server/audit'

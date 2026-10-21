@@ -19,6 +19,7 @@ describe('env-file (a new env file for a self-hosted server)', () => {
       expect(values).toMatchObject({ PUBLIC_URL: 'https://admin.example.org', SHADE_API_ROLE: 'all', STORAGE_DRIVER: 'local' })
       expect(values.APP_SECRET!.length).toBeGreaterThanOrEqual(32)
       expect(values.DATABASE_URL).toMatch(/^postgres:\/\//)
+      expect(values.REDIS_URL).toMatch(/^redis:\/\/:[^@]+@/)
       // The API accepts it as its SHADE_ENV_FILE (on Windows the mode bits are not checked).
       const stat = statSync(file)
       expect(envFileProblem(file, { isFile: stat.isFile(), mode: stat.mode })).toBeNull()

@@ -207,7 +207,7 @@ describe('slowReloadWarning', () => {
 
 describe('sandboxEnv', () => {
   it('passes only what workerd needs to start, never the API\'s secrets', () => {
-    const env = sandboxEnv({ PATH: '/usr/bin', TZ: 'Europe/Amsterdam', DATABASE_URL: 'postgres://shade:secret@db/shade', APP_SECRET: 'x'.repeat(48), STORAGE_S3_SECRET_ACCESS_KEY: 'key' })
+    const env = sandboxEnv({ PATH: '/usr/bin', TZ: 'Europe/Amsterdam', DATABASE_URL: 'postgres://shade:secret@db/shade', REDIS_URL: 'redis://:secret@redis:6379', APP_SECRET: 'x'.repeat(48), STORAGE_S3_SECRET_ACCESS_KEY: 'key' })
     expect(env).toEqual({ PATH: '/usr/bin', TZ: 'Europe/Amsterdam' })
   })
 })

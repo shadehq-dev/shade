@@ -40,7 +40,7 @@ describe.skipIf(!TEST_DATABASE_URL)('a plugin acting as itself (decision 0008)',
   })
 
   function runtime() {
-    const value = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32) }))
+    const value = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }))
     Object.assign(value, { db: test.db, siteOrigin: async () => SITE, plugins: async () => loaded })
     const visitorAuth = createVisitorAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: value.config.visitorUrl, siteOrigin: async () => SITE, sendMail: async () => {} })
     Object.defineProperty(value, 'visitorAuth', { value: visitorAuth })

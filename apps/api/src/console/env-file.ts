@@ -24,6 +24,8 @@ export function envFileText(publicUrl: string, secret = randomBytes(48).toString
     '',
     '# Postgres: user, password, host and database.',
     'DATABASE_URL=postgres://shade:change-me@localhost:5432/shade',
+    '# Redis (required; work in flight only): the password it is started with (--requirepass), host and port.',
+    'REDIS_URL=redis://:change-me@localhost:6379',
     '# Signs sessions and encrypts stored secrets. Generated for this server; never change it once in use.',
     `APP_SECRET=${secret}`,
     '# The address editors use for the admin and the API.',
@@ -67,7 +69,7 @@ export function main(argv: string[]): number {
   try {
     const file = writeEnvFile(path, url)
     console.info(`Wrote ${file} (readable by you only), with a new APP_SECRET.`)
-    console.info('Fill in DATABASE_URL (and check PUBLIC_URL), then start SHADE with SHADE_ENV_FILE pointing at it.')
+    console.info('Fill in DATABASE_URL and REDIS_URL (and check PUBLIC_URL), then start SHADE with SHADE_ENV_FILE pointing at it.')
     return 0
   } catch (error) {
     console.error((error as Error).message)
