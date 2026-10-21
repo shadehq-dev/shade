@@ -211,3 +211,9 @@ describe('sandboxEnv', () => {
     expect(env).toEqual({ PATH: '/usr/bin', TZ: 'Europe/Amsterdam' })
   })
 })
+
+// Scaffold (plugin platform, Phase 3): added cases as `it.todo`, filled in when each is built. The tests above keep
+// their assertions.
+describe('the sandbox\'s kv capability (plugin platform, decision 0008)', () => {
+  it.todo('gives an untrusted plugin kv.increment only with the kv capability, atomically')
+})

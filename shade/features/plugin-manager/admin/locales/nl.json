@@ -228,6 +228,104 @@
         }
       }
     },
-    "none": "Er zijn nog geen plugins geïnstalleerd."
+    "none": "Er zijn nog geen plugins geïnstalleerd.",
+    "trust": {
+      "title": "Vertrouwen",
+      "description": "Welke plugins deze omgeving vertrouwt, en hoe.",
+      "keys": "Vertrouwde sleutels",
+      "noKeys": "Geen vertrouwde sleutels: alleen niet-vertrouwde plugins kunnen worden geïnstalleerd.",
+      "approvals": "Goedkeuringen",
+      "approvalsOn": "Aan",
+      "approvalsOff": "Uit",
+      "untrusted": "Niet-vertrouwde plugins",
+      "allowed": "Toegestaan",
+      "notAllowed": "Niet toegestaan",
+      "countsTitle": "Plugins",
+      "counts": "{trusted} vertrouwd, {untrusted} niet-vertrouwd",
+      "indicator": {
+        "signedOnly": "Vertrouwen: alleen ondertekend",
+        "signedAndApproved": "Vertrouwen: ondertekend + goedgekeurd",
+        "development": "Ontwikkeling"
+      },
+      "badge": {
+        "signed": "Vertrouwd · ondertekend door {name}",
+        "approved": "Vertrouwd · goedgekeurd door {name}, {date}",
+        "untrusted": "Niet-vertrouwd · sandbox",
+        "untrustedSigned": "Niet-vertrouwd · sandbox, ondertekend door {name}",
+        "development": "Ontwikkeling",
+        "hash": "Hash van het pakket: {hash}"
+      }
+    },
+    "capabilities": {
+      "title": "Mogelijkheden",
+      "none": "Deze plugin vraagt geen mogelijkheden.",
+      "required": "Vereist",
+      "optional": "Optioneel",
+      "active": "Actief",
+      "skipped": "Overgeslagen",
+      "reason": {
+        "admin": "Uitgezet door een beheerder",
+        "trust": "Alleen voor een vertrouwde plugin",
+        "unavailable": "Deze SHADE biedt dit nog niet",
+        "invalid": "De parameters kloppen niet"
+      },
+      "keeps": "Bewaart: {data}",
+      "switchLabel": "{name} aan"
+    },
+    "health": {
+      "title": "Gezondheid",
+      "measured": "Gemeten door SHADE",
+      "own": "Eigen controle van de plugin",
+      "healthy": "Gezond",
+      "unhealthy": "Niet gezond",
+      "noCheck": "Deze plugin heeft geen eigen controle.",
+      "lastAnswer": "Laatste antwoord: {date}",
+      "deadLetters": "Mislukte taken: {count}",
+      "errors": "Fouten in het afgelopen uur: {count}"
+    },
+    "processes": {
+      "title": "Processen",
+      "none": "Er draaien geen processen.",
+      "columns": {
+        "process": "Proces",
+        "mode": "Modus",
+        "holder": "Worker",
+        "status": "Status",
+        "restarts": "Herstarts",
+        "lastError": "Laatste fout"
+      },
+      "mode": {
+        "singleton": "Eén worker",
+        "perInstance": "Elke worker"
+      },
+      "status": {
+        "starting": "Start",
+        "running": "Draait",
+        "backoff": "Wacht op herstart",
+        "failed": "Mislukt",
+        "stopped": "Gestopt"
+      },
+      "restart": "Herstarten"
+    },
+    "approval": {
+      "title": "Goedkeuringen",
+      "description": "Een serverpakket dat geen vertrouwde sleutel ondertekende, draait pas als een beheerder het goedkeurt.",
+      "upload": "Serverpakket uploaden",
+      "pending": "Wacht op goedkeuring",
+      "none": "Er wacht niets op goedkeuring.",
+      "review": "Beoordelen",
+      "modalTitle": "{name} goedkeuren",
+      "checks": "Controles",
+      "acknowledge": "Gelezen",
+      "warning": "Draait binnen SHADE en kan alles wat het proces van SHADE kan: het kan alles lezen en wijzigen.",
+      "reauthenticate": "Opnieuw aanmelden",
+      "password": "Wachtwoord",
+      "code": "Tweestapscode of back-upcode",
+      "passkey": "Passkey gebruiken",
+      "needsSecondFactor": "Stel tweestapsverificatie of een passkey in op je accountpagina voordat je een plugin goedkeurt.",
+      "accountPage": "Accountpagina",
+      "typeName": "Typ {name} om goed te keuren",
+      "approve": "Goedkeuren"
+    }
   }
 }

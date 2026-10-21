@@ -228,6 +228,104 @@
         }
       }
     },
-    "none": "No plugins are installed yet."
+    "none": "No plugins are installed yet.",
+    "trust": {
+      "title": "Trust",
+      "description": "Which plugins this instance trusts, and how.",
+      "keys": "Trusted keys",
+      "noKeys": "No trusted keys: only untrusted plugins can be installed.",
+      "approvals": "Approvals",
+      "approvalsOn": "On",
+      "approvalsOff": "Off",
+      "untrusted": "Untrusted plugins",
+      "allowed": "Allowed",
+      "notAllowed": "Not allowed",
+      "countsTitle": "Plugins",
+      "counts": "{trusted} trusted, {untrusted} untrusted",
+      "indicator": {
+        "signedOnly": "Trust: signed only",
+        "signedAndApproved": "Trust: signed + approved",
+        "development": "Development"
+      },
+      "badge": {
+        "signed": "Trusted · signed by {name}",
+        "approved": "Trusted · approved by {name}, {date}",
+        "untrusted": "Untrusted · sandbox",
+        "untrustedSigned": "Untrusted · sandbox, signed by {name}",
+        "development": "Development",
+        "hash": "Package hash: {hash}"
+      }
+    },
+    "capabilities": {
+      "title": "Capabilities",
+      "none": "This plugin asks for no capabilities.",
+      "required": "Required",
+      "optional": "Optional",
+      "active": "Active",
+      "skipped": "Skipped",
+      "reason": {
+        "admin": "Switched off by an admin",
+        "trust": "Needs a trusted plugin",
+        "unavailable": "This SHADE does not offer it yet",
+        "invalid": "Its parameters are not valid"
+      },
+      "keeps": "Keeps: {data}",
+      "switchLabel": "{name} on"
+    },
+    "health": {
+      "title": "Health",
+      "measured": "Measured by SHADE",
+      "own": "The plugin's own check",
+      "healthy": "Healthy",
+      "unhealthy": "Not healthy",
+      "noCheck": "This plugin has no check of its own.",
+      "lastAnswer": "Last answer: {date}",
+      "deadLetters": "Failed jobs: {count}",
+      "errors": "Errors in the last hour: {count}"
+    },
+    "processes": {
+      "title": "Processes",
+      "none": "No processes are running.",
+      "columns": {
+        "process": "Process",
+        "mode": "Mode",
+        "holder": "Worker",
+        "status": "Status",
+        "restarts": "Restarts",
+        "lastError": "Last error"
+      },
+      "mode": {
+        "singleton": "One worker",
+        "perInstance": "Every worker"
+      },
+      "status": {
+        "starting": "Starting",
+        "running": "Running",
+        "backoff": "Waiting to restart",
+        "failed": "Failed",
+        "stopped": "Stopped"
+      },
+      "restart": "Restart"
+    },
+    "approval": {
+      "title": "Approvals",
+      "description": "A server package no trusted key signed runs only after an admin approves it.",
+      "upload": "Upload a server package",
+      "pending": "Waiting for approval",
+      "none": "Nothing is waiting for approval.",
+      "review": "Review",
+      "modalTitle": "Approve {name}",
+      "checks": "Checks",
+      "acknowledge": "I have read this",
+      "warning": "Runs inside SHADE and can do anything SHADE's process can: it can read and change everything.",
+      "reauthenticate": "Sign in again",
+      "password": "Password",
+      "code": "Two-factor code or backup code",
+      "passkey": "Use a passkey",
+      "needsSecondFactor": "Set up two-factor or a passkey on your account page before you approve a plugin.",
+      "accountPage": "Account page",
+      "typeName": "Type {name} to approve",
+      "approve": "Approve"
+    }
   }
 }

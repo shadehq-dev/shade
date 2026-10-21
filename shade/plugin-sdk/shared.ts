@@ -5,6 +5,8 @@
 export { defineBlock } from '../blocks/define'
 // What a plugin's entry panels and settings sections get (decision 0009).
 export type { PluginPanelProps, PluginSettingsProps } from '../features/plugin-manager/shared/admin-parts'
+// Whether a plugin is trusted or untrusted (decision 0007); a plugin reads its own only through `hasCapability` (to be built).
+export type { PluginTrustLevel } from '../kernel/plugins/trust'
 export { displayValue, itemContext, type BlockComponentProps, type RenderContext } from '../features/rendering/shared'
 export type { BlockNode, BlockTree } from '../blocks/types'
 // A block's id and type as the blocks field takes them, for a plugin's tool inputs (decision 0013).

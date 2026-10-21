@@ -136,3 +136,122 @@ export interface WorkerChecks {
   /** `@shadestack/a11y`'s `checkAccessibility` on `input` (decision 0016). */
   accessibility(input: unknown, options: { timeoutMs: number }): Promise<WorkerCheckResult<unknown>>
 }
+
+/*
+ * The ports for work in flight (decision 0003 point 3): leases, the queue, messages between containers, counters and
+ * the cache. The kernel declares them only; the providers in foundation use them, and the driver that implements them
+ * on Redis lives in `apps/api/src/redis/` (the only place a Redis client is imported). Scaffold (plugin platform,
+ * Phase 3): nothing sets them on the service context yet.
+ */
+
+/** A lease one holder has (decision 0003 point 3): the single-runner lock of schedules and singleton processes. */
+export interface Lease {
+  readonly name: string
+  /** Grows on every new holder (INCR): writes that must not race a takeover compare it. */
+  readonly token: number
+  readonly expiresAt: number
+  /** Extends the lease; false when it was lost (expired and taken). */
+  renew(ttlMs?: number): Promise<boolean>
+  /** Gives it up, only if still held by this holder (compare-and-delete). */
+  release(): Promise<void>
+  /** Aborted when a renewal fails or the lease is released. */
+  readonly lost: AbortSignal
+}
+
+/** Takes and holds leases. */
+export interface Leases {
+  /** Takes the lease if nobody holds it (SET NX PX); null otherwise. */
+  acquire(name: string, ttlMs: number, holder: string): Promise<Lease | null>
+  /** Holds it, renewing every ttlMs/3, until `signal` aborts or the lease is lost. */
+  hold(name: string, ttlMs: number, holder: string, signal: AbortSignal): Promise<Lease | null>
+  holderOf(name: string): Promise<{ holder: string, expiresAt: number } | null>
+}
+
+/** A queued job in flight (decision 0010 point 19). */
+export interface QueuedJob {
+  id: string
+  queue: string
+  payload: unknown
+  attempt: number
+  enqueuedAt: number
+}
+
+/** The queue's jobs in flight (a Redis stream); dead letters and the outbox are in Postgres. */
+export interface WorkQueue {
+  /** Adds to the queue now (Redis stream). Inside a transaction, use the outbox (features/queue) instead. */
+  add(queue: string, payload: unknown, options?: { delayMs?: number, dedupeKey?: string }): Promise<string>
+  /** Claims up to `max` jobs for `consumer`; unacked ones return after `visibilityMs` (XAUTOCLAIM). */
+  claim(queue: string, consumer: string, options: { max: number, visibilityMs: number }): Promise<QueuedJob[]>
+  ack(queue: string, id: string): Promise<void>
+  /** Back in the queue after `delayMs` with attempt + 1. */
+  retry(queue: string, job: QueuedJob, delayMs: number): Promise<void>
+  depth(queue: string): Promise<{ ready: number, delayed: number, claimed: number }>
+}
+
+/** The channels of messages between containers. */
+export type ShadeChannel = 'plugins' | 'roles' | 'site' | 'sandbox' | 'restart' | 'queue' | `live:${string}`
+
+/** A message between containers: it says "re-read", never the truth. */
+export interface ShadeMessage {
+  kind: string
+  version?: string
+}
+
+/** Messages between containers (decision 0003 point 3), replacing polling; a slow re-read stays as the safety net. */
+export interface Messages {
+  /** Tells every process something changed; the message says "re-read", never the truth. */
+  publish(channel: ShadeChannel, message: ShadeMessage): Promise<void>
+  /** Returns an unsubscribe function. `onReconnect` runs after a lost connection (re-read everything). */
+  subscribe(channel: ShadeChannel, handler: (message: ShadeMessage) => void, onReconnect?: () => void): Promise<() => Promise<void>>
+}
+
+/** Rate-limit counters (decision 0003 point 3). */
+export interface Counters {
+  /** One attempt, counted atomically (Lua: INCR, then PEXPIRE on the first), in a fixed window. */
+  hit(key: string, window: { limit: number, windowMs: number }): Promise<{ count: number, allowed: boolean, resetAt: number }>
+  reset(key: string): Promise<void>
+}
+
+/** A cache of values that can be rebuilt. Nothing in it lives forever. */
+export interface Cache {
+  get<T>(key: string): Promise<T | null>
+  /** `ttlMs` is required: nothing in Redis lives forever. */
+  set(key: string, value: unknown, ttlMs: number): Promise<void>
+  delete(key: string): Promise<void>
+  /** Single use: returns the value and deletes it in one step (GETDEL), for approval tickets. */
+  take<T>(key: string): Promise<T | null>
+}
+
+/** The five ports for work in flight, as one driver (Redis) or the memory ports make them. */
+export interface CoordinationPorts {
+  leases: Leases
+  queue: WorkQueue
+  messages: Messages
+  counters: Counters
+  cache: Cache
+}
+
+/** A side container as the orchestrator runs it (the `sideContainer` entry, decision 0002 point 9). */
+export interface ContainerSpec {
+  /** `<plugin>-<container>`. */
+  name: string
+  /** Pinned by digest: `image@sha256:…`. */
+  image: string
+  memoryMb: number
+  cpus: number
+  ports?: number[]
+}
+
+/** How a side container is doing. */
+export type ContainerStatus = 'missing' | 'starting' | 'running' | 'stopped' | 'failed'
+
+/**
+ * Runs side containers (decision 0002 point 9; to be built). The adapters live in `apps/api/src/orchestrators/`, so
+ * core never names a host.
+ */
+export interface Orchestrator {
+  /** What to run by hand, for an instance without an orchestrator. */
+  describe(spec: ContainerSpec): string
+  start(spec: ContainerSpec): Promise<void>
+  status(name: string): Promise<ContainerStatus>
+}

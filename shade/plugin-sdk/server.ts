@@ -38,6 +38,12 @@ export {
 // Visitor groups (decision 0011): what the manifest's `visitorGroups` declares.
 export type { PluginVisitorGroupDefinition, PluginVisitorGroups } from '../kernel/plugins/visitor-groups'
 export type { PluginMcpTool } from '../features/ai/server/mcp/manifest'
+// The plugin platform's types (decisions 0008, 0010), ahead of the parts that use them: the capabilities declaration,
+// processes, the health check, a route's cache and kv. Not loaded yet (kernel/plugins/define.ts, `CORE_PARTS`).
+export type { CapabilityData, CapabilityNeed, PluginCapabilities, ProcessParams } from '../kernel/plugins/capabilities'
+export type { PluginHealthCheck, PluginRouteCache } from '../kernel/plugins/define'
+export type { PluginProcess } from '../kernel/processes/supervisor'
+export type { PluginKv } from '../features/kv/server/kv'
 // The admin's parts: pages, sidebar entries and group, dashboard widgets, entry panels, settings sections (decision 0009).
 export type { PluginAdmin, PluginAdminPage, PluginPanel, PluginSettingsSection, PluginSidebarEntry, PluginSidebarGroup, PluginWidget, PluginWidgetSize } from '../features/plugin-manager/shared/admin-parts'
 // What a plugin's `forms.onSubmission` receives (decision 0010).

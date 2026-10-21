@@ -17,8 +17,12 @@ const bool = z.enum(['true', 'false', '1', '0', '']).transform(value => value ==
 const Env = z.object({
   /** A file of `NAME=value` lines read at start, on a self-hosted server (env-file.ts); read before this is parsed. */
   SHADE_ENV_FILE: z.string().default(''),
-  /** `admin`: editors, build, MCP. `public`: visitor-facing routes. `all`: both (development, small sites). */
-  SHADE_API_ROLE: z.enum(['admin', 'public', 'all']).default('all'),
+  /**
+   * `admin`: editors, build, MCP. `public`: visitor-facing routes. `all`: both (development, small sites). `worker`:
+   * schedules, queued jobs and processes (decision 0002 point 3); accepted here, refused at start until it is built
+   * (server.ts).
+   */
+  SHADE_API_ROLE: z.enum(['admin', 'public', 'worker', 'all']).default('all'),
   /** Where the API's own server listens (src/server.ts). */
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   HOST: z.string().min(1).default('0.0.0.0'),
@@ -87,7 +91,20 @@ const Env = z.object({
    * Where whoever finds a hole in this instance reports it, for `/.well-known/security.txt` (decision 0019): mailto:,
    * https: or tel: addresses (or plain email addresses), comma-separated. Empty: RG Digital's.
    */
-  SHADE_SECURITY_CONTACT: z.string().max(1000).default('')
+  SHADE_SECURITY_CONTACT: z.string().max(1000).default(''),
+
+  /*
+   * The plugin platform (decisions 0003, 0007, 0010), read ahead of being built: nothing uses these yet.
+   */
+  /**
+   * Redis (decision 0003 point 2): `redis://` or `rediss://`, with a password. Optional until the Redis pull request,
+   * which makes it required and refuses to start without it.
+   */
+  REDIS_URL: z.union([z.literal(''), z.url({ protocol: /^rediss?$/ })]).default(''),
+  /** The admin approval flow for server packages no trusted key signed (decision 0007 point 6); off by default. */
+  SHADE_PLUGIN_APPROVAL: bool.default(false),
+  /** The sum of processes' `memoryMb` a worker container may start (decision 0010 point 16). */
+  SHADE_PROCESSES_MEMORY_MB: z.coerce.number().int().min(16).max(16_384).default(192)
 }).superRefine((value, context) => {
   try {
     securityContacts(value.SHADE_SECURITY_CONTACT)
@@ -108,6 +125,13 @@ export interface Config extends Env {
   serveAdmin: boolean
   /** Whether this process serves the visitor-facing routes. */
   servePublic: boolean
+  /**
+   * Whether this process runs background work: schedules, queued jobs and processes (the `worker` and `all` container
+   * roles, decision 0002 point 3). Not read yet: schedules still run where `serveAdmin` is true.
+   */
+  runsBackground: boolean
+  /** `SHADE_PLUGIN_APPROVAL`: the admin approval flow is on (decision 0007 point 6). Not read yet. */
+  pluginApprovals: boolean
   /** Where visitors reach `/api/v1/visitor`, without trailing slash: SHADE_VISITOR_URL, else PUBLIC_URL. */
   visitorUrl: string
   /** `SHADE_TRUSTED_PLUGIN_KEYS`, parsed (decision 0007). */
@@ -187,8 +211,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     ADMIN_DIST: resolve(value.ADMIN_DIST),
     MIGRATIONS_DIR: resolve(value.MIGRATIONS_DIR),
     PLUGIN_PACKAGES_DIR: resolve(value.PLUGIN_PACKAGES_DIR),
-    serveAdmin: value.SHADE_API_ROLE !== 'public',
-    servePublic: value.SHADE_API_ROLE !== 'admin',
+    serveAdmin: value.SHADE_API_ROLE === 'admin' || value.SHADE_API_ROLE === 'all',
+    servePublic: value.SHADE_API_ROLE === 'public' || value.SHADE_API_ROLE === 'all',
+    runsBackground: value.SHADE_API_ROLE === 'worker' || value.SHADE_API_ROLE === 'all',
+    pluginApprovals: value.SHADE_PLUGIN_APPROVAL,
     visitorUrl,
     trustedPluginKeys: parseTrustedKeys(value.SHADE_TRUSTED_PLUGIN_KEYS),
     devPlugins,
