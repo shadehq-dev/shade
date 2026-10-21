@@ -7,6 +7,10 @@ layer lines), old 0033 (the API as its own app, which replaced old 0010 and kept
 versioned API), old 0031 (points 3, 5 and 6), old 0049 (points 3 and 4) and old 0059 (point 6). Adds the plan of the
 naming pull requests of 21 October 2026 (point 18).
 
+*Amended* in place on 21 October 2026, settled with Dimitri: point 3 (the kernel's folder name), point 5 (the
+scheduler, the process supervisor and the queue consumer in the kernel), point 7 (the manifest parts' code names) and
+point 18 (the code names, and what each naming pull request renames).
+
 ## Context
 The code went through several shapes:
 - **The backend's language.** Go or Rust would use less memory per request on small servers (old 0001). In phase 11 the
@@ -57,7 +61,7 @@ What changed against the old records:
    - one folder per field kind under `shade/fields/`, holding everything that kind needs; entries look kinds up, never
      switch over them ([0005](0005-collections-fields-languages-and-media.md));
    - the kernel (service context, errors, permissions, database client, the plugin loader, languages, the vault, the
-     ports) in `shade/platform/` (the folder is renamed by the kernel PR, point 18);
+     ports) in `shade/platform/` (the kernel PR renames the folder `shade/kernel/`, point 18);
    - one Drizzle config reads every `*.sql.ts`; the migrations folder and its history stay where they are
      (`shade/platform/db/migrations`). Core's history started again with one baseline, `0000_baseline`, before any
      client ran SHADE (old 0044); from then on migrations only add ([0002](0002-an-instance-anywhere-docker-runs.md)),
@@ -72,7 +76,9 @@ What changed against the old records:
    - **kernel** (was platform): the service context, errors, permissions, hooks, the database client and migrations,
      the plugin loader and the manifest's core parts, the vault, and the ports (leases, queue, messages, counters,
      cache, files, rebuild, mail) as interfaces only
-     ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md));
+     ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)); beside the plugin loader, the parts that run
+     background work: `Scheduler`, `ProcessSupervisor` and `QueueConsumer` (to be built;
+     [0010](0010-services-shade-gives-plugins.md) point 16);
    - **foundation**: people (the team, users); records (audit, errors, settings, privacy, retention, consent,
      references, media); providers (email, payments, calendars, kv, queue, files, notify, live, webhooks), each behind
      its capability ([0010](0010-services-shade-gives-plugins.md));
@@ -102,8 +108,9 @@ What changed against the old records:
    Types the kernel must name are declared by the part that owns them, by module augmentation (`HookPayloads`, and each
    feature's part of the plugin manifest, `ShadePlugin`). The manifest is the `definePlugin` object of a plugin's
    `plugin.ts`; its top-level keys are **manifest parts**: **core parts**, which the kernel handles itself (today
-   `KERNEL_PARTS`), and **feature parts**, each declared by its feature with how it is checked and registered (today a
-   "slot": `plugin-slot.ts`, `PluginSlot`, `platform/plugins/slots.ts`). The admin's plugin parts are such a feature
+   `KERNEL_PARTS`, `CORE_PARTS` after point 18), and **feature parts**, each declared by its feature with how it is
+   checked and registered (today a "slot": `plugin-slot.ts`, `PluginSlot`, `platform/plugins/slots.ts`; after point 18
+   `manifest.ts`, `ManifestPart`, `kernel/plugins/manifest-parts.ts`). The admin's plugin parts are such a feature
    part too: `admin` left the kernel's parts and is the plugin manager's (old 0056 point 3, amending old 0048).
 8. **The architecture test** (`scripts/architecture/architecture.test.ts`, part of `pnpm test`) reads every import with
    the TypeScript compiler and fails on an import the map doesn't allow, an import past a front door, a new runtime
@@ -181,21 +188,41 @@ What changed against the old records:
     `content/3.developers/0.glossary.md`) reach the code in about 14 small pull requests, in this order, each leaving
     typecheck and tests green and each with its docs PR:
     1. the records and the glossary (this change);
-    2. platform → kernel, and the layer map (point 5);
-    3. manifest parts: slots → feature parts, kernel parts → core parts, `jobs` → `schedules`, `contentSecurity` →
-       `allowedSources`;
+    2. platform → kernel (`shade/platform/` → `shade/kernel/`), and the layer map (point 5);
+    3. manifest parts: slots → feature parts, kernel parts → core parts (the code names in the table below), `jobs` →
+       `schedules`, `contentSecurity` → `allowedSources`;
     4. capabilities and trust: the `capabilities` declaration's names, trusted and untrusted, sandbox and server
-       packages, the manifest's `services` key gone;
+       packages, the manifest's `services` key gone, the sandbox bridge's `storage.*` → `kv.*`;
     5. the plugin host tables;
     6. the team;
     7. users (both steps of the swap with the team's names, in one release);
     8. tokens (`scope` → `kind`);
-    9. rebuild and build (`deploy.*` → `rebuild.*`, `build.report`, build hooks);
+    9. rebuild and build (`deploy.*` → `rebuild.*`, `build.report`, build hooks, the website plugin's setting
+       `deployWebhookUrl` → `buildHookUrl`);
     10. addresses, and `Published*`, `content.read`, paths and `allowedSources` where not done yet;
     11. ports (`files`, `ThreadChecks`);
-    12. context helpers (`forPlugin`);
+    12. context helpers (`asPlugin` → `forPlugin`, then `asPluginItself` → `asPlugin`, in one PR);
     13. `features/services` folded into the capability registry;
     14. a docs sweep.
+
+    The code names, settled with Dimitri on 21 October 2026:
+
+    | Today | New | Pull request |
+    | --- | --- | --- |
+    | `shade/platform/` | `shade/kernel/` | 2 |
+    | `KERNEL_PARTS` | `CORE_PARTS` | 3 |
+    | `PluginSlot` | `ManifestPart` | 3 |
+    | `plugin-slot.ts` (in each feature) | `manifest.ts` | 3 |
+    | `platform/plugins/slots.ts` | `kernel/plugins/manifest-parts.ts` | 3 |
+    | `shade/exports/plugin-slots.ts` | `shade/exports/manifest-parts.ts` | 3 |
+    | the sandbox bridge's `storage.*` | `kv.*` | 4 |
+    | the website plugin's `deployWebhookUrl` | `buildHookUrl` | 9 |
+    | `asPlugin` | `forPlugin`: runs plugin code for whoever caused the event, with their rights | 12 |
+    | `asPluginItself` | `asPlugin`: acts as the plugin's own actor | 12 |
+
+    The two `asPlugin` names swap in one pull request. New kernel parts get their names from the start: `Scheduler`
+    (`kernel/schedules/scheduler.ts`), `ProcessSupervisor` (`kernel/processes/supervisor.ts`) and `QueueConsumer`
+    (`kernel/queue/consumer.ts`) ([0010](0010-services-shade-gives-plugins.md) point 16).
 
     SDK names change directly in `contract.json` with a release note, without deprecations, since 0.1.0 is not released
     ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)). Database renames are hand-written custom migrations

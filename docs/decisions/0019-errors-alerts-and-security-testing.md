@@ -6,6 +6,9 @@ its own security: old records 0054 (the error log and security alerts), old 0071
 (the visitor-groups alert rule), old 0016 (the password hash queue answering 503 into the log), old 0069 (the advisory
 check as a release gate) and the platform plan's security rules for every step.
 
+*Amended* in place on 21 October 2026, settled with Dimitri: health per plugin is measured by SHADE (*Context*,
+point 7 and its threat row; [0010](0010-services-shade-gives-plugins.md) point 23).
+
 ## Context
 Errors used to be written to the console only; nothing was kept, grouped or reported. A client's software is SHADE, the
 official plugins and a plugin of its own, and error tracking should stay SHADE's instead of each client's. A failed
@@ -30,7 +33,8 @@ What changed against the old records:
   template always has a worker, and with no worker heartbeat the admin shows a clear error
   ([0002](0002-an-instance-anywhere-docker-runs.md), [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)).
   To be built.
-- Health per plugin with alerts joins the alert rules ([0010](0010-services-shade-gives-plugins.md)). To be built.
+- Health per plugin with alerts joins the alert rules ([0010](0010-services-shade-gives-plugins.md) point 23). SHADE
+  measures it from what it observes; a plugin does not report it. To be built.
 - `@shadecms/client` is `@shadestack/client` (old 0074).
 - **Names** (Dimitri, 21 October 2026; the glossary is shade-docs `content/3.developers/0.glossary.md`): **team
   members** (was editors) use the admin; a **user** is a visitor who signed in (was a visitor with an account); **user
@@ -129,7 +133,9 @@ What changed against the old records:
      its key until the users pull request;
    - `new-error`: a new error group. Browser errors are counted ("N new errors reported from browsers, see Errors"),
      never quoted; a server-side error is quoted scrubbed and cut to 120 characters;
-   - to be built: health per plugin ([0010](0010-services-shade-gives-plugins.md)).
+   - to be built: health per plugin, measured by core from its processes, schedules, dead letters, route and sandbox
+     errors and outgoing webhooks, with the plugin's own `health` check where it has one
+     ([0010](0010-services-shade-gives-plugins.md) point 23).
    An alert is listed on the Errors screen and emailed to every active admin in their admin language. At most one alert
    and one email per rule per hour; repeats are counted on it. Each new alert is audited (`errors.alert`). The check is
    one transaction with each rule in its own savepoint, on the API's pool (not the job runner's transaction); emails go
@@ -258,7 +264,7 @@ What changed against the old records:
 | Input that crashes an endpoint or slips past validation | Schemathesis from the OpenAPI document on staging | To be built (staging) |
 | Header, cookie, CSP or CORS mistakes behind the real proxy | ZAP on staging; the manual checklist | To be built (staging); the checklist in shade-docs |
 | An attack nobody notices | Internal sessions on staging check that alerts reach an admin | To be built (staging) |
-| A plugin failing quietly (a dead process, a stuck queue) | Health per plugin with alerts | To be built ([0010](0010-services-shade-gives-plugins.md)) |
+| A plugin failing quietly (a dead process, a stuck queue) | Health per plugin, measured by core, with alerts | To be built ([0010](0010-services-shade-gives-plugins.md)) |
 
 **What is left:** a site or admin-part report is still text an outsider chose, shown to admins on the Errors screen (as
 text; Vue escapes it; never in alerts). Errors before the runtime exists stay console-only. Internal testing finds less

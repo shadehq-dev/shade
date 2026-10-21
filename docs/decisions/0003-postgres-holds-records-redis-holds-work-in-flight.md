@@ -7,6 +7,9 @@ roles re-read), old 0049 (the Site URL read at most every 10 seconds), old 0034 
 old 0026 and old 0035 (jobs on the single-runner lock), old 0054 (the alerts job on the API's pool), old 0053 and old
 0069 (rate limits).
 
+*Amended* in place on 21 October 2026, settled with Dimitri: point 3 (who takes a schedule's lease, and what `croner`
+does).
+
 ## Context
 Postgres has been SHADE's only database. Old 0043 point 7 closed the roadmap item "other databases": splitting plugin
 data into other databases would lose the transactions, foreign keys, privacy and retention queries and the single backup
@@ -65,7 +68,9 @@ What changed against the old records:
    live only in `apps/api`. Core and plugins never import a Redis client; a lint rule keeps it out of plugins and out of
    everything but `apps/api`'s drivers (to be built). The ports:
    - **Leases**: the single-runner lock of core's and plugins' schedules, and singleton processes. A lease has an owner
-     and an expiry and is renewed while the work runs. Replaces the advisory locks of schedules.
+     and an expiry and is renewed while the work runs. Replaces the advisory locks of schedules. The kernel's
+     `Scheduler` takes a schedule's lease; the `croner` library only works out when a cron schedule is next due
+     ([0010](0010-services-shade-gives-plugins.md) point 17).
    - **Queue**: the queued jobs in flight, with retries ([0010](0010-services-shade-gives-plugins.md)). A job that runs
      out of retries becomes a dead letter in Postgres.
    - **Messages between containers**: the plugin switch, custom roles, the Site URL and frame origins, the sandbox
