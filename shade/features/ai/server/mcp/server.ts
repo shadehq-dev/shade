@@ -13,6 +13,14 @@ export type McpContextFactory = () => ServiceContext | Promise<ServiceContext>
 
 export const MCP_SERVER_INFO = { name: 'shade', version: '0.1.0' } as const
 
+/**
+ * The most array elements and object keys one tool call's arguments may hold together (the SDK's
+ * `maxToolInputElements`, GHSA-46jr-4wx8-v453): without it, one request within the body limit could exhaust the
+ * API's memory while the SDK validates it. Above the largest input a tool needs: an entry with a full blocks tree
+ * (5000 nodes, `@shadestack/tree`) at about 20 per node. A call over it gets an `isError` result.
+ */
+export const MCP_MAX_TOOL_INPUT_ELEMENTS = 100_000
+
 export interface McpServerOptions {
   /**
    * Tools to register. Default `MCP_TOOLS`; the module loader passes `[...MCP_TOOLS, ...safe module tools]`.
@@ -96,12 +104,13 @@ async function callTool(spec: McpToolSpec, contextFactory: McpContextFactory, ar
  * Per call: build the context, re-parse the input with the spec's schema, compute the action, refuse unless
  * `ctx.via === 'mcp'`, the actor is an ai user and the action is allowed over MCP, then `assertCan` and run the
  * handler. ShadeErrors become `isError` results the model can read and correct; anything else is a generic
- * "Internal error". Rate limiting and size limits belong to the HTTP route.
+ * "Internal error". Rate limiting and the request size limit belong to the HTTP route; the arguments' element count
+ * is limited here (`MCP_MAX_TOOL_INPUT_ELEMENTS`).
  */
 export function createMcpServer(contextFactory: McpContextFactory, options: McpServerOptions = {}): McpServer {
   const tools = options.tools ?? MCP_TOOLS
   checkTools(tools)
-  const server = new McpServer(MCP_SERVER_INFO, { capabilities: { tools: {} } })
+  const server = new McpServer(MCP_SERVER_INFO, { capabilities: { tools: {} }, maxToolInputElements: MCP_MAX_TOOL_INPUT_ELEMENTS })
   for (const spec of tools) {
     server.registerTool(spec.name, {
       description: spec.description,
