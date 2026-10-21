@@ -57,7 +57,7 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
     expect(capabilityDeclarationProblems({ telepathy: {} })).toEqual(['capabilities.telepathy is not a capability this SHADE knows'])
     expect(capabilityDeclarationProblems({ network: { hosts: ['api.example.com'], port: 443 } })[0]).toMatch(/^capabilities\.network: Unrecognized key/)
     expect(capabilityDeclarationProblems({ http: { need: 'sometimes' } })).toEqual(['capabilities.http.need must be required or optional'])
-    expect(capabilityDeclarationProblems({ users: { need: 'optional' } })).toEqual(['capabilities.users cannot be optional: what needs it always runs'])
+    expect(capabilityDeclarationProblems({ forms: { need: 'optional' } })).toEqual(['capabilities.forms cannot be optional: what needs it always runs'])
     expect(capabilityDeclarationProblems(['http'])).toEqual(['capabilities must be { <capability>: { need, …parameters } }'])
     // Signed into a package, a capability or parameter it does not know is refused as well, never ignored.
     expect(validateCapabilities({ telepathy: required() } as ResolvedCapabilities, 'trusted', { orchestrator: 'none' }, 'readme-cards').refused).toEqual(['readme-cards asks for "telepathy", a capability this SHADE does not know'])
@@ -112,6 +112,19 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
     expect(validateCapabilities({ process: required(presence) }, 'trusted', { orchestrator: 'none' }, 'readme-cards').refused).toEqual(['readme-cards requires process, which this SHADE does not offer yet'])
     const image = `ghcr.io/example/chrome@sha256:${'a'.repeat(64)}`
     expect(validateCapabilities({ sideContainer: required({ containers: { chrome: { image, memoryMb: 512, cpus: 1 } } }) }, 'trusted', { orchestrator: 'none' }, 'readme-cards').refused).toEqual([`readme-cards requires sideContainer, which this SHADE does not offer yet: run its container by hand: ${image}`])
+  })
+})
+
+describe('capability settings (plugin platform design §3.4)', () => {
+  it('refuses a required users capability while user accounts are off and skips an optional one, both active once they are on', () => {
+    const off = { orchestrator: 'none' as const, usersOn: false }
+    expect(validateCapabilities({ users: required({}, ['route GET /mine']) }, 'trusted', off, 'bookings').refused).toEqual(['bookings requires the users capability, which needs setting up first: switch user accounts on'])
+    expect(capabilityRefusal('bookings', 'users', 'not-set-up', 'nl')).toBe('bookings vraagt de mogelijkheid users, die eerst ingesteld moet zijn: zet gebruikersaccounts aan')
+    expect(validateCapabilities({ users: optional() }, 'trusted', off)).toEqual({ refused: [], skipped: [{ name: 'users', reason: 'unavailable' }], active: [] })
+    for (const need of [required(), optional()]) expect(validateCapabilities({ users: need }, 'trusted', { orchestrator: 'none', usersOn: true }).active).toEqual(['users'])
+    // At load nothing is read from the instance: a plugin with either loads.
+    expect(() => validatePlugin(plugin({ capabilities: { users: {} } }))).not.toThrow()
+    expect(() => validatePlugin(plugin({ capabilities: { users: { need: 'optional' } } }))).not.toThrow()
   })
 })
 

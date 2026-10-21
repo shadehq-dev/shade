@@ -32,7 +32,13 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
     const auth = match ? routeAuthKind(match.route) : 'session'
     if (!match || !allowed.includes(auth) || !isPluginOn(match.plugin)) throw notFound('Unknown plugin route')
     // Routes are the http capability: while an optional one is off, they are not there (decision 0008).
-    if (installedPlugins().find(plugin => plugin.name === match.plugin)?.capabilities?.http?.need === 'optional' && !await capabilityActive(c.var.runtime.db, match.plugin, 'http')) {
+    const declared = installedPlugins().find(plugin => plugin.name === match.plugin)?.capabilities
+    if (declared?.http?.need === 'optional' && !await capabilityActive(c.var.runtime.db, match.plugin, 'http')) {
+      throw notFound('Unknown plugin route')
+    }
+    // User routes are the users capability: while an optional one is skipped (off, or users' accounts off), they are
+    // not there either; a required one needs accounts on before the plugin is switched on (decision 0008).
+    if (auth === 'visitor' && declared?.users?.need === 'optional' && !await capabilityActive(c.var.runtime.db, match.plugin, 'users')) {
       throw notFound('Unknown plugin route')
     }
     const { route } = match

@@ -97,7 +97,7 @@ async function toggle(capability: PluginCapabilityView, on: boolean) {
             />
           </div>
           <p v-if="capability.reason" class="text-muted">
-            {{ t(`plugins.capabilities.reason.${capability.reason}`) }}
+            {{ capability.needsSetup ? t('plugins.capabilities.reason.needsSetup') : t(`plugins.capabilities.reason.${capability.reason}`) }}
           </p>
           <ul v-if="capability.lines.length" class="list-disc ps-5 text-muted">
             <li v-for="line in capability.lines" :key="line">

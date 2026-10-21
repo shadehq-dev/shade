@@ -267,7 +267,8 @@
         "admin": "Uitgezet door een beheerder",
         "trust": "Alleen voor een vertrouwde plugin",
         "unavailable": "Deze SHADE biedt dit nog niet",
-        "invalid": "De parameters kloppen niet"
+        "invalid": "De parameters kloppen niet",
+        "needsSetup": "Heeft gebruikersaccounts nodig (scherm Bezoekers)"
       },
       "keeps": "Bewaart: {data}",
       "switchLabel": "{name} aan",

@@ -154,6 +154,11 @@ export type CapabilityOrchestrator = 'none' | 'compose' | 'coolify'
 /** What this instance offers, for `CapabilityDefinition.available` and `validateCapabilities`. */
 export interface CapabilityEnvironment {
   orchestrator: CapabilityOrchestrator
+  /**
+   * Whether users' accounts are on (capability settings, plugin platform design §3.4): the `users` capability is set
+   * up only then. Unknown (left out) where nothing is read from the instance: at load and when a package is checked.
+   */
+  usersOn?: boolean
 }
 
 /** How SHADE knows a capability. Each feature registers its own (from its feature part, its `manifest.ts`). */
@@ -192,7 +197,7 @@ export interface CapabilityValidation {
 }
 
 /** Why a capability is refused or skipped, for `capabilityRefusal`'s wording. */
-export type CapabilityRefusalReason = 'trusted-only' | 'untrusted-only' | 'unavailable' | 'run-by-hand'
+export type CapabilityRefusalReason = 'trusted-only' | 'untrusted-only' | 'unavailable' | 'run-by-hand' | 'not-set-up'
 
 /** The two languages of the refusal sentences (decision 0018). */
 export type CapabilityLocale = 'en' | 'nl'
@@ -444,6 +449,8 @@ export function judgeCapability(name: string, entry: ResolvedCapability, trust: 
     }
     return verdict('unavailable', [capabilityRefusal(plugin, name, 'unavailable', 'en')])
   }
+  // Capability settings (§3.4): users needs users' accounts on, as email needs email and payments payments set up.
+  if (name === 'users' && env.usersOn === false) return verdict('unavailable', [capabilityRefusal(plugin, name, 'not-set-up', 'en')])
   return { state: 'active' }
 }
 
@@ -537,6 +544,7 @@ export function capabilityRefusal(plugin: string, capability: CapabilityName, wh
       case 'untrusted-only': return `${plugin} vraagt de mogelijkheid ${capability}, die alleen niet-vertrouwde plugins krijgen`
       case 'unavailable': return `${plugin} vraagt de mogelijkheid ${capability}, die deze SHADE nog niet biedt`
       case 'run-by-hand': return `${plugin} vraagt de mogelijkheid ${capability}, die deze SHADE nog niet biedt: start de container zelf`
+      case 'not-set-up': return `${plugin} vraagt de mogelijkheid ${capability}, die eerst ingesteld moet zijn: zet gebruikersaccounts aan`
     }
   }
   switch (why) {
@@ -544,6 +552,7 @@ export function capabilityRefusal(plugin: string, capability: CapabilityName, wh
     case 'untrusted-only': return `${plugin} requires the ${capability} capability, which only untrusted plugins have`
     case 'unavailable': return `${plugin} requires ${capability}, which this SHADE does not offer yet`
     case 'run-by-hand': return `${plugin} requires ${capability}, which this SHADE does not offer yet: run its container by hand`
+    case 'not-set-up': return `${plugin} requires the ${capability} capability, which needs setting up first: switch user accounts on`
   }
 }
 
@@ -690,12 +699,12 @@ export function capabilitiesFromLegacyFile(file: LegacySandboxFile): ResolvedCap
 export const SANDBOX_CAPABILITY_OF: Partial<Record<CapabilityName, string>> = { content: 'content:read', email: 'email:send', network: 'network:request' }
 
 /**
- * The foundation service each capability needs set up before a plugin that has it is switched on (decision 0010): the
- * services the manifest's `services` key named. `users` joins with the users pull request, which makes users' accounts
- * a capability setting (decision 0011): today a plugin with user routes switches on with visitor accounts off, its
- * public routes working and its user routes answering 401, as before.
+ * The foundation service each capability needs set up before a plugin that has it is switched on, and that cannot stop
+ * while a plugin that is on needs it (capability settings, decision 0008 point 1, plugin platform design §3.4): email,
+ * payments, and users' accounts (`visitor-accounts` until the users pull request renames it) for `users`. A plugin that
+ * declares `users` optional works without them, the capability skipped until they are on.
  */
-export const CAPABILITY_SERVICE: Partial<Record<CapabilityName, string>> = { email: 'email', payments: 'payments' }
+export const CAPABILITY_SERVICE: Partial<Record<CapabilityName, string>> = { email: 'email', payments: 'payments', users: 'visitor-accounts' }
 
 /**
  * The foundation services a declaration needs (capability settings, decision 0008 point 1): those of its required

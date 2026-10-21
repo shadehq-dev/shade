@@ -157,6 +157,7 @@
   "User is inactive": "Gebruiker is niet actief",
   "User not found": "Gebruiker niet gevonden",
   "Version not found": "Versie niet gevonden",
+  "Visitor accounts are still needed by a plugin with user roles or routes: switch it off first": "Bezoekersaccounts zijn nog nodig voor een plugin met gebruikersrollen of -routes: zet die eerst uit",
   "Visitor not found": "Bezoeker niet gevonden",
   "You cannot deactivate or change the role of your own account": "Je kunt je eigen account niet deactiveren of de rol ervan wijzigen",
   "You cannot delete your own account": "Je kunt je eigen account niet verwijderen",

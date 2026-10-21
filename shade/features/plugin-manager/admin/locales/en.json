@@ -267,7 +267,8 @@
         "admin": "Switched off by an admin",
         "trust": "Needs a trusted plugin",
         "unavailable": "This SHADE does not offer it yet",
-        "invalid": "Its parameters are not valid"
+        "invalid": "Its parameters are not valid",
+        "needsSetup": "Needs user accounts switched on (Visitors screen)"
       },
       "keeps": "Keeps: {data}",
       "switchLabel": "{name} on",

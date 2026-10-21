@@ -107,6 +107,8 @@ export interface PluginCapabilityView {
   need: 'required' | 'optional'
   state: CapabilityState
   reason: CapabilitySkipReason | null
+  /** Skipped only because its settings are not set up here (users' accounts off): it becomes active once they are. */
+  needsSetup: boolean
   /** What the consent showed: its lines. */
   lines: string[]
   /** Its parameters in words ("at most 10000 keys"). */

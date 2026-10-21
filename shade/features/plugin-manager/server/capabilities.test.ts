@@ -12,6 +12,10 @@ import { definePlugin, loadPlugins, setUntrustedPlugins } from '../../../kernel/
 import { createVault } from '../../../kernel/vault'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { assertCapability, capabilityActive, capabilityStates, hasCapability, setOptionalCapability } from './capabilities'
+import { updateEmailSettings } from '../../email/server/email'
+import { updateVisitorAccountSettings } from '../../visitors/server/visitors'
+import { refreshPluginSwitch } from './plugins'
+import { setPluginEnabled } from './turn-off'
 import { checkSandboxPackage, installSandboxPackage, listUntrustedPluginRows, sandboxCall, untrustedPluginOf, updateUntrustedPluginSettings } from './untrusted'
 
 /*
@@ -138,6 +142,38 @@ describe.skipIf(!TEST_DATABASE_URL)('capability states (decision 0008)', () => {
     // Off again: refused again.
     await setOptionalCapability(as(), 'readme-cards', 'content', { on: false })
     await expect(sandboxCall(bridge(), 'readme-cards', 'content.entries', { collection: 'forms' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+  })
+
+  it('keeps a plugin that requires users off, and one that may have them inactive, until user accounts are on (plugin platform design §3.4)', async () => {
+    const members = definePlugin({ name: 'members', version: '1.0.0', description: 'Needs accounts', capabilities: { users: {} } })
+    const guests = definePlugin({ name: 'guests', version: '1.0.0', description: 'Works without accounts', capabilities: { users: { need: 'optional' } } })
+    // Both load while accounts are off.
+    await loadPlugins([members, guests], { db: test.db, migrate: false, pluginsDir: '.' })
+    await refreshPluginSwitch(test.db)
+    // Required: it cannot be switched on, with the reason, and what users gives is refused meanwhile.
+    await expect(setPluginEnabled(as(), 'members', { enabled: true })).rejects.toMatchObject({ code: 'CONFLICT', message: 'members requires the users capability, which needs setting up first: switch user accounts on' })
+    expect((await capabilityStates(as(), 'members')).capabilities).toMatchObject([{ name: 'users', need: 'required', state: 'skipped', reason: 'unavailable', needsSetup: true }])
+    await expect(assertCapability(asPlugin(as(), 'members'), 'users')).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'The members plugin does not have the users capability (skipped: user accounts are off)' })
+    // Optional: the plugin switches on and works, the capability inactive, and it cannot be switched on yet.
+    expect(await setPluginEnabled(as(), 'guests', { enabled: true })).toMatchObject({ enabled: true })
+    expect((await capabilityStates(as(), 'guests')).capabilities).toMatchObject([{ name: 'users', need: 'optional', state: 'skipped', needsSetup: true }])
+    expect(await hasCapability(asPlugin(as(), 'guests'), 'users')).toBe(false)
+    await expect(setOptionalCapability(as(), 'guests', 'users', { on: true })).rejects.toMatchObject({ code: 'VALIDATION', message: 'guests requires the users capability, which needs setting up first: switch user accounts on' })
+
+    // Accounts on (they need email first): the required one works, the optional one can be switched on.
+    await updateEmailSettings(as(), { driver: 'smtp', fromName: 'Test', fromAddress: 'site@example.test', smtp: { host: 'smtp.example.test', port: 587, secure: false, username: '' } })
+    await updateVisitorAccountSettings(as(), { enabled: true })
+    expect(await setPluginEnabled(as(), 'members', { enabled: true })).toMatchObject({ enabled: true })
+    expect((await capabilityStates(as(), 'members')).capabilities).toMatchObject([{ name: 'users', state: 'active', needsSetup: false }])
+    await expect(assertCapability(asPlugin(as(), 'members'), 'users')).resolves.toBeUndefined()
+    await setOptionalCapability(as(), 'guests', 'users', { on: true })
+    expect(await hasCapability(asPlugin(as(), 'guests'), 'users')).toBe(true)
+    // While a plugin that is on requires them, accounts stay on; an optional one doesn't hold them.
+    await expect(updateVisitorAccountSettings(as(), { enabled: false })).rejects.toMatchObject({ code: 'CONFLICT', message: 'Visitor accounts are still needed by a plugin with user roles or routes: switch it off first' })
+    await setPluginEnabled(as(), 'members', { enabled: false })
+    await updateVisitorAccountSettings(as(), { enabled: false })
+    expect(await hasCapability(asPlugin(as(), 'guests'), 'users')).toBe(false)
+    await loadPlugins([], { db: test.db, migrate: false, pluginsDir: '.' })
   })
 
   it('installs readme-cards untrusted with its process capability skipped, and its routes working', async () => {

@@ -4,7 +4,7 @@ import { pluginOfContext, type ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
 import { conflict, forbidden, fromZodError, notFound, parseInput } from '../../../kernel/errors'
 import { assertCan, assertSignedIn } from '../../../kernel/permissions'
-import { servicesOfCapabilities } from '../../../kernel/plugins/capabilities'
+import { capabilityRefusal, servicesOfCapabilities } from '../../../kernel/plugins/capabilities'
 import { installedPlugins } from '../../../kernel/plugins/loader'
 import { pluginsRequiring, requiredPlugins } from '../../../kernel/plugins/requires'
 import type { ShadePlugin } from '../../../kernel/plugins/define'
@@ -157,6 +157,8 @@ export async function switchPlugin(
     if (enabled) {
       const ready = await readyServices(tx)
       const services = missingServices(plugin, ready)
+      // Users' accounts are the users capability's setting (plugin platform design §3.4): said in its own sentence.
+      if (services.includes('visitor-accounts')) throw conflict(capabilityRefusal(name, 'users', 'not-set-up', 'en'))
       if (services.length) throw conflict(`"${name}" needs ${services.join(', ')} to be set up first`)
       if (needsSetup(plugin, row, ready)) throw conflict(`"${name}" needs setup first: fill in its required settings`)
       const missing = Object.keys(requiredPlugins(plugin)).filter(required => !all.get(required)?.enabled)

@@ -23,6 +23,7 @@ import { installedPlugins } from '../../../kernel/plugins/loader'
 import type { PluginTrustLevel } from '../../../kernel/plugins/trust'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
 import { countPluginRefusal } from '../../errors/server'
+import { serviceStatus } from '../../services/server'
 import {
   CapabilityNameSchema,
   isCapabilityData,
@@ -176,18 +177,30 @@ async function declaredOf(db: DbOrTx, plugin: string): Promise<Declared | null> 
  * with that reason, even when required (a package stored before the rule); an optional one is active only while an
  * admin has it on.
  */
-function stateOf(name: CapabilityName, entry: ResolvedCapability, trust: PluginTrustLevel, row: CapabilityRow | undefined, env: CapabilityEnvironment): { state: 'active' | 'skipped', reason: CapabilitySkipReason | null } {
+function stateOf(name: CapabilityName, entry: ResolvedCapability, trust: PluginTrustLevel, row: CapabilityRow | undefined, env: CapabilityEnvironment): { state: 'active' | 'skipped', reason: CapabilitySkipReason | null, needsSetup: boolean } {
   const verdict = judgeCapability(name, entry, trust, env)
-  if (verdict.state !== 'active') return { state: 'skipped', reason: verdict.reason }
-  if (entry.need === 'optional' && row?.state !== 'active') return { state: 'skipped', reason: 'admin' }
-  return { state: 'active', reason: null }
+  if (verdict.state !== 'active') return { state: 'skipped', reason: verdict.reason, needsSetup: needsSetup(name, env) }
+  if (entry.need === 'optional' && row?.state !== 'active') return { state: 'skipped', reason: 'admin', needsSetup: false }
+  return { state: 'active', reason: null, needsSetup: false }
+}
+
+/** Whether a capability is skipped only because its settings are not set up on this instance (users' accounts off). */
+const needsSetup = (name: CapabilityName, env: CapabilityEnvironment) => name === 'users' && env.usersOn === false
+
+/**
+ * This instance as the capabilities see it at run time: capability settings (plugin platform design §3.4) read from
+ * the services, so `users` is set up only while users' accounts (`visitor-accounts`) are on.
+ */
+export async function instanceCapabilityEnvironment(db: DbOrTx): Promise<CapabilityEnvironment> {
+  return { ...DEFAULT_CAPABILITY_ENVIRONMENT, usersOn: (await serviceStatus(db, 'visitor-accounts')).ready }
 }
 
 /** A plugin's capabilities with their states, for the Plugins page. Permission: `plugins.read`. NOT_FOUND for an unknown plugin. */
-export async function capabilityStates(ctx: ServiceContext, plugin: string, env: CapabilityEnvironment = DEFAULT_CAPABILITY_ENVIRONMENT): Promise<PluginCapabilitiesView> {
+export async function capabilityStates(ctx: ServiceContext, plugin: string, given?: CapabilityEnvironment): Promise<PluginCapabilitiesView> {
   assertCan(ctx.actor, 'plugins.read')
   const declared = await declaredOf(ctx.db, plugin)
   if (!declared) throw notFound('Plugin not found')
+  const env = given ?? await instanceCapabilityEnvironment(ctx.db)
   const rows = new Map((await ctx.db.select().from(pluginCapabilities).where(eq(pluginCapabilities.plugin, plugin))).map(row => [row.capability, row]))
   const capabilities: PluginCapabilityView[] = []
   for (const name of CAPABILITY_NAMES) {
@@ -206,7 +219,7 @@ export async function capabilityStates(ctx: ServiceContext, plugin: string, env:
  * is the one the admin agreed to at install, and an update that widens it asks again there. Audit
  * `plugins.capability`.
  */
-export async function setOptionalCapability(ctx: ServiceContext, plugin: string, capability: string, input: SetOptionalCapabilityInput, env: CapabilityEnvironment = DEFAULT_CAPABILITY_ENVIRONMENT): Promise<PluginCapabilityView> {
+export async function setOptionalCapability(ctx: ServiceContext, plugin: string, capability: string, input: SetOptionalCapabilityInput, given?: CapabilityEnvironment): Promise<PluginCapabilityView> {
   assertCan(ctx.actor, 'plugins.manage')
   const { on } = parseInput(SetOptionalCapabilityInput, input)
   const name = CapabilityNameSchema.safeParse(capability)
@@ -216,6 +229,7 @@ export async function setOptionalCapability(ctx: ServiceContext, plugin: string,
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugins'))`)
     const declared = await declaredOf(tx, plugin)
     const entry = declared?.resolved[name.data]
+    const env = given ?? await instanceCapabilityEnvironment(tx)
     if (!declared || !entry) throw notFound('Capability not found')
     if (entry.need !== 'optional') throw validation(`The ${name.data} capability is required: it is on while the plugin is installed`)
     const verdict = judgeCapability(name.data, entry, declared.trust, env, plugin)
@@ -230,7 +244,7 @@ export async function setOptionalCapability(ctx: ServiceContext, plugin: string,
       summary: `${on ? 'Switched on' : 'Switched off'} the ${name.data} capability of the ${plugin} plugin`,
       meta: { capability: name.data, on, params: entry.params }
     })
-    return { name: name.data, need: entry.need, state: on ? 'active' : 'skipped', reason: on ? null : 'admin', lines: entry.lines, words: capabilityWords(name.data, entry.params), data: dataOf(entry), agreedAt: values.agreedAt.toISOString() }
+    return { name: name.data, need: entry.need, state: on ? 'active' : 'skipped', reason: on ? null : 'admin', needsSetup: false, lines: entry.lines, words: capabilityWords(name.data, entry.params), data: dataOf(entry), agreedAt: values.agreedAt.toISOString() }
   })
 }
 
@@ -246,13 +260,15 @@ const REASON_WORDS: Record<CapabilitySkipReason, string> = {
  * The capability's state for a plugin, or why it doesn't have it (null when it has it). A capability a plugin does
  * not declare is missing too.
  */
-async function missingReason(db: DbOrTx, plugin: string, capability: CapabilityName, env: CapabilityEnvironment): Promise<string | null> {
+async function missingReason(db: DbOrTx, plugin: string, capability: CapabilityName): Promise<string | null> {
   const declared = await declaredOf(db, plugin)
   const entry = declared?.resolved[capability]
   if (!declared || !entry) return 'not declared'
+  const env = await instanceCapabilityEnvironment(db)
   const [row] = await db.select().from(pluginCapabilities).where(and(eq(pluginCapabilities.plugin, plugin), eq(pluginCapabilities.capability, capability)))
   const state = stateOf(capability, entry, declared.trust, row, env)
-  return state.state === 'active' ? null : REASON_WORDS[state.reason!]
+  if (state.state === 'active') return null
+  return state.needsSetup ? 'skipped: user accounts are off' : REASON_WORDS[state.reason!]
 }
 
 /** The refusal (decision 0008 point 8): FORBIDDEN, naming the plugin, so it is counted for the plugin and never for an account. */
@@ -262,7 +278,7 @@ const refusal = (plugin: string, capability: CapabilityName, why: string) =>
 /** True when the plugin core made `ctx` for has `capability` active; true for core's own contexts (no plugin). */
 export async function hasCapability(ctx: ServiceContext, capability: CapabilityName): Promise<boolean> {
   const plugin = pluginOfContext(ctx)
-  return !plugin || (await missingReason(ctx.db, plugin, capability, DEFAULT_CAPABILITY_ENVIRONMENT)) === null
+  return !plugin || (await missingReason(ctx.db, plugin, capability)) === null
 }
 
 /**
@@ -274,7 +290,7 @@ export async function hasCapability(ctx: ServiceContext, capability: CapabilityN
 export async function assertCapability(ctx: ServiceContext, capability: CapabilityName): Promise<void> {
   const plugin = pluginOfContext(ctx)
   if (!plugin) return
-  const why = await missingReason(ctx.db, plugin, capability, DEFAULT_CAPABILITY_ENVIRONMENT)
+  const why = await missingReason(ctx.db, plugin, capability)
   if (why) throw refusal(plugin, capability, why)
 }
 
@@ -284,7 +300,7 @@ export async function assertCapability(ctx: ServiceContext, capability: Capabili
  * the plugin here.
  */
 export async function needCapability(db: DbOrTx, plugin: string, capability: CapabilityName): Promise<void> {
-  const why = await missingReason(db, plugin, capability, DEFAULT_CAPABILITY_ENVIRONMENT)
+  const why = await missingReason(db, plugin, capability)
   if (!why) return
   await countPluginRefusal(db, plugin, `capability.${capability}`)
   throw refusal(plugin, capability, why)
@@ -292,7 +308,7 @@ export async function needCapability(db: DbOrTx, plugin: string, capability: Cap
 
 /** Whether a plugin has `capability` active, without refusing (the dispatcher's 404 for skipped routes, the gate's hosts). */
 export async function capabilityActive(db: DbOrTx, plugin: string, capability: CapabilityName): Promise<boolean> {
-  return (await missingReason(db, plugin, capability, DEFAULT_CAPABILITY_ENVIRONMENT)) === null
+  return (await missingReason(db, plugin, capability)) === null
 }
 
 /** A plugin's resolved declaration and trust as this instance knows it (for the bridge's hosts), or null. */
@@ -305,7 +321,8 @@ export async function activeCapabilities(db: DbOrTx, plugin: string): Promise<Ca
   const declared = await declaredOf(db, plugin)
   if (!declared) return []
   const rows = new Map((await db.select().from(pluginCapabilities).where(eq(pluginCapabilities.plugin, plugin))).map(row => [row.capability, row]))
-  return CAPABILITY_NAMES.filter(name => declared.resolved[name] && stateOf(name, declared.resolved[name], declared.trust, rows.get(name), DEFAULT_CAPABILITY_ENVIRONMENT).state === 'active')
+  const env = await instanceCapabilityEnvironment(db)
+  return CAPABILITY_NAMES.filter(name => declared.resolved[name] && stateOf(name, declared.resolved[name], declared.trust, rows.get(name), env).state === 'active')
 }
 
 /** What validation refuses of a declaration for its trust, for an install's error. */
