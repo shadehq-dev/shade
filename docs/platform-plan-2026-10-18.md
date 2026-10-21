@@ -2,6 +2,9 @@
 
 *Decision numbers here are the earlier records', listed in [the decisions index](decisions/index.md#earlier-records).*
 
+*For the plugin work (trust, capabilities, Redis, the worker, schedules, processes, kv, health) the [plugin design of
+21 October 2026](plugin-design-2026-10-21.md) replaces this plan's steps; it follows the accepted records 0001–0020.*
+
 The plan to make SHADE a secure base for client-specific software. Most of RG Digital's clients get systems and
 extensions, not websites (Dimitri, 18 October 2026), so the platform is the core and website editing is the optional
 part. A client's software is
