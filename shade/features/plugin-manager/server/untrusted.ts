@@ -1,6 +1,7 @@
 import { and, asc, eq, like, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../kernel/context'
+import { announce } from '../../../kernel/coordination/follow'
 import type { DbOrTx } from '../../../kernel/db'
 import { conflict, forbidden, fromZodError, notFound, parseInput, validation } from '../../../kernel/errors'
 import type { HookHandlers } from '../../../kernel/hooks'
@@ -372,7 +373,7 @@ export async function installSandboxPackage(ctx: ServiceContext, input: z.input<
   const signedBy = signature.status === 'trusted' ? signature.key : null
   if (confirmName.trim() !== plugin.name) throw validation('Type the plugin\'s name to confirm', [{ path: 'confirmName', message: `Type "${plugin.name}"` }])
   const { code, ...manifest } = plugin
-  return ctx.db.transaction(async (tx) => {
+  const asked = await ctx.db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugins'))`)
     const [installed] = await tx.select().from(uploadedPlugins).where(eq(uploadedPlugins.name, plugin.name))
     const consent = consentOf(plugin, installed, signature, installed ? await optionalOn(tx, plugin.name) : new Set())
@@ -399,6 +400,9 @@ export async function installSandboxPackage(ctx: ServiceContext, input: z.input<
     })
     return consent
   })
+  // Every container reloads its sandbox with the new code (decision 0003 point 3; decision 0007).
+  announce(ctx, 'sandbox', 'installed')
+  return asked
 }
 
 /**
@@ -420,6 +424,8 @@ export async function removeUntrustedPlugin(ctx: ServiceContext, name: string, i
     await tx.delete(pluginCapabilities).where(eq(pluginCapabilities.plugin, name))
     await recordAudit(tx, ctx, { action: 'plugins.remove', targetType: 'plugin', targetId: name, summary: `Removed the untrusted ${name} plugin`, meta: { version: row.version, storedItems: stored[0]?.count ?? 0 } })
   })
+  // Stopped in every container's sandbox at once (decision 0003 point 3; decision 0007).
+  announce(ctx, 'sandbox', 'removed')
 }
 
 /** An untrusted plugin's kv, to save before removing it. Permission: `plugins.manage`. Audit `plugins.export`. */

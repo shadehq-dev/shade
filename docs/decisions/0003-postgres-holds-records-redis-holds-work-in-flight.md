@@ -23,12 +23,19 @@ Foundation's fork of Redis 7.2, speaking the same protocol), because Redis 8 cha
 SSPL, and SHADE promises clients no licence questions (point 2; *Rejected alternatives*). "Redis" stays the name of the
 role in code, settings and docs (`REDIS_URL`, the `redis` service); any server that speaks the Redis protocol works.
 
+*Amended* on 22 October 2026 (messages replace polling, plugin platform design §7.1 item 5): point 3's messages are
+built and point 6's 5- and 10-second polling is gone. The plugin switch, custom roles, the untrusted plugins, the Site
+URL with the frontends and frame origins, and restart requests are announced on their channels after the change
+commits, and every container re-reads them from Postgres at once, every 60 seconds in case a message is lost, and at
+once when Redis comes back. The *Context* says what was polled before; the *Threat model* names the tests.
+
 ## Context
 Postgres has been SHADE's only database. Old 0043 point 7 closed the roadmap item "other databases": splitting plugin
 data into other databases would lose the transactions, foreign keys, privacy and retention queries and the single backup
 that span core and plugins. It left one idea open: a SQLite file per sandboxed plugin as its own storage.
 
-Several processes of one instance already share state, all through Postgres:
+Several processes of one instance shared state, all through Postgres, when this record was written (the polling below was
+replaced by messages on 22 October 2026, point 3):
 - **The plugin switch**: each process re-reads which plugins are on every 5 seconds (`PLUGIN_SWITCH_REFRESH_MS` in
   `apps/api/src/bootstrap/runtime.ts`); the process that switched re-reads at once (old 0011). Custom roles are re-read
   on the same tick (old 0036), and so is the version of the untrusted plugins, so a change reloads the sandbox in every
@@ -89,10 +96,19 @@ What changed against the old records:
      ([0010](0010-services-shade-gives-plugins.md) point 17).
    - **Queue**: the queued jobs in flight, with retries ([0010](0010-services-shade-gives-plugins.md)). A job that runs
      out of retries becomes a dead letter in Postgres.
-   - **Messages between containers**: the plugin switch, custom roles, the Site URL and frame origins, the sandbox
-     reload and restart requests are announced when they change, and each process re-reads from Postgres when told.
-     Replaces the polling above; a slow re-read stays as a safety net. Live updates to browsers (server-sent events) fan
-     out through it too.
+   - **Messages between containers** (built): the plugin switch, custom roles, the Site URL and frame origins, the
+     sandbox reload and restart requests are announced when they change, and each process re-reads from Postgres when
+     told. Replaces the polling above; a slow re-read stays as a safety net. Live updates to browsers (server-sent
+     events) fan out through it too.
+     - A service announces a change after its transaction commits (`announce`, `shade/kernel/coordination/follow.ts`),
+       without waiting: the change is in Postgres, so a message that cannot be sent never fails or slows it.
+     - The channels: `plugins` (a switch, a removed server package, an optional capability), `sandbox` (an untrusted
+       plugin installed, updated or removed), `roles`, `site` (the Site URL, the frontends, a plugin's settings, which
+       may hold a framed address) and `restart`.
+     - Each container follows them (`follow`; the API's `Runtime.follow()` and `followRestartRequests`): it re-reads
+       at once on a message, at once when the connection to Redis comes back (`onReconnect`), and every 60 seconds
+       (`SAFETY_REREAD_MS`), so a lost message delays a change by at most a minute. Re-reads never run twice at once.
+     - The message says only "re-read"; Postgres stays the truth (the row of a restart request is the request).
    - **Counters**: the same rate limits as today, per address (IPv4 as is, IPv6 by /64, mapped addresses as IPv4) and
      per account, each attempt counted atomically, so a burst at once still never passes a limit.
    - **Cache**: the OpenAPI document (today built once per process and kept until a plugin is switched), read models,
@@ -107,8 +123,8 @@ What changed against the old records:
    - messages that were missed are caught by the slow re-read;
    - caches are rebuilt on the next read;
    - rate-limit counters start again from zero (see *Threat model*).
-6. **Migration is gradual** (to be built). What exists today stays until its replacement is built and tested: Postgres
-   advisory locks for schedules, the 5- and 10-second polling, and Postgres rate limits (`rate_limits`, kept a
+6. **Migration is gradual**. What exists today stays until its replacement is built and tested: Postgres advisory locks
+   for schedules and Postgres rate limits (`rate_limits`, kept a
    day under the retention kind `request-protection`, old 0026). Each move is its own pull request with its tests, and
    behaviour stays the same for callers. Switching plugins keeps its Postgres advisory lock: it guards a transaction on
    records, not work in flight.
@@ -143,7 +159,8 @@ What changed against the old records:
 | A burst of sign-in attempts passing a limit at once | Each attempt counted in one atomic step: today a Postgres upsert, later a Redis increment | `apps/api/src/routes/auth-limits.test.ts`: "holds under a burst of attempts at once: each one is counted in one statement (unlike GHSA-44jh-23m7-hpcf)"; `shade/kernel/protection/protection.test.ts`: "never lets concurrent requests past the limit" |
 | Guessing passwords around the limits from many addresses | Per-account limits beside per-address ones; IPv6 by /64; mapped addresses as IPv4 | `auth-limits.test.ts`: "limits signing in to 20 a quarter hour for one address, from 21 networks; other accounts still get in", "is limited per IPv6 /64: a fresh address in the same network gets no new budget", "counts an IPv4-mapped IPv6 address as its IPv4 address"; `apps/api/src/http/middleware/protection.test.ts`: "limits one account however many addresses ask for it" |
 | A counter reset by a Redis restart letting a burst through | Counters reset only with Redis; the per-account limits and the window still hold for the next attempts; a Redis restart is logged | To be built (until then counters are in Postgres and survive restarts) |
-| A forged message between containers (a fake "plugin switched" or "restart") | Redis only on the instance's network, with a password; a message only says "re-read", and the process reads the truth from Postgres | The message: `shade/kernel/coordination/contract.ts` (run on the memory ports and on Redis): "carries only kind and version: a message says re-read, never the truth"; the password: `scripts/deploy-template.test.ts`: "runs Redis with a password, refusing writes when full instead of evicting, and keeping nothing on disk (decision 0003)"; the re-read: to be built (messages replacing polling) |
+| A forged message between containers (a fake "plugin switched" or "restart") | Redis only on the instance's network, with a password; a message only says "re-read", and the process reads the truth from Postgres | The message: `shade/kernel/coordination/contract.ts` (run on the memory ports and on Redis): "carries only kind and version: a message says re-read, never the truth"; the password: `scripts/deploy-template.test.ts`: "runs Redis with a password, refusing writes when full instead of evicting, and keeping nothing on disk (decision 0003)"; the re-read: `apps/api/src/bootstrap/restart.test.ts`: "changes nothing for a forged message: the row is the request" |
+| A lost message (Redis down while a change is announced) leaving a container on the old plugin switch, roles or Site URL | Postgres holds the change; every container re-reads every 60 seconds, and at once when Redis comes back | `shade/kernel/coordination/follow.test.ts`: "catches a lost message with the safety re-read after 60 seconds", "re-reads at once after a reconnect, for the messages it may have missed"; `apps/api/src/redis/messages.test.ts`: "catches a change whose message was lost, within 60 seconds", "re-reads at once when Redis comes back, for what it missed meanwhile" |
 | A lease lost mid-run, so a schedule runs twice | Schedules and queued jobs are idempotent; a lease is renewed while the work runs and checked before it commits; a full Redis refuses writes (`noeviction`) instead of evicting a lease | The lease: `shade/kernel/coordination/contract.ts`: "aborts lost when a renewal fails", "raises the fencing token on every new holder"; schedules on leases: to be built; today: `shade/kernel/plugins/loader.test.ts`: "skips a run when another process holds the job lock, and reports errors" |
 | Work lost when Redis is lost | Queues are re-fed from Postgres outbox rows not marked done; dead letters are in Postgres | To be built |
 | A plugin reaching Redis directly (reading another plugin's queue, flushing counters) | No Redis client in the SDK or core; the client only in `apps/api`; a lint rule; untrusted plugins have no network access to it; Redis only on the instance's network, with a password | `scripts/redis-imports.test.ts`: "refuses ioredis in shade/plugin-sdk/server.ts", "allows it in the API's Redis driver"; `scripts/deploy-template.test.ts`: "publishes no port, the database's least of all" |

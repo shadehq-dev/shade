@@ -23,6 +23,8 @@ export type { Cache, CoordinationPorts, Counters, Lease, Leases, Messages, Queue
 // The rules the Redis driver shares with the memory ports (decision 0003 point 3): leases on a store, and the checks.
 export { checkTtl, leasesOn, leaseValue, systemClock, type CoordinationClock, type LeaseStore } from '../kernel/coordination/leases'
 export { checkDedupeKey, DEDUPE_TTL_MS, manualClock, memoryCoordination, readMessage, type ManualClock, type MemoryCoordination } from '../kernel/coordination/memory'
+// Messages replacing polling (decision 0003 point 3): what each container follows, with the 60-second safety re-read.
+export { follow, SAFETY_REREAD_MS, type Follower, type FollowOptions, type RereadCause } from '../kernel/coordination/follow'
 export type { ProcessThread, ThreadFactory } from '../kernel/processes/supervisor'
 export * from '../features/ai/server/ai-changes'
 export * from '../features/audit/server/audit'

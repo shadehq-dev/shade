@@ -1,6 +1,7 @@
 import { asc, count, eq } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../kernel/context'
+import { announce } from '../../../kernel/coordination/follow'
 import type { DbOrTx } from '../../../kernel/db'
 import { conflict, notFound, parseInput, validation } from '../../../kernel/errors'
 import { assertCan, listActions, setCustomRoles } from '../../../kernel/permissions'
@@ -10,8 +11,15 @@ import { customRoles, users as usersTable } from '../../../kernel/identity/ident
 
 /*
  * Custom roles (decision 0006): named sets of actions for editors, kept in `custom_roles`. The permission check reads
- * them from memory (`setCustomRoles`): loaded at start, after each change here, and every few seconds by the API.
+ * them from memory (`setCustomRoles`): loaded at start and after each change here; every other container re-reads them
+ * when a change is announced (the `roles` message) and every 60 seconds (decision 0003 point 3).
  */
+
+/** Loads the roles in this process, and tells the other containers to (after the change committed). */
+async function rolesChanged(ctx: ServiceContext): Promise<void> {
+  await loadCustomRoles(ctx.db)
+  announce(ctx, 'roles', 'changed')
+}
 
 /** Loads every custom role into the permission check. */
 export async function loadCustomRoles(db: DbOrTx): Promise<void> {
@@ -61,7 +69,7 @@ export async function createCustomRole(ctx: ServiceContext, input: z.input<typeo
     await recordAudit(tx, ctx, { action: 'roles.create', targetType: 'role', targetId: key, summary: `Created the role ${name}`, meta: { actions } })
     return row!
   })
-  await loadCustomRoles(ctx.db)
+  await rolesChanged(ctx)
   return { key, name, description, actions, users: 0, updatedAt: created.updatedAt.toISOString() }
 }
 
@@ -85,7 +93,7 @@ export async function updateCustomRole(ctx: ServiceContext, key: string, input: 
       meta: { added: actions.filter(action => !before.actions.includes(action)), removed: before.actions.filter(action => !actions.includes(action)) }
     })
   })
-  await loadCustomRoles(ctx.db)
+  await rolesChanged(ctx)
   return (await listCustomRoles(ctx)).find(role => role.key === key)!
 }
 
@@ -100,5 +108,5 @@ export async function deleteCustomRole(ctx: ServiceContext, key: string): Promis
     await tx.delete(customRoles).where(eq(customRoles.key, key))
     await recordAudit(tx, ctx, { action: 'roles.delete', targetType: 'role', targetId: key, summary: `Deleted the role ${role.name}` })
   })
-  await loadCustomRoles(ctx.db)
+  await rolesChanged(ctx)
 }

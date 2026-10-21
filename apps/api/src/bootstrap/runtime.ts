@@ -5,6 +5,8 @@ import {
   createPreviewTokens,
   createWorkerChecks,
   createEditorAuth,
+  follow,
+  frontendOrigins,
   createLocalStorage,
   createVisitorAuth,
   sendVisitorMail,
@@ -29,7 +31,10 @@ import {
   schedulesJob,
   readSiteSettings,
   settleFormDeliveries,
+  type CoordinationClock,
   type DeployTrigger,
+  type Follower,
+  type RereadCause,
   type EditorAuth,
   type HookRunner,
   type PreviewTokens,
@@ -75,8 +80,8 @@ export interface Runtime {
   readonly vault: Vault
   /**
    * Loads every plugin of the catalog on first call (see loadPlugins) and reads which are on; start-up calls it
-   * before serving. Afterwards the plugin switch is re-read every few seconds, so a switch made by another
-   * process (the public role, a second replica) is followed.
+   * before serving. Afterwards a switch made by another process (the public role, a second replica) is followed
+   * through messages (`follow`).
    */
   plugins(): Promise<LoadedPlugins>
   /** The server packages this process loaded at start: name → version (decision 0007). */
@@ -92,28 +97,39 @@ export interface Runtime {
   pluginTrust(): Readonly<Record<string, PluginTrust>>
   /**
    * Re-reads the untrusted plugins and which plugins are on, and brings the sandbox in line (decision 0007). Runs at
-   * start, every few seconds, and right after an admin installs, removes or switches one. `cause` names what asked
-   * for it (and the time its own steps took) in the warning logged when it is slow.
+   * start, right after an admin installs, removes or switches one, when another container announces such a change
+   * (the `plugins` and `sandbox` messages) and every 60 seconds (`follow`). `cause` names what asked for it (and the
+   * time its own steps took) in the warning logged when it is slow.
    */
   reloadUntrustedPlugins(cause?: ReloadCause): Promise<void>
+  /**
+   * Follows the changes other containers make to what this one keeps in memory (decision 0003 point 3; plugin
+   * platform design §4.7), instead of polling: the `plugins` and `sandbox` messages reload the switch and the sandbox,
+   * `roles` the custom roles, `site` (and `plugins`) the Site URL, the frontends' origins and the admin's frames. Each
+   * is also re-read every 60 seconds, in case a message was lost, and at once after Redis comes back. Start-up calls it
+   * once the plugins are loaded; `close()` stops it. Settles once subscribed.
+   */
+  follow(): Promise<void>
   /** Starts core's jobs and the plugins' schedules (admin role only). Stopped by `close()`. */
   startJobs(): Promise<void>
   /**
    * The site's origin, from the Site URL setting: the one place for the site's address (decision 0017). Visitor
-   * routes allow it (CORS), visitor sign-in trusts it, the admin frames its /preview. Re-read at most every 10 seconds,
-   * so a change made on another process is followed.
+   * routes allow it (CORS), visitor sign-in trusts it, the admin frames its /preview. Kept in memory and read again
+   * when a container announces a change (the `site` message) and every 60 seconds (`follow`).
    */
   siteOrigin(): Promise<string>
+  /** The other frontends' origins (decision 0017), which visitor routes allow too (CORS); kept like `siteOrigin`. */
+  frontendOrigins(): Promise<string[]>
   /**
    * The origins plugins' admin screens frame (decision 0013: the website plugin's Preview address), for the admin's
-   * Content-Security-Policy; re-read at most every 10 seconds.
+   * Content-Security-Policy; kept like `siteOrigin`, and read again when a plugin is switched (`plugins`).
    */
   adminFrames(): Promise<string[]>
   /**
    * The instance's Redis (decision 0003): the five ports for work in flight (leases, queue, messages, counters, cache)
    * on every request's context, its health and its connections. Made on first use; start-up checks that it answers.
-   * Nothing uses the ports yet: messages replace polling, the worker takes leases and rate limits move to counters in
-   * their own pull requests (plugin platform design §7.1).
+   * Messages replace polling (`follow`); the worker takes leases and rate limits move to counters in their own pull
+   * requests (plugin platform design §7.1).
    */
   readonly redis: RedisPorts
   /** Signs and reads preview tokens with APP_SECRET (decision 0013): every request's context has it. */
@@ -139,6 +155,8 @@ export interface RuntimeOptions {
   accessibilityWorker?: URL
   /** The ports for work in flight, instead of a Redis at REDIS_URL (tests: the memory ports). */
   redis?: RedisPorts
+  /** The clock of the 60-second safety re-reads (`follow`; tests: `manualClock`). */
+  clock?: CoordinationClock
 }
 
 export function createRuntime(config: Config, options: RuntimeOptions = {}): Runtime {
@@ -152,7 +170,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
   let redis: RedisPorts | undefined
   let plugins: Promise<LoadedPlugins> | undefined
   let stopJobs: (() => void) | undefined
-  let switchTimer: ReturnType<typeof setInterval> | undefined
+  let followers: Follower[] | undefined
   let loadedPackages: Record<string, string> = {}
   let installedPackages: LoadedPluginPackage[] = []
   let leftOutPackages: Record<string, PluginPackageLeftOut> = {}
@@ -207,15 +225,10 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
   let sandbox: SandboxHost | undefined
   let untrustedVersion: string | undefined
   let untrustedRows: Awaited<ReturnType<typeof listUntrustedPluginRows>> = []
-  let site: { origin: string, at: number } | undefined
-  async function addresses() {
-    if (!site || Date.now() - site.at > 10_000) {
-      const settings = await readSiteSettings(db)
-      site = { origin: new URL(settings.siteUrl).origin, at: Date.now() }
-    }
-    return site
-  }
-  let frames: { origins: string[], at: number } | undefined
+  // The addresses, read once and kept until a container announces a change or the 60-second safety re-read (`follow`).
+  const site = keptRead(async () => new URL((await readSiteSettings(runtime.db)).siteUrl).origin)
+  const frontends = keptRead(() => frontendOrigins(runtime.db))
+  const frames = keptRead(() => adminFrameOrigins(systemContext('admin frames')))
   /** The system's context for core's own work outside a request (rebuild targets, the admin's framed origins). */
   const systemContext = (name: string): ServiceContext => ({ ...baseContext(runtime, 'cli'), actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name } })
   const previews = createPreviewTokens(config.APP_SECRET)
@@ -227,11 +240,9 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
   const runtime: Runtime = {
     config,
     db,
-    siteOrigin: async () => (await addresses()).origin,
-    async adminFrames() {
-      if (!frames || Date.now() - frames.at > 10_000) frames = { origins: await adminFrameOrigins(systemContext('admin frames')), at: Date.now() }
-      return frames.origins
-    },
+    siteOrigin: site.get,
+    frontendOrigins: frontends.get,
+    adminFrames: frames.get,
     previews,
     ...(checks ? { checks } : {}),
     get redis() {
@@ -289,11 +300,9 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
         await runtime.reportError({ source: 'api', scope: 'loading the plugins', error }, { hooks: false })
         throw error
       }).then(async (loaded) => {
+        // Custom roles (decision 0006), once the plugins registered their actions.
+        await loadCustomRoles(db)
         await runtime.reloadUntrustedPlugins({ action: 'starting the untrusted plugins' })
-        switchTimer = setInterval(() => {
-          runtime.reloadUntrustedPlugins().catch(error => reportOnce('plugin-switch', '[plugins] could not re-read which plugins are on', error))
-        }, PLUGIN_SWITCH_REFRESH_MS)
-        switchTimer.unref()
         return loaded
       })
       return plugins
@@ -314,9 +323,9 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
         steps[name] = Date.now() - at
         at = Date.now()
       }
-      const version = await untrustedPluginsVersion(db)
+      const version = await untrustedPluginsVersion(runtime.db)
       if (version !== untrustedVersion) {
-        const rows = await listUntrustedPluginRows(db)
+        const rows = await listUntrustedPluginRows(runtime.db)
         // One plugin that no longer passes the checks (a trusted plugin took its name) is left out, not all of them.
         const accepted: ShadePlugin[] = []
         for (const row of rows) {
@@ -335,10 +344,8 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
         untrustedVersion = version
       }
       step('reading the untrusted plugins')
-      await refreshPluginSwitch(db)
-      // Custom roles (decision 0006) follow the same rhythm: changes made by another process apply within seconds.
-      await loadCustomRoles(db)
-      step('reading the switches and roles')
+      await refreshPluginSwitch(runtime.db)
+      step('reading the switches')
       try {
         const timing = await sandbox.sync(untrustedRows.filter(row => isPluginOn(row.name)).map(row => ({ name: row.name, code: row.code })))
         steps['waiting for earlier syncs'] = timing.queuedMs
@@ -350,6 +357,40 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
       }
       const warning = slowReloadWarning(cause?.action ?? 'the regular re-read of the plugins', steps)
       if (warning) console.warn(warning)
+    },
+    async follow() {
+      if (followers) return
+      const { messages } = runtime.redis.ports
+      const timing = options.clock ? { clock: options.clock } : {}
+      followers = [
+        // The switch and the sandbox (decisions 0007, 0008): what a container runs follows what the admin chose.
+        follow({
+          messages,
+          channels: ['plugins', 'sandbox'],
+          ...timing,
+          reread: cause => runtime.reloadUntrustedPlugins({ action: rereadAction(cause, 'the plugins') }),
+          onError: error => reportOnce('plugin-switch', '[plugins] could not re-read which plugins are on', error)
+        }),
+        // Custom roles (decision 0006).
+        follow({
+          messages,
+          channels: ['roles'],
+          ...timing,
+          reread: () => loadCustomRoles(runtime.db),
+          onError: error => reportOnce('roles', '[roles] could not re-read the custom roles', error)
+        }),
+        // The Site URL, the frontends and the admin's frames (decisions 0013, 0017): forgotten, so the next use reads
+        // them again. A plugin switched on or off frames its addresses or stops.
+        follow({
+          messages,
+          channels: ['site', 'plugins'],
+          ...timing,
+          reread: async () => {
+            for (const read of [site, frontends, frames]) read.forget()
+          }
+        })
+      ]
+      await Promise.all(followers.map(follower => follower.ready))
     },
     loadedPackages() {
       return loadedPackages
@@ -405,7 +446,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
     },
     async close() {
       stopJobs?.()
-      if (switchTimer) clearInterval(switchTimer)
+      await Promise.all((followers ?? []).map(follower => follower.stop()))
       await sandbox?.close()
       if (deploy) await deploy.flush()
       // Form submissions still being sent to plugins (decision 0010): each handler has at most its timeout.
@@ -423,8 +464,34 @@ function createDbWithClose(config: Config): { db: Database, close: () => Promise
   return { db, close: () => db.$client.end({ timeout: 5 }) }
 }
 
-/** How often each process re-reads which plugins are on (switches made elsewhere take at most this long). */
-const PLUGIN_SWITCH_REFRESH_MS = 5000
+/** A read kept in memory until it is forgotten; one that fails is not kept, so the next use tries again. */
+function keptRead<T>(read: () => Promise<T>): { get: () => Promise<T>, forget: () => void } {
+  let kept: Promise<T> | undefined
+  return {
+    get() {
+      if (kept) return kept
+      const reading = read()
+      kept = reading
+      reading.catch(() => {
+        if (kept === reading) kept = undefined
+      })
+      return reading
+    },
+    forget() {
+      kept = undefined
+    }
+  }
+}
+
+/** What made a follower re-read, for the warning logged when the reload is slow. */
+function rereadAction(cause: RereadCause, what: string): string {
+  switch (cause.by) {
+    case 'message': return `re-reading ${what} for a ${cause.channel} message (${cause.message.kind})`
+    case 'reconnect': return `re-reading ${what} after Redis came back`
+    case 'subscribed': return `re-reading ${what} once subscribed to their messages`
+    case 'safety': return `the 60-second safety re-read of ${what}`
+  }
+}
 
 const reported = new Set<string>()
 

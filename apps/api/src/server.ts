@@ -1,6 +1,7 @@
 import { serve } from '@hono/node-server'
 import { createApp } from './bootstrap/app'
 import { onUnhandledRejection } from './bootstrap/capture'
+import { followRestartRequests } from './bootstrap/restart'
 import { createRuntime } from './bootstrap/runtime'
 import { start } from './bootstrap/start'
 import { latestRestartRequest } from '@shadestack/core/services'
@@ -52,20 +53,17 @@ async function main(): Promise<void> {
 
   // Server packages take effect after a restart (decision 0007). When an admin asks for one, every process
   // that started before the request stops gracefully, and whatever runs the container (a restart policy) starts it
-  // again. In development `pnpm dev` would not, so it says what to do instead.
-  const startedAt = new Date()
-  let told = false
-  const restartCheck = setInterval(() => {
-    latestRestartRequest(runtime.db).then((at) => {
-      if (!at || at <= startedAt) return
+  // again. In development `pnpm dev` would not, so it says what to do instead. The `restart` message makes each
+  // process check at once; each also checks every 60 seconds (decision 0003 point 3).
+  await followRestartRequests({
+    messages: runtime.redis.ports.messages,
+    latest: () => latestRestartRequest(runtime.db),
+    startedAt: new Date(),
+    onRequest: () => {
       if (config.restartOnRequest) shutdown('restart requested')
-      else if (!told) {
-        told = true
-        console.info('[shade] a restart was asked for: stop and start pnpm dev to load the server packages')
-      }
-    }).catch(() => {})
-  }, 5_000)
-  restartCheck.unref()
+      else console.info('[shade] a restart was asked for: stop and start pnpm dev to load the server packages')
+    }
+  }).ready
 }
 
 main().catch((error: unknown) => {

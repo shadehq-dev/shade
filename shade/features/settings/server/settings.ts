@@ -3,6 +3,7 @@ import { hasContent } from '../../references/server'
 import { DEFAULT_SETTINGS, PublicSettings, SiteSettings, UpdateSiteSettingsInput, type Languages } from '../shared/settings'
 import { eq } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context'
+import { announce } from '../../../kernel/coordination/follow'
 import { conflict, notFound, parseInput, validation } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
@@ -61,7 +62,7 @@ export async function getPublicSettings(ctx: ServiceContext): Promise<PublicSett
  * - Permission: `settings.update`. Validated with `UpdateSiteSettingsInput`; merged onto the current
  *   values (`defaultSeo` merged one level deep) and re-validated as a whole with `SiteSettings`.
  * - Upserts row id 1. Audits `settings.update` with the changed paths.
- * - Requests a deploy after commit when anything changed.
+ * - Requests a deploy after commit when anything changed; a changed Site URL is announced on the `site` channel.
  */
 export async function updateSettings(ctx: ServiceContext, input: UpdateSiteSettingsInput): Promise<SiteSettings> {
   assertCan(ctx.actor, 'settings.update')
@@ -103,7 +104,11 @@ export async function updateSettings(ctx: ServiceContext, input: UpdateSiteSetti
       meta: { changed }
     })
   })
-  if (changed.length) ctx.deploy.request('update site settings', ctx.actor?.id)
+  if (changed.length) {
+    ctx.deploy.request('update site settings', ctx.actor?.id)
+    // Every container reads the Site URL again (CORS, user sign-in, the admin's frames; decision 0003 point 3).
+    if (changed.some(path => path === 'siteUrl' || path.startsWith('siteUrl.'))) announce(ctx, 'site', 'settings')
+  }
   return next
 }
 

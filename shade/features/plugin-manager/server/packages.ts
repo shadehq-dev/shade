@@ -1,5 +1,6 @@
 import { desc, eq, sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context'
+import { announce } from '../../../kernel/coordination/follow'
 import type { DbOrTx } from '../../../kernel/db'
 import { conflict, forbidden, fromZodError, isShadeError, notFound, parseInput, validation, type ShadeError } from '../../../kernel/errors'
 import { assertCan, assertSignedIn, can } from '../../../kernel/permissions'
@@ -397,6 +398,8 @@ export async function removePluginPackage(ctx: ServiceContext, name: string): Pr
     await recordAudit(tx, ctx, { action: 'plugins.remove', targetType: 'plugin', targetId: name, summary: `Removed the ${name} package ${removed.version}`, meta: { version: removed.version } })
   })
   await refreshPluginSwitch(ctx.db)
+  // Switched off in every container at once (decision 0003 point 3).
+  announce(ctx, 'plugins', 'removed')
 }
 
 /**
@@ -425,7 +428,11 @@ export async function listPluginPackages(ctx: ServiceContext, loaded: Readonly<R
   return { packages, restartPending: removed || packages.some(item => !item.active && !item.leftOut) }
 }
 
-/** Asks every API process to restart (they stop gracefully; the platform starts them again). Permission: `plugins.manage`. Audit `plugins.restart`. */
+/**
+ * Asks every API process to restart (they stop gracefully; the platform starts them again). The row is the request;
+ * the `restart` message makes every container check it at once (decision 0003 point 3), and each checks it every 60
+ * seconds anyway. Permission: `plugins.manage`. Audit `plugins.restart`.
+ */
 export async function requestRestart(ctx: ServiceContext): Promise<{ requestedAt: string }> {
   assertCan(ctx.actor, 'plugins.manage')
   const row = await ctx.db.transaction(async (tx) => {
@@ -433,6 +440,7 @@ export async function requestRestart(ctx: ServiceContext): Promise<{ requestedAt
     await recordAudit(tx, ctx, { action: 'plugins.restart', targetType: 'plugin', summary: 'Asked the API to restart, for server packages' })
     return created!
   })
+  announce(ctx, 'restart', 'requested')
   return { requestedAt: row.requestedAt.toISOString() }
 }
 

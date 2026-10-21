@@ -1,5 +1,6 @@
 import { and, eq, notInArray, sql } from 'drizzle-orm'
 import { pluginOfContext, type ServiceContext } from '../../../kernel/context'
+import { announce } from '../../../kernel/coordination/follow'
 import type { DbOrTx } from '../../../kernel/db'
 import { notFound, parseInput, permissionRefused, validation } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
@@ -224,7 +225,7 @@ export async function setOptionalCapability(ctx: ServiceContext, plugin: string,
   const { on } = parseInput(SetOptionalCapabilityInput, input)
   const name = CapabilityNameSchema.safeParse(capability)
   if (!name.success) throw notFound('Capability not found')
-  return ctx.db.transaction(async (tx) => {
+  const view = await ctx.db.transaction(async (tx): Promise<PluginCapabilityView> => {
     // One change at a time, as installs and switches (`shade:plugins`).
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugins'))`)
     const declared = await declaredOf(tx, plugin)
@@ -246,6 +247,9 @@ export async function setOptionalCapability(ctx: ServiceContext, plugin: string,
     })
     return { name: name.data, need: entry.need, state: on ? 'active' : 'skipped', reason: on ? null : 'admin', needsSetup: false, lines: entry.lines, words: capabilityWords(name.data, entry.params), data: dataOf(entry), agreedAt: values.agreedAt.toISOString() }
   })
+  // What runs on a capability follows it in every container (plugin platform design §4.4: the `plugins` message).
+  announce(ctx, 'plugins', 'capability')
+  return view
 }
 
 /** Why a capability is missing, in the refusal's words: "not declared", "skipped: needs a trusted plugin"… */

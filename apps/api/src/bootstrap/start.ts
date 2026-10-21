@@ -6,8 +6,8 @@ import type { Runtime } from './runtime'
 /**
  * Start-up, before the first request is served: the database and Redis checks, core migrations (admin role,
  * MIGRATE_ON_START), then the plugins (their own migrations, permissions, blocks, routes), then the content model,
- * which may use plugin blocks. Core jobs and plugins' schedules start last, on the admin role. Each step is logged, so a start that hangs
- * shows where.
+ * which may use plugin blocks. Core jobs and plugins' schedules start next, on the admin role, and last the process
+ * follows other containers' changes through messages. Each step is logged, so a start that hangs shows where.
  */
 export async function start(runtime: Runtime): Promise<void> {
   const { config } = runtime
@@ -24,6 +24,10 @@ export async function start(runtime: Runtime): Promise<void> {
   await runtime.plugins()
   console.info('[shade] starting jobs')
   await runtime.startJobs()
+  // What other containers change (the plugin switch, roles, the sandbox, the Site URL) is announced through Redis
+  // (decision 0003 point 3), with a re-read every 60 seconds in case a message is lost.
+  console.info('[shade] following changes from other containers')
+  await runtime.follow()
   if (config.servePublic) {
     const warning = visitorUrlWarning(config.visitorUrl, await runtime.siteOrigin())
     if (warning) console.warn(`[config] ${warning}`)

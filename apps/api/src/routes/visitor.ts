@@ -1,5 +1,4 @@
 import { ConfirmVisitorAddressInput, FormSubmitInput, SiteErrorInput } from '@shadestack/core/schema'
-import { frontendOrigins } from '@shadestack/core/services'
 import { matchPluginRoute, routeAuthKind } from '@shadestack/core/plugins'
 import type { Context, Hono } from 'hono'
 import { cors } from 'hono/cors'
@@ -29,14 +28,11 @@ const PREFIX = '/api/v1/visitor'
  * endpoints) is at `/api/v1/visitor/auth`, left out of the document: its paths are Better Auth's protocol, not SHADE's API.
  */
 export function visitorRoutes(app: Hono<AppEnv>, config: Config, document?: DescribedRoute[]): void {
-  // The site's own origin, and those of the other frontends (decision 0017), read again at most every 10 seconds.
-  let known: { origins: Set<string>, at: number } = { origins: new Set(), at: 0 }
+  // The site's own origin, and those of the other frontends (decision 0017), kept by the runtime until a container
+  // announces a change (the `site` message) or the 60-second safety re-read.
   const origin = async (requested: string, c: Context<AppEnv>): Promise<string | null> => {
     if (requested === await c.var.runtime.siteOrigin().catch(() => null)) return requested
-    if (Date.now() - known.at > 10_000) {
-      known = { origins: new Set(await frontendOrigins(c.var.runtime.db).catch(() => [])), at: Date.now() }
-    }
-    return known.origins.has(requested) ? requested : null
+    return (await c.var.runtime.frontendOrigins().catch((): string[] => [])).includes(requested) ? requested : null
   }
   const siteOnly = async (requested: string, c: Context<AppEnv>): Promise<string | null> =>
     requested === await c.var.runtime.siteOrigin().catch(() => null) ? requested : null
