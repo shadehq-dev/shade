@@ -161,7 +161,7 @@ try {
   check('worker: answers its health check as the worker container role, reaching Redis and Postgres', workerHealth.status === 200 && workerHealth.body.role === 'worker' && workerHealth.body.redis === 'up' && workerHealth.body.database === 'up', JSON.stringify(workerHealth))
   const workerRoutes = inside('worker', `
     const out = {}
-    for (const path of ['/', '/api/auth/me', '/api/v1/openapi.json', '/.well-known/security.txt', '/api/v1/visitor/forms', '/uploads/x.png']) out[path] = (await fetch('http://127.0.0.1:4000' + path)).status
+    for (const path of ['/', '/api/auth/me', '/api/v1/openapi.json', '/.well-known/security.txt', '/api/v1/user/forms', '/uploads/x.png']) out[path] = (await fetch('http://127.0.0.1:4000' + path)).status
     console.log(JSON.stringify(out))
   `)
   check('worker: serves nothing but /health', Object.values(workerRoutes).every(code => code === 404), JSON.stringify(workerRoutes))

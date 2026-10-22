@@ -4,7 +4,7 @@ import { ContentSource } from '@shadestack/core/schema'
 import { CONTENT_SOURCE, inlineScriptHashes, pageContentSources, previewPolicy, sitePolicy, withContentSecurity } from './content-security'
 
 const sha = (text: string) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`
-const options = { visitorApiUrl: 'https://admin.example/' }
+const options = { userApiUrl: 'https://admin.example/' }
 
 describe('content security policy', () => {
   it('hashes the inline scripts that run, not structured data or script files', () => {

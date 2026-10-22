@@ -2,13 +2,13 @@ import * as z from 'zod'
 
 /*
  * More than one frontend (decision 0017): sites besides SHADE's own (the Site URL setting) that show its content. Their visitors
- * may use the visitor routes (forms, page views, accounts), and publishing calls their deploy webhooks too.
+ * may use the user API's routes (forms, page views, accounts), and publishing calls their deploy webhooks too.
  */
 
 export interface Frontend {
   id: string
   name: string
-  /** `https://app.example.com`: visitor routes accept browsers from here. */
+  /** `https://app.example.com`: the user API accepts browsers from here. */
   origin: string
   /** Called (POST) when the site rebuilds; null when this frontend reads the API live. */
   deployWebhookUrl: string | null

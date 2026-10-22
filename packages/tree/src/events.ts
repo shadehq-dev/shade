@@ -15,7 +15,7 @@ import { valueOf, type Value } from './values'
  * | `toggleState`     | turns one of the island's on/off state around                          |
  * | `navigate`        | goes to a URL, through the same scheme allow-list as links             |
  * | `submitForm`      | submits a form of the island, by its id                                |
- * | `callRoute`       | calls a plugin's visitor route (decision 0011, `callVisitorRoute`)     |
+ * | `callRoute`       | calls a plugin's public or user route (decision 0011, `callUserRoute`)     |
  * | `playInteraction` | plays one of the page's interactions (B5)                              |
  *
  * Actions run one after the other; one that fails (a route that answers an error, a URL refused when it is known)
@@ -95,11 +95,11 @@ export const MAX_ACTIONS = 16
 /** The most fields one route call sends. */
 export const MAX_BODY_FIELDS = 16
 
-/** A plugin's name, as `callVisitorRoute` takes it (`@shadestack/client`). */
+/** A plugin's name, as `callUserRoute` takes it (`@shadestack/client`). */
 export const PluginName = z.string().max(64).regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/, 'A plugin name such as wishlist or opening-hours')
 
 /**
- * A route of a plugin, as `callVisitorRoute` takes it: from `/`, segments of letters, digits, `-` and `_`, never `.`
+ * A route of a plugin, as `callUserRoute` takes it: from `/`, segments of letters, digits, `-` and `_`, never `.`
  * or `..`, no query, no backslash or escape, so the call can't leave the plugin's routes.
  */
 export const RoutePath = z.string().max(200).regex(/^(\/[A-Za-z0-9_-]+)+$|^\/$/, 'A route such as /items or /items/featured')

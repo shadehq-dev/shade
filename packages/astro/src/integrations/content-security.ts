@@ -13,8 +13,8 @@ import { fileURLToPath } from 'node:url'
  */
 
 export interface ContentSecurityOptions {
-  /** Where the browser calls SHADE (forms, analytics, user accounts, shop): SHADE_VISITOR_URL or SHADE_API_URL. */
-  visitorApiUrl: string
+  /** Where the browser calls SHADE (forms, analytics, user accounts, shop): SHADE_USER_URL or SHADE_API_URL. */
+  userApiUrl: string
   /** Where SHADE serves media: images of live data blocks (decision 0017) come from there. */
   mediaBaseUrl?: string
 }
@@ -84,11 +84,11 @@ export function pageContentSources(html: string): ContentSources {
  * - Scripts: the site's own files and the page's inline scripts (by hash). `wasm-unsafe-eval` lets the Search
  *   block's Pagefind run its WebAssembly; it does not allow `eval`.
  * - Styles: inline too (the theme's variables, Pagefind's look). CSS cannot run code.
- * - Calls: the site and SHADE's visitor API. Images, fonts and everything else: the site only.
+ * - Calls: the site and SHADE's user API. Images, fonts and everything else: the site only.
  * - Plus the outside hosts of switched-on plugins (`pageContentSources`): an embedded map's frame, say.
  */
 export function sitePolicy(html: string, options: ContentSecurityOptions): string {
-  const api = new URL(options.visitorApiUrl).origin
+  const api = new URL(options.userApiUrl).origin
   const media = options.mediaBaseUrl ? [new URL(options.mediaBaseUrl).origin] : []
   const directives: [string, ...string[]][] = [
     ['default-src', '\'self\''],

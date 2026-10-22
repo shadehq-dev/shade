@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createApp } from './app'
-import { legacyEnvWarnings, loadConfig, visitorUrlWarning } from '../config'
+import { legacyEnvWarnings, loadConfig, userUrlWarning } from '../config'
 import { createRuntime } from './runtime'
 
 // postgres.js connects lazily, so no database is needed for routes that fail before a query. The Site URL setting
@@ -17,12 +17,12 @@ function app(env: Record<string, string> = {}) {
 
 describe('api app', () => {
   it('warns when visitor links would not go to the site', () => {
-    expect(visitorUrlWarning('https://admin.example.org', 'https://example.org')).toBe('Visitor accounts: links and the sign-in cookie go to admin.example.org, not the site (example.org). Set SHADE_VISITOR_URL to the site\'s address when visitors have accounts.')
-    expect(visitorUrlWarning('https://example.org', 'https://example.org')).toBeNull()
+    expect(userUrlWarning('https://admin.example.org', 'https://example.org')).toBe('User accounts: links and the sign-in cookie go to admin.example.org, not the site (example.org). Set SHADE_USER_URL to the site\'s address when the site has user accounts.')
+    expect(userUrlWarning('https://example.org', 'https://example.org')).toBeNull()
     // Locally the ports differ, the host does not.
-    expect(visitorUrlWarning('http://localhost:3000', 'http://localhost:4321')).toBeNull()
+    expect(userUrlWarning('http://localhost:3000', 'http://localhost:4321')).toBeNull()
     const base = { DATABASE_URL: 'postgres://x', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1', PUBLIC_URL: 'https://admin.example.org' }
-    expect(loadConfig({ ...base, SHADE_VISITOR_URL: 'https://example.org/' }).visitorUrl).toBe('https://example.org')
+    expect(loadConfig({ ...base, SHADE_USER_URL: 'https://example.org/' }).userUrl).toBe('https://example.org')
   })
 
   it('says SITE_URL is no longer read: the site\'s address is the Site URL setting (decision 0017)', () => {
@@ -54,7 +54,7 @@ describe('api app', () => {
 
   it('sends visitors email links on the address they use, the site in a real deployment', () => {
     const runtime = (env: Record<string, string>) => createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1', PUBLIC_URL: 'https://admin.example.test', ...env }))
-    expect(runtime({ SHADE_VISITOR_URL: 'https://www.example.test/' }).userAuth.options.baseURL).toBe('https://www.example.test')
+    expect(runtime({ SHADE_USER_URL: 'https://www.example.test/' }).userAuth.options.baseURL).toBe('https://www.example.test')
     // Without it, visitors call the API directly (local development), as the site's build does.
     expect(runtime({}).userAuth.options.baseURL).toBe('https://admin.example.test')
   })
@@ -117,12 +117,12 @@ describe('api app', () => {
     })
 
     it('admin role does not serve visitor routes', async () => {
-      const res = await app({ SHADE_API_ROLE: 'admin' }).request('/api/v1/visitor/bookings/book', { method: 'POST' })
+      const res = await app({ SHADE_API_ROLE: 'admin' }).request('/api/v1/user/bookings/book', { method: 'POST' })
       expect(res.status).toBe(404)
     })
 
     it('answers CORS preflight for visitor routes from the site origin only', async () => {
-      const preflight = (origin: string) => app({ SHADE_API_ROLE: 'public' }).request('/api/v1/visitor/bookings/book', {
+      const preflight = (origin: string) => app({ SHADE_API_ROLE: 'public' }).request('/api/v1/user/bookings/book', {
         method: 'OPTIONS',
         headers: { 'origin': origin, 'access-control-request-method': 'POST' }
       })

@@ -32,8 +32,8 @@ export interface ServiceContext {
   payments?: PaymentProvider
   /** SHADE's public address (`PUBLIC_URL`), for links providers call back (payment webhooks). */
   publicUrl?: string
-  /** Where visitors reach `/api/v1/visitor` (SHADE_VISITOR_URL, else PUBLIC_URL), for links in visitor emails. */
-  visitorUrl?: string
+  /** Where visitors reach `/api/v1/user` (SHADE_USER_URL, else PUBLIC_URL), for links in visitor emails. */
+  userUrl?: string
   /**
    * Base URLs of outside services by name, instead of their defaults: `mollie` (`MOLLIE_API_URL`). Tests point them at
    * a local stand-in.

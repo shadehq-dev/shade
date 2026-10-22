@@ -4,13 +4,13 @@ import * as z from 'zod'
 import type { Config } from '../config'
 import { dataRoutes } from '../routes/data'
 import { contentRoutes } from '../routes/content'
-import { visitorRoutes } from '../routes/visitor'
+import { userRoutes } from '../routes/user'
 import type { AppEnv } from './env'
 import type { DescribedRoute } from './router'
 
 /*
  * The OpenAPI document of the versioned API (decision 0004), built from the routes' own descriptions (`doc(...)` in
- * routes/content.ts and routes/visitor.ts) and the Zod schemas the controllers parse with (Zod's own JSON Schema
+ * routes/content.ts and routes/user.ts) and the Zod schemas the controllers parse with (Zod's own JSON Schema
  * export), plus the public and user routes of the plugins that are on (decision 0011), from their manifests. Responses are
  * described in words for now; their shapes are in `@shadestack/core/schema`.
  */
@@ -53,7 +53,7 @@ function operationOf(route: DescribedRoute): JsonSchema {
 
 /**
  * The public and user routes of the plugins loaded at start that are on (decision 0011), under
- * `/api/v1/visitor/<plugin>`: public routes open to anyone, user routes under the `userSession` scheme. Untrusted plugins' routes stay out.
+ * `/api/v1/user/<plugin>`: public routes open to anyone, user routes under the `userSession` scheme. Untrusted plugins' routes stay out.
  */
 export function pluginRoutesDescribed(plugins: readonly ShadePlugin[]): DescribedRoute[] {
   const described: DescribedRoute[] = []
@@ -64,7 +64,7 @@ export function pluginRoutesDescribed(plugins: readonly ShadePlugin[]): Describe
       if (auth !== 'public' && auth !== 'user') continue
       described.push({
         method: route.method,
-        path: `/api/v1/visitor/${plugin.name}${route.path}`,
+        path: `/api/v1/user/${plugin.name}${route.path}`,
         tag: pluginTag(plugin.name),
         auth: auth === 'user' ? 'userSession' : 'none',
         doc: { summary: `${route.method} ${route.path}`, ...route.doc }
@@ -89,13 +89,13 @@ export function buildOpenApi(described: readonly DescribedRoute[], plugins: read
     info: {
       title: 'SHADE API',
       version: '1',
-      description: 'The content API (for sites and other frontends, with a read token) and the visitor API (for browsers on the site). Breaking changes come as /api/v2.'
+      description: 'The content API (for sites and other frontends, with a read token) and the user API (for browsers on the site). Breaking changes come as /api/v2.'
     },
     tags: [
       { name: 'Content', description: 'Read published content. Needs an API token with read scope: `Authorization: Bearer <token>`.' },
       { name: 'Visitor', description: 'Called by visitors\' browsers on the site; CORS allows the site\'s origin.' },
       { name: 'Data', description: 'Manage collections from other systems (decision 0017). Needs a data token: `Authorization: Bearer <token>`; it reaches only the collections it was given, read or write.' },
-      // A plugin's routes, under its name: called by visitors' browsers like the Visitor routes (decision 0011).
+      // A plugin's routes, under its name: called by visitors' browsers like the User routes (decision 0011).
       ...plugins.filter(plugin => tagged.has(pluginTag(plugin.name))).map(plugin => ({
         name: pluginTag(plugin.name),
         description: `${plugin.description} Routes under \`userSession\` need a signed-in user; a request that changes something must come from the site's origin.`
@@ -106,7 +106,7 @@ export function buildOpenApi(described: readonly DescribedRoute[], plugins: read
       securitySchemes: {
         readToken: { type: 'http', scheme: 'bearer', description: 'An API token with read or build scope (Settings → API tokens). Reporting builds needs build scope.' },
         dataToken: { type: 'http', scheme: 'bearer', description: 'A data token with its collections (Settings → API tokens).' },
-        userSession: { type: 'apiKey', in: 'cookie', name: 'shade_visitor.session_token', description: 'A user\'s session (decision 0006).' }
+        userSession: { type: 'apiKey', in: 'cookie', name: 'shade_user.session_token', description: 'A user\'s session (decision 0006).' }
       }
     }
   }
@@ -126,7 +126,7 @@ export function apiDocument(config: Config, plugins: readonly ShadePlugin[] = []
     const described: DescribedRoute[] = []
     const scratch = new Hono<AppEnv>()
     contentRoutes(scratch, config, described)
-    visitorRoutes(scratch, config, described)
+    userRoutes(scratch, config, described)
     dataRoutes(scratch, config, described)
     cached = described
   }

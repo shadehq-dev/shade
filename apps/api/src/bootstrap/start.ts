@@ -1,5 +1,5 @@
 import { runMigrations, type Database } from '@shadestack/core/db'
-import { visitorUrlWarning } from '../config'
+import { userUrlWarning } from '../config'
 import type { RedisPorts } from '../redis/driver'
 import type { Runtime } from './runtime'
 
@@ -28,7 +28,7 @@ export async function start(runtime: Runtime): Promise<void> {
   console.info('[shade] following changes from other containers')
   await runtime.follow()
   if (config.servePublic) {
-    const warning = visitorUrlWarning(config.visitorUrl, await runtime.siteOrigin())
+    const warning = userUrlWarning(config.userUrl, await runtime.siteOrigin())
     if (warning) console.warn(`[config] ${warning}`)
   }
 }

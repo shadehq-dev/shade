@@ -7,6 +7,8 @@ rename to SHADE), old 0074 (the names shadehq.dev, @shadestack, shadehq-dev), ol
 (point 3: the advisory check before each release), old 0017 (build once, version and channel tags) and old 0042 (section
 2: publishing the packages later).
 
+*Amended* on 22 October 2026 (the user API pull request): the visitor API is now the user API (Dimitri, 22 October 2026, after the team and users rename): its paths are `/api/v1/user/*` (were `/api/v1/visitor/*`): the names under SHADE's own prefixes are `SHADE_USER_URL`, the cookie `shade_user.*`, the meta tag `shade-user-api` and the key label `shade:user-auth:`. "Visitor" still means anyone on the site, signed in or not: the render context's `visitor`, the tree's `visitor` bindings and the content API's `visitorAccounts` keep the word, and so do the signed `abilities` kinds (`visitorRoutes`…).
+
 ## Context
 Every client runs the same SHADE image ([0002](0002-an-instance-anywhere-docker-runs.md)); plugins are installed
 packages built against a published SDK ([0007](0007-trusted-and-untrusted-plugins.md),
@@ -36,7 +38,7 @@ What changed against the old records:
   Docker.
 - **Names** (Dimitri, 21 October 2026; the glossary is shade-docs `content/3.developers/0.glossary.md`): `SHADE_API_URL`
   and `SHADE_ADMIN_URL` (was `PUBLIC_URL`); **team** (was editors) and **users** (was visitors with an account), so the
-  `shade_visitor.*` cookies are the users'; trusted and untrusted plugins, **server packages** and **sandbox packages**;
+  `shade_user.*` cookies are the users'; trusted and untrusted plugins, **server packages** and **sandbox packages**;
   **deploy** means only shipping a new SHADE image. Where code still uses an old name it is renamed by the naming pull
   requests ([0004](0004-the-code-and-the-api.md) point 18).
 
@@ -182,13 +184,13 @@ What changed against the old records:
      with `data-admin-origin` on the site.
    - **Code and runtime names:** `Shade*` in code (`ShadeError`, `ShadePlugin`, `createShadeClient`, `useShade`);
      environment variables `SHADE_*` (`SHADE_API_ROLE`, `SHADE_API_URL`, `SHADE_ADMIN_URL`, `SHADE_API_TOKEN`,
-     `SHADE_VISITOR_URL`, `SHADE_MEDIA_BASE_URL`, `SHADE_TEST_*`; `SHADE_API_URL` and `SHADE_ADMIN_URL` replace
+     `SHADE_USER_URL`, `SHADE_MEDIA_BASE_URL`, `SHADE_TEST_*`; `SHADE_API_URL` and `SHADE_ADMIN_URL` replace
      `PUBLIC_URL`, in the addresses PR) and the site's build secret `shade_api_token`; cookies `shade.*` (the team),
-     `shade_visitor.*` (users), `shade_admin_locale`; browser storage `shade-cart`, `shade-checkout-attempt`,
+     `shade_user.*` (users), `shade_admin_locale`; browser storage `shade-cart`, `shade-checkout-attempt`,
      `shade-consent`, the `shade:cart` and `shade:consent` events; CSS classes `.shade-*`, `data-shade-*` attributes,
-     the meta tags `shade-visitor-api` and `shade-preview`, the preview bridge's `source: 'shade'`; key derivation: the
+     the meta tags `shade-user-api` and `shade-preview`, the preview bridge's `source: 'shade'`; key derivation: the
      vault's HKDF salt `shade` with purposes `shade:secrets` and `shade:plugin-settings`, and the users' auth key
-     `shade:visitor-auth:`; default hosts `shade-api` and `shade-preview`; API tokens prefixed `shd_` (older `vsl_`
+     `shade:user-auth:`; default hosts `shade-api` and `shade-preview`; API tokens prefixed `shd_` (older `vsl_`
      tokens are refused).
    - **Not renamed:** environment variables keep the `SHADE_` prefix (none was named `cms`; `PUBLIC_URL` is replaced
      by `SHADE_API_URL` and `SHADE_ADMIN_URL`, above), Docker images (`shade`, `shade-site`, `shade-preview`,

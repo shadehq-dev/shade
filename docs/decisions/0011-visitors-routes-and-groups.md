@@ -24,6 +24,8 @@ its `visitorGroups`, is read as that line (`capabilitiesFromAbilities`). The Ope
 `/api/v1/visitor/*`, `callVisitorRoute`, `SHADE_VISITOR_URL`, the cookie `shade_visitor.*`, the rate limits'
 names, and the signed abilities kinds (`visitorRoutes`, `visitorTables`, `visitorGroups`, `sharedVisitorGroups`).
 
+*Amended* on 22 October 2026 (the user API pull request): the visitor API is now the user API (Dimitri, 22 October 2026, after the team and users rename): its paths are `/api/v1/user/*` (were `/api/v1/visitor/*`), `callVisitorRoute` is `callUserRoute` (`@shadestack/client/user`), `SHADE_VISITOR_URL` is `SHADE_USER_URL`, the users' cookie is `shade_user.*` (was `shade_visitor.*`, its signing key's label `shade:user-auth:`), the rate limits are `user.auth.*` and `user.account.*`, and the OpenAPI document's tag for these routes is `User` (was `Visitor`). The test title "never answers a user route on the admin mount, nor an editor route on the visitor mount" says "the user mount". The note of the users pull request above, which kept these names, is as it was. "Visitor" still means anyone on the site, signed in or not: the render context's `visitor`, the tree's `visitor` bindings and the content API's `visitorAccounts` keep the word, and so do the signed `abilities` kinds (`visitorRoutes`…).
+
 ## Context
 A **visitor** is anyone on a client's frontend. A **user** is a visitor who signed in: a customer who books, the staff
 of one location, a manager. Users are never team members. The team runs SHADE in the admin, with roles and permissions
@@ -45,7 +47,7 @@ What changed with this rewrite:
   (`visitorRoutes`, `publicRoutes`, `visitorTables`, `visitorGroups`, `sharedVisitorGroups`) are entries of the one
   capabilities declaration ([0008](0008-one-capabilities-declaration.md)): the capability `users` (and `http` for the
   routes), as built; a package built before is read through its signed `abilities`.
-- Path routing for `/api/v1/visitor/*` on a frontend's own domain was "planned for Coolify"; it is any reverse proxy's
+- Path routing for `/api/v1/user/*` on a frontend's own domain was "planned for Coolify"; it is any reverse proxy's
   job, host-neutral ([0002](0002-an-instance-anywhere-docker-runs.md)).
 - Rate-limit counters move behind an interface to Redis
   ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)); memberships stay in Postgres.
@@ -56,27 +58,27 @@ What changed with this rewrite:
   routes** (was a plugin's visitor routes for signed-in visitors), the action `users.roles` (was `visitors.groups`), the
   team (was editors), the capability `users`. `default` and `profile` are new. The code took these names with the users
   PR ([0004](0004-the-code-and-the-api.md) point 18; was `assignVisitorGroup`, `visitorGroupsFor`,
-  `visitor_memberships`, `visitorReference` and the `visitors` tables). The routes under `/api/v1/visitor/*` keep their
-  paths: they serve visitors.
+  `visitor_memberships`, `visitorReference` and the `visitors` tables). The routes under `/api/v1/visitor/*` kept their
+  paths in that PR; the user API PR moved them to `/api/v1/user/*` (Dimitri, 22 October 2026).
 
 ## Decision
 ### User accounts
 1. **One account per instance, kept by core**: Better Auth's second instance, separate from the team's in every way
-   (tables `users`, `user_sessions`, `user_accounts` and `user_verifications`; cookie `shade_visitor.*`; its own signing key derived from APP_SECRET; mounted only by the public role
-   at `/api/v1/visitor/auth/*`). A user's session never verifies as a team member's. Sign-in, its security, and
+   (tables `users`, `user_sessions`, `user_accounts` and `user_verifications`; cookie `shade_user.*`; its own signing key derived from APP_SECRET; mounted only by the public role
+   at `/api/v1/user/auth/*`). A user's session never verifies as a team member's. Sign-in, its security, and
    privacy's find, export and erase are core's for every plugin; no plugin keeps accounts of its own. How Better Auth is
    kept within bounds is [0006](0006-accounts-roles-and-permissions.md).
 2. **Off until an admin switches them on** on the Users screen; switching on needs email. While off the
    endpoints answer 404. Users confirm their address with the link's token and their password before they can sign in
    ([0006](0006-accounts-roles-and-permissions.md)); password reset by email; a user can export
-   (`/api/v1/visitor/account/data`, confirmed address only) and delete their own account. Admins list users and delete
+   (`/api/v1/user/account/data`, confirmed address only) and delete their own account. Admins list users and delete
    an account on request; the audit entry keeps no name or address.
 3. **Emails** go out in the site's default language (reset links in the language of the page the user came from,
    `linkLanguage`), through the email service ([0010](0010-services-shade-gives-plugins.md)); a failed send is logged,
    never shown to the user.
 
 ### User routes
-4. **The auth kind `'user'`** (was `'visitor'`) is served only on `/api/v1/visitor/<plugin>/…`; that dispatcher accepts
+4. **The auth kind `'user'`** (was `'visitor'`) is served only on `/api/v1/user/<plugin>/…`; that dispatcher accepts
    `public` and `user`, and the admin mount (`/api/plugins`) answers 404 for it, so a user's session never reaches the
    admin. The dispatcher reads the session (`resolveUserSession`); user accounts must be on and the address
    confirmed, otherwise 401. The user reaches the handler as `request.user` (`{ id, email, roles }`). A user is not an actor and holds no permissions: `ctx.actor` is the plugin's own
@@ -115,10 +117,10 @@ What changed with this rewrite:
      another site's link or redirect. Same-site requests and callers that send no such header (servers) pass.
    - Both checks run before the session is read.
    - An `idempotent` user route keeps its keys per user.
-   - Frontends reach the visitor API on their own domain through path routing for `/api/v1/visitor/*` (any reverse
+   - Frontends reach the user API on their own domain through path routing for `/api/v1/user/*` (any reverse
      proxy), which keeps the session cookie first-party. A frontend on a domain that is neither the site's nor a
      subdomain of it goes through that routing.
-9. **The client and the OpenAPI document.** `callVisitorRoute(plugin, path, options)` in `@shadestack/client` sends
+9. **The client and the OpenAPI document.** `callUserRoute(plugin, path, options)` in `@shadestack/client` sends
    credentials and throws `ShadeApiError` for a refusal; it refuses a path that could leave the plugin's routes once a
    browser resolves it (`..`, `%2e%2e`, a backslash or `%5c` in any case, `?` or `#`). The public and user routes of
    enabled trusted plugins loaded at start are in the OpenAPI document (untrusted plugins' routes stay out), one tag per
@@ -251,7 +253,7 @@ What changed with this rewrite:
 | Another site linking to a user GET route that changes something | `Sec-Fetch-Site: cross-site` refused on every method | `plugin-user-routes.test.ts`: "refuses a request another site made, whatever its method …" |
 | Another site reading a user's answers | Credentialed CORS for the Site URL's origin only | `plugin-user-routes.test.ts`: "sends the session cookie cross-origin …" |
 | A user reading or deleting another user's rows | `ownedBy(column, request.user)` | `plugin-user-routes.test.ts`: "keeps each user to their own rows, …" |
-| A user's session reaching the admin, or a team route on the visitor mount | Each mount serves only its own auth kinds (404) | `plugin-user-routes.test.ts`: "never answers a user route on the admin mount, …"; e2e `user-routes.spec.ts` |
+| A user's session reaching the admin, or a team route on the user mount | Each mount serves only its own auth kinds (404) | `plugin-user-routes.test.ts`: "never answers a user route on the admin mount, …"; e2e `user-routes.spec.ts` |
 | Replaying another user's idempotent answer | Keys kept per user | `plugin-user-routes.test.ts`: "keeps idempotency keys apart per user, …" |
 | Flooding a user route as a user | 60 a minute per user by default | `plugin-user-routes.test.ts`: "limits user routes per user: …" |
 | Flooding a user route without a session, or a new forged cookie each time | 300 a minute per IP before the session is read | `plugin-user-routes.test.ts`: "limits user routes per IP before the session is read, …" |
@@ -261,7 +263,7 @@ What changed with this rewrite:
 | A package whose list hides what its code does | The signature covers the list; a manifest that does more is left out | `package.test.ts`: "writes what the plugin can do …"; `apps/api/src/plugin-packages.test.ts`; `packages.test.ts`: "finds what the manifest can do that the signed list leaves out, …" |
 | A package listing a kind this SHADE can't show | Strict schema | `packages.test.ts`: "installs only what a trusted key signed …" |
 | An untrusted plugin asking for user identity | Only public and session routes | `loader.test.ts`: "refuses user routes in an uploaded plugin: …" |
-| A frontend's call leaving the plugin's routes (`/../auth/…`, `%5c`) | `callVisitorRoute` refuses such paths; `matchPluginRoute` refuses `..` | `packages/client/src/visitor.test.ts` |
+| A frontend's call leaving the plugin's routes (`/../auth/…`, `%5c`) | `callUserRoute` refuses such paths; `matchPluginRoute` refuses `..` | `packages/client/src/user.test.ts` |
 | Making the OpenAPI document fail or rebuild on every request | Kept until a plugin switches; falls back to core's routes | `apps/api/src/http/openapi.test.ts`, `apps/api/src/routes/openapi.test.ts` |
 | A user calling a staff route without the role | 403 before the handler; 401 first without a session | `plugin-user-roles.test.ts`: "answers 403 before the handler to a user without the role, and lets a member in"; e2e `user-roles.spec.ts`; appointments `e2e/site/staff.spec.ts`: "without signing in, or without a role, …" |
 | Staff of location A reading location B | `inScope` with the memberships' scopes | `plugin-user-roles.test.ts`: "keeps a helper of one place to that place's rows (inScope) …"; `roles.test.ts`: "narrows rows to the scopes …"; appointments `service.test.ts`: "shows staff the appointments of their own location only, …", `staff.spec.ts`: "a staff member sees and cancels the appointments of their own location only" |

@@ -23,6 +23,8 @@ and *Consequences* say what proves each.
 
 *Amended* on 22 October 2026 (the team and users rename, naming pull requests 6 and 7, [0004](0004-the-code-and-the-api.md) point 18): the paths and the cited test titles follow the code's new names.
 
+*Amended* on 22 October 2026 (the user API pull request): the visitor API is now the user API (Dimitri, 22 October 2026, after the team and users rename): its paths are `/api/v1/user/*` (were `/api/v1/visitor/*`), so a proxy passes `/api/v1/user/*` to the `public` container role. "Visitor" still means anyone on the site, signed in or not: the render context's `visitor`, the tree's `visitor` bindings and the content API's `visitorAccounts` keep the word, and so do the signed `abilities` kinds (`visitorRoutes`…).
+
 ## Context
 Each client always had an instance of their own: their own server, database, uploads, secrets and backups (old 0005).
 Every client runs the same image at some version, pulled from a registry and updated in waves (old 0017). Plugins are
@@ -69,12 +71,12 @@ What changed against the old records (Dimitri's direction, 20 and 21 October 202
    - **`admin`**: the team (session cookie), the admin's built files, the content API (`/api/v1/content`) for frontends'
      builds and previews, MCP, uploads. The admin and the API on one address by default
      ([0004](0004-the-code-and-the-api.md)).
-   - **`public`**: the visitor routes only (`/api/v1/visitor/*`: the forms intake, checkout, user accounts, payment
+   - **`public`**: the user API only (`/api/v1/user/*`: the forms intake, checkout, user accounts, payment
      webhooks, plugins' user and public routes), plus `/health`, `/.well-known/security.txt` and
      `/api/v1/openapi.json`. Several copies if needed; a traffic spike on visitor routes never slows the team down.
-     Whatever proxy sits in front of an instance, for any frontend, routes `/api/v1/visitor/*` to it by path (the site's
+     Whatever proxy sits in front of an instance, for any frontend, routes `/api/v1/user/*` to it by path (the site's
      Caddyfiles do; [0017](0017-frontends-and-the-rendering-core.md)). Dynamic features for visitors and users go to
-     this container role, never to `admin`. The site's error endpoint (`/api/v1/visitor/errors`) is the one core route
+     this container role, never to `admin`. The site's error endpoint (`/api/v1/user/errors`) is the one core route
      the public container role gained for its own sake (old 0054; [0019](0019-errors-alerts-and-security-testing.md)).
    - **`worker`** (built for schedules; queued jobs and processes to be built with them): schedules (core's and
      plugins'), queued jobs, processes and other background work ([0010](0010-services-shade-gives-plugins.md)). It

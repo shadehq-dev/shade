@@ -12,7 +12,7 @@ import { frontends as frontendsTable } from './frontends.sql'
 
 /*
  * More than one frontend (decision 0017): sites besides SHADE's own that show its content. Admins list them in the
- * settings; the visitor routes accept their origins (CORS) and every rebuild calls their deploy webhooks too.
+ * settings; the user API's routes accept their origins (CORS) and every rebuild calls their deploy webhooks too.
  */
 
 type Row = typeof frontendsTable.$inferSelect
@@ -35,7 +35,7 @@ export async function listFrontends(ctx: ServiceContext): Promise<Frontend[]> {
   return (await ctx.db.select().from(frontendsTable).orderBy(asc(frontendsTable.name))).map(frontendOf)
 }
 
-/** The frontends' origins, for the visitor routes' CORS. No permission check: never sent out. */
+/** The frontends' origins, for the user API's CORS. No permission check: never sent out. */
 export async function frontendOrigins(db: DbOrTx): Promise<string[]> {
   return (await db.select({ origin: frontendsTable.origin }).from(frontendsTable)).map(row => row.origin)
 }
@@ -56,7 +56,7 @@ export async function createFrontend(ctx: ServiceContext, input: z.input<typeof 
     await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'frontend', targetId: created!.id, summary: `Added the frontend ${name} (${origin})` })
     return created!
   })
-  // Every container reads the frontends' origins again (CORS on the visitor routes; decision 0003 point 3).
+  // Every container reads the frontends' origins again (CORS on the user API's routes; decision 0003 point 3).
   announce(ctx, 'site', 'frontends')
   return frontendOf(row)
 }

@@ -25,6 +25,8 @@ sandbox package's `capabilities` values).
 requests; names settled with Dimitri): point 18 marks both done and adds their code names to the table, with what stays
 and why; the threat model's row on renames is proven by the migration's test.
 
+*Amended* on 22 October 2026 (the user API pull request): the visitor API is now the user API (Dimitri, 22 October 2026, after the team and users rename): its paths are `/api/v1/user/*` (were `/api/v1/visitor/*`), in `routes/user.ts` (was `routes/visitor.ts`), with `SHADE_USER_URL` and a frontend's `USER_API_URL` (were `SHADE_VISITOR_URL` and `VISITOR_API_URL`); point 18 says what the rename changed. "Visitor" still means anyone on the site, signed in or not: the render context's `visitor`, the tree's `visitor` bindings and the content API's `visitorAccounts` keep the word, and so do the signed `abilities` kinds (`visitorRoutes`…).
+
 ## Context
 The code went through several shapes:
 - **The backend's language.** Go or Rust would use less memory per request on small servers (old 0001). In phase 11 the
@@ -140,7 +142,7 @@ What changed against the old records:
       routes/api.ts        the team's API (session): one list of every URL → controller
       routes/content.ts    the content API for frontends' builds and previews (read token)
       routes/data.ts       data tokens' API
-      routes/visitor.ts    visitors and users: the forms intake, user accounts, payment webhooks, plugins' visitor and user routes
+      routes/user.ts       the user API: the forms intake, user accounts, payment webhooks, plugins' public and user routes
       routes/mcp.ts        MCP (mcp token)
       routes/web.ts        the admin's files, uploads, icons, security.txt, the OpenAPI document
       http/controllers/    thin handlers: parse input, call a service, return
@@ -167,7 +169,7 @@ What changed against the old records:
     - `SHADE_API_URL`: where the API answers (payment webhooks, links in emails to the team, the content API);
     - `SHADE_ADMIN_URL`: where the team opens the admin; defaults to `SHADE_API_URL`, so one address is enough.
     A frontend's own `SHADE_API_URL` names the same thing as that frontend reaches it (often an address inside the
-    host's network); `SHADE_VISITOR_URL` (where visitors' browsers reach the visitor routes) and `VISITOR_API_URL`
+    host's network); `SHADE_USER_URL` (where visitors' browsers reach the user API) and `USER_API_URL`
     (where the site's Caddy forwards them) stay the frontend's settings. The site's own address is the Site URL setting
     ([0017](0017-frontends-and-the-rendering-core.md)).
 13. **The admin is a static single-page app** (`apps/admin`, Nuxt, `nuxt generate`), served by the API with the admin's
@@ -181,8 +183,8 @@ What changed against the old records:
     from core's permission checks (deny by default, drafts only, the `ai` role's limits;
     [0006](0006-accounts-roles-and-permissions.md)), not from a process boundary. If AI traffic ever needs isolating, it
     becomes a container role of the same image.
-15. **The API is versioned** (old 0039): the content API at `/api/v1/content/…` and the visitor API at
-    `/api/v1/visitor/…` (users' sign-in at `/api/v1/visitor/auth/*`, Better Auth's protocol, left out of the
+15. **The API is versioned** (old 0039): the content API at `/api/v1/content/…` and the user API at
+    `/api/v1/user/…` (users' sign-in at `/api/v1/user/auth/*`, Better Auth's protocol, left out of the
     document). These paths are a promise: a breaking change comes as `/api/v2`, beside v1. The old unversioned paths
     answer 404, without aliases. The admin API (`/api/…` for the admin's screens) is no contract; it changes with the
     admin. The content API was renamed from `/api/v1/public` to `/api/v1/content` because "public" also named the
@@ -287,6 +289,13 @@ What changed against the old records:
     rename; and the admin's `UserMenu.vue` (the signed-in account's menu). The
     e2e's `dev-probe` server packages were made again with a new key (`PACKAGE_TEST_KEY`, approved by Dimitri) since
     their migrations named the team's table; they stay packages as built before the declaration.
+
+    The user API pull request (Dimitri, 22 October 2026) then renamed what named the visitor API: `/api/v1/user/*`,
+    `routes/user.ts`, `callUserRoute` (`@shadestack/client/user`), `SHADE_USER_URL` and the frontends' `USER_API_URL`,
+    the cookie `shade_user.*` and its key's label `shade:user-auth:`, and the rate limits `user.auth.*` and
+    `user.account.*`. The e2e's `dev-probe` packages were made again with a new key (`PACKAGE_TEST_KEY`, approved by
+    Dimitri), since their admin page calls the probe's route by its path. What means anyone on the site keeps
+    "visitor": the content API's `visitorAccounts`, the render context's `visitor` and the signed abilities kinds.
 
     The two `asPlugin` names swap in one pull request. New kernel parts get their names from the start: `Scheduler`
     (`kernel/schedules/scheduler.ts`), `ProcessSupervisor` (`kernel/processes/supervisor.ts`) and `QueueConsumer`

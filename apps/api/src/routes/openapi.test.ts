@@ -54,14 +54,14 @@ describe.skipIf(!TEST_DATABASE_URL)('the versioned API and its OpenAPI document 
     const entry = doc.paths['/api/v1/content/collections/{slug}/{idOrSlug}']!.get!
     expect(entry.parameters?.filter(parameter => parameter.in === 'path').map(parameter => [parameter.name, parameter.required])).toEqual([['slug', true], ['idOrSlug', true]])
 
-    const submit = doc.paths['/api/v1/visitor/forms/{id}/submit']!.post!
-    expect(submit.tags).toEqual(['Visitor'])
+    const submit = doc.paths['/api/v1/user/forms/{id}/submit']!.post!
+    expect(submit.tags).toEqual(['User'])
     expect(submit.security).toEqual([])
     expect(submit.requestBody?.content['application/json']?.schema).toMatchObject({ type: 'object' })
 
     // Only v1 is described, not the unversioned aliases nor the plugins' catch-all (their routes are, one by one).
     expect(Object.keys(doc.paths).every(path => path.startsWith('/api/v1/'))).toBe(true)
-    expect(Object.keys(doc.paths).some(path => path.startsWith('/api/v1/visitor/{name}'))).toBe(false)
+    expect(Object.keys(doc.paths).some(path => path.startsWith('/api/v1/user/{name}'))).toBe(false)
   })
 
   it('still describes core\'s routes when the plugins could not be loaded, from one cached document, logged once per failure', async () => {
@@ -101,7 +101,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the versioned API and its OpenAPI document 
   it('answers on /api/v1 and on the old paths', async () => {
     const api = app()
     expect((await api.request('/api/v1/content/site')).status).toBe(401)
-    // The unversioned prefixes are gone (cleanup step 7).
-    for (const path of ['/api/public/site', '/api/v1/public/site', '/api/visitor/forms/x/submit']) expect((await api.request(path, { method: 'POST' })).status).toBe(404)
+    // The unversioned prefixes are gone (cleanup step 7), and the visitor API's prefix since the user API.
+    for (const path of ['/api/public/site', '/api/v1/public/site', '/api/visitor/forms/x/submit', '/api/v1/visitor/forms/x/submit']) expect((await api.request(path, { method: 'POST' })).status).toBe(404)
   })
 })

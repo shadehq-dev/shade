@@ -14,13 +14,13 @@ import { evaluateLive, evaluateTemplate, type Handler, type LiveScope, type Temp
  * - `setState` and `toggleState` change the island's own declared state, with values of exactly its type;
  * - `navigate` goes only to a URL that passes the links' scheme allow-list, checked here before going;
  * - `submitForm` submits a form of the island, by its id;
- * - `callRoute` calls a plugin's visitor route through the caller's `callRoute` (`callVisitorRoute`, decision 0011);
+ * - `callRoute` calls a plugin's public or user route through the caller's `callRoute` (`callUserRoute`, decision 0011);
  * - `playInteraction` asks the interactions' runtime (B5) to play one, with an event on the island.
  * An action that fails stops the ones after it and is reported with its code, never the values (decision 0019).
  */
 
 export interface IslandOptions {
-  /** Calls a plugin's visitor route: `callVisitorRoute(plugin, route, { method, body })` of `@shadestack/client`. */
+  /** Calls a plugin's public or user route: `callUserRoute(plugin, route, { method, body })` of `@shadestack/client`. */
   callRoute?: (plugin: string, route: string, options: { method: RouteMethod, body?: Record<string, PlainValue> }) => Promise<unknown>
   /** Goes to a checked URL. Default: `location.assign`. */
   navigate?: (url: string) => void

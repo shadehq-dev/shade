@@ -8,7 +8,7 @@ import { apiRoutes } from '../routes/api'
 import { mcpRoutes } from '../routes/mcp'
 import { dataRoutes } from '../routes/data'
 import { contentRoutes } from '../routes/content'
-import { visitorRoutes } from '../routes/visitor'
+import { userRoutes } from '../routes/user'
 import { adminRoutes, healthRoute, webRoutes } from '../routes/web'
 import type { Runtime } from './runtime'
 
@@ -19,7 +19,7 @@ import type { Runtime } from './runtime'
  * admin role  — routes/api.ts (editors, session cookie; plus the plugins' editor routes), routes/content.ts (read
  *               API, read token), routes/mcp.ts (mcp token), and routes/web.ts: the uploads, the admin's icons and
  *               the admin screens' files.
- * public role — routes/visitor.ts (visitors, CORS for the site origin; plus the plugins' visitor routes).
+ * public role — routes/user.ts (visitors, CORS for the site origin; plus the plugins' public and user routes).
  * worker role — `/health` only (routes/web.ts `healthRoute`): it runs background work and serves nothing else.
  * all         — admin and public (and the background work), for development.
  */
@@ -56,7 +56,7 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
     return app
   }
   webRoutes(app, config)
-  if (config.servePublic) visitorRoutes(app, config)
+  if (config.servePublic) userRoutes(app, config)
   if (config.serveAdmin) {
     apiRoutes(app, config)
     contentRoutes(app, config)

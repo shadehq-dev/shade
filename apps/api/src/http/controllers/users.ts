@@ -63,7 +63,7 @@ export async function destroy(c: Ctx) {
 }
 
 /**
- * User accounts (routes/visitor.ts; decision 0006): Better Auth's own endpoints, while an admin has switched them
+ * User accounts (routes/user.ts; decision 0006): Better Auth's own endpoints, while an admin has switched them
  * on. Rate-limited here, in Postgres for every process, before Better Auth sees the request (decision 0006): each
  * action (sign-in, sign-up, reset …) 10 times a minute per IP (an IPv6 address by its /64), reading the session 120
  * times. On top, per account however many addresses ask (`ACCOUNT_LIMITS`): 20 sign-ins a quarter hour, 3 sign-up and
@@ -84,8 +84,8 @@ export async function auth(c: Ctx) {
     return c.json({ error: { code: 'VALIDATION', message: 'The reset token belongs in the request body' } }, 400)
   }
   const limited = await applyRateLimit(c, c.req.method === 'GET'
-    ? { limit: 120, windowMs: 60_000, key: 'ip', name: 'visitor.auth.read' }
-    : { limit: 10, windowMs: 60_000, key: 'ip', name: `visitor.auth.${action}`, audit: 'api' })
+    ? { limit: 120, windowMs: 60_000, key: 'ip', name: 'user.auth.read' }
+    : { limit: 10, windowMs: 60_000, key: 'ip', name: `user.auth.${action}`, audit: 'api' })
   if (limited) return limited
   const perAccount = c.req.method === 'POST' ? ACCOUNT_LIMITS[action] : undefined
   if (perAccount) {
@@ -105,10 +105,10 @@ export async function auth(c: Ctx) {
  * requests (which anyone can send for any address) never keep the owner from choosing a password.
  */
 const ACCOUNT_LIMITS: Record<string, { name: string, limit: number, windowMs: number }> = {
-  'sign-in': { name: 'visitor.auth.sign-in-account', limit: 20, windowMs: 15 * 60_000 },
-  'sign-up': { name: 'visitor.auth.email-account', limit: 3, windowMs: 60 * 60_000 },
-  'send-verification-email': { name: 'visitor.auth.email-account', limit: 3, windowMs: 60 * 60_000 },
-  'request-password-reset': { name: 'visitor.auth.reset-account', limit: 3, windowMs: 60 * 60_000 }
+  'sign-in': { name: 'user.auth.sign-in-account', limit: 20, windowMs: 15 * 60_000 },
+  'sign-up': { name: 'user.auth.email-account', limit: 3, windowMs: 60 * 60_000 },
+  'send-verification-email': { name: 'user.auth.email-account', limit: 3, windowMs: 60 * 60_000 },
+  'request-password-reset': { name: 'user.auth.reset-account', limit: 3, windowMs: 60 * 60_000 }
 }
 
 /** The address a sign-in, sign-up or email request is for, as Better Auth reads it (it lowercases it too). */
@@ -120,7 +120,7 @@ export function userAuthAction(path: string): string {
 }
 
 /**
- * Confirming an address (routes/visitor.ts: `POST /api/v1/visitor/account/confirm`; decision 0006): the token from the
+ * Confirming an address (routes/user.ts: `POST /api/v1/user/account/confirm`; decision 0006): the token from the
  * email with the account's password, from the site's account page; signs in. 404 while accounts are off; 403 from
  * another site's page (signing a browser in to someone else's account); rate limited per IP in the route, and here
  * per link (10 a quarter hour, however many addresses ask).
@@ -134,7 +134,7 @@ export async function confirm(c: Ctx) {
   }
   const input = await body(c, ConfirmUserAddressInput)
   // Per link too, however many addresses ask: guessing the password with one token stays slow.
-  const limited = await applyRateLimit(c, { key: { account: `confirm:${input.token}` }, name: 'visitor.account.confirm-link', limit: 10, windowMs: 15 * 60_000, audit: 'api' })
+  const limited = await applyRateLimit(c, { key: { account: `confirm:${input.token}` }, name: 'user.account.confirm-link', limit: 10, windowMs: 15 * 60_000, audit: 'api' })
   if (limited) return limited
   const result = await confirmUserAddress(runtime.userAuth, runtime.db, input, c.req.raw.headers)
   forwardAuthHeaders(c, result.headers)

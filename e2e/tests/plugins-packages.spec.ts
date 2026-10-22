@@ -91,7 +91,7 @@ test('shows the instance’s trust and each plugin’s trust badge', async ({ pa
 
 test('a package installed with full access runs on the instance, and an update waits for a restart', async ({ page }) => {
   // Loaded at start from the production build, switched on: its public route answers.
-  const hello = await page.request.get('/api/v1/visitor/dev-probe/hello')
+  const hello = await page.request.get('/api/v1/user/dev-probe/hello')
   expect(hello.status()).toBe(200)
   expect(await hello.json()).toEqual({ hello: 'from a folder' })
 
@@ -164,7 +164,7 @@ test('a package installed with full access runs on the instance, and an update w
   await restart.getByRole('button', { name: 'Restart now' }).click()
   await expect(toasts(page).getByText('Restart SHADE yourself', { exact: true })).toBeVisible()
   // Until then, 0.0.1 keeps running.
-  expect(await (await page.request.get('/api/v1/visitor/dev-probe/hello')).json()).toEqual({ hello: 'from a folder' })
+  expect(await (await page.request.get('/api/v1/user/dev-probe/hello')).json()).toEqual({ hello: 'from a folder' })
 
   // Removing it also waits for a restart.
   await panel.getByRole('button', { name: 'Remove dev-probe' }).click()

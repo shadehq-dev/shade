@@ -159,7 +159,7 @@ function dirOf(plugin: ShadePlugin, options: Pick<LoadPluginsOptions, 'pluginsDi
 /** Names a plugin may not take: core action namespaces, core's parts, built-in collections and the API's URL prefixes. */
 export const RESERVED_NAMES: ReadonlySet<string> = new Set([
   ...CORE_ACTIONS.map(action => action.split('.')[0]!),
-  'collections', 'plugins', 'visitor', 'public', 'api', 'auth', 'account', 'mcp', 'core', 'shade', 'admin',
+  'collections', 'plugins', 'user', 'visitor', 'public', 'api', 'auth', 'account', 'mcp', 'core', 'shade', 'admin',
   // The areas for managing plugins under `/api/plugins` (cleanup step 7b; `capabilities`, decision 0008; `trust`,
   // decision 0007).
   'catalog', 'packages', 'uploads', 'capabilities', 'trust',
@@ -343,7 +343,7 @@ function rateLimitProblems(key: string, auth: PluginRouteAuthKind, limit: NonNul
  * 4. Permissions: `registerActions(name, permissions.actions, permissions.grants)`; once every feature part registered (the
  *    collections' actions too), the plugin's own actor gets exactly its `uses` (`setPluginGrants`, decision 0008),
  *    and an action SHADE doesn't know refuses the whole load.
- * 5. Routes: build the route table (the API dispatches `/api/plugins/<name>/*` and `/api/v1/visitor/<name>/*`).
+ * 5. Routes: build the route table (the API dispatches `/api/plugins/<name>/*` and `/api/v1/user/<name>/*`).
  * 6. Hooks: `createHookRunner(plugins, onHookError)`.
  * 7. Schedules: collected into `schedules`; the worker container role runs them (`Scheduler`, through `startBackground` in apps/api) — never the admin or public role.
  * 8. Every feature part registers itself (blocks, data sources, collection tables, publish checks, payments, MCP tools,

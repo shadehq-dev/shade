@@ -25,7 +25,7 @@ code.
 
 | Path | What it is |
 | --- | --- |
-| `apps/api` | The API (Hono, decision 0004); serves the admin's built files too. One image, roles `admin` (editors, site-build API, MCP) and `public` (visitor routes). |
+| `apps/api` | The API (Hono, decision 0004); serves the admin's built files too. One image, roles `admin` (editors, site-build API, MCP) and `public` (user API). |
 | `apps/admin` | Nuxt app: the admin screens, a single-page app built to static files. |
 | `shade/` | `@shadestack/core`: everything shared, by feature (services, tables, admin screens, blocks, the plugin SDK). |
 | `packages/` | For frontends (decision 0017): `@shadestack/client`, `astro`, `next`, `sveltekit`, `nuxt`, and the new website editor's packages (`tree`, `expressions`, `styles`, `render`, `interactions`, `a11y`). |

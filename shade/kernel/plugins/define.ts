@@ -125,7 +125,7 @@ export interface PluginRoute {
   method: HttpMethod
   /**
    * Path under the plugin's prefix, e.g. `/submissions/:id`. Prefix by auth mode:
-   * `session`/`token` → `/api/plugins/<name>` (admin role), `public`/`user` → `/api/v1/visitor/<name>` (public
+   * `session`/`token` → `/api/plugins/<name>` (admin role), `public`/`user` → `/api/v1/user/<name>` (public
    * role).
    */
   path: string
@@ -255,7 +255,7 @@ export interface ShadePlugin<N extends string = string> {
   }
 
   server?: {
-    /** Mounted under `/api/plugins/<name>` (session/token) or `/api/v1/visitor/<name>` (public/user). */
+    /** Mounted under `/api/plugins/<name>` (session/token) or `/api/v1/user/<name>` (public/user). */
     routes: PluginRoute[]
   }
 

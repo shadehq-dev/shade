@@ -21,7 +21,7 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor routes', () => {
     Object.assign(runtime, { db: test.db, siteOrigin: async () => 'https://www.example.test' })
     return createApp(runtime)
   }
-  const signIn = (api: ReturnType<typeof app>, ip: string) => api.request('/api/v1/visitor/auth/sign-in/email', {
+  const signIn = (api: ReturnType<typeof app>, ip: string) => api.request('/api/v1/user/auth/sign-in/email', {
     method: 'POST',
     body: JSON.stringify({ email: 'nobody@example.test', password: 'not-the-password' }),
     headers: { 'content-type': 'application/json', 'origin': 'https://www.example.test', 'x-forwarded-for': ip }
@@ -40,21 +40,21 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor routes', () => {
     // The burst is in the audit log once, without the address, however long it goes on.
     await signIn(one, '203.0.113.7')
     const entries = await test.db.select().from(tables.auditLog)
-    expect(entries).toMatchObject([{ action: 'protection.rate-limited', targetId: 'visitor.auth.sign-in', via: 'api', actorId: null }])
+    expect(entries).toMatchObject([{ action: 'protection.rate-limited', targetId: 'user.auth.sign-in', via: 'api', actorId: null }])
     expect(JSON.stringify(entries)).not.toContain('203.0.113.7')
     // Another visitor is not affected.
     expect((await signIn(two, '198.51.100.4')).status).not.toBe(429)
   })
 
   it('hands their own data only to a user', async () => {
-    const res = await app().request('/api/v1/visitor/account/data', { headers: { 'origin': 'https://www.example.test', 'x-forwarded-for': '203.0.113.8' } })
+    const res = await app().request('/api/v1/user/account/data', { headers: { 'origin': 'https://www.example.test', 'x-forwarded-for': '203.0.113.8' } })
     expect(res.status).toBe(401)
     expect(res.headers.get('access-control-allow-credentials')).toBe('true')
   })
 
   it('lets browsers on the site and on the listed frontends call the visitor routes, and no others (decision 0017)', async () => {
     await test.db.insert(tables.frontends).values({ name: 'App', origin: 'https://app.example.test' })
-    const preflight = (origin: string) => app().request('/api/v1/visitor/forms/x/submit', {
+    const preflight = (origin: string) => app().request('/api/v1/user/forms/x/submit', {
       method: 'OPTIONS',
       headers: { 'origin': origin, 'access-control-request-method': 'POST', 'x-forwarded-for': '203.0.113.20' }
     })

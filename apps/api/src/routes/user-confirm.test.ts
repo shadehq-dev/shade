@@ -59,9 +59,9 @@ describe.skipIf(!TEST_DATABASE_URL)('confirming a user’s address', () => {
   /** A fresh address per request unless one is given, so the per-IP limits stay out of the way. */
   const headers = (extra: Record<string, string> = {}) => ({ 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': `203.0.113.${++ip % 250}`, ...extra })
   const post = (api: Api, path: string, body: unknown, extra: Record<string, string> = {}) =>
-    api.request(`/api/v1/visitor${path}`, { method: 'POST', body: JSON.stringify(body), headers: headers(extra) })
+    api.request(`/api/v1/user${path}`, { method: 'POST', body: JSON.stringify(body), headers: headers(extra) })
   const get = (api: Api, path: string, extra: Record<string, string> = {}) =>
-    api.request(`/api/v1/visitor${path}`, { headers: { 'origin': SITE, 'x-forwarded-for': `203.0.113.${++ip % 250}`, ...extra } })
+    api.request(`/api/v1/user${path}`, { headers: { 'origin': SITE, 'x-forwarded-for': `203.0.113.${++ip % 250}`, ...extra } })
   const cookiesOf = (response: Response) => response.headers.getSetCookie().map(cookie => cookie.split(';')[0]).join('; ')
   const tokenOf = (mail: UserMail) => new URLSearchParams(new URL(mail.url).hash.slice(1)).get('confirm')!
 
@@ -102,7 +102,7 @@ describe.skipIf(!TEST_DATABASE_URL)('confirming a user’s address', () => {
     expect(confirmed.status).toBe(200)
     expect(await confirmed.json()).toEqual({ ok: true })
     expect(confirmed.headers.get('access-control-allow-credentials')).toBe('true')
-    expect(cookiesOf(confirmed)).toMatch(/^shade_visitor\.session_token=/)
+    expect(cookiesOf(confirmed)).toMatch(/^shade_user\.session_token=/)
     const data = await get(api, '/account/data', { cookie: cookiesOf(confirmed) })
     expect(data.status).toBe(200)
     expect(await data.json()).toMatchObject({ email: 'ann@example.test' })
@@ -163,7 +163,7 @@ describe.skipIf(!TEST_DATABASE_URL)('confirming a user’s address', () => {
     const refused = await post(api, '/account/confirm', { token: 'x.y.z', password: 'een-wachtwoord' }, one)
     expect(refused.status).toBe(429)
     const [entry] = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'protection.rate-limited'))
-    expect(entry).toMatchObject({ targetId: 'visitor.account.confirm', via: 'api' })
+    expect(entry).toMatchObject({ targetId: 'user.account.confirm', via: 'api' })
   })
 
   it('limits guessing the password with one link to ten a quarter hour, however many addresses ask', async () => {

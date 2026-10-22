@@ -63,7 +63,7 @@ export type ErrorListQuery = z.infer<typeof ErrorListQuery>
 export const ResolveErrorInput = z.object({ resolved: z.boolean() })
 export type ResolveErrorInput = z.infer<typeof ResolveErrorInput>
 
-/** What a site's browser reports (`POST /api/v1/visitor/errors`): small, and never a body, a cookie or an address. */
+/** What a site's browser reports (`POST /api/v1/user/errors`): small, and never a body, a cookie or an address. */
 export const SiteErrorInput = z.object({
   name: z.string().trim().max(100).optional(),
   message: z.string().trim().min(1).max(1000),

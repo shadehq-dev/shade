@@ -210,11 +210,11 @@ const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown), quer
   'GET /api/v1/content/media': { query: { ids: ID } },
   'POST /api/v1/data/collections/:slug': { body: { data: {} } },
   'PUT /api/v1/data/collections/:slug/:id': { body: { data: {}, baseVersionId: null } },
-  'POST /api/v1/visitor/access-probe/hook': { body: { event: 'swept' } },
-  'POST /api/v1/visitor/content-probe/posts': { body: { title: 'From the sweep' } },
-  'POST /api/v1/visitor/errors': { body: { message: 'Swept', path: '/' } },
-  'POST /api/v1/visitor/forms/:id/submit': { body: { values: {} } },
-  'POST /api/v1/visitor/user-probe/notes': { body: { text: 'From the sweep' } }
+  'POST /api/v1/user/access-probe/hook': { body: { event: 'swept' } },
+  'POST /api/v1/user/content-probe/posts': { body: { title: 'From the sweep' } },
+  'POST /api/v1/user/errors': { body: { message: 'Swept', path: '/' } },
+  'POST /api/v1/user/forms/:id/submit': { body: { values: {} } },
+  'POST /api/v1/user/user-probe/notes': { body: { text: 'From the sweep' } }
 }
 
 /**
@@ -222,7 +222,7 @@ const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown), quer
  * handler registered with `.all()` is not among them: it is listed as `ALL /path` and fails the sweep as a route with no
  * line, until it is registered for the methods it serves (each then swept), or shown to be middleware and added here.
  */
-const MIDDLEWARE = new Set(['/*', '/api/v1/visitor/*'])
+const MIDDLEWARE = new Set(['/*', '/api/v1/user/*'])
 
 /** The routes that read a collection from their path (`:slug`) or their input: called again on the pages. */
 const onCollection = (route: string) =>
@@ -288,7 +288,7 @@ describe.skipIf(!TEST_DATABASE_URL)('every route against every kind of actor (de
     }))
     Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE, adminFrames: async () => [], plugins: async () => loaded })
     Object.defineProperty(runtime, 'auth', { value: createTeamAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: ADMIN }) })
-    Object.defineProperty(runtime, 'userAuth', { value: createUserAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: runtime.config.visitorUrl, siteOrigin: async () => SITE, sendMail: async () => {} }) })
+    Object.defineProperty(runtime, 'userAuth', { value: createUserAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: runtime.config.userUrl, siteOrigin: async () => SITE, sendMail: async () => {} }) })
     api = createApp(runtime)
     origin = await new Promise<string>((resolve) => {
       server = serve({ fetch: api.fetch, port: 0, hostname: '127.0.0.1' }, info => resolve(`http://127.0.0.1:${info.port}`))
@@ -351,9 +351,9 @@ describe.skipIf(!TEST_DATABASE_URL)('every route against every kind of actor (de
   async function userSignIn(email: string): Promise<string> {
     const headers = { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': nextAddress() }
     const body = JSON.stringify({ name: 'Visitor', email, password: PASSWORD })
-    expect((await request('/api/v1/visitor/auth/sign-up/email', { method: 'POST', headers, body })).ok).toBe(true)
+    expect((await request('/api/v1/user/auth/sign-up/email', { method: 'POST', headers, body })).ok).toBe(true)
     await test.db.update(tables.users).set({ emailVerified: true }).where(eq(tables.users.email, email))
-    const response = await request('/api/v1/visitor/auth/sign-in/email', { method: 'POST', headers, body: JSON.stringify({ email, password: PASSWORD }) })
+    const response = await request('/api/v1/user/auth/sign-in/email', { method: 'POST', headers, body: JSON.stringify({ email, password: PASSWORD }) })
     expect(response.ok).toBe(true)
     return cookiesOf(response)
   }
@@ -375,11 +375,11 @@ describe.skipIf(!TEST_DATABASE_URL)('every route against every kind of actor (de
     if (route === 'POST /api/schedules/:id/cancel') {
       variants.real = async () => ({ params: { id: (await createSchedule(system, { target: { type: 'entry', collection: POSTS, id: await seedPost() }, action: 'publish', date: IN_A_MONTH, time: '12:00' })).id } })
     }
-    if (route === 'DELETE /api/v1/visitor/user-probe/notes/:id') {
+    if (route === 'DELETE /api/v1/user/user-probe/notes/:id') {
       variants.own = async () => ({ params: { id: await seedNote(userId) } })
       variants.other = async () => ({ params: { id: await seedNote(otherUserId) } })
     }
-    if (route === 'POST /api/v1/visitor/access-probe/hook') {
+    if (route === 'POST /api/v1/user/access-probe/hook') {
       const body = JSON.stringify(INPUT[route]!.body)
       variants.signed = async () => ({ headers: { [WEBHOOK_HEADER]: `sha256=${createHmac('sha256', WEBHOOK_SECRET).update(body).digest('hex')}` } })
     }
@@ -393,7 +393,7 @@ describe.skipIf(!TEST_DATABASE_URL)('every route against every kind of actor (de
     for (const { method, path } of app.routes) {
       // Middleware; any other route for every method stays `ALL /path`, a route with no line.
       if (method === 'ALL' && MIDDLEWARE.has(path)) continue
-      const dispatcher = /^(\/api\/plugins|\/api\/v1\/visitor)\/:name\/\*$/.exec(path)
+      const dispatcher = /^(\/api\/plugins|\/api\/v1\/user)\/:name\/\*$/.exec(path)
       if (dispatcher) {
         for (const { plugin, route } of loaded.routes.values()) {
           if (route.method === method) served.add(`${method} ${dispatcher[1]}/${plugin}${route.path}`)
@@ -418,7 +418,7 @@ describe.skipIf(!TEST_DATABASE_URL)('every route against every kind of actor (de
     if (variant.onPages) input = JSON.parse(JSON.stringify(input).replaceAll(POSTS, PAGES)) as typeof input
     const path = concrete(pattern, variant.params) + (input.query ? `?${new URLSearchParams(input.query)}` : '')
     const headers: Record<string, string> = { 'x-forwarded-for': nextAddress(), ...credentials.get(actor), ...variant.headers }
-    headers.origin = path.startsWith('/api/v1/visitor') ? SITE : ADMIN
+    headers.origin = path.startsWith('/api/v1/user') ? SITE : ADMIN
     // What an MCP client accepts (Streamable HTTP): without it the transport refuses before any tool is reached.
     if (path === '/api/mcp') headers.accept = 'application/json, text/event-stream'
     let body: string | FormData | undefined
@@ -460,7 +460,7 @@ describe.skipIf(!TEST_DATABASE_URL)('every route against every kind of actor (de
   it('passes the caller to an uploaded plugin on its session routes only (decision 0007)', async () => {
     passed.length = 0
     const headers = { 'x-forwarded-for': nextAddress(), 'content-type': 'application/json', ...credentials.get('admin') }
-    expect((await request('/api/v1/visitor/sandbox-probe/open', { headers: { ...headers, origin: SITE } })).status).toBe(200)
+    expect((await request('/api/v1/user/sandbox-probe/open', { headers: { ...headers, origin: SITE } })).status).toBe(200)
     expect((await request('/api/plugins/sandbox-probe/editors', { method: 'POST', headers: { ...headers, origin: ADMIN }, body: '{}' })).status).toBe(200)
     expect(passed.map(({ path, actor }) => ({ path, role: actor?.role ?? null }))).toEqual([{ path: '/open', role: null }, { path: '/editors', role: 'admin' }])
   })
@@ -478,7 +478,7 @@ describe.skipIf(!TEST_DATABASE_URL)('every route against every kind of actor (de
     const publicRuntime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1', SHADE_API_ROLE: 'public' }))
     Object.assign(publicRuntime, { plugins: async () => loaded })
     const served = servedRoutes(createApp(publicRuntime))
-    expect(served.filter(route => !/^[A-Z]+ (\/health|\/\.well-known\/security\.txt|\/api\/v1\/openapi\.json|\/api\/v1\/visitor(\/|$))/.test(route))).toEqual([])
+    expect(served.filter(route => !/^[A-Z]+ (\/health|\/\.well-known\/security\.txt|\/api\/v1\/openapi\.json|\/api\/v1\/user(\/|$))/.test(route))).toEqual([])
   })
 })
 
@@ -494,7 +494,7 @@ describe('the worker container role (decision 0002 point 3)', () => {
   it('the worker container role serves only /health', async () => {
     const app = createApp(roleRuntime('worker', manualClock()))
     expect(app.routes.filter(route => route.method !== 'ALL').map(route => `${route.method} ${route.path}`)).toEqual(['GET /health'])
-    for (const path of ['/', '/api/auth/me', '/api/v1/content/pages', '/api/v1/visitor/forms', '/.well-known/security.txt', '/api/v1/openapi.json', '/uploads/a.png', '/api/mcp']) {
+    for (const path of ['/', '/api/auth/me', '/api/v1/content/pages', '/api/v1/user/forms', '/.well-known/security.txt', '/api/v1/openapi.json', '/uploads/a.png', '/api/mcp']) {
       expect((await app.request(path)).status, path).toBe(404)
     }
     expect((await app.request('/api/auth/login', { method: 'POST', body: '{}' })).status).toBe(404)

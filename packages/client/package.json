@@ -17,7 +17,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./preview": "./src/preview.ts",
-    "./visitor": "./src/visitor.ts",
+    "./user": "./src/user.ts",
     "./blocks.css": "./src/blocks.css"
   },
   "scripts": {

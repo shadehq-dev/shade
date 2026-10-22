@@ -4,6 +4,6 @@
  */
 declare module 'astro:env/server' {
   export const SHADE_API_URL: string
-  export const SHADE_VISITOR_URL: string
+  export const SHADE_USER_URL: string
   export const SHADE_API_TOKEN: string
 }

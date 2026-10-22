@@ -118,7 +118,7 @@ export interface Runtime {
    * (decision 0010 point 17); kept like `siteOrigin`.
    */
   siteTimeZone(): Promise<string>
-  /** The other frontends' origins (decision 0017), which visitor routes allow too (CORS); kept like `siteOrigin`. */
+  /** The other frontends' origins (decision 0017), which the user API allows too (CORS); kept like `siteOrigin`. */
   frontendOrigins(): Promise<string[]>
   /**
    * The origins plugins' admin screens frame (decision 0013: the website plugin's Preview address), for the admin's
@@ -259,7 +259,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
       userAuth ??= createUserAuth({
         db,
         secret: config.APP_SECRET,
-        baseURL: config.visitorUrl,
+        baseURL: config.userUrl,
         siteOrigin: () => runtime.siteOrigin(),
         sendMail: mail => sendUserMail(baseContext(runtime, 'api'), mail)
       })

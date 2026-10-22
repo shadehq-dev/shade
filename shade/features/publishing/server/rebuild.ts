@@ -49,7 +49,7 @@ const reasonOf = (plugin: string, reason: string) => `${plugin}: ${String(reason
  * at most one every two minutes under a steady stream), so it never rebuilds more often than publishing does.
  * - Only from the plugin's own code, with the context SHADE gave it: the reason in the deploy log names the plugin.
  * - UNAUTHORIZED without an actor. An editor's change may ask; a read token may not, since it changes nothing. The
- *   plugin's own actor (its schedules, public and visitor routes) needs `deploy.request` in the manifest's `uses`, shown on
+ *   plugin's own actor (its schedules, public and user routes) needs `deploy.request` in the manifest's `uses`, shown on
  *   the consent screen, so a route anyone can call never rebuilds the site unless the plugin said so.
  */
 export function requestRebuild(ctx: ServiceContext, reason: string): void {

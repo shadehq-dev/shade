@@ -35,7 +35,7 @@ const Names = z.array(z.string().min(1).max(300)).max(500)
  *   `<site|admin> <kind> <source>`;
  * - `jobs`: its schedules (the manifest's `schedules`), by name. Both kinds keep their names here, since they are
  *   signed into packages, until the capabilities declaration replaces this list (decision 0008);
- * - `uses`: the actions its own actor may perform in its schedules and its public and visitor routes (decision 0008), such
+ * - `uses`: the actions its own actor may perform in its schedules and its public and user routes (decision 0008), such
  *   as `collections.posts.read`; with a required plugin's shared collections among them (decision 0009);
  * - `sharedCollections`: its collections that plugins requiring it may be granted (`shares.collections`, decision
  *   0009), by slug;

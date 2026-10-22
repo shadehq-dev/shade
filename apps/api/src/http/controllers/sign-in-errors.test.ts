@@ -75,7 +75,7 @@ describe.skipIf(!TEST_DATABASE_URL)('signing in when the password cannot be chec
     await test.db.insert(tables.userAccounts).values({ accountId: row!.id, providerId: 'credential', userId: row!.id, password: await hashPassword(PASSWORD) })
   }
   // Each from an address of its own: the visitor sign-in budget is per IP.
-  const visitorLogin = (api: Awaited<ReturnType<typeof app>>, password: string, ip = '203.0.113.9') => api.request('/api/v1/visitor/auth/sign-in/email', {
+  const userLogin = (api: Awaited<ReturnType<typeof app>>, password: string, ip = '203.0.113.9') => api.request('/api/v1/user/auth/sign-in/email', {
     method: 'POST',
     body: JSON.stringify({ email: 'vera@example.com', password }),
     headers: { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': ip }
@@ -103,15 +103,15 @@ describe.skipIf(!TEST_DATABASE_URL)('signing in when the password cannot be chec
     const api = await app()
     await visitor()
     scryptControl.failing = true
-    const res = await visitorLogin(api, PASSWORD)
+    const res = await userLogin(api, PASSWORD)
     expect(res.status).toBe(500)
     expect(await res.json()).toEqual({ error: { code: 'INTERNAL', message: 'Internal server error' } })
-    await vi.waitFor(async () => expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ source: 'api', message: 'Deriving bits failed', method: 'POST', path: '/api/v1/visitor/auth/sign-in/email' }]))
+    await vi.waitFor(async () => expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ source: 'api', message: 'Deriving bits failed', method: 'POST', path: '/api/v1/user/auth/sign-in/email' }]))
 
     // Once hashing works again the right password signs in, and a wrong one is Better Auth's own refusal, not logged.
     scryptControl.failing = false
-    expect((await visitorLogin(api, PASSWORD)).status).toBe(200)
-    expect((await visitorLogin(api, 'not the password at all')).status).toBe(401)
+    expect((await userLogin(api, PASSWORD)).status).toBe(200)
+    expect((await userLogin(api, 'not the password at all')).status).toBe(401)
     expect(await test.db.select().from(tables.errorLog)).toHaveLength(1)
   })
 
@@ -124,10 +124,10 @@ describe.skipIf(!TEST_DATABASE_URL)('signing in when the password cannot be chec
     const running = hashPassword('running', { line: 'users' })
     const line = Array.from({ length: PASSWORD_HASH_LINE.maxWaiting }, (_, i) => hashPassword(`visitor ${i}`, { line: 'users' }))
 
-    const res = await visitorLogin(api, PASSWORD)
+    const res = await userLogin(api, PASSWORD)
     expect(res.status).toBe(503)
     expect(await res.json()).toEqual({ error: { code: 'UNAVAILABLE', message: 'Too many passwords are being checked at once. Try again in a moment.' } })
-    await vi.waitFor(async () => expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ source: 'api', message: 'Too many passwords are being checked at once. Try again in a moment.', path: '/api/v1/visitor/auth/sign-in/email' }]))
+    await vi.waitFor(async () => expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ source: 'api', message: 'Too many passwords are being checked at once. Try again in a moment.', path: '/api/v1/user/auth/sign-in/email' }]))
 
     // The team's line is not full: an editor waits their turn (ahead of the users) and signs in.
     const editor = login(api, PASSWORD)
@@ -148,7 +148,7 @@ describe.skipIf(!TEST_DATABASE_URL)('signing in when the password cannot be chec
     const running = hashPassword('running', { line: 'users' })
     const line = Array.from({ length: PASSWORD_HASH_LINE.maxWaiting }, (_, i) => hashPassword(`visitor ${i}`, { line: 'users' }))
 
-    const answers = [await visitorLogin(api, PASSWORD), await visitorLogin(api, PASSWORD), await visitorLogin(api, PASSWORD)]
+    const answers = [await userLogin(api, PASSWORD), await userLogin(api, PASSWORD), await userLogin(api, PASSWORD)]
     expect(answers.map(res => res.status)).toEqual([503, 503, 503])
     expect(answers.map(res => res.headers.get('retry-after'))).toEqual(['5', '5', '5'])
     // One row in the error log for the burst, its count 1: the other two were not reported.

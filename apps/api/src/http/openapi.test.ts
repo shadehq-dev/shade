@@ -19,13 +19,13 @@ describe('the OpenAPI document (decision 0011)', () => {
     setPluginSwitch(['pinger', 'ponger'], ['pinger', 'ponger'])
     const first = apiDocument(config, plugins)
     expect(apiDocument(config, plugins)).toBe(first)
-    expect(Object.keys(first.paths as object)).toEqual(expect.arrayContaining(['/api/v1/visitor/pinger/ping', '/api/v1/visitor/ponger/ping']))
+    expect(Object.keys(first.paths as object)).toEqual(expect.arrayContaining(['/api/v1/user/pinger/ping', '/api/v1/user/ponger/ping']))
 
     // Switched off: its routes leave the document at once.
     setPluginSwitch(['pinger', 'ponger'], ['pinger'])
     const off = apiDocument(config, plugins)
     expect(off).not.toBe(first)
-    expect(Object.keys(off.paths as object)).not.toContain('/api/v1/visitor/ponger/ping')
+    expect(Object.keys(off.paths as object)).not.toContain('/api/v1/user/ponger/ping')
     expect(apiDocument(config, plugins)).toBe(off)
 
     // Another load of the plugins (a test, a reload) is another document.

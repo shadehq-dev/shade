@@ -66,7 +66,7 @@ test('uploads a plugin, consents, runs it in the sandbox and removes it', async 
   await expect(card.getByTestId('plugin-trust')).toHaveText('Untrusted')
   await expect(card.getByTestId('plugin-trust')).toHaveAccessibleName('Untrusted: This plugin runs in a sandbox and can only do what you agreed to when installing it.')
   await expect(card.getByText('Needs setup')).toBeVisible()
-  expect((await page.request.get('/api/v1/visitor/greeter/greet')).status()).toBe(404)
+  expect((await page.request.get('/api/v1/user/greeter/greet')).status()).toBe(404)
 
   await card.getByRole('button', { name: 'Settings' }).click()
   const settings = page.getByRole('dialog')
@@ -77,8 +77,8 @@ test('uploads a plugin, consents, runs it in the sandbox and removes it', async 
   await expect(card.getByText('On', { exact: true })).toBeVisible()
 
   // A visitor's request runs in the sandbox; the plugin keeps its own count.
-  const first = await (await page.request.get('/api/v1/visitor/greeter/greet?name=Ann')).json()
-  const second = await page.request.get('/api/v1/visitor/greeter/greet?name=Bob')
+  const first = await (await page.request.get('/api/v1/user/greeter/greet?name=Ann')).json()
+  const second = await page.request.get('/api/v1/user/greeter/greet?name=Bob')
   expect(first).toEqual({ message: 'Hoi, Ann', count: 1 })
   expect(await second.json()).toEqual({ message: 'Hoi, Bob', count: 2 })
   // Data only, under the API's policy that loads and runs nothing.
@@ -102,7 +102,7 @@ test('uploads a plugin, consents, runs it in the sandbox and removes it', async 
   const off = page.getByRole('dialog', { name: 'Switch greeter off?' })
   await off.getByRole('button', { name: 'Switch off' }).click()
   await expect(card.getByRole('switch', { name: 'greeter on' })).not.toBeChecked()
-  expect((await page.request.get('/api/v1/visitor/greeter/greet')).status()).toBe(404)
+  expect((await page.request.get('/api/v1/user/greeter/greet')).status()).toBe(404)
 
   await card.getByRole('button', { name: 'Remove' }).click()
   const remove = page.getByRole('dialog', { name: 'Remove greeter?' })

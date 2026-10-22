@@ -37,38 +37,38 @@ test('a user keeps their own notes through a plugin, signed in, from the site on
   try {
     const email = `notes-${Date.now()}@voorbeeld.test`
     const password = 'een-lang-wachtwoord'
-    expect((await visitor.post('/api/v1/visitor/auth/sign-up/email', { data: { name: 'Nora Notities', email, password } })).ok()).toBe(true)
-    expect((await visitor.get('/api/v1/visitor/user-probe/notes')).status()).toBe(401)
+    expect((await visitor.post('/api/v1/user/auth/sign-up/email', { data: { name: 'Nora Notities', email, password } })).ok()).toBe(true)
+    expect((await visitor.get('/api/v1/user/user-probe/notes')).status()).toBe(401)
 
     // Not confirmed yet: no sign-in. Then the user confirms their address.
-    expect((await visitor.post('/api/v1/visitor/auth/sign-in/email', { data: { email, password } })).ok()).toBe(false)
+    expect((await visitor.post('/api/v1/user/auth/sign-in/email', { data: { email, password } })).ok()).toBe(false)
     await confirmLikeTheOwner(email)
     const found = await (await page.request.get(`/api/users?search=${encodeURIComponent(email)}`)).json() as { items: { id: string }[] }
-    expect((await visitor.post('/api/v1/visitor/auth/sign-in/email', { data: { email, password } })).ok()).toBe(true)
+    expect((await visitor.post('/api/v1/user/auth/sign-in/email', { data: { email, password } })).ok()).toBe(true)
 
-    const added = await visitor.post('/api/v1/visitor/user-probe/notes', { data: { text: 'Fiets poetsen' } })
+    const added = await visitor.post('/api/v1/user/user-probe/notes', { data: { text: 'Fiets poetsen' } })
     expect(added.status()).toBe(200)
-    const notes = await (await visitor.get('/api/v1/visitor/user-probe/notes')).json() as { text: string }[]
+    const notes = await (await visitor.get('/api/v1/user/user-probe/notes')).json() as { text: string }[]
     expect(notes.map(note => note.text)).toEqual(['Fiets poetsen'])
 
     // Another site cannot add a note with the user's cookie.
-    const forged = await visitor.post('/api/v1/visitor/user-probe/notes', { data: { text: 'Gestolen' }, headers: { origin: 'https://evil.example' } })
+    const forged = await visitor.post('/api/v1/user/user-probe/notes', { data: { text: 'Gestolen' }, headers: { origin: 'https://evil.example' } })
     expect(forged.status()).toBe(403)
     // The note is part of the user's own data.
-    const own = await (await visitor.get('/api/v1/visitor/account/data')).json() as { kinds: { key: string, records: { text: string }[] }[] }
+    const own = await (await visitor.get('/api/v1/user/account/data')).json() as { kinds: { key: string, records: { text: string }[] }[] }
     expect(own.kinds.find(kind => kind.key === 'user-probe.notes')?.records.map(record => record.text)).toEqual(['Fiets poetsen'])
 
     // An editor's session is no user's, and a user route never answers on the admin's mount.
-    expect((await page.request.get('/api/v1/visitor/user-probe/notes')).status()).toBe(401)
+    expect((await page.request.get('/api/v1/user/user-probe/notes')).status()).toBe(401)
     expect((await page.request.get('/api/plugins/user-probe/notes')).status()).toBe(404)
 
     // Frontends get the route from the OpenAPI document, under the user's session.
     const doc = await (await visitor.get('/api/v1/openapi.json')).json() as { paths: Record<string, Record<string, { security: unknown[] }>> }
-    expect(doc.paths['/api/v1/visitor/user-probe/notes']?.get?.security).toEqual([{ userSession: [] }])
+    expect(doc.paths['/api/v1/user/user-probe/notes']?.get?.security).toEqual([{ userSession: [] }])
 
     // Once the account is deleted, its session reaches nothing (the notes went with it: on delete cascade).
     expect((await page.request.delete(`/api/users/${found.items[0]!.id}`)).ok()).toBe(true)
-    expect((await visitor.get('/api/v1/visitor/user-probe/notes')).status()).toBe(401)
+    expect((await visitor.get('/api/v1/user/user-probe/notes')).status()).toBe(401)
   } finally {
     await visitor.dispose()
   }

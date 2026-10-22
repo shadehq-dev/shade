@@ -10,7 +10,7 @@ export const updateSettings = async (c: Ctx) => c.json(await updatePaymentSettin
 export const index = async (c: Ctx) => c.json(await listPayments(c.var.ctx, query(c, PaymentListQuery)))
 
 /**
- * The payment provider's webhook (routes/visitor.ts; decision 0010): it only names a payment, which is then
+ * The payment provider's webhook (routes/user.ts; decision 0010): it only names a payment, which is then
  * re-fetched. Mollie does not sign it; the re-fetch is the check.
  */
 export async function webhook(c: Ctx) {

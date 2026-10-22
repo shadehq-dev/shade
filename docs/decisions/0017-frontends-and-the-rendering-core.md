@@ -14,6 +14,8 @@ B4).
 
 *Amended* on 22 October 2026 (the team and users rename, naming pull requests 6 and 7, [0004](0004-the-code-and-the-api.md) point 18): the paths and the cited test titles follow the code's new names.
 
+*Amended* on 22 October 2026 (the user API pull request): the visitor API is now the user API (Dimitri, 22 October 2026, after the team and users rename): its paths are `/api/v1/user/*` (were `/api/v1/visitor/*`), which the site's Caddy passes on to SHADE; `SHADE_VISITOR_URL` and the site's `VISITOR_API_URL` are `SHADE_USER_URL` and `USER_API_URL`; the cookie is `shade_user.*`; in the frameworks' packages `callUserRoute` (`@shadestack/client/user`), `userSessionUrl` and `<ShadeTree userApi>` (were `callVisitorRoute`, `visitorSessionUrl` and `visitorApi`), the meta tag `shade-user-api` (was `shade-visitor-api`); `packages/client/src/user.test.ts` and `packages/astro/src/blocks/user.test.ts` were `visitor.test.ts`, as `apps/api/src/routes/user.test.ts` was. "Visitor" still means anyone on the site, signed in or not: the render context's `visitor`, the tree's `visitor` bindings and the content API's `visitorAccounts` keep the word, and so do the signed `abilities` kinds (`visitorRoutes`…).
+
 ## Context
 A frontend is a client's website, app or other system that reads from SHADE and writes to it over HTTP. SHADE began with
 one Astro site built into it (old 0004). Since then:
@@ -51,7 +53,7 @@ What changed against the old records:
    also in [0001](0001-what-shade-is.md)):
    - **analytics only:** a script tag with a site key (the analytics plugin,
      [0018](0018-privacy-and-the-european-market.md));
-   - **data:** the client reads collections and media, forms post to the visitor API; the site keeps its own components;
+   - **data:** the client reads collections and media, forms post to the user API; the site keeps its own components;
    - **pages:** the site renders SHADE's node trees with the packages below.
 2. **SHADE's own Astro site is one frontend, in its own repository, `shade-site`** (old 0047 point 4). It holds the
    site, its runner, its Dockerfile targets and Caddy configurations, and its browser tests. It depends on
@@ -64,7 +66,7 @@ What changed against the old records:
 3. **Packages per framework, released with SHADE** (old 0042 section 2, old 0047 point 3), in `packages/`:
    - **`@shadestack/client`**, framework-free: the typed read client (`createShadeClient`) and its types,
      `expandTemplate`, the theme as CSS, the preview bridge's site side, `reportErrors` (old 0054,
-     [0019](0019-errors-alerts-and-security-testing.md)) and `callVisitorRoute` (old 0053,
+     [0019](0019-errors-alerts-and-security-testing.md)) and `callUserRoute` (old 0053,
      [0011](0011-visitors-routes-and-groups.md));
    - **`@shadestack/astro`**, **`@shadestack/next`** (React), **`@shadestack/nuxt`** (Vue) and
      **`@shadestack/sveltekit`** (Svelte). Each has a block renderer with default components styled only by the theme's
@@ -88,21 +90,21 @@ What changed against the old records:
      theme as CSS variables, under `/api/v1/content/…`. This stays true for the node tree: components are data, so
      renderers need no code per component;
    - **more than one frontend:** admins add frontends in the settings (table `frontends`), each a name, an origin and
-     optionally a build hook. Visitor routes (forms, page views, accounts) accept every listed origin (CORS);
+     optionally a build hook. The user API's routes (forms, page views, accounts) accept every listed origin (CORS);
      publishing asks for a rebuild, which calls each frontend's build hook. Preview and the editor stay with the site
      that answers the Preview address (the website plugin's, [0013](0013-website-editing-is-an-official-plugin.md)).
 5. **One place for the site's address: the Site URL setting** (old 0049, as amended by old 0059: the setting stays in
    core; emails, CORS and user accounts need it).
    - Team members with Settings access see and change it (`settings.update`); everything else reads it. The API reads
      its origin from the setting (`Runtime.siteOrigin()`) once and keeps it until a change is announced (the `site`
-     message) or the 60-second safety re-read, so a change on the `admin` container role reaches the `public` container role's processes too: CORS on the visitor routes, the users' sign-in's trusted
+     message) or the 60-second safety re-read, so a change on the `admin` container role reaches the `public` container role's processes too: CORS on the user API, the users' sign-in's trusted
      origins (Better Auth takes them as a function), the admin's Content-Security-Policy (`frame-src`) and the link in
      a confirmation email resent by a team member. The other frontends' origins (CORS) are kept the same way. Containers
      hear of a change through Redis ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 3).
    - The `shade()` Astro integration takes Astro's `site` from SHADE (`GET /api/v1/content/site`) unless the site sets
      `site` itself; a build fails when SHADE can't be reached, as it would anyway.
    - `SITE_URL` is no longer read; the API says so at start when it is set.
-   - The visitor-URL check is at start-up: users' email links and the sign-in cookie belong to `SHADE_VISITOR_URL`
+   - The user-URL check is at start-up: users' email links and the sign-in cookie belong to `SHADE_USER_URL`
      (else `SHADE_API_URL`, was `PUBLIC_URL`); the API warns on the container roles that serve visitors when its host
      is not the site's.
    - **The API's own addresses** are `SHADE_API_URL` (where the API answers) and `SHADE_ADMIN_URL` (where the team
@@ -111,7 +113,7 @@ What changed against the old records:
      files may be hosted separately.
    - **A frontend's variables keep their names**, each a different address: a frontend's own `SHADE_API_URL` names the
      API as that frontend reaches it (for a site's build often inside the instance's network, `http://shade-api:4000`);
-     `SHADE_VISITOR_URL` is where visitors' browsers reach the visitor routes; `VISITOR_API_URL` is where the site's
+     `SHADE_USER_URL` is where visitors' browsers reach the user API; `USER_API_URL` is where the site's
      Caddy forwards them (the API's `public` container role). Renaming these would break every frontend's settings for
      no gain; `.env.example` and the deployment guide say which is which.
 6. **SHADE's own site is static by default** (old 0004, old 0014). Three ways a page renders, in one Astro app:
@@ -124,7 +126,7 @@ What changed against the old records:
    - **on demand:** the whole route per request (`export const prerender = false`), for account pages, checkout and
      member pages, when a plugin needs one.
    The site's Node server serves islands and on-demand routes; Caddy forwards `/_server-islands/*` to it and
-   `/api/v1/visitor/*` to the API's `public` container role, so the users' session cookie belongs to the site's
+   `/api/v1/user/*` to the API's `public` container role, so the users' session cookie belongs to the site's
    domain. Dynamic features (forms, checkout, accounts) go to the `public` container role, never to the `admin` one. A
    fixed `ASTRO_KEY` is set: Astro otherwise makes a new key per build to encrypt island props, and SHADE rebuilds the
    files without restarting the Node server. A site without personal features stays pure files.
@@ -134,7 +136,7 @@ What changed against the old records:
      visitor who is not signed in. A block is written once and works in all three modes. The first is core's **Account**
      block (`shade/blocks/definitions/account.ts`): a greeting and a link to `/account`, or an invitation to sign in.
    - **Who the user is:** the island asks the API's `public` container role who is signed in
-     (`/api/v1/visitor/auth/get-session` at `SHADE_VISITOR_URL`, else `SHADE_API_URL`; `visitorSessionUrl`), forwarding
+     (`/api/v1/user/auth/get-session` at `SHADE_USER_URL`, else `SHADE_API_URL`; `userSessionUrl`), forwarding
      the visitor's cookie, and passes the user on as `context.visitor`. Its answer is never cached
      (`Cache-Control: private, no-store`).
    - **Live data blocks:** a List or Cards block set to *Always up to date* (`live: true`) renders as a server island
@@ -194,7 +196,7 @@ What changed against the old records:
      **interpreted** in the browser by the shared runtime (`createIsland`, `listenIsland`), never compiled: pages arrive
      as data at request time, and compiling them would need `eval` or `new Function`. `setState` keeps the state's type,
      `navigate` goes only to an allowed URL (checked when it runs), `submitForm` submits a form of the island,
-     `callRoute` goes through `callVisitorRoute`. `playInteraction` dispatches a `shade:interaction` event today
+     `callRoute` goes through `callUserRoute`. `playInteraction` dispatches a `shade:interaction` event today
      (`packages/render/src/island.ts`); handing it to the interactions runtime's `play()` is to be built
      ([0015](0015-styles-and-interactions.md)). An action that fails stops the rest and is reported: in a browser
      `reportIslandError` throws outside the island, so `reportErrors`
@@ -204,7 +206,7 @@ What changed against the old records:
      refresh after a publish) makes a new island, and the old one stops listening. Events are caught once on the
      island's wrapper and found by the element's `data-shade-on` index, so no framework binds handlers of its own. The
      browser loads only the islands' runtime (`@shadestack/render/island`, `@shadestack/expressions/evaluation`,
-     `@shadestack/client/visitor`): never the resolver, the sanitiser, the tree's schemas, the type checker or the
+     `@shadestack/client/user`): never the resolver, the sanitiser, the tree's schemas, the type checker or the
      compilers, held to a budget of 200,000 characters of source (`island-entry.test.ts`). Islands render in a
      `<shade-island>` wrapper (`display: contents`). A deferred payload lives in a `WeakMap` beside the result, so the
      price is that only the original result object can render deferred islands. Deferred server islands stay Astro's:
@@ -331,8 +333,8 @@ tampering with what reaches their browser, and another site's page.
 | A widget made inaccessible or a focus trap | ARIA's patterns in the core's markup; axe in a real browser | `e2e/tests/render-dom.spec.ts`: "the widgets pass axe (WCAG 2.1 AA)" |
 | One framework drifting from the others | One core; the conformance suite against all four; one island page hydrated by each in a real browser | `packages/render/src/conformance/conformance.test.ts`; the four tree tests; `e2e/tests/render-frameworks.spec.ts`: "hydrates without a mismatch and runs the island's actions", "keeps a checkbox and a select in line with the island's state" |
 | The browser bundle growing to carry the resolver, the sanitiser or the schemas | A budget of source for the islands' entry | `packages/render/src/island-entry.test.ts` ("no resolver, sanitiser, schemas or compilers, within … k of source") |
-| A personal island's answer served from a cache to someone else | `PersonalBlock.astro` sets `Cache-Control: private, no-store`; the user is asked of the API per request with their own cookie | No test of its own; `packages/astro/src/blocks/visitor.test.ts`: "asks the public role when the roles are split, the one server otherwise" (where it asks) |
-| Another site's page calling the visitor routes with a user's cookie | CORS and sign-in trust only the Site URL's origin and the listed frontends | `apps/api/src/routes/visitor.test.ts`: "lets browsers on the site and on the listed frontends call the visitor routes, and no others (decision 0017)"; `apps/api/src/bootstrap/app.test.ts`: "answers CORS preflight for visitor routes from the site origin only" |
+| A personal island's answer served from a cache to someone else | `PersonalBlock.astro` sets `Cache-Control: private, no-store`; the user is asked of the API per request with their own cookie | No test of its own; `packages/astro/src/blocks/user.test.ts`: "asks the public role when the roles are split, the one server otherwise" (where it asks) |
+| Another site's page calling the visitor routes with a user's cookie | CORS and sign-in trust only the Site URL's origin and the listed frontends | `apps/api/src/routes/user.test.ts`: "lets browsers on the site and on the listed frontends call the visitor routes, and no others (decision 0017)"; `apps/api/src/bootstrap/app.test.ts`: "answers CORS preflight for visitor routes from the site origin only" |
 | Users' email links or the sign-in cookie going to another host than the site's | Start-up warning; the Site URL is the one address | `app.test.ts`: "warns when visitor links would not go to the site", "says SITE_URL is no longer read…" |
 | A data token reaching more than its grants | The token acts as its team member with only its grants, on collections only | `apps/api/src/routes/data.test.ts`: "refuses everything else: other collections, writing with a read grant, no token", "needs collections for a data token, and only for a data token" |
 | Anyone triggering a site rebuild | The runner takes only the rebuild token it was given | `site/runner/runner.test.ts`: "only takes the rebuild token it was given" |
@@ -343,7 +345,7 @@ does ([0011](0011-visitors-routes-and-groups.md)), styles ([0015](0015-styles-an
 accessibility of what team members build ([0016](0016-accessibility-blocks-only-wcag-failures.md)).
 
 ## Consequences
-- The API's content and visitor routes are a promise: a breaking change needs `/api/v2`
+- The content API and the user API are a promise: a breaking change needs `/api/v2`
   ([0004](0004-the-code-and-the-api.md)). The docs have an API reference next to the guide.
 - An instance with SHADE's site sets the Site URL right after the first admin; the website plugin adds the Preview
   address and build hook. An instance without a site sets neither and loses only the live preview.

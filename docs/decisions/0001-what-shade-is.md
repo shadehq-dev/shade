@@ -7,6 +7,8 @@ name and the wording rule), and the platform plan's proposal on how SHADE descri
 
 *Amended* on 21 October 2026: paths and names updated for naming pull requests 2 and 3 ([0004](0004-the-code-and-the-api.md) point 18).
 
+*Amended* on 22 October 2026 (the user API pull request): the visitor API is now the user API (Dimitri, 22 October 2026, after the team and users rename): its paths are `/api/v1/user/*` (were `/api/v1/visitor/*`). "Visitor" still means anyone on the site, signed in or not: the render context's `visitor`, the tree's `visitor` bindings and the content API's `visitorAccounts` keep the word, and so do the signed `abilities` kinds (`visitorRoutes`…).
+
 ## Context
 SHADE started as a website editor under another name. In October 2026 Dimitri renamed it SHADE (old 0024). The full name is
 Self-Hostable Adaptive Data Engine; it first read *Self-Hosted* and became *Self-Hostable* later that month.
@@ -68,7 +70,7 @@ What changed against the old records:
    it, in its own repository (old 0032 point 1, [0017](0017-frontends-and-the-rendering-core.md)). A frontend that
    already has its own UI takes only what it needs, at one of three levels (old 0032):
    - **analytics only**: a script tag with a site key, from the analytics plugin;
-   - **data**: the client reads collections and media, visitors' forms post to the forms intake on the visitor API, the
+   - **data**: the client reads collections and media, visitors' forms post to the forms intake on the user API, the
      site keeps its own components;
    - **pages**: the site renders SHADE's node trees, with SHADE's renderers for its framework or its own.
    And no site at all: collections, media, forms, users and plugins work without one (old 0032 point 6).

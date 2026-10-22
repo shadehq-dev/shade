@@ -8,7 +8,7 @@ import ProbeAnswer from './ProbeAnswer.vue'
 const { t } = useI18n()
 const toast = useToast()
 useSeoMeta({ title: () => t('devProbe.title') })
-const { data } = await useFetch<{ hello: string }>('/api/v1/visitor/dev-probe/hello')
+const { data } = await useFetch<{ hello: string }>('/api/v1/user/dev-probe/hello')
 const pings = ref(0)
 
 function ping() {

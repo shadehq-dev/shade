@@ -131,7 +131,7 @@ async function providerFor(ctx: ServiceContext): Promise<PaymentProvider> {
  * Starts a hosted checkout for a plugin. No permission check: plugins call it for visitors after their own checks.
  * - CONFLICT when payments are not set up, or the provider refuses (the payment is then marked failed).
  * - The same `idempotencyKey` (per source) returns the payment already started instead of a second one.
- * - The provider's webhook is `<publicUrl>/api/v1/visitor/payments/webhook`.
+ * - The provider's webhook is `<publicUrl>/api/v1/user/payments/webhook`.
  */
 export async function createCheckout(ctx: ServiceContext, input: z.input<typeof CheckoutInput>): Promise<{ paymentId: string, checkoutUrl: string }> {
   // A plugin takes payments only with the payments capability (decision 0008).
@@ -165,7 +165,7 @@ export async function createCheckout(ctx: ServiceContext, input: z.input<typeof 
       currency: 'EUR',
       description: row.description,
       redirectUrl: parsed.redirectUrl,
-      webhookUrl: `${ctx.publicUrl.replace(/\/+$/, '')}/api/v1/visitor/payments/webhook`,
+      webhookUrl: `${ctx.publicUrl.replace(/\/+$/, '')}/api/v1/user/payments/webhook`,
       ...(parsed.locale ? { locale: parsed.locale } : {}),
       idempotencyKey: `${parsed.source}:${parsed.idempotencyKey}`
     })

@@ -10,7 +10,7 @@ test('reads, downloads and deletes form submissions', async ({ page }) => {
     successMessage: 'Dank je!'
   } } })).json() as { id: string }
   expect((await page.request.post(`/api/collections/forms/${created.id}/publish`, { data: {} })).ok()).toBe(true)
-  const sent = await page.request.post(`/api/v1/visitor/forms/${created.id}/submit`, { data: { values: { f0: 'Ann', f1: 'ann@example.test' }, elapsedMs: 9000 } })
+  const sent = await page.request.post(`/api/v1/user/forms/${created.id}/submit`, { data: { values: { f0: 'Ann', f1: 'ann@example.test' }, elapsedMs: 9000 } })
   expect(sent.ok()).toBe(true)
 
   await page.goto(`/form-submissions?form=${created.id}`)
@@ -62,7 +62,7 @@ test('connects a plugin to a form, shows what it was sent, sends a failed one ag
     successMessage: 'Dank je!'
   } } })).json() as { id: string }
   expect((await page.request.post(`/api/collections/forms/${created.id}/publish`, { data: {} })).ok()).toBe(true)
-  const submit = (name: string) => page.request.post(`/api/v1/visitor/forms/${created.id}/submit`, { data: { values: { f0: name, f1: `${name}@example.test` }, elapsedMs: 9000 } })
+  const submit = (name: string) => page.request.post(`/api/v1/user/forms/${created.id}/submit`, { data: { values: { f0: name, f1: `${name}@example.test` }, elapsedMs: 9000 } })
 
   await page.goto(`/form-submissions?form=${created.id}`)
   const plugins = page.getByTestId('form-plugins')
@@ -115,7 +115,7 @@ test('shows an editor which plugins receive a form, and leaves connecting them a
   expect((await page.request.post(`/api/forms/${created.id}/plugins`, { data: { plugin: 'lead-probe' } })).ok()).toBe(true)
   // A submission the plugin fails on: an admin could send it again, an editor cannot. From an address of its own, so
   // the suite's submissions stay under the route's rate limit (five per address in ten minutes).
-  expect((await page.request.post(`/api/v1/visitor/forms/${created.id}/submit`, {
+  expect((await page.request.post(`/api/v1/user/forms/${created.id}/submit`, {
     data: { values: { f0: 'fail-once', f1: `dina-${stamp}@example.test` }, elapsedMs: 9000 },
     headers: { 'x-forwarded-for': '203.0.113.59' }
   })).ok()).toBe(true)

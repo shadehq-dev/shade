@@ -94,7 +94,7 @@ describe.skipIf(!TEST_DATABASE_URL)('user roles on plugins’ user routes (decis
   function app() {
     const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }))
     Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE, plugins: async () => loaded })
-    const userAuth = createUserAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: runtime.config.visitorUrl, siteOrigin: async () => SITE, sendMail: async () => {} })
+    const userAuth = createUserAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: runtime.config.userUrl, siteOrigin: async () => SITE, sendMail: async () => {} })
     Object.defineProperty(runtime, 'userAuth', { value: userAuth })
     return Object.assign(createApp(runtime), { runtime })
   }
@@ -106,16 +106,16 @@ describe.skipIf(!TEST_DATABASE_URL)('user roles on plugins’ user routes (decis
   /** Signs a user up, confirms the address and signs them in: their id and session cookie. */
   async function signedIn(api: ReturnType<typeof app>, email: string, ip: string): Promise<{ id: string, cookie: string }> {
     const headers = { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': ip }
-    expect((await api.request('/api/v1/visitor/auth/sign-up/email', { method: 'POST', headers, body: JSON.stringify({ name: email.split('@')[0], email, password: 'een-lang-wachtwoord' }) })).ok).toBe(true)
+    expect((await api.request('/api/v1/user/auth/sign-up/email', { method: 'POST', headers, body: JSON.stringify({ name: email.split('@')[0], email, password: 'een-lang-wachtwoord' }) })).ok).toBe(true)
     await test.db.update(tables.users).set({ emailVerified: true }).where(eq(tables.users.email, email))
-    const signIn = await api.request('/api/v1/visitor/auth/sign-in/email', { method: 'POST', headers, body: JSON.stringify({ email, password: 'een-lang-wachtwoord' }) })
+    const signIn = await api.request('/api/v1/user/auth/sign-in/email', { method: 'POST', headers, body: JSON.stringify({ email, password: 'een-lang-wachtwoord' }) })
     expect(signIn.ok).toBe(true)
     const [row] = await test.db.select({ id: tables.users.id }).from(tables.users).where(eq(tables.users.email, email))
     return { id: row!.id, cookie: cookiesOf(signIn) }
   }
 
   const call = (api: ReturnType<typeof app>, method: string, path: string, cookie: string, body?: unknown) =>
-    api.request(`/api/v1/visitor${path}`, { method, headers: { 'x-forwarded-for': '203.0.113.60', 'origin': SITE, cookie, ...(body !== undefined ? { 'content-type': 'application/json' } : {}) }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) })
+    api.request(`/api/v1/user${path}`, { method, headers: { 'x-forwarded-for': '203.0.113.60', 'origin': SITE, cookie, ...(body !== undefined ? { 'content-type': 'application/json' } : {}) }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) })
   const tasks = async (api: ReturnType<typeof app>, cookie: string) => {
     const res = await call(api, 'GET', '/user-probe/tasks', cookie)
     return res.ok ? (await res.json() as { text: string }[]).map(task => task.text) : res.status
@@ -216,7 +216,7 @@ describe.skipIf(!TEST_DATABASE_URL)('user roles on plugins’ user routes (decis
 
   it('treats a route that needs an ability as a user route: the site’s credentialed CORS, the admin mount’s 404 and the OpenAPI document', async () => {
     const api = app()
-    const preflight = await api.request('/api/v1/visitor/user-probe/roles', {
+    const preflight = await api.request('/api/v1/user/user-probe/roles', {
       method: 'OPTIONS',
       headers: { 'origin': SITE, 'access-control-request-method': 'POST', 'access-control-request-headers': 'content-type', 'x-forwarded-for': '203.0.113.21' }
     })
@@ -224,8 +224,8 @@ describe.skipIf(!TEST_DATABASE_URL)('user roles on plugins’ user routes (decis
     expect(preflight.headers.get('access-control-allow-credentials')).toBe('true')
     expect((await api.request('/api/plugins/user-probe/tasks', { headers: { 'x-forwarded-for': '203.0.113.22' } })).status).toBe(404)
     const doc = await (await api.request('/api/v1/openapi.json')).json() as { paths: Record<string, Record<string, { security: unknown[] }>> }
-    expect(doc.paths['/api/v1/visitor/user-probe/tasks']?.get?.security).toEqual([{ userSession: [] }])
-    expect(doc.paths['/api/v1/visitor/user-probe/roles']?.post?.security).toEqual([{ userSession: [] }])
+    expect(doc.paths['/api/v1/user/user-probe/tasks']?.get?.security).toEqual([{ userSession: [] }])
+    expect(doc.paths['/api/v1/user/user-probe/roles']?.post?.security).toEqual([{ userSession: [] }])
   })
 
   it('shows a plugin another plugin’s roles only when it requires it and that plugin shares them', async () => {

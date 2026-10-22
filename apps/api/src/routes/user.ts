@@ -14,8 +14,8 @@ import { defaultBodyLimit } from '../http/middleware/body-limit'
 import { rateLimit } from '../http/middleware/protection'
 import { doc, routes, type DescribedRoute } from '../http/router'
 
-/** The one visitor prefix (decision 0004; the unversioned `/api/visitor` went in cleanup step 7). */
-const PREFIX = '/api/v1/visitor'
+/** The user API's one prefix (decision 0004; the unversioned `/api/visitor` went in cleanup step 7). */
+const PREFIX = '/api/v1/user'
 
 /**
  * Visitor-facing routes (public role), under their own prefix so a proxy can send them to the public role by path.
@@ -24,10 +24,10 @@ const PREFIX = '/api/v1/visitor'
  * routes for the site's own origin only); every other route here works without credentials. Each route has its
  * own rate limit.
  *
- * Served at `/api/v1/visitor` (described in the OpenAPI document, decision 0004). Users' sign-in (Better Auth's
- * endpoints) is at `/api/v1/visitor/auth`, left out of the document: its paths are Better Auth's protocol, not SHADE's API.
+ * Served at `/api/v1/user` (described in the OpenAPI document, decision 0004). Users' sign-in (Better Auth's
+ * endpoints) is at `/api/v1/user/auth`, left out of the document: its paths are Better Auth's protocol, not SHADE's API.
  */
-export function visitorRoutes(app: Hono<AppEnv>, config: Config, document?: DescribedRoute[]): void {
+export function userRoutes(app: Hono<AppEnv>, config: Config, document?: DescribedRoute[]): void {
   // The site's own origin, and those of the other frontends (decision 0017), kept by the runtime until a container
   // announces a change (the `site` message) or the 60-second safety re-read.
   const origin = async (requested: string, c: Context<AppEnv>): Promise<string | null> => {
@@ -59,7 +59,7 @@ export function visitorRoutes(app: Hono<AppEnv>, config: Config, document?: Desc
     return (await isPluginUserRoute(c) ? pluginUser : visitor)(c, next)
   })
 
-  routes(app, { prefix: PREFIX, middleware: [defaultBodyLimit(config)], ...(document ? { document: { routes: document, tag: 'Visitor', auth: 'none' } } : {}) })
+  routes(app, { prefix: PREFIX, middleware: [defaultBodyLimit(config)], ...(document ? { document: { routes: document, tag: 'User', auth: 'none' } } : {}) })
     // User accounts (decision 0006): Better Auth's endpoints, limited per action inside. Before the plugins' routes.
     .on(['GET', 'POST'], '/auth/*', users.auth)
     // The form builder's forms (decision 0010): five submissions per visitor per ten minutes.
@@ -67,9 +67,9 @@ export function visitorRoutes(app: Hono<AppEnv>, config: Config, document?: Desc
     // Browser errors from the site's own pages (decision 0019): the site's origin only, 16 KB, 30 per IP per ten minutes.
     .post('/errors', doc({ summary: 'Reports a browser error from the site (no body, cookie or address is kept)', body: SiteErrorInput }), errors.siteOrigin, errors.reportLimit, rateLimit({ limit: 30, windowMs: 10 * 60_000, key: 'ip', name: 'errors.report' }), errors.report)
     // Confirming an address with the link's token and the account's password (decision 0006): 10 per IP a minute.
-    .post('/account/confirm', doc({ summary: 'Confirms a user\'s address with the token from the email and the account\'s password, and signs in', body: ConfirmUserAddressInput }), rateLimit({ limit: 10, windowMs: 60_000, key: 'ip', name: 'visitor.account.confirm', audit: 'api' }), users.confirm)
+    .post('/account/confirm', doc({ summary: 'Confirms a user\'s address with the token from the email and the account\'s password, and signs in', body: ConfirmUserAddressInput }), rateLimit({ limit: 10, windowMs: 60_000, key: 'ip', name: 'user.account.confirm', audit: 'api' }), users.confirm)
     // A user's own data (GDPR articles 15 and 20).
-    .get('/account/data', doc({ summary: 'A user\'s own data, as JSON', auth: 'userSession' }), rateLimit({ limit: 10, windowMs: 60 * 60_000, key: 'ip', name: 'visitor.data' }), privacy.ownData)
+    .get('/account/data', doc({ summary: 'A user\'s own data, as JSON', auth: 'userSession' }), rateLimit({ limit: 10, windowMs: 60 * 60_000, key: 'ip', name: 'user.data' }), privacy.ownData)
     // The payment provider's webhook: 300 a minute per IP, far above what a shop needs, so nobody can make the API
     // call Mollie endlessly.
     .post('/payments/webhook', doc({ summary: 'The payment provider\'s webhook; it only names a payment, which is fetched again', bodyType: 'application/x-www-form-urlencoded' }), rateLimit({ limit: 300, windowMs: 60_000, key: 'ip', name: 'payments.webhook' }), payments.webhook)

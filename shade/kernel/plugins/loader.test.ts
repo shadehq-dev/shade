@@ -76,6 +76,8 @@ describe('validatePlugin', () => {
     }
     // The areas for managing plugins under /api/plugins, next to the plugins' own routes (cleanup step 7b).
     for (const name of ['catalog', 'packages', 'uploads']) expect(() => validatePlugin(testPlugin(name)), name).toThrow(/reserved/)
+    // The user API's prefix, and the visitor API's before it.
+    for (const name of ['user', 'visitor']) expect(() => validatePlugin(testPlugin(name)), name).toThrow(/reserved/)
   })
 
   it('rejects tables not prefixed with <snake_name>_', () => {

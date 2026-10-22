@@ -193,7 +193,7 @@ declare module '@shadestack/plugin-sdk/shared' {
 import { greeting, status } from './service'
 
 /**
- * Thin: parse, call the service, return. \`public\` routes are served at /api/v1/visitor/__NAME__/*, the others at
+ * Thin: parse, call the service, return. \`public\` routes are served at /api/v1/user/__NAME__/*, the others at
  * /api/plugins/__NAME__/* for signed-in editors.
  */
 export const routes: PluginRoute[] = [

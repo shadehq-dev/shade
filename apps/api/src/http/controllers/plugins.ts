@@ -15,7 +15,7 @@ const SAFE_METHODS = new Set(['GET', 'HEAD'])
  * Runs a plugin route. Two mounts with separate prefixes, so a proxy can send visitors' traffic to the
  * public role by path:
  * - `/api/plugins/<plugin>/*` (admin role): routes with `auth: 'session'` or `'token'`.
- * - `/api/v1/visitor/<plugin>/*` (public role): routes with `auth: 'public'`, `'user'` or `{ user: '<ability>' }`.
+ * - `/api/v1/user/<plugin>/*` (public role): routes with `auth: 'public'`, `'user'` or `{ user: '<ability>' }`.
  *   A user route never answers on the admin mount, so a user's session never reaches the admin (decisions 0006,
  *   0011). One that needs an ability answers 403 unless one of the user's roles gives it (decision 0011), read from the
  *   memberships on every request, before the handler runs.
@@ -25,7 +25,7 @@ const SAFE_METHODS = new Set(['GET', 'HEAD'])
  * Who the handler acts as: on session and token routes the team member or token (their own rights, never more); on
  * public and user routes, which no team member calls, the plugin's own actor, with what its `uses` lists (decision 0008).
  */
-export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/api/plugins' | '/api/v1/visitor') {
+export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/api/plugins' | '/api/v1/user') {
   return async (c: Context<AppEnv>): Promise<Response> => {
     const loaded = await c.var.runtime.plugins()
     const prefix = `${mountPrefix}/${c.req.param('name') ?? ''}`
@@ -127,7 +127,7 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
  * - no request may come from another site at all (`Sec-Fetch-Site: cross-site`, whatever the method): the session
  *   cookie (SameSite=Lax) rides along when another site links or redirects to a GET route. User GET routes must not
  *   change anything; this keeps one that does from being used by another site all the same. The frontend reaches
- *   the visitor API on its own domain (same-origin) or a subdomain of the site's (same-site).
+ *   the user API on its own domain (same-origin) or a subdomain of the site's (same-site).
  * A renewed session cookie is passed on.
  */
 async function signedInUser(c: Context<AppEnv>): Promise<PluginUser> {
