@@ -183,6 +183,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the team and users rename (migration 0011)'
       if (!constraints.has(`${table}_pkey`)) missing.push(`primary key ${table}_pkey`)
     }
     expect(missing).toEqual([])
-    expect([...constraints].filter(key => /visitor/.test(key) || /_users_id_fk$/.test(key) && !/^(user_|users_)/.test(key))).toEqual([])
+    // No old name is left, and every foreign key to `users` is one of the users' own tables'.
+    expect([...constraints].filter(key => /visitor/.test(key) || (/_users_id_fk$/.test(key) && !/^(user_|users_)/.test(key)))).toEqual([])
   })
 })
