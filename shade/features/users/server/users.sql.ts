@@ -1,17 +1,27 @@
-import { ApiTokenScope } from '../shared/auth'
-import { boolean, index, integer, jsonb, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import { createdAt, enumValues, id, updatedAt } from '../../../kernel/db/columns'
-import { users } from '../../../kernel/identity/identity.sql'
-
-export const apiTokenScopeEnum = pgEnum('api_token_scope', enumValues(ApiTokenScope))
+import { sql } from 'drizzle-orm'
+import { boolean, check, index, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
+import { createdAt, id, updatedAt } from '../../../kernel/db/columns'
+import { teamMembers } from '../../../kernel/identity/identity.sql'
 
 /*
- * Better Auth's tables (decision 0006), under its field names. Better Auth answers "who is this"; roles,
- * permissions and the audit log stay SHADE's own.
+ * User accounts (decision 0006): a second Better Auth instance with its own tables and cookie, so a user can never
+ * reach the admin. Same shapes as the team's `auth_*` tables, under Better Auth's field names.
  */
 
-/** Signed-in editors. The cookie carries the token, signed with APP_SECRET. */
-export const authSessions = pgTable('auth_sessions', {
+/** Users: people with an account on the site (customers, members). Never team members. */
+export const users = pgTable('users', {
+  id: id(),
+  /** Stored lowercase. */
+  email: text('email').notNull().unique(),
+  name: text('name').notNull(),
+  /** Users sign in only after confirming their address. */
+  emailVerified: boolean('email_verified').notNull().default(false),
+  image: text('image'),
+  createdAt: createdAt(),
+  updatedAt: updatedAt()
+})
+
+export const userSessions = pgTable('user_sessions', {
   id: id(),
   token: text('token').notNull().unique(),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
@@ -21,12 +31,12 @@ export const authSessions = pgTable('auth_sessions', {
   createdAt: createdAt(),
   updatedAt: updatedAt()
 }, t => [
-  index('auth_sessions_user_id_idx').on(t.userId),
-  index('auth_sessions_expires_at_idx').on(t.expiresAt)
+  index('user_sessions_user_id_idx').on(t.userId),
+  index('user_sessions_expires_at_idx').on(t.expiresAt)
 ])
 
-/** Ways to sign in: `providerId = 'credential'` holds the password hash (scrypt, see crypto.ts). */
-export const authAccounts = pgTable('auth_accounts', {
+/** Ways to sign in: `providerId = 'credential'` holds the password hash. */
+export const userAccounts = pgTable('user_accounts', {
   id: id(),
   accountId: text('account_id').notNull(),
   providerId: text('provider_id').notNull(),
@@ -41,11 +51,11 @@ export const authAccounts = pgTable('auth_accounts', {
   createdAt: createdAt(),
   updatedAt: updatedAt()
 }, t => [
-  index('auth_accounts_user_id_idx').on(t.userId)
+  index('user_accounts_user_id_idx').on(t.userId)
 ])
 
-/** One-time values (email verification, password reset links). */
-export const authVerifications = pgTable('auth_verifications', {
+/** One-time values: email confirmation and password reset links. */
+export const userVerifications = pgTable('user_verifications', {
   id: id(),
   identifier: text('identifier').notNull(),
   value: text('value').notNull(),
@@ -53,55 +63,33 @@ export const authVerifications = pgTable('auth_verifications', {
   createdAt: createdAt(),
   updatedAt: updatedAt()
 }, t => [
-  index('auth_verifications_identifier_idx').on(t.identifier)
+  index('user_verifications_identifier_idx').on(t.identifier)
 ])
 
-/** Two-factor secrets (TOTP, encrypted with APP_SECRET) and backup codes, one row per editor who set it up. */
-export const authTwoFactors = pgTable('auth_two_factors', {
-  id: id(),
-  secret: text('secret').notNull(),
-  backupCodes: text('backup_codes').notNull(),
-  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  verified: boolean('verified').notNull().default(true),
-  failedVerificationCount: integer('failed_verification_count').notNull().default(0),
-  lockedUntil: timestamp('locked_until', { withTimezone: true })
-}, t => [
-  index('auth_two_factors_user_id_idx').on(t.userId),
-  index('auth_two_factors_secret_idx').on(t.secret)
-])
-
-/** Passkeys (WebAuthn credentials) editors registered to sign in without a password. */
-export const authPasskeys = pgTable('auth_passkeys', {
-  id: id(),
-  name: text('name'),
-  publicKey: text('public_key').notNull(),
-  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  credentialID: text('credential_id').notNull(),
-  counter: integer('counter').notNull(),
-  deviceType: text('device_type').notNull(),
-  backedUp: boolean('backed_up').notNull(),
-  transports: text('transports'),
-  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
-  aaguid: text('aaguid')
-}, t => [
-  index('auth_passkeys_user_id_idx').on(t.userId),
-  index('auth_passkeys_credential_id_idx').on(t.credentialID)
-])
-
-export const apiTokens = pgTable('api_tokens', {
+/**
+ * Users' roles (decision 0011): which user has which plugin's role, for which scope. Core's own table, so a plugin
+ * gives and takes roles only through `assignUserRole` and admins on the user's screen. Read on every request of a user
+ * route that needs an ability, never kept in the session: a role taken away counts at once.
+ */
+export const userMemberships = pgTable('user_memberships', {
   id: id(),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  name: text('name').notNull(),
-  /** SHA-256 of the raw token. */
-  tokenHash: text('token_hash').notNull().unique(),
-  /** First characters of the raw token, for display. */
-  prefix: text('prefix').notNull(),
-  scope: apiTokenScopeEnum('scope').notNull(),
-  /** A data token's collections and access (decision 0006); `{}` for other scopes. */
-  grants: jsonb('grants').$type<Record<string, 'read' | 'write'>>().notNull().default({}),
-  lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
-  expiresAt: timestamp('expires_at', { withTimezone: true }),
+  /** `<plugin>:<role>`, so two plugins never share a name. */
+  role: text('role').notNull(),
+  /** The id of a row of the role's scope table (a location, a team); null for a role without a scope. */
+  scope: text('scope'),
+  /**
+   * The scope table it was given for, without the plugin's prefix (`locations`); null for a role without a scope. A
+   * membership whose role has another scope (or none, or one now) since gives nothing and can only be taken.
+   */
+  scopeTable: text('scope_table'),
+  /** The admin who gave it (null when a user did, or the admin was deleted). */
+  givenByTeamMember: uuid('given_by_team_member').references(() => teamMembers.id, { onDelete: 'set null' }),
+  /** The user who gave it, through a plugin's `canGive` (null when an admin did, or that account is gone). */
+  givenByUser: uuid('given_by_user').references(() => users.id, { onDelete: 'set null' }),
   createdAt: createdAt()
 }, t => [
-  index('api_tokens_user_id_idx').on(t.userId)
+  unique('user_memberships_user_role_scope_key').on(t.userId, t.role, t.scopeTable, t.scope).nullsNotDistinct(),
+  check('user_memberships_scope_table_check', sql`(${t.scope} is null) = (${t.scopeTable} is null)`),
+  index('user_memberships_role_idx').on(t.role)
 ])

@@ -27,8 +27,8 @@
       "requestProtectionHelp": "Alleen een paar minuten nodig; een dag bewaard.",
       "expiredSessions": "Verlopen aanmeldingen van redacteuren",
       "expiredSessionsHelp": "Sessies en aanmeldcodes van redacteuren, geteld vanaf het verlopen; een verlopen aanmelding werkt niet meer.",
-      "expiredVisitorSessions": "Verlopen aanmeldingen op de website",
-      "expiredVisitorSessionsHelp": "Sessies en aanmeldcodes van websitebezoekers, geteld vanaf het verlopen; een verlopen aanmelding werkt niet meer."
+      "expiredUserSessions": "Verlopen aanmeldingen op de website",
+      "expiredUserSessionsHelp": "Sessies en aanmeldcodes van websitegebruikers, geteld vanaf het verlopen; een verlopen aanmelding werkt niet meer."
     },
     "check": "Bekijk wat verdwijnt",
     "checkFailed": "Kon de volgende opschoning niet bekijken",

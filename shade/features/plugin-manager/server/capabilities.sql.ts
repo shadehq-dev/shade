@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { check, jsonb, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import { users } from '../../users/server'
+import { teamMembers } from '../../team/server'
 
 /**
  * Each plugin's capabilities on this instance (decision 0008): active, or skipped with the reason, and what was agreed
@@ -16,7 +16,7 @@ export const pluginCapabilities = pgTable('plugin_capabilities', {
   reason: text('reason'),
   /** The parameters agreed to (the resolved entry's `params`). */
   params: jsonb('params').$type<Record<string, unknown>>().notNull().default({}),
-  agreedBy: uuid('agreed_by').references(() => users.id, { onDelete: 'set null' }),
+  agreedBy: uuid('agreed_by').references(() => teamMembers.id, { onDelete: 'set null' }),
   agreedAt: timestamp('agreed_at', { withTimezone: true }).notNull().defaultNow()
 }, t => [
   primaryKey({ columns: [t.plugin, t.capability] }),

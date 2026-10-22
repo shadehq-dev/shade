@@ -30,11 +30,11 @@ registerManifestPart({
       if (!source.erase && !source.keepReason) problems.push(`personal data source "${source.key}" needs erase or a keepReason`)
     }
     problems.push(...repeatProblems('personal data source', (plugin.personalData ?? []).map(source => source.key)))
-    // A table referring to a visitor's account holds that visitor's data: a source must find and erase it (0011).
+    // A table referring to a user's account holds that user's data: a source must find and erase it (0011).
     const erased = new Set((plugin.personalData ?? []).filter(source => source.erase).flatMap(source => (source.tables ?? []).map(table => getTableName(table))))
     for (const table of Object.values(plugin.db?.tables ?? {})) {
       if (refersToAccount(table) && !erased.has(getTableName(table))) {
-        problems.push(`table "${getTableName(table)}" refers to visitor accounts: list it in the tables of a personal data source that erases`)
+        problems.push(`table "${getTableName(table)}" refers to user accounts: list it in the tables of a personal data source that erases`)
       }
     }
   },
@@ -68,7 +68,7 @@ registerCapability<Record<string, never>>({
   available: () => true
 })
 
-/** True when one of the table's foreign keys points at a table of people's accounts (`visitorReference`). */
+/** True when one of the table's foreign keys points at a table of people's accounts (`userReference`). */
 function refersToAccount(table: PgTable): boolean {
   return getTableConfig(table).foreignKeys.some(key => isAccountTable(key.reference().foreignTable))
 }

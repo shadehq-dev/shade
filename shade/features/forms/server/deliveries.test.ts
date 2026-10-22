@@ -1,5 +1,5 @@
 // Users tells email which language an editor chose (registered at load, as in the API).
-import '../../users/server/kept-data'
+import '../../team/server/kept-data'
 import '../../../blocks'
 import { and, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'

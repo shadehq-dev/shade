@@ -21,6 +21,8 @@ entry once an hour. The deployment template has its worker service, and its smok
 error. The untrusted plugins' sandbox runs in every container role, the worker's included (point 3). The *Threat model*
 and *Consequences* say what proves each.
 
+*Amended* on 22 October 2026 (the team and users rename, naming pull requests 6 and 7, [0004](0004-the-code-and-the-api.md) point 18): the paths and the cited test titles follow the code's new names.
+
 ## Context
 Each client always had an instance of their own: their own server, database, uploads, secrets and backups (old 0005).
 Every client runs the same image at some version, pulled from a registry and updated in waves (old 0017). Plugins are

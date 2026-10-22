@@ -23,11 +23,11 @@ test('a signed-out editor asks for a reset link; a bad link is refused', async (
   await context.close()
 })
 
-test('an admin sends an invitation from the Users screen', async ({ page }) => {
+test('an admin sends an invitation from the Team screen', async ({ page }) => {
   await setUpEmail(page.request)
   const email = `invited-${Date.now()}@shade.test`
-  expect((await page.request.post('/api/users', { data: { email, name: 'Invited Editor', role: 'editor' } })).ok()).toBe(true)
-  await page.goto('/users?role=editor')
+  expect((await page.request.post('/api/team', { data: { email, name: 'Invited Editor', role: 'editor' } })).ok()).toBe(true)
+  await page.goto('/team?role=editor')
   await page.getByRole('row').filter({ hasText: email }).getByRole('button', { name: 'Actions' }).click()
   await page.getByRole('menuitem', { name: 'Send invitation' }).click()
   await expect(page.getByText(`Invitation sent to ${email}`).first()).toBeVisible()

@@ -36,21 +36,21 @@ describe('packaging a plugin (decision 0007)', () => {
   })
 
   it('writes what the plugin can do beyond the admin into the package, covered by its signature (decision 0008)', async () => {
-    const visitorProbe = fileURLToPath(new URL('../../kernel/plugins/fixtures/visitor-probe', import.meta.url))
-    const pkg = await buildPluginPackage(visitorProbe)
+    const userProbe = fileURLToPath(new URL('../../kernel/plugins/fixtures/user-probe', import.meta.url))
+    const pkg = await buildPluginPackage(userProbe)
     // Its capabilities declaration, resolved: each capability with the lines its parts give it (decision 0008).
     expect(pkg.capabilities).toEqual({
-      http: { need: 'required', params: {}, lines: ['DELETE /notes/:id (user)', 'GET /members/ping (user: ping)', 'GET /notes (user)', 'GET /ping (public)', 'GET /tasks (user: tasks.read)', 'POST /groups (user: tasks.manage)', 'POST /notes (user)'] },
+      http: { need: 'required', params: {}, lines: ['DELETE /notes/:id (user)', 'GET /members/ping (user: ping)', 'GET /notes (user)', 'GET /ping (public)', 'GET /tasks (user: tasks.read)', 'POST /notes (user)', 'POST /roles (user: tasks.manage)'] },
       // Its user roles (decision 0011): each role, scope, ability and what it assigns, a line each; its user routes and
       // the roles it shares; its tables referring to user accounts.
       users: {
         need: 'required',
         params: {},
         lines: [
-          'role helper', 'role helper per places', 'role helper: tasks.read', 'role keeper', 'role keeper assigns helper', 'role keeper per places', 'role keeper: tasks.manage', 'role keeper: tasks.read',
+          'role helper', 'role helper per places', 'role helper: tasks.read', 'role keeper', 'role keeper can give helper', 'role keeper per places', 'role keeper: tasks.manage', 'role keeper: tasks.read',
           'role member', 'role member everywhere', 'role member: ping',
-          'route DELETE /notes/:id', 'route GET /members/ping (ping)', 'route GET /notes', 'route GET /tasks (tasks.read)', 'route POST /groups (tasks.manage)', 'route POST /notes',
-          'shared role helper', 'table visitor_probe_notes'
+          'route DELETE /notes/:id', 'route GET /members/ping (ping)', 'route GET /notes', 'route GET /tasks (tasks.read)', 'route POST /notes', 'route POST /roles (tasks.manage)',
+          'shared role helper', 'table user_probe_notes'
         ]
       },
       personalData: { need: 'required', params: {}, lines: ['notes'] }
@@ -147,13 +147,13 @@ describe('packaging a plugin (decision 0007)', () => {
       ''
     ].join('\n'))
     // Its tests and browser tests use the testing entry: that is what it is for.
-    writeFileSync(join(dir, 'server', 'groups.test.ts'), 'import { visitorRouteContext } from \'@shadestack/plugin-sdk/testing\'\nexport const made = visitorRouteContext\n')
+    writeFileSync(join(dir, 'server', 'groups.test.ts'), 'import { userRouteContext } from \'@shadestack/plugin-sdk/testing\'\nexport const made = userRouteContext\n')
     writeFileSync(join(dir, 'e2e', 'seed.ts'), 'import { tables } from \'@shadestack/plugin-sdk/testing\'\nexport const seeded = tables\n')
     plugin('')
     await expect(buildPluginPackage(dir)).resolves.toMatchObject({ name: 'test-helper-user' })
 
     // Its server code, through any file the manifest imports.
-    writeFileSync(join(dir, 'server', 'groups.ts'), 'import { visitorRouteContext } from \'@shadestack/plugin-sdk/testing\'\nexport const asVisitor = visitorRouteContext\n')
+    writeFileSync(join(dir, 'server', 'groups.ts'), 'import { userRouteContext } from \'@shadestack/plugin-sdk/testing\'\nexport const asVisitor = userRouteContext\n')
     plugin('import { asVisitor } from \'./server/groups\'\nexport const used = asVisitor')
     await expect(buildPluginPackage(dir)).rejects.toThrow(/test entries outside its tests \(server\/groups\.ts: @shadestack\/plugin-sdk\/testing\)/)
     // A site part, shipped as source.

@@ -7,19 +7,19 @@ import { Id } from './common'
  */
 
 /** The roles a user account has (the `users` table, the Users screen): admins, editors and AI accounts. */
-export const UserRole = z.enum(['admin', 'editor', 'ai'])
-export type UserRole = z.infer<typeof UserRole>
+export const TeamRole = z.enum(['admin', 'editor', 'ai'])
+export type TeamRole = z.infer<typeof TeamRole>
 
 /**
  * Who an actor is: a user's role, or `plugin` for a plugin doing its own work, which no editor started (decision
- * 0008): its schedules and its public and visitor routes. A plugin actor may do exactly what its manifest's `uses` lists.
+ * 0008): its schedules and its public and user routes. A plugin actor may do exactly what its manifest's `uses` lists.
  * No user ever has the `plugin` role, and it never gets a custom role.
  */
-export const Role = z.enum([...UserRole.options, 'plugin'])
+export const Role = z.enum([...TeamRole.options, 'plugin'])
 export type Role = z.infer<typeof Role>
 
 /** The roles whose defaults a collection or a plugin may extend: neither admins (who have everything) nor plugins. */
-export type GrantableRole = Exclude<UserRole, 'admin'>
+export type GrantableRole = Exclude<TeamRole, 'admin'>
 
 /**
  * Id of the synthetic actor for work no user did: CLI scripts before any user exists, core's jobs, plugins acting as
@@ -42,7 +42,7 @@ export const TokenGrants = z.record(z.string().regex(/^[a-z][a-z0-9-]*$/).max(10
 export type TokenGrants = z.infer<typeof TokenGrants>
 
 /** A user as other parts show them (the audit screen's people): who, not what they may do. */
-export interface UserSummary {
+export interface TeamMemberSummary {
   id: string
   name: string
   email: string
@@ -67,7 +67,7 @@ export const Actor = z.object({
 export type Actor = z.infer<typeof Actor>
 
 /**
- * The actor a plugin acts as when no editor started its work (decision 0008): its schedules, its public and visitor routes.
+ * The actor a plugin acts as when no editor started its work (decision 0008): its schedules, its public and user routes.
  * It holds exactly the actions the plugin's manifest lists in `uses`, nothing by default. Its name, `plugin:<name>`,
  * is what the audit log records.
  */

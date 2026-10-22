@@ -141,10 +141,12 @@
       "PluginSidebarGroup": { "since": "0.1.0", "kind": "type" },
       "PluginTrustLevel": { "since": "0.1.0", "kind": "type" },
       "PluginUse": { "since": "0.1.0", "kind": "type" },
-      "PluginVisitor": { "since": "0.1.0", "kind": "type" },
-      "PluginVisitorGroup": { "since": "0.1.0", "kind": "type" },
-      "PluginVisitorGroupDefinition": { "since": "0.1.0", "kind": "type" },
-      "PluginVisitorGroups": { "since": "0.1.0", "kind": "type" },
+      "PluginUser": { "since": "0.1.0", "kind": "type" },
+      "PluginUserProfile": { "since": "0.1.0", "kind": "type" },
+      "PluginUserRole": { "since": "0.1.0", "kind": "type" },
+      "PluginUserRoleDefinition": { "since": "0.1.0", "kind": "type" },
+      "PluginUserRoles": { "since": "0.1.0", "kind": "type" },
+      "PluginUsers": { "since": "0.1.0", "kind": "type" },
       "PluginWidget": { "since": "0.1.0", "kind": "type" },
       "PluginWidgetSize": { "since": "0.1.0", "kind": "type" },
       "PreviewFragmentBody": { "since": "0.1.0", "kind": "value" },
@@ -191,7 +193,7 @@
       "asNodeTree": { "since": "0.1.0", "kind": "value" },
       "assertCan": { "since": "0.1.0", "kind": "value" },
       "assertPluginAdmin": { "since": "0.1.0", "kind": "value" },
-      "assignVisitorGroup": { "since": "0.1.0", "kind": "value" },
+      "assignUserRole": { "since": "0.1.0", "kind": "value" },
       "auditColumns": { "since": "0.1.0", "kind": "value" },
       "availableSlots": { "since": "0.1.0", "kind": "value" },
       "bindTemplate": { "since": "0.1.0", "kind": "value" },
@@ -277,6 +279,7 @@
       "settingsIn": { "since": "0.1.0", "kind": "value" },
       "singletonCheck": { "since": "0.1.0", "kind": "value" },
       "singletonId": { "since": "0.1.0", "kind": "value" },
+      "teamMemberReference": { "since": "0.1.0", "kind": "value" },
       "themeToCss": { "since": "0.1.0", "kind": "value" },
       "themeToCssVariables": { "since": "0.1.0", "kind": "value" },
       "toIso": { "since": "0.1.0", "kind": "value" },
@@ -295,7 +298,6 @@
       "versionIntegerParent": { "since": "0.1.0", "kind": "value" },
       "versionUuidParent": { "since": "0.1.0", "kind": "value" },
       "versionsAwaitingPublish": { "since": "0.1.0", "kind": "value" },
-      "visitorReference": { "since": "0.1.0", "kind": "value" },
       "withoutUnavailableBlocks": { "since": "0.1.0", "kind": "value" },
       "zonedInstant": { "since": "0.1.0", "kind": "value" }
     },
@@ -427,8 +429,8 @@
       "updatePluginSettings": { "since": "0.1.0", "kind": "value" },
       "updateSettings": { "since": "0.1.0", "kind": "value" },
       "uploadMedia": { "since": "0.1.0", "kind": "value" },
-      "validatePlugin": { "since": "0.1.0", "kind": "value" },
-      "visitorRouteContext": { "since": "0.1.0", "kind": "value" }
+      "userRouteContext": { "since": "0.1.0", "kind": "value" },
+      "validatePlugin": { "since": "0.1.0", "kind": "value" }
     },
     "@shadestack/plugin-sdk/test-database": {
       "testDatabase": { "since": "0.1.0", "kind": "value" }
@@ -485,9 +487,9 @@
       "settings": { "since": "0.1.0", "kind": "part" },
       "shade": { "since": "0.1.0", "kind": "part" },
       "shares": { "since": "0.1.0", "kind": "part" },
+      "users": { "since": "0.1.0", "kind": "part" },
       "uses": { "since": "0.1.0", "kind": "part" },
-      "version": { "since": "0.1.0", "kind": "part" },
-      "visitorGroups": { "since": "0.1.0", "kind": "part" }
+      "version": { "since": "0.1.0", "kind": "part" }
     },
     "admin host imports": {
       "$fetch": { "since": "0.1.0", "kind": "import" },
@@ -590,7 +592,8 @@
         "The plugin platform's types, ahead of the parts that use them (decisions 0007, 0008, 0010): `PluginCapabilities` with `CapabilityNeed` and `CapabilityData` (the capabilities declaration), `ProcessParams` and `PluginProcess` (processes), `PluginHealthCheck` (a plugin's own health check), `PluginRouteCache` (a public route's cache), `PluginKv` (kv) and `PluginTrustLevel`. Types only: the manifest parts `capabilities`, `processes` and `health` and the values (`hasCapability`, `pluginKv`, `pluginFetch`, `pluginCache`) come with the pull requests that build them.",
         "The capabilities declaration is built (decision 0008): the manifest part `capabilities` declares what a plugin may do, each capability required or optional with its parameters (`http`, `schedule`, `network`, `email`, `payments`, `users`, `content`, `rebuild`, `forms`, `personalData`, `allowedSources`, `sharedCollections` and `adminPlaces`; a sandbox package's `kv`, `blocks` and `adminPages`). `shade-plugin build` refuses a manifest whose parts need a capability it does not declare and writes the declaration into the package, and `shade-plugin capabilities` prints what a manifest needs. The manifest part `services` is removed, without a deprecation since 0.1.0 is not released (decision 0009): declare the `email`, `payments` or `users` capability instead. New in the server entry: `hasCapability(ctx, name)`, so a plugin can branch on an optional capability.",
         "A schedule in the manifest's `schedules` may give `cron` instead of `intervalMs` (decision 0010 point 17): a five-field cron expression (minute, hour, day of month, month, day of week; `*`, lists, ranges, steps and the names `jan`–`dec` and `sun`–`sat`), with an optional `timeZone` (an IANA name such as `Europe/Amsterdam`; the site's time zone when it gives none): `{ name: 'nightly-report', cron: '0 3 * * *', timeZone: 'Europe/Amsterdam', run }`. Seconds, `@daily` aliases and `L`, `W`, `#` and `?` are refused when the plugin loads. On the nights the clocks change, a time that occurs twice runs once (the first time) and a time that doesn't exist runs at the first minute after the jump. The schedule's capability line names the expression and time zone (`nightly-report (cron 0 3 * * * in Europe/Amsterdam)`), so changing either asks again. Schedules stay for trusted plugins only. New in the server entry: the type `PluginSchedule`.",
-        "kv is built for both kinds of plugin (decision 0010 point 18): `pluginKv(ctx)` in the server entry gives the plugin's own `get`, `set` (with `ttlMs` to expire), `delete`, `list` (by prefix, with a cursor), atomic `increment` and `forUser(id)` for a user's keys, found, exported and erased with their account. Declare `capabilities.kv` with its `data` (what it keeps, whether about a person, and its retention kind) and, optionally, `maxKeys` (default 10 000, at most 100 000) and `maxValueBytes` (default 256 KB, at most 1 MB). The sandbox's `shade.kv` is the same service, with `kv.increment` and `kv.set(key, value, { ttlMs })` new. New in the server entry: `pluginKv` and the type `KvValue`."
+        "kv is built for both kinds of plugin (decision 0010 point 18): `pluginKv(ctx)` in the server entry gives the plugin's own `get`, `set` (with `ttlMs` to expire), `delete`, `list` (by prefix, with a cursor), atomic `increment` and `forUser(id)` for a user's keys, found, exported and erased with their account. Declare `capabilities.kv` with its `data` (what it keeps, whether about a person, and its retention kind) and, optionally, `maxKeys` (default 10 000, at most 100 000) and `maxValueBytes` (default 256 KB, at most 1 MB). The sandbox's `shade.kv` is the same service, with `kv.increment` and `kv.set(key, value, { ttlMs })` new. New in the server entry: `pluginKv` and the type `KvValue`.",
+        "The team and users rename (decision 0004 point 18, naming pull requests 6 and 7; decisions 0006 and 0011), directly, without a deprecation, since 0.1.0 is not released (decision 0009): the manifest part `visitorGroups` is now `users`, `{ roles: { <role>: { can, includes, scope, canGive } } }` (was `{ <group>: { abilities, includes, scope, assigns } }`; a role's `default` and the part's `profile` are declared but refused at load until they are built); `shares.visitorGroups` is now `shares.userRoles`; a route's auth `'visitor'` and `{ visitor: '<ability>' }` are now `'user'` and `{ user: '<ability>' }`, and a rate limit's `key: 'visitor'` is `key: 'user'`; `request.visitor` is now `request.user`, whose `groups` are `roles` (`{ role, scope, abilities }`, was `{ group, scope, abilities }`); `assignVisitorGroup(ctx, by, { visitor, group, scope, take })` is now `assignUserRole(ctx, by, { user, role, scope, take })`; the types `PluginVisitor`, `PluginVisitorGroup`, `PluginVisitorGroupDefinition` and `PluginVisitorGroups` are now `PluginUser`, `PluginUserRole`, `PluginUserRoleDefinition` and `PluginUserRoles`, with `PluginUsers` and `PluginUserProfile` new; `userReference` (a column referring to a team member) is now `teamMemberReference`, and `visitorReference` (a user's account) is now `userReference`; the testing entry's `visitorRouteContext` is now `userRouteContext`. A server package built before keeps loading through its signed `abilities`, but its code must use the new names."
       ]
     }
   }

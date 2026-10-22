@@ -13,7 +13,7 @@ test('a writer submits for review, a reviewer sends back and then approves', asy
 
   const role = await page.request.post('/api/roles', { data: { key: `writer-${stamp}`, name: `Writer ${stamp}`, actions: ['site.read', 'collections.entry-probe-pages.read', 'collections.entry-probe-pages.create', 'collections.entry-probe-pages.update', 'media.read'] } })
   expect(role.ok()).toBe(true)
-  const user = await page.request.post('/api/users', { data: { email, name: 'Wendy Writer', role: 'editor', password, customRole: `writer-${stamp}` } })
+  const user = await page.request.post('/api/team', { data: { email, name: 'Wendy Writer', role: 'editor', password, customRole: `writer-${stamp}` } })
   expect(user.ok()).toBe(true)
   const created = await page.request.post('/api/collections/entry-probe-pages', { data: { data: { title, slug: `opening-hours-${stamp}` } } })
   expect(created.ok()).toBe(true)

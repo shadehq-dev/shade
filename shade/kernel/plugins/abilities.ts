@@ -22,8 +22,8 @@ const Names = z.array(z.string().min(1).max(300)).max(500)
  * - `visitorRoutes`: its routes for signed-in visitors, as `<METHOD> <path>` (the plugin sees who they are), with the
  *   ability a route needs after it (`GET /bookings (bookings.read)`, decision 0011);
  * - `visitorGroups`: its visitor groups (decision 0011), one line per group, scope, ability (those of included groups
- *   too) and group it assigns (`visitorGroupAbilityLines`), so widening any of them is a new line;
- * - `visitorTables`: its tables referring to visitor accounts (`visitorReference`);
+ *   too) and group it assigns (`userRoleLines`), so widening any of them is a new line;
+ * - `visitorTables`: its tables referring to user accounts (`userReference`, `userReference` when it was signed);
  * - `personalData`: its personal data sources, by key;
  * - `formSubmissions`: `onSubmission` when it can receive the submissions of forms an admin connects to it
  *   (`forms.onSubmission`, decision 0010);

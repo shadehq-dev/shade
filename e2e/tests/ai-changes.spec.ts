@@ -10,7 +10,7 @@ test('reviews a change an AI client made over MCP, and reverts it', async ({ pag
     data: { data: { title: `AI review ${stamp}`, slug: `ai-review-${stamp}`, content: spacer('md') } }
   })
   const { id: pageId, meta } = await created.json() as { id: string, meta: { latestVersionId: string } }
-  const ai = await (await page.request.post('/api/users', { data: { email: `bot-${stamp}@shade.test`, name: 'Schrijfbot', role: 'ai' } })).json() as { id: string }
+  const ai = await (await page.request.post('/api/team', { data: { email: `bot-${stamp}@shade.test`, name: 'Schrijfbot', role: 'ai' } })).json() as { id: string }
   const { raw } = await (await page.request.post('/api/tokens', { data: { name: `Bot ${stamp}`, scope: 'mcp', userId: ai.id } })).json() as { raw: string }
 
   // The AI changes the spacer through MCP: a new draft version, nothing published.

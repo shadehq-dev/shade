@@ -21,9 +21,9 @@ import {
   createVault,
   followPublicPaths,
   updateEmailSettings,
-  createVisitorAuth,
-  updateVisitorAccountSettings,
-  createUser,
+  createUserAuth,
+  updateUserAccountSettings,
+  createTeamMember,
   noopHooks,
   pluginBlockDefinition,
   publishEntry,
@@ -122,7 +122,7 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
   try {
     await runMigrations(db, `${root}shade/kernel/db/migrations`)
     const password = randomBytes(18).toString('base64url')
-    const admin = await createUser(ctx, { email: 'site@shade.test', name: 'Site Admin', role: 'admin', password })
+    const admin = await createTeamMember(ctx, { email: 'site@shade.test', name: 'Site Admin', role: 'admin', password })
     await updateSettings(ctx, {
       siteName: 'Voorbeeld',
       siteUrl,
@@ -185,12 +185,12 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
       notify: ''
     } })
     await publishEntry(ctx, 'forms', signUpForm.id, {})
-    // Visitor accounts on, with one confirmed visitor (a generated password, like the admin's).
-    await updateVisitorAccountSettings(ctx, { enabled: true })
+    // User accounts on, with one confirmed visitor (a generated password, like the admin's).
+    await updateUserAccountSettings(ctx, { enabled: true })
     const visitorPassword = randomBytes(12).toString('base64url')
-    const visitorAuth = createVisitorAuth({ db, secret: appSecret, baseURL: apiUrl, siteOrigin: async () => siteUrl, sendMail: async () => {} })
-    await visitorAuth.api.signUpEmail({ body: { name: 'Ann de Vries', email: 'ann@voorbeeld.test', password: visitorPassword } })
-    await db.update(tables.visitors).set({ emailVerified: true })
+    const userAuth = createUserAuth({ db, secret: appSecret, baseURL: apiUrl, siteOrigin: async () => siteUrl, sendMail: async () => {} })
+    await userAuth.api.signUpEmail({ body: { name: 'Ann de Vries', email: 'ann@voorbeeld.test', password: visitorPassword } })
+    await db.update(tables.users).set({ emailVerified: true })
 
     mkdirSync(dirname(PREVIEW_FILE), { recursive: true })
     // Test-only data for the site tests: a generated admin login of this throwaway database (the website plugin's

@@ -1,6 +1,6 @@
 import { boolean, index, integer, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core'
 import { createdAt, id, updatedAt } from '../../../kernel/db/columns'
-import { users } from '../../users/server'
+import { teamMembers } from '../../team/server'
 
 /**
  * State and settings of each plugin of the catalog (decision 0007). No row: the plugin is off, with no settings.
@@ -14,7 +14,7 @@ export const plugins = pgTable('plugins', {
   settings: jsonb('settings').$type<Record<string, unknown>>().notNull().default({}),
   /** Secret settings by name, each sealed with the vault (kernel/vault.ts). Never sent to the browser. */
   secrets: jsonb('secrets').$type<Record<string, string>>().notNull().default({}),
-  updatedBy: uuid('updated_by').references(() => users.id, { onDelete: 'set null' }),
+  updatedBy: uuid('updated_by').references(() => teamMembers.id, { onDelete: 'set null' }),
   updatedAt: updatedAt()
 })
 
@@ -30,7 +30,7 @@ export const pluginBackups = pgTable('plugin_backups', {
   /** Rows backed up, over all tables and collections. */
   rows: integer('rows').notNull(),
   data: jsonb('data').$type<Record<string, unknown>>().notNull(),
-  createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdBy: uuid('created_by').references(() => teamMembers.id, { onDelete: 'set null' }),
   createdAt: createdAt()
 }, t => [
   index('plugin_backups_created_at_idx').on(t.createdAt)

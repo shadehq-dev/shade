@@ -21,7 +21,7 @@ export interface RouteDoc {
   /** How the body is sent; `application/json` by default. */
   bodyType?: string
   /** Who may call it: a read token, a visitor's session cookie, or anyone. Defaults to the group's. */
-  auth?: 'readToken' | 'dataToken' | 'visitorSession' | 'none'
+  auth?: 'readToken' | 'dataToken' | 'userSession' | 'none'
 }
 
 /** A described route, as a group records it. */

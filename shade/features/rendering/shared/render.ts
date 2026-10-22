@@ -15,7 +15,7 @@ export interface RenderContext {
   /** Items of the page's data blocks (List, Cards) and their item shape, keyed by block id; resolved by the site (0005). */
   data?: Record<string, DataResult>
   /**
-   * The signed-in visitor (decision 0006), only for personal blocks, inside their server island (0017); null when
+   * The user (decision 0006), only for personal blocks, inside their server island (0017); null when
    * nobody is signed in.
    */
   visitor?: { name: string, email: string } | null

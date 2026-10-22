@@ -30,75 +30,75 @@ export interface PluginRequest {
   headers: Record<string, string | undefined>
   ip: string | null
   /**
-   * The signed-in visitor, on visitor routes only (`auth: 'visitor'` or `{ visitor: '<ability>' }`, decision 0011): their account's id, verified email address and visitor groups. Not an actor: `ctx.actor` is the plugin's
-   * own and a visitor holds no permissions. Pass it to `ownedBy` to read only the visitor's own rows, and to `inScope`
-   * for the rows of the scopes where their groups give an ability.
+   * The user, on user routes only (`auth: 'user'` or `{ user: '<ability>' }`, decision 0011): their account's id,
+   * verified email address and user roles. Not an actor: `ctx.actor` is the plugin's own and a user holds no
+   * permissions. Pass it to `ownedBy` to read only the user's own rows, and to `inScope` for the rows of the scopes
+   * where their roles give an ability.
    */
-  visitor?: PluginVisitor
+  user?: PluginUser
 }
 
 /**
- * A signed-in visitor as a plugin's visitor route sees them (decision 0011). The email address is verified.
- * `groups` are read from the visitor's memberships on every request, never kept in the session, so a group taken
- * away counts at once.
+ * A user as a plugin's user route sees them (decision 0011). The email address is verified. `roles` are read from
+ * the user's memberships on every request, never kept in the session, so a role taken away counts at once.
  */
-export interface PluginVisitor {
+export interface PluginUser {
   id: string
   email: string
   /**
-   * The visitor's groups this plugin can see (decision 0011): its own, by their short name (`staff`), and the shared
-   * groups of the plugins it requires, as `<plugin>:<group>`. Each with its scope (the id of a row of the group's
-   * scope table, or null for a group without a scope) and every ability it gives, those of the groups it includes
-   * too, named the same way (`bookings.read`; `appointments:bookings.read`).
+   * The user's roles this plugin can see (decision 0011): its own, by their short name (`staff`), and the shared roles
+   * of the plugins it requires, as `<plugin>:<role>`. Each with its scope (the id of a row of the role's scope table,
+   * or null for a role without a scope) and every ability it gives, those of the roles it includes too, named the
+   * same way (`bookings.read`; `appointments:bookings.read`).
    */
-  groups: readonly PluginVisitorGroup[]
+  roles: readonly PluginUserRole[]
 }
 
-/** One of a visitor's groups, as a plugin sees it (decision 0011); see `PluginVisitor.groups`. */
-export interface PluginVisitorGroup {
-  group: string
+/** One of a user's roles, as a plugin sees it (decision 0011); see `PluginUser.roles`. */
+export interface PluginUserRole {
+  role: string
   scope: string | null
   abilities: readonly string[]
 }
 
 /**
- * Who may call a plugin route; see `PluginRoute.auth`. `{ visitor: '<ability>' }` is a visitor route that needs an
- * ability of the visitor's groups (decision 0011): one of the plugin's own (`bookings.manage`), or one a plugin it
- * requires gives through a shared group (`appointments:bookings.read`).
+ * Who may call a plugin route; see `PluginRoute.auth`. `{ user: '<ability>' }` is a user route that needs an ability
+ * of the user's roles (decision 0011): one of the plugin's own (`bookings.manage`), or one a plugin it requires gives
+ * through a shared role (`appointments:bookings.read`).
  */
-export type PluginRouteAuth = 'session' | 'token' | 'public' | 'visitor' | { visitor: string }
+export type PluginRouteAuth = 'session' | 'token' | 'public' | 'user' | { user: string }
 
-/** How a route authenticates, whatever ability a visitor route needs. */
-export type PluginRouteAuthKind = 'session' | 'token' | 'public' | 'visitor'
+/** How a route authenticates, whatever ability a user route needs. */
+export type PluginRouteAuthKind = 'session' | 'token' | 'public' | 'user'
 
 /** The plugin routes' auth modes, for the loader's check of a manifest written in plain JavaScript. */
-export const PLUGIN_ROUTE_AUTHS: readonly PluginRouteAuthKind[] = ['session', 'token', 'public', 'visitor']
+export const PLUGIN_ROUTE_AUTHS: readonly PluginRouteAuthKind[] = ['session', 'token', 'public', 'user']
 
 /**
- * How a route authenticates: its `auth`, `{ visitor: '<ability>' }` being a visitor route. An auth this SHADE does not
- * know comes back as it is (the loader refuses it), never read as another mode.
+ * How a route authenticates: its `auth`, `{ user: '<ability>' }` being a user route. An auth this SHADE does not know
+ * comes back as it is (the loader refuses it), never read as another mode.
  */
 export function routeAuthKind(route: Pick<PluginRoute, 'auth'>): PluginRouteAuthKind {
   const auth = route.auth ?? 'session'
-  return (typeof auth === 'object' && auth !== null ? 'visitor' : auth) as PluginRouteAuthKind
+  return (typeof auth === 'object' && auth !== null ? 'user' : auth) as PluginRouteAuthKind
 }
 
-/** The ability a visitor route needs (decision 0011), as the manifest names it; null for every other route. */
-export function routeVisitorAbility(route: Pick<PluginRoute, 'auth'>): string | null {
+/** The ability a user route needs (decision 0011), as the manifest names it; null for every other route. */
+export function routeUserAbility(route: Pick<PluginRoute, 'auth'>): string | null {
   const auth = route.auth as unknown
   if (!auth || typeof auth !== 'object') return null
-  const ability = (auth as { visitor?: unknown }).visitor
+  const ability = (auth as { user?: unknown }).user
   return typeof ability === 'string' ? ability : null
 }
 
-/** A visitor route's rate limit when it declares none (decision 0011): 60 a minute per visitor. */
-export const DEFAULT_VISITOR_RATE_LIMIT = { limit: 60, windowMs: 60_000, key: 'visitor' } as const
+/** A user route's rate limit when it declares none (decision 0011): 60 a minute per user. */
+export const DEFAULT_USER_RATE_LIMIT = { limit: 60, windowMs: 60_000, key: 'user' } as const
 
 /**
- * Every visitor route's limit per IP, counted before the session is read and on top of the route's own limit
+ * Every user route's limit per IP, counted before the session is read and on top of the route's own limit
  * (decision 0011): 300 a minute, so callers without a session cannot make the API read sessions endlessly.
  */
-export const VISITOR_ROUTE_IP_LIMIT = { limit: 300, windowMs: 60_000, key: 'ip' } as const
+export const USER_ROUTE_IP_LIMIT = { limit: 300, windowMs: 60_000, key: 'ip' } as const
 
 /**
  * A plugin's schedule (manifest part `schedules`, capability `schedule`; decision 0010 points 14 and 17): a short name
@@ -125,35 +125,35 @@ export interface PluginRoute {
   method: HttpMethod
   /**
    * Path under the plugin's prefix, e.g. `/submissions/:id`. Prefix by auth mode:
-   * `session`/`token` → `/api/plugins/<name>` (admin role), `public`/`visitor` → `/api/v1/visitor/<name>` (public
+   * `session`/`token` → `/api/plugins/<name>` (admin role), `public`/`user` → `/api/v1/visitor/<name>` (public
    * role).
    */
   path: string
   /**
-   * - `session`: admin users (cookie), like core admin routes. The default.
+   * - `session`: team members (cookie), like core admin routes. The default.
    * - `token`: read-scope API token (the site build).
    * - `public`: no authentication (e.g. a contact form posted by visitors). The handler must validate and protect
    *   against spam itself. `ctx.actor` is the plugin's own actor, which may do what `uses` lists (decision 0008).
    *   Needs a `rateLimit`.
-   * - `visitor`: a visitor signed in with a confirmed address (decision 0011), handed over as `request.visitor`;
-   *   anyone else gets 401. `{ visitor: '<ability>' }` also needs one of the visitor's groups to give that ability
-   *   (decision 0011): 403 otherwise, before the handler runs, read from the visitor's memberships on every request. The visitor is not an actor: `ctx.actor` is the plugin's own (decision 0008), as on
-   *   public routes. Only trusted plugins (server packages); the site's
-   *   browser sends the session cookie, a request that changes something must come from the site's origin, and a
-   *   request from another site (`Sec-Fetch-Site: cross-site`) is refused whatever its method. A visitor `GET` route
-   *   must never change anything: the visitor's browser sends the cookie when another site links to it. Use `POST`,
-   *   `PUT`, `PATCH` or `DELETE` for every change.
+   * - `user`: a user, signed in with a confirmed address (decision 0011), handed over as `request.user`; anyone else
+   *   gets 401. `{ user: '<ability>' }` also needs one of the user's roles to give that ability (decision 0011): 403
+   *   otherwise, before the handler runs, read from the user's memberships on every request. The user is not an
+   *   actor: `ctx.actor` is the plugin's own (decision 0008), as on public routes. Only trusted plugins (server
+   *   packages); the site's browser sends the session cookie, a request that changes something must come from the
+   *   site's origin, and a request from another site (`Sec-Fetch-Site: cross-site`) is refused whatever its method. A
+   *   user `GET` route must never change anything: the user's browser sends the cookie when another site links to it.
+   *   Use `POST`, `PUT`, `PATCH` or `DELETE` for every change.
    */
   auth?: PluginRouteAuth
   /**
    * Per-route rate limit, applied by the dispatcher: `limit` requests (a whole number, at least 1) per `windowMs`
    * (a whole number of milliseconds, at least 1000). Public routes must declare one, counted per IP (`key: 'ip'`).
-   * Visitor routes count per IP or per signed-in visitor (`key: 'visitor'`, for visitor routes only), and get 60 a
-   * minute per visitor (`DEFAULT_VISITOR_RATE_LIMIT`) unless they declare their own; every visitor route is also
-   * limited to 300 a minute per IP before the session is read (`VISITOR_ROUTE_IP_LIMIT`). Session and token routes
-   * count per IP or per token. The loader refuses any other limit.
+   * User routes count per IP or per user (`key: 'user'`, for user routes only), and get 60 a minute per user
+   * (`DEFAULT_USER_RATE_LIMIT`) unless they declare their own; every user route is also limited to 300 a minute per
+   * IP before the session is read (`USER_ROUTE_IP_LIMIT`). Session and token routes count per IP or per token. The
+   * loader refuses any other limit.
    */
-  rateLimit?: { limit: number, windowMs: number, key: 'ip' | 'token' | 'visitor' }
+  rateLimit?: { limit: number, windowMs: number, key: 'ip' | 'token' | 'user' }
   /** Require an `Idempotency-Key` header and replay stored responses for retries (checkout, payments). */
   idempotent?: boolean
   /**
@@ -169,7 +169,7 @@ export interface PluginRoute {
    */
   crossOrigin?: boolean
   /**
-   * How a public or visitor route appears in the API's OpenAPI document (decision 0011), so frontends get types for
+   * How a public or user route appears in the API's OpenAPI document (decision 0011), so frontends get types for
    * it: a summary, and the schemas its handler parses the query and body with. Only described; the handler still
    * parses.
    */
@@ -214,11 +214,11 @@ export interface ShadePlugin<N extends string = string> {
   /**
    * What it offers the plugins that require it (decision 0009). `collections`: its own collections whose actions
    * another plugin's `uses` may list, when that plugin requires this one; the rest of its collections stay its own.
-   * `visitorGroups` (decision 0011): its own visitor groups whose abilities the visitor routes and `inScope` of a
+   * `userRoles` (shared roles, decision 0011): its own user roles whose abilities the user routes and `inScope` of a
    * plugin that requires it may check; giving and taking them stays with this plugin. Signed and shown on the consent
    * screen; an update that shares more asks again. Any other key is refused.
    */
-  shares?: { collections?: readonly string[], visitorGroups?: readonly string[] }
+  shares?: { collections?: readonly string[], userRoles?: readonly string[] }
 
   /** Runs after the plugin was switched on, with the admin's context. Errors are logged, not returned. */
   onEnable?: (ctx: ServiceContext) => Promise<void>
@@ -255,7 +255,7 @@ export interface ShadePlugin<N extends string = string> {
   }
 
   server?: {
-    /** Mounted under `/api/plugins/<name>` (session/token) or `/api/v1/visitor/<name>` (public/visitor). */
+    /** Mounted under `/api/plugins/<name>` (session/token) or `/api/v1/visitor/<name>` (public/user). */
     routes: PluginRoute[]
   }
 
@@ -268,7 +268,7 @@ export interface ShadePlugin<N extends string = string> {
 
   /**
    * What the plugin's own actor may do (decision 0008): the core actions, collections' actions (core's and its own,
-   * never another plugin's) and its own actions its schedules, its public and visitor routes, its payment handlers and its
+   * never another plugin's) and its own actions its schedules, its public and user routes, its payment handlers and its
    * hooks for another plugin's work need, such as `collections.posts.read` or `media.read`. Nothing else, nothing by
    * default. The install consent lists them, and an update that asks for more asks again. Session routes, and hooks
    * an editor caused, keep the editor's own rights; these never add to them. Admins' actions (users, tokens, roles,

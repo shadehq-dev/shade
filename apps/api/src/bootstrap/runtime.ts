@@ -3,12 +3,12 @@ import {
   createDeployTrigger,
   createPreviewTokens,
   createWorkerChecks,
-  createEditorAuth,
+  createTeamAuth,
   follow,
   frontendOrigins,
   createLocalStorage,
-  createVisitorAuth,
-  sendVisitorMail,
+  createUserAuth,
+  sendUserMail,
   createS3Storage,
   createVault,
   refreshPluginSwitch,
@@ -30,7 +30,7 @@ import {
   type DeployTrigger,
   type Follower,
   type RereadCause,
-  type EditorAuth,
+  type TeamAuth,
   type HookRunner,
   type PreviewTokens,
   type WorkerChecks,
@@ -38,7 +38,7 @@ import {
   type StorageDriver,
   SYSTEM_ACTOR_ID,
   type Vault,
-  type VisitorAuth
+  type UserAuth
 } from '@shadestack/core/services'
 import { createDb, type Database } from '@shadestack/core/db'
 import { isPluginOn, loadDevPlugins, loadPlugins, setUntrustedPlugins, trustOf, withDevPlugins, withRequirementsMet, type LoadedPlugins, type PluginTrust, type ShadePlugin } from '@shadestack/core/plugins'
@@ -67,9 +67,9 @@ export interface Runtime {
   db: Database
   readonly storage: StorageDriver
   /** Better Auth for editors (sessions, passwords), created on first use. */
-  readonly auth: EditorAuth
-  /** Better Auth for visitors (decision 0006): a separate instance, served on the public role. Created on first use. */
-  readonly visitorAuth: VisitorAuth
+  readonly auth: TeamAuth
+  /** Better Auth for users (decision 0006): a separate instance, served on the public role. Created on first use. */
+  readonly userAuth: UserAuth
   readonly deploy: DeployTrigger
   /** Encrypts stored secrets (plugin settings), keyed from APP_SECRET. */
   readonly vault: Vault
@@ -164,8 +164,8 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
   // A password hash takes about 128 MiB: only so many at once in this process (crypto.ts).
   limitPasswordHashing(config.PASSWORD_HASH_CONCURRENCY)
   let storage: StorageDriver | undefined
-  let auth: EditorAuth | undefined
-  let visitorAuth: VisitorAuth | undefined
+  let auth: TeamAuth | undefined
+  let userAuth: UserAuth | undefined
   let deploy: DeployTrigger | undefined
   let redis: RedisPorts | undefined
   let plugins: Promise<LoadedPlugins> | undefined
@@ -252,18 +252,18 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
       return redis
     },
     get auth() {
-      auth ??= createEditorAuth({ db, secret: config.APP_SECRET, baseURL: config.PUBLIC_URL })
+      auth ??= createTeamAuth({ db, secret: config.APP_SECRET, baseURL: config.PUBLIC_URL })
       return auth
     },
-    get visitorAuth() {
-      visitorAuth ??= createVisitorAuth({
+    get userAuth() {
+      userAuth ??= createUserAuth({
         db,
         secret: config.APP_SECRET,
         baseURL: config.visitorUrl,
         siteOrigin: () => runtime.siteOrigin(),
-        sendMail: mail => sendVisitorMail(baseContext(runtime, 'api'), mail)
+        sendMail: mail => sendUserMail(baseContext(runtime, 'api'), mail)
       })
-      return visitorAuth
+      return userAuth
     },
     get storage() {
       storage ??= config.STORAGE_DRIVER === 's3'

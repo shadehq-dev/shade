@@ -29,11 +29,11 @@ export const PARTS: Record<string, Part> = {
   'kernel': { layer: 'kernel', role: 'the kernel: database, context, errors, permissions, hooks, jobs, vault, registries, identity' },
 
   'audit': { layer: 'foundation', role: 'the audit log' },
-  'settings': { layer: 'foundation', uses: ['audit', 'users', 'references'], role: 'site settings and languages' },
-  'services': { layer: 'foundation', uses: ['audit', 'users'], role: 'the store of service settings and secrets' },
-  'users': { layer: 'foundation', uses: ['audit', 'settings', 'email', 'privacy', 'retention'], role: 'editors, roles, tokens, sign-in' },
+  'settings': { layer: 'foundation', uses: ['audit', 'team', 'references'], role: 'site settings and languages' },
+  'services': { layer: 'foundation', uses: ['audit', 'team'], role: 'the store of service settings and secrets' },
+  'team': { layer: 'foundation', uses: ['audit', 'settings', 'email', 'privacy', 'retention'], role: 'the team: team members, roles, tokens, sign-in' },
   'email': { layer: 'foundation', uses: ['audit', 'settings', 'services', 'privacy', 'retention'], role: 'sending email and its log' },
-  'media': { layer: 'foundation', uses: ['audit', 'settings', 'users', 'references'], role: 'the media library' },
+  'media': { layer: 'foundation', uses: ['audit', 'settings', 'team', 'references'], role: 'the media library' },
   'privacy': { layer: 'foundation', uses: ['audit'], role: 'the registry of personal data' },
   'retention': { layer: 'foundation', uses: ['audit', 'settings', 'services'], role: 'the registry of what is deleted after a period' },
   // Who uses what, answered by the parts that know (decision 0004): uses nothing but the kernel.
@@ -59,11 +59,11 @@ export const PARTS: Record<string, Part> = {
 
   'scheduling': { layer: 'management', role: 'calendars and bookings' },
   'payments': { layer: 'management', role: 'payments' },
-  'visitors': { layer: 'management', role: 'visitor accounts' },
+  'users': { layer: 'management', role: 'users: accounts on the frontends and their user roles' },
   'ai': { layer: 'management', role: 'MCP tools and AI changes' },
-  // Payments it delivers missed statuses of; scheduling's calendars and the visitor groups' memberships (decision 0011)
+  // Payments it delivers missed statuses of; scheduling's calendars and the user roles' memberships (decision 0011)
   // of a plugin it backs up and removes.
-  'plugin-manager': { layer: 'management', uses: ['payments', 'scheduling', 'visitors'], role: 'installing and switching plugins' },
+  'plugin-manager': { layer: 'management', uses: ['payments', 'scheduling', 'users'], role: 'installing and switching plugins' },
 
   'exports': { layer: 'entry', role: 'the package\'s entry points' },
   'plugin-sdk': { layer: 'entry', uses: ['exports'], role: 'the plugin SDK' },

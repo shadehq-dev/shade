@@ -58,7 +58,7 @@ registerService({ name: SERVICE, configured: isEmailConfigured })
 /**
  * Saves the email settings. Permission: `settings.update`. Secrets: a string replaces the stored one, `null`
  * removes it, absent keeps it. Audit `settings.update` naming the changed secrets, never their values.
- * CONFLICT when the change leaves email unusable while something needs it (decision 6): visitor accounts, or a
+ * CONFLICT when the change leaves email unusable while something needs it (decision 6): user accounts, or a
  * plugin that sends email, must be switched off first.
  */
 export async function updateEmailSettings(ctx: ServiceContext, input: z.input<typeof UpdateEmailSettingsInput>): Promise<EmailSettingsView> {
@@ -73,9 +73,9 @@ export async function updateEmailSettings(ctx: ServiceContext, input: z.input<ty
     if (isConfigured(before.settings, before.secrets) && !isConfigured(settings, after)) {
       // Fixed messages, so the admin can show them in Dutch too.
       const needed = await neededBy(tx, SERVICE)
-      const visitors = needed.services.includes('visitor-accounts'), plugins = needed.plugins
-      if (visitors && plugins) throw conflict('Email is still needed by visitor accounts and a plugin that sends email: switch them off first')
-      if (visitors) throw conflict('Email is still needed by visitor accounts: switch them off first')
+      const visitors = needed.services.includes('user-accounts'), plugins = needed.plugins
+      if (visitors && plugins) throw conflict('Email is still needed by user accounts and a plugin that sends email: switch them off first')
+      if (visitors) throw conflict('Email is still needed by user accounts: switch them off first')
       if (plugins) throw conflict('Email is still needed by a plugin that sends email: switch it off first')
     }
     const changedSecrets = await writeServiceSettings(tx, ctx, SERVICE, settings, { smtpPassword, brevoApiKey })

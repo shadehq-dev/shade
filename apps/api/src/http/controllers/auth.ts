@@ -3,7 +3,7 @@ import {
   confirmEmailChange,
   confirmTwoFactor,
   disableTwoFactor,
-  getCurrentUser,
+  getCurrentTeamMember,
   PUBLIC_AUTH_PATHS,
   setOwnLocale,
   requestEmailChange,
@@ -99,7 +99,7 @@ export async function logout(c: Ctx) {
   return c.json({ ok: true })
 }
 
-export const me = async (c: Ctx) => c.json(await getCurrentUser(c.var.ctx))
+export const me = async (c: Ctx) => c.json(await getCurrentTeamMember(c.var.ctx))
 
 /**
  * Better Auth's own endpoints, for the paths the browser needs (passkeys); everything else stays unreachable. The path
@@ -107,7 +107,7 @@ export const me = async (c: Ctx) => c.json(await getCurrentUser(c.var.ctx))
  * sign-in endpoint is still counted by SHADE's limit, before Better Auth sees it (decision 0006).
  */
 export async function betterAuth(c: Ctx, next: Next) {
-  const path = editorAuthPath(c.req.path)
+  const path = teamAuthPath(c.req.path)
   if (!PUBLIC_AUTH_PATHS.some(prefix => path.startsWith(prefix))) return next()
   const limitName = PASSKEY_SIGN_IN_LIMITS[path.replace(/\/+$/, '')]
   if (limitName) {
@@ -118,7 +118,7 @@ export async function betterAuth(c: Ctx, next: Next) {
 }
 
 /** The path after `/api/auth`, with repeated slashes taken as one and in lower case. */
-export function editorAuthPath(path: string): string {
+export function teamAuthPath(path: string): string {
   return path.slice('/api/auth'.length).replace(/\/{2,}/g, '/').toLowerCase()
 }
 

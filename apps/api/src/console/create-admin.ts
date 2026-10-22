@@ -7,12 +7,12 @@
  *   echo "$PASSWORD" | node console/create-admin.mjs --email you@example.com --name "You" --password-stdin
  *
  * On a terminal, what the flags leave out is asked for, and each answer is checked with the same rules as the API
- * (`CreateUserInput`, `Password`) and asked again until it passes; the password is asked twice without echo, again
+ * (`CreateTeamMemberInput`, `Password`) and asked again until it passes; the password is asked twice without echo, again
  * when the two differ. Without a terminal (or with `--password-stdin`) `--email` and `--name` are required. There
  * is deliberately no `--password <pw>` flag: it would end up in shell history and the process list.
  *
  * Flow: read DATABASE_URL first (`pnpm create-admin` loads ../../.env), so nothing is typed in vain; then the
- * answers; then `createUser` as the synthetic system actor via `cli` — the service validates, hashes and audits.
+ * answers; then `createTeamMember` as the synthetic system actor via `cli` — the service validates, hashes and audits.
  * Prints the new user's email and id; on a ShadeError prints `CODE: message` and its issues and exits 1. Always
  * closes the connection.
  */
@@ -21,9 +21,9 @@ import { createInterface as createPrompt } from 'node:readline/promises'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import type * as z from 'zod'
-import { createUser, isShadeError, noopHooks, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
+import { createTeamMember, isShadeError, noopHooks, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
 import { createDb } from '@shadestack/core/db'
-import { CreateUserInput, Password } from '@shadestack/core/schema'
+import { CreateTeamMemberInput, Password } from '@shadestack/core/schema'
 import { readDatabaseUrl } from '../config'
 import { loadEnvFiles } from '../env-file'
 
@@ -178,8 +178,8 @@ export async function main(argv: string[]): Promise<number> {
   try {
     const args = parseCreateAdminArgs(argv, { interactive: !!process.stdin.isTTY })
     if (!args.passwordStdin) process.stderr.write(`Create an admin in ${describeDatabase(url)}\n`)
-    email = args.email ?? await ask('Email: ', CreateUserInput.shape.email)
-    name = args.name ?? await ask('Name: ', CreateUserInput.shape.name)
+    email = args.email ?? await ask('Email: ', CreateTeamMemberInput.shape.email)
+    name = args.name ?? await ask('Name: ', CreateTeamMemberInput.shape.name)
     password = args.passwordStdin ? await readFirstLine(process.stdin) : await promptPassword()
   } catch (error) {
     console.error((error as Error).message)
@@ -204,7 +204,7 @@ export async function main(argv: string[]): Promise<number> {
     hooks: noopHooks
   }
   try {
-    const user = await createUser(ctx, { email, name, role: 'admin', password })
+    const user = await createTeamMember(ctx, { email, name, role: 'admin', password })
     console.log(`Created admin ${user.email} (${user.id}). Sign in with this email and password.`)
     return 0
   } catch (error) {

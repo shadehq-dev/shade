@@ -1,5 +1,5 @@
 import { isRangeWithinMajor, satisfiesVersion } from './compat'
-import { sharedVisitorGroupsOf, visitorAbilityRef, visitorGroupAbilities, visitorGroupsOf } from './visitor-groups'
+import { sharedUserRolesOf, abilityRef, userRoleAbilities, userRolesOf } from './user-roles'
 
 /*
  * Plugins that build on other plugins (decision 0009): a manifest's `requires` names them with the versions it works
@@ -19,10 +19,10 @@ export interface RequiringPlugin {
   /** Its own collections, by slug (the collections feature part). */
   collections?: readonly { slug: string }[] | unknown
   /** What it shares with the plugins that require it (decisions 0009, 0011). */
-  shares?: { collections?: readonly string[] | unknown, visitorGroups?: readonly string[] | unknown } | unknown
-  /** Its visitor groups (decision 0011, the visitors feature part). */
-  visitorGroups?: unknown
-  /** Its routes, whose `auth: { visitor: '<plugin>:<ability>' }` may name a required plugin's ability (decision 0011). */
+  shares?: { collections?: readonly string[] | unknown, userRoles?: readonly string[] | unknown } | unknown
+  /** Its part of users, with its user roles (decision 0011, the users feature part). */
+  users?: unknown
+  /** Its routes, whose `auth: { user: '<plugin>:<ability>' }` may name a required plugin's ability (decision 0011). */
   server?: { routes?: readonly { method?: unknown, path?: unknown, auth?: unknown }[] | unknown } | unknown
 }
 
@@ -87,32 +87,32 @@ export function sharedUseProblems(plugins: readonly RequiringPlugin[]): { plugin
 }
 
 /**
- * Visitor routes that need an ability of another plugin (`auth: { visitor: 'appointments:bookings.read' }`, decision
- * 0011), each with the plugin it is about: only one a plugin it requires gives through a group it shares
- * (`shares.visitorGroups`). Another plugin's groups are that plugin's to offer, as its collections are (decision
- * 0009). The visitors feature part refuses the whole set with these; the API's start leaves such a plugin out instead
+ * User routes that need an ability of another plugin (`auth: { user: 'appointments:bookings.read' }`, decision
+ * 0011), each with the plugin it is about: only one a plugin it requires gives through a role it shares
+ * (`shares.userRoles`). Another plugin's roles are that plugin's to offer, as its collections are (decision
+ * 0009). The users feature part refuses the whole set with these; the API's start leaves such a plugin out instead
  * (`withRequirementsMet`), so an update of the required plugin that shares less never stops the instance.
  */
-export function sharedVisitorAbilityProblems(plugins: readonly RequiringPlugin[]): { plugin: string, problem: string }[] {
+export function sharedUserAbilityProblems(plugins: readonly RequiringPlugin[]): { plugin: string, problem: string }[] {
   const byName = new Map(plugins.map(plugin => [plugin.name, plugin]))
   return plugins.flatMap((plugin) => {
     const server = plugin.server as { routes?: unknown } | undefined
     const routes = Array.isArray(server?.routes) ? server.routes as { method?: unknown, path?: unknown, auth?: unknown }[] : []
     return routes.flatMap((route) => {
-      const auth = route?.auth as { visitor?: unknown } | undefined
-      const ref = auth && typeof auth === 'object' ? visitorAbilityRef(auth.visitor) : null
+      const auth = route?.auth as { user?: unknown } | undefined
+      const ref = auth && typeof auth === 'object' ? abilityRef(auth.user) : null
       if (!ref?.plugin) return []
       const key = `${String(route.method)} ${String(route.path)}`
       const owner = ref.plugin
       const problem = (text: string) => [{ plugin: plugin.name, problem: `Plugin "${plugin.name}": route ${key} needs "${owner}:${ref.ability}", ${text}` }]
       if (owner === plugin.name) return problem(`its own ability: name it without "${owner}:"`)
-      if (!requiresPlugin(plugin, owner)) return problem(`an ability of the ${owner} plugin, which it does not require; a plugin checks only its own groups and those shared by a plugin it requires`)
+      if (!requiresPlugin(plugin, owner)) return problem(`an ability of the ${owner} plugin, which it does not require; a plugin checks only its own roles and those shared by a plugin it requires`)
       const provider = byName.get(owner)
       // A required plugin that is missing is the requirement checks' problem.
       if (!provider) return []
-      const groups = visitorGroupsOf(provider)
-      const shared = sharedVisitorGroupsOf(provider).filter(group => visitorGroupAbilities(groups, group).includes(ref.ability))
-      return shared.length ? [] : problem(`which no visitor group the ${owner} plugin shares gives (shares.visitorGroups)`)
+      const roles = userRolesOf(provider)
+      const shared = sharedUserRolesOf(provider).filter(role => userRoleAbilities(roles, role).includes(ref.ability))
+      return shared.length ? [] : problem(`which no user role the ${owner} plugin shares gives (shares.userRoles)`)
     })
   })
 }
@@ -221,15 +221,15 @@ export function orderByRequirements<P extends RequiringPlugin>(plugins: readonly
 /**
  * The plugins of a set whose requirements are met, and those left out with why: a plugin whose required plugin is
  * missing, of another version, in a cycle, or itself left out; or one granted a collection of another plugin that it
- * does not require or that no longer shares it (an update of that plugin shares less), or whose visitor route needs an
- * ability no shared group of that plugin gives any more (decision 0011). For the API's start, which
+ * does not require or that no longer shares it (an update of that plugin shares less), or whose user route needs an
+ * ability no shared role of that plugin gives any more (decision 0011). For the API's start, which
  * leaves such a plugin out (and says why) instead of not starting at all.
  */
 export function withRequirementsMet<P extends RequiringPlugin>(plugins: readonly P[]): { plugins: P[], leftOut: { plugin: P, problem: string }[] } {
   let kept = [...plugins]
   const leftOut: { plugin: P, problem: string }[] = []
   for (;;) {
-    const problems = [...requirementProblems(kept, new Set(leftOut.map(entry => entry.plugin.name))), ...sharedUseProblems(kept), ...sharedVisitorAbilityProblems(kept)]
+    const problems = [...requirementProblems(kept, new Set(leftOut.map(entry => entry.plugin.name))), ...sharedUseProblems(kept), ...sharedUserAbilityProblems(kept)]
     if (!problems.length) return { plugins: kept, leftOut }
     const failing = new Map<string, string>()
     for (const { plugin, problem } of problems) if (!failing.has(plugin)) failing.set(plugin, problem)

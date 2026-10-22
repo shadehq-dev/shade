@@ -22,10 +22,10 @@ import '../features/plugin-manager/server/manifest'
 import '../features/publishing/server/manifest'
 import '../features/privacy/server/manifest'
 import '../features/retention/server/manifest'
-// The accounts a plugin's visitor columns refer to, which the personal data feature part checks (decision 0011).
-import '../features/visitors/server/account-table'
-// Visitor groups (decision 0011).
-import '../features/visitors/server/manifest'
+// The accounts a plugin's user columns refer to, which the personal data feature part checks (decision 0011).
+import '../features/users/server/account-table'
+// User roles (decision 0011).
+import '../features/users/server/manifest'
 import '../features/entries/server/hooks'
 import '../features/media/server/hooks'
 import '../features/paths/server/hooks'

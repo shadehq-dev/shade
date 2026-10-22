@@ -1,0 +1,255 @@
+<script setup lang="ts">
+import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
+import type { TeamRole, TeamMember } from '../../shared/auth'
+import type { Paginated } from '../../../../kernel/common'
+
+definePageMeta({ can: 'team.read' })
+const { t } = useI18n()
+/** Adding, changing and removing users needs `team.manage`; `team.read` only lists them. */
+const manage = useCan()('team.manage')
+useSeoMeta({ title: () => t('team.list.title') })
+
+const UBadge = resolveComponent('UBadge')
+const UButton = resolveComponent('UButton')
+const UDropdownMenu = resolveComponent('UDropdownMenu')
+
+/**
+ * People who run the site (admins), people who edit content (editors) and AI accounts (MCP, no password) are
+ * listed apart. The tab is kept in the URL (`?role=`).
+ */
+const tabs = computed<{ label: string, value: TeamRole, icon: string, description: string, empty: string }[]>(() => [
+  { label: t('team.list.tabs.admin'), value: 'admin', icon: 'i-lucide-shield', description: t('team.list.descriptions.admin'), empty: t('team.list.empty.admin') },
+  { label: t('team.list.tabs.editor'), value: 'editor', icon: 'i-lucide-pen-line', description: t('team.list.descriptions.editor'), empty: t('team.list.empty.editor') },
+  { label: t('team.list.tabs.ai'), value: 'ai', icon: 'i-lucide-bot', description: t('team.list.descriptions.ai'), empty: t('team.list.empty.ai') }
+])
+
+const route = useRoute()
+const router = useRouter()
+const role = computed<TeamRole>({
+  get: () => tabs.value.find(tab => tab.value === route.query.role)?.value ?? 'admin',
+  set: value => void router.replace({ query: { ...route.query, role: value } })
+})
+const activeTab = computed(() => tabs.value.find(tab => tab.value === role.value)!)
+
+const search = ref('')
+const page = ref(1)
+const debouncedSearch = refDebounced(search, 300)
+watch([debouncedSearch, role], () => {
+  page.value = 1
+})
+
+const { data, status, error, refresh } = useFetch<Paginated<TeamMember>>('/api/team', {
+  query: { search: debouncedSearch, page, role },
+  default: () => ({ items: [], total: 0, page: 1, perPage: 20 })
+})
+
+const { user: me } = useSession()
+const toast = useToast()
+const confirm = useConfirm()
+
+const formOpen = ref(false)
+const passwordOpen = ref(false)
+const selected = ref<TeamMember | null>(null)
+
+function openCreate() {
+  selected.value = null
+  formOpen.value = true
+}
+
+async function setActive(user: TeamMember, active: boolean) {
+  try {
+    // The API refuses to deactivate the last admin or yourself, and ends the user's sessions.
+    await $fetch(`/api/team/${user.id}`, { method: 'PATCH', body: { active } })
+    toast.add({ title: active ? t('team.list.reactivated', { name: user.name }) : t('team.list.deactivated', { name: user.name }), color: 'success' })
+    await refresh()
+  } catch (error) {
+    toast.add({ title: t('team.list.updateFailed'), description: apiErrorMessage(error), color: 'error' })
+  }
+}
+
+async function resetTwoFactor(user: TeamMember) {
+  const ok = await confirm({
+    title: t('team.list.resetTwoFactorTitle', { name: user.name }),
+    description: t('team.list.resetTwoFactorDescription'),
+    confirmLabel: t('team.list.actions.resetTwoFactor'),
+    danger: true
+  })
+  if (!ok) return
+  try {
+    await $fetch(`/api/team/${user.id}/reset-two-factor`, { method: 'POST' })
+    toast.add({ title: t('team.list.twoFactorReset', { name: user.name }), color: 'success' })
+    await refresh()
+  } catch (error) {
+    toast.add({ title: t('team.list.updateFailed'), description: apiErrorMessage(error), color: 'error' })
+  }
+}
+
+/** Emails a link to choose a password, valid for seven days (known issue 3.5). */
+async function invite(user: TeamMember) {
+  try {
+    await $fetch(`/api/team/${user.id}/invite`, { method: 'POST' })
+    toast.add({ title: t('team.list.invited', { email: user.email }), color: 'success' })
+  } catch (error) {
+    toast.add({ title: t('team.list.inviteFailed'), description: apiErrorMessage(error), color: 'error' })
+  }
+}
+
+/** Deletes the account for good (GDPR erasure). Their work stays; the API refuses yourself and the last admin. */
+async function remove(user: TeamMember) {
+  const ok = await confirm({
+    title: t('team.list.deleteTitle', { name: user.name }),
+    description: t('team.list.deleteDescription'),
+    confirmLabel: t('team.list.actions.delete'),
+    danger: true
+  })
+  if (!ok) return
+  try {
+    await $fetch(`/api/team/${user.id}`, { method: 'DELETE' })
+    toast.add({ title: t('team.list.deleted', { name: user.name }), color: 'success' })
+    await refresh()
+  } catch (error) {
+    toast.add({ title: t('team.list.updateFailed'), description: apiErrorMessage(error), color: 'error' })
+  }
+}
+
+function rowActions(user: TeamMember): DropdownMenuItem[] {
+  const isMe = user.id === me.value?.id
+  return [
+    {
+      label: t('common.actions.edit'),
+      icon: 'i-lucide-pencil',
+      onSelect: () => {
+        selected.value = user
+        formOpen.value = true
+      }
+    },
+    {
+      label: t('team.list.actions.setPassword'),
+      icon: 'i-lucide-key-round',
+      // AI users have no password; your own is changed on the account page (it needs the current one).
+      disabled: user.role === 'ai' || isMe,
+      onSelect: () => {
+        selected.value = user
+        passwordOpen.value = true
+      }
+    },
+    ...(user.role !== 'ai' && user.active && !isMe
+      ? [{ label: t('team.list.actions.invite'), icon: 'i-lucide-send', onSelect: () => invite(user) }]
+      : []),
+    ...(user.twoFactorEnabled && !isMe
+      ? [{ label: t('team.list.actions.resetTwoFactor'), icon: 'i-lucide-shield-off', onSelect: () => resetTwoFactor(user) }]
+      : []),
+    { type: 'separator' },
+    user.active
+      ? { label: t('team.list.actions.deactivate'), icon: 'i-lucide-user-x', color: 'error', disabled: isMe, onSelect: () => setActive(user, false) }
+      : { label: t('team.list.actions.reactivate'), icon: 'i-lucide-user-check', onSelect: () => setActive(user, true) },
+    { label: t('team.list.actions.delete'), icon: 'i-lucide-trash-2', color: 'error', disabled: isMe, onSelect: () => remove(user) }
+  ]
+}
+
+const columns = computed<TableColumn<TeamMember>[]>(() => [
+  {
+    accessorKey: 'name',
+    header: t('team.fields.name'),
+    cell: ({ row }) => h('div', undefined, [
+      h('p', { class: 'flex items-center gap-2 font-medium text-highlighted' }, [
+        row.original.name,
+        // An editor's custom role (decision 0006).
+        row.original.customRole ? h(UBadge, { variant: 'subtle', color: 'info', size: 'sm' }, () => row.original.customRole!.name) : null
+      ]),
+      h('p', { class: 'text-muted' }, row.original.email)
+    ])
+  },
+  {
+    accessorKey: 'active',
+    header: t('team.list.columns.status'),
+    cell: ({ row }) => h(UBadge, { variant: 'outline', color: row.original.active ? 'success' : 'neutral' }, () => row.original.active ? t('team.list.status.active') : t('team.list.status.inactive'))
+  },
+  {
+    accessorKey: 'lastLoginAt',
+    header: t('team.list.columns.lastLogin'),
+    cell: ({ row }) => (row.original.lastLoginAt ? timeAgo(row.original.lastLoginAt) : t('team.list.never'))
+  },
+  ...(manage
+    ? [{
+        id: 'actions',
+        cell: ({ row }: { row: { original: TeamMember } }) => h('div', { class: 'text-right' }, h(UDropdownMenu, { items: rowActions(row.original), content: { align: 'end' } }, () =>
+          h(UButton, { 'icon': 'i-lucide-ellipsis-vertical', 'color': 'neutral', 'variant': 'ghost', 'class': 'ml-auto', 'aria-label': `${t('common.actions.more')}: ${row.original.name}` })
+        ))
+      }]
+    : [])
+])
+</script>
+
+<template>
+  <UDashboardPanel id="users">
+    <template #header>
+      <UDashboardNavbar :title="t('team.list.title')">
+        <template #leading>
+          <UDashboardSidebarCollapse />
+        </template>
+        <template #right>
+          <UButton
+            v-if="manage"
+            :label="role === 'ai' ? t('team.list.newAiAccount') : t('team.list.newTeamMember')"
+            icon="i-lucide-plus"
+            @click="openCreate"
+          />
+        </template>
+      </UDashboardNavbar>
+    </template>
+
+    <template #body>
+      <UTabs
+        v-model="role"
+        :items="tabs"
+        :content="false"
+        variant="link"
+        class="w-full"
+      />
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <p class="text-sm text-muted">
+          {{ activeTab.description }}
+        </p>
+        <UInput
+          v-model="search"
+          icon="i-lucide-search"
+          :placeholder="t('team.list.searchPlaceholder')"
+          :aria-label="t('team.list.searchPlaceholder')"
+          class="max-w-sm"
+        />
+      </div>
+
+      <ListError v-if="error" :error="error" @retry="refresh()" />
+      <UTable
+        v-else
+        :data="data.items"
+        :columns="columns"
+        :loading="status === 'pending'"
+        class="shrink-0"
+      >
+        <template #loading>
+          <ListLoading />
+        </template>
+        <template #empty>
+          <ListEmpty icon="i-lucide-users" :title="search ? t('team.list.noMatches') : activeTab.empty" />
+        </template>
+      </UTable>
+
+      <TeamMemberFormModal
+        v-model:open="formOpen"
+        :user="selected"
+        :default-role="role"
+        :self="!!selected && selected.id === me?.id"
+        @saved="() => refresh()"
+      />
+      <TeamMemberPasswordModal
+        v-model:open="passwordOpen"
+        :user="selected"
+        @saved="toast.add({ title: t('team.list.passwordSet', { name: selected?.name }), color: 'success' })"
+      />
+
+      <ListPager v-model:page="page" :total="data.total" :per-page="data.perPage" />
+    </template>
+  </UDashboardPanel>
+</template>

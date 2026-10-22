@@ -21,11 +21,11 @@ export { noopHooks } from '../kernel/hooks'
  */
 export { asPlugin as pluginContext } from '../kernel/context'
 /**
- * The context a plugin's visitor route gets when `visitor` calls it (decision 0011), for testing services that give
- * visitor groups: `assignVisitorGroup` gives only as the visitor of the request its context was made for.
- * `visitorRouteContext(pluginContext(ctx, 'shop'), request.visitor)`.
+ * The context a plugin's user route gets when `user` calls it (decision 0011), for testing services that give
+ * user roles: `assignUserRole` gives only as the user of the request its context was made for.
+ * `userRouteContext(pluginContext(ctx, 'shop'), request.user)`.
  */
-export { visitorRouteContext } from '../kernel/context'
+export { userRouteContext } from '../kernel/context'
 export { createVault } from '../kernel/vault'
 export { registerCollectionActions, resetPermissions } from '../kernel/permissions'
 export { builtinCollections, clearCollections, registerCollections } from '../features/entries/shared'

@@ -16,6 +16,8 @@ container role is held by the access test (it serves `/health` only); the deploy
 smoke test starts the template without it, checks the admin's error, then starts the worker and checks that the error
 ends (point 10, *Threat model*, *Consequences*).
 
+*Amended* on 22 October 2026 (the team and users rename, naming pull requests 6 and 7, [0004](0004-the-code-and-the-api.md) point 18): the alert rule for a user given a role that can give others is `user-roles` (was `visitor-groups`; the migration moved its stored alerts and its switch), and the audit actions it and the admin rule read are `users.roles` and `team.manage` (were `visitors.groups` and `users.manage`), with the meta key `canGive` (was `assigns`).
+
 ## Context
 Errors used to be written to the console only; nothing was kept, grouped or reported. A client's software is SHADE, the
 official plugins and a plugin of its own, and error tracking should stay SHADE's instead of each client's. A failed
@@ -48,8 +50,7 @@ What changed against the old records:
   members** (was editors) use the admin; a **user** is a visitor who signed in (was a visitor with an account); **user
   roles** (was visitor groups); **schedules** (was jobs) for timed work, "job" now only a queued job; **processes** (was
   supervised services); **capabilities** (was abilities, in the declaration); the admin's plugin places are a **feature
-  part** of the manifest (was a slot); **container role** always in full. Where code still uses an old name (the
-  `visitor-groups` rule, `source: 'job'`) it is renamed by the naming pull requests
+  part** of the manifest (was a slot); **container role** always in full. Where code still uses an old name (`source: 'job'`) it is renamed by the naming pull requests
   ([0004](0004-the-code-and-the-api.md) point 18).
 
 ## Decision
@@ -120,7 +121,7 @@ What changed against the old records:
    - A browser's text is never quoted in an alert or email; on the Errors screen it is shown as text, to admins only. An
      `onErrorReported` listener gets `group.reported` and treats a browser's text as such.
 6. **Security signals:**
-   - each failed sign-in (a refused password, a wrong two-factor or backup code) is audited as `users.login-failed`,
+   - each failed sign-in (a refused password, a wrong two-factor or backup code) is audited as `team.login-failed`,
      with the address tried and the IP as a keyed hash;
    - permission refusals (`FORBIDDEN` from `assertCan`, carrying the action) are counted per account per hour in
      `permission_refusals`; a plugin acting as itself is no account: its refusals are counted per plugin per hour in
@@ -132,13 +133,13 @@ What changed against the old records:
    - `new-token`: a new API token (the audit action `tokens.manage`, created);
    - `plugins`: a plugin installed or held by its limits (`plugins.install`, `plugins.limit`);
    - `admins`: a team member created as an admin, a role or custom role change, an admin made active again
-     (`users.manage` with `meta.role`, `meta.changes.role`, `meta.changes.customRole` or `meta.changes.active`), a
+     (`team.manage` with `meta.role`, `meta.changes.role`, `meta.changes.customRole` or `meta.changes.active`), a
      custom role created or changed (`roles.create`, `roles.update`);
    - `permission-refusals`: one account refused 20 or more times within an hour (accounts only: anyone on the internet
      can make a plugin's public route try what its grants leave out);
    - `plugin-refusals`: one plugin acting as itself refused 10 or more times within an hour, naming the plugin;
-   - `visitor-groups`: a user given a role that can give others (`canGive`, was `assigns`; old 0070). The rule keeps
-     its key until the users pull request;
+   - `user-roles`: a user given a role that can give others (`canGive`, was `assigns`; old 0070; the rule was
+     `visitor-groups` until the users pull request, whose migration moved its stored alerts and switch);
    - `new-error`: a new error group. Browser errors are counted ("N new errors reported from browsers, see Errors"),
      never quoted; a server-side error is quoted scrubbed and cut to 120 characters;
    - to be built: health per plugin, measured by core from its processes, schedules, dead letters, route and sandbox
@@ -257,7 +258,7 @@ What changed against the old records:
 | Someone other than an admin reading or changing the log | `errors.read` and `errors.manage` are admins' only: no custom role, MCP or read token | `errors.test.ts`: "shows the log to admins only, and changes it only with errors.manage"; `apps/api/src/http/errors.test.ts`: "serves the Errors screen's routes to signed-in admins only"; `alerts.test.ts`: "refuses everyone but admins" |
 | Silencing the alarms | Switching a rule off is audited and emailed to every active admin; a failing rule stops no other | `alerts.test.ts`: "emails every active admin when an admin switches a rule off, not when one is switched on", "runs each rule in its own savepoint: a failing rule stops neither the others nor the mark, and nothing is emailed twice" |
 | The same alert emailed again and again | One alert and one email per rule per hour; emails only after the check commits, on its own pool | `alerts.test.ts`: "emails every active admin about a burst of failed sign-ins, in their language, once per hour", "throttles the %s rule to one alert and one email per hour, counting repeats on it" (`it.each` over `ALERT_RULES`, `plugin-refusals` included), "the job checks on its own pool, so it commits before it emails…" |
-| Password guessing or a surge of refusals going unseen | Failed sign-ins audited one by one; burst, rate-limit, refusal, token, plugin, admin and user-role (`visitor-groups`) rules | `shade/features/users/server/users.test.ts`: "audits every failed sign-in with the address tried and the IP hashed (decision 0019)"; `alerts.test.ts`: "raises the rules over audited events: rate limits, tokens, plugins, admins", "raises a surge of permission refusals and a new error group", "raises the admins rule for custom roles and for an admin made active again, not for an editor", "raises the visitor-groups rule for a group that assigns others when given…" |
+| Password guessing or a surge of refusals going unseen | Failed sign-ins audited one by one; burst, rate-limit, refusal, token, plugin, admin and user-role (`user-roles`) rules | `shade/features/team/server/team.test.ts`: "audits every failed sign-in with the address tried and the IP hashed (decision 0019)"; `alerts.test.ts`: "raises the rules over audited events: rate limits, tokens, plugins, admins", "raises a surge of permission refusals and a new error group", "raises the admins rule for custom roles and for an admin made active again, not for an editor", "raises the user-roles rule for a role that can give others when …" |
 | Anyone on the internet raising the accounts' alert through a plugin's public route | A plugin actor's refusals count per plugin, with its own rule | `apps/api/src/http/errors.test.ts`: "counts a refusal of a plugin acting as itself for the plugin, never for the accounts' alert (decision 0008)"; `alerts.test.ts`: "raises an alert naming the plugin when a plugin acting as itself is refused 10 times within an hour (decision 0008)", "counts a plugin's refusal reported from its job or hook for that plugin" |
 | The log as a way to slow or break the API | `recordError` never throws; `onError` and MCP never wait; a failing forwarder is never recorded again | `errors.test.ts`: "never throws, even when the database is gone"; `apps/api/src/http/errors.test.ts`: "answers a 500 and a refusal at once, without waiting for the error log"; `apps/api/src/bootstrap/capture.test.ts`: "records nothing for an onErrorReported handler that throws…" |
 | A crash leaving no trace | Unhandled rejections recorded, then exit 1 after at most a second | `capture.test.ts`: "records an unhandled rejection, then stops the process with exit code 1", "stops the process even when the error log does not answer, after a short wait" |

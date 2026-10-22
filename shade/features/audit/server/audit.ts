@@ -18,7 +18,7 @@ import { SYSTEM_ACTOR_ID } from '../../../kernel/actor'
 export { SYSTEM_ACTOR_ID }
 
 export interface AuditInput {
-  /** What happened, usually an Action (`collections.pages.publish`) or an event (`users.login`). */
+  /** What happened, usually an Action (`collections.pages.publish`) or an event (`team.login`). */
   action: string
   /** Kind of thing affected: `page`, `user`, `api_token`, `media`, ... */
   targetType: string

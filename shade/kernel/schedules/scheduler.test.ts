@@ -213,7 +213,7 @@ describe('Scheduler', () => {
     expect(seen.plugin).toEqual(pluginActor('demo'))
     // A context core made for the plugin (so actAsPlugin takes it), on the run's transaction.
     expect(made).toEqual({ plugin: 'demo', ctxPlugin: 'demo', inTransaction: true })
-    expect(can(seen.plugin, 'users.manage')).toBe(false)
+    expect(can(seen.plugin, 'team.manage')).toBe(false)
     expect(can(seen.plugin, 'site.read')).toBe(false)
   })
 

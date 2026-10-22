@@ -109,7 +109,7 @@ test('a package installed with full access runs on the instance, and an update w
   })
   await expect(toasts(page).getByText('This is not a SHADE server package', { exact: true })).toBeVisible()
 
-  // A version that can do more (a route for signed-in visitors): the consent says so and marks what is new.
+  // A version that can do more (a route for users): the consent says so and marks what is new.
   await panel.getByTestId('plugin-packages-file').setInputFiles(fixture('dev-probe-0.0.3.shade-plugin.json'))
   const more = page.getByTestId('plugin-package-consent')
   // Generated from its capabilities (decision 0008): a package built before has its signed abilities read as them.

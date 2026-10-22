@@ -323,13 +323,13 @@ export async function updateMedia(ctx: ServiceContext, id: string, input: z.inpu
   assertCan(ctx.actor, 'media.update')
   const changes = parseInput(UpdateMediaInput, input)
   if (ctx.actor.role === 'ai' && (changes.focal !== undefined || changes.filename !== undefined)) {
-    throw forbidden('AI users may only change alt text')
+    throw forbidden('AI accounts may only change alt text')
   }
   // Alt text has no drafts: on an image that published content uses, a change would reach the site with the next
   // deploy, without a person publishing it. AI users may describe images that are not live yet; a person does the
   // rest (shade-docs: content/2.guide/7.ai/1.assistants.md: the live site never changes until a human publishes).
   if (ctx.actor.role === 'ai' && (await usageOf(ctx.db, (await findRow(ctx.db, id)).id)).some(use => use.in.includes('published'))) {
-    throw conflict('This image is on the live site, so a person sets its alt text in the media library. AI users may describe images that are not published yet.')
+    throw conflict('This image is on the live site, so a person sets its alt text in the media library. AI accounts may describe images that are not published yet.')
   }
 
   if (changes.translations) {

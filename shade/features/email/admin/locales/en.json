@@ -1,7 +1,7 @@
 {
   "email": {
     "title": "Email",
-    "intro": "How the site sends email: form notifications, messages to visitors, order mails from the shop, and invitations and password links for editors.",
+    "intro": "How the site sends email: form notifications, messages to visitors, order mails from the shop, and invitations and password links for the team.",
     "ready": "Ready",
     "notSetUp": "Not set up",
     "sender": "Sender",
@@ -55,7 +55,7 @@
         "password-reset": "Password reset",
         "email-change": "Email change",
         "plugins": "Plugins",
-        "visitor-accounts": "Visitor accounts"
+        "user-accounts": "User accounts"
       }
     },
     "secretUnreadable": "Enter the secret again"

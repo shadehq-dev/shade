@@ -1,414 +1,351 @@
+import { and, eq } from 'drizzle-orm'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import type { ServiceContext } from '../../../kernel/context'
 import * as tables from '../../../exports/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../kernel/db/testing'
-import type { UserRole, User } from '../shared/auth'
-import type { ErrorCode } from '../../../kernel/common'
-import { and, eq, sql } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { ServiceContext } from '../../../kernel/context'
-import { createEditorAuth, SESSION_TTL_SECONDS, type EditorAuth } from './auth'
-import { verifyPassword } from './crypto'
 import { noopHooks } from '../../../kernel/hooks'
-import { can } from '../../../kernel/permissions'
-import { listAudit, recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
-import {
-  changePassword,
-  createApiToken,
-  createUser,
-  getCurrentUser,
-  setOwnLocale,
-  deleteUser,
-  listApiTokens,
-  listUsers,
-  resolveApiToken,
-  resolveSession,
-  revokeApiToken,
-  signIn as signInUser,
-  signOut,
-  updateOwnProfile,
-  updateUser
-} from './users'
-import { pluginActor } from '../../../kernel/actor'
+import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
+import { updateEmailSettings } from '../../email/server/email'
+import { createTeamAuth } from '../../team/server/auth'
+// kv's privacy entry: what plugins keep for a user goes with their account (decision 0018).
+import '../../kv/server/manifest'
+import { accountPage, confirmationLink, confirmUserAddress, createUserAuth, resetLink, type UserMail } from './auth'
+import { deleteUser, getUserAccountSettings, isUserAccountsOn, linkLanguage, listUsers, resendUserConfirmation, sendUserPasswordLink, signOutUser, updateUser, updateUserAccountSettings } from './users'
 
-// Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see kernel/db/testing).
+const SECRET = 'a-test-secret-that-is-long-enough-to-use'
+const SITE = 'http://localhost:4321'
+const API = 'http://localhost:3000'
 
-const PASSWORD = 'a long enough password'
-const DAY = 24 * 60 * 60 * 1000
-
-/** Request headers carrying the cookies a response set, like a browser sending them back. */
-function cookiesOf(response: Headers): Headers {
-  return new Headers({ cookie: response.getSetCookie().map(cookie => cookie.split(';')[0]).join('; ') })
-}
-
-describe.skipIf(!TEST_DATABASE_URL)('users service', () => {
+describe.skipIf(!TEST_DATABASE_URL)('user accounts', () => {
   let test: TestDatabase
-  let auth: EditorAuth
+  let mails: UserMail[]
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     test = await createTestDatabase()
-    auth = createEditorAuth({ db: test.db, secret: 'test-secret-'.repeat(4), baseURL: 'http://localhost:3000' })
   })
-  afterEach(async () => {
+  afterAll(async () => {
     await test.drop()
   })
+  beforeEach(async () => {
+    mails = []
+    await test.db.delete(tables.users)
+  })
 
-  const context = (actor: ServiceContext['actor'], via: ServiceContext['via'] = 'admin'): ServiceContext => ({
+  const ctx = (role: 'admin' | 'editor' = 'admin'): ServiceContext => ({
     db: test.db,
-    actor,
-    via,
+    actor: { id: SYSTEM_ACTOR_ID, role, name: 'CLI' },
+    via: 'admin',
     get storage(): never {
       throw new Error('unused')
     },
-    get deploy(): never {
-      throw new Error('unused')
-    },
+    deploy: { request: () => {}, flush: async () => {} },
     hooks: noopHooks
   })
-  const system = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, 'cli')
-  const as = (user: User) => context({ id: user.id, role: user.role, name: user.name })
-  const anonymous = () => context(null)
 
-  const create = (email: string, role: UserRole, withPassword = true) =>
-    createUser(system(), { email, name: email, role, ...(withPassword ? { password: PASSWORD } : {}) })
-  /** Signs in and returns the user and the browser's cookie header. */
-  const signIn = async (email: string, password = PASSWORD) => {
-    const result = await signInUser(anonymous(), auth, { email, password }, new Headers())
-    if (result.value.twoFactorRequired) throw new Error('two-factor is on')
-    return { user: result.value.user, cookie: cookiesOf(result.headers) }
+  const auth = () => createUserAuth({ db: test.db, secret: SECRET, baseURL: API, siteOrigin: async () => SITE, sendMail: async mail => void mails.push(mail) })
+  const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
+    auth().handler(new Request(`${API}/api/v1/visitor/auth${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'origin': SITE, ...headers }, body: JSON.stringify(body) }))
+  const get = (path: string, headers: Record<string, string> = {}) =>
+    auth().handler(new Request(`${API}/api/v1/visitor/auth${path}`, { headers: { origin: SITE, ...headers } }))
+  /** The cookies a response sets, as a request `cookie` header. */
+  const cookiesOf = (response: Response) => response.headers.getSetCookie().map(cookie => cookie.split(';')[0]).join('; ')
+
+  /** The token in a confirmation email: the link leads to the site's account page with it in the fragment (decision 0006). */
+  const tokenOf = (mail: UserMail) => new URLSearchParams(new URL(mail.url).hash.slice(1)).get('confirm')!
+  /** Confirms an address as the account page does: the token from the email, with the password. */
+  const confirm = (token: string, password: string) => confirmUserAddress(auth(), test.db, { token, password }, new Headers())
+  /** The token in a reset email: the site's account page with it in the fragment, `#reset=` (decision 0006). */
+  const resetTokenOf = (mail: UserMail) => new URLSearchParams(new URL(mail.url).hash.slice(1)).get('reset')!
+  /** Better Auth's own confirmation link, as a mail scanner or a stranger would try it. */
+  const verifyLink = (token: string) => `/verify-email?token=${token}&callbackURL=${encodeURIComponent(`${SITE}/account`)}`
+  const verified = async (email: string) => (await test.db.select().from(tables.users).where(eq(tables.users.email, email)))[0]?.emailVerified
+
+  it('signs up, confirms with the link and the password, then signs in; an unconfirmed user cannot', async () => {
+    expect((await post('/sign-up/email', { name: 'Ann de Vries', email: 'Ann@Example.org', password: 'een-lang-wachtwoord', callbackURL: `${SITE}/en/account` })).ok).toBe(true)
+    expect(mails).toMatchObject([{ kind: 'verify', to: 'ann@example.org', name: 'Ann de Vries' }])
+    // The link leads to the page the user signed up on, with the token in the fragment, which never reaches a
+    // server, a proxy's log or analytics: never to Better Auth's GET.
+    const link = new URL(mails[0]!.url)
+    expect(`${link.origin}${link.pathname}`).toBe(`${SITE}/en/account`)
+    expect(link.search).toBe('')
+    expect([...new URLSearchParams(link.hash.slice(1)).keys()]).toEqual(['confirm'])
+    expect(linkLanguage(mails[0]!.url, { default: 'nl', others: [{ code: 'en' }] })).toBe('en')
+
+    const refused = await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' })
+    expect(refused.status).toBe(403)
+
+    // The token alone confirms nothing, a wrong password neither.
+    expect((await get(verifyLink(tokenOf(mails[0]!)))).status).toBe(404)
+    await expect(confirm(tokenOf(mails[0]!), 'een-ander-wachtwoord')).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+    expect(await verified('ann@example.org')).toBe(false)
+
+    // With the password: confirmed and signed in.
+    const confirmed = await confirm(tokenOf(mails[0]!), 'een-lang-wachtwoord')
+    const session = await (await get('/get-session', { cookie: cookiesOf(new Response(null, { headers: confirmed.headers })) })).json() as { user: { email: string, emailVerified: boolean } }
+    expect(session.user).toMatchObject({ email: 'ann@example.org', emailVerified: true })
+    const [ann] = await test.db.select().from(tables.users).where(eq(tables.users.email, 'ann@example.org'))
+    const [entry] = await test.db.select().from(tables.auditLog).where(and(eq(tables.auditLog.action, 'users.confirm'), eq(tables.auditLog.targetId, ann!.id)))
+    expect(entry).toMatchObject({ summary: 'A user confirmed their address with the link and their password', via: 'api', actorId: null })
+    expect(JSON.stringify(entry)).not.toContain('ann@example.org')
+
+    const signedIn = await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' })
+    expect(signedIn.ok).toBe(true)
+    expect(cookiesOf(signedIn)).toMatch(/^shade_visitor\.session_token=/)
+    // A spent link still only signs in with the password.
+    await expect(confirm(tokenOf(mails[0]!), 'een-ander-wachtwoord')).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+    expect((await confirm(tokenOf(mails[0]!), 'een-lang-wachtwoord')).headers.getSetCookie()).not.toEqual([])
+  })
+
+  it('never confirms through Better Auth’s own link, however it is reached (decision 0006)', async () => {
+    await post('/sign-up/email', { name: 'Not Ann', email: 'ann@example.org', password: 'het-wachtwoord-van-een-ander' })
+    const token = tokenOf(mails[0]!)
+    // A mail scanner opening the link, in any spelling: nothing is confirmed and no session is made.
+    for (const path of [verifyLink(token), `/verify-email/?token=${token}`, `//verify-email?token=${token}`]) {
+      const opened = await get(path)
+      expect(opened.status, path).not.toBe(302)
+      expect(opened.headers.getSetCookie(), path).toEqual([])
+    }
+    // Even reaching Better Auth's endpoint with a request (were the path switched back on) is refused.
+    const reached = await auth().api.verifyEmail({ query: { token }, request: new Request(`${API}/api/v1/visitor/auth${verifyLink(token)}`), asResponse: true })
+    expect(reached.status).toBe(403)
+    expect(await verified('ann@example.org')).toBe(false)
+    expect(await test.db.$count(tables.userSessions)).toBe(0)
+    expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'het-wachtwoord-van-een-ander' })).status).toBe(403)
+  })
+
+  it('refuses a token it did not sign, or no token at all', async () => {
+    await post('/sign-up/email', { name: 'Ann', email: 'ann@example.org', password: 'een-lang-wachtwoord' })
+    const other = createUserAuth({ db: test.db, secret: 'another-secret-that-is-long-enough-too', baseURL: API, siteOrigin: async () => SITE, sendMail: async mail => void mails.push(mail) })
+    await other.api.sendVerificationEmail({ body: { email: 'ann@example.org', callbackURL: `${SITE}/account` } })
+    await expect(confirm(tokenOf(mails.at(-1)!), 'een-lang-wachtwoord')).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(confirm('not.a.token', 'een-lang-wachtwoord')).rejects.toMatchObject({ code: 'VALIDATION' })
+    expect(await verified('ann@example.org')).toBe(false)
+  })
+
+  it('lets users delete their own account, audited; a stale session needs the password', async () => {
+    await post('/sign-up/email', { name: 'Ann', email: 'ann@example.org', password: 'een-lang-wachtwoord' })
+    await confirm(tokenOf(mails[0]!), 'een-lang-wachtwoord')
+    const cookie = cookiesOf(await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' }))
+
+    // What a plugin keeps for her (kv's forUser) goes with her account.
+    const [ann] = await test.db.select().from(tables.users)
+    await test.db.insert(tables.pluginKvData).values([{ plugin: 'shop', key: `${ann!.id}cart`, userId: ann!.id, value: ['mug'] }, { plugin: 'shop', key: 'stock', value: 3 }])
+    // A session signed in two hours ago is not fresh: deleting needs the password then.
+    await test.db.update(tables.userSessions).set({ createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000) })
+    expect((await post('/delete-user', {}, { cookie })).ok).toBe(false)
+    expect(await test.db.$count(tables.users)).toBe(1)
+    expect((await post('/delete-user', { password: 'een-lang-wachtwoord' }, { cookie })).ok).toBe(true)
+    expect(await test.db.$count(tables.users)).toBe(0)
+    expect((await test.db.select().from(tables.pluginKvData)).map(row => row.key)).toEqual(['stock'])
+    await test.db.delete(tables.pluginKvData)
+
+    const [entry] = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'users.delete'))
+    expect(entry).toMatchObject({ summary: 'A user deleted their own account', via: 'api', actorId: null })
+    expect(JSON.stringify(entry)).not.toContain('ann@example.org')
+  })
+
+  it('resets a forgotten password by email', async () => {
+    await post('/sign-up/email', { name: 'Ann', email: 'ann@example.org', password: 'een-lang-wachtwoord' })
+    await test.db.update(tables.users).set({ emailVerified: true })
+    expect((await post('/request-password-reset', { email: 'ann@example.org', redirectTo: `${SITE}/account` })).ok).toBe(true)
+    const reset = mails.find(mail => mail.kind === 'reset')!
+    // The link is the site's account page with the token in the fragment only: a browser never sends a fragment, so
+    // no proxy's log or analytics keeps it (decision 0006). Never Better Auth's GET, which redirects with `?token=`.
+    const link = new URL(reset.url)
+    expect(`${link.origin}${link.pathname}${link.search}`).toBe(`${SITE}/account`)
+    expect([...new URLSearchParams(link.hash.slice(1)).keys()]).toEqual(['reset'])
+    const token = resetTokenOf(reset)
+    expect(reset.url).not.toContain('/api/v1/visitor/auth')
+    // Better Auth's own redirect, with the token in any spelling, answers 404 and sends no token anywhere.
+    for (const path of [`/reset-password/${token}?callbackURL=${encodeURIComponent(`${SITE}/account`)}`, `/reset-password/${token}/?callbackURL=%2F`]) {
+      const opened = await get(path)
+      expect(opened.status, path).toBe(404)
+      expect(opened.headers.get('location'), path).toBeNull()
+    }
+    // The site's page posts the token (in the body) with the new password.
+    expect((await post('/reset-password', { token, newPassword: 'een-nieuw-wachtwoord' })).ok).toBe(true)
+    expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'een-nieuw-wachtwoord' })).ok).toBe(true)
+    expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' })).ok).toBe(false)
+  })
+
+  /** Asks for a reset link and chooses a new password with it, as the account page does. */
+  async function reset(email: string, password: string) {
+    mails = []
+    await post('/request-password-reset', { email, redirectTo: `${SITE}/account` })
+    return post('/reset-password', { token: resetTokenOf(mails.find(mail => mail.kind === 'reset')!), newPassword: password })
   }
-  const actorOf = async (cookie: Headers) => (await resolveSession(anonymous(), auth, cookie)).value
-  const sessionsOf = (userId: string) => test.db.select().from(tables.authSessions).where(eq(tables.authSessions.userId, userId))
 
-  async function expectCode(promise: Promise<unknown>, code: ErrorCode) {
-    await expect(promise).rejects.toMatchObject({ name: 'ShadeError', code })
-  }
+  it('gives the address to its owner when someone signed up with it first (pre-account hijacking, decision 0006)', async () => {
+    // Someone signs up with Ann's address and a password of their own, before she does.
+    await post('/sign-up/email', { name: 'Not Ann', email: 'ann@example.org', password: 'het-wachtwoord-van-een-ander' })
+    expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'het-wachtwoord-van-een-ander' })).status).toBe(403)
+    // The confirmation email reaches Ann. Opening its link (or her mail scanner doing so) confirms nothing, and she
+    // doesn't know the password it was created with.
+    const token = tokenOf(mails[0]!)
+    await get(verifyLink(token))
+    await expect(confirm(token, 'anns-gok-naar-het-wachtwoord')).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+    expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'het-wachtwoord-van-een-ander' })).status).toBe(403)
 
-  it('signs in case-insensitively, opens a session and audits it', async () => {
-    await create('ann@example.com', 'admin')
-    const { user, cookie } = await signIn('ANN@Example.com')
-    expect(user.lastLoginAt).not.toBeNull()
-    expect(cookie.get('cookie')).toMatch(/shade\.session_token=/)
+    // Signing up herself gets Better Auth's generic answer, and a link in her inbox to choose a password.
+    mails = []
+    const again = await post('/sign-up/email', { name: 'Ann', email: 'ann@example.org', password: 'anns-eigen-wachtwoord', callbackURL: `${SITE}/en/account` })
+    expect(again.status).toBe(200)
+    expect(mails).toMatchObject([{ kind: 'exists', to: 'ann@example.org' }])
+    // To the page she signed up on, in its language, the token in the fragment.
+    expect(mails[0]!.url).toBe(`${SITE}/en/account#reset=${resetTokenOf(mails[0]!)}`)
+    expect(linkLanguage(mails[0]!.url, { default: 'nl', others: [{ code: 'en' }] })).toBe('en')
 
-    expect(await actorOf(cookie)).toMatchObject({ id: user.id, role: 'admin' })
-    expect(await sessionsOf(user.id)).toHaveLength(1)
-
-    const audit = await listAudit(as(user), { action: 'users.login' })
-    expect(audit.total).toBe(1)
-    expect(audit.items[0]!.actorId).toBe(user.id)
-    // The IP is kept hashed, never as is (like form submissions and bookings).
-    expect(audit.items[0]!.meta).toHaveProperty('ipHash')
-    expect(audit.items[0]!.meta).not.toHaveProperty('ip')
+    // She chooses a password: that confirms the address, and the stranger's password is gone.
+    expect((await reset('ann@example.org', 'anns-eigen-wachtwoord')).ok).toBe(true)
+    expect(await verified('ann@example.org')).toBe(true)
+    expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'anns-eigen-wachtwoord' })).status).toBe(200)
+    expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'het-wachtwoord-van-een-ander' })).ok).toBe(false)
+    // The old confirmation link no longer helps the stranger either.
+    await expect(confirm(token, 'het-wachtwoord-van-een-ander')).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+    const [ann] = await test.db.select().from(tables.users).where(eq(tables.users.email, 'ann@example.org'))
+    const audit = await test.db.select().from(tables.auditLog).where(and(eq(tables.auditLog.action, 'users.confirm'), eq(tables.auditLog.targetId, ann!.id)))
+    expect(audit).toMatchObject([{ summary: 'A user confirmed their address by choosing a new password', via: 'api', actorId: null }])
   })
 
-  it('fails every bad sign-in identically, without revealing accounts by timing', async () => {
-    await create('ann@example.com', 'admin')
-    const old = await create('old@example.com', 'editor')
-    await updateUser(system(), old.id, { active: false })
-    await create('bot@example.com', 'ai', false)
-    await create('invite@example.com', 'editor', false)
+  it('ends every session when the password is reset, so nobody keeps a way in (decision 0006)', async () => {
+    await post('/sign-up/email', { name: 'Ann', email: 'ann@example.org', password: 'een-lang-wachtwoord' })
+    await confirm(tokenOf(mails[0]!), 'een-lang-wachtwoord')
+    // Signed in twice: on her own computer, and on one that someone else now holds.
+    const first = cookiesOf(await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' }))
+    const second = cookiesOf(await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' }))
+    expect((await reset('ann@example.org', 'een-nieuw-wachtwoord')).ok).toBe(true)
 
-    const timed = async (email: string, password: string) => {
-      const start = performance.now()
-      await expect(signIn(email, password)).rejects.toMatchObject({ code: 'UNAUTHORIZED', message: 'Invalid email or password' })
-      return performance.now() - start
-    }
-    const wrong = await timed('ann@example.com', 'wrong password')
-    const unknown = await timed('nobody@example.com', PASSWORD)
-    await timed('old@example.com', PASSWORD)
-    await timed('bot@example.com', PASSWORD)
-    await timed('invite@example.com', PASSWORD)
-    // An unknown email still costs a scrypt run (tens of ms), not just a query.
-    expect(unknown).toBeGreaterThan(wrong / 3)
-    // Refused accounts got no session.
-    expect(await sessionsOf(old.id)).toHaveLength(0)
+    const sessionOf = async (cookie: string) => await (await get('/get-session', { cookie })).json() as unknown
+    expect(await sessionOf(first)).toBeNull()
+    expect(await sessionOf(second)).toBeNull()
+    expect(await test.db.$count(tables.userSessions)).toBe(0)
+    expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' })).ok).toBe(false)
+    expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'een-nieuw-wachtwoord' })).ok).toBe(true)
   })
 
-  it('audits every failed sign-in with the address tried and the IP hashed (decision 0019)', async () => {
-    const ann = await create('ann@example.com', 'admin')
-    const vault = { hash: (value: string) => `hash-of-${value.length}`, seal: () => '', open: () => '' } as unknown as NonNullable<ServiceContext['vault']>
-    await expect(signInUser(Object.create(anonymous(), { vault: { value: vault } }) as ServiceContext, auth, { email: 'Ann@Example.com', password: 'wrong password' }, new Headers(), { ip: '203.0.113.5' })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
-    await expect(signInUser(anonymous(), auth, { email: 'nobody@example.com', password: PASSWORD }, new Headers())).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
-    const failed = await listAudit(as(ann), { action: 'users.login-failed', order: 'asc' })
-    expect(failed.items).toMatchObject([
-      { actorId: null, targetType: 'user', summary: 'Failed sign-in', meta: { email: 'ann@example.com', ipHash: 'hash-of-11', method: 'password' } },
-      { actorId: null, meta: { email: 'nobody@example.com', ipHash: null } }
-    ])
-    expect(JSON.stringify(failed.items)).not.toContain('203.0.113.5')
-    // A successful sign-in is not a failure.
-    await signIn('ann@example.com')
-    expect((await listAudit(as(ann), { action: 'users.login-failed' })).total).toBe(2)
+  it('keeps users out of the admin: an editor session is not a user session, and the other way round', async () => {
+    await post('/sign-up/email', { name: 'Ann', email: 'ann@example.org', password: 'een-lang-wachtwoord' })
+    await test.db.update(tables.users).set({ emailVerified: true })
+    const visitor = cookiesOf(await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' }))
+    const editors = createTeamAuth({ db: test.db, secret: SECRET, baseURL: API })
+    expect(await editors.api.getSession({ headers: new Headers({ cookie: visitor }) })).toBeNull()
+    // Even a user token under the editors' cookie name does not verify (other key, other table).
+    const forged = visitor.replace('shade_visitor.session_token', 'shade.session_token')
+    expect(await editors.api.getSession({ headers: new Headers({ cookie: forged }) })).toBeNull()
   })
 
-  it('expires sessions and extends them when used (sliding expiry)', async () => {
-    const ann = await create('ann@example.com', 'admin')
-    const { cookie } = await signIn('ann@example.com')
-    const setExpiry = (ms: number) =>
-      test.db.update(tables.authSessions).set({ expiresAt: new Date(Date.now() + ms) }).where(eq(tables.authSessions.userId, ann.id))
+  it('is switched on by admins once email works; admins list and delete users', async () => {
+    expect(await isUserAccountsOn(test.db)).toBe(false)
+    await expect(updateUserAccountSettings(ctx(), { enabled: true })).rejects.toMatchObject({ code: 'CONFLICT' })
+    await updateEmailSettings(ctx(), { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'site@voorbeeld.test', smtp: { host: 'smtp.voorbeeld.test', port: 587, secure: false, username: '' } })
+    await expect(updateUserAccountSettings(ctx('editor'), { enabled: true })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    expect(await updateUserAccountSettings(ctx(), { enabled: true })).toEqual({ enabled: true, emailReady: true })
+    expect((await getUserAccountSettings(ctx())).enabled).toBe(true)
 
-    const fresh = await resolveSession(anonymous(), auth, cookie) // used within the last day: no new cookie
-    expect(fresh.value).not.toBeNull()
-    expect(fresh.headers.getSetCookie()).toHaveLength(0)
-
-    await setExpiry(2 * DAY) // idle for 12 days: extended to a full TTL, with a renewed cookie
-    const renewed = await resolveSession(anonymous(), auth, cookie)
-    expect(renewed.value).not.toBeNull()
-    expect(renewed.headers.getSetCookie().join()).toMatch(/shade\.session_token=/)
-    const [session] = await sessionsOf(ann.id)
-    expect(session!.expiresAt.getTime()).toBeGreaterThan(Date.now() + SESSION_TTL_SECONDS * 1000 - 60_000)
-
-    await setExpiry(-1000)
-    expect(await actorOf(cookie)).toBeNull()
-
-    for (const value of ['', 'shade.session_token=garbage', 'shade.session_token=a.b']) {
-      expect(await actorOf(new Headers({ cookie: value }))).toBeNull()
-    }
+    await post('/sign-up/email', { name: 'Ann de Vries', email: 'ann@example.org', password: 'een-lang-wachtwoord' })
+    await post('/sign-up/email', { name: 'Bob', email: 'bob@example.org', password: 'een-lang-wachtwoord' })
+    expect((await listUsers(ctx(), { search: 'vries' })).items).toMatchObject([{ name: 'Ann de Vries', emailVerified: false }])
+    const bob = (await listUsers(ctx(), { search: 'bob' })).items[0]!
+    await deleteUser(ctx(), bob.id)
+    expect((await listUsers(ctx(), {})).total).toBe(1)
+    await expect(deleteUser(ctx(), bob.id)).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })
 
-  it('signs out idempotently and audits once', async () => {
-    await create('ann@example.com', 'admin')
-    const { cookie } = await signIn('ann@example.com')
-    await signOut(anonymous(), auth, cookie)
-    await signOut(anonymous(), auth, cookie)
-    expect(await actorOf(cookie)).toBeNull()
-    const audit = await listAudit(system(), { action: 'users.logout' })
-    expect(audit.total).toBe(1)
-    expect(audit.items[0]!.actorName).toBe('ann@example.com')
+  it('lets admins help a user: resend the confirmation, send a link to choose a password, correct the name, sign them out', async () => {
+    await post('/sign-up/email', { name: 'Ann de Vris', email: 'ann@example.org', password: 'een-lang-wachtwoord', callbackURL: `${SITE}/account` })
+    const ann = (await listUsers(ctx(), {})).items[0]!
+    expect(ann).toMatchObject({ emailVerified: false, sessions: 0 })
+
+    // The email never arrived: send it again (the route passes Better Auth's sender in).
+    const sent: string[] = []
+    await resendUserConfirmation(ctx(), ann.id, async email => void sent.push(email))
+    expect(sent).toEqual(['ann@example.org'])
+    await expect(resendUserConfirmation(ctx('editor'), ann.id, async () => {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
+
+    // An admin never confirms an address by hand (decision 0006): that would confirm whatever password the account
+    // has, whoever chose it. The typo in the name is corrected; the address stays unconfirmed.
+    await expect(updateUser(ctx(), ann.id, { emailVerified: true } as never)).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(updateUser(ctx(), ann.id, { name: 'Ann de Vries', emailVerified: true } as never)).rejects.toMatchObject({ code: 'VALIDATION' })
+    expect(await updateUser(ctx(), ann.id, { name: 'Ann de Vries' })).toMatchObject({ name: 'Ann de Vries', emailVerified: false })
+
+    // Instead the user gets a link to choose a password (the route passes Better Auth's reset sender in): once
+    // used, it confirms the address and ends every session.
+    const links: string[] = []
+    await sendUserPasswordLink(ctx(), ann.id, async email => void links.push(email))
+    expect(links).toEqual(['ann@example.org'])
+    await expect(sendUserPasswordLink(ctx('editor'), ann.id, async () => {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(sendUserPasswordLink(ctx(), '00000000-0000-4000-8000-000000000000', async () => {})).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    expect((await listUsers(ctx(), {})).items[0]!.emailVerified).toBe(false)
+
+    // Signed in on a shared computer: end every session.
+    await test.db.update(tables.users).set({ emailVerified: true })
+    await expect(resendUserConfirmation(ctx(), ann.id, async () => {})).rejects.toMatchObject({ code: 'CONFLICT' })
+    expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' })).ok).toBe(true)
+    expect((await listUsers(ctx(), {})).items[0]!.sessions).toBe(1)
+    expect(await signOutUser(ctx(), ann.id)).toEqual({ ended: 1 })
+    expect((await listUsers(ctx(), {})).items[0]!.sessions).toBe(0)
+
+    const audit = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.targetId, ann.id))
+    expect(audit.map(entry => entry.action).sort()).toEqual(['users.confirmation', 'users.password-link', 'users.sign-out', 'users.update'])
+    expect(audit.find(entry => entry.action === 'users.password-link')).toMatchObject({ summary: 'Sent a user a link to choose a password', via: 'admin' })
+    expect(JSON.stringify(audit)).not.toContain('ann@example.org')
   })
 
-  it('ends the sessions of a deactivated user', async () => {
-    await create('ann@example.com', 'admin')
-    const ed = await create('ed@example.com', 'editor')
-    const { cookie } = await signIn('ed@example.com')
-    await updateUser(system(), ed.id, { active: false })
-    expect(await actorOf(cookie)).toBeNull()
-    expect(await sessionsOf(ed.id)).toHaveLength(0)
+  it('sends the password link as a reset email that confirms the address once used', async () => {
+    await post('/sign-up/email', { name: 'Not Ann', email: 'ann@example.org', password: 'het-wachtwoord-van-een-ander' })
+    const ann = (await listUsers(ctx(), {})).items[0]!
+    mails = []
+    // As the route sends it: Better Auth's reset link, back to the site's account page.
+    await sendUserPasswordLink(ctx(), ann.id, async email => void await auth().api.requestPasswordReset({ body: { email, redirectTo: `${SITE}/account` } }))
+    expect(mails).toMatchObject([{ kind: 'reset', to: 'ann@example.org' }])
+    // The site's account page, the token only in the fragment.
+    const token = resetTokenOf(mails[0]!)
+    expect(mails[0]!.url).toBe(`${SITE}/account#reset=${token}`)
+    expect((await post('/reset-password', { token, newPassword: 'anns-eigen-wachtwoord' })).ok).toBe(true)
+    expect(await verified('ann@example.org')).toBe(true)
+    expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'het-wachtwoord-van-een-ander' })).ok).toBe(false)
+    expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'anns-eigen-wachtwoord' })).ok).toBe(true)
   })
+})
 
-  it('never removes the last active admin and blocks self-lockout', async () => {
-    const ann = await create('ann@example.com', 'admin')
-    await expectCode(updateUser(system(), ann.id, { role: 'editor' }), 'CONFLICT')
-    await expectCode(updateUser(system(), ann.id, { active: false }), 'CONFLICT')
-
-    await create('bob@example.com', 'admin')
-    await expectCode(updateUser(as(ann), ann.id, { role: 'editor' }), 'CONFLICT')
-    await expectCode(updateUser(as(ann), ann.id.toUpperCase(), { active: false }), 'CONFLICT')
-    expect((await updateUser(as(ann), ann.id, { name: 'Ann' })).name).toBe('Ann')
+describe('linkLanguage', () => {
+  const languages = { default: 'nl', others: [{ code: 'en' }] }
+  it('writes user emails in the language of the page they came from', () => {
+    expect(linkLanguage('https://www.example.org/api/v1/visitor/auth/verify-email?token=x&callbackURL=https%3A%2F%2Fwww.example.org%2Fen%2Faccount', languages)).toBe('en')
+    expect(linkLanguage('https://www.example.org/api/v1/visitor/auth/verify-email?token=x&callbackURL=https%3A%2F%2Fwww.example.org%2Faccount', languages)).toBe('nl')
+    expect(linkLanguage('https://www.example.org/api/v1/visitor/auth/reset-password/x?callbackURL=%2Fde%2Faccount', languages)).toBe('nl')
+    expect(linkLanguage('not a url', languages)).toBe('nl')
+    // A confirmation link is the account page itself (decision 0006).
+    expect(linkLanguage('https://www.example.org/en/account#confirm=x', languages)).toBe('en')
+    expect(linkLanguage('https://www.example.org/account#confirm=x', languages)).toBe('nl')
+    // So is a reset link.
+    expect(linkLanguage('https://www.example.org/en/account#reset=x', languages)).toBe('en')
+    expect(linkLanguage('https://www.example.org/account#reset=x', languages)).toBe('nl')
+    expect(linkLanguage('https://www.example.org/en/account#other=x', languages)).toBe('nl')
   })
+})
 
-  it('keeps one admin when two are demoted at the same moment', async () => {
-    const admins = [await create('ann@example.com', 'admin'), await create('bob@example.com', 'admin')]
-    const results = await Promise.allSettled(admins.map(admin => updateUser(system(), admin.id, { role: 'editor' })))
-    expect(results.filter(r => r.status === 'fulfilled')).toHaveLength(1)
-    const rejected = results.find(r => r.status === 'rejected') as PromiseRejectedResult
-    expect(rejected.reason).toMatchObject({ code: 'CONFLICT' })
-    const [left] = await test.db.select({ n: sql<number>`count(*)::int` }).from(tables.users)
-      .where(sql`role = 'admin' and active`)
-    expect(left!.n).toBe(1)
+describe('the confirmation link', () => {
+  const SITE_URL = 'https://www.example.org'
+  const link = (back: string) => `https://admin.example.org/api/v1/visitor/auth/verify-email?token=x&callbackURL=${encodeURIComponent(back)}`
+  it('leads to the account page the user came from, on the site only, with the token in the fragment', () => {
+    expect(confirmationLink(link('https://www.example.org/en/account'), 'a.b.c', SITE_URL)).toBe('https://www.example.org/en/account#confirm=a.b.c')
+    expect(confirmationLink(link('/en/account?x=1#top'), 'a.b.c', SITE_URL)).toBe('https://www.example.org/en/account#confirm=a.b.c')
+    // Better Auth's default (`/`), another origin or no link at all: the site's own account page.
+    expect(confirmationLink(link('/'), 't', SITE_URL)).toBe('https://www.example.org/account#confirm=t')
+    expect(confirmationLink(link('https://evil.example/account'), 't', SITE_URL)).toBe('https://www.example.org/account#confirm=t')
+    expect(confirmationLink('not a url', 't', SITE_URL)).toBe('https://www.example.org/account#confirm=t')
+    expect(accountPage('//evil.example/account', SITE_URL)).toBe('https://www.example.org/account')
   })
+})
 
-  it('enforces the createUser rules and stores the password as a credential account', async () => {
-    const ann = await create('ann@example.com', 'admin')
-    await expectCode(createUser(system(), { email: 'ANN@example.com', name: 'Again', role: 'editor' }), 'CONFLICT')
-    await expectCode(createUser(system(), { email: 'bot@example.com', name: 'Bot', role: 'ai', password: PASSWORD }), 'VALIDATION')
-    await expectCode(createUser(system(), { email: 'x@example.com', name: 'X', role: 'editor', password: 'short' }), 'VALIDATION')
-    await expectCode(createUser(system(), { email: 'x@example.com', name: '   ', role: 'editor' }), 'VALIDATION')
-
-    const ed = await create('ed@example.com', 'editor')
-    await expectCode(createUser(as(ed), { email: 'y@example.com', name: 'Y', role: 'admin' }), 'FORBIDDEN')
-    await expectCode(createUser(anonymous(), { email: 'y@example.com', name: 'Y', role: 'admin' }), 'UNAUTHORIZED')
-
-    const [account] = await test.db.select().from(tables.authAccounts)
-      .where(and(eq(tables.authAccounts.userId, ann.id), eq(tables.authAccounts.providerId, 'credential')))
-    expect(await verifyPassword(PASSWORD, account!.password!)).toBe(true)
-    const audit = await listAudit(system(), { action: 'users.manage' })
-    expect(JSON.stringify(audit.items)).not.toContain(PASSWORD)
-  })
-
-  it('ends sessions and removes the password when becoming ai, revokes mcp tokens when leaving it', async () => {
-    await create('ann@example.com', 'admin')
-    const ed = await create('ed@example.com', 'editor')
-    const { cookie } = await signIn('ed@example.com')
-
-    await updateUser(system(), ed.id, { role: 'ai' })
-    expect(await actorOf(cookie)).toBeNull()
-    expect(await test.db.select().from(tables.authAccounts).where(eq(tables.authAccounts.userId, ed.id))).toHaveLength(0)
-
-    const token = await createApiToken(system(), { name: 'claude', scope: 'mcp', userId: ed.id })
-    await updateUser(system(), ed.id, { role: 'editor' })
-    expect(await resolveApiToken(anonymous(), token.raw, 'mcp')).toBeNull()
-  })
-
-  it('changes your own password, ends your other sessions and keeps you signed in', async () => {
-    const ann = await create('ann@example.com', 'admin')
-    const first = await signIn('ann@example.com')
-    const second = await signIn('ann@example.com')
-    const newPassword = 'another long password'
-
-    await expectCode(changePassword(as(ann), auth, { currentPassword: 'wrong password', newPassword }, second.cookie), 'VALIDATION')
-    await expectCode(changePassword(as(ann), auth, { newPassword }, second.cookie), 'VALIDATION')
-
-    const issued = await changePassword(as(ann), auth, { currentPassword: PASSWORD, newPassword }, second.cookie)
-    expect(issued?.getSetCookie().join()).toMatch(/shade\.session_token=/)
-    expect(await actorOf(first.cookie)).toBeNull()
-    expect(await actorOf(cookiesOf(issued!))).not.toBeNull()
-    await expectCode(signIn('ann@example.com'), 'UNAUTHORIZED')
-    await signIn('ann@example.com', newPassword)
-
-    // A differently-cased own id is still "self": the current password is still required.
-    await expectCode(changePassword(as(ann), auth, { userId: ann.id.toUpperCase(), newPassword: 'third long password' }, second.cookie), 'VALIDATION')
-  })
-
-  it('lets admins set another user\'s password', async () => {
-    const ann = await create('ann@example.com', 'admin')
-    const ed = await create('ed@example.com', 'editor')
-    const invited = await create('invite@example.com', 'editor', false)
-    const { cookie } = await signIn('ed@example.com')
-
-    await expectCode(changePassword(as(ed), auth, { userId: ann.id, newPassword: 'an editor attempt' }, new Headers()), 'FORBIDDEN')
-    expect(await changePassword(as(ann), auth, { userId: ed.id, newPassword: 'set by the admin' }, new Headers())).toBeNull()
-    expect(await actorOf(cookie)).toBeNull()
-    await signIn('ed@example.com', 'set by the admin')
-
-    // A user created without a password gets one.
-    await changePassword(as(ann), auth, { userId: invited.id, newPassword: 'first password set' }, new Headers())
-    await signIn('invite@example.com', 'first password set')
-  })
-
-  it('creates, scopes, expires and revokes API tokens', async () => {
-    const ann = await create('ann@example.com', 'admin')
-    const bot = await create('bot@example.com', 'ai', false)
-
-    const read = await createApiToken(as(ann), { name: 'site build', scope: 'read' })
-    expect(read.token.prefix).toBe(read.raw.slice(0, 10))
-    expect(read.token.userId).toBe(ann.id)
-    const reader = await resolveApiToken(anonymous(), read.raw, 'read')
-    expect(reader).toMatchObject({ id: ann.id, role: 'admin', readOnly: true })
-    // An admin's read token is not an admin: it reads, and nothing else.
-    expect(can(reader, 'site.read')).toBe(true)
-    expect(can(reader, 'users.manage')).toBe(false)
-    await expectCode(createApiToken(context(reader), { name: 'escalate', scope: 'read' }), 'FORBIDDEN')
-    expect(await resolveApiToken(anonymous(), read.raw, 'mcp')).toBeNull()
-    expect(await resolveApiToken(anonymous(), read.raw, 'build')).toBeNull()
-    expect(can(reader, 'deploy.report')).toBe(false)
-
-    // A build token reads like a read token, and may also report builds.
-    const build = await createApiToken(as(ann), { name: 'site runner', scope: 'build' })
-    const builder = await resolveApiToken(anonymous(), build.raw, 'read')
-    expect(builder).toMatchObject({ id: ann.id, role: 'admin', readOnly: true, build: true })
-    expect(await resolveApiToken(anonymous(), build.raw, 'build')).toMatchObject({ build: true })
-    expect(await resolveApiToken(anonymous(), build.raw, 'mcp')).toBeNull()
-    expect(await resolveApiToken(anonymous(), build.raw, 'data')).toBeNull()
-    expect(can(builder, 'site.read')).toBe(true)
-    expect(can(builder, 'deploy.report')).toBe(true)
-    expect(can(builder, 'deploy.trigger')).toBe(false)
-    await revokeApiToken(as(ann), build.token.id)
-
-    // AI never gets a human's permissions.
-    await expectCode(createApiToken(as(ann), { name: 'mcp', scope: 'mcp' }), 'VALIDATION')
-    const mcp = await createApiToken(as(ann), { name: 'claude', scope: 'mcp', userId: bot.id })
-    expect(await resolveApiToken(anonymous(), mcp.raw, 'mcp')).toMatchObject({ role: 'ai' })
-
-    const past = new Date(Date.now() - 60 * 60 * 1000).toISOString()
-    await expectCode(createApiToken(as(ann), { name: 'old', scope: 'read', expiresAt: past }), 'VALIDATION')
-    const soon = new Date(Date.now() + 60 * 60 * 1000).toISOString()
-    const expiring = await createApiToken(as(ann), { name: 'soon', scope: 'read', expiresAt: soon })
-    await test.db.update(tables.apiTokens).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(tables.apiTokens.id, expiring.token.id))
-    expect(await resolveApiToken(anonymous(), expiring.raw, 'read')).toBeNull()
-
-    const list = await listApiTokens(as(ann))
-    expect(list.map(t => t.name)).toEqual(['soon', 'claude', 'site build'])
-    expect(list[2]!.lastUsedAt).not.toBeNull()
-    expect(JSON.stringify(list)).not.toContain('tokenHash')
-
-    await revokeApiToken(as(ann), read.token.id)
-    expect(await resolveApiToken(anonymous(), read.raw, 'read')).toBeNull()
-    await expectCode(revokeApiToken(as(ann), read.token.id), 'NOT_FOUND')
-    await expectCode(revokeApiToken(as(ann), 'not-a-uuid'), 'NOT_FOUND')
-  })
-
-  it('lists users and audit entries with filters, pagination and permissions', async () => {
-    const ann = await create('ann@example.com', 'admin')
-    const ed = await create('ed@example.com', 'editor')
-    await create('eve@example.com', 'editor')
-
-    // All three match case-insensitively; ordered by name (ann, ed, eve), page 2 holds ed.
-    const users = await listUsers(as(ann), { search: '@EXAMPLE', perPage: 1, page: 2 })
-    expect(users).toMatchObject({ total: 3, page: 2, perPage: 1, items: [{ email: 'ed@example.com' }] })
-    expect(JSON.stringify(users)).not.toContain('passwordHash')
-    // Wildcards in the search match literally.
-    expect((await listUsers(as(ann), { search: '%' })).total).toBe(0)
-    expect((await listUsers(as(ann), { role: 'editor' })).items.map(user => user.email)).toEqual(['ed@example.com', 'eve@example.com'])
-
-    await expectCode(listAudit(as(ed), {}), 'FORBIDDEN')
-    const audit = await listAudit(as(ann), { via: 'cli', search: 'eve' })
-    expect(audit.total).toBe(1)
-    expect(audit.items[0]).toMatchObject({ actorId: null, actorName: 'CLI' })
-    const newestFirst = await listAudit(as(ann), {})
-    const oldestFirst = await listAudit(as(ann), { order: 'asc' })
-    expect(newestFirst.total).toBe(3)
-    expect(newestFirst.items[0]!.id).toBe(oldestFirst.items[2]!.id)
-
-    expect(await getCurrentUser(as(ann))).toMatchObject({ email: 'ann@example.com', locale: null })
-    await expectCode(getCurrentUser(anonymous()), 'UNAUTHORIZED')
-  })
-
-  it('deletes an account for good, keeping what they did but not who they are', async () => {
-    const ann = await create('ann@example.com', 'admin')
-    const bea = await create('bea@example.com', 'editor')
-    await createApiToken(as(ann), { name: 'site build', scope: 'read', userId: bea.id })
-    await setOwnLocale(as(bea), { locale: 'nl' }) // an audit entry by Bea
-
-    await expectCode(deleteUser(as(bea), ann.id), 'FORBIDDEN')
-    await expectCode(deleteUser(as(ann), ann.id), 'CONFLICT') // not yourself
-    await deleteUser(as(ann), bea.id)
-    await expectCode(deleteUser(as(ann), bea.id), 'NOT_FOUND')
-    expect((await listUsers(as(ann), {})).items.map(user => user.email)).toEqual(['ann@example.com'])
-    expect(await test.db.$count(tables.apiTokens)).toBe(0)
-
-    // Her audit entry stays, pointing at no one but keeping her name as the record of who did it.
-    const own = (await listAudit(as(ann), { search: 'admin language' })).items[0]
-    expect(own).toMatchObject({ actorId: null, actorName: 'bea@example.com' })
-    const deletion = (await listAudit(as(ann), { search: 'Deleted a user account' })).items[0]
-    expect(deletion).toMatchObject({ summary: 'Deleted a user account (editor)', targetId: bea.id })
-    expect(JSON.stringify(deletion)).not.toContain('bea@')
-  })
-
-  it('never deletes the last active admin', async () => {
-    const ann = await create('ann@example.com', 'admin')
-    const cli = context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, 'cli')
-    await expectCode(deleteUser(cli, ann.id), 'CONFLICT')
-  })
-
-  it('keeps the admin language each user chose, for emails to them', async () => {
-    const bea = await create('bea@example.com', 'editor')
-    expect(await setOwnLocale(as(bea), { locale: 'nl' })).toMatchObject({ email: 'bea@example.com', locale: 'nl' })
-    expect(await setOwnLocale(as(bea), { locale: 'nl' })).toMatchObject({ locale: 'nl' }) // unchanged: no second entry
-    const entries = (await listAudit(system(), { action: 'users.update', search: 'admin language' })).items
-    expect(entries).toHaveLength(1)
-    await expectCode(setOwnLocale(as(bea), { locale: 'de' } as never), 'VALIDATION')
-    await expectCode(setOwnLocale(anonymous(), { locale: 'en' }), 'UNAUTHORIZED')
-  })
-
-  it('never lets a person pass as a plugin: no "plugin:" names, and the audit log marks a plugin by its role (decision 0008)', async () => {
-    const bea = await create('bea@example.com', 'editor')
-    for (const name of ['plugin:storefront', 'Plugin:storefront', 'plugin :storefront']) {
-      await expectCode(updateOwnProfile(as(bea), { name }), 'VALIDATION')
-      await expectCode(createUser(system(), { email: 'p@example.com', name, role: 'editor', password: PASSWORD }), 'VALIDATION')
-      await expectCode(updateUser(system(), bea.id, { name }), 'VALIDATION')
-    }
-    expect(await updateOwnProfile(as(bea), { name: 'Bea, plugin: none' })).toMatchObject({ name: 'Bea, plugin: none' })
-    // A name chosen before this rule, or given to an actor some other way, is still only a name.
-    await recordAudit(test.db, { actor: { id: bea.id, role: 'editor', name: 'plugin:storefront' }, via: 'admin' }, { action: 'users.update', targetType: 'user', summary: 'Spoofed' })
-    await recordAudit(test.db, { actor: pluginActor('storefront'), via: 'api' }, { action: 'users.update', targetType: 'user', summary: 'By the plugin' })
-    const spoofed = (await listAudit(system(), { search: 'Spoofed' })).items
-    const real = (await listAudit(system(), { search: 'By the plugin' })).items
-    expect(spoofed).toMatchObject([{ actorId: bea.id, actorName: 'plugin:storefront', actorPlugin: null }])
-    expect(real).toMatchObject([{ actorId: null, actorName: 'plugin:storefront', actorPlugin: 'storefront' }])
-  })
-
-  it('refuses a plugin acting as itself where any signed-in user may go (decision 0008)', async () => {
-    const plugin = context(pluginActor('storefront'), 'api')
-    await expectCode(getCurrentUser(plugin), 'FORBIDDEN')
-    await expectCode(setOwnLocale(plugin, { locale: 'nl' }), 'FORBIDDEN')
-    await expectCode(updateOwnProfile(plugin, { name: 'Shop' }), 'FORBIDDEN')
+describe('the reset link', () => {
+  const SITE_URL = 'https://www.example.org'
+  const link = (back: string) => `https://admin.example.org/api/v1/visitor/auth/reset-password/tok?callbackURL=${encodeURIComponent(back)}`
+  it('leads to the account page the user came from, on the site only, with the token in the fragment (decision 0006)', () => {
+    expect(resetLink(link('https://www.example.org/en/account'), 'tok', SITE_URL)).toBe('https://www.example.org/en/account#reset=tok')
+    expect(resetLink(link('https://www.example.org/en/account?token=old#top'), 'tok', SITE_URL)).toBe('https://www.example.org/en/account#reset=tok')
+    expect(resetLink(link('https://evil.example/account'), 'tok', SITE_URL)).toBe('https://www.example.org/account#reset=tok')
+    expect(resetLink('not a url', 'tok', SITE_URL)).toBe('https://www.example.org/account#reset=tok')
   })
 })

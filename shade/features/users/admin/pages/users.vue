@@ -1,255 +1,208 @@
 <script setup lang="ts">
-import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
-import type { UserRole, User } from '../../shared/auth'
+import type { TableColumn } from '@nuxt/ui'
 import type { Paginated } from '../../../../kernel/common'
+import type { User, UserAccountSettingsView } from '../../shared/users'
 
-definePageMeta({ can: 'users.read' })
-const { t } = useI18n()
-/** Adding, changing and removing users needs `users.manage`; `users.read` only lists them. */
-const manage = useCan()('users.manage')
-useSeoMeta({ title: () => t('users.list.title') })
-
-const UBadge = resolveComponent('UBadge')
-const UButton = resolveComponent('UButton')
-const UDropdownMenu = resolveComponent('UDropdownMenu')
+// The route refuses what the sidebar hides (the API refuses it anyway).
+definePageMeta({ can: 'private.read' })
 
 /**
- * People who run the site (admins), people who edit content (editors) and AI accounts (MCP, no password) are
- * listed apart. The tab is kept in the URL (`?role=`).
+ * User accounts (decisions 0006, 0011): switching them on (needs email), and the people who signed up. Per
+ * user an admin can help: send the confirmation email again, send a link to choose a password (which confirms the
+ * address once used and ends every session; an admin never confirms an address by hand, decision 0006), correct the
+ * name, sign them out everywhere, or delete the account when someone asks (GDPR). Admins also give and take the
+ * user roles plugins declare (decision 0011, `users.roles`). Users sign up and in on the site's /account
+ * page.
  */
-const tabs = computed<{ label: string, value: UserRole, icon: string, description: string, empty: string }[]>(() => [
-  { label: t('users.list.tabs.admin'), value: 'admin', icon: 'i-lucide-shield', description: t('users.list.descriptions.admin'), empty: t('users.list.empty.admin') },
-  { label: t('users.list.tabs.editor'), value: 'editor', icon: 'i-lucide-pen-line', description: t('users.list.descriptions.editor'), empty: t('users.list.empty.editor') },
-  { label: t('users.list.tabs.ai'), value: 'ai', icon: 'i-lucide-bot', description: t('users.list.descriptions.ai'), empty: t('users.list.empty.ai') }
-])
+const { t } = useI18n()
+const can = useCan()
+const toast = useToast()
+const confirm = useConfirm()
+useSeoMeta({ title: () => t('users.title') })
 
-const route = useRoute()
-const router = useRouter()
-const role = computed<UserRole>({
-  get: () => tabs.value.find(tab => tab.value === route.query.role)?.value ?? 'admin',
-  set: value => void router.replace({ query: { ...route.query, role: value } })
-})
-const activeTab = computed(() => tabs.value.find(tab => tab.value === role.value)!)
-
+const { data: settings, refresh: refreshSettings } = await useFetch<UserAccountSettingsView>('/api/users/settings')
 const search = ref('')
 const page = ref(1)
-const debouncedSearch = refDebounced(search, 300)
-watch([debouncedSearch, role], () => {
+watch(search, () => {
   page.value = 1
 })
-
-const { data, status, error, refresh } = useFetch<Paginated<User>>('/api/users', {
-  query: { search: debouncedSearch, page, role },
+const { data: list, error, refresh } = await useFetch<Paginated<User>>('/api/users', {
+  query: { search, page, perPage: 20 },
   default: () => ({ items: [], total: 0, page: 1, perPage: 20 })
 })
 
-const { user: me } = useSession()
-const toast = useToast()
-const confirm = useConfirm()
-
-const formOpen = ref(false)
-const passwordOpen = ref(false)
-const selected = ref<User | null>(null)
-
-function openCreate() {
-  selected.value = null
-  formOpen.value = true
-}
-
-async function setActive(user: User, active: boolean) {
+async function setEnabled(enabled: boolean) {
   try {
-    // The API refuses to deactivate the last admin or yourself, and ends the user's sessions.
-    await $fetch(`/api/users/${user.id}`, { method: 'PATCH', body: { active } })
-    toast.add({ title: active ? t('users.list.reactivated', { name: user.name }) : t('users.list.deactivated', { name: user.name }), color: 'success' })
-    await refresh()
+    await $fetch('/api/users/settings', { method: 'PUT', body: { enabled } })
+    await refreshSettings()
+    toast.add({ title: enabled ? t('users.switchedOn') : t('users.switchedOff'), color: 'success' })
   } catch (error) {
-    toast.add({ title: t('users.list.updateFailed'), description: apiErrorMessage(error), color: 'error' })
+    toast.add({ title: t('users.switchFailed'), description: apiErrorMessage(error), color: 'error' })
   }
 }
 
-async function resetTwoFactor(user: User) {
-  const ok = await confirm({
-    title: t('users.list.resetTwoFactorTitle', { name: user.name }),
-    description: t('users.list.resetTwoFactorDescription'),
-    confirmLabel: t('users.list.actions.resetTwoFactor'),
-    danger: true
-  })
-  if (!ok) return
-  try {
-    await $fetch(`/api/users/${user.id}/reset-two-factor`, { method: 'POST' })
-    toast.add({ title: t('users.list.twoFactorReset', { name: user.name }), color: 'success' })
-    await refresh()
-  } catch (error) {
-    toast.add({ title: t('users.list.updateFailed'), description: apiErrorMessage(error), color: 'error' })
-  }
-}
-
-/** Emails a link to choose a password, valid for seven days (known issue 3.5). */
-async function invite(user: User) {
-  try {
-    await $fetch(`/api/users/${user.id}/invite`, { method: 'POST' })
-    toast.add({ title: t('users.list.invited', { email: user.email }), color: 'success' })
-  } catch (error) {
-    toast.add({ title: t('users.list.inviteFailed'), description: apiErrorMessage(error), color: 'error' })
-  }
-}
-
-/** Deletes the account for good (GDPR erasure). Their work stays; the API refuses yourself and the last admin. */
 async function remove(user: User) {
   const ok = await confirm({
-    title: t('users.list.deleteTitle', { name: user.name }),
-    description: t('users.list.deleteDescription'),
-    confirmLabel: t('users.list.actions.delete'),
+    title: t('users.delete.title', { name: user.name }),
+    description: t('users.delete.description'),
+    confirmLabel: t('users.delete.confirm'),
     danger: true
   })
   if (!ok) return
   try {
     await $fetch(`/api/users/${user.id}`, { method: 'DELETE' })
-    toast.add({ title: t('users.list.deleted', { name: user.name }), color: 'success' })
+    toast.add({ title: t('users.delete.done'), color: 'success' })
     await refresh()
   } catch (error) {
-    toast.add({ title: t('users.list.updateFailed'), description: apiErrorMessage(error), color: 'error' })
+    toast.add({ title: t('users.delete.failed'), description: apiErrorMessage(error), color: 'error' })
   }
 }
 
-function rowActions(user: User): DropdownMenuItem[] {
-  const isMe = user.id === me.value?.id
+/** Runs a helping action and refreshes the list; toasts what happened. */
+async function help(run: () => Promise<unknown>, done: string) {
+  try {
+    await run()
+    toast.add({ title: done, color: 'success' })
+    await refresh()
+  } catch (error) {
+    toast.add({ title: t('users.help.failed'), description: apiErrorMessage(error), color: 'error' })
+  }
+}
+
+const renaming = ref<User | null>(null)
+const newName = ref('')
+function rename(user: User) {
+  renaming.value = user
+  newName.value = user.name
+}
+async function saveName() {
+  const user = renaming.value
+  if (!user || !newName.value.trim()) return
+  renaming.value = null
+  const name = newName.value.trim()
+  await help(async () => {
+    await $fetch(`/api/users/${user.id}`, { method: 'PATCH', body: { name } })
+  }, t('users.help.renamed'))
+}
+
+/** The user whose roles are open (decision 0011). */
+const withRoles = ref<User | null>(null)
+const rolesOpen = computed({
+  get: () => !!withRoles.value,
+  set: (open: boolean) => {
+    if (!open) withRoles.value = null
+  }
+})
+
+function actionsOf(user: User) {
   return [
-    {
-      label: t('common.actions.edit'),
-      icon: 'i-lucide-pencil',
-      onSelect: () => {
-        selected.value = user
-        formOpen.value = true
-      }
-    },
-    {
-      label: t('users.list.actions.setPassword'),
-      icon: 'i-lucide-key-round',
-      // AI users have no password; your own is changed on the account page (it needs the current one).
-      disabled: user.role === 'ai' || isMe,
-      onSelect: () => {
-        selected.value = user
-        passwordOpen.value = true
-      }
-    },
-    ...(user.role !== 'ai' && user.active && !isMe
-      ? [{ label: t('users.list.actions.invite'), icon: 'i-lucide-send', onSelect: () => invite(user) }]
+    ...(can('users.roles')
+      ? [{ label: t('users.roles.menu'), icon: 'i-lucide-users-round', onSelect: () => { withRoles.value = user } }]
       : []),
-    ...(user.twoFactorEnabled && !isMe
-      ? [{ label: t('users.list.actions.resetTwoFactor'), icon: 'i-lucide-shield-off', onSelect: () => resetTwoFactor(user) }]
+    ...(user.emailVerified
+      ? []
+      : [{ label: t('users.help.resend'), icon: 'i-lucide-send', onSelect: () => help(async () => { await $fetch(`/api/users/${user.id}/resend-confirmation`, { method: 'POST' }) }, t('users.help.resent')) }]),
+    { label: t('users.help.passwordLink'), icon: 'i-lucide-key-round', onSelect: () => help(async () => { await $fetch(`/api/users/${user.id}/password-link`, { method: 'POST' }) }, t('users.help.passwordLinkSent')) },
+    { label: t('users.help.rename'), icon: 'i-lucide-pencil', onSelect: () => rename(user) },
+    ...(user.sessions
+      ? [{ label: t('users.help.signOut'), icon: 'i-lucide-log-out', onSelect: () => help(async () => { await $fetch(`/api/users/${user.id}/sign-out`, { method: 'POST' }) }, t('users.help.signedOut')) }]
       : []),
-    { type: 'separator' },
-    user.active
-      ? { label: t('users.list.actions.deactivate'), icon: 'i-lucide-user-x', color: 'error', disabled: isMe, onSelect: () => setActive(user, false) }
-      : { label: t('users.list.actions.reactivate'), icon: 'i-lucide-user-check', onSelect: () => setActive(user, true) },
-    { label: t('users.list.actions.delete'), icon: 'i-lucide-trash-2', color: 'error', disabled: isMe, onSelect: () => remove(user) }
+    { label: t('users.delete.label', { name: user.name }), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => remove(user) }
   ]
 }
 
+const UBadge = resolveComponent('UBadge')
+const UButton = resolveComponent('UButton')
+const UDropdownMenu = resolveComponent('UDropdownMenu')
 const columns = computed<TableColumn<User>[]>(() => [
+  { accessorKey: 'name', header: t('users.columns.name') },
+  { accessorKey: 'email', header: t('users.columns.email') },
   {
-    accessorKey: 'name',
-    header: t('users.fields.name'),
-    cell: ({ row }) => h('div', undefined, [
-      h('p', { class: 'flex items-center gap-2 font-medium text-highlighted' }, [
-        row.original.name,
-        // An editor's custom role (decision 0006).
-        row.original.customRole ? h(UBadge, { variant: 'subtle', color: 'info', size: 'sm' }, () => row.original.customRole!.name) : null
-      ]),
-      h('p', { class: 'text-muted' }, row.original.email)
-    ])
+    accessorKey: 'emailVerified',
+    header: t('users.columns.status'),
+    cell: ({ row }) => h(UBadge, { variant: 'subtle', color: row.original.emailVerified ? 'success' : 'neutral' }, () => row.original.emailVerified ? t('users.confirmed') : t('users.unconfirmed'))
   },
+  { accessorKey: 'sessions', header: t('users.columns.sessions'), cell: ({ row }) => t('users.sessions', row.original.sessions) },
+  { accessorKey: 'createdAt', header: t('users.columns.since'), cell: ({ row }) => timeAgo(row.original.createdAt) },
   {
-    accessorKey: 'active',
-    header: t('users.list.columns.status'),
-    cell: ({ row }) => h(UBadge, { variant: 'outline', color: row.original.active ? 'success' : 'neutral' }, () => row.original.active ? t('users.list.status.active') : t('users.list.status.inactive'))
-  },
-  {
-    accessorKey: 'lastLoginAt',
-    header: t('users.list.columns.lastLogin'),
-    cell: ({ row }) => (row.original.lastLoginAt ? timeAgo(row.original.lastLoginAt) : t('users.list.never'))
-  },
-  ...(manage
-    ? [{
-        id: 'actions',
-        cell: ({ row }: { row: { original: User } }) => h('div', { class: 'text-right' }, h(UDropdownMenu, { items: rowActions(row.original), content: { align: 'end' } }, () =>
-          h(UButton, { 'icon': 'i-lucide-ellipsis-vertical', 'color': 'neutral', 'variant': 'ghost', 'class': 'ml-auto', 'aria-label': `${t('common.actions.more')}: ${row.original.name}` })
-        ))
-      }]
-    : [])
+    id: 'actions',
+    header: '',
+    cell: ({ row }) => can('settings.update') || can('users.roles')
+      ? h(UDropdownMenu, { items: actionsOf(row.original), content: { align: 'end' } }, () =>
+          h(UButton, { 'icon': 'i-lucide-ellipsis-vertical', 'color': 'neutral', 'variant': 'ghost', 'size': 'sm', 'aria-label': t('users.help.menu', { name: row.original.name }) }))
+      : null
+  }
 ])
 </script>
 
 <template>
   <UDashboardPanel id="users">
     <template #header>
-      <UDashboardNavbar :title="t('users.list.title')">
+      <UDashboardNavbar :title="t('users.title')">
         <template #leading>
           <UDashboardSidebarCollapse />
-        </template>
-        <template #right>
-          <UButton
-            v-if="manage"
-            :label="role === 'ai' ? t('users.list.newAiAccount') : t('users.list.newUser')"
-            icon="i-lucide-plus"
-            @click="openCreate"
-          />
         </template>
       </UDashboardNavbar>
     </template>
 
     <template #body>
-      <UTabs
-        v-model="role"
-        :items="tabs"
-        :content="false"
-        variant="link"
-        class="w-full"
-      />
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <p class="text-sm text-muted">
-          {{ activeTab.description }}
-        </p>
-        <UInput
-          v-model="search"
-          icon="i-lucide-search"
-          :placeholder="t('users.list.searchPlaceholder')"
-          :aria-label="t('users.list.searchPlaceholder')"
-          class="max-w-sm"
-        />
+      <div class="mx-auto flex w-full max-w-4xl flex-col gap-6">
+        <UPageCard :title="t('users.accounts')" :description="t('users.intro')" variant="subtle">
+          <USwitch
+            :model-value="settings?.enabled ?? false"
+            :label="t('users.on')"
+            :disabled="!can('settings.update') || (!settings?.enabled && !settings?.emailReady)"
+            @update:model-value="setEnabled($event)"
+          />
+          <p v-if="!settings?.emailReady" class="text-sm text-muted">
+            {{ t('users.needsEmail') }}
+            <ULink to="/email" class="text-primary underline underline-offset-2">
+              {{ t('users.setUpEmail') }}
+            </ULink>
+          </p>
+        </UPageCard>
+
+        <section class="flex flex-col gap-2">
+          <UInput
+            v-model="search"
+            icon="i-lucide-search"
+            :placeholder="t('users.search')"
+            :aria-label="t('users.search')"
+            class="max-w-sm"
+          />
+          <ListError v-if="error" :error="error" @retry="refresh()" />
+          <UTable v-else :data="list.items" :columns="columns">
+            <template #empty>
+              <ListEmpty icon="i-lucide-users" :title="t('users.empty')" />
+            </template>
+          </UTable>
+          <UModal :open="!!renaming" :title="t('users.help.rename')" @update:open="(open: boolean) => !open && (renaming = null)">
+            <template #body>
+              <form class="flex flex-col gap-3" @submit.prevent="saveName">
+                <UFormField :label="t('users.columns.name')">
+                  <UInput
+                    v-model="newName"
+                    :maxlength="120"
+                    class="w-full"
+                    autofocus
+                  />
+                </UFormField>
+                <div class="flex justify-end gap-2">
+                  <UButton
+                    color="neutral"
+                    variant="ghost"
+                    :label="t('common.actions.cancel')"
+                    @click="renaming = null"
+                  />
+                  <UButton type="submit" :label="t('common.actions.save')" :disabled="!newName.trim()" />
+                </div>
+              </form>
+            </template>
+          </UModal>
+          <UserRolesModal v-if="withRoles" v-model:open="rolesOpen" :user="withRoles" />
+          <ListPager v-model:page="page" :total="list.total" :per-page="list.perPage" />
+        </section>
       </div>
-
-      <ListError v-if="error" :error="error" @retry="refresh()" />
-      <UTable
-        v-else
-        :data="data.items"
-        :columns="columns"
-        :loading="status === 'pending'"
-        class="shrink-0"
-      >
-        <template #loading>
-          <ListLoading />
-        </template>
-        <template #empty>
-          <ListEmpty icon="i-lucide-users" :title="search ? t('users.list.noMatches') : activeTab.empty" />
-        </template>
-      </UTable>
-
-      <UserFormModal
-        v-model:open="formOpen"
-        :user="selected"
-        :default-role="role"
-        :self="!!selected && selected.id === me?.id"
-        @saved="() => refresh()"
-      />
-      <UserPasswordModal
-        v-model:open="passwordOpen"
-        :user="selected"
-        @saved="toast.add({ title: t('users.list.passwordSet', { name: selected?.name }), color: 'success' })"
-      />
-
-      <ListPager v-model:page="page" :total="data.total" :per-page="data.perPage" />
     </template>
   </UDashboardPanel>
 </template>

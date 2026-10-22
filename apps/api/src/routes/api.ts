@@ -22,8 +22,8 @@ import * as reviews from '../http/controllers/reviews'
 import * as roles from '../http/controllers/roles'
 import * as schedules from '../http/controllers/schedules'
 import * as settings from '../http/controllers/settings'
+import * as team from '../http/controllers/team'
 import * as users from '../http/controllers/users'
-import * as visitors from '../http/controllers/visitors'
 import type { AppEnv } from '../http/env'
 import { withSession } from '../http/middleware/auth'
 import { defaultBodyLimit } from '../http/middleware/body-limit'
@@ -57,18 +57,18 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/account/two-factor/confirm', auth.confirmTwoFactorSetup)
     .post('/account/two-factor/disable', auth.disableTwoFactorSetup)
 
-  // Editors, API tokens and the audit log.
-  api.get('/users', users.index)
-    .post('/users', users.store)
-    .patch('/users/:id', users.update)
-    .delete('/users/:id', users.destroy)
-    .post('/users/:id/invite', users.invite)
-    .post('/users/:id/reset-two-factor', users.resetTwoFactorFor)
-    .get('/tokens', users.tokens)
-    .post('/tokens', users.storeToken)
-    .delete('/tokens/:id', users.revokeToken)
-    .get('/audit', users.audit)
-    .get('/audit/actions', users.auditActions)
+  // The team, API tokens and the audit log.
+  api.get('/team', team.index)
+    .post('/team', team.store)
+    .patch('/team/:id', team.update)
+    .delete('/team/:id', team.destroy)
+    .post('/team/:id/invite', team.invite)
+    .post('/team/:id/reset-two-factor', team.resetTwoFactorFor)
+    .get('/tokens', team.tokens)
+    .post('/tokens', team.storeToken)
+    .delete('/tokens/:id', team.revokeToken)
+    .get('/audit', team.audit)
+    .get('/audit/actions', team.auditActions)
 
   // Custom roles (decision 0006).
   api.get('/roles', roles.index)
@@ -210,19 +210,19 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .put('/payments/settings', payments.updateSettings)
     .get('/payments', payments.index)
 
-  api.group({ prefix: '/visitors' }, group => group
-    .get('/settings', visitors.settings)
-    .put('/settings', visitors.updateSettings)
-    .get('', visitors.index)
-    .get('/groups', visitors.groupOptions)
-    .patch('/:id', visitors.update)
-    .get('/:id/groups', visitors.groups)
-    .post('/:id/groups', visitors.giveGroup)
-    .delete('/:id/groups/:membership', visitors.takeGroup)
-    .post('/:id/resend-confirmation', visitors.resendConfirmation)
-    .post('/:id/password-link', visitors.sendPasswordLink)
-    .post('/:id/sign-out', visitors.signOut)
-    .delete('/:id', visitors.destroy))
+  api.group({ prefix: '/users' }, group => group
+    .get('/settings', users.settings)
+    .put('/settings', users.updateSettings)
+    .get('', users.index)
+    .get('/roles', users.roleOptions)
+    .patch('/:id', users.update)
+    .get('/:id/roles', users.roles)
+    .post('/:id/roles', users.giveRole)
+    .delete('/:id/roles/:membership', users.takeRole)
+    .post('/:id/resend-confirmation', users.resendConfirmation)
+    .post('/:id/password-link', users.sendPasswordLink)
+    .post('/:id/sign-out', users.signOut)
+    .delete('/:id', users.destroy))
 
   api.group({ prefix: '/forms' }, group => group
     .get('/submissions/unread-count', forms.unreadCount)

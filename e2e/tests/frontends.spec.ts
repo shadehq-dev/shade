@@ -2,7 +2,7 @@ import { expect, test } from '../test'
 
 /*
  * Other frontends (decision 0017): an admin lists another site in the settings; its visitors may then call the
- * visitor routes (CORS), and removing it takes that away again.
+ * user routes (CORS), and removing it takes that away again.
  */
 test('lists another frontend whose visitors may use the visitor routes', async ({ page }) => {
   const stamp = Date.now()

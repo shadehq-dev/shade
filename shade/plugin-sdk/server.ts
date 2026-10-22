@@ -6,16 +6,16 @@
 import { eq, inArray, sql, type SQL } from 'drizzle-orm'
 import { uuid, type PgColumn } from 'drizzle-orm/pg-core'
 import { media, publicMediaById } from '../features/media/server'
-import { users } from '../features/users/server'
-import { assignVisitorGroupAs } from '../features/visitors/server/groups'
-import { visitors } from '../features/visitors/server/visitors.sql'
+import { teamMembers } from '../features/team/server'
+import { assignUserRoleAs } from '../features/users/server/roles'
+import { users } from '../features/users/server/users.sql'
 import { asPluginItself, pluginOfContext, type ServiceContext } from '../kernel/context'
 import { forbidden, unauthorized } from '../kernel/errors'
 import { assertCan } from '../kernel/permissions'
 
 import { recordError } from '../features/errors/server'
 import type { PublicMedia } from '../features/media/shared/media'
-import type { PluginVisitor, PluginVisitorGroup } from '../kernel/plugins/define'
+import type { PluginUser, PluginUserRole } from '../kernel/plugins/define'
 import { normalizeUuid } from '../kernel/service-helpers'
 // Every part of the manifest (each feature declares its own part, decision 0004).
 import '../exports/manifest-parts'
@@ -32,12 +32,12 @@ export {
   type PluginRoute,
   type PluginSchedule,
   type PluginUse,
-  type PluginVisitor,
-  type PluginVisitorGroup,
+  type PluginUser,
+  type PluginUserRole,
   type ShadePlugin
 } from '../kernel/plugins/define'
-// Visitor groups (decision 0011): what the manifest's `visitorGroups` declares.
-export type { PluginVisitorGroupDefinition, PluginVisitorGroups } from '../kernel/plugins/visitor-groups'
+// User roles (decision 0011): what the manifest part `users` declares.
+export type { PluginUserProfile, PluginUserRoleDefinition, PluginUserRoles, PluginUsers } from '../kernel/plugins/user-roles'
 export type { PluginMcpTool } from '../features/ai/server/mcp/manifest'
 // The capabilities declaration (decision 0008), and the plugin platform's types ahead of the parts that use them
 // (decision 0010): processes, the health check, a route's cache and kv.
@@ -55,7 +55,7 @@ export type { ServiceContext } from '../kernel/context'
 /**
  * The context for the plugin's own work, acting as itself (decision 0008): `ctx` with the plugin's own actor, which
  * may do exactly what the manifest's `uses` lists, audited as `plugin:<name>`. Core already hands this to the
- * plugin's schedules, its public and visitor routes and its payment handlers. A data source gets its caller's context (a
+ * plugin's schedules, its public and user routes and its payment handlers. A data source gets its caller's context (a
  * read token, the preview, an editor) and uses this when it reads with the plugin's grants instead:
  * `listEntries(actAsPlugin(ctx), 'shop-products', …)`.
  * - Only ever the plugin core made `ctx` for when it called the plugin's code, never another one. It throws for a
@@ -95,64 +95,64 @@ export type { DbOrTx } from '../kernel/db'
 export { createdAt, id } from '../kernel/db/columns'
 /** The core tables a collection's columns may refer to (image and file fields: `media`), for `shade-plugin collections`. */
 export const collectionReferences = { media }
-/** A column referring to an editor (`created_by`, `updated_by`), set to null when the editor is deleted. */
-export const userReference = (name: string) => uuid(name).references(() => users.id, { onDelete: 'set null' })
+/** A column referring to a team member (`created_by`, `updated_by`), set to null when the team member is deleted. */
+export const teamMemberReference = (name: string) => uuid(name).references(() => teamMembers.id, { onDelete: 'set null' })
 /**
- * A column referring to a visitor's account (decision 0011), such as the owner of a wishlist. The rows go with the
+ * A column referring to a user's account (decision 0011), such as the owner of a wishlist. The rows go with the
  * account (on delete cascade), and the table must be in the `tables` of one of the plugin's `personalData` sources
  * that erases, or the plugin does not load.
  */
-export const visitorReference = (name: string) => uuid(name).references(() => visitors.id, { onDelete: 'cascade' })
+export const userReference = (name: string) => uuid(name).references(() => users.id, { onDelete: 'cascade' })
 /**
- * The where-clause for "only this visitor's rows" on a `visitorReference` column (decision 0011):
- * - with a visitor route's `request.visitor`, the rows of that account;
+ * The where-clause for "only this user's rows" on a `userReference` column (decision 0011):
+ * - with a user route's `request.user`, the rows of that account;
  * - with `{ email }` (a `personalData` source's `find` and `erase`), the rows of the account with that address.
- * Without a visitor (a public route, a missing session) it throws UNAUTHORIZED instead of matching every row.
+ * Without a user (a public route, a missing session) it throws UNAUTHORIZED instead of matching every row.
  */
-export function ownedBy(column: PgColumn, visitor: Pick<PluginVisitor, 'id'> | Pick<PluginVisitor, 'email'> | null | undefined): SQL {
-  if (visitor && 'id' in visitor && typeof visitor.id === 'string' && visitor.id) return eq(column, visitor.id)
-  if (visitor && 'email' in visitor && typeof visitor.email === 'string' && visitor.email.trim()) {
+export function ownedBy(column: PgColumn, user: Pick<PluginUser, 'id'> | Pick<PluginUser, 'email'> | null | undefined): SQL {
+  if (user && 'id' in user && typeof user.id === 'string' && user.id) return eq(column, user.id)
+  if (user && 'email' in user && typeof user.email === 'string' && user.email.trim()) {
     // Addresses are stored lowercase.
-    return sql`${column} in (select ${visitors.id} from ${visitors} where ${visitors.email} = ${visitor.email.trim().toLowerCase()})`
+    return sql`${column} in (select ${users.id} from ${users} where ${users.email} = ${user.email.trim().toLowerCase()})`
   }
   throw unauthorized('Sign in first')
 }
 /**
- * The where-clause for "rows in a scope where this visitor has this ability" (decision 0011), on a column holding a
+ * The where-clause for "rows in a scope where this user has this ability" (decision 0011), on a column holding a
  * scope's id (a booking's location), beside `ownedBy`:
- * - `visitor` is a visitor route's `request.visitor`, whose groups core read from the memberships for this request;
- * - `ability` is one of the plugin's own (`bookings.read`) or one a plugin it requires gives through a shared group
- *   (`appointments:bookings.read`), named as `request.visitor.groups` names them;
- * - only memberships with a scope count: a group without one gives its abilities on routes, never rows here. Without
+ * - `user` is a user route's `request.user`, whose roles core read from the memberships for this request;
+ * - `ability` is one of the plugin's own (`bookings.read`) or one a plugin it requires gives through a shared role
+ *   (`appointments:bookings.read`), named as `request.user.roles` names them;
+ * - only memberships with a scope count: a role without one gives its abilities on routes, never rows here. Without
  *   such a membership it matches no row; a scope that is no valid id of a uuid column matches none either.
- * Without a visitor (a public route, a missing session) it throws UNAUTHORIZED instead of matching every row.
+ * Without a user (a public route, a missing session) it throws UNAUTHORIZED instead of matching every row.
  */
-export function inScope(column: PgColumn, visitor: Pick<PluginVisitor, 'id' | 'groups'> | null | undefined, ability: string): SQL {
-  if (!visitor || typeof visitor.id !== 'string' || !visitor.id) throw unauthorized('Sign in first')
-  const groups: readonly PluginVisitorGroup[] = Array.isArray(visitor.groups) ? visitor.groups : []
-  const given = groups.filter(group => Array.isArray(group.abilities) && group.abilities.includes(ability) && typeof group.scope === 'string').map(group => group.scope!)
+export function inScope(column: PgColumn, user: Pick<PluginUser, 'id' | 'roles'> | null | undefined, ability: string): SQL {
+  if (!user || typeof user.id !== 'string' || !user.id) throw unauthorized('Sign in first')
+  const roles: readonly PluginUserRole[] = Array.isArray(user.roles) ? user.roles : []
+  const given = roles.filter(role => Array.isArray(role.abilities) && role.abilities.includes(ability) && typeof role.scope === 'string').map(role => role.scope!)
   // A scope that is no id of a uuid column (a table whose ids changed type) matches no row, instead of failing the query.
   const scopes = [...new Set(column.columnType === 'PgUUID' ? given.filter(scope => normalizeUuid(scope) !== null) : given)]
   return scopes.length ? inArray(column, scopes) : sql`false`
 }
 /**
- * Gives or takes one of the plugin's own visitor groups (decision 0011), for a visitor whose group `assigns` it: the
- * only way a plugin gives groups. `by` is the visitor route's `request.visitor`; core checks, from the memberships now:
- * - the group is this plugin's (never another plugin's, shared or not), and one of `by`'s groups of this plugin
- *   `assigns` it, which is always a group below their own;
- * - for a group with a scope, `scope` is a row of its scope table where `by` has that group (or `by`'s group has no
+ * Gives or takes one of the plugin's own user roles (decision 0011), for a user whose role can give it (`canGive`): the
+ * only way a plugin gives roles. `by` is the user route's `request.user`; core checks, from the memberships now:
+ * - the role is this plugin's (never another plugin's, shared or not), and one of `by`'s roles of this plugin can give
+ *   it, which is always a role below their own;
+ * - for a role with a scope, `scope` is a row of its scope table where `by` has that role (or `by`'s role has no
  *   scope);
- * - never `by`'s own groups; only an account with a confirmed address, by id or address (`{ email }`).
- * FORBIDDEN, NOT_FOUND or VALIDATION otherwise. Audited as `visitors.groups`, naming the visitor who did it; giving a
- * group that assigns others raises a security alert. `changed` is false when nothing was to change. Only with the
- * context SHADE gave the plugin's code (as `actAsPlugin`), on a visitor route, for the visitor who called it: in a
- * job, on a public or session route, or with `by` naming anyone else, FORBIDDEN.
+ * - never `by`'s own roles; only an account with a confirmed address, by id or address (`{ email }`).
+ * FORBIDDEN, NOT_FOUND or VALIDATION otherwise. Audited as `users.roles`, naming the user who did it; giving a role
+ * that can give others raises a security alert. `changed` is false when nothing was to change. Only with the context
+ * SHADE gave the plugin's code (as `actAsPlugin`), on a user route, for the user who called it: in a schedule, on a
+ * public or session route, or with `by` naming anyone else, FORBIDDEN.
  */
-export async function assignVisitorGroup(ctx: ServiceContext, by: Pick<PluginVisitor, 'id'> | null | undefined, change: { visitor: { id: string } | { email: string }, group: string, scope?: string | null, take?: boolean }): Promise<{ changed: boolean }> {
+export async function assignUserRole(ctx: ServiceContext, by: Pick<PluginUser, 'id'> | null | undefined, change: { user: { id: string } | { email: string }, role: string, scope?: string | null, take?: boolean }): Promise<{ changed: boolean }> {
   const plugin = pluginOfContext(ctx)
-  if (!plugin || ctx.plugin !== plugin) throw new Error('assignVisitorGroup needs the context SHADE gave the plugin’s code, unchanged: not a copy, and not another ctx.plugin')
-  if (!by || typeof by.id !== 'string' || !by.id) throw forbidden('Only a signed-in visitor gives groups')
-  return assignVisitorGroupAs(ctx, plugin, by.id, change)
+  if (!plugin || ctx.plugin !== plugin) throw new Error('assignUserRole needs the context SHADE gave the plugin’s code, unchanged: not a copy, and not another ctx.plugin')
+  if (!by || typeof by.id !== 'string' || !by.id) throw forbidden('Only a signed-in user gives roles')
+  return assignUserRoleAs(ctx, plugin, by.id, change)
 }
 // The columns of collections' tables, for the file `shade-plugin collections` generates from a plugin's collections.
 export {
@@ -174,7 +174,7 @@ export { listPublicEntries } from '../features/entries/server/collections'
 /*
  * Content services (decision 0008): core's own, so each call checks the permission, validates its input, writes in a
  * transaction and is audited as the context's actor. That is the editor on session routes and in hooks an editor
- * caused (their own rights, never more), and the plugin itself in its schedules, its public and visitor routes, its
+ * caused (their own rights, never more), and the plugin itself in its schedules, its public and user routes, its
  * payment handlers and its hooks for another plugin's work, which may do what the manifest's `uses` lists
  * (`collections.posts.read`, `media.upload`) and nothing else. The audit log names it `plugin:<name>`.
  */

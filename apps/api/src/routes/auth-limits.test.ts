@@ -1,4 +1,4 @@
-import { createEditorAuth, createVisitorAuth } from '@shadestack/core/services'
+import { createTeamAuth, createUserAuth } from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import * as tables from '@shadestack/core/tables'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -23,7 +23,7 @@ describe.skipIf(!TEST_DATABASE_URL)('SHADE’s limits in front of Better Auth', 
   beforeEach(async () => {
     test = await createTestDatabase()
     reached = []
-    await test.db.insert(tables.serviceSettings).values({ name: 'visitor-accounts', settings: { enabled: true } })
+    await test.db.insert(tables.serviceSettings).values({ name: 'user-accounts', settings: { enabled: true } })
   })
   afterEach(async () => {
     vi.restoreAllMocks()
@@ -33,8 +33,8 @@ describe.skipIf(!TEST_DATABASE_URL)('SHADE’s limits in front of Better Auth', 
   /** The real app on the test database, with both Better Auth instances letting every attempt through. */
   function app() {
     const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }))
-    const auth = createEditorAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000' })
-    const visitorAuth = createVisitorAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000', siteOrigin: async () => SITE, sendMail: async () => {} })
+    const auth = createTeamAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000' })
+    const userAuth = createUserAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000', siteOrigin: async () => SITE, sendMail: async () => {} })
     // A password that always needs a code next: a success as far as the limit is concerned.
     vi.spyOn(auth.api, 'signInEmail').mockImplementation((async ({ body }: { body: { email: string } }) => {
       reached.push(`login ${body.email}`)
@@ -44,13 +44,13 @@ describe.skipIf(!TEST_DATABASE_URL)('SHADE’s limits in front of Better Auth', 
       reached.push(new URL(request.url).pathname)
       return Response.json({ ok: true })
     })
-    vi.spyOn(visitorAuth, 'handler').mockImplementation(async (request: Request) => {
+    vi.spyOn(userAuth, 'handler').mockImplementation(async (request: Request) => {
       reached.push(new URL(request.url).pathname)
       return Response.json({ ok: true })
     })
     Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE })
     Object.defineProperty(runtime, 'auth', { value: auth })
-    Object.defineProperty(runtime, 'visitorAuth', { value: visitorAuth })
+    Object.defineProperty(runtime, 'userAuth', { value: userAuth })
     return createApp(runtime)
   }
   type Api = ReturnType<typeof app>
@@ -160,7 +160,7 @@ describe.skipIf(!TEST_DATABASE_URL)('SHADE’s limits in front of Better Auth', 
     })
   }
 
-  describe('per visitor account, however many networks ask (decision 0006)', () => {
+  describe('per user account, however many networks ask (decision 0006)', () => {
     /** A fresh /64 for every attempt: the per-address budget never runs out (a /48 holds 65,536 of them). */
     let network = 0
     const fresh = () => `2001:db8:${(++network).toString(16)}:${network.toString(16)}::1`

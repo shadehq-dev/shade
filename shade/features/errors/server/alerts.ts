@@ -3,7 +3,7 @@ import type * as z from 'zod'
 import type { ServiceContext } from '../../../kernel/context'
 import type { Database, DbOrTx } from '../../../kernel/db'
 import { parseInput } from '../../../kernel/errors'
-import { users } from '../../../kernel/identity/identity.sql'
+import { teamMembers } from '../../../kernel/identity/identity.sql'
 import { assertCan } from '../../../kernel/permissions'
 import type { BackgroundSchedule } from '../../../kernel/plugins/loader'
 import { normalizeUuid, toIso } from '../../../kernel/service-helpers'
@@ -25,7 +25,7 @@ import { scrub } from './fingerprint'
 const MINUTE_MS = 60 * 1000
 const HOUR_MS = 60 * MINUTE_MS
 
-/** Failed sign-ins (`users.login-failed`) that make a burst: this many within the window, any accounts. */
+/** Failed sign-ins (`team.login-failed`) that make a burst: this many within the window, any accounts. */
 export const FAILED_SIGN_IN_BURST = { count: 10, windowMs: 15 * MINUTE_MS }
 /** Rate-limit refusals (`protection.rate-limited`, once per client and window) that count as repeated. */
 export const RATE_LIMITED_REPEAT = { count: 3, windowMs: HOUR_MS }
@@ -78,7 +78,7 @@ const audited = (where: SQL): AlertCheck => async (db, since, now) => {
   return {
     count: total.value,
     items: rows.map(row => line(row.actorName ? `${row.summary} (by ${row.actorName})` : row.summary)),
-    actorIds: accountIds(people.flatMap(row => [row.actorId, row.targetType === 'user' ? row.targetId : null]))
+    actorIds: accountIds(people.flatMap(row => [row.actorId, row.targetType === 'team-member' ? row.targetId : null]))
   }
 }
 
@@ -95,7 +95,7 @@ const burst = (action: string, limit: { count: number, windowMs: number }, descr
 }
 
 const RULES: Record<AlertRule, AlertCheck> = {
-  'failed-sign-ins': burst('users.login-failed', FAILED_SIGN_IN_BURST,
+  'failed-sign-ins': burst('team.login-failed', FAILED_SIGN_IN_BURST,
     (total, accounts) => `${total} failed sign-ins in the last 15 minutes, for ${accounts} ${accounts === 1 ? 'account' : 'accounts'}`,
     sql`lower(${auditLog.meta}->>'email')`),
   'rate-limited': burst('protection.rate-limited', RATE_LIMITED_REPEAT,
@@ -103,27 +103,27 @@ const RULES: Record<AlertRule, AlertCheck> = {
     sql`${auditLog.targetId}`),
   'new-token': audited(and(eq(auditLog.action, 'tokens.manage'), like(auditLog.summary, 'Created %'))!),
   'plugins': audited(inArray(auditLog.action, ['plugins.install', 'plugins.limit'])),
-  // A custom role created or changed; a user created as an admin, whose role or custom role changed, or an admin
+  // A custom role created or changed; a team member created as an admin, whose role or custom role changed, or an admin
   // made active again.
   'admins': audited(or(
     inArray(auditLog.action, ['roles.create', 'roles.update']),
-    and(eq(auditLog.action, 'users.manage'), or(
+    and(eq(auditLog.action, 'team.manage'), or(
       sql`${auditLog.meta}->>'role' = 'admin'`,
       sql`${auditLog.meta}->'changes'->'role' is not null`,
       sql`${auditLog.meta}->'changes'->'customRole' is not null`,
-      sql`(${auditLog.meta}->'changes'->'active'->>'to' = 'true' and exists (select 1 from ${users} where ${users.id}::text = ${auditLog.targetId} and ${users.role} = 'admin'))`
+      sql`(${auditLog.meta}->'changes'->'active'->>'to' = 'true' and exists (select 1 from ${teamMembers} where ${teamMembers.id}::text = ${auditLog.targetId} and ${teamMembers.role} = 'admin'))`
     ))
   )!),
-  // A visitor given a group that lets its members give groups (decision 0011), as an admin role change is above.
-  'visitor-groups': audited(and(
-    eq(auditLog.action, 'visitors.groups'),
+  // A user given a role that lets its members give roles (decision 0011), as an admin role change is above.
+  'user-roles': audited(and(
+    eq(auditLog.action, 'users.roles'),
     sql`${auditLog.meta}->>'change' = 'give'`,
-    sql`(${auditLog.meta}->>'assigns')::boolean is true`
+    sql`(${auditLog.meta}->>'canGive')::boolean is true`
   )!),
   'permission-refusals': async (db, since, now) => {
     const hour = new Date(Math.floor(now.getTime() / HOUR_MS) * HOUR_MS)
-    const rows = await db.select({ actorId: permissionRefusals.actorId, count: permissionRefusals.count, lastAction: permissionRefusals.lastAction, name: users.name, role: users.role })
-      .from(permissionRefusals).leftJoin(users, eq(users.id, permissionRefusals.actorId))
+    const rows = await db.select({ actorId: permissionRefusals.actorId, count: permissionRefusals.count, lastAction: permissionRefusals.lastAction, name: teamMembers.name, role: teamMembers.role })
+      .from(permissionRefusals).leftJoin(teamMembers, eq(teamMembers.id, permissionRefusals.actorId))
       .where(and(eq(permissionRefusals.hour, hour), gte(permissionRefusals.count, REFUSAL_SURGE), gt(permissionRefusals.lastAt, since)))
       .orderBy(desc(permissionRefusals.count)).limit(MAX_ITEMS)
     if (!rows.length) return null
@@ -245,7 +245,7 @@ const WORDS = {
       'new-token': 'A new API token',
       'plugins': 'A plugin was installed or stopped',
       'admins': 'A new admin or a role change',
-      'visitor-groups': 'A visitor was given a group that gives groups',
+      'user-roles': 'A user was given a role that gives roles',
       'permission-refusals': 'Many refused actions by one account',
       'plugin-refusals': 'Many refused actions by one plugin',
       'new-error': 'A new error'
@@ -262,7 +262,7 @@ const WORDS = {
       'new-token': 'Een nieuw API-token',
       'plugins': 'Een plugin is geïnstalleerd of gestopt',
       'admins': 'Een nieuwe beheerder of een rolwijziging',
-      'visitor-groups': 'Een bezoeker kreeg een groep die groepen geeft',
+      'user-roles': 'Een gebruiker kreeg een rol die rollen geeft',
       'permission-refusals': 'Veel geweigerde acties door één account',
       'plugin-refusals': 'Veel geweigerde acties door één plugin',
       'new-error': 'Een nieuwe fout'
@@ -283,7 +283,7 @@ type Words = (typeof WORDS)['en']
 async function emailAdmins(ctx: ServiceContext, what: string, compose: (words: Words) => { title: string, items: string[] }): Promise<boolean> {
   try {
     if (!await isEmailConfigured(ctx.db)) return false
-    const admins = await ctx.db.select({ email: users.email }).from(users).where(and(eq(users.role, 'admin'), eq(users.active, true)))
+    const admins = await ctx.db.select({ email: teamMembers.email }).from(teamMembers).where(and(eq(teamMembers.role, 'admin'), eq(teamMembers.active, true)))
     if (!admins.length) return false
     const { siteName } = await readSiteSettings(ctx.db)
     for (const { language, to } of await languageGroups(ctx.db, admins.map(admin => admin.email))) {

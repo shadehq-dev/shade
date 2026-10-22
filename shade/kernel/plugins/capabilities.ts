@@ -1,9 +1,9 @@
 import * as z from 'zod'
 import type { ServiceContext } from '../context'
-import { routeAuthKind, routeVisitorAbility, type ShadePlugin } from './define'
+import { routeAuthKind, routeUserAbility, type ShadePlugin } from './define'
 import { manifestParts } from './manifest-parts'
 import type { PluginTrustLevel } from './trust'
-import { isPlainObject, sharedVisitorGroupsOf } from './visitor-groups'
+import { isPlainObject, sharedUserRolesOf } from './user-roles'
 
 /*
  * One `capabilities` declaration (decision 0008): what a plugin may do, each capability required or optional, with
@@ -165,7 +165,7 @@ export type CapabilityOrchestrator = 'none' | 'compose' | 'coolify'
 export interface CapabilityEnvironment {
   orchestrator: CapabilityOrchestrator
   /**
-   * Whether users' accounts are on (capability settings, plugin platform design §3.4): the `users` capability is set
+   * Whether user accounts are on (capability settings, plugin platform design §3.4): the `users` capability is set
    * up only then. Unknown (left out) where nothing is read from the instance: at load and when a package is checked.
    */
   usersOn?: boolean
@@ -240,13 +240,12 @@ const isCapabilityName = (name: string): name is CapabilityName => (CAPABILITY_N
 
 /**
  * A route as an `http` line: `GET /hello (public)`, `GET /mine (user)`, `GET /tasks (user: tasks.read)`,
- * `POST /notes (session)` or `GET /export (token)`. User routes are the manifest's visitor routes until the users pull
- * request renames them.
+ * `POST /notes (session)` or `GET /export (token)`.
  */
 export function routeLine(route: { method: string, path: string, auth?: unknown }): string {
   const kind = routeAuthKind(route as never)
-  if (kind === 'visitor') {
-    const ability = routeVisitorAbility(route as never)
+  if (kind === 'user') {
+    const ability = routeUserAbility(route as never)
     return `${route.method} ${route.path} (user${ability ? `: ${ability}` : ''})`
   }
   return `${route.method} ${route.path} (${kind})`
@@ -254,7 +253,7 @@ export function routeLine(route: { method: string, path: string, auth?: unknown 
 
 /** A user route as a `users` line: `route GET /tasks (tasks.read)`. */
 function userRouteLine(route: { method: string, path: string, auth?: unknown }): string {
-  const ability = routeVisitorAbility(route as never)
+  const ability = routeUserAbility(route as never)
   return `route ${route.method} ${route.path}${ability ? ` (${ability})` : ''}`
 }
 
@@ -300,8 +299,8 @@ function derivedLines(plugin: ShadePlugin): Partial<Record<CapabilityName, strin
     found[name] = [...(found[name] ?? []), ...lines]
   }
   add('http', routes.map(routeLine))
-  add('users', routes.filter(route => routeAuthKind(route) === 'visitor').map(userRouteLine))
-  add('users', sharedVisitorGroupsOf(plugin).map(group => `shared role ${group}`))
+  add('users', routes.filter(route => routeAuthKind(route) === 'user').map(userRouteLine))
+  add('users', sharedUserRolesOf(plugin).map(role => `shared role ${role}`))
   add('schedule', (plugin.schedules ?? []).map(scheduleLine))
   add('allowedSources', (['site', 'admin'] as const).flatMap(side => Object.entries(plugin.allowedSources?.[side] ?? {})
     .flatMap(([kind, sources]) => (sources as readonly string[] | undefined ?? []).map(source => `${side} ${kind} ${source}`))))
@@ -467,7 +466,7 @@ export function judgeCapability(name: string, entry: ResolvedCapability, trust: 
     }
     return verdict('unavailable', [capabilityRefusal(plugin, name, 'unavailable', 'en')])
   }
-  // Capability settings (§3.4): users needs users' accounts on, as email needs email and payments payments set up.
+  // Capability settings (§3.4): users needs user accounts on, as email needs email and payments payments set up.
   if (name === 'users' && env.usersOn === false) return verdict('unavailable', [capabilityRefusal(plugin, name, 'not-set-up', 'en')])
   return { state: 'active' }
 }
@@ -602,7 +601,8 @@ const FROM_ABILITY: Record<Exclude<LegacyAbilityKind, 'uses'>, (name: string) =>
     const ability = match?.[2]
     return [['http', `${route} (user${ability ? `: ${ability}` : ''})`], ['users', `route ${name}`]]
   },
-  visitorGroups: name => [['users', `role ${name}`]],
+  // Signed before the rename: a role's line `manager assigns staff` is today's `manager can give staff` (decision 0011).
+  visitorGroups: name => [['users', `role ${name.replace(/^([^ ]+) assigns ([^ ]+)$/, '$1 can give $2')}`]],
   visitorTables: name => [['users', `table ${name}`]],
   sharedVisitorGroups: name => [['users', `shared role ${name}`]],
   personalData: name => [['personalData', name]],
@@ -652,7 +652,7 @@ export function legacyAbilityOf(capability: CapabilityName, line: string): [Lega
     }
     case 'users': {
       for (const [prefix, kind] of [['shared role ', 'sharedVisitorGroups'], ['route ', 'visitorRoutes'], ['role ', 'visitorGroups'], ['table ', 'visitorTables']] as const) {
-        if (line.startsWith(prefix)) return [kind, line.slice(prefix.length)]
+        if (line.startsWith(prefix)) return [kind, kind === 'visitorGroups' ? line.slice(prefix.length).replace(/^([^ ]+) can give ([^ ]+)$/, '$1 assigns $2') : line.slice(prefix.length)]
       }
       return null
     }
@@ -732,10 +732,10 @@ export const SANDBOX_CAPABILITY_OF: Partial<Record<CapabilityName, string>> = { 
 /**
  * The foundation service each capability needs set up before a plugin that has it is switched on, and that cannot stop
  * while a plugin that is on needs it (capability settings, decision 0008 point 1, plugin platform design §3.4): email,
- * payments, and users' accounts (`visitor-accounts` until the users pull request renames it) for `users`. A plugin that
+ * payments, and user accounts (`user-accounts`) for `users`. A plugin that
  * declares `users` optional works without them, the capability skipped until they are on.
  */
-export const CAPABILITY_SERVICE: Partial<Record<CapabilityName, string>> = { email: 'email', payments: 'payments', users: 'visitor-accounts' }
+export const CAPABILITY_SERVICE: Partial<Record<CapabilityName, string>> = { email: 'email', payments: 'payments', users: 'user-accounts' }
 
 /**
  * The foundation services a declaration needs (capability settings, decision 0008 point 1): those of its required

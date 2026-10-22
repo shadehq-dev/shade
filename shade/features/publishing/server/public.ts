@@ -35,7 +35,7 @@ function publicLocale(languages: PublicLanguages, locale: string | undefined): s
 
 /**
  * The site data in a language: settings (without the SEO defaults and translations, hidden languages left out), the
- * plugins that are on, consent, outside sources, visitor accounts, blocks built from blocks; and the parts plugins
+ * plugins that are on, consent, outside sources, user accounts, blocks built from blocks; and the parts plugins
  * that are on give (`read.site`: the website plugin's navigation, footer, theme, page links and custom CSS). Permission
  * `site.read`.
  */
@@ -45,7 +45,7 @@ export async function getPublicSite(ctx: ServiceContext, locale?: string): Promi
   const languages = languagesOf(settings)
   const code = publicLocale(languages, locale)
   const [visitorAccounts, parts] = await Promise.all([
-    serviceStatus(ctx.db, 'visitor-accounts').then(status => status.enabled),
+    serviceStatus(ctx.db, 'user-accounts').then(status => status.enabled),
     pluginSiteParts(ctx, code)
   ])
   const { defaultSeo: _seo, translations: _translations, ...rest } = settings

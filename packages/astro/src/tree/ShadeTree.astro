@@ -6,7 +6,7 @@
  * the payloads this result holds (pass the result itself, not a copy); pass `visitorApi` (the site's `SHADE_API_URL`
  * and `SHADE_VISITOR_URL`) so they know who the visitor is.
  *
- * A page rendered for a signed-in visitor (`personal`) must be sent with `Cache-Control: private, no-store`: call
+ * A page rendered for a user (`personal`) must be sent with `Cache-Control: private, no-store`: call
  * `applyCacheHeaders(Astro, result)` in the page's frontmatter, where `resolvePage` runs. This component sets the
  * header too, but only as a fallback, and it is not enough under streaming: inside a layout or component that awaits
  * something first (a menu, a footer), it runs while the page streams, after Astro has sent the headers, and its

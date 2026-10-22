@@ -123,7 +123,7 @@ export interface RenderInput {
   /** The site's public settings. */
   site?: Record<string, PlainValue>
   /**
-   * The signed-in visitor's allow-listed projection, made by the caller on the server (editor plan rule 2), or null (the
+   * The user's allow-listed projection, made by the caller on the server (editor plan rule 2), or null (the
    * default) for nobody. Read only inside server islands. A page rendered with a visitor is that visitor's: the result
    * says so (`personal`) and the packages send it with `Cache-Control: private, no-store`.
    */
@@ -188,7 +188,7 @@ export interface RenderResult {
   /** The local styles' keys written (`page:hero`), sorted. */
   localStyles: string[]
   /**
-   * Whether the page holds something of the visitor: a server island rendered for a signed-in visitor. Then it is that
+   * Whether the page holds something of the visitor: a server island rendered for a user. Then it is that
    * visitor's page and never for a shared cache: send it with `Cache-Control: private, no-store` (`cacheHeaders`).
    */
   personal: boolean
@@ -1104,7 +1104,7 @@ export function resolvePage(input: RenderInput): RenderResult {
         : { ...ctx, island, values: { ...ctx.values, visitor: input.edit ? null : input.visitor ?? null } }
       const template = resolveNodes(node.children, inner)
       if (!deferred) {
-        // Rendered for a signed-in visitor: the page is theirs, never for a shared cache.
+        // Rendered for a user: the page is theirs, never for a shared cache.
         if (!input.edit && input.visitor) personal = true
         return [{ kind: 'server-island', key, attributes, children: template as ResolvedNode[] }]
       }

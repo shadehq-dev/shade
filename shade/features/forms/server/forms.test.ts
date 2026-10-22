@@ -1,5 +1,5 @@
 // Users tells email which language an editor chose (registered at load, as in the API).
-import '../../users/server/kept-data'
+import '../../team/server/kept-data'
 import '../../../blocks'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../kernel/context'
@@ -188,12 +188,12 @@ describe.skipIf(!TEST_DATABASE_URL)('form builder', () => {
 
   it('emails each recipient in their own language: the choice of an editor, else the site language', async () => {
     const { id, ids } = await form()
-    await test.db.insert(tables.users).values({ email: 'info@voorbeeld.test', name: 'Info', role: 'editor', locale: 'en' })
+    await test.db.insert(tables.teamMembers).values({ email: 'info@voorbeeld.test', name: 'Info', role: 'editor', locale: 'en' })
     try {
       await submitForm(ctx(null), id, { values: { [ids.Naam!]: 'Ann', [ids['E-mail']!]: 'ann@example.org', [ids.Akkoord!]: true }, elapsedMs: 9000 }, { ip: null })
       expect(sent[0]!.text).toContain('A new submission of "Aanmelden"')
     } finally {
-      await test.db.delete(tables.users)
+      await test.db.delete(tables.teamMembers)
     }
   })
 

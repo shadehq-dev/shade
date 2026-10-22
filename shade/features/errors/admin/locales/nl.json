@@ -68,7 +68,7 @@
         "new-token": "Een nieuw API-token",
         "plugins": "Een plugin geïnstalleerd of gestopt",
         "admins": "Een nieuwe beheerder of een rolwijziging",
-        "visitor-groups": "Een bezoeker kreeg een groep die groepen geeft",
+        "user-roles": "Een gebruiker kreeg een rol die rollen geeft",
         "permission-refusals": "Veel geweigerde acties door één account",
         "plugin-refusals": "Veel geweigerde acties door één plugin",
         "new-error": "Een nieuwe fout"
@@ -79,7 +79,7 @@
         "new-token": "Iemand heeft een API-token gemaakt.",
         "plugins": "Een plugin is geïnstalleerd, of een niet-vertrouwde plugin is gestopt omdat hij over zijn limieten ging.",
         "admins": "Iemand is (weer) beheerder gemaakt, iemands rol is gewijzigd, of een eigen rol is gemaakt of gewijzigd.",
-        "visitor-groups": "Een bezoeker kreeg een bezoekersgroep waarvan de leden zelf groepen mogen geven (zoals een manager), van een beheerder of van een andere bezoeker.",
+        "user-roles": "Een gebruiker kreeg een gebruikersrol waarvan de leden zelf rollen mogen geven (zoals een manager), van een beheerder of van een andere gebruiker.",
         "permission-refusals": "Eén account kreeg binnen een uur 20 of meer acties geweigerd.",
         "plugin-refusals": "Een plugin die zelfstandig werkt kreeg binnen een uur 10 of meer acties geweigerd: acties die zijn toestemming hem niet gaf.",
         "new-error": "Een fout die nog niet in de log stond."

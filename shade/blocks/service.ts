@@ -7,12 +7,12 @@ import { serviceStatus } from '../features/services/server'
 
 /**
  * Registered block types without their Zod schemas, for the editor and MCP. Permission: `site.read`. Blocks of
- * plugins that are off are left out (decision 0007), and so are personal blocks while visitor accounts are off
+ * plugins that are off are left out (decision 0007), and so are personal blocks while user accounts are off
  * (decision 22); pages keep them.
  */
 export async function listBlockTypes(ctx: ServiceContext): Promise<SerializedBlockDefinition[]> {
   assertCan(ctx.actor, 'site.read')
-  const accounts = (await serviceStatus(ctx.db, 'visitor-accounts')).enabled
+  const accounts = (await serviceStatus(ctx.db, 'user-accounts')).enabled
   return listBlocks().filter(block => isAvailable(block.type) && (accounts || !block.personal)).map(serializeBlock)
 }
 
@@ -23,7 +23,7 @@ export async function listBlockTypes(ctx: ServiceContext): Promise<SerializedBlo
  */
 export async function listPublicBlockTypes(ctx: ServiceContext): Promise<PublicBlockType[]> {
   assertCan(ctx.actor, 'site.read')
-  const accounts = (await serviceStatus(ctx.db, 'visitor-accounts')).enabled
+  const accounts = (await serviceStatus(ctx.db, 'user-accounts')).enabled
   return listBlocks().filter(block => isAvailable(block.type) && (accounts || !block.personal)).map((block) => {
     const { $schema: _, ...propsSchema } = z.toJSONSchema(block.props, { io: 'output', unrepresentable: 'any' }) as Record<string, unknown>
     return { ...serializeBlock(block), propsSchema }

@@ -31,13 +31,13 @@ const content = (): SidebarLink[] => [
 
 /** Running the instance: only shown to roles that may manage it (admins by default). */
 const admin = (): SidebarLink[] => [
-  { label: t('app.nav.users'), icon: 'i-lucide-users', to: '/users', requires: 'users.read' },
-  { label: t('app.nav.roles'), icon: 'i-lucide-user-cog', to: '/roles', requires: 'users.manage' },
+  { label: t('app.nav.team'), icon: 'i-lucide-users', to: '/team', requires: 'team.read' },
+  { label: t('app.nav.roles'), icon: 'i-lucide-user-cog', to: '/roles', requires: 'team.manage' },
   { label: t('app.nav.tokens'), icon: 'i-lucide-key-round', to: '/tokens', requires: 'tokens.read' },
   { label: t('app.nav.plugins'), icon: 'i-lucide-puzzle', to: '/plugins', requires: 'plugins.read' },
   { label: t('app.nav.email'), icon: 'i-lucide-mail', to: '/email', requires: 'settings.update' },
   { label: t('app.nav.payments'), icon: 'i-lucide-credit-card', to: '/payments', requires: 'settings.update' },
-  { label: t('app.nav.visitors'), icon: 'i-lucide-user-round', to: '/visitors', requires: 'private.read' },
+  { label: t('app.nav.users'), icon: 'i-lucide-user-round', to: '/users', requires: 'private.read' },
   { label: t('app.nav.privacy'), icon: 'i-lucide-shield-check', to: '/privacy', requires: 'settings.update' },
   { label: t('app.nav.audit'), icon: 'i-lucide-scroll-text', to: '/audit', requires: 'audit.read' },
   { label: t('app.nav.errors'), icon: 'i-lucide-bug', to: '/errors', requires: 'errors.read' },

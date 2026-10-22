@@ -16,7 +16,7 @@ test('saves the site name, and keeps editors to the public settings', async ({ p
 
   const email = `settings-editor-${Date.now()}@shade.test`
   const password = `pw-${crypto.randomUUID()}`
-  expect((await request.post('/api/users', { data: { email, name: 'Settings Editor', role: 'editor', password } })).ok()).toBe(true)
+  expect((await request.post('/api/team', { data: { email, name: 'Settings Editor', role: 'editor', password } })).ok()).toBe(true)
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })
   const editor = await context.newPage()
   await editor.goto('/login')

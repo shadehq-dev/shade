@@ -9,7 +9,7 @@ import { defineComponent, h, onBeforeUnmount, onMounted, ref, shallowRef, useSSR
  * hydrated by Vue with the rest of the page. Text goes in as children, which Vue escapes; attributes as they were
  * checked; never `innerHTML`. An element whose tag can't be written, or an attribute whose name can't, is left out
  * (`isWritableTag`, `writableAttributes`), as in every renderer. Server islands render inline, with the visitor the
- * page passed to `resolvePage`; a page rendered for a signed-in visitor (`personal`) is sent with
+ * page passed to `resolvePage`; a page rendered for a user (`personal`) is sent with
  * `Cache-Control: private, no-store`.
  */
 
@@ -106,7 +106,7 @@ export const ShadeTree = defineComponent({
   name: 'ShadeTree',
   props: { result: { type: Object as PropType<Pick<RenderResult, 'nodes'> & Partial<Pick<RenderResult, 'personal'>>>, required: true } },
   setup(props) {
-    // Rendered for a signed-in visitor: never for a shared cache.
+    // Rendered for a user: never for a shared cache.
     if (typeof window === 'undefined' && props.result.personal) noStore()
     onMounted(() => {
       void import('@shadestack/render/dom').then(dom => dom.defineWidgets())

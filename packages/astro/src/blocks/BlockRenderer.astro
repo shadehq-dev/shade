@@ -50,7 +50,7 @@ const wrap = context.preview && context.wrap !== false
   }
 
   if (getBlock(block.type)?.personal && !context.preview) {
-    // Without visitor accounts there is nobody to be personal for: nothing at all (decision 22).
+    // Without user accounts there is nobody to be personal for: nothing at all (decision 22).
     if (context.visitorAccounts === false) return null
     return (
       <PersonalBlock server:defer block={block} locale={context.locale} pageId={context.pageId} accountPath={context.accountPath}>

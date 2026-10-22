@@ -9,6 +9,8 @@ covered by personal data sources), old 0070 (memberships are personal data) and 
 
 *Amended* on 21 October 2026: paths and names updated for naming pull requests 2 and 3 ([0004](0004-the-code-and-the-api.md) point 18).
 
+*Amended* on 22 October 2026 (the team and users rename, naming pull requests 6 and 7, [0004](0004-the-code-and-the-api.md) point 18): the code's names are the team's (`team.login-failed`, `features/team`) and the users' (`user_memberships`, the privacy kinds `user-account` and `user-roles`, the retention key `expired-user-sessions`), as the text says.
+
 *Amended* on 22 October 2026 (the worker container role pull request, plugin platform design §7.1 item 6): the
 retention purge runs on the worker container role with a Redis lease (*Context*, point 4).
 
@@ -67,12 +69,12 @@ What changed against the old records:
      uninstalled ones (found, but kept whole, since a backup holds other people's data too). What the law keeps (orders,
      paid payments) is counted instead of deleted. A source that keeps nothing personal says why (`keepReason`). A
      lookup is audited without the address. The Personal data screen also finds failed sign-in entries of the audit log
-     by the address tried (`users.login-failed`, `shade/features/users/server/kept-data.ts`; old 0054 point 7).
+     by the address tried (`team.login-failed`, `shade/features/team/server/kept-data.ts`; old 0054 point 7).
    - **One account per instance, kept by core.** A user signs in once for the whole instance; sign-in, its security and
      the privacy export and erase of an account are core's, never a plugin's own
      ([0011](0011-visitors-routes-and-groups.md)).
    - **Tables referring to user accounts are covered.** A plugin table with a foreign key to user accounts (today
-     `visitorReference`) must be in the `tables` of one of the plugin's personal data sources that erases, or the plugin
+     `userReference`) must be in the `tables` of one of the plugin's personal data sources that erases, or the plugin
      doesn't load (old 0053 point 2). A plugin may keep one profile table keyed to the account (the `users` part's
      `profile: { table, column }`), erased with the account. Privacy keeps a registry of account tables
      (`registerAccountTable`), so the check names no other part. A user's id kept in a plain column without the foreign
@@ -80,7 +82,7 @@ What changed against the old records:
    - **Users get their own data**: a user with a confirmed address downloads what is kept for that address
      (`GET /api/v1/visitor/account/data`), and can delete their own account
      ([0011](0011-visitors-routes-and-groups.md)).
-   - **User role memberships** (today `visitor_memberships`) are personal data: kept while the account exists, found,
+   - **User role memberships** (`user_memberships`, was `visitor_memberships`) are personal data: kept while the account exists, found,
      exported, erased, and gone with the account (old 0070).
    - **Data kept by account id** (a plugin's kv keys for one user, `forUser`, `personal: 'user'`;
      [0010](0010-services-shade-gives-plugins.md) point 18) is registered with privacy by the part that keeps it
@@ -219,13 +221,13 @@ What changed against the old records:
 | Threat | Defence | Proven by |
 | --- | --- | --- |
 | Personal data or secrets in the error log (addresses, IPs, tokens, credentials in URLs, payment keys) | Capture points pass no bodies, headers, cookies or IPs; paths lose their query string; `scrub` takes the rest out | `shade/features/errors/server/errors.test.ts`: "stores nothing personal: no body, no address, no query string"; `fingerprint.test.ts`: "takes out email addresses, IP addresses, tokens and query strings", "takes out credentials in URLs, basic credentials and payment providers' keys" |
-| A plugin keeping users' data the privacy tools can't find or erase | The loader refuses a table referring to user accounts not covered by an erasing personal data source | `shade/kernel/plugins/loader.test.ts`: "refuses a table referring to visitor accounts unless a personal data source erases it (decision 0011)" |
+| A plugin keeping users' data the privacy tools can't find or erase | The loader refuses a table referring to user accounts not covered by an erasing personal data source | `shade/kernel/plugins/loader.test.ts`: "refuses a table referring to user accounts unless a personal data source erases it (decision 0011)" |
 | Erasing one person taking someone else's data, or deleting what the law keeps | Erase matches the address only; legal records are counted, not deleted | `shade/features/privacy/server/privacy.test.ts`: "deletes everything about the person and nothing about anyone else", "counts what the law keeps instead of deleting it" |
 | The privacy lookup itself leaking who was looked up, or used by a non-admin | Admins only; the audit entry keeps no address | `privacy.test.ts`: "finds what is kept about one address, without case, and audits the lookup without the address", "is for admins only, and needs a real address" |
-| A stranger downloading what is kept for someone's address | Export only for a user with a confirmed address; confirming needs the token and the account's password ([0006](0006-accounts-roles-and-permissions.md)) | `privacy.test.ts`: "hands a signed-in visitor their own data, only for a verified address"; `apps/api/src/routes/visitor-confirm.test.ts` |
+| A stranger downloading what is kept for someone's address | Export only for a user with a confirmed address; confirming needs the token and the account's password ([0006](0006-accounts-roles-and-permissions.md)) | `privacy.test.ts`: "hands a user their own data, only for a verified address"; `apps/api/src/routes/user-confirm.test.ts` |
 | A retention job deleting too much, or an admin setting a period below the legal minimum | Periods never below the minimum, audited; each kind in its own transaction; the latest and published versions kept | `shade/features/retention/server/retention.test.ts`: "lets admins change periods, never below the minimum, and audits the change", "deletes what is older than its period, keeps the rest, and audits the count", "thins out old versions, never the latest or the published one…", "follows a changed period, and keeps going when one kind fails", "is only for admins and the system" |
-| A user's roles kept after they asked to be forgotten | Role memberships registered as personal data, erased, gone with the account | `shade/features/visitors/server/groups.test.ts`: "is personal data: found, exported to the visitor, erased, and gone with the account" |
-| A plugin's kv keys for a user kept after they asked to be forgotten, past their period, or after the account went | kv's privacy entry by account id, erased before the account; kv's purge by the declared retention kind; deleting an account deletes its keys | `shade/features/kv/server/kv.test.ts`: "exports and erases a user's keys with the user account", "purges by the declared retention kind"; `shade/features/visitors/server/visitors.test.ts`: "lets visitors delete their own account, audited; a stale session needs the password" |
+| A user's roles kept after they asked to be forgotten | Role memberships registered as personal data, erased, gone with the account | `shade/features/users/server/roles.test.ts`: "is personal data: found, exported to the user, erased, and gone with the account" |
+| A plugin's kv keys for a user kept after they asked to be forgotten, past their period, or after the account went | kv's privacy entry by account id, erased before the account; kv's purge by the declared retention kind; deleting an account deletes its keys | `shade/features/kv/server/kv.test.ts`: "exports and erases a user's keys with the user account", "purges by the declared retention kind"; `shade/features/users/server/users.test.ts`: "lets users delete their own account, audited; a stale session needs the password" |
 | The privacy screen naming the wrong person in security alerts | Alerts are found by the team member's account id kept on each alert, never by a name in other text | `shade/features/errors/server/alerts.test.ts`: "finds the alerts about an editor by the account's id, never by a name other text contains" |
 | Analytics identifying or following a visitor | No cookie, no IP or browser string stored; a daily keyed hash deleted the next day | `plugins/analytics/server/analytics.test.ts`: "counts views, and visitors once a day, without keeping who they are"; `plugins/analytics/e2e/site/analytics.spec.ts`: "counts a page view without cookies" |
 | Another site's page counting hits under a registered site's key | A hit counts only when its `Origin` is the registered site's | `analytics.test.ts`: "counts another site registered with a key, only from its own address (decision 0018)" |

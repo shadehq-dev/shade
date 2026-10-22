@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui'
 import type { Paginated } from '../../../../kernel/common'
-import type { UserSummary } from '../../../../kernel/actor'
+import type { TeamMemberSummary } from '../../../../kernel/actor'
 import type { AuditEntry } from '../../shared/audit'
 
 // The route refuses what the sidebar hides (the API refuses it anyway).
@@ -50,7 +50,7 @@ const { data: list, error, refresh } = await useFetch<Paginated<AuditEntry>>('/a
 })
 
 // The people (editors, admins, AI users) and the actions recorded so far, for the filters.
-const { data: people } = await useFetch<Paginated<UserSummary>>('/api/users', { query: { perPage: 100 }, default: () => ({ items: [], total: 0, page: 1, perPage: 100 }) })
+const { data: people } = await useFetch<Paginated<TeamMemberSummary>>('/api/team', { query: { perPage: 100 }, default: () => ({ items: [], total: 0, page: 1, perPage: 100 }) })
 const { data: actions } = await useFetch<string[]>('/api/audit/actions', { default: () => [] })
 const personItems = computed(() => [{ label: t('audit.filters.everyone'), value: 'all' }, ...people.value.items.map(user => ({ label: user.name, value: user.id }))])
 const actionItems = computed(() => [{ label: t('audit.filters.allActions'), value: 'all' }, ...actions.value.map(value => ({ label: value, value }))])

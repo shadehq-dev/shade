@@ -1,34 +1,48 @@
 import * as z from 'zod'
-import { RoleKey } from './auth'
 
-/* Custom roles (decision 0006): a named set of actions, for editors. */
+/*
+ * User roles as the admin sees them (decision 0011): the roles plugins declare, and a user's memberships. Plugins
+ * declare roles in their manifests (`users.roles`); admins give and take them on the user's screen.
+ */
 
-/** Actions that stay with admins: they are never part of a custom role. */
-const ADMIN_ONLY = ['users.', 'tokens.', 'audit.', 'errors.', 'plugins.', 'roles.']
-const ADMIN_ONLY_ACTIONS = new Set(['settings.update', 'private.read', 'visitors.groups'])
-
-/** Whether an action may be part of a custom role. */
-export function isAssignable(action: string): boolean {
-  return !ADMIN_ONLY_ACTIONS.has(action) && !ADMIN_ONLY.some(prefix => action.startsWith(prefix))
-}
-
-export interface CustomRole {
-  key: string
+/** A plugin's role an admin can give, with what it gives and the rows it can be given for. */
+export interface UserRoleOption {
+  /** As stored: `<plugin>:<role>`. */
+  role: string
+  plugin: string
   name: string
-  description: string
-  actions: string[]
-  /** How many users have it. */
-  users: number
-  updatedAt: string
+  /** Every ability it gives, those of the roles it includes too: `<plugin>.<ability>`. */
+  abilities: string[]
+  includes: string[]
+  /** The roles its members may give and take themselves. */
+  canGive: string[]
+  /** Its scope table's name (`locations`), or null for a role given as it is. */
+  scope: string | null
+  /** The rows of its scope table (by their name or title), at most 200. */
+  scopes: { id: string, label: string }[]
 }
 
-export const CreateCustomRoleInput = z.object({
-  key: RoleKey,
-  name: z.string().trim().min(1).max(80),
-  description: z.string().trim().max(300).default(''),
-  actions: z.array(z.string().max(200)).max(1000)
-})
-export type CreateCustomRoleInput = z.infer<typeof CreateCustomRoleInput>
+/** One of a user's roles. */
+export interface UserMembership {
+  id: string
+  role: string
+  /** False for a role of a plugin that is not loaded: it gives nothing, and can be taken. */
+  known: boolean
+  /**
+   * True when its role's scope changed since it was given (a scope added, removed or on another table): it gives
+   * nothing, and can be taken.
+   */
+  outdated: boolean
+  scope: string | null
+  scopeLabel: string | null
+  /** An admin, or a user whose role can give it; null when that account is gone. */
+  givenBy: { kind: 'admin' | 'user', name: string | null } | null
+  createdAt: string
+}
 
-export const UpdateCustomRoleInput = CreateCustomRoleInput.omit({ key: true })
-export type UpdateCustomRoleInput = z.infer<typeof UpdateCustomRoleInput>
+/** What an admin gives: a role, for one of its scope's rows when it has a scope. */
+export const GiveUserRoleInput = z.strictObject({
+  role: z.string().min(3).max(200),
+  scope: z.string().trim().min(1).max(200).nullable().optional()
+})
+export type GiveUserRoleInput = z.infer<typeof GiveUserRoleInput>

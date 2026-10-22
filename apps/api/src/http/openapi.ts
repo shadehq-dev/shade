@@ -11,7 +11,7 @@ import type { DescribedRoute } from './router'
 /*
  * The OpenAPI document of the versioned API (decision 0004), built from the routes' own descriptions (`doc(...)` in
  * routes/content.ts and routes/visitor.ts) and the Zod schemas the controllers parse with (Zod's own JSON Schema
- * export), plus the visitor routes of the plugins that are on (decision 0011), from their manifests. Responses are
+ * export), plus the public and user routes of the plugins that are on (decision 0011), from their manifests. Responses are
  * described in words for now; their shapes are in `@shadestack/core/schema`.
  */
 
@@ -34,7 +34,7 @@ function operationOf(route: DescribedRoute): JsonSchema {
     required: !optional(field as z.ZodType),
     schema: schemaOf(field as z.ZodType)
   }))
-  const security = route.auth === 'readToken' ? [{ readToken: [] }] : route.auth === 'dataToken' ? [{ dataToken: [] }] : route.auth === 'visitorSession' ? [{ visitorSession: [] }] : []
+  const security = route.auth === 'readToken' ? [{ readToken: [] }] : route.auth === 'dataToken' ? [{ dataToken: [] }] : route.auth === 'userSession' ? [{ userSession: [] }] : []
   return {
     summary: doc.summary,
     ...(doc.description ? { description: doc.description } : {}),
@@ -52,8 +52,8 @@ function operationOf(route: DescribedRoute): JsonSchema {
 }
 
 /**
- * The visitor routes of the plugins loaded at start that are on (decision 0011), under `/api/v1/visitor/<plugin>`:
- * public routes open to anyone, visitor routes under the `visitorSession` scheme. Untrusted plugins' routes stay out.
+ * The public and user routes of the plugins loaded at start that are on (decision 0011), under
+ * `/api/v1/visitor/<plugin>`: public routes open to anyone, user routes under the `userSession` scheme. Untrusted plugins' routes stay out.
  */
 export function pluginRoutesDescribed(plugins: readonly ShadePlugin[]): DescribedRoute[] {
   const described: DescribedRoute[] = []
@@ -61,12 +61,12 @@ export function pluginRoutesDescribed(plugins: readonly ShadePlugin[]): Describe
     if (plugin.sandbox || !isPluginOn(plugin.name)) continue
     for (const route of plugin.server?.routes ?? []) {
       const auth = routeAuthKind(route)
-      if (auth !== 'public' && auth !== 'visitor') continue
+      if (auth !== 'public' && auth !== 'user') continue
       described.push({
         method: route.method,
         path: `/api/v1/visitor/${plugin.name}${route.path}`,
         tag: pluginTag(plugin.name),
-        auth: auth === 'visitor' ? 'visitorSession' : 'none',
+        auth: auth === 'user' ? 'userSession' : 'none',
         doc: { summary: `${route.method} ${route.path}`, ...route.doc }
       })
     }
@@ -98,7 +98,7 @@ export function buildOpenApi(described: readonly DescribedRoute[], plugins: read
       // A plugin's routes, under its name: called by visitors' browsers like the Visitor routes (decision 0011).
       ...plugins.filter(plugin => tagged.has(pluginTag(plugin.name))).map(plugin => ({
         name: pluginTag(plugin.name),
-        description: `${plugin.description} Routes under \`visitorSession\` need a signed-in visitor; a request that changes something must come from the site's origin.`
+        description: `${plugin.description} Routes under \`userSession\` need a signed-in user; a request that changes something must come from the site's origin.`
       }))
     ],
     paths,
@@ -106,7 +106,7 @@ export function buildOpenApi(described: readonly DescribedRoute[], plugins: read
       securitySchemes: {
         readToken: { type: 'http', scheme: 'bearer', description: 'An API token with read or build scope (Settings → API tokens). Reporting builds needs build scope.' },
         dataToken: { type: 'http', scheme: 'bearer', description: 'A data token with its collections (Settings → API tokens).' },
-        visitorSession: { type: 'apiKey', in: 'cookie', name: 'shade_visitor.session_token', description: 'A signed-in visitor\'s session (decision 0006).' }
+        userSession: { type: 'apiKey', in: 'cookie', name: 'shade_visitor.session_token', description: 'A user\'s session (decision 0006).' }
       }
     }
   }

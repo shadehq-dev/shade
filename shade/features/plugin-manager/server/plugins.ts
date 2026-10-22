@@ -147,7 +147,7 @@ export async function pluginInfo(db: DbOrTx, name: string): Promise<PluginInfo> 
  * - Audit `plugins.enable` / `plugins.disable` (with `meta`); `alsoInTransaction` runs in the same transaction.
  * - Then the switch is refreshed, `onEnable`/`onDisable` run, the other plugins hear it (`onPluginSwitch`, with the
  *   turn-off's `redirectItemsTo` and item page paths: the website plugin's redirects follow it, decision 0013), and the
- *   site rebuilds when the plugin shows anything there (blocks, collections, visitor routes).
+ *   site rebuilds when the plugin shows anything there (blocks, collections, user routes).
  */
 export async function switchPlugin(
   ctx: ServiceContext,
@@ -169,7 +169,7 @@ export async function switchPlugin(
       const ready = await readyServices(tx)
       const services = missingServices(plugin, ready)
       // Users' accounts are the users capability's setting (plugin platform design §3.4): said in its own sentence.
-      if (services.includes('visitor-accounts')) throw conflict(capabilityRefusal(name, 'users', 'not-set-up', 'en'))
+      if (services.includes('user-accounts')) throw conflict(capabilityRefusal(name, 'users', 'not-set-up', 'en'))
       if (services.length) throw conflict(`"${name}" needs ${services.join(', ')} to be set up first`)
       if (needsSetup(plugin, row, ready)) throw conflict(`"${name}" needs setup first: fill in its required settings`)
       const missing = Object.keys(requiredPlugins(plugin)).filter(required => !all.get(required)?.enabled)

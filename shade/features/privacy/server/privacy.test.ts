@@ -1,8 +1,8 @@
 // Every part registers what it keeps (cleanup step 5), loaded by its service in the API.
 import '../../email/server/kept-data'
 import '../../forms/server/kept-data'
+import '../../team/server/kept-data'
 import '../../users/server/kept-data'
-import '../../visitors/server/kept-data'
 import '../../payments/server/kept-data'
 import '../../plugin-manager/server/kept-data'
 import '../../entries/server/kept-data'
@@ -26,7 +26,7 @@ describe.skipIf(!TEST_DATABASE_URL)('personal data per person', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    for (const table of [tables.visitors, tables.formSubmissions, tables.emailLog, tables.auditLog]) await test.db.delete(table)
+    for (const table of [tables.users, tables.formSubmissions, tables.emailLog, tables.auditLog]) await test.db.delete(table)
   })
 
   const ctx = (role: 'admin' | 'editor' = 'admin'): ServiceContext => ({
@@ -41,13 +41,13 @@ describe.skipIf(!TEST_DATABASE_URL)('personal data per person', () => {
   })
 
   async function seed() {
-    await test.db.insert(tables.visitors).values([{ email: 'ann@example.org', name: 'Ann' }, { email: 'bob@example.org', name: 'Bob' }])
+    await test.db.insert(tables.users).values([{ email: 'ann@example.org', name: 'Ann' }, { email: 'bob@example.org', name: 'Bob' }])
     await test.db.insert(tables.formSubmissions).values([
       { formId: randomUUID(), answers: [{ id: 'n', label: 'Naam', value: 'Ann' }, { id: 'e', label: 'E-mail', value: 'Ann@Example.org' }] },
       { formId: randomUUID(), answers: [{ id: 'e', label: 'E-mail', value: 'bob@example.org' }] }
     ])
     await test.db.insert(tables.emailLog).values([
-      { to: ['ann@example.org'], subject: 'Bevestig je e-mailadres', source: 'visitor-accounts', status: 'sent' },
+      { to: ['ann@example.org'], subject: 'Bevestig je e-mailadres', source: 'user-accounts', status: 'sent' },
       { to: ['info@example.org'], subject: 'Nieuw bericht', source: 'forms', status: 'sent' }
     ])
   }
@@ -56,23 +56,23 @@ describe.skipIf(!TEST_DATABASE_URL)('personal data per person', () => {
     await seed()
     const found = await findPersonalData(ctx(), { email: ' ANN@example.org ' })
     expect(found.email).toBe('ann@example.org')
-    expect(Object.fromEntries(found.kinds.map(kind => [kind.key, kind.records.length]))).toEqual({ 'visitor-account': 1, 'form-submissions': 1, 'email-log': 1 })
+    expect(Object.fromEntries(found.kinds.map(kind => [kind.key, kind.records.length]))).toEqual({ 'user-account': 1, 'form-submissions': 1, 'email-log': 1 })
     expect(found.kinds.find(kind => kind.key === 'form-submissions')!.records[0]).toMatchObject({ answers: [{ value: 'Ann' }, { value: 'Ann@Example.org' }] })
 
     const [entry] = (await listAudit(ctx(), { action: 'privacy.find' })).items
-    expect(entry).toMatchObject({ targetType: 'person', meta: { found: { 'visitor-account': 1, 'form-submissions': 1, 'email-log': 1 } } })
+    expect(entry).toMatchObject({ targetType: 'person', meta: { found: { 'user-account': 1, 'form-submissions': 1, 'email-log': 1 } } })
     expect(JSON.stringify(entry)).not.toContain('ann@')
   })
 
   it('deletes everything about the person and nothing about anyone else', async () => {
     await seed()
-    expect(await erasePersonalData(ctx(), { email: 'ann@example.org' })).toEqual({ deleted: { 'visitor-account': 1, 'form-submissions': 1, 'email-log': 1 }, kept: {} })
+    expect(await erasePersonalData(ctx(), { email: 'ann@example.org' })).toEqual({ deleted: { 'user-account': 1, 'form-submissions': 1, 'email-log': 1 }, kept: {} })
     expect((await findPersonalData(ctx(), { email: 'ann@example.org' })).kinds).toEqual([])
-    expect((await findPersonalData(ctx(), { email: 'bob@example.org' })).kinds.map(kind => kind.key).sort()).toEqual(['form-submissions', 'visitor-account'])
+    expect((await findPersonalData(ctx(), { email: 'bob@example.org' })).kinds.map(kind => kind.key).sort()).toEqual(['form-submissions', 'user-account'])
     expect(await test.db.$count(tables.emailLog)).toBe(1)
 
     const [entry] = (await listAudit(ctx(), { action: 'privacy.erase' })).items
-    expect(entry).toMatchObject({ summary: 'Deleted the personal data of a person on their request', meta: { deleted: { 'visitor-account': 1 } } })
+    expect(entry).toMatchObject({ summary: 'Deleted the personal data of a person on their request', meta: { deleted: { 'user-account': 1 } } })
     expect(JSON.stringify(entry)).not.toContain('ann@')
   })
 
@@ -102,28 +102,28 @@ describe.skipIf(!TEST_DATABASE_URL)('personal data per person', () => {
   })
 
   it('finds an editor’s account and what they did, and keeps both (architecture review, bug 8)', async () => {
-    const [editor] = await test.db.insert(tables.users).values({ email: 'Eva@Example.org', name: 'Eva', role: 'editor' }).returning()
+    const [editor] = await test.db.insert(tables.teamMembers).values({ email: 'Eva@Example.org', name: 'Eva', role: 'editor' }).returning()
     await test.db.insert(tables.auditLog).values([
       { actorId: editor!.id, actorName: 'Eva', action: 'pages.publish', targetType: 'page', summary: 'Published Home', via: 'admin' },
-      { action: 'users.login', targetType: 'user', summary: 'Signed in', via: 'admin' }
+      { action: 'team.login', targetType: 'team-member', summary: 'Signed in', via: 'admin' }
     ])
     const found = await findPersonalData(ctx(), { email: 'eva@example.org' })
     expect(Object.fromEntries(found.kinds.map(kind => [kind.key, kind.records.length]))).toEqual({ 'editor-account': 1, 'audit-log': 1 })
     expect(found.kinds.find(kind => kind.key === 'audit-log')!.records).toEqual([expect.objectContaining({ action: 'pages.publish', summary: 'Published Home' })])
     expect(await erasePersonalData(ctx(), { email: 'eva@example.org' })).toEqual({ deleted: {}, kept: { 'editor-account': 1, 'audit-log': 1 } })
-    expect(await test.db.$count(tables.users, eq(tables.users.id, editor!.id))).toBe(1)
+    expect(await test.db.$count(tables.teamMembers, eq(tables.teamMembers.id, editor!.id))).toBe(1)
   })
 
-  it('hands a signed-in visitor their own data, only for a verified address', async () => {
+  it('hands a user their own data, only for a verified address', async () => {
     await seed()
     await expect(exportOwnPersonalData(ctx(), null)).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
     await expect(exportOwnPersonalData(ctx(), { email: 'ann@example.org', emailVerified: false })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
     const own = await exportOwnPersonalData(Object.create(ctx(), { actor: { value: null } }) as ServiceContext, { email: 'Ann@example.org', emailVerified: true })
     expect(own.email).toBe('ann@example.org')
-    expect(own.kinds.map(kind => kind.key)).toEqual(expect.arrayContaining(['visitor-account', 'form-submissions', 'email-log']))
+    expect(own.kinds.map(kind => kind.key)).toEqual(expect.arrayContaining(['user-account', 'form-submissions', 'email-log']))
     expect(JSON.stringify(own)).not.toContain('bob@')
     const [entry] = (await listAudit(ctx(), { action: 'privacy.export-own' })).items
-    expect(entry).toMatchObject({ actorId: null, summary: 'A visitor downloaded their own data' })
+    expect(entry).toMatchObject({ actorId: null, summary: 'A user downloaded their own data' })
     expect(JSON.stringify(entry)).not.toContain('ann@')
   })
 })

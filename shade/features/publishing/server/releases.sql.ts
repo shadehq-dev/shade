@@ -1,6 +1,6 @@
 import { index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { createdAt, id } from '../../../kernel/db/columns'
-import { users } from '../../users/server'
+import { teamMembers } from '../../team/server'
 
 /**
  * Releases (decision 0012): pages and entries published (or unpublished) together, in one transaction. A release is
@@ -13,9 +13,9 @@ export const releases = pgTable('releases', {
   /** `open` or `published`. */
   status: text('status').notNull().default('open'),
   error: text('error'),
-  createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdBy: uuid('created_by').references(() => teamMembers.id, { onDelete: 'set null' }),
   createdAt: createdAt(),
-  publishedBy: uuid('published_by').references(() => users.id, { onDelete: 'set null' }),
+  publishedBy: uuid('published_by').references(() => teamMembers.id, { onDelete: 'set null' }),
   publishedAt: timestamp('published_at', { withTimezone: true })
 }, t => [index('releases_status_idx').on(t.status, t.createdAt)])
 
@@ -29,7 +29,7 @@ export const releaseItems = pgTable('release_items', {
   action: text('action').notNull().default('publish'),
   /** The version a publish puts live: the latest when it was added (0012). Null: unpublish, or older rows (the latest then). */
   versionId: text('version_id'),
-  addedBy: uuid('added_by').references(() => users.id, { onDelete: 'set null' }),
+  addedBy: uuid('added_by').references(() => teamMembers.id, { onDelete: 'set null' }),
   addedAt: timestamp('added_at', { withTimezone: true }).notNull().defaultNow()
 }, t => [
   uniqueIndex('release_items_item_idx').on(t.releaseId, t.collection, t.entryId),

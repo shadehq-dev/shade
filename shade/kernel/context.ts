@@ -113,7 +113,7 @@ export function asPlugin<C extends ServiceContext>(ctx: C, plugin: string): C {
 /**
  * The context for a plugin's own work that nobody signed in started (decision 0008): `asPlugin`, acting as the
  * plugin's own actor whatever `ctx` had, so it may do what its `uses` lists and nothing more. Its schedules, its public and
- * visitor routes, its payment handlers (a provider's webhook) and its form submissions. Recorded like `asPlugin`'s.
+ * user routes, its payment handlers (a provider's webhook) and its form submissions. Recorded like `asPlugin`'s.
  */
 export function asPluginItself<C extends ServiceContext>(ctx: C, plugin: string): C {
   return recorded(Object.create(ctx, {
@@ -123,43 +123,43 @@ export function asPluginItself<C extends ServiceContext>(ctx: C, plugin: string)
 }
 
 /**
- * The visitor of the request each context was made for, with the plugin whose visitor route it is: the plugin
- * dispatcher records both on the context of a visitor route before the handler runs (decision 0011). What acts for a
- * visitor (`assignVisitorGroup`) asks `requestVisitorOf`, so a job, a public route, a session route or a context a
- * plugin made up never acts as a visitor whose id it merely knows, and another plugin's code in that request (its
- * hooks, called through `asPlugin`) never acts as the visitor of a route that isn't its own.
+ * The user of the request each context was made for, with the plugin whose user route it is: the plugin
+ * dispatcher records both on the context of a user route before the handler runs (decision 0011). What acts for a
+ * user (`assignUserRole`) asks `requestUserOf`, so a schedule, a public route, a session route or a context a
+ * plugin made up never acts as a user whose id it merely knows, and another plugin's code in that request (its
+ * hooks, called through `asPlugin`) never acts as the user of a route that isn't its own.
  */
-const visitorContexts = new WeakMap<object, { visitor: string, plugin: string }>()
+const userContexts = new WeakMap<object, { user: string, plugin: string }>()
 
 /**
- * Records `visitorId` as the signed-in visitor of the request `ctx` was made for, on a visitor route of `plugin` (the
+ * Records `userId` as the user of the request `ctx` was made for, on a user route of `plugin` (the
  * plugin dispatcher only).
  */
-export function bindRequestVisitor<C extends object>(ctx: C, visitorId: string, plugin: string): C {
-  visitorContexts.set(ctx, { visitor: visitorId, plugin })
+export function bindRequestUser<C extends object>(ctx: C, userId: string, plugin: string): C {
+  userContexts.set(ctx, { user: userId, plugin })
   return ctx
 }
 
 /**
- * The signed-in visitor of the request `ctx` was made for, or null: the nearest recorded context along the
+ * The user of the request `ctx` was made for, or null: the nearest recorded context along the
  * prototypes decides (`asPlugin` and transactions derive from it), never a property a plugin can set. Only for the
- * plugin whose visitor route it is (`pluginOfContext`): another plugin's hook running in that request gets null.
+ * plugin whose user route it is (`pluginOfContext`): another plugin's hook running in that request gets null.
  */
-export function requestVisitorOf(ctx: object): string | null {
+export function requestUserOf(ctx: object): string | null {
   for (let current: object | null = ctx; current; current = Object.getPrototypeOf(current) as object | null) {
-    const bound = visitorContexts.get(current)
-    if (bound !== undefined) return bound.plugin === pluginOfContext(ctx) ? bound.visitor : null
+    const bound = userContexts.get(current)
+    if (bound !== undefined) return bound.plugin === pluginOfContext(ctx) ? bound.user : null
   }
   return null
 }
 
 /**
- * A context derived from `ctx` for the request of `visitor` (decision 0011): what the plugin dispatcher hands a visitor
+ * A context derived from `ctx` for the request of `user` (decision 0011): what the plugin dispatcher hands a user
  * route, for tests (`@shadestack/plugin-sdk/testing`). `ctx` is a context made for the plugin
- * (`pluginContext(ctx, 'shop')`), whose visitor route it stands for; it stays unbound itself.
+ * (`pluginContext(ctx, 'shop')`), whose user route it stands for; it stays unbound itself.
  */
-export function visitorRouteContext<C extends ServiceContext>(ctx: C, visitor: { id: string }): C {
+export function userRouteContext<C extends ServiceContext>(ctx: C, user: { id: string }): C {
   const plugin = pluginOfContext(ctx)
-  if (!plugin) throw new Error('visitorRouteContext needs a context made for a plugin: visitorRouteContext(pluginContext(ctx, name), visitor)')
-  return bindRequestVisitor(Object.create(ctx) as C, visitor.id, plugin)
+  if (!plugin) throw new Error('userRouteContext needs a context made for a plugin: userRouteContext(pluginContext(ctx, name), user)')
+  return bindRequestUser(Object.create(ctx) as C, user.id, plugin)
 }

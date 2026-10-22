@@ -14,7 +14,7 @@ import { setOptionalCapability } from '../../plugin-manager/server/capabilities'
 import { installSandboxPackage, listUntrustedPluginRows, removeUntrustedPlugin, sandboxCall, untrustedPluginOf, updateUntrustedPluginSettings } from '../../plugin-manager/server/untrusted'
 import { erasePersonalData, findPersonalData } from '../../privacy/server/privacy'
 import { updateRetention } from '../../retention/server/retention'
-import { deleteVisitor } from '../../visitors/server/visitors'
+import { deleteUser } from '../../users/server/users'
 import { uninstallPlugin } from '../../plugin-manager/server/turn-off'
 import { pluginKv } from './kv'
 import { purgeKvKeys } from './purge'
@@ -40,7 +40,7 @@ describe.skipIf(!TEST_DATABASE_URL)('pluginKv (decision 0010)', () => {
   })
   beforeEach(async () => {
     setUntrustedPlugins([])
-    for (const table of [tables.pluginKvData, tables.uploadedPlugins, tables.plugins, tables.pluginCapabilities, tables.pluginRefusals, tables.visitors, tables.auditLog]) await test.db.delete(table)
+    for (const table of [tables.pluginKvData, tables.uploadedPlugins, tables.plugins, tables.pluginCapabilities, tables.pluginRefusals, tables.users, tables.auditLog]) await test.db.delete(table)
     await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
   })
 
@@ -154,7 +154,7 @@ describe.skipIf(!TEST_DATABASE_URL)('pluginKv (decision 0010)', () => {
     await test.db.update(tables.pluginKvData).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(tables.pluginKvData.key, 'new-one'))
     await kv.set('one-more', 1)
     // A user's keys count toward the plugin's quota.
-    const [ann] = await test.db.insert(tables.visitors).values({ email: 'ann@example.org', name: 'Ann' }).returning()
+    const [ann] = await test.db.insert(tables.users).values({ email: 'ann@example.org', name: 'Ann' }).returning()
     await expect(kv.forUser(ann!.id).set('cart', [])).rejects.toMatchObject({ code: 'CONFLICT' })
 
     // An untrusted plugin is held to its own declaration the same way, by default 256 KB a value.
@@ -221,7 +221,7 @@ describe.skipIf(!TEST_DATABASE_URL)('pluginKv (decision 0010)', () => {
     // The plugin's code run for whoever caused an event (`asPlugin`) has the same kv.
     expect(await pluginKv(asPlugin(as(), 'other')).get('secret')).toBe('other')
     // A user's keys are another place again: never in the plugin's own list or reads, nor another user's.
-    const [ann, bob] = await test.db.insert(tables.visitors).values([{ email: 'ann@example.org', name: 'Ann' }, { email: 'bob@example.org', name: 'Bob' }]).returning()
+    const [ann, bob] = await test.db.insert(tables.users).values([{ email: 'ann@example.org', name: 'Ann' }, { email: 'bob@example.org', name: 'Bob' }]).returning()
     await own('counter').forUser(ann!.id).set('secret', 'ann')
     expect(await own('counter').get('secret')).toBe('counter')
     expect(await own('counter').forUser(bob!.id).get('secret')).toBeNull()
@@ -246,7 +246,7 @@ describe.skipIf(!TEST_DATABASE_URL)('pluginKv (decision 0010)', () => {
       capabilities: { kv: { data: { purpose: 'labels.carts', personal: 'user', retention: 'carts' } } }
     } as never)
     await load(shop as never)
-    const [ann, bob] = await test.db.insert(tables.visitors).values([{ email: 'ann@example.org', name: 'Ann' }, { email: 'bob@example.org', name: 'Bob' }]).returning()
+    const [ann, bob] = await test.db.insert(tables.users).values([{ email: 'ann@example.org', name: 'Ann' }, { email: 'bob@example.org', name: 'Bob' }]).returning()
     const kv = own('shop')
     await kv.forUser(ann!.id).set('cart', [{ product: 'mug', quantity: 2 }])
     await kv.forUser(ann!.id).increment('visits', 3)
@@ -261,10 +261,10 @@ describe.skipIf(!TEST_DATABASE_URL)('pluginKv (decision 0010)', () => {
       records: [{ plugin: 'shop', key: 'cart', value: [{ product: 'mug', quantity: 2 }] }, { plugin: 'shop', key: 'visits', value: 3 }]
     })
     // Erased on their request, before their account goes, and nobody else's.
-    expect((await erasePersonalData(as(), { email: 'ann@example.org' })).deleted).toMatchObject({ 'plugin-kv': 2, 'visitor-account': 1 })
+    expect((await erasePersonalData(as(), { email: 'ann@example.org' })).deleted).toMatchObject({ 'plugin-kv': 2, 'user-account': 1 })
     expect((await test.db.select().from(tables.pluginKvData)).map(row => row.userId === bob!.id ? 'bob' : row.key).sort()).toEqual(['bob', 'stock'])
     // Deleting the account (an admin's delete, or the person's own) deletes its keys with it.
-    await deleteVisitor(as(), bob!.id)
+    await deleteUser(as(), bob!.id)
     expect((await test.db.select().from(tables.pluginKvData)).map(row => row.key)).toEqual(['stock'])
     const [audited] = (await listAudit(as(), { action: 'privacy.erase' })).items
     expect(audited?.meta).toMatchObject({ deleted: { 'plugin-kv': 2 } })
@@ -279,7 +279,7 @@ describe.skipIf(!TEST_DATABASE_URL)('pluginKv (decision 0010)', () => {
       capabilities: { kv: { data: { purpose: 'labels.carts', personal: 'user', retention: 'carts' } } }
     } as never)
     await load(shop as never, counter())
-    const [ann] = await test.db.insert(tables.visitors).values({ email: 'ann@example.org', name: 'Ann' }).returning()
+    const [ann] = await test.db.insert(tables.users).values({ email: 'ann@example.org', name: 'Ann' }).returning()
     await own('shop').forUser(ann!.id).set('cart', ['mug'])
     await own('shop').set('fresh', 1)
     await own('shop').set('stale', 1)

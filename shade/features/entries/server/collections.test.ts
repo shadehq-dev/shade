@@ -23,7 +23,7 @@ import {
   saveEntry,
   unpublishEntry
 } from './collections'
-import { createUser } from '../../users/server/users'
+import { createTeamMember } from '../../team/server/team'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 
 // Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see @shadestack/db/testing).
@@ -298,8 +298,8 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     const error = await expectCode(saveEntry(admin(), MENU, '1', { data: { align: 'center' }, baseVersionId: null }), 'VALIDATION')
     expect(error.issues?.[0]?.path).toBe('data.align')
 
-    const editor = await createUser(admin(), { email: 'ed@example.com', name: 'Ed', role: 'editor' })
-    const ai = await createUser(admin(), { email: 'bot@example.com', name: 'Bot', role: 'ai' })
+    const editor = await createTeamMember(admin(), { email: 'ed@example.com', name: 'Ed', role: 'editor' })
+    const ai = await createTeamMember(admin(), { email: 'bot@example.com', name: 'Bot', role: 'ai' })
     const asEditor = context({ id: editor.id, role: 'editor', name: 'Ed' })
     await createEntry(asEditor, POSTS, { data: { title: 'By editor' } })
     await createEntry(asEditor, PAGES, { data: { title: 'By editor', slug: 'by-editor' } })

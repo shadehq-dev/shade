@@ -192,7 +192,7 @@ test('shows an editor only the parts their role may see, and plugin settings to 
   const id = await newForm(page, `Werkplaats ${stamp} editor`)
   const password = `pw-${crypto.randomUUID()}`
   const email = `slots-editor-${stamp}@shade.test`
-  expect((await page.request.post('/api/users', { data: { email, name: 'Edda Editor', role: 'editor', password } })).ok()).toBe(true)
+  expect((await page.request.post('/api/team', { data: { email, name: 'Edda Editor', role: 'editor', password } })).ok()).toBe(true)
   const editor = await signIn(browser, email, password, '203.0.113.81')
 
   // The widget for everyone, and the broken one's notice; not the admins' widget.
@@ -215,7 +215,7 @@ test('shows an editor only the parts their role may see, and plugin settings to 
   const role = await page.request.post('/api/roles', { data: { key: `slot-reader-${stamp}`, name: `Slot reader ${stamp}`, actions: ['site.read', 'settings.read', 'collections.forms.read', 'slot-probe.read'] } })
   expect(role.ok()).toBe(true)
   const readerEmail = `slots-reader-${stamp}@shade.test`
-  expect((await page.request.post('/api/users', { data: { email: readerEmail, name: 'Rik Reader', role: 'editor', password, customRole: `slot-reader-${stamp}` } })).ok()).toBe(true)
+  expect((await page.request.post('/api/team', { data: { email: readerEmail, name: 'Rik Reader', role: 'editor', password, customRole: `slot-reader-${stamp}` } })).ok()).toBe(true)
   const reader = await signIn(browser, readerEmail, password, '203.0.113.82')
   await reader.goto(`/collections/forms/${id}`)
   await expect(reader.getByTestId('panel-slot-probe-facts')).toBeVisible()

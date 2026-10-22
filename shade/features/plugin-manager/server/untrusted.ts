@@ -37,7 +37,7 @@ import {
   type SandboxHook,
   type UntrustedPluginSettingsInfo
 } from '../shared/untrusted'
-import { users } from '../../users/server'
+import { teamMembers } from '../../team/server'
 import { plugins as pluginsTable } from './plugins.sql'
 import { pluginUploads, uploadedPlugins } from './uploads.sql'
 
@@ -571,7 +571,7 @@ export async function sandboxCall(ctx: BridgeContext, plugin: string, method: st
       await need('email')
       const subject = textOf(params, 'subject', 200)
       const text = textOf(params, 'text', 20_000)
-      const admins = await ctx.db.select({ email: users.email }).from(users).where(and(eq(users.role, 'admin'), eq(users.active, true)))
+      const admins = await ctx.db.select({ email: teamMembers.email }).from(teamMembers).where(and(eq(teamMembers.role, 'admin'), eq(teamMembers.active, true)))
       if (!admins.length) return null
       await sendEmail(reader, { to: admins.map(admin => admin.email).slice(0, 50), subject: `[${plugin}] ${subject}`, text }, `plugin:${plugin}`)
       return null

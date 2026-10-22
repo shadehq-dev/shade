@@ -130,7 +130,7 @@ test('shows an editor which plugins receive a form, and leaves connecting them a
   // An editor, who may change forms, from an address of their own (the sign-in rate limit).
   const email = `forms-editor-${stamp}@shade.test`
   const password = `pw-${crypto.randomUUID()}`
-  expect((await page.request.post('/api/users', { data: { email, name: 'Dina Editor', role: 'editor', password } })).ok()).toBe(true)
+  expect((await page.request.post('/api/team', { data: { email, name: 'Dina Editor', role: 'editor', password } })).ok()).toBe(true)
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-forwarded-for': '203.0.113.58' } })
   const editor = await context.newPage()
   await editor.goto('/login')

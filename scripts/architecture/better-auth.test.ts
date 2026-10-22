@@ -4,8 +4,8 @@ import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { Database } from '../../shade/kernel/db'
-import { createEditorAuth } from '../../shade/features/users/server/auth'
-import { createVisitorAuth } from '../../shade/features/visitors/server/auth'
+import { createTeamAuth } from '../../shade/features/team/server/auth'
+import { createUserAuth } from '../../shade/features/users/server/auth'
 
 /*
  * Better Auth kept within bounds (decision 0006). Better Auth signs editors and visitors in; it never decides what
@@ -13,7 +13,7 @@ import { createVisitorAuth } from '../../shade/features/visitors/server/auth'
  * two-factor and passkeys. These tests fail when that changes without a review:
  * - the Better Auth plugins each instance loads are listed here exactly;
  * - the OIDC provider, MCP and device authorisation plugins are never loaded nor imported;
- * - only the users and visitors parts' auth files import Better Auth, and only what is listed below;
+ * - only the team and users parts' auth files import Better Auth, and only what is listed below;
  * - Better Auth is pinned to one exact version everywhere, the version its advisories were last checked against;
  * - the core options the advisory check relied on stay as they were (no social sign-in, cookie cache, secondary
  *   storage or account linking; rate-limit records never in the database; sign-up off for editors; visitors confirm
@@ -29,9 +29,9 @@ import { createVisitorAuth } from '../../shade/features/visitors/server/auth'
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 const DECISION = 'docs/decisions/0006-accounts-roles-and-permissions.md'
 
-/** The plugins the editors' instance loads (shade/features/users/server/auth.ts), in order. */
+/** The plugins the editors' instance loads (shade/features/team/server/auth.ts), in order. */
 const EDITOR_PLUGINS = ['two-factor', 'passkey', 'shade-sign-in']
-/** The plugins the visitors' instance loads (shade/features/visitors/server/auth.ts): none, only Better Auth's core. */
+/** The plugins the visitors' instance loads (shade/features/users/server/auth.ts): none, only Better Auth's core. */
 const VISITOR_PLUGINS: string[] = []
 /**
  * Never loaded (decision 0006): Better Auth's 2026 advisories were mostly in these (refresh-token replay, weak crypto
@@ -57,25 +57,25 @@ interface CoreOptions {
 const REVIEWED_VERSION = '1.7.10'
 
 /**
- * Every import of Better Auth in SHADE's code, by file: the module and the names it takes. Only the users and visitors
+ * Every import of Better Auth in SHADE's code, by file: the module and the names it takes. Only the team and users
  * parts' auth files: the editors' and visitors' server instances, and the admin's passkey client (the WebAuthn
  * ceremonies run in the browser).
  */
 const ALLOWED_IMPORTS: Record<string, Record<string, string[]>> = {
-  'shade/features/users/server/auth.ts': {
+  'shade/features/team/server/auth.ts': {
     '@better-auth/passkey': ['passkey'],
     'better-auth': ['betterAuth'],
     'better-auth/adapters/drizzle': ['drizzleAdapter'],
     'better-auth/api': ['APIError', 'createAuthMiddleware'],
     'better-auth/plugins': ['twoFactor']
   },
-  'shade/features/visitors/server/auth.ts': {
+  'shade/features/users/server/auth.ts': {
     'better-auth': ['betterAuth'],
     'better-auth/adapters/drizzle': ['drizzleAdapter'],
     'better-auth/api': ['APIError', 'createAuthMiddleware', 'isAPIError'],
     'better-auth/crypto': ['verifyJWT']
   },
-  'shade/features/users/admin/composables/usePasskeys.ts': {
+  'shade/features/team/admin/composables/usePasskeys.ts': {
     '@better-auth/passkey/client': ['passkeyClient'],
     'better-auth/client': ['createAuthClient']
   }
@@ -182,8 +182,8 @@ describe('Better Auth kept within bounds (decision 0006)', () => {
 
   // Creating an instance reads no database; the tables are only touched by a request.
   const db = {} as Database
-  const editors = createEditorAuth({ db, secret: 'x'.repeat(32), baseURL: 'https://admin.example.test' })
-  const visitors = createVisitorAuth({ db, secret: 'x'.repeat(32), baseURL: 'https://admin.example.test', siteOrigin: async () => 'https://www.example.test', sendMail: async () => {} })
+  const editors = createTeamAuth({ db, secret: 'x'.repeat(32), baseURL: 'https://admin.example.test' })
+  const visitors = createUserAuth({ db, secret: 'x'.repeat(32), baseURL: 'https://admin.example.test', siteOrigin: async () => 'https://www.example.test', sendMail: async () => {} })
 
   it('loads exactly the reviewed plugins for editors and for visitors', () => {
     const update = 'A Better Auth plugin was added or removed. Review it, then update this list and decision 0006 (docs/decisions/0006-accounts-roles-and-permissions.md) in the same change.'
@@ -204,10 +204,10 @@ describe('Better Auth kept within bounds (decision 0006)', () => {
     expect(offending, 'These Better Auth plugins are never used (decision 0006).').toEqual([])
   })
 
-  it('keeps Better Auth’s imports to the users and visitors parts’ auth files, and to what they import today', () => {
+  it('keeps Better Auth’s imports to the team and users parts’ auth files, and to what they import today', () => {
     expect(sorted(imports), [
-      'Only the users and visitors parts\' auth files import Better Auth (decision 0006): everything else asks them',
-      '(isAuthRefusal, resolveVisitorSession, …). Better Auth never decides permissions; SHADE\'s can(), roles and',
+      'Only the team and users parts\' auth files import Better Auth (decision 0006): everything else asks them',
+      '(isAuthRefusal, resolveUserSession, …). Better Auth never decides permissions; SHADE\'s can(), roles and',
       'tokens do. A new import of Better Auth in these files is reviewed and listed here and in 0006.'
     ].join(' ')).toEqual(sorted(ALLOWED_IMPORTS))
   })

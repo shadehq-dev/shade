@@ -19,8 +19,8 @@ import { enabledDependents, pluginInfo, switchPlugin } from './plugins'
 import { languagesOf, publicAddresses } from '../../paths/server'
 import { readSiteSettings } from '../../settings/server'
 import { calendarBookings, calendars as calendarsTable } from '../../scheduling/server'
-import { forgetVisitorGroupsOf, visitorGroupsBackupOf, visitorMemberships } from '../../visitors/server'
-import { users } from '../../users/server'
+import { forgetUserRolesOf, userRolesBackupOf, userMemberships } from '../../users/server'
+import { teamMembers } from '../../team/server'
 import { pluginBackups, plugins as pluginsTable } from './plugins.sql'
 import { uploadedPlugins } from './uploads.sql'
 
@@ -185,8 +185,8 @@ const OFF_WORDS = {
 async function notifyAdmins(ctx: ServiceContext, name: string, done: { blocks: 'hide' | 'remove', removedFrom: number, redirectItemsTo: string | null, redirected: number }): Promise<void> {
   try {
     if (!await isEmailConfigured(ctx.db)) return
-    const admins = await ctx.db.select({ id: users.id, email: users.email }).from(users)
-      .where(and(eq(users.role, 'admin'), eq(users.active, true)))
+    const admins = await ctx.db.select({ id: teamMembers.id, email: teamMembers.email }).from(teamMembers)
+      .where(and(eq(teamMembers.role, 'admin'), eq(teamMembers.active, true)))
     const others = admins.filter(admin => admin.id !== ctx.actor?.id).map(admin => admin.email)
     for (const { language, to } of await languageGroups(ctx.db, others)) {
       const words = language === 'nl' ? OFF_WORDS.nl : OFF_WORDS.en
@@ -251,10 +251,10 @@ async function collectPluginData(ctx: ServiceContext, plugin: ShadePlugin): Prom
     tablesData[getTableName(pluginKvData)] = kvRows
     rows += kvRows.length
   }
-  // Who is in its visitor groups (decision 0011), core's table.
-  const memberships = await visitorGroupsBackupOf(ctx.db, plugin.name)
+  // Who is in its user roles (decision 0011), core's table.
+  const memberships = await userRolesBackupOf(ctx.db, plugin.name)
   if (memberships.length) {
-    tablesData[getTableName(visitorMemberships)] = memberships
+    tablesData[getTableName(userMemberships)] = memberships
     rows += memberships.length
   }
   return {
@@ -280,7 +280,7 @@ async function collectPluginData(ctx: ServiceContext, plugin: ShadePlugin): Prom
  * - The plugin's `onUninstall` runs after the backup, before anything is removed; if it throws, nothing is.
  * - Its form connections go, with its deliveries that did not get through (decision 0010): installed again, it receives
  *   no submissions until an admin connects it to a form again.
- * - So do the memberships of its visitor groups (decision 0011) and its kv (decision 0010 point 18), backed up with its
+ * - So do the memberships of its user roles (decision 0011) and its kv (decision 0010 point 18), backed up with its
  *   data.
  * - Audit `plugins.uninstall` with the backup id and how many form connections and failed deliveries went.
  */
@@ -311,8 +311,8 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
     await tx.delete(calendarsTable).where(eq(calendarsTable.source, name))
     // Its kv (decision 0010 point 18), backed up above: installed again, it starts with none.
     const kvKeys = await forgetKv(tx, name)
-    // Its visitor groups' memberships (decision 0011): installed again, nobody has its groups until they are given again.
-    const groupMemberships = await forgetVisitorGroupsOf(tx, name)
+    // Its user roles' memberships (decision 0011): installed again, nobody has its roles until they are given again.
+    const roleMemberships = await forgetUserRolesOf(tx, name)
     // Collections: deleting the main rows deletes their versions, items and translations (cascade).
     for (const collection of plugin.collections ?? []) {
       if (getCollection(collection.slug)) await tx.delete(resolveModel(collection.slug).main.table)
@@ -326,7 +326,7 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
       targetType: 'plugin',
       targetId: name,
       summary: `Uninstalled the ${name} plugin (${backup.rows} rows backed up)`,
-      meta: { backupId: saved!.id, rows: backup.rows, ...forms, visitorGroupMemberships: groupMemberships, kvKeys }
+      meta: { backupId: saved!.id, rows: backup.rows, ...forms, userRoleMemberships: roleMemberships, kvKeys }
     })
     return summaryOf(saved!)
   })

@@ -1,6 +1,6 @@
 import { index, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { id } from '../../../kernel/db/columns'
-import { users } from '../../users/server'
+import { teamMembers } from '../../team/server'
 
 /**
  * Server packages an admin approved (decision 0007 point 6, `SHADE_PLUGIN_APPROVAL`): trusted for exactly this hash
@@ -14,7 +14,7 @@ export const pluginApprovals = pgTable('plugin_approvals', {
   hash: text('hash').notNull(),
   /** The approval checks (`ApprovalChecks`) as the admin saw and acknowledged them. */
   checks: jsonb('checks').$type<Record<string, unknown>>().notNull(),
-  approvedBy: uuid('approved_by').references(() => users.id, { onDelete: 'set null' }),
+  approvedBy: uuid('approved_by').references(() => teamMembers.id, { onDelete: 'set null' }),
   approvedAt: timestamp('approved_at', { withTimezone: true }).notNull().defaultNow(),
   /** Set by a revoke: the package is left out at the next start. */
   revokedAt: timestamp('revoked_at', { withTimezone: true })
@@ -33,6 +33,6 @@ export const pluginPackagePending = pgTable('plugin_package_pending', {
   /** The whole package file (`PluginPackageFile`), as uploaded. */
   package: jsonb('package').$type<Record<string, unknown>>().notNull(),
   hash: text('hash').notNull(),
-  uploadedBy: uuid('uploaded_by').references(() => users.id, { onDelete: 'set null' }),
+  uploadedBy: uuid('uploaded_by').references(() => teamMembers.id, { onDelete: 'set null' }),
   uploadedAt: timestamp('uploaded_at', { withTimezone: true }).notNull().defaultNow()
 })

@@ -9,7 +9,7 @@ import { getEntry, lockLatestVersion, publishEntry, resolveModel, titleOf } from
 import { getCollection } from '../../entries/shared'
 import type { AiChange } from '../shared/ai-changes'
 import { ApproveReviewInput, ReviewTargetQuery, SendBackReviewInput, SubmitReviewInput, type ReviewQueue, type ReviewRequest, type ReviewStatus } from '../shared/reviews'
-import { users as usersTable } from '../../users/server'
+import { teamMembers } from '../../team/server'
 import { reviewRequests } from './reviews.sql'
 
 /*
@@ -36,7 +36,7 @@ async function stateOf(ctx: ServiceContext, collection: string, id: string): Pro
 async function namesOf(ctx: ServiceContext, rows: readonly Row[]): Promise<Map<string, string>> {
   const ids = [...new Set(rows.flatMap(row => [row.submittedBy, row.reviewedBy]).filter((id): id is string => !!id))]
   if (!ids.length) return new Map()
-  const users = await ctx.db.select({ id: usersTable.id, name: usersTable.name }).from(usersTable).where(inArray(usersTable.id, ids))
+  const users = await ctx.db.select({ id: teamMembers.id, name: teamMembers.name }).from(teamMembers).where(inArray(teamMembers.id, ids))
   return new Map(users.map(user => [user.id, user.name]))
 }
 

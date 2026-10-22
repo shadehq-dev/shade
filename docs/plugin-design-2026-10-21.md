@@ -366,7 +366,7 @@ States are stored in a new table `plugin_capabilities`:
 | Plugin | Today | `capabilities` |
 | --- | --- | --- |
 | analytics | public routes (one `crossOrigin`), `retention`, no personal data | `{ http: {} }` |
-| appointments | `services: ['email']`, public and user routes, user roles (`visitorGroups` today), `personalData`, `retention` | `{ http: {}, email: {}, users: {}, personalData: {} }` |
+| appointments | `services: ['email']`, public and user routes, user roles (the manifest part `users`, was `visitorGroups`), `personalData`, `retention` | `{ http: {}, email: {}, users: {}, personalData: {} }` |
 | commerce | `uses`, `payments`, the schedule `release-reservations` (60 s), public routes, `personalData`, `retention`, `services: ['payments','email']` | `{ http: {}, schedule: {}, payments: {}, email: {}, personalData: {} }` (the schedule keeps `intervalMs: 60_000`) |
 | website | `uses`, `read`, `rebuild`, `paths`, `mcp`, session and token routes, `admin` with widgets and panels, `postWebhook` to the build hook's secret setting (`buildHookUrl`, `deployWebhookUrl` until naming PR 9) | `{ http: {}, content: {}, rebuild: {}, adminPlaces: {}, network: { hosts: [], fromSettings: ['buildHookUrl'] } }` |
 
@@ -717,7 +717,7 @@ Layers per 0004 point 5: kernel, foundation (people: team, users; records; provi
   - `server/packages.ts` changes (`checkedPackage` trust, `unlistedCapabilities`);
   - `shared/packages.ts`: `capabilities` and `bundled` in `PluginPackageFile`, reasons `approval` and `capabilities`;
   - `shared/uploads.ts`: the union capabilities, `cache`.
-- The definitions of capabilities without their own provider (`http`, `schedule`, `process`, `network`) register in `features/plugin-manager/server/manifest.ts`. The others stay with the feature parts that give them: `users` (visitors today, the users feature after the users PR), `personalData` (privacy), `forms` (forms intake), `content` and `rebuild` (delivery), `email` and `payments` (their providers).
+- The definitions of capabilities without their own provider (`http`, `schedule`, `process`, `network`) register in `features/plugin-manager/server/manifest.ts`. The others stay with the feature parts that give them: `users` (the users feature, was `visitors`), `personalData` (privacy), `forms` (forms intake), `content` and `rebuild` (delivery), `email` and `payments` (their providers).
 
 **Foundation (providers):**
 - `features/kv` (new; uses `audit`, `privacy`, `retention`): `server/kv.ts`, `kv.sql.ts`, `manifest.ts` (registers the `kv` definition and the privacy entry), `server/index.ts`.

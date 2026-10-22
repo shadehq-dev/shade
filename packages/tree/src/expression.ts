@@ -38,7 +38,7 @@ export const Expression: z.ZodType<Expression> = z.custom<Expression>().superRef
 /**
  * The names an expression may read at the place it stands, computed by `validateTree` from the tree around it.
  * - `roots`: the always-available data. `entry` (the page's own entry, an item template's item, decision 0013) and
- *   `site` everywhere; `visitor` (the signed-in visitor's allow-listed projection, editor plan rule 2) only inside a
+ *   `site` everywhere; `visitor` (the user's allow-listed projection, editor plan rule 2) only inside a
  *   server island, because a static page has no visitor and a client island's content reaches the browser as it is
  *   (it gets the visitor's data only through a server island around the part that shows it); `props` only in a
  *   component's own tree; `state` only inside a client island; `event` (the element an event runs for) only in an
@@ -140,7 +140,7 @@ export interface TypeEnvironment {
   /** The page's own entry (an item template's item, decision 0013). */
   entry?: ObjectType
   site?: ObjectType
-  /** The signed-in visitor's allow-listed projection (editor plan rule 2), in server islands only. */
+  /** The user's allow-listed projection (editor plan rule 2), in server islands only. */
   visitor?: ObjectType
   /** A component's properties, in its own tree (`propertyTypes` maps an interface to them). */
   props?: ObjectType

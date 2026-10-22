@@ -17,18 +17,18 @@ export const CORE_ACTIONS = [
   'settings.read',
   'settings.update',
   /**
-   * Read records that hold personal data: visitors, payments, the email log. Admins only, never part of a custom role
+   * Read records that hold personal data: users, payments, the email log. Admins only, never part of a custom role
    * (`settings.read` is, for the settings screens).
    */
   'private.read',
   /**
-   * Give and take visitors' groups, which plugins declare (decision 0011), on the visitor's screen. Admins only, never
-   * part of a custom role, never a plugin's: a group may let its members give groups themselves.
+   * Give and take users' roles, which plugins declare (decision 0011), on the user's screen. Admins only, never
+   * part of a custom role, never a plugin's: a role may let its members give roles themselves.
    */
-  'visitors.groups',
+  'users.roles',
 
-  'users.read',
-  'users.manage',
+  'team.read',
+  'team.manage',
 
   'tokens.read',
   'tokens.manage',

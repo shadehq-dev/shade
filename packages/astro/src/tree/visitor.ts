@@ -10,7 +10,7 @@ export interface VisitorApi {
 export const VISITOR_FIELDS = ['name', 'email'] as const
 
 /**
- * The signed-in visitor's projection for a server island: the allowed fields it reads (`fields`; `*` for all of
+ * The user's projection for a server island: the allowed fields it reads (`fields`; `*` for all of
  * `VISITOR_FIELDS`), or null when nobody is signed in or the API can't say.
  */
 export async function visitorProjection(api: VisitorApi, cookie: string, fields: readonly string[], fetcher: typeof fetch = fetch): Promise<Record<string, string> | null> {

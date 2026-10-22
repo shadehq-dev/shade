@@ -1,4 +1,4 @@
-import { CreateUserInput, UpdateUserInput, type Actor } from '../features/users/shared/auth'
+import { CreateTeamMemberInput, UpdateTeamMemberInput, type Actor } from '../features/team/shared/auth'
 import { CORE_ACTIONS, type Action } from './actions'
 import { afterEach, describe, expect, it } from 'vitest'
 import { assertCan, can, registerActions, registerCollectionActions, resetPermissions, ROLE_PERMISSIONS, setPluginGrants } from './permissions'
@@ -20,7 +20,7 @@ describe('ai role', () => {
     expect(can(ai, action)).toBe(false)
   })
 
-  it.each<Action>(['users.manage', 'tokens.manage', 'settings.update', 'deploy.trigger', 'deploy.request', 'media.upload'])(
+  it.each<Action>(['team.manage', 'tokens.manage', 'settings.update', 'deploy.trigger', 'deploy.request', 'media.upload'])(
     'cannot %s',
     (action) => {
       expect(can(ai, action)).toBe(false)
@@ -43,7 +43,7 @@ describe('ai role', () => {
 describe('editor role', () => {
   const editor = actor('editor')
 
-  it.each<Action>(['users.read', 'users.manage', 'tokens.manage', 'settings.update', 'plugins.manage', 'audit.read'])(
+  it.each<Action>(['team.read', 'team.manage', 'tokens.manage', 'settings.update', 'plugins.manage', 'audit.read'])(
     'cannot %s',
     (action) => {
       expect(can(editor, action)).toBe(false)
@@ -76,7 +76,7 @@ describe('data tokens (decision 0006)', () => {
       // An admin's token with a read grant reads that collection and nothing more.
       expect(can(reader, 'collections.posts.read' as Action)).toBe(true)
       expect(can(reader, 'collections.posts.create' as Action)).toBe(false)
-      expect(can(reader, 'users.manage')).toBe(false)
+      expect(can(reader, 'team.manage')).toBe(false)
       // Still within the owner's role: an ai user's write grant never publishes.
       expect(can({ role: 'ai', grants: { posts: 'write' } }, 'collections.posts.publish' as Action)).toBe(false)
     } finally {
@@ -97,7 +97,7 @@ describe('read tokens', () => {
   it('only read, whatever the owner may do', () => {
     const token = { ...actor('admin'), readOnly: true as const }
     for (const action of CORE_ACTIONS) expect(can(token, action)).toBe(action.endsWith('.read'))
-    expect(() => assertCan(token, 'users.manage')).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }))
+    expect(() => assertCan(token, 'team.manage')).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }))
     expect(can({ ...actor('ai'), readOnly: true }, 'deploy.read')).toBe(false) // never more than the role
   })
 
@@ -186,7 +186,7 @@ describe('plugin actors (decision 0008)', () => {
     expect(can(pluginActor('reader'), 'collections.posts.read' as Action)).toBe(true)
     expect(can(pluginActor('reader'), 'media.read')).toBe(true)
     expect(can(pluginActor('reader'), 'collections.posts.update' as Action)).toBe(false)
-    expect(() => setPluginGrants('reader', ['users.manage'])).toThrow('"users.manage" can never be granted to a plugin')
+    expect(() => setPluginGrants('reader', ['team.manage'])).toThrow('"team.manage" can never be granted to a plugin')
     expect(() => setPluginGrants('reader', ['collections.nope.read'])).toThrow('is not an action SHADE knows')
     // A refused grant changes nothing.
     expect(can(pluginActor('reader'), 'media.read')).toBe(true)
@@ -201,8 +201,8 @@ describe('plugin actors (decision 0008)', () => {
 
 describe('the plugin role is no user’s (decision 0008)', () => {
   it('cannot be given to an account, so it never gets a custom role either (0006)', () => {
-    expect(CreateUserInput.safeParse({ email: 'bot@example.test', name: 'Bot', role: 'plugin' }).success).toBe(false)
-    expect(UpdateUserInput.safeParse({ role: 'plugin' }).success).toBe(false)
+    expect(CreateTeamMemberInput.safeParse({ email: 'bot@example.test', name: 'Bot', role: 'plugin' }).success).toBe(false)
+    expect(UpdateTeamMemberInput.safeParse({ role: 'plugin' }).success).toBe(false)
     // A plugin actor that says it has a custom role still holds only its plugin's grants.
     expect(can({ role: 'plugin', plugin: 'quiet', customRole: 'blog-editor' }, 'media.read')).toBe(false)
   })

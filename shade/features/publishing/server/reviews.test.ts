@@ -11,8 +11,8 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../
 import { noopHooks } from '../../../kernel/hooks'
 import { setCustomRoles } from '../../../kernel/permissions'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
-import { createUser } from '../../users/server/users'
-import type { User } from '../../users/shared/auth'
+import { createTeamMember } from '../../team/server/team'
+import type { TeamMember } from '../../team/shared/auth'
 import { approveReview, countReviewQueue, getReviewQueue, listReviewRequests, sendBackReview, submitForReview, withdrawReview } from './reviews'
 
 const hero = (id: string, headline: string): BlockNode => ({
@@ -24,9 +24,9 @@ const hero = (id: string, headline: string): BlockNode => ({
 
 describe.skipIf(!TEST_DATABASE_URL)('review workflows', () => {
   let test: TestDatabase
-  let writer: User
-  let reviewer: User
-  let bot: User
+  let writer: TeamMember
+  let reviewer: TeamMember
+  let bot: TeamMember
 
   afterAll(() => {
     resetEntryProbe()
@@ -37,9 +37,9 @@ describe.skipIf(!TEST_DATABASE_URL)('review workflows', () => {
     // A writer role: may edit pages, not publish them (decision 0006).
     setCustomRoles([{ key: 'writer', actions: ['site.read', 'collections.entry-probe-pages.read', 'collections.entry-probe-pages.create', 'collections.entry-probe-pages.update', 'media.read'] }])
     await test.db.insert(tables.customRoles).values({ key: 'writer', name: 'Writer', actions: ['site.read', 'collections.entry-probe-pages.read', 'collections.entry-probe-pages.create', 'collections.entry-probe-pages.update', 'media.read'] })
-    writer = await createUser(system(), { email: 'wendy@example.test', name: 'Wendy', role: 'editor', customRole: 'writer' })
-    reviewer = await createUser(system(), { email: 'rita@example.test', name: 'Rita', role: 'editor' })
-    bot = await createUser(system(), { email: 'bot@example.test', name: 'Bot', role: 'ai' })
+    writer = await createTeamMember(system(), { email: 'wendy@example.test', name: 'Wendy', role: 'editor', customRole: 'writer' })
+    reviewer = await createTeamMember(system(), { email: 'rita@example.test', name: 'Rita', role: 'editor' })
+    bot = await createTeamMember(system(), { email: 'bot@example.test', name: 'Bot', role: 'ai' })
   })
   afterEach(async () => {
     await test.drop()

@@ -20,7 +20,7 @@ const can = useCan()
 const toast = useToast()
 const confirm = useConfirm()
 const { user } = useSession()
-/** AI users may only change alt text. */
+/** AI accounts may only change alt text. */
 const altOnly = computed(() => user.value?.role === 'ai')
 const { languages, load: loadLanguages, nameOf } = useLanguages()
 void loadLanguages().catch(() => null)

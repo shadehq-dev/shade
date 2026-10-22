@@ -32,6 +32,8 @@ model*). The sandbox of untrusted plugins, with its 5-second re-read of their sw
 worker's included: a schedule's hooks (a scheduled publish) reach untrusted plugins there as they do on the admin
 ([0002](0002-an-instance-anywhere-docker-runs.md) point 3).
 
+*Amended* on 22 October 2026 (the team and users rename, naming pull requests 6 and 7, [0004](0004-the-code-and-the-api.md) point 18): the paths and the cited test titles follow the code's new names.
+
 ## Context
 A client's system is SHADE, the official plugins it needs and a plugin of its own ([0001](0001-what-shade-is.md)).
 Plugins started as a catalog built into every image and switched on and off by admins. Then every plugin became a
@@ -114,7 +116,7 @@ What changed against the old records:
    tables, its texts, its styles and its tests (unit and Postgres tests with `@shadestack/plugin-sdk/testing`, browser
    tests that install the package on a test instance). Core's tests use fixture plugins
    (`shade/kernel/plugins/fixtures`: `content-probe`, `dev-probe`, `entry-probe`, `lead-probe`, `package-probe`,
-   `loader-test`, `slot-probe`, `test-consent`, `visitor-probe`), never a real one. `scripts/plugin-names.mjs` keeps it
+   `loader-test`, `slot-probe`, `test-consent`, `user-probe`), never a real one. `scripts/plugin-names.mjs` keeps it
    true: an ESLint rule for code and a check of every other file, with the official plugins' names and those in the
    workspace's `plugins/` folder; `website`, an everyday word, is flagged only as the plugin names itself (`website-…`,
    `website_…`, `website.…`, `plugins/website`). Outside a plugin's own folder, a plugin's name may only appear in
@@ -338,7 +340,7 @@ registry is on the AT Protocol, its admin JSON is Block Kit, and on Cloudflare i
 | Uploads without the admin allowing them, or an update quietly asking for more | The switch is off by default; an update asking more asks again | `untrusted.test.ts`: "refuses uploads until an admin allows them", "installs after the typed consent, switched off, in the catalog", "asks again when an update asks for more, and keeps the switch and settings"; e2e `plugins-untrusted.spec.ts`: "uploads a plugin, consents, runs it in the sandbox and removes it" |
 | A signed sandbox package's update losing its signature unseen | It counts as unsigned and is warned about | `untrusted.test.ts`: "installs a plugin signed with a trusted key while uploads are off, and warns when an update loses it (decision 0007)"; e2e `plugins-untrusted.spec.ts`: "installs a plugin signed with a trusted key while uploads are off" |
 | Untrusted code reaching visitors or the admin | Blocks only from built-in blocks; admin pages from fields; no Vue parts | `shade/features/plugin-manager/server/plugin-blocks.test.ts`: "refuses templates with other blocks than built-in ones, unknown fields, or invalid props"; `shade/features/plugin-manager/server/admin-parts.test.ts`: "leaves admin parts to plugins with full access: an uploaded plugin may not have them" |
-| An untrusted plugin asking for user routes, `uses`, form submissions, `requires` or `shares`, or user roles | Not parts it may have; refused at load | `shade/kernel/plugins/loader.test.ts`: "refuses visitor routes in an uploaded plugin: they keep public and session routes (decision 0011)", "leaves uses to plugins with full access: an uploaded plugin may not declare them (platform plan, rule 3)", "leaves form submissions to plugins with full access, and needs an onSubmission function (decision 0010)", "leaves requires and shares to plugins with full access: an uploaded plugin may not declare them", "refuses every part an uploaded plugin may not have, not only the ones listed once"; `shade/features/visitors/server/manifest.test.ts`: "is no part of an uploaded plugin, which keeps public and session routes (platform plan rule 3)" |
+| An untrusted plugin asking for user routes, `uses`, form submissions, `requires` or `shares`, or user roles | Not parts it may have; refused at load | `shade/kernel/plugins/loader.test.ts`: "refuses user routes in an uploaded plugin: they keep public and session routes (decision 0011)", "leaves uses to plugins with full access: an uploaded plugin may not declare them (platform plan, rule 3)", "leaves form submissions to plugins with full access, and needs an onSubmission function (decision 0010)", "leaves requires and shares to plugins with full access: an uploaded plugin may not declare them", "refuses every part an uploaded plugin may not have, not only the ones listed once"; `shade/features/users/server/manifest.test.ts`: "is no part of an uploaded plugin, which keeps public and session routes (platform plan rule 3)" |
 | An untrusted plugin taking a trusted plugin's name | Refused | `untrusted.test.ts`: "refuses the name of a built-in plugin" |
 | A plugin's name inside core | The plugin names rule | `scripts/plugin-names.test.ts`: "finds no plugin’s name in core’s other files" |
 | A switched-off plugin's schedules still running | Schedules of a plugin that is off wait | `shade/kernel/schedules/scheduler.test.ts`: "skips schedules of plugins that are off" |

@@ -29,7 +29,7 @@ export interface HeadInput {
   /** Open Graph's type. Default `website`. */
   type?: 'website' | 'article'
   image?: { url: string, alt?: string, width?: number, height?: number }
-  /** Keep search engines out (a preview, a page for signed-in visitors). */
+  /** Keep search engines out (a preview, a page for users). */
   noindex?: boolean
   /** Structured data (schema.org's JSON-LD objects: `{ '@context': 'https://schema.org', '@type': 'Event', … }`). */
   structuredData?: readonly Record<string, PlainValue>[]

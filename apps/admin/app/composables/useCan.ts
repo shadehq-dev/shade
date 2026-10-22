@@ -10,7 +10,7 @@ let registered = ''
  * Actions of plugins that are off are refused (usePluginSwitch). UI hiding is a convenience only — the server
  * enforces every action.
  *
- * @example const can = useCan(); v-if="can('users.read')"
+ * @example const can = useCan(); v-if="can('team.read')"
  */
 export function useCan() {
   const { user } = useSession()

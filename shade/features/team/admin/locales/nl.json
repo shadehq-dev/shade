@@ -1,0 +1,280 @@
+{
+  "team": {
+    "roles": {
+      "admin": "Beheerder",
+      "editor": "Redacteur",
+      "ai": "AI"
+    },
+    "fields": {
+      "name": "Naam",
+      "email": "E-mailadres",
+      "role": "Rol",
+      "password": "Wachtwoord",
+      "currentPassword": "Huidig wachtwoord",
+      "newPassword": "Nieuw wachtwoord"
+    },
+    "login": {
+      "pageTitle": "Inloggen",
+      "title": "Inloggen bij SHADE",
+      "submit": "Inloggen",
+      "passkeyFailed": "Inloggen met een passkey lukte niet. Probeer het opnieuw of gebruik je wachtwoord.",
+      "or": "of",
+      "withPasskey": "Inloggen met een passkey",
+      "codeHelp": "Vul de 6-cijferige code uit je authenticator-app in.",
+      "backupHelp": "Vul een van je back-upcodes in. Elke code werkt één keer.",
+      "code": "Code",
+      "backupCode": "Back-upcode",
+      "trustDevice": "Deze browser 30 dagen vertrouwen",
+      "verify": "Controleren",
+      "useApp": "Toch de app gebruiken",
+      "useBackup": "Een back-upcode gebruiken",
+      "forgot": "Wachtwoord vergeten?"
+    },
+    "account": {
+      "title": "Account",
+      "profile": "Profiel",
+      "passwordHelp": "Minimaal 12 tekens.",
+      "changePassword": "Wachtwoord wijzigen",
+      "passwordChanged": "Wachtwoord gewijzigd",
+      "passwordChangedDescription": "Je bent uitgelogd in je andere sessies.",
+      "passwordChangeFailed": "Kan het wachtwoord niet wijzigen",
+      "saveName": "Naam opslaan",
+      "nameSaved": "Naam opgeslagen",
+      "saveFailed": "Opslaan is mislukt",
+      "changeEmail": "E-mailadres",
+      "changeEmailHelp": "Er gaat een link naar het nieuwe adres; het adres verandert zodra je die opent. Je huidige adres krijgt een melding.",
+      "newEmail": "Nieuw e-mailadres",
+      "sendEmailLink": "Bevestigingslink sturen",
+      "emailSent": "Link gestuurd naar {email}",
+      "emailSentDescription": "Open hem binnen een dag om het nieuwe adres te gaan gebruiken."
+    },
+    "list": {
+      "title": "Team",
+      "tabs": {
+        "admin": "Beheerders",
+        "editor": "Redacteuren",
+        "ai": "AI-accounts"
+      },
+      "descriptions": {
+        "admin": "Alles beheren: het team, tokens, thema en instellingen.",
+        "editor": "Schrijven, publiceren en media beheren. Geen site-instellingen.",
+        "ai": "Verbinden via MCP met een API-token. Alleen concepten, nooit publiceren."
+      },
+      "empty": {
+        "admin": "Nog geen beheerders.",
+        "editor": "Nog geen redacteuren.",
+        "ai": "Nog geen AI-accounts."
+      },
+      "newTeamMember": "Nieuw teamlid",
+      "newAiAccount": "Nieuw AI-account",
+      "searchPlaceholder": "Zoek op naam of e-mailadres…",
+      "noMatches": "Geen resultaten.",
+      "reactivated": "{name} is weer actief",
+      "deactivated": "{name} is gedeactiveerd",
+      "updateFailed": "Kan het teamlid niet bijwerken",
+      "passwordSet": "Wachtwoord ingesteld voor {name}",
+      "actions": {
+        "setPassword": "Wachtwoord instellen",
+        "deactivate": "Deactiveren",
+        "reactivate": "Weer activeren",
+        "resetTwoFactor": "Tweestapsverificatie resetten",
+        "delete": "Verwijderen",
+        "invite": "Uitnodiging sturen"
+      },
+      "columns": {
+        "status": "Status",
+        "lastLogin": "Laatst ingelogd"
+      },
+      "status": {
+        "active": "Actief",
+        "inactive": "Inactief"
+      },
+      "never": "Nooit",
+      "resetTwoFactorTitle": "Tweestapsverificatie van {name} resetten?",
+      "resetTwoFactorDescription": "De volgende keer logt deze persoon in met alleen het wachtwoord en kan het opnieuw instellen.",
+      "twoFactorReset": "Tweestapsverificatie van {name} gereset",
+      "deleteTitle": "{name} verwijderen?",
+      "deleteDescription": "Het account wordt definitief verwijderd: inloggen kan niet meer en hun API-tokens werken niet meer. Wat ze gemaakt hebben blijft; het auditlog houdt hun naam bij wat ze deden.",
+      "deleted": "{name} verwijderd",
+      "invited": "Uitnodiging gestuurd naar {email}",
+      "inviteFailed": "De uitnodiging kon niet worden verstuurd"
+    },
+    "form": {
+      "createTitle": "Nieuw teamlid",
+      "editTitle": "Teamlid bewerken",
+      "passwordHelp": "Minimaal 12 tekens. Laat leeg om het later in te stellen.",
+      "roleDescriptions": {
+        "admin": "Alles, ook het team en instellingen",
+        "editor": "Content en media",
+        "ai": "Alleen MCP-toegang, geen wachtwoord"
+      },
+      "invite": "Uitnodiging sturen",
+      "inviteHelp": "Een e-mail met een link om een wachtwoord te kiezen, zeven dagen geldig.",
+      "ownRole": "Je kunt je eigen rol niet wijzigen.",
+      "customRole": "Eigen rol",
+      "customRoleHelp": "De acties ervan vervangen de standaardrechten van een redacteur. Beheer rollen op de pagina Rollen.",
+      "editorDefaults": "Standaard redacteur"
+    },
+    "passwordModal": {
+      "title": "Wachtwoord instellen voor {name}",
+      "help": "Minimaal 12 tekens. Hun huidige sessies worden beëindigd.",
+      "submit": "Wachtwoord instellen"
+    },
+    "tokens": {
+      "title": "API-tokens",
+      "newToken": "Nieuw token",
+      "info": "Met buildtokens haalt de websitebuild gepubliceerde content op en meldt hij hoe elke build ging. Leestokens halen alleen gepubliceerde content op. MCP-tokens koppelen een AI-assistent als AI-account: die kan concepten lezen en bewerken, maar nooit publiceren of verwijderen.",
+      "columns": {
+        "scope": "Bereik",
+        "token": "Token",
+        "lastUsed": "Laatst gebruikt",
+        "expires": "Verloopt"
+      },
+      "never": "Nooit",
+      "revoke": "Intrekken",
+      "createTitle": "Nieuw API-token",
+      "copyNow": "Kopieer dit token nu",
+      "notShownAgain": "Het wordt niet nog een keer getoond.",
+      "copy": "Kopiëren",
+      "done": "Klaar",
+      "nameHelp": "Waar het wordt gebruikt, bijv. “Websitebuild” of “Claude Desktop – Anna”.",
+      "scopes": {
+        "build": "Build (websitebuild)",
+        "read": "Lezen (gepubliceerde content)",
+        "mcp": "MCP (AI-assistent)",
+        "data": "Data (andere systemen)"
+      },
+      "actsAs": "Werkt als teamlid",
+      "actsAsHelp": "MCP-tokens moeten bij een AI-account horen.",
+      "me": "Ik",
+      "submit": "Token aanmaken",
+      "empty": "Nog geen tokens.",
+      "createFailed": "Het token kon niet worden gemaakt",
+      "copied": "Token gekopieerd",
+      "revokeTitle": "{name} intrekken?",
+      "revokeDescription": "Sites en AI-clients die het gebruiken werken meteen niet meer.",
+      "revokeFailed": "Het token kon niet worden ingetrokken",
+      "expiry": {
+        "never": "Nooit",
+        "days": "Over {days} dagen",
+        "year": "Over een jaar"
+      },
+      "userInactive": "Teamlid gedeactiveerd",
+      "expired": "Verlopen",
+      "collections": "Collecties",
+      "collectionsHelp": "Wat het andere systeem mag, via /api/v1/data. Binnen de rechten van het teamlid namens wie het werkt.",
+      "access": {
+        "none": "Geen toegang",
+        "read": "Lezen",
+        "write": "Lezen en schrijven"
+      },
+      "revoked": "{name} ingetrokken",
+      "scopeNames": {
+        "build": "Bouwen",
+        "read": "Lezen",
+        "mcp": "MCP",
+        "data": "Data"
+      }
+    },
+    "security": {
+      "title": "Beveiliging",
+      "description": "Extra bescherming voor je account.",
+      "twoFactor": "Tweestapsverificatie",
+      "twoFactorHelp": "Vraag na je wachtwoord ook om een code uit een authenticator-app.",
+      "twoFactorEnabled": "Aan: bij het inloggen wordt om een code uit je app gevraagd.",
+      "turnOn": "Aanzetten",
+      "turnOff": "Uitzetten",
+      "confirmPassword": "Je wachtwoord",
+      "scanHelp": "Scan de QR-code met een authenticator-app (zoals Microsoft Authenticator, Google Authenticator of 1Password) en vul de code in die de app toont.",
+      "qrLabel": "QR-code voor je authenticator-app",
+      "manualKey": "Geen camera? Vul deze sleutel in de app in:",
+      "backupCodes": "Back-upcodes",
+      "backupCodesHelp": "Bewaar deze op een veilige plek. Met elke code log je één keer in als je je telefoon kwijt bent.",
+      "copyBackupCodes": "Codes kopiëren",
+      "backupCodesCopied": "Back-upcodes gekopieerd",
+      "firstCode": "Code uit de app",
+      "twoFactorOn": "Tweestapsverificatie staat aan",
+      "twoFactorOnDescription": "Bij het inloggen wordt nu om een code uit je app gevraagd.",
+      "twoFactorOff": "Tweestapsverificatie staat uit",
+      "passkeys": "Passkeys",
+      "passkeysHelp": "Log in met je vingerafdruk, gezicht of een beveiligingssleutel in plaats van je wachtwoord.",
+      "passkeyNamePlaceholder": "Naam, bijvoorbeeld \"Werklaptop\"",
+      "defaultPasskeyName": "Passkey",
+      "addPasskey": "Passkey toevoegen",
+      "passkeyAdded": "Passkey toegevoegd",
+      "passkeyAddFailed": "Passkey toevoegen is niet gelukt",
+      "removePasskey": "Passkey verwijderen",
+      "removePasskeyTitle": "\"{name}\" verwijderen?",
+      "removePasskeyDescription": "Je kunt er daarna niet meer mee inloggen.",
+      "passkeyRemoveFailed": "Passkey verwijderen is niet gelukt",
+      "renamePasskey": "{name} hernoemen",
+      "passkeyName": "Naam van de passkey",
+      "passkeyRenameFailed": "De passkey kon niet worden hernoemd"
+    },
+    "forgot": {
+      "title": "Wachtwoord vergeten",
+      "intro": "Vul het e-mailadres van je account in. We sturen je een link om een nieuw wachtwoord te kiezen.",
+      "submit": "Stuur de link",
+      "sent": "Als er een account met dit adres is, is een link om een nieuw wachtwoord te kiezen onderweg. Hij werkt een uur.",
+      "back": "Terug naar inloggen"
+    },
+    "reset": {
+      "title": "Kies een wachtwoord",
+      "newPassword": "Nieuw wachtwoord",
+      "help": "Minstens 12 tekens.",
+      "repeat": "Herhaal het wachtwoord",
+      "mismatch": "De wachtwoorden zijn niet hetzelfde",
+      "submit": "Wachtwoord opslaan",
+      "done": "Je wachtwoord is opgeslagen. Log er nu mee in.",
+      "signIn": "Inloggen",
+      "invalidLink": "Deze link klopt niet of is verlopen. Vraag een nieuwe aan via de inlogpagina."
+    },
+    "confirmEmail": {
+      "title": "Bevestig je e-mailadres",
+      "busy": "Bezig met bevestigen…",
+      "done": "Je e-mailadres is nu {email}. Log voortaan daarmee in.",
+      "invalid": "Deze link is ongeldig of verlopen. Vraag een nieuwe aan op je Account-pagina.",
+      "toAdmin": "Naar het beheer"
+    },
+    "customRoles": {
+      "pageTitle": "Rollen",
+      "intro": "Eigen rollen geven redacteuren precies de acties die jij kiest, bijvoorbeeld \"Blogredacteur: alleen berichten\". Geef er een aan een redacteur op de pagina Team; die vervangt de standaardrechten van een redacteur.",
+      "none": "Nog geen eigen rollen. Redacteuren zonder rol hebben de standaardrechten.",
+      "new": "Nieuwe rol",
+      "editTitle": "{name} bewerken",
+      "name": "Naam",
+      "key": "Sleutel",
+      "keyHelp": "Gebruikt in het auditlog; kan later niet meer wijzigen.",
+      "description": "Omschrijving",
+      "actions": "Wat deze rol mag",
+      "adminOnly": "Het team, rollen, API-tokens, het auditlog, site-instellingen en plugins blijven bij beheerders.",
+      "summary": "{actions} acties · {users} teamleden",
+      "saved": "{name} is opgeslagen",
+      "saveFailed": "Kon de rol niet opslaan",
+      "deleteTitle": "{name} verwijderen?",
+      "deleteDescription": "Alleen een rol die niemand heeft kan weg.",
+      "deleteFailed": "Kon de rol niet verwijderen",
+      "areas": {
+        "site": "Site (gedeelde onderdelen: layout, instellingen, statistieken)",
+        "media": "Media",
+        "theme": "Thema",
+        "settings": "Instellingen",
+        "deploy": "Deploys",
+        "redirects": "Doorverwijzingen",
+        "releases": "Releases"
+      },
+      "verbs": {
+        "read": "Bekijken",
+        "create": "Aanmaken",
+        "update": "Bewerken",
+        "publish": "Publiceren",
+        "delete": "Verwijderen",
+        "upload": "Uploaden",
+        "trigger": "Nu deployen",
+        "report": "Builds melden (buildtoken)",
+        "manage": "Beheren"
+      },
+      "deleted": "{name} verwijderd"
+    }
+  }
+}

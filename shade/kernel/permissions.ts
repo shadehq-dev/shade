@@ -49,7 +49,7 @@ export const PLUGIN_FORBIDDEN_ACTIONS: readonly CoreAction[] = [
   'settings.read',
   'settings.update',
   'private.read',
-  'visitors.groups',
+  'users.roles',
   'media.delete',
   'releases.read',
   'releases.manage',
@@ -70,7 +70,7 @@ export const PLUGIN_GRANTABLE_MCP_FORBIDDEN: readonly string[] = ['media.upload'
  * and the forms collection, whose actions reach the visitors' form submissions (names, addresses, messages: personal
  * data, otherwise behind `private.read`) and where a form's notifications go.
  */
-export const PLUGIN_FORBIDDEN_PREFIXES: readonly string[] = ['users.', 'roles.', 'tokens.', 'audit.', 'errors.', 'plugins.', 'collections.forms.']
+export const PLUGIN_FORBIDDEN_PREFIXES: readonly string[] = ['team.', 'roles.', 'tokens.', 'audit.', 'errors.', 'plugins.', 'collections.forms.']
 
 /** True for an action no plugin may hold (decision 0008): `PLUGIN_FORBIDDEN_ACTIONS` and their prefixes. */
 export function isForbiddenToPlugins(action: string): boolean {

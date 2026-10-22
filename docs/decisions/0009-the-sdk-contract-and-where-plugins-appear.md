@@ -11,6 +11,8 @@ old 0055, old 0059 and old 0070.
 
 *Amended* on 21 October 2026: the capabilities declaration is built ([0008](0008-one-capabilities-declaration.md)); "What changed with this rewrite" says so.
 
+*Amended* on 22 October 2026 (the team and users rename, naming pull requests 6 and 7, [0004](0004-the-code-and-the-api.md) point 18): the SDK's names changed directly in `contract.json` with a release note, without deprecations since 0.1.0 is not released (point 6): `teamMemberReference` (was `userReference`), `userReference` (was `visitorReference`), `assignUserRole`, `PluginUser`, `PluginUserRole`, `PluginUserRoleDefinition`, `PluginUserRoles` (were `assignVisitorGroup` and the `PluginVisitor*` types), the new `PluginUsers` and `PluginUserProfile`, the testing entry's `userRouteContext` (was `visitorRouteContext`), the manifest part `users` (was `visitorGroups`) and `shares.userRoles` (was `shares.visitorGroups`).
+
 ## Context
 Every plugin, official or a client's own, is built on one package: `@shadestack/plugin-sdk`. It began (old 0031) as one
 entry point so plugins stopped importing core's internal files by relative path; commerce and appointments then used
@@ -49,18 +51,19 @@ What changed with this rewrite:
    from `features/plugins`, old 0031 point 4), so "plugins" means the plugins themselves.
 2. **Core's tables are not in the SDK.** A plugin reaches core's data through services that check permissions, validate,
    write in a transaction and audit (old 0050 point 1, old 0055 point 4). In place of the tables:
-   - `userReference(name)`: today a column referring to a team member, set to null when the team member is deleted;
-   - `visitorReference(name)`: today a column referring to a user account, on delete cascade
+   - `teamMemberReference(name)`: a column referring to a team member, set to null when the team member is deleted;
+   - `userReference(name)`: a column referring to a user account, on delete cascade
      ([0011](0011-visitors-routes-and-groups.md));
-   - the two swap meaning in two steps of one release: the team PR gives the team's reference a team name, and the
-     users PR makes `userReference` the user account's ([0004](0004-the-code-and-the-api.md) point 18);
+   - the two swapped meaning in two steps of one release (22 October 2026): the team PR gave the team's reference a
+     team name (`teamMemberReference`, was `userReference`), and the users PR made `userReference` the user account's
+     (was `visitorReference`) ([0004](0004-the-code-and-the-api.md) point 18);
    - `isSitePath(db, path)`, `getPaymentById` (also inside a transaction), `collectionReferences` (the core tables a
      collection's columns may point at: `media`);
    - the content services: `listEntries`, `getEntry`, `createEntry`, `saveEntry`, `publishEntry`, `unpublishEntry`,
      `deleteEntry`, `listMedia`, `getMedia`, `uploadMedia`, each checking the context's actor;
    - `actAsPlugin(ctx)`: the context of the plugin's own actor, for a data source that reads with the plugin's grants
      ([0008](0008-one-capabilities-declaration.md) holds the plugin actor);
-   - for users: `ownedBy`, `inScope`, `assignVisitorGroup` (giving user roles; renamed by the users PR)
+   - for users: `ownedBy`, `inScope`, `assignUserRole` (giving user roles; renamed by the users PR)
      ([0011](0011-visitors-routes-and-groups.md)).
 
    Tests keep `tables` from `@shadestack/plugin-sdk/testing`, to seed and check an instance, and make a proper plugin
@@ -142,7 +145,7 @@ What changed with this rewrite:
       ([0008](0008-one-capabilities-declaration.md)) still holds.
     - At install, whose collection a grant names is settled by the plugin that declares or shares it, else by the
       namespace rule over every installed plugin (old 0057 point 7).
-    - shared roles (today `shares.visitorGroups`): user roles whose abilities a requiring plugin may check
+    - shared roles (`shares.userRoles`, was `shares.visitorGroups`): user roles whose abilities a requiring plugin may check
       ([0011](0011-visitors-routes-and-groups.md)).
     - Any other key is refused. Both are capabilities on the consent, naming both plugins ("Read Shelf items, drafts
       included (shared by the shelf plugin)"); an update that starts using a shared collection, or a provider that
@@ -251,7 +254,7 @@ What changed with this rewrite:
 | One package with an unmet requirement keeping the instance from starting | Left out at start with the plugins that build on it | `loader.test.ts`: "leaves out, for the API's start, a plugin whose requirements are not met, …"; e2e `plugins-packages.spec.ts` (needs-probe) |
 | A plugin named `constructor` counted as required by every plugin, or crashing an install | `requires` is read by its own entries only | `loader.test.ts`: "reads requires by its own entries only: …"; `packages.test.ts`: "installs a plugin that builds on another only next to a version it works with, naming both and the shared collections it uses (decision 0009)" (its `constructor` case) |
 | Plugins requiring each other, to loop the load order or the switch | A cycle is refused at load; the switch's walk stops at a plugin it has seen | `loader.test.ts`: "refuses … plugins that require each other" |
-| A malformed `requires` or `shares`, or sharing what isn't its own | `validatePlugin`; the collections manifest part; unknown `shares` keys refused | `loader.test.ts`: "refuses requires that is a list, names no plugin, has a range not within one major version or names itself", "refuses to share what is not its own collection or visitor group, or anything but collections and visitor groups" |
+| A malformed `requires` or `shares`, or sharing what isn't its own | `validatePlugin`; the collections manifest part; unknown `shares` keys refused | `loader.test.ts`: "refuses requires that is a list, names no plugin, has a range not within one major version or names itself", "refuses to share what is not its own collection or user role, or anything but collections and user roles" |
 | A plugin taking any future major version of the one it builds on | Ranges stay within one major version | `compat.test.ts`: "isRangeWithinMajor …"; `packages.test.ts`: "installs a plugin that builds on another …" |
 | An untrusted plugin using `requires` or `shares` | Not a part it may have | `loader.test.ts`: "leaves requires and shares to plugins with full access …" |
 | A requirement edited into a package after signing | `requires` is covered by the signature; the manifest's must equal the signed one | `package.test.ts`: "writes the plugins it builds on into the package, covered by its signature"; `plugin-packages.test.ts` (API): "refuses a package whose manifest requires other plugins than its signed list says" |

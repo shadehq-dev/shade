@@ -1,6 +1,6 @@
 import { jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { createdAt, id, updatedAt } from '../../../kernel/db/columns'
-import { users } from '../../users/server'
+import { teamMembers } from '../../team/server'
 
 /**
  * Server packages of trusted plugins (decision 0007): signed by a trusted key, loaded by the API at start.
@@ -14,7 +14,7 @@ export const pluginPackages = pgTable('plugin_packages', {
   package: jsonb('package').$type<Record<string, unknown>>().notNull(),
   /** The trusted key it was signed with. */
   signedBy: text('signed_by').notNull(),
-  installedBy: uuid('installed_by').references(() => users.id, { onDelete: 'set null' }),
+  installedBy: uuid('installed_by').references(() => teamMembers.id, { onDelete: 'set null' }),
   createdAt: createdAt(),
   updatedAt: updatedAt()
 })
@@ -25,6 +25,6 @@ export const pluginPackages = pgTable('plugin_packages', {
  */
 export const instanceRestarts = pgTable('instance_restarts', {
   id: id(),
-  requestedBy: uuid('requested_by').references(() => users.id, { onDelete: 'set null' }),
+  requestedBy: uuid('requested_by').references(() => teamMembers.id, { onDelete: 'set null' }),
   requestedAt: timestamp('requested_at', { withTimezone: true }).notNull().defaultNow()
 })

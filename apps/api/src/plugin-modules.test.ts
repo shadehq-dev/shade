@@ -65,7 +65,7 @@ describe('installed plugin packages run on the API\'s own modules (decision 0007
       writeFileSync(join(inside, 'helper', 'plugin.mjs'), [
         'const name = [\'@shadestack/plugin-sdk\', \'testing\'].join(\'/\')',
         'const testing = await import(name)',
-        'export default { loaded: typeof testing.visitorRouteContext }'
+        'export default { loaded: typeof testing.userRouteContext }'
       ].join('\n'))
       const helper = (...flags: string[]) => run(['--import', 'tsx', 'src/__fixtures__/check-test-entries.ts', inside, ...flags])
       expect(helper()).toEqual({ error: 'A server package may not import @shadestack/plugin-sdk/testing: the SDK\'s testing entries are for tests only' })
@@ -75,7 +75,7 @@ describe('installed plugin packages run on the API\'s own modules (decision 0007
       writeFileSync(join(inside, 'helper', 'plugin.mjs'), [
         'const file = new URL(\'../../../../../shade/plugin-sdk/testing.ts\', import.meta.url).href',
         'const testing = await import(file)',
-        'export default { loaded: typeof testing.visitorRouteContext }'
+        'export default { loaded: typeof testing.userRouteContext }'
       ].join('\n'))
       expect(helper()).toEqual({ error: expect.stringContaining('may not import') })
       expect(helper('--no-hooks')).toEqual({ loaded: 'function' })

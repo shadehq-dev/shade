@@ -44,7 +44,7 @@
     "nav": {
       "dashboard": "Dashboard",
       "media": "Media",
-      "users": "Gebruikers",
+      "team": "Team",
       "roles": "Rollen",
       "tokens": "API-tokens",
       "settings": "Instellingen",
@@ -55,7 +55,7 @@
       "plugins": "Plugins",
       "email": "E-mail",
       "payments": "Betalingen",
-      "visitors": "Bezoekers",
+      "users": "Gebruikers",
       "formSubmissions": "Formulierinzendingen",
       "reviews": "Beoordelen",
       "releases": "Releases",
