@@ -30,6 +30,8 @@ from `features/kv/server/manifest.ts` ([0010](0010-services-shade-gives-plugins.
 
 *Amended* on 22 October 2026 (the team and users rename, naming pull requests 6 and 7, [0004](0004-the-code-and-the-api.md) point 18): the team's actions are `team.*` (was `users.*`) and giving user roles is `users.roles` (was `visitors.groups`) in point 3's list of what a plugin is never granted; a role's line for what it can give is `manager can give staff` (was `manager assigns staff`), and a package built before is read with it.
 
+*Amended* on 23 October 2026 (the http cache headers and SVG policy pull request, plugin platform design §7.1 item 9): point 1's table row for `http`: a public `GET` route's parameters include its `cache`, shown in its line (`GET /card.svg (public, cached 300 s, stale 60 s)`), so a changed cache asks again (point 2; [0010](0010-services-shade-gives-plugins.md) point 22).
+
 ## Context
 A plugin's consent screen is where an admin learns what a plugin will do on their instance. Until now SHADE said it in
 three lists, each grown in its own step:
@@ -84,7 +86,7 @@ admins only, which can be relaxed later.
 
    | Capability | What it lets the plugin do | Allowed for | Parameters | Today (was) |
    | --- | --- | --- | --- | --- |
-   | `http` | routes anyone can call; routes for users too, with `users` | both (untrusted: public and session routes only) | each route, its auth and its rate limit | `publicRoutes` |
+   | `http` | routes anyone can call; routes for users too, with `users` | both (untrusted: public and session routes only) | each route, its auth and its rate limit, and a public `GET` route's cache (`cache: { maxAgeSeconds, staleWhileRevalidateSeconds? }`, in its line) | `publicRoutes` |
    | `schedule` | timed work, by interval or cron expression | trusted | each schedule; its interval, or a cron expression with its time zone (the site's when none is given) | `jobs` (manifest part `schedules`) |
    | `kv` | its own key-value storage with atomic counters, in Postgres; keys for one user, found, exported and erased with their account | both (untrusted: nothing about a person) | at most this many keys and this large a value (`maxKeys`, default 10 000, at most 100 000; `maxValueBytes`, default 256 KB, at most 1 MB), and what it keeps (`data`) | untrusted plugins' kv, the bridge's `kv.*` (was `storage.*`; `keyValue` as proposed); trusted plugins' `pluginKv` since 22 October 2026 |
    | `queue` | a job queue with retries and dead letters | trusted | retries, retention | to be built |

@@ -4,6 +4,7 @@ import { requestId } from 'hono/request-id'
 import { secureHeaders } from 'hono/secure-headers'
 import type { AppEnv } from '../http/env'
 import { onError } from '../http/errors'
+import { finishPluginAnswer } from '../http/plugin-answers'
 import { apiRoutes } from '../routes/api'
 import { mcpRoutes } from '../routes/mcp'
 import { dataRoutes } from '../routes/data'
@@ -42,6 +43,9 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
     await (path === '/health' || path === '/api' || path.startsWith('/api/') ? secure : secureAdmin)(c, next)
     // A plugin's cross-origin public route (decision 0010), after the headers above were set.
     if (c.var.crossOrigin) c.res.headers.set('Cross-Origin-Resource-Policy', 'cross-origin')
+    // A plugin route's answer, last of all: SHADE's Cache-Control from the route, nosniff, and the policy (the SVG
+    // one for an SVG), replacing what the handler or the sandbox sent (decision 0010 point 22).
+    if (c.var.pluginAnswer) finishPluginAnswer(c.var.pluginAnswer, c.req, c.res)
   })
   app.use(async (c, next) => {
     c.set('runtime', runtime)

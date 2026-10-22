@@ -20,14 +20,14 @@ import type { SandboxPackageFile } from '../shared/untrusted'
 /** What a sandbox package carries that its capabilities are read from: the stored manifest is the file without its code. */
 export type SandboxManifest = Pick<SandboxPackageFile, 'name' | 'version' | 'description' | 'capabilities' | 'network' | 'routes' | 'blocks' | 'adminPages'>
 
-/** The manifest as a plugin, as far as lines go: its routes. */
+/** The manifest as a plugin, as far as lines go: its routes, with their cache (part of their `http` lines). */
 function linePlugin(manifest: SandboxManifest): ShadePlugin {
   const handler: PluginRoute['handler'] = async () => null
   return {
     name: manifest.name,
     version: manifest.version,
     description: manifest.description,
-    ...(manifest.routes.length ? { server: { routes: manifest.routes.map(route => ({ method: route.method, path: route.path, auth: route.auth, handler })) } } : {})
+    ...(manifest.routes.length ? { server: { routes: manifest.routes.map(route => ({ method: route.method, path: route.path, auth: route.auth, ...(route.cache ? { cache: route.cache } : {}), handler })) } } : {})
   }
 }
 

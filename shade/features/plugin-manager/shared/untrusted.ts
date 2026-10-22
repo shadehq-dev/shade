@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { MAX_ROUTE_CACHE_SECONDS, routeCacheProblems } from '../../../kernel/plugins/define'
 import { AcceptedCapabilities, PluginCapabilitiesShape, type CapabilityConsent } from './capabilities'
 
 /*
@@ -107,7 +108,15 @@ export const SandboxRoute = z.object({
   path: z.string().regex(/^\/(?:[a-z0-9_-]+|:[a-zA-Z][a-zA-Z0-9]*)(?:\/(?:[a-z0-9_-]+|:[a-zA-Z][a-zA-Z0-9]*))*$|^\/$/, 'Use a path such as /forecast or /items/:id').max(200),
   /** `public`: visitors (public role, /api/v1/user/<name>/…). `session`: signed-in editors (/api/plugins/<name>/…). */
   auth: z.enum(['public', 'session']),
-  rateLimit: z.object({ limit: z.number().int().min(1).max(10_000), windowMs: z.number().int().min(1000).max(24 * 60 * 60_000) }).strict().optional()
+  rateLimit: z.object({ limit: z.number().int().min(1).max(10_000), windowMs: z.number().int().min(1000).max(24 * 60 * 60_000) }).strict().optional(),
+  /**
+   * Public `GET` routes only: how long caches may keep a 200 answer that sets no cookie (decision 0010 point 22), as a
+   * trusted plugin's route's `cache`. SHADE sets the header; the plugin's own answer headers are never passed on.
+   */
+  cache: z.object({
+    maxAgeSeconds: z.number().int().min(1).max(MAX_ROUTE_CACHE_SECONDS),
+    staleWhileRevalidateSeconds: z.number().int().min(1).max(MAX_ROUTE_CACHE_SECONDS).optional()
+  }).strict().optional()
 }).strict()
 export type SandboxRoute = z.infer<typeof SandboxRoute>
 
@@ -171,6 +180,8 @@ export const SandboxPackageFile = z.object({
   unique(routes, 'routes')
   file.routes.forEach((route, index) => {
     if (route.auth === 'public' && !route.rateLimit) issue.addIssue({ code: 'custom', path: ['routes', index, 'rateLimit'], message: 'A public route needs a rate limit' })
+    // The same rule as a trusted plugin's routes: only public GET routes may be cached (decision 0010 point 22).
+    for (const message of routeCacheProblems(route, route.cache)) issue.addIssue({ code: 'custom', path: ['routes', index, 'cache'], message })
   })
 })
 export type SandboxPackageFile = z.infer<typeof SandboxPackageFile>

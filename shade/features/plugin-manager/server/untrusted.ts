@@ -71,8 +71,12 @@ export interface SandboxCaller {
   hook(plugin: string, hook: SandboxHook, payload: unknown): Promise<void>
 }
 
-/** Answers an untrusted plugin may send: data only, never a page that would run on SHADE's or the site's origin. */
-const ANSWER_TYPES = ['application/json', 'text/plain']
+/**
+ * Answers an untrusted plugin may send: data, and SVG images (decision 0010 point 22), never a page that would run on
+ * SHADE's or the site's origin. An SVG gets SHADE's policy for SVG answers (`SVG_ANSWER_CSP`: no script, sandboxed) and
+ * `nosniff` from the API, as a trusted plugin's does.
+ */
+const ANSWER_TYPES = ['application/json', 'text/plain', 'image/svg+xml']
 /** The largest answer of a plugin route SHADE passes on. */
 const MAX_ROUTE_ANSWER_BYTES = 5 * 1024 * 1024
 
@@ -154,6 +158,9 @@ export function untrustedPluginOf(row: Pick<UntrustedRow, 'name' | 'version' | '
     auth: route.auth,
     rawBody: true,
     ...(route.rateLimit ? { rateLimit: { ...route.rateLimit, key: 'ip' as const } } : {}),
+    // The API sets Cache-Control from it (public GET routes only, checked by the package's schema and again by the
+    // loader); the plugin's own headers never reach the visitor.
+    ...(route.cache ? { cache: route.cache } : {}),
     handler: async (ctx: ServiceContext, request: PluginRequest) => {
       const answer = await sandbox.route(row.name, {
         method: route.method,
@@ -170,7 +177,8 @@ export function untrustedPluginOf(row: Pick<UntrustedRow, 'name' | 'version' | '
       if (!body) return new Response(JSON.stringify({ error: { code: 'BAD_GATEWAY', message: 'The plugin answered with more than 5 MB' } }), { status: 502, headers: { 'content-type': 'application/json' } })
       return new Response(body, {
         status: answer.status >= 200 && answer.status < 600 ? answer.status : 502,
-        // The API's answers already carry a policy that loads and runs nothing (apps/api/src/bootstrap/app.ts).
+        // The API's answers already carry a policy that loads and runs nothing, an SVG's one that runs no script, and
+        // their Cache-Control from the route's `cache` (apps/api/src/http/plugin-answers.ts).
         headers: {
           'content-type': answer.headers.get('content-type') ?? 'application/json',
           'x-content-type-options': 'nosniff',

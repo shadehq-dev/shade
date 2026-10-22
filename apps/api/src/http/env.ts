@@ -2,6 +2,7 @@ import type { HttpBindings } from '@hono/node-server'
 import type { ServiceContext } from '@shadestack/core/services'
 import type { Context } from 'hono'
 import type { Runtime } from '../bootstrap/runtime'
+import type { PluginAnswer } from './plugin-answers'
 
 /** Hono environment shared by every route: node bindings + per-request variables. */
 export interface AppEnv {
@@ -13,6 +14,11 @@ export interface AppEnv {
     requestId: string
     /** Set by a plugin's cross-origin public route: other sites may load the answer (decision 0010). */
     crossOrigin?: boolean
+    /**
+     * Set by the plugin route dispatcher for every request it takes: the answer's cache and security headers are set
+     * from it once the answer is final (`finishPluginAnswer`, bootstrap/app.ts), whatever the handler sent.
+     */
+    pluginAnswer?: PluginAnswer
   }
 }
 

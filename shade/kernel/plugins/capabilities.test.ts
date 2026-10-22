@@ -194,6 +194,24 @@ describe('schedule lines (decision 0010 point 17)', () => {
   })
 })
 
+describe('http lines (decision 0010 point 22)', () => {
+  it('shows a public route\'s cache in its http line, so a changed cache asks again', () => {
+    const handler = async () => null
+    const rateLimit = { limit: 60, windowMs: 60_000, key: 'ip' } as const
+    const manifest = (cache: { maxAgeSeconds: number, staleWhileRevalidateSeconds?: number } | undefined) => plugin({
+      capabilities: { http: {} },
+      server: { routes: [{ method: 'GET', path: '/card.svg', auth: 'public', rateLimit, ...(cache ? { cache } : {}), handler }, { method: 'GET', path: '/stats', auth: 'public', rateLimit, handler }] }
+    })
+    const cached = manifest({ maxAgeSeconds: 300, staleWhileRevalidateSeconds: 60 })
+    expect(derivedCapabilities(cached).http?.lines).toEqual(['GET /card.svg (public, cached 300 s, stale 60 s)', 'GET /stats (public)'])
+    expect(resolveCapabilities(cached).http?.lines).toEqual(derivedCapabilities(cached).http?.lines)
+    expect(derivedCapabilities(manifest({ maxAgeSeconds: 300 })).http?.lines).toContain('GET /card.svg (public, cached 300 s)')
+    // A longer cache, or a cache where there was none, is a new line: the update asks again.
+    expect(asksForMore(resolveCapabilities(manifest(undefined)), resolveCapabilities(cached))).toEqual(['http: GET /card.svg (public, cached 300 s, stale 60 s)'])
+    expect(asksForMore(resolveCapabilities(cached), resolveCapabilities(manifest({ maxAgeSeconds: 3600, staleWhileRevalidateSeconds: 60 })))).toEqual(['http: GET /card.svg (public, cached 3600 s, stale 60 s)'])
+  })
+})
+
 describe('data declarations (decision 0018)', () => {
   it('needs a data declaration with a retention kind of the plugin\'s own for kv, files, queue and webhooks', () => {
     // Without one, the declaration is refused.

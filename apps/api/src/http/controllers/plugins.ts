@@ -24,9 +24,15 @@ const SAFE_METHODS = new Set(['GET', 'HEAD'])
  * whose optional `http` capability an admin left off (decision 0008).
  * Who the handler acts as: on session and token routes the team member or token (their own rights, never more); on
  * public and user routes, which no team member calls, the plugin's own actor, with what its `uses` lists (decision 0008).
+ * What the answer's cache and security headers are is SHADE's, never the handler's (decision 0010 point 22): the app
+ * sets them from the route once the answer is final (`finishPluginAnswer`, http/plugin-answers.ts): a public GET route's
+ * declared `cache` on a 200 answer that sets no cookie, `no-store` on everything else, and the SVG policy on an SVG.
  */
 export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/api/plugins' | '/api/v1/user') {
   return async (c: Context<AppEnv>): Promise<Response> => {
+    // Whatever answers from here on (a refusal, a limit, the handler, an error) gets the headers SHADE sets on every
+    // plugin answer once it is final (http/plugin-answers.ts): no-store until a public GET route with a cache matched.
+    c.set('pluginAnswer', { auth: null, method: null })
     const loaded = await c.var.runtime.plugins()
     const prefix = `${mountPrefix}/${c.req.param('name') ?? ''}`
     const match = matchPluginRoute(loaded.routes, c.req.method, c.req.param('name') ?? '', c.req.path.slice(prefix.length) || '/')
@@ -43,6 +49,7 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
       throw notFound('Unknown plugin route')
     }
     const { route } = match
+    c.set('pluginAnswer', { auth, method: route.method, cache: route.cache })
     const limitName = `${match.plugin}:${route.method} ${route.path}`
 
     // Rate limits run before authentication, so floods are cheap to refuse; one per user needs the user first.
@@ -108,12 +115,11 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
     if (user) request.user = user
     if (route.rawBody || route.webhook) request.rawBody = rawBody ?? ''
     if (route.crossOrigin) c.set('crossOrigin', true)
-    // A user's answers are theirs alone: never kept by a cache on the way.
-    if (user) c.header('cache-control', 'no-store')
     // A handler answers JSON, or a whole Response of its own (a small HTML page, a file).
     const run = async () => {
       const result = await route.handler(asPlugin(ctx, match.plugin), request)
-      return result instanceof Response ? result : c.json(result ?? null)
+      // A Response of the handler's own is copied, so SHADE can set its headers even on one with fixed headers (fetch's).
+      return result instanceof Response ? new Response(result.body, result) : c.json(result ?? null)
     }
     return route.idempotent ? withIdempotency(c, rawBody ?? '', run, user ? `user:${user.id}` : undefined) : run()
   }

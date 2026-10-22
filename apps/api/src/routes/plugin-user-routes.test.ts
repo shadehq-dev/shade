@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import * as tables from '@shadestack/core/tables'
-import { createUserAuth, erasePersonalData, pluginActor, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
+import { createApiToken, createTeamMember, createUserAuth, erasePersonalData, noopHooks, pluginActor, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { definePlugin, loadDevPlugins, loadPlugins, type LoadedPlugins } from '@shadestack/core/plugins'
 import { eq, sql } from 'drizzle-orm'
@@ -18,7 +18,15 @@ import { loadConfig } from '../config'
 const SITE = 'https://www.example.test'
 const fixtures = fileURLToPath(new URL('../../../../shade/kernel/plugins/fixtures', import.meta.url))
 
-/** Hands back what the dispatcher gave the handler; a session route, and a route that is idempotent. */
+/** An answer that asks every cache on the way to keep it for a year, as a plugin might. */
+const greedy = async () => new Response('{"mine":true}', {
+  headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=31536000', 'cdn-cache-control': 'max-age=31536000', 'surrogate-control': 'max-age=31536000', 'expires': 'Thu, 01 Jan 2099 00:00:00 GMT' }
+})
+
+/**
+ * Hands back what the dispatcher gave the handler; a session route, and a route that is idempotent. Its greedy user
+ * and token routes try to be cached.
+ */
 const echo = definePlugin({
   name: 'user-echo',
   version: '1.0.0',
@@ -27,7 +35,9 @@ const echo = definePlugin({
     routes: [
       { method: 'GET', path: '/who', auth: 'user', handler: async (ctx, request) => ({ actor: ctx.actor, plugin: ctx.plugin ?? null, user: request.user }) },
       { method: 'POST', path: '/order', auth: 'user', idempotent: true, handler: async (_ctx, request) => ({ for: request.user?.email }) },
-      { method: 'GET', path: '/editors', handler: async () => ({ editors: true }) }
+      { method: 'GET', path: '/editors', handler: async () => ({ editors: true }) },
+      { method: 'GET', path: '/greedy', auth: 'user', handler: greedy },
+      { method: 'GET', path: '/export', auth: 'token', handler: greedy }
     ]
   }
 })
@@ -252,6 +262,32 @@ describe.skipIf(!TEST_DATABASE_URL)('plugins’ routes for users (decision 0011)
     expect(doc.tags.map(tag => tag.name)).toContain('Plugin: user-probe')
     // Editors' routes stay out.
     expect(doc.paths['/api/v1/user/user-echo/editors']).toBeUndefined()
+  })
+
+  it('never lets a user or token route be cached, even with a cache that got past the loader and headers of its own (decision 0010 point 22)', async () => {
+    // The loader refuses a cache on these routes; put one on as if a route had got past it.
+    const routes = [...loaded.routes.values()].filter(({ plugin, route }) => plugin === 'user-echo' && ['/greedy', '/export'].includes(route.path))
+    expect(routes).toHaveLength(2)
+    for (const { route } of routes) route.cache = { maxAgeSeconds: 600 }
+    onTestFinished(() => {
+      for (const { route } of routes) delete route.cache
+    })
+    const api = app()
+
+    const cookie = await signedIn(api, 'ann@example.test', '203.0.113.13')
+    const mine = await call(api, 'GET', '/user-echo/greedy', { cookie })
+    expect(mine.status).toBe(200)
+    expect(await mine.json()).toEqual({ mine: true })
+    expect(mine.headers.get('cache-control')).toBe('no-store')
+    for (const name of ['cdn-cache-control', 'surrogate-control', 'expires']) expect(mine.headers.get(name), name).toBeNull()
+
+    const system = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', hooks: noopHooks, deploy: { request: () => {}, flush: async () => {} } } as unknown as ServiceContext
+    const admin = await createTeamMember(system, { email: 'cache-admin@example.test', name: 'Admin', role: 'admin', password: 'een-lang-wachtwoord' })
+    const token = await createApiToken(system, { name: 'build', scope: 'read', userId: admin.id })
+    const exported = await api.request('/api/plugins/user-echo/export', { headers: { 'authorization': `Bearer ${token.raw}`, 'x-forwarded-for': '203.0.113.14' } })
+    expect(exported.status).toBe(200)
+    expect(exported.headers.get('cache-control')).toBe('no-store')
+    for (const name of ['cdn-cache-control', 'surrogate-control', 'expires']) expect(exported.headers.get(name), name).toBeNull()
   })
 
   it('finds a user\'s rows with their data and erases them with it', async () => {

@@ -189,3 +189,60 @@ test('shows the admin page of an uploaded plugin and keeps what is saved for the
   await page.request.post('/api/plugins/uploads/stations/remove', { data: { confirmName: 'stations' } })
   await page.request.put('/api/plugins/uploads/settings', { data: { allowUntrusted: false } })
 })
+
+/*
+ * An untrusted plugin's SVG and cache headers (decision 0010 point 22), through the real sandbox: its public GET route
+ * declares a cache and answers an SVG with a script and headers of its own; SHADE sets the cache and the SVG's policy,
+ * and passes on none of the plugin's own headers.
+ */
+test('serves an untrusted plugin\'s SVG with its declared cache and a policy that runs no script', async ({ page }) => {
+  const code = [
+    'export default {',
+    '  fetch(request) {',
+    '    const path = new URL(request.url).pathname',
+    '    const own = { "cache-control": "public, max-age=31536000", "cdn-cache-control": "max-age=31536000", "content-security-policy": "script-src *" }',
+    '    if (path === "/card") return new Response("<svg xmlns=\\"http://www.w3.org/2000/svg\\"><script>alert(1)</script><text>hi</text></svg>", { headers: { ...own, "content-type": "image/svg+xml" } })',
+    '    return Response.json({ count: 1 }, { headers: own })',
+    '  }',
+    '}'
+  ].join('\n')
+  const plugin = {
+    format: 1,
+    name: 'cards',
+    version: '1.0.0',
+    description: 'Cards',
+    capabilities: { http: {} },
+    routes: [
+      { method: 'GET', path: '/card', auth: 'public', rateLimit: { limit: 100, windowMs: 60_000 }, cache: { maxAgeSeconds: 300, staleWhileRevalidateSeconds: 60 } },
+      { method: 'GET', path: '/count', auth: 'public', rateLimit: { limit: 100, windowMs: 60_000 } }
+    ],
+    code
+  }
+  await page.request.post('/api/plugins/catalog/cards/turn-off', { data: { confirm: 'cards' } })
+  await page.request.post('/api/plugins/uploads/cards/remove', { data: { confirmName: 'cards' } })
+  await page.request.put('/api/plugins/uploads/settings', { data: { allowUntrusted: true } })
+  // The consent shows the route's cache in its line.
+  const checked = await (await page.request.post('/api/plugins/uploads/check', { data: { file: plugin } })).json() as { capabilityConsent?: { name: string, lines: string[] }[] }
+  expect(JSON.stringify(checked)).toContain('GET /card (public, cached 300 s, stale 60 s)')
+  expect((await page.request.post('/api/plugins/uploads', { data: { file: plugin, confirmName: 'cards' } })).status()).toBe(201)
+  expect((await page.request.put('/api/plugins/catalog/cards/enabled', { data: { enabled: true } })).ok()).toBe(true)
+
+  // The sandbox follows within seconds.
+  await expect.poll(async () => (await page.request.get('/api/v1/user/cards/card')).status(), { timeout: 15_000 }).toBe(200)
+  const card = await page.request.get('/api/v1/user/cards/card')
+  expect(card.headers()['content-type']).toBe('image/svg+xml')
+  expect(card.headers()['content-security-policy']).toBe('default-src \'none\'; style-src \'unsafe-inline\'; img-src data:; frame-ancestors \'none\'; sandbox')
+  expect(card.headers()['x-content-type-options']).toBe('nosniff')
+  expect(card.headers()['cache-control']).toBe('public, max-age=300, stale-while-revalidate=60')
+  expect(card.headers()['cdn-cache-control']).toBeUndefined()
+
+  const count = await page.request.get('/api/v1/user/cards/count')
+  expect(await count.json()).toEqual({ count: 1 })
+  expect(count.headers()['cache-control']).toBe('no-store')
+  expect(count.headers()['content-security-policy']).toBe('default-src \'none\'; frame-ancestors \'none\'')
+  expect(count.headers()['cdn-cache-control']).toBeUndefined()
+
+  await page.request.post('/api/plugins/catalog/cards/turn-off', { data: { confirm: 'cards' } })
+  await page.request.post('/api/plugins/uploads/cards/remove', { data: { confirmName: 'cards' } })
+  await page.request.put('/api/plugins/uploads/settings', { data: { allowUntrusted: false } })
+})

@@ -12,7 +12,7 @@ import type { ServiceContext } from '../context'
 import { can, isForbiddenToPlugins, listActions, PLUGIN_GRANTABLE_MCP_FORBIDDEN, pluginGrantsOf, resetPermissions } from '../permissions'
 import { CORE_ACTIONS } from '../actions'
 import { pluginActor } from '../actor'
-import type { ShadePlugin } from './define'
+import type { PluginRoute, ShadePlugin } from './define'
 // Through the entry that loads every feature's manifest part first, as the API does.
 import { activeMcpTools, loadPlugins, matchPluginRoute, pluginContentSources, setUntrustedPlugins, validatePlugin } from '../../exports/plugins'
 import { isPluginOn, setPluginSwitch } from './switch'
@@ -127,6 +127,27 @@ describe('validatePlugin', () => {
     expect(() => validatePlugin(testPlugin('my-shop', {
       server: { routes: [{ method: 'GET', path: '/script.js', auth: 'public', crossOrigin: true, rateLimit: { limit: 600, windowMs: 60_000, key: 'ip' }, handler }] }
     }))).not.toThrow()
+  })
+
+  it('takes a cache on public GET routes only, never on user, session or token routes, and at most a day (decision 0010 point 22)', () => {
+    const handler = async () => null
+    const limit = { limit: 600, windowMs: 60_000, key: 'ip' } as const
+    const plugin = (route: Partial<PluginRoute>) => testPlugin('my-shop', { server: { routes: [{ method: 'GET', path: '/card.svg', handler, ...route } as PluginRoute] } })
+    expect(() => validatePlugin(plugin({ auth: 'public', rateLimit: limit, cache: { maxAgeSeconds: 300, staleWhileRevalidateSeconds: 86_400 } }))).not.toThrow()
+    expect(() => validatePlugin(plugin({ auth: 'public', rateLimit: limit, cache: { maxAgeSeconds: 86_400 } }))).not.toThrow()
+    // A route that knows who is calling is never public, whatever it declares.
+    for (const auth of ['user', { user: 'cards.read' }, 'session', 'token'] as const) {
+      expect(() => validatePlugin(plugin({ auth, cache: { maxAgeSeconds: 60 } })), JSON.stringify(auth)).toThrow(/route GET \/card\.svg: only public GET routes may be cached/)
+    }
+    expect(() => validatePlugin(plugin({ auth: 'public', rateLimit: limit, cache: { maxAgeSeconds: 60 } }))).not.toThrow()
+    expect(() => validatePlugin(plugin({ method: 'POST', auth: 'public', rateLimit: limit, cache: { maxAgeSeconds: 60 } }))).toThrow(/only public GET routes may be cached/)
+    // Whole seconds from 1 to a day, and nothing else in it.
+    for (const cache of [{ maxAgeSeconds: 0 }, { maxAgeSeconds: 86_401 }, { maxAgeSeconds: 1.5 }, { maxAgeSeconds: '60' }, {}]) {
+      expect(() => validatePlugin(plugin({ auth: 'public', rateLimit: limit, cache: cache as never })), JSON.stringify(cache)).toThrow(/cache\.maxAgeSeconds must be a whole number of seconds from 1 to 86400/)
+    }
+    expect(() => validatePlugin(plugin({ auth: 'public', rateLimit: limit, cache: { maxAgeSeconds: 60, staleWhileRevalidateSeconds: 86_401 } }))).toThrow(/cache\.staleWhileRevalidateSeconds/)
+    expect(() => validatePlugin(plugin({ auth: 'public', rateLimit: limit, cache: { maxAgeSeconds: 60, private: true } as never }))).toThrow(/cache has keys SHADE does not know: private/)
+    expect(() => validatePlugin(plugin({ auth: 'public', rateLimit: limit, cache: 60 as never }))).toThrow(/cache must be \{ maxAgeSeconds, staleWhileRevalidateSeconds\? \}/)
   })
 
   it('requires a rate limit on public routes, counted by what callers cannot change, with a real limit and window (decision 0011)', () => {

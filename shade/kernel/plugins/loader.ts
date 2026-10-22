@@ -9,7 +9,7 @@ import type { Database } from '../db'
 import { runMigrations } from '../db/migrate'
 import { createHookRunner, type HookRunner } from '../hooks'
 import { clearPluginGrants, listActions, pluginUseProblem, registerActions, setPluginGrants, unregisterActions } from '../permissions'
-import { CORE_PARTS, PLUGIN_ROUTE_AUTHS, routeAuthKind, type AnyPlugin, type PluginRoute, type PluginRouteAuthKind, type ShadePlugin } from './define'
+import { CORE_PARTS, PLUGIN_ROUTE_AUTHS, routeAuthKind, routeCacheProblems, type AnyPlugin, type PluginRoute, type PluginRouteAuthKind, type ShadePlugin } from './define'
 import { namespaceProblem, pluginKey, repeatProblems, shortKeyProblem, snakeName } from './names'
 import { manifestParts } from './manifest-parts'
 import { capabilityProblems, servicesOfCapabilities } from './capabilities'
@@ -259,6 +259,8 @@ export function validatePlugin(plugin: ShadePlugin, trust: PluginTrustLevel = pl
     routeKeys.add(key)
     const auth = routeAuthKind(route)
     if (route.crossOrigin && auth !== 'public') problems.push(`route ${key}: only public routes may be cross-origin`)
+    // Answers that know who is calling are never kept by a cache (decision 0010 point 22).
+    for (const problem of routeCacheProblems(route, route.cache)) problems.push(`route ${key}: ${problem}`)
     if (typeof route.auth === 'object' && route.auth !== null) problems.push(...userAbilityAuthProblems(key, route.auth))
     else if (route.auth !== undefined && !PLUGIN_ROUTE_AUTHS.includes(auth)) problems.push(`route ${key}: auth "${String(route.auth)}" is not one of ${PLUGIN_ROUTE_AUTHS.join(', ')}, or { user: '<ability>' }`)
     // Anyone on the internet can call a public route: it needs a limit, as an untrusted plugin's does (decision 0011).
