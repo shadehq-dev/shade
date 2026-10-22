@@ -61,11 +61,11 @@ const Env = z.object({
   /** Public URL of the admin and API, without trailing slash. */
   PUBLIC_URL: z.url().default('http://localhost:3000'),
   /**
-   * Where visitors' browsers reach `/api/v1/visitor` (forms, accounts), the same value the site is built with. In the
-   * documented deployment that is the site's own domain (its Caddy passes `/api/v1/visitor` on), so visitor email
+   * Where visitors' browsers reach `/api/v1/user` (forms, accounts), the same value the site is built with. In the
+   * documented deployment that is the site's own domain (its Caddy passes `/api/v1/user` on), so visitor email
    * links, and the sign-in cookie they set, land on the site. Empty = PUBLIC_URL.
    */
-  SHADE_VISITOR_URL: z.union([z.url(), z.literal('')]).default(''),
+  SHADE_USER_URL: z.union([z.url(), z.literal('')]).default(''),
 
   STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
   STORAGE_LOCAL_ROOT: z.string().default('.data/uploads'),
@@ -167,8 +167,8 @@ export interface Config extends Env {
   healthOnly: boolean
   /** `SHADE_PLUGIN_APPROVAL`: the admin approval flow is on (decision 0007 point 6). Not read yet. */
   pluginApprovals: boolean
-  /** Where visitors reach `/api/v1/visitor`, without trailing slash: SHADE_VISITOR_URL, else PUBLIC_URL. */
-  visitorUrl: string
+  /** Where visitors reach `/api/v1/user`, without trailing slash: SHADE_USER_URL, else PUBLIC_URL. */
+  userUrl: string
   /** `SHADE_TRUSTED_PLUGIN_KEYS`, parsed (decision 0007). */
   trustedPluginKeys: TrustedPluginKey[]
   /** `SHADE_DEV_PLUGINS`, as absolute folders; empty in production (refused there). */
@@ -195,15 +195,15 @@ export function legacyEnvWarnings(env: NodeJS.ProcessEnv): string[] {
 }
 
 /**
- * Visitor emails link to `visitorUrl`, and the sign-in cookie is set there: it must be the site's host (decisions
+ * Visitor emails link to `userUrl`, and the sign-in cookie is set there: it must be the site's host (decisions
  * 0006, 0017). Ports may differ (local). Returns the warning to log at start, or null.
  */
-export function visitorUrlWarning(visitorUrl: string, siteOrigin: string): string | null {
-  const visitorHost = new URL(visitorUrl).host
+export function userUrlWarning(userUrl: string, siteOrigin: string): string | null {
+  const userHost = new URL(userUrl).host
   const siteHost = new URL(siteOrigin).hostname
-  return new URL(visitorUrl).hostname === siteHost
+  return new URL(userUrl).hostname === siteHost
     ? null
-    : `Visitor accounts: links and the sign-in cookie go to ${visitorHost}, not the site (${siteHost}). Set SHADE_VISITOR_URL to the site's address when visitors have accounts.`
+    : `User accounts: links and the sign-in cookie go to ${userHost}, not the site (${siteHost}). Set SHADE_USER_URL to the site's address when the site has user accounts.`
 }
 
 /** DATABASE_URL alone, checked as the API checks it, for console commands that need nothing else (create-admin). */
@@ -239,7 +239,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     console.error(`[config] ${exposed}`)
     process.exit(1)
   }
-  const visitorUrl = (value.SHADE_VISITOR_URL || value.PUBLIC_URL).replace(/\/+$/, '')
+  const userUrl = (value.SHADE_USER_URL || value.PUBLIC_URL).replace(/\/+$/, '')
   return {
     ...value,
     STORAGE_LOCAL_ROOT: resolve(value.STORAGE_LOCAL_ROOT),
@@ -251,7 +251,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     runsBackground: value.SHADE_API_ROLE === 'worker' || value.SHADE_API_ROLE === 'all',
     healthOnly: value.SHADE_API_ROLE === 'worker',
     pluginApprovals: value.SHADE_PLUGIN_APPROVAL,
-    visitorUrl,
+    userUrl,
     trustedPluginKeys: parseTrustedKeys(value.SHADE_TRUSTED_PLUGIN_KEYS),
     devPlugins,
     restartOnRequest: env.NODE_ENV === 'production',

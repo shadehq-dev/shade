@@ -124,7 +124,7 @@ export async function recordError(ctx: ServiceContext, report: ErrorReport, now 
 }
 
 /**
- * A site's browser error (`POST /api/v1/visitor/errors`): validated, then stored as `source: 'site'` with the page's
+ * A site's browser error (`POST /api/v1/user/errors`): validated, then stored as `source: 'site'` with the page's
  * path only. The route checks the site's origin, the size and the rate. A report of a group the log already has is
  * always counted on it; past SITE_GROUPS_PER_HOUR new site groups in an hour, a report that would start another group
  * is counted in one overflow group instead, so nobody fills the log with made-up errors.

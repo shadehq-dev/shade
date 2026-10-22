@@ -24,6 +24,8 @@ the audit log (`0011_users_team_and_users_renamed`). What stays: the visitor API
 users' cookie `shade_visitor.*`, the label their signing key is derived with, and the rate limits' names
 (`visitor.auth.*`, `visitor.account.*`), which name the visitor API. The text below says the names as they are now.
 
+*Amended* on 22 October 2026 (the user API pull request): the visitor API is now the user API (Dimitri, 22 October 2026, after the team and users rename): its paths are `/api/v1/user/*` (were `/api/v1/visitor/*`); the users' cookie is `shade_user.*` (was `shade_visitor.*`), their signing key is derived with the label `shade:user-auth:` (was `shade:visitor-auth:`, so sessions from before end), and the rate limits are `user.auth.*` and `user.account.*` (were `visitor.auth.*` and `visitor.account.*`). Users' sessions and team members' stay apart as before. "Visitor" still means anyone on the site, signed in or not: the render context's `visitor`, the tree's `visitor` bindings and the content API's `visitorAccounts` keep the word, and so do the signed `abilities` kinds (`visitorRoutes`…).
+
 ## Context
 The team (was editors) had a hand-written sign-in (sessions, passwords, API tokens, the last-admin guard). User accounts
 were needed for bookings, orders and memberships, with confirmation, password reset and more. Better Auth provides
@@ -95,8 +97,8 @@ What changed against the old records:
 3. **Users** (`shade/features/users/server/auth.ts`; the users part, `features/visitors` before the users PR): a second Better Auth
    instance, separate in every way.
    - Its own tables (`users`, `user_sessions`, `user_accounts`, `user_verifications`), its own cookie
-     (`shade_visitor.*`), its own signing key (derived from `APP_SECRET`), its own path: only the public role mounts it,
-     at `/api/v1/visitor/auth/*`. A user's session never verifies as a team member's, also with the cookie renamed,
+     (`shade_user.*`), its own signing key (derived from `APP_SECRET`), its own path: only the public role mounts it,
+     at `/api/v1/user/auth/*`. A user's session never verifies as a team member's, also with the cookie renamed,
      and the other way round.
    - Off until an admin switches user accounts on (the Users screen); switching on needs email. While
      off, the endpoints answer 404.
@@ -185,14 +187,14 @@ What changed against the old records:
      counters; the per-account limits and the audit of refusals still hold.
 8. **A user's address is confirmed by its owner, not by a link.** User sign-up is open, so someone could sign up
    first with another person's address and a password of their own (pre-account hijacking). Once that address is
-   confirmed they could sign in and download everything kept for it (`/api/v1/visitor/account/data`: form submissions,
+   confirmed they could sign in and download everything kept for it (`/api/v1/user/account/data`: form submissions,
    orders, bookings, also from before the account). A GET of a link proves nothing: a mail scanner (Outlook Safe Links,
    a company's gateway) opens it without the owner. So:
    - confirming takes the link's token **and** the password the account was made with: the token proves the mailbox, the
      password that this is the account its owner made. The email's link leads to the site's account page with the token
      in the fragment (`#confirm=<token>`, `confirmationLink`: a browser never sends a fragment, so the token stays out
      of logs and analytics); the page reads it, takes it off the address bar, asks for the password and posts both to
-     `POST /api/v1/visitor/account/confirm` (`confirmUserAddress`). That route checks the site's origin, parses its
+     `POST /api/v1/user/account/confirm` (`confirmUserAddress`). That route checks the site's origin, parses its
      input, is limited (10 per address a minute, 10 per link a quarter hour), audits `users.confirm`, and signs in;
    - Better Auth's `GET /verify-email` is off (`disabledPaths`, and SHADE's route answers 404 for any spelling of it;
      `disabledPaths` compares whole paths, so it can't name a path with a token in it, which is why the reset redirect
@@ -202,7 +204,7 @@ What changed against the old records:
      and ends every session of the account (`revokeSessionsOnPasswordReset`);
    - the reset email's link is the site's account page with the token in the fragment (`#reset=<token>`, `resetLink`),
      for every reset email (asked for, `exists`, sent by an admin); the page posts it in the body with the new password
-     to `POST /api/v1/visitor/auth/reset-password`. Better Auth's own `GET /reset-password/:token`, which would put the
+     to `POST /api/v1/user/auth/reset-password`. Better Auth's own `GET /reset-password/:token`, which would put the
      token in the query string, is never sent and answers 404 (`hooks.before`, and SHADE's route for any non-POST
      spelling). A reset with its token in the query string, which Better Auth would accept, is refused (400). The
      account page also takes a `?token=` off the address bar on load, from links sent before this change;
@@ -275,12 +277,12 @@ What changed against the old records:
 | --- | --- | --- |
 | The team's password sign-in | 10 per address per 15 minutes, and 20 per account | `signInLimit`, `accountLimit` (`controllers/auth.ts`) |
 | The team's code step, passkey sign-in (each endpoint), reset and confirmation links | 10 per address per 15 minutes; reset emails also 3 per account an hour | `signInLimit`, `accountLimit` |
-| Users' Better Auth actions (sign-in, sign-up, reset …) | 10 per address per minute, each action its own budget | `visitor.auth.<action>` (`controllers/users.ts`) |
-| Users' sign-in per account | 20 per 15 minutes | `visitor.auth.sign-in-account` (`ACCOUNT_LIMITS`) |
-| Sign-up and confirmation emails to one user address | 3 an hour, together | `visitor.auth.email-account` (`ACCOUNT_LIMITS`) |
-| Reset links to one user address | 3 an hour, a budget of their own | `visitor.auth.reset-account` (`ACCOUNT_LIMITS`) |
-| Confirming a user's address | 10 per address per minute, and 10 per link a quarter hour | `visitor.account.confirm` (`routes/visitor.ts`), `visitor.account.confirm-link` (`controllers/users.ts`) |
-| Users reading their session | 120 per address per minute | `visitor.auth.read` |
+| Users' Better Auth actions (sign-in, sign-up, reset …) | 10 per address per minute, each action its own budget | `user.auth.<action>` (`controllers/users.ts`) |
+| Users' sign-in per account | 20 per 15 minutes | `user.auth.sign-in-account` (`ACCOUNT_LIMITS`) |
+| Sign-up and confirmation emails to one user address | 3 an hour, together | `user.auth.email-account` (`ACCOUNT_LIMITS`) |
+| Reset links to one user address | 3 an hour, a budget of their own | `user.auth.reset-account` (`ACCOUNT_LIMITS`) |
+| Confirming a user's address | 10 per address per minute, and 10 per link a quarter hour | `user.account.confirm` (`routes/user.ts`), `user.account.confirm-link` (`controllers/users.ts`) |
+| Users reading their session | 120 per address per minute | `user.auth.read` |
 | What an address is | IPv4 as it is, IPv6 by its /64, IPv4-mapped IPv6 as its IPv4 | `rateLimitSubject` |
 | Emails a user's inbox gets from requests | at most 6 an hour (3 sign-up and confirmation, 3 reset) | `ACCOUNT_LIMITS` |
 | Password hashes at once, and waiting | 2 places; 50 per line, 10 seconds each, then 503 | `PASSWORD_HASH_CONCURRENCY`, `PASSWORD_HASH_LINE` (`crypto.ts`) |

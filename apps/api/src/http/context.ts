@@ -17,7 +17,7 @@ export function baseContext(runtime: Runtime, via: Via): ServiceContext {
     hooks: runtime.hooks,
     vault: runtime.vault,
     publicUrl: runtime.config.PUBLIC_URL,
-    visitorUrl: runtime.config.visitorUrl,
+    userUrl: runtime.config.userUrl,
     ...(runtime.config.MOLLIE_API_URL ? { providerUrls: { mollie: runtime.config.MOLLIE_API_URL } } : {}),
     trustedPluginKeys: runtime.config.trustedPluginKeys,
     previews: runtime.previews,

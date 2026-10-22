@@ -48,7 +48,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log over HTTP (decision 0019)', (
     })
     return app
   }
-  const report = (body: unknown, headers: Record<string, string> = { origin: SITE }, ip = '203.0.113.30') => app().request('/api/v1/visitor/errors', {
+  const report = (body: unknown, headers: Record<string, string> = { origin: SITE }, ip = '203.0.113.30') => app().request('/api/v1/user/errors', {
     method: 'POST',
     body: typeof body === 'string' ? body : JSON.stringify(body),
     headers: { 'content-type': 'text/plain', 'x-forwarded-for': ip, ...headers }

@@ -53,7 +53,7 @@ describe('security.txt', () => {
 
   it('names the instance\'s own contacts, and is canonical only at the admin\'s address', async () => {
     // The visitors' address is the site's domain, whose proxy passes on the visitor routes only: the file is not there.
-    const response = await app({ SHADE_SECURITY_CONTACT: 'security@client.example, https://client.example/security', SHADE_VISITOR_URL: 'https://www.client.example' }).request('/.well-known/security.txt')
+    const response = await app({ SHADE_SECURITY_CONTACT: 'security@client.example, https://client.example/security', SHADE_USER_URL: 'https://www.client.example' }).request('/.well-known/security.txt')
     const found = fields(await response.text())
     expect(found.Contact).toEqual(['mailto:security@client.example', 'https://client.example/security'])
     expect(found.Canonical).toEqual(['https://admin.example.test/.well-known/security.txt'])

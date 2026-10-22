@@ -13,6 +13,8 @@ old 0055, old 0059 and old 0070.
 
 *Amended* on 22 October 2026 (the team and users rename, naming pull requests 6 and 7, [0004](0004-the-code-and-the-api.md) point 18): the SDK's names changed directly in `contract.json` with a release note, without deprecations since 0.1.0 is not released (point 6): `teamMemberReference` (was `userReference`), `userReference` (was `visitorReference`), `assignUserRole`, `PluginUser`, `PluginUserRole`, `PluginUserRoleDefinition`, `PluginUserRoles` (were `assignVisitorGroup` and the `PluginVisitor*` types), the new `PluginUsers` and `PluginUserProfile`, the testing entry's `userRouteContext` (was `visitorRouteContext`), the manifest part `users` (was `visitorGroups`) and `shares.userRoles` (was `shares.visitorGroups`).
 
+*Amended* on 22 October 2026 (the user API pull request): the visitor API is now the user API (Dimitri, 22 October 2026, after the team and users rename): its paths are `/api/v1/user/*` (were `/api/v1/visitor/*`); `@shadestack/client`'s `callVisitorRoute` is `callUserRoute` (entry `@shadestack/client/user`, was `/visitor`), and the site context's `visitorApiUrl` is `userApiUrl`, renamed directly in `contract.json` with a release note since 0.1.0 is not released. "Visitor" still means anyone on the site, signed in or not: the render context's `visitor`, the tree's `visitor` bindings and the content API's `visitorAccounts` keep the word, and so do the signed `abilities` kinds (`visitorRoutes`…).
+
 ## Context
 Every plugin, official or a client's own, is built on one package: `@shadestack/plugin-sdk`. It began (old 0031) as one
 entry point so plugins stopped importing core's internal files by relative path; commerce and appointments then used
@@ -214,7 +216,7 @@ What changed with this rewrite:
     `publishChecks`, `publishPrechecks`, `mediaUsers`, `adminFrames`, the `onPluginSwitch` hook,
     `versionsAwaitingPublish`, a head part for a plugin's site parts (an Astro component in every page's `<head>` while
     the plugin is on, old 0047), `crossOrigin: true` on a public route (`Cross-Origin-Resource-Policy: cross-origin`),
-    and `callVisitorRoute` in `@shadestack/client`. Deprecated names kept by the promise: `createRedirect`,
+    and `callUserRoute` in `@shadestack/client`. Deprecated names kept by the promise: `createRedirect`,
     `getPublicPage`, `listPublicPages`, `listPublicRedirects` in `/testing` (old 0059 point 10); the shapes they give
     are the `Published*` ones (was `Public*`), and before 0.1.0 is released they may go directly (point 6).
 20. **Untrusted plugins get none of points 10-18.** They may not have `requires`, `shares`, `uses` or any `admin` part;

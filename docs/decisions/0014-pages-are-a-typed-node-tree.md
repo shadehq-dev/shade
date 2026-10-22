@@ -6,6 +6,8 @@ amendments by old 0063 and old 0064), with what still holds of old 0013 (loops o
 amended, old 0014 (islands as a node type), old 0041 (blocks as data) and the website editor plan's security rules 1, 2
 and 6 and steps B1 and B2.
 
+*Amended* on 22 October 2026 (the user API pull request): the visitor API is now the user API (Dimitri, 22 October 2026, after the team and users rename): its paths are `/api/v1/user/*` (were `/api/v1/visitor/*`); a `callRoute` action goes through `callUserRoute` (was `callVisitorRoute`). "Visitor" still means anyone on the site, signed in or not: the render context's `visitor`, the tree's `visitor` bindings and the content API's `visitorAccounts` keep the word, and so do the signed `abilities` kinds (`visitorRoutes`…).
+
 ## Context
 The new visual editor (`docs/website-editor-plan-2026-10-18.md`) replaces the block editor completely. Its pages are not
 a list of blocks with props but the free HTML tree that makes Oxygen, Bricks, Webflow and Webstudio feel
@@ -264,7 +266,7 @@ What changed from the old records:
     - `navigate` (a URL through the link scheme allow-list: a literal when saved, or a binding that is never nothing,
       its known texts checked when saved and what it gives checked with `url` before going);
     - `submitForm` (a form of the island, by its id);
-    - `callRoute` (a plugin's user route through `callVisitorRoute`, [0011](0011-visitors-routes-and-groups.md), with
+    - `callRoute` (a plugin's user route through `callUserRoute`, [0011](0011-visitors-routes-and-groups.md), with
       a route path of letters, digits, `-` and `_` segments only that can't leave the plugin's routes, and a body of
       checked expressions; the dispatcher's own checks (session, origin, rate limits) still decide);
     - `playInteraction` (an `action` interaction of the island's tree, [0015](0015-styles-and-interactions.md)).

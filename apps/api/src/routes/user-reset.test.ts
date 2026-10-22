@@ -53,10 +53,10 @@ describe.skipIf(!TEST_DATABASE_URL)('a user’s link to choose a password', () =
   type Api = App['api']
 
   let ip = 0
-  const visitorHeaders = (extra: Record<string, string> = {}) => ({ 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': `203.0.113.${++ip % 250}`, ...extra })
-  const visitorPost = (api: Api, path: string, body: unknown) =>
-    api.request(`/api/v1/visitor${path}`, { method: 'POST', body: JSON.stringify(body), headers: visitorHeaders() })
-  const visitorGet = (api: Api, path: string) => api.request(`/api/v1/visitor${path}`, { headers: { 'origin': SITE, 'x-forwarded-for': `203.0.113.${++ip % 250}` } })
+  const userHeaders = (extra: Record<string, string> = {}) => ({ 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': `203.0.113.${++ip % 250}`, ...extra })
+  const userPost = (api: Api, path: string, body: unknown) =>
+    api.request(`/api/v1/user${path}`, { method: 'POST', body: JSON.stringify(body), headers: userHeaders() })
+  const userGet = (api: Api, path: string) => api.request(`/api/v1/user${path}`, { headers: { 'origin': SITE, 'x-forwarded-for': `203.0.113.${++ip % 250}` } })
 
   /** A user with a confirmed address and PASSWORD. */
   async function visitor(email = 'vera@example.test') {
@@ -83,30 +83,30 @@ describe.skipIf(!TEST_DATABASE_URL)('a user’s link to choose a password', () =
     const inbox: Sent[] = []
     const { api } = await app(inbox)
     await visitor()
-    expect((await visitorPost(api, '/auth/request-password-reset', { email: 'vera@example.test', redirectTo: `${SITE}/account` })).status).toBe(200)
+    expect((await userPost(api, '/auth/request-password-reset', { email: 'vera@example.test', redirectTo: `${SITE}/account` })).status).toBe(200)
     await vi.waitFor(() => expect(inbox).toHaveLength(1))
     const link = linkIn(inbox[0]!)
     const token = tokenIn(link)
-    expect(inbox[0]!.text).not.toContain('/api/v1/visitor/auth')
+    expect(inbox[0]!.text).not.toContain('/api/v1/user/auth')
     expect(inbox[0]!.text).not.toContain('token=')
 
     // Better Auth's own link, which would redirect to the site with `?token=`: 404 in any spelling, no redirect.
     for (const path of [`/auth/reset-password/${token}?callbackURL=${encodeURIComponent(`${SITE}/account`)}`, `/auth/RESET-PASSWORD/${token}?callbackURL=%2F`, `/auth//reset-password/${token}?callbackURL=%2F`]) {
-      const opened = await visitorGet(api, path)
+      const opened = await userGet(api, path)
       expect(opened.status, path).toBe(404)
       expect(opened.headers.get('location'), path).toBeNull()
     }
 
     // The token in the query string, where logs keep it, is refused, and the token stays usable.
-    expect((await visitorPost(api, `/auth/reset-password?token=${token}`, { newPassword: 'een-nieuw-wachtwoord' })).status).toBe(400)
+    expect((await userPost(api, `/auth/reset-password?token=${token}`, { newPassword: 'een-nieuw-wachtwoord' })).status).toBe(400)
 
     // The account page posts the token, in the body, with the new password; the old password stops working.
-    const reset = await visitorPost(api, '/auth/reset-password', { token, newPassword: 'een-nieuw-wachtwoord' })
+    const reset = await userPost(api, '/auth/reset-password', { token, newPassword: 'een-nieuw-wachtwoord' })
     expect(reset.status).toBe(200)
-    expect((await visitorPost(api, '/auth/sign-in/email', { email: 'vera@example.test', password: 'een-nieuw-wachtwoord' })).status).toBe(200)
-    expect((await visitorPost(api, '/auth/sign-in/email', { email: 'vera@example.test', password: PASSWORD })).status).toBe(401)
+    expect((await userPost(api, '/auth/sign-in/email', { email: 'vera@example.test', password: 'een-nieuw-wachtwoord' })).status).toBe(200)
+    expect((await userPost(api, '/auth/sign-in/email', { email: 'vera@example.test', password: PASSWORD })).status).toBe(401)
     // A token is used once.
-    expect((await visitorPost(api, '/auth/reset-password', { token, newPassword: 'nog-een-wachtwoord' })).status).toBe(400)
+    expect((await userPost(api, '/auth/reset-password', { token, newPassword: 'nog-een-wachtwoord' })).status).toBe(400)
   })
 
   describe('sent by an admin (POST /api/users/:id/password-link)', () => {
@@ -137,8 +137,8 @@ describe.skipIf(!TEST_DATABASE_URL)('a user’s link to choose a password', () =
       expect(inbox[0]!.to).toEqual(['vera@example.test'])
       const token = tokenIn(linkIn(inbox[0]!))
 
-      expect((await visitorPost(api, '/auth/reset-password', { token, newPassword: 'een-nieuw-wachtwoord' })).status).toBe(200)
-      expect((await visitorPost(api, '/auth/sign-in/email', { email: 'vera@example.test', password: 'een-nieuw-wachtwoord' })).status).toBe(200)
+      expect((await userPost(api, '/auth/reset-password', { token, newPassword: 'een-nieuw-wachtwoord' })).status).toBe(200)
+      expect((await userPost(api, '/auth/sign-in/email', { email: 'vera@example.test', password: 'een-nieuw-wachtwoord' })).status).toBe(200)
       const [entry] = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'users.password-link'))
       expect(entry).toMatchObject({ targetId: vera.id, via: 'admin' })
     })

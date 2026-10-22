@@ -89,7 +89,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log (decision 0019)', () => {
   it('stores nothing personal: no body, no address, no query string', async () => {
     // What a failed request might carry: a body and a header with an email address, an IP, a token in the URL.
     const error = new Error('Insert failed for {"email":"ann@example.org","note":"call me"} from 203.0.113.9')
-    await recordError(context(), { source: 'api', error, request: { id: 'r', method: 'POST', path: '/api/v1/visitor/forms/x/submit?email=ann@example.org&token=shd_abc' } })
+    await recordError(context(), { source: 'api', error, request: { id: 'r', method: 'POST', path: '/api/v1/user/forms/x/submit?email=ann@example.org&token=shd_abc' } })
     await reportSiteError(context(), { message: 'Failed for bob@example.org', stack: 'Error: x\n    at send (https://example.org/app.js?session=abc:1:2)', path: '/contact?email=bob@example.org#form' })
     const stored = JSON.stringify(await test.db.select().from(tables.errorLog))
     for (const secret of ['ann@example.org', 'bob@example.org', '203.0.113.9', 'shd_abc', 'session=abc', 'token=']) expect(stored).not.toContain(secret)

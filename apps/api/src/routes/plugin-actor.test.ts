@@ -42,7 +42,7 @@ describe.skipIf(!TEST_DATABASE_URL)('a plugin acting as itself (decision 0008)',
   function runtime() {
     const value = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }))
     Object.assign(value, { db: test.db, siteOrigin: async () => SITE, plugins: async () => loaded })
-    const userAuth = createUserAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: value.config.visitorUrl, siteOrigin: async () => SITE, sendMail: async () => {} })
+    const userAuth = createUserAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: value.config.userUrl, siteOrigin: async () => SITE, sendMail: async () => {} })
     Object.defineProperty(value, 'userAuth', { value: userAuth })
     return value
   }
@@ -51,7 +51,7 @@ describe.skipIf(!TEST_DATABASE_URL)('a plugin acting as itself (decision 0008)',
     const headers: Record<string, string> = { 'x-forwarded-for': '203.0.113.60', 'origin': SITE }
     if (options.cookie) headers.cookie = options.cookie
     if (options.body !== undefined) headers['content-type'] = 'application/json'
-    return api.request(`/api/v1/visitor${path}`, { method, headers, ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}) })
+    return api.request(`/api/v1/user${path}`, { method, headers, ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}) })
   }
 
   const latestAudit = async () => (await test.db.select().from(tables.auditLog).orderBy(desc(tables.auditLog.createdAt)).limit(1))[0]
@@ -83,9 +83,9 @@ describe.skipIf(!TEST_DATABASE_URL)('a plugin acting as itself (decision 0008)',
     await test.db.delete(tables.serviceSettings).where(eq(tables.serviceSettings.name, 'user-accounts'))
     await test.db.insert(tables.serviceSettings).values({ name: 'user-accounts', settings: { enabled: true } })
     const headers = { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': '203.0.113.61' }
-    await api.request('/api/v1/visitor/auth/sign-up/email', { method: 'POST', headers, body: JSON.stringify({ name: 'Vera', email: 'vera@example.test', password: 'een-lang-wachtwoord' }) })
+    await api.request('/api/v1/user/auth/sign-up/email', { method: 'POST', headers, body: JSON.stringify({ name: 'Vera', email: 'vera@example.test', password: 'een-lang-wachtwoord' }) })
     await test.db.update(tables.users).set({ emailVerified: true }).where(eq(tables.users.email, 'vera@example.test'))
-    const signIn = await api.request('/api/v1/visitor/auth/sign-in/email', { method: 'POST', headers, body: JSON.stringify({ email: 'vera@example.test', password: 'een-lang-wachtwoord' }) })
+    const signIn = await api.request('/api/v1/user/auth/sign-in/email', { method: 'POST', headers, body: JSON.stringify({ email: 'vera@example.test', password: 'een-lang-wachtwoord' }) })
     const cookie = signIn.headers.getSetCookie().map(line => line.split(';')[0]).join('; ')
     const res = await call(api, 'GET', '/content-probe/mine', { cookie })
     expect(res.status).toBe(200)

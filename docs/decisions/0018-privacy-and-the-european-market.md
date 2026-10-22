@@ -17,6 +17,8 @@ retention purge runs on the worker container role with a Redis lease (*Context*,
 *Amended* on 22 October 2026 (the kv pull request, plugin platform design §7.1 item 8): point 3 adds data kept by
 account id (a plugin's kv keys for a user), point 4 kv's purge; a threat row names their tests.
 
+*Amended* on 22 October 2026 (the user API pull request): the visitor API is now the user API (Dimitri, 22 October 2026, after the team and users rename): its paths are `/api/v1/user/*` (were `/api/v1/visitor/*`), the analytics plugin's and the users' own data among them. "Visitor" still means anyone on the site, signed in or not: the render context's `visitor`, the tree's `visitor` bindings and the content API's `visitorAccounts` keep the word, and so do the signed `abilities` kinds (`visitorRoutes`…).
+
 ## Context
 Most clients are Dutch businesses; SHADE aims at the European market. That shapes the admin's language, privacy,
 accessibility and the providers behind SHADE's services. The GDPR asks for personal data to be kept no longer than
@@ -80,7 +82,7 @@ What changed against the old records:
      (`registerAccountTable`), so the check names no other part. A user's id kept in a plain column without the foreign
      key can't be checked: that is the plugin's own fault, and the plugins guide says so.
    - **Users get their own data**: a user with a confirmed address downloads what is kept for that address
-     (`GET /api/v1/visitor/account/data`), and can delete their own account
+     (`GET /api/v1/user/account/data`), and can delete their own account
      ([0011](0011-visitors-routes-and-groups.md)).
    - **User role memberships** (`user_memberships`, was `visitor_memberships`) are personal data: kept while the account exists, found,
      exported, erased, and gone with the account (old 0070).
@@ -154,9 +156,9 @@ What changed against the old records:
    - Stored: views and visitors per day and path (`analytics_daily`) and referring hosts per day
      (`analytics_referrers`), in the site's time zone.
    - **Other sites:** admins register a site (a name and its address) and get a site key and a script tag
-     (`<script defer src="https://<instance>/api/v1/visitor/analytics/script.js" data-site="<key>">`). A hit counts only
+     (`<script defer src="https://<instance>/api/v1/user/analytics/script.js" data-site="<key>">`). A hit counts only
      when its `Origin` is the registered site's. The screen shows one site at a time.
-   - Its routes keep their visitor URLs (`/api/v1/visitor/analytics/hit`, `script.js`); the hit route answers 204
+   - Its routes are on the user API (`/api/v1/user/analytics/hit`, `script.js`); the hit route answers 204
      whatever the body, only its rate limit answers 429. Its beacon is rendered through the plugins' head part and
      hashed by the Content-Security-Policy like any inline script; `script.js` is a cross-origin public route.
    - Its tables are in its own migrations (the registered sites in `analytics_sites`); reading needs `content.read`
@@ -194,7 +196,7 @@ What changed against the old records:
      to 10 weight bands add a surcharge on top of the country's amount (or the shop's one amount); the heaviest band the
      parcel reaches counts, and below the lightest band nothing is added. Free shipping still wins: a shop that doesn't
      want that for heavy goods leaves the free-shipping amount at 0. The cart gets each line's weight and the bands from
-     `GET /api/v1/visitor/commerce/cart`. Heavy orders are not split into several parcels: a shop that needs it sets a
+     `GET /api/v1/user/commerce/cart`. Heavy orders are not split into several parcels: a shop that needs it sets a
      high band.
    - **One calculation** (`shared/vat.ts`: `chargeOrder`, `shippingFor`) serves the cart in the browser and the checkout
      on the server, so they always agree. Each order keeps what was charged: line prices and rates (`numeric(4,1)`: 5.5,

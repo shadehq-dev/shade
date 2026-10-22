@@ -44,9 +44,9 @@ describe.skipIf(!TEST_DATABASE_URL)('user accounts', () => {
 
   const auth = () => createUserAuth({ db: test.db, secret: SECRET, baseURL: API, siteOrigin: async () => SITE, sendMail: async mail => void mails.push(mail) })
   const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
-    auth().handler(new Request(`${API}/api/v1/visitor/auth${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'origin': SITE, ...headers }, body: JSON.stringify(body) }))
+    auth().handler(new Request(`${API}/api/v1/user/auth${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'origin': SITE, ...headers }, body: JSON.stringify(body) }))
   const get = (path: string, headers: Record<string, string> = {}) =>
-    auth().handler(new Request(`${API}/api/v1/visitor/auth${path}`, { headers: { origin: SITE, ...headers } }))
+    auth().handler(new Request(`${API}/api/v1/user/auth${path}`, { headers: { origin: SITE, ...headers } }))
   /** The cookies a response sets, as a request `cookie` header. */
   const cookiesOf = (response: Response) => response.headers.getSetCookie().map(cookie => cookie.split(';')[0]).join('; ')
 
@@ -90,7 +90,7 @@ describe.skipIf(!TEST_DATABASE_URL)('user accounts', () => {
 
     const signedIn = await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' })
     expect(signedIn.ok).toBe(true)
-    expect(cookiesOf(signedIn)).toMatch(/^shade_visitor\.session_token=/)
+    expect(cookiesOf(signedIn)).toMatch(/^shade_user\.session_token=/)
     // A spent link still only signs in with the password.
     await expect(confirm(tokenOf(mails[0]!), 'een-ander-wachtwoord')).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
     expect((await confirm(tokenOf(mails[0]!), 'een-lang-wachtwoord')).headers.getSetCookie()).not.toEqual([])
@@ -106,7 +106,7 @@ describe.skipIf(!TEST_DATABASE_URL)('user accounts', () => {
       expect(opened.headers.getSetCookie(), path).toEqual([])
     }
     // Even reaching Better Auth's endpoint with a request (were the path switched back on) is refused.
-    const reached = await auth().api.verifyEmail({ query: { token }, request: new Request(`${API}/api/v1/visitor/auth${verifyLink(token)}`), asResponse: true })
+    const reached = await auth().api.verifyEmail({ query: { token }, request: new Request(`${API}/api/v1/user/auth${verifyLink(token)}`), asResponse: true })
     expect(reached.status).toBe(403)
     expect(await verified('ann@example.org')).toBe(false)
     expect(await test.db.$count(tables.userSessions)).toBe(0)
@@ -155,7 +155,7 @@ describe.skipIf(!TEST_DATABASE_URL)('user accounts', () => {
     expect(`${link.origin}${link.pathname}${link.search}`).toBe(`${SITE}/account`)
     expect([...new URLSearchParams(link.hash.slice(1)).keys()]).toEqual(['reset'])
     const token = resetTokenOf(reset)
-    expect(reset.url).not.toContain('/api/v1/visitor/auth')
+    expect(reset.url).not.toContain('/api/v1/user/auth')
     // Better Auth's own redirect, with the token in any spelling, answers 404 and sends no token anywhere.
     for (const path of [`/reset-password/${token}?callbackURL=${encodeURIComponent(`${SITE}/account`)}`, `/reset-password/${token}/?callbackURL=%2F`]) {
       const opened = await get(path)
@@ -230,7 +230,7 @@ describe.skipIf(!TEST_DATABASE_URL)('user accounts', () => {
     const editors = createTeamAuth({ db: test.db, secret: SECRET, baseURL: API })
     expect(await editors.api.getSession({ headers: new Headers({ cookie: visitor }) })).toBeNull()
     // Even a user token under the editors' cookie name does not verify (other key, other table).
-    const forged = visitor.replace('shade_visitor.session_token', 'shade.session_token')
+    const forged = visitor.replace('shade_user.session_token', 'shade.session_token')
     expect(await editors.api.getSession({ headers: new Headers({ cookie: forged }) })).toBeNull()
   })
 
@@ -311,9 +311,9 @@ describe.skipIf(!TEST_DATABASE_URL)('user accounts', () => {
 describe('linkLanguage', () => {
   const languages = { default: 'nl', others: [{ code: 'en' }] }
   it('writes user emails in the language of the page they came from', () => {
-    expect(linkLanguage('https://www.example.org/api/v1/visitor/auth/verify-email?token=x&callbackURL=https%3A%2F%2Fwww.example.org%2Fen%2Faccount', languages)).toBe('en')
-    expect(linkLanguage('https://www.example.org/api/v1/visitor/auth/verify-email?token=x&callbackURL=https%3A%2F%2Fwww.example.org%2Faccount', languages)).toBe('nl')
-    expect(linkLanguage('https://www.example.org/api/v1/visitor/auth/reset-password/x?callbackURL=%2Fde%2Faccount', languages)).toBe('nl')
+    expect(linkLanguage('https://www.example.org/api/v1/user/auth/verify-email?token=x&callbackURL=https%3A%2F%2Fwww.example.org%2Fen%2Faccount', languages)).toBe('en')
+    expect(linkLanguage('https://www.example.org/api/v1/user/auth/verify-email?token=x&callbackURL=https%3A%2F%2Fwww.example.org%2Faccount', languages)).toBe('nl')
+    expect(linkLanguage('https://www.example.org/api/v1/user/auth/reset-password/x?callbackURL=%2Fde%2Faccount', languages)).toBe('nl')
     expect(linkLanguage('not a url', languages)).toBe('nl')
     // A confirmation link is the account page itself (decision 0006).
     expect(linkLanguage('https://www.example.org/en/account#confirm=x', languages)).toBe('en')
@@ -327,7 +327,7 @@ describe('linkLanguage', () => {
 
 describe('the confirmation link', () => {
   const SITE_URL = 'https://www.example.org'
-  const link = (back: string) => `https://admin.example.org/api/v1/visitor/auth/verify-email?token=x&callbackURL=${encodeURIComponent(back)}`
+  const link = (back: string) => `https://admin.example.org/api/v1/user/auth/verify-email?token=x&callbackURL=${encodeURIComponent(back)}`
   it('leads to the account page the user came from, on the site only, with the token in the fragment', () => {
     expect(confirmationLink(link('https://www.example.org/en/account'), 'a.b.c', SITE_URL)).toBe('https://www.example.org/en/account#confirm=a.b.c')
     expect(confirmationLink(link('/en/account?x=1#top'), 'a.b.c', SITE_URL)).toBe('https://www.example.org/en/account#confirm=a.b.c')
@@ -341,7 +341,7 @@ describe('the confirmation link', () => {
 
 describe('the reset link', () => {
   const SITE_URL = 'https://www.example.org'
-  const link = (back: string) => `https://admin.example.org/api/v1/visitor/auth/reset-password/tok?callbackURL=${encodeURIComponent(back)}`
+  const link = (back: string) => `https://admin.example.org/api/v1/user/auth/reset-password/tok?callbackURL=${encodeURIComponent(back)}`
   it('leads to the account page the user came from, on the site only, with the token in the fragment (decision 0006)', () => {
     expect(resetLink(link('https://www.example.org/en/account'), 'tok', SITE_URL)).toBe('https://www.example.org/en/account#reset=tok')
     expect(resetLink(link('https://www.example.org/en/account?token=old#top'), 'tok', SITE_URL)).toBe('https://www.example.org/en/account#reset=tok')

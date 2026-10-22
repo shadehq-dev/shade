@@ -18,7 +18,7 @@ import { ConfirmUserAddressInput } from '../shared/users'
 export const USER_SESSION_TTL_SECONDS = 60 * 60 * 24 * 30
 
 /** Where the user auth endpoints live (public role). */
-export const USER_AUTH_PATH = '/api/v1/visitor/auth'
+export const USER_AUTH_PATH = '/api/v1/user/auth'
 
 export interface UserMail {
   /**
@@ -40,7 +40,7 @@ export interface UserAuthOptions {
   db: Database
   /** APP_SECRET; the user instance derives its own key from it, so its cookies never verify as an editor's. */
   secret: string
-  /** Where users reach the user routes (SHADE_VISITOR_URL): email links point here, and the cookie belongs to it. */
+  /** Where users reach the user routes (SHADE_USER_URL): email links point here, and the cookie belongs to it. */
   baseURL: string
   /** The site's origin (the Site URL setting): only it may call these endpoints. */
   siteOrigin: () => Promise<string>
@@ -54,7 +54,7 @@ export const USER_FRESH_SECONDS = 60 * 60
 /**
  * Better Auth for users (decision 0006): sign-up with a confirmed email address, password sign-in, password
  * reset by email, and deleting one's own account. A separate instance from the team's: own tables (`users`, `user_*`),
- * own cookie (`shade_visitor.*`), own signing key, mounted only on the public role at `/api/v1/visitor/auth/*`.
+ * own cookie (`shade_user.*`), own signing key, mounted only on the public role at `/api/v1/user/auth/*`.
  * - Users can sign in only after confirming their email, and confirming needs the link and the account's password
  *   (decision 0006, pre-account hijacking): the email's link leads to the site's account page with the token
  *   (`confirmationLink`), which posts it with the password to SHADE's own route (`confirmUserAddress`). Better
@@ -154,7 +154,7 @@ export function createUserAuth(options: UserAuthOptions) {
     },
     // Off: Better Auth's limiter keeps its counts in each process's memory and cannot see the client's IP behind
     // the proxy. The API limits these routes with SHADE's own limiter instead (Postgres, shared by every process;
-    // `visitor.auth.*` in apps/api/src/http/controllers/users.ts).
+    // `user.auth.*` in apps/api/src/http/controllers/users.ts).
     rateLimit: { enabled: false },
     // Better Auth answers its own refusals (a wrong password, an unconfirmed address). Anything else (a password that
     // could not be checked, a database that is down) is thrown on to the API's error handler, which answers 500 or 503
@@ -186,7 +186,7 @@ export function createUserAuth(options: UserAuthOptions) {
       }
     },
     advanced: {
-      cookiePrefix: 'shade_visitor',
+      cookiePrefix: 'shade_user',
       useSecureCookies: url.protocol === 'https:',
       // The user's IP is read from the right of X-Forwarded-For, past our own proxies (the site's Caddy, Traefik).
       ipAddress: { trustedProxies: [...INTERNAL_NETWORKS] },
@@ -201,7 +201,7 @@ export function createUserAuth(options: UserAuthOptions) {
 const failedRequest = new AsyncLocalStorage<{ failure?: unknown }>()
 
 /**
- * Answers a request to the user auth endpoints (`/api/v1/visitor/auth/*`) with Better Auth, except a failure on the
+ * Answers a request to the user auth endpoints (`/api/v1/user/auth/*`) with Better Auth, except a failure on the
  * server's side (anything but Better Auth's own refusals), which is thrown to the API's error handler instead: it
  * answers 500 or 503 and records it in the error log (decision 0019), not Better Auth's bare 500.
  */
@@ -217,7 +217,7 @@ export const RESET_REDIRECT_PATH = '/reset-password/:token'
 
 /** The user instance's signing key, derived from APP_SECRET so its cookies and links never verify as an editor's. */
 function userAuthSecret(secret: string): string {
-  return createHash('sha256').update(`shade:visitor-auth:${secret}`).digest('hex')
+  return createHash('sha256').update(`shade:user-auth:${secret}`).digest('hex')
 }
 
 /** Set while Better Auth sends the reset link for a sign-up with an address that has an account (`exists`). */
@@ -256,7 +256,7 @@ function urlOrNull(link: string | null, base?: URL): URL | null {
  * The link in the confirmation email (decision 0006): the site's account page (`accountPage`, from the `callbackURL`
  * in Better Auth's own link) with the token in the fragment, `#confirm=<token>`: a browser never sends a fragment, so
  * the token stays out of the site's and proxies' logs and out of analytics. The page reads it, takes it off the
- * address bar, asks for the account's password and posts both to `POST /api/v1/visitor/account/confirm`
+ * address bar, asks for the account's password and posts both to `POST /api/v1/user/account/confirm`
  * (`confirmUserAddress`); opening the link changes nothing.
  */
 export function confirmationLink(betterAuthLink: string, token: string, siteOrigin: string): string {
@@ -269,7 +269,7 @@ export function confirmationLink(betterAuthLink: string, token: string, siteOrig
  * token in the fragment, `#reset=<token>`, like the confirmation link. Never Better Auth's `GET /reset-password/:token`,
  * whose redirect puts the token in the site's query string, where proxies' logs and analytics keep it: a reset token
  * takes over the account. The page reads it, takes it off the address bar, and posts it with the new password to
- * `POST /api/v1/visitor/auth/reset-password` (the token in the body).
+ * `POST /api/v1/user/auth/reset-password` (the token in the body).
  */
 export function resetLink(betterAuthLink: string, token: string, siteOrigin: string): string {
   return accountPageWith(betterAuthLink, 'reset', token, siteOrigin)

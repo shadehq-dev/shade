@@ -19,10 +19,10 @@ describe('plugins’ visitor routes', () => {
       'GET /probe/script.js': { method: 'GET', path: '/script.js', auth: 'public', crossOrigin: true, handler: script },
       'GET /probe/plain.js': { method: 'GET', path: '/plain.js', auth: 'public', handler: script }
     })
-    const open = await api.request('/api/v1/visitor/probe/script.js')
+    const open = await api.request('/api/v1/user/probe/script.js')
     expect(open.status).toBe(200)
     expect(open.headers.get('cross-origin-resource-policy')).toBe('cross-origin')
-    const plain = await api.request('/api/v1/visitor/probe/plain.js')
+    const plain = await api.request('/api/v1/user/probe/plain.js')
     expect(plain.status).toBe(200)
     expect(plain.headers.get('cross-origin-resource-policy')).toBe('same-origin')
   })

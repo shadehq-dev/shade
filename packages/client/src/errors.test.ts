@@ -25,9 +25,9 @@ describe('reportErrors (decision 0019)', () => {
       return new Response(null, { status: 204 })
     }) as typeof globalThis.fetch
     // Not in a browser: no window, nothing listens.
-    expect(reportErrors({ visitorUrl: 'https://admin.example.org', fetch })()).toBeUndefined()
+    expect(reportErrors({ userUrl: 'https://admin.example.org', fetch })()).toBeUndefined()
     const page = fakeWindow()
-    reportErrors({ visitorUrl: 'https://admin.example.org', enabled: false, fetch })
+    reportErrors({ userUrl: 'https://admin.example.org', enabled: false, fetch })
     page.dispatchEvent(errorEvent(new Error('Kapot')))
     expect(calls).toEqual([])
   })
@@ -36,7 +36,7 @@ describe('reportErrors (decision 0019)', () => {
     const page = fakeWindow()
     const sent: { url: string, init: RequestInit }[] = []
     const stop = reportErrors({
-      visitorUrl: 'https://admin.example.org/',
+      userUrl: 'https://admin.example.org/',
       maxPerPage: 2,
       fetch: (async (url: string, init: RequestInit) => {
         sent.push({ url, init })
@@ -48,7 +48,7 @@ describe('reportErrors (decision 0019)', () => {
     page.dispatchEvent(Object.assign(new Event('unhandledrejection'), { reason: 'no answer' }))
     page.dispatchEvent(errorEvent(new Error('third different one')))
     expect(sent).toHaveLength(2)
-    expect(sent[0]!.url).toBe('https://admin.example.org/api/v1/visitor/errors')
+    expect(sent[0]!.url).toBe('https://admin.example.org/api/v1/user/errors')
     expect(sent[0]!.init).toMatchObject({ method: 'POST', credentials: 'omit', keepalive: true })
     const body = JSON.parse(String(sent[0]!.init.body)) as Record<string, string>
     expect(body).toMatchObject({ name: 'TypeError', message: 'x is undefined', path: '/winkel/fiets' })

@@ -13,7 +13,7 @@
 # What every instance keeps, held by scripts/deploy-template.test.ts and started exactly like this before a release
 # (scripts/deploy-smoke.mjs):
 # - no published ports: Postgres and Redis are reached only on this network, and the API only through the proxy (Coolify's
-#   Traefik: give `admin` the admin's domain, and `public` the path `/api/v1/visitor` on it, or a domain of its own; the
+#   Traefik: give `admin` the admin's domain, and `public` the path `/api/v1/user` on it, or a domain of its own; the
 #   worker gets no domain at all);
 # - the API's filesystem is read-only: writable are only the data volume (`/app/data`: uploaded media and the
 #   server packages) and a tmpfs for `/tmp`;
@@ -104,7 +104,7 @@ services:
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       APP_SECRET: ${APP_SECRET:?Set APP_SECRET (openssl rand -base64 48)}
       PUBLIC_URL: ${PUBLIC_URL:?Set PUBLIC_URL (https://admin.example.com)}
-      SHADE_VISITOR_URL: ${SHADE_VISITOR_URL:-}
+      SHADE_USER_URL: ${SHADE_USER_URL:-}
       SHADE_TRUSTED_PLUGIN_KEYS: ${SHADE_TRUSTED_PLUGIN_KEYS:-}
       SHADE_SECURITY_CONTACT: ${SHADE_SECURITY_CONTACT:-}
       MIGRATE_ON_START: 'true'
@@ -120,7 +120,7 @@ services:
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       APP_SECRET: ${APP_SECRET:?Set APP_SECRET (openssl rand -base64 48)}
       PUBLIC_URL: ${PUBLIC_URL:?Set PUBLIC_URL (https://admin.example.com)}
-      SHADE_VISITOR_URL: ${SHADE_VISITOR_URL:-}
+      SHADE_USER_URL: ${SHADE_USER_URL:-}
       SHADE_TRUSTED_PLUGIN_KEYS: ${SHADE_TRUSTED_PLUGIN_KEYS:-}
       SHADE_SECURITY_CONTACT: ${SHADE_SECURITY_CONTACT:-}
       MIGRATE_ON_START: 'false'
@@ -145,7 +145,7 @@ services:
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       APP_SECRET: ${APP_SECRET:?Set APP_SECRET (openssl rand -base64 48)}
       PUBLIC_URL: ${PUBLIC_URL:?Set PUBLIC_URL (https://admin.example.com)}
-      SHADE_VISITOR_URL: ${SHADE_VISITOR_URL:-}
+      SHADE_USER_URL: ${SHADE_USER_URL:-}
       SHADE_TRUSTED_PLUGIN_KEYS: ${SHADE_TRUSTED_PLUGIN_KEYS:-}
       SHADE_SECURITY_CONTACT: ${SHADE_SECURITY_CONTACT:-}
       MIGRATE_ON_START: 'false'

@@ -56,7 +56,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugins’ routes for users (decision 0011)
     const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }))
     Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE, plugins: async () => loaded })
     // User sign-in on the test database too (the runtime's own is made on its configured one).
-    const userAuth = createUserAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: runtime.config.visitorUrl, siteOrigin: async () => SITE, sendMail: async () => {} })
+    const userAuth = createUserAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: runtime.config.userUrl, siteOrigin: async () => SITE, sendMail: async () => {} })
     Object.defineProperty(runtime, 'userAuth', { value: userAuth })
     return createApp(runtime)
   }
@@ -69,10 +69,10 @@ describe.skipIf(!TEST_DATABASE_URL)('plugins’ routes for users (decision 0011)
   /** Signs a user up, confirms their address as the admin would, and signs them in: their session cookie. */
   async function signedIn(api: ReturnType<typeof app>, email: string, ip: string): Promise<string> {
     const headers = { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': ip }
-    const up = await api.request('/api/v1/visitor/auth/sign-up/email', { method: 'POST', headers, body: JSON.stringify({ name: 'Vera', email, password: 'een-lang-wachtwoord' }) })
+    const up = await api.request('/api/v1/user/auth/sign-up/email', { method: 'POST', headers, body: JSON.stringify({ name: 'Vera', email, password: 'een-lang-wachtwoord' }) })
     expect(up.ok).toBe(true)
     await test.db.update(tables.users).set({ emailVerified: true }).where(eq(tables.users.email, email))
-    const signIn = await api.request('/api/v1/visitor/auth/sign-in/email', { method: 'POST', headers, body: JSON.stringify({ email, password: 'een-lang-wachtwoord' }) })
+    const signIn = await api.request('/api/v1/user/auth/sign-in/email', { method: 'POST', headers, body: JSON.stringify({ email, password: 'een-lang-wachtwoord' }) })
     expect(signIn.ok).toBe(true)
     return cookiesOf(signIn)
   }
@@ -82,7 +82,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugins’ routes for users (decision 0011)
     if (options.cookie) headers.cookie = options.cookie
     if (options.origin !== null) headers.origin = options.origin ?? SITE
     if (options.body !== undefined) headers['content-type'] = 'application/json'
-    return api.request(`/api/v1/visitor${path}`, { method, headers, ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}) })
+    return api.request(`/api/v1/user${path}`, { method, headers, ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}) })
   }
 
   it('hands the handler the user, who is no actor: the plugin acts as itself (decision 0008), in its own context', async () => {
@@ -98,7 +98,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugins’ routes for users (decision 0011)
   it('answers 401 without a session, with an unconfirmed address, and while user accounts are off', async () => {
     const api = app()
     expect((await call(api, 'GET', '/user-probe/notes')).status).toBe(401)
-    expect((await call(api, 'GET', '/user-probe/notes', { cookie: 'shade_visitor.session_token=forged.value' })).status).toBe(401)
+    expect((await call(api, 'GET', '/user-probe/notes', { cookie: 'shade_user.session_token=forged.value' })).status).toBe(401)
 
     const cookie = await signedIn(api, 'ann@example.test', '203.0.113.2')
     expect((await call(api, 'GET', '/user-probe/notes', { cookie })).status).toBe(200)
@@ -148,7 +148,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugins’ routes for users (decision 0011)
     expect(audit.every(entry => entry.actorId === null)).toBe(true)
   })
 
-  it('never answers a user route on the admin mount, nor an editor route on the visitor mount', async () => {
+  it('never answers a user route on the admin mount, nor an editor route on the user mount', async () => {
     const api = app()
     const cookie = await signedIn(api, 'ann@example.test', '203.0.113.6')
     expect((await api.request('/api/plugins/user-probe/notes', { headers: { cookie } })).status).toBe(404)
@@ -185,7 +185,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugins’ routes for users (decision 0011)
     const anonymous = (cookie?: string) => call(api, 'GET', '/user-probe/notes', { headers: { 'x-forwarded-for': '198.51.100.20' }, ...(cookie ? { cookie } : {}) })
     const statuses: number[] = []
     // No session, or a new forged one each time: each would otherwise be one more session read.
-    for (let i = 0; i < 300; i++) statuses.push((await anonymous(i % 2 ? `shade_visitor.session_token=forged-${i}` : undefined)).status)
+    for (let i = 0; i < 300; i++) statuses.push((await anonymous(i % 2 ? `shade_user.session_token=forged-${i}` : undefined)).status)
     expect(statuses.every(status => status === 401)).toBe(true)
     const refused = await anonymous()
     expect(refused.status).toBe(429)
@@ -225,7 +225,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugins’ routes for users (decision 0011)
   it('sends the session cookie cross-origin for the site\'s own origin only, on user routes only', async () => {
     await test.db.insert(tables.frontends).values({ name: 'App', origin: 'https://app.example.test' })
     const api = app()
-    const preflight = (path: string, origin: string, method = 'POST') => api.request(`/api/v1/visitor${path}`, {
+    const preflight = (path: string, origin: string, method = 'POST') => api.request(`/api/v1/user${path}`, {
       method: 'OPTIONS',
       headers: { 'origin': origin, 'access-control-request-method': method, 'access-control-request-headers': 'content-type', 'x-forwarded-for': '203.0.113.11' }
     })
@@ -244,14 +244,14 @@ describe.skipIf(!TEST_DATABASE_URL)('plugins’ routes for users (decision 0011)
 
   it('describes the plugins\' user routes in the OpenAPI document, under the user\'s session', async () => {
     const doc = await (await app().request('/api/v1/openapi.json')).json() as { paths: Record<string, Record<string, { tags: string[], security: unknown[], requestBody?: { content: Record<string, { schema: unknown }> }, parameters?: { name: string }[] }>>, tags: { name: string }[] }
-    const notes = doc.paths['/api/v1/visitor/user-probe/notes']!
+    const notes = doc.paths['/api/v1/user/user-probe/notes']!
     expect(notes.get).toMatchObject({ tags: ['Plugin: user-probe'], security: [{ userSession: [] }] })
     expect(notes.post!.requestBody?.content['application/json']?.schema).toMatchObject({ type: 'object', properties: { text: { type: 'string' } } })
-    expect(doc.paths['/api/v1/visitor/user-probe/notes/{id}']!.delete!.parameters).toEqual([expect.objectContaining({ name: 'id' })])
-    expect(doc.paths['/api/v1/visitor/user-probe/ping']!.get!.security).toEqual([])
+    expect(doc.paths['/api/v1/user/user-probe/notes/{id}']!.delete!.parameters).toEqual([expect.objectContaining({ name: 'id' })])
+    expect(doc.paths['/api/v1/user/user-probe/ping']!.get!.security).toEqual([])
     expect(doc.tags.map(tag => tag.name)).toContain('Plugin: user-probe')
     // Editors' routes stay out.
-    expect(doc.paths['/api/v1/visitor/user-echo/editors']).toBeUndefined()
+    expect(doc.paths['/api/v1/user/user-echo/editors']).toBeUndefined()
   })
 
   it('finds a user\'s rows with their data and erases them with it', async () => {

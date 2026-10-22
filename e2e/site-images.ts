@@ -70,14 +70,14 @@ export async function startSiteImages(options: {
     rmSync(decoy, { force: true })
   }
   docker(['run', '-d', '--name', STATIC, ...hostGateway, '-p', `${STATIC_PORT}:8080`,
-    '-e', `VISITOR_API_URL=${apiUrl}`,
+    '-e', `USER_API_URL=${apiUrl}`,
     STATIC])
 
   // The runner: the code without content (built above); it builds the site from SHADE when it starts.
   docker(['run', '-d', '--name', RUNNER, ...hostGateway, '-p', `${RUNNER_PORT}:8080`,
     '-e', `SHADE_API_URL=${apiUrl}`,
     '-e', 'SHADE_API_TOKEN',
-    '-e', `VISITOR_API_URL=${apiUrl}`,
+    '-e', `USER_API_URL=${apiUrl}`,
     '-e', `SITE_REBUILD_TOKEN=${randomBytes(24).toString('base64url')}`,
     RUNNER], { env })
 

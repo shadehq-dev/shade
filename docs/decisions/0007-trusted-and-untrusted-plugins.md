@@ -34,6 +34,8 @@ worker's included: a schedule's hooks (a scheduled publish) reach untrusted plug
 
 *Amended* on 22 October 2026 (the team and users rename, naming pull requests 6 and 7, [0004](0004-the-code-and-the-api.md) point 18): the paths and the cited test titles follow the code's new names.
 
+*Amended* on 22 October 2026 (the user API pull request): the visitor API is now the user API (Dimitri, 22 October 2026, after the team and users rename): its paths are `/api/v1/user/*` (were `/api/v1/visitor/*`), so a plugin's public routes are under `/api/v1/user/<name>/…`. "Visitor" still means anyone on the site, signed in or not: the render context's `visitor`, the tree's `visitor` bindings and the content API's `visitorAccounts` keep the word, and so do the signed `abilities` kinds (`visitorRoutes`…).
+
 ## Context
 A client's system is SHADE, the official plugins it needs and a plugin of its own ([0001](0001-what-shade-is.md)).
 Plugins started as a catalog built into every image and switched on and off by admins. Then every plugin became a
@@ -205,7 +207,7 @@ What changed against the old records:
      Vue, and the hook `onErrorReported`. A later decision may open one of these as a capability of its own (old 0034's
      "later" list named writing content and jobs); never what a trusted plugin can do. Its page hooks hear only
      public content, by id, for entries of collections with an address.
-   - **Its routes**: public ones under `/api/v1/visitor/<name>/…`, each with a rate limit; session ones under
+   - **Its routes**: public ones under `/api/v1/user/<name>/…`, each with a rate limit; session ones under
      `/api/plugins/<name>/…`, which get the team member's id and role.
    - **Limits**: 10 seconds per call into the plugin, 1 MB per bridge call, a rate limit per plugin on the bridge. Each
      process's V8 heap is capped through `workerd`'s `v8Flags` (`--max-old-space-size`, `SANDBOX_MEMORY_MB`, 128 by

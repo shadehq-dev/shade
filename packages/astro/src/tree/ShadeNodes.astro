@@ -10,16 +10,16 @@
 import { isWritableTag, writableAttributes, type ResolvedNode, type ServerIslandPayload } from '@shadestack/render'
 import ShadeClientIsland from './ShadeClientIsland.astro'
 import ShadeServerIsland from './ShadeServerIsland.astro'
-import type { VisitorApi } from './visitor'
+import type { UserApi } from './visitor'
 
 interface Props {
   nodes: readonly ResolvedNode[]
-  visitorApi?: VisitorApi | undefined
+  userApi?: UserApi | undefined
   /** A deferred server island's payload, by its key (`serverIslandPayload` of the page's result). */
   payloadOf?: ((key: string) => ServerIslandPayload | undefined) | undefined
 }
 
-const { nodes, visitorApi, payloadOf } = Astro.props
+const { nodes, userApi, payloadOf } = Astro.props
 const VOID = new Set(['area', 'br', 'col', 'hr', 'img', 'input', 'source', 'track', 'wbr'])
 ---
 
@@ -28,15 +28,15 @@ const VOID = new Set(['area', 'br', 'col', 'hr', 'img', 'input', 'source', 'trac
   if (node.kind === 'element') {
     if (!isWritableTag(node.tag)) return null
     const Tag = node.tag
-    return VOID.has(node.tag) ? <Tag {...writableAttributes(node.attributes)} /> : <Tag {...writableAttributes(node.attributes)}><Astro.self nodes={node.children} visitorApi={visitorApi} payloadOf={payloadOf} /></Tag>
+    return VOID.has(node.tag) ? <Tag {...writableAttributes(node.attributes)} /> : <Tag {...writableAttributes(node.attributes)}><Astro.self nodes={node.children} userApi={userApi} payloadOf={payloadOf} /></Tag>
   }
   if (node.kind === 'client-island') return <ShadeClientIsland node={node} />
   const attributes = writableAttributes(node.attributes)
-  if (node.children) return <shade-island {...attributes}><Astro.self nodes={node.children} visitorApi={visitorApi} payloadOf={payloadOf} /></shade-island>
+  if (node.children) return <shade-island {...attributes}><Astro.self nodes={node.children} userApi={userApi} payloadOf={payloadOf} /></shade-island>
   const payload = payloadOf?.(node.key)
   if (!payload) return <shade-island {...attributes}></shade-island>
   return (
-    <ShadeServerIsland server:defer payload={payload} attributes={attributes} visitorApi={visitorApi}>
+    <ShadeServerIsland server:defer payload={payload} attributes={attributes} userApi={userApi}>
       <shade-island slot="fallback" {...attributes}></shade-island>
     </ShadeServerIsland>
   )

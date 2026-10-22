@@ -8,7 +8,7 @@ async function siteOrigin(request: APIRequestContext): Promise<string> {
 }
 
 /** A browser error from the site, as `reportErrors()` in @shadestack/client sends it. */
-const reportFromSite = (request: APIRequestContext, origin: string, message: string) => request.post('/api/v1/visitor/errors', {
+const reportFromSite = (request: APIRequestContext, origin: string, message: string) => request.post('/api/v1/user/errors', {
   headers: { 'origin': origin, 'content-type': 'text/plain' },
   data: JSON.stringify({ name: 'TypeError', message, stack: `TypeError: ${message}\n    at pay (${origin}/_astro/shop.js:1:10)`, path: '/winkel?email=ann@example.org' })
 })

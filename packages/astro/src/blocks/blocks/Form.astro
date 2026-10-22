@@ -1,8 +1,8 @@
 ---
 /**
  * The Form block (decision 0010): a form from the form builder. Its fields come from the site (`context.forms`,
- * resolved per page like data blocks); a small script posts the values as JSON to the visitor API (address in the
- * page's `shade-visitor-api` meta tag), with the time the form was open, and shows the result in an aria-live
+ * resolved per page like data blocks); a small script posts the values as JSON to the user API (address in the
+ * page's `shade-user-api` meta tag), with the time the form was open, and shows the result in an aria-live
  * region. A honeypot field for bots; labels on every field; theme variables only.
  */
 import type { formBlock } from '@shadestack/core/blocks'
@@ -93,7 +93,7 @@ const autocomplete = { email: 'email', phone: 'tel' } as Record<string, string>
 
 <script>
   const loadedAt = Date.now()
-  const api = document.querySelector<HTMLMetaElement>('meta[name="shade-visitor-api"]')?.content ?? ''
+  const api = document.querySelector<HTMLMetaElement>('meta[name="shade-user-api"]')?.content ?? ''
 
   // Every form on the page, once; again when the preview swaps new content in (the `shade:content` event).
   const setUpForms = () => {
@@ -114,7 +114,7 @@ const autocomplete = { email: 'email', phone: 'tel' } as Record<string, string>
         status.dataset.state = ''
         status.textContent = words.sending ?? ''
         try {
-          const response = await fetch(`${api}/api/v1/visitor/forms/${form.dataset.shadeForm}/submit`, {
+          const response = await fetch(`${api}/api/v1/user/forms/${form.dataset.shadeForm}/submit`, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({

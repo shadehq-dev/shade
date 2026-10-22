@@ -1,4 +1,4 @@
-import { callVisitorRoute } from '@shadestack/client/visitor'
+import { callUserRoute } from '@shadestack/client/user'
 import type { HeadData, RenderResult } from '@shadestack/render'
 import { createIsland, isScriptJson, isWritableTag, listenIsland, writableAttributes, type Island, type ResolvedClientIsland, type ResolvedNode } from '@shadestack/render/island'
 import { defineComponent, h, onBeforeUnmount, onMounted, ref, shallowRef, useSSRContext, watch, type PropType, type VNodeChild } from 'vue'
@@ -46,14 +46,14 @@ function renderNode(node: ResolvedNode, key: string | number): VNodeChild {
 /**
  * A client island: its state in a ref, its view rendered by Vue, its events caught on its wrapper and run by
  * `@shadestack/render`'s islands' runtime (`@shadestack/render/island`: the runtime alone, never the resolver), its plugin
- * routes called with `callVisitorRoute` (decision 0011). New data for the same component (a refresh after a publish)
+ * routes called with `callUserRoute` (decision 0011). New data for the same component (a refresh after a publish)
  * makes a new island: the old one stops listening, the new one starts.
  */
 export const ShadeClientIsland = defineComponent({
   name: 'ShadeClientIsland',
   props: { node: { type: Object as PropType<ResolvedClientIsland>, required: true } },
   setup(props) {
-    const make = (data: ResolvedClientIsland['island']) => createIsland(data, { callRoute: (plugin, route, options) => callVisitorRoute(plugin, route, options) })
+    const make = (data: ResolvedClientIsland['island']) => createIsland(data, { callRoute: (plugin, route, options) => callUserRoute(plugin, route, options) })
     const island = shallowRef<Island>(make(props.node.island))
     const version = shallowRef(island.value.version())
     const root = ref<HTMLElement | null>(null)

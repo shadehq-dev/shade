@@ -7,5 +7,5 @@ useDefault = true
 description = "Test fixtures shaped like keys"
 paths = [
   '''shade/features/errors/server/fingerprint\.test\.ts''',
-  '''packages/client/src/visitor\.test\.ts''',
+  '''packages/client/src/user\.test\.ts''',
 ]

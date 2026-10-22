@@ -30,6 +30,8 @@ another plugin's kv covers both kinds and names its tests, and rows on kv's quot
 
 *Amended* on 22 October 2026 (the team and users rename, naming pull requests 6 and 7, [0004](0004-the-code-and-the-api.md) point 18): the paths and the cited test titles follow the code's new names.
 
+*Amended* on 22 October 2026 (the user API pull request): the visitor API is now the user API (Dimitri, 22 October 2026, after the team and users rename): its paths are `/api/v1/user/*` (were `/api/v1/visitor/*`), the payment webhook and the forms intake among them. "Visitor" still means anyone on the site, signed in or not: the render context's `visitor`, the tree's `visitor` bindings and the content API's `visitorAccounts` keep the word, and so do the signed `abilities` kinds (`visitorRoutes`…).
+
 ## Context
 Plugins cover many kinds of client systems, and several need the same building blocks: a shop, bookings, event tickets
 and donations all take payments; forms, orders and bookings all send email. Built per plugin, each would be solved
@@ -94,9 +96,9 @@ What changed with this rewrite:
    - `createCheckout(ctx, { source, reference, amountCents, description, redirectUrl, locale, idempotencyKey })` returns
      the hosted checkout's URL. The same idempotency key returns the same payment, also for two requests at the same
      moment.
-   - The webhook (`POST /api/v1/visitor/payments/webhook`) only names a payment; SHADE fetches it again from the
+   - The webhook (`POST /api/v1/user/payments/webhook`) only names a payment; SHADE fetches it again from the
      provider before anything changes. A paid amount or currency that differs counts as failed. The address given to the
-     provider is built from `SHADE_API_URL` (`<SHADE_API_URL>/api/v1/visitor/payments/webhook`; today `PUBLIC_URL`,
+     provider is built from `SHADE_API_URL` (`<SHADE_API_URL>/api/v1/user/payments/webhook`; today `PUBLIC_URL`,
      renamed by the addresses PR).
    - A checkout validates the cart and the stock, reserves the stock in a transaction, creates the payment and redirects
      to the provider (old 0006); how a shop does that is the commerce plugin's (see *Consequences*).
@@ -148,7 +150,7 @@ What changed with this rewrite:
      required, choices, help), a button, a message after sending, the consent it asks for, and where submissions are
      emailed (left out of the content API). It moves to the forms plugin; the rules below about receiving, storing and
      delivering submissions stay core's.
-   - Visitors post to `POST /api/v1/visitor/forms/:id/submit`, rate-limited per IP. Only published forms and only their
+   - Visitors post to `POST /api/v1/user/forms/:id/submit`, rate-limited per IP. Only published forms and only their
      fields are accepted, each checked against its type; fields are keyed by position (`f0`, `f1`), because repeater
      rows get new ids with every version and the site and the service both read the published version. A honeypot and a
      fill-time check drop bots quietly. Only a keyed hash of the IP is kept.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ShadeApiError } from '@shadestack/core/sdk'
-import { callVisitorRoute } from './visitor'
+import { callUserRoute } from './user'
 
 /** A fetch that records what it was asked and answers `answer`. */
 function recording(answer: Response) {
@@ -12,34 +12,34 @@ function recording(answer: Response) {
   return { calls, fetch }
 }
 
-describe('callVisitorRoute', () => {
+describe('callUserRoute', () => {
   it('calls the plugin\'s visitor route on the frontend\'s own origin, with the visitor\'s cookies', async () => {
     const { calls, fetch } = recording(Response.json({ items: [] }))
-    expect(await callVisitorRoute('wishlist', '/items', { fetch, query: { page: 2, tag: ['a', 'b'], skip: undefined } })).toEqual({ items: [] })
-    expect(calls[0]!.url).toBe('/api/v1/visitor/wishlist/items?page=2&tag=a&tag=b')
+    expect(await callUserRoute('wishlist', '/items', { fetch, query: { page: 2, tag: ['a', 'b'], skip: undefined } })).toEqual({ items: [] })
+    expect(calls[0]!.url).toBe('/api/v1/user/wishlist/items?page=2&tag=a&tag=b')
     expect(calls[0]!.init).toMatchObject({ method: 'GET', credentials: 'include' })
     expect(calls[0]!.init.body).toBeUndefined()
   })
 
   it('sends a body as JSON, with an idempotency key, to SHADE\'s own address when given', async () => {
     const { calls, fetch } = recording(new Response(null, { status: 204 }))
-    expect(await callVisitorRoute('wishlist', '/items', { fetch, method: 'POST', body: { sku: 'A-1' }, idempotencyKey: 'key-12345678', baseUrl: 'https://admin.example.test/' })).toBeNull()
-    expect(calls[0]!.url).toBe('https://admin.example.test/api/v1/visitor/wishlist/items')
+    expect(await callUserRoute('wishlist', '/items', { fetch, method: 'POST', body: { sku: 'A-1' }, idempotencyKey: 'key-12345678', baseUrl: 'https://admin.example.test/' })).toBeNull()
+    expect(calls[0]!.url).toBe('https://admin.example.test/api/v1/user/wishlist/items')
     expect(calls[0]!.init).toMatchObject({ method: 'POST', credentials: 'include', body: '{"sku":"A-1"}', headers: { 'content-type': 'application/json', 'idempotency-key': 'key-12345678' } })
   })
 
   it('throws SHADE\'s error for a refusal: 401 for a visitor who is not signed in', async () => {
     const { fetch } = recording(Response.json({ error: { code: 'UNAUTHORIZED', message: 'Sign in first' } }, { status: 401 }))
-    const error = await callVisitorRoute('wishlist', '/items', { fetch }).catch((caught: unknown) => caught)
+    const error = await callUserRoute('wishlist', '/items', { fetch }).catch((caught: unknown) => caught)
     expect(error).toBeInstanceOf(ShadeApiError)
     expect(error).toMatchObject({ status: 401, code: 'UNAUTHORIZED', message: 'Sign in first' })
   })
 
   it('refuses a plugin name or a path that would leave the plugin\'s routes', async () => {
     const { calls, fetch } = recording(Response.json(null))
-    await expect(callVisitorRoute('../auth', '/sign-out', { fetch })).rejects.toThrow(TypeError)
+    await expect(callUserRoute('../auth', '/sign-out', { fetch })).rejects.toThrow(TypeError)
     for (const path of ['items', '/../auth/sign-out', '/%2E%2e/auth/sign-out', '/items?all=1', '/items\\..\\..\\auth\\sign-out', '/\\..\\auth', '/items%5c..%5c..%5cauth', '/items%5C..%5Cauth', '/a\\b']) {
-      await expect(callVisitorRoute('wishlist', path, { fetch })).rejects.toThrow(TypeError)
+      await expect(callUserRoute('wishlist', path, { fetch })).rejects.toThrow(TypeError)
     }
     expect(calls).toEqual([])
   })

@@ -15,8 +15,8 @@ export { default as RichTextContent } from '../../packages/astro/src/blocks/part
  * is on, also in the editors' preview (`preview`), where most head parts render nothing.
  */
 export interface SiteHeadProps {
-  /** Where visitors' browsers reach the visitor routes, without trailing slash (`/api/v1/visitor/<plugin>/…`). */
-  visitorApiUrl: string
+  /** Where visitors' browsers reach the user API's routes, without trailing slash (`/api/v1/user/<plugin>/…`). */
+  userApiUrl: string
   /** The page's language. */
   locale: string
   /** True in the editors' preview of drafts. */

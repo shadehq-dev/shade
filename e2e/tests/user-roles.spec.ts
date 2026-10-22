@@ -35,11 +35,11 @@ test('an admin gives and takes a user’s role on the user’s screen; the plugi
   try {
     const email = `helper-${Date.now()}@voorbeeld.test`
     const password = 'een-lang-wachtwoord'
-    expect((await visitor.post('/api/v1/visitor/auth/sign-up/email', { data: { name: 'Hanna Helper', email, password } })).ok()).toBe(true)
+    expect((await visitor.post('/api/v1/user/auth/sign-up/email', { data: { name: 'Hanna Helper', email, password } })).ok()).toBe(true)
     await onDatabase(sql => sql.unsafe('update users set email_verified = true where email = $1', [email]))
-    expect((await visitor.post('/api/v1/visitor/auth/sign-in/email', { data: { email, password } })).ok()).toBe(true)
+    expect((await visitor.post('/api/v1/user/auth/sign-in/email', { data: { email, password } })).ok()).toBe(true)
     // No role yet: core refuses before the plugin's code runs.
-    expect((await visitor.get('/api/v1/visitor/user-probe/tasks')).status()).toBe(403)
+    expect((await visitor.get('/api/v1/user/user-probe/tasks')).status()).toBe(403)
 
     await page.goto('/users')
     await page.getByPlaceholder('Search name or email…').fill(email)
@@ -62,7 +62,7 @@ test('an admin gives and takes a user’s role on the user’s screen; the plugi
     await expect(dialog.getByTestId('user-role-user-probe:helper')).toContainText(place)
     await expect(dialog.getByTestId('user-role-user-probe:helper')).toContainText('Given by')
 
-    const tasks = await visitor.get('/api/v1/visitor/user-probe/tasks')
+    const tasks = await visitor.get('/api/v1/user/user-probe/tasks')
     expect(tasks.status()).toBe(200)
     expect((await tasks.json() as { text: string }[]).map(task => task.text)).toEqual([`${place}: sweep the floor`])
 
@@ -70,7 +70,7 @@ test('an admin gives and takes a user’s role on the user’s screen; the plugi
     await expect(page.getByText('Role taken away').first()).toBeVisible()
     await expect(dialog.getByText('No roles.')).toBeVisible()
     // The same session, refused on its next request.
-    expect((await visitor.get('/api/v1/visitor/user-probe/tasks')).status()).toBe(403)
+    expect((await visitor.get('/api/v1/user/user-probe/tasks')).status()).toBe(403)
 
     // Both changes are in the audit log.
     const audit = await (await page.request.get('/api/audit?action=users.roles')).json() as { items: { summary: string }[] }
@@ -78,7 +78,7 @@ test('an admin gives and takes a user’s role on the user’s screen; the plugi
 
     // A keeper membership from before the plugin gave keepers a place: it gives nothing, and the admin sees it marked.
     await onDatabase(sql => sql.unsafe('insert into user_memberships (user_id, role) select id, \'user-probe:keeper\' from users where email = $1', [email]))
-    expect((await visitor.get('/api/v1/visitor/user-probe/tasks')).status()).toBe(403)
+    expect((await visitor.get('/api/v1/user/user-probe/tasks')).status()).toBe(403)
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
     await row.getByRole('button', { name: 'Actions for Hanna Helper' }).click()

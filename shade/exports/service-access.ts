@@ -286,7 +286,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   deployFrontends: internal('the deploy trigger calls it with each rebuild, after the rebuild\'s own check'),
   eraseAccountData: internal('called in the transaction that deletes an account, by a service that checked already (decision 0018)'),
   finishIdempotent: internal(PROTECTION),
-  frontendOrigins: internal('the visitor routes\' CORS allow-list; never sent out'),
+  frontendOrigins: internal('the user API\'s CORS allow-list; never sent out'),
   getPaymentById: internal('a payment for its plugin, which checks its own permission first (decisions 0009 and 0010; said in its comment)'),
   hasPublicAddress: internal(SETTLED),
   hitRateLimit: internal(PROTECTION),

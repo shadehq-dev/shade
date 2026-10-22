@@ -18,6 +18,8 @@ ends (point 10, *Threat model*, *Consequences*).
 
 *Amended* on 22 October 2026 (the team and users rename, naming pull requests 6 and 7, [0004](0004-the-code-and-the-api.md) point 18): the alert rule for a user given a role that can give others is `user-roles` (was `visitor-groups`; the migration moved its stored alerts and its switch), and the audit actions it and the admin rule read are `users.roles` and `team.manage` (were `visitors.groups` and `users.manage`), with the meta key `canGive` (was `assigns`).
 
+*Amended* on 22 October 2026 (the user API pull request): the visitor API is now the user API (Dimitri, 22 October 2026, after the team and users rename): its paths are `/api/v1/user/*` (were `/api/v1/visitor/*`): the site's error endpoint is `POST /api/v1/user/errors`, and `reportErrors` takes `userUrl` (was `visitorUrl`). "Visitor" still means anyone on the site, signed in or not: the render context's `visitor`, the tree's `visitor` bindings and the content API's `visitorAccounts` keep the word, and so do the signed `abilities` kinds (`visitorRoutes`…).
+
 ## Context
 Errors used to be written to the console only; nothing was kept, grouped or reported. A client's software is SHADE, the
 official plugins and a plugin of its own, and error tracking should stay SHADE's instead of each client's. A failed
@@ -104,11 +106,11 @@ What changed against the old records:
    token: **`errors.read`** (the log, the alerts, which rules are on) and **`errors.manage`** (resolve, reopen, switch
    rules). Resolving is audited (`errors.resolve`, `errors.reopen`).
 5. **Errors from browsers.**
-   - **Sites:** `POST /api/v1/visitor/errors` takes a browser error (name, message, stack, page path) from the Site
+   - **Sites:** `POST /api/v1/user/errors` takes a browser error (name, message, stack, page path) from the Site
      URL's origin only (a missing or other `Origin` is 403), at most 16 KB, 30 reports per IP per ten minutes, validated
      (`SiteErrorInput`), stored as `source: 'site'` with the path only. A report of a known group always counts on it;
      past 100 new site groups an hour, a new one counts in one overflow group. `@shadestack/client` offers
-     `reportErrors({ visitorUrl })`, off until the site calls it: uncaught errors and rejections, without credentials
+     `reportErrors({ userUrl })`, off until the site calls it: uncaught errors and rejections, without credentials
      (`text/plain`, `keepalive`, no preflight), each once and at most five per page load.
    - **Plugins' admin parts** (the manifest's `admin` feature part; old 0056 point 4): each widget, panel and settings
      section is mounted in its own error boundary; a failure is reported once per part and message to
@@ -225,7 +227,7 @@ What changed against the old records:
 | A server-side error's message in an alert | at most 120 characters, scrubbed | `alerts.ts` |
 | New site groups per hour before the overflow group | 100 | `SITE_GROUPS_PER_HOUR` (`errors.ts`) |
 | New admin-part groups per hour before the overflow group | 50 | `PLUGIN_PART_GROUPS_PER_HOUR` (`errors.ts`) |
-| Site error reports | 16 KB each, 30 per IP per ten minutes | `SITE_ERROR_BODY_LIMIT`, `routes/visitor.ts` |
+| Site error reports | 16 KB each, 30 per IP per ten minutes | `SITE_ERROR_BODY_LIMIT`, `routes/user.ts` |
 | Admin-part reports | 16 KB each, 30 per account per ten minutes | `controllers/errors.ts` (`partLimit`) |
 | Site reports per page load (`reportErrors`) | 5, each different error once | `maxPerPage` |
 | Fingerprint frames | 5 | `FINGERPRINT_FRAMES` |

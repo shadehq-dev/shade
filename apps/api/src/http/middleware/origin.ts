@@ -11,7 +11,7 @@ const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
  * - Refused (403): an `Origin` header that is not the admin's own origin, or `Sec-Fetch-Site: cross-site`.
  * - Allowed: same-origin requests, and requests without either header (scripts and CLI tools, which have no
  *   visitor's cookies to abuse). Safe methods (GET, HEAD, OPTIONS) are never checked.
- * Applied by the route groups that take a browser session (routes/api.ts); token and visitor routes have their own
+ * Applied by the route groups that take a browser session (routes/api.ts); token routes and the user API have their own
  * rules.
  */
 export function sameOrigin(options: { origin: string }): MiddlewareHandler<AppEnv> {

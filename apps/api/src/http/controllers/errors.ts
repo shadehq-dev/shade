@@ -38,7 +38,7 @@ export const siteOrigin: MiddlewareHandler<AppEnv> = async (c, next) => {
   return next()
 }
 
-/** A browser error from the site (routes/visitor.ts: POST /api/v1/visitor/errors; no session). Answers 204. */
+/** A browser error from the site (routes/user.ts: POST /api/v1/user/errors; no session). Answers 204. */
 export async function report(c: Ctx) {
   await reportSiteError(baseContext(c.var.runtime, 'api'), await body(c, SiteErrorInput))
   return c.body(null, 204)

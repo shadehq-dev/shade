@@ -45,6 +45,6 @@ export const disconnect = async (c: Ctx) => c.json(await disconnectFormPlugin(c.
 export const resend = async (c: Ctx) =>
   c.json(await resendFormSubmission(c.var.ctx, param(c, 'id'), param(c, 'submission'), await body(c, FormPluginInput)))
 
-/** A visitor sends a form (routes/visitor.ts: POST /api/v1/visitor/forms/:id/submit; no session). */
+/** A visitor sends a form (routes/user.ts: POST /api/v1/user/forms/:id/submit; no session). */
 export const submit = async (c: Ctx) =>
   c.json(await submitForm(baseContext(c.var.runtime, 'api'), param(c, 'id'), await body(c, FormSubmitInput), { ip: requestMeta(c).ip }))

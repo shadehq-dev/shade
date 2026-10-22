@@ -108,7 +108,7 @@ describe.skipIf(!TEST_DATABASE_URL)('payments', () => {
   it('starts a checkout once per idempotency key, with the webhook address', async () => {
     const first = await checkout()
     expect(first.checkoutUrl).toBe('https://mollie.test/checkout/tr_1aaaa')
-    expect(fake.created[0]).toMatchObject({ amountCents: 2550, webhookUrl: 'https://admin.example.org/api/v1/visitor/payments/webhook', locale: 'nl', idempotencyKey: 'shop:checkout-1' })
+    expect(fake.created[0]).toMatchObject({ amountCents: 2550, webhookUrl: 'https://admin.example.org/api/v1/user/payments/webhook', locale: 'nl', idempotencyKey: 'shop:checkout-1' })
     expect(await checkout()).toEqual(first)
     expect(fake.created).toHaveLength(1)
 

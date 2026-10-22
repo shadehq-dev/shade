@@ -62,7 +62,7 @@ describe.skipIf(!TEST_DATABASE_URL)('SHADE’s limits in front of Better Auth', 
   })
   /** Another account each time, so only the per-address budget is at stake (the per-account ones are tested below). */
   let account = 0
-  const visitorPost = async (api: Api, path: string, ip: string) => api.request(`/api/v1/visitor/auth${path}`, {
+  const userPost = async (api: Api, path: string, ip: string) => api.request(`/api/v1/user/auth${path}`, {
     method: 'POST',
     body: JSON.stringify({ email: `nobody-${++account}@example.test`, password: 'not-the-password', name: 'Nobody' }),
     headers: { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': ip }
@@ -133,27 +133,27 @@ describe.skipIf(!TEST_DATABASE_URL)('SHADE’s limits in front of Better Auth', 
     describe(`a visitor ${what}`, () => {
       it('is limited per IPv4 address', async () => {
         const api = app()
-        await expectLimited(ip => visitorPost(api, path, ip), Array(10).fill('203.0.113.7'), '203.0.113.7', '198.51.100.7')
+        await expectLimited(ip => userPost(api, path, ip), Array(10).fill('203.0.113.7'), '203.0.113.7', '198.51.100.7')
       })
 
       it('is limited per IPv6 /64: a fresh address in the same network gets no new budget', async () => {
         const api = app()
-        await expectLimited(ip => visitorPost(api, path, ip), sameNetwork('2001:db8:a:b'), '2001:db8:a:b::abcd', '2001:db8:a:c::1')
+        await expectLimited(ip => userPost(api, path, ip), sameNetwork('2001:db8:a:b'), '2001:db8:a:b::abcd', '2001:db8:a:c::1')
       })
 
       it('counts an IPv4-mapped IPv6 address as its IPv4 address', async () => {
         const api = app()
         const addresses = [...Array(5).fill('::ffff:198.51.100.30'), ...Array(5).fill('198.51.100.30')]
-        await expectLimited(ip => visitorPost(api, path, ip), addresses, '::ffff:c633:641e', '198.51.100.31')
+        await expectLimited(ip => userPost(api, path, ip), addresses, '::ffff:c633:641e', '198.51.100.31')
       })
 
       it('gets no budget of its own from another spelling of the path', async () => {
         const api = app()
-        for (let i = 0; i < 10; i++) expect((await visitorPost(api, path, '203.0.113.50')).status).toBe(200)
+        for (let i = 0; i < 10; i++) expect((await userPost(api, path, '203.0.113.50')).status).toBe(200)
         const before = reached.length
         const [, action, method] = path.split('/')
         for (const spelling of [`/${action}//${method}`, `//${action}/${method}`, `/${action!.toUpperCase()}/${method}`, `${path}/`]) {
-          expect((await visitorPost(api, spelling, '203.0.113.50')).status, spelling).not.toBe(200)
+          expect((await userPost(api, spelling, '203.0.113.50')).status, spelling).not.toBe(200)
         }
         expect(reached.length).toBe(before)
       })
@@ -164,7 +164,7 @@ describe.skipIf(!TEST_DATABASE_URL)('SHADE’s limits in front of Better Auth', 
     /** A fresh /64 for every attempt: the per-address budget never runs out (a /48 holds 65,536 of them). */
     let network = 0
     const fresh = () => `2001:db8:${(++network).toString(16)}:${network.toString(16)}::1`
-    const visitorFor = (api: Api, path: string, email: string, ip = fresh()) => api.request(`/api/v1/visitor/auth${path}`, {
+    const userFor = (api: Api, path: string, email: string, ip = fresh()) => api.request(`/api/v1/user/auth${path}`, {
       method: 'POST',
       body: JSON.stringify({ email, password: 'not-the-password', name: 'Nobody', redirectTo: `${SITE}/account` }),
       headers: { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': ip }
@@ -172,51 +172,51 @@ describe.skipIf(!TEST_DATABASE_URL)('SHADE’s limits in front of Better Auth', 
 
     it('limits signing in to 20 a quarter hour for one address, from 21 networks; other accounts still get in', async () => {
       const api = app()
-      for (let i = 0; i < 20; i++) expect((await visitorFor(api, '/sign-in/email', 'ann@example.test')).status).toBe(200)
+      for (let i = 0; i < 20; i++) expect((await userFor(api, '/sign-in/email', 'ann@example.test')).status).toBe(200)
       const before = reached.length
       // The same address in another spelling is the same account.
-      const refused = await visitorFor(api, '/sign-in/email', ' ANN@example.test ')
+      const refused = await userFor(api, '/sign-in/email', ' ANN@example.test ')
       expect(refused.status).toBe(429)
       expect(refused.headers.get('ratelimit-limit')).toBe('20')
       expect(reached.length, 'a refused attempt never reaches Better Auth').toBe(before)
-      expect((await visitorFor(api, '/sign-in/email', 'bob@example.test')).status).toBe(200)
+      expect((await userFor(api, '/sign-in/email', 'bob@example.test')).status).toBe(200)
     })
 
     it('sends one inbox 3 sign-up and confirmation emails an hour together; other inboxes still get theirs', async () => {
       const api = app()
-      expect((await visitorFor(api, '/sign-up/email', 'cas@example.test')).status).toBe(200)
-      expect((await visitorFor(api, '/send-verification-email', 'cas@example.test')).status).toBe(200)
-      expect((await visitorFor(api, '/sign-up/email', 'cas@example.test')).status).toBe(200)
+      expect((await userFor(api, '/sign-up/email', 'cas@example.test')).status).toBe(200)
+      expect((await userFor(api, '/send-verification-email', 'cas@example.test')).status).toBe(200)
+      expect((await userFor(api, '/sign-up/email', 'cas@example.test')).status).toBe(200)
       const before = reached.length
       for (const path of ['/send-verification-email', '/sign-up/email']) {
-        const refused = await visitorFor(api, path, 'cas@example.test')
+        const refused = await userFor(api, path, 'cas@example.test')
         expect(refused.status, path).toBe(429)
         expect(refused.headers.get('ratelimit-limit')).toBe('3')
       }
       expect(reached.length).toBe(before)
-      expect((await visitorFor(api, '/sign-up/email', 'dee@example.test')).status).toBe(200)
+      expect((await userFor(api, '/sign-up/email', 'dee@example.test')).status).toBe(200)
     })
 
     it('gives reset emails a budget of their own, so sign-up and resend requests never keep the owner from a reset', async () => {
       const api = app()
       // Someone uses up the inbox's sign-up and confirmation budget, without signing in.
-      for (const path of ['/sign-up/email', '/send-verification-email', '/sign-up/email']) expect((await visitorFor(api, path, 'eva@example.test')).status, path).toBe(200)
-      expect((await visitorFor(api, '/send-verification-email', 'eva@example.test')).status).toBe(429)
+      for (const path of ['/sign-up/email', '/send-verification-email', '/sign-up/email']) expect((await userFor(api, path, 'eva@example.test')).status, path).toBe(200)
+      expect((await userFor(api, '/send-verification-email', 'eva@example.test')).status).toBe(429)
       // The owner still gets a reset link: 3 an hour, then that budget is spent too.
-      for (let i = 0; i < 3; i++) expect((await visitorFor(api, '/request-password-reset', 'eva@example.test')).status).toBe(200)
+      for (let i = 0; i < 3; i++) expect((await userFor(api, '/request-password-reset', 'eva@example.test')).status).toBe(200)
       const before = reached.length
-      const refused = await visitorFor(api, '/request-password-reset', 'eva@example.test')
+      const refused = await userFor(api, '/request-password-reset', 'eva@example.test')
       expect(refused.status).toBe(429)
       expect(refused.headers.get('ratelimit-limit')).toBe('3')
       expect(reached.length).toBe(before)
       // Another inbox still gets its reset link.
-      expect((await visitorFor(api, '/request-password-reset', 'fay@example.test')).status).toBe(200)
+      expect((await userFor(api, '/request-password-reset', 'fay@example.test')).status).toBe(200)
     })
 
     it('refuses these actions without an address, before Better Auth sees them', async () => {
       const api = app()
       for (const body of ['{}', '{"email":42}', '{"email":"not an address"}', 'not json']) {
-        const refused = await api.request('/api/v1/visitor/auth/sign-in/email', { method: 'POST', body, headers: { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': fresh() } })
+        const refused = await api.request('/api/v1/user/auth/sign-in/email', { method: 'POST', body, headers: { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': fresh() } })
         expect(refused.status, body).toBe(422)
       }
       expect(reached).toEqual([])
@@ -225,8 +225,8 @@ describe.skipIf(!TEST_DATABASE_URL)('SHADE’s limits in front of Better Auth', 
 
   it('gives signing in and signing up a budget each, so one never locks the other', async () => {
     const api = app()
-    for (let i = 0; i < 10; i++) await visitorPost(api, '/sign-up/email', '203.0.113.60')
-    expect((await visitorPost(api, '/sign-up/email', '203.0.113.60')).status).toBe(429)
-    expect((await visitorPost(api, '/sign-in/email', '203.0.113.60')).status).toBe(200)
+    for (let i = 0; i < 10; i++) await userPost(api, '/sign-up/email', '203.0.113.60')
+    expect((await userPost(api, '/sign-up/email', '203.0.113.60')).status).toBe(429)
+    expect((await userPost(api, '/sign-in/email', '203.0.113.60')).status).toBe(200)
   })
 })
