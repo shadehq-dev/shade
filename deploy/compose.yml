@@ -151,7 +151,7 @@ services:
       MIGRATE_ON_START: 'false'
       STORAGE_DRIVER: local
       # Its own copy of the server packages, unpacked at every start: never the admin's, which it would empty.
-      PLUGIN_PACKAGES_DIR: /app/packages
+      PLUGIN_PACKAGES_DIR: /app/packages/plugin-packages
     # The admin's data volume: the media its schedules clean up (left-behind files, retention).
     volumes:
       - data:/app/data

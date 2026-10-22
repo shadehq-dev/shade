@@ -68,7 +68,7 @@ describe('the deployment template (decision 0019)', () => {
     expect(worker.stop_grace_period).toBe('40s')
     // The media its schedules clean up are the admin's; its server packages are its own, in memory.
     expect(worker.volumes?.map(volume => `${volume.source}:${volume.target}`)).toEqual(['data:/app/data'])
-    expect(worker.environment?.PLUGIN_PACKAGES_DIR).toBe('/app/packages')
+    expect(worker.environment?.PLUGIN_PACKAGES_DIR).toBe('/app/packages/plugin-packages')
   })
 
   it('publishes no port, the database\'s least of all', () => {
