@@ -228,6 +228,20 @@ export async function listUntrustedPluginRows(db: DbOrTx): Promise<UntrustedRow[
   return db.select().from(uploadedPlugins).orderBy(asc(uploadedPlugins.name))
 }
 
+/**
+ * What the untrusted plugins' sandbox depends on, in one small query: each untrusted plugin with its version time and
+ * its switch. Every container compares it every 5 seconds (the API's `UNTRUSTED_SWITCH_REREAD_MS`), so a stop or
+ * switch reaches every sandbox within 5 seconds even when its message is lost (decision 0007); it reloads only when
+ * this changed. No permission check: never sent out.
+ */
+export async function untrustedSwitchState(db: DbOrTx): Promise<string> {
+  const rows = await db.select({ name: uploadedPlugins.name, at: sql<string>`${uploadedPlugins.updatedAt}::text`, on: pluginsTable.enabled })
+    .from(uploadedPlugins)
+    .leftJoin(pluginsTable, eq(pluginsTable.name, uploadedPlugins.name))
+    .orderBy(asc(uploadedPlugins.name))
+  return rows.map(row => `${row.name}@${row.at}:${row.on ? 'on' : 'off'}`).join(',')
+}
+
 /** Changes whenever a plugin is installed, updated or removed: other processes compare it to reload. */
 export async function untrustedPluginsVersion(db: DbOrTx): Promise<string> {
   const [row] = await db.select({ count: sql<number>`count(*)::int`, last: sql<string | null>`max(${uploadedPlugins.updatedAt})::text` }).from(uploadedPlugins)

@@ -20,10 +20,11 @@ import {
 import { definePlugin, isPluginOn, loadPlugins, setPluginSwitch } from '@shadestack/core/plugins'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import * as tables from '@shadestack/core/tables'
+import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { loadConfig } from '../config'
 import { followRestartRequests } from '../bootstrap/restart'
-import { createRuntime, type Runtime } from '../bootstrap/runtime'
+import { createRuntime, UNTRUSTED_SWITCH_REREAD_MS, type Runtime } from '../bootstrap/runtime'
 import { createRedisPorts, type RedisPorts } from './driver'
 
 /*
@@ -225,6 +226,36 @@ describe.skipIf(!TEST_DATABASE_URL)('the 60-second safety re-read', () => {
       expect(await runtime!.siteOrigin()).toBe(SITE)
       expect(customRoleOf('translator')).not.toBeNull()
     })
+  })
+
+  it('catches a lost message about an untrusted plugin\'s stop within 5 seconds, while the rest waits for 60', async () => {
+    const clock = manualClock()
+    const { redis } = inMemory(clock)
+    runtime = container(test, redis, clock)
+    const reloads: string[] = []
+    Object.assign(runtime, { reloadUntrustedPlugins: async (cause?: { action: string }) => void reloads.push(cause?.action ?? '') })
+    await test.db.insert(tables.uploadedPlugins).values({ name: 'greeter', version: '1.0.0', manifest: {} as never, code: 'export default {}' })
+    await test.db.insert(tables.plugins).values({ name: 'greeter', enabled: true, settings: {} })
+    await runtime.follow()
+    expect(await runtime.siteOrigin()).toBe('http://localhost:4321')
+    reloads.length = 0
+    // Nothing changed: the 5-second re-read reloads nothing.
+    await clock.advance(UNTRUSTED_SWITCH_REREAD_MS)
+    expect(reloads).toEqual([])
+    // The watchdog in another container stopped it, and the message was lost; the Site URL changed too, also unheard.
+    await test.db.update(tables.plugins).set({ enabled: false }).where(eq(tables.plugins.name, 'greeter'))
+    await test.db.update(tables.uploadedPlugins).set({ stoppedReason: 'it used 95% CPU', updatedAt: new Date() }).where(eq(tables.uploadedPlugins.name, 'greeter'))
+    await updateSettings(lost(adminOn(runtime)), { siteUrl: SITE })
+    await clock.advance(UNTRUSTED_SWITCH_REREAD_MS - 1)
+    expect(reloads).toEqual([])
+    await clock.advance(1)
+    await eventually(() => expect(reloads).toEqual(['the 5-second re-read of the untrusted plugins\' switch']))
+    // The other channels still wait for the 60-second re-read.
+    expect(await runtime.siteOrigin()).toBe('http://localhost:4321')
+    await clock.advance(SAFETY_REREAD_MS - 2 * UNTRUSTED_SWITCH_REREAD_MS - 1)
+    expect(await runtime.siteOrigin()).toBe('http://localhost:4321')
+    await clock.advance(1)
+    await eventually(async () => expect(await runtime!.siteOrigin()).toBe(SITE))
   })
 
   it('re-reads at once after a reconnect', async () => {

@@ -20,6 +20,7 @@ import {
   stopUntrustedPlugin,
   untrustedPluginOf,
   untrustedPluginsVersion,
+  untrustedSwitchState,
   RETENTION_JOB,
   alertsJob,
   EMAIL_RETRY_JOB,
@@ -106,7 +107,9 @@ export interface Runtime {
    * Follows the changes other containers make to what this one keeps in memory (decision 0003 point 3; plugin
    * platform design §4.7), instead of polling: the `plugins` and `sandbox` messages reload the switch and the sandbox,
    * `roles` the custom roles, `site` (and `plugins`) the Site URL, the frontends' origins and the admin's frames. Each
-   * is also re-read every 60 seconds, in case a message was lost, and at once after Redis comes back. Start-up calls it
+   * is also re-read every 60 seconds, in case a message was lost, and at once after Redis comes back; the untrusted
+   * plugins' switch and versions are compared every 5 seconds (`UNTRUSTED_SWITCH_REREAD_MS`, decision 0007), so a
+   * sandbox stop or switch never waits a minute for a lost message. Start-up calls it
    * once the plugins are loaded; `close()` stops it. Settles once subscribed.
    */
   follow(): Promise<void>
@@ -362,6 +365,8 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
       if (followers) return
       const { messages } = runtime.redis.ports
       const timing = options.clock ? { clock: options.clock } : {}
+      // What the sandbox runs on now: the 5-second re-read compares against it.
+      let untrustedSeen = await untrustedSwitchState(runtime.db).catch(() => undefined)
       followers = [
         // The switch and the sandbox (decisions 0007, 0008): what a container runs follows what the admin chose.
         follow({
@@ -378,6 +383,22 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
           ...timing,
           reread: () => loadCustomRoles(runtime.db),
           onError: error => reportOnce('roles', '[roles] could not re-read the custom roles', error)
+        }),
+        // Untrusted plugins must not wait a minute for a lost message (decision 0007): every 5 seconds one small query
+        // compares their switch and versions with what this container saw, and the sandbox reloads only when they
+        // changed.
+        follow({
+          messages,
+          channels: [],
+          ...timing,
+          safetyMs: UNTRUSTED_SWITCH_REREAD_MS,
+          reread: async () => {
+            const state = await untrustedSwitchState(runtime.db)
+            if (state === untrustedSeen) return
+            untrustedSeen = state
+            await runtime.reloadUntrustedPlugins({ action: 'the 5-second re-read of the untrusted plugins\' switch' })
+          },
+          onError: error => reportOnce('untrusted-switch', '[plugins] could not re-read the untrusted plugins\' switch', error)
         }),
         // The Site URL, the frontends and the admin's frames (decisions 0013, 0017): forgotten, so the next use reads
         // them again. A plugin switched on or off frames its addresses or stops.
@@ -463,6 +484,13 @@ function createDbWithClose(config: Config): { db: Database, close: () => Promise
   // drizzle's postgres-js client exposes the underlying pool as `$client`.
   return { db, close: () => db.$client.end({ timeout: 5 }) }
 }
+
+/**
+ * How often each container compares the untrusted plugins' switch and versions with Postgres (decision 0007): a sandbox
+ * stop or switch reaches every container within this even when its message is lost. The rest waits for
+ * `SAFETY_REREAD_MS` (60 seconds).
+ */
+export const UNTRUSTED_SWITCH_REREAD_MS = 5000
 
 /** A read kept in memory until it is forgotten; one that fails is not kept, so the next use tries again. */
 function keptRead<T>(read: () => Promise<T>): { get: () => Promise<T>, forget: () => void } {

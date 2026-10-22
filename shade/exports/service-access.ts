@@ -307,6 +307,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   schedulesJob: internal(CORE_WORK),
   startIdempotent: internal(PROTECTION),
   untrustedPluginsVersion: internal(PLUGIN_LOADER),
+  untrustedSwitchState: internal(PLUGIN_LOADER),
   versionsAwaitingPublish: internal('the version ids a release, schedule or review holds for an entry, read by a plugin\'s save inside its own checked service (decision 0013); ids only, no content'),
   visitorGroupsFor: internal('a visitor\'s groups for a plugin, read by a visitor route that knows its visitor already (decision 0011)')
 }

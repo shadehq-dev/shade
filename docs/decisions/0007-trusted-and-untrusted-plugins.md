@@ -22,7 +22,9 @@ rows (trust claimed by a plugin; a signed sandbox package).
 
 *Amended* on 22 October 2026 (messages replace polling, plugin platform design §7.1 item 5): the plugin switch,
 custom roles and the sandbox reload are announced between containers through Redis instead of polled (*What changed*;
-point 7), as [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 3 says.
+point 7), as [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 3 says. Settled with Dimitri: the
+untrusted plugins' switch and versions keep a 5-second re-read, so a sandbox stop or switch reaches every container
+within 5 seconds even when its message is lost (point 7).
 
 ## Context
 A client's system is SHADE, the official plugins it needs and a plugin of its own ([0001](0001-what-shade-is.md)).
@@ -222,9 +224,12 @@ What changed against the old records:
    - Its blocks join the public site data, and the block registry gains them at runtime, loaded the way custom roles are
      (re-read after a change, in every process).
    - Installing, switching or removing one reloads the sandbox in that process; the other containers follow at once,
-     told through Redis (the `sandbox` and `plugins` messages), and re-read every 60 seconds in case a message was
-     lost ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 3). A plugin the watchdog stops is
-     switched off the same way, so it stops in every container.
+     told through Redis (the `sandbox` and `plugins` messages,
+     [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 3). A plugin the watchdog stops is
+     switched off the same way, so it stops in every container. Untrusted plugins don't wait for the 60-second safety
+     re-read of the rest: every container compares the untrusted plugins' switch and versions with Postgres every 5
+     seconds, in one small query, and reloads its sandbox only when they changed, so a stop or switch reaches every
+     container within 5 seconds even when its message is lost.
 8. **Lifecycle, for both kinds.**
    - **On and off at runtime**, by admins (`plugins.manage`). A `plugins` row holds each plugin's state and settings; no
      row means off. No rebuild and no migration at switch time.
