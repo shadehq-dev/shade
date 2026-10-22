@@ -150,7 +150,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the worker\'s processes', () => {
     const standby = holder === 'w1' ? 'w2' : 'w1'
     await eventually(() => expect(live()).toEqual([`${holder} process-probe:counter`, 'w1 process-probe:crash', 'w2 process-probe:crash'].sort()))
     expect(counter.spec).toMatchObject({ memoryMb: 64, leaseToken: 1 })
-    expect(threads.find(thread => thread.spec.process === 'crash')?.spec).toMatchObject({ memoryMb: 48 })
+    expect(threads.find(thread => thread.spec.process === 'crash')?.spec).toMatchObject({ memoryMb: 64 })
     await eventually(async () => expect((await listProcessStatus(admin(one), 'process-probe')).map(row => `${row.holder} ${row.process} ${row.status}${row.note ? ` (${row.note})` : ''}`).sort()).toEqual([
       `${holder} counter starting`,
       `${standby} counter stopped (standby on ${holder})`,

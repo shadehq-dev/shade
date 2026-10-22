@@ -14,7 +14,7 @@ const factory = (code: string) => nodeThreadFactory({
   workerData: { config: { DATABASE_URL: 'postgres://x' } as never, plugins: [], packageRoots: [] },
   execArgv: []
 })
-const spec = { plugin: 'readme-cards', process: 'presence', memoryMb: 32 }
+const spec = { plugin: 'readme-cards', process: 'presence', memoryMb: 64 }
 
 describe('nodeThreadFactory', () => {
   it('gives a process its heap limit, its plugin and process, and no environment', async () => {
@@ -27,7 +27,7 @@ describe('nodeThreadFactory', () => {
     const { code, error } = await thread.exited
     expect(code).toBe(3)
     expect(JSON.parse(error!)).toEqual({
-      resourceLimits: { maxOldGenerationSizeMb: 32, maxYoungGenerationSizeMb: 8, codeRangeSizeMb: 0, stackSizeMb: 4 },
+      resourceLimits: { maxOldGenerationSizeMb: 64, maxYoungGenerationSizeMb: 16, codeRangeSizeMb: 0, stackSizeMb: 4 },
       env: [],
       plugin: 'readme-cards',
       process: 'presence',
@@ -64,8 +64,8 @@ describe('nodeThreadFactory', () => {
 
   it('says a process that runs out of memory ran out of memory, and keeps a thrown error\'s message', async () => {
     const hungry = factory(`const kept = []
-      for (;;) kept.push(new Array(100_000).fill('x'.repeat(10)))`)({ ...spec, memoryMb: 16 })
-    expect(await hungry.exited).toEqual({ code: 1, error: 'The process ran out of memory (its limit is 16 MB)' })
+      for (;;) kept.push(new Array(100_000).fill('x'.repeat(10)))`)({ ...spec, memoryMb: 64 })
+    expect(await hungry.exited).toEqual({ code: 1, error: 'The process ran out of memory (its limit is 64 MB)' })
     const thrown = factory('throw new TypeError(\'boom\')')(spec)
     expect(await thrown.exited).toEqual({ code: 1, error: 'TypeError: boom' })
   })

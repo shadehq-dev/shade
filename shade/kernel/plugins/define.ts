@@ -331,7 +331,7 @@ export interface ShadePlugin<N extends string = string> {
    * throwing before that is a crash: it starts again with backoff (1 s doubling to 5 min), and is marked failed after
    * its maximum restarts until an admin restarts it. Each needs its parameters under its name in the `process`
    * capability: `capabilities: { process: { processes: { presence: { mode: 'singleton' } } } }` (`mode` `singleton`,
-   * one copy per instance on a lease, or `per-instance`, one on every worker; `memoryMb` 16–256, default 64;
+   * one copy per instance on a lease, or `per-instance`, one on every worker; `memoryMb` 64–256, default 64;
    * `stopTimeoutMs` 1000–30000, default 10000; `maxRestarts` 1–50, default 10). Its state shows on the Plugins page.
    */
   processes?: readonly PluginProcess[]

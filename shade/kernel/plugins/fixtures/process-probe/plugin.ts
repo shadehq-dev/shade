@@ -18,7 +18,7 @@ export default definePlugin({
   shade: '*',
   description: 'Test only: a plugin with processes.',
   capabilities: {
-    process: { processes: { counter: { mode: 'singleton', stopTimeoutMs: 2_000 }, crash: { mode: 'per-instance', memoryMb: 48, maxRestarts: 1 } } },
+    process: { processes: { counter: { mode: 'singleton', stopTimeoutMs: 2_000 }, crash: { mode: 'per-instance', memoryMb: 64, maxRestarts: 1 } } },
     kv: { data: { purpose: 'How often its counter process started', personal: 'none' } }
   },
   processes: [

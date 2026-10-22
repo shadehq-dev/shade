@@ -171,9 +171,9 @@ describe('ProcessSupervisor', () => {
   it('starts a process and records starting, then running at its first heartbeat', async () => {
     const clock = manualClock(0)
     const { supervisor, threads, changes, states } = worker(clock, sharedLeases(clock).view().leases, 'w1')
-    await supervisor.sync([process('presence', { memoryMb: 32 })])
+    await supervisor.sync([process('presence', { memoryMb: 96 })])
     expect(threads.made).toHaveLength(1)
-    expect(threads.last.spec).toEqual({ plugin: 'readme-cards', process: 'presence', memoryMb: 32 })
+    expect(threads.last.spec).toEqual({ plugin: 'readme-cards', process: 'presence', memoryMb: 96 })
     await settle(clock)
     expect(states()).toEqual(['starting 0'])
     threads.last.beat()

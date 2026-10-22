@@ -65,7 +65,7 @@ export interface CapabilityEntry {
 /** A process's parameters (the `process` capability, decision 0010 point 16). */
 export interface ProcessParams {
   mode: 'singleton' | 'per-instance'
-  /** 16..256, default 64: the worker thread's `resourceLimits.maxOldGenerationSizeMb`. */
+  /** 64..256, default 64: the worker thread's `resourceLimits.maxOldGenerationSizeMb` (SHADE's own code takes about 30 MB of it). */
   memoryMb?: number
   /** 1000..30000, default 10000: how long a stop waits before the thread is terminated. */
   stopTimeoutMs?: number
