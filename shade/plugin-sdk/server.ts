@@ -44,7 +44,7 @@ export type { PluginMcpTool } from '../features/ai/server/mcp/manifest'
 export type { CapabilityData, CapabilityNeed, PluginCapabilities, ProcessParams } from '../kernel/plugins/capabilities'
 export type { PluginHealthCheck, PluginRouteCache } from '../kernel/plugins/define'
 export type { PluginProcess } from '../kernel/processes/supervisor'
-export type { PluginKv } from '../features/kv/server/kv'
+export type { KvValue, PluginKv } from '../features/kv/server/kv'
 // The admin's parts: pages, sidebar entries and group, dashboard widgets, entry panels, settings sections (decision 0009).
 export type { PluginAdmin, PluginAdminPage, PluginPanel, PluginSettingsSection, PluginSidebarEntry, PluginSidebarGroup, PluginWidget, PluginWidgetSize } from '../features/plugin-manager/shared/admin-parts'
 // What a plugin's `forms.onSubmission` receives (decision 0010).
@@ -190,6 +190,8 @@ export { readSiteSettings } from '../features/settings/server/settings'
 export { getPluginSettings } from '../features/plugin-manager/server/plugins'
 // Whether the plugin has a capability now (decision 0008), to branch on an optional one an admin may leave off.
 export { hasCapability } from '../features/plugin-manager/server/capabilities'
+// The plugin's own kv (decision 0010 point 18): `pluginKv(ctx)`, with `forUser(id)` for a user's keys.
+export { pluginKv } from '../features/kv/server/kv'
 export type { SaveCheck } from '../features/entries/server/save-checks'
 // Versions and the public reads of entries (decision 0013): a plugin's read models read its published versions.
 export { getEntryVersion, getPublicEntry, listEntryVersions } from '../features/entries/server/collections'

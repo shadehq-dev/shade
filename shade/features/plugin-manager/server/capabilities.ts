@@ -261,18 +261,23 @@ const REASON_WORDS: Record<CapabilitySkipReason, string> = {
 }
 
 /**
- * The capability's state for a plugin, or why it doesn't have it (null when it has it). A capability a plugin does
- * not declare is missing too.
+ * The capability's state for a plugin: its declared entry while it is active, or why it doesn't have it. A capability
+ * a plugin does not declare is missing too.
  */
-async function missingReason(db: DbOrTx, plugin: string, capability: CapabilityName): Promise<string | null> {
+async function capabilityOf(db: DbOrTx, plugin: string, capability: CapabilityName): Promise<{ entry: ResolvedCapability, why: null } | { entry: null, why: string }> {
   const declared = await declaredOf(db, plugin)
   const entry = declared?.resolved[capability]
-  if (!declared || !entry) return 'not declared'
+  if (!declared || !entry) return { entry: null, why: 'not declared' }
   const env = await instanceCapabilityEnvironment(db)
   const [row] = await db.select().from(pluginCapabilities).where(and(eq(pluginCapabilities.plugin, plugin), eq(pluginCapabilities.capability, capability)))
   const state = stateOf(capability, entry, declared.trust, row, env)
-  if (state.state === 'active') return null
-  return state.needsSetup ? 'skipped: user accounts are off' : REASON_WORDS[state.reason!]
+  if (state.state === 'active') return { entry, why: null }
+  return { entry: null, why: state.needsSetup ? 'skipped: user accounts are off' : REASON_WORDS[state.reason!] }
+}
+
+/** Why a plugin doesn't have a capability, or null when it has it (`capabilityOf`). */
+async function missingReason(db: DbOrTx, plugin: string, capability: CapabilityName): Promise<string | null> {
+  return (await capabilityOf(db, plugin, capability)).why
 }
 
 /** The refusal (decision 0008 point 8): FORBIDDEN, naming the plugin, so it is counted for the plugin and never for an account. */
@@ -296,6 +301,19 @@ export async function assertCapability(ctx: ServiceContext, capability: Capabili
   if (!plugin) return
   const why = await missingReason(ctx.db, plugin, capability)
   if (why) throw refusal(plugin, capability, why)
+}
+
+/**
+ * `assertCapability`, giving the parameters the plugin declared for the capability (normalised, as resolved), or null
+ * for core's own contexts: the kernel's run-time check (`requireCapability`), so a provider below the plugin manager
+ * reads its quotas from what the admin agreed to (kv's `maxKeys` and `maxValueBytes`).
+ */
+export async function activeCapabilityParams(ctx: ServiceContext, capability: CapabilityName): Promise<Record<string, unknown> | null> {
+  const plugin = pluginOfContext(ctx)
+  if (!plugin) return null
+  const found = await capabilityOf(ctx.db, plugin, capability)
+  if (found.why !== null) throw refusal(plugin, capability, found.why)
+  return found.entry.params
 }
 
 /**
@@ -334,5 +352,6 @@ export function refusedCapabilities(plugin: string, resolved: ResolvedCapabiliti
   return validateCapabilities(resolved, trust, DEFAULT_CAPABILITY_ENVIRONMENT, plugin).refused
 }
 
-// The providers behind a capability (email, payments) sit below the plugin manager: they ask the kernel, which asks here.
-setCapabilityCheck(assertCapability)
+// The providers behind a capability (email, payments, kv) sit below the plugin manager: they ask the kernel, which asks
+// here.
+setCapabilityCheck(activeCapabilityParams)

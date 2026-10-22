@@ -7,6 +7,7 @@ import { conflict, notFound, parseInput } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
 import { likePattern, normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers'
 import { recordAudit } from '../../audit/server'
+import { eraseAccountData } from '../../privacy/server'
 import { isEmailConfigured, sendEmail } from '../../email/server'
 import { readServiceSettings, writeServiceSettings, missingDependencies, neededBy, registerService } from '../../services/server'
 import { readSiteSettings } from '../../settings/server'
@@ -155,6 +156,8 @@ export async function deleteVisitor(ctx: ServiceContext, id: string): Promise<vo
   await ctx.db.transaction(async (tx) => {
     const [deleted] = key ? await tx.delete(visitorsTable).where(eq(visitorsTable.id, key)).returning({ id: visitorsTable.id }) : []
     if (!deleted) throw notFound('Visitor not found')
+    // What is kept by the account's id goes with it: plugins' kv for the user (decision 0018).
+    await eraseAccountData(tx, [deleted.id])
     // No name or address in the audit log: the account is gone, its personal data should be too.
     await recordAudit(tx, ctx, { action: 'visitors.delete', targetType: 'visitor', targetId: deleted.id, summary: 'Deleted a visitor account' })
   })

@@ -79,6 +79,8 @@ export * from '../features/plugin-manager/server/admin-parts'
 export { instanceTrust, pluginTrustView, type InstanceTrustConfig } from '../features/plugin-manager/server/trust-info'
 // Each plugin's capabilities on this instance (decision 0008): their states, the optional switch, and the refusals.
 export { assertCapability, capabilityActive, capabilityStates, hasCapability, needCapability, setOptionalCapability } from '../features/plugin-manager/server/capabilities'
+// Every plugin's kv (decision 0010 point 18), and its purge on the worker container role.
+export { KV_PURGE_JOB, pluginKv } from '../features/kv/server'
 export * from '../features/data/server/sources'
 export * from '../features/email/server/email'
 export * from '../features/payments/server/payments'

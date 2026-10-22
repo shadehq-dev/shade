@@ -1,3 +1,4 @@
+import { and, eq } from 'drizzle-orm'
 import { noopHooks, recordError } from '@shadestack/core/services'
 import * as tables from '@shadestack/core/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
@@ -21,6 +22,11 @@ export default {
       const count = ((await shade.kv.get('count')) ?? 0) + 1
       await shade.kv.set('count', count)
       return reply({ count, actor: request.headers.get('x-shade-actor') })
+    }
+    if (url.pathname === '/hits') {
+      // Twenty at once: every one counts (kv.increment is one atomic statement in SHADE).
+      const counts = await attempt(() => Promise.all(Array.from({ length: 20 }, () => shade.kv.increment('hits'))))
+      return reply({ counts: counts.ok ? counts.ok.sort((a, b) => a - b) : null, error: counts.error ?? null, total: counts.ok ? await shade.kv.get('hits') : null })
     }
     if (url.pathname === '/settings') return reply(await shade.settings())
     if (url.pathname === '/escape') {
@@ -91,7 +97,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox', () => {
   it('runs the plugin, with its own storage and the editor who called', async () => {
     expect(await (await call('/count')).json()).toEqual({ count: 1, actor: null })
     expect(await (await call('/count', { id: 'u1', role: 'editor' })).json()).toEqual({ count: 2, actor: '{"id":"u1","role":"editor"}' })
-    const [stored] = await test.db.select().from(tables.uploadedPluginData)
+    const [stored] = await test.db.select().from(tables.pluginKvData)
     expect(stored).toMatchObject({ plugin: 'counter', key: 'count', value: 2 })
   })
 
@@ -127,8 +133,30 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox', () => {
 
   it('passes hooks to the plugin', async () => {
     await host.hook('counter', 'onPublish', { pageId: 'p1', slug: 'about' })
-    const heard = (await test.db.select().from(tables.uploadedPluginData)).find(row => row.key === 'heard')
+    const heard = (await test.db.select().from(tables.pluginKvData)).find(row => row.key === 'heard')
     expect(heard?.value).toEqual({ hook: 'onPublish', payload: { pageId: 'p1', slug: 'about' } })
+  })
+
+  it('gives an untrusted plugin kv.increment only with the kv capability, atomically', async () => {
+    // counter's package was built before the declaration: it always has kv (§3.8).
+    expect(await (await call('/hits')).json()).toEqual({ counts: Array.from({ length: 20 }, (_, i) => i + 1), error: null, total: 20 })
+    const [stored] = await test.db.select().from(tables.pluginKvData).where(and(eq(tables.pluginKvData.plugin, 'counter'), eq(tables.pluginKvData.key, 'hits')))
+    expect(stored).toMatchObject({ counter: 20, value: null, userId: null })
+    // A package that declares capabilities without kv gets no kv: refused, counted for the plugin, nothing written.
+    await test.db.insert(tables.uploadedPlugins).values({
+      name: 'nokv',
+      version: '1.0.0',
+      code: CODE,
+      manifest: { format: 1, name: 'nokv', version: '1.0.0', description: 'No kv', capabilities: { http: {} }, routes: [], hooks: [], blocks: [], adminPages: [] } as never
+    })
+    await test.db.insert(tables.plugins).values({ name: 'nokv', enabled: true, settings: {} })
+    await host.sync([{ name: 'counter', code: CODE }, { name: 'nokv', code: CODE }])
+    expect(await (await host.route('nokv', { method: 'GET', path: '/hits', query: {}, headers: {}, actor: null })).json()).toEqual({ counts: null, error: 'FORBIDDEN', total: null })
+    expect(await test.db.select().from(tables.pluginKvData).where(eq(tables.pluginKvData.plugin, 'nokv'))).toEqual([])
+    const [refused] = await test.db.select().from(tables.pluginRefusals).where(eq(tables.pluginRefusals.plugin, 'nokv'))
+    expect(refused).toMatchObject({ lastAction: 'capability.kv' })
+    expect(refused!.count).toBeGreaterThanOrEqual(1)
+    await host.sync([{ name: 'counter', code: CODE }])
   })
 
   it('runs each plugin in its own process, and the watchdog stops one that uses too much CPU (decision 0007)', async () => {
@@ -210,10 +238,4 @@ describe('sandboxEnv', () => {
     const env = sandboxEnv({ PATH: '/usr/bin', TZ: 'Europe/Amsterdam', DATABASE_URL: 'postgres://shade:secret@db/shade', REDIS_URL: 'redis://:secret@redis:6379', APP_SECRET: 'x'.repeat(48), STORAGE_S3_SECRET_ACCESS_KEY: 'key' })
     expect(env).toEqual({ PATH: '/usr/bin', TZ: 'Europe/Amsterdam' })
   })
-})
-
-// Scaffold (plugin platform, Phase 3): added cases as `it.todo`, filled in when each is built. The tests above keep
-// their assertions.
-describe('the sandbox\'s kv capability (plugin platform, decision 0008)', () => {
-  it.todo('gives an untrusted plugin kv.increment only with the kv capability, atomically')
 })

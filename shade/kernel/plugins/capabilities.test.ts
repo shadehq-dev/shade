@@ -53,6 +53,22 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
     })
   })
 
+  it('gives kv to trusted and untrusted plugins alike, with its quotas, and keeps untrusted ones from keeping data about a person in it (decision 0010 point 18)', () => {
+    const kv = (data: Record<string, unknown>, quotas: Record<string, unknown> = {}) => ({ kv: required({ data, ...quotas }) })
+    const none = { purpose: 'labels.cards', personal: 'none' }
+    for (const trust of ['trusted', 'untrusted'] as const) {
+      expect(validateCapabilities(kv(none, { maxKeys: 100_000, maxValueBytes: 1024 * 1024 }), trust)).toEqual({ refused: [], skipped: [], active: ['kv'] })
+    }
+    // At most 100 000 keys of at most 1 MB each.
+    expect(capabilityDeclarationProblems({ kv: { data: none, maxKeys: 100_001 } })[0]).toMatch(/^capabilities\.kv\.maxKeys/)
+    expect(capabilityDeclarationProblems({ kv: { data: none, maxValueBytes: 1024 * 1024 + 1 } })[0]).toMatch(/^capabilities\.kv\.maxValueBytes/)
+    // A user's keys or other personal data: trusted plugins only (no user routes, retention or personal data parts in the sandbox).
+    const user = { purpose: 'labels.carts', personal: 'user', retention: 'carts' }
+    expect(validateCapabilities(kv(user), 'trusted').active).toEqual(['kv'])
+    expect(validateCapabilities(kv(user), 'untrusted', { orchestrator: 'none' }, 'readme-cards').refused).toEqual(['readme-cards: an untrusted plugin keeps nothing about a person in kv (data.personal must be none)'])
+    expect(capabilityWords('kv', { data: none, maxKeys: 500 })).toEqual(['at most 500 keys', 'values of at most 256 KB'])
+  })
+
   it('refuses a capability or parameter this SHADE does not know', () => {
     expect(capabilityDeclarationProblems({ telepathy: {} })).toEqual(['capabilities.telepathy is not a capability this SHADE knows'])
     expect(capabilityDeclarationProblems({ network: { hosts: ['api.example.com'], port: 443 } })[0]).toMatch(/^capabilities\.network: Unrecognized key/)

@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { CAPABILITY_NAMES, type CapabilityData, type CapabilityName, type CapabilitySkipReason, type PluginCapabilities } from '../../../kernel/plugins/capabilities'
+import { CAPABILITY_NAMES, CapabilityDataSchema, type CapabilityData, type CapabilityName, type CapabilitySkipReason, type PluginCapabilities } from '../../../kernel/plugins/capabilities'
 
 /*
  * The capabilities declaration as data (decision 0008): its schemas, what a package carries once resolved, the
@@ -10,12 +10,8 @@ import { CAPABILITY_NAMES, type CapabilityData, type CapabilityName, type Capabi
 export const CapabilityNameSchema = z.enum(CAPABILITY_NAMES)
 export const CapabilityNeedSchema = z.enum(['required', 'optional'])
 
-/** `CapabilityData` (decision 0018): what a data-storing capability keeps. */
-export const CapabilityDataSchema = z.strictObject({
-  purpose: z.string().min(1).max(200),
-  personal: z.enum(['none', 'user', 'person']),
-  retention: z.string().min(1).max(100).optional()
-})
+/** `CapabilityData` (decision 0018): what a data-storing capability keeps. The kernel's, which kv's own definition uses too. */
+export { CapabilityDataSchema }
 
 /** `ProcessParams`, with the limits of the plugin platform design §3.1. */
 export const ProcessParamsSchema = z.strictObject({
@@ -47,13 +43,6 @@ export const NoCapabilityParams = z.strictObject({})
 export const NetworkParamsSchema = z.strictObject({
   hosts: z.array(HostPattern).max(50),
   fromSettings: z.array(SettingName).max(20).optional()
-})
-
-/** `kv` (decision 0010): its quotas, with today's sandbox limits as defaults, and what it keeps (§3.6). */
-export const KvParamsSchema = z.strictObject({
-  maxKeys: z.number().int().min(1).max(100_000).optional(),
-  maxValueBytes: z.number().int().min(1).max(1024 * 1024).optional(),
-  data: CapabilityDataSchema
 })
 
 /** `queue` (decision 0010 point 19): each queue's retries (at most 20), backoff and concurrency (at most 10). */

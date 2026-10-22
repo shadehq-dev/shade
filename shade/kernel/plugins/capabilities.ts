@@ -1,4 +1,4 @@
-import type * as z from 'zod'
+import * as z from 'zod'
 import type { ServiceContext } from '../context'
 import { routeAuthKind, routeVisitorAbility, type ShadePlugin } from './define'
 import { manifestParts } from './manifest-parts'
@@ -45,6 +45,16 @@ export interface CapabilityData {
    */
   retention?: string
 }
+
+/**
+ * `CapabilityData` as a schema (decision 0018), for the parameters of every capability that keeps something (kv,
+ * queue, files, webhooks): what it keeps and why, whether it is about a person, and under which retention kind.
+ */
+export const CapabilityDataSchema = z.strictObject({
+  purpose: z.string().min(1).max(200),
+  personal: z.enum(['none', 'user', 'person']),
+  retention: z.string().min(1).max(100).optional()
+})
 
 /** What every entry of the declaration has. */
 export interface CapabilityEntry {
@@ -538,6 +548,19 @@ export function asksForMore(prev: ResolvedCapabilities, next: ResolvedCapabiliti
   return more
 }
 
+/**
+ * What is wider in a data declaration (§3.4): keeping something about a person where nothing was kept, other personal
+ * data where only users' rows were, or another retention kind. Each data-keeping capability's `wider` adds it.
+ */
+export function widerCapabilityData(prev: CapabilityData | undefined, next: CapabilityData | undefined): string[] {
+  if (!prev || !next) return []
+  const more: string[] = []
+  if (prev.personal === 'none' && next.personal !== 'none') more.push(`keeps data about a person (${next.personal})`)
+  if (prev.personal === 'user' && next.personal === 'person') more.push('keeps other personal data')
+  if (next.retention !== prev.retention) more.push(`kept under the retention kind ${next.retention ?? 'none'}`)
+  return more
+}
+
 /** The capabilities an update asks again for (`asksForMore`), by name, in the consent's order. */
 export function capabilitiesAskingAgain(prev: ResolvedCapabilities, next: ResolvedCapabilities): CapabilityName[] {
   const names = new Set(asksForMore(prev, next).map(item => item.slice(0, item.indexOf(':'))))
@@ -728,14 +751,19 @@ export function servicesOfCapabilities(capabilities: PluginCapabilities | Resolv
 
 // ── At run time ─────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** How a capability is checked at run time for the plugin a context was made for; the plugin manager sets it. */
-export type CapabilityCheck = (ctx: ServiceContext, capability: CapabilityName) => Promise<void>
+/**
+ * How a capability is checked at run time for the plugin a context was made for; the plugin manager sets it. It
+ * refuses (FORBIDDEN) a plugin that does not have the capability active, and otherwise gives the parameters the plugin
+ * declared for it (normalised, as resolved), or null for core's own contexts.
+ */
+export type CapabilityCheck = (ctx: ServiceContext, capability: CapabilityName) => Promise<Record<string, unknown> | null>
 
 let capabilityCheck: CapabilityCheck | null = null
 
 /**
- * Sets the run-time check (the plugin manager's `assertCapability`, which reads each plugin's states). The providers
- * behind a capability sit in lower layers than the plugin manager, so they call `requireCapability` here.
+ * Sets the run-time check (the plugin manager's `activeCapabilityParams`, which reads each plugin's states and
+ * declaration). The providers behind a capability sit in lower layers than the plugin manager, so they call
+ * `requireCapability` here.
  */
 export function setCapabilityCheck(check: CapabilityCheck | null): void {
   capabilityCheck = check
@@ -743,11 +771,12 @@ export function setCapabilityCheck(check: CapabilityCheck | null): void {
 
 /**
  * Refuses (FORBIDDEN) a plugin's context the capability it does not have (decision 0008): every provider behind a
- * capability starts with it (email, payments). Core's own contexts pass; so does everything before the plugin manager
+ * capability starts with it (email, payments, kv). Resolves to the parameters the plugin declared for it, which a
+ * provider with quotas reads them from (kv's `maxKeys`), or null for core's own contexts and before the plugin manager
  * set the check (scripts).
  */
-export async function requireCapability(ctx: ServiceContext, capability: CapabilityName): Promise<void> {
-  if (capabilityCheck) await capabilityCheck(ctx, capability)
+export async function requireCapability(ctx: ServiceContext, capability: CapabilityName): Promise<Record<string, unknown> | null> {
+  return capabilityCheck ? capabilityCheck(ctx, capability) : null
 }
 
 /** A capability's parameters in words (`CapabilityDefinition.words`), or none when they don't parse. */

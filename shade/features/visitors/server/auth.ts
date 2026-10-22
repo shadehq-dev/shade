@@ -11,6 +11,7 @@ import { hashPassword, verifyPassword } from '../../users/server'
 import { visitorAccounts, visitors, visitorSessions, visitorVerifications } from './visitors.sql'
 import { INTERNAL_NETWORKS } from '../../../kernel/internal-networks'
 import { recordAudit } from '../../audit/server'
+import { eraseAccountData } from '../../privacy/server'
 import { ConfirmVisitorAddressInput } from '../shared/visitors'
 
 /** How long a visitor stays signed in without activity. */
@@ -177,6 +178,8 @@ export function createVisitorAuth(options: VisitorAuthOptions) {
         delete: {
           // A visitor deleting their own account: in the audit log like an admin's delete (no address: it is gone).
           after: async (visitor) => {
+            // What is kept by the account's id goes with it: plugins' kv for the user (decision 0018).
+            await eraseAccountData(options.db, [visitor.id])
             await audit(visitor.id, 'visitors.delete', 'A visitor deleted their own account')
           }
         }

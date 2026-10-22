@@ -41,6 +41,11 @@ The *Context* says what was polled before; the *Threat model* names the tests.
 hold cron schedules too, and `croner` works out their due times (built); the `site` message also carries a change of
 the site's time zone, which plugins' cron schedules without one of their own run in.
 
+*Amended* on 22 October 2026 (the kv pull request, plugin platform design §7.1 item 8): point 4 is built. Every
+plugin's kv is in Postgres (`plugin_kv`), untrusted plugins' moved there from `uploaded_plugin_data`; Redis holds
+nothing of kv yet, since nothing needs counters or expiry faster than Postgres gives them. The threat model's row on
+records kept only in Redis names kv's tests.
+
 ## Context
 Postgres has been SHADE's only database. Old 0043 point 7 closed the roadmap item "other databases": splitting plugin
 data into other databases would lose the transactions, foreign keys, privacy and retention queries and the single backup
@@ -132,7 +137,9 @@ What changed against the old records:
      and what plugins cache through the SDK.
 4. **kv is stored in Postgres.** A plugin's kv keys are records: durable, in the backup, found, exported and erased by
    privacy with the plugin's data. Redis only speeds up kv's counters and expiring keys, and holds nothing of kv that
-   cannot be rebuilt from Postgres.
+   cannot be rebuilt from Postgres. Built (22 October 2026): `features/kv` keeps every key in `plugin_kv`; counters are
+   one atomic statement there, and expired keys read as missing at once and are deleted by a core schedule. Redis is
+   not used for kv yet; a speed-up comes only when a plugin needs one.
 5. **Redis holds nothing that cannot be rebuilt.** Losing Redis loses work in flight and counters, never a record:
    - leases expire, and the next runner takes the work over; every schedule and queued job is idempotent, so running one
      twice changes nothing;
@@ -181,7 +188,7 @@ What changed against the old records:
 | A lease lost mid-run, so a schedule runs twice | Schedules and queued jobs are idempotent; a lease is renewed while the work runs and checked before it commits; a full Redis refuses writes (`noeviction`) instead of evicting a lease | The lease: `shade/kernel/coordination/contract.ts`: "aborts lost when a renewal fails", "raises the fencing token on every new holder", "marks a due time once across holders, until it expires"; schedules on leases: `shade/kernel/schedules/scheduler.test.ts`: "runs a schedule once per due time across workers", "skips a tick while the previous run goes on", "aborts a run whose lease is lost, and rolls its transaction back" |
 | Work lost when Redis is lost | Queues are re-fed from Postgres outbox rows not marked done; dead letters are in Postgres | To be built |
 | A plugin reaching Redis directly (reading another plugin's queue, flushing counters) | No Redis client in the SDK or core; the client only in `apps/api`; a lint rule; untrusted plugins have no network access to it; Redis only on the instance's network, with a password | `scripts/redis-imports.test.ts`: "refuses ioredis in shade/plugin-sdk/server.ts", "allows it in the API's Redis driver"; `scripts/deploy-template.test.ts`: "publishes no port, the database's least of all" |
-| Records kept only in Redis, so a backup or an erase misses them | Everything that must survive is in Postgres (point 1), kv included (point 4); review of each provider against it | Review; no test |
+| Records kept only in Redis, so a backup or an erase misses them | Everything that must survive is in Postgres (point 1), kv included (point 4); review of each provider against it | Review; for kv: `shade/features/kv/server/kv.test.ts`: "exports and erases a user's keys with the user account", "backs up a trusted plugin's keys when it is uninstalled, then deletes them, and nobody else's" |
 
 ## Consequences
 - Every instance runs one more container; the budget in [0002](0002-an-instance-anywhere-docker-runs.md) has it.

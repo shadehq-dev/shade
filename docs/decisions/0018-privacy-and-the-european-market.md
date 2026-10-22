@@ -12,6 +12,9 @@ covered by personal data sources), old 0070 (memberships are personal data) and 
 *Amended* on 22 October 2026 (the worker container role pull request, plugin platform design §7.1 item 6): the
 retention purge runs on the worker container role with a Redis lease (*Context*, point 4).
 
+*Amended* on 22 October 2026 (the kv pull request, plugin platform design §7.1 item 8): point 3 adds data kept by
+account id (a plugin's kv keys for a user), point 4 kv's purge; a threat row names their tests.
+
 ## Context
 Most clients are Dutch businesses; SHADE aims at the European market. That shapes the admin's language, privacy,
 accessibility and the providers behind SHADE's services. The GDPR asks for personal data to be kept no longer than
@@ -79,6 +82,12 @@ What changed against the old records:
      ([0011](0011-visitors-routes-and-groups.md)).
    - **User role memberships** (today `visitor_memberships`) are personal data: kept while the account exists, found,
      exported, erased, and gone with the account (old 0070).
+   - **Data kept by account id** (a plugin's kv keys for one user, `forUser`, `personal: 'user'`;
+     [0010](0010-services-shade-gives-plugins.md) point 18) is registered with privacy by the part that keeps it
+     (`registerAccountData`), and the part that keeps accounts says where they are (`registerAccountDirectory`). A
+     person's lookup, export and erase find it by the accounts with their address (erased first, while those accounts
+     can still be found), and deleting an account, by an admin or by the user, deletes it in the same step
+     (`eraseAccountData`). A plugin keeps nothing for an id that is no account.
    - **Postgres holds whatever must be exported or erased**
      ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)). Nothing personal lives only in Redis.
    - Plain deletion, no anonymisation: the counts in the audit log show it happened.
@@ -111,6 +120,10 @@ What changed against the old records:
      never on `admin`. Each kind is deleted in its own transaction;
      one that fails doesn't stop the others. Each clean-up that deleted something leaves an audit entry with the count,
      never the data.
+   - **kv's purge**, `kv.purge`, a core schedule on the worker container role every 15 minutes: it deletes plugins'
+     expired kv keys, and the keys of a plugin whose kv names a retention kind of its own
+     (`capabilities.kv.data.retention`) not written within that kind's period (by `updated_at`), audited like the
+     retention purge. A kind kv uses keeps its own `purge` too (it may delete nothing).
    - Admins see what the next clean-up deletes (every kind's purge run in a transaction that is rolled back) and can run
      it at once.
 5. **One time zone per site** (old 0012 update): `timeZone`, a site setting (Settings → Site), used by every calendar,
@@ -212,6 +225,7 @@ What changed against the old records:
 | A stranger downloading what is kept for someone's address | Export only for a user with a confirmed address; confirming needs the token and the account's password ([0006](0006-accounts-roles-and-permissions.md)) | `privacy.test.ts`: "hands a signed-in visitor their own data, only for a verified address"; `apps/api/src/routes/visitor-confirm.test.ts` |
 | A retention job deleting too much, or an admin setting a period below the legal minimum | Periods never below the minimum, audited; each kind in its own transaction; the latest and published versions kept | `shade/features/retention/server/retention.test.ts`: "lets admins change periods, never below the minimum, and audits the change", "deletes what is older than its period, keeps the rest, and audits the count", "thins out old versions, never the latest or the published one…", "follows a changed period, and keeps going when one kind fails", "is only for admins and the system" |
 | A user's roles kept after they asked to be forgotten | Role memberships registered as personal data, erased, gone with the account | `shade/features/visitors/server/groups.test.ts`: "is personal data: found, exported to the visitor, erased, and gone with the account" |
+| A plugin's kv keys for a user kept after they asked to be forgotten, past their period, or after the account went | kv's privacy entry by account id, erased before the account; kv's purge by the declared retention kind; deleting an account deletes its keys | `shade/features/kv/server/kv.test.ts`: "exports and erases a user's keys with the user account", "purges by the declared retention kind"; `shade/features/visitors/server/visitors.test.ts`: "lets visitors delete their own account, audited; a stale session needs the password" |
 | The privacy screen naming the wrong person in security alerts | Alerts are found by the team member's account id kept on each alert, never by a name in other text | `shade/features/errors/server/alerts.test.ts`: "finds the alerts about an editor by the account's id, never by a name other text contains" |
 | Analytics identifying or following a visitor | No cookie, no IP or browser string stored; a daily keyed hash deleted the next day | `plugins/analytics/server/analytics.test.ts`: "counts views, and visitors once a day, without keeping who they are"; `plugins/analytics/e2e/site/analytics.spec.ts`: "counts a page view without cookies" |
 | Another site's page counting hits under a registered site's key | A hit counts only when its `Origin` is the registered site's | `analytics.test.ts`: "counts another site registered with a key, only from its own address (decision 0018)" |

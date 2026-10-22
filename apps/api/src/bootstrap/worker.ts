@@ -4,6 +4,7 @@ import {
   alertsJob,
   capabilityActive,
   EMAIL_RETRY_JOB,
+  KV_PURGE_JOB,
   MEDIA_ORPHANS_JOB,
   parseCron,
   RETENTION_JOB,
@@ -54,9 +55,10 @@ export async function backgroundSchedules(runtime: Runtime): Promise<ScheduledWo
       if (await capabilityActive(ctx.db, plugin, 'schedule')) await schedule.run(ctx, signal)
     } }
   })
-  // Retention (decision 0018), email retries, left-behind media files, scheduled publishing (decision 0012) and the
-  // security alerts (decision 0019), then the plugins'.
-  const all: BackgroundSchedule[] = [RETENTION_JOB, EMAIL_RETRY_JOB, MEDIA_ORPHANS_JOB, schedulesJob(runtime.db), alertsJob(runtime.db), ...gated]
+  // Retention (decision 0018), plugins' expired and retention-limited kv keys (decision 0010 point 18), email retries,
+  // left-behind media files, scheduled publishing (decision 0012) and the security alerts (decision 0019), then the
+  // plugins'.
+  const all: BackgroundSchedule[] = [RETENTION_JOB, KV_PURGE_JOB, EMAIL_RETRY_JOB, MEDIA_ORPHANS_JOB, schedulesJob(runtime.db), alertsJob(runtime.db), ...gated]
   return all.map(schedule => ({
     name: schedule.name,
     plugin: schedule.plugin,

@@ -71,6 +71,13 @@
       "when": 1792599385611,
       "tag": "0009_plugin_manager_plugin_platform_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1792682003239,
+      "tag": "0010_kv_uploaded_plugin_data_into_plugin_kv",
+      "breakpoints": true
     }
   ]
 }

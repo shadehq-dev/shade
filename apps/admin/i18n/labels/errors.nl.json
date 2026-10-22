@@ -114,7 +114,6 @@
   "The plugin sent an answer SHADE does not pass on": "De plugin stuurde een antwoord dat SHADE niet doorgeeft",
   "The signature does not match: the file was changed after it was signed": "De handtekening klopt niet: het bestand is na het ondertekenen gewijzigd",
   "The stored file is missing": "Het opgeslagen bestand ontbreekt",
-  "The value is larger than 256 KB": "De waarde is groter dan 256 KB",
   "This frontend is listed already": "Deze frontend staat er al",
   "This Idempotency-Key was used for a different request": "Deze Idempotency-Key is al gebruikt voor een ander verzoek",
   "This is not a valid SHADE sandbox package": "Dit is geen geldig SHADE-sandboxpakket",
@@ -195,5 +194,13 @@
   "The visitor has this group already": "De bezoeker heeft deze groep al",
   "Your visitor groups do not allow this": "Je bezoekersgroepen staan dit niet toe",
   "\"query\" must hold at most 20 texts of at most 500 characters": "\"query\" mag hoogstens 20 teksten van hoogstens 500 tekens bevatten",
-  "Give a two-factor code or a passkey, not both and never neither": "Geef een tweestapscode of een passkey, niet allebei en nooit geen van beide"
+  "Give a two-factor code or a passkey, not both and never neither": "Geef een tweestapscode of een passkey, niet allebei en nooit geen van beide",
+  "A counter grows by a whole number": "Een teller groeit met een geheel getal",
+  "A cursor is the text a list gave": "Een cursor is de tekst die een lijst gaf",
+  "A user is named by their account's id": "Een gebruiker wordt aangeduid met de id van zijn account",
+  "A value is something JSON can hold": "Een waarde is iets wat JSON kan bevatten",
+  "No user account has this id": "Geen gebruikersaccount heeft deze id",
+  "This kv is a user's already": "Deze kv is al van een gebruiker",
+  "kv is a plugin's own: use the context SHADE gave the plugin's code": "kv is van een plugin zelf: gebruik de context die SHADE de code van de plugin gaf",
+  "ttlMs is a whole number of milliseconds, from 1000 (a second) to 366 days": "ttlMs is een geheel aantal milliseconden, van 1000 (een seconde) tot 366 dagen"
 }

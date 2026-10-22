@@ -11,6 +11,7 @@ import { normalizeUuid, toIso } from '../../../kernel/service-helpers'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
 import { getCollection } from '../../entries/shared'
 import { isEmailConfigured, languageGroups, sendEmail } from '../../email/server'
+import { forgetKv, kvRowsOf, pluginKvData } from '../../kv/server'
 import { getEntry, saveEntry, uncheckedEntries, findBlockUsers, resolveModel } from '../../entries/server'
 import { forgetFormPlugin } from '../../forms/server'
 import { SetPluginEnabledInput, UninstallPluginInput, TurnOffPluginInput, type PluginBackupSummary, type PluginImpact, type PluginInfo } from '../shared/plugins'
@@ -244,6 +245,12 @@ async function collectPluginData(ctx: ServiceContext, plugin: ShadePlugin): Prom
     tablesData[getTableName(calendarBookings)] = bookingRows
     rows += calendarRows.length + bookingRows.length
   }
+  // Its kv (decision 0010 point 18), core's table: its own keys and its users'.
+  const kvRows = await kvRowsOf(ctx.db, plugin.name)
+  if (kvRows.length) {
+    tablesData[getTableName(pluginKvData)] = kvRows
+    rows += kvRows.length
+  }
   // Who is in its visitor groups (decision 0011), core's table.
   const memberships = await visitorGroupsBackupOf(ctx.db, plugin.name)
   if (memberships.length) {
@@ -273,7 +280,8 @@ async function collectPluginData(ctx: ServiceContext, plugin: ShadePlugin): Prom
  * - The plugin's `onUninstall` runs after the backup, before anything is removed; if it throws, nothing is.
  * - Its form connections go, with its deliveries that did not get through (decision 0010): installed again, it receives
  *   no submissions until an admin connects it to a form again.
- * - So do the memberships of its visitor groups (decision 0011), backed up with its data.
+ * - So do the memberships of its visitor groups (decision 0011) and its kv (decision 0010 point 18), backed up with its
+ *   data.
  * - Audit `plugins.uninstall` with the backup id and how many form connections and failed deliveries went.
  */
 export async function uninstallPlugin(ctx: ServiceContext, name: string, input: z.input<typeof UninstallPluginInput>): Promise<PluginBackupSummary> {
@@ -301,6 +309,8 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
     // Its calendars in the scheduling service; their bookings go with them (cascade). Otherwise a reinstall would find
     // those times still taken, with no appointment to cancel.
     await tx.delete(calendarsTable).where(eq(calendarsTable.source, name))
+    // Its kv (decision 0010 point 18), backed up above: installed again, it starts with none.
+    const kvKeys = await forgetKv(tx, name)
     // Its visitor groups' memberships (decision 0011): installed again, nobody has its groups until they are given again.
     const groupMemberships = await forgetVisitorGroupsOf(tx, name)
     // Collections: deleting the main rows deletes their versions, items and translations (cascade).
@@ -316,7 +326,7 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
       targetType: 'plugin',
       targetId: name,
       summary: `Uninstalled the ${name} plugin (${backup.rows} rows backed up)`,
-      meta: { backupId: saved!.id, rows: backup.rows, ...forms, visitorGroupMemberships: groupMemberships }
+      meta: { backupId: saved!.id, rows: backup.rows, ...forms, visitorGroupMemberships: groupMemberships, kvKeys }
     })
     return summaryOf(saved!)
   })

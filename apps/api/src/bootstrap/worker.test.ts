@@ -7,7 +7,7 @@ import { loadConfig } from '../config'
 import { baseContext } from '../http/context'
 import type { RedisPorts } from '../redis/driver'
 import { createRuntime, type Runtime } from './runtime'
-import { startBackground, watchForWorker } from './worker'
+import { backgroundSchedules, startBackground, watchForWorker } from './worker'
 
 /*
  * The worker container role's background work (decision 0002 point 3, decision 0019; plugin platform design §4.1, §8):
@@ -74,6 +74,13 @@ describe('startBackground', () => {
     const all = container('all', instance(clock), clock)
     expect(await status(all, 'admin', clock)).toEqual({ running: true })
     expect(await status(all, 'editor', clock)).toEqual({ running: true })
+  })
+
+  it('runs kv\'s purge on the worker every 15 minutes, with core\'s other schedules (decision 0010 point 18)', async () => {
+    const clock = manualClock(Date.parse('2026-07-01T00:00:00Z'))
+    const schedules = await backgroundSchedules(container('worker', instance(clock), clock))
+    expect(schedules.find(schedule => schedule.name === 'kv.purge')).toMatchObject({ plugin: undefined, timing: { intervalMs: 15 * 60_000 } })
+    expect(schedules.map(schedule => schedule.name).slice(0, 2)).toEqual(['retention.purge', 'kv.purge'])
   })
 
   it('runs a plugin\'s cron schedule on the worker, in its own time zone or else the site\'s (decision 0010 point 17)', async () => {

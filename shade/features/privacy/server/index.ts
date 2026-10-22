@@ -1,2 +1,2 @@
 // Privacy's front door for other parts' server code (decision 0004): each part registers what it keeps about people.
-export { registerAccountTable, registerPersonalData, type PersonalDataSource } from './privacy'
+export { eraseAccountData, isAccount, registerAccountData, registerAccountDirectory, registerAccountTable, registerPersonalData, type AccountDataSource, type AccountDirectory, type PersonalDataSource } from './privacy'

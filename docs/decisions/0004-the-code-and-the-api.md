@@ -18,6 +18,9 @@ point 18 (the code names, and what each naming pull request renames).
 `capabilities` declaration, the manifest's `services` key), and what it reads as before (signed `abilities`, a
 sandbox package's `capabilities` values).
 
+*Amended* on 22 October 2026 (the kv pull request, plugin platform design §7.1 item 8): point 18's
+`uploaded_plugin_data` moved into `plugin_kv` and is gone; the other plugin host tables wait for naming pull request 5.
+
 ## Context
 The code went through several shapes:
 - **The backend's language.** Go or Rust would use less memory per request on small servers (old 0001). In phase 11 the
@@ -246,7 +249,8 @@ What changed against the old records:
     `capabilitiesFromLegacyFile`). (`greeter-signed.shade-plugin.json` was re-signed with a new test
     key on 21 October 2026, so its code calls `shade.kv`.) Left for naming pull request 5 (the plugin host tables): `uploaded_plugins`,
     `uploaded_plugin_data` and `plugin_uploads`, with their Drizzle names (`uploadedPlugins`, `uploadedPluginData`,
-    `pluginUploads`) and `uploads.sql.ts`; `uploaded_plugin_data` moves into `plugin_kv`. Kept as they are: the
+    `pluginUploads`) and `uploads.sql.ts`; `uploaded_plugin_data` moved into `plugin_kv` with the kv pull request (22
+    October 2026) and is gone. Kept as they are: the
     admin API's `/api/plugins/uploads` (its name is a reserved plugin name, `RESERVED_NAMES`, so renaming it changes
     which names a plugin may take), the audit action `plugins.uploads` (stored), the `PluginPackage*` names of server
     packages, and `signPluginFile`, which signs both kinds of package.

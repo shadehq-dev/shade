@@ -98,6 +98,8 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
   beforeEach(async () => {
     setUntrustedPlugins([])
     await test.db.delete(tables.uploadedPlugins)
+    // kv is every plugin's table, kept apart from the untrusted plugins' rows (decision 0010 point 18).
+    await test.db.delete(tables.pluginKvData)
     await test.db.delete(tables.plugins)
     await test.db.delete(tables.pluginUploads)
   })
@@ -342,7 +344,7 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     await expect(uninstallPlugin(as(), 'weather', { confirm: 'weather' })).rejects.toMatchObject({ code: 'CONFLICT' })
     await expect(removeUntrustedPlugin(as(), 'weather', { confirmName: 'nope' })).rejects.toMatchObject({ code: 'VALIDATION' })
     await removeUntrustedPlugin(as(), 'weather', { confirmName: 'weather' })
-    expect(await test.db.select().from(tables.uploadedPluginData)).toEqual([])
+    expect(await test.db.select().from(tables.pluginKvData)).toEqual([])
     expect(await test.db.select().from(tables.plugins)).toEqual([])
     await reload()
     expect(installedPlugins().map(plugin => plugin.name)).toEqual(['billing'])

@@ -1,26 +1,51 @@
-import type { ServiceContext } from '../../../kernel/context'
+import { and, asc, eq, gt, inArray, isNull, like, lte, or, sql, type SQL } from 'drizzle-orm'
+import { pluginOfContext, type ServiceContext } from '../../../kernel/context'
+import type { DbOrTx } from '../../../kernel/db'
+import { conflict, forbidden, notFound, validation } from '../../../kernel/errors'
+import { requireCapability } from '../../../kernel/plugins/capabilities'
+import { normalizeUuid } from '../../../kernel/service-helpers'
+import { isAccount } from '../../privacy/server'
+import { pluginKvData } from './kv.sql'
 
 /*
- * kv (decision 0010; decision 0003 point 4): every plugin's own key-value storage with atomic counters, stored in
- * Postgres (`plugin_kv`), behind the `kv` capability. A foundation provider; the plugin is the one core made the
- * context for (`pluginOfContext`), never `ctx.plugin`.
+ * kv (decision 0010 point 18; decision 0003 point 4): every plugin's own key-value storage with atomic counters,
+ * stored in Postgres (`plugin_kv`), behind the `kv` capability. A foundation provider, the same for both kinds of
+ * plugin: a trusted plugin calls `pluginKv(ctx)`, an untrusted one `shade.kv` in the sandbox, which the bridge answers
+ * with this service (`sandboxCall`).
  *
- * Scaffold (plugin platform, Phase 3): the types and the signature. Untrusted plugins' storage stays in
- * `uploaded_plugin_data` until the kv pull request moves it here.
+ * - The plugin is the one core made the context for (`pluginOfContext`), never `ctx.plugin`: a plugin can't name
+ *   another's keys. Every key it reads, writes, lists or counts is its own.
+ * - Every call checks the capability first (`requireCapability`): declared, allowed for its trust and, when optional,
+ *   switched on. The parameters the admin agreed to give the quotas (`maxKeys`, `maxValueBytes`).
+ * - Quotas are checked in the write's transaction, under a lock per plugin, so concurrent writes can't pass them.
+ * - `increment` is one atomic statement: concurrent increments all count.
+ * - `forUser(id)` scopes keys to a user account (`user_id`): they are found, exported and erased with the account
+ *   (privacy's account data, decision 0018), and deleted when the account is.
+ * - A key set with `ttlMs` expires: it reads as missing at once, and the purge (`KV_PURGE_JOB`) deletes it.
+ * Postgres is the record. Redis holds nothing of kv: the design allows it to speed up counters and expiry later,
+ * rebuildable from this table (decision 0003 point 4), and nothing needs that yet.
  */
 
 /** A kv value: anything JSON can hold. */
 export type KvValue = string | number | boolean | null | KvValue[] | { [key: string]: KvValue }
 
+/** One key as `list` gives it. */
+export interface KvListedKey {
+  key: string
+  /** When it was last written (ISO). */
+  updatedAt: string
+}
+
 /** One plugin's kv, as `pluginKv(ctx)` gives it (the SDK's `PluginKv`). */
 export interface PluginKv {
+  /** The value, or a counter's count; null for a key that is not there or has expired. */
   get<T extends KvValue = KvValue>(key: string): Promise<T | null>
-  /** Sets a value; `ttlMs` makes it expire. */
+  /** Sets a value (JSON, at most `maxValueBytes`); `ttlMs` (1 second to 366 days) makes it expire. */
   set(key: string, value: KvValue, options?: { ttlMs?: number }): Promise<void>
   delete(key: string): Promise<void>
-  /** Keys starting with `prefix`, in key order, at most `limit` (default 100), after `cursor`. */
-  list(options?: { prefix?: string, limit?: number, cursor?: string }): Promise<{ keys: { key: string, updatedAt: string }[], cursor: string | null }>
-  /** Adds `by` (default 1) to a counter atomically and returns the new count. */
+  /** Keys starting with `prefix`, in key order, at most `limit` (default 100, at most 1000), after `cursor`. */
+  list(options?: { prefix?: string, limit?: number, cursor?: string }): Promise<{ keys: KvListedKey[], cursor: string | null }>
+  /** Adds `by` (default 1; negative counts down) to a counter atomically and returns the new count. */
   increment(key: string, by?: number): Promise<number>
   /** The same kv scoped to one user account: found, exported and erased with it (`personal: 'user'`). */
   forUser(userId: string): PluginKv
@@ -31,12 +56,240 @@ export const KV_DEFAULT_MAX_KEYS = 10_000
 export const KV_MAX_MAX_KEYS = 100_000
 export const KV_DEFAULT_MAX_VALUE_BYTES = 256 * 1024
 export const KV_MAX_MAX_VALUE_BYTES = 1024 * 1024
+/** The longest key a plugin may give. */
+export const KV_MAX_KEY_LENGTH = 200
+/** The most keys one `list` returns. */
+export const KV_MAX_LIST = 1000
+/** A `ttlMs` lies between one second and 366 days. */
+const MIN_TTL_MS = 1000
+const MAX_TTL_MS = 366 * 24 * 60 * 60 * 1000
+/** A count stays a number JavaScript holds exactly. */
+const MAX_COUNT = Number.MAX_SAFE_INTEGER
 
-/** The kv of the plugin core made `ctx` for; FORBIDDEN without the `kv` capability. */
+/**
+ * What separates a user's keys from the plugin's own in `plugin_kv.key`: `\u001f<user id>\u001f<key>`. A plugin's own
+ * keys can't contain control characters, so they never meet a user's; reads also compare `user_id`.
+ */
+const USER_MARK = '\u001F'
+
+/** The quotas of one plugin's kv, from its declaration. */
+interface KvLimits {
+  maxKeys: number
+  maxValueBytes: number
+}
+
+const limitsOf = (params: Record<string, unknown> | null): KvLimits => ({
+  maxKeys: typeof params?.maxKeys === 'number' ? params.maxKeys : KV_DEFAULT_MAX_KEYS,
+  maxValueBytes: typeof params?.maxValueBytes === 'number' ? params.maxValueBytes : KV_DEFAULT_MAX_VALUE_BYTES
+})
+
+// eslint-disable-next-line no-control-regex -- control characters are what it refuses
+const CONTROL = /[\u0000-\u001F\u007F]/
+
+/** A plugin's key: a text of 1 to 200 characters without control characters (VALIDATION otherwise). */
+function checkedKey(key: unknown): string {
+  if (typeof key !== 'string' || !key || key.length > KV_MAX_KEY_LENGTH || CONTROL.test(key)) {
+    throw validation(`A key is a text of 1 to ${KV_MAX_KEY_LENGTH} characters, without control characters`)
+  }
+  return key
+}
+
+/** The value as it is stored: what JSON keeps of it, at most `maxValueBytes` (VALIDATION otherwise). */
+function checkedValue(value: unknown, limits: KvLimits): KvValue {
+  if (value === undefined) throw validation('A value is required (use kv.delete to remove a key)')
+  let json: string | undefined
+  try {
+    json = JSON.stringify(value)
+  } catch {
+    json = undefined
+  }
+  if (json === undefined) throw validation('A value is something JSON can hold')
+  if (Buffer.byteLength(json) > limits.maxValueBytes) throw validation(`The value is larger than ${formatBytes(limits.maxValueBytes)}`)
+  return JSON.parse(json) as KvValue
+}
+
+const formatBytes = (bytes: number) => (bytes % 1024 === 0 ? `${bytes / 1024} KB` : `${bytes} bytes`)
+
+function checkedTtl(ttlMs: unknown): number | undefined {
+  if (ttlMs === undefined) return undefined
+  if (typeof ttlMs !== 'number' || !Number.isInteger(ttlMs) || ttlMs < MIN_TTL_MS || ttlMs > MAX_TTL_MS) throw validation('ttlMs is a whole number of milliseconds, from 1000 (a second) to 366 days')
+  return ttlMs
+}
+
+function checkedBy(by: unknown): number {
+  if (typeof by !== 'number' || !Number.isSafeInteger(by)) throw validation('A counter grows by a whole number')
+  return by
+}
+
+/** Where one kv's keys live: the plugin, and the user account they belong to (or null for the plugin's own). */
+interface Scope {
+  plugin: string
+  userId: string | null
+}
+
+const storedKey = (scope: Scope, key: string) => (scope.userId ? `${USER_MARK}${scope.userId}${USER_MARK}${key}` : key)
+const ownKey = (scope: Scope, stored: string) => (scope.userId ? stored.slice(scope.userId.length + 2) : stored)
+
+const t = pluginKvData
+
+/** The rows of this scope: the plugin's, with this user id or none. */
+const inScope = (scope: Scope): SQL => and(eq(t.plugin, scope.plugin), scope.userId ? eq(t.userId, scope.userId) : isNull(t.userId))!
+/** Not expired. */
+const live = (): SQL => or(isNull(t.expiresAt), gt(t.expiresAt, sql`now()`))!
+/** The row's user id is this scope's. */
+const sameUser = (scope: Scope): SQL => (scope.userId ? sql`${t.userId} = ${scope.userId}` : sql`${t.userId} is null`)
+
+/** Escapes `%`, `_` and `\` for a LIKE that matches the start of a key. */
+const startsWith = (prefix: string) => `${prefix.replace(/[\\%_]/g, '\\$&')}%`
+
+/**
+ * Makes room for one new key of `scope.plugin` in `tx`, under the plugin's lock: CONFLICT when its kv holds `maxKeys`
+ * keys already (keys of all its users count). Expired keys are deleted first when it is full, so they never hold a
+ * place.
+ */
+async function roomForOneMore(tx: DbOrTx, scope: Scope, limits: KvLimits): Promise<void> {
+  // One writer of new keys per plugin at a time: two can't both take the last place.
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`shade:kv:${scope.plugin}`}))`)
+  const count = async () => (await tx.select({ count: sql<number>`count(*)::int` }).from(t).where(eq(t.plugin, scope.plugin)))[0]?.count ?? 0
+  if (await count() < limits.maxKeys) return
+  await tx.delete(t).where(and(eq(t.plugin, scope.plugin), lte(t.expiresAt, sql`now()`)))
+  if (await count() >= limits.maxKeys) throw conflict(`The plugin's kv is full (${limits.maxKeys} keys)`)
+}
+
+/** Whether a row of this exact stored key exists for another scope (an old key that looks like a user's). */
+async function takenElsewhere(db: DbOrTx, scope: Scope, key: string): Promise<boolean> {
+  const [row] = await db.select({ userId: t.userId }).from(t).where(and(eq(t.plugin, scope.plugin), eq(t.key, key)))
+  return !!row && (row.userId ?? null) !== scope.userId
+}
+
+/** The kv of one scope, after the capability check that gave `limits`. */
+function scopedKv(ctx: ServiceContext, scope: Scope, check: () => Promise<KvLimits>): PluginKv {
+  return {
+    async get<T extends KvValue = KvValue>(key: string): Promise<T | null> {
+      const name = storedKey(scope, checkedKey(key))
+      await check()
+      const [row] = await ctx.db.select({ value: t.value, counter: t.counter }).from(t).where(and(inScope(scope), eq(t.key, name), live()))
+      if (!row) return null
+      return (row.counter ?? row.value ?? null) as T | null
+    },
+
+    async set(key, value, options = {}) {
+      const name = storedKey(scope, checkedKey(key))
+      const ttlMs = checkedTtl(options.ttlMs)
+      const limits = await check()
+      const stored = checkedValue(value, limits)
+      const expiresAt = ttlMs === undefined ? null : sql`now() + ${`${ttlMs} milliseconds`}::interval`
+      await ctx.db.transaction(async (tx) => {
+        // A key it has already: no place taken, no lock.
+        const updated = await tx.update(t).set({ value: stored, counter: null, expiresAt, updatedAt: sql`now()` })
+          .where(and(inScope(scope), eq(t.key, name))).returning({ key: t.key })
+        if (updated.length) return
+        await roomForOneMore(tx, scope, limits)
+        const inserted = await tx.insert(t).values({ plugin: scope.plugin, key: name, userId: scope.userId, value: stored, counter: null, expiresAt, updatedAt: sql`now()` })
+          .onConflictDoNothing().returning({ key: t.key })
+        if (!inserted.length) throw conflict(`The key "${key}" is taken`)
+      })
+    },
+
+    async delete(key) {
+      const name = storedKey(scope, checkedKey(key))
+      await check()
+      await ctx.db.delete(t).where(and(inScope(scope), eq(t.key, name)))
+    },
+
+    async list(options = {}) {
+      const prefix = options.prefix ?? ''
+      if (typeof prefix !== 'string' || prefix.length > KV_MAX_KEY_LENGTH) throw validation(`A prefix is a text of at most ${KV_MAX_KEY_LENGTH} characters`)
+      const limit = options.limit ?? 100
+      if (!Number.isInteger(limit) || limit < 1 || limit > KV_MAX_LIST) throw validation(`A list gives 1 to ${KV_MAX_LIST} keys at a time`)
+      if (options.cursor !== undefined && typeof options.cursor !== 'string') throw validation('A cursor is the text a list gave')
+      await check()
+      const after = options.cursor ? [sql`${t.key} collate "C" > ${storedKey(scope, options.cursor)}`] : []
+      const rows = await ctx.db.select({ key: t.key, updatedAt: t.updatedAt }).from(t)
+        .where(and(inScope(scope), like(t.key, startsWith(storedKey(scope, prefix))), live(), ...after))
+        .orderBy(asc(sql`${t.key} collate "C"`)).limit(limit + 1)
+      const page = rows.slice(0, limit).map(row => ({ key: ownKey(scope, row.key), updatedAt: row.updatedAt.toISOString() }))
+      return { keys: page, cursor: rows.length > limit ? page[page.length - 1]!.key : null }
+    },
+
+    async increment(key, by = 1) {
+      const name = storedKey(scope, checkedKey(key))
+      const step = checkedBy(by)
+      const limits = await check()
+      const expired = sql`(${t.expiresAt} is not null and ${t.expiresAt} <= now())`
+      // A counter it has: one statement, the row locked while it adds, so concurrent increments all count.
+      const [counted] = await ctx.db.update(t).set({ counter: sql`${t.counter} + ${step}`, updatedAt: sql`now()` })
+        .where(and(inScope(scope), eq(t.key, name), sql`${t.counter} is not null`, sql`not ${expired}`, sql`abs(${t.counter} + ${step}) <= ${MAX_COUNT}`))
+        .returning({ counter: t.counter })
+      if (counted) return counted.counter!
+      return ctx.db.transaction(async (tx) => {
+        await roomForOneMore(tx, scope, limits)
+        // A new counter, or one that expired; the same upsert counts on when another call made it meanwhile.
+        const [row] = await tx.insert(t).values({ plugin: scope.plugin, key: name, userId: scope.userId, value: null, counter: step, expiresAt: null, updatedAt: sql`now()` })
+          .onConflictDoUpdate({
+            target: [t.plugin, t.key],
+            set: {
+              counter: sql`case when ${expired} then ${step}::bigint else ${t.counter} + ${step} end`,
+              value: sql`case when ${expired} then null else ${t.value} end`,
+              expiresAt: sql`case when ${expired} then null else ${t.expiresAt} end`,
+              updatedAt: sql`now()`
+            },
+            setWhere: sql`${sameUser(scope)} and (${expired} or (${t.counter} is not null and abs(${t.counter} + ${step}) <= ${MAX_COUNT}))`
+          })
+          .returning({ counter: t.counter })
+        if (row) return row.counter!
+        if (await takenElsewhere(tx, scope, name)) throw conflict(`The key "${key}" is taken`)
+        const [held] = await tx.select({ counter: t.counter }).from(t).where(and(inScope(scope), eq(t.key, name)))
+        throw conflict(held?.counter === null ? `"${key}" holds a value, not a counter` : `"${key}" would count past ${MAX_COUNT}`)
+      })
+    },
+
+    forUser(userId) {
+      if (scope.userId) throw validation('This kv is a user\'s already')
+      const id = typeof userId === 'string' ? normalizeUuid(userId) : null
+      if (!id) throw validation('A user is named by their account\'s id')
+      return scopedKv(ctx, { plugin: scope.plugin, userId: id }, async () => {
+        const limits = await check()
+        // Nothing is kept for an account that does not exist: it would never be found or erased with anyone.
+        if (!await isAccount(ctx.db, id)) throw notFound('No user account has this id')
+        return limits
+      })
+    }
+  }
+}
+
+/**
+ * The kv of the plugin core made `ctx` for (`pluginOfContext`; FORBIDDEN for core's own contexts and contexts a
+ * plugin made up). Every call checks the `kv` capability first (FORBIDDEN without it, counted for the plugin) and keeps
+ * to its quotas: `maxKeys` keys (CONFLICT when full) of at most `maxValueBytes` each (VALIDATION).
+ */
 export function pluginKv(ctx: ServiceContext): PluginKv {
-  void ctx
-  // TODO: `pluginOfContext`; quotas in the transaction; atomic increment; capability check (plugin platform
-  // design §4.9 kv, §3.5). Foundation can't import the plugin manager's `assertCapability`: reach it through a kernel
-  // registry or port.
-  throw new Error('Not built yet: pluginKv')
+  const plugin = pluginOfContext(ctx)
+  if (!plugin) throw forbidden('kv is a plugin\'s own: use the context SHADE gave the plugin\'s code')
+  return scopedKv(ctx, { plugin, userId: null }, async () => limitsOf(await requireCapability(ctx, 'kv')))
+}
+
+// ── For core: privacy, uninstalling, the purge ──────────────────────────────────────────────────────────────
+
+/** A user's keys of every plugin, for a person's export (privacy's account data, decision 0018). */
+export async function kvOfUsers(db: DbOrTx, userIds: readonly string[]): Promise<{ plugin: string, key: string, value: unknown, updatedAt: string }[]> {
+  if (!userIds.length) return []
+  const rows = await db.select().from(t).where(inArray(t.userId, [...userIds])).orderBy(asc(t.plugin), asc(t.key))
+  return rows.map(row => ({ plugin: row.plugin, key: ownKey({ plugin: row.plugin, userId: row.userId }, row.key), value: row.counter ?? row.value, updatedAt: row.updatedAt.toISOString() }))
+}
+
+/** Deletes users' keys of every plugin (their erasure, or their account deleted); returns how many. */
+export async function forgetKvOfUsers(db: DbOrTx, userIds: readonly string[]): Promise<number> {
+  if (!userIds.length) return 0
+  return (await db.delete(t).where(inArray(t.userId, [...userIds])).returning({ key: t.key })).length
+}
+
+/** A plugin's keys as stored, for its backup before uninstalling and its export. */
+export async function kvRowsOf(db: DbOrTx, plugin: string): Promise<(typeof pluginKvData.$inferSelect)[]> {
+  return db.select().from(t).where(eq(t.plugin, plugin)).orderBy(asc(t.key))
+}
+
+/** Deletes every key of a plugin (uninstalling it, after its backup); returns how many. */
+export async function forgetKv(db: DbOrTx, plugin: string): Promise<number> {
+  return (await db.delete(t).where(eq(t.plugin, plugin)).returning({ key: t.key })).length
 }
