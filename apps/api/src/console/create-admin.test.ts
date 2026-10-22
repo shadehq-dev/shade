@@ -1,7 +1,7 @@
 import { Readable } from 'node:stream'
 import { describe, expect, it } from 'vitest'
 import { readDatabaseUrl } from '../config'
-import { CreateUserInput, Password } from '@shadestack/core/schema'
+import { CreateTeamMemberInput, Password } from '@shadestack/core/schema'
 import { describeDatabase, parseCreateAdminArgs, problemWith, readFirstLine } from './create-admin'
 
 describe('the database address', () => {
@@ -38,9 +38,9 @@ describe('parseCreateAdminArgs', () => {
 
 describe('the answers', () => {
   it('are checked with the rules the API uses', () => {
-    expect(problemWith(CreateUserInput.shape.email, 'ann@example.com')).toBeNull()
-    expect(problemWith(CreateUserInput.shape.email, 'ann')).not.toBeNull()
-    expect(problemWith(CreateUserInput.shape.name, '')).not.toBeNull()
+    expect(problemWith(CreateTeamMemberInput.shape.email, 'ann@example.com')).toBeNull()
+    expect(problemWith(CreateTeamMemberInput.shape.email, 'ann')).not.toBeNull()
+    expect(problemWith(CreateTeamMemberInput.shape.name, '')).not.toBeNull()
     expect(problemWith(Password, 'short')).toBe('At least 12 characters')
     expect(problemWith(Password, 'twelve chars')).toBeNull()
   })

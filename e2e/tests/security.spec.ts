@@ -20,7 +20,7 @@ const SIGNED_OUT = { cookies: [], origins: [] }
 async function newEditor(page: Page, browser: Browser) {
   const email = `editor-${randomUUID().slice(0, 8)}@shade.test`
   const password = `pw-${randomUUID()}`
-  const response = await page.request.post('/api/users', { data: { email, name: 'Security Editor', role: 'editor', password } })
+  const response = await page.request.post('/api/team', { data: { email, name: 'Security Editor', role: 'editor', password } })
   expect(response.ok()).toBe(true)
   const context = await browser.newContext({ locale: 'en-GB', storageState: SIGNED_OUT })
   return { email, password, context, page: await context.newPage() }
@@ -61,8 +61,8 @@ test('two-factor: set up with a QR code, then asked for at sign-in', async ({ pa
   await expect(second).not.toHaveURL(/\/login/)
   await fresh.close()
 
-  // Lost the phone: an admin resets their two-factor on the Users screen, and the password is enough again.
-  await page.goto('/users?role=editor')
+  // Lost the phone: an admin resets their two-factor on the Team screen, and the password is enough again.
+  await page.goto('/team?role=editor')
   await page.getByRole('textbox', { name: /Search/ }).fill(editor.email)
   const row = page.getByRole('row').filter({ hasText: editor.email })
   await row.getByRole('button', { name: 'Actions' }).click()
@@ -125,7 +125,7 @@ test('the admin screens run under a Content-Security-Policy without breaking it'
 
   const created = await page.request.post('/api/collections/entry-probe-pages', { data: { data: { title: 'CSP check', slug: `csp-${Date.now()}` } } })
   const { id } = await created.json() as { id: string }
-  for (const path of [`/collections/entry-probe-pages/${id}`, '/media', '/settings', '/users', '/tokens', '/account', '/plugins']) {
+  for (const path of [`/collections/entry-probe-pages/${id}`, '/media', '/settings', '/team', '/tokens', '/account', '/plugins']) {
     await page.goto(path)
     await page.waitForLoadState('networkidle')
   }

@@ -17,8 +17,8 @@ import { createEntry, getEntry, publishEntry } from '../../../entries/server/col
 import { createLocalStorage } from '../../../media/server/storage'
 import { getMedia, updateMedia, uploadMedia } from '../../../media/server/media'
 import { updateSettings } from '../../../settings/server/settings'
-import { createUser } from '../../../users/server/users'
-import type { User } from '../../../users/shared/auth'
+import { createTeamMember } from '../../../team/server/team'
+import type { TeamMember } from '../../../team/shared/auth'
 import { createDraftEntryTool, getEntryTool, listCollectionsTool, listEntriesTool, updateDraftEntryTool } from './collection-tools'
 import { handleMcpHttpRequest } from './http'
 import { createMcpServer, MCP_MAX_TOOL_INPUT_ELEMENTS, type McpServerOptions } from './server'
@@ -136,7 +136,7 @@ describe('MCP server (creation)', () => {
 describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
   let test: TestDatabase
   let root: string
-  let ai: User
+  let ai: TeamMember
 
   afterAll(() => {
     resetEntryProbe()
@@ -145,7 +145,7 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
     test = await createTestDatabase()
     await loadEntryProbe(test.db)
     root = await mkdtemp(path.join(tmpdir(), 'shade-mcp-'))
-    ai = await createUser(admin(), { email: 'ai@example.com', name: 'Assistant', role: 'ai' })
+    ai = await createTeamMember(admin(), { email: 'ai@example.com', name: 'Assistant', role: 'ai' })
   })
   afterEach(async () => {
     await test.drop()
@@ -356,7 +356,7 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
 
     it('refuses every tool for non-ai actors, even admins, and outside MCP', async () => {
       contextFactory = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, 'mcp')
-      expect((await callTool('list_collections')).content[0]!.text).toMatch(/^FORBIDDEN: .*only available to AI users/)
+      expect((await callTool('list_collections')).content[0]!.text).toMatch(/^FORBIDDEN: .*only available to AI accounts/)
       contextFactory = () => context({ id: ai.id, role: 'ai', name: ai.name }, 'api')
       expect((await callTool('list_collections')).content[0]!.text).toMatch(/^FORBIDDEN: .*only be called over MCP/)
     })

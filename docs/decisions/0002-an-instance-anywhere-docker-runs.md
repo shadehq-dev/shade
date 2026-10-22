@@ -48,7 +48,7 @@ What changed against the old records (Dimitri's direction, 20 and 21 October 202
   [0020](0020-releases-licence-and-names.md)).
 - **Names** (Dimitri, 21 October 2026; the glossary is shade-docs `content/3.developers/0.glossary.md`): **schedules**
   (was "jobs" and "cron schedules"; a **job** is now only a queued job), **processes** (was "supervised services"), the
-  **team** (was "editors"), **users** (was "visitor accounts"), the **content API** (was "read API"), the **build hook**
+  **team** (was "editors"), **users** (was "user accounts"), the **content API** (was "read API"), the **build hook**
   (was the site's "deploy webhook"; **deploy** now means only shipping a new SHADE image), **container role** always in
   full. Where code still uses an old name it is renamed by the naming pull requests
   ([0004](0004-the-code-and-the-api.md) point 18).

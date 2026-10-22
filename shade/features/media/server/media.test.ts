@@ -3,7 +3,7 @@ import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../kernel/db/testing'
-import type { User } from '../../users/shared/auth'
+import type { TeamMember } from '../../team/shared/auth'
 import type { ErrorCode } from '../../../kernel/common'
 import sharp from 'sharp'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -16,7 +16,7 @@ import { deleteMedia, deleteOrphanedFiles, getMedia, getMediaUsage, listMedia, c
 import * as tables from '../../../exports/tables'
 import { createEntry, getEntry, publishEntry, saveEntry } from '../../entries/server'
 import { updateSettings } from '../../settings/server/settings'
-import { createUser } from '../../users/server/users'
+import { createTeamMember } from '../../team/server/team'
 
 // Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see @shadestack/db/testing).
 
@@ -67,7 +67,7 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     hooks: { run: async (_ctx, name) => void hooks.push(name) }
   })
   const admin = () => context()
-  const as = (user: User) => context({ id: user.id, role: user.role, name: user.name })
+  const as = (user: TeamMember) => context({ id: user.id, role: user.role, name: user.name })
 
   async function expectCode(promise: Promise<unknown>, code: ErrorCode) {
     const error = await promise.then(() => null, (e: unknown) => e)
@@ -131,7 +131,7 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     // An image stays an image (and a PDF a PDF); AI clients may not replace files.
     const pdf = new Uint8Array(await readFile(new URL('../../../../e2e/fixtures/prijslijst.pdf', import.meta.url)))
     await expectCode(replaceMedia(admin(), media.id, { filename: 'prijslijst.pdf', data: pdf }), 'VALIDATION')
-    const ai = await createUser(admin(), { email: 'ai-replace@example.com', name: 'AI', role: 'ai' })
+    const ai = await createTeamMember(admin(), { email: 'ai-replace@example.com', name: 'AI', role: 'ai' })
     await expectCode(replaceMedia(as(ai), media.id, { filename: 'x.jpg', data: await photo(20, 20) }), 'FORBIDDEN')
   })
 
@@ -190,7 +190,7 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
   })
 
   it('lets AI users change alt text only', async () => {
-    const ai = await createUser(admin(), { email: 'bot@example.com', name: 'Bot', role: 'ai' })
+    const ai = await createTeamMember(admin(), { email: 'bot@example.com', name: 'Bot', role: 'ai' })
     const media = await uploadMedia(admin(), { filename: 'a.jpg', data: await photo(20, 20) })
     expect((await updateMedia(as(ai), media.id, { alt: 'A green square' })).alt).toBe('A green square')
     await expectCode(updateMedia(as(ai), media.id, { focal: { x: 0.2, y: 0.8 } }), 'FORBIDDEN')
@@ -211,7 +211,7 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     expect((await listMedia(admin(), {})).items[0]!.translations).toEqual({ en: { alt: 'Our team' }, de: { alt: 'Unser Team' } })
 
     // An empty alt removes that language; AI users may translate too; unknown languages are refused.
-    const ai = await createUser(admin(), { email: 'bot@example.com', name: 'Bot', role: 'ai' })
+    const ai = await createTeamMember(admin(), { email: 'bot@example.com', name: 'Bot', role: 'ai' })
     expect((await updateMedia(as(ai), media.id, { translations: { en: { alt: '' }, de: { alt: 'Unser Team!' } } })).translations)
       .toEqual({ de: { alt: 'Unser Team!' } })
     await expectCode(updateMedia(admin(), media.id, { translations: { fr: { alt: 'Notre équipe' } } }), 'VALIDATION')

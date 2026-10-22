@@ -13,7 +13,7 @@ import { addToRelease, createRelease, publishRelease } from '../../publishing/se
 import { releases } from '../../publishing/server/releases.sql'
 import { schedulesJob } from '../../publishing/server/schedules'
 import { scheduledPublications } from '../../publishing/server/schedules.sql'
-import { createUser } from '../../users/server/users'
+import { createTeamMember } from '../../team/server/team'
 import { createEntry, getEntry, publishEntry, saveEntry } from './collections'
 import type { PublishCheck, PublishPrecheck } from './publish-checks'
 
@@ -164,7 +164,7 @@ describe.skipIf(!TEST_DATABASE_URL)('publish prechecks', () => {
   })
 
   it('runs a due schedule\'s precheck after the schedules before it committed, never inside the schedules job\'s transaction', async () => {
-    const eva = await createUser(context('Ann'), { email: 'eva@example.test', name: 'Eva', role: 'editor', password: 'a-long-enough-password' })
+    const eva = await createTeamMember(context('Ann'), { email: 'eva@example.test', name: 'Eva', role: 'editor', password: 'a-long-enough-password' })
     const spring = await createEntry(context('Ann'), PAGES, { data: { title: 'Lente', slug: 'lente', content: [] } })
     const summer = await createEntry(context('Ann'), PAGES, { data: { title: 'Zomer', slug: 'zomer', content: [] } })
     const due = new Date(Date.now() - 60_000)

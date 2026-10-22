@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { createdAt, id } from '../../../kernel/db/columns'
-import { users } from '../../users/server'
+import { teamMembers } from '../../team/server'
 
 /**
  * Scheduled publishing (decision 0012): a page or entry published or unpublished at `run_at` by the core job, as the
@@ -21,7 +21,7 @@ export const scheduledPublications = pgTable('scheduled_publications', {
   runAt: timestamp('run_at', { withTimezone: true }).notNull(),
   /** `pending`, `done`, `failed` or `canceled`. */
   status: text('status').notNull().default('pending'),
-  createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdBy: uuid('created_by').references(() => teamMembers.id, { onDelete: 'set null' }),
   createdAt: createdAt(),
   ranAt: timestamp('ran_at', { withTimezone: true }),
   error: text('error')

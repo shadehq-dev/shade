@@ -20,7 +20,7 @@ import { pluginsRequiring, requiresPlugin, sharedUseProblems, withRequirementsMe
 import { registerRetention, retentionTargets, unregisterRetention } from '../../features/retention/server/retention'
 import { clearCollections, getCollection } from '../../features/entries/shared'
 import { publicConsentCategories } from '../../features/consent/server/consent'
-import { visitorReference } from '../../plugin-sdk/server'
+import { userReference } from '../../plugin-sdk/server'
 
 const pluginsDir = fileURLToPath(new URL('./fixtures', import.meta.url))
 const unusedDb = {} as never
@@ -132,55 +132,55 @@ describe('validatePlugin', () => {
     const routes = (...list: NonNullable<ShadePlugin['server']>['routes']) => ({ server: { routes: list } })
     expect(() => validatePlugin(testPlugin('my-shop', routes({ method: 'GET', path: '/stock', auth: 'public', handler }))))
       .toThrow(/GET \/stock: a public route needs a rate limit/)
-    expect(() => validatePlugin(testPlugin('my-shop', routes({ method: 'GET', path: '/stock', auth: 'public', rateLimit: { limit: 60, windowMs: 60_000, key: 'visitor' }, handler }))))
-      .toThrow(/only visitor routes can be limited per visitor/)
-    expect(() => validatePlugin(testPlugin('my-shop', routes({ method: 'GET', path: '/mine', auth: 'session', rateLimit: { limit: 60, windowMs: 60_000, key: 'visitor' }, handler }))))
-      .toThrow(/only visitor routes can be limited per visitor/)
+    expect(() => validatePlugin(testPlugin('my-shop', routes({ method: 'GET', path: '/stock', auth: 'public', rateLimit: { limit: 60, windowMs: 60_000, key: 'user' }, handler }))))
+      .toThrow(/only user routes can be limited per user/)
+    expect(() => validatePlugin(testPlugin('my-shop', routes({ method: 'GET', path: '/mine', auth: 'session', rateLimit: { limit: 60, windowMs: 60_000, key: 'user' }, handler }))))
+      .toThrow(/only user routes can be limited per user/)
     // A public route counts per IP only: a caller sending a new token each time would otherwise have no limit.
     expect(() => validatePlugin(testPlugin('my-shop', routes({ method: 'GET', path: '/stock', auth: 'public', rateLimit: { limit: 60, windowMs: 60_000, key: 'token' }, handler }))))
       .toThrow(/GET \/stock: a public route's rate limit counts per ip, not "token"/)
-    expect(() => validatePlugin(testPlugin('my-shop', routes({ method: 'GET', path: '/mine', auth: 'visitor', rateLimit: { limit: 60, windowMs: 60_000, key: 'token' }, handler }))))
-      .toThrow(/GET \/mine: a visitor route's rate limit counts per ip or visitor, not "token"/)
+    expect(() => validatePlugin(testPlugin('my-shop', routes({ method: 'GET', path: '/mine', auth: 'user', rateLimit: { limit: 60, windowMs: 60_000, key: 'token' }, handler }))))
+      .toThrow(/GET \/mine: a user route's rate limit counts per ip or user, not "token"/)
     // A limit that limits nothing: zero, negative, fractional, endless, or a window under a second.
     for (const [limit, windowMs] of [[0, 60_000], [-1, 60_000], [1.5, 60_000], [Infinity, 60_000], [Number.NaN, 60_000]]) {
       expect(() => validatePlugin(testPlugin('my-shop', routes({ method: 'GET', path: '/stock', auth: 'public', rateLimit: { limit: limit!, windowMs: windowMs!, key: 'ip' }, handler }))), String(limit))
         .toThrow(/rateLimit\.limit must be a whole number of at least 1/)
     }
     for (const windowMs of [0, 999, -60_000, 1500.5, Infinity]) {
-      expect(() => validatePlugin(testPlugin('my-shop', routes({ method: 'GET', path: '/stock', auth: 'visitor', rateLimit: { limit: 5, windowMs, key: 'visitor' }, handler }))), String(windowMs))
+      expect(() => validatePlugin(testPlugin('my-shop', routes({ method: 'GET', path: '/stock', auth: 'user', rateLimit: { limit: 5, windowMs, key: 'user' }, handler }))), String(windowMs))
         .toThrow(/rateLimit\.windowMs must be a whole number of at least 1000/)
     }
     expect(() => validatePlugin(testPlugin('my-shop', routes(
       { method: 'GET', path: '/stock', auth: 'public', rateLimit: { limit: 1, windowMs: 1000, key: 'ip' }, handler },
-      { method: 'GET', path: '/mine', auth: 'visitor', rateLimit: { limit: 30, windowMs: 60_000, key: 'ip' }, handler },
+      { method: 'GET', path: '/mine', auth: 'user', rateLimit: { limit: 30, windowMs: 60_000, key: 'ip' }, handler },
       { method: 'GET', path: '/admin', auth: 'token', rateLimit: { limit: 30, windowMs: 60_000, key: 'token' }, handler }
     )))).not.toThrow()
-    // A visitor route gets the default limit when it declares none.
+    // A user route gets the default limit when it declares none.
     expect(() => validatePlugin(testPlugin('my-shop', routes(
-      { method: 'GET', path: '/mine', auth: 'visitor', handler },
-      { method: 'POST', path: '/mine', auth: 'visitor', rateLimit: { limit: 5, windowMs: 60_000, key: 'visitor' }, handler }
+      { method: 'GET', path: '/mine', auth: 'user', handler },
+      { method: 'POST', path: '/mine', auth: 'user', rateLimit: { limit: 5, windowMs: 60_000, key: 'user' }, handler }
     )))).not.toThrow()
   })
 
-  it('rejects an auth mode it does not know, and a visitor route that is a webhook', () => {
+  it('rejects an auth mode it does not know, and a user route that is a webhook', () => {
     const handler = async () => null
     expect(() => validatePlugin(testPlugin('my-shop', { server: { routes: [{ method: 'GET', path: '/x', auth: 'visitors' as never, handler }] } })))
-      .toThrow(/auth "visitors" is not one of session, token, public, visitor/)
-    expect(() => validatePlugin(testPlugin('my-shop', { server: { routes: [{ method: 'POST', path: '/hook', auth: 'visitor', webhook: { header: 'x-signature', secret: 'secret' }, handler }] } })))
-      .toThrow(/a visitor route cannot be a webhook/)
+      .toThrow(/auth "visitors" is not one of session, token, public, user/)
+    expect(() => validatePlugin(testPlugin('my-shop', { server: { routes: [{ method: 'POST', path: '/hook', auth: 'user', webhook: { header: 'x-signature', secret: 'secret' }, handler }] } })))
+      .toThrow(/a user route cannot be a webhook/)
   })
 
-  it('refuses a table referring to visitor accounts unless a personal data source erases it (decision 0011)', () => {
-    const notes = pgTable('my_shop_notes', { id: serial('id').primaryKey(), visitorId: visitorReference('visitor_id').notNull() })
+  it('refuses a table referring to user accounts unless a personal data source erases it (decision 0011)', () => {
+    const notes = pgTable('my_shop_notes', { id: serial('id').primaryKey(), userId: userReference('user_id').notNull() })
     const db = { tables: { notes }, migrationsFolder: 'migrations' }
     const source = { key: 'notes', label: 'x', find: async () => [], erase: async () => 0 }
-    expect(() => validatePlugin(testPlugin('my-shop', { db }))).toThrow(/table "my_shop_notes" refers to visitor accounts/)
+    expect(() => validatePlugin(testPlugin('my-shop', { db }))).toThrow(/table "my_shop_notes" refers to user accounts/)
     // Listed nowhere, or only in a source that keeps its records, is not enough.
-    expect(() => validatePlugin(testPlugin('my-shop', { db, personalData: [source] }))).toThrow(/refers to visitor accounts/)
+    expect(() => validatePlugin(testPlugin('my-shop', { db, personalData: [source] }))).toThrow(/refers to user accounts/)
     expect(() => validatePlugin(testPlugin('my-shop', { db, personalData: [{ key: 'notes', label: 'x', find: async () => [], keepReason: 'x', tables: [notes] }] })))
-      .toThrow(/refers to visitor accounts/)
+      .toThrow(/refers to user accounts/)
     expect(() => validatePlugin(testPlugin('my-shop', { db, personalData: [{ ...source, tables: [notes] }] }))).not.toThrow()
-    // A table without a visitor column needs nothing.
+    // A table without a user column needs nothing.
     const items = pgTable('my_shop_items', { id: serial('id').primaryKey() })
     expect(() => validatePlugin(testPlugin('my-shop', { db: { tables: { items }, migrationsFolder: 'migrations' } }))).not.toThrow()
   })
@@ -352,9 +352,9 @@ describe('loadPlugins', () => {
     }
   })
 
-  it('refuses visitor routes in an uploaded plugin: they keep public and session routes (decision 0011)', async () => {
+  it('refuses user routes in an uploaded plugin: they keep public and session routes (decision 0011)', async () => {
     const loaded = await loadPlugins([], { db: unusedDb, migrate: false, pluginsDir })
-    const route = { method: 'GET' as const, path: '/mine', auth: 'visitor' as const, handler: async () => null }
+    const route = { method: 'GET' as const, path: '/mine', auth: 'user' as const, handler: async () => null }
     const upload = { name: 'upload-visitor', version: '1.0.0', description: 'x', sandbox: true, server: { routes: [route] } }
     expect(() => setUntrustedPlugins([upload as never])).toThrow(/may only have public and session routes/)
     expect(matchPluginRoute(loaded.routes, 'GET', 'upload-visitor', '/mine')).toBeNull()
@@ -614,7 +614,7 @@ describe('a plugin acting as itself, with what it declares in uses (decision 000
   })
 
   it('can never grant what stays with admins: users, roles, tokens, settings, plugins, the logs, forms, the rest of MCP’s forbidden list', () => {
-    const named = ['users.manage', 'users.read', 'tokens.manage', 'roles.create', 'settings.update', 'settings.read', 'plugins.manage', 'plugins.read', 'errors.manage', 'errors.read', 'audit.read', 'private.read']
+    const named = ['team.manage', 'team.read', 'tokens.manage', 'roles.create', 'settings.update', 'settings.read', 'plugins.manage', 'plugins.read', 'errors.manage', 'errors.read', 'audit.read', 'private.read']
     // The forms collection reaches the visitors' submissions (personal data) and where notifications go.
     const forms = ['read', 'create', 'update', 'publish', 'delete'].map(verb => `collections.forms.${verb}`)
     // Everything MCP never reaches either, but uploading media (decided with Dimitri) and asking for a rebuild of the
@@ -626,7 +626,7 @@ describe('a plugin acting as itself, with what it declares in uses (decision 000
       expect(() => validatePlugin(testPlugin('greedy', { uses: [action] as never[] })), action).toThrow(`"${action}" can never be granted to a plugin`)
     }
     // And `can` refuses them, whatever was set.
-    expect(can(pluginActor('greedy'), 'users.manage')).toBe(false)
+    expect(can(pluginActor('greedy'), 'team.manage')).toBe(false)
     // What a plugin may be granted of core's own actions, for the record.
     expect(CORE_ACTIONS.filter(action => !isForbiddenToPlugins(action))).toEqual(['site.read', 'media.read', 'media.upload', 'media.update', 'deploy.request'])
     // Collections' publish and delete are grantable: the content services are for them.
@@ -713,11 +713,11 @@ describe('plugins that build on other plugins, and the collections they share (d
     }
   })
 
-  it('refuses to share what is not its own collection or visitor group, or anything but collections and visitor groups', () => {
+  it('refuses to share what is not its own collection or user role, or anything but collections and user roles', () => {
     expect(() => validatePlugin(provider('shelf', ['shelf-items'], ['posts']))).toThrow('shares.collections: "posts" is not one of the plugin\'s own collections')
-    expect(() => validatePlugin(testPlugin('shelf', { shares: { visitorGroups: ['staff'] } }))).toThrow('shares.visitorGroups: "staff" is not one of the plugin\'s own visitor groups')
-    expect(() => validatePlugin(testPlugin('shelf', { shares: { visitorGroups: ['staff'] }, visitorGroups: { staff: { abilities: ['items.read'] } } }))).not.toThrow()
-    expect(() => validatePlugin(testPlugin('shelf', { shares: { forms: ['contact'] } as never }))).toThrow('shares.forms: a plugin can share only its collections and its visitor groups')
+    expect(() => validatePlugin(testPlugin('shelf', { shares: { userRoles: ['staff'] } }))).toThrow('shares.userRoles: "staff" is not one of the plugin\'s own user roles')
+    expect(() => validatePlugin(testPlugin('shelf', { shares: { userRoles: ['staff'] }, users: { roles: { staff: { can: ['items.read'] } } } }))).not.toThrow()
+    expect(() => validatePlugin(testPlugin('shelf', { shares: { forms: ['contact'] } as never }))).toThrow('shares.forms: a plugin can share only its collections and its user roles')
     expect(() => validatePlugin(testPlugin('shelf', { shares: { collections: 'shelf-items' } as never }))).toThrow('shares.collections must be a list')
     expect(() => validatePlugin(provider('shelf', ['shelf-items'], ['shelf-items']))).not.toThrow()
   })

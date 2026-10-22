@@ -69,7 +69,7 @@
     "services": {
       "email": "Email",
       "payments": "Payments",
-      "visitor-accounts": "Visitor accounts"
+      "user-accounts": "User accounts"
     },
     "untrusted": {
       "title": "Untrusted plugins",
@@ -108,7 +108,7 @@
         "editorRoutes": "Answer signed-in editors ({count} addresses)",
         "hooks": "Hear when pages or content are published",
         "hosts": "Internet addresses it may connect to:",
-        "never": "It can never see drafts, users, visitors, form submissions or orders, and cannot change content.",
+        "never": "It can never see drafts, the team, users, form submissions or orders, and cannot change content.",
         "install": "Install",
         "update": "Update",
         "signed": "Signed by {key}, a key this instance trusts. That says who made it, not what it may do: check what it asks for below.",
@@ -167,7 +167,7 @@
         "signedBy": "Signed by {key}, a key this instance trusts.",
         "replacesDevelopment": "It replaces the plugin of the same name loaded from its own folder (development).",
         "trusted": "This plugin will be trusted",
-        "trustedHelp": "It runs inside SHADE and can read and change everything: content, users, visitors, orders and settings. Install it only from someone you trust.",
+        "trustedHelp": "It runs inside SHADE and can read and change everything: content, the team, users, orders and settings. Install it only from someone you trust.",
         "afterRestart": "It runs after the next restart.",
         "accept": "I trust this plugin",
         "install": "Install",
@@ -184,11 +184,11 @@
         "abilities": {
           "title": "What it does beyond the admin",
           "more": "This version can do more than {version}: what is new is marked.",
-          "none": "Nothing: no routes for visitors or for anyone on the internet, and no visitors’ data.",
+          "none": "Nothing: no routes for users or for anyone on the internet, and no users’ data.",
           "new": "New",
-          "visitorRoutes": "Routes for signed-in visitors: it sees which visitor is signed in (with the ability a route needs after it)",
-          "visitorGroups": "Visitor groups: what their members may do on its routes for visitors, the place they are given for, and which groups their members may give others. You give them on a visitor's screen",
-          "visitorTables": "Keeps data that belongs to visitor accounts, in these tables (deleted with the account)",
+          "visitorRoutes": "Routes for users: it sees which user is signed in (with the ability a route needs after it)",
+          "visitorGroups": "User roles: what their members may do on its routes for users, the place they are given for, and which roles their members may give others. You give them on a user's screen",
+          "visitorTables": "Keeps data that belongs to user accounts, in these tables (deleted with the account)",
           "personalData": "Keeps personal data, which people can ask to see and have erased",
           "formSubmissions": "Can receive the submissions of forms you connect to it",
           "publicRoutes": "Routes anyone on the internet can call, without signing in",
@@ -196,9 +196,9 @@
           "rebuilds": "Takes part in every new build of the site and the other frontends",
           "outsideSources": "Lets the site or the admin load from these outside addresses",
           "jobs": "Does work in the background on its own",
-          "uses": "Acts on its own, in its background work, its data sources and its routes for visitors and for anyone, and may then",
+          "uses": "Acts on its own, in its background work, its data sources and its routes for users and for anyone, and may then",
           "sharedCollections": "Shares these collections with plugins that build on it: those plugins may then be granted them, and their own consent says so",
-          "sharedVisitorGroups": "Shares these visitor groups with plugins that build on it: their routes for visitors may check what members of these groups may do, never give the groups"
+          "sharedVisitorGroups": "Shares these user roles with plugins that build on it: their routes for users may check what members of these roles may do, never give the roles"
         },
         "uses": {
           "core": {
@@ -274,7 +274,7 @@
         "trust": "Needs a trusted plugin",
         "unavailable": "This SHADE does not offer it yet",
         "invalid": "Its parameters are not valid",
-        "needsSetup": "Needs user accounts switched on (Visitors screen)"
+        "needsSetup": "Needs user accounts switched on (Users screen)"
       },
       "keeps": "Keeps: {data}",
       "switchLabel": "{name} on",

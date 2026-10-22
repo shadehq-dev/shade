@@ -31,7 +31,7 @@ import './events'
 import './hooks'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data'
-import { users } from '../../users/server'
+import { teamMembers } from '../../team/server'
 
 /*
  * Generic entry service for every collection (shade-docs: content/3.developers/2.collections.md).
@@ -832,11 +832,11 @@ async function listVersions(ctx: ServiceContext, model: Model, id: string, query
         id: column(versions, 'id'),
         note: column(versions, 'version_note'),
         authorId: column(versions, 'version_author_id'),
-        authorName: users.name,
+        authorName: teamMembers.name,
         createdAt: column(versions, 'version_created_at')
       })
       .from(versions)
-      .leftJoin(users, eq(users.id, column(versions, 'version_author_id')))
+      .leftJoin(teamMembers, eq(teamMembers.id, column(versions, 'version_author_id')))
       .where(where)
       .orderBy(desc(column(versions, 'version_created_at')), desc(column(versions, 'id')))
       .limit(limit)
@@ -888,7 +888,7 @@ async function readVersion(db: DbOrTx, model: Model, key: Key, versionId: string
     loadTranslations(db, model.versions, model.fields, rows),
     db.select({ publishedVersionId: column(model.main.table, 'published_version_id') }).from(model.main.table).where(eq(idColumn(model), key)) as Promise<{ publishedVersionId: string | null }[]>,
     version.versionAuthorId
-      ? db.select({ name: users.name }).from(users).where(eq(users.id, version.versionAuthorId as string))
+      ? db.select({ name: teamMembers.name }).from(teamMembers).where(eq(teamMembers.id, version.versionAuthorId as string))
       : Promise.resolve([])
   ])
   return {

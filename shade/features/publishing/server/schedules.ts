@@ -10,9 +10,9 @@ import { getCollection } from '../../entries/shared'
 import { zonedInstant } from '../../../kernel/time'
 import { getRelease, publishRelease } from './releases'
 import { readSiteSettings } from '../../settings/server'
-import { actorOf } from '../../users/server/users'
+import { actorOf } from '../../team/server/team'
 import { CreateScheduleInput, ScheduleQuery, type Schedule, type ScheduleAction, type ScheduleStatus, type ScheduleTarget } from '../shared/schedules'
-import { users as usersTable } from '../../users/server'
+import { teamMembers } from '../../team/server'
 import { scheduledPublications } from './schedules.sql'
 import type { Database } from '../../../kernel/db'
 import type { BackgroundSchedule } from '../../../kernel/plugins/loader'
@@ -68,7 +68,7 @@ async function checkTarget(ctx: ServiceContext, target: ScheduleTarget, action: 
 async function namesOf(ctx: ServiceContext, rows: readonly Row[]): Promise<Map<string, string>> {
   const ids = [...new Set(rows.map(row => row.createdBy).filter((id): id is string => !!id))]
   if (!ids.length) return new Map()
-  const users = await ctx.db.select({ id: usersTable.id, name: usersTable.name }).from(usersTable).where(inArray(usersTable.id, ids))
+  const users = await ctx.db.select({ id: teamMembers.id, name: teamMembers.name }).from(teamMembers).where(inArray(teamMembers.id, ids))
   return new Map(users.map(user => [user.id, user.name]))
 }
 
@@ -209,7 +209,7 @@ export async function runDueSchedules(ctx: ServiceContext, now = new Date()): Pr
     let status: ScheduleStatus = 'done'
     let error: string | null = null
     const [user] = row.createdBy
-      ? await ctx.db.select({ id: usersTable.id, role: usersTable.role, name: usersTable.name, customRole: usersTable.customRole, active: usersTable.active }).from(usersTable).where(eq(usersTable.id, row.createdBy))
+      ? await ctx.db.select({ id: teamMembers.id, role: teamMembers.role, name: teamMembers.name, customRole: teamMembers.customRole, active: teamMembers.active }).from(teamMembers).where(eq(teamMembers.id, row.createdBy))
       : []
     if (!user?.active) {
       status = 'failed'

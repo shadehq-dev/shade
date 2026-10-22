@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import * as tables from '@shadestack/core/tables'
-import { createVisitorAuth, memoryCoordination, pluginActor, publishEntry, Scheduler, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
+import { createUserAuth, memoryCoordination, pluginActor, publishEntry, Scheduler, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { isPluginOn, loadDevPlugins, type LoadedPlugins } from '@shadestack/core/plugins'
 // The posts the probe reads and adds are the entry-probe fixture's (decision 0013: no built-in posts).
@@ -15,7 +15,7 @@ import { loadConfig } from '../config'
 
 /*
  * A plugin acting as itself (decision 0008), end to end on the real app: core's content-probe fixture reads and adds
- * posts through the SDK's content services in its public and visitor routes and its job, with exactly what its
+ * posts through the SDK's content services in its public and user routes and its job, with exactly what its
  * manifest's `uses` lists; publishing, which it does not list, is refused.
  */
 
@@ -42,8 +42,8 @@ describe.skipIf(!TEST_DATABASE_URL)('a plugin acting as itself (decision 0008)',
   function runtime() {
     const value = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }))
     Object.assign(value, { db: test.db, siteOrigin: async () => SITE, plugins: async () => loaded })
-    const visitorAuth = createVisitorAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: value.config.visitorUrl, siteOrigin: async () => SITE, sendMail: async () => {} })
-    Object.defineProperty(value, 'visitorAuth', { value: visitorAuth })
+    const userAuth = createUserAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: value.config.visitorUrl, siteOrigin: async () => SITE, sendMail: async () => {} })
+    Object.defineProperty(value, 'userAuth', { value: userAuth })
     return value
   }
 
@@ -77,14 +77,14 @@ describe.skipIf(!TEST_DATABASE_URL)('a plugin acting as itself (decision 0008)',
     expect((await call(api, 'POST', '/content-probe/posts', { body: { title: '' } })).status).toBe(422)
   })
 
-  it('runs a visitor route as the plugin’s actor too; the visitor is still no actor', async () => {
+  it('runs a user route as the plugin’s actor too; the user is still no actor', async () => {
     const api = createApp(runtime())
-    await test.db.delete(tables.visitors)
-    await test.db.delete(tables.serviceSettings).where(eq(tables.serviceSettings.name, 'visitor-accounts'))
-    await test.db.insert(tables.serviceSettings).values({ name: 'visitor-accounts', settings: { enabled: true } })
+    await test.db.delete(tables.users)
+    await test.db.delete(tables.serviceSettings).where(eq(tables.serviceSettings.name, 'user-accounts'))
+    await test.db.insert(tables.serviceSettings).values({ name: 'user-accounts', settings: { enabled: true } })
     const headers = { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': '203.0.113.61' }
     await api.request('/api/v1/visitor/auth/sign-up/email', { method: 'POST', headers, body: JSON.stringify({ name: 'Vera', email: 'vera@example.test', password: 'een-lang-wachtwoord' }) })
-    await test.db.update(tables.visitors).set({ emailVerified: true }).where(eq(tables.visitors.email, 'vera@example.test'))
+    await test.db.update(tables.users).set({ emailVerified: true }).where(eq(tables.users.email, 'vera@example.test'))
     const signIn = await api.request('/api/v1/visitor/auth/sign-in/email', { method: 'POST', headers, body: JSON.stringify({ email: 'vera@example.test', password: 'een-lang-wachtwoord' }) })
     const cookie = signIn.headers.getSetCookie().map(line => line.split(';')[0]).join('; ')
     const res = await call(api, 'GET', '/content-probe/mine', { cookie })

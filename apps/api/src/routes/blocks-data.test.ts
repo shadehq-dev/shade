@@ -1,5 +1,5 @@
 import { clearCollections } from '@shadestack/core/collections'
-import { createApiToken, createUser, noopHooks, resetPermissions, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
+import { createApiToken, createTeamMember, noopHooks, resetPermissions, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../bootstrap/app'
@@ -27,7 +27,7 @@ describe.skipIf(!TEST_DATABASE_URL)('blocks for other frameworks', () => {
     Object.assign(runtime, { db: test.db, siteOrigin: async () => 'https://www.example.test' })
     api = createApp(runtime)
     const system = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', hooks: noopHooks, deploy: { request: () => {}, flush: async () => {} } } as unknown as ServiceContext
-    const owner = await createUser(system, { email: 'build@example.test', name: 'Build', role: 'editor', password: 'a-long-enough-password' })
+    const owner = await createTeamMember(system, { email: 'build@example.test', name: 'Build', role: 'editor', password: 'a-long-enough-password' })
     token = (await createApiToken(system, { name: 'Next.js site', scope: 'read', userId: owner.id })).raw
   })
   afterEach(async () => {

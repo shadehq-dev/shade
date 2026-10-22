@@ -105,7 +105,7 @@ describe('the admin slot (decision 0009)', () => {
 
   it('keeps pages and sidebar entries under the plugin’s own paths', () => {
     expect(() => validatePlugin(withAdmin({ pages: [{ path: '/orders', file: 'admin/Orders.vue' }] }))).toThrow(/admin page "\/orders"/)
-    expect(() => validatePlugin(withAdmin({ sidebar: { group: { label: 'X' }, entries: [{ label: 'Home', icon: 'i-lucide-house', to: '/users', requires: 'slot-test.read' }] } })))
+    expect(() => validatePlugin(withAdmin({ sidebar: { group: { label: 'X' }, entries: [{ label: 'Home', icon: 'i-lucide-house', to: '/team', requires: 'slot-test.read' }] } })))
       .toThrow(/sidebar entry "Home" must link under \/plugins\/slot-test\//)
     // Nor a path a browser resolves somewhere else: `..`, `.`, `//`, a backslash or an escape.
     const link = (to: string) => withAdmin({ sidebar: [{ label: 'Home', icon: 'i-lucide-house', to, requires: 'slot-test.read' }] })

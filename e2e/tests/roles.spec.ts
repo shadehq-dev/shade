@@ -18,15 +18,15 @@ test('a custom role gives an editor exactly the chosen actions', async ({ page, 
   await actions.getByLabel('Posts: View').check()
   await actions.getByLabel('Posts: Create').check()
   await actions.getByLabel('Posts: Edit').check()
-  await expect(actions.getByText('Users, roles, API tokens, the audit log, site settings and plugins stay with admins.')).toBeVisible()
+  await expect(actions.getByText('The team, roles, API tokens, the audit log, site settings and plugins stay with admins.')).toBeVisible()
   await dialog.getByRole('button', { name: 'Save' }).click()
   const card = page.getByTestId(`role-blog-editor-${stamp}`)
-  await expect(card.getByText('3 actions · 0 users')).toBeVisible()
+  await expect(card.getByText('3 actions · 0 team members')).toBeVisible()
 
   // A new editor with the role.
-  const created = await page.request.post('/api/users', { data: { email, name: 'Bea Blog', role: 'editor', password, customRole: `blog-editor-${stamp}` } })
+  const created = await page.request.post('/api/team', { data: { email, name: 'Bea Blog', role: 'editor', password, customRole: `blog-editor-${stamp}` } })
   expect(created.ok()).toBe(true)
-  await page.goto('/users?role=editor')
+  await page.goto('/team?role=editor')
   await expect(page.getByText(`Blog editor ${stamp}`).first()).toBeVisible()
 
   // Bea signs in: posts yes, pages no. From an address of her own, so the suite's sign-ins from one address stay

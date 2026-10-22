@@ -1,280 +1,70 @@
 {
   "users": {
-    "roles": {
-      "admin": "Admin",
-      "editor": "Editor",
-      "ai": "AI"
-    },
-    "fields": {
+    "title": "Users",
+    "accounts": "User accounts",
+    "intro": "Let people create an account on your site, for example to see their bookings or orders. They sign up on the /account page and confirm their email address.",
+    "on": "User accounts on",
+    "needsEmail": "Users confirm their address by email, so email has to be set up first.",
+    "setUpEmail": "Set up email",
+    "switchedOn": "User accounts are on",
+    "switchedOff": "User accounts are off",
+    "switchFailed": "Could not switch user accounts",
+    "search": "Search name or email…",
+    "empty": "No users yet.",
+    "confirmed": "Confirmed",
+    "unconfirmed": "Not confirmed",
+    "columns": {
       "name": "Name",
       "email": "Email",
-      "role": "Role",
-      "password": "Password",
-      "currentPassword": "Current password",
-      "newPassword": "New password"
+      "status": "Email address",
+      "since": "Since",
+      "sessions": "Signed in"
     },
-    "login": {
-      "pageTitle": "Sign in",
-      "title": "Sign in to SHADE",
-      "submit": "Sign in",
-      "passkeyFailed": "Signing in with a passkey did not work. Try again or use your password.",
-      "or": "or",
-      "withPasskey": "Sign in with a passkey",
-      "codeHelp": "Enter the 6-digit code from your authenticator app.",
-      "backupHelp": "Enter one of your backup codes. Each code works once.",
-      "code": "Code",
-      "backupCode": "Backup code",
-      "trustDevice": "Trust this browser for 30 days",
-      "verify": "Verify",
-      "useApp": "Use the app instead",
-      "useBackup": "Use a backup code",
-      "forgot": "Forgot your password?"
+    "delete": {
+      "label": "Delete the account of {name}",
+      "title": "Delete the account of {name}?",
+      "description": "The account and its sessions are removed for good, for example when someone asks for their data to be erased.",
+      "confirm": "Delete account",
+      "done": "Account deleted",
+      "failed": "Could not delete the account"
     },
-    "account": {
-      "title": "Account",
-      "profile": "Profile",
-      "passwordHelp": "At least 12 characters.",
-      "changePassword": "Change password",
-      "passwordChanged": "Password changed",
-      "passwordChangedDescription": "Your other sessions have been signed out.",
-      "passwordChangeFailed": "Could not change the password",
-      "saveName": "Save name",
-      "nameSaved": "Name saved",
-      "saveFailed": "Could not save",
-      "changeEmail": "Email address",
-      "changeEmailHelp": "A link goes to the new address; the address changes once you open it. Your current address gets a notice.",
-      "newEmail": "New email address",
-      "sendEmailLink": "Send confirmation link",
-      "emailSent": "Link sent to {email}",
-      "emailSentDescription": "Open it within a day to start using the new address."
+    "sessions": "Not signed in | On 1 device | On {count} devices",
+    "help": {
+      "menu": "Actions for {name}",
+      "resend": "Send confirmation email again",
+      "resent": "Confirmation email sent again",
+      "passwordLink": "Send a link to choose a password",
+      "passwordLinkSent": "Link to choose a password sent",
+      "rename": "Change name",
+      "renamed": "Name changed",
+      "signOut": "Sign out everywhere",
+      "signedOut": "Signed out everywhere",
+      "failed": "That did not work"
     },
-    "list": {
-      "title": "Users",
-      "tabs": {
-        "admin": "Admins",
-        "editor": "Editors",
-        "ai": "AI accounts"
-      },
-      "descriptions": {
-        "admin": "Manage everything: users, tokens, theme and settings.",
-        "editor": "Write, publish and manage media. No site settings.",
-        "ai": "Connect over MCP with an API token. Drafts only, never publish."
-      },
-      "empty": {
-        "admin": "No admins yet.",
-        "editor": "No editors yet.",
-        "ai": "No AI accounts yet."
-      },
-      "newUser": "New user",
-      "newAiAccount": "New AI account",
-      "searchPlaceholder": "Search name or email…",
-      "noMatches": "No matches.",
-      "reactivated": "{name} reactivated",
-      "deactivated": "{name} deactivated",
-      "updateFailed": "Could not update the user",
-      "passwordSet": "Password set for {name}",
-      "actions": {
-        "setPassword": "Set password",
-        "deactivate": "Deactivate",
-        "reactivate": "Reactivate",
-        "resetTwoFactor": "Reset two-factor",
-        "delete": "Delete",
-        "invite": "Send invitation"
-      },
-      "columns": {
-        "status": "Status",
-        "lastLogin": "Last login"
-      },
-      "status": {
-        "active": "Active",
-        "inactive": "Inactive"
-      },
-      "never": "Never",
-      "resetTwoFactorTitle": "Reset two-factor for {name}?",
-      "resetTwoFactorDescription": "They sign in with only their password next time and can set it up again.",
-      "twoFactorReset": "Two-factor reset for {name}",
-      "deleteTitle": "Delete {name}?",
-      "deleteDescription": "The account is deleted for good: they can no longer sign in, and their API tokens stop working. What they made stays; the audit log keeps their name with what they did.",
-      "deleted": "{name} deleted",
-      "invited": "Invitation sent to {email}",
-      "inviteFailed": "Could not send the invitation"
-    },
-    "form": {
-      "createTitle": "New user",
-      "editTitle": "Edit user",
-      "passwordHelp": "At least 12 characters. Leave empty to set it later.",
-      "roleDescriptions": {
-        "admin": "Everything, including users and settings",
-        "editor": "Content and media",
-        "ai": "MCP access only, no password"
-      },
-      "invite": "Send an invitation",
-      "inviteHelp": "An email with a link to choose a password, valid for seven days.",
-      "ownRole": "You cannot change your own role.",
-      "customRole": "Custom role",
-      "customRoleHelp": "Its actions replace the editor defaults. Manage roles on the Roles page.",
-      "editorDefaults": "Editor defaults"
-    },
-    "passwordModal": {
-      "title": "Set password for {name}",
-      "help": "At least 12 characters. Their current sessions end.",
-      "submit": "Set password"
-    },
-    "tokens": {
-      "title": "API tokens",
-      "newToken": "New token",
-      "info": "Build tokens let the website build fetch published content and report how each build went. Read tokens only fetch published content. MCP tokens connect an AI assistant as an AI user: it can read and edit drafts, never publish or delete.",
-      "columns": {
-        "scope": "Scope",
-        "token": "Token",
-        "lastUsed": "Last used",
-        "expires": "Expires"
-      },
-      "never": "Never",
-      "revoke": "Revoke",
-      "createTitle": "New API token",
-      "copyNow": "Copy this token now",
-      "notShownAgain": "It will not be shown again.",
-      "copy": "Copy",
-      "done": "Done",
-      "nameHelp": "Where it is used, e.g. “Website build” or “Claude Desktop – Anna”.",
-      "scopes": {
-        "build": "Build (website build)",
-        "read": "Read (published content)",
-        "mcp": "MCP (AI assistant)",
-        "data": "Data (other systems)"
-      },
-      "actsAs": "Acts as user",
-      "actsAsHelp": "MCP tokens must belong to an AI user.",
-      "me": "Me",
-      "submit": "Create token",
-      "empty": "No tokens yet.",
-      "createFailed": "Could not create the token",
-      "copied": "Token copied",
-      "revokeTitle": "Revoke {name}?",
-      "revokeDescription": "Sites and AI clients using it stop working immediately.",
-      "revokeFailed": "Could not revoke the token",
-      "expiry": {
-        "never": "Never",
-        "days": "In {days} days",
-        "year": "In a year"
-      },
-      "userInactive": "User deactivated",
-      "expired": "Expired",
-      "collections": "Collections",
-      "collectionsHelp": "What the other system may do, through /api/v1/data. Within the rights of the user it acts as.",
-      "access": {
-        "none": "No access",
-        "read": "Read",
-        "write": "Read and write"
-      },
-      "revoked": "{name} revoked",
-      "scopeNames": {
-        "build": "Build",
-        "read": "Read",
-        "mcp": "MCP",
-        "data": "Data"
-      }
-    },
-    "security": {
-      "title": "Security",
-      "description": "Extra protection for your account.",
-      "twoFactor": "Two-factor authentication",
-      "twoFactorHelp": "After your password, also ask for a code from an authenticator app.",
-      "twoFactorEnabled": "On: signing in asks for a code from your app.",
-      "turnOn": "Turn on",
-      "turnOff": "Turn off",
-      "confirmPassword": "Your password",
-      "scanHelp": "Scan the QR code with an authenticator app (such as Microsoft Authenticator, Google Authenticator or 1Password), then enter the code it shows.",
-      "qrLabel": "QR code for your authenticator app",
-      "manualKey": "No camera? Enter this key in the app:",
-      "backupCodes": "Backup codes",
-      "backupCodesHelp": "Keep these somewhere safe. Each one signs you in once if you lose your phone.",
-      "copyBackupCodes": "Copy codes",
-      "backupCodesCopied": "Backup codes copied",
-      "firstCode": "Code from the app",
-      "twoFactorOn": "Two-factor is on",
-      "twoFactorOnDescription": "Signing in now asks for a code from your app.",
-      "twoFactorOff": "Two-factor is off",
-      "passkeys": "Passkeys",
-      "passkeysHelp": "Sign in with your fingerprint, face or a security key instead of your password.",
-      "passkeyNamePlaceholder": "Name, for example \"Work laptop\"",
-      "defaultPasskeyName": "Passkey",
-      "addPasskey": "Add passkey",
-      "passkeyAdded": "Passkey added",
-      "passkeyAddFailed": "Could not add the passkey",
-      "removePasskey": "Remove passkey",
-      "removePasskeyTitle": "Remove \"{name}\"?",
-      "removePasskeyDescription": "You can no longer sign in with it.",
-      "passkeyRemoveFailed": "Could not remove the passkey",
-      "renamePasskey": "Rename {name}",
-      "passkeyName": "Passkey name",
-      "passkeyRenameFailed": "Could not rename the passkey"
-    },
-    "forgot": {
-      "title": "Forgot your password",
-      "intro": "Enter the email address of your account. We send you a link to choose a new password.",
-      "submit": "Send the link",
-      "sent": "If an account has this address, a link to choose a new password is on its way. It works for an hour.",
-      "back": "Back to sign in"
-    },
-    "reset": {
-      "title": "Choose a password",
-      "newPassword": "New password",
-      "help": "At least 12 characters.",
-      "repeat": "Repeat the password",
-      "mismatch": "The passwords are not the same",
-      "submit": "Save the password",
-      "done": "Your password is saved. Sign in with it.",
-      "signIn": "Sign in",
-      "invalidLink": "This link is invalid or has expired. Ask for a new one on the sign-in page."
-    },
-    "confirmEmail": {
-      "title": "Confirm your email address",
-      "busy": "Confirming…",
-      "done": "Your email address is now {email}. Sign in with it from now on.",
-      "invalid": "This link is invalid or has expired. Ask for a new one on your Account page.",
-      "toAdmin": "Go to the admin"
-    },
-    "customRoles": {
-      "pageTitle": "Roles",
-      "intro": "Custom roles give editors exactly the actions you choose, for example \"Blog editor: only posts\". Give one to an editor on the Users page; it replaces the editor defaults.",
-      "none": "No custom roles yet. Editors without one have the editor defaults.",
-      "new": "New role",
-      "editTitle": "Edit {name}",
-      "name": "Name",
-      "key": "Key",
-      "keyHelp": "Used in the audit log; cannot be changed later.",
-      "description": "Description",
-      "actions": "What this role may do",
-      "adminOnly": "Users, roles, API tokens, the audit log, site settings and plugins stay with admins.",
-      "summary": "{actions} actions · {users} users",
-      "saved": "{name} is saved",
-      "saveFailed": "Could not save the role",
-      "deleteTitle": "Delete {name}?",
-      "deleteDescription": "Only a role nobody has can be deleted.",
-      "deleteFailed": "Could not delete the role",
-      "areas": {
-        "site": "Site (shared parts: layout, settings, statistics)",
-        "media": "Media",
-        "theme": "Theme",
-        "settings": "Settings",
-        "deploy": "Deploys",
-        "redirects": "Redirects",
-        "releases": "Releases"
-      },
-      "verbs": {
-        "read": "View",
-        "create": "Create",
-        "update": "Edit",
-        "publish": "Publish",
-        "delete": "Delete",
-        "upload": "Upload",
-        "trigger": "Deploy now",
-        "report": "Report builds (build token)",
-        "manage": "Manage"
-      },
-      "deleted": "{name} deleted"
+    "roles": {
+      "menu": "Roles",
+      "title": "Roles of {name}",
+      "intro": "User roles come from plugins and decide what someone may do on your site, such as seeing the bookings of one location. Taking a role away counts at once.",
+      "none": "No roles.",
+      "unknown": "Plugin not installed",
+      "outdated": "The plugin changed this role: it gives nothing now",
+      "byAdmin": "Given by {name}",
+      "byUser": "Given by user {name}",
+      "byNobody": "Given by an account that no longer exists",
+      "take": "Take away {role}",
+      "role": "Give a role",
+      "choose": "Choose a role",
+      "abilities": "Members may: {abilities}",
+      "noAbilities": "Members may do nothing extra yet.",
+      "canGive": "Members of this role may give others these roles themselves: {roles}. Giving it raises a security alert.",
+      "scope": "For which {scope}",
+      "chooseScope": "Choose one",
+      "needsConfirmed": "Roles are given only to accounts with a confirmed email address.",
+      "give": "Give role",
+      "given": "Role given",
+      "taken": "Role taken away",
+      "failed": "Could not change the roles",
+      "noPlugins": "No installed plugin has user roles."
     }
   }
 }

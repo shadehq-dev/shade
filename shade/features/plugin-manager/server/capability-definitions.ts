@@ -17,7 +17,7 @@ import {
  * The definitions of the capabilities without a provider of their own (plugin platform design §6), registered by the
  * plugin manager: `http`, `schedule`, `process` and `network`, the entries carried from the manifest's core parts and the
  * admin (`allowedSources`, `sharedCollections`, `adminPlaces`) and the sandbox's (`blocks`, `adminPages`). The others
- * register with the feature that gives them: `users` (visitors), `personalData` (privacy), `forms` (forms), `content`
+ * register with the feature that gives them: `users` (users), `personalData` (privacy), `forms` (forms), `content`
  * and `rebuild` (publishing), `email` (email), `payments` (payments) and `kv` (kv).
  *
  * Capabilities that are decided but not built yet (`queue`, `process`, `files`, `webhooks`, `live`, `notify`,

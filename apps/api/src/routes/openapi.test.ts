@@ -35,7 +35,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the versioned API and its OpenAPI document 
 
   function app() {
     const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }))
-    // No plugins: the document adds the visitor routes of those that are on (plugin-visitor-routes.test.ts).
+    // No plugins: the document adds the public and user routes of those that are on (plugin-user-routes.test.ts).
     Object.assign(runtime, { db: test.db, siteOrigin: async () => 'https://www.example.test', plugins: async () => ({ plugins: [], routes: new Map(), schedules: [] }) })
     return createApp(runtime)
   }

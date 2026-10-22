@@ -68,7 +68,7 @@
         "new-token": "A new API token",
         "plugins": "A plugin installed or stopped",
         "admins": "A new admin or a role change",
-        "visitor-groups": "A visitor given a group that gives groups",
+        "user-roles": "A user given a role that gives roles",
         "permission-refusals": "Many refused actions by one account",
         "plugin-refusals": "Many refused actions by one plugin",
         "new-error": "A new error"
@@ -79,7 +79,7 @@
         "new-token": "Someone created an API token.",
         "plugins": "A plugin was installed, or an untrusted plugin was stopped over its limits.",
         "admins": "Someone was made an admin or an admin again, someone's role changed, or a custom role was created or changed.",
-        "visitor-groups": "A visitor was given a visitor group whose members may give groups themselves (such as a manager), by an admin or by another visitor.",
+        "user-roles": "A user was given a user role whose members may give roles themselves (such as a manager), by an admin or by another user.",
         "permission-refusals": "One account was refused 20 or more actions within an hour.",
         "plugin-refusals": "A plugin acting on its own was refused 10 or more actions within an hour: actions its consent did not give it.",
         "new-error": "An error that was not in the log before."

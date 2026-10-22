@@ -1,6 +1,6 @@
 import { arrayContains, eq, lt, sql } from 'drizzle-orm'
 import type { DbOrTx } from '../../../kernel/db'
-import { users } from '../../../kernel/identity/identity.sql'
+import { teamMembers } from '../../../kernel/identity/identity.sql'
 import { toIso } from '../../../kernel/service-helpers'
 import { registerPersonalData } from '../../privacy/server'
 import { registerRetention } from '../../retention/server'
@@ -23,7 +23,7 @@ registerPersonalData({
 
 /** The account of an email address, if it is an editor's. */
 const accountOf = async (db: DbOrTx, email: string) =>
-  (await db.select({ id: users.id }).from(users).where(eq(sql`lower(${users.email})`, email)))[0] ?? null
+  (await db.select({ id: teamMembers.id }).from(teamMembers).where(eq(sql`lower(${teamMembers.email})`, email)))[0] ?? null
 
 // Refused actions per editor and hour (the surge alert), and the alerts about the editor (by the account's id, which
 // the rules keep on each alert: never by the name, which other text may contain): security records, kept for the

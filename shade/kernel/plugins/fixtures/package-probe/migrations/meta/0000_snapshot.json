@@ -172,10 +172,10 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
-        "dev_probe_items_created_by_users_id_fk": {
-          "name": "dev_probe_items_created_by_users_id_fk",
+        "dev_probe_items_created_by_team_members_id_fk": {
+          "name": "dev_probe_items_created_by_team_members_id_fk",
           "tableFrom": "dev_probe_items",
-          "tableTo": "users",
+          "tableTo": "team_members",
           "columnsFrom": [
             "created_by"
           ],
@@ -185,10 +185,10 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
-        "dev_probe_items_updated_by_users_id_fk": {
-          "name": "dev_probe_items_updated_by_users_id_fk",
+        "dev_probe_items_updated_by_team_members_id_fk": {
+          "name": "dev_probe_items_updated_by_team_members_id_fk",
           "tableFrom": "dev_probe_items",
-          "tableTo": "users",
+          "tableTo": "team_members",
           "columnsFrom": [
             "updated_by"
           ],
@@ -358,10 +358,10 @@
         }
       },
       "foreignKeys": {
-        "dev_probe_items_versions_version_author_id_users_id_fk": {
-          "name": "dev_probe_items_versions_version_author_id_users_id_fk",
+        "dev_probe_items_versions_version_author_id_team_members_id_fk": {
+          "name": "dev_probe_items_versions_version_author_id_team_members_id_fk",
           "tableFrom": "dev_probe_items_versions",
-          "tableTo": "users",
+          "tableTo": "team_members",
           "columnsFrom": [
             "version_author_id"
           ],

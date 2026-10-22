@@ -74,7 +74,7 @@ async function callTool(spec: McpToolSpec, contextFactory: McpContextFactory, ar
     // Defence in depth: the HTTP route already checks the token and role, but this server must stay safe
     // whoever calls it.
     if (ctx.via !== 'mcp') throw forbidden('MCP tools can only be called over MCP')
-    if (ctx.actor?.role !== 'ai') throw forbidden('MCP tools are only available to AI users')
+    if (ctx.actor?.role !== 'ai') throw forbidden('MCP tools are only available to AI accounts')
     if (isForbidden(action) || (typeof spec.action === 'function' && !isAllowedComputed(action))) {
       // Reaching this means a tool definition is wrong, not that the model misbehaved.
       console.error(`[mcp] tool "${spec.name}" computed forbidden action "${action}"`)

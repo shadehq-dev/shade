@@ -23,7 +23,7 @@ import {
   type ReleaseStatus,
   type ReleaseWithItems
 } from '../shared/releases'
-import { users as usersTable } from '../../users/server'
+import { teamMembers } from '../../team/server'
 import { releaseItems, releases as releasesTable } from './releases.sql'
 import { scheduledPublications } from './schedules.sql'
 
@@ -59,7 +59,7 @@ async function stateOf(ctx: ServiceContext, collection: string, id: string): Pro
 async function namesOf(ctx: ServiceContext, ids: readonly (string | null)[]): Promise<Map<string, string>> {
   const unique = [...new Set(ids.filter((id): id is string => !!id))]
   if (!unique.length) return new Map()
-  const users = await ctx.db.select({ id: usersTable.id, name: usersTable.name }).from(usersTable).where(inArray(usersTable.id, unique))
+  const users = await ctx.db.select({ id: teamMembers.id, name: teamMembers.name }).from(teamMembers).where(inArray(teamMembers.id, unique))
   return new Map(users.map(user => [user.id, user.name]))
 }
 

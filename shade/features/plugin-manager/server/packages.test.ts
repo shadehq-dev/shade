@@ -34,7 +34,7 @@ describe('importedModules', () => {
 
 describe('a package’s list of what it can do, against its manifest (decision 0008)', () => {
   it('finds what the manifest can do that the signed list leaves out, so the API refuses to load it', async () => {
-    const dir = fileURLToPath(new URL('../../../kernel/plugins/fixtures/visitor-probe', import.meta.url))
+    const dir = fileURLToPath(new URL('../../../kernel/plugins/fixtures/user-probe', import.meta.url))
     const [dev] = await loadDevPlugins([dir])
     const pkg = await buildPluginPackage(dir)
     expect(unlistedCapabilities(dev!.plugin, pkg)).toEqual({ capabilities: {}, uses: [], abilities: null })
@@ -42,13 +42,13 @@ describe('a package’s list of what it can do, against its manifest (decision 0
     const users = pkg.capabilities!.users!
     const hiding = { ...pkg, capabilities: { ...pkg.capabilities, users: { ...users, lines: users.lines.filter(line => line === 'route GET /notes' || (!line.startsWith('route ') && !line.startsWith('table '))) } } }
     expect(unlistedCapabilities(dev!.plugin, hiding).capabilities).toEqual({
-      users: { need: 'required', params: {}, lines: ['route DELETE /notes/:id', 'route GET /members/ping (ping)', 'route GET /tasks (tasks.read)', 'route POST /groups (tasks.manage)', 'route POST /notes', 'table visitor_probe_notes'] }
+      users: { need: 'required', params: {}, lines: ['route DELETE /notes/:id', 'route GET /members/ping (ping)', 'route GET /tasks (tasks.read)', 'route POST /notes', 'route POST /roles (tasks.manage)', 'table user_probe_notes'] }
     })
     expect(hasUnlistedCapabilities(unlistedCapabilities(dev!.plugin, hiding))).toBe(true)
-    // A declaration that hides an ability of a role, what a role assigns, or a shared role (decision 0011).
-    expect(users.lines).toEqual(expect.arrayContaining(['role keeper assigns helper', 'role keeper per places', 'role keeper: tasks.manage', 'role keeper: tasks.read', 'role helper: tasks.read', 'role member: ping', 'shared role helper']))
-    const quiet = { ...pkg, capabilities: { ...pkg.capabilities, users: { ...users, lines: users.lines.filter(line => !['role keeper assigns helper', 'role keeper: tasks.manage', 'shared role helper'].includes(line)) } } }
-    expect(unlistedCapabilities(dev!.plugin, quiet).capabilities).toEqual({ users: { need: 'required', params: {}, lines: ['role keeper assigns helper', 'role keeper: tasks.manage', 'shared role helper'] } })
+    // A declaration that hides an ability of a role, what a role can give, or a shared role (decision 0011).
+    expect(users.lines).toEqual(expect.arrayContaining(['role keeper can give helper', 'role keeper per places', 'role keeper: tasks.manage', 'role keeper: tasks.read', 'role helper: tasks.read', 'role member: ping', 'shared role helper']))
+    const quiet = { ...pkg, capabilities: { ...pkg.capabilities, users: { ...users, lines: users.lines.filter(line => !['role keeper can give helper', 'role keeper: tasks.manage', 'shared role helper'].includes(line)) } } }
+    expect(unlistedCapabilities(dev!.plugin, quiet).capabilities).toEqual({ users: { need: 'required', params: {}, lines: ['role keeper can give helper', 'role keeper: tasks.manage', 'shared role helper'] } })
     // Leaving a whole capability out: the API leaves the package out too.
     const { personalData: _personal, ...lessCapabilities } = pkg.capabilities!
     expect(unlistedCapabilities(dev!.plugin, { ...pkg, capabilities: lessCapabilities }).capabilities).toEqual({ personalData: { need: 'required', params: {}, lines: ['notes'] } })
@@ -297,7 +297,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
     expect(await installPluginPackage(ctx(), signed({ version: '0.0.2' }))).toMatchObject({ version: '0.0.2', asksForMore: false })
   })
 
-  it('asks again when an update adds a visitor group, an ability of one, or widens what a group assigns (decision 0011)', async () => {
+  it('asks again when an update adds a user role, an ability of one, or widens what a role can give (decision 0011)', async () => {
     const http = { need: 'required' as const, params: {}, lines: ['GET /hello (public)'] }
     const users = (lines: string[]) => ({ need: 'required' as const, params: {}, lines })
     const staff = ['role staff', 'role staff per locations', 'role staff: bookings.read']
@@ -305,12 +305,12 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
     expect((await inspectPluginPackage(ctx(), groups)).consent.capabilities.find(item => item.name === 'users')).toMatchObject({ asksAgain: true, newLines: staff })
     await expect(installPluginPackage(ctx(), groups, { capabilities: { http: { on: true } } })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ message: 'Not agreed to: users (new)' }] })
     expect(await installPluginPackage(ctx(), groups, { capabilities: { http: { on: true }, users: { on: true } } })).toMatchObject({ version: '0.0.9' })
-    // A new ability of the role, then a manager who assigns staff: only that is new, and needs agreeing to again.
+    // A new ability of the role, then a manager who can give staff: only that is new, and needs agreeing to again.
     const ability = signed({ version: '0.0.10', capabilities: { http, users: users([...staff, 'role staff: bookings.cancel']) } })
     expect((await inspectPluginPackage(ctx(), ability)).consent.capabilities.find(item => item.name === 'users')).toMatchObject({ asksAgain: true, newLines: ['role staff: bookings.cancel'] })
     await expect(installPluginPackage(ctx(), ability, { capabilities: { http: { on: true } } })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ message: 'Not agreed to: users (role staff: bookings.cancel)' }] })
-    const assigns = signed({ version: '0.0.11', capabilities: { http, users: users([...staff, 'role manager', 'role manager assigns staff', 'shared role staff']) } })
-    expect((await inspectPluginPackage(ctx(), assigns)).consent.capabilities.find(item => item.name === 'users')).toMatchObject({ newLines: ['role manager', 'role manager assigns staff', 'shared role staff'] })
+    const assigns = signed({ version: '0.0.11', capabilities: { http, users: users([...staff, 'role manager', 'role manager can give staff', 'shared role staff']) } })
+    expect((await inspectPluginPackage(ctx(), assigns)).consent.capabilities.find(item => item.name === 'users')).toMatchObject({ newLines: ['role manager', 'role manager can give staff', 'shared role staff'] })
     await expect(installPluginPackage(ctx(), assigns, { capabilities: { http: { on: true } } })).rejects.toMatchObject({ code: 'VALIDATION' })
     // An update with fewer: nothing to agree to. Back to the version the next tests expect.
     expect(await installPluginPackage(ctx(), signed({ version: '0.0.2' }))).toMatchObject({ version: '0.0.2', asksForMore: false })

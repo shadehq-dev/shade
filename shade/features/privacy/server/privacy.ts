@@ -26,7 +26,7 @@ export interface PersonalDataSource {
   keepReason?: string
   /**
    * The plugin's tables this source finds and erases. A plugin table with a column referring to an account
-   * (`visitorReference`) must be listed in a source that erases, or the plugin does not load (decision 0011).
+   * (`userReference`) must be listed in a source that erases, or the plugin does not load (decision 0011).
    */
   tables?: readonly PgTable[]
 }
@@ -34,13 +34,13 @@ export interface PersonalDataSource {
 const sources = new Map<string, PersonalDataSource>()
 
 /**
- * Tables whose rows are people's own accounts (visitors, decision 0011), by name, registered by the part that owns
+ * Tables whose rows are people's own accounts (users, decision 0011), by name, registered by the part that owns
  * them. A plugin table referring to one holds that person's data, so the plugin must say how it is found and erased.
  * By name, not by object: a server package's copy of a table still counts.
  */
 const accountTables = new Set<string>()
 
-/** Adds a table of people's accounts (the visitors part's `visitors`). */
+/** Adds a table of people's accounts (the users part's `users`). */
 export function registerAccountTable(table: PgTable): void {
   accountTables.add(getTableName(table))
 }
@@ -51,7 +51,7 @@ export function isAccountTable(table: PgTable): boolean {
 }
 
 /**
- * Where people's accounts are found by email address (visitors, decision 0011), registered by the part that owns them,
+ * Where people's accounts are found by email address (users, decision 0011), registered by the part that owns them,
  * so data kept by account id (kv's `forUser`) is found and erased with the person without privacy reading that table.
  */
 export interface AccountDirectory {
@@ -63,7 +63,7 @@ export interface AccountDirectory {
 
 let accountDirectory: AccountDirectory | null = null
 
-/** Sets where people's accounts are found (the visitors part's). */
+/** Sets where people's accounts are found (the users part's). */
 export function registerAccountDirectory(directory: AccountDirectory): void {
   accountDirectory = directory
 }
@@ -163,20 +163,20 @@ async function collect(ctx: ServiceContext, email: string) {
 }
 
 /**
- * A visitor's own data, for them to download from their account page (GDPR article 15 and 20): the same as an admin
- * finds for their address. No permission of SHADE's: the caller passes the signed-in visitor's account, and only a
+ * A user's own data, for them to download from their account page (GDPR article 15 and 20): the same as an admin
+ * finds for their address. No permission of SHADE's: the caller passes the user's account, and only a
  * confirmed address is accepted (UNAUTHORIZED otherwise). Confirming takes the link from the email and the account's
  * password (decision 0006), and a password reset confirms by replacing the password and ending every session, so
  * nobody gets someone else's data by signing up with their address. Audited without the address.
  */
-export async function exportOwnPersonalData(ctx: ServiceContext, visitor: { email: string, emailVerified: boolean } | null): Promise<PersonalData> {
-  if (!visitor?.emailVerified) throw unauthorized('Sign in to download your data')
-  const { email } = parseInput(PersonQuery, { email: visitor.email })
+export async function exportOwnPersonalData(ctx: ServiceContext, user: { email: string, emailVerified: boolean } | null): Promise<PersonalData> {
+  if (!user?.emailVerified) throw unauthorized('Sign in to download your data')
+  const { email } = parseInput(PersonQuery, { email: user.email })
   const kinds = await collect(ctx, email)
   await recordAudit(ctx.db, ctx, {
     action: 'privacy.export-own',
     targetType: 'person',
-    summary: 'A visitor downloaded their own data',
+    summary: 'A user downloaded their own data',
     meta: { found: Object.fromEntries(kinds.filter(kind => kind.records.length).map(kind => [kind.key, kind.records.length])) }
   })
   return { email, kinds: kinds.filter(kind => kind.records.length) }

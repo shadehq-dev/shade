@@ -1,4 +1,4 @@
-import { createEditorAuth, createUser, createVisitorAuth, DEFAULT_PASSWORD_HASH_CONCURRENCY, hashPassword, limitPasswordHashing, PASSWORD_HASH_LINE, passwordHashing, SYSTEM_ACTOR_ID } from '@shadestack/core/services'
+import { createTeamAuth, createTeamMember, createUserAuth, DEFAULT_PASSWORD_HASH_CONCURRENCY, hashPassword, limitPasswordHashing, PASSWORD_HASH_LINE, passwordHashing, SYSTEM_ACTOR_ID } from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import * as tables from '@shadestack/core/tables'
 import { eq } from 'drizzle-orm'
@@ -55,12 +55,12 @@ describe.skipIf(!TEST_DATABASE_URL)('signing in when the password cannot be chec
   /** The real app with Better Auth on the test database, and an editor with a password. */
   async function app() {
     const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }))
-    const auth = createEditorAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000' })
+    const auth = createTeamAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000' })
     Object.assign(runtime, { db: test.db, plugins: async () => ({ plugins: [], routes: new Map(), hooks: { run: async () => {} }, schedules: [] }) })
     Object.defineProperty(runtime, 'auth', { value: auth })
-    const visitorAuth = createVisitorAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000', siteOrigin: async () => SITE, sendMail: async () => {} })
-    Object.defineProperty(runtime, 'visitorAuth', { value: visitorAuth })
-    await createUser({ ...baseContext(runtime, 'cli'), actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' } }, { email: 'ann@example.com', name: 'Ann', role: 'editor', password: PASSWORD })
+    const userAuth = createUserAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000', siteOrigin: async () => SITE, sendMail: async () => {} })
+    Object.defineProperty(runtime, 'userAuth', { value: userAuth })
+    await createTeamMember({ ...baseContext(runtime, 'cli'), actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' } }, { email: 'ann@example.com', name: 'Ann', role: 'editor', password: PASSWORD })
     return createApp(runtime)
   }
   const login = (api: Awaited<ReturnType<typeof app>>, password: string) => api.request('/api/auth/login', {
@@ -68,11 +68,11 @@ describe.skipIf(!TEST_DATABASE_URL)('signing in when the password cannot be chec
     body: JSON.stringify({ email: 'ann@example.com', password }),
     headers: { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.7' }
   })
-  /** A visitor with a confirmed address and PASSWORD, and visitor accounts on. */
+  /** A user with a confirmed address and PASSWORD, and user accounts on. */
   async function visitor() {
-    await test.db.insert(tables.serviceSettings).values({ name: 'visitor-accounts', settings: { enabled: true } })
-    const [row] = await test.db.insert(tables.visitors).values({ email: 'vera@example.com', name: 'Vera', emailVerified: true }).returning()
-    await test.db.insert(tables.visitorAccounts).values({ accountId: row!.id, providerId: 'credential', userId: row!.id, password: await hashPassword(PASSWORD) })
+    await test.db.insert(tables.serviceSettings).values({ name: 'user-accounts', settings: { enabled: true } })
+    const [row] = await test.db.insert(tables.users).values({ email: 'vera@example.com', name: 'Vera', emailVerified: true }).returning()
+    await test.db.insert(tables.userAccounts).values({ accountId: row!.id, providerId: 'credential', userId: row!.id, password: await hashPassword(PASSWORD) })
   }
   // Each from an address of its own: the visitor sign-in budget is per IP.
   const visitorLogin = (api: Awaited<ReturnType<typeof app>>, password: string, ip = '203.0.113.9') => api.request('/api/v1/visitor/auth/sign-in/email', {
@@ -80,7 +80,7 @@ describe.skipIf(!TEST_DATABASE_URL)('signing in when the password cannot be chec
     body: JSON.stringify({ email: 'vera@example.com', password }),
     headers: { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': ip }
   })
-  const failedSignIns = () => test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'users.login-failed'))
+  const failedSignIns = () => test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'team.login-failed'))
 
   it('answers a server error recorded in the error log, not "wrong password"', async () => {
     const api = await app()
@@ -121,17 +121,17 @@ describe.skipIf(!TEST_DATABASE_URL)('signing in when the password cannot be chec
     limitPasswordHashing(1)
     scryptControl.held = true
     // One hash running and a full line of visitors waiting behind it.
-    const running = hashPassword('running', { line: 'visitors' })
-    const line = Array.from({ length: PASSWORD_HASH_LINE.maxWaiting }, (_, i) => hashPassword(`visitor ${i}`, { line: 'visitors' }))
+    const running = hashPassword('running', { line: 'users' })
+    const line = Array.from({ length: PASSWORD_HASH_LINE.maxWaiting }, (_, i) => hashPassword(`visitor ${i}`, { line: 'users' }))
 
     const res = await visitorLogin(api, PASSWORD)
     expect(res.status).toBe(503)
     expect(await res.json()).toEqual({ error: { code: 'UNAVAILABLE', message: 'Too many passwords are being checked at once. Try again in a moment.' } })
     await vi.waitFor(async () => expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ source: 'api', message: 'Too many passwords are being checked at once. Try again in a moment.', path: '/api/v1/visitor/auth/sign-in/email' }]))
 
-    // The editors' line is not full: an editor waits their turn (ahead of the visitors) and signs in.
+    // The team's line is not full: an editor waits their turn (ahead of the users) and signs in.
     const editor = login(api, PASSWORD)
-    await vi.waitFor(() => expect(passwordHashing()).toEqual({ running: 1, editors: 1, visitors: PASSWORD_HASH_LINE.maxWaiting }))
+    await vi.waitFor(() => expect(passwordHashing()).toEqual({ running: 1, team: 1, users: PASSWORD_HASH_LINE.maxWaiting }))
     releaseHashes()
     expect((await editor).status).toBe(200)
     expect(await failedSignIns()).toEqual([])
@@ -145,8 +145,8 @@ describe.skipIf(!TEST_DATABASE_URL)('signing in when the password cannot be chec
     await visitor()
     limitPasswordHashing(1)
     scryptControl.held = true
-    const running = hashPassword('running', { line: 'visitors' })
-    const line = Array.from({ length: PASSWORD_HASH_LINE.maxWaiting }, (_, i) => hashPassword(`visitor ${i}`, { line: 'visitors' }))
+    const running = hashPassword('running', { line: 'users' })
+    const line = Array.from({ length: PASSWORD_HASH_LINE.maxWaiting }, (_, i) => hashPassword(`visitor ${i}`, { line: 'users' }))
 
     const answers = [await visitorLogin(api, PASSWORD), await visitorLogin(api, PASSWORD), await visitorLogin(api, PASSWORD)]
     expect(answers.map(res => res.status)).toEqual([503, 503, 503])

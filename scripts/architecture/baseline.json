@@ -12,7 +12,7 @@
     "features/forms/server/forms.sql.ts -> features/consent/shared/consent.ts",
     "features/forms/shared/forms.ts -> features/consent/shared/consent.ts",
     "features/publishing/server/public.ts -> features/consent/server/consent.ts",
-    "features/publishing/server/schedules.ts -> features/users/server/users.ts",
+    "features/publishing/server/schedules.ts -> features/team/server/team.ts",
     "features/publishing/shared/public.ts -> features/consent/shared/consent.ts"
   ],
   "cycle": []

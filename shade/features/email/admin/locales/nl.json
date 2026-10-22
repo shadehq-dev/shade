@@ -1,7 +1,7 @@
 {
   "email": {
     "title": "E-mail",
-    "intro": "Hoe de site e-mail stuurt: formuliermeldingen, berichten aan bezoekers, bestelmails van de winkel, en uitnodigingen en wachtwoordlinks voor redacteuren.",
+    "intro": "Hoe de site e-mail stuurt: formuliermeldingen, berichten aan bezoekers, bestelmails van de winkel, en uitnodigingen en wachtwoordlinks voor het team.",
     "ready": "Klaar",
     "notSetUp": "Niet ingesteld",
     "sender": "Afzender",
@@ -55,7 +55,7 @@
         "password-reset": "Wachtwoordherstel",
         "email-change": "E-mailwijziging",
         "plugins": "Plug-ins",
-        "visitor-accounts": "Bezoekersaccounts"
+        "user-accounts": "Gebruikersaccounts"
       }
     },
     "secretUnreadable": "Vul het geheim opnieuw in"

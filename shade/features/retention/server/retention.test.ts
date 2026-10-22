@@ -1,8 +1,8 @@
 // Every part registers what it keeps (cleanup step 5), loaded by its service in the API.
 import '../../email/server/kept-data'
 import '../../forms/server/kept-data'
+import '../../team/server/kept-data'
 import '../../users/server/kept-data'
-import '../../visitors/server/kept-data'
 import '../../payments/server/kept-data'
 import '../../plugin-manager/server/kept-data'
 import '../../entries/server/kept-data'
@@ -48,7 +48,7 @@ describe.skipIf(!TEST_DATABASE_URL)('retention', () => {
 
   const email = (createdAt: Date) => test.db.insert(tables.emailLog).values({ to: ['ann@example.org'], subject: 'Hallo Ann', source: 'test', status: 'sent', createdAt })
   const submission = (createdAt: Date) => test.db.insert(tables.formSubmissions).values({ formId: randomUUID(), answers: [{ id: 'name', label: 'Naam', value: 'Ann' }], createdAt })
-  const audit = (createdAt: Date) => test.db.insert(tables.auditLog).values({ action: 'users.login', targetType: 'user', summary: 'Signed in', via: 'admin', createdAt })
+  const audit = (createdAt: Date) => test.db.insert(tables.auditLog).values({ action: 'team.login', targetType: 'team-member', summary: 'Signed in', via: 'admin', createdAt })
 
   it('lists every kind with its period, default and minimum', async () => {
     const { kinds } = await getRetention(ctx())
@@ -93,7 +93,7 @@ describe.skipIf(!TEST_DATABASE_URL)('retention', () => {
   })
 
   it('deletes API tokens 90 days after they expired, never tokens without an expiry', async () => {
-    const [user] = await test.db.insert(tables.users).values({ email: 'build@example.org', name: 'Build', role: 'editor' }).returning()
+    const [user] = await test.db.insert(tables.teamMembers).values({ email: 'build@example.org', name: 'Build', role: 'editor' }).returning()
     const token = (name: string, expiresAt: Date | null) => ({ userId: user!.id, name, tokenHash: name, prefix: name, scope: 'read' as const, expiresAt })
     await test.db.insert(tables.apiTokens).values([token('long-gone', daysAgo(91)), token('just-expired', daysAgo(10)), token('forever', null)])
     expect(await purgeExpired(ctx('admin', 'retention.purge'), NOW)).toEqual({ 'expired-tokens': 1 })
@@ -101,17 +101,17 @@ describe.skipIf(!TEST_DATABASE_URL)('retention', () => {
   })
 
   it('deletes sign-ins a day after they expired, editors’ and visitors’ (architecture review, bug 8)', async () => {
-    const [user] = await test.db.insert(tables.users).values({ email: 'sessions@example.org', name: 'Sessions', role: 'editor' }).returning()
-    const [visitor] = await test.db.insert(tables.visitors).values({ email: 'visitor-sessions@example.org', name: 'Visitor' }).returning()
+    const [user] = await test.db.insert(tables.teamMembers).values({ email: 'sessions@example.org', name: 'Sessions', role: 'editor' }).returning()
+    const [visitor] = await test.db.insert(tables.users).values({ email: 'visitor-sessions@example.org', name: 'Visitor' }).returning()
     await test.db.insert(tables.authSessions).values([{ token: 'old', userId: user!.id, expiresAt: daysAgo(2) }, { token: 'live', userId: user!.id, expiresAt: NOW }])
-    await test.db.insert(tables.visitorSessions).values([{ token: 'old', userId: visitor!.id, expiresAt: daysAgo(2) }, { token: 'live', userId: visitor!.id, expiresAt: NOW }])
+    await test.db.insert(tables.userSessions).values([{ token: 'old', userId: visitor!.id, expiresAt: daysAgo(2) }, { token: 'live', userId: visitor!.id, expiresAt: NOW }])
     await test.db.insert(tables.authVerifications).values({ identifier: 'reset', value: 'x', expiresAt: daysAgo(2) })
-    await test.db.insert(tables.visitorVerifications).values({ identifier: 'verify', value: 'x', expiresAt: NOW })
+    await test.db.insert(tables.userVerifications).values({ identifier: 'verify', value: 'x', expiresAt: NOW })
     // Editors' sign-ins are users' kind, visitors' their own (cleanup step 5).
-    expect(await purgeExpired(ctx('admin', 'retention.purge'), NOW)).toEqual({ 'expired-sessions': 2, 'expired-visitor-sessions': 1 })
+    expect(await purgeExpired(ctx('admin', 'retention.purge'), NOW)).toEqual({ 'expired-sessions': 2, 'expired-user-sessions': 1 })
     expect((await test.db.select().from(tables.authSessions)).map(row => row.token)).toEqual(['live'])
-    expect((await test.db.select().from(tables.visitorSessions)).map(row => row.token)).toEqual(['live'])
-    expect(await test.db.$count(tables.visitorVerifications)).toBe(1)
+    expect((await test.db.select().from(tables.userSessions)).map(row => row.token)).toEqual(['live'])
+    expect(await test.db.$count(tables.userVerifications)).toBe(1)
   })
 
   it('thins out old versions, never the latest or the published one, in the collections of plugins too (decision 19)', async () => {

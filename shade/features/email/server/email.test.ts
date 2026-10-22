@@ -1,5 +1,5 @@
 // Users tells email which language an editor chose (registered at load, as in the API).
-import '../../users/server/kept-data'
+import '../../team/server/kept-data'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../kernel/context'
@@ -11,7 +11,7 @@ import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { createBrevoDriver } from './drivers/brevo'
 import type { EmailDriver } from './drivers/types'
 import { getEmailSettings, isEmailConfigured, listEmailLog, retryEmails, sendEmail, sendTestEmail, updateEmailSettings } from './email'
-import { updateVisitorAccountSettings } from '../../visitors/server/visitors'
+import { updateUserAccountSettings } from '../../users/server/users'
 
 describe('Brevo driver', () => {
   it('posts the message to the API with the key, and reports refusals', async () => {
@@ -177,11 +177,11 @@ describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
     expect((await listEmailLog(context(), { status: 'sent' })).items).toEqual([])
   })
 
-  it('refuses to switch email off while visitor accounts or a plugin need it (decision 6)', async () => {
+  it('refuses to switch email off while user accounts or a plugin need it (decision 6)', async () => {
     await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
-    await updateVisitorAccountSettings(context(), { enabled: true })
+    await updateUserAccountSettings(context(), { enabled: true })
     // Brevo without a key cannot send: refused, and the settings stay as they were.
-    await expect(updateEmailSettings(context(), { ...settings, driver: 'brevo' })).rejects.toMatchObject({ code: 'CONFLICT', message: 'Email is still needed by visitor accounts: switch them off first' })
+    await expect(updateEmailSettings(context(), { ...settings, driver: 'brevo' })).rejects.toMatchObject({ code: 'CONFLICT', message: 'Email is still needed by user accounts: switch them off first' })
     expect((await getEmailSettings(context())).configured).toBe(true)
     // Other changes that keep it working are fine.
     expect((await updateEmailSettings(context(), { ...settings, fromName: 'Voorbeeld Fietsenstalling' })).configured).toBe(true)
@@ -196,7 +196,7 @@ describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
 
   it('writes the test email in the language of the admin who sends it', async () => {
     await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
-    const [dutch] = await test.db.insert(tables.users).values({ email: 'anna@example.org', name: 'Anna', role: 'admin', locale: 'nl' }).returning()
+    const [dutch] = await test.db.insert(tables.teamMembers).values({ email: 'anna@example.org', name: 'Anna', role: 'admin', locale: 'nl' }).returning()
     await sendTestEmail(Object.create(context(), { actor: { value: { id: dutch!.id, role: 'admin', name: 'Anna' } } }) as ServiceContext, { to: 'anna@example.org' })
     expect(sent[0]).toMatchObject({ subject: 'SHADE-testmail', text: 'Dit is een testmail van je SHADE-site. E-mail werkt.' })
   })

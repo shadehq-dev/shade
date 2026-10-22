@@ -67,7 +67,7 @@ describe.skipIf(!TEST_DATABASE_URL)('entries in other languages', () => {
 
   it('lets editors save a page’s other languages, guarded against concurrent edits', async () => {
     const page = await createPage('Over ons', 'over-ons')
-    const [user] = await test.db.insert(tables.users).values({ email: 'ed@example.org', name: 'Ed', role: 'editor' }).returning()
+    const [user] = await test.db.insert(tables.teamMembers).values({ email: 'ed@example.org', name: 'Ed', role: 'editor' }).returning()
     const editor = Object.create(admin(), { actor: { value: { id: user!.id, role: 'editor', name: 'Ed' } } }) as ServiceContext
     const input = { data: { title: 'About us' }, baseVersionId: page.meta.latestVersionId, locale: 'en' }
     const en = await saveEntry(editor, PAGES, page.id, input)

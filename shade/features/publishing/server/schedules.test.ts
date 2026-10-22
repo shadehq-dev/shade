@@ -9,9 +9,9 @@ import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { createEntry, getEntry, publishEntry, saveEntry } from '../../entries/server/collections'
 import { builtinCollections } from '../../entries/shared'
 import { localParts } from '../../scheduling/server/time'
-import { createCustomRole, updateCustomRole } from '../../users/server/roles'
-import { createUser, updateUser } from '../../users/server/users'
-import type { User } from '../../users/shared/auth'
+import { createCustomRole, updateCustomRole } from '../../team/server/roles'
+import { createTeamMember, updateTeamMember } from '../../team/server/team'
+import type { TeamMember } from '../../team/shared/auth'
 import { cancelSchedule, createSchedule, listSchedules, listUpcomingSchedules, runDueSchedules } from './schedules'
 
 describe.skipIf(!TEST_DATABASE_URL)('scheduled publishing', () => {
@@ -41,8 +41,8 @@ describe.skipIf(!TEST_DATABASE_URL)('scheduled publishing', () => {
     hooks: { run: async () => {} }
   })
   const system = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
-  const as = (user: User) => context({ id: user.id, role: user.role, name: user.name })
-  const editor = () => createUser(system(), { email: `editor-${Math.random()}@example.test`, name: 'Eva', role: 'editor', password: 'a-long-enough-password' })
+  const as = (user: TeamMember) => context({ id: user.id, role: user.role, name: user.name })
+  const editor = () => createTeamMember(system(), { email: `editor-${Math.random()}@example.test`, name: 'Eva', role: 'editor', password: 'a-long-enough-password' })
 
   /** A moment in the site's time zone (Europe/Amsterdam), `minutes` from now. */
   const inMinutes = (minutes: number) => localParts(new Date(Date.now() + minutes * 60_000), 'Europe/Amsterdam')
@@ -129,7 +129,7 @@ describe.skipIf(!TEST_DATABASE_URL)('scheduled publishing', () => {
     const admin = system()
     expect((await listSchedules(admin, { type: 'entry', collection: PAGES, id: gone.id }))[0]).toMatchObject({ status: 'canceled', error: 'The page or entry no longer exists' })
 
-    await updateUser(system(), eva.id, { active: false })
+    await updateTeamMember(system(), eva.id, { active: false })
     await runDueSchedules(system(), new Date(Date.now() + 9 * 60_000))
     expect((await listSchedules(admin, { type: 'entry', collection: PAGES, id: kept.id }))[0]).toMatchObject({ status: 'failed', error: 'The editor who scheduled this is no longer active' })
     expect((await getPage(admin, kept.id)).status).toBe('draft')
@@ -138,7 +138,7 @@ describe.skipIf(!TEST_DATABASE_URL)('scheduled publishing', () => {
   it('runs with the custom role the editor has then (decision 0006)', async () => {
     const actions = ['site.read', 'collections.entry-probe-pages.read', 'collections.entry-probe-pages.create', 'collections.entry-probe-pages.update', 'collections.entry-probe-pages.publish']
     await createCustomRole(system(), { key: 'page-publisher', name: 'Page publisher', actions })
-    const pia = await createUser(system(), { email: 'pia@example.test', name: 'Pia', role: 'editor', customRole: 'page-publisher', password: 'a-long-enough-password' })
+    const pia = await createTeamMember(system(), { email: 'pia@example.test', name: 'Pia', role: 'editor', customRole: 'page-publisher', password: 'a-long-enough-password' })
     const asPia = context({ id: pia.id, role: 'editor', name: 'Pia', customRole: 'page-publisher' })
     const page = await createPage(asPia, { title: 'Spring sale', slug: 'spring-sale' })
     await createSchedule(asPia, { target: { type: 'entry', collection: PAGES, id: page.id }, action: 'publish', ...inMinutes(5) })

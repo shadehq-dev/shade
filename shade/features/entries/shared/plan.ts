@@ -22,8 +22,8 @@ export interface CollectionPlan {
   versions: TablePlan | null
 }
 
-/** Core table versions reference (their author). */
-const USERS_TABLE = 'users'
+/** The core table versions reference (their author): the team's (decision 0006). */
+const TEAM_TABLE = 'team_members'
 
 type Side = 'main' | 'versions'
 
@@ -91,12 +91,12 @@ export function planCollection(collection: CollectionConfig): CollectionPlan {
       { name: 'published_at', fieldPath: [], type: { kind: 'timestamptz' }, notNull: false }
     )
   }
-  const usersRef = { table: USERS_TABLE, column: 'id', onDelete: 'set null' } as const
+  const teamRef = { table: TEAM_TABLE, column: 'id', onDelete: 'set null' } as const
   main.columns.push(
     { name: 'created_at', fieldPath: [], type: { kind: 'timestamptz' }, notNull: true, default: 'now()' },
     { name: 'updated_at', fieldPath: [], type: { kind: 'timestamptz' }, notNull: true, default: 'now()' },
-    { name: 'created_by', fieldPath: [], type: { kind: 'uuid' }, notNull: false, references: usersRef },
-    { name: 'updated_by', fieldPath: [], type: { kind: 'uuid' }, notNull: false, references: usersRef }
+    { name: 'created_by', fieldPath: [], type: { kind: 'uuid' }, notNull: false, references: teamRef },
+    { name: 'updated_by', fieldPath: [], type: { kind: 'uuid' }, notNull: false, references: teamRef }
   )
 
   // Config-level composite indexes, then the list screen's system indexes.
@@ -116,7 +116,7 @@ export function planCollection(collection: CollectionConfig): CollectionPlan {
     versions.columns.unshift(
       { name: 'id', fieldPath: [], type: { kind: 'uuid' }, notNull: true, default: 'gen_random_uuid()' },
       { name: 'version_note', fieldPath: [], type: { kind: 'text' }, notNull: false },
-      { name: 'version_author_id', fieldPath: [], type: { kind: 'uuid' }, notNull: false, references: usersRef },
+      { name: 'version_author_id', fieldPath: [], type: { kind: 'uuid' }, notNull: false, references: teamRef },
       { name: 'version_created_at', fieldPath: [], type: { kind: 'timestamptz' }, notNull: true, default: 'now()' },
       {
         name: 'parent_id',

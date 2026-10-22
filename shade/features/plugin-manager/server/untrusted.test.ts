@@ -312,7 +312,7 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
 
     await expect(sandboxCall(bridge, 'weather', 'content.read', { path: '/billing/invoices' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(sandboxCall(bridge, 'weather', 'email.admins', { subject: 'Hi', text: 'Hello' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    await expect(sandboxCall(bridge, 'weather', 'users.list')).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    await expect(sandboxCall(bridge, 'weather', 'team.list')).rejects.toMatchObject({ code: 'NOT_FOUND' })
     await expect(sandboxCall(bridge, 'weather', 'kv.set', { key: '', value: 1 })).rejects.toMatchObject({ code: 'VALIDATION' })
     await expect(sandboxCall(bridge, 'other', 'kv.get', { key: 'last' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
 

@@ -1,6 +1,6 @@
 import { boolean, jsonb, pgTable, smallint, text, uuid } from 'drizzle-orm/pg-core'
 import { createdAt, updatedAt } from '../../../kernel/db/columns'
-import { users } from '../../users/server'
+import { teamMembers } from '../../team/server'
 import type { SandboxPackageFile } from '../shared/untrusted'
 
 /**
@@ -14,7 +14,7 @@ export const uploadedPlugins = pgTable('uploaded_plugins', {
   /** The sandbox package without its code: what it asked for, and what the admin consented to. */
   manifest: jsonb('manifest').$type<Omit<SandboxPackageFile, 'code'>>().notNull(),
   code: text('code').notNull(),
-  installedBy: uuid('installed_by').references(() => users.id, { onDelete: 'set null' }),
+  installedBy: uuid('installed_by').references(() => teamMembers.id, { onDelete: 'set null' }),
   /** The trusted key its file was signed with when it was installed (decision 0007); null when unsigned. */
   signedBy: text('signed_by'),
   /** Why the sandbox's watchdog stopped it and switched it off (decision 0007); cleared when it is switched on. */
@@ -27,6 +27,6 @@ export const uploadedPlugins = pgTable('uploaded_plugins', {
 export const pluginUploads = pgTable('plugin_uploads', {
   id: smallint('id').primaryKey().default(1),
   allowed: boolean('allowed').notNull().default(false),
-  updatedBy: uuid('updated_by').references(() => users.id, { onDelete: 'set null' }),
+  updatedBy: uuid('updated_by').references(() => teamMembers.id, { onDelete: 'set null' }),
   updatedAt: updatedAt()
 })

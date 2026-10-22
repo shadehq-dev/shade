@@ -145,10 +145,10 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
-        "entry_probe_menu_created_by_users_id_fk": {
-          "name": "entry_probe_menu_created_by_users_id_fk",
+        "entry_probe_menu_created_by_team_members_id_fk": {
+          "name": "entry_probe_menu_created_by_team_members_id_fk",
           "tableFrom": "entry_probe_menu",
-          "tableTo": "users",
+          "tableTo": "team_members",
           "columnsFrom": [
             "created_by"
           ],
@@ -158,10 +158,10 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
-        "entry_probe_menu_updated_by_users_id_fk": {
-          "name": "entry_probe_menu_updated_by_users_id_fk",
+        "entry_probe_menu_updated_by_team_members_id_fk": {
+          "name": "entry_probe_menu_updated_by_team_members_id_fk",
           "tableFrom": "entry_probe_menu",
-          "tableTo": "users",
+          "tableTo": "team_members",
           "columnsFrom": [
             "updated_by"
           ],
@@ -565,10 +565,10 @@
         }
       },
       "foreignKeys": {
-        "entry_probe_menu_versions_version_author_id_users_id_fk": {
-          "name": "entry_probe_menu_versions_version_author_id_users_id_fk",
+        "entry_probe_menu_versions_version_author_id_team_members_id_fk": {
+          "name": "entry_probe_menu_versions_version_author_id_team_members_id_fk",
           "tableFrom": "entry_probe_menu_versions",
-          "tableTo": "users",
+          "tableTo": "team_members",
           "columnsFrom": [
             "version_author_id"
           ],
@@ -1052,10 +1052,10 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
-        "entry_probe_pages_created_by_users_id_fk": {
-          "name": "entry_probe_pages_created_by_users_id_fk",
+        "entry_probe_pages_created_by_team_members_id_fk": {
+          "name": "entry_probe_pages_created_by_team_members_id_fk",
           "tableFrom": "entry_probe_pages",
-          "tableTo": "users",
+          "tableTo": "team_members",
           "columnsFrom": [
             "created_by"
           ],
@@ -1065,10 +1065,10 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
-        "entry_probe_pages_updated_by_users_id_fk": {
-          "name": "entry_probe_pages_updated_by_users_id_fk",
+        "entry_probe_pages_updated_by_team_members_id_fk": {
+          "name": "entry_probe_pages_updated_by_team_members_id_fk",
           "tableFrom": "entry_probe_pages",
-          "tableTo": "users",
+          "tableTo": "team_members",
           "columnsFrom": [
             "updated_by"
           ],
@@ -1317,10 +1317,10 @@
         }
       },
       "foreignKeys": {
-        "entry_probe_pages_versions_version_author_id_users_id_fk": {
-          "name": "entry_probe_pages_versions_version_author_id_users_id_fk",
+        "entry_probe_pages_versions_version_author_id_team_members_id_fk": {
+          "name": "entry_probe_pages_versions_version_author_id_team_members_id_fk",
           "tableFrom": "entry_probe_pages_versions",
-          "tableTo": "users",
+          "tableTo": "team_members",
           "columnsFrom": [
             "version_author_id"
           ],
@@ -1663,10 +1663,10 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
-        "entry_probe_posts_created_by_users_id_fk": {
-          "name": "entry_probe_posts_created_by_users_id_fk",
+        "entry_probe_posts_created_by_team_members_id_fk": {
+          "name": "entry_probe_posts_created_by_team_members_id_fk",
           "tableFrom": "entry_probe_posts",
-          "tableTo": "users",
+          "tableTo": "team_members",
           "columnsFrom": [
             "created_by"
           ],
@@ -1676,10 +1676,10 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
-        "entry_probe_posts_updated_by_users_id_fk": {
-          "name": "entry_probe_posts_updated_by_users_id_fk",
+        "entry_probe_posts_updated_by_team_members_id_fk": {
+          "name": "entry_probe_posts_updated_by_team_members_id_fk",
           "tableFrom": "entry_probe_posts",
-          "tableTo": "users",
+          "tableTo": "team_members",
           "columnsFrom": [
             "updated_by"
           ],
@@ -1914,10 +1914,10 @@
         }
       },
       "foreignKeys": {
-        "entry_probe_posts_versions_version_author_id_users_id_fk": {
-          "name": "entry_probe_posts_versions_version_author_id_users_id_fk",
+        "entry_probe_posts_versions_version_author_id_team_members_id_fk": {
+          "name": "entry_probe_posts_versions_version_author_id_team_members_id_fk",
           "tableFrom": "entry_probe_posts_versions",
-          "tableTo": "users",
+          "tableTo": "team_members",
           "columnsFrom": [
             "version_author_id"
           ],

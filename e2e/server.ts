@@ -10,7 +10,7 @@ import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { createUser, noopHooks, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
+import { createTeamMember, noopHooks, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
 import { createDb, runMigrations } from '@shadestack/core/db'
 import * as tables from '@shadestack/core/tables'
 import { PACKAGE_TEST_KEY, REQUIRES_TEST_KEY, UPLOAD_TEST_KEY } from './fixtures/trusted-keys'
@@ -88,11 +88,11 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
     await db.insert(tables.pluginPackages).values({ name: 'needs-probe', version: '0.1.0', package: needs, signedBy: 'shade-tests-requires' })
     // A plugin repository's browser tests: its own package (SHADE_E2E_PLUGINS, plugins.ts). Core's own run instead
     // installs its entry-probe fixture, switched on: collections with blocks, a slug, a singleton and item pages for
-    // the content screens (decision 0013: the built-in collections are forms only); its visitor-probe fixture,
-    // switched on: routes for signed-in visitors (decision 0011); and slot-probe,
+    // the content screens (decision 0013: the built-in collections are forms only); its user-probe fixture,
+    // switched on: routes for users (decision 0011); and slot-probe,
     // in every place of the admin (decision 0009), switched off: its spec switches it on, so no other screen has it.
     await installE2ePlugins(db, plugins, { enabled: name => !e2ePluginFolders().length && name !== 'slot-probe' })
-    await createUser(ctx, {
+    await createTeamMember(ctx, {
       email: required('E2E_ADMIN_EMAIL'),
       name: 'Test Admin',
       role: 'admin',
@@ -110,7 +110,7 @@ async function main(): Promise<void> {
   const databaseUrl = await prepareDatabase(
     testServer()
   )
-  const { plugins, trustedKey } = await packE2ePlugins(e2ePluginFolders().length ? [] : [`${root}shade/kernel/plugins/fixtures/entry-probe`, `${root}shade/kernel/plugins/fixtures/visitor-probe`, `${root}shade/kernel/plugins/fixtures/lead-probe`, `${root}shade/kernel/plugins/fixtures/slot-probe`])
+  const { plugins, trustedKey } = await packE2ePlugins(e2ePluginFolders().length ? [] : [`${root}shade/kernel/plugins/fixtures/entry-probe`, `${root}shade/kernel/plugins/fixtures/user-probe`, `${root}shade/kernel/plugins/fixtures/lead-probe`, `${root}shade/kernel/plugins/fixtures/slot-probe`])
   await seed(databaseUrl, plugins)
   rmSync(uploads, { recursive: true, force: true })
 

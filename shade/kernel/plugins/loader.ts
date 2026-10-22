@@ -17,7 +17,7 @@ import { trustClaimProblems, TRUST_CLAIM_KEYS, type PluginTrustLevel } from './t
 import { orderByRequirements, requiredPlugins, requirementProblems, requiresShapeProblems } from './requires'
 import { isPluginOn, setPluginRequirements, setPluginServices } from './switch'
 import { ContentSources, mergeContentSources } from '../content-sources'
-import { isPlainObject, visitorAbilityRef } from './visitor-groups'
+import { isPlainObject, abilityRef } from './user-roles'
 import { parseCron, timeZoneProblem } from '../schedules/cron'
 
 export interface LoadedPlugins {
@@ -112,7 +112,7 @@ export function setUntrustedPlugins(plugins: readonly ShadePlugin[], onHookError
     if (other.length) {
       throw new Error(`Untrusted plugin "${plugin.name}" may only have settings, routes, hooks, email and blocks built from existing blocks`)
     }
-    // Visitor identity is for trusted plugins only (decision 0011; 0007 unchanged).
+    // User identity is for trusted plugins only (decision 0011; 0007 unchanged).
     if (plugin.server?.routes.some(route => route.auth !== 'public' && route.auth !== 'session')) {
       throw new Error(`Untrusted plugin "${plugin.name}" may only have public and session routes`)
     }
@@ -163,7 +163,7 @@ export const RESERVED_NAMES: ReadonlySet<string> = new Set([
   // The areas for managing plugins under `/api/plugins` (cleanup step 7b; `capabilities`, decision 0008; `trust`,
   // decision 0007).
   'catalog', 'packages', 'uploads', 'capabilities', 'trust',
-  'payments', 'email', 'forms', 'visitors', 'scheduling', 'consent', 'privacy', 'retention', 'data', 'ai',
+  'payments', 'email', 'forms', 'visitors', 'team', 'users', 'scheduling', 'consent', 'privacy', 'retention', 'data', 'ai',
   'pages', 'navigation', 'footer', 'posts'
   // TODO: add 'approvals' and 'processes' (the plugin platform's management areas under `/api/plugins`) with the PRs
   // that mount them (plugin platform design §6); adding them now would refuse plugin names.
@@ -186,7 +186,7 @@ const partsOf = (plugin: ShadePlugin) => Object.keys(plugin).filter(key => (plug
  * - `uses` (decision 0008) lists core actions, collections' actions and the plugin's own, each once, none that stays
  *   with admins (`pluginUseProblem`); whether each exists is checked once the catalog is registered.
  * - Route paths start with `/`, method + path unique; every route has a known auth mode; public routes declare a
- *   rate limit, and only visitor routes count per visitor (decision 0011).
+ *   rate limit, and only user routes count per user (decision 0011).
  * - Then each feature part's own checks (block types, collections, publish checks, MCP tools, settings, consent, the admin's
  *   pages, sidebar, widgets, panels and settings sections, …).
  */
@@ -259,13 +259,13 @@ export function validatePlugin(plugin: ShadePlugin, trust: PluginTrustLevel = pl
     routeKeys.add(key)
     const auth = routeAuthKind(route)
     if (route.crossOrigin && auth !== 'public') problems.push(`route ${key}: only public routes may be cross-origin`)
-    if (typeof route.auth === 'object' && route.auth !== null) problems.push(...visitorAbilityAuthProblems(key, route.auth))
-    else if (route.auth !== undefined && !PLUGIN_ROUTE_AUTHS.includes(auth)) problems.push(`route ${key}: auth "${String(route.auth)}" is not one of ${PLUGIN_ROUTE_AUTHS.join(', ')}, or { visitor: '<ability>' }`)
+    if (typeof route.auth === 'object' && route.auth !== null) problems.push(...userAbilityAuthProblems(key, route.auth))
+    else if (route.auth !== undefined && !PLUGIN_ROUTE_AUTHS.includes(auth)) problems.push(`route ${key}: auth "${String(route.auth)}" is not one of ${PLUGIN_ROUTE_AUTHS.join(', ')}, or { user: '<ability>' }`)
     // Anyone on the internet can call a public route: it needs a limit, as an untrusted plugin's does (decision 0011).
     if (auth === 'public' && !route.rateLimit) problems.push(`route ${key}: a public route needs a rate limit`)
     if (route.rateLimit) problems.push(...rateLimitProblems(key, auth, route.rateLimit))
-    // A webhook is called by a provider's server, never by a visitor's browser.
-    if (auth === 'visitor' && route.webhook) problems.push(`route ${key}: a visitor route cannot be a webhook`)
+    // A webhook is called by a provider's server, never by a user's browser.
+    if (auth === 'user' && route.webhook) problems.push(`route ${key}: a user route cannot be a webhook`)
   }
 
   problems.push(...requiresShapeProblems(plugin))
@@ -276,43 +276,43 @@ export function validatePlugin(plugin: ShadePlugin, trust: PluginTrustLevel = pl
 }
 
 /**
- * What is wrong with a visitor route's `{ visitor: '<ability>' }` (decision 0011): only that key, naming an ability of
- * the plugin's own (`bookings.read`) or of a plugin it requires (`appointments:bookings.read`). Whether one of the
- * plugin's groups gives it, or a shared group of the required plugin, is the visitors feature part's check.
+ * What is wrong with a user route's `{ user: '<ability>' }` (decision 0011): only that key, naming an ability of the
+ * plugin's own (`bookings.read`) or of a plugin it requires (`appointments:bookings.read`). Whether one of the plugin's
+ * roles gives it, or a shared role of the required plugin, is the users feature part's check.
  */
-function visitorAbilityAuthProblems(key: string, auth: object): string[] {
-  if (!isPlainObject(auth) || Object.keys(auth).some(part => part !== 'visitor')) return [`route ${key}: auth must be 'visitor' or { visitor: '<ability>' }, nothing else`]
-  if (visitorAbilityRef(auth.visitor)) return []
-  return [`route ${key}: { visitor: ${JSON.stringify(String(auth.visitor)).slice(0, 120)} } is not an ability: lowercase words joined by dots (bookings.read), or <plugin>:<ability> for a plugin it requires`]
+function userAbilityAuthProblems(key: string, auth: object): string[] {
+  if (!isPlainObject(auth) || Object.keys(auth).some(part => part !== 'user')) return [`route ${key}: auth must be 'user' or { user: '<ability>' }, nothing else`]
+  if (abilityRef(auth.user)) return []
+  return [`route ${key}: { user: ${JSON.stringify(String(auth.user)).slice(0, 120)} } is not an ability: lowercase words joined by dots (bookings.read), or <plugin>:<ability> for a plugin it requires`]
 }
 
 /** What a plugin may share, each a list of its own names (decisions 0009, 0011). */
-const SHARE_KINDS: Readonly<Record<string, string>> = { collections: 'collection slugs', visitorGroups: 'visitor group names' }
+const SHARE_KINDS: Readonly<Record<string, string>> = { collections: 'collection slugs', userRoles: 'user role names' }
 
 /**
- * What is wrong with `shares` (decisions 0009, 0011): `collections` and `visitorGroups`, each a list of names given
- * once. Whether each is one of the plugin's own is the check of the feature part that owns them (collections, visitors). Any
+ * What is wrong with `shares` (decisions 0009, 0011): `collections` and `userRoles` (shared roles), each a list of names
+ * given once. Whether each is one of the plugin's own is the check of the feature part that owns them (collections, users). Any
  * other key is refused, never ignored.
  */
 function sharesProblems(plugin: ShadePlugin): string[] {
   const shares = plugin.shares as unknown
   if (shares === undefined) return []
-  if (!isPlainObject(shares)) return ['shares must be { collections: [...], visitorGroups: [...] }']
-  const problems = Object.keys(shares).filter(key => !Object.hasOwn(SHARE_KINDS, key)).map(key => `shares.${key}: a plugin can share only its collections and its visitor groups (decisions 0009, 0011)`)
+  if (!isPlainObject(shares)) return ['shares must be { collections: [...], userRoles: [...] }']
+  const problems = Object.keys(shares).filter(key => !Object.hasOwn(SHARE_KINDS, key)).map(key => `shares.${key}: a plugin can share only its collections and its user roles (decisions 0009, 0011)`)
   for (const [kind, what] of Object.entries(SHARE_KINDS)) {
     const names = shares[kind]
     if (names === undefined) continue
     if (!Array.isArray(names) || names.length > 500 || names.some(name => typeof name !== 'string')) problems.push(`shares.${kind} must be a list of the plugin's ${what}`)
-    else problems.push(...repeatProblems(kind === 'collections' ? 'shared collection' : 'shared visitor group', names as string[]))
+    else problems.push(...repeatProblems(kind === 'collections' ? 'shared collection' : 'shared user role', names as string[]))
   }
   return problems
 }
 
 /**
  * What a route may count its rate limit by (decision 0011): a public route per IP only, since anyone can send a new
- * token or none; a visitor route per IP or per visitor; an editor's or the site build's route per IP or per token.
+ * token or none; a user route per IP or per user; a team member's or the site build's route per IP or per token.
  */
-const RATE_LIMIT_KEYS: Record<PluginRouteAuthKind, readonly string[]> = { public: ['ip'], visitor: ['ip', 'visitor'], session: ['ip', 'token'], token: ['ip', 'token'] }
+const RATE_LIMIT_KEYS: Record<PluginRouteAuthKind, readonly string[]> = { public: ['ip'], user: ['ip', 'user'], session: ['ip', 'token'], token: ['ip', 'token'] }
 
 /** What is wrong with a route's rate limit: its key, and a limit and window an untrusted plugin's route would need too. */
 function rateLimitProblems(key: string, auth: PluginRouteAuthKind, limit: NonNullable<PluginRoute['rateLimit']>): string[] {
@@ -320,8 +320,8 @@ function rateLimitProblems(key: string, auth: PluginRouteAuthKind, limit: NonNul
   // An unknown auth mode is reported on its own.
   const keys = RATE_LIMIT_KEYS[auth] as readonly string[] | undefined
   if (keys && !keys.includes(limit.key)) {
-    problems.push(limit.key === 'visitor'
-      ? `route ${key}: only visitor routes can be limited per visitor`
+    problems.push(limit.key === 'user'
+      ? `route ${key}: only user routes can be limited per user`
       : `route ${key}: a ${auth} route's rate limit counts per ${keys.join(' or ')}, not "${String(limit.key)}"`)
   }
   if (!Number.isSafeInteger(limit.limit) || limit.limit < 1) problems.push(`route ${key}: rateLimit.limit must be a whole number of at least 1`)

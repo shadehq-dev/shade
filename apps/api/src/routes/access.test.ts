@@ -8,11 +8,11 @@ import {
   assertCan,
   createApiToken,
   createCustomRole,
-  createEditorAuth,
+  createTeamAuth,
   createEntry,
   createSchedule,
-  createUser,
-  createVisitorAuth,
+  createTeamMember,
+  createUserAuth,
   manualClock,
   memoryCoordination,
   noopHooks,
@@ -30,7 +30,7 @@ import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 // The collections with tables beside forms (decision 0013: the built-in collections are forms only): the entry-probe fixture's.
 import { loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../../../shade/kernel/plugins/fixtures/entry-probe/testing'
-import { visitorProbeNotes } from '../../../../shade/kernel/plugins/fixtures/visitor-probe/server/notes.sql'
+import { userProbeNotes } from '../../../../shade/kernel/plugins/fixtures/user-probe/server/notes.sql'
 import { createApp } from '../bootstrap/app'
 import { startRoleWork } from '../bootstrap/worker'
 import { createRuntime, type Runtime } from '../bootstrap/runtime'
@@ -43,7 +43,7 @@ import { ACCESS, ACTORS, type Actor } from './access-table'
  * with core's fixture plugins) lists every route it serves; each is called as each actor of `ACTORS` and must answer
  * what `access-table.ts` says. A route missing from the table fails, so each new route is decided on purpose; a route
  * in the table that the app no longer serves fails too. Plugin routes are the fixture plugins' (their editor, token,
- * public and visitor routes, with the grants their manifests list), this test's own plugin's (a token route and a
+ * public and user routes, with the grants their manifests list), this test's own plugin's (a token route and a
  * webhook) and an untrusted plugin's, through the same wrapper the sandbox's plugins get (`untrustedPluginOf`).
  *
  * Each call carries what the actor's own client would send (the admin's origin for /api, the site's for the visitor
@@ -51,7 +51,7 @@ import { ACCESS, ACTORS, type Actor } from './access-table'
  * address of its own (so no rate limit answers instead). Ids in paths are made up: a route that checks first refuses
  * before it looks for the row. Some routes are called again in another way, each a line `METHOD /path#variant` of its
  * own (`variantsOf`): on a second collection (`#pages`, which the custom role and the data tokens were not given), on
- * a real row made for that one call (`#real`), on a visitor's own note or another visitor's, with a valid webhook
+ * a real row made for that one call (`#real`), on a user's own note or another user's, with a valid webhook
  * signature, or with a real MCP call.
  */
 
@@ -202,10 +202,10 @@ const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown), quer
   'GET /api/schedules': { query: { type: 'entry', collection: POSTS, id: ID } },
   'POST /api/schedules': { body: { target: { type: 'entry', collection: POSTS, id: ID }, action: 'publish', date: '2030-01-01', time: '12:00' } },
   'POST /api/tokens': { body: { name: 'Swept', scope: 'read' } },
-  'POST /api/users': { body: { email: 'new@example.test', name: 'New', role: 'editor', password: PASSWORD } },
-  'POST /api/visitors/:id/groups': { body: { group: 'no-such.group' } },
-  // Visitor accounts stay on: the visitor actor needs them.
-  'PUT /api/visitors/settings': { body: { enabled: true } },
+  'POST /api/team': { body: { email: 'new@example.test', name: 'New', role: 'editor', password: PASSWORD } },
+  'POST /api/users/:id/roles': { body: { role: 'no-such.role' } },
+  // User accounts stay on: the user actor needs them.
+  'PUT /api/users/settings': { body: { enabled: true } },
   'PUT /api/account/locale': { body: { locale: 'en' } },
   'GET /api/v1/content/media': { query: { ids: ID } },
   'POST /api/v1/data/collections/:slug': { body: { data: {} } },
@@ -214,7 +214,7 @@ const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown), quer
   'POST /api/v1/visitor/content-probe/posts': { body: { title: 'From the sweep' } },
   'POST /api/v1/visitor/errors': { body: { message: 'Swept', path: '/' } },
   'POST /api/v1/visitor/forms/:id/submit': { body: { values: {} } },
-  'POST /api/v1/visitor/visitor-probe/notes': { body: { text: 'From the sweep' } }
+  'POST /api/v1/visitor/user-probe/notes': { body: { text: 'From the sweep' } }
 }
 
 /**
@@ -261,16 +261,16 @@ describe.skipIf(!TEST_DATABASE_URL)('every route against every kind of actor (de
   /** Each actor's credentials: a cookie or a bearer token. */
   const credentials = new Map<Actor, Record<string, string>>()
   let system: ServiceContext
-  /** The sweep's visitor and another one, for the notes one may and may not delete. */
-  let visitorId: string
-  let otherVisitorId: string
+  /** The sweep's user and another one, for the notes one may and may not delete. */
+  let userId: string
+  let otherUserId: string
 
   beforeAll(async () => {
     test = await createTestDatabase()
     scratch = mkdtempSync(join(tmpdir(), 'shade-access-'))
     writeFileSync(join(scratch, 'index.html'), '<!DOCTYPE html><html><head></head><body></body></html>')
     writeFileSync(join(scratch, '200.html'), '<!DOCTYPE html><html><head></head><body></body></html>')
-    const plugins = await loadDevPlugins(['content-probe', 'visitor-probe', 'slot-probe'].map(name => `${fixtures}/${name}`))
+    const plugins = await loadDevPlugins(['content-probe', 'user-probe', 'slot-probe'].map(name => `${fixtures}/${name}`))
     loaded = await loadEntryProbe(test.db, { plugins: [...plugins.map(({ plugin }) => plugin), accessProbe] })
     // The untrusted plugin joins as the runtime adds untrusted plugins, and is switched on with the others.
     setUntrustedPlugins([sandboxProbe])
@@ -287,8 +287,8 @@ describe.skipIf(!TEST_DATABASE_URL)('every route against every kind of actor (de
       PLUGIN_PACKAGES_DIR: join(scratch, 'plugin-packages')
     }))
     Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE, adminFrames: async () => [], plugins: async () => loaded })
-    Object.defineProperty(runtime, 'auth', { value: createEditorAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: ADMIN }) })
-    Object.defineProperty(runtime, 'visitorAuth', { value: createVisitorAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: runtime.config.visitorUrl, siteOrigin: async () => SITE, sendMail: async () => {} }) })
+    Object.defineProperty(runtime, 'auth', { value: createTeamAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: ADMIN }) })
+    Object.defineProperty(runtime, 'userAuth', { value: createUserAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: runtime.config.visitorUrl, siteOrigin: async () => SITE, sendMail: async () => {} }) })
     api = createApp(runtime)
     origin = await new Promise<string>((resolve) => {
       server = serve({ fetch: api.fetch, port: 0, hostname: '127.0.0.1' }, info => resolve(`http://127.0.0.1:${info.port}`))
@@ -297,12 +297,12 @@ describe.skipIf(!TEST_DATABASE_URL)('every route against every kind of actor (de
     system = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', hooks: noopHooks, deploy: { request: () => {}, flush: async () => {} } } as unknown as ServiceContext
     // A custom role that may read media and the posts, nothing else (decision 0006).
     await createCustomRole(system, { key: 'media-reader', name: 'Media reader', actions: ['media.read', `collections.${POSTS}.read`] })
-    const admin = await createUser(system, { email: 'admin@example.test', name: 'Admin', role: 'admin', password: PASSWORD })
-    await createUser(system, { email: 'editor@example.test', name: 'Editor', role: 'editor', password: PASSWORD })
-    const custom = await createUser(system, { email: 'custom@example.test', name: 'Custom', role: 'editor', customRole: 'media-reader', password: PASSWORD })
-    await createUser(system, { email: 'sign-in@example.test', name: 'Signs in', role: 'editor', password: PASSWORD })
-    const ai = await createUser(system, { email: 'ai@example.test', name: 'Assistant', role: 'ai' })
-    const formerAi = await createUser(system, { email: 'former-ai@example.test', name: 'Former assistant', role: 'ai' })
+    const admin = await createTeamMember(system, { email: 'admin@example.test', name: 'Admin', role: 'admin', password: PASSWORD })
+    await createTeamMember(system, { email: 'editor@example.test', name: 'Editor', role: 'editor', password: PASSWORD })
+    const custom = await createTeamMember(system, { email: 'custom@example.test', name: 'Custom', role: 'editor', customRole: 'media-reader', password: PASSWORD })
+    await createTeamMember(system, { email: 'sign-in@example.test', name: 'Signs in', role: 'editor', password: PASSWORD })
+    const ai = await createTeamMember(system, { email: 'ai@example.test', name: 'Assistant', role: 'ai' })
+    const formerAi = await createTeamMember(system, { email: 'former-ai@example.test', name: 'Former assistant', role: 'ai' })
     const token = async (scope: 'read' | 'build' | 'data' | 'mcp', userId: string, grants: Record<string, 'read' | 'write'> = {}) =>
       ({ authorization: `Bearer ${(await createApiToken(system, { name: scope, scope, userId, grants })).raw}` })
     // The tokens of an admin, who holds the most a token can be given.
@@ -315,15 +315,15 @@ describe.skipIf(!TEST_DATABASE_URL)('every route against every kind of actor (de
     credentials.set('mcp', await token('mcp', ai.id))
     // An MCP token whose owner is no longer an ai user (made an admin after the token was given).
     credentials.set('mcp-admin', await token('mcp', formerAi.id))
-    await test.db.update(tables.users).set({ role: 'admin' }).where(eq(tables.users.id, formerAi.id))
+    await test.db.update(tables.teamMembers).set({ role: 'admin' }).where(eq(tables.teamMembers.id, formerAi.id))
     for (const actor of ['admin', 'editor', 'custom'] as const) credentials.set(actor, { cookie: await signIn(`${actor}@example.test`) })
     credentials.set('anonymous', {})
-    await test.db.insert(tables.serviceSettings).values({ name: 'visitor-accounts', settings: { enabled: true } })
-    credentials.set('visitor', { cookie: await visitorSignIn('vera@example.test') })
-    await visitorSignIn('olga@example.test')
-    const idOf = async (email: string) => (await test.db.select({ id: tables.visitors.id }).from(tables.visitors).where(eq(tables.visitors.email, email)))[0]!.id
-    visitorId = await idOf('vera@example.test')
-    otherVisitorId = await idOf('olga@example.test')
+    await test.db.insert(tables.serviceSettings).values({ name: 'user-accounts', settings: { enabled: true } })
+    credentials.set('user', { cookie: await userSignIn('vera@example.test') })
+    await userSignIn('olga@example.test')
+    const idOf = async (email: string) => (await test.db.select({ id: tables.users.id }).from(tables.users).where(eq(tables.users.email, email)))[0]!.id
+    userId = await idOf('vera@example.test')
+    otherUserId = await idOf('olga@example.test')
     // The webhook's signing secret, set as an admin sets it (stored sealed).
     const settings = await request('/api/plugins/catalog/access-probe/settings', { method: 'PUT', headers: { 'content-type': 'application/json', 'origin': ADMIN, 'x-forwarded-for': nextAddress(), ...credentials.get('admin') }, body: JSON.stringify({ values: { signing: WEBHOOK_SECRET } }) })
     expect(settings.status, await settings.clone().text()).toBe(200)
@@ -348,11 +348,11 @@ describe.skipIf(!TEST_DATABASE_URL)('every route against every kind of actor (de
     return cookiesOf(response)
   }
 
-  async function visitorSignIn(email: string): Promise<string> {
+  async function userSignIn(email: string): Promise<string> {
     const headers = { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': nextAddress() }
     const body = JSON.stringify({ name: 'Visitor', email, password: PASSWORD })
     expect((await request('/api/v1/visitor/auth/sign-up/email', { method: 'POST', headers, body })).ok).toBe(true)
-    await test.db.update(tables.visitors).set({ emailVerified: true }).where(eq(tables.visitors.email, email))
+    await test.db.update(tables.users).set({ emailVerified: true }).where(eq(tables.users.email, email))
     const response = await request('/api/v1/visitor/auth/sign-in/email', { method: 'POST', headers, body: JSON.stringify({ email, password: PASSWORD }) })
     expect(response.ok).toBe(true)
     return cookiesOf(response)
@@ -361,11 +361,11 @@ describe.skipIf(!TEST_DATABASE_URL)('every route against every kind of actor (de
   let seeded = 0
   /** A post of its own, saved by the system, for a row made for one call. */
   const seedPost = async () => (await createEntry(system, POSTS, { data: { title: `Seeded ${++seeded}`, slug: `seeded-${seeded}` } })).id
-  const seedNote = async (owner: string) => (await test.db.insert(visitorProbeNotes).values({ visitorId: owner, text: 'Seeded' }).returning())[0]!.id
+  const seedNote = async (owner: string) => (await test.db.insert(userProbeNotes).values({ userId: owner, text: 'Seeded' }).returning())[0]!.id
 
   /**
    * The variants of a route, made for each call: a real review request or schedule (one each call: approving one
-   * decides it), a note of the sweep's visitor or another's, a signed webhook, a real MCP call.
+   * decides it), a note of the sweep's user or another's, a signed webhook, a real MCP call.
    */
   function variantsOf(route: string): Record<string, () => Promise<Variant>> {
     const variants: Record<string, () => Promise<Variant>> = {}
@@ -375,9 +375,9 @@ describe.skipIf(!TEST_DATABASE_URL)('every route against every kind of actor (de
     if (route === 'POST /api/schedules/:id/cancel') {
       variants.real = async () => ({ params: { id: (await createSchedule(system, { target: { type: 'entry', collection: POSTS, id: await seedPost() }, action: 'publish', date: IN_A_MONTH, time: '12:00' })).id } })
     }
-    if (route === 'DELETE /api/v1/visitor/visitor-probe/notes/:id') {
-      variants.own = async () => ({ params: { id: await seedNote(visitorId) } })
-      variants.other = async () => ({ params: { id: await seedNote(otherVisitorId) } })
+    if (route === 'DELETE /api/v1/visitor/user-probe/notes/:id') {
+      variants.own = async () => ({ params: { id: await seedNote(userId) } })
+      variants.other = async () => ({ params: { id: await seedNote(otherUserId) } })
     }
     if (route === 'POST /api/v1/visitor/access-probe/hook') {
       const body = JSON.stringify(INPUT[route]!.body)

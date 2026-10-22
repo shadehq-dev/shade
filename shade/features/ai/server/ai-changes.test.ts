@@ -7,15 +7,15 @@ import { noopHooks } from '../../../kernel/hooks'
 import { PAGES, POSTS, createPage, getPage, loadEntryProbe, publishPage, resetEntryProbe, saveDraft } from '../../../kernel/plugins/fixtures/entry-probe/testing'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { createEntry, getEntry, saveEntry } from '../../entries/server/collections'
-import { createUser } from '../../users/server/users'
-import type { User } from '../../users/shared/auth'
+import { createTeamMember } from '../../team/server/team'
+import type { TeamMember } from '../../team/shared/auth'
 import { listAiChanges, revertAiChange } from './ai-changes'
 
 const spacer = (id: string, size = 'md'): BlockNode => ({ id, type: 'spacer', variant: 'space', props: { size } })
 
 describe.skipIf(!TEST_DATABASE_URL)('AI changes', () => {
   let test: TestDatabase
-  let ai: User
+  let ai: TeamMember
 
   afterAll(() => {
     resetEntryProbe()
@@ -23,7 +23,7 @@ describe.skipIf(!TEST_DATABASE_URL)('AI changes', () => {
   beforeEach(async () => {
     test = await createTestDatabase()
     await loadEntryProbe(test.db)
-    ai = await createUser(admin(), { email: 'bot@example.com', name: 'Bot', role: 'ai' })
+    ai = await createTeamMember(admin(), { email: 'bot@example.com', name: 'Bot', role: 'ai' })
   })
   afterEach(async () => {
     await test.drop()

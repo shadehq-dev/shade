@@ -7,8 +7,8 @@ import { PAGES, POSTS, createPage, deletePage, getPage, loadEntryProbe, publishP
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { createEntry, getEntry, saveEntry } from '../../entries/server/collections'
 import { localParts } from '../../scheduling/server/time'
-import { createCustomRole } from '../../users/server/roles'
-import { createUser } from '../../users/server/users'
+import { createCustomRole } from '../../team/server/roles'
+import { createTeamMember } from '../../team/server/team'
 import { addToRelease, createRelease, deleteRelease, getRelease, listReleases, publishRelease, releaseOfItem, removeFromRelease, updateRelease } from './releases'
 import { createSchedule, listSchedules, runDueSchedules } from './schedules'
 
@@ -43,7 +43,7 @@ describe.skipIf(!TEST_DATABASE_URL)('releases', () => {
   const system = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
   let eva: ServiceContext
   beforeEach(async () => {
-    const user = await createUser(system(), { email: 'eva@example.test', name: 'Eva', role: 'editor', password: 'a-long-enough-password' })
+    const user = await createTeamMember(system(), { email: 'eva@example.test', name: 'Eva', role: 'editor', password: 'a-long-enough-password' })
     eva = context({ id: user.id, role: 'editor', name: 'Eva' })
   })
   const post = (title: string, slug: string) => createEntry(eva, POSTS, { data: { title, slug, date: '2026-12-01' } })
@@ -101,7 +101,7 @@ describe.skipIf(!TEST_DATABASE_URL)('releases', () => {
   it('publishes nothing when one item cannot go live, and says which and why', async () => {
     // May publish pages, not posts.
     await createCustomRole(system(), { key: 'page-publisher', name: 'Page publisher', actions: ['site.read', 'collections.entry-probe-pages.read', 'collections.entry-probe-pages.create', 'collections.entry-probe-pages.update', 'collections.entry-probe-pages.publish', 'collections.entry-probe-posts.read', 'releases.read', 'releases.manage'] })
-    const pia = await createUser(system(), { email: 'pia@example.test', name: 'Pia', role: 'editor', customRole: 'page-publisher', password: 'a-long-enough-password' })
+    const pia = await createTeamMember(system(), { email: 'pia@example.test', name: 'Pia', role: 'editor', customRole: 'page-publisher', password: 'a-long-enough-password' })
     const asPia = context({ id: pia.id, role: 'editor', name: 'Pia', customRole: 'page-publisher' })
     const page = await createPage(eva, { title: 'Opening', slug: 'opening' })
     const gone = await createPage(eva, { title: 'Gone soon', slug: 'gone-soon' })

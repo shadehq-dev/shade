@@ -5,11 +5,11 @@ import type { PluginPackageFile } from '@shadestack/core/schema'
 import { afterAll, describe, expect, it } from 'vitest'
 import { importPluginPackages, pluginDeprecationWarnings, unpackPluginPackages } from './plugin-packages'
 
-// A plugin.mjs that imports nothing, so it loads without the module hooks: one visitor route and one public route.
+// A plugin.mjs that imports nothing, so it loads without the module hooks: one user route and one public route.
 const code = [
   'const handler = async () => null',
   'export default { name: \'wish-list\', version: \'1.0.0\', description: \'Test only\', server: { routes: [',
-  '  { method: \'GET\', path: \'/mine\', auth: \'visitor\', handler },',
+  '  { method: \'GET\', path: \'/mine\', auth: \'user\', handler },',
   '  { method: \'GET\', path: \'/count\', auth: \'public\', rateLimit: { limit: 60, windowMs: 60000, key: \'ip\' }, handler }',
   '] } }'
 ].join('\n')
@@ -32,7 +32,7 @@ describe('loading installed packages (decisions 0007, 0011)', () => {
     expect(listed.refused).toEqual([])
     expect(listed.loaded.map(({ plugin }) => plugin.name)).toEqual(['wish-list'])
 
-    // The admin consented to a public route only: the visitor route was never shown, so the package does not load.
+    // The admin consented to a public route only: the user route was never shown, so the package does not load.
     const hiding = await importPluginPackages(unpackPluginPackages([pkg('1.0.1', { publicRoutes: ['GET /count'] })], join(root, 'hiding')))
     expect(hiding.loaded).toEqual([])
     expect(hiding.refused).toEqual([{ name: 'wish-list', version: '1.0.1', reason: 'abilities', detail: expect.stringContaining('visitorRoutes GET /mine') }])

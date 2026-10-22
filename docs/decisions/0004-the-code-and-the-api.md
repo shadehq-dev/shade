@@ -21,6 +21,10 @@ sandbox package's `capabilities` values).
 *Amended* on 22 October 2026 (the kv pull request, plugin platform design §7.1 item 8): point 18's
 `uploaded_plugin_data` moved into `plugin_kv` and is gone; the other plugin host tables wait for naming pull request 5.
 
+*Amended* on 22 October 2026 (naming pull requests 6 and 7, the team and users rename, built as one set of pull
+requests; names settled with Dimitri): point 18 marks both done and adds their code names to the table, with what stays
+and why; the threat model's row on renames is proven by the migration's test.
+
 ## Context
 The code went through several shapes:
 - **The backend's language.** Go or Rust would use less memory per request on small servers (old 0001). In phase 11 the
@@ -61,7 +65,7 @@ What changed against the old records:
    validation written twice; JSON Schema cannot express Zod's transforms (trimming, lowercasing emails). Any developer
    who works on the admin can work on the backend (old 0001, old 0007).
 2. **The auth design kept from the Go attempt** (old 0007): a dummy password hash for timing-safe sign-in (the hash is
-   scrypt, `shade/features/users/server/crypto.ts`; [0006](0006-accounts-roles-and-permissions.md)), the last-admin
+   scrypt, `shade/features/team/server/crypto.ts`; [0006](0006-accounts-roles-and-permissions.md)), the last-admin
    guard under row locks, and a fresh session issued in the same transaction after a password change. Better Auth's own
    part is in [0006](0006-accounts-roles-and-permissions.md).
 3. **One core package, `@shadestack/core` (folder `shade/`), organised by feature** (old 0009):
@@ -206,8 +210,10 @@ What changed against the old records:
        `services` key gone come with building the declaration ([0008](0008-one-capabilities-declaration.md)), since
        they change signed package fields and behaviour (below the table; done with the capabilities pull request);
     5. the plugin host tables;
-    6. the team;
-    7. users (both steps of the swap with the team's names, in one release);
+    6. the team (done, with 7);
+    7. users (both steps of the swap with the team's names, in one release; done, with 6: one migration,
+       `0011_users_team_and_users_renamed`, renames the team's table first and then the users', and rewrites the action
+       names stored in custom roles and the audit log in the same order);
     8. tokens (`scope` → `kind`);
     9. rebuild and build (`deploy.*` → `rebuild.*`, `build.report`, build hooks, the website plugin's setting
        `deployWebhookUrl` → `buildHookUrl`);
@@ -233,6 +239,21 @@ What changed against the old records:
     | `uploadedPluginOf`, `stopUploadedPlugin`, `removeUploadedPlugin`, `reloadUploadedPlugins` and the other `*Uploaded*` services; `UploadedPluginInfo` and `PluginInfo.uploaded` | `untrustedPluginOf`, `stopUntrustedPlugin`, `removeUntrustedPlugin`, `reloadUntrustedPlugins`, `*Untrusted*`; `UntrustedPluginInfo`, `PluginInfo.untrusted` | 4 (done) |
     | `PluginFile` (format 1), `checkPluginFile`, `installPluginFile`, `UploadCapability` and the other `Upload*` schemas | `SandboxPackageFile`, `checkSandboxPackage`, `installSandboxPackage`, `SandboxCapability`, `Sandbox*` | 4 (done) |
     | `getUploadSettings`, `UploadSettings` and its `allowUploads`; the server package install's `acceptFullAccess` | `getUntrustedPluginSettings`, `UntrustedPluginSettings`, `allowUntrusted`; `acceptTrusted` | 4 (done) |
+    | `shade/features/users/` (the team), `server/users.ts`, `users.sql.ts`, `admin/pages/users.vue`, `UserFormModal.vue`, `UserPasswordModal.vue`; `apps/api/src/http/controllers/users.ts`; e2e `users.spec.ts`, `users-account.spec.ts` | `shade/features/team/`, `server/team.ts`, `team.sql.ts`, `admin/pages/team.vue`, `TeamMemberFormModal.vue`, `TeamMemberPasswordModal.vue`; `controllers/team.ts`; `team.spec.ts`, `team-account.spec.ts` | 6 (done) |
+    | the team's table `users` (`users` in Drizzle; its constraints and every foreign key to it) | `team_members` (`teamMembers`); `auth_*` keep their `user_id` columns (Better Auth's `userId`) | 6 (done) |
+    | the team's actions and audit actions `users.*` (`users.read`, `users.manage`, `users.login`…); audit target `user` | `team.*`; `team-member` | 6 (done) |
+    | the admin API `/api/users/…` and the admin's `/users` screen (Users, NL Gebruikers) | `/api/team/…` and `/team` (Team, NL Team) | 6 (done) |
+    | `UserRole`, `User`, `UserSummary`, `UserName`, `CreateUserInput`, `UpdateUserInput`, `UserListQuery`; `createUser`, `listUsers`, `updateUser`, `deleteUser`, `getCurrentUser`; `createEditorAuth`, `EditorAuth`, `editorAuthPath`; the hash lines `editors` and `visitors` | `TeamRole`, `TeamMember`, `TeamMemberSummary`, `TeamMemberName`, `CreateTeamMemberInput`, `UpdateTeamMemberInput`, `TeamListQuery`; `createTeamMember`, `listTeamMembers`, `updateTeamMember`, `deleteTeamMember`, `getCurrentTeamMember`; `createTeamAuth`, `TeamAuth`, `teamAuthPath`; `team` and `users` | 6 (done) |
+    | the SDK's `userReference` (a team member's column) | `teamMemberReference` | 6 (done) |
+    | `shade/features/visitors/` (`server/visitors.ts`, `visitors.sql.ts`, `groups.ts`, `shared/visitors.ts`, `shared/groups.ts`, `admin/pages/visitors.vue`, `VisitorGroupsModal.vue`), `kernel/plugins/visitor-groups.ts`, `controllers/visitors.ts` | `shade/features/users/` (`users.ts`, `users.sql.ts`, `roles.ts`, `shared/users.ts`, `shared/roles.ts`, `admin/pages/users.vue`, `UserRolesModal.vue`), `kernel/plugins/user-roles.ts`, `controllers/users.ts` | 7 (done) |
+    | the tables `visitors`, `visitor_sessions`, `visitor_accounts`, `visitor_verifications`, `visitor_memberships`; columns `visitor_id`, `group_name`, `given_by_user`, `given_by_visitor` | `users`, `user_sessions`, `user_accounts`, `user_verifications`, `user_memberships`; `user_id`, `role`, `given_by_team_member`, `given_by_user` | 7 (done) |
+    | actions and audit actions `visitors.groups`, `visitors.*`; audit target `visitor` | `users.roles`, `users.*`; `user` | 7 (done) |
+    | the admin API `/api/visitors/…` (`/groups`, `/:id/groups`, `/:id/groups/:membership`) and the admin's `/visitors` screen | `/api/users/…` (`/roles`, `/:id/roles`, `/:id/roles/:membership`) and `/users` | 7 (done) |
+    | the manifest part `visitorGroups` (`{ <group>: { abilities, includes, scope, assigns } }`); `shares.visitorGroups` | `users` (`{ roles: { <role>: { default, can, includes, scope, canGive } }, profile }`; `default` and `profile` refused at load until built); `shares.userRoles` | 7 (done) |
+    | route auth `'visitor'`, `{ visitor: ability }`; a rate limit's `key: 'visitor'`; `request.visitor` with `groups` | `'user'`, `{ user: ability }`; `key: 'user'`; `request.user` with `roles` | 7 (done) |
+    | `PluginVisitor`, `PluginVisitorGroup`, `PluginVisitorGroupDefinition`, `PluginVisitorGroups`; `assignVisitorGroup`, `visitorReference`, `visitorRouteContext` | `PluginUser`, `PluginUserRole`, `PluginUserRoleDefinition`, `PluginUserRoles` (and new `PluginUsers`, `PluginUserProfile`); `assignUserRole`, `userReference`, `userRouteContext` | 7 (done) |
+    | `visitorGroupsFor`, `assignVisitorGroupAs`, `giveVisitorGroup`, `takeVisitorGroup`, `listVisitorGroupOptions`, `listVisitorMemberships`, `bindRequestVisitor`, `requestVisitorOf`, `resolveVisitorSession`, `confirmVisitorAddress`, `createVisitorAuth`, `listVisitors` and the other `*Visitor*` services | `userRolesFor`, `assignUserRoleAs`, `giveUserRole`, `takeUserRole`, `listUserRoleOptions`, `listUserMemberships`, `bindRequestUser`, `requestUserOf`, `resolveUserSession`, `confirmUserAddress`, `createUserAuth`, `listUsers`, `*User*` | 7 (done) |
+    | the capability setting `visitor-accounts`; privacy kinds `visitor-account`, `visitor-groups`; the alert rule `visitor-groups`; the retention key `expired-visitor-sessions`; the OpenAPI scheme `visitorSession` | `user-accounts`; `user-account`, `user-roles`; `user-roles`; `expired-user-sessions`; `userSession` | 7 (done) |
     | the website plugin's `deployWebhookUrl` | `buildHookUrl` | 9 |
     | `asPlugin` | `forPlugin`: runs plugin code for whoever caused the event, with their rights | 12 |
     | `asPluginItself` | `asPlugin`: acts as the plugin's own actor | 12 |
@@ -254,6 +275,18 @@ What changed against the old records:
     admin API's `/api/plugins/uploads` (its name is a reserved plugin name, `RESERVED_NAMES`, so renaming it changes
     which names a plugin may take), the audit action `plugins.uploads` (stored), the `PluginPackage*` names of server
     packages, and `signPluginFile`, which signs both kinds of package.
+
+    Kept by naming pull requests 6 and 7, because they name the visitor API, not users, or are signed: the visitor
+    API's paths `/api/v1/visitor/*` ([0011](0011-visitors-routes-and-groups.md) says so), `routes/visitor.ts`,
+    `callVisitorRoute` and `SHADE_VISITOR_URL`; the users' cookie `shade_visitor.*` and the label their signing key is
+    derived with (renaming it would change the key); the rate limits' names `visitor.auth.*` and `visitor.account.*`; the
+    content API's `visitorAccounts` in the site's data and the render context's `visitor` (both read by frontends,
+    [0017](0017-frontends-and-the-rendering-core.md)); the signed abilities kinds `visitorRoutes`, `visitorTables`,
+    `visitorGroups` and `sharedVisitorGroups`, read through `capabilitiesFromAbilities`; the migration
+    `0007_visitors_memberships` (applied migrations keep their tags); the summaries of audit entries written before the
+    rename; and the admin's `UserMenu.vue` (the signed-in account's menu). The
+    e2e's `dev-probe` server packages were made again with a new key (`PACKAGE_TEST_KEY`, approved by Dimitri) since
+    their migrations named the team's table; they stay packages as built before the declaration.
 
     The two `asPlugin` names swap in one pull request. New kernel parts get their names from the start: `Scheduler`
     (`kernel/schedules/scheduler.ts`), `ProcessSupervisor` (`kernel/processes/supervisor.ts`) and `QueueConsumer`
@@ -298,7 +331,7 @@ What changed against the old records:
 | An old unversioned path still answering | The aliases are gone | `openapi.test.ts`: "answers on /api/v1 and on the old paths" (its name is older than its check, which expects 404 on the old paths) |
 | A registration missing, so "who uses this?" answers nothing | The entries part's answers checked once SHADE has loaded | `shade/features/references/server/references.test.ts`: "has the answers of the entries part once SHADE has loaded" |
 | Database code or secrets reaching the browser | Folder rules in lint | `pnpm lint`; no test |
-| A rename dropping a custom role's actions or a stored name | Hand-written migrations; stored action names migrated with a test (point 18) | To be built (with each naming PR) |
+| A rename dropping a custom role's actions or a stored name | Hand-written migrations; stored action names migrated with a test (point 18) | The team and users rename: `shade/kernel/db/rename-migration.test.ts`: "renames the actions in custom roles once each: the team's to team.*, then the users' to users.*, nothing crossing", "keeps the memberships with who gave them: a team member, or a user", "renames the audit log's actions, targets and the meta of roles given, so the alert rules and the audit screen read them", "leaves the tables, keys and indexes the schema names (meta/0011_snapshot.json)"; the other naming PRs to be built with each |
 
 ## Consequences
 - A feature or field kind is read and changed in one folder; new code fits the map from the start, and a shortcut needs

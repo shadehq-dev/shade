@@ -14,7 +14,7 @@ import { buildPluginPackage, signPluginPackage } from '../shade/plugin-sdk/tools
  * - a plugin's own browser tests: its repository points its Playwright config at this harness
  *   (`pluginE2eConfig`, `pluginSiteE2eConfig` in plugin-config.ts), which sets SHADE_E2E_PLUGINS to its folder;
  * - core's fixture plugins the site tests need (test-consent), and those core's own browser tests install
- *   (visitor-probe, lead-probe, slot-probe; e2e/server.ts).
+ *   (user-probe, lead-probe, slot-probe; e2e/server.ts).
  * Each folder is packaged with `shade-plugin build`, signed with a key made for this run (and trusted by it only),
  * and stored as installed before the API starts.
  */

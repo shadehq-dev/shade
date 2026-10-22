@@ -55,7 +55,7 @@ test('editors never see the error log, and a failed sign-in is audited', async (
   const stamp = Date.now()
   const email = `ed-errors-${stamp}@voorbeeld.test`
   const password = `errors-test-password-${stamp}`
-  expect((await page.request.post('/api/users', { data: { email, name: 'Ed Errors', role: 'editor', password } })).ok()).toBe(true)
+  expect((await page.request.post('/api/team', { data: { email, name: 'Ed Errors', role: 'editor', password } })).ok()).toBe(true)
 
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-forwarded-for': '203.0.113.54' } })
   const ed = await context.newPage()
@@ -74,7 +74,7 @@ test('editors never see the error log, and a failed sign-in is audited', async (
   expect((await ed.request.put('/api/errors/00000000-0000-4000-8000-000000000001/resolved', { data: { resolved: true } })).status()).toBe(403)
   await context.close()
 
-  const failed = await (await page.request.get('/api/audit', { params: { action: 'users.login-failed', perPage: 100 } })).json() as { items: { meta: { email: string, ipHash: string | null } }[] }
+  const failed = await (await page.request.get('/api/audit', { params: { action: 'team.login-failed', perPage: 100 } })).json() as { items: { meta: { email: string, ipHash: string | null } }[] }
   const mine = failed.items.find(item => item.meta.email === email)
   expect(mine?.meta.ipHash).toBeTruthy()
   expect(JSON.stringify(failed.items)).not.toContain('203.0.113.54')

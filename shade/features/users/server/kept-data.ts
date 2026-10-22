@@ -1,77 +1,50 @@
-import { and, eq, inArray, isNotNull, lt, sql } from 'drizzle-orm'
+import { eq, inArray, lt } from 'drizzle-orm'
 import { toIso } from '../../../kernel/service-helpers'
-import { setEditorLanguages } from '../../email/server'
 import { registerPersonalData } from '../../privacy/server'
 import { registerRetention } from '../../retention/server'
-import { auditLog } from '../../audit/server'
-import { apiTokens, authSessions, authVerifications } from './users.sql'
-import { users as usersTable } from '../../../kernel/identity/identity.sql'
+import { userMemberships, userSessions, userVerifications, users } from './users.sql'
+import './account-table'
 
 /*
- * What users keep about editors, and for how long (decision 0018): their accounts, what they did (the audit
- * log, found by their account), API tokens and sign-ins; and the admin language they chose, for email.
- * Registered by users itself (cleanup step 5), so privacy and retention never read its tables.
+ * What user accounts keep about users, and for how long (decisions 0006, 0018). Registered by users
+ * itself (cleanup step 5), so privacy and retention never read its tables.
  */
 
-// Editors' accounts: removed under Users (which keeps an admin), never from here.
+// Their user roles (decision 0011): which roles of which plugins, for which scope, and when. Kept while the
+// account exists (they go with it, on delete cascade); a user can see and download them, and erasing removes them.
+// Registered before the account, so the count says how many went.
 registerPersonalData({
-  key: 'editor-account',
-  label: 'privacy.kinds.editorAccount',
-  keepReason: 'privacy.kinds.editorAccountKept',
-  find: async (ctx, email) => (await ctx.db.select({ name: usersTable.name, email: usersTable.email, role: usersTable.role, createdAt: usersTable.createdAt })
-    .from(usersTable).where(eq(sql`lower(${usersTable.email})`, email)))
-    .map(row => ({ ...row, createdAt: toIso(row.createdAt) }))
+  key: 'user-roles',
+  label: 'privacy.kinds.userRoles',
+  find: async (ctx, email) => (await ctx.db.select({ role: userMemberships.role, scope: userMemberships.scope, createdAt: userMemberships.createdAt })
+    .from(userMemberships).innerJoin(users, eq(users.id, userMemberships.userId)).where(eq(users.email, email)))
+    .map(row => ({ ...row, createdAt: toIso(row.createdAt) })),
+  erase: async (ctx, email) => (await ctx.db.delete(userMemberships)
+    .where(inArray(userMemberships.userId, ctx.db.select({ id: users.id }).from(users).where(eq(users.email, email))))
+    .returning({ id: userMemberships.id })).length
 })
 
-// What an editor did, by their account: the record of who changed what, kept for its retention period. Failed
-// sign-ins with the address are found too (decision 0019), whether or not it is an account's.
 registerPersonalData({
-  key: 'audit-log',
-  label: 'privacy.kinds.auditLog',
-  keepReason: 'privacy.kinds.auditLogKept',
-  find: async (ctx, email) => {
-    const own = await ctx.db.select({ action: auditLog.action, summary: auditLog.summary, createdAt: auditLog.createdAt })
-      .from(auditLog).innerJoin(usersTable, eq(usersTable.id, auditLog.actorId))
-      .where(eq(sql`lower(${usersTable.email})`, email))
-    const failed = await ctx.db.select({ action: auditLog.action, summary: auditLog.summary, createdAt: auditLog.createdAt })
-      .from(auditLog).where(and(eq(auditLog.action, 'users.login-failed'), eq(sql`${auditLog.meta}->>'email'`, email)))
-    return [...own, ...failed].map(row => ({ ...row, createdAt: toIso(row.createdAt) }))
-  }
+  key: 'user-account',
+  label: 'privacy.kinds.userAccount',
+  find: async (ctx, email) => (await ctx.db.select({ name: users.name, email: users.email, emailVerified: users.emailVerified, createdAt: users.createdAt })
+    .from(users).where(eq(users.email, email)))
+    .map(row => ({ ...row, createdAt: toIso(row.createdAt) })),
+  // Sessions and sign-in records go with the account (on delete cascade).
+  erase: async (ctx, email) => (await ctx.db.delete(users).where(eq(users.email, email)).returning({ id: users.id })).length
 })
 
-// An expired API token no longer works; it stays listed (marked expired) for a while, then goes.
+// Users' sessions and sign-in codes: Better Auth refuses expired ones but never deletes them, and they hold an IP
+// address and a browser.
 registerRetention({
-  key: 'expired-tokens',
-  label: 'retention.kinds.expiredTokens',
-  help: 'retention.kinds.expiredTokensHelp',
-  defaultDays: 90,
-  minDays: 1,
-  purge: async (db, before) => (await db.delete(apiTokens)
-    .where(and(isNotNull(apiTokens.expiresAt), lt(apiTokens.expiresAt, before)))
-    .returning({ id: apiTokens.id })).length
-})
-
-// Editors' sessions and sign-in codes (decision 0006): Better Auth refuses expired ones but never deletes them, and
-// they hold an IP address and a browser.
-registerRetention({
-  key: 'expired-sessions',
-  label: 'retention.kinds.expiredSessions',
-  help: 'retention.kinds.expiredSessionsHelp',
+  key: 'expired-user-sessions',
+  label: 'retention.kinds.expiredUserSessions',
+  help: 'retention.kinds.expiredUserSessionsHelp',
   defaultDays: 1,
   minDays: 1,
   purge: async (db, before) => {
-    const sessions = await db.delete(authSessions).where(lt(authSessions.expiresAt, before)).returning({ id: authSessions.id })
-    const codes = await db.delete(authVerifications).where(lt(authVerifications.expiresAt, before)).returning({ id: authVerifications.id })
+    const sessions = await db.delete(userSessions).where(lt(userSessions.expiresAt, before)).returning({ id: userSessions.id })
+    const codes = await db.delete(userVerifications).where(lt(userVerifications.expiresAt, before)).returning({ id: userVerifications.id })
     return sessions.length + codes.length
   }
-})
-
-// The admin language an editor chose, so emails to the business are written in it (decision 0018).
-const chosen = (locale: string | null) => (locale === 'nl' || locale === 'en' ? locale : null)
-setEditorLanguages({
-  byEmail: async (db, emails) => new Map(emails.length
-    ? (await db.select({ email: usersTable.email, locale: usersTable.locale }).from(usersTable).where(inArray(usersTable.email, [...emails])))
-        .flatMap(user => (chosen(user.locale) ? [[user.email, chosen(user.locale)!] as const] : []))
-    : []),
-  byId: async (db, id) => chosen((await db.select({ locale: usersTable.locale }).from(usersTable).where(eq(usersTable.id, id)))[0]?.locale ?? null)
 })

@@ -58,7 +58,7 @@ export interface ValidateTreeOptions extends TreeRules {
   expressions?: ExpressionChecker
   /**
    * Whether a plugin has this visitor route (decision 0011), for `callRoute` actions: the API passes the installed
-   * plugins' routes with `auth: 'visitor'` or `'public'`. Without it, every route call is refused (deny by default).
+   * plugins' routes with `auth: 'user'` or `'public'`. Without it, every route call is refused (deny by default).
    */
   visitorRoutes?: (plugin: string, method: RouteMethod, route: string) => boolean
   /**

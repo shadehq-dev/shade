@@ -1,6 +1,6 @@
 // Collections with tables beside forms (decision 0013: the built-in collections are forms only): the entry-probe fixture's.
 import { loadEntryProbe, resetEntryProbe } from '../../../../shade/kernel/plugins/fixtures/entry-probe/testing'
-import { createApiToken, createUser, noopHooks, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
+import { createApiToken, createTeamMember, noopHooks, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../bootstrap/app'
@@ -22,11 +22,11 @@ describe.skipIf(!TEST_DATABASE_URL)('the data API', () => {
     test = await createTestDatabase()
     await loadEntryProbe(test.db)
     const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }))
-    // No plugins: the document adds the visitor routes of those that are on (plugin-visitor-routes.test.ts).
+    // No plugins: the document adds the public and user routes of those that are on (plugin-user-routes.test.ts).
     Object.assign(runtime, { db: test.db, siteOrigin: async () => 'https://www.example.test', plugins: async () => ({ plugins: [], routes: new Map(), schedules: [] }) })
     api = createApp(runtime)
     const system: ServiceContext = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', hooks: noopHooks, deploy: { request: () => {}, flush: async () => {} } } as unknown as ServiceContext
-    const owner = await createUser(system, { email: 'crm@example.test', name: 'CRM', role: 'editor', password: 'a-long-enough-password' })
+    const owner = await createTeamMember(system, { email: 'crm@example.test', name: 'CRM', role: 'editor', password: 'a-long-enough-password' })
     writer = (await createApiToken(system, { name: 'CRM', scope: 'data', userId: owner.id, grants: { 'entry-probe-posts': 'write' } })).raw
     reader = (await createApiToken(system, { name: 'Dashboard', scope: 'data', userId: owner.id, grants: { 'entry-probe-posts': 'read' } })).raw
   })

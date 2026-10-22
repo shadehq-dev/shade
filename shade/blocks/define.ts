@@ -74,7 +74,7 @@ export interface BlockDefinition<
   dataSource?: string
   /**
    * Differs per visitor (decision 0017): on the site it renders as a server island, on the site's server for each
-   * request, with the signed-in visitor in `context.visitor`. Static pages stay static around it.
+   * request, with the user in `context.visitor`. Static pages stay static around it.
    */
   personal?: boolean
   /**

@@ -104,8 +104,8 @@ async function deleteBackup(backup: PluginBackupSummary) {
   }
 }
 
-/** Where a foundation service is set up: its screen, named after it (visitor accounts: `/visitors`). */
-const servicePath = (service: string) => (service === 'visitor-accounts' ? '/visitors' : `/${service}`)
+/** Where a foundation service is set up: its screen, named after it (user accounts: `/users`). */
+const servicePath = (service: string) => (service === 'user-accounts' ? '/users' : `/${service}`)
 </script>
 
 <template>

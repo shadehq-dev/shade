@@ -8,7 +8,7 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../
 import { noopHooks, type HookRunner } from '../../../kernel/hooks'
 import { listActions, setCustomRoles } from '../../../kernel/permissions'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
-import { isAssignable } from '../../users/shared/roles'
+import { isAssignable } from '../../team/shared/roles'
 import { personalDataSources } from '../../privacy/server/privacy'
 import { purgeExpired, retentionTargets } from '../../retention/server/retention'
 import { countPermissionRefusal, listErrors, PLUGIN_PART_GROUPS_PER_HOUR, recordError, reportPluginPartError, reportSiteError, setErrorResolved, SITE_GROUPS_PER_HOUR } from './errors'
@@ -232,12 +232,12 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log (decision 0019)', () => {
   it('counts permission refusals per actor per hour', async () => {
     const now = new Date('2026-10-18T10:05:00Z')
     await countPermissionRefusal(test.db, editor, 'settings.update', now)
-    await countPermissionRefusal(test.db, editor, 'users.manage', new Date(now.getTime() + 60_000))
-    await countPermissionRefusal(test.db, editor, 'users.manage', new Date(now.getTime() + HOUR))
+    await countPermissionRefusal(test.db, editor, 'team.manage', new Date(now.getTime() + 60_000))
+    await countPermissionRefusal(test.db, editor, 'team.manage', new Date(now.getTime() + HOUR))
     // Not a user's id (a test's made-up actor): nothing to count against, nothing thrown.
     await countPermissionRefusal(test.db, { id: 'not-a-uuid' }, 'x.y', now)
     const rows = await test.db.select().from(tables.permissionRefusals).orderBy(tables.permissionRefusals.hour)
-    expect(rows).toMatchObject([{ actorId: editor.id, count: 2, lastAction: 'users.manage' }, { actorId: editor.id, count: 1 }])
+    expect(rows).toMatchObject([{ actorId: editor.id, count: 2, lastAction: 'team.manage' }, { actorId: editor.id, count: 1 }])
   })
 
   it('keeps groups 30 days by default (at least 7), and registers that the log holds no personal data', async () => {

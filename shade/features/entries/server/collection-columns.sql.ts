@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { check, integer, pgEnum, text, timestamp, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core'
-import { users } from '../../users/server'
+import { teamMembers } from '../../team/server'
 
 /*
  * Building blocks used by collections.generated.ts. The generator emits calls to these so every
@@ -27,8 +27,8 @@ export const publishingColumns = (versionsId: () => AnyPgColumn) => ({
 export const auditColumns = () => ({
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
-  createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
-  updatedBy: uuid('updated_by').references(() => users.id, { onDelete: 'set null' })
+  createdBy: uuid('created_by').references(() => teamMembers.id, { onDelete: 'set null' }),
+  updatedBy: uuid('updated_by').references(() => teamMembers.id, { onDelete: 'set null' })
 })
 
 /** Leading columns of a versions table. `parentId` is the main table's id (uuid or singleton integer). */
@@ -38,7 +38,7 @@ export const versionIntegerParent = (parentId: () => AnyPgColumn) => integer('pa
 export const versionColumns = () => ({
   id: uuid('id').primaryKey().defaultRandom(),
   versionNote: text('version_note'),
-  versionAuthorId: uuid('version_author_id').references(() => users.id, { onDelete: 'set null' }),
+  versionAuthorId: uuid('version_author_id').references(() => teamMembers.id, { onDelete: 'set null' }),
   versionCreatedAt: timestamp('version_created_at', { withTimezone: true }).notNull().defaultNow()
 })
 

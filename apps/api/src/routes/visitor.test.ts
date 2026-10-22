@@ -9,13 +9,13 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor routes', () => {
   let test: TestDatabase
   beforeEach(async () => {
     test = await createTestDatabase()
-    await test.db.insert(tables.serviceSettings).values({ name: 'visitor-accounts', settings: { enabled: true } })
+    await test.db.insert(tables.serviceSettings).values({ name: 'user-accounts', settings: { enabled: true } })
   })
   afterEach(async () => {
     await test.drop()
   })
 
-  /** The real app, on the test database (the rate limiter and the visitor accounts use it). */
+  /** The real app, on the test database (the rate limiter and the user accounts use it). */
   function app() {
     const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }))
     Object.assign(runtime, { db: test.db, siteOrigin: async () => 'https://www.example.test' })
@@ -46,7 +46,7 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor routes', () => {
     expect((await signIn(two, '198.51.100.4')).status).not.toBe(429)
   })
 
-  it('hands their own data only to a signed-in visitor', async () => {
+  it('hands their own data only to a user', async () => {
     const res = await app().request('/api/v1/visitor/account/data', { headers: { 'origin': 'https://www.example.test', 'x-forwarded-for': '203.0.113.8' } })
     expect(res.status).toBe(401)
     expect(res.headers.get('access-control-allow-credentials')).toBe('true')

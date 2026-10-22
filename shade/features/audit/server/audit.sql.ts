@@ -1,10 +1,10 @@
 import { index, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core'
 import { createdAt, id } from '../../../kernel/db/columns'
-import { users, viaEnum } from '../../../kernel/identity/identity.sql'
+import { teamMembers, viaEnum } from '../../../kernel/identity/identity.sql'
 
 export const auditLog = pgTable('audit_log', {
   id: id(),
-  actorId: uuid('actor_id').references(() => users.id, { onDelete: 'set null' }),
+  actorId: uuid('actor_id').references(() => teamMembers.id, { onDelete: 'set null' }),
   actorName: text('actor_name'),
   /** The plugin that acted as itself (decision 0008), else null. Set only by `recordAudit`, never from a name. */
   actorPlugin: text('actor_plugin'),

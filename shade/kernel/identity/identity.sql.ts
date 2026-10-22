@@ -1,15 +1,15 @@
 import { boolean, jsonb, pgEnum, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
-import { UserRole, Via } from '../actor'
+import { TeamRole, Via } from '../actor'
 import { createdAt, enumValues, id, updatedAt } from '../db/columns'
 
 /*
  * Who can act in SHADE, as the kernel knows it (decision 0004): the editors' table, their roles and the surfaces a
  * call comes through. What an actor is (`kernel/actor.ts`) is stored here, so every part may refer to a user
  * (audit's actor, a version's author) without using the users part. Signing in, tokens and managing editors stay
- * in the users part (features/users), with Better Auth's tables.
+ * in the users part (features/team), with Better Auth's tables.
  */
 
-export const roleEnum = pgEnum('role', enumValues(UserRole))
+export const roleEnum = pgEnum('role', enumValues(TeamRole))
 export const viaEnum = pgEnum('via', enumValues(Via))
 
 /**
@@ -26,7 +26,7 @@ export const customRoles = pgTable('custom_roles', {
   updatedAt: updatedAt()
 })
 
-export const users = pgTable('users', {
+export const teamMembers = pgTable('team_members', {
   id: id(),
   /** Stored lowercase (normalised by the `CreateUserInput` schema). */
   email: text('email').notNull().unique(),

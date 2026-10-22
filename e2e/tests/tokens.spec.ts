@@ -51,13 +51,13 @@ test('creates a build token that reads like a read token', async ({ page }) => {
 
 test('marks the tokens of a deactivated user, and does not offer that user', async ({ page }) => {
   const stamp = Date.now()
-  const user = await (await page.request.post('/api/users', { data: { email: `bouw-${stamp}@example.test`, name: `Bouw ${stamp}`, role: 'editor' } })).json() as { id: string }
+  const user = await (await page.request.post('/api/team', { data: { email: `bouw-${stamp}@example.test`, name: `Bouw ${stamp}`, role: 'editor' } })).json() as { id: string }
   const name = `Bouwtoken ${stamp}`
   expect((await page.request.post('/api/tokens', { data: { name, scope: 'read', userId: user.id } })).ok()).toBe(true)
-  expect((await page.request.patch(`/api/users/${user.id}`, { data: { active: false } })).ok()).toBe(true)
+  expect((await page.request.patch(`/api/team/${user.id}`, { data: { active: false } })).ok()).toBe(true)
 
   await page.goto('/tokens')
-  await expect(page.getByRole('row', { name: new RegExp(name) })).toContainText('User deactivated')
+  await expect(page.getByRole('row', { name: new RegExp(name) })).toContainText('Team member deactivated')
   await page.getByRole('button', { name: 'New token' }).click()
   await page.getByRole('dialog').getByRole('combobox', { name: 'Acts as' }).click()
   await expect(page.getByRole('option', { name: new RegExp(`Bouw ${stamp}`) })).toHaveCount(0)

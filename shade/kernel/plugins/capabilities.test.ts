@@ -251,7 +251,7 @@ describe('old packages and manifests', () => {
     // A manifest's parts give the same lines: the routes of a plugin built before are what its abilities listed.
     const handler = async () => null
     const limit = { limit: 60, windowMs: 60_000, key: 'ip' as const }
-    const manifest = plugin({ server: { routes: [{ method: 'GET', path: '/count', auth: 'public', rateLimit: limit, handler }, { method: 'GET', path: '/mine', auth: 'visitor', handler }] } })
+    const manifest = plugin({ server: { routes: [{ method: 'GET', path: '/count', auth: 'public', rateLimit: limit, handler }, { method: 'GET', path: '/mine', auth: 'user', handler }] } })
     expect(derivedCapabilities(manifest)).toEqual(capabilitiesFromAbilities({ publicRoutes: ['GET /count'], visitorRoutes: ['GET /mine'] }))
 
     // An old sandbox package's list, and the same declared: the same capabilities, kv always with today's limits.
@@ -270,7 +270,7 @@ describe('old packages and manifests', () => {
   })
 
   it('refuses a manifest with services, naming the email, payments or users capability instead', () => {
-    for (const services of [['email'], ['payments'], ['visitor-accounts']]) {
+    for (const services of [['email'], ['payments'], ['user-accounts']]) {
       expect(() => validatePlugin(plugin({ services } as never))).toThrow(/services is gone: declare the email, payments or users capability instead/)
     }
     // Declared as capabilities, they load.

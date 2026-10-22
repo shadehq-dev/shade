@@ -106,11 +106,11 @@ export const SITE_ERROR_BODY_LIMIT = 16 * 1024
  * - `admins`: a new admin, or a role change;
  * - `permission-refusals`: a surge of permission refusals by one account;
  * - `plugin-refusals`: a surge of permission refusals of one plugin acting as itself (decision 0008);
- * - `visitor-groups`: a visitor given a group whose members give groups themselves (`assigns`, decision 0011), by an
- *   admin or by another visitor;
+ * - `user-roles`: a user given a role whose members give roles themselves (`canGive`, decision 0011), by an
+ *   admin or by another user;
  * - `new-error`: a new error group.
  */
-export const ALERT_RULES = ['failed-sign-ins', 'rate-limited', 'new-token', 'plugins', 'admins', 'visitor-groups', 'permission-refusals', 'plugin-refusals', 'new-error'] as const
+export const ALERT_RULES = ['failed-sign-ins', 'rate-limited', 'new-token', 'plugins', 'admins', 'user-roles', 'permission-refusals', 'plugin-refusals', 'new-error'] as const
 export const AlertRule = z.enum(ALERT_RULES)
 export type AlertRule = z.infer<typeof AlertRule>
 

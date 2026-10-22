@@ -190,10 +190,10 @@ const needsSetup = (name: CapabilityName, env: CapabilityEnvironment) => name ==
 
 /**
  * This instance as the capabilities see it at run time: capability settings (plugin platform design §3.4) read from
- * the services, so `users` is set up only while users' accounts (`visitor-accounts`) are on.
+ * the services, so `users` is set up only while users' accounts (`user-accounts`) are on.
  */
 export async function instanceCapabilityEnvironment(db: DbOrTx): Promise<CapabilityEnvironment> {
-  return { ...DEFAULT_CAPABILITY_ENVIRONMENT, usersOn: (await serviceStatus(db, 'visitor-accounts')).ready }
+  return { ...DEFAULT_CAPABILITY_ENVIRONMENT, usersOn: (await serviceStatus(db, 'user-accounts')).ready }
 }
 
 /** A plugin's capabilities with their states, for the Plugins page. Permission: `plugins.read`. NOT_FOUND for an unknown plugin. */

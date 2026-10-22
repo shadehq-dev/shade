@@ -10,13 +10,11 @@ import { normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers'
 import { columnName, listCollections } from '../../entries/shared'
 import { getEntry, restoreEntryVersion } from '../../entries/server'
 import { column, resolveModel, type Model } from '../../entries/server'
-import { users as usersTable } from '../../users/server'
+import { teamMembers } from '../../team/server'
 import { registerPendingAiChanges } from '../../publishing/server'
 
 /** Routes pass the query already parsed (`pendingOnly` a boolean); tests and MCP may pass the raw string. */
 const ParsedAiChangeQuery = AiChangeQuery.extend({ pendingOnly: z.union([z.boolean(), z.stringbool()]).optional() })
-
-const users = usersTable
 
 /** Who may read a collection's entries: its own read action (`collections.<slug>.read`, pages too). */
 const readAction = (slug: string) => `collections.${slug}.read` as never
@@ -67,7 +65,7 @@ export async function listAiChanges(ctx: ServiceContext, query: z.input<typeof P
   const { limit, offset } = pageOf(parsed)
   const results = await Promise.all(readable(ctx, parsed.collection).map(async (model) => {
     const parts = partsOf(model)
-    const conditions: SQL[] = [eq(users.role, 'ai')]
+    const conditions: SQL[] = [eq(teamMembers.role, 'ai')]
     if (parsed.entryId) conditions.push(eq(parts.parent, normalizeUuid(parsed.entryId) ?? parsed.entryId))
     if (parsed.pendingOnly) conditions.push(eq(parts.latest, parts.id), or(isNull(parts.published), ne(parts.published, parts.id))!)
     const where = and(...conditions)
@@ -78,7 +76,7 @@ export async function listAiChanges(ctx: ServiceContext, query: z.input<typeof P
           entryId: parts.parent,
           title: parts.title ?? sql<string>`''`,
           authorId: parts.author,
-          authorName: users.name,
+          authorName: teamMembers.name,
           note: parts.note,
           createdAt: parts.created,
           latestVersionId: parts.latest,
@@ -86,12 +84,12 @@ export async function listAiChanges(ctx: ServiceContext, query: z.input<typeof P
           previousVersionId: parts.previous
         })
         .from(parts.versions)
-        .innerJoin(users, eq(users.id, parts.author))
+        .innerJoin(teamMembers, eq(teamMembers.id, parts.author))
         .innerJoin(parts.main, eq(parts.mainId, parts.parent))
         .where(where)
         .orderBy(desc(parts.created))
         .limit(offset + limit),
-      ctx.db.select({ value: count() }).from(parts.versions).innerJoin(users, eq(users.id, parts.author)).innerJoin(parts.main, eq(parts.mainId, parts.parent)).where(where)
+      ctx.db.select({ value: count() }).from(parts.versions).innerJoin(teamMembers, eq(teamMembers.id, parts.author)).innerJoin(parts.main, eq(parts.mainId, parts.parent)).where(where)
     ])
     return {
       total: total?.value ?? 0,
@@ -127,7 +125,7 @@ registerPendingAiChanges(async ctx => (await listAiChanges(ctx, { pendingOnly: t
 export async function revertAiChange(ctx: ServiceContext, versionId: string, query: z.input<typeof RevertAiChangeQuery>): Promise<{ versionId: string }> {
   const { collection } = parseInput(RevertAiChangeQuery, query)
   assertCan(ctx.actor, `collections.${collection}.update` as never)
-  if (ctx.actor!.role === 'ai') throw forbidden('AI users cannot revert AI changes')
+  if (ctx.actor!.role === 'ai') throw forbidden('AI accounts cannot revert AI changes')
   const model = readable(ctx, collection)[0]
   if (!model) throw notFound('Version not found')
   const parts = partsOf(model)

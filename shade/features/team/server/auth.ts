@@ -1,0 +1,185 @@
+import { passkey } from '@better-auth/passkey'
+import { betterAuth } from 'better-auth'
+import { drizzleAdapter } from 'better-auth/adapters/drizzle'
+import { APIError, createAuthMiddleware } from 'better-auth/api'
+import { twoFactor } from 'better-auth/plugins'
+import { eq } from 'drizzle-orm'
+import type { Database } from '../../../kernel/db'
+import { recordAudit } from '../../audit/server'
+import { createVault } from '../../../kernel/vault'
+import { hashPassword, verifyPassword } from './crypto'
+import { authAccounts, authPasskeys, authSessions, authTwoFactors, authVerifications } from './team.sql'
+import { teamMembers } from '../../../kernel/identity/identity.sql'
+import { INTERNAL_NETWORKS } from '../../../kernel/internal-networks'
+
+/** How long an editor's session lasts without activity. */
+export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 14
+/** Sessions are extended at most once a day while used (sliding expiry). */
+export const SESSION_UPDATE_AGE_SECONDS = 60 * 60 * 24
+/** How long the code step may take after the password (the pending two-factor cookie). */
+export const TWO_FACTOR_PENDING_SECONDS = 10 * 60
+/** "Trust this browser for 30 days" on the code step. */
+export const TRUST_BROWSER_SECONDS = 30 * 24 * 60 * 60
+
+/** Better Auth endpoints the API exposes over HTTP (the passkey ceremonies run in the browser). */
+export const PUBLIC_AUTH_PATHS = ['/passkey/']
+
+export interface TeamAuthOptions {
+  db: Database
+  /** APP_SECRET: signs the session cookie and encrypts two-factor secrets. */
+  secret: string
+  /** PUBLIC_URL of the admin. Passkeys are bound to its host name. */
+  baseURL: string
+}
+
+/**
+ * Better Auth for editors (decision 0006): sessions, password sign-in and password changes, two-factor (TOTP with
+ * backup codes) and passkeys, on SHADE's own tables (`users`, `auth_*`). Better Auth answers "who is this"; SHADE
+ * keeps roles, permissions, the audit log, the last-admin guard and API tokens.
+ *
+ * - Sign-up is off: admins create team members (team service).
+ * - Passwords keep SHADE's scrypt format (crypto.ts), so existing hashes still verify.
+ * - Inactive users and AI users never get a session: refused with the same error as a wrong password.
+ * - Every sign-in (password, two-factor code, passkey) sets `last_login_at` and is audited once as `team.login`,
+ *   with the IP hashed (`meta.ipHash`) and `via: admin` (editors only sign in through the admin).
+ *   A password sign-in is recorded after the two-factor plugin had its say (the `shade-sign-in` plugin below): when
+ *   a code is still needed there is no sign-in yet, and the code step records it. Sessions re-issued for someone
+ *   already signed in (a password change, confirming two-factor) are not sign-ins.
+ * - The code step after the password must come within 10 minutes; "Trust this browser" lasts 30 days. Wrong codes
+ *   are limited by the API's sign-in rate limit (`auth.two-factor`).
+ * - No telemetry: nothing leaves the client's server.
+ * - Only the passkey endpoints are reachable over HTTP (PUBLIC_AUTH_PATHS); everything else goes through the API's
+ *   own routes, which call `auth.api` and add SHADE's rules.
+ * - Only reviewed parts of Better Auth (decision 0006): its core, two-factor and passkeys. `scripts/better-auth.test.ts`
+ *   lists the plugins loaded here and fails when one is added without updating it and 0006.
+ */
+export function createTeamAuth(options: TeamAuthOptions) {
+  const { db } = options
+  const url = new URL(options.baseURL)
+
+  const audit = async (userId: string, action: string, summary: string, meta?: Record<string, unknown>) => {
+    const [user] = await db.select({ id: teamMembers.id, role: teamMembers.role, name: teamMembers.name }).from(teamMembers).where(eq(teamMembers.id, userId))
+    if (user) await recordAudit(db, { actor: user, via: 'admin' }, { action, targetType: 'team-member', targetId: userId, summary, meta })
+  }
+  // The sign-in's IP is stored hashed, like a form submission's: the same address gives the same hash (to spot a
+  // pattern), but the address itself is not kept (the same vault as the runtime's).
+  const vault = createVault(options.secret, 'shade:plugin-settings')
+  const signedIn = async (userId: string, ip: string | null | undefined, method: string) => {
+    await db.update(teamMembers).set({ lastLoginAt: new Date() }).where(eq(teamMembers.id, userId))
+    await audit(userId, 'team.login', 'Signed in', { ipHash: ip ? vault.hash(ip) : null, method })
+  }
+
+  return betterAuth({
+    appName: 'SHADE',
+    baseURL: options.baseURL,
+    basePath: '/api/auth',
+    secret: options.secret,
+    telemetry: { enabled: false },
+    database: drizzleAdapter(db, {
+      provider: 'pg',
+      schema: { teamMembers, authSessions, authAccounts, authVerifications, authTwoFactors, authPasskeys }
+    }),
+    user: {
+      modelName: 'teamMembers',
+      additionalFields: {
+        role: { type: 'string', required: true, input: false },
+        // Decision 0006: an editor's custom role, read into the session's actor.
+        customRole: { type: 'string', required: false, input: false },
+        active: { type: 'boolean', required: true, defaultValue: true, input: false },
+        lastLoginAt: { type: 'date', required: false, input: false }
+      }
+    },
+    session: { modelName: 'authSessions', expiresIn: SESSION_TTL_SECONDS, updateAge: SESSION_UPDATE_AGE_SECONDS },
+    account: { modelName: 'authAccounts' },
+    verification: { modelName: 'authVerifications' },
+    emailAndPassword: {
+      enabled: true,
+      disableSignUp: true,
+      minPasswordLength: 12,
+      maxPasswordLength: 256,
+      password: {
+        hash: hashPassword,
+        verify: ({ hash, password }) => verifyPassword(password, hash)
+      }
+    },
+    plugins: [
+      twoFactor({
+        issuer: 'SHADE',
+        twoFactorCookieMaxAge: TWO_FACTOR_PENDING_SECONDS,
+        trustDeviceMaxAge: TRUST_BROWSER_SECONDS,
+        schema: { twoFactor: { modelName: 'authTwoFactors' } }
+      }),
+      passkey({ rpID: url.hostname, rpName: 'SHADE', origin: url.origin, schema: { passkey: { modelName: 'authPasskeys' } } }),
+      // After two-factor (plugins' hooks run in order): a password sign-in that still needs a code has no session
+      // left here, so only real sign-ins are recorded, a trusted browser's included.
+      {
+        id: 'shade-sign-in',
+        hooks: {
+          after: [{
+            matcher: (context: { path?: string }) => !!context.path?.startsWith('/sign-in/'),
+            handler: createAuthMiddleware(async (ctx) => {
+              const created = ctx.context.newSession
+              if (created) await signedIn(created.user.id, created.session.ipAddress, 'password')
+            })
+          }]
+        }
+      }
+    ],
+    advanced: {
+      cookiePrefix: 'shade',
+      useSecureCookies: url.protocol === 'https:',
+      // The visitor's IP is read from the right of X-Forwarded-For, past our own proxies (not the spoofable left).
+      ipAddress: { trustedProxies: [...INTERNAL_NETWORKS] },
+      database: { generateId: 'uuid' }
+    },
+    databaseHooks: {
+      session: {
+        create: {
+          before: async (session) => {
+            const [user] = await db.select({ active: teamMembers.active, role: teamMembers.role }).from(teamMembers).where(eq(teamMembers.id, session.userId))
+            if (!user?.active || user.role === 'ai') throw new APIError('UNAUTHORIZED', { message: 'Invalid email or password' })
+          },
+          after: async (session, context) => {
+            // A password change re-issues the session, and so does confirming two-factor while signed in: neither is a
+            // new sign-in. (The code step of signing in has no session yet, so it does count.)
+            if (context?.path === '/change-password') return
+            if (context?.path?.startsWith('/two-factor/') && context.context.session) return
+            // Password sign-ins are recorded by the `shade-sign-in` plugin, once two-factor has decided.
+            if (context?.path?.startsWith('/sign-in/')) return
+            await signedIn(session.userId, session.ipAddress, signInMethod(context?.path))
+          }
+        }
+      }
+    },
+    hooks: {
+      after: createAuthMiddleware(async (ctx) => {
+        const userId = ctx.context.session?.user.id ?? ctx.context.newSession?.user.id
+        if (ctx.path === '/passkey/verify-registration' && userId && !(ctx.context.returned instanceof Error)) {
+          await audit(userId, 'team.security', 'Added a passkey')
+        }
+        if (ctx.path === '/passkey/update-passkey' && userId && !(ctx.context.returned instanceof Error)) {
+          await audit(userId, 'team.security', 'Renamed a passkey')
+        }
+        if (ctx.path === '/passkey/delete-passkey' && userId && !(ctx.context.returned instanceof Error)) {
+          await audit(userId, 'team.security', 'Removed a passkey')
+        }
+      })
+    }
+  })
+}
+
+/** How a session was opened, for the audit entry. */
+function signInMethod(path: string | undefined): string {
+  if (path?.startsWith('/passkey/')) return 'passkey'
+  if (path?.startsWith('/two-factor/')) return 'two-factor'
+  return 'password'
+}
+
+export type TeamAuth = ReturnType<typeof createTeamAuth>
+
+/**
+ * Better Auth's own refusal (a wrong password or code, a stale session), as opposed to a failure. Only the users and
+ * users parts' auth files import Better Auth (decision 0006), so the team service asks here.
+ */
+export type AuthRefusal = APIError
+export const isAuthRefusal = (error: unknown): error is AuthRefusal => error instanceof APIError

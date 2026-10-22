@@ -1,7 +1,7 @@
 import type { FocalPoint, MediaVariant } from '../shared/media'
 import { index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { createdAt, id } from '../../../kernel/db/columns'
-import { users } from '../../users/server'
+import { teamMembers } from '../../team/server'
 
 export const media = pgTable('media', {
   id: id(),
@@ -16,7 +16,7 @@ export const media = pgTable('media', {
   alt: text('alt').notNull().default(''),
   focal: jsonb('focal').$type<FocalPoint>(),
   variants: jsonb('variants').$type<MediaVariant[]>().notNull().default([]),
-  createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdBy: uuid('created_by').references(() => teamMembers.id, { onDelete: 'set null' }),
   createdAt: createdAt()
 }, t => [
   index('media_created_at_idx').on(t.createdAt),

@@ -1,4 +1,4 @@
-import { erasePersonalData, exportOwnPersonalData, findPersonalData, isVisitorAccountsOn } from '@shadestack/core/services'
+import { erasePersonalData, exportOwnPersonalData, findPersonalData, isUserAccountsOn } from '@shadestack/core/services'
 import { PersonQuery } from '@shadestack/core/schema'
 import { baseContext } from '../context'
 import type { Ctx } from '../env'
@@ -11,11 +11,11 @@ import { body } from '../input'
 export const find = async (c: Ctx) => c.json(await findPersonalData(c.var.ctx, await body(c, PersonQuery)))
 export const erase = async (c: Ctx) => c.json(await erasePersonalData(c.var.ctx, await body(c, PersonQuery)))
 
-/** A signed-in visitor's own data, to download from the account page (routes/visitor.ts; GDPR articles 15 and 20). */
+/** A user's own data, to download from the account page (routes/visitor.ts; GDPR articles 15 and 20). */
 export async function ownData(c: Ctx) {
   const { runtime } = c.var
-  if (!await isVisitorAccountsOn(runtime.db)) return c.json({ error: { code: 'NOT_FOUND', message: 'Not found' } }, 404)
-  const session = await runtime.visitorAuth.api.getSession({ headers: c.req.raw.headers })
+  if (!await isUserAccountsOn(runtime.db)) return c.json({ error: { code: 'NOT_FOUND', message: 'Not found' } }, 404)
+  const session = await runtime.userAuth.api.getSession({ headers: c.req.raw.headers })
   const data = await exportOwnPersonalData(baseContext(runtime, 'api'), session?.user ?? null)
   c.header('cache-control', 'no-store')
   return c.json(data)

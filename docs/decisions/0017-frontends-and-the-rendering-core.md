@@ -38,7 +38,7 @@ What changed against the old records:
 - **Names** (Dimitri, 21 October 2026; the glossary is shade-docs `content/3.developers/0.glossary.md`): the content
   API (was "read API"); `PublishedPage`, `PublishedSiteData` (was `PublicPage`, `PublicSiteData`); a rebuild asks the
   frontends to build, a build is what a frontend runs, a build hook is a frontend's webhook (was "deploy webhook"); a
-  user is a visitor who signed in (was "signed-in visitor", "visitor accounts"), and the scope name `visitor` in a
+  user is a visitor who signed in (was "signed-in visitor", "user accounts"), and the scope name `visitor` in a
   server island holds the user's projection; a token's kind (was its scope); `SHADE_API_URL` and `SHADE_ADMIN_URL` (was
   `PUBLIC_URL`); a person in the admin is a team member (was "editor"). Where code still uses an old name it is renamed
   by the naming pull requests ([0004](0004-the-code-and-the-api.md) point 18).
