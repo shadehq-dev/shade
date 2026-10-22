@@ -17,6 +17,9 @@ last paragraph, point 2 (the feature parts' `capabilityLines`, optional capabili
 `unlistedCapabilities`), the threat model's rows on untrusted plugins' capabilities, optional capabilities and hidden
 declarations, and the first consequence.
 
+*Amended* on 22 October 2026 (the worker container role pull request, plugin platform design §7.1 item 6): a plugin's
+schedule gets its own actor from the kernel's `Scheduler`, which replaced `startSchedules` (point 6, *Threat model*).
+
 ## Context
 A plugin's consent screen is where an admin learns what a plugin will do on their instance. Until now SHADE said it in
 three lists, each grown in its own step:
@@ -185,10 +188,11 @@ admins only, which can be relaxed later.
 6. **The plugin actor.** `Actor.role` includes `'plugin'` (`shade/kernel/actor.ts`). A plugin's work that no team
    member started runs as `pluginActor(name)`:
    `{ id: SYSTEM_ACTOR_ID, role: 'plugin', name: 'plugin:<name>', plugin: name }`.
-   - **Its schedules**: `startSchedules` gives a plugin's schedule its own actor, whatever the context factory gives:
-     it makes the schedule's context with `asPluginItself`, on the run's transaction, so a schedule is a recorded
-     plugin context too; core's own schedules (retention, email retries, media clean-up, scheduled publish, alerts) keep
-     the system admin. Queued jobs (the `queue` capability, to be built) run as the plugin the same way.
+   - **Its schedules**: the kernel's `Scheduler` (the worker container role) gives a plugin's schedule its own actor,
+     whatever the context factory gives: it makes the schedule's context with `asPluginItself`, on the run's
+     transaction, so a schedule is a recorded plugin context too; core's own schedules (retention, email retries, media
+     clean-up, scheduled publish, alerts) keep the system admin. Queued jobs (the `queue` capability, to be built) run
+     as the plugin the same way.
      `SYSTEM_ACTOR_ID` lives in the kernel (`shade/kernel/actor.ts`).
    - **Its public and user routes**: the dispatcher (`apps/api/src/http/controllers/plugins.ts`) sets the plugin's
      actor. On a user route the user is no actor (`request.user`, was `request.visitor`;
@@ -280,7 +284,7 @@ admins only, which can be relaxed later.
 | An untrusted plugin calling what it was not given | Every bridge call checked against what the admin approved | `shade/features/plugin-manager/server/untrusted.test.ts`: "lets the plugin call only what it was given"; `apps/api/src/sandbox/host.test.ts`: "keeps the plugin inside: no environment, no capabilities it was not given, only its own hosts over https" |
 | Anyone on the internet using a public route to make the plugin act | The route keeps its rate limit ([0011](0011-visitors-routes-and-groups.md)), and the plugin may only do what it declared and the admin agreed to | `apps/api/src/routes/plugin-actor.test.ts`: "lets it write what its uses list, audited with the plugin’s name, and refuses what they do not (403)" |
 | A plugin's schedule or public route doing more with core's content than agreed | `can` gives a plugin actor exactly its `uses` | `loader.test.ts`: "gives the plugin’s actor exactly its uses: nothing by default, nothing another plugin declared"; `shade/plugin-sdk/content.test.ts`: "refuses a plugin’s actor without the grant and allows it with the grant"; `apps/api/src/routes/plugin-actor.test.ts`: "lets it write what its uses list, audited with the plugin’s name, and refuses what they do not (403)" |
-| A schedule keeping an admin's rights | `startSchedules` replaces the factory's actor | `loader.test.ts`: "hands a plugin’s job its own actor whatever the context factory gives, and core’s jobs the factory’s"; `plugin-actor.test.ts`: "runs its job as the plugin’s actor though the API hands jobs the system admin, so a job may not do more than uses list" |
+| A schedule keeping an admin's rights | The `Scheduler` replaces the factory's actor | `shade/kernel/schedules/scheduler.test.ts`: "hands a plugin's schedule its own actor whatever the context factory gives, and core's schedules the factory's (decision 0008)"; `plugin-actor.test.ts`: "runs its job as the plugin’s actor though the API hands jobs the system admin, so a job may not do more than uses list" |
 | A public or user route running as nobody or as an admin | The dispatcher sets the plugin's actor | `plugin-actor.test.ts`: "runs a public route as the plugin’s own actor, not as nobody and not as an admin", "runs a visitor route as the plugin’s actor too; the visitor is still no actor" |
 | A payment handler running as nobody, or as the admin who switched the plugin on | `asPluginItself` | `shade/features/payments/server/payments.test.ts`: "follows the provider on webhooks and tells the plugin each change once, as the plugin itself", "passes on a status that came in while the plugin was off as the plugin itself, not as the admin who switched it on" |
 | A data source reading more than its plugin's grants, or as another plugin | `actAsPlugin` gives only the recorded plugin's actor | `content.test.ts`: "lets a data source read with the plugin’s own grants through actAsPlugin, and with nothing more" |

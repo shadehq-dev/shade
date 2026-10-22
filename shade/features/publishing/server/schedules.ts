@@ -238,8 +238,8 @@ export async function runDueSchedules(ctx: ServiceContext, now = new Date()): Pr
 }
 
 /**
- * The core job that runs due schedules (admin role, with the jobs' single-runner lock). It runs them on `db` (the API's
- * own pool), not on the job runner's transaction, which only holds that lock: each publish commits by itself, so a
+ * The core job that runs due schedules (the worker container role, on the schedule's lease). It runs them on `db` (the
+ * API's own pool), not on the scheduler's transaction for the run: each publish commits by itself, so a
  * later schedule's publish prechecks (the website's accessibility check, which may wait for a worker for up to 30
  * seconds) never run inside a transaction that still holds an earlier publish's row locks (decision 0013).
  */

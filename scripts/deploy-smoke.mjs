@@ -1,7 +1,10 @@
 // The release smoke test of decision 0019: starts a built image with exactly the deployment template's
 // settings (deploy/compose.yml: read-only filesystem, every capability dropped, no published ports, limits) and checks
-// that SHADE works inside them: both roles healthy and reaching Redis, security.txt, the admin's page, signing in, and
-// an upload, which writes to the data volume and through sharp. A change that makes SHADE write outside its volumes fails here.
+// that SHADE works inside them: the admin and public container roles healthy and reaching Redis, security.txt, the
+// admin's page, signing in, and an upload, which writes to the data volume and through sharp; then, while no worker
+// runs, the admin's "background work is not running" error (decision 0019), and once the worker container starts, its
+// health check (Redis and Postgres), that it serves nothing else, and its heartbeat ending the error (decision 0002
+// point 3). A change that makes SHADE write outside its volumes fails here.
 //
 //   node scripts/deploy-smoke.mjs --image <image>     (or SHADE_IMAGE; build it with `docker build -f apps/api/Dockerfile .`)
 //
@@ -61,24 +64,41 @@ function inspect(service) {
   return JSON.parse(result.stdout)[0]
 }
 
+/** The hardening every API container has (the template's `x-api`), checked on the running container. */
+function hardened(service) {
+  const container = inspect(service)
+  const host = container.HostConfig
+  check(`${service}: read-only filesystem`, host.ReadonlyRootfs === true)
+  check(`${service}: every capability dropped`, JSON.stringify(host.CapDrop) === '["ALL"]' && !host.CapAdd?.length, JSON.stringify(host.CapDrop))
+  check(`${service}: no new privileges`, (host.SecurityOpt ?? []).some(option => /^no-new-privileges(:true)?$/.test(option)))
+  check(`${service}: memory, CPU and process limits`, host.Memory > 0 && host.NanoCpus > 0 && host.PidsLimit > 0)
+  check(`${service}: no published ports`, !Object.values(host.PortBindings ?? {}).some(bindings => bindings?.length))
+  check(`${service}: runs as the node user`, container.Config.User === 'node', container.Config.User)
+  const write = compose(['exec', '-T', service, 'sh', '-c', 'touch /app/smoke 2>&1; echo $?'])
+  check(`${service}: cannot write outside its volumes`, write.stdout.trim().split('\n').at(-1) !== '0', write.stdout.trim())
+}
+
+/** Signs the admin in, inside the admin container, and asks whether background work runs (`GET /api/health/worker`). */
+function backgroundWork(password) {
+  return inside('admin', `
+    const base = 'http://127.0.0.1:4000'
+    const origin = ${JSON.stringify(PUBLIC_URL)}
+    const password = (await new Promise(resolve => { let text = ''; process.stdin.on('data', d => text += d); process.stdin.on('end', () => resolve(text.trim())) }))
+    const login = await fetch(base + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', origin }, body: JSON.stringify({ email: 'smoke@example.test', password }) })
+    const cookie = login.headers.getSetCookie().map(line => line.split(';')[0]).join('; ')
+    const status = await fetch(base + '/api/health/worker', { headers: { cookie } })
+    console.log(JSON.stringify({ login: login.status, status: status.status, body: status.ok ? await status.json() : await status.text() }))
+  `, `${password}\n`)
+}
+
 let status
 try {
-  const up = compose(['up', '-d', '--wait', '--wait-timeout', '180', '--no-build'], { stdio: ['ignore', 'inherit', 'inherit'] })
-  check('the template starts, and every container is healthy', up.status === 0)
+  // Everything but the worker first: the admin must say that background work is not running.
+  const up = compose(['up', '-d', '--wait', '--wait-timeout', '180', '--no-build', 'postgres', 'redis', 'admin', 'public'], { stdio: ['ignore', 'inherit', 'inherit'] })
+  check('the template starts without its worker, and every container is healthy', up.status === 0)
   if (up.status !== 0) throw new Error('not started')
 
-  for (const service of ['admin', 'public']) {
-    const container = inspect(service)
-    const host = container.HostConfig
-    check(`${service}: read-only filesystem`, host.ReadonlyRootfs === true)
-    check(`${service}: every capability dropped`, JSON.stringify(host.CapDrop) === '["ALL"]' && !host.CapAdd?.length, JSON.stringify(host.CapDrop))
-    check(`${service}: no new privileges`, (host.SecurityOpt ?? []).some(option => /^no-new-privileges(:true)?$/.test(option)))
-    check(`${service}: memory, CPU and process limits`, host.Memory > 0 && host.NanoCpus > 0 && host.PidsLimit > 0)
-    check(`${service}: no published ports`, !Object.values(host.PortBindings ?? {}).some(bindings => bindings?.length))
-    check(`${service}: runs as the node user`, container.Config.User === 'node', container.Config.User)
-    const write = compose(['exec', '-T', service, 'sh', '-c', 'touch /app/smoke 2>&1; echo $?'])
-    check(`${service}: cannot write outside its volumes`, write.stdout.trim().split('\n').at(-1) !== '0', write.stdout.trim())
-  }
+  for (const service of ['admin', 'public']) hardened(service)
   const postgres = inspect('postgres')
   check('postgres: no published port', !Object.values(postgres.HostConfig.PortBindings ?? {}).some(bindings => bindings?.length))
   const redis = inspect('redis')
@@ -129,7 +149,32 @@ try {
   check('admin: serves the uploaded file', flow.file === 200, JSON.stringify(flow))
   check('admin: reads the audit log', flow.audit === 200, JSON.stringify(flow))
 
-  const logs = compose(['logs', '--no-color', 'admin', 'public']).stdout
+  // No worker container yet: the admin's error on every screen (decision 0019; plugin platform design §4.1).
+  const missing = backgroundWork(password)
+  check('admin: says background work is not running while no worker heartbeat comes in', missing.status === 200 && missing.body.running === false, JSON.stringify(missing))
+
+  const worker = compose(['up', '-d', '--wait', '--wait-timeout', '180', '--no-build', 'worker'], { stdio: ['ignore', 'inherit', 'inherit'] })
+  check('the worker starts, and is healthy', worker.status === 0)
+  if (worker.status !== 0) throw new Error('the worker did not start')
+  hardened('worker')
+  const workerHealth = inside('worker', 'const r = await fetch("http://127.0.0.1:4000/health"); console.log(JSON.stringify({ status: r.status, body: await r.json() }))')
+  check('worker: answers its health check as the worker container role, reaching Redis and Postgres', workerHealth.status === 200 && workerHealth.body.role === 'worker' && workerHealth.body.redis === 'up' && workerHealth.body.database === 'up', JSON.stringify(workerHealth))
+  const workerRoutes = inside('worker', `
+    const out = {}
+    for (const path of ['/', '/api/auth/me', '/api/v1/openapi.json', '/.well-known/security.txt', '/api/v1/visitor/forms', '/uploads/x.png']) out[path] = (await fetch('http://127.0.0.1:4000' + path)).status
+    console.log(JSON.stringify(out))
+  `)
+  check('worker: serves nothing but /health', Object.values(workerRoutes).every(code => code === 404), JSON.stringify(workerRoutes))
+  // Its heartbeat is written as it starts: the admin's error ends.
+  let running = null
+  for (let attempt = 0; attempt < 10; attempt++) {
+    running = backgroundWork(password)
+    if (running.body?.running === true) break
+    await new Promise(resolve => setTimeout(resolve, 3000))
+  }
+  check('admin: background work runs once the worker heartbeat comes in', running?.body?.running === true && typeof running.body.lastSeenAt === 'string', JSON.stringify(running))
+
+  const logs = compose(['logs', '--no-color', 'admin', 'public', 'worker']).stdout
   const refused = logs.split('\n').filter(line => /EROFS|read-only file system|EACCES|permission denied/i.test(line))
   check('no write refused in the logs', !refused.length, refused.slice(0, 5).join(' | '))
   status = failures.length ? 1 : 0

@@ -1,4 +1,4 @@
-import { createHookRunner, type HookHandlers } from '@shadestack/core/services'
+import { createHookRunner, memoryCoordination, type HookHandlers } from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import type { BackgroundSchedule } from '@shadestack/core/plugins'
 import * as tables from '@shadestack/core/tables'
@@ -7,6 +7,7 @@ import { loadConfig } from '../config'
 import { baseContext } from '../http/context'
 import { hookFailures, onUnhandledRejection, sandboxCrashes } from './capture'
 import { createRuntime, type Runtime } from './runtime'
+import { startBackground } from './worker'
 
 /*
  * The capture points of the API process (decision 0019), each on a real runtime whose error log is a test database:
@@ -19,7 +20,9 @@ describe.skipIf(!TEST_DATABASE_URL)('where the API catches what fails (decision 
     test = await createTestDatabase()
     vi.spyOn(console, 'error').mockImplementation(() => {})
     // Nothing listens on port 1: the runtime's own pool is never used, its error log is the test database.
-    runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }))
+    // Redis's ports in memory (the scheduler's leases, the worker's heartbeat).
+    const ports = memoryCoordination()
+    runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }), { redis: { ports, ping: async () => {}, healthy: async () => true, close: async () => {} } })
     Object.assign(runtime, { db: test.db })
     // No plugins until a test loads its own: a report's onErrorReported hooks never reach the real loader, whose
     // failure (on the unused pool) would be a second row in the log.
@@ -66,8 +69,14 @@ describe.skipIf(!TEST_DATABASE_URL)('where the API catches what fails (decision 
       runs++
       throw new Error('The stock sync failed')
     } }])
-    await runtime.startJobs()
-    await vi.waitFor(async () => expect(await logged()).toMatchObject([{ source: 'job', plugin: 'shop', scope: 'shop.sync', message: 'The stock sync failed' }]), { timeout: 5_000 })
+    vi.spyOn(console, 'info').mockImplementation(() => {})
+    // The worker container role's background work, with only the test's schedule (bootstrap/worker.ts).
+    const stop = await startBackground(runtime, { include: schedule => schedule.name === 'shop.sync' })
+    try {
+      await vi.waitFor(async () => expect(await logged()).toMatchObject([{ source: 'job', plugin: 'shop', scope: 'shop.sync', message: 'The stock sync failed' }]), { timeout: 5_000 })
+    } finally {
+      await stop()
+    }
     expect(runs).toBeGreaterThan(0)
     expect(console.error).toHaveBeenCalledWith('[plugins] job shop.sync failed', expect.any(Error))
   })

@@ -15,6 +15,10 @@ consequences.
 *Amended* on 21 October 2026: the consequence on the manifest's `services` key, which went with the capabilities pull
 request.
 
+*Amended* on 22 October 2026 (the worker container role pull request, plugin platform design §7.1 item 6): point 14's
+schedules run on the worker container role through the kernel's `Scheduler` (point 16), one run per due time across
+workers on a Redis lease, with no fallback to the admin container role; cron (point 17) is still to be built.
+
 ## Context
 Plugins cover many kinds of client systems, and several need the same building blocks: a shop, bookings, event tickets
 and donations all take payments; forms, orders and bookings all send email. Built per plugin, each would be solved
@@ -45,9 +49,9 @@ What changed with this rewrite:
 - Redis is on every instance ([0002](0002-an-instance-anywhere-docker-runs.md),
   [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)); several new providers use it for work in flight,
   never for records. Redis is reached through the kernel's ports; the providers are in foundation.
-- The worker container role ([0002](0002-an-instance-anywhere-docker-runs.md)) is where background work will run. It is
-  to be built; today schedules run on the admin container role (and `all`). Once it is built there is no fallback to the
-  admin container role: nothing is live, and the deployment template always has a worker.
+- The worker container role ([0002](0002-an-instance-anywhere-docker-runs.md)) is where background work runs. Schedules
+  run there since 22 October 2026, with no fallback to the admin container role: nothing is live, and the deployment
+  template always has a worker.
 
 ## Decision
 ### How every capability is made
@@ -188,11 +192,12 @@ What changed with this rewrite:
     `shade` module's `kv`), in Postgres (`uploaded_plugin_data` until the plugin host tables are renamed). The sandbox
     bridge's `storage.*` became `kv.*` in naming pull request 4 ([0004](0004-the-code-and-the-api.md) point 18).
 14. **Schedules** (capability `schedule`, manifest part `schedules`, was `jobs`). A plugin's `schedules` run on an interval
-    (`{ name, intervalMs, run }`), one timer per schedule, a tick skipped while the previous run goes on, as the
-    plugin's own actor. With several replicas only one runs a schedule at a time (`pg_try_advisory_xact_lock` on its
-    name); schedules of plugins that are off skip their ticks; errors go to the error log and never crash the process.
-    Today they run on the admin container role (and `all`). Trusted plugins only. "Job" now means only a queued job
-    (point 19).
+    (`{ name, intervalMs, run(ctx, signal) }`), due at the multiples of the interval, a due time skipped while the
+    previous run goes on, as the plugin's own actor, each run one transaction. They run on the worker container role
+    (and `all`) through the kernel's `Scheduler` (point 16): with several workers one takes each due time, and the run
+    holds a Redis lease; a lost lease aborts `signal` and rolls the run back. Schedules of plugins that are off skip
+    their due times; errors go to the error log and never crash the process. Trusted plugins only. "Job" now means only
+    a queued job (point 19).
 15. **Cross-origin public routes** (capability `http`). A public route may say `crossOrigin: true`
     (`Cross-Origin-Resource-Policy: cross-origin`), so a script such as analytics' can be loaded from other sites.
 
@@ -210,9 +215,10 @@ parameters in [0008](0008-one-capabilities-declaration.md).
       `QueueConsumer` in `kernel/queue/consumer.ts`. They use the ports only.
     - "Worker" stays out of their names, so they are not confused with the worker container role or worker threads.
 17. **Cron or interval schedules**: a schedule may give a cron expression instead of an interval. The single-runner
-    lock moves to a Redis lease, and schedules to the worker container role, with no fallback to the admin container
-    role: the deployment template always has a worker, `all` runs everything for development, and with no worker
-    heartbeat the admin shows a clear error ([0002](0002-an-instance-anywhere-docker-runs.md)).
+    lock moved to a Redis lease, and schedules to the worker container role (built, for interval schedules), with no
+    fallback to the admin container role: the deployment template always has a worker, `all` runs everything for
+    development, and with no worker heartbeat the admin shows a clear error
+    ([0002](0002-an-instance-anywhere-docker-runs.md)). Cron is to be built.
     - Cron expressions are read by the `croner` library, pinned to exactly 10.0.1. It has the MIT licence, no
       dependencies of its own, and works out time zones through Node's `Intl`.
     - `croner` only works out the next run time. SHADE's own `Scheduler`, with its leases, decides who runs.
@@ -299,7 +305,7 @@ parameters in [0008](0008-one-capabilities-declaration.md).
 | A reinstalled plugin still receiving old forms | Uninstall forgets connections and failed deliveries | `deliveries.test.ts`: "forgets a plugin's connections when it is uninstalled: …" |
 | A submission handler with more than the plugin's grants | It runs as the plugin's own actor | `deliveries.test.ts`: "sends each submission of a connected form once, as the plugin itself, with its fields" |
 | An untrusted plugin reaching another's kv or hosts it was not given | Its own store, its own hosts over https | `apps/api/src/sandbox/host.test.ts`: "runs the plugin, with its own storage and the editor who called", "keeps the plugin inside: no environment, no capabilities it was not given, only its own hosts over https" |
-| A schedule running twice at once on two replicas | The single-runner lock (`pg_try_advisory_xact_lock` in `startSchedules`); later a Redis lease | `shade/kernel/plugins/loader.test.ts`: "skips a run when another process holds the job lock, and reports errors"; the lease: to be built |
+| A schedule running twice at once on two replicas | One worker per due time and a Redis lease per run (the `Scheduler`) | `shade/kernel/schedules/scheduler.test.ts`: "runs a schedule once per due time across workers", "skips a tick while the previous run goes on", "aborts a run whose lease is lost, and rolls its transaction back" |
 | A schedule run twice, or not at all, on a night the clocks change | `croner` 10.0.1 works out the next run time in the schedule's time zone through `Intl` | to be built |
 | A plugin failing while it says it is healthy, or hanging so it says nothing | Health measured by core from what it observes; a `health` check that gives no answer in time counts as unhealthy | to be built |
 | A process escaping its memory limit, or restarting forever | Worker thread limits, maximum restarts, backoff | to be built |

@@ -1,23 +1,158 @@
+import { hostname } from 'node:os'
+import { randomBytes } from 'node:crypto'
+import {
+  alertsJob,
+  capabilityActive,
+  EMAIL_RETRY_JOB,
+  MEDIA_ORPHANS_JOB,
+  RETENTION_JOB,
+  reportMissingWorker,
+  Scheduler,
+  schedulesJob,
+  SYSTEM_ACTOR_ID,
+  systemClock,
+  WORKER_HEARTBEAT_EVERY_MS,
+  writeWorkerHeartbeat,
+  type CoordinationClock,
+  type ScheduledWork,
+  type ServiceContext
+} from '@shadestack/core/services'
+import { installedPlugins, isPluginOn, type BackgroundSchedule } from '@shadestack/core/plugins'
+import { baseContext } from '../http/context'
+import { jobFailures } from './capture'
 import type { Runtime } from './runtime'
 
 /*
- * The worker container role's background work (decision 0002 point 3, decision 0010 point 16): the scheduler, the
- * process supervisor, queue consumers, the relay of the queue outbox, plugins' health checks and the worker's
- * heartbeat. Runs on `worker` and `all` (`config.runsBackground`).
+ * The worker container role's background work (decision 0002 point 3, decision 0010 point 16; plugin platform design
+ * §4.1): the kernel's `Scheduler` with core's schedules and the plugins', on leases, and the worker's heartbeat. Runs
+ * on `worker` and `all` (`config.runsBackground`), never on `admin` or `public`: there is no fallback, and the admin
+ * says when no worker answers (`watchForWorker`). The process supervisor, queue consumers, the outbox relay and the
+ * plugins' health checks join it in their own pull requests (§7.1).
  *
- * Scaffold (plugin platform, Phase 3): the signature only. `server.ts` refuses `SHADE_API_ROLE=worker`, and schedules
- * still start from `runtime.startJobs()` on the admin container role.
+ * What stays in every container: the accessibility check's worker threads (in the process that publishes, the worker
+ * too when a schedule publishes), and the sandbox of untrusted plugins with its 5-second re-read (`Runtime.follow`):
+ * the hooks a schedule fires (a scheduled publish) reach untrusted plugins on the worker as they do on the admin.
  */
 
-/** A worker's heartbeat key (`shade:worker:<id>`), and how long it lives. */
-export const WORKER_HEARTBEAT_TTL_MS = 30_000
-/** The admin shows "Background work is not running" when no heartbeat came for this long. */
-export const WORKER_MISSING_AFTER_MS = 2 * 60_000
+/** This process's name as a holder of leases and in the heartbeat: the container's host name, the process and a random part. */
+export function workerId(): string {
+  return `${hostname()}:${process.pid}:${randomBytes(3).toString('hex')}`
+}
 
-/** Starts the background work; resolves to a function that stops it gracefully. */
-export async function startBackground(runtime: Runtime): Promise<() => Promise<void>> {
-  void runtime
-  // TODO: `Scheduler`, `ProcessSupervisor`, relay, health checks, heartbeat key; subscribe to `plugins` and
-  // `restart` (plugin platform design §4.1, §4.4 lifecycle, §4.6).
-  throw new Error('Not built yet: startBackground')
+/**
+ * Core's schedules and the plugins' loaded at start, as the scheduler runs them. Core's act as the system admin; a
+ * plugin's as the plugin's own actor (the scheduler makes it, decision 0008). A plugin's schedules are its schedule
+ * capability: while an optional one is off, they skip their runs (decision 0008).
+ */
+export async function backgroundSchedules(runtime: Runtime): Promise<ScheduledWork[]> {
+  const { schedules } = await runtime.plugins()
+  const gated = schedules.map((schedule): BackgroundSchedule => {
+    const plugin = schedule.plugin
+    if (!plugin || installedPlugins().find(other => other.name === plugin)?.capabilities?.schedule?.need !== 'optional') return schedule
+    return { ...schedule, run: async (ctx, signal) => {
+      if (await capabilityActive(ctx.db, plugin, 'schedule')) await schedule.run(ctx, signal)
+    } }
+  })
+  // Retention (decision 0018), email retries, left-behind media files, scheduled publishing (decision 0012) and the
+  // security alerts (decision 0019), then the plugins'.
+  const all: BackgroundSchedule[] = [RETENTION_JOB, EMAIL_RETRY_JOB, MEDIA_ORPHANS_JOB, schedulesJob(runtime.db), alertsJob(runtime.db), ...gated]
+  return all.map(schedule => ({ name: schedule.name, plugin: schedule.plugin, timing: { intervalMs: schedule.intervalMs }, run: schedule.run }))
+}
+
+export interface BackgroundOptions {
+  /** This worker's id (default `workerId()`). */
+  holder?: string
+  /** The timers' clock (tests). */
+  clock?: CoordinationClock
+  /** Which schedules run (default all of `backgroundSchedules`); tests leave core's out. */
+  include?: (schedule: ScheduledWork) => boolean
+}
+
+/**
+ * Starts the background work: writes the heartbeat at once and every 10 seconds, and runs the schedules. Resolves to a
+ * function that stops it gracefully: no new runs, runs in progress get 30 seconds (the template's stop grace is 40).
+ */
+export async function startBackground(runtime: Runtime, options: BackgroundOptions = {}): Promise<() => Promise<void>> {
+  const holder = options.holder ?? workerId()
+  const clock = options.clock ?? systemClock
+  const { cache, leases } = runtime.redis.ports
+  const report = jobFailures(error => runtime.reportError(error), (await runtime.plugins()).schedules)
+
+  // The heartbeat: a Redis that does not answer is logged once per outage, and the admin's error shows meanwhile.
+  let heartbeatTimer: unknown
+  let beating = true
+  let failing = false
+  const beat = async () => {
+    try {
+      await writeWorkerHeartbeat(cache, holder, clock.now())
+      if (failing) console.info('[worker] the heartbeat is written again')
+      failing = false
+    } catch (error) {
+      if (!failing) console.error('[worker] could not write the heartbeat', error)
+      failing = true
+    }
+    if (beating) heartbeatTimer = clock.setTimeout(() => void beat(), WORKER_HEARTBEAT_EVERY_MS)
+  }
+  await beat()
+
+  const scheduler = new Scheduler({
+    leases,
+    holder,
+    clock,
+    contextFactory: (name): ServiceContext => ({ ...baseContext(runtime, 'cli'), actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name } }),
+    isPluginOn,
+    onError: report
+  })
+  const schedules = (await backgroundSchedules(runtime)).filter(options.include ?? (() => true))
+  scheduler.start(schedules)
+  console.info(`[worker] ${holder}: running ${schedules.length} schedule${schedules.length === 1 ? '' : 's'}`)
+
+  return async () => {
+    beating = false
+    clock.clearTimeout(heartbeatTimer)
+    await scheduler.stop()
+  }
+}
+
+/**
+ * On the `admin` container role (not `all`, which runs the background work itself): every minute, while no worker
+ * heartbeat came in for two minutes, the error log gets "Background work is not running" once an hour across the
+ * admin containers. The first check waits two minutes, so a worker starting beside the admin has time to beat.
+ * Returns a function that stops it.
+ */
+export function watchForWorker(runtime: Runtime, options: { holder?: string, clock?: CoordinationClock } = {}): () => void {
+  const holder = options.holder ?? workerId()
+  const clock = options.clock ?? systemClock
+  let timer: unknown
+  let stopped = false
+  const check = async () => {
+    // The next check keeps its minute whatever this one takes.
+    if (!stopped) timer = clock.setTimeout(() => void check(), 60_000)
+    try {
+      const { cache, leases } = runtime.redis.ports
+      const ctx = { ...baseContext(runtime, 'cli'), actor: { id: SYSTEM_ACTOR_ID, role: 'admin' as const, name: 'background work' }, cache, leases }
+      if (await reportMissingWorker(ctx, holder, clock.now())) console.error('[shade] background work is not running: no worker container answers (start one with SHADE_API_ROLE=worker)')
+    } catch (error) {
+      console.error('[shade] could not check the worker heartbeat', error)
+    }
+  }
+  timer = clock.setTimeout(() => void check(), 2 * 60_000)
+  return () => {
+    stopped = true
+    clock.clearTimeout(timer)
+  }
+}
+
+/**
+ * What a container role runs beside its routes (decision 0002 point 3): the background work on `worker` and `all`; on
+ * `admin` only the watch for a worker's heartbeat (no fallback: it never runs a schedule); nothing on `public`.
+ * Resolves to a function that stops it.
+ */
+export async function startRoleWork(runtime: Runtime, options: BackgroundOptions = {}): Promise<() => Promise<void>> {
+  if (runtime.config.runsBackground) return startBackground(runtime, options)
+  if (runtime.config.serveAdmin) {
+    const stop = watchForWorker(runtime, options)
+    return async () => stop()
+  }
+  return async () => {}
 }

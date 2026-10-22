@@ -2,9 +2,9 @@ import { SHADE_VERSION } from '../version'
 import { isVersionRange, satisfiesVersion } from './compat'
 import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { getTableName, sql } from 'drizzle-orm'
+import { getTableName } from 'drizzle-orm'
 import { CORE_ACTIONS } from '../actions'
-import { asPluginItself, type ServiceContext } from '../context'
+import type { ServiceContext } from '../context'
 import type { Database } from '../db'
 import { runMigrations } from '../db/migrate'
 import { createHookRunner, type HookRunner } from '../hooks'
@@ -30,13 +30,14 @@ export interface LoadedPlugins {
 
 /**
  * Periodic work: a plugin's schedule or one of core's own jobs (retention, email retries, …). A plugin's schedule names
- * its plugin and skips its ticks while it is off; core's jobs have none.
+ * its plugin and skips its ticks while it is off; core's jobs have none. The worker container role runs them on the
+ * kernel's `Scheduler` (kernel/schedules/scheduler.ts); `signal` aborts when the run's lease is lost.
  */
 export interface BackgroundSchedule {
   name: string
   plugin?: string
   intervalMs: number
-  run: (ctx: ServiceContext) => Promise<void>
+  run: (ctx: ServiceContext, signal: AbortSignal) => Promise<void>
 }
 
 /** The plugins loaded at start (packages, development folders; on or off), for the plugins service. Empty until `loadPlugins` ran. */
@@ -105,53 +106,6 @@ export function setUntrustedPlugins(plugins: readonly ShadePlugin[], onHookError
   untrusted = plugins
   setPluginServices(installedPlugins().map(plugin => [plugin.name, servicesOfCapabilities(plugin.capabilities)] as const))
   untrustedHooks = createHookRunner(plugins, onHookError)
-}
-
-/**
- * Runs plugins' schedules, and core jobs such as retention, on their intervals (admin role only).
- * - One timer per schedule (`setInterval(...).unref()`); a tick is skipped while the previous run is still going.
- * - Each run gets a fresh ServiceContext from `contextFactory(name)` (the caller uses `via: 'cli'` and the
- *   system actor, for core's jobs). A plugin's schedule runs as the plugin's own actor instead, whatever the factory
- *   gives: it may do what the plugin's `uses` lists and nothing more (decision 0008), never what an admin may.
- * - With several admin replicas only one runs a schedule at a time: each run holds `pg_try_advisory_lock` on its
- *   name and skips when another process has it.
- * - Errors are reported with the schedule's name and never crash the process.
- * - Schedules of plugins that are switched off skip their ticks.
- * @returns a stop function for graceful shutdown.
- */
-export function startSchedules(
-  schedules: readonly BackgroundSchedule[],
-  contextFactory: (name: string) => ServiceContext,
-  onError: (name: string, error: unknown) => void = (name, error) => console.error(`[plugins] schedule ${name} failed`, error)
-): () => void {
-  const timers = schedules.map((schedule) => {
-    let running = false
-    const tick = async () => {
-      if (running || (schedule.plugin && !isPluginOn(schedule.plugin))) return
-      running = true
-      const ctx = contextFactory(schedule.name)
-      // A transaction pins one connection, so the session lock and its release happen on the same one.
-      try {
-        await ctx.db.transaction(async (tx) => {
-          const [row] = await tx.execute<{ locked: boolean }>(sql`select pg_try_advisory_xact_lock(hashtext(${schedule.name})) as locked`)
-          if (!row?.locked) return
-          const run: ServiceContext = { ...ctx, db: tx as unknown as Database }
-          // A plugin's schedule: a context core made for the plugin, acting as itself (so `actAsPlugin` takes it too).
-          await schedule.run(schedule.plugin ? asPluginItself(run, schedule.plugin) : run)
-        })
-      } catch (error) {
-        onError(schedule.name, error)
-      } finally {
-        running = false
-      }
-    }
-    const timer = setInterval(() => void tick(), schedule.intervalMs)
-    timer.unref()
-    return timer
-  })
-  return () => {
-    for (const timer of timers) clearInterval(timer)
-  }
 }
 
 export interface LoadPluginsOptions {
@@ -360,7 +314,7 @@ function rateLimitProblems(key: string, auth: PluginRouteAuthKind, limit: NonNul
  *    and an action SHADE doesn't know refuses the whole load.
  * 5. Routes: build the route table (the API dispatches `/api/plugins/<name>/*` and `/api/v1/visitor/<name>/*`).
  * 6. Hooks: `createHookRunner(plugins, onHookError)`.
- * 7. Schedules: collected into `schedules`; the API's admin role starts them (`startSchedules`) — never the public role.
+ * 7. Schedules: collected into `schedules`; the worker container role runs them (`Scheduler`, through `startBackground` in apps/api) — never the admin or public role.
  * 8. Every feature part registers itself (blocks, data sources, collection tables, publish checks, payments, MCP tools,
  *    retention, personal data, consent; `manifest-parts.ts`). The collections feature part's `finish` registers the content model once
  *    every plugin's blocks and tables are.

@@ -38,9 +38,10 @@ const Env = z.object({
   /** A file of `NAME=value` lines read at start, on a self-hosted server (env-file.ts); read before this is parsed. */
   SHADE_ENV_FILE: z.string().default(''),
   /**
-   * `admin`: editors, build, MCP. `public`: visitor-facing routes. `all`: both (development, small sites). `worker`:
-   * schedules, queued jobs and processes (decision 0002 point 3); accepted here, refused at start until it is built
-   * (server.ts).
+   * The container role (decision 0002 point 3). `admin`: the team, the content API, MCP, uploads. `public`:
+   * visitor-facing routes. `worker`: background work (core's and plugins' schedules; later queued jobs and processes)
+   * and `/health` only; every deployment has one, and `admin` never falls back to running it. `all`: everything in
+   * one process, for development.
    */
   SHADE_API_ROLE: z.enum(['admin', 'public', 'worker', 'all']).default('all'),
   /** Where the API's own server listens (src/server.ts). */
@@ -122,6 +123,12 @@ const Env = z.object({
     const problem = value ? redisUrlProblem(value) : null
     if (problem) context.addIssue({ code: 'custom', message: problem })
   }),
+  /**
+   * What every Redis key and channel of this instance starts with. An instance has a Redis of its own (decision 0003),
+   * so this stays `shade:`; the test servers that share one Redis give each server its own, so their schedules'
+   * leases and messages never meet.
+   */
+  REDIS_PREFIX: z.string().regex(/^[a-z0-9][a-z0-9_.-]{0,62}:$/, 'REDIS_PREFIX is letters, digits, _, . and -, ending in ":" (shade:)').default('shade:'),
 
   /*
    * The plugin platform (decisions 0007, 0010), read ahead of being built: nothing uses these yet.
@@ -151,10 +158,13 @@ export interface Config extends Env {
   /** Whether this process serves the visitor-facing routes. */
   servePublic: boolean
   /**
-   * Whether this process runs background work: schedules, queued jobs and processes (the `worker` and `all` container
-   * roles, decision 0002 point 3). Not read yet: schedules still run where `serveAdmin` is true.
+   * Whether this process runs background work: schedules (and, when they are built, queued jobs and processes), and
+   * writes the worker's heartbeat. The `worker` and `all` container roles (decision 0002 point 3); never `admin` or
+   * `public`, with no fallback.
    */
   runsBackground: boolean
+  /** Whether this process serves only `/health` (the `worker` container role). */
+  healthOnly: boolean
   /** `SHADE_PLUGIN_APPROVAL`: the admin approval flow is on (decision 0007 point 6). Not read yet. */
   pluginApprovals: boolean
   /** Where visitors reach `/api/v1/visitor`, without trailing slash: SHADE_VISITOR_URL, else PUBLIC_URL. */
@@ -239,6 +249,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     serveAdmin: value.SHADE_API_ROLE === 'admin' || value.SHADE_API_ROLE === 'all',
     servePublic: value.SHADE_API_ROLE === 'public' || value.SHADE_API_ROLE === 'all',
     runsBackground: value.SHADE_API_ROLE === 'worker' || value.SHADE_API_ROLE === 'all',
+    healthOnly: value.SHADE_API_ROLE === 'worker',
     pluginApprovals: value.SHADE_PLUGIN_APPROVAL,
     visitorUrl,
     trustedPluginKeys: parseTrustedKeys(value.SHADE_TRUSTED_PLUGIN_KEYS),

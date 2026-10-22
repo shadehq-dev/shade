@@ -574,7 +574,7 @@ export async function deleteOrphanedFiles(ctx: ServiceContext): Promise<{ delete
   return { deleted, failed: rows.length - deleted }
 }
 
-/** The job that removes left-behind files: hourly, on the API's admin role only, with the other core jobs. */
+/** The job that removes left-behind files: hourly, on the worker container role only, with the other core jobs. */
 export const MEDIA_ORPHANS_JOB = {
   name: 'media.orphans',
   intervalMs: 60 * 60_000,

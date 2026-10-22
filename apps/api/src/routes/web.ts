@@ -1,3 +1,4 @@
+import type { Database } from '@shadestack/core/db'
 import type { ShadePlugin } from '@shadestack/core/plugins'
 import type { Hono } from 'hono'
 import type { Config } from '../config'
@@ -13,16 +14,41 @@ import { securityTxt } from '../http/security-txt'
 const NO_PLUGINS: readonly ShadePlugin[] = []
 
 /**
+ * The health check, on every container role: the liveness probe for Docker or the container host. Reports whether Redis
+ * answers (decision 0003: every instance has one) within a second, `up` or `down`, without failing: a Redis that is
+ * away does not make the process unhealthy, and its restart would not bring Redis back. The `admin`, `public` and
+ * `all` container roles never touch the database here; the `worker` container role, which serves nothing else, reports
+ * whether Postgres answers too (plugin platform design §4.1).
+ */
+export function healthRoute(app: Hono<AppEnv>, config: Config): void {
+  app.get('/health', async (c) => {
+    const { runtime } = c.var
+    const redis = runtime.redis.healthy().then(up => (up ? 'up' : 'down'))
+    if (!config.healthOnly) return c.json({ ok: true, role: config.SHADE_API_ROLE, redis: await redis })
+    const database = databaseAnswers(runtime.db).then(up => (up ? 'up' : 'down'))
+    return c.json({ ok: true, role: config.SHADE_API_ROLE, redis: await redis, database: await database })
+  })
+}
+
+/** Whether Postgres answers `select 1` within a second. */
+async function databaseAnswers(db: Database, timeoutMs = 1000): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<false>((resolve) => {
+    timer = setTimeout(() => resolve(false), timeoutMs)
+  })
+  try {
+    return await Promise.race([db.$client`select 1`.then(() => true as const, () => false as const), late])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/**
  * Outside /api: the health check (every role); the uploaded files (local storage only) and the admin's icons
- * (admin role). And the versioned API's OpenAPI document (every role; decision 0004).
+ * (admin role). And the versioned API's OpenAPI document (decision 0004), on the admin and public container roles.
  */
 export function webRoutes(app: Hono<AppEnv>, config: Config): void {
-  /**
-   * Liveness probe for Docker or the container host. Does not touch the database. Reports whether Redis answers
-   * (decision 0003: every instance has one) within a second, `up` or `down`, without failing: a Redis that is away
-   * does not make the process unhealthy, and its restart would not bring Redis back.
-   */
-  app.get('/health', async c => c.json({ ok: true, role: config.SHADE_API_ROLE, redis: await c.var.runtime.redis.healthy() ? 'up' : 'down' }))
+  healthRoute(app, config)
   /** Where to report a security hole (RFC 9116, decision 0019), on every role. */
   app.get('/.well-known/security.txt', c => c.body(securityTxt(config.securityContacts, new Date(), config.PUBLIC_URL), 200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=86400' }))
   /**

@@ -248,6 +248,9 @@ const groups = computed<CommandPaletteGroup[]>(() => [
 
     <UDashboardSearch :groups="groups" />
 
+    <!-- No worker container answers (decision 0002 point 3): said on every screen. -->
+    <BackgroundWorkAlert />
+
     <!-- A plugin's page is the plugin's own markup (decision 0009): its package's stylesheet applies there only. -->
     <PluginScope :plugin="pagePlugin">
       <slot />

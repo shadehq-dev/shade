@@ -164,6 +164,11 @@
     "settingsTabs": {
       "site": "Site",
       "label": "Onderdelen van de instellingen"
+    },
+    "backgroundWork": {
+      "title": "Achtergrondwerk draait niet: geen container met de containerrol worker antwoordt",
+      "description": "Gepland publiceren, bewaartermijnen, nieuwe e-mailpogingen en de planningen van plugins wachten tot er een container met de containerrol worker (SHADE_API_ROLE=worker) draait. Vraag wie deze omgeving beheert er een te starten.",
+      "lastSeen": "De laatste hartslag kwam binnen op {at}, van {worker}."
     }
   }
 }

@@ -128,6 +128,9 @@ async function main(): Promise<void> {
       PUBLIC_URL: `http://localhost:${port}`,
       DATABASE_URL: databaseUrl,
       REDIS_URL: testRedis(),
+      // The run's servers share the test Redis: each keeps its own keys, so one server's schedules never take another's
+      // due times (decision 0002 point 3) and their messages never cross.
+      REDIS_PREFIX: `shade-e2e-${index}:`,
       APP_SECRET: randomBytes(48).toString('base64'),
       STORAGE_DRIVER: 'local',
       STORAGE_LOCAL_ROOT: uploads,

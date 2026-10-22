@@ -245,6 +245,8 @@ async function main(): Promise<void> {
     PUBLIC_URL: apiUrl,
     DATABASE_URL: databaseUrl,
     REDIS_URL: testRedis(),
+    // Its own keys on the test Redis, apart from the browser tests' servers (decision 0002 point 3).
+    REDIS_PREFIX: 'shade-site-e2e:',
     APP_SECRET: appSecret,
     STORAGE_DRIVER: 'local',
     STORAGE_LOCAL_ROOT: uploads,

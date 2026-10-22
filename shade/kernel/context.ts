@@ -50,9 +50,10 @@ export interface ServiceContext {
   checks?: WorkerChecks
   /*
    * The ports for work in flight (decision 0003 point 3), made by the API's Redis driver (`apps/api/src/redis/`) or,
-   * in tests, `memoryCoordination`. The API sets them; nothing reads them yet (plugin platform design §7.1: messages,
-   * the worker's leases and rate limits come in their own pull requests). Plugins get them through the providers' SDK
-   * wrappers, under `plugin:<name>:`, never raw.
+   * in tests, `memoryCoordination`. The API sets them. The worker container role's `Scheduler` takes schedules' leases
+   * and the background work's status reads the cache (the worker's heartbeat); the queue and rate limits come in their
+   * own pull requests (plugin platform design §7.1). Plugins get them through the providers' SDK wrappers, under
+   * `plugin:<name>:`, never raw.
    */
   /** Leases: the single-runner lock of schedules and singleton processes. */
   leases?: Leases

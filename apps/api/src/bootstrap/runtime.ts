@@ -1,6 +1,5 @@
 import {
   adminFrameOrigins,
-  capabilityActive,
   createDeployTrigger,
   createPreviewTokens,
   createWorkerChecks,
@@ -21,15 +20,10 @@ import {
   untrustedPluginOf,
   untrustedPluginsVersion,
   untrustedSwitchState,
-  RETENTION_JOB,
-  alertsJob,
-  EMAIL_RETRY_JOB,
   noopHooks,
   recordError,
   type ErrorReport,
   type ServiceContext,
-  MEDIA_ORPHANS_JOB,
-  schedulesJob,
   readSiteSettings,
   settleFormDeliveries,
   type CoordinationClock,
@@ -47,7 +41,7 @@ import {
   type VisitorAuth
 } from '@shadestack/core/services'
 import { createDb, type Database } from '@shadestack/core/db'
-import { installedPlugins, isPluginOn, loadDevPlugins, loadPlugins, setUntrustedPlugins, startSchedules, trustOf, withDevPlugins, withRequirementsMet, type LoadedPlugins, type PluginTrust, type ShadePlugin } from '@shadestack/core/plugins'
+import { isPluginOn, loadDevPlugins, loadPlugins, setUntrustedPlugins, trustOf, withDevPlugins, withRequirementsMet, type LoadedPlugins, type PluginTrust, type ShadePlugin } from '@shadestack/core/plugins'
 import type { PluginPackageLeftOut } from '@shadestack/core/schema'
 import type { Config } from '../config'
 import { SandboxHost, slowReloadWarning } from '../sandbox/host'
@@ -55,7 +49,7 @@ import { importPluginPackages, pluginDeprecationWarnings, unpackPluginPackages }
 import { registerPluginModules } from '../plugin-modules'
 import { baseContext } from '../http/context'
 import { createRedisPorts, type RedisPorts } from '../redis/driver'
-import { hookFailures, jobFailures, sandboxCrashes, type ReportError } from './capture'
+import { hookFailures, sandboxCrashes, type ReportError } from './capture'
 
 /** What asked for a reload of the untrusted plugins, and how long its own steps before it took (in milliseconds). */
 export interface ReloadCause {
@@ -113,8 +107,6 @@ export interface Runtime {
    * once the plugins are loaded; `close()` stops it. Settles once subscribed.
    */
   follow(): Promise<void>
-  /** Starts core's jobs and the plugins' schedules (admin role only). Stopped by `close()`. */
-  startJobs(): Promise<void>
   /**
    * The site's origin, from the Site URL setting: the one place for the site's address (decision 0017). Visitor
    * routes allow it (CORS), visitor sign-in trusts it, the admin frames its /preview. Kept in memory and read again
@@ -131,8 +123,8 @@ export interface Runtime {
   /**
    * The instance's Redis (decision 0003): the five ports for work in flight (leases, queue, messages, counters, cache)
    * on every request's context, its health and its connections. Made on first use; start-up checks that it answers.
-   * Messages replace polling (`follow`); the worker takes leases and rate limits move to counters in their own pull
-   * requests (plugin platform design §7.1).
+   * Messages replace polling (`follow`); the worker's scheduler takes leases and writes its heartbeat in the cache
+   * (bootstrap/worker.ts); rate limits move to counters in their own pull request (plugin platform design §7.1).
    */
   readonly redis: RedisPorts
   /** Signs and reads preview tokens with APP_SECRET (decision 0013): every request's context has it. */
@@ -172,7 +164,6 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
   let deploy: DeployTrigger | undefined
   let redis: RedisPorts | undefined
   let plugins: Promise<LoadedPlugins> | undefined
-  let stopJobs: (() => void) | undefined
   let followers: Follower[] | undefined
   let loadedPackages: Record<string, string> = {}
   let installedPackages: LoadedPluginPackage[] = []
@@ -250,7 +241,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
     ...(checks ? { checks } : {}),
     get redis() {
       // Its connection errors are logged once per outage; the client reconnects on its own.
-      redis ??= options.redis ?? createRedisPorts(config.REDIS_URL, { onError: redisErrors() })
+      redis ??= options.redis ?? createRedisPorts(config.REDIS_URL, { prefix: config.REDIS_PREFIX, onError: redisErrors() })
       return redis
     },
     get auth() {
@@ -425,27 +416,6 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
     pluginTrust() {
       return pluginTrust
     },
-    async startJobs() {
-      if (stopJobs || !config.serveAdmin) return
-      const { schedules } = await runtime.plugins()
-      // Core jobs (retention, decision 0018; email retries, known issue 3.8; left-behind media files; scheduled publishing,
-      // decision 0012; security alerts, decision 0019) run next to the plugins' schedules, with the same single-runner lock.
-      // Core's jobs act as the system admin; a plugin's schedule as the plugin's own actor, with only what its `uses`
-      // lists (`startSchedules`, decision 0008).
-      // A plugin's schedules are its schedule capability: while an optional one is off, they skip their ticks (0008).
-      const gated = schedules.map((schedule) => {
-        const plugin = schedule.plugin
-        if (!plugin || installedPlugins().find(other => other.name === plugin)?.capabilities?.schedule?.need !== 'optional') return schedule
-        return { ...schedule, run: async (ctx: ServiceContext) => {
-          if (await capabilityActive(ctx.db, plugin, 'schedule')) await schedule.run(ctx)
-        } }
-      })
-      const all = [RETENTION_JOB, EMAIL_RETRY_JOB, MEDIA_ORPHANS_JOB, schedulesJob(runtime.db), alertsJob(runtime.db), ...gated]
-      stopJobs = startSchedules(all, name => ({
-        ...baseContext(runtime, 'cli'),
-        actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name }
-      }), jobFailures(report, schedules))
-    },
     async reportError(error, options = {}) {
       try {
         const ctx = baseContext(runtime, 'api')
@@ -466,7 +436,6 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
       }
     },
     async close() {
-      stopJobs?.()
       await Promise.all((followers ?? []).map(follower => follower.stop()))
       await sandbox?.close()
       if (deploy) await deploy.flush()

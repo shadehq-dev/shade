@@ -13,10 +13,13 @@ import {
   createSchedule,
   createUser,
   createVisitorAuth,
+  manualClock,
+  memoryCoordination,
   noopHooks,
   submitForReview,
   SYSTEM_ACTOR_ID,
   untrustedPluginOf,
+  type ManualClock,
   type SandboxRouteRequest,
   type ServiceContext
 } from '@shadestack/core/services'
@@ -29,6 +32,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../../../shade/kernel/plugins/fixtures/entry-probe/testing'
 import { visitorProbeNotes } from '../../../../shade/kernel/plugins/fixtures/visitor-probe/server/notes.sql'
 import { createApp } from '../bootstrap/app'
+import { startRoleWork } from '../bootstrap/worker'
 import { createRuntime, type Runtime } from '../bootstrap/runtime'
 import { loadConfig } from '../config'
 import { apiDocument } from '../http/openapi'
@@ -478,9 +482,46 @@ describe.skipIf(!TEST_DATABASE_URL)('every route against every kind of actor (de
   })
 })
 
-// Scaffold (plugin platform, Phase 3): added cases as `it.todo`, filled in when each is built. The tests above keep
-// their assertions.
-describe('the worker container role (plugin platform, decision 0002 point 3)', () => {
-  it.todo('the worker container role serves only /health')
-  it.todo('runs no schedules or queued jobs on the admin container role')
+/** A runtime of `role` on the memory ports and a test clock; its database is never reached (port 1). */
+function roleRuntime(role: 'admin' | 'public' | 'worker' | 'all', clock: ManualClock, schedules: LoadedPlugins['schedules'] = []): Runtime {
+  const ports = memoryCoordination(clock)
+  const redis = { ports, ping: async () => {}, healthy: async () => true, close: async () => {} }
+  const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1', SHADE_API_ROLE: role }), { redis, clock })
+  return Object.assign(runtime, { plugins: async () => ({ plugins: [], routes: new Map(), hooks: { run: async () => {} }, schedules }) })
+}
+
+describe('the worker container role (decision 0002 point 3)', () => {
+  it('the worker container role serves only /health', async () => {
+    const app = createApp(roleRuntime('worker', manualClock()))
+    expect(app.routes.filter(route => route.method !== 'ALL').map(route => `${route.method} ${route.path}`)).toEqual(['GET /health'])
+    for (const path of ['/', '/api/auth/me', '/api/v1/content/pages', '/api/v1/visitor/forms', '/.well-known/security.txt', '/api/v1/openapi.json', '/uploads/a.png', '/api/mcp']) {
+      expect((await app.request(path)).status, path).toBe(404)
+    }
+    expect((await app.request('/api/auth/login', { method: 'POST', body: '{}' })).status).toBe(404)
+    // Its health check says what it is, and whether Redis and Postgres answer (nothing listens on port 1).
+    const health = await app.request('/health')
+    expect(health.status).toBe(200)
+    expect(await health.json()).toEqual({ ok: true, role: 'worker', redis: 'up', database: 'down' })
+  })
+
+  it('runs no schedules or queued jobs on the admin container role', async () => {
+    const clock = manualClock(0)
+    let runs = 0
+    const schedule = { name: 'demo.sync', intervalMs: 1000, run: async () => void runs++ }
+    for (const role of ['admin', 'public'] as const) {
+      const runtime = roleRuntime(role, clock, [schedule])
+      const stop = await startRoleWork(runtime, { clock, include: work => work.name === 'demo.sync' })
+      await clock.advance(10_000)
+      await stop()
+      expect(runs, role).toBe(0)
+      // No heartbeat either: only a worker writes one.
+      expect(await runtime.redis.ports.cache.get('worker:heartbeat'), role).toBeNull()
+    }
+    // The worker container role runs it, each run in a transaction.
+    const worker = Object.assign(roleRuntime('worker', clock, [schedule]), { db: { transaction: async (work: (tx: unknown) => Promise<void>) => work({}) } })
+    const stop = await startRoleWork(worker, { clock, include: work => work.name === 'demo.sync' })
+    await clock.advance(3000)
+    await stop()
+    expect(runs).toBe(3)
+  })
 })

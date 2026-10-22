@@ -213,7 +213,7 @@ export async function retryEmails(ctx: ServiceContext, now = new Date()): Promis
   return result
 }
 
-/** The job that retries failed emails: started with the other jobs, on the API's admin role only. */
+/** The job that retries failed emails: started with the other jobs, on the worker container role only. */
 export const EMAIL_RETRY_JOB = {
   name: 'email.retry',
   intervalMs: 60_000,

@@ -138,3 +138,15 @@ export interface SecurityAlert {
   /** When the admins were emailed; null when email is not set up or sending failed. */
   emailedAt: string | null
 }
+
+/**
+ * Whether background work runs (decision 0002 point 3, decision 0019): the worker container role writes a heartbeat;
+ * without one for two minutes, every admin screen says so. The details are for those who read the error log.
+ */
+export interface BackgroundWorkStatus {
+  /** False when no worker heartbeat came in for two minutes (never on the `all` container role, which runs it itself). */
+  running: boolean
+  /** When the last heartbeat came in (ISO), and from which worker; for admins only, and only when one was ever seen. */
+  lastSeenAt?: string
+  worker?: string
+}

@@ -8,13 +8,13 @@ import { getBlock, registerBlock, unregisterBlock } from '../../blocks/registry'
 import { MCP_FORBIDDEN_ACTIONS, MCP_TOOLS } from '../../features/ai/server/mcp/tools'
 import { createTestDatabase, TEST_DATABASE_URL } from '../db/testing'
 import { createHookRunner } from '../hooks'
-import { pluginOfContext, type ServiceContext } from '../context'
+import type { ServiceContext } from '../context'
 import { can, isForbiddenToPlugins, listActions, PLUGIN_GRANTABLE_MCP_FORBIDDEN, pluginGrantsOf, resetPermissions } from '../permissions'
 import { CORE_ACTIONS } from '../actions'
 import { pluginActor } from '../actor'
 import type { ShadePlugin } from './define'
 // Through the entry that loads every feature's manifest part first, as the API does.
-import { activeMcpTools, loadPlugins, matchPluginRoute, pluginContentSources, setUntrustedPlugins, startSchedules, validatePlugin } from '../../exports/plugins'
+import { activeMcpTools, loadPlugins, matchPluginRoute, pluginContentSources, setUntrustedPlugins, validatePlugin } from '../../exports/plugins'
 import { isPluginOn, setPluginSwitch } from './switch'
 import { pluginsRequiring, requiresPlugin, sharedUseProblems, withRequirementsMet } from './requires'
 import { registerRetention, retentionTargets, unregisterRetention } from '../../features/retention/server/retention'
@@ -505,95 +505,6 @@ describe('content security sources', () => {
   })
 })
 
-describe('startPluginJobs', () => {
-  it('runs each job on its interval with a fresh context, never overlapping, and stops', async () => {
-    vi.useFakeTimers()
-    try {
-      let running = 0
-      let maxRunning = 0
-      let runs = 0
-      let release: () => void = () => {}
-      const fakeDb = {
-        transaction: async (work: (tx: unknown) => Promise<void>) => work({ execute: async () => [{ locked: true }] })
-      }
-      const contexts: string[] = []
-      const stop = startSchedules([{
-        name: 'demo.job',
-        plugin: 'demo',
-        intervalMs: 100,
-        run: async () => {
-          running++
-          runs++
-          maxRunning = Math.max(maxRunning, running)
-          await new Promise<void>((resolve) => {
-            release = resolve
-          })
-          running--
-        }
-      }], (name) => {
-        contexts.push(name)
-        return { db: fakeDb } as unknown as ServiceContext
-      })
-      await vi.advanceTimersByTimeAsync(350)
-      expect(runs).toBe(1)
-      release()
-      await vi.advanceTimersByTimeAsync(100)
-      expect(runs).toBe(2)
-      expect(maxRunning).toBe(1)
-      expect(contexts.every(name => name === 'demo.job')).toBe(true)
-      stop()
-      release()
-      await vi.advanceTimersByTimeAsync(500)
-      expect(runs).toBe(2)
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-
-  it('runs core jobs, which belong to no plugin, while the jobs of a switched-off plugin wait', async () => {
-    vi.useFakeTimers()
-    setPluginSwitch(['demo'], [])
-    try {
-      const fakeDb = { transaction: async (work: (tx: unknown) => Promise<void>) => work({ execute: async () => [{ locked: true }] }) }
-      const core = vi.fn(async () => {})
-      const plugin = vi.fn(async () => {})
-      const stop = startSchedules([
-        { name: 'retention.purge', intervalMs: 100, run: core },
-        { name: 'demo.job', plugin: 'demo', intervalMs: 100, run: plugin }
-      ], () => ({ db: fakeDb }) as unknown as ServiceContext)
-      await vi.advanceTimersByTimeAsync(100)
-      expect(core).toHaveBeenCalledTimes(1)
-      expect(plugin).not.toHaveBeenCalled()
-      stop()
-    } finally {
-      setPluginSwitch([], [])
-      vi.useRealTimers()
-    }
-  })
-
-  it('skips a run when another process holds the job lock, and reports errors', async () => {
-    vi.useFakeTimers()
-    try {
-      const run = vi.fn(async () => {
-        throw new Error('boom')
-      })
-      const onError = vi.fn()
-      let locked = false
-      const fakeDb = { transaction: async (work: (tx: unknown) => Promise<void>) => work({ execute: async () => [{ locked }] }) }
-      const stop = startSchedules([{ name: 'demo.locked', plugin: 'demo', intervalMs: 100, run }], () => ({ db: fakeDb }) as unknown as ServiceContext, onError)
-      await vi.advanceTimersByTimeAsync(100)
-      expect(run).not.toHaveBeenCalled()
-      locked = true
-      await vi.advanceTimersByTimeAsync(100)
-      expect(run).toHaveBeenCalledTimes(1)
-      expect(onError).toHaveBeenCalledWith('demo.locked', expect.any(Error))
-      stop()
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-})
-
 describe('one way to register (cleanup step 6)', () => {
   afterEach(async () => {
     await loadPlugins([], { db: unusedDb, migrate: false, pluginsDir })
@@ -893,36 +804,5 @@ describe('plugins that build on other plugins, and the collections they share (d
   it('leaves requires and shares to plugins with full access: an uploaded plugin may not declare them', () => {
     expect(() => setUntrustedPlugins([testPlugin('boxed', { permissions: undefined, requires: { base: '^1.0.0' }, server: { routes: [] } })])).toThrow('may only have settings, routes, hooks, email and blocks')
     expect(() => setUntrustedPlugins([testPlugin('boxed', { permissions: undefined, shares: { collections: [] }, server: { routes: [] } })])).toThrow('may only have settings, routes, hooks, email and blocks')
-  })
-})
-
-describe('jobs run as their plugin, never as an admin (decision 0008)', () => {
-  it('hands a plugin’s job its own actor whatever the context factory gives, and core’s jobs the factory’s', async () => {
-    vi.useFakeTimers()
-    try {
-      const fakeDb = { transaction: async (work: (tx: unknown) => Promise<void>) => work({ execute: async () => [{ locked: true }] }) }
-      const seen: Record<string, ServiceContext['actor']> = {}
-      let made: { plugin: string | null, ctxPlugin: string | undefined, inTransaction: boolean } | undefined
-      const admin = { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'system' } as const
-      const stop = startSchedules([
-        { name: 'retention.purge', intervalMs: 100, run: async (ctx) => {
-          seen.core = ctx.actor
-        } },
-        { name: 'demo.sync', plugin: 'demo', intervalMs: 100, run: async (ctx) => {
-          seen.plugin = ctx.actor
-          made = { plugin: pluginOfContext(ctx), ctxPlugin: ctx.plugin, inTransaction: ctx.db !== fakeDb as unknown }
-        } }
-      ], () => ({ db: fakeDb, actor: admin }) as unknown as ServiceContext)
-      await vi.advanceTimersByTimeAsync(100)
-      stop()
-      expect(seen.core).toEqual(admin)
-      expect(seen.plugin).toEqual(pluginActor('demo'))
-      // A context core made for the plugin (so actAsPlugin takes it), on the job's transaction.
-      expect(made).toEqual({ plugin: 'demo', ctxPlugin: 'demo', inTransaction: true })
-      expect(can(seen.plugin, 'users.manage')).toBe(false)
-      expect(can(seen.plugin, 'site.read')).toBe(false)
-    } finally {
-      vi.useRealTimers()
-    }
   })
 })
