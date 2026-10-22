@@ -20,6 +20,8 @@ ends (point 10, *Threat model*, *Consequences*).
 
 *Amended* on 22 October 2026 (the user API pull request): the visitor API is now the user API (Dimitri, 22 October 2026, after the team and users rename): its paths are `/api/v1/user/*` (were `/api/v1/visitor/*`): the site's error endpoint is `POST /api/v1/user/errors`, and `reportErrors` takes `userUrl` (was `visitorUrl`). "Visitor" still means anyone on the site, signed in or not: the render context's `visitor`, the tree's `visitor` bindings and the content API's `visitorAccounts` keep the word, and so do the signed `abilities` kinds (`visitorRoutes`…).
 
+*Amended* on 23 October 2026 (the http cache headers and SVG policy pull request, plugin platform design §7.1 item 9): SHADE sets the cache and security headers of every plugin route's answer itself, for trusted and untrusted plugins alike (*Context*, *Threat model*; [0010](0010-services-shade-gives-plugins.md) point 22).
+
 ## Context
 Errors used to be written to the console only; nothing was kept, grouped or reported. A client's software is SHADE, the
 official plugins and a plugin of its own, and error tracking should stay SHADE's instead of each client's. A failed
@@ -28,7 +30,7 @@ core.
 
 Security is tested in SHADE's code: every record has a threat model whose rows name the tests that prove them,
 architecture tests hold rules such as the layers and Better Auth's bounds, and the API has rate limits, origin checks,
-webhook signatures and a strict Content-Security-Policy for the admin. Old 0071 added what nothing checked: access
+webhook signatures and a strict Content-Security-Policy for the admin. The API's answers carry a policy that loads and runs nothing, and since 23 October 2026 SHADE sets the headers of every plugin route's answer itself: `Cache-Control` from the route (`no-store` unless a public `GET` route declares a cache), `nosniff`, and for an SVG a policy that runs no script and sandboxes it, whatever the plugin sent ([0010](0010-services-shade-gives-plugins.md) point 22). Old 0071 added what nothing checked: access
 control as a whole, what SHADE is built from, a running instance, and the deployment's own settings.
 
 What changed against the old records:
@@ -274,6 +276,7 @@ What changed against the old records:
 | A release with an unreviewed Better Auth advisory | The advisory check holds the release | `scripts/better-auth-advisories.test.ts`: "keeps the advisories that cover a pinned package, from both lists, once each", "counts an advisory from Better Auth's repository that names no package as covering better-auth, so it is never skipped" |
 | An unsafe code pattern (a query or redirect built from input) | The threat-model tests for the parts they cover | To be built: Semgrep (awaiting approval) |
 | Input that crashes an endpoint or slips past validation | Schemathesis from the OpenAPI document on staging | To be built (staging) |
+| A plugin's answer (an SVG, a page) running script on SHADE's origin, or a user's answer kept by a cache | SHADE replaces every plugin answer's policy, `nosniff` and cache headers after the handler: the SVG policy (no script, `sandbox`), `no-store` unless a public `GET` route declares a cache | `apps/api/src/routes/plugin-routes.test.ts`: "serves a plugin's SVG with a CSP that runs no script", "sets the declared cache headers on public GET routes only, and no-store on user and session routes", "gives an untrusted plugin's routes the same headers: its cache on public GET routes, the SVG policy, and none of its own"; `plugin-user-routes.test.ts`: "never lets a user or token route be cached, even with a cache that got past the loader and headers of its own (decision 0010 point 22)" |
 | Header, cookie, CSP or CORS mistakes behind the real proxy | ZAP on staging; the manual checklist | To be built (staging); the checklist in shade-docs |
 | An attack nobody notices | Internal sessions on staging check that alerts reach an admin | To be built (staging) |
 | A plugin failing quietly (a dead process, a stuck queue) | Health per plugin, measured by core, with alerts | To be built ([0010](0010-services-shade-gives-plugins.md)) |

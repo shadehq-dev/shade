@@ -32,6 +32,8 @@ another plugin's kv covers both kinds and names its tests, and rows on kv's quot
 
 *Amended* on 22 October 2026 (the user API pull request): the visitor API is now the user API (Dimitri, 22 October 2026, after the team and users rename): its paths are `/api/v1/user/*` (were `/api/v1/visitor/*`), the payment webhook and the forms intake among them. "Visitor" still means anyone on the site, signed in or not: the render context's `visitor`, the tree's `visitor` bindings and the content API's `visitorAccounts` keep the word, and so do the signed `abilities` kinds (`visitorRoutes`…).
 
+*Amended* on 23 October 2026 (the http cache headers and SVG policy pull request, plugin platform design §7.1 item 9): point 22 is built, for trusted and untrusted plugins alike, with what it sets on every plugin answer (the SVG policy, `nosniff`, the plugin's own cache headers dropped) and an untrusted plugin's SVG answers; two rows of the *Threat model*.
+
 ## Context
 Plugins cover many kinds of client systems, and several need the same building blocks: a shop, bookings, event tickets
 and donations all take payments; forms, orders and bookings all send email. Built per plugin, each would be solved
@@ -280,7 +282,23 @@ parameters in [0008](0008-one-capabilities-declaration.md).
 21. **Private file storage per plugin** (`files`) on the storage drivers: files only the plugin reads, never served
     publicly, exported and erased with its data.
 22. **Cache headers on routes**: a plugin's public route declares how long its answer may be cached; core sets the
-    headers, and never for user or session routes (always `no-store`).
+    headers, and never for user or session routes (always `no-store`). Built on 23 October 2026, for trusted and
+    untrusted plugins alike:
+    - A public `GET` route declares `cache: { maxAgeSeconds, staleWhileRevalidateSeconds? }`, whole seconds up to a day
+      (`PluginRoute.cache`, and a sandbox package's route). The loader and the sandbox package's schema refuse it on any
+      other route; it is part of the route's `http` line ([0008](0008-one-capabilities-declaration.md)).
+    - SHADE sets `Cache-Control` on every plugin route's answer once it is final (`apps/api/src/http/plugin-answers.ts`,
+      from the app's security middleware): `public, max-age=…, stale-while-revalidate=…` only on a 200 answer to a
+      `GET` of such a route that sets no cookie; `no-store` on everything else: user, session and token routes, errors
+      and refusals, other statuses, answers that set a cookie. There is no `private` cache: an answer that knows who
+      asked is never kept.
+    - The plugin's own `Cache-Control`, `Expires`, `Pragma`, `Surrogate-Control`, `X-Accel-Expires` and CDN cache
+      headers are dropped, and its `Content-Security-Policy` and `X-Content-Type-Options` replaced: an SVG answer
+      (`image/svg+xml`) gets `default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'; sandbox`, so a plugin's SVG never runs script on SHADE's origin, even opened on its
+      own; every other answer the API's own policy, which loads and runs nothing; all with `nosniff`
+      ([0019](0019-errors-alerts-and-security-testing.md)).
+    - An untrusted plugin may answer `image/svg+xml` beside JSON and plain text (never HTML); the sandbox's own limits
+      are unchanged.
 23. **Health per plugin with alerts**, measured by SHADE, not reported by the plugin:
     - Core builds each plugin's health from what it observes: its processes' status and restarts, its schedules' last
       results, the jobs in its dead-letter list, error rates on its routes and errors in the sandbox, and its failed
@@ -354,6 +372,8 @@ parameters in [0008](0008-one-capabilities-declaration.md).
 | A schedule running twice at once on two replicas | One worker per due time and a Redis lease per run (the `Scheduler`) | `shade/kernel/schedules/scheduler.test.ts`: "runs a schedule once per due time across workers", "skips a tick while the previous run goes on", "aborts a run whose lease is lost, and rolls its transaction back" |
 | A schedule run twice, or not at all, on a night the clocks change | `croner` 10.0.1 works out the next run time in the schedule's time zone through `Intl`; a time that occurs twice runs once, a time that doesn't exist runs at the jump | `shade/kernel/schedules/cron.test.ts`: "finds the next run in Europe/Amsterdam across both clock changes, once each"; `shade/kernel/schedules/scheduler.test.ts`: "runs once on the night the clocks go back, and at the jump on the night they go forward", "runs a cron schedule once per due time across workers, in its time zone" |
 | A cron expression read differently than its author meant (seconds, an alias, another dialect's extension) | Five fields only; anything else refused when the plugin loads | `cron.test.ts`: "refuses six fields, seconds and unknown names"; `shade/kernel/plugins/loader.test.ts`: "loads a cron schedule with its time zone, and refuses one it cannot read when the plugin loads (decision 0010 point 17)" |
+| A user's, a team member's or a token's answer kept by a cache on the way, and served to someone else | `cache` only on public `GET` routes, refused at load and in a sandbox package; `no-store` on every other answer, set by SHADE after the handler, whatever it sent | `apps/api/src/routes/plugin-routes.test.ts`: "sets the declared cache headers on public GET routes only, and no-store on user and session routes", "never caches an error, an answer other than 200, an answer that sets a cookie, or a route that is not GET", "gives an untrusted plugin's routes the same headers: its cache on public GET routes, the SVG policy, and none of its own"; `apps/api/src/routes/plugin-user-routes.test.ts`: "never lets a user or token route be cached, even with a cache that got past the loader and headers of its own (decision 0010 point 22)"; `shade/kernel/plugins/loader.test.ts`: "takes a cache on public GET routes only, never on user, session or token routes, and at most a day (decision 0010 point 22)"; `shade/features/plugin-manager/shared/untrusted.test.ts`: "takes a cache on public GET routes only, as a trusted plugin's route, and at most a day" |
+| A plugin's SVG running script on SHADE's origin | SHADE's policy on every SVG answer (no script, `sandbox`) and `nosniff` on every answer, replacing the plugin's own | `plugin-routes.test.ts`: "serves a plugin's SVG with a CSP that runs no script"; e2e `plugins-untrusted.spec.ts`: "serves an untrusted plugin's SVG with its declared cache and a policy that runs no script" |
 | A plugin failing while it says it is healthy, or hanging so it says nothing | Health measured by core from what it observes; a `health` check that gives no answer in time counts as unhealthy | to be built |
 | A process escaping its memory limit, or restarting forever | Worker thread limits, maximum restarts, backoff | to be built |
 | A singleton process running twice | A Redis lease | to be built |

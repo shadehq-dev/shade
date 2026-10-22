@@ -169,6 +169,16 @@ export interface PluginRoute {
    */
   crossOrigin?: boolean
   /**
+   * Public `GET` routes only: how long caches (the browser, a CDN, a proxy) may keep a 200 answer (decision 0010 point
+   * 22). SHADE sets `Cache-Control` on every plugin route's answer, replacing the handler's own: `public,
+   * max-age=<maxAgeSeconds>` (with `, stale-while-revalidate=<staleWhileRevalidateSeconds>` when given) on a 200 answer
+   * that sets no cookie, `no-store` on everything else: other statuses, answers that set a cookie, and every route
+   * without `cache`. User, session and token routes are always `no-store`; the loader refuses `cache` on them and on
+   * any other method. Shown in the route's `http` line (`GET /card.svg (public, cached 300 s, stale 60 s)`), so
+   * changing it asks again.
+   */
+  cache?: PluginRouteCache
+  /**
    * How a public or user route appears in the API's OpenAPI document (decision 0011), so frontends get types for
    * it: a summary, and the schemas its handler parses the query and body with. Only described; the handler still
    * parses.
@@ -339,15 +349,39 @@ export interface ShadePlugin<N extends string = string> {
 export type PluginHealthCheck = (ctx: ServiceContext, signal: AbortSignal) => Promise<{ ok: boolean, note?: string }>
 
 /**
- * How long a public `GET` route's answer may be cached (decision 0010 point 22): the dispatcher sets
- * `Cache-Control: public, max-age=…, stale-while-revalidate=…` from it on 200 answers and drops the plugin's own
- * header. Typed ahead of being built: not on `PluginRoute` yet, so no route declares a cache SHADE ignores.
+ * How long a public `GET` route's answer may be cached (`PluginRoute.cache`, decision 0010 point 22): SHADE sets
+ * `Cache-Control: public, max-age=…, stale-while-revalidate=…` from it on 200 answers that set no cookie, and drops
+ * the plugin's own cache headers.
  */
 export interface PluginRouteCache {
-  /** At most 86400. */
+  /** Seconds a cache may serve the answer as fresh: a whole number from 1 to 86400 (a day). */
   maxAgeSeconds: number
-  /** At most 86400. */
+  /** Seconds more a cache may serve it while it fetches a new one: a whole number from 1 to 86400. */
   staleWhileRevalidateSeconds?: number
+}
+
+/** The longest a route's `cache` may keep an answer, fresh or stale: a day (decision 0010 point 22). */
+export const MAX_ROUTE_CACHE_SECONDS = 86_400
+
+/**
+ * What is wrong with a route's `cache` (decision 0010 point 22): only on public `GET` routes, as
+ * `{ maxAgeSeconds, staleWhileRevalidateSeconds? }`, each a whole number of seconds from 1 to a day. One check for
+ * trusted plugins (the loader) and untrusted ones (the sandbox package's schema).
+ */
+export function routeCacheProblems(route: { method: string, auth?: unknown }, cache: unknown): string[] {
+  if (cache === undefined) return []
+  const problems: string[] = []
+  const auth = routeAuthKind(route as Pick<PluginRoute, 'auth'>)
+  if (auth !== 'public' || route.method !== 'GET') {
+    problems.push('only public GET routes may be cached: user, session and token answers are never kept (no-store)')
+  }
+  const seconds = (value: unknown) => typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_ROUTE_CACHE_SECONDS
+  if (!cache || typeof cache !== 'object' || Array.isArray(cache)) return [...problems, 'cache must be { maxAgeSeconds, staleWhileRevalidateSeconds? }']
+  const { maxAgeSeconds, staleWhileRevalidateSeconds, ...rest } = cache as Record<string, unknown>
+  if (Object.keys(rest).length) problems.push(`cache has keys SHADE does not know: ${Object.keys(rest).join(', ')} (only maxAgeSeconds and staleWhileRevalidateSeconds)`)
+  if (!seconds(maxAgeSeconds)) problems.push(`cache.maxAgeSeconds must be a whole number of seconds from 1 to ${MAX_ROUTE_CACHE_SECONDS}`)
+  if (staleWhileRevalidateSeconds !== undefined && !seconds(staleWhileRevalidateSeconds)) problems.push(`cache.staleWhileRevalidateSeconds must be a whole number of seconds from 1 to ${MAX_ROUTE_CACHE_SECONDS}`)
+  return problems
 }
 
 /**

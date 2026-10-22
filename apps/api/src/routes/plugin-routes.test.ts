@@ -1,12 +1,14 @@
 import type { LoadedPlugins, PluginRoute } from '@shadestack/core/plugins'
+import { untrustedPluginOf, type SandboxRouteRequest } from '@shadestack/core/services'
 import { describe, expect, it } from 'vitest'
 import { createApp } from '../bootstrap/app'
 import { createRuntime } from '../bootstrap/runtime'
 import { loadConfig } from '../config'
+import { API_ANSWER_CSP, pluginCacheControl, SVG_ANSWER_CSP } from '../http/plugin-answers'
 
 // postgres.js connects lazily: a public plugin route without a rate limit touches no database.
-function app(routes: Record<string, PluginRoute>) {
-  const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1', SHADE_API_ROLE: 'public' }))
+function app(routes: Record<string, PluginRoute>, role: 'public' | 'all' = 'public') {
+  const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1', SHADE_API_ROLE: role }))
   const loaded = { plugins: [], hooks: new Map(), schedules: [], routes: new Map(Object.entries(routes).map(([key, route]) => [key, { plugin: 'probe', route }])) }
   return createApp(Object.assign(runtime, { plugins: async () => loaded as unknown as LoadedPlugins }))
 }
@@ -28,9 +30,169 @@ describe('plugins’ visitor routes', () => {
   })
 })
 
-// Scaffold (plugin platform, Phase 3): added cases as `it.todo`, filled in when each is built. The tests above keep
-// their assertions.
+/*
+ * The headers SHADE sets on every plugin answer (decision 0010 point 22; plugin platform design §4.9): Cache-Control
+ * from the route's `cache`, nosniff and the policy, the SVG one for an SVG. The handlers below try to set their own;
+ * none of it reaches the visitor. Trusted plugins' routes here, an untrusted plugin's through the sandbox's wrapper
+ * below; the database-backed user and token routes are in plugin-user-routes.test.ts, the real sandbox in e2e
+ * (plugins-untrusted.spec.ts).
+ */
 describe('plugin routes\' cache headers (plugin platform, decision 0010 point 22)', () => {
-  it.todo('sets the declared cache headers on public GET routes only, and no-store on user and session routes')
-  it.todo('serves a plugin\'s SVG with a CSP that runs no script')
+  /** What a plugin that wants to be cached everywhere sends of its own. */
+  const greedy = {
+    'cache-control': 'public, max-age=31536000, immutable',
+    'cdn-cache-control': 'max-age=31536000',
+    'cloudflare-cdn-cache-control': 'max-age=31536000',
+    'surrogate-control': 'max-age=31536000',
+    'x-accel-expires': '31536000',
+    'expires': 'Thu, 01 Jan 2099 00:00:00 GMT',
+    'pragma': 'public'
+  }
+  const answer = (body: string, init: ResponseInit = {}) => async () => new Response(body, { ...init, headers: { 'content-type': 'application/json', ...greedy, ...init.headers as Record<string, string> } })
+  const cache = { maxAgeSeconds: 300, staleWhileRevalidateSeconds: 60 }
+  const OTHER_CACHE_HEADERS = Object.keys(greedy).filter(name => name !== 'cache-control')
+
+  it('sets the declared cache headers on public GET routes only, and no-store on user and session routes', async () => {
+    const api = app({
+      'GET /probe/cached': { method: 'GET', path: '/cached', auth: 'public', cache, handler: answer('{}') },
+      'GET /probe/fresh': { method: 'GET', path: '/fresh', auth: 'public', cache: { maxAgeSeconds: 60 }, handler: answer('{}') },
+      'GET /probe/plain': { method: 'GET', path: '/plain', auth: 'public', handler: answer('{}') },
+      'GET /probe/data': { method: 'GET', path: '/data', auth: 'public', cache, handler: async () => ({ ok: true }) },
+      // Past the loader somehow: a session route and a user route carrying a cache are never cached.
+      'GET /probe/editors': { method: 'GET', path: '/editors', auth: 'session', cache, handler: answer('{}') },
+      'GET /probe/mine': { method: 'GET', path: '/mine', auth: 'user', cache, handler: answer('{}') }
+    }, 'all')
+    const cached = await api.request('/api/v1/user/probe/cached')
+    expect(cached.status).toBe(200)
+    expect(cached.headers.get('cache-control')).toBe('public, max-age=300, stale-while-revalidate=60')
+    for (const name of OTHER_CACHE_HEADERS) expect(cached.headers.get(name), name).toBeNull()
+    expect((await api.request('/api/v1/user/probe/fresh')).headers.get('cache-control')).toBe('public, max-age=60')
+    // A JSON answer the dispatcher writes itself is cached the same way.
+    expect((await api.request('/api/v1/user/probe/data')).headers.get('cache-control')).toBe('public, max-age=300, stale-while-revalidate=60')
+    // No cache declared: no-store, whatever the plugin said.
+    const plain = await api.request('/api/v1/user/probe/plain')
+    expect(plain.status).toBe(200)
+    expect(plain.headers.get('cache-control')).toBe('no-store')
+    for (const name of OTHER_CACHE_HEADERS) expect(plain.headers.get(name), name).toBeNull()
+    // A session route answers 401 without a session, a user route without user accounts: no-store both.
+    const editors = await api.request('/api/plugins/probe/editors')
+    expect(editors.status).toBe(401)
+    expect(editors.headers.get('cache-control')).toBe('no-store')
+    const mine = await api.request('/api/v1/user/probe/mine')
+    expect(mine.ok).toBe(false)
+    expect(mine.headers.get('cache-control')).toBe('no-store')
+    // And when their handler does answer 200: no-store for every auth but public.
+    const ok = { status: 200, headers: new Headers() }
+    for (const auth of ['session', 'token', 'user'] as const) {
+      expect(pluginCacheControl({ auth, method: 'GET', cache }, { method: 'GET' }, ok), auth).toBe('no-store')
+    }
+    expect(pluginCacheControl({ auth: 'public', method: 'GET', cache }, { method: 'GET' }, ok)).toBe('public, max-age=300, stale-while-revalidate=60')
+    // Unknown routes are no-store too.
+    expect((await api.request('/api/v1/user/probe/nothing-here')).headers.get('cache-control')).toBe('no-store')
+  })
+
+  it('never caches an error, an answer other than 200, an answer that sets a cookie, or a route that is not GET', async () => {
+    const api = app({
+      'GET /probe/missing': { method: 'GET', path: '/missing', auth: 'public', cache, handler: answer('{}', { status: 404 }) },
+      'GET /probe/created': { method: 'GET', path: '/created', auth: 'public', cache, handler: answer('{}', { status: 203 }) },
+      'GET /probe/broken': { method: 'GET', path: '/broken', auth: 'public', cache, handler: async () => { throw new Error('broken') } },
+      'GET /probe/cookie': { method: 'GET', path: '/cookie', auth: 'public', cache, handler: answer('{}', { headers: { 'set-cookie': 'seen=1; Path=/' } }) },
+      // The loader refuses a cache on any other method; this holds however a route got here.
+      'POST /probe/form': { method: 'POST', path: '/form', auth: 'public', cache, handler: answer('{}') }
+    })
+    const missing = await api.request('/api/v1/user/probe/missing')
+    expect(missing.status).toBe(404)
+    expect(missing.headers.get('cache-control')).toBe('no-store')
+    expect((await api.request('/api/v1/user/probe/created')).headers.get('cache-control')).toBe('no-store')
+    const broken = await api.request('/api/v1/user/probe/broken')
+    expect(broken.status).toBe(500)
+    expect(broken.headers.get('cache-control')).toBe('no-store')
+    const cookie = await api.request('/api/v1/user/probe/cookie')
+    expect(cookie.status).toBe(200)
+    expect(cookie.headers.get('set-cookie')).toContain('seen=1')
+    expect(cookie.headers.get('cache-control')).toBe('no-store')
+    const form = await api.request('/api/v1/user/probe/form', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
+    expect(form.status).toBe(200)
+    expect(form.headers.get('cache-control')).toBe('no-store')
+  })
+
+  it('serves a plugin\'s SVG with a CSP that runs no script', async () => {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg"><style>text{fill:red}</style><script>alert(document.cookie)</script><text>hi</text></svg>'
+    const api = app({
+      'GET /probe/card.svg': {
+        method: 'GET',
+        path: '/card.svg',
+        auth: 'public',
+        cache,
+        // A plugin that tries to open the policy up and to have the type sniffed.
+        handler: async () => new Response(svg, { headers: { 'content-type': 'Image/SVG+xml; charset=utf-8', 'content-security-policy': 'script-src *', 'x-content-type-options': 'sniff' } })
+      },
+      'GET /probe/page': { method: 'GET', path: '/page', auth: 'public', handler: async () => new Response('<script>alert(1)</script>', { headers: { 'content-type': 'text/html', 'content-security-policy': 'script-src \'unsafe-inline\'' } }) }
+    })
+    const card = await api.request('/api/v1/user/probe/card.svg')
+    expect(card.status).toBe(200)
+    expect(card.headers.get('content-security-policy')).toBe(SVG_ANSWER_CSP)
+    expect(SVG_ANSWER_CSP).toBe('default-src \'none\'; style-src \'unsafe-inline\'; img-src data:; frame-ancestors \'none\'; sandbox')
+    expect(card.headers.get('x-content-type-options')).toBe('nosniff')
+    expect(card.headers.get('cache-control')).toBe('public, max-age=300, stale-while-revalidate=60')
+    expect(await card.text()).toBe(svg)
+    // Any other answer keeps the API's own policy, which runs nothing, whatever the plugin sent.
+    const page = await api.request('/api/v1/user/probe/page')
+    expect(page.headers.get('content-security-policy')).toBe(API_ANSWER_CSP)
+    expect(page.headers.get('x-content-type-options')).toBe('nosniff')
+  })
+
+  it('gives an untrusted plugin\'s routes the same headers: its cache on public GET routes, the SVG policy, and none of its own', async () => {
+    const passed: SandboxRouteRequest[] = []
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'
+    const plugin = untrustedPluginOf({
+      name: 'probe',
+      version: '1.0.0',
+      createdAt: new Date(),
+      manifest: {
+        format: 1,
+        name: 'probe',
+        version: '1.0.0',
+        description: 'Test only',
+        capabilities: { http: {} },
+        routes: [
+          { method: 'GET', path: '/card.svg', auth: 'public', cache },
+          { method: 'GET', path: '/count', auth: 'public' },
+          { method: 'GET', path: '/page', auth: 'public' }
+        ],
+        hooks: [],
+        blocks: [],
+        adminPages: [],
+        code: 'export default {}'
+      } as never
+    }, {
+      route: async (_plugin, request) => {
+        passed.push(request)
+        if (request.path === '/card.svg') return new Response(svg, { headers: { 'content-type': 'image/svg+xml', 'content-security-policy': 'script-src *', ...greedy } })
+        if (request.path === '/page') return new Response('<script>alert(1)</script>', { headers: { 'content-type': 'text/html' } })
+        return new Response('{"count":1}', { headers: { 'content-type': 'application/json', ...greedy } })
+      },
+      hook: async () => {}
+    })
+    const routes = Object.fromEntries(plugin.server!.routes.map(route => [`${route.method} /probe${route.path}`, route]))
+    const api = app(routes)
+
+    const card = await api.request('/api/v1/user/probe/card.svg')
+    expect(card.status).toBe(200)
+    expect(card.headers.get('content-type')).toBe('image/svg+xml')
+    expect(card.headers.get('content-security-policy')).toBe(SVG_ANSWER_CSP)
+    expect(card.headers.get('x-content-type-options')).toBe('nosniff')
+    expect(card.headers.get('cache-control')).toBe('public, max-age=300, stale-while-revalidate=60')
+    for (const name of OTHER_CACHE_HEADERS) expect(card.headers.get(name), name).toBeNull()
+
+    const count = await api.request('/api/v1/user/probe/count')
+    expect(count.status).toBe(200)
+    expect(count.headers.get('cache-control')).toBe('no-store')
+    expect(count.headers.get('content-security-policy')).toBe(API_ANSWER_CSP)
+    for (const name of OTHER_CACHE_HEADERS) expect(count.headers.get(name), name).toBeNull()
+
+    // HTML stays refused: an untrusted plugin sends data or an SVG, never a page (decision 0007).
+    expect((await api.request('/api/v1/user/probe/page')).status).toBe(502)
+    expect(passed.map(request => request.path)).toEqual(['/card.svg', '/count', '/page'])
+  })
 })

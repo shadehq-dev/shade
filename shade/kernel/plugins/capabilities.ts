@@ -240,15 +240,24 @@ const isCapabilityName = (name: string): name is CapabilityName => (CAPABILITY_N
 
 /**
  * A route as an `http` line: `GET /hello (public)`, `GET /mine (user)`, `GET /tasks (user: tasks.read)`,
- * `POST /notes (session)` or `GET /export (token)`.
+ * `POST /notes (session)` or `GET /export (token)`. A public route's cache is part of its line (decision 0010 point
+ * 22): `GET /card.svg (public, cached 300 s)` or `GET /card.svg (public, cached 300 s, stale 60 s)`, so a changed cache
+ * is a new line and asks again.
  */
-export function routeLine(route: { method: string, path: string, auth?: unknown }): string {
+export function routeLine(route: { method: string, path: string, auth?: unknown, cache?: unknown }): string {
   const kind = routeAuthKind(route as never)
   if (kind === 'user') {
     const ability = routeUserAbility(route as never)
     return `${route.method} ${route.path} (user${ability ? `: ${ability}` : ''})`
   }
-  return `${route.method} ${route.path} (${kind})`
+  return `${route.method} ${route.path} (${kind}${cacheWords(route.cache)})`
+}
+
+/** A route's cache in a line's words: `, cached 300 s, stale 60 s`; nothing without one. */
+function cacheWords(cache: unknown): string {
+  if (!isPlainObject(cache) || typeof cache.maxAgeSeconds !== 'number') return ''
+  const stale = typeof cache.staleWhileRevalidateSeconds === 'number' ? `, stale ${cache.staleWhileRevalidateSeconds} s` : ''
+  return `, cached ${cache.maxAgeSeconds} s${stale}`
 }
 
 /** A user route as a `users` line: `route GET /tasks (tasks.read)`. */
@@ -697,7 +706,7 @@ export const kvWords = (params: { maxKeys?: number, maxValueBytes?: number }): s
 export interface LegacySandboxFile {
   capabilities: readonly string[]
   network?: { hosts: readonly string[] }
-  routes?: readonly { method: string, path: string, auth: string }[]
+  routes?: readonly { method: string, path: string, auth: string, cache?: unknown }[]
   blocks?: readonly { label: string }[]
   adminPages?: readonly { title: { en: string } }[]
 }
