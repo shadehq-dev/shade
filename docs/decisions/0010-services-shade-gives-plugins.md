@@ -24,6 +24,10 @@ schedules are built, with `croner` 10.0.1 in `shade/package.json`; point 14 name
 nights the clocks change names its tests, and a row on misread expressions joins it; the consequence on `croner` says
 it is a dependency now, and one on frequent schedules the night the clocks go back joins it.
 
+*Amended* on 22 October 2026 (the kv pull request, plugin platform design §7.1 item 8): point 18's kv is built for
+both kinds of plugin, and point 13 says untrusted plugins' kv is the same service; the threat model's row on reaching
+another plugin's kv covers both kinds and names its tests, and rows on kv's quotas and on a user's keys join it.
+
 ## Context
 Plugins cover many kinds of client systems, and several need the same building blocks: a shop, bookings, event tickets
 and donations all take payments; forms, orders and bookings all send email. Built per plugin, each would be solved
@@ -193,9 +197,11 @@ What changed with this rewrite:
 12. **Retention and privacy as capabilities core keeps.** A plugin registers its kinds of personal data
     (`registerRetention`, the manifest's `retention`, keys prefixed with its name) and its personal data sources; core
     purges and exports them ([0018](0018-privacy-and-the-european-market.md)).
-13. **`kv` for untrusted plugins.** Each untrusted plugin has its own kv store (`kv.get/set/delete/list`, through the
-    `shade` module's `kv`), in Postgres (`uploaded_plugin_data` until the plugin host tables are renamed). The sandbox
-    bridge's `storage.*` became `kv.*` in naming pull request 4 ([0004](0004-the-code-and-the-api.md) point 18).
+13. **`kv` for untrusted plugins.** Each untrusted plugin has its own kv store (`kv.get/set/delete/list/increment`,
+    through the `shade` module's `kv`), in Postgres. The sandbox bridge's `storage.*` became `kv.*` in naming pull
+    request 4 ([0004](0004-the-code-and-the-api.md) point 18). Since the kv pull request (22 October 2026) the bridge
+    answers it with point 18's service, as the plugin itself, so untrusted plugins have the same quotas and rules as
+    trusted ones, and their keys moved from `uploaded_plugin_data` into `plugin_kv` in one migration.
 14. **Schedules** (capability `schedule`, manifest part `schedules`, was `jobs`). A plugin's `schedules` run on an interval
     (`{ name, intervalMs, run(ctx, signal) }`), due at the multiples of the interval, or by a cron expression
     (`{ name, cron, timeZone?, run }`, point 17), a due time skipped while the
@@ -243,7 +249,23 @@ parameters in [0008](0008-one-capabilities-declaration.md).
 18. **`kv` with atomic counters for every plugin**, trusted plugins too: a plugin's keys stored in Postgres (as the
     sandbox's are: durable, in backups, found and erased by privacy), with atomic increments, exported and erased with
     the plugin's data. Redis only speeds up its counters and expiring keys, and holds nothing kv can't rebuild from
-    Postgres.
+    Postgres. Built on 22 October 2026 (`features/kv`):
+    - A trusted plugin calls `pluginKv(ctx)` (`get`, `set` with an optional `ttlMs`, `delete`, `list` by prefix with a
+      cursor, `increment`, `forUser(id)`); an untrusted one `shade.kv`, answered by the same service. The plugin is
+      the one core made the context for (`pluginOfContext`), never `ctx.plugin`.
+    - Every call checks the `kv` capability first, through the kernel's `requireCapability`, which also gives the
+      quotas the admin agreed to: `maxKeys` (default 10 000, at most 100 000; a user's keys count too) and
+      `maxValueBytes` (default 256 KB, at most 1 MB). A new key is added under a lock per plugin, in the write's
+      transaction, so concurrent writes never pass the quota.
+    - `increment` is one atomic statement on the row.
+    - `forUser(id)` keeps keys for one user account: found and exported with the person, erased on their request and
+      when the account is deleted ([0018](0018-privacy-and-the-european-market.md)). Untrusted plugins keep nothing
+      about a person in kv.
+    - Expired keys, and keys older than the plugin's declared retention kind, are deleted by the core schedule
+      `kv.purge` on the worker container role, every 15 minutes.
+    - Uninstalling a trusted plugin backs its keys up with its data, then deletes them; removing an untrusted one
+      deletes them (its export saves them first).
+    - Redis holds nothing of kv yet.
 19. **A job queue with retries and a dead-letter list** (`queue`): work in flight in Redis; a job that fails past its
     retries is written to a dead-letter list in Postgres, shown in the admin, where it can be sent again or dropped.
     The kernel's `QueueConsumer` runs the jobs on the worker container role (point 16). Form deliveries (point 10)
@@ -322,6 +344,9 @@ parameters in [0008](0008-one-capabilities-declaration.md).
 | A reinstalled plugin still receiving old forms | Uninstall forgets connections and failed deliveries | `deliveries.test.ts`: "forgets a plugin's connections when it is uninstalled: …" |
 | A submission handler with more than the plugin's grants | It runs as the plugin's own actor | `deliveries.test.ts`: "sends each submission of a connected form once, as the plugin itself, with its fields" |
 | An untrusted plugin reaching another's kv or hosts it was not given | Its own store, its own hosts over https | `apps/api/src/sandbox/host.test.ts`: "runs the plugin, with its own storage and the editor who called", "keeps the plugin inside: no environment, no capabilities it was not given, only its own hosts over https" |
+| A plugin of either kind reading or changing another plugin's kv, or a user's keys under another user | Keys by the plugin core made the context for (`pluginOfContext`), never one the plugin names; a user's keys under their account's id, apart from the plugin's own | `shade/features/kv/server/kv.test.ts`: "keeps one plugin from another's keys" |
+| A plugin using kv it was not given, or past the quotas it was given | Every call checks the capability first (refusals counted for the plugin); a new key only under a lock per plugin, in the write's transaction | `kv.test.ts`: "checks the kv capability on every call, for both kinds of plugin", "keeps to its quota", "counts atomically under concurrent increments"; `host.test.ts`: "gives an untrusted plugin kv.increment only with the kv capability, atomically" |
+| A user's keys kept after they asked to be forgotten or deleted their account | kv's privacy entry: found and erased with the person, deleted with the account | `kv.test.ts`: "exports and erases a user's keys with the user account"; `shade/features/visitors/server/visitors.test.ts`: "lets visitors delete their own account, audited; a stale session needs the password" |
 | A schedule running twice at once on two replicas | One worker per due time and a Redis lease per run (the `Scheduler`) | `shade/kernel/schedules/scheduler.test.ts`: "runs a schedule once per due time across workers", "skips a tick while the previous run goes on", "aborts a run whose lease is lost, and rolls its transaction back" |
 | A schedule run twice, or not at all, on a night the clocks change | `croner` 10.0.1 works out the next run time in the schedule's time zone through `Intl`; a time that occurs twice runs once, a time that doesn't exist runs at the jump | `shade/kernel/schedules/cron.test.ts`: "finds the next run in Europe/Amsterdam across both clock changes, once each"; `shade/kernel/schedules/scheduler.test.ts`: "runs once on the night the clocks go back, and at the jump on the night they go forward", "runs a cron schedule once per due time across workers, in its time zone" |
 | A cron expression read differently than its author meant (seconds, an alias, another dialect's extension) | Five fields only; anything else refused when the plugin loads | `cron.test.ts`: "refuses six fields, seconds and unknown names"; `shade/kernel/plugins/loader.test.ts`: "loads a cron schedule with its time zone, and refuses one it cannot read when the plugin loads (decision 0010 point 17)" |

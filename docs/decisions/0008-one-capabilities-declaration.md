@@ -24,6 +24,10 @@ schedule gets its own actor from the kernel's `Scheduler`, which replaced `start
 row for `schedule`: a schedule's line names its cron expression and time zone, built
 ([0010](0010-services-shade-gives-plugins.md) point 17).
 
+*Amended* on 22 October 2026 (the kv pull request, plugin platform design §7.1 item 8): point 1's table row for `kv`:
+built for both kinds of plugin, with its parameters (`maxKeys`, `maxValueBytes`, `data`); its definition registers
+from `features/kv/server/manifest.ts` ([0010](0010-services-shade-gives-plugins.md) point 18).
+
 ## Context
 A plugin's consent screen is where an admin learns what a plugin will do on their instance. Until now SHADE said it in
 three lists, each grown in its own step:
@@ -80,7 +84,7 @@ admins only, which can be relaxed later.
    | --- | --- | --- | --- | --- |
    | `http` | routes anyone can call; routes for users too, with `users` | both (untrusted: public and session routes only) | each route, its auth and its rate limit | `publicRoutes` |
    | `schedule` | timed work, by interval or cron expression | trusted | each schedule; its interval, or a cron expression with its time zone (the site's when none is given) | `jobs` (manifest part `schedules`) |
-   | `kv` | its own key-value storage with atomic counters, in Postgres | both | — | untrusted plugins' kv, the bridge's `kv.*` (was `storage.*`; `keyValue` as proposed) |
+   | `kv` | its own key-value storage with atomic counters, in Postgres; keys for one user, found, exported and erased with their account | both (untrusted: nothing about a person) | at most this many keys and this large a value (`maxKeys`, default 10 000, at most 100 000; `maxValueBytes`, default 256 KB, at most 1 MB), and what it keeps (`data`) | untrusted plugins' kv, the bridge's `kv.*` (was `storage.*`; `keyValue` as proposed); trusted plugins' `pluginKv` since 22 October 2026 |
    | `queue` | a job queue with retries and dead letters | trusted | retries, retention | to be built |
    | `process` | long-running work on the worker container role, each in a worker thread (manifest part `processes`) | trusted | memory, restarts | to be built (was `services`, supervised services) |
    | `network` | call these hosts over https | both | the host names | `network:request` and `network.hosts` (untrusted); `hosts` as proposed |

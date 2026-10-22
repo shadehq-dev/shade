@@ -65,6 +65,16 @@ function daysOf(target: RetentionTarget, stored: Record<string, number>): number
   return Math.max(days, target.minDays)
 }
 
+/**
+ * The cut-off of one kind's period at `now` (what is older goes), or null for a kind that is not registered: for what
+ * a provider purges by a kind a plugin named (kv's `data.retention`, decision 0018).
+ */
+export async function retentionCutoff(db: DbOrTx, key: string, now = new Date()): Promise<Date | null> {
+  const target = targets.get(key)
+  if (!target) return null
+  return new Date(now.getTime() - daysOf(target, await storedDays(db)) * DAY_MS)
+}
+
 /** The periods per kind of data. Permission `settings.read`. */
 export async function getRetention(ctx: ServiceContext): Promise<RetentionOverview> {
   assertCan(ctx.actor, 'settings.read')

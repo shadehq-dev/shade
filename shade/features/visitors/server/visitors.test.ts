@@ -7,6 +7,8 @@ import { noopHooks } from '../../../kernel/hooks'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { updateEmailSettings } from '../../email/server/email'
 import { createEditorAuth } from '../../users/server/auth'
+// kv's privacy entry: what plugins keep for a user goes with their account (decision 0018).
+import '../../kv/server/manifest'
 import { accountPage, confirmationLink, confirmVisitorAddress, createVisitorAuth, resetLink, type VisitorMail } from './auth'
 import { deleteVisitor, getVisitorAccountSettings, isVisitorAccountsOn, linkLanguage, listVisitors, resendVisitorConfirmation, sendVisitorPasswordLink, signOutVisitor, updateVisitor, updateVisitorAccountSettings } from './visitors'
 
@@ -125,12 +127,17 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor accounts', () => {
     await confirm(tokenOf(mails[0]!), 'een-lang-wachtwoord')
     const cookie = cookiesOf(await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' }))
 
+    // What a plugin keeps for her (kv's forUser) goes with her account.
+    const [ann] = await test.db.select().from(tables.visitors)
+    await test.db.insert(tables.pluginKvData).values([{ plugin: 'shop', key: `${ann!.id}cart`, userId: ann!.id, value: ['mug'] }, { plugin: 'shop', key: 'stock', value: 3 }])
     // A session signed in two hours ago is not fresh: deleting needs the password then.
     await test.db.update(tables.visitorSessions).set({ createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000) })
     expect((await post('/delete-user', {}, { cookie })).ok).toBe(false)
     expect(await test.db.$count(tables.visitors)).toBe(1)
     expect((await post('/delete-user', { password: 'een-lang-wachtwoord' }, { cookie })).ok).toBe(true)
     expect(await test.db.$count(tables.visitors)).toBe(0)
+    expect((await test.db.select().from(tables.pluginKvData)).map(row => row.key)).toEqual(['stock'])
+    await test.db.delete(tables.pluginKvData)
 
     const [entry] = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'visitors.delete'))
     expect(entry).toMatchObject({ summary: 'A visitor deleted their own account', via: 'api', actorId: null })

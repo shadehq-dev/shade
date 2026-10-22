@@ -10,6 +10,7 @@
     "kinds": {
       "visitorAccount": "Account op de website",
       "visitorGroups": "Groepen op de website (van plugins)",
+      "pluginKv": "Wat plugins voor hun account bewaren (kv)",
       "formSubmissions": "Formulierinzendingen",
       "emailLog": "E-mails aan deze persoon",
       "pluginBackups": "Back-ups van verwijderde plugins",

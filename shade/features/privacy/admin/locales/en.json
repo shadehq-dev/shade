@@ -10,6 +10,7 @@
     "kinds": {
       "visitorAccount": "Website account",
       "visitorGroups": "Groups on the website (from plugins)",
+      "pluginKv": "What plugins keep for their account (kv)",
       "formSubmissions": "Form submissions",
       "emailLog": "Emails sent to them",
       "pluginBackups": "Backups of uninstalled plugins",

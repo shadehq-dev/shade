@@ -13,6 +13,8 @@ import '../features/data/server/manifest'
 import '../features/email/server/manifest'
 import '../features/entries/server/manifest'
 import '../features/forms/server/manifest'
+// The kv capability and its privacy entry (decisions 0010, 0018): kv registers the capability it gives.
+import '../features/kv/server/manifest'
 import '../features/media/server/manifest'
 import '../features/paths/server/manifest'
 import '../features/payments/server/manifest'

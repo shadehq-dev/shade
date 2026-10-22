@@ -1,19 +1,20 @@
-import { and, asc, eq, like, sql } from 'drizzle-orm'
+import { and, asc, eq, sql } from 'drizzle-orm'
 import type * as z from 'zod'
-import type { ServiceContext } from '../../../kernel/context'
+import { asPluginItself, type ServiceContext } from '../../../kernel/context'
 import { announce } from '../../../kernel/coordination/follow'
 import type { DbOrTx } from '../../../kernel/db'
-import { conflict, forbidden, fromZodError, notFound, parseInput, validation } from '../../../kernel/errors'
+import { forbidden, fromZodError, notFound, parseInput, refusedPlugin, validation } from '../../../kernel/errors'
 import type { HookHandlers } from '../../../kernel/hooks'
 import { assertCan } from '../../../kernel/permissions'
 import { readCapped } from '../../../kernel/read-capped'
 import { CAPABILITY_NAMES, SANDBOX_CAPABILITY_OF, type PluginCapabilities, type ResolvedCapabilities } from '../../../kernel/plugins/capabilities'
 import type { PluginRequest, PluginRoute, ShadePlugin } from '../../../kernel/plugins/define'
 import { installedPlugins, isUntrustedPlugin, validatePlugin } from '../../../kernel/plugins/loader'
-import { likePattern } from '../../../kernel/service-helpers'
 import { openSealed } from '../../../kernel/vault'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
 import { sendEmail } from '../../email/server'
+import { countPluginRefusal } from '../../errors/server'
+import { forgetKv, KV_MAX_LIST, kvRowsOf, pluginKv, type KvValue } from '../../kv/server'
 import { getPublicEntry, listPublicEntries } from '../../entries/server'
 import { getCollection } from '../../entries/shared'
 import type { FieldDescriptor } from '../../entries/shared'
@@ -38,7 +39,7 @@ import {
 } from '../shared/untrusted'
 import { users } from '../../users/server'
 import { plugins as pluginsTable } from './plugins.sql'
-import { pluginUploads, uploadedPluginData, uploadedPlugins } from './uploads.sql'
+import { pluginUploads, uploadedPlugins } from './uploads.sql'
 
 /*
  * Untrusted plugins (decision 0007): checking a sandbox package, the admin's consent, installing and removing, and
@@ -432,11 +433,12 @@ export async function removeUntrustedPlugin(ctx: ServiceContext, name: string, i
     const [row] = await tx.select().from(uploadedPlugins).where(eq(uploadedPlugins.name, name))
     if (!row) throw notFound('Plugin not found')
     if (confirmName.trim() !== name) throw validation('Type the plugin\'s name to confirm', [{ path: 'confirmName', message: `Type "${name}"` }])
-    const stored = await tx.select({ count: sql<number>`count(*)::int` }).from(uploadedPluginData).where(eq(uploadedPluginData.plugin, name))
+    // Its kv goes with it (`exportUntrustedPluginData` saves it first, when the admin wants it).
+    const stored = await forgetKv(tx, name)
     await tx.delete(uploadedPlugins).where(eq(uploadedPlugins.name, name))
     await tx.delete(pluginsTable).where(eq(pluginsTable.name, name))
     await tx.delete(pluginCapabilities).where(eq(pluginCapabilities.plugin, name))
-    await recordAudit(tx, ctx, { action: 'plugins.remove', targetType: 'plugin', targetId: name, summary: `Removed the untrusted ${name} plugin`, meta: { version: row.version, storedItems: stored[0]?.count ?? 0 } })
+    await recordAudit(tx, ctx, { action: 'plugins.remove', targetType: 'plugin', targetId: name, summary: `Removed the untrusted ${name} plugin`, meta: { version: row.version, storedItems: stored } })
   })
   // Stopped in every container's sandbox at once (decision 0003 point 3; decision 0007).
   announce(ctx, 'sandbox', 'removed')
@@ -447,19 +449,15 @@ export async function exportUntrustedPluginData(ctx: ServiceContext, name: strin
   assertCan(ctx.actor, 'plugins.manage')
   const [row] = await ctx.db.select().from(uploadedPlugins).where(eq(uploadedPlugins.name, name))
   if (!row) throw notFound('Plugin not found')
-  const items = await ctx.db.select().from(uploadedPluginData).where(eq(uploadedPluginData.plugin, name)).orderBy(asc(uploadedPluginData.key))
+  const items = await kvRowsOf(ctx.db, name)
   await recordAudit(ctx.db, ctx, { action: 'plugins.export', targetType: 'plugin', targetId: name, summary: `Exported the stored data of the untrusted ${name} plugin`, meta: { items: items.length } })
-  return { plugin: name, version: row.version, data: Object.fromEntries(items.map(item => [item.key, item.value])) }
+  return { plugin: name, version: row.version, data: Object.fromEntries(items.map(item => [item.key, item.counter ?? item.value])) }
 }
 
 // ── The bridge: what an untrusted plugin may call ───────────────────────────────────────────────────────────
 
 /** What the bridge needs from the API: no actor (it acts as the plugin), the database, the vault, deploys. */
 export type BridgeContext = Pick<ServiceContext, 'db' | 'vault' | 'deploy' | 'hooks' | 'storage' | 'publicUrl'>
-
-const MAX_KEY = 200
-const MAX_VALUE_BYTES = 256 * 1024
-const MAX_KEYS = 10_000
 
 /** That the untrusted plugin is installed: NOT_FOUND otherwise, before anything else is looked at. */
 async function assertUntrusted(db: DbOrTx, plugin: string): Promise<void> {
@@ -477,6 +475,40 @@ export async function allowedHostsOf(db: DbOrTx, plugin: string): Promise<string
   return hostsOf(declared.resolved)
 }
 
+/**
+ * One `kv.*` call of an untrusted plugin, answered by kv's own service as the plugin itself (`pluginKv`), so both kinds
+ * of plugin get the same checks and quotas. Its capability check refuses here as everywhere; the bridge answers the
+ * sandbox, not the API's error handler, so a refusal is counted for the plugin here (as `needCapability` does).
+ */
+async function kvCall(ctx: BridgeContext, plugin: string, method: string, params: Record<string, unknown>): Promise<unknown> {
+  const kv = pluginKv(asPluginItself(ctx as ServiceContext, plugin))
+  const key = params.key as string
+  try {
+    switch (method) {
+      case 'kv.get':
+        return await kv.get(key)
+      case 'kv.set': {
+        const ttlMs = params.ttlMs === undefined || params.ttlMs === null ? undefined : params.ttlMs as number
+        await kv.set(key, params.value as KvValue, ttlMs === undefined ? {} : { ttlMs })
+        return null
+      }
+      case 'kv.delete':
+        await kv.delete(key)
+        return null
+      case 'kv.list': {
+        // As before: the keys starting with `prefix`, at most 1000, as a list of texts.
+        const prefix = typeof params.prefix === 'string' ? params.prefix : ''
+        return (await kv.list({ prefix, limit: KV_MAX_LIST })).keys.map(item => item.key)
+      }
+      default:
+        return await kv.increment(key, params.by === undefined ? 1 : params.by as number)
+    }
+  } catch (error) {
+    if (refusedPlugin(error) === plugin) await countPluginRefusal(ctx.db, plugin, 'capability.kv')
+    throw error
+  }
+}
+
 /** The plugin's own settings, secrets opened, from its manifest (the catalog need not be loaded). */
 async function settingsOf(ctx: BridgeContext, plugin: string): Promise<Record<string, unknown>> {
   const [untrusted] = await ctx.db.select({ manifest: uploadedPlugins.manifest }).from(uploadedPlugins).where(eq(uploadedPlugins.name, plugin))
@@ -489,11 +521,6 @@ async function settingsOf(ctx: BridgeContext, plugin: string): Promise<Record<st
   return values
 }
 
-const keyOf = (params: Record<string, unknown>) => {
-  const key = params.key
-  if (typeof key !== 'string' || !key || key.length > MAX_KEY) throw validation(`A key is a text of 1 to ${MAX_KEY} characters`)
-  return key
-}
 const textOf = (params: Record<string, unknown>, name: string, max: number) => {
   const value = params[name]
   if (typeof value !== 'string' || !value.trim() || value.length > max) throw validation(`"${name}" must be a text of at most ${max} characters`)
@@ -504,7 +531,9 @@ const textOf = (params: Record<string, unknown>, name: string, max: number) => {
  * One call of an untrusted plugin, checked against what the admin consented to (decision 0008): each method first
  * checks the capability behind it (`needCapability`: declared, allowed for untrusted plugins and, when optional,
  * switched on). The plugin acts as itself: content is read as the most limited role (`ai`), and only what is public.
- * - `kv.get|set|delete|list` (`kv`): its own kv (values up to 256 KB, 10,000 keys). A package built before always has it.
+ * - `kv.get|set|delete|list|increment` (`kv`): its own kv, through the same service as a trusted plugin's (`pluginKv`,
+ *   as the plugin itself): the quotas it declared (by default 10,000 keys of at most 256 KB), keys of its own only,
+ *   `ttlMs` on `kv.set`, atomic counters. A package built before always has it.
  * - `settings.get`: its own settings, secrets included.
  * - `content.read|entries|entry` (`content`, was `content:read`): a plugin's read model as the read API serves it, by
  *   its path under `/api/v1/content` (`/<plugin>/…`, JSON only), and published entries of collections with a public API.
@@ -515,39 +544,15 @@ const textOf = (params: Record<string, unknown>, name: string, max: number) => {
 export async function sandboxCall(ctx: BridgeContext, plugin: string, method: string, params: Record<string, unknown> = {}): Promise<unknown> {
   await assertUntrusted(ctx.db, plugin)
   const need = (capability: 'kv' | 'content' | 'email') => needCapability(ctx.db, plugin, capability)
-  const data = uploadedPluginData
   const reader: ServiceContext = { ...ctx, actor: { id: SYSTEM_ACTOR_ID, role: 'ai', name: `Plugin ${plugin}` }, via: 'api' } as ServiceContext
 
   switch (method) {
-    case 'kv.get': {
-      await need('kv')
-      const [row] = await ctx.db.select({ value: data.value }).from(data).where(and(eq(data.plugin, plugin), eq(data.key, keyOf(params))))
-      return row?.value ?? null
-    }
-    case 'kv.set': {
-      await need('kv')
-      const key = keyOf(params)
-      const value = params.value
-      if (value === undefined) throw validation('A value is required (use kv.delete to remove a key)')
-      if (Buffer.byteLength(JSON.stringify(value)) > MAX_VALUE_BYTES) throw validation('The value is larger than 256 KB')
-      await ctx.db.transaction(async (tx) => {
-        const [count] = await tx.select({ count: sql<number>`count(*)::int` }).from(data).where(eq(data.plugin, plugin))
-        const [exists] = await tx.select({ key: data.key }).from(data).where(and(eq(data.plugin, plugin), eq(data.key, key)))
-        if (!exists && (count?.count ?? 0) >= MAX_KEYS) throw conflict(`The plugin's kv is full (${MAX_KEYS} keys)`)
-        await tx.insert(data).values({ plugin, key, value }).onConflictDoUpdate({ target: [data.plugin, data.key], set: { value, updatedAt: new Date() } })
-      })
-      return null
-    }
+    case 'kv.get':
+    case 'kv.set':
     case 'kv.delete':
-      await need('kv')
-      await ctx.db.delete(data).where(and(eq(data.plugin, plugin), eq(data.key, keyOf(params))))
-      return null
-    case 'kv.list': {
-      await need('kv')
-      const prefix = typeof params.prefix === 'string' ? params.prefix.slice(0, MAX_KEY) : ''
-      const rows = await ctx.db.select({ key: data.key }).from(data).where(and(eq(data.plugin, plugin), like(data.key, `${likePattern(prefix)}%`))).orderBy(asc(data.key)).limit(1000)
-      return rows.map(row => row.key)
-    }
+    case 'kv.list':
+    case 'kv.increment':
+      return kvCall(ctx, plugin, method, params)
     case 'settings.get':
       return settingsOf(ctx, plugin)
     // A plugin's read models (decision 0013), under its prefix, as the read API answers them: the site's pages are one

@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm'
+import { and, asc, eq, isNull } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../kernel/context'
 import { fromZodError, notFound, parseInput } from '../../../kernel/errors'
@@ -7,7 +7,8 @@ import { isPluginOn } from '../../../kernel/plugins/switch'
 import { recordAudit } from '../../audit/server'
 import { type FieldDescriptor, buildEntrySchema, type CollectionConfig } from '../../entries/shared'
 import { adminPageKey, SaveUntrustedPluginPageInput, type SandboxAdminPage, type UntrustedPluginPage, type UntrustedPluginPageLink } from '../shared/untrusted'
-import { uploadedPluginData, uploadedPlugins } from './uploads.sql'
+import { pluginKvData } from '../../kv/server'
+import { uploadedPlugins } from './uploads.sql'
 
 /*
  * Admin pages of untrusted plugins (decision 0007): forms described with fields in the sandbox package, rendered
@@ -43,8 +44,8 @@ export async function listUntrustedPluginPages(ctx: ServiceContext): Promise<Unt
 export async function getUntrustedPluginPage(ctx: ServiceContext, plugin: string, slug: string): Promise<UntrustedPluginPage> {
   assertCan(ctx.actor, 'plugins.manage')
   const page = await pageOf(ctx, plugin, slug)
-  const d = uploadedPluginData
-  const [stored] = await ctx.db.select({ value: d.value }).from(d).where(and(eq(d.plugin, plugin), eq(d.key, adminPageKey(slug))))
+  const d = pluginKvData
+  const [stored] = await ctx.db.select({ value: d.value }).from(d).where(and(eq(d.plugin, plugin), eq(d.key, adminPageKey(slug)), isNull(d.userId)))
   return { ...linkOf(plugin, page), description: page.description ?? null, fields: page.fields, values: (stored?.value as Record<string, unknown> | undefined) ?? {} }
 }
 
@@ -61,10 +62,11 @@ export async function saveUntrustedPluginPage(ctx: ServiceContext, plugin: strin
   const parsed = schemaOf(page).safeParse(known)
   if (!parsed.success) throw fromZodError(parsed.error, 'Check the fields')
   const value = parsed.data as Record<string, unknown>
-  const d = uploadedPluginData
+  const d = pluginKvData
   await ctx.db.transaction(async (tx) => {
+    // An admin's save, not the plugin's: kept as a plain value of its own, whatever the key held, never expiring.
     await tx.insert(d).values({ plugin, key: adminPageKey(slug), value })
-      .onConflictDoUpdate({ target: [d.plugin, d.key], set: { value, updatedAt: new Date() } })
+      .onConflictDoUpdate({ target: [d.plugin, d.key], set: { value, counter: null, userId: null, expiresAt: null, updatedAt: new Date() } })
     await recordAudit(tx, ctx, { action: 'plugins.page', targetType: 'plugin', targetId: plugin, summary: `Saved "${page.title.en}" of the ${plugin} plugin`, meta: { page: slug } })
   })
   return getUntrustedPluginPage(ctx, plugin, slug)

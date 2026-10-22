@@ -1,6 +1,7 @@
 import { getTableName } from 'drizzle-orm'
 import type { PgTable } from 'drizzle-orm/pg-core'
 import type { ServiceContext } from '../../../kernel/context'
+import type { DbOrTx } from '../../../kernel/db'
 import { parseInput, unauthorized } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
 import { recordAudit } from '../../audit/server'
@@ -49,9 +50,74 @@ export function isAccountTable(table: PgTable): boolean {
   return accountTables.has(getTableName(table))
 }
 
+/**
+ * Where people's accounts are found by email address (visitors, decision 0011), registered by the part that owns them,
+ * so data kept by account id (kv's `forUser`) is found and erased with the person without privacy reading that table.
+ */
+export interface AccountDirectory {
+  /** The ids of the accounts with this address (lowercase). */
+  idsOf: (db: DbOrTx, email: string) => Promise<string[]>
+  /** Which of these ids are accounts. */
+  existing: (db: DbOrTx, ids: readonly string[]) => Promise<string[]>
+}
+
+let accountDirectory: AccountDirectory | null = null
+
+/** Sets where people's accounts are found (the visitors part's). */
+export function registerAccountDirectory(directory: AccountDirectory): void {
+  accountDirectory = directory
+}
+
+/** The ids of the accounts with this address; none while no part keeps accounts. */
+export async function accountIdsOf(db: DbOrTx, email: string): Promise<string[]> {
+  return accountDirectory ? accountDirectory.idsOf(db, email) : []
+}
+
+/** Whether this id is a person's account; true while no part keeps accounts (nothing to check against). */
+export async function isAccount(db: DbOrTx, id: string): Promise<boolean> {
+  return accountDirectory ? (await accountDirectory.existing(db, [id])).includes(id) : true
+}
+
+/**
+ * Data a part keeps by account id rather than by address (kv's `forUser`, decision 0018): found, exported and erased
+ * with the person (by the accounts with their address), and erased when the account itself is deleted
+ * (`eraseAccountData`).
+ */
+export interface AccountDataSource {
+  key: string
+  /** Admin translation key of the kind's name. */
+  label: string
+  find: (db: DbOrTx, accountIds: readonly string[]) => Promise<unknown[]>
+  /** Deletes the accounts' records; returns how many. */
+  erase: (db: DbOrTx, accountIds: readonly string[]) => Promise<number>
+}
+
+const accountSources = new Map<string, AccountDataSource>()
+
+/** Adds data kept by account id. Throws for a key that is taken by it or by a source by address. */
+export function registerAccountData(source: AccountDataSource): void {
+  if (accountSources.has(source.key) || sources.has(source.key)) throw new Error(`Personal data "${source.key}" is already registered`)
+  accountSources.set(source.key, source)
+}
+
+/**
+ * Deletes what every part keeps by these account ids (`registerAccountData`), in the caller's transaction: the part that
+ * deletes an account calls it, so a deleted account leaves nothing behind (an admin's delete, a person deleting their
+ * own). Returns the counts by kind.
+ */
+export async function eraseAccountData(db: DbOrTx, accountIds: readonly string[]): Promise<Record<string, number>> {
+  const deleted: Record<string, number> = {}
+  if (!accountIds.length) return deleted
+  for (const source of accountSources.values()) {
+    const count = await source.erase(db, accountIds)
+    if (count) deleted[source.key] = count
+  }
+  return deleted
+}
+
 /** Adds a source. Throws for a key that is taken, and for a source that neither erases nor says why it keeps. */
 export function registerPersonalData(source: PersonalDataSource): void {
-  if (sources.has(source.key)) throw new Error(`Personal data "${source.key}" is already registered`)
+  if (sources.has(source.key) || accountSources.has(source.key)) throw new Error(`Personal data "${source.key}" is already registered`)
   if (!source.erase && !source.keepReason) throw new Error(`Personal data "${source.key}" needs erase or a keepReason`)
   sources.set(source.key, source)
 }
@@ -84,6 +150,11 @@ export async function findPersonalData(ctx: ServiceContext, input: PersonQuery):
 
 async function collect(ctx: ServiceContext, email: string) {
   const kinds = []
+  // What is kept by account id first, by the accounts with the address.
+  const ids = await accountIdsOf(ctx.db, email)
+  for (const source of accountSources.values()) {
+    kinds.push({ key: source.key, label: source.label, records: ids.length ? await source.find(ctx.db, ids) : [], erasable: true })
+  }
   for (const source of personalDataSources()) {
     const records = await source.find(ctx, email)
     kinds.push({ key: source.key, label: source.label, records, erasable: !!source.erase, ...(source.keepReason ? { keepReason: source.keepReason } : {}) })
@@ -120,6 +191,12 @@ export async function erasePersonalData(ctx: ServiceContext, input: PersonQuery)
   assertCan(ctx.actor, 'settings.update')
   const { email } = parseInput(PersonQuery, input)
   const result: ErasedPersonalData = { deleted: {}, kept: {} }
+  // What is kept by account id goes first, while the accounts with the address can still be found.
+  const ids = await accountIdsOf(ctx.db, email)
+  for (const source of accountSources.values()) {
+    const count = ids.length ? await ctx.db.transaction(tx => source.erase(tx, ids)) : 0
+    if (count) result.deleted[source.key] = count
+  }
   for (const source of personalDataSources()) {
     if (source.erase) {
       const erase = source.erase

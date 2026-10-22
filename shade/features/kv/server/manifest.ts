@@ -1,40 +1,82 @@
-import type * as z from 'zod'
-import type { Database } from '../../../kernel/db'
-import type { CapabilityData, CapabilityDefinition, CapabilityEntry } from '../../../kernel/plugins/capabilities'
+import * as z from 'zod'
+import {
+  CapabilityDataSchema,
+  derivedLinesOf,
+  kvWords,
+  registerCapability,
+  widerCapabilityData,
+  type CapabilityDefinition
+} from '../../../kernel/plugins/capabilities'
+import { registerAccountData } from '../../privacy/server'
+import { forgetKvOfUsers, KV_DEFAULT_MAX_KEYS, KV_DEFAULT_MAX_VALUE_BYTES, KV_MAX_MAX_KEYS, KV_MAX_MAX_VALUE_BYTES, kvOfUsers } from './kv'
 
 /*
- * The `kv` capability's definition, its privacy entry and its retention purge (decision 0010; decision 0018). Each
- * provider registers the capability it gives from its own `manifest.ts`.
- *
- * Scaffold (plugin platform, Phase 3): signatures only, and nothing registers at import. Not listed in
- * `exports/manifest-parts.ts` until it is built.
+ * The `kv` capability's definition and its privacy entry (decision 0010 point 18; decision 0018; plugin platform design
+ * §3.2, §3.6). Each provider registers the capability it gives from its own `manifest.ts`; this one is listed in
+ * `exports/manifest-parts.ts`, so it is known wherever plugins load. The retention purge is kv's core schedule
+ * (`purge.ts`, `KV_PURGE_JOB`).
  */
 
-/** The `kv` capability's parameters. */
-export type KvParams = Omit<CapabilityEntry, 'need'> & { maxKeys?: number, maxValueBytes?: number, data: CapabilityData }
+/** The `kv` capability's parameters (as in `PluginCapabilities.kv`, without `need`). */
+export type KvParams = z.infer<typeof KvParamsSchema>
 
-/** The `kv` capability's strict parameter schema: `maxKeys` (max 100 000), `maxValueBytes` (max 1 MB), `data`. */
-export function kvParamsSchema(): z.ZodType<KvParams> {
-  // TODO: `data` rules of §3.6 (plugin platform design §3.2 kv, §3.6).
-  throw new Error('Not built yet: kvParamsSchema')
-}
+/**
+ * The `kv` capability's strict parameters: `maxKeys` (default 10 000, at most 100 000), `maxValueBytes` (default 256 KB,
+ * at most 1 MB), and `data`, what it keeps (§3.6). The data rules that need the rest of the manifest (a retention kind
+ * of the plugin's own, a personal data source named `kv`) are `dataProblems`'.
+ */
+export const KvParamsSchema = z.strictObject({
+  maxKeys: z.number().int().min(1).max(KV_MAX_MAX_KEYS).optional(),
+  maxValueBytes: z.number().int().min(1).max(KV_MAX_MAX_VALUE_BYTES).optional(),
+  data: CapabilityDataSchema
+})
 
-/** How SHADE knows the `kv` capability: allowed for both kinds, optional, with its data declaration. */
+/** A number that grew, in words: `maxKeys 10000 → 20000`. */
+const grew = (label: string, prev: number | undefined, next: number | undefined, fallback: number): string[] =>
+  (next ?? fallback) > (prev ?? fallback) ? [`${label} ${prev ?? fallback} → ${next ?? fallback}`] : []
+
+/**
+ * How SHADE knows the `kv` capability (decision 0008 point 1): for both kinds of plugin, optional or required.
+ * - A higher quota, or keeping more about people, asks again (`wider`).
+ * - Untrusted plugins keep nothing about a person in kv: they have no user routes to scope keys to a user, and no
+ *   retention or personal data parts to declare it with.
+ */
 export function kvCapability(): CapabilityDefinition<KvParams> {
-  // TODO: `data` rules of §3.6 (plugin platform design §3.2 kv, §3.6): the kv definition, registered with
-  // `registerCapability` from this file once it is listed in `exports/manifest-parts.ts`.
-  throw new Error('Not built yet: kvCapability')
+  return {
+    name: 'kv',
+    allowedFor: 'both',
+    params: KvParamsSchema,
+    lines: plugin => derivedLinesOf(plugin, 'kv'),
+    words: kvWords,
+    trustProblems: (params, _lines, trust) =>
+      trust === 'untrusted' && params.data.personal !== 'none' ? ['an untrusted plugin keeps nothing about a person in kv (data.personal must be none)'] : [],
+    canBeOptional: true,
+    available: () => true,
+    wider: (prev, next) => [
+      ...grew('maxKeys', prev.maxKeys, next.maxKeys, KV_DEFAULT_MAX_KEYS),
+      ...grew('maxValueBytes', prev.maxValueBytes, next.maxValueBytes, KV_DEFAULT_MAX_VALUE_BYTES),
+      ...widerCapabilityData(prev.data, next.data)
+    ],
+    data: params => params.data
+  }
 }
 
-/** Registers kv's privacy entry: a user's keys (`personal: 'user'`) are found, exported and erased with the account. */
+let privacyRegistered = false
+
+/**
+ * Registers kv's privacy entry (decision 0018): the keys a plugin keeps for a user (`forUser`, `personal: 'user'`) are
+ * found and exported with the person, erased on their request, and deleted when their account is. Once.
+ */
 export function registerKvPrivacy(): void {
-  // TODO: `data` rules of §3.6 (plugin platform design §3.6: the privacy entry for `personal: 'user'`).
-  throw new Error('Not built yet: registerKvPrivacy')
+  if (privacyRegistered) return
+  privacyRegistered = true
+  registerAccountData({
+    key: 'plugin-kv',
+    label: 'privacy.kinds.pluginKv',
+    find: kvOfUsers,
+    erase: forgetKvOfUsers
+  })
 }
 
-/** Deletes a plugin's kv rows older than its retention kind's period (by `updated_at`); returns how many. */
-export async function purgeKv(db: Database, plugin: string, before: Date): Promise<number> {
-  void [db, plugin, before]
-  // TODO: `data` rules of §3.6 (plugin platform design §3.6: the retention purge, kv rows by `updated_at`).
-  throw new Error('Not built yet: purgeKv')
-}
+registerCapability(kvCapability())
+registerKvPrivacy()

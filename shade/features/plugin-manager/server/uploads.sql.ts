@@ -1,12 +1,12 @@
-import { boolean, jsonb, pgTable, primaryKey, smallint, text, uuid } from 'drizzle-orm/pg-core'
+import { boolean, jsonb, pgTable, smallint, text, uuid } from 'drizzle-orm/pg-core'
 import { createdAt, updatedAt } from '../../../kernel/db/columns'
 import { users } from '../../users/server'
 import type { SandboxPackageFile } from '../shared/untrusted'
 
 /**
  * Untrusted plugins (decision 0007): sandbox packages an admin installed, run in the sandbox. Their switch and
- * settings are rows of `plugins` like a trusted plugin's. The tables keep their names until naming pull request 5
- * (decision 0004, point 18).
+ * settings are rows of `plugins` like a trusted plugin's, and their kv is every plugin's (`plugin_kv`, features/kv). The
+ * tables keep their names until naming pull request 5 (decision 0004, point 18).
  */
 export const uploadedPlugins = pgTable('uploaded_plugins', {
   name: text('name').primaryKey(),
@@ -22,14 +22,6 @@ export const uploadedPlugins = pgTable('uploaded_plugins', {
   createdAt: createdAt(),
   updatedAt: updatedAt()
 })
-
-/** An untrusted plugin's own kv; deleted with the plugin. */
-export const uploadedPluginData = pgTable('uploaded_plugin_data', {
-  plugin: text('plugin').notNull().references(() => uploadedPlugins.name, { onDelete: 'cascade' }),
-  key: text('key').notNull(),
-  value: jsonb('value').notNull(),
-  updatedAt: updatedAt()
-}, t => [primaryKey({ columns: [t.plugin, t.key] })])
 
 /** One row: whether untrusted plugins are allowed at all (off by default, decision 0007). */
 export const pluginUploads = pgTable('plugin_uploads', {

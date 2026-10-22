@@ -2,17 +2,19 @@ import { bigint, index, jsonb, pgTable, primaryKey, text, timestamp, uuid } from
 import { updatedAt } from '../../../kernel/db/columns'
 
 /**
- * Every plugin's kv (decision 0010; decision 0003 point 4: kv is a record, in Postgres, in the backup, found, exported
- * and erased by privacy). One row per key; a counter's count is in `counter`, changed by one atomic upsert. Named
- * `pluginKvData` so `pluginKv` stays the service's name. Scaffold (plugin platform, Phase 3): nothing reads or writes
- * it yet; untrusted plugins' storage moves here from `uploaded_plugin_data` with the kv pull request.
+ * Every plugin's kv, trusted and untrusted (decision 0010 point 18; decision 0003 point 4: kv is a record, in Postgres,
+ * in the backup, found, exported and erased by privacy). One row per key; a counter's count is in `counter`, changed by
+ * one atomic statement. Named `pluginKvData` so `pluginKv` stays the service's name. Untrusted plugins' kv moved here
+ * from `uploaded_plugin_data` (migration 0010). No foreign key to the plugin: a trusted plugin has no row of its own,
+ * so uninstalling or removing a plugin deletes its keys (after its backup).
  */
 export const pluginKvData = pgTable('plugin_kv', {
   plugin: text('plugin').notNull(),
   key: text('key').notNull(),
   /**
-   * The user account the key belongs to (`forUser`, `personal: 'user'`), or null. No foreign key yet: user accounts
-   * are the `visitors` table, in a higher layer than kv, until the users pull request; privacy erases them meanwhile.
+   * The user account the key belongs to (`forUser`, `personal: 'user'`), or null; its key is then
+   * `\u001f<user id>\u001f<key>`. No foreign key yet: user accounts are the `visitors` table, in a higher layer than
+   * kv, until the users pull request; privacy's account data erases them with the account meanwhile.
    */
   userId: uuid('user_id'),
   value: jsonb('value'),

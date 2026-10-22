@@ -1,9 +1,8 @@
 import type * as z from 'zod'
-import { derivedLinesOf, kvWords, registerCapability, type CapabilityData, type CapabilityDefinition, type CapabilityName } from '../../../kernel/plugins/capabilities'
+import { derivedLinesOf, registerCapability, widerCapabilityData, type CapabilityDefinition, type CapabilityName } from '../../../kernel/plugins/capabilities'
 import { adminPlacesOf, ADMIN_PLACE_KINDS } from '../shared/admin-parts'
 import {
   FilesParamsSchema,
-  KvParamsSchema,
   LiveParamsSchema,
   NetworkParamsSchema,
   NoCapabilityParams,
@@ -19,13 +18,13 @@ import {
  * plugin manager: `http`, `schedule`, `process` and `network`, the entries carried from the manifest's core parts and the
  * admin (`allowedSources`, `sharedCollections`, `adminPlaces`) and the sandbox's (`blocks`, `adminPages`). The others
  * register with the feature that gives them: `users` (visitors), `personalData` (privacy), `forms` (forms), `content`
- * and `rebuild` (publishing), `email` (email) and `payments` (payments).
+ * and `rebuild` (publishing), `email` (email), `payments` (payments) and `kv` (kv).
  *
  * Capabilities that are decided but not built yet (`queue`, `process`, `files`, `webhooks`, `live`, `notify`,
  * `sideContainer`) are known, with their parameters, so a declaration that asks for one is refused or skipped in plain
  * words ("this SHADE does not offer it yet") rather than as unknown. Each provider's own definition replaces its entry
- * here when it is built (`registerCapability` replaces on re-register). So does `kv`'s, which is the sandbox's own kv
- * here until the kv pull request gives trusted plugins theirs.
+ * here when it is built (`registerCapability` replaces on re-register), as `kv`'s did: it registers from
+ * `features/kv/server/manifest.ts`, for both kinds of plugin.
  */
 
 type NoParams = z.infer<typeof NoCapabilityParams>
@@ -37,16 +36,6 @@ const linesWith = <P>(name: CapabilityName, own: (params: P) => string[] = () =>
 const always = () => true
 /** Not built yet: required → refused, optional → skipped (`unavailable`). */
 const notYet = () => false
-
-/** Keeping something about a person where nothing was kept, or under another retention kind, asks again (§3.4). */
-function widerData(prev: CapabilityData | undefined, next: CapabilityData | undefined): string[] {
-  if (!prev || !next) return []
-  const more: string[] = []
-  if (prev.personal === 'none' && next.personal !== 'none') more.push(`keeps data about a person (${next.personal})`)
-  if (prev.personal === 'user' && next.personal === 'person') more.push('keeps other personal data')
-  if (next.retention !== prev.retention) more.push(`kept under the retention kind ${next.retention ?? 'none'}`)
-  return more
-}
 
 /** A number that grew, in words: `maxKeys 10000 → 20000`. */
 const grew = (label: string, prev: number | undefined, next: number | undefined, fallback: number): string[] =>
@@ -121,25 +110,6 @@ registerCapability<NetworkParams>({
   available: always
 })
 
-type KvParams = z.infer<typeof KvParamsSchema>
-registerCapability<KvParams>({
-  name: 'kv',
-  allowedFor: 'both',
-  params: KvParamsSchema,
-  lines: linesWith('kv'),
-  words: kvWords,
-  // The sandbox's own kv until the kv pull request gives trusted plugins `pluginKv` (plugin platform design §7.1 PR 8).
-  trustProblems: (_params, _lines, trust) => (trust === 'trusted' ? ['this SHADE does not offer kv to trusted plugins yet'] : []),
-  canBeOptional: true,
-  available: always,
-  wider: (prev, next) => [
-    ...grew('maxKeys', prev.maxKeys, next.maxKeys, 10_000),
-    ...grew('maxValueBytes', prev.maxValueBytes, next.maxValueBytes, 256 * 1024),
-    ...widerData(prev.data, next.data)
-  ],
-  data: params => params.data
-})
-
 type QueueParams = z.infer<typeof QueueParamsSchema>
 registerCapability<QueueParams>({
   name: 'queue',
@@ -154,7 +124,7 @@ registerCapability<QueueParams>({
       const before = prev.queues[name]
       return before ? [...grew(`${name} retries`, before.retries, queue.retries, 0), ...grew(`${name} concurrency`, before.concurrency, queue.concurrency, 1)] : []
     }),
-    ...widerData(prev.data, next.data)
+    ...widerCapabilityData(prev.data, next.data)
   ],
   data: params => params.data
 })
@@ -168,7 +138,7 @@ registerCapability<FilesParams>({
   words: params => [`at most ${Math.round(params.maxBytes / (1024 * 1024))} MB`],
   canBeOptional: true,
   available: notYet,
-  wider: (prev, next) => [...grew('maxBytes', prev.maxBytes, next.maxBytes, 0), ...widerData(prev.data, next.data)],
+  wider: (prev, next) => [...grew('maxBytes', prev.maxBytes, next.maxBytes, 0), ...widerCapabilityData(prev.data, next.data)],
   data: params => params.data
 })
 
@@ -180,7 +150,7 @@ registerCapability<WebhooksParams>({
   lines: linesWith('webhooks', hostLines),
   canBeOptional: true,
   available: notYet,
-  wider: (prev, next) => widerData(prev.data, next.data),
+  wider: (prev, next) => widerCapabilityData(prev.data, next.data),
   data: params => params.data
 })
 
