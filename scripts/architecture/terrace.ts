@@ -5,7 +5,7 @@ import { partOf as corePartOf, readGraph } from './graph.ts'
 import { LAYERS, PARTS, type Layer } from './map.ts'
 
 /*
- * SHADE's layer map for Terrace (shadehq-dev/shade-atlas), which draws the code by layer and part and shows the
+ * SHADE's layer map for Terrace (shadehq-dev/terrace), which draws the code by layer and part and shows the
  * imports between parts. terrace.config.json at the root names this file; Terrace runs it only once its user trusts
  * the folder. It returns the map's layers and parts (map.ts), which part a file is in, and every import between parts
  * as the architecture test sees it (graph.ts, check.ts), with the breaks baseline.json accepts for now marked `known`.
