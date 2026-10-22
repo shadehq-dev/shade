@@ -20,6 +20,10 @@ declarations, and the first consequence.
 *Amended* on 22 October 2026 (the worker container role pull request, plugin platform design §7.1 item 6): a plugin's
 schedule gets its own actor from the kernel's `Scheduler`, which replaced `startSchedules` (point 6, *Threat model*).
 
+*Amended* on 22 October 2026 (the cron schedules pull request, plugin platform design §7.1 item 7): point 1's table
+row for `schedule`: a schedule's line names its cron expression and time zone, built
+([0010](0010-services-shade-gives-plugins.md) point 17).
+
 ## Context
 A plugin's consent screen is where an admin learns what a plugin will do on their instance. Until now SHADE said it in
 three lists, each grown in its own step:
@@ -75,7 +79,7 @@ admins only, which can be relaxed later.
    | Capability | What it lets the plugin do | Allowed for | Parameters | Today (was) |
    | --- | --- | --- | --- | --- |
    | `http` | routes anyone can call; routes for users too, with `users` | both (untrusted: public and session routes only) | each route, its auth and its rate limit | `publicRoutes` |
-   | `schedule` | timed work, by interval or cron expression | trusted | each schedule; its interval, or a cron expression (to be built) | `jobs` (manifest part `schedules`) |
+   | `schedule` | timed work, by interval or cron expression | trusted | each schedule; its interval, or a cron expression with its time zone (the site's when none is given) | `jobs` (manifest part `schedules`) |
    | `kv` | its own key-value storage with atomic counters, in Postgres | both | — | untrusted plugins' kv, the bridge's `kv.*` (was `storage.*`; `keyValue` as proposed) |
    | `queue` | a job queue with retries and dead letters | trusted | retries, retention | to be built |
    | `process` | long-running work on the worker container role, each in a worker thread (manifest part `processes`) | trusted | memory, restarts | to be built (was `services`, supervised services) |

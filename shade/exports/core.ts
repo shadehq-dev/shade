@@ -26,7 +26,8 @@ export { checkDedupeKey, DEDUPE_TTL_MS, manualClock, memoryCoordination, readMes
 // Messages replacing polling (decision 0003 point 3): what each container follows, with the 60-second safety re-read.
 export { follow, SAFETY_REREAD_MS, type Follower, type FollowOptions, type RereadCause } from '../kernel/coordination/follow'
 // The worker container role's scheduler (decision 0010 points 16 and 17): schedules on leases, one run per due time.
-export { dueMarkTtl, dueTime, Scheduler, SCHEDULE_LEASE_TTL_MS, SCHEDULER_STOP_WAIT_MS, type ScheduledWork, type SchedulerOptions } from '../kernel/schedules/scheduler'
+export { CRON_RECHECK_MS, dueMarkTtl, dueTime, Scheduler, SCHEDULE_LEASE_TTL_MS, SCHEDULER_STOP_WAIT_MS, type ScheduledWork, type SchedulerOptions } from '../kernel/schedules/scheduler'
+export { nextRun, parseCron, timeZoneProblem, type CronSchedule } from '../kernel/schedules/cron'
 export type { ProcessThread, ThreadFactory } from '../kernel/processes/supervisor'
 export * from '../features/ai/server/ai-changes'
 export * from '../features/audit/server/audit'

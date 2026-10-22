@@ -229,13 +229,17 @@ describe('publish checks and uploaded plugins (architecture review, bug 3)', () 
       { allowedSources: {} },
       { guards: async () => [] },
       { onEnable: async () => {} },
-      { services: ['payments' as const] }
+      { services: ['payments' as const] },
+      // Schedules are for trusted plugins only (decision 0007 point 7), by interval or by cron.
+      { schedules: [{ name: 'tidy', intervalMs: 60_000, run: async () => {} }] },
+      { schedules: [{ name: 'nightly', cron: '0 3 * * *', timeZone: 'Europe/Amsterdam', run: async () => {} }] }
     ] as Partial<ShadePlugin>[]) {
       expect(() => setUntrustedPlugins([uploaded(extra)]), Object.keys(extra)[0]).toThrow(/may only have/)
     }
     expect(() => setUntrustedPlugins([uploaded({ capabilities: { email: {} }, hooks: {} })])).not.toThrow()
     // Its capabilities too (decision 0008): one only trusted plugins may have is refused, whatever the sandbox package said.
     expect(() => setUntrustedPlugins([uploaded({ capabilities: { payments: {} } })])).toThrow(/requires the payments capability, which needs a trusted plugin/)
+    expect(() => setUntrustedPlugins([uploaded({ capabilities: { schedule: {} } })])).toThrow(/requires the schedule capability, which needs a trusted plugin/)
     setUntrustedPlugins([])
   })
 })
@@ -291,6 +295,28 @@ describe('loadPlugins', () => {
   it('prefixes job names with the plugin name', async () => {
     const loaded = await loadPlugins([testPlugin('jobs-test', { schedules: [{ name: 'tidy', intervalMs: 1000, run: async () => {} }] })], { db: unusedDb, migrate: false, pluginsDir })
     expect(loaded.schedules.map(schedule => schedule.name)).toEqual(['jobs-test.tidy'])
+  })
+
+  it('loads a cron schedule with its time zone, and refuses one it cannot read when the plugin loads (decision 0010 point 17)', async () => {
+    const run = async () => {}
+    const loaded = await loadPlugins([testPlugin('cron-test', { schedules: [
+      { name: 'nightly', cron: '0 3 * * *', timeZone: 'Europe/Amsterdam', run },
+      { name: 'weekdays', cron: '30 8 * * mon-fri', run }
+    ] })], { db: unusedDb, migrate: false, pluginsDir })
+    expect(loaded.schedules).toMatchObject([
+      { name: 'cron-test.nightly', plugin: 'cron-test', cron: '0 3 * * *', timeZone: 'Europe/Amsterdam' },
+      { name: 'cron-test.weekdays', plugin: 'cron-test', cron: '30 8 * * mon-fri' }
+    ])
+    const refused = (schedule: Record<string, unknown>) => () => validatePlugin(testPlugin('cron-test', { schedules: [{ name: 'tidy', run, ...schedule } as never] }))
+    expect(refused({ cron: '0 0 3 * * *' })).toThrow(/schedule "tidy": "0 0 3 \* \* \*" has 6 fields: SHADE's cron has no seconds/)
+    expect(refused({ cron: '@daily' })).toThrow(/schedule "tidy": "@daily": aliases such as @daily are not supported/)
+    expect(refused({ cron: '0 3 * * funday' })).toThrow(/unknown name "funday" in the day of week field/)
+    expect(refused({ cron: '0 0 L * *' })).toThrow(/L, W, # and \? are not supported/)
+    expect(refused({ cron: '0 3 * * *', timeZone: 'Mars/Olympus' })).toThrow(/schedule "tidy": "Mars\/Olympus" is not a time zone SHADE knows/)
+    expect(refused({ cron: '0 3 * * *', intervalMs: 1000 })).toThrow(/schedule "tidy" gives both intervalMs and cron: give one/)
+    expect(refused({})).toThrow(/schedule "tidy" needs intervalMs or cron/)
+    expect(refused({ intervalMs: 1000, timeZone: 'UTC' })).toThrow(/a time zone goes with a cron expression, not an interval/)
+    expect(refused({ intervalMs: 0.5 })).toThrow(/intervalMs must be a whole number of milliseconds, at least 1/)
   })
 
   it('is all-or-nothing: a failing plugin leaves nothing registered', async () => {

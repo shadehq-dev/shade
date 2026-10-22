@@ -5,6 +5,7 @@ import {
   capabilityActive,
   EMAIL_RETRY_JOB,
   MEDIA_ORPHANS_JOB,
+  parseCron,
   RETENTION_JOB,
   reportMissingWorker,
   Scheduler,
@@ -56,7 +57,13 @@ export async function backgroundSchedules(runtime: Runtime): Promise<ScheduledWo
   // Retention (decision 0018), email retries, left-behind media files, scheduled publishing (decision 0012) and the
   // security alerts (decision 0019), then the plugins'.
   const all: BackgroundSchedule[] = [RETENTION_JOB, EMAIL_RETRY_JOB, MEDIA_ORPHANS_JOB, schedulesJob(runtime.db), alertsJob(runtime.db), ...gated]
-  return all.map(schedule => ({ name: schedule.name, plugin: schedule.plugin, timing: { intervalMs: schedule.intervalMs }, run: schedule.run }))
+  return all.map(schedule => ({
+    name: schedule.name,
+    plugin: schedule.plugin,
+    // A cron schedule without a time zone runs in the site's (the scheduler's `timeZone`).
+    timing: 'cron' in schedule ? { cron: parseCron(schedule.cron), timeZone: schedule.timeZone } : { intervalMs: schedule.intervalMs },
+    run: schedule.run
+  }))
 }
 
 export interface BackgroundOptions {
@@ -101,7 +108,10 @@ export async function startBackground(runtime: Runtime, options: BackgroundOptio
     clock,
     contextFactory: (name): ServiceContext => ({ ...baseContext(runtime, 'cli'), actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name } }),
     isPluginOn,
-    onError: report
+    onError: report,
+    // The site setting, kept until a container announces a change to the site settings (`site`) or the 60-second
+    // safety re-read: read only when a cron schedule names no time zone.
+    timeZone: () => runtime.siteTimeZone()
   })
   const schedules = (await backgroundSchedules(runtime)).filter(options.include ?? (() => true))
   scheduler.start(schedules)

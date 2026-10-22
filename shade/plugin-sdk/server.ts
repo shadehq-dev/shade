@@ -30,6 +30,7 @@ export {
   type PluginGuard,
   type PluginRequest,
   type PluginRoute,
+  type PluginSchedule,
   type PluginUse,
   type PluginVisitor,
   type PluginVisitorGroup,

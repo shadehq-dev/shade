@@ -159,6 +159,25 @@ describe('asksForMore: what an update asks again (decision 0008)', () => {
   })
 })
 
+describe('schedule lines (decision 0010 point 17)', () => {
+  it('writes each schedule\'s line from its declaration: its interval, or its cron expression and time zone, and asks again when one changes', () => {
+    const run = async () => {}
+    const manifest = (schedules: ShadePlugin['schedules']) => plugin({ schedules, capabilities: { schedule: {} } })
+    const first = manifest([
+      { name: 'tidy', intervalMs: 60_000, run },
+      { name: 'nightly', cron: '0  3 * * *', timeZone: 'Europe/Amsterdam', run },
+      { name: 'weekdays', cron: '30 8 * * mon-fri', run }
+    ])
+    expect(derivedCapabilities(first).schedule).toEqual(required({}, ['nightly (cron 0 3 * * * in Europe/Amsterdam)', 'tidy (every 60 s)', 'weekdays (cron 30 8 * * mon-fri in the site\'s time zone)']))
+    expect(resolveCapabilities(first).schedule?.lines).toEqual(derivedCapabilities(first).schedule?.lines)
+    // A new expression or time zone is a new line: the update asks again.
+    const moved = manifest([{ name: 'tidy', intervalMs: 60_000, run }, { name: 'nightly', cron: '0 4 * * *', timeZone: 'Europe/Amsterdam', run }, { name: 'weekdays', cron: '30 8 * * mon-fri', run }])
+    expect(asksForMore(resolveCapabilities(first), resolveCapabilities(moved))).toEqual(['schedule: nightly (cron 0 4 * * * in Europe/Amsterdam)'])
+    // A cron schedule's line reads back as the old `jobs` kind's name.
+    expect(abilitiesOfCapabilities(resolveCapabilities(first))).toEqual({ jobs: ['nightly', 'tidy', 'weekdays'] })
+  })
+})
+
 describe('data declarations (decision 0018)', () => {
   it('needs a data declaration with a retention kind of the plugin\'s own for kv, files, queue and webhooks', () => {
     // Without one, the declaration is refused.

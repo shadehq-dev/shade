@@ -113,6 +113,11 @@ export interface Runtime {
    * when a container announces a change (the `site` message) and every 60 seconds (`follow`).
    */
   siteOrigin(): Promise<string>
+  /**
+   * The site's time zone (the site setting), which a plugin's cron schedule without a time zone of its own runs in
+   * (decision 0010 point 17); kept like `siteOrigin`.
+   */
+  siteTimeZone(): Promise<string>
   /** The other frontends' origins (decision 0017), which visitor routes allow too (CORS); kept like `siteOrigin`. */
   frontendOrigins(): Promise<string[]>
   /**
@@ -221,6 +226,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
   let untrustedRows: Awaited<ReturnType<typeof listUntrustedPluginRows>> = []
   // The addresses, read once and kept until a container announces a change or the 60-second safety re-read (`follow`).
   const site = keptRead(async () => new URL((await readSiteSettings(runtime.db)).siteUrl).origin)
+  const timeZone = keptRead(async () => (await readSiteSettings(runtime.db)).timeZone)
   const frontends = keptRead(() => frontendOrigins(runtime.db))
   const frames = keptRead(() => adminFrameOrigins(systemContext('admin frames')))
   /** The system's context for core's own work outside a request (rebuild targets, the admin's framed origins). */
@@ -235,6 +241,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
     config,
     db,
     siteOrigin: site.get,
+    siteTimeZone: timeZone.get,
     frontendOrigins: frontends.get,
     adminFrames: frames.get,
     previews,
@@ -391,14 +398,14 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
           },
           onError: error => reportOnce('untrusted-switch', '[plugins] could not re-read the untrusted plugins\' switch', error)
         }),
-        // The Site URL, the frontends and the admin's frames (decisions 0013, 0017): forgotten, so the next use reads
+        // The Site URL and time zone, the frontends and the admin's frames (decisions 0013, 0017): forgotten, so the next use reads
         // them again. A plugin switched on or off frames its addresses or stops.
         follow({
           messages,
           channels: ['site', 'plugins'],
           ...timing,
           reread: async () => {
-            for (const read of [site, frontends, frames]) read.forget()
+            for (const read of [site, timeZone, frontends, frames]) read.forget()
           }
         })
       ]

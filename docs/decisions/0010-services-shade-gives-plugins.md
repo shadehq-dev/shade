@@ -19,6 +19,11 @@ request.
 schedules run on the worker container role through the kernel's `Scheduler` (point 16), one run per due time across
 workers on a Redis lease, with no fallback to the admin container role; cron (point 17) is still to be built.
 
+*Amended* on 22 October 2026 (the cron schedules pull request, plugin platform design §7.1 item 7): point 17's cron
+schedules are built, with `croner` 10.0.1 in `shade/package.json`; point 14 names them; the threat model's row on the
+nights the clocks change names its tests, and a row on misread expressions joins it; the consequence on `croner` says
+it is a dependency now, and one on frequent schedules the night the clocks go back joins it.
+
 ## Context
 Plugins cover many kinds of client systems, and several need the same building blocks: a shop, bookings, event tickets
 and donations all take payments; forms, orders and bookings all send email. Built per plugin, each would be solved
@@ -192,7 +197,8 @@ What changed with this rewrite:
     `shade` module's `kv`), in Postgres (`uploaded_plugin_data` until the plugin host tables are renamed). The sandbox
     bridge's `storage.*` became `kv.*` in naming pull request 4 ([0004](0004-the-code-and-the-api.md) point 18).
 14. **Schedules** (capability `schedule`, manifest part `schedules`, was `jobs`). A plugin's `schedules` run on an interval
-    (`{ name, intervalMs, run(ctx, signal) }`), due at the multiples of the interval, a due time skipped while the
+    (`{ name, intervalMs, run(ctx, signal) }`), due at the multiples of the interval, or by a cron expression
+    (`{ name, cron, timeZone?, run }`, point 17), a due time skipped while the
     previous run goes on, as the plugin's own actor, each run one transaction. They run on the worker container role
     (and `all`) through the kernel's `Scheduler` (point 16): with several workers one takes each due time, and the run
     holds a Redis lease; a lost lease aborts `signal` and rolls the run back. Schedules of plugins that are off skip
@@ -214,15 +220,26 @@ parameters in [0008](0008-one-capabilities-declaration.md).
       too: `Scheduler` in `kernel/schedules/scheduler.ts`, `ProcessSupervisor` in `kernel/processes/supervisor.ts` and
       `QueueConsumer` in `kernel/queue/consumer.ts`. They use the ports only.
     - "Worker" stays out of their names, so they are not confused with the worker container role or worker threads.
-17. **Cron or interval schedules**: a schedule may give a cron expression instead of an interval. The single-runner
-    lock moved to a Redis lease, and schedules to the worker container role (built, for interval schedules), with no
+17. **Cron or interval schedules** (built, 22 October 2026): a schedule may give a cron expression instead of an
+    interval. The single-runner lock moved to a Redis lease, and schedules to the worker container role, with no
     fallback to the admin container role: the deployment template always has a worker, `all` runs everything for
     development, and with no worker heartbeat the admin shows a clear error
-    ([0002](0002-an-instance-anywhere-docker-runs.md)). Cron is to be built.
+    ([0002](0002-an-instance-anywhere-docker-runs.md)).
+    - A cron expression has five fields (minute, hour, day of month, month, day of week) with `*`, lists, ranges, steps
+      and the names `jan`–`dec` and `sun`–`sat`. Seconds, `@daily` aliases and the `L`, `W`, `#` and `?` of other
+      dialects are refused when the plugin loads (`parseCron`, `shade/kernel/schedules/cron.ts`).
+    - It runs in the schedule's `timeZone` (an IANA name), or in the site's time zone (the site setting) when it names
+      none. A change of the site's time zone reaches the worker through the `site` message
+      ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)) and applies from the next due time on.
+    - On the nights the clocks change, a time that occurs twice runs once (the first time), and a time that doesn't
+      exist runs at the first minute after the jump; several such times in one jump are one run.
     - Cron expressions are read by the `croner` library, pinned to exactly 10.0.1. It has the MIT licence, no
       dependencies of its own, and works out time zones through Node's `Intl`.
-    - `croner` only works out the next run time. SHADE's own `Scheduler`, with its leases, decides who runs.
-    - `croner` is added to `shade/package.json` when the scheduler is scaffolded, not before.
+    - `croner` only works out the next run time (`nextRun`). SHADE's own `Scheduler`, with its leases, decides who runs:
+      a cron schedule's due times get the same once-marks, lease, skip while running and abort as an interval's.
+    - `croner` was added to `shade/package.json` with the cron schedules pull request, not before.
+    - A schedule's capability line names its expression and time zone, so changing either asks again
+      ([0008](0008-one-capabilities-declaration.md)).
 18. **`kv` with atomic counters for every plugin**, trusted plugins too: a plugin's keys stored in Postgres (as the
     sandbox's are: durable, in backups, found and erased by privacy), with atomic increments, exported and erased with
     the plugin's data. Redis only speeds up its counters and expiring keys, and holds nothing kv can't rebuild from
@@ -306,7 +323,8 @@ parameters in [0008](0008-one-capabilities-declaration.md).
 | A submission handler with more than the plugin's grants | It runs as the plugin's own actor | `deliveries.test.ts`: "sends each submission of a connected form once, as the plugin itself, with its fields" |
 | An untrusted plugin reaching another's kv or hosts it was not given | Its own store, its own hosts over https | `apps/api/src/sandbox/host.test.ts`: "runs the plugin, with its own storage and the editor who called", "keeps the plugin inside: no environment, no capabilities it was not given, only its own hosts over https" |
 | A schedule running twice at once on two replicas | One worker per due time and a Redis lease per run (the `Scheduler`) | `shade/kernel/schedules/scheduler.test.ts`: "runs a schedule once per due time across workers", "skips a tick while the previous run goes on", "aborts a run whose lease is lost, and rolls its transaction back" |
-| A schedule run twice, or not at all, on a night the clocks change | `croner` 10.0.1 works out the next run time in the schedule's time zone through `Intl` | to be built |
+| A schedule run twice, or not at all, on a night the clocks change | `croner` 10.0.1 works out the next run time in the schedule's time zone through `Intl`; a time that occurs twice runs once, a time that doesn't exist runs at the jump | `shade/kernel/schedules/cron.test.ts`: "finds the next run in Europe/Amsterdam across both clock changes, once each"; `shade/kernel/schedules/scheduler.test.ts`: "runs once on the night the clocks go back, and at the jump on the night they go forward", "runs a cron schedule once per due time across workers, in its time zone" |
+| A cron expression read differently than its author meant (seconds, an alias, another dialect's extension) | Five fields only; anything else refused when the plugin loads | `cron.test.ts`: "refuses six fields, seconds and unknown names"; `shade/kernel/plugins/loader.test.ts`: "loads a cron schedule with its time zone, and refuses one it cannot read when the plugin loads (decision 0010 point 17)" |
 | A plugin failing while it says it is healthy, or hanging so it says nothing | Health measured by core from what it observes; a `health` check that gives no answer in time counts as unhealthy | to be built |
 | A process escaping its memory limit, or restarting forever | Worker thread limits, maximum restarts, backoff | to be built |
 | A singleton process running twice | A Redis lease | to be built |
@@ -334,7 +352,9 @@ parameters in [0008](0008-one-capabilities-declaration.md).
   an Idempotency-Key. Appointments' booking block has a honeypot, a fill-time check and a rate limit.
 - The new capabilities each need their table or Redis use designed when built, with this record's threat rows turned
   into tests.
-- `croner` 10.0.1 becomes a dependency of `shade`, pinned exactly, when the scheduler is scaffolded.
+- `croner` 10.0.1 is a dependency of `shade`, pinned exactly, since the cron schedules pull request (22 October 2026).
+- Following the clock-change rule exactly, a schedule that runs every hour or more often pauses for the hour the clocks
+  go back, since every time in it occurs twice.
 
 ## Revisit when
 - A second provider of any capability is needed (Stripe, another mail API, another channel): write it as a driver.

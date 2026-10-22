@@ -127,6 +127,14 @@ describe.skipIf(!TEST_DATABASE_URL || !REDIS_URL)('messages between containers, 
     await eventually(async () => expect(await b.siteOrigin()).toBe(SITE))
   })
 
+  it('gives another container a new time zone at once, the one cron schedules without their own run in', async () => {
+    const { a, b } = instance()
+    await b.follow()
+    expect(await b.siteTimeZone()).toBe('Europe/Amsterdam')
+    await updateSettings(adminOn(a), { timeZone: 'Europe/London' })
+    await eventually(async () => expect(await b.siteTimeZone()).toBe('Europe/London'))
+  })
+
   it('gives another container a new frontend\'s origin at once', async () => {
     const { a, b } = instance()
     await b.follow()

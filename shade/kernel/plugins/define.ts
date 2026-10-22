@@ -100,6 +100,27 @@ export const DEFAULT_VISITOR_RATE_LIMIT = { limit: 60, windowMs: 60_000, key: 'v
  */
 export const VISITOR_ROUTE_IP_LIMIT = { limit: 300, windowMs: 60_000, key: 'ip' } as const
 
+/**
+ * A plugin's schedule (manifest part `schedules`, capability `schedule`; decision 0010 points 14 and 17): a short name
+ * (`release-reservations`), when it runs, and the work. When it runs is one of:
+ * - `intervalMs`: every so many milliseconds, due at the multiples of the interval since 1970 (`60_000` runs at the
+ *   start of every minute);
+ * - `cron`: five fields, minute, hour, day of month, month and day of week, with `*`, lists, ranges, steps and the
+ *   names `jan`–`dec` and `sun`–`sat` (`'0 3 * * *'` is 03:00 every day, `'30 8-18 * * mon-fri'` half past every hour
+ *   from 08:30 to 18:30 on weekdays); no seconds, no `@daily` aliases, no `L`, `W`, `#` or `?`. It runs in
+ *   `timeZone` (an IANA name such as `'Europe/Amsterdam'`), or in the site's time zone (the site setting) when none is
+ *   given. On the nights the clocks change, a time that occurs twice runs once (the first time), and a time that
+ *   doesn't exist runs at the first minute after the jump.
+ * Checked when the plugin loads.
+ */
+export type PluginSchedule = {
+  name: string
+  run: (ctx: ServiceContext, signal: AbortSignal) => Promise<void>
+} & (
+  | { intervalMs: number, cron?: never, timeZone?: never }
+  | { cron: string, timeZone?: string, intervalMs?: never }
+)
+
 export interface PluginRoute {
   method: HttpMethod
   /**
@@ -266,13 +287,14 @@ export interface ShadePlugin<N extends string = string> {
   sandbox?: { author: string | null, capabilities: readonly string[], hosts: readonly string[], installedAt: string, stoppedReason?: string | null, signedBy?: string | null }
 
   /**
-   * Schedules: timed work (e.g. releasing expired stock reservations), each with a short name and an interval. Run by
-   * the worker container role only (decision 0002 point 3), on one worker per due time, never overlapping with itself;
-   * each run is one transaction with a ServiceContext with `via: 'cli'` and the plugin's own actor, which may do what
-   * `uses` lists and nothing more (decision 0008). `signal` aborts when the run's lease is lost (another worker may
-   * then run it): the run's transaction is rolled back, so stop early and keep the work idempotent.
+   * Schedules: timed work (e.g. releasing expired stock reservations), each with a short name and an interval or a
+   * cron expression (`PluginSchedule`). Trusted plugins only. Run by the worker container role only (decision 0002
+   * point 3), on one worker per due time, never overlapping with itself; each run is one transaction with a
+   * ServiceContext with `via: 'cli'` and the plugin's own actor, which may do what `uses` lists and nothing more
+   * (decision 0008). `signal` aborts when the run's lease is lost (another worker may then run it): the run's
+   * transaction is rolled back, so stop early and keep the work idempotent.
    */
-  schedules?: { name: string, intervalMs: number, run: (ctx: ServiceContext, signal: AbortSignal) => Promise<void> }[]
+  schedules?: PluginSchedule[]
 
   /**
    * Outside hosts the plugin's site parts (`site`) or admin screens (`admin`) load from, by kind: an embedded map's

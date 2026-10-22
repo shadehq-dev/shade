@@ -106,8 +106,9 @@ export async function updateSettings(ctx: ServiceContext, input: UpdateSiteSetti
   })
   if (changed.length) {
     ctx.deploy.request('update site settings', ctx.actor?.id)
-    // Every container reads the Site URL again (CORS, user sign-in, the admin's frames; decision 0003 point 3).
-    if (changed.some(path => path === 'siteUrl' || path.startsWith('siteUrl.'))) announce(ctx, 'site', 'settings')
+    // Every container reads the Site URL again (CORS, user sign-in, the admin's frames; decision 0003 point 3), and
+    // the time zone (the plugins' cron schedules without one of their own run in it; decision 0010 point 17).
+    if (changed.some(path => ['siteUrl', 'timeZone'].some(key => path === key || path.startsWith(`${key}.`)))) announce(ctx, 'site', 'settings')
   }
   return next
 }
