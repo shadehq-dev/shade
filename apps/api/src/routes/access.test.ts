@@ -126,6 +126,7 @@ const PARAMS: Record<string, string> = {
   membership: ID,
   plugin: 'no-such-plugin',
   capability: 'kv',
+  process: 'no-such-process',
   name: 'no-such-plugin',
   version: '1.0.0',
   // Not the custom role the `custom` actor has, which a DELETE would remove.

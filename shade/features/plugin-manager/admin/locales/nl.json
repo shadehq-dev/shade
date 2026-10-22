@@ -358,7 +358,14 @@
         "failed": "Mislukt",
         "stopped": "Gestopt"
       },
-      "restart": "Herstarten"
+      "standby": "Wacht: {holder} draait het",
+      "standbyAlone": "Wacht tot een andere worker het loslaat",
+      "leaseLost": "Gestopt: een andere worker nam het over",
+      "notSeen": "Niet gezien sinds {date}",
+      "restart": "Herstarten",
+      "restartLabel": "Het proces {process} herstarten",
+      "restarted": "{process} wordt herstart: de workers volgen binnen enkele seconden.",
+      "restartFailed": "Het proces kon niet worden herstart"
     },
     "approval": {
       "title": "Goedkeuringen",

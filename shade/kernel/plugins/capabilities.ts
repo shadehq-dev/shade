@@ -311,6 +311,7 @@ function derivedLines(plugin: ShadePlugin): Partial<Record<CapabilityName, strin
   add('users', routes.filter(route => routeAuthKind(route) === 'user').map(userRouteLine))
   add('users', sharedUserRolesOf(plugin).map(role => `shared role ${role}`))
   add('schedule', (plugin.schedules ?? []).map(scheduleLine))
+  add('process', (plugin.processes ?? []).map(process => process.name))
   add('allowedSources', (['site', 'admin'] as const).flatMap(side => Object.entries(plugin.allowedSources?.[side] ?? {})
     .flatMap(([kind, sources]) => (sources as readonly string[] | undefined ?? []).map(source => `${side} ${kind} ${source}`))))
   add('sharedCollections', [...(plugin.shares?.collections ?? [])])

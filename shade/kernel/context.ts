@@ -65,6 +65,12 @@ export interface ServiceContext {
   counters?: Counters
   /** A cache of values that can be rebuilt (approval tickets, read models). */
   cache?: Cache
+  /**
+   * A singleton process's lease token (decision 0010 point 16; plugin platform design §4.5): it grows with every new
+   * holder, so a process whose writes must not race a takeover can store it beside them and refuse a lower one.
+   * Set only in a singleton process's context.
+   */
+  leaseToken?: number
 }
 
 /**

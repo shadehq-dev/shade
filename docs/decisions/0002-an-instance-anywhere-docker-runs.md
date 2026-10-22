@@ -25,6 +25,12 @@ and *Consequences* say what proves each.
 
 *Amended* on 22 October 2026 (the user API pull request): the visitor API is now the user API (Dimitri, 22 October 2026, after the team and users rename): its paths are `/api/v1/user/*` (were `/api/v1/visitor/*`), so a proxy passes `/api/v1/user/*` to the `public` container role. "Visitor" still means anyone on the site, signed in or not: the render context's `visitor`, the tree's `visitor` bindings and the content API's `visitorAccounts` keep the word, and so do the signed `abilities` kinds (`visitorRoutes`…).
 
+*Amended* on 23 October 2026 (the supervisor and process capability pull request, plugin platform design §7.1 item 10): point 3's `worker` container role runs plugins' processes too, each in a
+worker thread (point 4) through the kernel's `ProcessSupervisor`, a singleton holding a Redis lease; `admin` and
+`public` run none. Point 11's worker line says what its processes add (`SHADE_PROCESSES_MEMORY_MB`, 192 MB by
+default, of which SHADE's own server code takes about 30 MB per process thread). The *Threat model* gains rows on
+processes running where they should not, and twice.
+
 ## Context
 Each client always had an instance of their own: their own server, database, uploads, secrets and backups (old 0005).
 Every client runs the same image at some version, pulled from a registry and updated in waves (old 0017). Plugins are
@@ -78,15 +84,16 @@ What changed against the old records (Dimitri's direction, 20 and 21 October 202
      Caddyfiles do; [0017](0017-frontends-and-the-rendering-core.md)). Dynamic features for visitors and users go to
      this container role, never to `admin`. The site's error endpoint (`/api/v1/user/errors`) is the one core route
      the public container role gained for its own sake (old 0054; [0019](0019-errors-alerts-and-security-testing.md)).
-   - **`worker`** (built for schedules; queued jobs and processes to be built with them): schedules (core's and
+   - **`worker`** (built for schedules and processes; queued jobs to be built with them): schedules (core's and
      plugins'), queued jobs, processes and other background work ([0010](0010-services-shade-gives-plugins.md)). It
      serves no routes besides `/health`, which reports whether Redis and Postgres answer. There is **no fallback**: an
-     instance split by role runs schedules and queued jobs on its workers only, and the `admin` and `public` container
-     roles never run them. Nothing is live, so no instance needed a way between. The deployment template always has a
+     instance split by role runs schedules, processes and queued jobs on its workers only, and the `admin` and
+     `public` container roles never run them. Nothing is live, so no instance needed a way between. The deployment template always has a
      worker. Each worker writes a heartbeat (a Redis key with a time to live); with none for two minutes, the admin
      shows a clear error on every screen that background work is not running, and the error log gets an entry once an
      hour. **Processes never run outside the worker.** Several worker copies may run: each schedule's due time runs on
-     one of them, holding a Redis lease ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)). What must
+     one of them, holding a Redis lease ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)), and so does
+     each singleton process, while a process of every worker (`per-instance`) runs on each. What must
      stay in each process stays there: the accessibility check's worker threads (point 4), and the sandbox of untrusted
      plugins with its 5-second re-read, which runs in every container role, the worker's too, because a schedule's
      hooks (a scheduled publish) reach untrusted plugins there ([0007](0007-trusted-and-untrusted-plugins.md)).
@@ -97,7 +104,9 @@ What changed against the old records (Dimitri's direction, 20 and 21 October 202
 4. **The worker container role is not worker threads.** The accessibility check runs in a worker thread
    (`node:worker_threads`) inside the API process that publishes, with a 30-second budget and at most two at once
    ([0016](0016-accessibility-blocks-only-wcag-failures.md)); processes run in worker threads too, on the worker
-   container role. "Worker" alone means the container role; a thread is always called a worker thread.
+   container role, one thread per process with its heap limit (built: `apps/api/src/worker/threads.ts`, the entry
+   `process-thread.mjs` beside the server). "Worker" alone means the container role; a thread is always called a worker
+   thread.
 5. **Every client runs the same image at some version** (old 0017). A client is the image version, their database, their
    Redis, their environment variables and their installed plugins. No client branches, no client repositories, no
    per-client config file.
@@ -158,7 +167,7 @@ What changed against the old records (Dimitri's direction, 20 and 21 October 202
     | Postgres for the instance | 100–250 MB |
     | Redis for the instance | `maxmemory` 64 MB, the container capped at 128 MB (`deploy/compose.yml`); its use to be measured |
     | API `admin` and `public`, or one `all` | ~85 MB each (old 0001); 77–81 MB measured for the bundle (old 0010); cap with `NODE_OPTIONS=--max-old-space-size` |
-    | API `worker` | to be measured; at least as an `admin` process, plus each process's memory limit |
+    | API `worker` | to be measured; at least as an `admin` process, plus its processes' heaps, at most `SHADE_PROCESSES_MEMORY_MB` together (192 by default); SHADE's server code takes about 30 MB of each process's heap |
     | Each untrusted plugin's workerd process | heap capped at `SANDBOX_MEMORY_MB` (128 by default) ([0007](0007-trusted-and-untrusted-plugins.md)) |
     | Site `static` (Caddy) | ~20 MB |
     | Site build on publish | 300–800 MB for a minute; can run in CI instead |
@@ -213,6 +222,8 @@ The deployment template's settings and its smoke test are in [0019](0019-errors-
 | Two copies of a schedule running at once on several replicas | One worker takes each due time (SET NX), and the run holds a Redis lease ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)); the Postgres advisory lock is gone | `shade/kernel/schedules/scheduler.test.ts`: "runs a schedule once per due time across workers", "skips a tick while the previous run goes on", "aborts a run whose lease is lost, and rolls its transaction back"; `shade/kernel/coordination/contract.ts`: "marks a due time once across holders, until it expires" |
 | A worker container serving HTTP routes | The worker container role serves `/health` only | `apps/api/src/routes/access.test.ts`: "the worker container role serves only /health"; `pnpm deploy:smoke`: "worker: serves nothing but /health" |
 | Background work silently not running (no worker), or running where it should not | No fallback: `admin` and `public` run no schedules; the worker's heartbeat, and a clear error in the admin without one (never on `all`), logged once an hour | `apps/api/src/routes/access.test.ts`: "runs no schedules or queued jobs on the admin container role"; `apps/api/src/bootstrap/worker.test.ts`: "shows the admin a clear error when no worker heartbeat has come in for two minutes", "never shows the error on the all container role, which runs the background work itself", "records that background work is not running once an hour across the admin containers, never before two minutes"; `e2e/tests/health.spec.ts`: "shows every screen the error, in English and Dutch, while no worker container answers"; `scripts/deploy-template.test.ts`: "always has a worker: the same image and settings, the instance's database and Redis, no port, and time to end a run (decision 0002 point 3)"; `pnpm deploy:smoke`: "admin: says background work is not running while no worker heartbeat comes in" |
+| A plugin's process running on the `admin` or `public` container role, beside the team's or visitors' requests | Only the worker container role (and `all`) starts the supervisor | `apps/api/src/bootstrap/processes.test.ts`: "never runs a process on the admin or public container role (decision 0002 point 3)" |
+| A singleton process running on two workers at once | A Redis lease per process; a lost renewal stops it at once; a new worker waits in standby | `shade/kernel/processes/supervisor.test.ts`: "runs a singleton process on one worker only", "stops a singleton at once when its lease is lost", "lets a new worker wait while the old one still holds the lease (blue-green), and take over when it releases" |
 | A side container started without an operator's approval | The adapter starts nothing without an approval recorded for that instance; the default adapter refuses | To be built |
 | A rollback breaking on a newer database | Releases only add tables and columns; a backup before migrations | CI's migration run against a full instance: to be built (old 0017's registry pipeline was never built) |
 | A rename losing a custom role's actions | Renames are hand-written migrations; stored action names migrated with a test | To be built (with the naming pull requests) |
@@ -222,7 +233,7 @@ The deployment template's settings and its smoke test are in [0019](0019-errors-
 - The deployment template gains a Redis service and a worker service (built: `deploy/compose.yml`, held by
   `scripts/deploy-template.test.ts` and started by `pnpm deploy:smoke`). `config.ts` gains the Redis address (built:
   `REDIS_URL`, required) and the `worker` value of `SHADE_API_ROLE` (built). An instance split by container role needs a
-  worker container: without one, schedules do not run and the admin says so.
+  worker container: without one, schedules and processes do not run and the admin says so.
 - The docs' deployment and self-hosting pages describe plain Docker Compose first and Coolify as RG Digital's way, not
   the only one. CLAUDE.md's "one Docker deployment on Coolify" changes with them.
 - An instance with more than one container stores files in S3.

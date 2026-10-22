@@ -358,7 +358,14 @@
         "failed": "Failed",
         "stopped": "Stopped"
       },
-      "restart": "Restart"
+      "standby": "Waiting: {holder} runs it",
+      "standbyAlone": "Waiting for another worker to give it up",
+      "leaseLost": "Stopped: another worker took it over",
+      "notSeen": "Not seen since {date}",
+      "restart": "Restart",
+      "restartLabel": "Restart the {process} process",
+      "restarted": "Restarting {process}: the workers follow within seconds.",
+      "restartFailed": "The process could not be restarted"
     },
     "approval": {
       "title": "Approvals",

@@ -22,6 +22,11 @@ ends (point 10, *Threat model*, *Consequences*).
 
 *Amended* on 23 October 2026 (the http cache headers and SVG policy pull request, plugin platform design §7.1 item 9): SHADE sets the cache and security headers of every plugin route's answer itself, for trusted and untrusted plugins alike (*Context*, *Threat model*; [0010](0010-services-shade-gives-plugins.md) point 22).
 
+*Amended* on 23 October 2026 (the supervisor and process capability pull request, plugin platform design §7.1 item 10): the process supervisor is a capture point (a crashed process, `plugin:<name>`,
+scope `process:<process>`; point 3); a process that keeps failing shows on the Plugins page, so the threat row on
+plugins failing quietly names what is built and what waits for health per plugin; the consequence on the worker says
+processes run only there.
+
 ## Context
 Errors used to be written to the console only; nothing was kept, grouped or reported. A client's software is SHADE, the
 official plugins and a plugin of its own, and error tracking should stay SHADE's instead of each client's. A failed
@@ -98,6 +103,8 @@ What changed against the old records:
    - the plugin loader: a package left out at start, an untrusted plugin that can't be loaded (`plugin:<name>`), and a
      catalog that doesn't load at all;
    - the sandbox: an untrusted plugin's process that stops by itself, and a sync that can't start them;
+   - the process supervisor: a trusted plugin's process that crashes (`plugin:<name>`, scope `process:<process>`),
+     with its error scrubbed on the Plugins page too ([0010](0010-services-shade-gives-plugins.md) point 16);
    - unhandled rejections: logged, recorded (waiting at most a second), then the process exits with code 1 so the
      container restarts.
    `recordError` never throws: a failing log writes to the console and lets the caller carry on. `onError` and the MCP
@@ -279,7 +286,7 @@ What changed against the old records:
 | A plugin's answer (an SVG, a page) running script on SHADE's origin, or a user's answer kept by a cache | SHADE replaces every plugin answer's policy, `nosniff` and cache headers after the handler: the SVG policy (no script, `sandbox`), `no-store` unless a public `GET` route declares a cache | `apps/api/src/routes/plugin-routes.test.ts`: "serves a plugin's SVG with a CSP that runs no script", "sets the declared cache headers on public GET routes only, and no-store on user and session routes", "gives an untrusted plugin's routes the same headers: its cache on public GET routes, the SVG policy, and none of its own"; `plugin-user-routes.test.ts`: "never lets a user or token route be cached, even with a cache that got past the loader and headers of its own (decision 0010 point 22)" |
 | Header, cookie, CSP or CORS mistakes behind the real proxy | ZAP on staging; the manual checklist | To be built (staging); the checklist in shade-docs |
 | An attack nobody notices | Internal sessions on staging check that alerts reach an admin | To be built (staging) |
-| A plugin failing quietly (a dead process, a stuck queue) | Health per plugin, measured by core, with alerts | To be built ([0010](0010-services-shade-gives-plugins.md)) |
+| A plugin failing quietly (a dead process, a stuck queue) | A process's state, restarts and last error on the Plugins page and each crash in the error log (built); health per plugin, measured by core, with alerts (to be built, [0010](0010-services-shade-gives-plugins.md) point 23) | `apps/api/src/bootstrap/processes.test.ts`: "records a crash in the error log as the plugin's, with the process as its scope"; e2e `plugins-processes.spec.ts`: "shows an admin a plugin's processes with their state, restarts and last error, and restarts a failed one"; health per plugin: to be built |
 
 **What is left:** a site or admin-part report is still text an outsider chose, shown to admins on the Errors screen (as
 text; Vue escapes it; never in alerts). Errors before the runtime exists stay console-only. Internal testing finds less
@@ -291,8 +298,8 @@ than an outside tester would.
 - The alert rules read the audit log by action and summary; a service that changes how it audits those actions changes
   what the rules see. `alerts.test.ts` covers each rule and its throttling.
 - Every new route needs a line in the access table; that is the point.
-- The template has Redis and a worker container it always has (built). Core's and plugins' schedules run only there,
-  and queued jobs and processes will; with no worker heartbeat the admin shows a clear error.
+- The template has Redis and a worker container it always has (built). Core's and plugins' schedules and plugins'
+  processes run only there, and queued jobs will; with no worker heartbeat the admin shows a clear error.
 - Some scanner findings will be noise; the baselines and the first-look rule keep that from blocking work.
 
 ## Revisit when

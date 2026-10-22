@@ -342,6 +342,42 @@ describe('loadPlugins', () => {
     expect(refused({ intervalMs: 0.5 })).toThrow(/intervalMs must be a whole number of milliseconds, at least 1/)
   })
 
+  it('loads a trusted plugin\'s processes with their parameters, and refuses a process without them (decision 0010 point 16)', async () => {
+    const run = async () => {}
+    const processes = [{ name: 'presence', run }, { name: 'sync', run }]
+    const capabilities = { process: { processes: { presence: { mode: 'singleton' as const }, sync: { mode: 'per-instance' as const, memoryMb: 32 } } } }
+    const loaded = await loadPlugins([testPlugin('process-test', { processes, capabilities })], { db: unusedDb, migrate: false, pluginsDir })
+    expect(loaded.plugins[0]?.processes?.map(process => process.name)).toEqual(['presence', 'sync'])
+    const refused = (extra: Partial<ShadePlugin>) => () => validatePlugin(testPlugin('process-test', extra))
+    // Each process needs its parameters, and the declaration names no process the manifest doesn't have.
+    expect(refused({ processes })).toThrow(/processes need the process capability with each process's parameters/)
+    expect(refused({ processes, capabilities: { process: { processes: { presence: { mode: 'singleton' } } } } })).toThrow(/process "sync" has no parameters in capabilities.process.processes/)
+    expect(refused({ processes: [{ name: 'presence', run }], capabilities })).toThrow(/capabilities.process.processes names "sync", which is not one of the manifest's processes/)
+    // A short name, once, with a run function and nothing else.
+    expect(refused({ processes: [{ name: 'Presence', run }], capabilities: { process: { processes: { Presence: { mode: 'singleton' } } } } })).toThrow(/process "Presence" must be a short key/)
+    expect(refused({ processes: [{ name: 'presence', run }, { name: 'presence', run }], capabilities: { process: { processes: { presence: { mode: 'singleton' } } } } })).toThrow(/process "presence" is declared twice/)
+    expect(refused({ processes: [{ name: 'presence' }] as never, capabilities: { process: { processes: { presence: { mode: 'singleton' } } } } })).toThrow('each process must be { name, run(ctx, signal) }')
+    expect(refused({ processes: [{ name: 'presence', run, mode: 'singleton' }] as never, capabilities: { process: { processes: { presence: { mode: 'singleton' } } } } })).toThrow(/process "presence" has keys SHADE does not know: mode/)
+    // Its parameters within their limits (decision 0010 point 16).
+    expect(refused({ processes: [{ name: 'presence', run }], capabilities: { process: { processes: { presence: { mode: 'singleton', memoryMb: 512 } } } } })).toThrow(/capabilities.process.processes.presence.memoryMb/)
+    await loadPlugins([], { db: unusedDb, migrate: false, pluginsDir })
+  })
+
+  it('refuses processes in an untrusted plugin, as a part and as a capability (decision 0010 point 16)', () => {
+    const run = async () => {}
+    const uploaded = (extra: Partial<ShadePlugin>): ShadePlugin => ({ name: 'uploaded-probe', version: '1.0.0', description: 'Test', ...extra })
+    const processes = [{ name: 'presence', run }]
+    const process = { processes: { presence: { mode: 'singleton' as const } } }
+    // Not a part an untrusted plugin may have, whatever it declares.
+    expect(() => setUntrustedPlugins([uploaded({ processes })])).toThrow(/may only have/)
+    expect(() => setUntrustedPlugins([uploaded({ processes, capabilities: { process } })])).toThrow(/may only have/)
+    // The capability: refused when required, whatever the sandbox package said.
+    expect(() => setUntrustedPlugins([uploaded({ capabilities: { process } })])).toThrow(/requires the process capability, which needs a trusted plugin/)
+    // And the loader's own check, for a plugin it is told is untrusted.
+    expect(() => validatePlugin(uploaded({ processes, capabilities: { process } }), 'untrusted')).toThrow(/processes are for trusted plugins only/)
+    setUntrustedPlugins([])
+  })
+
   it('is all-or-nothing: a failing plugin leaves nothing registered', async () => {
     const good = testPlugin('all-or-nothing', { blocks: { definitions: [block('all-or-nothing.card')] } })
     const bad = testPlugin('media')

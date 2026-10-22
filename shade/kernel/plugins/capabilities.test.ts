@@ -124,8 +124,11 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
   })
 
   it('skips an optional capability this SHADE does not offer yet, and refuses a required one', () => {
-    expect(validateCapabilities({ process: optional(presence) }, 'trusted')).toEqual({ refused: [], skipped: [{ name: 'process', reason: 'unavailable' }], active: [] })
-    expect(validateCapabilities({ process: required(presence) }, 'trusted', { orchestrator: 'none' }, 'readme-cards').refused).toEqual(['readme-cards requires process, which this SHADE does not offer yet'])
+    const notify = { channels: ['email'] }
+    expect(validateCapabilities({ notify: optional(notify) }, 'trusted')).toEqual({ refused: [], skipped: [{ name: 'notify', reason: 'unavailable' }], active: [] })
+    expect(validateCapabilities({ notify: required(notify) }, 'trusted', { orchestrator: 'none' }, 'readme-cards').refused).toEqual(['readme-cards requires notify, which this SHADE does not offer yet'])
+    // Processes are offered (decision 0010 point 16): to trusted plugins only.
+    expect(validateCapabilities({ process: required(presence, ['presence']) }, 'trusted')).toEqual({ refused: [], skipped: [], active: ['process'] })
     const image = `ghcr.io/example/chrome@sha256:${'a'.repeat(64)}`
     expect(validateCapabilities({ sideContainer: required({ containers: { chrome: { image, memoryMb: 512, cpus: 1 } } }) }, 'trusted', { orchestrator: 'none' }, 'readme-cards').refused).toEqual([`readme-cards requires sideContainer, which this SHADE does not offer yet: run its container by hand: ${image}`])
   })

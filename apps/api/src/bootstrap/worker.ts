@@ -6,6 +6,7 @@ import {
   EMAIL_RETRY_JOB,
   KV_PURGE_JOB,
   MEDIA_ORPHANS_JOB,
+  PROCESS_STATUS_PURGE_JOB,
   parseCron,
   RETENTION_JOB,
   reportMissingWorker,
@@ -17,19 +18,22 @@ import {
   writeWorkerHeartbeat,
   type CoordinationClock,
   type ScheduledWork,
-  type ServiceContext
+  type ServiceContext,
+  type ThreadFactory
 } from '@shadestack/core/services'
 import { installedPlugins, isPluginOn, type BackgroundSchedule } from '@shadestack/core/plugins'
 import { baseContext } from '../http/context'
 import { jobFailures } from './capture'
+import { startProcesses } from './processes'
 import type { Runtime } from './runtime'
 
 /*
  * The worker container role's background work (decision 0002 point 3, decision 0010 point 16; plugin platform design
- * §4.1): the kernel's `Scheduler` with core's schedules and the plugins', on leases, and the worker's heartbeat. Runs
- * on `worker` and `all` (`config.runsBackground`), never on `admin` or `public`: there is no fallback, and the admin
- * says when no worker answers (`watchForWorker`). The process supervisor, queue consumers, the outbox relay and the
- * plugins' health checks join it in their own pull requests (§7.1).
+ * §4.1): the kernel's `Scheduler` with core's schedules and the plugins', on leases, the plugins' processes on the
+ * kernel's `ProcessSupervisor` (processes.ts), and the worker's heartbeat. Runs on `worker` and `all`
+ * (`config.runsBackground`), never on `admin` or `public`: there is no fallback, and the admin says when no worker
+ * answers (`watchForWorker`). Queue consumers, the outbox relay and the plugins' health checks join it in their own
+ * pull requests (§7.1).
  *
  * What stays in every container: the accessibility check's worker threads (in the process that publishes, the worker
  * too when a schedule publishes), and the sandbox of untrusted plugins with its 5-second re-read (`Runtime.follow`):
@@ -56,9 +60,9 @@ export async function backgroundSchedules(runtime: Runtime): Promise<ScheduledWo
     } }
   })
   // Retention (decision 0018), plugins' expired and retention-limited kv keys (decision 0010 point 18), email retries,
-  // left-behind media files, scheduled publishing (decision 0012) and the security alerts (decision 0019), then the
-  // plugins'.
-  const all: BackgroundSchedule[] = [RETENTION_JOB, KV_PURGE_JOB, EMAIL_RETRY_JOB, MEDIA_ORPHANS_JOB, schedulesJob(runtime.db), alertsJob(runtime.db), ...gated]
+  // left-behind media files, the status rows of workers gone for a day (decision 0010 point 16), scheduled publishing
+  // (decision 0012) and the security alerts (decision 0019), then the plugins'.
+  const all: BackgroundSchedule[] = [RETENTION_JOB, KV_PURGE_JOB, EMAIL_RETRY_JOB, MEDIA_ORPHANS_JOB, PROCESS_STATUS_PURGE_JOB, schedulesJob(runtime.db), alertsJob(runtime.db), ...gated]
   return all.map(schedule => ({
     name: schedule.name,
     plugin: schedule.plugin,
@@ -75,6 +79,13 @@ export interface BackgroundOptions {
   clock?: CoordinationClock
   /** Which schedules run (default all of `backgroundSchedules`); tests leave core's out. */
   include?: (schedule: ScheduledWork) => boolean
+  /**
+   * The processes' worker thread entry (server.ts: `process-thread.mjs` beside the built server, or its source under
+   * tsx). Without it and without `threads`, no process runs (tests that leave processes out).
+   */
+  processThread?: URL
+  /** Instead of worker threads from `processThread` (tests). */
+  threads?: ThreadFactory
 }
 
 /**
@@ -118,11 +129,16 @@ export async function startBackground(runtime: Runtime, options: BackgroundOptio
   const schedules = (await backgroundSchedules(runtime)).filter(options.include ?? (() => true))
   scheduler.start(schedules)
   console.info(`[worker] ${holder}: running ${schedules.length} schedule${schedules.length === 1 ? '' : 's'}`)
+  // Plugins' processes (decision 0010 point 16): on the worker container role only, each in a worker thread.
+  const processes = options.threads || options.processThread
+    ? await startProcesses(runtime, { holder, entry: options.processThread, ...(options.threads ? { threads: options.threads } : {}), ...(options.clock ? { clock: options.clock } : {}) })
+    : undefined
 
   return async () => {
     beating = false
     clock.clearTimeout(heartbeatTimer)
-    await scheduler.stop()
+    // Runs in progress get 30 seconds, processes their stop timeout (at most 30): both within the 40-second stop grace.
+    await Promise.all([scheduler.stop(), processes?.stop()])
   }
 }
 

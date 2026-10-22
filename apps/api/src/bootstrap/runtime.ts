@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import {
   adminFrameOrigins,
   createDeployTrigger,
@@ -6,10 +7,8 @@ import {
   createTeamAuth,
   follow,
   frontendOrigins,
-  createLocalStorage,
   createUserAuth,
   sendUserMail,
-  createS3Storage,
   createVault,
   refreshPluginSwitch,
   loadCustomRoles,
@@ -50,6 +49,14 @@ import { registerPluginModules } from '../plugin-modules'
 import { baseContext } from '../http/context'
 import { createRedisPorts, type RedisPorts } from '../redis/driver'
 import { hookFailures, sandboxCrashes, type ReportError } from './capture'
+import { createStorageFor } from './storage'
+
+/** A trusted plugin loaded at start: its name, its folder, and the file that exports its manifest. */
+export interface PluginEntry {
+  name: string
+  dir: string
+  entry: string
+}
 
 /** What asked for a reload of the untrusted plugins, and how long its own steps before it took (in milliseconds). */
 export interface ReloadCause {
@@ -85,6 +92,12 @@ export interface Runtime {
   installedPackages(): readonly LoadedPluginPackage[]
   /** The server packages this process left out at start: name → the version and why (decisions 0007, 0011). */
   leftOutPackages(): Readonly<Record<string, PluginPackageLeftOut>>
+  /**
+   * The trusted plugins this process loaded at start, in the loader's order, each with its folder and the file its
+   * manifest is the default export of (`plugin.mjs` of an unpacked package, `plugin.ts` of a development folder): a
+   * process's worker thread loads the same plugins (decision 0010 point 16).
+   */
+  pluginEntries(): readonly PluginEntry[]
   /**
    * The trusted plugins this process runs, by name → their trust as `trustOf` worked it out at start (decision 0007):
    * signed server packages and development folders. The Plugins page's badges.
@@ -174,6 +187,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
   let installedPackages: LoadedPluginPackage[] = []
   let leftOutPackages: Record<string, PluginPackageLeftOut> = {}
   let pluginTrust: Record<string, PluginTrust> = {}
+  let pluginEntries: PluginEntry[] = []
 
   async function loadInstalledAndDevPlugins(): Promise<{ list: ShadePlugin[], dirs: Record<string, string> }> {
     const { packages, skipped, trust } = await pluginPackagesForStart(db, config.trustedPluginKeys)
@@ -218,7 +232,14 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
       }))
     }
     for (const warning of pluginDeprecationWarnings([...running, ...devLoaded])) console.warn(`[plugins] ${warning}`)
-    return { list: met.plugins, dirs: { ...Object.fromEntries(running.map(({ plugin, dir }) => [plugin.name, dir])), ...withDev.dirs } }
+    const dirs: Record<string, string> = { ...Object.fromEntries(running.map(({ plugin, dir }) => [plugin.name, dir])), ...withDev.dirs }
+    // A folder's plugin is its plugin.ts, a package's its plugin.mjs (dev.ts, plugin-packages.ts).
+    const fromFolder = new Set(Object.keys(withDev.dirs))
+    pluginEntries = met.plugins.flatMap(({ name }) => {
+      const dir = dirs[name]
+      return dir ? [{ name, dir, entry: join(dir, fromFolder.has(name) ? 'plugin.ts' : 'plugin.mjs') }] : []
+    })
+    return { list: met.plugins, dirs }
   }
   const vault = createVault(config.APP_SECRET, 'shade:plugin-settings')
   let sandbox: SandboxHost | undefined
@@ -266,18 +287,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
       return userAuth
     },
     get storage() {
-      storage ??= config.STORAGE_DRIVER === 's3'
-        ? createS3Storage({
-            bucket: config.STORAGE_S3_BUCKET,
-            region: config.STORAGE_S3_REGION,
-            endpoint: config.STORAGE_S3_ENDPOINT || undefined,
-            accessKeyId: config.STORAGE_S3_ACCESS_KEY_ID,
-            secretAccessKey: config.STORAGE_S3_SECRET_ACCESS_KEY,
-            forcePathStyle: config.STORAGE_S3_FORCE_PATH_STYLE,
-            prefix: config.STORAGE_S3_PREFIX || undefined,
-            publicBaseUrl: config.storageBaseUrl
-          })
-        : createLocalStorage({ root: config.STORAGE_LOCAL_ROOT, publicBaseUrl: config.storageBaseUrl })
+      storage ??= createStorageFor(config)
       return storage
     },
     vault,
@@ -419,6 +429,9 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
     },
     leftOutPackages() {
       return leftOutPackages
+    },
+    pluginEntries() {
+      return pluginEntries
     },
     pluginTrust() {
       return pluginTrust

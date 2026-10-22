@@ -324,16 +324,22 @@ export interface ShadePlugin<N extends string = string> {
    * capability too (`email`, `payments`, `users`; the manifest's `services` key is gone).
    */
   capabilities?: PluginCapabilities
-  /*
-   * The plugin platform's other core parts (decision 0010 points 16 and 23), typed ahead of being built. Not in
-   * `CORE_PARTS` yet, so the loader still refuses a manifest that sets one as a part SHADE doesn't know: accepting
-   * them before they do anything would let a plugin declare what SHADE ignores.
-   */
   /**
-   * Not loaded yet (plugin platform, supervisor). Long-running work on the worker container role, each in its own worker
-   * thread (decision 0010 point 16); needs the `process` capability.
+   * Processes (decision 0010 point 16): long-running work, such as a connection the plugin keeps open. Trusted plugins
+   * only. Each `{ name, run(ctx, signal) }` runs on the worker container role only, in a worker thread of its own with
+   * a heap limit, as the plugin's own actor (what `uses` lists, nothing more), until `signal` aborts; ending or
+   * throwing before that is a crash: it starts again with backoff (1 s doubling to 5 min), and is marked failed after
+   * its maximum restarts until an admin restarts it. Each needs its parameters under its name in the `process`
+   * capability: `capabilities: { process: { processes: { presence: { mode: 'singleton' } } } }` (`mode` `singleton`,
+   * one copy per instance on a lease, or `per-instance`, one on every worker; `memoryMb` 16–256, default 64;
+   * `stopTimeoutMs` 1000–30000, default 10000; `maxRestarts` 1–50, default 10). Its state shows on the Plugins page.
    */
   processes?: readonly PluginProcess[]
+  /*
+   * The plugin platform's health check (decision 0010 point 23), typed ahead of being built. Not in `CORE_PARTS` yet,
+   * so the loader still refuses a manifest that sets it as a part SHADE doesn't know: accepting it before it does
+   * anything would let a plugin declare what SHADE ignores.
+   */
   /**
    * Not loaded yet (plugin platform, health). The plugin's own health check (decision 0010 point 23), for what only it
    * knows, such as an expired provider key: called every 5 minutes on the worker, as the plugin's own actor, with a
@@ -386,12 +392,12 @@ export function routeCacheProblems(route: { method: string, auth?: unknown }, ca
 
 /**
  * The core parts: the parts of a manifest the kernel itself handles; every other key is a feature part (`manifest-parts.ts`).
- * TODO: add `processes` and `health` as each is built (plugin platform design §6, §7.1 PRs 10 and 14), with their
- * contract entries (`plugin-sdk/contract.json`, manifest parts).
+ * TODO: add `health` when it is built (plugin platform design §6, §7.1 PR 14), with its contract entry
+ * (`plugin-sdk/contract.json`, manifest parts).
  */
 export const CORE_PARTS: readonly string[] = [
   'name', 'version', 'description', 'shade', 'requires', 'shares', 'capabilities', 'onEnable', 'onDisable', 'onUninstall', 'guards',
-  'db', 'server', 'permissions', 'uses', 'hooks', 'sandbox', 'schedules', 'allowedSources'
+  'db', 'server', 'permissions', 'uses', 'hooks', 'sandbox', 'schedules', 'processes', 'allowedSources'
 ]
 
 /** One finding of a plugin's `guards`. `message` is shown to the admin as is (a translation key also works). */

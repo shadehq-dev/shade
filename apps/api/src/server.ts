@@ -12,9 +12,10 @@ import { loadEnvFiles } from './env-file'
 /**
  * The API's own server (decision 0004): parses the environment (exits on invalid configuration), starts up
  * (migrations, plugins, content model), starts the background work on the `worker` and `all` container roles
- * (bootstrap/worker.ts: the schedules and the heartbeat; decision 0002 point 3) and only then listens. The `admin`
- * container role instead watches for a worker's heartbeat. On SIGTERM or SIGINT it stops taking requests, lets the
- * schedules' runs end, fires a pending deploy and closes the database pool.
+ * (bootstrap/worker.ts: the schedules, the plugins' processes and the heartbeat; decision 0002 point 3) and only then
+ * listens. The `admin` container role instead watches for a worker's heartbeat. On SIGTERM or SIGINT it stops taking
+ * requests, lets the schedules' runs end, stops the processes gracefully, fires a pending deploy and closes the
+ * database pool.
  */
 async function main(): Promise<void> {
   loadEnvFiles()
@@ -29,7 +30,8 @@ async function main(): Promise<void> {
   await start(runtime)
   // Background work runs on the worker container role (and `all`, for development) only, with no fallback on `admin`,
   // which says in the error log and on every screen when no worker answers (decision 0002 point 3).
-  const stopRoleWork = await startRoleWork(runtime)
+  // Plugins' processes run in worker threads from this entry, beside the server (decision 0010 point 16).
+  const stopRoleWork = await startRoleWork(runtime, { processThread: new URL(import.meta.url.endsWith('.ts') ? './process-thread.ts' : './process-thread.mjs', import.meta.url) })
   const app = createApp(runtime)
 
   const server = serve({ fetch: app.fetch, port: config.PORT, hostname: config.HOST }, (info) => {

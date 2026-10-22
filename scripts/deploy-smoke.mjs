@@ -3,8 +3,9 @@
 // that SHADE works inside them: the admin and public container roles healthy and reaching Redis, security.txt, the
 // admin's page, signing in, and an upload, which writes to the data volume and through sharp; then, while no worker
 // runs, the admin's "background work is not running" error (decision 0019), and once the worker container starts, its
-// health check (Redis and Postgres), that it serves nothing else, and its heartbeat ending the error (decision 0002
-// point 3). A change that makes SHADE write outside its volumes fails here.
+// health check (Redis and Postgres), that it serves nothing else, its process supervisor and the processes' worker
+// thread entry loading within a process's default heap (decision 0010 point 16), and its heartbeat ending the error
+// (decision 0002 point 3). A change that makes SHADE write outside its volumes fails here.
 //
 //   node scripts/deploy-smoke.mjs --image <image>     (or SHADE_IMAGE; build it with `docker build -f apps/api/Dockerfile .`)
 //
@@ -165,6 +166,17 @@ try {
     console.log(JSON.stringify(out))
   `)
   check('worker: serves nothing but /health', Object.values(workerRoutes).every(code => code === 404), JSON.stringify(workerRoutes))
+  // Plugins' processes (decision 0010 point 16): the image has the worker thread entry, and it loads in a thread of
+  // its own within a process's default heap, with the container's settings.
+  const thread = inside('worker', `
+    import { Worker } from 'node:worker_threads'
+    const worker = new Worker('/app/process-thread.mjs', { workerData: {}, env: {}, execArgv: [], resourceLimits: { maxOldGenerationSizeMb: 64 } })
+    let error = null
+    worker.once('error', (failure) => { error = String(failure) })
+    const code = await new Promise(resolve => worker.once('exit', resolve))
+    console.log(JSON.stringify({ code, error }))
+  `)
+  check('worker: loads the processes\' worker thread entry in a thread within 64 MB', thread.code === 0 && thread.error === null, JSON.stringify(thread))
   // Its heartbeat is written as it starts: the admin's error ends.
   let running = null
   for (let attempt = 0; attempt < 10; attempt++) {
@@ -175,6 +187,7 @@ try {
   check('admin: background work runs once the worker heartbeat comes in', running?.body?.running === true && typeof running.body.lastSeenAt === 'string', JSON.stringify(running))
 
   const logs = compose(['logs', '--no-color', 'admin', 'public', 'worker']).stdout
+  check('worker: starts the process supervisor', /\[worker\] \S+: running \d+ process(es)?\b/.test(logs))
   const refused = logs.split('\n').filter(line => /EROFS|read-only file system|EACCES|permission denied/i.test(line))
   check('no write refused in the logs', !refused.length, refused.slice(0, 5).join(' | '))
   status = failures.length ? 1 : 0

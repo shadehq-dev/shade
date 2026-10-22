@@ -15,6 +15,7 @@ import * as pluginPackages from '../http/controllers/plugin-packages'
 import * as untrustedPlugins from '../http/controllers/untrusted-plugins'
 import * as pluginCapabilities from '../http/controllers/plugin-capabilities'
 import * as pluginTrust from '../http/controllers/plugin-trust'
+import * as pluginProcesses from '../http/controllers/plugin-processes'
 import * as retention from '../http/controllers/retention'
 import * as frontends from '../http/controllers/frontends'
 import * as releases from '../http/controllers/releases'
@@ -185,6 +186,11 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
 
   // The instance's trust (decision 0007): its trusted keys, approvals, untrusted plugins allowed, and counts.
   api.get('/plugins/trust', pluginTrust.show)
+
+  // Plugins' processes (decision 0010 point 16): their state on every worker, and an admin's Restart.
+  api.group({ prefix: '/plugins/processes' }, group => group
+    .get('', pluginProcesses.index)
+    .post('/:name/:process/restart', pluginProcesses.restart))
 
   // The Plugins page: every plugin, its switch and settings, turning off and backups (decision 0007).
   api.group({ prefix: '/plugins/catalog' }, group => group

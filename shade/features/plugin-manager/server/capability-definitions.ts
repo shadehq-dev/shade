@@ -20,8 +20,7 @@ import {
  * register with the feature that gives them: `users` (users), `personalData` (privacy), `forms` (forms), `content`
  * and `rebuild` (publishing), `email` (email), `payments` (payments) and `kv` (kv).
  *
- * Capabilities that are decided but not built yet (`queue`, `process`, `files`, `webhooks`, `live`, `notify`,
- * `sideContainer`) are known, with their parameters, so a declaration that asks for one is refused or skipped in plain
+ * Capabilities that are decided but not built yet (`queue`, `files`, `webhooks`, `live`, `notify`, `sideContainer`) are known, with their parameters, so a declaration that asks for one is refused or skipped in plain
  * words ("this SHADE does not offer it yet") rather than as unknown. Each provider's own definition replaces its entry
  * here when it is built (`registerCapability` replaces on re-register), as `kv`'s did: it registers from
  * `features/kv/server/manifest.ts`, for both kinds of plugin.
@@ -79,7 +78,8 @@ registerCapability<ProcessCapabilityParams>({
   lines: linesWith('process', params => Object.keys(params.processes)),
   words: params => Object.entries(params.processes).map(([name, process]) => `${name}: ${process.mode}, ${process.memoryMb ?? 64} MB, at most ${process.maxRestarts ?? 10} restarts`),
   canBeOptional: true,
-  available: notYet,
+  // Built (decision 0010 point 16): the worker container role's supervisor runs them.
+  available: always,
   wider: (prev, next) => Object.entries(next.processes).flatMap(([name, process]) => {
     const before = prev.processes[name]
     if (!before) return []
