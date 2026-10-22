@@ -393,7 +393,7 @@ describe.skipIf(!TEST_DATABASE_URL)('every route against every kind of actor (de
     for (const { method, path } of app.routes) {
       // Middleware; any other route for every method stays `ALL /path`, a route with no line.
       if (method === 'ALL' && MIDDLEWARE.has(path)) continue
-      const dispatcher = /^(\/api\/plugins|\/api\/v1\/visitor)\/:name\/\*$/.exec(path)
+      const dispatcher = /^(\/api\/plugins|\/api\/v1\/user)\/:name\/\*$/.exec(path)
       if (dispatcher) {
         for (const { plugin, route } of loaded.routes.values()) {
           if (route.method === method) served.add(`${method} ${dispatcher[1]}/${plugin}${route.path}`)
@@ -478,7 +478,7 @@ describe.skipIf(!TEST_DATABASE_URL)('every route against every kind of actor (de
     const publicRuntime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1', SHADE_API_ROLE: 'public' }))
     Object.assign(publicRuntime, { plugins: async () => loaded })
     const served = servedRoutes(createApp(publicRuntime))
-    expect(served.filter(route => !/^[A-Z]+ (\/health|\/\.well-known\/security\.txt|\/api\/v1\/openapi\.json|\/api\/v1\/visitor(\/|$))/.test(route))).toEqual([])
+    expect(served.filter(route => !/^[A-Z]+ (\/health|\/\.well-known\/security\.txt|\/api\/v1\/openapi\.json|\/api\/v1\/user(\/|$))/.test(route))).toEqual([])
   })
 })
 
