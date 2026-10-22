@@ -245,15 +245,35 @@ export function coordinationContract(name: string, make: () => CoordinationHarne
   })
 
   describe(`the counters of ${name}`, () => {
-    it('counts every hit of a burst once, in a fixed window', run(async ({ ports: { counters }, wait }) => {
-      const hits = await Promise.all(Array.from({ length: 20 }, () => counters.hit('sign-in:203.0.113.7', { limit: 5, windowMs: TTL })))
+    /*
+     * `resetAt` is when the window ends as the implementation reports it: on Redis the key's time left (PTTL) added to
+     * the clock of the process when the reply arrives, so hits of one window may differ by the latency of their
+     * replies (a few ms, more on a loaded machine). The window itself is one: the counts say so, and a later hit must
+     * not push its end out. `SPREAD` is what the reports may differ by, well under the `TTL / 2` a moved end would show.
+     */
+    const SPREAD = TTL / 4
+
+    it('counts every hit of a burst once, in a fixed window', run(async ({ ports: { counters } }) => {
+      // A long window, so a burst slowed by a loaded machine still falls in it.
+      const hits = await Promise.all(Array.from({ length: 20 }, () => counters.hit('sign-in:203.0.113.7', { limit: 5, windowMs: 60_000 })))
+      // One window: had a second one started during the burst, a count would repeat.
       expect(hits.map(hit => hit.count).sort((a, b) => a - b)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1))
       expect(hits.filter(hit => hit.allowed)).toHaveLength(5)
-      const resetAt = hits[0]!.resetAt
-      expect(new Set(hits.map(hit => hit.resetAt)).size).toBeLessThanOrEqual(2)
-      expect(resetAt).toBeGreaterThan(0)
-      await wait(TTL * 1.5)
-      expect(await counters.hit('sign-in:203.0.113.7', { limit: 5, windowMs: TTL })).toMatchObject({ count: 1, allowed: true })
+      const ends = hits.map(hit => hit.resetAt)
+      expect(Math.min(...ends)).toBeGreaterThan(0)
+      expect(Math.max(...ends) - Math.min(...ends)).toBeLessThanOrEqual(SPREAD)
+    }))
+
+    it('ends a window where its first hit put it: a later hit does not move it', run(async ({ ports: { counters }, wait }) => {
+      const first = await counters.hit('sign-in:203.0.113.8', { limit: 5, windowMs: TTL })
+      expect(first).toMatchObject({ count: 1, allowed: true })
+      await wait(TTL / 2)
+      const second = await counters.hit('sign-in:203.0.113.8', { limit: 5, windowMs: TTL })
+      expect(second.count).toBe(2)
+      // A counter that set a new expiry on each hit would report an end `TTL / 2` later.
+      expect(Math.abs(second.resetAt - first.resetAt)).toBeLessThanOrEqual(SPREAD)
+      await wait(TTL)
+      expect(await counters.hit('sign-in:203.0.113.8', { limit: 5, windowMs: TTL })).toMatchObject({ count: 1, allowed: true })
     }))
 
     it('starts a counter again when it is reset', run(async ({ ports: { counters } }) => {
