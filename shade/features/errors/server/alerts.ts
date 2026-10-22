@@ -379,9 +379,9 @@ export async function checkAlerts(ctx: ServiceContext, now = new Date(), options
 export const ALERTS_INTERVAL_MS = 60_000
 
 /**
- * The job that checks the alert rules: started with the other jobs, on the API's admin role only. It checks on `db`
- * (the API's own pool), not on the job runner's transaction, which only holds the single-runner lock: the check
- * commits by itself before its emails go out.
+ * The job that checks the alert rules: started with the other schedules, on the worker container role only. It checks
+ * on `db` (the API's own pool), not on the scheduler's transaction for the run: the check commits by itself before its
+ * emails go out.
  */
 export function alertsJob(db: Database): BackgroundSchedule {
   return {

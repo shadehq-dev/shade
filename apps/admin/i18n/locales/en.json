@@ -164,6 +164,11 @@
     "settingsTabs": {
       "site": "Site",
       "label": "Settings sections"
+    },
+    "backgroundWork": {
+      "title": "Background work is not running: no worker container answers",
+      "description": "Scheduled publishing, retention, email retries and the plugins' schedules wait until a container with the worker container role (SHADE_API_ROLE=worker) runs. Ask whoever runs this instance to start one.",
+      "lastSeen": "The last heartbeat came in at {at}, from {worker}."
     }
   }
 }

@@ -1,10 +1,129 @@
-import { describe, it } from 'vitest'
+import { backgroundWorkStatus, manualClock, memoryCoordination, type ManualClock, type ServiceContext } from '@shadestack/core/services'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import type { LoadedPlugins } from '@shadestack/core/plugins'
+import * as tables from '@shadestack/core/tables'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { loadConfig } from '../config'
+import { baseContext } from '../http/context'
+import type { RedisPorts } from '../redis/driver'
+import { createRuntime, type Runtime } from './runtime'
+import { startBackground, watchForWorker } from './worker'
 
 /*
- * The worker container role's background work (decision 0002 point 3, decision 0010 point 17; plugin platform design
- * §4.1, §8). Scaffold (Phase 3): `it.todo`, filled in with `worker.ts`.
+ * The worker container role's background work (decision 0002 point 3, decision 0019; plugin platform design §4.1, §8):
+ * the heartbeat it writes, and the admin's clear error, on every screen and once an hour in the error log, when none
+ * came in for two minutes. Each container is a runtime on the same memory ports and test clock.
  */
 
+/** One Redis for the instance, shared by its containers. */
+function instance(clock: ManualClock): RedisPorts {
+  const ports = memoryCoordination(clock)
+  return { ports, ping: async () => {}, healthy: async () => true, close: async () => {} }
+}
+
+/** A container of `role` on the instance's Redis, without plugins. */
+function container(role: 'admin' | 'worker' | 'all', redis: RedisPorts, clock: ManualClock): Runtime {
+  const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1', SHADE_API_ROLE: role }), { redis, clock })
+  const loaded: LoadedPlugins = { plugins: [], routes: new Map(), hooks: { run: async () => {} }, schedules: [] }
+  return Object.assign(runtime, { plugins: async () => loaded })
+}
+
+/** What a signed-in team member's request on `runtime` asks: as an admin, or an editor. */
+function asking(runtime: Runtime, role: 'admin' | 'editor'): ServiceContext {
+  return { ...baseContext(runtime, 'admin'), actor: { id: '00000000-0000-4000-8000-000000000001', role, name: role } }
+}
+
+/** What the admin's screens get from `GET /api/health/worker` on `runtime`, at the clock's time. */
+const status = (runtime: Runtime, role: 'admin' | 'editor', clock: ManualClock) => backgroundWorkStatus(asking(runtime, role), { here: runtime.config.runsBackground }, clock.now())
+
 describe('startBackground', () => {
-  it.todo('shows the admin a clear error when no worker heartbeat has come in for two minutes')
+  beforeEach(() => {
+    vi.spyOn(console, 'info').mockImplementation(() => {})
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('shows the admin a clear error when no worker heartbeat has come in for two minutes', async () => {
+    const clock = manualClock(1_000_000)
+    const redis = instance(clock)
+    const admin = container('admin', redis, clock)
+    // No worker yet: the error, with nothing seen.
+    expect(await status(admin, 'admin', clock)).toEqual({ running: false })
+    const worker = container('worker', redis, clock)
+    const stop = await startBackground(worker, { holder: 'worker-1', clock, include: () => false })
+    expect(await status(admin, 'admin', clock)).toEqual({ running: true, lastSeenAt: new Date(clock.now()).toISOString(), worker: 'worker-1' })
+    // It beats every 10 seconds while it runs.
+    await clock.advance(10 * 60_000)
+    expect(await status(admin, 'admin', clock)).toMatchObject({ running: true, lastSeenAt: new Date(clock.now()).toISOString() })
+    // Stopped: still fine within two minutes, then the error, saying when the last one came in.
+    await stop()
+    const last = clock.now()
+    await clock.advance(119_000)
+    expect((await status(admin, 'admin', clock)).running).toBe(true)
+    await clock.advance(1_000)
+    expect(await status(admin, 'admin', clock)).toEqual({ running: false, lastSeenAt: new Date(last).toISOString(), worker: 'worker-1' })
+    // Every team member sees the error; the details are for those who read the error log.
+    expect(await status(admin, 'editor', clock)).toEqual({ running: false })
+    // Nobody signed in gets nothing.
+    await expect(backgroundWorkStatus({ ...baseContext(admin, 'admin'), actor: null }, { here: false })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+  })
+
+  it('never shows the error on the all container role, which runs the background work itself', async () => {
+    const clock = manualClock(1_000_000)
+    const all = container('all', instance(clock), clock)
+    expect(await status(all, 'admin', clock)).toEqual({ running: true })
+    expect(await status(all, 'editor', clock)).toEqual({ running: true })
+  })
+
+  it('keeps the heartbeat of either worker: one worker of several is enough', async () => {
+    const clock = manualClock(1_000_000)
+    const redis = instance(clock)
+    const admin = container('admin', redis, clock)
+    const stops = await Promise.all(['worker-1', 'worker-2'].map(holder => startBackground(container('worker', redis, clock), { holder, clock, include: () => false })))
+    await stops[0]!()
+    await clock.advance(5 * 60_000)
+    expect(await status(admin, 'admin', clock)).toMatchObject({ running: true, worker: 'worker-2' })
+    await stops[1]!()
+  })
+})
+
+describe.skipIf(!TEST_DATABASE_URL)('the missing worker in the error log (decision 0019)', () => {
+  let test: TestDatabase
+  beforeEach(async () => {
+    test = await createTestDatabase()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+  afterEach(async () => {
+    vi.restoreAllMocks()
+    await test.drop()
+  })
+
+  it('records that background work is not running once an hour across the admin containers, never before two minutes', async () => {
+    const clock = manualClock(Date.UTC(2026, 9, 22, 9, 30))
+    const redis = instance(clock)
+    const admins = [container('admin', redis, clock), container('admin', redis, clock)].map(runtime => Object.assign(runtime, { db: test.db }))
+    const stops = admins.map((runtime, index) => watchForWorker(runtime, { holder: `admin-${index}`, clock }))
+    const logged = () => test.db.select().from(tables.errorLog)
+    // A worker starting beside the admin has two minutes before anything is said.
+    await clock.advance(119_000)
+    expect(await logged()).toEqual([])
+    await clock.advance(1_000)
+    await vi.waitFor(async () => expect(await logged()).toHaveLength(1))
+    const [entry] = await logged()
+    expect(entry).toMatchObject({ source: 'api', scope: 'background work', name: 'NoWorker', count: 1 })
+    expect(entry?.message).toContain('Background work is not running: no worker container answers')
+    // Checked every minute by both admins, recorded once within the hour, then once more the next hour.
+    await clock.advance(20 * 60_000)
+    expect((await logged())[0]?.count).toBe(1)
+    await clock.advance(60 * 60_000)
+    await vi.waitFor(async () => expect((await logged())[0]?.count).toBe(2))
+    // A worker answers: nothing more is recorded.
+    const worker = Object.assign(container('worker', redis, clock), { db: test.db })
+    const stop = await startBackground(worker, { holder: 'worker-1', clock, include: () => false })
+    await clock.advance(3 * 60 * 60_000)
+    expect((await logged())[0]?.count).toBe(2)
+    await stop()
+    for (const stopWatching of stops) stopWatching()
+  })
 })

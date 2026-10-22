@@ -140,8 +140,7 @@ export interface WorkerChecks {
 /*
  * The ports for work in flight (decision 0003 point 3): leases, the queue, messages between containers, counters and
  * the cache. The kernel declares them only; the providers in foundation use them, and the driver that implements them
- * on Redis lives in `apps/api/src/redis/` (the only place a Redis client is imported). Scaffold (plugin platform,
- * Phase 3): nothing sets them on the service context yet.
+ * on Redis lives in `apps/api/src/redis/` (the only place a Redis client is imported).
  */
 
 /** A lease one holder has (decision 0003 point 3): the single-runner lock of schedules and singleton processes. */
@@ -165,6 +164,11 @@ export interface Leases {
   /** Holds it, renewing every ttlMs/3, until `signal` aborts or the lease is lost. */
   hold(name: string, ttlMs: number, holder: string, signal: AbortSignal): Promise<Lease | null>
   holderOf(name: string): Promise<{ holder: string, expiresAt: number } | null>
+  /**
+   * Marks `name` as taken by `holder` when nobody took it yet (SET NX PX, no fencing token, never renewed): true for
+   * the first holder only, until it expires. A schedule's due time takes one, so one worker runs each due time.
+   */
+  once(name: string, ttlMs: number, holder: string): Promise<boolean>
 }
 
 /** A queued job in flight (decision 0010 point 19). */

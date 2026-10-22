@@ -1,15 +1,25 @@
-import type { ServiceContext } from '../context'
+import { asPluginItself, type ServiceContext } from '../context'
+import type { Database } from '../db'
 import type { Leases } from '../ports'
+import { systemClock, type CoordinationClock } from '../coordination/leases'
 import type { CronSchedule } from './cron'
 
 /*
- * The scheduler (decision 0010 points 16 and 17): runs core's and plugins' schedules on the worker container role, one
- * run per due time across workers, each run holding the schedule's lease. Replaces `startSchedules`' timers and
- * advisory locks (kernel/plugins/loader.ts) and keeps their behaviour: a tick is skipped while the previous run goes
- * on, plugins that are off skip, errors go to `onError`, a plugin's schedule runs as the plugin's own actor.
+ * The scheduler (decision 0010 points 16 and 17; plugin platform design §4.5, §4.8): runs core's and plugins' schedules
+ * on the worker container role (and `all`), one run per due time across workers, each run holding the schedule's
+ * lease. It replaced `startSchedules`' timers and advisory locks (kernel/plugins/loader.ts) and keeps their behaviour:
+ * a due time is skipped while the previous run goes on, plugins that are off skip, errors go to `onError`, a plugin's
+ * schedule runs as the plugin's own actor, and a run is one transaction.
  *
- * Scaffold (plugin platform, Phase 3): the types and the class's signatures. `startSchedules` still runs every
- * schedule.
+ * - Due times are the multiples of a schedule's interval since the epoch (`dueTime`), the same on every worker. Each
+ *   due time takes `once:schedule:<name>:<due>` (SET NX PX), so one worker runs it; the others skip it.
+ * - The run then holds the lease `schedule:<name>` (30 s, renewed every 10 s). A lease still held by the previous run
+ *   (here or on another worker) skips this due time.
+ * - A lost lease aborts the run's `signal` and rolls its transaction back: it is checked before the run commits, so
+ *   a run that lost its lease never commits after another worker took over (decision 0003's threat model).
+ * - Missed due times (the worker was down, or busy) are not caught up: the next due time runs.
+ * - Cron schedules (`timing.cron`) come with the cron schedules pull request (§7.1 item 7); until then `start`
+ *   refuses them.
  */
 
 /** A schedule the scheduler runs: by interval, or by cron in a time zone. */
@@ -17,10 +27,10 @@ export interface ScheduledWork {
   /** Prefixed with the plugin's name for a plugin's schedule (`commerce.release-reservations`). */
   name: string
   /** The plugin it belongs to; none for core's schedules. */
-  plugin?: string
+  plugin?: string | undefined
   /** Every `intervalMs`, or at the cron's due times. */
   timing: { intervalMs: number } | { cron: CronSchedule, timeZone: string }
-  /** `signal` aborts when the schedule's lease is lost. */
+  /** `signal` aborts when the schedule's lease is lost, or when the worker stops and the run did not end in time. */
   run: (ctx: ServiceContext, signal: AbortSignal) => Promise<void>
 }
 
@@ -30,35 +40,147 @@ export interface SchedulerOptions {
   contextFactory: (name: string) => ServiceContext
   /** Whether a plugin is switched on (`isPluginOn`). */
   isPluginOn: (plugin: string) => boolean
-  /** This worker's id. */
+  /** This worker's id: the lease's holder. */
   holder: string
   onError: (name: string, error: unknown) => void
-  clock?: { now(): number, setTimeout: typeof setTimeout, clearTimeout: typeof clearTimeout }
+  /** The timers' clock (tests: `manualClock`); the leases' renewals run on the leases' own clock. */
+  clock?: CoordinationClock
+  /** How long `stop` lets runs in progress finish before it aborts them (default 30 s, inside the 40 s stop grace). */
+  stopWaitMs?: number
 }
+
+/** A schedule by interval, the only kind `start` takes until cron schedules are built. */
+type IntervalWork = ScheduledWork & { timing: { intervalMs: number } }
 
 /** A schedule's lease: 30 s, renewed every 10 s while the run goes on. */
 export const SCHEDULE_LEASE_TTL_MS = 30_000
+/** How long `stop` waits for runs in progress before it aborts them. */
+export const SCHEDULER_STOP_WAIT_MS = 30_000
 
-/** Runs schedules on their intervals and cron due times (the plugin platform design §4.8). */
+/** The due time a moment falls in: the last multiple of the interval since the epoch, at or before `now`. */
+export function dueTime(intervalMs: number, now: number): number {
+  return Math.floor(now / intervalMs) * intervalMs
+}
+
+/**
+ * How long a due time's mark is kept: long enough that a worker whose clock or timer runs a little late still finds it,
+ * short enough that a schedule every few seconds keeps few keys: twice the interval, at least a minute, at most a day.
+ */
+export function dueMarkTtl(intervalMs: number): number {
+  return Math.min(86_400_000, Math.max(2 * intervalMs, 60_000))
+}
+
+/** Why runs in progress are aborted when the worker stops. */
+class SchedulerStopped extends Error {
+  constructor() {
+    super('The worker stopped before the run ended')
+    this.name = 'SchedulerStopped'
+  }
+}
+
+/** Runs schedules at their due times (the plugin platform design §4.8). */
 export class Scheduler {
   readonly #options: SchedulerOptions
+  readonly #clock: CoordinationClock
+  readonly #timers = new Map<string, unknown>()
+  /** Runs in progress on this worker, by schedule: their stop controller and their end. */
+  readonly #running = new Map<string, { stop: AbortController, done: Promise<void> }>()
+  #stopped = false
 
   constructor(options: SchedulerOptions) {
     this.#options = options
+    this.#clock = options.clock ?? systemClock
   }
 
-  /** Starts running `schedules` until `stop`. */
+  /** Starts running `schedules` until `stop`. Names must be unique. */
   start(schedules: readonly ScheduledWork[]): void {
-    void [this.#options, schedules]
-    // TODO: Due-time dedupe, lease hold, skip while running, plugins off skip, `asPlugin` (today
-    // `asPluginItself`), `onError`, abort on lost lease (plugin platform design §4.5, §4.8).
-    throw new Error('Not built yet: Scheduler.start')
+    if (this.#stopped) throw new Error('This scheduler was stopped; make a new one')
+    const names = new Set<string>()
+    for (const schedule of schedules) {
+      if (!('intervalMs' in schedule.timing)) throw new Error(`Schedule ${schedule.name}: cron schedules are not built yet (plugin platform design §7.1 item 7)`)
+      const { intervalMs } = schedule.timing
+      if (!Number.isInteger(intervalMs) || intervalMs < 1) throw new Error(`Schedule ${schedule.name}: the interval must be a whole number of milliseconds, at least 1`)
+      if (names.has(schedule.name) || this.#timers.has(schedule.name)) throw new Error(`Schedule ${schedule.name} is there twice`)
+      names.add(schedule.name)
+    }
+    for (const schedule of schedules) this.#next(schedule as IntervalWork)
   }
 
-  /** Stops every timer and aborts runs in progress (graceful shutdown). */
+  /**
+   * Stops the timers, so no new run starts; runs in progress get `stopWaitMs` to end, then their signal aborts and
+   * their transaction rolls back. Resolves once every run ended.
+   */
   async stop(): Promise<void> {
-    // TODO: Due-time dedupe, lease hold, skip while running, plugins off skip, `asPlugin` (today
-    // `asPluginItself`), `onError`, abort on lost lease (plugin platform design §4.5, §4.8).
-    throw new Error('Not built yet: Scheduler.stop')
+    this.#stopped = true
+    for (const timer of this.#timers.values()) this.#clock.clearTimeout(timer)
+    this.#timers.clear()
+    const runs = [...this.#running.values()]
+    if (!runs.length) return
+    let timer: unknown
+    const waited = new Promise<void>((resolve) => {
+      timer = this.#clock.setTimeout(resolve, this.#options.stopWaitMs ?? SCHEDULER_STOP_WAIT_MS)
+    })
+    await Promise.race([Promise.all(runs.map(run => run.done)), waited])
+    this.#clock.clearTimeout(timer)
+    for (const run of runs) run.stop.abort(new SchedulerStopped())
+    await Promise.all(runs.map(run => run.done))
+  }
+
+  /** Sets the timer for the schedule's next due time. */
+  #next(schedule: IntervalWork): void {
+    if (this.#stopped) return
+    const { intervalMs } = schedule.timing
+    const now = this.#clock.now()
+    const due = dueTime(intervalMs, now) + intervalMs
+    this.#timers.set(schedule.name, this.#clock.setTimeout(() => {
+      this.#timers.delete(schedule.name)
+      // A timer that fires a little early still runs its own due time, not the one before.
+      void this.#tick(schedule, Math.max(due, dueTime(intervalMs, this.#clock.now())))
+      this.#next(schedule)
+    }, due - now))
+  }
+
+  async #tick(schedule: IntervalWork, due: number): Promise<void> {
+    const { leases, holder, onError } = this.#options
+    // Still running here: this due time is skipped, wherever it would run.
+    if (this.#stopped || this.#running.has(schedule.name)) return
+    if (schedule.plugin && !this.#options.isPluginOn(schedule.plugin)) return
+    const stop = new AbortController()
+    let finish: () => void = () => {}
+    const done = new Promise<void>((resolve) => {
+      finish = resolve
+    })
+    this.#running.set(schedule.name, { stop, done })
+    try {
+      // One worker per due time.
+      if (!await leases.once(`schedule:${schedule.name}:${due}`, dueMarkTtl(schedule.timing.intervalMs), holder)) return
+      // The previous run (on any worker) still holds the lease: skipped.
+      const lease = await leases.hold(`schedule:${schedule.name}`, SCHEDULE_LEASE_TTL_MS, holder, stop.signal)
+      if (!lease) return
+      const signal = AbortSignal.any([lease.lost, stop.signal])
+      try {
+        await this.#run(schedule, signal)
+      } finally {
+        // Given up at once, so the next due time (here or elsewhere) may take it.
+        stop.abort()
+      }
+    } catch (error) {
+      if (!(error instanceof SchedulerStopped)) onError(schedule.name, error)
+    } finally {
+      this.#running.delete(schedule.name)
+      finish()
+    }
+  }
+
+  /** One run: a transaction that commits only while the lease is still held. */
+  async #run(schedule: ScheduledWork, signal: AbortSignal): Promise<void> {
+    const ctx = this.#options.contextFactory(schedule.name)
+    await ctx.db.transaction(async (tx) => {
+      const run: ServiceContext = { ...ctx, db: tx as unknown as Database }
+      // A plugin's schedule: a context core made for the plugin, acting as itself (so `actAsPlugin` takes it too).
+      await schedule.run(schedule.plugin ? asPluginItself(run, schedule.plugin) : run, signal)
+      // Lost meanwhile (another worker may run it now), or the worker stopped: nothing of this run is kept.
+      signal.throwIfAborted()
+    })
   }
 }

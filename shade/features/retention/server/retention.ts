@@ -10,7 +10,7 @@ import { idempotencyKeys, rateLimits } from '../../../kernel/protection/protecti
 
 /*
  * Retention (decision 0018). Every kind of personal data has a period; a job deletes what is older (`purgeExpired`,
- * run hourly by the API's admin role). Core registers its own kinds below; plugins add theirs with the manifest's
+ * run hourly by the worker container role). Core registers its own kinds below; plugins add theirs with the manifest's
  * `retention` field (registered by the plugin loader, keys prefixed with the plugin name). A plugin's data is
  * cleaned up also while the plugin is switched off: switching off keeps the data, so its period still applies.
  */
@@ -171,7 +171,7 @@ export async function previewPurge(ctx: ServiceContext, now = new Date()): Promi
   return due
 }
 
-/** The job that applies retention: started with the plugin jobs, on the API's admin role only. */
+/** The job that applies retention: started with the plugins' schedules, on the worker container role only. */
 export const RETENTION_JOB = {
   name: 'retention.purge',
   intervalMs: 60 * 60 * 1000,

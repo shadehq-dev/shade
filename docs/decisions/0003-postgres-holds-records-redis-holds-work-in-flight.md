@@ -23,6 +23,13 @@ Foundation's fork of Redis 7.2, speaking the same protocol), because Redis 8 cha
 SSPL, and SHADE promises clients no licence questions (point 2; *Rejected alternatives*). "Redis" stays the name of the
 role in code, settings and docs (`REDIS_URL`, the `redis` service); any server that speaks the Redis protocol works.
 
+*Amended* on 22 October 2026 (the worker container role pull request, plugin platform design §7.1 item 6): point 3's
+leases are used. Core's and plugins' schedules run on the worker container role through the kernel's `Scheduler`: each
+due time is taken once across workers (`once`, SET NX PX, a key of its own beside the leases), and the run holds the
+schedule's lease, renewed while it goes on and checked before its transaction commits; a lost lease aborts the run and
+rolls it back. The advisory locks of schedules are gone (point 6). The worker's heartbeat is a cache key with a time to
+live. The *Threat model* says what proves each.
+
 *Amended* on 22 October 2026 (messages replace polling, plugin platform design §7.1 item 5): point 3's messages are
 built and point 6's 5- and 10-second polling is gone. The plugin switch, custom roles, the untrusted plugins, the Site
 URL with the frontends and frame origins, and restart requests are announced on their channels after the change
@@ -91,9 +98,10 @@ What changed against the old records:
    live only in `apps/api` (`apps/api/src/redis/`). Core and plugins never import a Redis client; a lint rule keeps it
    out of plugins and out of everything but `apps/api`'s drivers (`eslint.config.mjs`). The ports (all built and on the
    service context; what uses each moves onto it in its own pull request, point 6):
-   - **Leases**: the single-runner lock of core's and plugins' schedules, and singleton processes. A lease has an owner
-     and an expiry and is renewed while the work runs. Replaces the advisory locks of schedules. The kernel's
-     `Scheduler` takes a schedule's lease; the `croner` library only works out when a cron schedule is next due
+   - **Leases** (built for schedules): the single-runner lock of core's and plugins' schedules, and singleton
+     processes. A lease has an owner and an expiry and is renewed while the work runs. It replaced the advisory locks of
+     schedules. The kernel's `Scheduler` takes each due time once across workers, then the schedule's lease for the
+     run; the `croner` library will only work out when a cron schedule is next due
      ([0010](0010-services-shade-gives-plugins.md) point 17).
    - **Queue**: the queued jobs in flight, with retries ([0010](0010-services-shade-gives-plugins.md)). A job that runs
      out of retries becomes a dead letter in Postgres.
@@ -127,9 +135,9 @@ What changed against the old records:
    - messages that were missed are caught by the slow re-read;
    - caches are rebuilt on the next read;
    - rate-limit counters start again from zero (see *Threat model*).
-6. **Migration is gradual**. What exists today stays until its replacement is built and tested: Postgres advisory locks
-   for schedules and Postgres rate limits (`rate_limits`, kept a
-   day under the retention kind `request-protection`, old 0026). Each move is its own pull request with its tests, and
+6. **Migration is gradual**. What exists today stays until its replacement is built and tested: Postgres rate limits
+   (`rate_limits`, kept a day under the retention kind `request-protection`, old 0026); the advisory locks of schedules
+   were replaced by leases with the worker container role. Each move is its own pull request with its tests, and
    behaviour stays the same for callers. Switching plugins keeps its Postgres advisory lock: it guards a transaction on
    records, not work in flight.
 7. **A plugin needing data outside Postgres gets a data source**, never a second database
@@ -165,7 +173,7 @@ What changed against the old records:
 | A counter reset by a Redis restart letting a burst through | Counters reset only with Redis; the per-account limits and the window still hold for the next attempts; a Redis restart is logged | To be built (until then counters are in Postgres and survive restarts) |
 | A forged message between containers (a fake "plugin switched" or "restart") | Redis only on the instance's network, with a password; a message only says "re-read", and the process reads the truth from Postgres | The message: `shade/kernel/coordination/contract.ts` (run on the memory ports and on Redis): "carries only kind and version: a message says re-read, never the truth"; the password: `scripts/deploy-template.test.ts`: "runs Redis with a password, refusing writes when full instead of evicting, and keeping nothing on disk (decision 0003)"; the re-read: `apps/api/src/bootstrap/restart.test.ts`: "changes nothing for a forged message: the row is the request" |
 | A lost message (Redis down while a change is announced) leaving a container on the old plugin switch, roles or Site URL | Postgres holds the change; every container re-reads every 60 seconds, the untrusted plugins' switch every 5 seconds, and everything at once when Redis comes back | `shade/kernel/coordination/follow.test.ts`: "catches a lost message with the safety re-read after 60 seconds", "re-reads at once after a reconnect, for the messages it may have missed"; `apps/api/src/redis/messages.test.ts`: "catches a change whose message was lost, within 60 seconds", "catches a lost message about an untrusted plugin's stop within 5 seconds, while the rest waits for 60", "re-reads at once when Redis comes back, for what it missed meanwhile" |
-| A lease lost mid-run, so a schedule runs twice | Schedules and queued jobs are idempotent; a lease is renewed while the work runs and checked before it commits; a full Redis refuses writes (`noeviction`) instead of evicting a lease | The lease: `shade/kernel/coordination/contract.ts`: "aborts lost when a renewal fails", "raises the fencing token on every new holder"; schedules on leases: to be built; today: `shade/kernel/plugins/loader.test.ts`: "skips a run when another process holds the job lock, and reports errors" |
+| A lease lost mid-run, so a schedule runs twice | Schedules and queued jobs are idempotent; a lease is renewed while the work runs and checked before it commits; a full Redis refuses writes (`noeviction`) instead of evicting a lease | The lease: `shade/kernel/coordination/contract.ts`: "aborts lost when a renewal fails", "raises the fencing token on every new holder", "marks a due time once across holders, until it expires"; schedules on leases: `shade/kernel/schedules/scheduler.test.ts`: "runs a schedule once per due time across workers", "skips a tick while the previous run goes on", "aborts a run whose lease is lost, and rolls its transaction back" |
 | Work lost when Redis is lost | Queues are re-fed from Postgres outbox rows not marked done; dead letters are in Postgres | To be built |
 | A plugin reaching Redis directly (reading another plugin's queue, flushing counters) | No Redis client in the SDK or core; the client only in `apps/api`; a lint rule; untrusted plugins have no network access to it; Redis only on the instance's network, with a password | `scripts/redis-imports.test.ts`: "refuses ioredis in shade/plugin-sdk/server.ts", "allows it in the API's Redis driver"; `scripts/deploy-template.test.ts`: "publishes no port, the database's least of all" |
 | Records kept only in Redis, so a backup or an erase misses them | Everything that must survive is in Postgres (point 1), kv included (point 4); review of each provider against it | Review; no test |

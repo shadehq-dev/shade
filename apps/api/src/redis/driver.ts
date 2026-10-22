@@ -24,8 +24,9 @@ import { HIT, PROMOTE, RELEASE, RENEW, SETTLE } from './scripts'
  * in flight (leases, queue, messages, counters, cache) from one Redis client, plus a second connection for
  * subscriptions. The only place a Redis client is imported (`pnpm lint` keeps `ioredis` out of everything else).
  *
- * Keys are `<prefix><area>:…`, the prefix `shade:` (tests give each case its own): `lease:<name>` (and
- * `lease:<name>:token`, the fencing token), `queue:<queue>` (a stream, with `:delayed`, `:claimed` and
+ * Keys are `<prefix><area>:…`, the prefix `shade:` (`REDIS_PREFIX`; tests give each case its own): `lease:<name>` (and
+ * `lease:<name>:token`, the fencing token), `once:<name>` (done once: `once:schedule:<schedule>:<due time>`),
+ * `queue:<queue>` (a stream, with `:delayed`, `:claimed` and
  * `:dedupe:<key>`), `counter:<key>`, `cache:<key>`; messages go on the channels `<prefix>msg:<channel>`.
  *
  * Neither connection opens before it is used: start-up connects with `ping` (bootstrap/start.ts).
@@ -93,6 +94,9 @@ export function createRedisPorts(url: string, options: RedisPortsOptions = {}): 
       const value = result?.[0]?.[1] as string | null | undefined
       const ttlMs = Number(result?.[1]?.[1])
       return value && ttlMs > 0 ? { value, ttlMs } : null
+    },
+    async claim(name, ttlMs, holder) {
+      return await client.set(key('once', name), holder, 'PX', ttlMs, 'NX') === 'OK'
     }
   }
 

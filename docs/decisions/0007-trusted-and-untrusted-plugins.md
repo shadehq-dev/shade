@@ -26,6 +26,12 @@ point 7), as [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) p
 untrusted plugins' switch and versions keep a 5-second re-read, so a sandbox stop or switch reaches every container
 within 5 seconds even when its message is lost (point 7).
 
+*Amended* on 22 October 2026 (the worker container role pull request, plugin platform design §7.1 item 6): schedules run
+on the worker container role's `Scheduler`, whose test now proves that a switched-off plugin's schedules wait (*Threat
+model*). The sandbox of untrusted plugins, with its 5-second re-read of their switch, runs in every container role, the
+worker's included: a schedule's hooks (a scheduled publish) reach untrusted plugins there as they do on the admin
+([0002](0002-an-instance-anywhere-docker-runs.md) point 3).
+
 ## Context
 A client's system is SHADE, the official plugins it needs and a plugin of its own ([0001](0001-what-shade-is.md)).
 Plugins started as a catalog built into every image and switched on and off by admins. Then every plugin became a
@@ -335,7 +341,7 @@ registry is on the AT Protocol, its admin JSON is Block Kit, and on Cloudflare i
 | An untrusted plugin asking for user routes, `uses`, form submissions, `requires` or `shares`, or user roles | Not parts it may have; refused at load | `shade/kernel/plugins/loader.test.ts`: "refuses visitor routes in an uploaded plugin: they keep public and session routes (decision 0011)", "leaves uses to plugins with full access: an uploaded plugin may not declare them (platform plan, rule 3)", "leaves form submissions to plugins with full access, and needs an onSubmission function (decision 0010)", "leaves requires and shares to plugins with full access: an uploaded plugin may not declare them", "refuses every part an uploaded plugin may not have, not only the ones listed once"; `shade/features/visitors/server/manifest.test.ts`: "is no part of an uploaded plugin, which keeps public and session routes (platform plan rule 3)" |
 | An untrusted plugin taking a trusted plugin's name | Refused | `untrusted.test.ts`: "refuses the name of a built-in plugin" |
 | A plugin's name inside core | The plugin names rule | `scripts/plugin-names.test.ts`: "finds no plugin’s name in core’s other files" |
-| A switched-off plugin's schedules still running | Schedules of a plugin that is off wait | `loader.test.ts`: "runs core jobs, which belong to no plugin, while the jobs of a switched-off plugin wait" |
+| A switched-off plugin's schedules still running | Schedules of a plugin that is off wait | `shade/kernel/schedules/scheduler.test.ts`: "skips schedules of plugins that are off" |
 | Someone other than an admin installing, switching or removing plugins | `plugins.manage`, admins only, no custom role, never a plugin | `plugins.test.ts`: "leaves plugin management to admins" |
 | One failing plugin leaving others half-registered | Loading is all or nothing per plugin, and keeps those loaded before | `loader.test.ts`: "is all-or-nothing: a failing plugin leaves nothing registered", "keeps the plugins loaded before when registering fails halfway" |
 

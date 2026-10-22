@@ -30,6 +30,7 @@ interface Service {
   user?: string
   command?: string[] | string
   depends_on?: Record<string, { condition: string }>
+  stop_grace_period?: string
 }
 
 function template(): Record<string, Service> {
@@ -40,16 +41,34 @@ function template(): Record<string, Service> {
 }
 
 const services = template()
-const API = ['admin', 'public'] as const
+const API = ['admin', 'public', 'worker'] as const
 
 describe('the deployment template (decision 0019)', () => {
-  it('runs Postgres, Redis and the two roles as separate containers', () => {
-    expect(Object.keys(services).sort()).toEqual(['admin', 'postgres', 'public', 'redis'])
-    expect(services.admin!.environment?.SHADE_API_ROLE).toBe('admin')
-    expect(services.public!.environment?.SHADE_API_ROLE).toBe('public')
-    // Only the admin role migrates; the public role starts after it.
+  it('runs Postgres, Redis and the three container roles as separate containers', () => {
+    expect(Object.keys(services).sort()).toEqual(['admin', 'postgres', 'public', 'redis', 'worker'])
+    for (const role of API) expect(services[role]!.environment?.SHADE_API_ROLE).toBe(role)
+    // Only the admin role migrates; the public and worker roles start after it.
     expect(services.admin!.environment?.MIGRATE_ON_START).toBe('true')
-    expect(services.public!.environment?.MIGRATE_ON_START).toBe('false')
+    for (const role of ['public', 'worker'] as const) {
+      expect(services[role]!.environment?.MIGRATE_ON_START).toBe('false')
+      expect(services[role]!.depends_on?.admin?.condition).toBe('service_healthy')
+    }
+    // `all` (everything in one process) is for development only (decision 0002 point 3).
+    for (const [name, service] of Object.entries(services)) expect(service.environment?.SHADE_API_ROLE, name).not.toBe('all')
+  })
+
+  it('always has a worker: the same image and settings, the instance\'s database and Redis, no port, and time to end a run (decision 0002 point 3)', () => {
+    const worker = services.worker!
+    expect(worker.image).toBe(services.admin!.image)
+    expect(worker.environment?.DATABASE_URL).toBe(services.admin!.environment?.DATABASE_URL)
+    expect(worker.environment?.REDIS_URL).toBe(services.admin!.environment?.REDIS_URL)
+    expect(worker.environment?.APP_SECRET).toBe(services.admin!.environment?.APP_SECRET)
+    expect(worker.ports ?? []).toEqual([])
+    // The schedules' runs get 30 seconds to end (the scheduler's stop), inside the container's stop grace.
+    expect(worker.stop_grace_period).toBe('40s')
+    // The media its schedules clean up are the admin's; its server packages are its own, in memory.
+    expect(worker.volumes?.map(volume => `${volume.source}:${volume.target}`)).toEqual(['data:/app/data'])
+    expect(worker.environment?.PLUGIN_PACKAGES_DIR).toBe('/app/packages/plugin-packages')
   })
 
   it('publishes no port, the database\'s least of all', () => {
@@ -90,7 +109,8 @@ describe('the deployment template (decision 0019)', () => {
     expect(service.read_only).toBe(true)
     expect(service.tmpfs?.map(mount => mount.split(':')[0])).toContain('/tmp')
     const writable = [...(service.volumes ?? []).map(volume => volume.target), ...(service.tmpfs ?? []).map(mount => mount.split(':')[0])]
-    expect(writable.filter(path => path !== '/tmp' && path !== '/app/data')).toEqual([])
+    // The worker's server packages are on a tmpfs of their own (`/app/packages`).
+    expect(writable.filter(path => path !== '/tmp' && path !== '/app/data' && !(name === 'worker' && path === '/app/packages'))).toEqual([])
     // The admin's data is a named volume (media, plugin packages); never a folder of the host.
     for (const volume of service.volumes ?? []) expect(volume.type, volume.target).toBe('volume')
   })

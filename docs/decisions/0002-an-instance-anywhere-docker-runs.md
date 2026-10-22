@@ -12,6 +12,15 @@ migrations, and old 0065 (point 7, worker threads).
 its Redis service and `config.ts` its required `REDIS_URL` (point 11's budget line, *Consequences*); the worker service
 comes with the worker container role.
 
+*Amended* on 22 October 2026 (the worker container role pull request, plugin platform design §7.1 item 6): point 3's
+`worker` container role is built. It serves only `/health` (Redis and Postgres reachability) and runs core's and
+plugins' schedules on the kernel's `Scheduler`, one run per due time across workers, each run holding a Redis lease; the
+`admin` and `public` container roles run none, with no fallback. Each worker writes a heartbeat; with none for two
+minutes the admin shows "Background work is not running" on every screen (never on `all`) and the error log gets an
+entry once an hour. The deployment template has its worker service, and its smoke test checks the heartbeat and the
+error. The untrusted plugins' sandbox runs in every container role, the worker's included (point 3). The *Threat model*
+and *Consequences* say what proves each.
+
 ## Context
 Each client always had an instance of their own: their own server, database, uploads, secrets and backups (old 0005).
 Every client runs the same image at some version, pulled from a registry and updated in waves (old 0017). Plugins are
@@ -65,14 +74,18 @@ What changed against the old records (Dimitri's direction, 20 and 21 October 202
      Caddyfiles do; [0017](0017-frontends-and-the-rendering-core.md)). Dynamic features for visitors and users go to
      this container role, never to `admin`. The site's error endpoint (`/api/v1/visitor/errors`) is the one core route
      the public container role gained for its own sake (old 0054; [0019](0019-errors-alerts-and-security-testing.md)).
-   - **`worker`** (to be built): schedules (core's and plugins'), queued jobs, processes and other background work
-     ([0010](0010-services-shade-gives-plugins.md)). It serves no routes besides `/health`. Today schedules run on the
-     `admin` container role (and on `all`). When the worker container role exists there is **no fallback**: an instance
-     split by role runs schedules and queued jobs on its workers only, and the `admin` container role stops running
-     them. Nothing is live, so no instance needs a way between. The deployment template always has a worker. The worker
-     writes a heartbeat; with none, the admin shows a clear error that background work is not running. **Processes
-     never run outside the worker.** Several worker copies may run: one-at-a-time work holds a Redis lease
-     ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)).
+   - **`worker`** (built for schedules; queued jobs and processes to be built with them): schedules (core's and
+     plugins'), queued jobs, processes and other background work ([0010](0010-services-shade-gives-plugins.md)). It
+     serves no routes besides `/health`, which reports whether Redis and Postgres answer. There is **no fallback**: an
+     instance split by role runs schedules and queued jobs on its workers only, and the `admin` and `public` container
+     roles never run them. Nothing is live, so no instance needed a way between. The deployment template always has a
+     worker. Each worker writes a heartbeat (a Redis key with a time to live); with none for two minutes, the admin
+     shows a clear error on every screen that background work is not running, and the error log gets an entry once an
+     hour. **Processes never run outside the worker.** Several worker copies may run: each schedule's due time runs on
+     one of them, holding a Redis lease ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)). What must
+     stay in each process stays there: the accessibility check's worker threads (point 4), and the sandbox of untrusted
+     plugins with its 5-second re-read, which runs in every container role, the worker's too, because a schedule's
+     hooks (a scheduled publish) reach untrusted plugins there ([0007](0007-trusted-and-untrusted-plugins.md)).
    - **`all`**: everything in one process, for development.
 
    An "API only" instance (no admin screens) is the same image without the admin's files: no separate build or image
@@ -193,18 +206,19 @@ The deployment template's settings and its smoke test are in [0019](0019-errors-
 | Threat | Defence | Proven by |
 | --- | --- | --- |
 | A container role serving routes of another container role (the public container role, exposed to visitors, serving the team's routes) | Each container role registers only its own route groups | `apps/api/src/routes/access.test.ts`: "serves none of the admin role's routes on the public role (decision 0002)" |
-| Two copies of a schedule running at once on several replicas | Today a Postgres advisory lock per schedule (`pg_try_advisory_xact_lock`); with the worker container role, a Redis lease ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)) | `shade/kernel/plugins/loader.test.ts`: "skips a run when another process holds the job lock, and reports errors"; the lease: to be built |
-| A worker container serving HTTP routes | The worker container role serves `/health` only | To be built |
-| Background work silently not running (no worker) | No fallback; the worker's heartbeat, and a clear error in the admin without one | To be built |
+| Two copies of a schedule running at once on several replicas | One worker takes each due time (SET NX), and the run holds a Redis lease ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)); the Postgres advisory lock is gone | `shade/kernel/schedules/scheduler.test.ts`: "runs a schedule once per due time across workers", "skips a tick while the previous run goes on", "aborts a run whose lease is lost, and rolls its transaction back"; `shade/kernel/coordination/contract.ts`: "marks a due time once across holders, until it expires" |
+| A worker container serving HTTP routes | The worker container role serves `/health` only | `apps/api/src/routes/access.test.ts`: "the worker container role serves only /health"; `pnpm deploy:smoke`: "worker: serves nothing but /health" |
+| Background work silently not running (no worker), or running where it should not | No fallback: `admin` and `public` run no schedules; the worker's heartbeat, and a clear error in the admin without one (never on `all`), logged once an hour | `apps/api/src/routes/access.test.ts`: "runs no schedules or queued jobs on the admin container role"; `apps/api/src/bootstrap/worker.test.ts`: "shows the admin a clear error when no worker heartbeat has come in for two minutes", "never shows the error on the all container role, which runs the background work itself", "records that background work is not running once an hour across the admin containers, never before two minutes"; `e2e/tests/health.spec.ts`: "shows every screen the error, in English and Dutch, while no worker container answers"; `scripts/deploy-template.test.ts`: "always has a worker: the same image and settings, the instance's database and Redis, no port, and time to end a run (decision 0002 point 3)"; `pnpm deploy:smoke`: "admin: says background work is not running while no worker heartbeat comes in" |
 | A side container started without an operator's approval | The adapter starts nothing without an approval recorded for that instance; the default adapter refuses | To be built |
 | A rollback breaking on a newer database | Releases only add tables and columns; a backup before migrations | CI's migration run against a full instance: to be built (old 0017's registry pipeline was never built) |
 | A rename losing a custom role's actions | Renames are hand-written migrations; stored action names migrated with a test | To be built (with the naming pull requests) |
 | One client's data reaching another | One database, one Redis and one set of secrets per instance; nothing shared | By construction; no test |
 
 ## Consequences
-- The deployment template gains a Redis service (built: `deploy/compose.yml`, held by `scripts/deploy-template.test.ts`)
-  and a worker service (to be built). `config.ts` gains the Redis address (built: `REDIS_URL`, required) and the
-  `worker` value of `SHADE_API_ROLE` (accepted, refused at start until the worker container role is built).
+- The deployment template gains a Redis service and a worker service (built: `deploy/compose.yml`, held by
+  `scripts/deploy-template.test.ts` and started by `pnpm deploy:smoke`). `config.ts` gains the Redis address (built:
+  `REDIS_URL`, required) and the `worker` value of `SHADE_API_ROLE` (built). An instance split by container role needs a
+  worker container: without one, schedules do not run and the admin says so.
 - The docs' deployment and self-hosting pages describe plain Docker Compose first and Coolify as RG Digital's way, not
   the only one. CLAUDE.md's "one Docker deployment on Coolify" changes with them.
 - An instance with more than one container stores files in S3.

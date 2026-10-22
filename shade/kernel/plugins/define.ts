@@ -267,10 +267,12 @@ export interface ShadePlugin<N extends string = string> {
 
   /**
    * Schedules: timed work (e.g. releasing expired stock reservations), each with a short name and an interval. Run by
-   * the API's admin role only, one process, never overlapping with itself; each run gets a ServiceContext with
-   * `via: 'cli'` and the plugin's own actor, which may do what `uses` lists and nothing more (decision 0008).
+   * the worker container role only (decision 0002 point 3), on one worker per due time, never overlapping with itself;
+   * each run is one transaction with a ServiceContext with `via: 'cli'` and the plugin's own actor, which may do what
+   * `uses` lists and nothing more (decision 0008). `signal` aborts when the run's lease is lost (another worker may
+   * then run it): the run's transaction is rolled back, so stop early and keep the work idempotent.
    */
-  schedules?: { name: string, intervalMs: number, run: (ctx: ServiceContext) => Promise<void> }[]
+  schedules?: { name: string, intervalMs: number, run: (ctx: ServiceContext, signal: AbortSignal) => Promise<void> }[]
 
   /**
    * Outside hosts the plugin's site parts (`site`) or admin screens (`admin`) load from, by kind: an embedded map's

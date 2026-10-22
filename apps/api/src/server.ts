@@ -4,25 +4,21 @@ import { onUnhandledRejection } from './bootstrap/capture'
 import { followRestartRequests } from './bootstrap/restart'
 import { createRuntime } from './bootstrap/runtime'
 import { start } from './bootstrap/start'
+import { startRoleWork } from './bootstrap/worker'
 import { latestRestartRequest } from '@shadestack/core/services'
 import { loadConfig } from './config'
 import { loadEnvFiles } from './env-file'
 
 /**
  * The API's own server (decision 0004): parses the environment (exits on invalid configuration), starts up
- * (migrations, plugins, content model, jobs) and only then listens. On SIGTERM or SIGINT it stops taking requests,
- * fires a pending deploy and closes the database pool.
+ * (migrations, plugins, content model), starts the background work on the `worker` and `all` container roles
+ * (bootstrap/worker.ts: the schedules and the heartbeat; decision 0002 point 3) and only then listens. The `admin`
+ * container role instead watches for a worker's heartbeat. On SIGTERM or SIGINT it stops taking requests, lets the
+ * schedules' runs end, fires a pending deploy and closes the database pool.
  */
 async function main(): Promise<void> {
   loadEnvFiles()
   const config = loadConfig()
-  // The worker container role (decision 0002 point 3) is decided but not built: refused before anything starts.
-  // TODO: `startBackground(runtime)` (bootstrap/worker.ts) and the `/health`-only app (plugin platform design
-  // §4.1, §7.1 PR 6).
-  if (config.SHADE_API_ROLE === 'worker') {
-    console.error('[shade] SHADE_API_ROLE=worker is not built yet: use admin, public or all')
-    process.exit(1)
-  }
   // The accessibility check's worker (decision 0013): built next to the server, or its source under tsx.
   const runtime = createRuntime(config, { accessibilityWorker: new URL(import.meta.url.endsWith('.ts') ? './accessibility-worker.ts' : './accessibility-worker.mjs', import.meta.url) })
   // A promise nobody waited for that failed (decision 0019): logged, recorded in the error log (waiting a second at
@@ -31,6 +27,9 @@ async function main(): Promise<void> {
     void onUnhandledRejection(reason, error => runtime.reportError(error))
   })
   await start(runtime)
+  // Background work runs on the worker container role (and `all`, for development) only, with no fallback on `admin`,
+  // which says in the error log and on every screen when no worker answers (decision 0002 point 3).
+  const stopRoleWork = await startRoleWork(runtime)
   const app = createApp(runtime)
 
   const server = serve({ fetch: app.fetch, port: config.PORT, hostname: config.HOST }, (info) => {
@@ -43,7 +42,7 @@ async function main(): Promise<void> {
     closing = true
     console.info(`[shade] ${signal}: shutting down`)
     server.close()
-    runtime.close().then(() => process.exit(0), (error: unknown) => {
+    stopRoleWork().then(() => runtime.close()).then(() => process.exit(0), (error: unknown) => {
       console.error('[shade] shutdown failed', error)
       process.exit(1)
     })

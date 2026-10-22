@@ -25,6 +25,8 @@ export { checkTtl, leasesOn, leaseValue, systemClock, type CoordinationClock, ty
 export { checkDedupeKey, DEDUPE_TTL_MS, manualClock, memoryCoordination, readMessage, type ManualClock, type MemoryCoordination } from '../kernel/coordination/memory'
 // Messages replacing polling (decision 0003 point 3): what each container follows, with the 60-second safety re-read.
 export { follow, SAFETY_REREAD_MS, type Follower, type FollowOptions, type RereadCause } from '../kernel/coordination/follow'
+// The worker container role's scheduler (decision 0010 points 16 and 17): schedules on leases, one run per due time.
+export { dueMarkTtl, dueTime, Scheduler, SCHEDULE_LEASE_TTL_MS, SCHEDULER_STOP_WAIT_MS, type ScheduledWork, type SchedulerOptions } from '../kernel/schedules/scheduler'
 export type { ProcessThread, ThreadFactory } from '../kernel/processes/supervisor'
 export * from '../features/ai/server/ai-changes'
 export * from '../features/audit/server/audit'
@@ -90,5 +92,6 @@ export * from '../features/consent/server/consent'
 export * from '../features/privacy/server/privacy'
 export * from '../features/errors/server/errors'
 export * from '../features/errors/server/alerts'
+export * from '../features/errors/server/background'
 export type { PaymentProvider } from '../features/payments/server/providers/types'
 export { createMollieProvider } from '../features/payments/server/providers/mollie'

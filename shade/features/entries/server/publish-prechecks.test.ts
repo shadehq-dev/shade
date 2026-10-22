@@ -172,9 +172,9 @@ describe.skipIf(!TEST_DATABASE_URL)('publish prechecks', () => {
       await test.db.insert(scheduledPublications).values({ targetType: 'entry', collection: PAGES, targetId: page.id, action: 'publish', versionId: page.meta.latestVersionId, runAt: new Date(due.getTime() + at), createdBy: eva.id })
     }
     const { begun, release } = hold('Zomer')
-    // As `startSchedules` runs a job: in a transaction that holds the single-runner lock.
+    // As the `Scheduler` runs a schedule: in a transaction of its own, with its lease's signal.
     const running = test.db.transaction(async (tx) => {
-      await schedulesJob(test.db).run(Object.create(context('job'), { db: { value: tx } }) as ServiceContext)
+      await schedulesJob(test.db).run(Object.create(context('job'), { db: { value: tx } }) as ServiceContext, new AbortController().signal)
     })
     await begun
     // While the second page's check runs (or waits for a worker), the first page's publish holds no row lock.

@@ -4,7 +4,7 @@ import type { Lease, Leases } from '../ports'
  * Leases on top of a store (decision 0003 point 3; plugin platform design §4.5): what a lease is, how it is held and
  * when it is lost, written once for the memory ports (`memory.ts`) and the Redis driver (`apps/api/src/redis/`), so
  * both keep the same rules. The store does the atomic steps: take (SET NX PX with a new token from INCR), extend
- * (compare-and-extend) and drop (compare-and-delete).
+ * (compare-and-extend), drop (compare-and-delete) and claim (SET NX PX, for what is done once: a schedule's due time).
  */
 
 /** A clock a test can drive: the memory ports' expiry and the renewal timers of `hold` run on it. */
@@ -35,6 +35,8 @@ export interface LeaseStore {
   drop(name: string, value: string): Promise<void>
   /** Who holds `name` (`<holder>:<token>`) and for how many more milliseconds; null when nobody does. */
   read(name: string): Promise<{ value: string, ttlMs: number } | null>
+  /** Marks `name` (a key of its own, beside the leases) for `holder` when unmarked: true only for the first. */
+  claim(name: string, ttlMs: number, holder: string): Promise<boolean>
 }
 
 /** A lease's time to live: a whole number of milliseconds, at least one. */
@@ -120,6 +122,9 @@ export function leasesOn(store: LeaseStore, clock: CoordinationClock = systemClo
       }
       next()
       return held
+    },
+    async once(name, ttlMs, holder) {
+      return store.claim(name, checkTtl(ttlMs), holder)
     },
     async holderOf(name) {
       const found = await store.read(name)

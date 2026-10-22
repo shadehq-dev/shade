@@ -195,6 +195,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   uploadMedia: checks(),
 
   // The signed-in editor's own account, or what they see filtered by their rights.
+  backgroundWorkStatus: signedIn({ here: false }),
   changePassword: signedIn(),
   confirmTwoFactor: signedIn(),
   countReviewQueue: signedIn(),
@@ -246,6 +247,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   recordError: open('the error log\'s capture points (decision 0019): records, never shows'),
   refundPayment: open(PLUGIN_SERVICE),
   reportError: open(PLUGIN_CONTEXT),
+  reportMissingWorker: open(CORE_WORK),
   reportSiteError: open('the site\'s browser errors (decision 0019): the API allows the site\'s origin only, rate limited'),
   requestPasswordReset: open('signing in: anonymous by definition, the answer never says whether an account exists'),
   requestRebuild: open(PLUGIN_CONTEXT),

@@ -132,6 +132,17 @@ export function coordinationContract(name: string, make: () => CoordinationHarne
       expect(await leases.hold('held', TTL, 'c', new AbortController().signal)).toBeNull()
       expect(await leases.hold('free', TTL, 'c', AbortSignal.abort())).toBeNull()
     }))
+
+    it('marks a due time once across holders, until it expires', run(async ({ ports: { leases }, wait }) => {
+      const taken = await Promise.all(['a', 'b', 'c', 'd'].map(holder => leases.once('schedule:purge:1000', TTL, holder)))
+      expect(taken.filter(Boolean)).toHaveLength(1)
+      expect(await leases.once('schedule:purge:1000', TTL, 'e')).toBe(false)
+      // Another due time is another mark, and a mark is not a lease of the same name.
+      expect(await leases.once('schedule:purge:2000', TTL, 'b')).toBe(true)
+      expect(await leases.acquire('schedule:purge:1000', TTL, 'b')).not.toBeNull()
+      await wait(TTL * 1.5)
+      expect(await leases.once('schedule:purge:1000', TTL, 'e')).toBe(true)
+    }))
   })
 
   describe(`the queue of ${name}`, () => {

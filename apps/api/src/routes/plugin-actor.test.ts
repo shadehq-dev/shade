@@ -1,8 +1,8 @@
 import { fileURLToPath } from 'node:url'
 import * as tables from '@shadestack/core/tables'
-import { createVisitorAuth, pluginActor, publishEntry, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
+import { createVisitorAuth, memoryCoordination, pluginActor, publishEntry, Scheduler, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
-import { loadDevPlugins, startSchedules, type LoadedPlugins } from '@shadestack/core/plugins'
+import { isPluginOn, loadDevPlugins, type LoadedPlugins } from '@shadestack/core/plugins'
 // The posts the probe reads and adds are the entry-probe fixture's (decision 0013: no built-in posts).
 import { loadEntryProbe, resetEntryProbe } from '../../../../shade/kernel/plugins/fixtures/entry-probe/testing'
 import { entryProbePosts } from '../../../../shade/kernel/plugins/fixtures/entry-probe/server/collections.generated.sql'
@@ -100,19 +100,21 @@ describe.skipIf(!TEST_DATABASE_URL)('a plugin acting as itself (decision 0008)',
     expect(job?.name).toBe('content-probe.write-post')
     const errors: unknown[] = []
     const [draft] = await test.db.select({ id: entryProbePosts.id }).from(entryProbePosts).limit(1)
-    const stop = startSchedules([
-      { ...job!, intervalMs: 50 },
+    // The worker container role's scheduler (decision 0002 point 3), on leases in memory.
+    const scheduler = new Scheduler({ leases: memoryCoordination().leases, holder: 'test', contextFactory: factory, isPluginOn, onError: (_name, error) => void errors.push(error) })
+    scheduler.start([
+      { name: job!.name, plugin: job!.plugin, timing: { intervalMs: 50 }, run: job!.run },
       // A job of the same plugin that publishes, which its uses leave out.
-      { name: 'content-probe.publish', plugin: 'content-probe', intervalMs: 50, run: async (ctx) => {
+      { name: 'content-probe.publish', plugin: 'content-probe', timing: { intervalMs: 50 }, run: async (ctx) => {
         await publishEntry(ctx, 'entry-probe-posts', draft!.id, {})
       } }
-    ], factory, (_name, error) => void errors.push(error))
+    ])
     const written = () => test.db.select().from(tables.auditLog).where(eq(tables.auditLog.summary, 'Created post "Written by a job"'))
     try {
       const deadline = Date.now() + 10_000
       while (Date.now() < deadline && (!(await written()).length || !errors.length)) await new Promise(resolve => setTimeout(resolve, 50))
     } finally {
-      stop()
+      await scheduler.stop()
     }
     const [entry] = await written()
     expect(entry).toMatchObject({ actorId: null, actorName: 'plugin:content-probe', via: 'cli' })

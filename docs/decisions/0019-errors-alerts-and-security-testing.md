@@ -9,6 +9,13 @@ check as a release gate) and the platform plan's security rules for every step.
 *Amended* in place on 21 October 2026, settled with Dimitri: health per plugin is measured by SHADE (*Context*,
 point 7 and its threat row; [0010](0010-services-shade-gives-plugins.md) point 23).
 
+*Amended* on 22 October 2026 (the worker container role pull request, plugin platform design §7.1 item 6): core's
+schedules run on the `worker` container role on a Redis lease; with no worker heartbeat for two minutes the admin shows
+"Background work is not running" on every screen and the error log gets an entry once an hour (*Context*); the worker
+container role is held by the access test (it serves `/health` only); the deployment template has its worker, and the
+smoke test starts the template without it, checks the admin's error, then starts the worker and checks that the error
+ends (point 10, *Threat model*, *Consequences*).
+
 ## Context
 Errors used to be written to the console only; nothing was kept, grouped or reported. A client's software is SHADE, the
 official plugins and a plugin of its own, and error tracking should stay SHADE's instead of each client's. A failed
@@ -28,11 +35,12 @@ What changed against the old records:
   instance with made-up data, not "the Coolify test instance".
 - Old 0071's pipeline ran on RG Digital's runner (old 0046); releases now use GitHub's runners
   ([0020](0020-releases-licence-and-names.md)).
-- Core's schedules (`errors.alerts`, `retention.purge`) run on the `admin` container role with the single-runner lock
-  today. They move to the `worker` container role and a Redis lease, with no fallback to `admin`: the deployment
-  template always has a worker, and with no worker heartbeat the admin shows a clear error
+- Core's schedules (`errors.alerts`, `retention.purge`) ran on the `admin` container role with the single-runner lock.
+  They run on the `worker` container role and a Redis lease since 22 October 2026, with no fallback to `admin`: the
+  deployment template always has a worker, and with no worker heartbeat for two minutes the admin shows a clear error
+  on every screen ("Background work is not running: no worker container answers"; never on `all`, which runs the work
+  itself), and the error log gets it once an hour (source `api`, scope `background work`)
   ([0002](0002-an-instance-anywhere-docker-runs.md), [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)).
-  To be built.
 - Health per plugin with alerts joins the alert rules ([0010](0010-services-shade-gives-plugins.md) point 23). SHADE
   measures it from what it observes; a plugin does not report it. To be built.
 - `@shadecms/client` is `@shadestack/client` (old 0074).
@@ -163,18 +171,19 @@ What changed against the old records:
      so the permission check is what answers. Beside it, `shade/exports/service-access.test.ts` holds every function
      `@shadestack/core/services` and the plugin SDK export that takes a context or a database to `service-access.ts`: it
      refuses nobody, and an editor whose role grants nothing, before it reads or writes, or says why it needs no actor,
-     or why its callers check first. The `worker` container role joins the table once it exists (it serves `/health`
-     only); to be built.
+     or why its callers check first. The `worker` container role serves `/health` only, which the same test file
+     holds (`access.test.ts`: "the worker container role serves only /health").
    - **A deployment template** (`deploy/compose.yml`), host-neutral: Postgres and the container roles as separate
-     containers, always with a worker once that role exists (`all`, everything in one process, is for development), no
+     containers, always with a worker (`all`, everything in one process, is for development), no
      published port (the database's least of all), Postgres pinned by digest, a read-only filesystem for the API with
      writable volumes only for uploads and plugin packages and a `tmpfs` for `/tmp`, all capabilities dropped,
      `no-new-privileges`, memory, CPU and process limits, never privileged, never the host's network or the Docker
      socket. The image itself runs as a non-root user from a base pinned by digest
      ([0002](0002-an-instance-anywhere-docker-runs.md)). `scripts/deploy-template.test.ts` fails when one goes;
-     `pnpm deploy:smoke` starts a built image with exactly those settings and checks both roles, `security.txt`,
-     `create-admin`, signing in and an upload. Redis and the worker container join it, and the smoke test checks that
-     the admin shows a clear error while no worker heartbeat comes in; to be built.
+     `pnpm deploy:smoke` starts a built image with exactly those settings and checks the `admin` and `public`
+     container roles, Redis, `security.txt`, `create-admin`, signing in and an upload; then, before the worker starts,
+     that the admin says background work is not running, and once it runs, the worker's hardening, its `/health`
+     (Redis and Postgres), that it serves nothing else, and that its heartbeat ends the admin's error.
    - **`/.well-known/security.txt`** (RFC 9116) on every role (`SHADE_SECURITY_CONTACT`, RG Digital's
      `info@rg-digital.dev` by default), expiring a year after the day it is asked for, canonical at the admin's address,
      Dutch and English; a `SECURITY.md` in each repository. Public repositories get GitHub's private vulnerability
@@ -257,7 +266,7 @@ What changed against the old records:
 | An untrusted plugin hearing who called a route it shouldn't | The caller is passed on session routes only | `access.test.ts`: "passes the caller to an uploaded plugin on its session routes only (decision 0007)" |
 | A known vulnerability in a dependency or the image's system packages | `pnpm security:audit` on every change; Trivy on every build | `scripts/dependency-audit.test.ts`: "fails on a high or critical advisory without a recorded reason", "stops taking a reason 3 months after it was last reviewed, or one never reviewed"; Trivy in CI's `image` job. To be built: OSV-Scanner, the weekly scan |
 | A secret committed to a repository, or a token left where gitleaks reads | gitleaks on every change, with no token in its checkout | `scripts/ci-security.test.ts`: "runs gitleaks and Trivy at the versions the local scans pin", "keeps no token in the checkout it mounts into gitleaks' container"; `pnpm security:scan secrets` |
-| An instance run with weaker settings than intended (an open database port, root, a writable filesystem, the Docker socket) | The template and its test; the smoke test with the template's settings | `scripts/deploy-template.test.ts`: "publishes no port, the database's least of all", "gives the %s role a read-only filesystem, writable only in its data and /tmp", "never runs a container privileged, on the host's network, or with the Docker socket", "limits every container's memory, CPU and processes, and restarts it unless stopped"; `pnpm deploy:smoke`; `ci-security.test.ts`: "reports every scan of the image and the smoke test, even when an earlier one fails" |
+| An instance run with weaker settings than intended (an open database port, root, a writable filesystem, the Docker socket) | The template and its test; the smoke test with the template's settings | `scripts/deploy-template.test.ts`: "publishes no port, the database's least of all", "gives the %s role a read-only filesystem, writable only in its data and /tmp", "never runs a container privileged, on the host's network, or with the Docker socket", "limits every container's memory, CPU and processes, and restarts it unless stopped"; `scripts/deploy-template.test.ts`: "always has a worker: the same image and settings, the instance's database and Redis, no port, and time to end a run (decision 0002 point 3)"; `pnpm deploy:smoke` (the worker container too); `ci-security.test.ts`: "reports every scan of the image and the smoke test, even when an earlier one fails" |
 | A hole nobody knew to test for, reported nowhere | `security.txt` and `SECURITY.md`; internal sessions | `apps/api/src/http/security-txt.test.ts`: "is served on every role as plain text, with RG Digital's contact by default", "never serves an expired file, however long the server runs" |
 | A release with an unreviewed Better Auth advisory | The advisory check holds the release | `scripts/better-auth-advisories.test.ts`: "keeps the advisories that cover a pinned package, from both lists, once each", "counts an advisory from Better Auth's repository that names no package as covering better-auth, so it is never skipped" |
 | An unsafe code pattern (a query or redirect built from input) | The threat-model tests for the parts they cover | To be built: Semgrep (awaiting approval) |
@@ -276,8 +285,8 @@ than an outside tester would.
 - The alert rules read the audit log by action and summary; a service that changes how it audits those actions changes
   what the rules see. `alerts.test.ts` covers each rule and its throttling.
 - Every new route needs a line in the access table; that is the point.
-- The template gains Redis and, with the worker container role, a worker container it always has. Core's and plugins'
-  schedules, queued jobs and processes run only there; with no worker heartbeat the admin shows a clear error.
+- The template has Redis and a worker container it always has (built). Core's and plugins' schedules run only there,
+  and queued jobs and processes will; with no worker heartbeat the admin shows a clear error.
 - Some scanner findings will be noise; the baselines and the first-look rule keep that from blocking work.
 
 ## Revisit when

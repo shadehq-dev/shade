@@ -9,6 +9,9 @@ covered by personal data sources), old 0070 (memberships are personal data) and 
 
 *Amended* on 21 October 2026: paths and names updated for naming pull requests 2 and 3 ([0004](0004-the-code-and-the-api.md) point 18).
 
+*Amended* on 22 October 2026 (the worker container role pull request, plugin platform design §7.1 item 6): the
+retention purge runs on the worker container role with a Redis lease (*Context*, point 4).
+
 ## Context
 Most clients are Dutch businesses; SHADE aims at the European market. That shapes the admin's language, privacy,
 accessibility and the providers behind SHADE's services. The GDPR asks for personal data to be kept no longer than
@@ -25,9 +28,9 @@ What changed against the old records:
 - Redis is now on every instance ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)). It holds only work
   in flight: anything that must be exported or erased stays in Postgres, so privacy and retention keep one place to
   look. A plugin's kv data is in Postgres too; Redis only speeds up its counters and expiring keys.
-- The retention purge is one of core's schedules. It runs on the `admin` container role with the single-runner lock
-  today; it moves to the worker container role and a Redis lease with core's other schedules, with no fallback to the
-  `admin` role. To be built.
+- The retention purge is one of core's schedules. It ran on the `admin` container role with the single-runner lock;
+  since 22 October 2026 it runs on the worker container role and a Redis lease with core's other schedules, with no
+  fallback to the `admin` role.
 - **Names** (Dimitri, 21 October 2026; the glossary is shade-docs `content/3.developers/0.glossary.md`): team members
   (was editors) use the admin; a **visitor** is anyone on a frontend, a **user** a visitor who signed in; **user
   accounts** (was visitor accounts), one per instance, kept by core; **user roles** declared in the manifest part
@@ -104,9 +107,8 @@ What changed against the old records:
      is audited.
    - Core and plugins register their kinds (`registerRetention`; a plugin's manifest `retention`, keys prefixed with the
      plugin's name). A plugin's kinds apply while it is switched off too, since switching off keeps the data.
-   - A core schedule, `retention.purge`, runs hourly with the single-runner lock, today on the API's `admin` container
-     role (and `all`); on the `worker` container role with a Redis lease once those are built, and then never on
-     `admin`. Each kind is deleted in its own transaction;
+   - A core schedule, `retention.purge`, runs hourly on the `worker` container role (and `all`) with a Redis lease,
+     never on `admin`. Each kind is deleted in its own transaction;
      one that fails doesn't stop the others. Each clean-up that deleted something leaves an audit entry with the count,
      never the data.
    - Admins see what the next clean-up deletes (every kind's purge run in a transaction that is rolled back) and can run

@@ -9,7 +9,7 @@ import { mcpRoutes } from '../routes/mcp'
 import { dataRoutes } from '../routes/data'
 import { contentRoutes } from '../routes/content'
 import { visitorRoutes } from '../routes/visitor'
-import { adminRoutes, webRoutes } from '../routes/web'
+import { adminRoutes, healthRoute, webRoutes } from '../routes/web'
 import type { Runtime } from './runtime'
 
 /**
@@ -20,7 +20,8 @@ import type { Runtime } from './runtime'
  *               API, read token), routes/mcp.ts (mcp token), and routes/web.ts: the uploads, the admin's icons and
  *               the admin screens' files.
  * public role — routes/visitor.ts (visitors, CORS for the site origin; plus the plugins' visitor routes).
- * all         — both, for development and small sites.
+ * worker role — `/health` only (routes/web.ts `healthRoute`): it runs background work and serves nothing else.
+ * all         — admin and public (and the background work), for development.
  */
 export function createApp(runtime: Runtime): Hono<AppEnv> {
   const { config } = runtime
@@ -49,6 +50,11 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
   app.onError(onError)
   app.notFound(c => c.json({ error: { code: 'NOT_FOUND', message: 'Not found' } }, 404))
 
+  // The worker container role (decision 0002 point 3): its health check and nothing else.
+  if (config.healthOnly) {
+    healthRoute(app, config)
+    return app
+  }
   webRoutes(app, config)
   if (config.servePublic) visitorRoutes(app, config)
   if (config.serveAdmin) {

@@ -377,9 +377,9 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
     } } }
     // The job checks at the current time: a minute after the last check.
     vi.setSystemTime(at(1))
-    // As `startSchedules` runs it: inside a transaction that only holds the single-runner lock, rolled back here.
+    // As the `Scheduler` runs it: inside a transaction of its own, rolled back here.
     await test.db.transaction(async (tx) => {
-      await job.run({ ...ctx, db: tx as unknown as ServiceContext['db'] })
+      await job.run({ ...ctx, db: tx as unknown as ServiceContext['db'] }, new AbortController().signal)
       tx.rollback()
     }).catch(() => {})
     expect(visible).toBe(1)
@@ -391,10 +391,10 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
     const job = alertsJob(test.db)
     // Before the event (as the real clock is in the first minutes of an hour): nothing yet, whatever the hour.
     vi.setSystemTime(at(0.25))
-    await job.run(context())
+    await job.run(context(), new AbortController().signal)
     expect(await listAlerts(context())).toEqual([])
     vi.setSystemTime(at(1))
-    await job.run(context())
+    await job.run(context(), new AbortController().signal)
     expect(await listAlerts(context())).toMatchObject([{ rule: 'new-token', firstAt: at(1).toISOString() }])
   })
 

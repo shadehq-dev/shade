@@ -7,6 +7,9 @@ pool).
 
 *Amended* on 21 October 2026: paths and names updated for naming pull requests 2 and 3 ([0004](0004-the-code-and-the-api.md) point 18).
 
+*Amended* on 22 October 2026 (the worker container role pull request): the scheduled-publish schedule runs on the worker
+container role, on a Redis lease instead of the single-runner lock (*Threat model*).
+
 ## Context
 Dimitri chose the editorial workflow in October 2026: "publish on 1 December at 09:00, followed by a rebuild" (scheduled
 publishing); "a role that writes but cannot publish, 'submit for review', approve or send back with a comment, in the
@@ -20,10 +23,10 @@ after scheduling went live unreviewed. Both now publish the version saved when i
 What changed with this rewrite:
 - Pages are no longer core's: the page editor and `pages.publish` of old 0035 are the website plugin's pages collection
   and its `collections.<slug>.publish` action. Nothing else about the workflow changed.
-- The scheduled-publish schedule (core's own timed work; was "the schedules job") is to move to the worker container
-  role with a Redis lease ([0002](0002-an-instance-anywhere-docker-runs.md),
-  [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)), with no fallback to the admin container role;
-  today it runs on the admin container role with Postgres's single-runner lock.
+- The scheduled-publish schedule (core's own timed work; was "the schedules job") ran on the admin container role with
+  Postgres's single-runner lock; it runs on the worker container role with a Redis lease since 22 October 2026
+  ([0002](0002-an-instance-anywhere-docker-runs.md),
+  [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)), with no fallback to the admin container role.
 - **Names** (Dimitri, 21 October 2026; the glossary is shade-docs `content/3.developers/0.glossary.md`): **scheduled
   publish** (was scheduled publishing, "schedules"); "schedule" alone now names timed work, so core's run that publishes
   them is the scheduled-publish schedule (was the schedules job); **rebuild** (was deploy: asking the frontends to
@@ -63,7 +66,7 @@ What changed with this rewrite:
 9. **It runs as the team member who scheduled it, with their rights at that moment** (their custom role then included).
    A team member who was deactivated or lost the permission makes it fail visibly. The publish is audited as theirs,
    noted as scheduled.
-10. **A core schedule checks every minute** (the scheduled-publish schedule), on the single-runner lock, so a scheduled
+10. **A core schedule checks every minute** (the scheduled-publish schedule), on its lease, so a scheduled
     publish runs within about a minute. It runs each due one on the API's own pool, not inside the schedule runner's
     transaction, so a later schedule's precheck never runs while an earlier publish's row locks are held. A schedule
     publishes in its own transaction and is marked done after it: a process that stops between the two publishes the
@@ -149,7 +152,7 @@ What changed with this rewrite:
 | A scheduled release running with rights the team member lost | Runs as the scheduler with their rights then | `releases.test.ts`: "goes live at a set time through the scheduler, as the editor who scheduled it" |
 | A later save taking a waiting version's data away (local styles) | `versionsAwaitingPublish` with the row locked; CONFLICT when a save came in between | `waiting.test.ts`: "names the versions an open release, a pending schedule and a pending review hold, and none once they are done", "never keeps a version a save is replacing: …", "leaves out unpublishing: …" |
 | A slow check holding a pooled connection and row locks, so publishes queue | Prechecks before the transaction; CONFLICT when the entry was saved meanwhile | `publish-prechecks.test.ts`: "runs before the publish's transaction, on the version being published, …", "lets the entry save while its precheck runs, then refuses with CONFLICT; …", "prechecks each item of a release before the release's transaction, …", "runs a due schedule's precheck after the schedules before it committed, never inside the schedules job's transaction" |
-| A scheduled publish run twice by two replicas | The schedules' single-runner lock (to be a Redis lease) | `shade/kernel/plugins/loader.test.ts`: "skips a run when another process holds the job lock, and reports errors"; the lease: to be built |
+| A scheduled publish run twice by two replicas | One worker per due time, holding the schedule's Redis lease ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)) | `shade/kernel/schedules/scheduler.test.ts`: "runs a schedule once per due time across workers", "skips a tick while the previous run goes on", "aborts a run whose lease is lost, and rolls its transaction back" |
 
 ## Consequences
 - The website plugin's pages, a plugin's own collections and core's collections share one workflow; plugins build on

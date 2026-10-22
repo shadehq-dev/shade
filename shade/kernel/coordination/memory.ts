@@ -107,6 +107,11 @@ export function memoryCoordination(clock: CoordinationClock = systemClock): Memo
     async read(name) {
       const found = read(`lease:${name}`)
       return found ? { value: found.value, ttlMs: found.expiresAt - clock.now() } : null
+    },
+    async claim(name, ttlMs, holder) {
+      if (read(`once:${name}`)) return false
+      keys.set(`once:${name}`, { value: holder, expiresAt: clock.now() + ttlMs })
+      return true
     }
   }
 
