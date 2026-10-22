@@ -1,6 +1,7 @@
 import { asc, eq, isNotNull } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../kernel/context'
+import { announce } from '../../../kernel/coordination/follow'
 import type { DbOrTx } from '../../../kernel/db'
 import { conflict, notFound, parseInput } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
@@ -55,6 +56,8 @@ export async function createFrontend(ctx: ServiceContext, input: z.input<typeof 
     await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'frontend', targetId: created!.id, summary: `Added the frontend ${name} (${origin})` })
     return created!
   })
+  // Every container reads the frontends' origins again (CORS on the visitor routes; decision 0003 point 3).
+  announce(ctx, 'site', 'frontends')
   return frontendOf(row)
 }
 
@@ -73,6 +76,7 @@ export async function updateFrontend(ctx: ServiceContext, id: string, input: z.i
     await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'frontend', targetId: id, summary: `Changed the frontend ${name} (${origin})` })
     return updated
   })
+  announce(ctx, 'site', 'frontends')
   return frontendOf(row)
 }
 
@@ -84,6 +88,7 @@ export async function deleteFrontend(ctx: ServiceContext, id: string): Promise<v
     if (!deleted) throw notFound('Frontend not found')
     await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'frontend', targetId: id, summary: `Removed the frontend ${deleted.name}` })
   })
+  announce(ctx, 'site', 'frontends')
 }
 
 /**

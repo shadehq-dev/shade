@@ -8,6 +8,10 @@ framework), old 0047 (points 3 and 4: the Astro components and SHADE's site out 
 notes: search), old 0017 (implemented: the site runner image), and the website editor plan ("What the web packages own",
 B4).
 
+*Amended* on 22 October 2026 (messages replace polling, plugin platform design §7.1 item 5): point 5 and
+*Consequences*, the Site URL is announced between containers through Redis instead of re-read every 10 seconds
+([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 3).
+
 ## Context
 A frontend is a client's website, app or other system that reads from SHADE and writes to it over HTTP. SHADE began with
 one Astro site built into it (old 0004). Since then:
@@ -88,11 +92,11 @@ What changed against the old records:
 5. **One place for the site's address: the Site URL setting** (old 0049, as amended by old 0059: the setting stays in
    core; emails, CORS and user accounts need it).
    - Team members with Settings access see and change it (`settings.update`); everything else reads it. The API reads
-     its origin from the setting (`Runtime.siteOrigin()`) at most every 10 seconds, so a change on the `admin` container
-     role reaches the `public` container role's processes too: CORS on the visitor routes, the users' sign-in's trusted
+     its origin from the setting (`Runtime.siteOrigin()`) once and keeps it until a change is announced (the `site`
+     message) or the 60-second safety re-read, so a change on the `admin` container role reaches the `public` container role's processes too: CORS on the visitor routes, the users' sign-in's trusted
      origins (Better Auth takes them as a function), the admin's Content-Security-Policy (`frame-src`) and the link in
-     a confirmation email resent by a team member. How containers hear of a change moves from polling to messaging
-     through Redis ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)); to be built.
+     a confirmation email resent by a team member. The other frontends' origins (CORS) are kept the same way. Containers
+     hear of a change through Redis ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 3).
    - The `shade()` Astro integration takes Astro's `site` from SHADE (`GET /api/v1/content/site`) unless the site sets
      `site` itself; a build fails when SHADE can't be reached, as it would anyway.
    - `SITE_URL` is no longer read; the API says so at start when it is set.
@@ -341,8 +345,8 @@ accessibility of what team members build ([0016](0016-accessibility-blocks-only-
   ([0004](0004-the-code-and-the-api.md)). The docs have an API reference next to the guide.
 - An instance with SHADE's site sets the Site URL right after the first admin; the website plugin adds the Preview
   address and build hook. An instance without a site sets neither and loses only the live preview.
-- A Site URL change reaches CORS and sign-in within 10 seconds without a restart, and Astro's `site` with the next
-  build.
+- A Site URL change reaches CORS and sign-in at once without a restart (within 60 seconds if its message is lost),
+  and Astro's `site` with the next build.
 - Live parts aren't cached like static files: their load grows with signed-in users.
 - Sites link `@shadestack/render/render.css` once, next to the compiled styles. Pages with client islands or widgets
   load the islands' runtime or `defineWidgets`.

@@ -1,6 +1,7 @@
 import { and, asc, eq, like, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../kernel/context'
+import { announce } from '../../../kernel/coordination/follow'
 import type { DbOrTx } from '../../../kernel/db'
 import { conflict, forbidden, fromZodError, notFound, parseInput, validation } from '../../../kernel/errors'
 import type { HookHandlers } from '../../../kernel/hooks'
@@ -227,6 +228,20 @@ export async function listUntrustedPluginRows(db: DbOrTx): Promise<UntrustedRow[
   return db.select().from(uploadedPlugins).orderBy(asc(uploadedPlugins.name))
 }
 
+/**
+ * What the untrusted plugins' sandbox depends on, in one small query: each untrusted plugin with its version time and
+ * its switch. Every container compares it every 5 seconds (the API's `UNTRUSTED_SWITCH_REREAD_MS`), so a stop or
+ * switch reaches every sandbox within 5 seconds even when its message is lost (decision 0007); it reloads only when
+ * this changed. No permission check: never sent out.
+ */
+export async function untrustedSwitchState(db: DbOrTx): Promise<string> {
+  const rows = await db.select({ name: uploadedPlugins.name, at: sql<string>`${uploadedPlugins.updatedAt}::text`, on: pluginsTable.enabled })
+    .from(uploadedPlugins)
+    .leftJoin(pluginsTable, eq(pluginsTable.name, uploadedPlugins.name))
+    .orderBy(asc(uploadedPlugins.name))
+  return rows.map(row => `${row.name}@${row.at}:${row.on ? 'on' : 'off'}`).join(',')
+}
+
 /** Changes whenever a plugin is installed, updated or removed: other processes compare it to reload. */
 export async function untrustedPluginsVersion(db: DbOrTx): Promise<string> {
   const [row] = await db.select({ count: sql<number>`count(*)::int`, last: sql<string | null>`max(${uploadedPlugins.updatedAt})::text` }).from(uploadedPlugins)
@@ -372,7 +387,7 @@ export async function installSandboxPackage(ctx: ServiceContext, input: z.input<
   const signedBy = signature.status === 'trusted' ? signature.key : null
   if (confirmName.trim() !== plugin.name) throw validation('Type the plugin\'s name to confirm', [{ path: 'confirmName', message: `Type "${plugin.name}"` }])
   const { code, ...manifest } = plugin
-  return ctx.db.transaction(async (tx) => {
+  const asked = await ctx.db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugins'))`)
     const [installed] = await tx.select().from(uploadedPlugins).where(eq(uploadedPlugins.name, plugin.name))
     const consent = consentOf(plugin, installed, signature, installed ? await optionalOn(tx, plugin.name) : new Set())
@@ -399,6 +414,9 @@ export async function installSandboxPackage(ctx: ServiceContext, input: z.input<
     })
     return consent
   })
+  // Every container reloads its sandbox with the new code (decision 0003 point 3; decision 0007).
+  announce(ctx, 'sandbox', 'installed')
+  return asked
 }
 
 /**
@@ -420,6 +438,8 @@ export async function removeUntrustedPlugin(ctx: ServiceContext, name: string, i
     await tx.delete(pluginCapabilities).where(eq(pluginCapabilities.plugin, name))
     await recordAudit(tx, ctx, { action: 'plugins.remove', targetType: 'plugin', targetId: name, summary: `Removed the untrusted ${name} plugin`, meta: { version: row.version, storedItems: stored[0]?.count ?? 0 } })
   })
+  // Stopped in every container's sandbox at once (decision 0003 point 3; decision 0007).
+  announce(ctx, 'sandbox', 'removed')
 }
 
 /** An untrusted plugin's kv, to save before removing it. Permission: `plugins.manage`. Audit `plugins.export`. */

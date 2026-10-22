@@ -8,6 +8,10 @@ plugin role) and old 0070 point 5 (`visitors.groups`).
 
 *Amended* on 21 October 2026: paths and names updated for naming pull requests 2 and 3 ([0004](0004-the-code-and-the-api.md) point 18).
 
+*Amended* on 22 October 2026 (messages replace polling, plugin platform design §7.1 item 5): custom roles are
+announced between containers through Redis instead of re-read every few seconds (*What changed*; point 10's custom
+roles), as [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 3 says.
+
 ## Context
 The team (was editors) had a hand-written sign-in (sessions, passwords, API tokens, the last-admin guard). User accounts
 were needed for bookings, orders and memberships, with confirmation, password reset and more. Better Auth provides
@@ -22,8 +26,9 @@ keeps Better Auth to the parts it reviewed, and keeps everything that decides wh
 
 What changed against the old records:
 - Redis is required on every instance ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)). SHADE's
-  rate-limit counters move behind an interface that will count in Redis; custom roles and the plugin switch will be
-  announced between containers instead of re-read by polling. Both are to be built; today both are Postgres. Better
+  rate-limit counters move behind an interface that will count in Redis (to be built; today they are in Postgres).
+  Custom roles and the plugin switch are announced between containers instead of re-read by polling (built on 22
+  October 2026); the roles themselves stay in Postgres. Better
   Auth's own `secondaryStorage` and database rate limits stay off: Redis being there changes nothing for them.
 - Better Auth is pinned to 1.7.10 (approved by Dimitri on 19 October 2026), no longer 1.7.6.
 - The theme and redirect actions went to the website plugin as its own actions
@@ -221,9 +226,9 @@ What changed against the old records:
       held (for the settings screens), never the records behind `private.read`.
     - Deny by default stays: an action a role does not list is refused, actions of plugins that are off are refused, and
       an action that no longer exists (a removed plugin) is ignored.
-    - It takes effect at once: the API reads the roles at start, after each change, and every few seconds in other
-      processes (to be announced between containers through Redis instead,
-      [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)). A team member's permissions follow their role
+    - It takes effect at once: the API reads the roles at start and after each change, and announces the change; the
+      other containers re-read them when told, and every 60 seconds in case a message was lost
+      ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 3). A team member's permissions follow their role
       on their next request; the admin's `useCan` gets them from `/api/auth/me`.
     - A role in use cannot be deleted: its team members are listed first, to move them.
     - Every change is audited (`roles.create`, `roles.update`, `roles.delete`, and `users.update` when a team member's

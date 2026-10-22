@@ -1,6 +1,7 @@
 import { eq, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import { pluginOfContext, type ServiceContext } from '../../../kernel/context'
+import { announce } from '../../../kernel/coordination/follow'
 import type { DbOrTx } from '../../../kernel/db'
 import { conflict, forbidden, fromZodError, notFound, parseInput } from '../../../kernel/errors'
 import { assertCan, assertSignedIn } from '../../../kernel/permissions'
@@ -43,7 +44,10 @@ async function rows(db: DbOrTx): Promise<Map<string, PluginRow>> {
   return new Map((await db.select().from(pluginsTable)).map(row => [row.name, row]))
 }
 
-/** Reads which plugins are on and sets the plugin switch. At start, after each change, and periodically. */
+/**
+ * Reads which plugins are on and sets the plugin switch: at start, after each change, when another container announces
+ * one (the `plugins` message) and at the 60-second safety re-read (decision 0003 point 3).
+ */
 export async function refreshPluginSwitch(db: DbOrTx): Promise<void> {
   const enabled = [...(await rows(db)).values()].filter(row => row.enabled).map(row => row.name)
   setPluginSwitch(installedPlugins().map(plugin => plugin.name), enabled)
@@ -189,6 +193,8 @@ export async function switchPlugin(
 
   if (changed) {
     await refreshPluginSwitch(ctx.db)
+    // Every other container re-reads the switch and brings its sandbox in line (decision 0003 point 3).
+    announce(ctx, 'plugins', enabled ? 'enabled' : 'disabled')
     try {
       await (enabled ? plugin.onEnable : plugin.onDisable)?.(ctx)
     } catch (error) {
@@ -250,7 +256,7 @@ export async function updatePluginSettings(ctx: ServiceContext, name: string, in
   const checkedSecrets = (secretSchema as z.ZodType<Record<string, string | null>>).safeParse(secretInput)
   if (!checkedSecrets.success) throw fromZodError(checkedSecrets.error)
 
-  await ctx.db.transaction(async (tx) => {
+  const saved = await ctx.db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugins'))`)
     const [row] = await tx.select().from(pluginsTable).where(eq(pluginsTable.name, name))
     const sealed = new Map(Object.entries(row?.secrets ?? {}))
@@ -270,7 +276,7 @@ export async function updatePluginSettings(ctx: ServiceContext, name: string, in
       ...fields.filter(field => !secrets.has(field.name) && JSON.stringify(nextSettings[field.name] ?? null) !== JSON.stringify(row?.settings[field.name] ?? null)).map(field => field.name),
       ...changedSecrets
     ]
-    if (!changed.length) return
+    if (!changed.length) return false
 
     const next = { name, enabled: row?.enabled ?? false, settings: nextSettings, secrets: nextSecrets } as PluginRow
     if (next.enabled) {
@@ -286,7 +292,11 @@ export async function updatePluginSettings(ctx: ServiceContext, name: string, in
       summary: `Changed the settings of the ${name} plugin`,
       meta: { settings: changed }
     })
+    return true
   })
+  // A plugin's settings may hold an address the admin frames (the website plugin's Preview address, `adminFrames`):
+  // every container reads the framed origins again (decision 0003 point 3).
+  if (saved) announce(ctx, 'site', 'plugin-settings')
   return infoOf(plugin, await rows(ctx.db), await holdsData(ctx.db, plugin), await readyServices(ctx.db), {})
 }
 
