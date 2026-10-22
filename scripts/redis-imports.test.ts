@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { ESLint } from 'eslint'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 
 /*
  * Redis is reached only through the ports on the service context (decision 0003 point 3): `pnpm lint` refuses an
@@ -8,7 +8,8 @@ import { describe, expect, it } from 'vitest'
  */
 
 const root = fileURLToPath(new URL('..', import.meta.url))
-const eslint = new ESLint({ cwd: root })
+// Only the rule these tests read runs; the config is still the repository's own, as `pnpm lint` loads it.
+const eslint = new ESLint({ cwd: root, ruleFilter: ({ ruleId }) => ruleId === 'no-restricted-imports' })
 
 /** The no-restricted-imports messages for `code` as if it were the file `path`. */
 async function refusals(path: string, code: string): Promise<string[]> {
@@ -19,6 +20,12 @@ async function refusals(path: string, code: string): Promise<string[]> {
 const IMPORT = 'import { Redis } from \'ioredis\'\n\nexport const client = new Redis()\n'
 
 describe('the Redis client\'s place (decision 0003)', () => {
+  // ESLint loads the config, Nuxt's and every plugin in it, on its first lint: about two seconds, and on a busy
+  // machine more than a test's five, so it is loaded once here with its own time and each test only lints.
+  beforeAll(async () => {
+    await eslint.lintText('', { filePath: `${root}shade/index.ts` })
+  }, 60_000)
+
   it.each([
     'shade/kernel/coordination/redis.ts',
     'shade/features/kv/server/kv.ts',
