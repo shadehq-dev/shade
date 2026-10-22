@@ -28,6 +28,8 @@ it is a dependency now, and one on frequent schedules the night the clocks go ba
 both kinds of plugin, and point 13 says untrusted plugins' kv is the same service; the threat model's row on reaching
 another plugin's kv covers both kinds and names its tests, and rows on kv's quotas and on a user's keys join it.
 
+*Amended* on 22 October 2026 (the team and users rename, naming pull requests 6 and 7, [0004](0004-the-code-and-the-api.md) point 18): the paths and the cited test titles follow the code's new names.
+
 ## Context
 Plugins cover many kinds of client systems, and several need the same building blocks: a shop, bookings, event tickets
 and donations all take payments; forms, orders and bookings all send email. Built per plugin, each would be solved

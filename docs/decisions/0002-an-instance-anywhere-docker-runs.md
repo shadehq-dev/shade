@@ -21,6 +21,8 @@ entry once an hour. The deployment template has its worker service, and its smok
 error. The untrusted plugins' sandbox runs in every container role, the worker's included (point 3). The *Threat model*
 and *Consequences* say what proves each.
 
+*Amended* on 22 October 2026 (the team and users rename, naming pull requests 6 and 7, [0004](0004-the-code-and-the-api.md) point 18): the paths and the cited test titles follow the code's new names.
+
 ## Context
 Each client always had an instance of their own: their own server, database, uploads, secrets and backups (old 0005).
 Every client runs the same image at some version, pulled from a registry and updated in waves (old 0017). Plugins are
@@ -48,7 +50,7 @@ What changed against the old records (Dimitri's direction, 20 and 21 October 202
   [0020](0020-releases-licence-and-names.md)).
 - **Names** (Dimitri, 21 October 2026; the glossary is shade-docs `content/3.developers/0.glossary.md`): **schedules**
   (was "jobs" and "cron schedules"; a **job** is now only a queued job), **processes** (was "supervised services"), the
-  **team** (was "editors"), **users** (was "user accounts"), the **content API** (was "read API"), the **build hook**
+  **team** (was "editors"), **users** (was "visitor accounts"), the **content API** (was "read API"), the **build hook**
   (was the site's "deploy webhook"; **deploy** now means only shipping a new SHADE image), **container role** always in
   full. Where code still uses an old name it is renamed by the naming pull requests
   ([0004](0004-the-code-and-the-api.md) point 18).

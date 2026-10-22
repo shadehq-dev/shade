@@ -32,6 +32,8 @@ model*). The sandbox of untrusted plugins, with its 5-second re-read of their sw
 worker's included: a schedule's hooks (a scheduled publish) reach untrusted plugins there as they do on the admin
 ([0002](0002-an-instance-anywhere-docker-runs.md) point 3).
 
+*Amended* on 22 October 2026 (the team and users rename, naming pull requests 6 and 7, [0004](0004-the-code-and-the-api.md) point 18): the paths and the cited test titles follow the code's new names.
+
 ## Context
 A client's system is SHADE, the official plugins it needs and a plugin of its own ([0001](0001-what-shade-is.md)).
 Plugins started as a catalog built into every image and switched on and off by admins. Then every plugin became a

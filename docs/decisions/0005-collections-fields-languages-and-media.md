@@ -7,6 +7,8 @@ old 0044 (point 9) and old 0051 that are about data.
 
 *Amended* on 21 October 2026: paths and names updated for naming pull requests 2 and 3 ([0004](0004-the-code-and-the-api.md) point 18).
 
+*Amended* on 22 October 2026 (the team and users rename, naming pull requests 6 and 7, [0004](0004-the-code-and-the-api.md) point 18): the paths and the cited test titles follow the code's new names.
+
 ## Context
 Every client keeps different data: team members, products, events, bookings, orders. Writing a module for each kind
 would never end, and a generic table of entries with a JSON blob per row would be simple but leave the data
@@ -29,7 +31,7 @@ What changed against the old records:
   ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)). Nothing in this record lives in Redis.
 - **Names** (Dimitri, 21 October 2026; the glossary is shade-docs `content/3.developers/0.glossary.md`): team members
   (was editors, as people), the content API (was the read API, `/api/v1/content`), `Published*` shapes (was `Public*`),
-  the team part (was the users part, `features/team`), the forms intake (was the form feature). Where code still uses
+  the team part (was the users part, `features/users`), the forms intake (was the form feature). Where code still uses
   an old name it is renamed by the naming pull requests ([0004](0004-the-code-and-the-api.md) point 18).
 
 ## Decision
