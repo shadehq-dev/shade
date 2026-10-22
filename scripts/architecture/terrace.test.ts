@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import architecture from './atlas.ts'
+import architecture from './terrace.ts'
 import { check, type Baseline } from './check.ts'
 import { readGraph, SHADE_ROOT } from './graph.ts'
 import { LAYERS, PARTS } from './map.ts'
 
 /*
- * The layer map the atlas draws (atlas.ts) is the one the architecture test holds the code to: the same layers and
+ * The layer map Terrace draws (terrace.ts) is the one the architecture test holds the code to: the same layers and
  * parts, and the same imports breaking the same rules, with baseline.json's marked known.
  */
 
@@ -16,7 +16,7 @@ const map = architecture({ root, files: [] })
 const findings = check(readGraph(SHADE_ROOT))
 const baseline = JSON.parse(readFileSync(new URL('./baseline.json', import.meta.url), 'utf8')) as Baseline
 
-describe('SHADE’s layer map for the atlas', () => {
+describe('SHADE’s layer map for Terrace', () => {
   it('has the map’s layers, top to bottom, and its parts with their folders', () => {
     expect(map.layers.map(layer => layer.id)).toEqual([...LAYERS].reverse())
     expect(map.parts.map(part => part.name).sort()).toEqual(Object.keys(PARTS).sort())
@@ -24,7 +24,7 @@ describe('SHADE’s layer map for the atlas', () => {
     expect(map.parts.find(part => part.name === 'entries')).toMatchObject({ layer: 'content', folder: 'shade/features/entries', uses: ['fields', 'blocks'] })
   })
 
-  it('places core’s files in their parts and leaves the rest to the atlas', () => {
+  it('places core’s files in their parts and leaves the rest to Terrace', () => {
     expect(map.partOf('shade/kernel/errors.ts')).toBe('kernel')
     expect(map.partOf('shade/features/entries/server/model.ts')).toBe('entries')
     expect(map.partOf('apps/api/src/server.ts')).toBeNull()
