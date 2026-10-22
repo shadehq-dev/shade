@@ -5,6 +5,7 @@ import { leasesOn, type LeaseStore } from '../coordination/leases'
 import { manualClock, memoryCoordination, type ManualClock } from '../coordination/memory'
 import { can } from '../permissions'
 import type { Leases } from '../ports'
+import { parseCron } from './cron'
 import { dueMarkTtl, dueTime, Scheduler, SCHEDULE_LEASE_TTL_MS, type ScheduledWork, type SchedulerOptions } from './scheduler'
 
 /*
@@ -251,12 +252,149 @@ describe('Scheduler', () => {
     expect(await leases.holderOf('schedule:demo.slow')).toBeNull()
   })
 
-  it('refuses cron schedules until they are built, and a name given twice', () => {
+  it('refuses a name given twice, and a time zone it does not know', () => {
     const clock = manualClock(0)
     const { leases } = memoryCoordination(clock)
     const { scheduler } = worker(clock, leases, 'w1')
-    const cron = { name: 'demo.cron', timing: { cron: { expression: '0 3 * * *', minute: '0', hour: '3', dayOfMonth: '*', month: '*', dayOfWeek: '*' }, timeZone: 'Europe/Amsterdam' }, run: async () => {} }
-    expect(() => scheduler.start([cron])).toThrow('cron schedules are not built yet')
-    expect(() => scheduler.start([every('a', 100, async () => {}), every('a', 100, async () => {})])).toThrow('Schedule a is there twice')
+    expect(() => scheduler.start([at('demo.cron', '0 3 * * *', async () => {}, 'Mars/Olympus')])).toThrow('Schedule demo.cron: "Mars/Olympus" is not a time zone SHADE knows')
+    expect(() => scheduler.start([every('a', 100, async () => {}), at('a', '* * * * *', async () => {})])).toThrow('Schedule a is there twice')
   })
+})
+
+/** A cron schedule, in `timeZone` or the instance's. */
+const at = (name: string, expression: string, run: ScheduledWork['run'], timeZone?: string, plugin?: string): ScheduledWork => ({ name, plugin, timing: { cron: parseCron(expression), timeZone }, run })
+const minute = (time: number) => new Date(time).toISOString().slice(0, 16)
+
+describe('Scheduler: cron schedules (decision 0010 point 17)', () => {
+  it('runs a cron schedule once per due time across workers, in its time zone', async () => {
+    const clock = manualClock(Date.parse('2026-10-23T00:00:00Z'))
+    const { leases } = memoryCoordination(clock)
+    const ran: string[] = []
+    const workers = ['w1', 'w2', 'w3'].map(holder => worker(clock, leases, holder))
+    for (const { scheduler } of workers) {
+      scheduler.start([at('demo.report', '0 3 * * *', async () => {
+        ran.push(minute(clock.now()))
+      }, 'Europe/Amsterdam', 'demo')])
+    }
+    await clock.advance(3 * 86_400_000)
+    // 03:00 in Amsterdam: 01:00 UTC in summer time, 02:00 UTC from 25 October. Once each, whichever worker took it.
+    expect(ran).toEqual(['2026-10-23T01:00', '2026-10-24T01:00', '2026-10-25T02:00'])
+    expect(workers.flatMap(({ outcomes }) => outcomes)).toEqual(Array(3).fill('committed'))
+    // The same due-time mark as an interval schedule's: the due time in milliseconds.
+    expect(await leases.once(`schedule:demo.report:${Date.parse('2026-10-25T02:00:00Z')}`, 60_000, 'w4')).toBe(false)
+    await Promise.all(workers.map(({ scheduler }) => scheduler.stop()))
+    await clock.advance(86_400_000)
+    expect(ran).toHaveLength(3)
+  }, 30_000)
+
+  it('runs once on the night the clocks go back, and at the jump on the night they go forward', async () => {
+    const clock = manualClock(Date.parse('2026-10-24T12:00:00Z'))
+    const { leases } = memoryCoordination(clock)
+    const ran: string[] = []
+    const { scheduler } = worker(clock, leases, 'w1')
+    scheduler.start([at('demo.night', '30 2 * * *', async () => {
+      ran.push(minute(clock.now()))
+    }, 'Europe/Amsterdam')])
+    await clock.advance(2 * 86_400_000)
+    // 02:30 happens twice on 25 October: the first time only (CEST, 00:30 UTC).
+    expect(ran).toEqual(['2026-10-25T00:30', '2026-10-26T01:30'])
+    await scheduler.stop()
+
+    const spring = manualClock(Date.parse('2026-03-28T12:00:00Z'))
+    const { scheduler: second } = worker(spring, memoryCoordination(spring).leases, 'w1')
+    const sprung: string[] = []
+    second.start([at('demo.night', '30 2 * * *', async () => {
+      sprung.push(minute(spring.now()))
+    }, 'Europe/Amsterdam')])
+    await spring.advance(2 * 86_400_000)
+    // 02:30 doesn't exist on 29 March: it runs at 03:00 CEST (01:00 UTC), the first minute after it.
+    expect(sprung).toEqual(['2026-03-29T01:00', '2026-03-30T00:30'])
+    await second.stop()
+  }, 30_000)
+
+  it('skips a cron due time while the previous run goes on, and aborts a run whose lease is lost', async () => {
+    const clock = manualClock(Date.parse('2026-10-22T10:00:00Z'))
+    // A lease store whose renewals fail from the moment Redis loses the lease.
+    let renewals = true
+    let tokens = 0
+    const kept = new Map<string, { value: string, until: number }>()
+    const live = (name: string) => {
+      const entry = kept.get(name)
+      return entry && entry.until > clock.now() ? entry : undefined
+    }
+    const leases = leasesOn({
+      take: async (name, ttlMs, holder) => {
+        if (live(name)) return null
+        const token = ++tokens
+        kept.set(name, { value: `${holder}:${token}`, until: clock.now() + ttlMs })
+        return token
+      },
+      extend: async (name, value, ttlMs) => {
+        if (!renewals || live(name)?.value !== value) return false
+        kept.set(name, { value, until: clock.now() + ttlMs })
+        return true
+      },
+      drop: async (name, value) => {
+        if (live(name)?.value === value) kept.delete(name)
+      },
+      read: async (name) => {
+        const entry = live(name)
+        return entry ? { value: entry.value, ttlMs: entry.until - clock.now() } : null
+      },
+      claim: async (name, ttlMs, holder) => {
+        if (live(name)) return false
+        kept.set(name, { value: holder, until: clock.now() + ttlMs })
+        return true
+      }
+    }, clock)
+    let runs = 0
+    const slow = gate()
+    let seen: AbortSignal | undefined
+    const a = worker(clock, leases, 'w1')
+    const b = worker(clock, leases, 'w2')
+    for (const { scheduler } of [a, b]) {
+      scheduler.start([at('demo.sync', '* * * * *', async (_ctx, signal) => {
+        runs++
+        seen = signal
+        await Promise.race([slow.opened, new Promise(resolve => signal.addEventListener('abort', resolve))])
+      }, 'UTC', 'demo')])
+    }
+    await clock.advance(5 * 60_000)
+    // Due every minute; the first run holds the lease, so the next four are skipped on both workers.
+    expect(runs).toBe(1)
+    expect((await leases.holderOf('schedule:demo.sync'))?.holder).toMatch(/^w[12]$/)
+    // Its lease is lost: the run is aborted and rolled back, and a later due time runs again.
+    renewals = false
+    await clock.advance(SCHEDULE_LEASE_TTL_MS + 60_000)
+    expect(seen?.aborted).toBe(true)
+    expect([...a.outcomes, ...b.outcomes]).toContain('rolled back')
+    expect(runs).toBe(2)
+    slow.open()
+    await Promise.all([a.scheduler.stop(), b.scheduler.stop()])
+  }, 30_000)
+
+  it('follows the instance\'s time zone for a cron schedule that names none, from the next due time on', async () => {
+    const clock = manualClock(Date.parse('2026-07-01T00:00:00Z'))
+    const { leases } = memoryCoordination(clock)
+    let zone = 'Europe/Amsterdam'
+    const ran: string[] = []
+    const { scheduler, onError } = worker(clock, leases, 'w1', { timeZone: async () => zone })
+    scheduler.start([at('demo.daily', '0 3 * * *', async () => {
+      ran.push(minute(clock.now()))
+    })])
+    await clock.advance(10 * 3_600_000)
+    expect(ran).toEqual(['2026-07-01T01:00'])
+    // At 10:00 UTC the site moves to New York: 03:00 there is 07:00 UTC. Nothing runs for the time that just passed.
+    zone = 'America/New_York'
+    await clock.advance(86_400_000)
+    expect(ran).toEqual(['2026-07-01T01:00', '2026-07-02T07:00'])
+    // A time zone that can't be read is reported, and the schedule waits for one that can.
+    zone = 'Mars/Olympus'
+    await clock.advance(60_000)
+    expect(onError).toHaveBeenCalledWith('demo.daily', expect.objectContaining({ message: expect.stringContaining('is not a time zone SHADE knows') }))
+    zone = 'UTC'
+    await clock.advance(86_400_000)
+    expect(ran.at(-1)).toBe('2026-07-03T03:00')
+    await scheduler.stop()
+  }, 30_000)
 })

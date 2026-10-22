@@ -18,6 +18,7 @@ import { orderByRequirements, requiredPlugins, requirementProblems, requiresShap
 import { isPluginOn, setPluginRequirements, setPluginServices } from './switch'
 import { ContentSources, mergeContentSources } from '../content-sources'
 import { isPlainObject, visitorAbilityRef } from './visitor-groups'
+import { parseCron, timeZoneProblem } from '../schedules/cron'
 
 export interface LoadedPlugins {
   plugins: readonly ShadePlugin[]
@@ -33,11 +34,40 @@ export interface LoadedPlugins {
  * its plugin and skips its ticks while it is off; core's jobs have none. The worker container role runs them on the
  * kernel's `Scheduler` (kernel/schedules/scheduler.ts); `signal` aborts when the run's lease is lost.
  */
-export interface BackgroundSchedule {
+export type BackgroundSchedule = {
   name: string
   plugin?: string
-  intervalMs: number
   run: (ctx: ServiceContext, signal: AbortSignal) => Promise<void>
+} & ({ intervalMs: number } | { cron: string, timeZone?: string | undefined })
+
+/**
+ * What is wrong with when a plugin's schedule runs (decision 0010 points 14 and 17): an interval of whole
+ * milliseconds, at least one, or a five-field cron expression (`parseCron`) with an optional IANA time zone; one of the
+ * two, and a time zone only with a cron expression.
+ */
+export function scheduleTimingProblems(schedule: Record<string, unknown>): string[] {
+  const name = String(schedule.name)
+  const hasInterval = schedule.intervalMs !== undefined
+  const hasCron = schedule.cron !== undefined
+  if (hasInterval && hasCron) return [`schedule "${name}" gives both intervalMs and cron: give one`]
+  if (!hasInterval && !hasCron) return [`schedule "${name}" needs intervalMs or cron`]
+  if (hasInterval) {
+    const problems: string[] = []
+    if (!Number.isInteger(schedule.intervalMs) || (schedule.intervalMs as number) < 1) problems.push(`schedule "${name}": intervalMs must be a whole number of milliseconds, at least 1`)
+    if (schedule.timeZone !== undefined) problems.push(`schedule "${name}": a time zone goes with a cron expression, not an interval`)
+    return problems
+  }
+  const problems: string[] = []
+  try {
+    parseCron(schedule.cron as string)
+  } catch (error) {
+    problems.push(`schedule "${name}": ${error instanceof Error ? error.message : String(error)}`)
+  }
+  if (schedule.timeZone !== undefined) {
+    const problem = timeZoneProblem(schedule.timeZone)
+    if (problem) problems.push(`schedule "${name}": ${problem}`)
+  }
+  return problems
 }
 
 /** The plugins loaded at start (packages, development folders; on or off), for the plugins service. Empty until `loadPlugins` ran. */
@@ -198,6 +228,7 @@ export function validatePlugin(plugin: ShadePlugin, trust: PluginTrustLevel = pl
   for (const schedule of plugin.schedules ?? []) {
     const problem = shortKeyProblem('schedule', schedule.name)
     if (problem) problems.push(problem)
+    problems.push(...scheduleTimingProblems(schedule as unknown as Record<string, unknown>))
   }
   problems.push(...repeatProblems('schedule', (plugin.schedules ?? []).map(schedule => schedule.name)))
   for (const [role, granted] of Object.entries(plugin.permissions?.grants ?? {})) {

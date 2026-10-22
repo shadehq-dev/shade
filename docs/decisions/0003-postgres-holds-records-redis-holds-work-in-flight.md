@@ -37,6 +37,10 @@ commits, and every container re-reads them from Postgres at once, every 60 secon
 once when Redis comes back (the untrusted plugins' switch every 5 seconds, [0007](0007-trusted-and-untrusted-plugins.md)).
 The *Context* says what was polled before; the *Threat model* names the tests.
 
+*Amended* on 22 October 2026 (the cron schedules pull request, plugin platform design §7.1 item 7): point 3's leases
+hold cron schedules too, and `croner` works out their due times (built); the `site` message also carries a change of
+the site's time zone, which plugins' cron schedules without one of their own run in.
+
 ## Context
 Postgres has been SHADE's only database. Old 0043 point 7 closed the roadmap item "other databases": splitting plugin
 data into other databases would lose the transactions, foreign keys, privacy and retention queries and the single backup
@@ -101,7 +105,7 @@ What changed against the old records:
    - **Leases** (built for schedules): the single-runner lock of core's and plugins' schedules, and singleton
      processes. A lease has an owner and an expiry and is renewed while the work runs. It replaced the advisory locks of
      schedules. The kernel's `Scheduler` takes each due time once across workers, then the schedule's lease for the
-     run; the `croner` library will only work out when a cron schedule is next due
+     run; the `croner` library only works out when a cron schedule is next due
      ([0010](0010-services-shade-gives-plugins.md) point 17).
    - **Queue**: the queued jobs in flight, with retries ([0010](0010-services-shade-gives-plugins.md)). A job that runs
      out of retries becomes a dead letter in Postgres.
@@ -112,8 +116,9 @@ What changed against the old records:
      - A service announces a change after its transaction commits (`announce`, `shade/kernel/coordination/follow.ts`),
        without waiting: the change is in Postgres, so a message that cannot be sent never fails or slows it.
      - The channels: `plugins` (a switch, a removed server package, an optional capability), `sandbox` (an untrusted
-       plugin installed, updated or removed), `roles`, `site` (the Site URL, the frontends, a plugin's settings, which
-       may hold a framed address) and `restart`.
+       plugin installed, updated or removed), `roles`, `site` (the Site URL, the site's time zone, which plugins' cron
+       schedules without one of their own run in, the frontends, a plugin's settings, which may hold a framed address)
+       and `restart`.
      - Each container follows them (`follow`; the API's `Runtime.follow()` and `followRestartRequests`): it re-reads
        at once on a message, at once when the connection to Redis comes back (`onReconnect`), and every 60 seconds
        (`SAFETY_REREAD_MS`), so a lost message delays a change by at most a minute. Re-reads never run twice at once.

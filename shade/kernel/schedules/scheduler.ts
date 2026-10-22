@@ -2,7 +2,7 @@ import { asPluginItself, type ServiceContext } from '../context'
 import type { Database } from '../db'
 import type { Leases } from '../ports'
 import { systemClock, type CoordinationClock } from '../coordination/leases'
-import type { CronSchedule } from './cron'
+import { nextRun, timeZoneProblem, type CronSchedule } from './cron'
 
 /*
  * The scheduler (decision 0010 points 16 and 17; plugin platform design §4.5, §4.8): runs core's and plugins' schedules
@@ -18,8 +18,12 @@ import type { CronSchedule } from './cron'
  * - A lost lease aborts the run's `signal` and rolls its transaction back: it is checked before the run commits, so
  *   a run that lost its lease never commits after another worker took over (decision 0003's threat model).
  * - Missed due times (the worker was down, or busy) are not caught up: the next due time runs.
- * - Cron schedules (`timing.cron`) come with the cron schedules pull request (§7.1 item 7); until then `start`
- *   refuses them.
+ * - A cron schedule (decision 0010 point 17; design §4.8, §7.1 item 7) is due at the times `nextRun` (cron.ts, croner
+ *   10.0.1) works out in its time zone, or in the instance's (`timeZone`, the site setting) when it names none. Every
+ *   worker works out the same times, so the due-time marks, the lease, the skip while running and the abort are the
+ *   interval schedules'. Its timer wakes at least once a minute and works the next due time out again from where it
+ *   last looked: a change of the instance's time zone applies from the next due time on, and a far due time (a yearly
+ *   schedule) never overflows a timer. Several due times missed at once run once, the latest.
  */
 
 /** A schedule the scheduler runs: by interval, or by cron in a time zone. */
@@ -28,8 +32,11 @@ export interface ScheduledWork {
   name: string
   /** The plugin it belongs to; none for core's schedules. */
   plugin?: string | undefined
-  /** Every `intervalMs`, or at the cron's due times. */
-  timing: { intervalMs: number } | { cron: CronSchedule, timeZone: string }
+  /**
+   * Every `intervalMs`, or at the cron's due times in `timeZone` (IANA); in the instance's time zone
+   * (`SchedulerOptions.timeZone`) when it names none.
+   */
+  timing: { intervalMs: number } | { cron: CronSchedule, timeZone?: string | undefined }
   /** `signal` aborts when the schedule's lease is lost, or when the worker stops and the run did not end in time. */
   run: (ctx: ServiceContext, signal: AbortSignal) => Promise<void>
 }
@@ -45,12 +52,22 @@ export interface SchedulerOptions {
   onError: (name: string, error: unknown) => void
   /** The timers' clock (tests: `manualClock`); the leases' renewals run on the leases' own clock. */
   clock?: CoordinationClock
+  /**
+   * The instance's time zone (the site setting `timeZone`), for cron schedules that name none; read each time such a
+   * schedule's next due time is worked out. Default UTC.
+   */
+  timeZone?: () => string | Promise<string>
   /** How long `stop` lets runs in progress finish before it aborts them (default 30 s, inside the 40 s stop grace). */
   stopWaitMs?: number
 }
 
-/** A schedule by interval, the only kind `start` takes until cron schedules are built. */
+/** A schedule by interval. */
 type IntervalWork = ScheduledWork & { timing: { intervalMs: number } }
+/** A schedule by cron. */
+type CronWork = ScheduledWork & { timing: { cron: CronSchedule, timeZone?: string | undefined } }
+
+/** How often a cron schedule's timer wakes at least, to work its next due time out again. */
+export const CRON_RECHECK_MS = 60_000
 
 /** A schedule's lease: 30 s, renewed every 10 s while the run goes on. */
 export const SCHEDULE_LEASE_TTL_MS = 30_000
@@ -83,6 +100,8 @@ export class Scheduler {
   readonly #options: SchedulerOptions
   readonly #clock: CoordinationClock
   readonly #timers = new Map<string, unknown>()
+  /** The schedules started, by name. */
+  readonly #names = new Set<string>()
   /** Runs in progress on this worker, by schedule: their stop controller and their end. */
   readonly #running = new Map<string, { stop: AbortController, done: Promise<void> }>()
   #stopped = false
@@ -97,13 +116,24 @@ export class Scheduler {
     if (this.#stopped) throw new Error('This scheduler was stopped; make a new one')
     const names = new Set<string>()
     for (const schedule of schedules) {
-      if (!('intervalMs' in schedule.timing)) throw new Error(`Schedule ${schedule.name}: cron schedules are not built yet (plugin platform design §7.1 item 7)`)
-      const { intervalMs } = schedule.timing
-      if (!Number.isInteger(intervalMs) || intervalMs < 1) throw new Error(`Schedule ${schedule.name}: the interval must be a whole number of milliseconds, at least 1`)
-      if (names.has(schedule.name) || this.#timers.has(schedule.name)) throw new Error(`Schedule ${schedule.name} is there twice`)
+      if ('intervalMs' in schedule.timing) {
+        const { intervalMs } = schedule.timing
+        if (!Number.isInteger(intervalMs) || intervalMs < 1) throw new Error(`Schedule ${schedule.name}: the interval must be a whole number of milliseconds, at least 1`)
+      } else {
+        const { cron, timeZone } = schedule.timing
+        if (typeof cron?.expression !== 'string') throw new Error(`Schedule ${schedule.name}: a cron schedule takes its expression parsed (parseCron)`)
+        const problem = timeZone === undefined ? null : timeZoneProblem(timeZone)
+        if (problem) throw new Error(`Schedule ${schedule.name}: ${problem}`)
+      }
+      if (names.has(schedule.name) || this.#names.has(schedule.name)) throw new Error(`Schedule ${schedule.name} is there twice`)
       names.add(schedule.name)
     }
-    for (const schedule of schedules) this.#next(schedule as IntervalWork)
+    const now = this.#clock.now()
+    for (const schedule of schedules) {
+      this.#names.add(schedule.name)
+      if ('intervalMs' in schedule.timing) this.#next(schedule as IntervalWork)
+      else void this.#cron(schedule as CronWork, now)
+    }
   }
 
   /**
@@ -135,12 +165,51 @@ export class Scheduler {
     this.#timers.set(schedule.name, this.#clock.setTimeout(() => {
       this.#timers.delete(schedule.name)
       // A timer that fires a little early still runs its own due time, not the one before.
-      void this.#tick(schedule, Math.max(due, dueTime(intervalMs, this.#clock.now())))
+      void this.#tick(schedule, Math.max(due, dueTime(intervalMs, this.#clock.now())), dueMarkTtl(intervalMs))
       this.#next(schedule)
     }, due - now))
   }
 
-  async #tick(schedule: IntervalWork, due: number): Promise<void> {
+  /**
+   * A cron schedule's step: works out its next due time after `from` (where it last looked) in its time zone, runs the
+   * latest that came if one did, and sets the timer for the next one, or for a minute when that is further away.
+   */
+  async #cron(schedule: CronWork, from: number): Promise<void> {
+    if (this.#stopped) return
+    const now = this.#clock.now()
+    let wait = CRON_RECHECK_MS
+    try {
+      const { cron } = schedule.timing
+      const timeZone = schedule.timing.timeZone ?? await (this.#options.timeZone?.() ?? 'UTC')
+      const after = (time: number) => nextRun(cron, timeZone, new Date(time)).getTime()
+      let due = after(from)
+      if (due <= now) {
+        // Due: the latest due time that came runs; earlier ones missed meanwhile are not caught up.
+        let following = after(due)
+        for (let missed = 0; following <= now && missed < 10_000; missed++) {
+          due = following
+          following = after(due)
+        }
+        if (following > now) void this.#tick(schedule, due, dueMarkTtl(following - due))
+        from = due
+        wait = Math.min(Math.max(0, following - now), CRON_RECHECK_MS)
+      } else {
+        // Nothing due up to now in this time zone: the next look starts here.
+        from = now
+        wait = Math.min(due - now, CRON_RECHECK_MS)
+      }
+    } catch (error) {
+      // A time zone that can't be read (the instance's): said, and tried again in a minute.
+      this.#options.onError(schedule.name, error)
+    }
+    if (this.#stopped) return
+    this.#timers.set(schedule.name, this.#clock.setTimeout(() => {
+      this.#timers.delete(schedule.name)
+      void this.#cron(schedule, from)
+    }, wait))
+  }
+
+  async #tick(schedule: ScheduledWork, due: number, markTtl: number): Promise<void> {
     const { leases, holder, onError } = this.#options
     // Still running here: this due time is skipped, wherever it would run.
     if (this.#stopped || this.#running.has(schedule.name)) return
@@ -153,7 +222,7 @@ export class Scheduler {
     this.#running.set(schedule.name, { stop, done })
     try {
       // One worker per due time.
-      if (!await leases.once(`schedule:${schedule.name}:${due}`, dueMarkTtl(schedule.timing.intervalMs), holder)) return
+      if (!await leases.once(`schedule:${schedule.name}:${due}`, markTtl, holder)) return
       // The previous run (on any worker) still holds the lease: skipped.
       const lease = await leases.hold(`schedule:${schedule.name}`, SCHEDULE_LEASE_TTL_MS, holder, stop.signal)
       if (!lease) return

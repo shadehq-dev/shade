@@ -76,6 +76,25 @@ describe('startBackground', () => {
     expect(await status(all, 'editor', clock)).toEqual({ running: true })
   })
 
+  it('runs a plugin\'s cron schedule on the worker, in its own time zone or else the site\'s (decision 0010 point 17)', async () => {
+    const clock = manualClock(Date.parse('2026-07-01T00:00:00Z'))
+    const worker = container('worker', instance(clock), clock)
+    const ran: string[] = []
+    const record = (what: string) => async () => {
+      ran.push(`${what} ${new Date(clock.now()).toISOString().slice(11, 16)}`)
+    }
+    const loaded: LoadedPlugins = { plugins: [], routes: new Map(), hooks: { run: async () => {} }, schedules: [
+      { name: 'demo.amsterdam', plugin: 'demo', cron: '0 3 * * *', timeZone: 'Europe/Amsterdam', run: record('amsterdam') },
+      { name: 'demo.site', plugin: 'demo', cron: '0 3 * * *', run: record('site') }
+    ] }
+    // The site's time zone is London: 03:00 there is 02:00 UTC in summer, an hour after Amsterdam's.
+    Object.assign(worker, { plugins: async () => loaded, siteTimeZone: async () => 'Europe/London', db: { transaction: async (work: (tx: unknown) => Promise<void>) => work({}) } })
+    const stop = await startBackground(worker, { holder: 'worker-1', clock, include: schedule => schedule.plugin === 'demo' })
+    await clock.advance(4 * 3_600_000)
+    expect(ran).toEqual(['amsterdam 01:00', 'site 02:00'])
+    await stop()
+  })
+
   it('keeps the heartbeat of either worker: one worker of several is enough', async () => {
     const clock = manualClock(1_000_000)
     const redis = instance(clock)

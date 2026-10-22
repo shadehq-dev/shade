@@ -248,9 +248,17 @@ function userRouteLine(route: { method: string, path: string, auth?: unknown }):
   return `route ${route.method} ${route.path}${ability ? ` (${ability})` : ''}`
 }
 
-/** A schedule as a `schedule` line: its name and how often it runs. */
-export function scheduleLine(schedule: { name: string, intervalMs: number }): string {
-  const every = schedule.intervalMs % 1000 === 0 ? `${schedule.intervalMs / 1000} s` : `${schedule.intervalMs} ms`
+/**
+ * A schedule as a `schedule` line: its name and when it runs, as the manifest declares it: `tidy (every 60 s)`,
+ * `report (cron 0 3 * * * in Europe/Amsterdam)` or, without a time zone, `report (cron 0 3 * * * in the site's time
+ * zone)`. A changed interval, expression or time zone is a new line, so an update asks again.
+ */
+export function scheduleLine(schedule: { name: string, intervalMs?: number | undefined, cron?: string | undefined, timeZone?: string | undefined }): string {
+  if (schedule.cron !== undefined) {
+    return `${schedule.name} (cron ${schedule.cron.trim().split(/\s+/).join(' ')} in ${schedule.timeZone ?? 'the site\'s time zone'})`
+  }
+  const intervalMs = schedule.intervalMs ?? 0
+  const every = intervalMs % 1000 === 0 ? `${intervalMs / 1000} s` : `${intervalMs} ms`
   return `${schedule.name} (every ${every})`
 }
 
@@ -625,7 +633,7 @@ export function legacyAbilityOf(capability: CapabilityName, line: string): [Lega
       }
       return null
     }
-    case 'schedule': return ['jobs', line.replace(/ \(every [^)]+\)$/, '')]
+    case 'schedule': return ['jobs', line.replace(/ \((?:every|cron) [^)]+\)$/, '')]
     case 'personalData': return ['personalData', line]
     case 'forms': return ['formSubmissions', line]
     case 'content': return ['readRoutes', line]
