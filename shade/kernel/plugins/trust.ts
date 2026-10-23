@@ -5,9 +5,8 @@ import { packageHash, verifiedSigner } from './signing'
  * state (the keys in the environment, the approvals table), never from anything a plugin writes. A sandbox package
  * (format 1) is always untrusted; a server package (format 2) is trusted, signed or approved, or doesn't run.
  *
- * The plugin manager decides with `trustOf` at install and at every start (`checkedPackage`, `pluginPackagesForStart`),
- * and the API for development folders. Approvals are read here already, but nothing passes any until the approval flow
- * is built (plugin platform design §7.1, pull request 11): `approvalsOn` is false everywhere until then.
+ * The plugin manager decides with `trustOf` at install and at every start (`checkedPackage`, `pluginPackagesForStart`,
+ * which passes `plugin_approvals` and `SHADE_PLUGIN_APPROVAL`), and the API for development folders.
  * The types are browser-safe (`import type`); the functions run on the server only (`signing.ts` uses node:crypto).
  */
 

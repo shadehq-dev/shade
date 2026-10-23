@@ -52,5 +52,10 @@ describe('the plugin platform\'s settings (decisions 0003, 0007)', () => {
     expect(refusal({ ...BASE, REDIS_URL: 'redis://localhost:6379' })[0]).toContain('[config] REDIS_URL: REDIS_URL needs the password')
   })
 
-  it.todo('reads SHADE_PLUGIN_APPROVAL as off by default')
+  it('reads SHADE_PLUGIN_APPROVAL as off by default', () => {
+    const redis = { REDIS_URL: 'redis://:secret@redis:6379' }
+    expect(loadConfig({ ...BASE, ...redis }).pluginApprovals).toBe(false)
+    expect(loadConfig({ ...BASE, ...redis, SHADE_PLUGIN_APPROVAL: 'true' }).pluginApprovals).toBe(true)
+    for (const off of ['false', '0', '']) expect(loadConfig({ ...BASE, ...redis, SHADE_PLUGIN_APPROVAL: off }).pluginApprovals, off).toBe(false)
+  })
 })

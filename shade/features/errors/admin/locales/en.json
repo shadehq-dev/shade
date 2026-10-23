@@ -66,7 +66,7 @@
         "failed-sign-ins": "Many failed sign-ins",
         "rate-limited": "Repeated refusals for too many requests",
         "new-token": "A new API token",
-        "plugins": "A plugin installed or stopped",
+        "plugins": "A plugin installed, approved, revoked or stopped",
         "admins": "A new admin or a role change",
         "user-roles": "A user given a role that gives roles",
         "permission-refusals": "Many refused actions by one account",

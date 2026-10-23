@@ -18,7 +18,7 @@ interface PackageSummary {
   version: string
   description: string
   shade: string
-  signedBy: string
+  signedBy: string | null
   replaces: 'development' | 'installed' | null
   previousVersion: string | null
   consent: CapabilityConsent
@@ -196,8 +196,19 @@ async function restart() {
           <p class="font-medium text-highlighted">
             {{ item.name }} <span class="font-normal text-muted">{{ item.version }}</span>
           </p>
-          <p class="text-muted">
+          <p v-if="item.signedBy" class="text-muted">
             {{ t('plugins.packages.signedBy', { key: item.signedBy }) }}
+          </p>
+          <!-- An approved package (decision 0007 point 6): who approved it and when, and whether it was revoked since. -->
+          <p v-else-if="item.approval" class="text-muted" data-testid="plugin-package-approval">
+            {{ item.approval.approvedBy ? t('plugins.packages.approvedBy', { name: item.approval.approvedBy, date: formatDate(item.approval.approvedAt) }) : t('plugins.packages.approvedByUnknown', { date: formatDate(item.approval.approvedAt) }) }}
+            <UBadge
+              v-if="item.approval.revoked"
+              color="error"
+              variant="outline"
+              size="sm"
+              :label="t('plugins.packages.revoked')"
+            />
           </p>
           <!-- Left out at start: why in plain words, and the API's own details (English, as in its log). -->
           <p v-if="item.leftOut" class="mt-1 text-error" data-testid="plugin-package-left-out">

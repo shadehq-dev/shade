@@ -72,9 +72,10 @@ test('shows the instance’s trust and each plugin’s trust badge', async ({ pa
   await expect(trust.getByTestId('instance-trust-keys')).toContainText(`${name} ${fingerprint}`)
   await expect(trust.getByTestId('instance-trust-keys')).not.toContainText(publicKey)
   expect(await (await page.request.get('/api/plugins/trust')).text()).not.toContain(publicKey)
-  await expect(trust.getByTestId('instance-trust-approvals')).toContainText('Off')
+  // The test instance has approvals switched on (SHADE_PLUGIN_APPROVAL, e2e/server.ts; plugins-approvals.spec.ts).
+  await expect(trust.getByTestId('instance-trust-approvals')).toContainText('On')
   await expect(trust.getByTestId('instance-trust-development')).toContainText('None')
-  // Approved packages' hashes are listed here once approvals exist; with approvals off there are none.
+  // Approved packages' hashes are listed here; none is approved on this server now.
   await expect(trust.getByTestId('instance-trust-hashes')).toHaveCount(0)
 
   // The installed package's badge says Trusted; what that means, and who signed it, on a tap or click.

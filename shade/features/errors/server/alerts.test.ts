@@ -330,7 +330,7 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
     const english = sent.find(message => message.to.includes('bob@example.org'))!
     expect(english.subject).toContain('Security alerts were switched off')
     expect(english.text).toContain('A new error: switched off by Bob')
-    expect(english.text).toContain('A plugin was installed or stopped: switched off by Bob')
+    expect(english.text).toContain('A plugin was installed, approved, revoked or stopped: switched off by Bob')
     expect(sent.find(message => message.to.includes('anna@example.org'))!.text).toContain('Een nieuwe fout: uitgezet door Bob')
 
     await updateAlertRules(context(admin), { rules: { 'new-error': true } })

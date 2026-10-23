@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { passkey } from '@better-auth/passkey'
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
@@ -23,6 +24,28 @@ export const TRUST_BROWSER_SECONDS = 30 * 24 * 60 * 60
 
 /** Better Auth endpoints the API exposes over HTTP (the passkey ceremonies run in the browser). */
 export const PUBLIC_AUTH_PATHS = ['/passkey/']
+
+/**
+ * A passkey assertion checked to confirm who is already signed in (`confirmIdentity`, the plugin approval flow of
+ * decision 0007 point 6), not to sign in: Better Auth's own verification runs (challenge, origin, signature, counter),
+ * then the passkey must be this team member's, and no session is made. Set only around that call.
+ */
+interface PasskeyConfirmation {
+  userId: string
+  confirmed: boolean
+}
+const passkeyConfirmation = new AsyncLocalStorage<PasskeyConfirmation>()
+
+/** Runs `verify` (Better Auth's passkey verification) as a confirmation for `userId`: true when it confirmed them. */
+export async function confirmWithPasskey(userId: string, verify: () => Promise<unknown>): Promise<boolean> {
+  const check: PasskeyConfirmation = { userId, confirmed: false }
+  try {
+    await passkeyConfirmation.run(check, verify)
+  } catch (error) {
+    if (!(error instanceof APIError)) throw error
+  }
+  return check.confirmed
+}
 
 export interface TeamAuthOptions {
   db: Database
@@ -109,7 +132,26 @@ export function createTeamAuth(options: TeamAuthOptions) {
         trustDeviceMaxAge: TRUST_BROWSER_SECONDS,
         schema: { twoFactor: { modelName: 'authTwoFactors' } }
       }),
-      passkey({ rpID: url.hostname, rpName: 'SHADE', origin: url.origin, schema: { passkey: { modelName: 'authPasskeys' } } }),
+      passkey({
+        rpID: url.hostname,
+        rpName: 'SHADE',
+        origin: url.origin,
+        schema: { passkey: { modelName: 'authPasskeys' } },
+        authentication: {
+          // A confirmation (`confirmWithPasskey`), not a sign-in: the passkey must be the signed-in team member's; its
+          // counter moves on as a sign-in's would, and stopping here makes no session.
+          afterVerification: async ({ verification, clientData }) => {
+            const check = passkeyConfirmation.getStore()
+            if (!check) return
+            const [row] = await db.select({ id: authPasskeys.id, userId: authPasskeys.userId }).from(authPasskeys).where(eq(authPasskeys.credentialID, clientData.id))
+            if (row?.userId === check.userId) {
+              await db.update(authPasskeys).set({ counter: verification.authenticationInfo.newCounter }).where(eq(authPasskeys.id, row.id))
+              check.confirmed = true
+            }
+            throw new APIError('FORBIDDEN', { message: 'Confirmed without signing in', code: 'SHADE_CONFIRMATION_ONLY' })
+          }
+        }
+      }),
       // After two-factor (plugins' hooks run in order): a password sign-in that still needs a code has no session
       // left here, so only real sign-ins are recorded, a trusted browser's included.
       {

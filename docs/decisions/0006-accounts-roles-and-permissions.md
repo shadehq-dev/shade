@@ -26,6 +26,10 @@ users' cookie `shade_visitor.*`, the label their signing key is derived with, an
 
 *Amended* on 22 October 2026 (the user API pull request): the visitor API is now the user API (Dimitri, 22 October 2026, after the team and users rename): its paths are `/api/v1/user/*` (were `/api/v1/visitor/*`); the users' cookie is `shade_user.*` (was `shade_visitor.*`), their signing key is derived with the label `shade:user-auth:` (was `shade:visitor-auth:`, so sessions from before end), and the rate limits are `user.auth.*` and `user.account.*` (were `visitor.auth.*` and `visitor.account.*`). Users' sessions and team members' stay apart as before. "Visitor" still means anyone on the site, signed in or not: the render context's `visitor`, the tree's `visitor` bindings and the content API's `visitorAccounts` keep the word, and so do the signed `abilities` kinds (`visitorRoutes`…).
 
+*Amended* on 23 October 2026 (the approval flow pull request, plugin platform design §7.1 item 11): signing in again
+for one step that needs it (approving a plugin, [0007](0007-trusted-and-untrusted-plugins.md) point 6) is point 2's
+last item, with one option added to the passkey plugin (point 4) and a threat row.
+
 ## Context
 The team (was editors) had a hand-written sign-in (sessions, passwords, API tokens, the last-admin guard). User accounts
 were needed for bookings, orders and memberships, with confirmation, password reset and more. Better Auth provides
@@ -94,6 +98,13 @@ What changed against the old records:
    - Every new session, however opened, is audited as `team.login`; each failed sign-in (a refused password, a wrong
      two-factor or backup code) as `team.login-failed`, with the address tried and the IP as a keyed hash; turning
      two-factor on or off and adding or removing passkeys as `team.security`.
+   - **Signing in again** for one step (`confirmIdentity`, `shade/features/team/server/confirm-identity.ts`): the
+     signed-in team member gives their password and a second factor they set up, a two-factor or backup code or a
+     passkey, never the password alone. It makes or changes no session: the password is checked with Better Auth's
+     `verifyPassword`, a code with `verifyTOTP` or `verifyBackupCode` on the current session (a backup code is used up),
+     a passkey with Better Auth's own verification, stopped before it makes a session by the passkey plugin's
+     `authentication.afterVerification` hook, which only does so for a confirmation of that team member's own passkey
+     (`confirmWithPasskey`) and moves its counter on. The step's own service limits and audits the attempts.
 3. **Users** (`shade/features/users/server/auth.ts`; the users part, `features/visitors` before the users PR): a second Better Auth
    instance, separate in every way.
    - Its own tables (`users`, `user_sessions`, `user_accounts`, `user_verifications`), its own cookie
@@ -112,8 +123,9 @@ What changed against the old records:
      ([0011](0011-visitors-routes-and-groups.md)).
 4. **Only reviewed parts of Better Auth.** Better Auth's core (email and password, sessions, email confirmation and
    password reset), two-factor and passkeys, nothing else:
-   - the team: the plugins `two-factor` (Better Auth's), `passkey` (`@better-auth/passkey`) and `shade-sign-in` (SHADE's
-     own hook that audits a sign-in once two-factor has decided);
+   - the team: the plugins `two-factor` (Better Auth's), `passkey` (`@better-auth/passkey`, with its
+     `authentication.afterVerification` option for signing in again, point 2) and `shade-sign-in` (SHADE's own hook that
+     audits a sign-in once two-factor has decided);
    - users: no plugins, only the core.
 
    `scripts/architecture/better-auth.test.ts` lists both exactly and fails when a plugin is added or removed without
@@ -348,6 +360,7 @@ other spellings of `sign-in` still answer 404. 1.7.11 (19 October) is not review
 | Permissions slipping into Better Auth | Only the three files above import it, with the names listed | `better-auth.test.ts`: "keeps Better Auth’s imports to the team and users parts’ auth files, and to what they import today", "has decision 0006 name every plugin, every file that imports Better Auth, and the reviewed version" |
 | An unreviewed version | The exact pin, the lockfile, `REVIEWED_VERSION` matching this record; the advisory check before each release | `better-auth.test.ts`: "pins Better Auth to one exact version everywhere, the one its advisories were checked against"; `scripts/better-auth-advisories.test.ts`: "keeps the advisories that cover a pinned package, from both lists, once each", "counts an advisory from Better Auth’s repository that names no package as covering better-auth, so it is never skipped" |
 | Guessing passwords around a limit: rotating IPv6 addresses in a /64 or /64s in a /48, mixing IPv4 and mapped spellings, a burst at once, another spelling of the path | SHADE's limiter in front, by `rateLimitSubject`, counted in one statement, by the normalised path, and per account | `apps/api/src/routes/auth-limits.test.ts`: "is limited per IPv6 /64: a fresh address in the same network gets no new budget", "counts an IPv4-mapped IPv6 address as its IPv4 address", "holds under a burst of attempts at once: each one is counted in one statement (unlike GHSA-44jh-23m7-hpcf)", "is counted however the path is spelled", "gets no budget of its own from another spelling of the path", "limits signing in to 20 a quarter hour for one address, from 21 networks; other accounts still get in"; `apps/api/src/http/client-ip.test.ts`: "counts every address of one /64 as one, and the next /64 apart (decision 0006)" |
+| Signing in again with a stolen session: the password alone, a passkey or code of another account, or a confirmation that opens a session | The password and a second factor the team member set up; no session made; the step limits and audits attempts | `shade/features/plugin-manager/server/approvals.test.ts`: "approves only after signing in again within five minutes: the password with two-factor or a passkey, never the password alone", "refuses an admin with neither two-factor nor a passkey, and tells them to set one up", "uses a ticket once, for one session and one package hash"; e2e `plugins-approvals.spec.ts`: "approves a server package nobody signed after signing in again with a passkey, and revokes it (decision 0007)" |
 | A rate-limit counter reset by a Redis restart letting a burst through | Per-account limits and audited refusals still hold; counting stays atomic per attempt | To be built with the Redis interface; the Postgres limits are proven by `auth-limits.test.ts` until it moves |
 | Keeping the owner from a reset by spending the inbox's budget | Reset links have a budget of their own | `auth-limits.test.ts`: "gives reset emails a budget of their own, so sign-up and resend requests never keep the owner from a reset", "sends one inbox 3 sign-up and confirmation emails an hour together; other inboxes still get theirs" |
 | Pre-account hijacking with open user sign-up | Confirming takes the token and the password; Better Auth's link is off; a reset confirms and ends every session; a second sign-up sends the owner a link | `shade/features/users/server/users.test.ts`: "never confirms through Better Auth's own link, however it is reached (decision 0006)", "gives the address to its owner when someone signed up with it first (pre-account hijacking, decision 0006)", "ends every session when the password is reset, so nobody keeps a way in (decision 0006)", "sends the password link as a reset email that confirms the address once used"; `apps/api/src/routes/user-confirm.test.ts`: "gives a stranger who signed up with someone else’s address nothing, even when the link is opened", "runs the whole flow from the email as sent: sign-up, the link in it, the account page with a wrong and the right password", "refuses another site’s page, malformed input, and works only while accounts are on", "limits guessing the password with one link to ten a quarter hour, however many addresses ask" |

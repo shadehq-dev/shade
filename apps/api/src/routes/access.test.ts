@@ -177,6 +177,9 @@ const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown), quer
   'POST /api/media/:id/crop': { body: { x: 0, y: 0, width: 1, height: 1 } },
   'POST /api/media/:id/replace': { file: true },
   'PUT /api/payments/settings': { body: { provider: 'mollie', mollieApiKey: null } },
+  'POST /api/plugins/approvals': { body: { file: 'not a package' } },
+  'POST /api/plugins/approvals/:name/approve': { body: { hash: 'a'.repeat(64), ticket: 'not a ticket', typedName: 'another-name', acknowledged: [] } },
+  'POST /api/plugins/approvals/reauthenticate': { body: { name: 'no-such-plugin', hash: 'a'.repeat(64), password: 'not the password', code: '123456' } },
   'PATCH /api/plugins/capabilities/:name/:capability': { body: { on: true } },
   'PUT /api/plugins/catalog/:name/enabled': { body: { enabled: true } },
   'PUT /api/plugins/catalog/:name/settings': { body: { values: {} } },
@@ -285,7 +288,9 @@ describe.skipIf(!TEST_DATABASE_URL)('every route against every kind of actor (de
       PUBLIC_URL: ADMIN,
       ADMIN_DIST: scratch,
       STORAGE_LOCAL_ROOT: join(scratch, 'uploads'),
-      PLUGIN_PACKAGES_DIR: join(scratch, 'plugin-packages')
+      PLUGIN_PACKAGES_DIR: join(scratch, 'plugin-packages'),
+      // The approval flow's routes are served too (decision 0007 point 6): only admins reach them.
+      SHADE_PLUGIN_APPROVAL: 'true'
     }))
     Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE, adminFrames: async () => [], plugins: async () => loaded })
     Object.defineProperty(runtime, 'auth', { value: createTeamAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: ADMIN }) })
@@ -490,6 +495,32 @@ function roleRuntime(role: 'admin' | 'public' | 'worker' | 'all', clock: ManualC
   const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1', SHADE_API_ROLE: role }), { redis, clock })
   return Object.assign(runtime, { plugins: async () => ({ plugins: [], routes: new Map(), hooks: { run: async () => {} }, schedules }) })
 }
+
+describe('the approval flow\'s setting (decision 0007 point 6)', () => {
+  const approvalRoutes = (setting: Record<string, string>) => {
+    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1', ...setting }))
+    return [...new Set(createApp(runtime).routes.filter(route => route.method !== 'ALL' && route.path.startsWith('/api/plugins/approvals')).map(route => `${route.method} ${route.path}`))].sort()
+  }
+
+  it('ignores approvals and mounts no approval routes while SHADE_PLUGIN_APPROVAL is off', async () => {
+    // Off by default, and when set off: none of /api/plugins/approvals exists (no plugin may be named `approvals`, so
+    // the plugins' dispatcher finds nothing there either). Approved packages are left out at start then
+    // (`approvals.test.ts`: "ignores approvals while SHADE_PLUGIN_APPROVAL is off: …").
+    expect(approvalRoutes({})).toEqual([])
+    expect(approvalRoutes({ SHADE_PLUGIN_APPROVAL: 'false' })).toEqual([])
+    // On, the flow's routes are there.
+    expect(approvalRoutes({ SHADE_PLUGIN_APPROVAL: 'true' })).toEqual([
+      'DELETE /api/plugins/approvals/:id',
+      'GET /api/plugins/approvals',
+      'GET /api/plugins/approvals/:name',
+      'POST /api/plugins/approvals',
+      'POST /api/plugins/approvals/:name/approve',
+      'POST /api/plugins/approvals/:name/discard',
+      'POST /api/plugins/approvals/reauthenticate',
+      'POST /api/plugins/approvals/reauthenticate/options'
+    ])
+  })
+})
 
 describe('the worker container role (decision 0002 point 3)', () => {
   it('the worker container role serves only /health', async () => {

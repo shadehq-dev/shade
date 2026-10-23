@@ -160,13 +160,11 @@ function dirOf(plugin: ShadePlugin, options: Pick<LoadPluginsOptions, 'pluginsDi
 export const RESERVED_NAMES: ReadonlySet<string> = new Set([
   ...CORE_ACTIONS.map(action => action.split('.')[0]!),
   'collections', 'plugins', 'user', 'visitor', 'public', 'api', 'auth', 'account', 'mcp', 'core', 'shade', 'admin',
-  // The areas for managing plugins under `/api/plugins` (cleanup step 7b; `capabilities`, decision 0008; `trust`,
-  // decision 0007; `processes`, decision 0010 point 16).
-  'catalog', 'packages', 'uploads', 'capabilities', 'trust', 'processes',
+  // The areas for managing plugins under `/api/plugins` (cleanup step 7b; `capabilities`, decision 0008; `trust` and
+  // `approvals`, decision 0007; `processes`, decision 0010 point 16).
+  'catalog', 'packages', 'uploads', 'capabilities', 'trust', 'approvals', 'processes',
   'payments', 'email', 'forms', 'visitors', 'team', 'users', 'scheduling', 'consent', 'privacy', 'retention', 'data', 'ai',
   'pages', 'navigation', 'footer', 'posts'
-  // TODO: add 'approvals' (the approval flow's area under `/api/plugins`) with the PR that mounts it (plugin platform
-  // design §6); adding it now would refuse a plugin name for nothing.
 ])
 
 /** The manifest keys a plugin sets. */

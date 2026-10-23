@@ -190,7 +190,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
   let pluginEntries: PluginEntry[] = []
 
   async function loadInstalledAndDevPlugins(): Promise<{ list: ShadePlugin[], dirs: Record<string, string> }> {
-    const { packages, skipped, trust } = await pluginPackagesForStart(db, config.trustedPluginKeys)
+    const { packages, skipped, trust } = await pluginPackagesForStart(db, config.trustedPluginKeys, { approvalsOn: config.pluginApprovals })
     for (const { name, detail } of skipped) {
       console.warn(`[plugins] not loading the ${name} package: ${detail}`)
       await runtime.reportError({ source: `plugin:${name}`, plugin: name, error: loadFailure(`The ${name} package was not loaded: ${detail}`) }, { hooks: false })
@@ -222,8 +222,8 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
     loadedPackages = Object.fromEntries(running.map(({ plugin }) => [plugin.name, plugin.version]))
     // Deprecated names of the SDK they use (decision 0009): they still work; the log names the plugin to move.
     const devLoaded = dev.filter(({ plugin }) => met.plugins.includes(plugin))
-    // Their trust, as worked out at this start (decision 0007): a folder replaces a package of the same name. Approvals
-    // wait for the approval flow (plugin platform design §7.1, pull request 11).
+    // Their trust, as worked out at this start (decision 0007): signed or approved packages, and a folder replaces a
+    // package of the same name.
     pluginTrust = {
       ...Object.fromEntries(running.flatMap(({ plugin, pkg }) => trust[pkg.name] ? [[plugin.name, trust[pkg.name]!]] : [])),
       ...Object.fromEntries(devLoaded.flatMap(({ plugin, dir }) => {

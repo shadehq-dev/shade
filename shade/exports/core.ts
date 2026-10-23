@@ -17,7 +17,7 @@ export * from '../features/publishing/server/preview'
 export * from '../features/publishing/server/accessibility'
 export type { PreviewTokenClaims, PreviewTokens, WorkerCheckResult, WorkerChecks } from '../kernel/ports'
 // The plugin platform's ports and the supervisor's thread types (decisions 0003, 0010), for the API's drivers. Its
-// services (approvals, capabilities, process status, health, trust) join this entry when built: every service exported
+// services (capabilities, process status, health) join this entry when built: every service exported
 // here must refuse before it does anything (service-access.test.ts).
 export type { Cache, CoordinationPorts, Counters, Lease, Leases, Messages, QueuedJob, ShadeChannel, ShadeMessage, WorkQueue } from '../kernel/ports'
 // The rules the Redis driver shares with the memory ports (decision 0003 point 3): leases on a store, and the checks.
@@ -109,6 +109,10 @@ export * from '../features/plugin-manager/server/plugin-blocks'
 export * from '../features/plugin-manager/server/plugin-pages'
 export * from '../features/plugin-manager/server/admin-parts'
 export { instanceTrust, pluginTrustView, type InstanceTrustConfig } from '../features/plugin-manager/server/trust-info'
+// The approval flow (decision 0007 point 6): only while the operator switched it on (SHADE_PLUGIN_APPROVAL).
+export { approvalPasskeyOptions, approvalReview, approvePluginPackage, discardPendingApproval, listPendingApprovals, reauthenticateForApproval, revokePluginApproval, submitForApproval, teamIdentity, APPROVAL_ATTEMPTS, APPROVAL_TICKET_TTL_MS, NEEDS_SECOND_FACTOR, type ApprovalIdentity, type ApprovalReview, type ApprovalSetting } from '../features/plugin-manager/server/approvals'
+export { approvalChecks, RISKY_NODE_MODULES, unscopedRules } from '../features/plugin-manager/server/approval-checks'
+export { SHIPPED_ADVISORIES } from '../features/plugin-manager/server/advisories'
 // Each plugin's capabilities on this instance (decision 0008): their states, the optional switch, and the refusals.
 export { assertCapability, capabilityActive, capabilityStates, declaredCapabilities, hasCapability, needCapability, setOptionalCapability } from '../features/plugin-manager/server/capabilities'
 // Every plugin's kv (decision 0010 point 18), and its purge on the worker container role.

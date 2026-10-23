@@ -26,13 +26,14 @@ const view = computed((): { label: string, color: 'success' | 'warning' | 'neutr
     return { label, color: 'success', meaning: t('plugins.trust.badge.meaning.signature'), detail: t('plugins.trust.badge.signedBy', { name: trust.signedBy }) }
   }
   if (trust.by === 'approval') {
-    // TODO: the approver's name rather than their id, with the approval flow (plugin platform design §5 item 2, §7.1
-    // pull request 11); nothing is approved before it.
+    // Who approved it, by name, and when (decision 0007 point 6); the hash is in the trust card's technical details.
     return {
       label,
       color: 'warning',
       meaning: t('plugins.trust.badge.meaning.approval'),
-      detail: t('plugins.trust.badge.approvedBy', { name: trust.approvedBy ?? '—', date: formatDate(trust.approvedAt) })
+      detail: trust.approvedBy
+        ? t('plugins.trust.badge.approvedBy', { name: trust.approvedBy, date: formatDate(trust.approvedAt) })
+        : t('plugins.trust.badge.approvedByUnknown', { date: formatDate(trust.approvedAt) })
     }
   }
   return { label, color: 'info', meaning: t('plugins.trust.badge.meaning.development'), detail: null }

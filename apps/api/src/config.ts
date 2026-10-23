@@ -131,9 +131,12 @@ const Env = z.object({
   REDIS_PREFIX: z.string().regex(/^[a-z0-9][a-z0-9_.-]{0,62}:$/, 'REDIS_PREFIX is letters, digits, _, . and -, ending in ":" (shade:)').default('shade:'),
 
   /*
-   * The plugin platform (decisions 0007, 0010), read ahead of being built: nothing uses these yet.
+   * The plugin platform (decisions 0007, 0010).
    */
-  /** The admin approval flow for server packages no trusted key signed (decision 0007 point 6); off by default. */
+  /**
+   * The admin approval flow for server packages no trusted key signed (decision 0007 point 6): off by default. On, an
+   * admin may approve such a package after signing in again with the password and two-factor or a passkey.
+   */
   SHADE_PLUGIN_APPROVAL: bool.default(false),
   /** The sum of processes' `memoryMb` a worker container may start (decision 0010 point 16). */
   SHADE_PROCESSES_MEMORY_MB: z.coerce.number().int().min(16).max(16_384).default(192)
@@ -165,7 +168,11 @@ export interface Config extends Env {
   runsBackground: boolean
   /** Whether this process serves only `/health` (the `worker` container role). */
   healthOnly: boolean
-  /** `SHADE_PLUGIN_APPROVAL`: the admin approval flow is on (decision 0007 point 6). Not read yet. */
+  /**
+   * `SHADE_PLUGIN_APPROVAL`: the admin approval flow is on (decision 0007 point 6). Read only from the environment, never
+   * from the database, so an admin session can't switch it on. Off: no `/api/plugins/approvals` routes, and approved
+   * packages are left out at start (reason `approval`).
+   */
   pluginApprovals: boolean
   /** Where visitors reach `/api/v1/user`, without trailing slash: SHADE_USER_URL, else PUBLIC_URL. */
   userUrl: string

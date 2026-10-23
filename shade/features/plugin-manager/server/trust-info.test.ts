@@ -70,6 +70,7 @@ describe.skipIf(!TEST_DATABASE_URL)('trust on the Plugins page (decision 0007)',
     expect(info).toEqual({
       keys: [{ name: 'rg-digital', fingerprint: keyFingerprint(keys.publicKey) }],
       approvalsOn: false,
+      approved: [],
       untrustedAllowed: false,
       development: false,
       counts: { trusted: 1, untrusted: 1 }
@@ -102,9 +103,11 @@ describe.skipIf(!TEST_DATABASE_URL)('trust on the Plugins page (decision 0007)',
       shop: null,
       weather: { level: 'untrusted', by: 'sandbox', signedBy: 'rg-digital' }
     })
-    // An approval shows who approved it, when, and the hash (the approval flow fills these in when it is built).
-    expect(pluginTrustView(shop, { shop: { level: 'trusted', by: 'approval', approvalId: 'a1', hash: 'ab'.repeat(32), approvedBy: 'u1', approvedAt: '2026-10-21T10:00:00.000Z' } }))
-      .toEqual({ level: 'trusted', by: 'approval', approvedBy: 'u1', approvedAt: '2026-10-21T10:00:00.000Z', hash: 'ab'.repeat(32) })
+    // An approval shows who approved it, by name, when, and the hash; an approver whose account is gone, no name.
+    const approval = { shop: { level: 'trusted', by: 'approval', approvalId: 'a1', hash: 'ab'.repeat(32), approvedBy: 'u1', approvedAt: '2026-10-21T10:00:00.000Z' } } as const
+    expect(pluginTrustView(shop, approval, new Map([['u1', 'Ann']])))
+      .toEqual({ level: 'trusted', by: 'approval', approvedBy: 'Ann', approvedAt: '2026-10-21T10:00:00.000Z', hash: 'ab'.repeat(32) })
+    expect(pluginTrustView(shop, approval)).toMatchObject({ approvedBy: null })
     // A name like an object's own property is no trust (a plain object's lookup would find Object's).
     expect(pluginTrustView(definePlugin({ name: 'constructor', version: '1.0.0', description: 'x' }), {})).toBeNull()
   })

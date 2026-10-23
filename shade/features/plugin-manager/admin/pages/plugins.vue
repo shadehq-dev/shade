@@ -36,8 +36,6 @@ onMounted(() => {
 onBeforeUnmount(() => clearInterval(processTimer))
 /** The plugins and the counts and switch of the trust card change together. */
 const refresh = () => Promise.all([refreshPlugins(), refreshTrust()])
-/** The approved packages' hashes, by the plugin's title, for the trust card's technical details. */
-const approved = computed(() => plugins.value.flatMap(plugin => plugin.trust?.by === 'approval' ? [{ name: titleOf(plugin), hash: plugin.trust.hash }] : []))
 const manage = computed(() => can('plugins.manage'))
 const busy = ref<string | null>(null)
 const settingsOf = ref<PluginInfo | null>(null)
@@ -74,6 +72,13 @@ async function toggle(plugin: PluginInfo, enabled: boolean) {
   } finally {
     busy.value = null
   }
+}
+
+/** Approving installs a package and revoking switches a plugin off: the packages list and the switch follow. */
+const packagesKey = ref(0)
+async function onApprovalsChanged() {
+  packagesKey.value++
+  await Promise.all([refresh(), reloadSwitch()])
 }
 
 async function onSaved() {
@@ -133,8 +138,10 @@ const servicePath = (service: string) => (service === 'user-accounts' ? '/users'
         <p class="text-sm text-muted">
           {{ t('plugins.intro') }}
         </p>
-        <InstanceTrustCard v-if="trust" :trust="trust" :approved="approved" />
-        <PluginPackagesPanel v-if="manage" @changed="refresh" />
+        <InstanceTrustCard v-if="trust" :trust="trust" />
+        <PluginPackagesPanel v-if="manage" :key="packagesKey" @changed="refresh" />
+        <!-- Approvals (decision 0007 point 6): only while the operator switched them on. -->
+        <PluginApprovalPanel v-if="manage && trust?.approvalsOn" :approved="trust.approved" @changed="onApprovalsChanged" />
         <PluginUntrustedPanel v-if="manage" @installed="refresh" @changed="refreshTrust" />
         <ListError v-if="error" :error="error" @retry="refresh()" />
         <ListEmpty v-else-if="!plugins.length" icon="i-lucide-puzzle" :title="t('plugins.none')" />

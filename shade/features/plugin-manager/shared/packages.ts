@@ -10,8 +10,9 @@ export { PLUGIN_ABILITY_KINDS, type PluginAbilityKind } from '../../../kernel/pl
 
 /*
  * A server package (decision 0007): one file, `<name>-<version>.shade-plugin.json`, made by `shade-plugin build` and
- * installed as a trusted plugin when it is signed by a trusted key. Format 2; format 1 is the sandbox package of
- * decision 0007 (untrusted.ts). Its `files` mirror the plugin's folder, so installing is unpacking them.
+ * installed as a trusted plugin when it is signed by a trusted key or an admin approved it (point 6). Format 2; format 1
+ * is the sandbox package of decision 0007 (untrusted.ts). Its `files` mirror the plugin's folder, so installing is
+ * unpacking them.
  */
 
 /**
@@ -100,8 +101,10 @@ export interface InstalledPluginPackage {
   name: string
   version: string
   description: string
-  /** The trusted key it was signed with. */
-  signedBy: string
+  /** The trusted key it was signed with; null for an approved package. */
+  signedBy: string | null
+  /** For an approved package (decision 0007 point 6): who approved it (their name) and when; null for a signed one. */
+  approval: { approvedBy: string | null, approvedAt: string, revoked: boolean } | null
   installedAt: string
   installedBy: string | null
   /** Whether this version runs in this process already; false until the API restarts (installs and updates). */
@@ -114,6 +117,8 @@ export interface InstalledPluginPackage {
  * Why the API left a server package out at start (it runs without it):
  * - `invalid`: the stored file is not a package this SHADE reads.
  * - `signature`: not (or no longer) signed by a key this instance trusts, or changed after it was signed.
+ * - `approval`: installed by an admin's approval (decision 0007 point 6) that no longer holds: approvals are switched
+ *   off on this instance (`SHADE_PLUGIN_APPROVAL`), the approval was revoked, or the stored file is not the approved one.
  * - `shade`: made for other SHADE versions than this one.
  * - `modules`: it imports modules this SHADE doesn't share.
  * - `capabilities`: its code needs more than its signed capabilities or uses, what the admin agreed to (decision
@@ -123,7 +128,7 @@ export interface InstalledPluginPackage {
  *   require each other in a cycle; it is granted a collection another plugin does not share with it; or its manifest
  *   requires other plugins than its signed list (decision 0009).
  */
-export const PLUGIN_PACKAGE_LEFT_OUT_REASONS = ['invalid', 'signature', 'shade', 'modules', 'capabilities', 'abilities', 'requires'] as const
+export const PLUGIN_PACKAGE_LEFT_OUT_REASONS = ['invalid', 'signature', 'approval', 'shade', 'modules', 'capabilities', 'abilities', 'requires'] as const
 export type PluginPackageLeftOutReason = typeof PLUGIN_PACKAGE_LEFT_OUT_REASONS[number]
 
 /** A package version the API left out at start, why, and the details in English (for the log, and shown as is). */

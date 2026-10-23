@@ -1,16 +1,17 @@
-import { desc, eq, sql } from 'drizzle-orm'
+import { desc, eq, inArray, sql } from 'drizzle-orm'
+import type * as z from 'zod'
 import type { ServiceContext } from '../../../kernel/context'
 import { announce } from '../../../kernel/coordination/follow'
 import type { DbOrTx } from '../../../kernel/db'
 import { conflict, forbidden, fromZodError, isShadeError, notFound, parseInput, validation, type ShadeError } from '../../../kernel/errors'
 import { assertCan, assertSignedIn, can } from '../../../kernel/permissions'
 import { abilitiesBeyond, describeAbilities, hasAbilities, normalizeAbilities, type PluginAbilities } from '../../../kernel/plugins/abilities'
-import { abilitiesOfCapabilities, capabilitiesBeyond, capabilitiesFromAbilities, derivedCapabilities, describeCapabilities, hasCapabilities, type ResolvedCapabilities } from '../../../kernel/plugins/capabilities'
+import { abilitiesOfCapabilities, capabilitiesBeyond, capabilitiesFromAbilities, derivedCapabilities, describeCapabilities, hasCapabilities, type CapabilityName, type ResolvedCapabilities } from '../../../kernel/plugins/capabilities'
 import { satisfiesVersion } from '../../../kernel/plugins/compat'
 import type { ShadePlugin } from '../../../kernel/plugins/define'
 import { installedPlugins, isUntrustedPlugin } from '../../../kernel/plugins/loader'
 import { requiredPlugins, requiresRangeProblem } from '../../../kernel/plugins/requires'
-import { trustClaimProblems, trustOf, TRUST_CLAIM_KEYS, type PluginTrust } from '../../../kernel/plugins/trust'
+import { trustClaimProblems, trustOf, TRUST_CLAIM_KEYS, type PluginTrust, type TrustApproval } from '../../../kernel/plugins/trust'
 import { SHADE_VERSION } from '../../../kernel/version'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
 import { ADMIN_STYLE_PATH, adminModulePath, type PluginPackageAdmin, type PluginPackageSite } from '../shared/admin-host'
@@ -21,7 +22,9 @@ import { agreedOptional, capabilityConsent, optionalOn, recordCapabilityStates }
 import { pluginCapabilities } from './capabilities.sql'
 import { enabledDependents, refreshPluginSwitch } from './plugins'
 import { signatureOf, type TrustedPluginKey } from './signatures'
+import { pluginApprovals } from './approvals.sql'
 import { instanceRestarts, pluginPackages } from './packages.sql'
+import { teamMembers } from '../../team/server'
 import { plugins as pluginsTable } from './plugins.sql'
 
 /*
@@ -38,7 +41,8 @@ export interface PluginPackageSummary {
   description: string
   /** The SHADE versions it works with. */
   shade: string
-  signedBy: string
+  /** The trusted key it was signed with; null for a package an admin approves (decision 0007 point 6). */
+  signedBy: string | null
   /** `installed`: an earlier version of the package; `development`: the plugin loaded from its own folder. */
   replaces: 'development' | 'installed' | null
   previousVersion: string | null
@@ -91,20 +95,27 @@ export function importedModules(code: string): string[] {
 }
 
 /**
- * Checks a package as it was uploaded and says what installing it would do. Its trust is worked out by `trustOf`
- * (decision 0007), over the file exactly as uploaded (parsing would change the signed bytes).
+ * Checks a package as it was uploaded to install and says what installing it would do. Its trust is worked out by
+ * `trustOf` (decision 0007), over the file exactly as uploaded (parsing would change the signed bytes).
  * - VALIDATION: not a package (the issues say where), a package claiming trust itself (`trust`, `trusted` or
  *   `approval`), made for another SHADE version, or importing a module the instance doesn't share (a library that
  *   should have been bundled, or a part of zod or drizzle SHADE doesn't share).
- * - FORBIDDEN: not signed with a key this instance trusts. A trusted plugin needs a signature; there is no unsigned way
- *   (the admin approval of decision 0007 is to be built).
+ * - FORBIDDEN: not signed with a key this instance trusts. Installing needs a signature; a package nobody signed is
+ *   approved instead, where the operator switched approvals on (decision 0007 point 6, `approvals.ts`).
  * - CONFLICT-free by design: a package may replace the development folder of the same name, or update an installed one;
  *   an untrusted plugin of the same name must be removed first (VALIDATION).
  */
-function checkPackage(file: unknown, trusted: readonly TrustedPluginKey[]): { pkg: PluginPackageFile, signedBy: string, trust: PluginTrust } {
+function checkPackage(file: unknown, trusted: readonly TrustedPluginKey[]): { pkg: PluginPackageFile, signedBy: string } {
   const checked = checkedPackage(file, trusted)
-  if ('error' in checked) throw checked.error
-  return checked
+  if ('error' in checked) {
+    // The way left for a package nobody signed (decision 0007 point 6), said where the admin meets the refusal.
+    if (checked.reason === 'signature' && checked.error.code === 'FORBIDDEN') {
+      throw forbidden(`${checked.error.message}. An admin can approve a server package nobody signed under Approvals, where the operator switched approvals on (SHADE_PLUGIN_APPROVAL)`)
+    }
+    throw checked.error
+  }
+  if (checked.trust.by !== 'signature') throw forbidden('Only server packages signed with a trusted key can be installed as trusted plugins')
+  return { pkg: checked.pkg, signedBy: checked.trust.key }
 }
 
 /**
@@ -124,8 +135,47 @@ function signatureRefusal(file: Record<string, unknown>, trusted: readonly Trust
     : 'Only server packages signed with a trusted key can be installed as trusted plugins')
 }
 
-/** checkPackage's checks, saying which one failed: the reason a package is left out at start. */
-function checkedPackage(file: unknown, trusted: readonly TrustedPluginKey[]): { pkg: PluginPackageFile, signedBy: string, trust: PluginTrust } | { reason: PluginPackageLeftOutReason, error: ShadeError } {
+/** The approvals `trustOf` reads besides the keys: `plugin_approvals` and whether approvals are on (decision 0007 point 6). */
+export interface ApprovalsForTrust {
+  approvals: readonly TrustApproval[]
+  approvalsOn: boolean
+}
+
+/**
+ * checkPackage's checks, saying which one failed: the reason a package is left out at start. Its trust first
+ * (`trustOf`: signed by a trusted key, or approved for exactly this hash while approvals are on); a package installed by
+ * an approval (`approvalId`) that no longer holds is left out for its approval (`approval`), saying what lapsed.
+ */
+function checkedPackage(file: unknown, trusted: readonly TrustedPluginKey[], approved: ApprovalsForTrust = { approvals: [], approvalsOn: false }, approvalId: string | null = null): { pkg: PluginPackageFile, trust: Extract<PluginTrust, { level: 'trusted' }> } | { reason: PluginPackageLeftOutReason, error: ShadeError } {
+  const parsed = PluginPackageFile.safeParse(file)
+  if (!parsed.success) return { reason: 'invalid', error: fromZodError(parsed.error) }
+  const whole = file as Record<string, unknown>
+  const trust = trustOf({ format: 2, file: whole, trustedKeys: trusted, approvals: approved.approvals, approvalsOn: approved.approvalsOn, devFolder: null })
+  const problems = packageProblems(file)
+  // A package claiming trust is refused for that first, whoever signed or approved it.
+  if ('error' in problems && problems.reason === 'invalid') return problems
+  if (trust?.level !== 'trusted' || trust.by === 'development') {
+    if (approvalId) return { reason: 'approval', error: forbidden(approvalLapsed(whole, approved, approvalId)) }
+    return { reason: 'signature', error: signatureRefusal(whole, trusted) }
+  }
+  if ('error' in problems) return problems
+  return { pkg: problems.pkg, trust }
+}
+
+/** Why an approved package no longer runs, in one sentence for the log and the Plugins screen. */
+function approvalLapsed(file: Record<string, unknown>, approved: ApprovalsForTrust, approvalId: string): string {
+  if (!approved.approvalsOn) return 'Approvals are switched off on this instance (SHADE_PLUGIN_APPROVAL), so a package an admin approved does not run'
+  const approval = approved.approvals.find(candidate => candidate.id === approvalId)
+  if (approval?.revokedAt) return `Its approval was revoked on ${approval.revokedAt.slice(0, 10)}`
+  return `This version of ${typeof file.name === 'string' ? file.name : 'the package'} is not the one an admin approved`
+}
+
+/**
+ * What a server package is checked for besides its trust, saying which check failed: a package (the schema), claiming
+ * no trust itself, made for this SHADE, importing only what SHADE shares. Approving checks the same as signing (decision
+ * 0007 point 6).
+ */
+export function packageProblems(file: unknown): { pkg: PluginPackageFile } | { reason: PluginPackageLeftOutReason, error: ShadeError } {
   const parsed = PluginPackageFile.safeParse(file)
   if (!parsed.success) return { reason: 'invalid', error: fromZodError(parsed.error) }
   const pkg = parsed.data
@@ -136,9 +186,6 @@ function checkedPackage(file: unknown, trusted: readonly TrustedPluginKey[]): { 
     const claims = trustClaimProblems(whole)
     return { reason: 'invalid', error: validation('Invalid input', claimed.map((key, at) => ({ path: key, message: claims[at]! }))) }
   }
-  // Approvals are the approval flow's, still to be built (plugin platform design §7.1, pull request 11): none yet.
-  const trust = trustOf({ format: 2, file: whole, trustedKeys: trusted, approvals: [], approvalsOn: false, devFolder: null })
-  if (trust?.level !== 'trusted' || trust.by !== 'signature') return { reason: 'signature', error: signatureRefusal(whole, trusted) }
   if (!satisfiesVersion(SHADE_VERSION, pkg.shade)) {
     return { reason: 'shade', error: validation('Invalid input', [{ path: 'shade', message: `This package works with SHADE ${pkg.shade}; this is SHADE ${SHADE_VERSION}` }]) }
   }
@@ -146,7 +193,7 @@ function checkedPackage(file: unknown, trusted: readonly TrustedPluginKey[]): { 
   if (foreign.length) {
     return { reason: 'modules', error: validation('Invalid input', [{ path: 'files.plugin.mjs', message: `This package imports modules this SHADE doesn't share: ${foreign.join(', ')}` }]) }
   }
-  return { pkg, signedBy: trust.key, trust }
+  return { pkg }
 }
 
 /** An error in words, for the log and the Plugins screen: its issues when it has them ("Invalid input" says nothing). */
@@ -161,7 +208,11 @@ const adminPlacesOfPackage = (pkg: { adminPlaces?: unknown }): PluginAdminPlaces
 /** The actions in `uses` that `before` did not list, sorted. */
 const newOf = (uses: readonly string[], before: readonly string[]) => uses.filter(use => !before.includes(use))
 
-async function summaryOf(db: DbOrTx, pkg: PluginPackageFile, signedBy: string): Promise<PluginPackageSummary> {
+/**
+ * What installing `pkg` would do, for the consent screen: install and approval alike (`signedBy` null for a package an
+ * admin approves). VALIDATION when an untrusted plugin of its name is installed or what it builds on doesn't hold.
+ */
+export async function summaryOf(db: DbOrTx, pkg: PluginPackageFile, signedBy: string | null): Promise<PluginPackageSummary> {
   if (isUntrustedPlugin(pkg.name)) {
     throw validation('Invalid input', [{ path: 'name', message: `An untrusted ${pkg.name} plugin is installed; remove it first` }])
   }
@@ -345,16 +396,7 @@ export async function installPluginPackage(ctx: ServiceContext, file: unknown, i
   return ctx.db.transaction(async (tx) => {
     // One install at a time, so the version consented against is the one replaced.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugin-packages'))`)
-    const summary = await summaryOf(tx, pkg, signedBy)
-    const on = agreedOptional(summary.consent, accepted.capabilities)
-    const unaccepted = summary.newUses.filter(use => !accepted.uses.includes(use))
-    if (unaccepted.length) {
-      throw validation('Agree to what this plugin can do', [{ path: 'accepted', message: `Not agreed to: uses ${unaccepted.join(', ')}` }])
-    }
-    const values = { version: pkg.version, package: file as Record<string, unknown>, signedBy, installedBy: userIdOf(ctx) }
-    await tx.insert(pluginPackages).values({ name: pkg.name, ...values })
-      .onConflictDoUpdate({ target: pluginPackages.name, set: { ...values, updatedAt: new Date() } })
-    await recordCapabilityStates(tx, ctx, pkg.name, summary.consent, summary.capabilities, on)
+    const { summary, on } = await storePackage(tx, ctx, { pkg, file: file as Record<string, unknown>, signedBy, approvalId: null, accepted })
     await recordAudit(tx, ctx, {
       action: 'plugins.install',
       targetType: 'plugin',
@@ -376,6 +418,26 @@ export async function installPluginPackage(ctx: ServiceContext, file: unknown, i
     })
     return summary
   })
+}
+
+/**
+ * Stores a checked package as the installed one, inside the caller's transaction under the `shade:plugin-packages`
+ * lock: the consent checked against what is installed (every capability that asks again, the new uses), the row
+ * written (signed, or with its approval) and the capabilities' states recorded. Install and approval alike.
+ */
+export async function storePackage(tx: DbOrTx, ctx: ServiceContext, input: { pkg: PluginPackageFile, file: Record<string, unknown>, signedBy: string | null, approvalId: string | null, accepted: z.output<typeof PackageConsentInput> }): Promise<{ summary: PluginPackageSummary, on: Set<CapabilityName> }> {
+  const { pkg, file, signedBy, approvalId, accepted } = input
+  const summary = await summaryOf(tx, pkg, signedBy)
+  const on = agreedOptional(summary.consent, accepted.capabilities)
+  const unaccepted = summary.newUses.filter(use => !accepted.uses.includes(use))
+  if (unaccepted.length) {
+    throw validation('Agree to what this plugin can do', [{ path: 'accepted', message: `Not agreed to: uses ${unaccepted.join(', ')}` }])
+  }
+  const values = { version: pkg.version, package: file, signedBy, approvalId, installedBy: userIdOf(ctx) }
+  await tx.insert(pluginPackages).values({ name: pkg.name, ...values })
+    .onConflictDoUpdate({ target: pluginPackages.name, set: { ...values, updatedAt: new Date() } })
+  await recordCapabilityStates(tx, ctx, pkg.name, summary.consent, summary.capabilities, on)
+  return { summary, on }
 }
 
 /**
@@ -411,13 +473,21 @@ export async function removePluginPackage(ctx: ServiceContext, name: string): Pr
 export async function listPluginPackages(ctx: ServiceContext, loaded: Readonly<Record<string, string>>, leftOut: Readonly<Record<string, PluginPackageLeftOut>> = {}): Promise<{ packages: InstalledPluginPackage[], restartPending: boolean }> {
   assertCan(ctx.actor, 'plugins.read')
   const rows = await ctx.db.select().from(pluginPackages).orderBy(pluginPackages.name)
+  // An approved package's approval (decision 0007 point 6): who approved it, when, and whether it was revoked since.
+  const approvalIds = rows.flatMap(row => row.approvalId ? [row.approvalId] : [])
+  const approvals = new Map(approvalIds.length
+    ? (await ctx.db.select({ id: pluginApprovals.id, approvedAt: pluginApprovals.approvedAt, revokedAt: pluginApprovals.revokedAt, approvedBy: teamMembers.name })
+        .from(pluginApprovals).leftJoin(teamMembers, eq(teamMembers.id, pluginApprovals.approvedBy)).where(inArray(pluginApprovals.id, approvalIds))).map(row => [row.id, row])
+    : [])
   const packages = rows.map((row) => {
     const left = leftOut[row.name]?.version === row.version ? leftOut[row.name]! : null
+    const approval = row.approvalId ? approvals.get(row.approvalId) : undefined
     return {
       name: row.name,
       version: row.version,
       description: typeof row.package.description === 'string' ? row.package.description : '',
       signedBy: row.signedBy,
+      approval: approval ? { approvedBy: approval.approvedBy, approvedAt: approval.approvedAt.toISOString(), revoked: approval.revokedAt !== null } : null,
       installedAt: row.updatedAt.toISOString(),
       installedBy: row.installedBy,
       active: loaded[row.name] === row.version,
@@ -450,19 +520,27 @@ export async function latestRestartRequest(db: DbOrTx): Promise<Date | null> {
   return row?.at ?? null
 }
 
+/** Every approval of `plugin_approvals`, revoked ones included, as `trustOf` reads them. */
+export async function approvalsForTrust(db: DbOrTx): Promise<TrustApproval[]> {
+  const rows = await db.select().from(pluginApprovals)
+  return rows.map(row => ({ id: row.id, name: row.name, hash: row.hash, approvedBy: row.approvedBy, approvedAt: row.approvedAt.toISOString(), revokedAt: row.revokedAt?.toISOString() ?? null }))
+}
+
 /**
  * The packages to load at start: every installed one that still checks out (its trust worked out again by `trustOf`
- * against this instance's trusted keys, its SHADE version, its imports), with that trust by name (`trust`: the Plugins
- * page's badges); the others are left out with the reason, so the API can say why, in its log and on the Plugins screen
- * (listPluginPackages). No permission check: start-up.
+ * against this instance's trusted keys and, while `SHADE_PLUGIN_APPROVAL` is on, its approvals; its SHADE version, its
+ * imports), with that trust by name (`trust`: the Plugins page's badges); the others are left out with the reason, so
+ * the API can say why, in its log and on the Plugins screen (listPluginPackages). An approved package whose approval no
+ * longer holds (approvals off, revoked, another hash) is left out with reason `approval`. No permission check: start-up.
  */
-export async function pluginPackagesForStart(db: DbOrTx, trusted: readonly TrustedPluginKey[]): Promise<{ packages: PluginPackageFile[], skipped: ({ name: string } & PluginPackageLeftOut)[], trust: Record<string, PluginTrust> }> {
+export async function pluginPackagesForStart(db: DbOrTx, trusted: readonly TrustedPluginKey[], options: { approvalsOn?: boolean } = {}): Promise<{ packages: PluginPackageFile[], skipped: ({ name: string } & PluginPackageLeftOut)[], trust: Record<string, PluginTrust> }> {
   const rows = await db.select().from(pluginPackages).orderBy(pluginPackages.name)
+  const approved: ApprovalsForTrust = { approvals: await approvalsForTrust(db), approvalsOn: options.approvalsOn ?? false }
   const packages: PluginPackageFile[] = []
   const skipped: ({ name: string } & PluginPackageLeftOut)[] = []
   const trust: Record<string, PluginTrust> = {}
   for (const row of rows) {
-    const checked = checkedPackage(row.package, trusted)
+    const checked = checkedPackage(row.package, trusted, approved, row.approvalId)
     if ('error' in checked) {
       skipped.push({ name: row.name, version: row.version, reason: checked.reason, detail: detailOf(checked.error) })
     } else {

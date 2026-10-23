@@ -150,7 +150,8 @@
         "shade": "SHADE heeft het bij het starten overgeslagen: het is gemaakt voor een andere versie van SHADE.",
         "modules": "SHADE heeft het bij het starten overgeslagen: het gebruikt modules die deze SHADE niet deelt. Vraag de maker om een nieuwe build.",
         "abilities": "SHADE heeft het bij het starten overgeslagen: het kan meer dan op de ondertekende lijst staat, de lijst waarmee je hebt ingestemd. Vraag de maker het opnieuw te bouwen en te ondertekenen.",
-        "requires": "SHADE heeft het bij het starten overgeslagen: een plugin waarop het voortbouwt ontbreekt, heeft een versie waarmee het niet werkt, is zelf overgeslagen of deelt niet meer wat het gebruikt; of het bestand noemt andere plugins dan de code."
+        "requires": "SHADE heeft het bij het starten overgeslagen: een plugin waarop het voortbouwt ontbreekt, heeft een versie waarmee het niet werkt, is zelf overgeslagen of deelt niet meer wat het gebruikt; of het bestand noemt andere plugins dan de code.",
+        "approval": "SHADE liet het weg bij het starten: een beheerder keurde het goed, en die goedkeuring geldt niet meer. Goedkeuringen staan uit op deze omgeving, de goedkeuring is ingetrokken, of het opgeslagen bestand is niet het goedgekeurde."
       },
       "restartPending": "Wijzigingen in vertrouwde plugins wachten op een herstart",
       "restartPendingHelp": "De API herstart binnen een paar seconden; de website blijft online. Laad deze pagina daarna opnieuw.",
@@ -224,7 +225,10 @@
           "shared": "Gebruikt deze collecties die die plugin deelt: {collections}",
           "help": "Het kan pas aan na die plugins, en zolang het aan staat kunnen zij niet uit, niet verwijderd en niet bijgewerkt worden naar een versie waarmee het niet werkt."
         }
-      }
+      },
+      "approvedBy": "Goedgekeurd door {name} op {date}",
+      "approvedByUnknown": "Goedgekeurd op {date}",
+      "revoked": "Goedkeuring ingetrokken"
     },
     "none": "Er zijn nog geen plugins geïnstalleerd.",
     "trust": {
@@ -247,7 +251,9 @@
         "developmentOn": "Geladen",
         "developmentOff": "Geen",
         "hashes": "Goedgekeurde pakketten",
-        "hash": "Hash van het pakket"
+        "hash": "Hash van het pakket",
+        "approvedItem": "{name} {version}, goedgekeurd door {by} op {date}",
+        "approvedItemUnknown": "{name} {version}, goedgekeurd op {date}"
       },
       "badge": {
         "trusted": "Vertrouwd",
@@ -259,7 +265,8 @@
           "untrusted": "Deze plugin draait in een sandbox en kan alleen wat je bij het installeren hebt toegestaan."
         },
         "signedBy": "Ondertekend door {name}.",
-        "approvedBy": "Goedgekeurd door {name} op {date}."
+        "approvedBy": "Goedgekeurd door {name} op {date}.",
+        "approvedByUnknown": "Goedgekeurd op {date} door een account dat inmiddels is verwijderd."
       }
     },
     "capabilities": {
@@ -369,23 +376,89 @@
     },
     "approval": {
       "title": "Goedkeuringen",
-      "description": "Een serverpakket dat geen vertrouwde sleutel ondertekende, draait pas als een beheerder het goedkeurt.",
+      "description": "Een serverpakket dat geen vertrouwde sleutel ondertekende, draait pas als een beheerder het goedkeurt. Goedkeuren maakt het vertrouwd: het kan alles wat SHADE kan. De controles hieronder laten zien wat de code zegt te doen; ze houden code die meer wil niet tegen.",
       "upload": "Serverpakket uploaden",
+      "uploaded": "{name} {version} wacht op goedkeuring.",
+      "uploadFailed": "Het pakket kon niet worden geüpload",
+      "notAPackage": "Dit bestand is geen serverpakket",
+      "tooLarge": "Het serverpakket is groter dan 10 MB",
       "pending": "Wacht op goedkeuring",
       "none": "Er wacht niets op goedkeuring.",
+      "item": "{name} {version}",
+      "uploadedBy": "Geüpload door {name} op {date}",
+      "uploadedOn": "Geüpload op {date}",
+      "findings": "Geen bevindingen | 1 bevinding | {count} bevindingen",
       "review": "Beoordelen",
+      "discard": "Weggooien",
+      "discardLabel": "{name} weggooien",
+      "discarded": "{name} wacht niet meer op goedkeuring.",
+      "discardFailed": "Het pakket kon niet worden weggegooid",
+      "approved": "Goedgekeurde pakketten",
+      "noneApproved": "Er is geen pakket goedgekeurd.",
+      "approvedItem": "{name} {version}, goedgekeurd door {by} op {date}",
+      "approvedItemUnknown": "{name} {version}, goedgekeurd op {date}",
+      "revoke": "Intrekken",
+      "revokeLabel": "De goedkeuring van {name} intrekken",
+      "revokeTitle": "De goedkeuring van {name} intrekken?",
+      "revokeDescription": "{name} gaat nu uit, de processen en planningen stoppen, en het draait na de volgende herstart niet meer. Om het weer te laten draaien, keurt een beheerder het opnieuw goed.",
+      "revoked": "De goedkeuring van {name} is ingetrokken en de plugin staat uit.",
+      "revokeFailed": "De goedkeuring kon niet worden ingetrokken",
       "modalTitle": "{name} goedkeuren",
-      "checks": "Controles",
-      "acknowledge": "Gelezen",
+      "loading": "Het pakket wordt gecontroleerd…",
+      "loadFailed": "Het pakket kon niet worden gecontroleerd",
+      "package": "{name} {version}",
+      "hash": "Hash van het pakket",
       "warning": "Draait binnen SHADE en kan alles wat het proces van SHADE kan: het kan alles lezen en wijzigen.",
+      "cannotApprove": "Het kan nu niet worden goedgekeurd",
+      "checks": "Controles",
+      "checksHelp": "Afgeleid uit alleen het pakket; er draait niets van. Informatie, geen garantie.",
+      "imports": "Modules die het importeert",
+      "noImports": "Het importeert geen modules.",
+      "risky": "riskant",
+      "declared": "Wat het zegt te doen",
+      "declaredHelp": "Elke start controleert de code hiertegen; een pakket waarvan de code meer doet, wordt weggelaten.",
+      "uses": "Wat het eigen account in SHADE mag",
+      "adminPlaces": "Waar het in de beheeromgeving verschijnt",
+      "vulnerable": "Bekende kwetsbaarheden, per {date}",
+      "vulnerableNone": "Geen van de {count} meegeleverde pakketten staat op de lijst met kwetsbaarheden.",
+      "vulnerableUnknown": "Onbekend: het pakket vermeldt niet wat het meelevert.",
+      "hosts": "Adressen",
+      "hostsDeclared": "Het geeft op: {hosts}",
+      "hostsNone": "Het geeft geen adressen op.",
+      "hostsUndeclared": "De code noemt adressen die het niet opgeeft: {hosts}",
+      "testEntries": "Importeert testcode: {entries}",
+      "environment": "Leest {count} keer omgevingsvariabelen, in de eigen code of in wat het meelevert",
+      "noEnvironment": "Leest geen omgevingsvariabelen.",
+      "stylesheet": "Stylesheet voor de beheeromgeving",
+      "stylesheetScoped": "Blijft binnen de eigen schermen van de plugin.",
+      "stylesheetUnscoped": "Heeft regels die buiten de eigen schermen van de plugin reiken.",
+      "stylesheetNone": "Geen stylesheet voor de beheeromgeving.",
+      "acknowledgeTitle": "Lees elke bevinding",
+      "acknowledgeHelp": "Vink ze een voor een aan om te laten weten dat je ze gelezen hebt.",
+      "noFindings": "De controles vonden niets om op te wijzen.",
+      "finding": {
+        "import": "Het importeert {subject}, dat de server rechtstreeks kan bereiken",
+        "advisory": "Het levert {subject} mee, met een bekende kwetsbaarheid ({detail})",
+        "bundled-unknown": "Of het kwetsbare pakketten meelevert, is onbekend",
+        "host": "De code noemt {subject}, dat het niet opgeeft",
+        "test-entry": "Het importeert testcode ({subject})",
+        "environment": "Het leest omgevingsvariabelen ({subject} keer)",
+        "stylesheet": "De stylesheet reikt buiten de eigen schermen"
+      },
       "reauthenticate": "Opnieuw aanmelden",
+      "reauthenticateHelp": "Met je wachtwoord en je tweede factor. Zo bevestig je dat jij het bent, nu.",
       "password": "Wachtwoord",
       "code": "Tweestapscode of back-upcode",
       "passkey": "Passkey gebruiken",
+      "useCode": "Liever een code",
+      "usePasskey": "Liever een passkey",
+      "passkeyFailed": "De passkey werd niet geaccepteerd",
       "needsSecondFactor": "Stel tweestapsverificatie of een passkey in op je accountpagina voordat je een plugin goedkeurt.",
       "accountPage": "Accountpagina",
       "typeName": "Typ {name} om goed te keuren",
-      "approve": "Goedkeuren"
+      "approve": "Goedkeuren",
+      "approvedToast": "{name} is goedgekeurd. Het draait na een herstart.",
+      "approveFailed": "Het pakket kon niet worden goedgekeurd"
     }
   }
 }

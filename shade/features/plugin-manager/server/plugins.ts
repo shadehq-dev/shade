@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import { pluginOfContext, type ServiceContext } from '../../../kernel/context'
 import { announce } from '../../../kernel/coordination/follow'
@@ -23,6 +23,9 @@ import './kept-data'
 import './hooks'
 import { readyServices } from '../../services/server'
 import { plugins as pluginsTable } from './plugins.sql'
+import { pluginApprovals } from './approvals.sql'
+import { pluginPackages } from './packages.sql'
+import { teamMembers } from '../../team/server'
 import { pluginTrustView } from './trust-info'
 
 /*
@@ -81,7 +84,7 @@ function needsSetup(plugin: ShadePlugin, row: PluginRow | undefined, ready: Read
   return (!!plugin.settings && !completeness(plugin, row).success) || missingServices(plugin, ready).length > 0
 }
 
-function infoOf(plugin: ShadePlugin, all: Map<string, PluginRow>, data: boolean, ready: ReadonlySet<string>, trust: Readonly<Record<string, PluginTrust>>): PluginInfo {
+function infoOf(plugin: ShadePlugin, all: Map<string, PluginRow>, data: boolean, ready: ReadonlySet<string>, trust: Readonly<Record<string, PluginTrust>>, approvers: ReadonlyMap<string, string> = new Map()): PluginInfo {
   const row = all.get(plugin.name)
   const secrets = secretNames(plugin)
   return {
@@ -102,7 +105,7 @@ function infoOf(plugin: ShadePlugin, all: Map<string, PluginRow>, data: boolean,
           secrets: Object.fromEntries([...secrets].map(name => [name, !!row?.secrets[name]]))
         }
       : null,
-    trust: pluginTrustView(plugin, trust),
+    trust: pluginTrustView(plugin, trust, approvers),
     untrusted: plugin.sandbox
       ? { author: plugin.sandbox.author, capabilities: [...plugin.sandbox.capabilities] as UntrustedPluginInfo['capabilities'], hosts: [...plugin.sandbox.hosts], installedAt: plugin.sandbox.installedAt, stoppedReason: plugin.sandbox.stoppedReason ?? null, signedBy: plugin.sandbox.signedBy ?? null }
       : null
@@ -118,7 +121,12 @@ export async function listPlugins(ctx: ServiceContext, trust: Readonly<Record<st
   assertCan(ctx.actor, 'plugins.read')
   const all = await rows(ctx.db)
   const ready = await readyServices(ctx.db)
-  return Promise.all(installedPlugins().map(async plugin => infoOf(plugin, all, await holdsData(ctx.db, plugin), ready, trust)))
+  // An approved plugin's badge names who approved it (decision 0007 point 6): their name, never their id.
+  const approverIds = [...new Set(Object.values(trust).flatMap(known => known.level === 'trusted' && known.by === 'approval' && known.approvedBy ? [known.approvedBy] : []))]
+  const approvers = new Map(approverIds.length
+    ? (await ctx.db.select({ id: teamMembers.id, name: teamMembers.name }).from(teamMembers).where(inArray(teamMembers.id, approverIds))).map(row => [row.id, row.name])
+    : [])
+  return Promise.all(installedPlugins().map(async plugin => infoOf(plugin, all, await holdsData(ctx.db, plugin), ready, trust, approvers)))
 }
 
 /** Names of the plugins that are on, for the admin's plugin switch. Any signed-in user. */
@@ -174,6 +182,11 @@ export async function switchPlugin(
       if (needsSetup(plugin, row, ready)) throw conflict(`"${name}" needs setup first: fill in its required settings`)
       const missing = Object.keys(requiredPlugins(plugin)).filter(required => !all.get(required)?.enabled)
       if (missing.length) throw conflict(`"${name}" needs ${missing.map(required => `"${required}"`).join(', ')} to be on first`)
+      // A package whose approval was revoked (decision 0007 point 6) stays off: its code is loaded until the restart.
+      const [revoked] = await tx.select({ at: pluginApprovals.revokedAt }).from(pluginPackages)
+        .innerJoin(pluginApprovals, eq(pluginApprovals.id, pluginPackages.approvalId))
+        .where(and(eq(pluginPackages.name, name), isNotNull(pluginApprovals.revokedAt)))
+      if (revoked) throw conflict(`"${name}" can't be switched on: its approval was revoked. An admin approves it again first`)
     } else {
       const dependents = enabledDependents(name, all)
       if (dependents.length) throw conflict(`${dependents.map(other => `"${other}"`).join(', ')} need "${name}": switch them off first`)

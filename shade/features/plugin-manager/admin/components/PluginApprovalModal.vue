@@ -1,95 +1,316 @@
 <script setup lang="ts">
-import type { ApprovalChecks, PendingApproval } from '../../shared/trust'
+import type { CapabilityConsent } from '../../shared/capabilities'
+import type { ApprovalChecks, ApprovalFinding, PendingApproval, SecondFactors } from '../../shared/trust'
 
 /**
- * Approving one server package (decision 0007 point 6): its checks, each acknowledged; the capability consent with the
- * plain warning; signing in again with the password and a two-factor code or a passkey (an admin with neither is sent
- * to their account page instead); the plugin's name typed. Scaffold (plugin platform, Phase 3): markup only, not
- * mounted yet.
+ * Approving one server package (decision 0007 point 6; plugin platform design §2.3): the plain warning; its checks,
+ * each finding acknowledged; the consent generated from its declaration, as at install; signing in again with the
+ * password and a two-factor code or a passkey; the plugin's name typed. An admin with neither two-factor nor a passkey
+ * is sent to their account page before anything is asked. Approving signs in again first (a ticket for five minutes,
+ * single use), then approves with it.
  */
+interface ReviewSummary {
+  previousVersion: string | null
+  consent: CapabilityConsent
+  uses: string[]
+}
+interface Review {
+  pending: PendingApproval
+  checks: ApprovalChecks
+  advisoriesAsOf: string
+  summary: ReviewSummary | null
+  problems: string[]
+  factors: SecondFactors
+}
+
 const props = defineProps<{ pending: PendingApproval }>()
 const emit = defineEmits<{ close: [], done: [] }>()
 
 const { t } = useI18n()
+const toast = useToast()
+const passkeys = usePasskeyAssertion()
 const open = ref(true)
 watch(open, (value) => {
   if (!value) emit('close')
 })
 
-// TODO: the checks from `GET /api/plugins/approvals/:name`, and whether this admin has two-factor or a passkey
-// (plugin platform design §2.3 steps 2 and 4).
-const checks = ref<ApprovalChecks | null>(null)
-const hasSecondFactor = ref(false)
+const review = ref<Review | null>(null)
+const loadError = ref<string | null>(null)
 const acknowledged = ref<string[]>([])
+const optionalOn = ref<Record<string, boolean>>({})
+const method = ref<'code' | 'passkey'>('code')
 const password = ref('')
 const code = ref('')
 const typedName = ref('')
+const busy = ref(false)
 
-// TODO: `POST /api/plugins/approvals/reauthenticate` for a ticket, then `POST /api/plugins/approvals/:name/approve`
-// with `{ hash, ticket, typedName, accepted, acknowledged }` (plugin platform design §2.3 steps 4 and 5).
-function approve() {
-  void [props.pending, checks.value, acknowledged.value, password.value, code.value]
-  emit('done')
+onMounted(async () => {
+  try {
+    review.value = await $fetch<Review>(`/api/plugins/approvals/${encodeURIComponent(props.pending.name)}`)
+    const consent = review.value.summary?.consent
+    optionalOn.value = Object.fromEntries((consent?.capabilities ?? []).filter(item => item.need === 'optional').map(item => [item.name, item.on]))
+    method.value = review.value.factors.twoFactor ? 'code' : 'passkey'
+  } catch (error) {
+    loadError.value = apiErrorMessage(error)
+  }
+})
+
+const hasSecondFactor = computed(() => !!review.value && (review.value.factors.twoFactor || review.value.factors.passkey))
+const findingWords = (finding: ApprovalFinding) => t(`plugins.approval.finding.${finding.kind}`, { subject: finding.subject, detail: finding.detail ?? '' })
+const findingItems = computed(() => (review.value?.checks.findings ?? []).map(finding => ({ label: findingWords(finding), value: finding.id })))
+const allAcknowledged = computed(() => (review.value?.checks.findings ?? []).every(finding => acknowledged.value.includes(finding.id)))
+const canApprove = computed(() => !!review.value?.summary && !review.value.problems.length && !review.value.summary.consent.refused.length
+  && hasSecondFactor.value && allAcknowledged.value && typedName.value.trim() === props.pending.name && !!password.value
+  && (method.value === 'passkey' || !!code.value.trim()))
+
+/** The second factor: the code typed, or a passkey assertion for a fresh challenge. */
+async function secondFactor(): Promise<{ code: string } | { passkey: Record<string, unknown> } | null> {
+  if (method.value === 'code') return { code: code.value.trim() }
+  const options = await $fetch<Parameters<typeof passkeys.assert>[0]>('/api/plugins/approvals/reauthenticate/options', { method: 'POST' })
+  const assertion = await passkeys.assert(options)
+  if (!assertion) {
+    toast.add({ title: t('plugins.approval.passkeyFailed'), color: 'error' })
+    return null
+  }
+  return { passkey: assertion }
+}
+
+async function approve() {
+  if (!review.value?.summary) return
+  busy.value = true
+  try {
+    const factor = await secondFactor()
+    if (!factor) return
+    const { hash, name } = review.value.pending
+    const { ticket } = await $fetch<{ ticket: string }>('/api/plugins/approvals/reauthenticate', { method: 'POST', body: { name, hash, password: password.value, ...factor } })
+    const capabilities = Object.fromEntries(review.value.summary.consent.capabilities.map(item => [item.name, { on: item.need === 'required' || !!optionalOn.value[item.name] }]))
+    await $fetch(`/api/plugins/approvals/${encodeURIComponent(name)}/approve`, {
+      method: 'POST',
+      body: { hash, ticket, typedName: typedName.value.trim(), accepted: { capabilities, uses: review.value.summary.uses }, acknowledged: acknowledged.value }
+    })
+    toast.add({ title: t('plugins.approval.approvedToast', { name }), color: 'success' })
+    emit('done')
+  } catch (error) {
+    toast.add({ title: t('plugins.approval.approveFailed'), description: apiErrorMessage(error), color: 'error' })
+  } finally {
+    password.value = ''
+    code.value = ''
+    busy.value = false
+  }
 }
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="t('plugins.approval.modalTitle', { name: pending.name })">
+  <UModal v-model:open="open" :title="t('plugins.approval.modalTitle', { name: pending.name })" :ui="{ content: 'sm:max-w-2xl' }">
     <template #body>
-      <div class="flex flex-col gap-4 text-sm">
+      <div class="flex flex-col gap-4 text-sm" data-testid="plugin-approval">
         <UAlert
-          color="warning"
-          variant="subtle"
-          icon="i-lucide-triangle-alert"
-          :description="t('plugins.approval.warning')"
-        />
-        <h3 class="font-medium">
-          {{ t('plugins.approval.checks') }}
-        </h3>
-        <!-- TODO: one item per finding of every check, not only the undeclared hosts (plugin platform design §2.3 step 5). -->
-        <UCheckboxGroup v-model="acknowledged" :items="checks?.hosts.undeclared ?? []" :legend="t('plugins.approval.acknowledge')" />
-        <template v-if="hasSecondFactor">
-          <h3 class="font-medium">
-            {{ t('plugins.approval.reauthenticate') }}
-          </h3>
-          <UFormField :label="t('plugins.approval.password')" name="password">
-            <UInput
-              v-model="password"
-              type="password"
-              autocomplete="current-password"
-              class="w-full"
-            />
-          </UFormField>
-          <UFormField :label="t('plugins.approval.code')" name="code">
-            <UInput v-model="code" autocomplete="one-time-code" class="w-full" />
-          </UFormField>
-          <UButton
-            color="neutral"
-            variant="outline"
-            icon="i-lucide-key-round"
-            :label="t('plugins.approval.passkey')"
-            class="self-start"
-          />
-        </template>
-        <UAlert
-          v-else
           color="error"
           variant="subtle"
-          :description="t('plugins.approval.needsSecondFactor')"
-        >
-          <template #actions>
-            <UButton
-              to="/account"
-              color="neutral"
-              variant="outline"
-              size="sm"
-              :label="t('plugins.approval.accountPage')"
+          icon="i-lucide-shield-alert"
+          :description="t('plugins.approval.warning')"
+        />
+        <div>
+          <p class="font-medium text-highlighted">
+            {{ t('plugins.approval.package', { name: pending.name, version: pending.version }) }}
+          </p>
+          <p v-if="pending.description" class="text-muted">
+            {{ pending.description }}
+          </p>
+          <code class="block break-all text-xs text-muted" :title="t('plugins.approval.hash')">{{ pending.hash }}</code>
+        </div>
+
+        <p v-if="!review && !loadError" class="text-muted">
+          {{ t('plugins.approval.loading') }}
+        </p>
+        <UAlert
+          v-if="loadError"
+          color="error"
+          variant="subtle"
+          :title="t('plugins.approval.loadFailed')"
+          :description="loadError"
+        />
+
+        <template v-if="review">
+          <!-- An admin with neither second factor is told so before anything is asked (decision 0007 point 6). -->
+          <UAlert
+            v-if="!hasSecondFactor"
+            color="error"
+            variant="subtle"
+            icon="i-lucide-key-round"
+            :description="t('plugins.approval.needsSecondFactor')"
+            data-testid="plugin-approval-needs-second-factor"
+          >
+            <template #actions>
+              <UButton
+                to="/account"
+                color="neutral"
+                variant="outline"
+                size="sm"
+                :label="t('plugins.approval.accountPage')"
+              />
+            </template>
+          </UAlert>
+
+          <template v-else>
+            <UAlert
+              v-if="review.problems.length"
+              color="error"
+              variant="subtle"
+              :title="t('plugins.approval.cannotApprove')"
+              :description="review.problems.join(' ')"
+              data-testid="plugin-approval-problems"
             />
+
+            <section class="flex flex-col gap-2" data-testid="plugin-approval-checks">
+              <h3 class="font-medium text-highlighted">
+                {{ t('plugins.approval.checks') }}
+              </h3>
+              <p class="text-xs text-muted">
+                {{ t('plugins.approval.checksHelp') }}
+              </p>
+              <dl class="flex flex-col gap-2">
+                <div>
+                  <dt class="text-muted">
+                    {{ t('plugins.approval.imports') }}
+                  </dt>
+                  <dd v-if="review.checks.imports.length" class="flex flex-wrap gap-1">
+                    <span v-for="item in review.checks.imports" :key="item.module" class="inline-flex items-center gap-1">
+                      <code class="rounded bg-elevated px-1 text-xs">{{ item.module }}</code>
+                      <UBadge
+                        v-if="item.risky"
+                        color="warning"
+                        variant="subtle"
+                        size="sm"
+                        :label="t('plugins.approval.risky')"
+                      />
+                    </span>
+                  </dd>
+                  <dd v-else>
+                    {{ t('plugins.approval.noImports') }}
+                  </dd>
+                </div>
+                <div>
+                  <dt class="text-muted">
+                    {{ t('plugins.approval.declared') }}
+                  </dt>
+                  <dd class="text-xs text-muted">
+                    {{ t('plugins.approval.declaredHelp') }}
+                  </dd>
+                  <dd v-if="review.checks.declared.uses.length">
+                    {{ t('plugins.approval.uses') }}: <code class="text-xs">{{ review.checks.declared.uses.join(', ') }}</code>
+                  </dd>
+                  <dd v-if="review.checks.declared.adminPlaces.length">
+                    {{ t('plugins.approval.adminPlaces') }}: <code class="text-xs">{{ review.checks.declared.adminPlaces.join(', ') }}</code>
+                  </dd>
+                </div>
+                <div data-testid="plugin-approval-vulnerable">
+                  <dt class="text-muted">
+                    {{ t('plugins.approval.vulnerable', { date: formatDate(review.advisoriesAsOf) }) }}
+                  </dt>
+                  <dd v-if="!review.checks.vulnerable">
+                    {{ t('plugins.approval.vulnerableUnknown') }}
+                  </dd>
+                  <dd v-else-if="!review.checks.vulnerable.advisories.length">
+                    {{ t('plugins.approval.vulnerableNone', { count: review.checks.vulnerable.bundled }) }}
+                  </dd>
+                  <template v-else>
+                    <dd v-for="item in review.checks.vulnerable.advisories" :key="`${item.bundled}:${item.id}`">
+                      <code class="text-xs">{{ item.bundled }}</code> {{ item.id }}: {{ item.summary }}
+                    </dd>
+                  </template>
+                </div>
+                <div>
+                  <dt class="text-muted">
+                    {{ t('plugins.approval.hosts') }}
+                  </dt>
+                  <dd>{{ review.checks.hosts.declared.length ? t('plugins.approval.hostsDeclared', { hosts: review.checks.hosts.declared.join(', ') }) : t('plugins.approval.hostsNone') }}</dd>
+                  <dd v-if="review.checks.hosts.undeclared.length">
+                    {{ t('plugins.approval.hostsUndeclared', { hosts: review.checks.hosts.undeclared.join(', ') }) }}
+                  </dd>
+                </div>
+                <div>
+                  <dd v-if="review.checks.testEntries.length">
+                    {{ t('plugins.approval.testEntries', { entries: review.checks.testEntries.join(', ') }) }}
+                  </dd>
+                  <dd>{{ review.checks.environmentReads ? t('plugins.approval.environment', { count: review.checks.environmentReads }) : t('plugins.approval.noEnvironment') }}</dd>
+                </div>
+                <div>
+                  <dt class="text-muted">
+                    {{ t('plugins.approval.stylesheet') }}
+                  </dt>
+                  <dd>{{ review.checks.stylesheetScoped === null ? t('plugins.approval.stylesheetNone') : review.checks.stylesheetScoped ? t('plugins.approval.stylesheetScoped') : t('plugins.approval.stylesheetUnscoped') }}</dd>
+                </div>
+              </dl>
+              <UCheckboxGroup
+                v-if="findingItems.length"
+                v-model="acknowledged"
+                :items="findingItems"
+                :legend="t('plugins.approval.acknowledgeTitle')"
+                :description="t('plugins.approval.acknowledgeHelp')"
+                data-testid="plugin-approval-findings"
+              />
+              <p v-else class="text-muted">
+                {{ t('plugins.approval.noFindings') }}
+              </p>
+            </section>
+
+            <CapabilityConsentList
+              v-if="review.summary"
+              v-model:on="optionalOn"
+              :consent="review.summary.consent"
+              :update="!!review.summary.previousVersion"
+              :previous-version="review.summary.previousVersion"
+              test-prefix="plugin-approval"
+            />
+
+            <section class="flex flex-col gap-2">
+              <h3 class="font-medium text-highlighted">
+                {{ t('plugins.approval.reauthenticate') }}
+              </h3>
+              <p class="text-xs text-muted">
+                {{ t('plugins.approval.reauthenticateHelp') }}
+              </p>
+              <UFormField :label="t('plugins.approval.password')" name="password">
+                <UInput
+                  v-model="password"
+                  type="password"
+                  autocomplete="current-password"
+                  class="w-full"
+                  data-testid="plugin-approval-password"
+                />
+              </UFormField>
+              <UFormField v-if="method === 'code'" :label="t('plugins.approval.code')" name="code">
+                <UInput
+                  v-model="code"
+                  autocomplete="one-time-code"
+                  class="w-full"
+                  data-testid="plugin-approval-code"
+                />
+              </UFormField>
+              <p v-else class="text-muted">
+                {{ t('plugins.approval.passkey') }}
+              </p>
+              <UButton
+                v-if="review.factors.twoFactor && review.factors.passkey"
+                color="neutral"
+                variant="link"
+                class="self-start px-0"
+                :label="method === 'code' ? t('plugins.approval.usePasskey') : t('plugins.approval.useCode')"
+                @click="method = method === 'code' ? 'passkey' : 'code'"
+              />
+            </section>
+
+            <UFormField :label="t('plugins.approval.typeName', { name: pending.name })" name="typedName">
+              <UInput
+                v-model="typedName"
+                autocomplete="off"
+                class="w-full"
+                data-testid="plugin-approval-name"
+              />
+            </UFormField>
           </template>
-        </UAlert>
-        <UFormField :label="t('plugins.approval.typeName', { name: pending.name })" name="typedName">
-          <UInput v-model="typedName" autocomplete="off" class="w-full" />
-        </UFormField>
+        </template>
       </div>
     </template>
     <template #footer>
@@ -102,8 +323,11 @@ function approve() {
         />
         <UButton
           color="warning"
+          :icon="method === 'passkey' ? 'i-lucide-key-round' : undefined"
           :label="t('plugins.approval.approve')"
-          :disabled="!hasSecondFactor || typedName.trim() !== pending.name"
+          :loading="busy"
+          :disabled="!canApprove"
+          data-testid="plugin-approval-confirm"
           @click="approve"
         />
       </div>
