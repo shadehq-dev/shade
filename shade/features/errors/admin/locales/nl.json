@@ -72,7 +72,7 @@
         "permission-refusals": "Veel geweigerde acties door één account",
         "plugin-refusals": "Veel geweigerde acties door één plugin",
         "new-error": "Een nieuwe fout",
-        "plugin-health": "Een plugin is niet gezond"
+        "plugin-health": "Een plugin vraagt aandacht"
       },
       "help": {
         "failed-sign-ins": "Tien of meer mislukte aanmeldingen binnen 15 minuten, voor welke accounts ook.",

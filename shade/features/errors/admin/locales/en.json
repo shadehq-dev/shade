@@ -72,7 +72,7 @@
         "permission-refusals": "Many refused actions by one account",
         "plugin-refusals": "Many refused actions by one plugin",
         "new-error": "A new error",
-        "plugin-health": "A plugin is unhealthy"
+        "plugin-health": "A plugin needs attention"
       },
       "help": {
         "failed-sign-ins": "Ten or more failed sign-ins within 15 minutes, for any accounts.",

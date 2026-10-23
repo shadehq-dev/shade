@@ -2,10 +2,11 @@
 import type { HealthProblem, PluginHealth } from '../../shared/health'
 
 /**
- * A plugin's health (decision 0010 point 23; plugin platform design §5 item 4), inside its card on the Plugins page:
- * a badge, and only when something is wrong, what in plain words (a process that failed, a schedule whose last run
- * failed, many errors, the plugin's own check). The plugin's own note shows beside its check, with when it last
- * answered. Its data comes from the Plugins page (`GET /api/plugins/health`, refreshed with the processes).
+ * A plugin's health (decision 0010 point 23; plugin platform design §5 item 4), inside its card on the Plugins page.
+ * Admins are often the client, not a developer: a badge with what SHADE checks behind its info icon, and only when
+ * something is wrong, what happened in plain words, whether the rest still works and what to do (Restart, Errors, the
+ * plugin's developer). The plugin's own note shows beside its check, with when it last answered. Its data comes from
+ * the Plugins page (`GET /api/plugins/health`, refreshed with the processes).
  */
 const props = defineProps<{ health: PluginHealth }>()
 
@@ -36,8 +37,14 @@ const ownNote = computed(() => props.health.own?.note ?? null)
         variant="subtle"
         size="sm"
       />
+      <UTooltip :text="t('plugins.health.about')">
+        <UIcon name="i-lucide-info" class="size-4 text-dimmed" :aria-label="t('plugins.health.about')" />
+      </UTooltip>
     </div>
-    <ul v-if="health.problems.length" class="list-disc ps-5 text-error">
+    <p v-if="health.problems.length" class="text-error">
+      {{ t('plugins.health.intro') }}
+    </p>
+    <ul v-if="health.problems.length" class="list-disc ps-5">
       <li v-for="(problem, index) in health.problems" :key="index">
         {{ problemText(problem) }}
         <ULink v-if="problem.kind === 'errors'" to="/errors" class="underline">

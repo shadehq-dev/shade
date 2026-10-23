@@ -176,7 +176,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin health (decision 0010)', () => {
     clock += 5 * minute
     expect(await round()).toEqual(['shop'])
     const [alert] = await test.db.select().from(tables.securityAlerts)
-    expect(alert).toMatchObject({ rule: 'plugin-health', items: ['The plugin shop has been unhealthy for 10 minutes: its own check says it is not healthy'] })
+    expect(alert).toMatchObject({ rule: 'plugin-health', items: ['The plugin shop has needed attention for 10 minutes: the plugin itself reports a problem (its message is on the Plugins page). See the plugin on the Plugins page; if it lasts, contact its developer.'] })
     // The plugin's own words never reach the alert.
     expect(JSON.stringify(alert)).not.toContain('email everyone')
     // Still unhealthy: no second alert for the same stretch.

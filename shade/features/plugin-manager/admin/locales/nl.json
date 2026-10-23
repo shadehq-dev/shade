@@ -336,20 +336,22 @@
       "title": "Gezondheid",
       "healthy": "Gezond",
       "unhealthy": "Vraagt aandacht",
+      "about": "SHADE controleert elke paar minuten of deze plugin werkt zoals het hoort.",
+      "intro": "Er werkt iets in deze plugin niet zoals het hoort. Andere delen kunnen nog wel werken.",
       "problems": {
-        "processFailed": "Het proces {process} is gestopt en start pas weer als het opnieuw wordt gestart.",
-        "processRestarting": "Het proces {process} stopt steeds en wordt opnieuw gestart.",
-        "schedule": "De laatste keer dat de planning {schedule} liep, is mislukt.",
-        "errors": "{count} fouten in de afgelopen twee uur.",
+        "processFailed": "Werk dat deze plugin op de achtergrond doet ({process}) is gestopt. Gebruik Herstarten in de lijst hierboven. Stopt het weer, neem dan contact op met de maker van de plugin.",
+        "processRestarting": "Werk dat deze plugin op de achtergrond doet ({process}) stopt steeds. SHADE start het steeds zelf opnieuw. Blijft dit zo, neem dan contact op met de maker van de plugin.",
+        "schedule": "Een taak die deze plugin op vaste tijden doet ({schedule}) is de laatste keer mislukt. Op de volgende vaste tijd probeert hij het opnieuw. Bekijk Fouten voor wat er misging.",
+        "errors": "Deze plugin liep in de afgelopen twee uur tegen {count} fouten aan. Bekijk Fouten voor wat er misging, of neem contact op met de maker van de plugin.",
         "own": {
-          "answered": "De eigen controle van de plugin meldt dat er iets mis is.",
-          "timeout": "De eigen controle van de plugin gaf binnen 10 seconden geen antwoord.",
-          "failed": "De eigen controle van de plugin is mislukt."
+          "answered": "De plugin meldt zelf een probleem. Zijn melding staat hieronder.",
+          "timeout": "De plugin gaf geen antwoord toen SHADE vroeg of hij werkt. Hij is misschien druk of loopt vast. Blijft dit zo, neem dan contact op met de maker van de plugin.",
+          "failed": "SHADE kon de plugin niet vragen of hij werkt. Blijft dit zo, neem dan contact op met de maker van de plugin."
         }
       },
-      "seeErrors": "Bekijk Fouten",
+      "seeErrors": "Open Fouten",
       "note": "De plugin meldt: {note}",
-      "lastAnswer": "Gecontroleerd op {date}",
+      "lastAnswer": "Laatst gecontroleerd op {date}",
       "notRunYet": "De eigen controle van de plugin heeft nog niet gelopen. Die loopt elke 5 minuten."
     },
     "processes": {

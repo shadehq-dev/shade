@@ -336,20 +336,22 @@
       "title": "Health",
       "healthy": "Healthy",
       "unhealthy": "Needs attention",
+      "about": "SHADE checks every few minutes whether this plugin works as it should.",
+      "intro": "Something in this plugin is not working as it should. Other parts of it may still work.",
       "problems": {
-        "processFailed": "The process {process} stopped and will not start again until it is restarted.",
-        "processRestarting": "The process {process} keeps stopping and is being restarted.",
-        "schedule": "The last run of the schedule {schedule} failed.",
-        "errors": "{count} errors in the last two hours.",
+        "processFailed": "Background work of this plugin ({process}) has stopped. Use Restart in the list above to start it again. If it stops again, contact the plugin's developer.",
+        "processRestarting": "Background work of this plugin ({process}) keeps stopping. SHADE keeps starting it again by itself. If this lasts, contact the plugin's developer.",
+        "schedule": "A task this plugin runs at set times ({schedule}) failed the last time. It tries again at its next time. See Errors for what went wrong.",
+        "errors": "This plugin ran into {count} errors in the last two hours. See Errors for what went wrong, or contact the plugin's developer.",
         "own": {
-          "answered": "The plugin's own check says something is wrong.",
-          "timeout": "The plugin's own check did not answer within 10 seconds.",
-          "failed": "The plugin's own check failed."
+          "answered": "The plugin itself reports a problem. Its message is below.",
+          "timeout": "The plugin did not answer when SHADE asked whether it works. It may be busy or stuck. If this lasts, contact the plugin's developer.",
+          "failed": "SHADE could not ask the plugin whether it works. If this lasts, contact the plugin's developer."
         }
       },
-      "seeErrors": "See Errors",
+      "seeErrors": "Open Errors",
       "note": "The plugin says: {note}",
-      "lastAnswer": "Checked {date}",
+      "lastAnswer": "Last checked {date}",
       "notRunYet": "The plugin's own check has not run yet. It runs every 5 minutes."
     },
     "processes": {

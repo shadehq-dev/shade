@@ -133,13 +133,16 @@ async function runCheck(check: PluginHealthCheck, ctx: ServiceContext, signal: A
   }
 }
 
-/** A problem in the alert's words (English, as alerts are stored); a plugin's own note is never quoted. */
+/**
+ * A problem in the alert's words (English, as alerts are stored), plain enough for an admin who is not a developer; a
+ * plugin's own note is never quoted.
+ */
 function problemLine(problem: HealthProblem): string {
   switch (problem.kind) {
-    case 'process': return problem.status === 'failed' ? `its process ${problem.process} failed` : `its process ${problem.process} keeps restarting`
-    case 'schedule': return `the last run of its schedule ${problem.schedule} failed`
-    case 'errors': return `${problem.count} errors in the last two hours`
-    case 'own-check': return problem.outcome === 'timeout' ? 'its own check did not answer within 10 seconds' : problem.outcome === 'failed' ? 'its own check failed' : 'its own check says it is not healthy'
+    case 'process': return problem.status === 'failed' ? `its background work ${problem.process} has stopped (Restart it on the Plugins page)` : `its background work ${problem.process} keeps stopping`
+    case 'schedule': return `its task ${problem.schedule}, which runs at set times, failed the last time`
+    case 'errors': return `${problem.count} errors in the last two hours (see Errors)`
+    case 'own-check': return problem.outcome === 'timeout' ? 'it did not answer when SHADE asked whether it works' : problem.outcome === 'failed' ? 'SHADE could not ask it whether it works' : 'the plugin itself reports a problem (its message is on the Plugins page)'
   }
 }
 
@@ -173,7 +176,7 @@ export async function runHealthChecks(host: HealthCheckHost, signal: AbortSignal
     const stretch = await host.cache.get<{ since: number, alerted: boolean }>(unhealthyKey(plugin.name)) ?? { since: at.getTime(), alerted: false }
     const minutes = Math.floor((at.getTime() - stretch.since) / 60_000)
     if (!stretch.alerted && at.getTime() - stretch.since >= PLUGIN_UNHEALTHY_ALERT_MS) {
-      alerts.push({ plugin: plugin.name, line: `The plugin ${plugin.name} has been unhealthy for ${minutes} minutes: ${health.problems.map(problemLine).join('; ')}` })
+      alerts.push({ plugin: plugin.name, line: `The plugin ${plugin.name} has needed attention for ${minutes} minutes: ${health.problems.map(problemLine).join('; ')}. See the plugin on the Plugins page; if it lasts, contact its developer.` })
       stretch.alerted = true
     }
     // Kept a while past the next round: a worker that stops checking lets the stretch end by itself.
