@@ -120,6 +120,18 @@ describe('approvalChecks', () => {
     expect(approvalChecks(pkg(), SHIPPED_ADVISORIES).vulnerable?.advisories.map(item => item.bundled)).toEqual(['lodash@4.17.20'])
   })
 
+  it('reads an advisory\'s several ranges: a version just inside each is on the list, one just outside is not', () => {
+    const flagged = (bundled: string[]) => approvalChecks(pkg({ bundled }), SHIPPED_ADVISORIES).vulnerable!.advisories.map(item => item.bundled)
+    // lodash: < 4.17.21.
+    expect(flagged(['lodash@4.17.20', 'lodash@4.17.21'])).toEqual(['lodash@4.17.20'])
+    // minimist: >= 1.0.0 < 1.2.6, or < 0.2.4. 0.2.4 to 0.x and 1.2.6 on are safe.
+    expect(flagged(['minimist@0.2.3', 'minimist@0.2.4', 'minimist@0.9.9', 'minimist@1.0.0', 'minimist@1.2.5', 'minimist@1.2.6'])).toEqual(['minimist@0.2.3', 'minimist@1.0.0', 'minimist@1.2.5'])
+    // node-fetch: < 2.6.7, or >= 3.0.0 < 3.1.1. 2.6.7 to 2.x and 3.1.1 on are safe.
+    expect(flagged(['node-fetch@2.6.6', 'node-fetch@2.6.7', 'node-fetch@2.9.0', 'node-fetch@3.0.0', 'node-fetch@3.1.0', 'node-fetch@3.1.1'])).toEqual(['node-fetch@2.6.6', 'node-fetch@3.0.0', 'node-fetch@3.1.0'])
+    // Each entry names its GHSA id and the advisory's own summary.
+    expect(SHIPPED_ADVISORIES.advisories.map(item => item.id)).toEqual(['GHSA-35jh-r3h4-6jhm', 'GHSA-xvch-5gv4-984h', 'GHSA-r683-j2x4-v87g'])
+  })
+
   it('finds style rules outside the plugin’s own markup, and passes a stylesheet `shade-plugin build` scoped', async () => {
     expect(unscopedRules(':where([data-shade-plugin="weather"]) .a, :where([data-shade-plugin="weather"]) :is(.b, .c){color:red}', 'weather')).toEqual([])
     expect(unscopedRules('@media (min-width:640px){:where([data-shade-plugin="weather"]) .sm\\:flex{display:flex}.card{color:red}}', 'weather')).toEqual(['.card'])
