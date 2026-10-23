@@ -171,7 +171,13 @@ const columns = computed<TableColumn<User>[]>(() => [
             class="max-w-sm"
           />
           <ListError v-if="error" :error="error" @retry="refresh()" />
-          <UTable v-else :data="list.items" :columns="columns">
+          <!-- Rows keyed by the user, so a row's open menu stays with them when the list refreshes. -->
+          <UTable
+            v-else
+            :data="list.items"
+            :columns="columns"
+            :get-row-id="(user: User) => user.id"
+          >
             <template #empty>
               <ListEmpty icon="i-lucide-users" :title="t('users.empty')" />
             </template>

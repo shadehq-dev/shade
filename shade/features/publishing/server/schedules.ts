@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, lte, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, lte, or, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../kernel/context'
 import { conflict, isShadeError, notFound, parseInput, validation } from '../../../kernel/errors'
@@ -143,8 +143,11 @@ export async function listSchedules(ctx: ServiceContext, query: z.input<typeof S
   const target: ScheduleTarget = parsed.type === 'entry' ? { type: 'entry', collection: parsed.collection ?? '', id: parsed.id } : { type: parsed.type, id: parsed.id }
   assertCan(ctx.actor, actionFor(target, 'read'))
   const t = scheduledPublications
-  const pending = await ctx.db.select().from(t).where(and(where(target), eq(t.status, 'pending'))).orderBy(asc(t.runAt))
-  const past = await ctx.db.select().from(t).where(and(where(target), sql`${t.status} <> 'pending'`)).orderBy(desc(t.ranAt)).limit(10)
+  // One statement, so one snapshot: a schedule that runs meanwhile is listed once, as pending or as it ran, never as both.
+  const recent = ctx.db.select({ id: t.id }).from(t).where(and(where(target), sql`${t.status} <> 'pending'`)).orderBy(desc(t.ranAt)).limit(10)
+  const found = await ctx.db.select().from(t).where(and(where(target), or(eq(t.status, 'pending'), inArray(t.id, recent))))
+  const pending = found.filter(row => row.status === 'pending').sort((a, b) => a.runAt.getTime() - b.runAt.getTime())
+  const past = found.filter(row => row.status !== 'pending').sort((a, b) => (b.ranAt?.getTime() ?? 0) - (a.ranAt?.getTime() ?? 0))
   const { timeZone } = await readSiteSettings(ctx.db)
   const rows = [...pending, ...past]
   const names = await namesOf(ctx, rows)

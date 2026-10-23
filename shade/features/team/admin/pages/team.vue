@@ -221,11 +221,14 @@ const columns = computed<TableColumn<TeamMember>[]>(() => [
       </div>
 
       <ListError v-if="error" :error="error" @retry="refresh()" />
+      <!-- Rows keyed by the member, not their place: a row's open Actions menu stays with that member when the list
+           refreshes (a search, a change), instead of closing or acting on whoever moved into that place. -->
       <UTable
         v-else
         :data="data.items"
         :columns="columns"
         :loading="status === 'pending'"
+        :get-row-id="(member: TeamMember) => member.id"
         class="shrink-0"
       >
         <template #loading>

@@ -13,7 +13,11 @@ test('reads, downloads and deletes form submissions', async ({ page }) => {
   const sent = await page.request.post(`/api/v1/user/forms/${created.id}/submit`, { data: { values: { f0: 'Ann', f1: 'ann@example.test' }, elapsedMs: 9000 } })
   expect(sent.ok()).toBe(true)
 
+  // The screen loads the admin, the forms and then their submissions: under load that can take longer than an
+  // expectation waits, so the test waits for the submissions to arrive, then for the row.
+  const listed = page.waitForResponse(response => response.request().method() === 'GET' && new URL(response.url()).pathname === `/api/forms/${created.id}/submissions`)
   await page.goto(`/form-submissions?form=${created.id}`)
+  expect((await listed).ok()).toBe(true)
   const row = page.getByRole('row', { name: /ann@example\.test/ })
   await expect(row).toContainText('Ann')
   await expect(page.getByRole('link', { name: 'Download CSV' })).toHaveAttribute('href', `/api/forms/${created.id}/submissions.csv`)

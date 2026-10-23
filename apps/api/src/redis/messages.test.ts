@@ -82,6 +82,26 @@ const adminOn = (runtime: Runtime): ServiceContext => ({
 /** The same request, with its message lost (no messages port). */
 const lost = (ctx: ServiceContext): ServiceContext => Object.create(ctx, { messages: { value: undefined } }) as ServiceContext
 
+/**
+ * The same request, with what it announces held back until `send()` publishes it on the same Redis, in order. A test
+ * that undoes a change in this process's memory (two containers share it here) does so before the message can arrive.
+ */
+function holdingMessages(ctx: ServiceContext) {
+  const messages = ctx.messages!
+  const held: Parameters<typeof messages.publish>[] = []
+  const holding = {
+    publish: async (...args: Parameters<typeof messages.publish>) => void held.push(args),
+    subscribe: messages.subscribe.bind(messages)
+  }
+  return {
+    ctx: Object.create(ctx, { messages: { value: holding } }) as ServiceContext,
+    held,
+    async send() {
+      for (const args of held.splice(0)) await messages.publish(...args)
+    }
+  }
+}
+
 const probe = definePlugin({ name: 'message-probe', version: '1.0.0', description: 'Test only' })
 
 describe.skipIf(!TEST_DATABASE_URL || !REDIS_URL)('messages between containers, on Redis and Postgres', () => {
@@ -161,10 +181,15 @@ describe.skipIf(!TEST_DATABASE_URL || !REDIS_URL)('messages between containers, 
     const { a, b } = instance()
     await b.follow()
     expect(isPluginOn('message-probe')).toBe(false)
-    await setPluginEnabled(adminOn(a), 'message-probe', { enabled: true })
+    // A's announcement is held until B's memory is set back: sent at once, B could re-read before that and the
+    // message would be spent.
+    const { ctx, held, send } = holdingMessages(adminOn(a))
+    await setPluginEnabled(ctx, 'message-probe', { enabled: true })
+    expect(held).toContainEqual(['plugins', { kind: 'enabled' }])
     // As if B still had the switch from before.
     setPluginSwitch(['message-probe'], [])
     expect(isPluginOn('message-probe')).toBe(false)
+    await send()
     await eventually(() => expect(isPluginOn('message-probe')).toBe(true))
   })
 
