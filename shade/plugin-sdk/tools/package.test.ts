@@ -136,6 +136,35 @@ describe('packaging a plugin (decision 0007)', () => {
     await expect(buildPluginPackage(probe)).resolves.toMatchObject({ name: 'dev-probe' })
   })
 
+  it('warns when a plugin\'s own code calls out past pluginFetch: the global fetch or node\'s network modules (decision 0008 point 3)', async () => {
+    const dir = join(scratch, 'direct-caller')
+    mkdirSync(join(dir, 'server'), { recursive: true })
+    writeFileSync(join(dir, 'server', 'weather.ts'), [
+      'import { request } from \'node:https\'',
+      'export const now = async () => (await fetch(\'https://api.weather.example/now\')).json()',
+      'export const raw = request',
+      ''
+    ].join('\n'))
+    writeFileSync(join(dir, 'server', 'polite.ts'), 'export const viaSdk = (client: { fetch: (url: string) => unknown }) => client.fetch(\'https://api.weather.example\')\n')
+    writeFileSync(join(dir, 'plugin.ts'), [
+      'import { definePlugin } from \'@shadestack/plugin-sdk/server\'',
+      'import { now, raw } from \'./server/weather\'',
+      'import { viaSdk } from \'./server/polite\'',
+      'export const used = [now, raw, viaSdk]',
+      'export default definePlugin({ name: \'direct-caller\', version: \'0.0.1\', shade: \'*\', description: \'Calls out itself\', capabilities: { http: {} },',
+      '  server: { routes: [{ method: \'GET\', path: \'/now\', handler: async () => null }] } })',
+      ''
+    ].join('\n'))
+    const warnings: string[] = []
+    // A warning, not a refusal: nothing can stop trusted code that sets out to call around pluginFetch (decision 0007).
+    await expect(buildPluginPackage(dir, { onWarning: message => warnings.push(message) })).resolves.toMatchObject({ name: 'direct-caller' })
+    expect(warnings).toEqual([expect.stringMatching(/^Plugin "direct-caller" calls out past pluginFetch \(server\/weather\.ts: fetch, node:https\)\. Use pluginFetch\(ctx, url, init\)/)])
+    // The fixture plugin calls nothing itself: no warning.
+    const quiet: string[] = []
+    await buildPluginPackage(probe, { onWarning: message => quiet.push(message) })
+    expect(quiet.filter(message => message.includes('pluginFetch'))).toEqual([])
+  })
+
   it('refuses a plugin whose shipped code imports the SDK’s testing entry; its tests and e2e/ may (decision 0011)', async () => {
     const dir = join(scratch, 'test-helper-user')
     for (const folder of ['server', 'site', 'e2e']) mkdirSync(join(dir, folder), { recursive: true })

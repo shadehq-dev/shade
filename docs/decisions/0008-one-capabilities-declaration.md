@@ -37,6 +37,15 @@ manifest's `processes`, each process's parameters in the declaration (the worker
 says); the list of capabilities not built yet loses `process`. The threat model's row on untrusted plugins taking a
 capability for trusted ones names the loader's test for processes.
 
+*Amended* on 23 October 2026 (the `pluginFetch` pull request, plugin platform design §7.1 item 12): point 3 is built
+for trusted plugins. `pluginFetch(ctx, url, init)` in the SDK's server entry calls only the `network` capability's
+hosts over https on the default port, or the origin of a `fromSettings` setting's current value read at every call,
+never an address inside the server's network, with redirects checked hop by hop, 10 seconds and 5 MB; a refusal is
+FORBIDDEN in the capability refusal's words and counted for the plugin. Point 1's table row for `network` says so,
+point 10 says what stays a convention, and the threat row on a trusted plugin calling an undeclared host names its
+tests, with two rows joining it. The SDK's `postWebhook` is removed: a plugin calls its build hook through
+`pluginFetch`.
+
 ## Context
 A plugin's consent screen is where an admin learns what a plugin will do on their instance. Until now SHADE said it in
 three lists, each grown in its own step:
@@ -96,7 +105,7 @@ admins only, which can be relaxed later.
    | `kv` | its own key-value storage with atomic counters, in Postgres; keys for one user, found, exported and erased with their account | both (untrusted: nothing about a person) | at most this many keys and this large a value (`maxKeys`, default 10 000, at most 100 000; `maxValueBytes`, default 256 KB, at most 1 MB), and what it keeps (`data`) | untrusted plugins' kv, the bridge's `kv.*` (was `storage.*`; `keyValue` as proposed); trusted plugins' `pluginKv` since 22 October 2026 |
    | `queue` | a job queue with retries and dead letters | trusted | retries, retention | to be built |
    | `process` | long-running work on the worker container role, each in a worker thread (manifest part `processes`) | trusted | memory, restarts | to be built (was `services`, supervised services) |
-   | `network` | call these hosts over https | both | the host names | `network:request` and `network.hosts` (untrusted); `hosts` as proposed |
+   | `network` | call these hosts over https | both | the host names (`*.example.com` for trusted plugins only); `fromSettings`, settings whose address it may call (trusted only) | `network:request` and `network.hosts` (untrusted); `hosts` as proposed; trusted plugins' `pluginFetch` since 23 October 2026 |
    | `files` | private file storage | trusted | storage, retention | to be built |
    | `webhooks` | outgoing signed webhooks with a delivery log (outgoing only) | trusted | hosts, retention | to be built |
    | `live` | live updates to browsers (server-sent events) | trusted | — | to be built (`liveUpdates` as proposed) |
@@ -161,8 +170,9 @@ admins only, which can be relaxed later.
      package built before a kind existed lists nothing of it, and loads while its manifest declares none; a package
      built before the declaration is compared with its signed abilities, read as capabilities.
 3. **Every plugin declares its outbound hosts.** For untrusted plugins the gate enforces them (only these hosts, over
-   https, never IP addresses or local names). For trusted plugins the SDK's `fetch` will refuse a host not declared (to
-   be built); code that reaches past the SDK is not stopped (point 10). The outside sources a plugin's site parts and
+   https, never IP addresses or local names). For trusted plugins the SDK's `fetch`, `pluginFetch`, refuses a host not
+   declared (built 23 October 2026), and both refuse any address inside the server's network, checked on every
+   redirect and pinned for the connection; code that reaches past the SDK is not stopped (point 10). The outside sources a plugin's site parts and
    admin screens load from are declared too, and feed the pages' content security policy.
 4. **`uses`: what a plugin's own actor may do with core's actions.** The manifest's `uses` lists actions (`PluginUse`);
    the plugin actor gets exactly those (`setPluginGrants`, checked by `can`), nothing by default
@@ -269,7 +279,10 @@ admins only, which can be relaxed later.
     own. The declaration and `uses` make the honest path the easy one and show the admin what the plugin says it does;
     they do not stop trusted code that sets out to do more. Core's record of the contexts it made keeps the SDK's own
     calls from taking a plugin's word for which plugin it is; it is no wall against code that reaches past the SDK. For
-    untrusted plugins the declaration is enforced at the gate.
+    untrusted plugins the declaration is enforced at the gate. So for outgoing calls (23 October 2026): what is
+    enforced is every call through `pluginFetch` and every untrusted plugin's `fetch`; what is a convention is that a
+    trusted plugin uses `pluginFetch` at all. `shade-plugin build` warns when a plugin's own code calls the global
+    `fetch` or imports Node's network modules, and the approval checks list them for an admin, but neither stops it.
 
 ## Rejected alternatives
 - **Jobs (now schedules) as the system admin, routes with no actor.** A plugin's own work had every right or none.
@@ -295,7 +308,9 @@ admins only, which can be relaxed later.
 | A package whose declaration hides what its code does | The signature covers the declaration; the build refuses a manifest that needs more; at start a manifest that does more is left out, a package built before compared with its signed abilities | `shade/plugin-sdk/tools/package.test.ts`: "writes what the plugin can do beyond the admin into the package, covered by its signature (decision 0008)", "refuses a manifest whose parts need a capability it does not declare, naming it (decision 0008)"; `shade/kernel/plugins/capabilities.test.ts`: "reads an old package's abilities and an old sandbox package's capabilities as the same capabilities"; `apps/api/src/plugin-packages.test.ts`: "refuses a package whose manifest can do more than its signed list of abilities says"; `packages.test.ts`: "finds what the manifest can do that the signed list leaves out, so the API refuses to load it" |
 | A declaration with a kind this SHADE cannot show | The schema is strict | `packages.test.ts`: "installs only what a trusted key signed, for this SHADE, sharing only what SHADE shares"; `capabilities.test.ts`: "refuses a capability or parameter this SHADE does not know" |
 | An untrusted plugin taking a capability allowed only for trusted plugins | "Allowed for" checked at load and install | `capabilities.test.ts`: "refuses a required capability its trust does not allow, in one sentence: readme-cards requires the process capability, which needs a trusted plugin", "refuses schedule, process, queue, files, webhooks, live, notify, payments, users, rebuild and forms in a sandbox package", "refuses user or token routes in http for an untrusted plugin, and keeps public and session routes", "lets an untrusted plugin read content and email the instance's admins, and nothing more of either"; `shade/features/plugin-manager/server/capabilities.test.ts`: "installs readme-cards untrusted with its process capability skipped, and its routes working"; `shade/kernel/plugins/loader.test.ts`: "refuses every part an uploaded plugin may not have, not only the ones listed once", "refuses processes in an untrusted plugin, as a part and as a capability (decision 0010 point 16)" |
-| A trusted plugin calling a host it did not declare through the SDK | The SDK's `fetch` refuses undeclared hosts | To be built |
+| A trusted plugin calling a host it did not declare through the SDK | `pluginFetch` refuses undeclared hosts, plain http and other ports, checks every redirect, and counts each refusal for the plugin | `shade/features/plugin-manager/server/network.test.ts`: "refuses an undeclared host, http and another port, counted for the plugin", "follows a redirect only to what it may call, checking every hop", "refuses a plugin without the network capability, or with it switched off, counted; and any context core did not make for a plugin" |
+| A trusted plugin's call reaching the server's own network (cloud metadata, the database, Redis), by an address, a DNS answer or DNS rebinding | Every address a host resolves to must be public, in IPv4 and IPv6, mapped, decimal and octal forms included; the connection goes to the address checked | `network.test.ts`: "refuses internal IPv4 and IPv6 addresses, mapped, decimal and octal forms, and a DNS answer pointing inside"; `shade/kernel/outbound.test.ts`: "refuses internal addresses written as IPv4, IPv6, mapped, decimal, octal and hexadecimal", "refuses a host whose DNS answer points inside, even when another of its addresses is public", "resolves once and connects to the address it checked, so DNS rebinding cannot swap it", "knows every address that is not the public internet, in IPv4 and IPv6, mapped forms included" |
+| A setting turned into a way out | Only the origin of a `fromSettings` setting's current value, read at every call; an internal address only for the site runner's `/rebuild` when the plugin asks, never after a redirect | `network.test.ts`: "allows a setting's host at call time, as the admin changes it", "lets only the site runner's /rebuild from a setting be internal, when asked" |
 | An optional capability the admin left off used anyway | SHADE refuses what it gives while it is off, counted for the plugin | `shade/features/plugin-manager/server/capabilities.test.ts`: "refuses what a skipped capability gives, with the reason, counted for the plugin", "switches an optional capability on without asking again when nothing widens" |
 | An untrusted plugin calling what it was not given | Every bridge call checked against what the admin approved | `shade/features/plugin-manager/server/untrusted.test.ts`: "lets the plugin call only what it was given"; `apps/api/src/sandbox/host.test.ts`: "keeps the plugin inside: no environment, no capabilities it was not given, only its own hosts over https" |
 | Anyone on the internet using a public route to make the plugin act | The route keeps its rate limit ([0011](0011-visitors-routes-and-groups.md)), and the plugin may only do what it declared and the admin agreed to | `apps/api/src/routes/plugin-actor.test.ts`: "lets it write what its uses list, audited with the plugin’s name, and refuses what they do not (403)" |

@@ -71,8 +71,10 @@ export interface SandboxLimits {
 }
 
 export interface SandboxOptions {
-  /** For tests: the bridge's outgoing fetch. */
+  /** For tests: the bridge's outgoing connection, given the checked address. */
   fetch?: typeof fetch
+  /** For tests: the bridge's resolver of host names. */
+  resolve?: (host: string) => Promise<string[]>
   limits?: SandboxLimits
   /** Called after the watchdog stopped a plugin, with the reason; the runtime switches it off. */
   onLimit?: (plugin: string, reason: string) => void | Promise<void>
@@ -278,7 +280,7 @@ export class SandboxHost implements SandboxCaller {
   private async startBridge(): Promise<void> {
     if (this.bridge) return
     const tokens = () => new Map([...this.running.values()].map(plugin => [plugin.token, plugin.name]))
-    const app = createBridge({ ctx: this.ctx, tokens, ...(this.options.fetch ? { fetch: this.options.fetch } : {}) })
+    const app = createBridge({ ctx: this.ctx, tokens, ...(this.options.fetch ? { fetch: this.options.fetch } : {}), ...(this.options.resolve ? { resolve: this.options.resolve } : {}) })
     await new Promise<void>((resolve) => {
       this.bridge = serve({ fetch: app.fetch, port: 0, hostname: '127.0.0.1' }, (info) => {
         this.bridgePort = info.port

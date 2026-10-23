@@ -78,6 +78,14 @@ What changed against the old records:
   polling ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md); built on 22 October 2026). Plugin data
   stays in Postgres; the old idea of a SQLite file per sandboxed plugin is dropped there.
 
+*Amended* on 23 October 2026 (the `pluginFetch` pull request, plugin platform design §7.1 item 12): point 7's gate
+and point 9 say how outgoing calls are held to the declared hosts. An untrusted plugin's `/egress` and a trusted
+plugin's `pluginFetch` share one set of rules (`shade/kernel/outbound.ts`): every address a host resolves to must be
+public, the connection goes to the address that was checked, redirects are followed by SHADE and checked hop by hop,
+10 seconds and 5 MB. The egress checked host names only before: a declared public name that resolved inside the
+server's network was let through. Threat rows on an untrusted plugin reaching the local network through DNS or a
+redirect, on its calls' time and size, and on trusted code calling past `pluginFetch` join the table.
+
 ## Decision
 1. **Two kinds of plugin.**
    - **Trusted**: a server package that a trusted key signed (point 5) or that an admin approved (point 6). It runs
@@ -209,7 +217,12 @@ What changed against the old records:
      `globalOutbound`. The gate adds the plugin's identity and a random token per start that the plugin never sees, and
      sends everything to the API's **bridge** on 127.0.0.1: `/rpc` for calls into SHADE, each checked against what the
      admin approved; `/egress` for its `fetch`, only to its declared hosts, over https, with a time and size limit.
-     Hosts are public host names, never IP addresses or names of the local network.
+     Hosts are public host names, never IP addresses or names of the local network. Since 23 October 2026 the egress
+     also resolves the host itself, refuses it when any of its addresses is inside the server's network (private,
+     loopback, link-local and the cloud metadata service, carrier-grade NAT, unique-local, multicast, reserved, in
+     IPv4 or IPv6, mapped forms included), connects to the address it checked, and follows redirects itself, at most
+     five, each checked like the first: the same rules as a trusted plugin's `pluginFetch`
+     ([0008](0008-one-capabilities-declaration.md) point 3). A refusal is counted for the plugin.
    - **What it gets**: its own `kv` storage (in Postgres), its own settings with secrets, and what its declaration
      allows: reading published content and the read models of plugins by their path, emailing the instance's admins
      (never other addresses, so no spam or phishing in the client's name), calling its hosts, blocks built from existing
@@ -306,7 +319,10 @@ What changed against the old records:
    is not a sandbox. Untrusted code runs as an uploaded plugin, in its own process (decisions old 0034, old 0040)."
    The quotation keeps its old words: "full access" there means trusted, "an uploaded plugin" untrusted. Against
    trusted code that sets out to get around SHADE's checks, the defence is who may sign or approve, and the review
-   before.
+   before. The same holds for its outgoing calls (23 October 2026): `pluginFetch` is the documented, required way, and
+   SHADE enforces its rules on every call through it; a trusted plugin that calls Node's `fetch` or `node:https`
+   itself is not stopped. `shade-plugin build` warns its author, and the approval checks show an admin the calls of
+   the global `fetch` and the network modules a package imports. That is a convention made visible, not a wall.
 
 **Prior art: Cloudflare's EmDash** (MIT, Astro-based, 1.0 in September 2026), which also runs on Node without
 Cloudflare's services: native plugins in the main process with full access, shipped with a redeploy; sandboxed plugins
@@ -361,6 +377,9 @@ registry is on the AT Protocol, its admin JSON is Block Kit, and on Cloudflare i
 | A package unpacked outside its folder | Paths are checked before unpacking | `shade/features/plugin-manager/shared/packages.test.ts`: "refuses a path that would leave the plugin folder when unpacked, and a package without plugin.mjs" |
 | An untrusted plugin reaching data, the environment or hosts it was not given | No environment, the gate, calls checked against what was approved, https to its own hosts only | `apps/api/src/sandbox/host.test.ts`: "keeps the plugin inside: no environment, no capabilities it was not given, only its own hosts over https", "passes only what workerd needs to start, never the API's secrets"; `shade/features/plugin-manager/server/untrusted.test.ts`: "lets the plugin call only what it was given" |
 | An untrusted plugin calling the local network | Hosts are public names, never IP addresses or local names | `shade/features/plugin-manager/shared/untrusted.test.ts`: "may not be IP addresses or names of the local network" |
+| An untrusted plugin reaching the local network through a declared name: a DNS answer pointing inside, DNS rebinding, or a redirect | The egress resolves the name once, refuses any internal address, connects to the address it checked and follows redirects itself, each hop checked; refusals counted for the plugin | `apps/api/src/sandbox/bridge.test.ts`: "refuses a declared host whose DNS answer points inside, in IPv4 or IPv6, mapped forms included", "follows redirects itself, checking every hop: an internal or undeclared host, or http, is refused", "refuses an undeclared host, http and other ports, counted for the plugin"; `shade/kernel/outbound.test.ts`: "resolves once and connects to the address it checked, so DNS rebinding cannot swap it" |
+| An untrusted plugin's call holding the API up, or filling its memory | 10 seconds for the whole call, redirects included; at most 5 MB of answer, after decompression | `bridge.test.ts`: "refuses an answer over 5 MB and gives up after 10 seconds", "follows at most five redirects, and refuses the sixth" |
+| Trusted code calling out past `pluginFetch` | Not stopped (point 9): the build warns its author, the approval checks show it | `shade/plugin-sdk/tools/package.test.ts`: "warns when a plugin's own code calls out past pluginFetch: the global fetch or node's network modules (decision 0008 point 3)"; `shade/features/plugin-manager/server/approval-checks.test.ts`: "flags calls of the global fetch and node network modules, past pluginFetch (decision 0008 point 3), not a method named fetch" |
 | Another process on the server calling an untrusted plugin | Its port answers only SHADE | `host.test.ts`: "answers only SHADE: another process on the server gets 403 from the plugin's port" |
 | An untrusted plugin using the server's CPU or memory | A process each, a heap cap, a watchdog that stops it and switches it off | `host.test.ts`: "runs each plugin in its own process, and the watchdog stops one that uses too much CPU (decision 0007)", "caps the V8 heap of each plugin process", "averages CPU over the window and checks resident memory at once"; `untrusted.test.ts`: "is switched off with the reason when the sandbox stops it, and switching it on clears that (decision 0007)" |
 | Uploads without the admin allowing them, or an update quietly asking for more | The switch is off by default; an update asking more asks again | `untrusted.test.ts`: "refuses uploads until an admin allows them", "installs after the typed consent, switched off, in the catalog", "asks again when an update asks for more, and keeps the switch and settings"; e2e `plugins-untrusted.spec.ts`: "uploads a plugin, consents, runs it in the sandbox and removes it" |

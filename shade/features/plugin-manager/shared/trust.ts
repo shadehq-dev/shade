@@ -76,12 +76,13 @@ export interface AdvisoryList {
  * - `host`: a host in an `https?://` literal that its `network` capability doesn't declare;
  * - `test-entry`: an import of the SDK's testing entries;
  * - `environment`: `process.env` read in its code, dependencies included (`subject`: how many times);
+ * - `fetch`: the global `fetch` called in its code, dependencies included, past `pluginFetch`'s rules (`subject`: how many times);
  * - `stylesheet`: its admin stylesheet has rules outside the plugin's own markup.
  */
 export interface ApprovalFinding {
   /** Unique per package, `<kind>:<subject>` (`<kind>:<subject>:<detail>` for an advisory): what `acknowledged` lists. */
   id: string
-  kind: 'import' | 'advisory' | 'bundled-unknown' | 'host' | 'test-entry' | 'environment' | 'stylesheet'
+  kind: 'import' | 'advisory' | 'bundled-unknown' | 'host' | 'test-entry' | 'environment' | 'fetch' | 'stylesheet'
   subject: string
   detail?: string
 }

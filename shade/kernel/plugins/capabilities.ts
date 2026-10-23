@@ -596,6 +596,29 @@ export function capabilityRefusal(plugin: string, capability: CapabilityName, wh
   }
 }
 
+/** Why the `network` capability doesn't cover a call (the kernel's `OutboundRefusalReason`). */
+export type NetworkRefusalReason = 'address' | 'scheme' | 'port' | 'host' | 'internal' | 'redirects'
+
+const NETWORK_WHY: Record<NetworkRefusalReason, Record<CapabilityLocale, string>> = {
+  address: { en: 'not an address it may call', nl: 'geen adres dat hij mag aanroepen' },
+  scheme: { en: 'https only', nl: 'alleen https' },
+  port: { en: 'only the default port of a declared host', nl: 'alleen de standaardpoort van een opgegeven host' },
+  host: { en: 'not a declared host', nl: 'geen opgegeven host' },
+  internal: { en: 'it points into the server\'s own network', nl: 'die wijst naar het eigen netwerk van de server' },
+  redirects: { en: 'more than 5 redirects, or one it may not follow', nl: 'meer dan 5 doorverwijzingen, of een die hij niet mag volgen' }
+}
+
+/**
+ * The plain sentence that refuses one outgoing call, the run-time refusal's words with the address (scheme and host
+ * only): "The website plugin does not have the network capability for https://evil.example (not a declared host)".
+ * Dutch: "De plugin website heeft de mogelijkheid network niet voor https://evil.example (geen opgegeven host)".
+ */
+export function networkRefusal(plugin: string, target: string, why: NetworkRefusalReason, locale: CapabilityLocale): string {
+  return locale === 'nl'
+    ? `De plugin ${plugin} heeft de mogelijkheid network niet voor ${target} (${NETWORK_WHY[why].nl})`
+    : `The ${plugin} plugin does not have the network capability for ${target} (${NETWORK_WHY[why].en})`
+}
+
 // ── Packages built before ───────────────────────────────────────────────────────────────────────────────────────
 
 /** The kinds of a server package's signed `abilities` (decision 0008, before the declaration), in their old order. */

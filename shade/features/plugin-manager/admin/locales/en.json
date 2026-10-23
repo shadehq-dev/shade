@@ -443,6 +443,7 @@
         "host": "Its code names {subject}, which it doesn’t declare",
         "test-entry": "It imports test code ({subject})",
         "environment": "It reads environment variables ({subject} times)",
+        "fetch": "It calls fetch directly ({subject} times), past pluginFetch: its declared hosts don’t bound those calls",
         "stylesheet": "Its admin stylesheet reaches outside its own screens"
       },
       "reauthenticate": "Sign in again",

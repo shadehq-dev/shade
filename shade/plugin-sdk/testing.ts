@@ -28,6 +28,9 @@ export { asPlugin as pluginContext } from '../kernel/context'
  */
 export { userRouteContext } from '../kernel/context'
 export { createVault } from '../kernel/vault'
+// Stand-ins for the network under `pluginFetch` (a resolver, the connection): plugin tests never call the internet.
+export { stubPluginNetwork } from '../features/plugin-manager/server/network'
+export type { OutboundRequest, OutboundSeams } from '../kernel/outbound'
 export { registerCollectionActions, resetPermissions } from '../kernel/permissions'
 export { builtinCollections, clearCollections, registerCollections } from '../features/entries/shared'
 export { isPluginOn, loadPlugins, setPluginSwitch, validatePlugin } from '../exports/plugins'

@@ -192,6 +192,10 @@ export { getPluginSettings } from '../features/plugin-manager/server/plugins'
 export { hasCapability } from '../features/plugin-manager/server/capabilities'
 // The plugin's own kv (decision 0010 point 18): `pluginKv(ctx)`, with `forUser(id)` for a user's keys.
 export { pluginKv } from '../features/kv/server/kv'
+// The plugin's outgoing requests (decision 0008 point 3): `pluginFetch(ctx, url, init)`, only to what its `network`
+// capability names, over https, never into the server's own network; the one way a plugin should call out.
+export { pluginFetch, type PluginFetchInit } from '../features/plugin-manager/server/network'
+export { OutboundFailure, type OutboundFailureReason } from '../kernel/outbound'
 export type { SaveCheck } from '../features/entries/server/save-checks'
 // Versions and the public reads of entries (decision 0013): a plugin's read models read its published versions.
 export { getEntryVersion, getPublicEntry, listEntryVersions } from '../features/entries/server/collections'
@@ -210,8 +214,8 @@ export type { PreviewTokenClaims } from '../kernel/ports'
 export { ACCESSIBILITY_BUDGET_MS, checkAccessibilityOnServer, type ServerAccessibilityResult } from '../features/publishing/server/accessibility'
 export { languagesOf, pathOf, publicAddresses, type AddressMove, type AddressSource, type ItemPaths, type PublicAddress, type PublicLanguages } from '../features/paths/server'
 export type { PluginMediaUse, PluginMediaUsers } from '../features/media/server/manifest'
-/** A deploy webhook an admin entered (a site's own): POSTed with no redirects and only public addresses but a runner's `/rebuild`. */
-export { isMaskedWebhook, maskWebhook, postWebhook, type WebhookResult } from '../kernel/webhooks'
+/** A deploy webhook an admin entered, as the admin shows it (masked) and recognises the mask sent back. */
+export { isMaskedWebhook, maskWebhook } from '../kernel/webhooks'
 /**
  * Media as the read API gives it, by id, in a language (`undefined`: the default one) the caller checked is public.
  * Permission `media.read`. Items that don't exist are left out.
