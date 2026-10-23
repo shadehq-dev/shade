@@ -5,7 +5,19 @@ export * from '../kernel/context'
 // The actor a plugin acts as when no editor started its work (decision 0008).
 export { pluginActor, pluginReader } from '../kernel/actor'
 export * from '../features/team/server/auth'
-export * from '../features/team/server/crypto'
+// Not `setPasswordHashCostForTests`: that one is for SHADE's own test setup only.
+export {
+  DEFAULT_PASSWORD_HASH_CONCURRENCY,
+  generateToken,
+  hashPassword,
+  hashToken,
+  limitPasswordHashing,
+  PASSWORD_HASH_LINE,
+  passwordHashing,
+  verifyPassword,
+  type PasswordHashLine,
+  type PasswordHashOptions
+} from '../features/team/server/crypto'
 export * from '../features/publishing/server/deploy'
 export * from '../kernel/errors'
 export * from '../kernel/hooks'

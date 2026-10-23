@@ -32,6 +32,8 @@ export default defineConfig({
       test: {
         name: 'unit',
         environment: 'node',
+        // Cheaper password hashes, for the tests only (scripts/test-setup.ts).
+        setupFiles: ['scripts/test-setup.ts'],
         include: INCLUDE,
         exclude: [...EXCLUDE, ...database]
       }
@@ -39,6 +41,7 @@ export default defineConfig({
       test: {
         name: 'db',
         environment: 'node',
+        setupFiles: ['scripts/test-setup.ts'],
         // A test database is a copy of a migrated template (kernel/db/testing.ts); under load that can still take
         // longer than the default 10 seconds.
         hookTimeout: 30_000,
