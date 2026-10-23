@@ -203,5 +203,18 @@
   "No user account has this id": "Geen gebruikersaccount heeft deze id",
   "This kv is a user's already": "Deze kv is al van een gebruiker",
   "kv is a plugin's own: use the context SHADE gave the plugin's code": "kv is van een plugin zelf: gebruik de context die SHADE de code van de plugin gaf",
-  "ttlMs is a whole number of milliseconds, from 1000 (a second) to 366 days": "ttlMs is een geheel aantal milliseconden, van 1000 (een seconde) tot 366 dagen"
+  "ttlMs is a whole number of milliseconds, from 1000 (a second) to 366 days": "ttlMs is een geheel aantal milliseconden, van 1000 (een seconde) tot 366 dagen",
+  "A newer upload of this package replaced the one you reviewed: review it again": "Een nieuwere upload van dit pakket verving het pakket dat je beoordeelde: beoordeel het opnieuw",
+  "A sandbox package always runs untrusted: install it under Untrusted plugins. Only server packages are approved": "Een sandboxpakket draait altijd niet-vertrouwd: installeer het onder Niet-vertrouwde plugins. Alleen serverpakketten worden goedgekeurd",
+  "Acknowledge every finding of the checks": "Vink elke bevinding van de controles aan",
+  "Approval not found": "Goedkeuring niet gevonden",
+  "Confirmed without signing in": "Bevestigd zonder aan te melden",
+  "Nothing of that name is waiting for approval": "Er wacht niets met die naam op goedkeuring",
+  "Only server packages signed with a trusted key can be installed as trusted plugins": "Alleen serverpakketten die met een vertrouwde sleutel zijn ondertekend, kunnen als vertrouwde plugin worden geïnstalleerd",
+  "Sign in again to approve: that confirmation was used, has expired, or is for another session or package": "Meld je opnieuw aan om goed te keuren: die bevestiging is al gebruikt, verlopen, of hoort bij een andere sessie of een ander pakket",
+  "Sign in again: the password or the second factor is not right": "Meld je opnieuw aan: het wachtwoord of de tweede factor klopt niet",
+  "Signing in again needs the cache (Redis)": "Opnieuw aanmelden heeft de cache (Redis) nodig",
+  "That package is not waiting for approval: it was approved, discarded or replaced by a newer upload": "Dat pakket wacht niet op goedkeuring: het is goedgekeurd, weggegooid of vervangen door een nieuwere upload",
+  "The password or the second factor is not right": "Het wachtwoord of de tweede factor klopt niet",
+  "This approval was revoked already": "Deze goedkeuring is al ingetrokken"
 }

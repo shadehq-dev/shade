@@ -66,7 +66,7 @@
         "failed-sign-ins": "Veel mislukte aanmeldingen",
         "rate-limited": "Herhaaldelijk geweigerd wegens te veel verzoeken",
         "new-token": "Een nieuw API-token",
-        "plugins": "Een plugin geïnstalleerd of gestopt",
+        "plugins": "Een plugin geïnstalleerd, goedgekeurd, ingetrokken of gestopt",
         "admins": "Een nieuwe beheerder of een rolwijziging",
         "user-roles": "Een gebruiker kreeg een rol die rollen geeft",
         "permission-refusals": "Veel geweigerde acties door één account",

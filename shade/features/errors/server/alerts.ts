@@ -102,7 +102,8 @@ const RULES: Record<AlertRule, AlertCheck> = {
     (total, routes) => `${total} clients refused for too many requests in the last hour, on ${routes} ${routes === 1 ? 'route' : 'routes'}`,
     sql`${auditLog.targetId}`),
   'new-token': audited(and(eq(auditLog.action, 'tokens.manage'), like(auditLog.summary, 'Created %'))!),
-  'plugins': audited(inArray(auditLog.action, ['plugins.install', 'plugins.limit'])),
+  // An approval or a revocation too (decision 0007 point 6): trusting code without a signature, or taking that back.
+  'plugins': audited(inArray(auditLog.action, ['plugins.install', 'plugins.limit', 'plugins.approve', 'plugins.revoke'])),
   // A custom role created or changed; a team member created as an admin, whose role or custom role changed, or an admin
   // made active again.
   'admins': audited(or(
@@ -243,7 +244,7 @@ const WORDS = {
       'failed-sign-ins': 'Many failed sign-ins',
       'rate-limited': 'Repeated refusals for too many requests',
       'new-token': 'A new API token',
-      'plugins': 'A plugin was installed or stopped',
+      'plugins': 'A plugin was installed, approved, revoked or stopped',
       'admins': 'A new admin or a role change',
       'user-roles': 'A user was given a role that gives roles',
       'permission-refusals': 'Many refused actions by one account',
@@ -260,7 +261,7 @@ const WORDS = {
       'failed-sign-ins': 'Veel mislukte aanmeldingen',
       'rate-limited': 'Herhaaldelijk geweigerd wegens te veel verzoeken',
       'new-token': 'Een nieuw API-token',
-      'plugins': 'Een plugin is geïnstalleerd of gestopt',
+      'plugins': 'Een plugin is geïnstalleerd, goedgekeurd, ingetrokken of gestopt',
       'admins': 'Een nieuwe beheerder of een rolwijziging',
       'user-roles': 'Een gebruiker kreeg een rol die rollen geeft',
       'permission-refusals': 'Veel geweigerde acties door één account',

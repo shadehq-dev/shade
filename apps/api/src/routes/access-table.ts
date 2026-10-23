@@ -33,6 +33,7 @@ DELETE /api/forms/:id/submissions/:submission                      401       401
 DELETE /api/frontends/:id                                          401       401  403    403    401  401   401  401       401         401 401       404
 DELETE /api/mcp                                                    401       401  401    401    401  401   401  401       401         200 401       401
 DELETE /api/media/:id                                              401       401  404    403    401  401   401  401       401         401 401       404
+DELETE /api/plugins/approvals/:id                                  401       401  403    403    401  401   401  401       401         401 401       404
 DELETE /api/plugins/catalog/backups/:id                            401       401  403    403    401  401   401  401       401         401 401       404
 DELETE /api/plugins/packages/:name                                 401       401  403    403    401  401   401  401       401         401 401       404
 DELETE /api/plugins/user-probe/notes/:id                           404       404  404    404    404  404   404  404       404         404 404       404
@@ -89,6 +90,8 @@ GET /api/payments                                                  401       401
 GET /api/payments/settings                                         401       401  403    403    401  401   401  401       401         401 401       200
 GET /api/plugins/access-probe/build                                401       401  401    401    200  200   401  401       401         401 401       401
 GET /api/plugins/access-probe/editors                              401       401  403    403    401  401   401  401       401         401 401       200
+GET /api/plugins/approvals                                         401       401  403    403    401  401   401  401       401         401 401       200
+GET /api/plugins/approvals/:name                                   401       401  403    403    401  401   401  401       401         401 401       404
 GET /api/plugins/capabilities/:name                                401       401  403    403    401  401   401  401       401         401 401       404
 GET /api/plugins/catalog                                           401       401  403    403    401  401   401  401       401         401 401       200
 GET /api/plugins/catalog/:name/export                              401       401  403    403    401  401   401  401       401         401 401       404
@@ -203,6 +206,11 @@ POST /api/media                                                    401       401
 POST /api/media/:id/crop                                           401       401  404    403    401  401   401  401       401         401 401       404
 POST /api/media/:id/replace                                        401       401  404    403    401  401   401  401       401         401 401       404
 POST /api/plugins/access-probe/hook                                404       404  404    404    404  404   404  404       404         404 404       404
+POST /api/plugins/approvals                                        401       401  403    403    401  401   401  401       401         401 401       422
+POST /api/plugins/approvals/:name/approve                          401       401  403    403    401  401   401  401       401         401 401       422
+POST /api/plugins/approvals/:name/discard                          401       401  403    403    401  401   401  401       401         401 401       404
+POST /api/plugins/approvals/reauthenticate                         401       401  403    403    401  401   401  401       401         401 401       403
+POST /api/plugins/approvals/reauthenticate/options                 401       401  403    403    401  401   401  401       401         401 401       200
 POST /api/plugins/catalog/:name/turn-off                           401       401  403    403    401  401   401  401       401         401 401       404
 POST /api/plugins/catalog/:name/uninstall                          401       401  403    403    401  401   401  401       401         401 401       404
 POST /api/plugins/content-probe/posts                              404       404  404    404    404  404   404  404       404         404 404       404

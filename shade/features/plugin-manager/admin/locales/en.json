@@ -150,7 +150,8 @@
         "shade": "SHADE left it out when it started: it is made for another version of SHADE.",
         "modules": "SHADE left it out when it started: it uses modules this SHADE doesn’t share. Ask its maker for a new build.",
         "abilities": "SHADE left it out when it started: it can do more than its signed list says, which is what you agreed to. Ask its maker to build and sign it again.",
-        "requires": "SHADE left it out when it started: a plugin it builds on is missing, of a version it doesn’t work with, left out itself or no longer shares what it uses; or its file names other plugins than its code."
+        "requires": "SHADE left it out when it started: a plugin it builds on is missing, of a version it doesn’t work with, left out itself or no longer shares what it uses; or its file names other plugins than its code.",
+        "approval": "SHADE left it out when it started: an admin approved it, and that approval no longer holds. Approvals are switched off on this instance, the approval was revoked, or the stored file is not the one approved."
       },
       "restartPending": "Changes to trusted plugins are waiting for a restart",
       "restartPendingHelp": "The API restarts in a few seconds; the website stays up. Reload this page afterwards.",
@@ -224,7 +225,10 @@
           "shared": "Uses these collections it shares: {collections}",
           "help": "It can only be switched on after them, and they can’t be switched off, uninstalled or updated to a version it doesn’t work with while it is on."
         }
-      }
+      },
+      "approvedBy": "Approved by {name} on {date}",
+      "approvedByUnknown": "Approved on {date}",
+      "revoked": "Approval revoked"
     },
     "none": "No plugins are installed yet.",
     "trust": {
@@ -247,7 +251,9 @@
         "developmentOn": "Loaded",
         "developmentOff": "None",
         "hashes": "Approved packages",
-        "hash": "Package hash"
+        "hash": "Package hash",
+        "approvedItem": "{name} {version}, approved by {by} on {date}",
+        "approvedItemUnknown": "{name} {version}, approved on {date}"
       },
       "badge": {
         "trusted": "Trusted",
@@ -259,7 +265,8 @@
           "untrusted": "This plugin runs in a sandbox and can only do what you agreed to when installing it."
         },
         "signedBy": "Signed by {name}.",
-        "approvedBy": "Approved by {name} on {date}."
+        "approvedBy": "Approved by {name} on {date}.",
+        "approvedByUnknown": "Approved on {date} by an account that was deleted since."
       }
     },
     "capabilities": {
@@ -369,23 +376,89 @@
     },
     "approval": {
       "title": "Approvals",
-      "description": "A server package no trusted key signed runs only after an admin approves it.",
+      "description": "A server package no trusted key signed runs only after an admin approves it. Approving makes it trusted: it can do anything SHADE can. The checks below show what its code says it does; they cannot stop code that sets out to do more.",
       "upload": "Upload a server package",
+      "uploaded": "{name} {version} is waiting for approval.",
+      "uploadFailed": "The package could not be uploaded",
+      "notAPackage": "This file is not a server package",
+      "tooLarge": "The server package is larger than 10 MB",
       "pending": "Waiting for approval",
       "none": "Nothing is waiting for approval.",
+      "item": "{name} {version}",
+      "uploadedBy": "Uploaded by {name} on {date}",
+      "uploadedOn": "Uploaded on {date}",
+      "findings": "No findings | 1 finding | {count} findings",
       "review": "Review",
+      "discard": "Discard",
+      "discardLabel": "Discard {name}",
+      "discarded": "{name} is no longer waiting for approval.",
+      "discardFailed": "The package could not be discarded",
+      "approved": "Approved packages",
+      "noneApproved": "No package is approved.",
+      "approvedItem": "{name} {version}, approved by {by} on {date}",
+      "approvedItemUnknown": "{name} {version}, approved on {date}",
+      "revoke": "Revoke",
+      "revokeLabel": "Revoke the approval of {name}",
+      "revokeTitle": "Revoke the approval of {name}?",
+      "revokeDescription": "{name} is switched off now, its processes and schedules stop, and it no longer runs after the next restart. To run it again, an admin approves it again.",
+      "revoked": "The approval of {name} was revoked and the plugin switched off.",
+      "revokeFailed": "The approval could not be revoked",
       "modalTitle": "Approve {name}",
-      "checks": "Checks",
-      "acknowledge": "I have read this",
+      "loading": "Checking the package…",
+      "loadFailed": "The package could not be checked",
+      "package": "{name} {version}",
+      "hash": "Package hash",
       "warning": "Runs inside SHADE and can do anything SHADE's process can: it can read and change everything.",
+      "cannotApprove": "It can’t be approved now",
+      "checks": "Checks",
+      "checksHelp": "Worked out from the package alone; nothing in it runs. Information, not a guarantee.",
+      "imports": "Modules it imports",
+      "noImports": "It imports no modules.",
+      "risky": "risky",
+      "declared": "What it says it does",
+      "declaredHelp": "Every start checks its code against this; a package whose code does more is left out.",
+      "uses": "What its own account may do in SHADE",
+      "adminPlaces": "Where it shows in the admin",
+      "vulnerable": "Known vulnerabilities, as of {date}",
+      "vulnerableNone": "None of its {count} bundled packages is on the advisory list.",
+      "vulnerableUnknown": "Unknown: the package doesn’t list what it bundles.",
+      "hosts": "Addresses",
+      "hostsDeclared": "It declares: {hosts}",
+      "hostsNone": "It declares no addresses.",
+      "hostsUndeclared": "Its code names addresses it doesn’t declare: {hosts}",
+      "testEntries": "Imports test code: {entries}",
+      "environment": "Reads environment variables {count} times, in its own code or what it bundles",
+      "noEnvironment": "Reads no environment variables.",
+      "stylesheet": "Admin stylesheet",
+      "stylesheetScoped": "Stays inside the plugin’s own screens.",
+      "stylesheetUnscoped": "Has rules that reach outside the plugin’s own screens.",
+      "stylesheetNone": "No admin stylesheet.",
+      "acknowledgeTitle": "Read each finding",
+      "acknowledgeHelp": "Tick each one to say you have read it.",
+      "noFindings": "The checks found nothing to point out.",
+      "finding": {
+        "import": "It imports {subject}, which can reach the server directly",
+        "advisory": "It bundles {subject}, which has a known vulnerability ({detail})",
+        "bundled-unknown": "Whether it bundles known-vulnerable packages is unknown",
+        "host": "Its code names {subject}, which it doesn’t declare",
+        "test-entry": "It imports test code ({subject})",
+        "environment": "It reads environment variables ({subject} times)",
+        "stylesheet": "Its admin stylesheet reaches outside its own screens"
+      },
       "reauthenticate": "Sign in again",
+      "reauthenticateHelp": "With your password and your second factor. This confirms it is you, now.",
       "password": "Password",
       "code": "Two-factor code or backup code",
       "passkey": "Use a passkey",
+      "useCode": "Use a code instead",
+      "usePasskey": "Use a passkey instead",
+      "passkeyFailed": "The passkey was not accepted",
       "needsSecondFactor": "Set up two-factor or a passkey on your account page before you approve a plugin.",
       "accountPage": "Account page",
       "typeName": "Type {name} to approve",
-      "approve": "Approve"
+      "approve": "Approve",
+      "approvedToast": "{name} is approved. It runs after a restart.",
+      "approveFailed": "The package could not be approved"
     }
   }
 }

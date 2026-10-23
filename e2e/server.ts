@@ -139,6 +139,8 @@ async function main(): Promise<void> {
       MIGRATE_ON_START: 'true',
       // The public keys the e2e fixtures are signed with (fixtures/trusted-keys.ts).
       SHADE_TRUSTED_PLUGIN_KEYS: [UPLOAD_TEST_KEY, PACKAGE_TEST_KEY, REQUIRES_TEST_KEY, trustedKey].filter(Boolean).join(','),
+      // The approval flow is on (decision 0007 point 6): plugins-approvals.spec.ts approves a package nobody signed.
+      SHADE_PLUGIN_APPROVAL: 'true',
       // Packages unpack here, outside the source tree.
       PLUGIN_PACKAGES_DIR: `${root}e2e/.data/plugin-packages${index ? `-${index}` : ''}`
     }

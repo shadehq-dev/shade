@@ -92,6 +92,13 @@
       "when": 1792709943212,
       "tag": "0012_plugin_manager_process_status_note_and_restart",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1792714736128,
+      "tag": "0013_plugin_manager_approved_packages",
+      "breakpoints": true
     }
   ]
 }

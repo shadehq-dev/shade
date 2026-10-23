@@ -7,11 +7,10 @@ import type { Ctx } from '../env'
  */
 
 /**
- * The trusted keys by name and fingerprint, approvals, whether untrusted plugins are allowed, and the counts.
- * Approvals show as off whatever SHADE_PLUGIN_APPROVAL says: the approval flow is not built yet (plugin platform
- * design §7.1, pull request 11), so nothing would be approved.
+ * The trusted keys by name and fingerprint, approvals (SHADE_PLUGIN_APPROVAL, and the approved packages with their
+ * hashes), whether untrusted plugins are allowed, and the counts.
  */
 export const show = async (c: Ctx) => {
   const { config } = c.var.runtime
-  return c.json(await instanceTrust(c.var.ctx, { trustedPluginKeys: config.trustedPluginKeys, pluginApprovals: false, devPlugins: config.devPlugins }))
+  return c.json(await instanceTrust(c.var.ctx, { trustedPluginKeys: config.trustedPluginKeys, pluginApprovals: config.pluginApprovals, devPlugins: config.devPlugins }))
 }

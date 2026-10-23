@@ -12,6 +12,7 @@ import * as pluginCatalog from '../http/controllers/plugin-catalog'
 import { pluginDispatcher } from '../http/controllers/plugins'
 import * as privacy from '../http/controllers/privacy'
 import * as pluginPackages from '../http/controllers/plugin-packages'
+import * as pluginApprovals from '../http/controllers/plugin-approvals'
 import * as untrustedPlugins from '../http/controllers/untrusted-plugins'
 import * as pluginCapabilities from '../http/controllers/plugin-capabilities'
 import * as pluginTrust from '../http/controllers/plugin-trust'
@@ -141,6 +142,13 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/check', pluginPackages.fileLimit, pluginPackages.check)
     .post('', pluginPackages.fileLimit, pluginPackages.install)
 
+  // Server packages for an admin to approve (decision 0007 point 6), only while the operator switched approvals on
+  // (SHADE_PLUGIN_APPROVAL): otherwise none of /api/plugins/approvals exists. Uploads have the server packages' limit.
+  if (config.pluginApprovals) {
+    routes(app, { prefix: '/api/plugins/approvals', middleware: [browser, withSession()] })
+      .post('', pluginPackages.fileLimit, pluginApprovals.store)
+  }
+
   // The uploads: the same checks, with their own larger size limits instead of the default one.
   routes(app, { prefix: '/api/media', middleware: [browser, withSession()] })
     .post('', media.uploadLimit, media.store)
@@ -159,7 +167,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/:id/versions/:versionId', collections.version)
     .post('/:id/versions/:versionId/restore', collections.restoreVersion))
 
-  // Managing plugins (cleanup step 7b): five areas under `/api/plugins`, whose names no plugin may take
+  // Managing plugins (cleanup step 7b): the areas under `/api/plugins`, whose names no plugin may take
   // (`RESERVED_NAMES`), so they never meet a plugin's own routes (`/api/plugins/<name>/*`, below).
   // Untrusted plugins (decision 0007), under the area's name `uploads`.
   api.group({ prefix: '/plugins/uploads' }, group => group
@@ -183,6 +191,19 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   api.group({ prefix: '/plugins/capabilities' }, group => group
     .get('/:name', pluginCapabilities.show)
     .patch('/:name/:capability', pluginCapabilities.update))
+
+  // The approval flow (decision 0007 point 6): pending packages and their checks, signing in again, approving,
+  // discarding and revoking. Only while the operator switched approvals on.
+  if (config.pluginApprovals) {
+    api.group({ prefix: '/plugins/approvals' }, group => group
+      .get('', pluginApprovals.index)
+      .post('/reauthenticate/options', pluginApprovals.passkeyOptions)
+      .post('/reauthenticate', pluginApprovals.reauthenticate)
+      .get('/:name', pluginApprovals.show)
+      .post('/:name/approve', pluginApprovals.approve)
+      .post('/:name/discard', pluginApprovals.discard)
+      .delete('/:id', pluginApprovals.revoke))
+  }
 
   // The instance's trust (decision 0007): its trusted keys, approvals, untrusted plugins allowed, and counts.
   api.get('/plugins/trust', pluginTrust.show)

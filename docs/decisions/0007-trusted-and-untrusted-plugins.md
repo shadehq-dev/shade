@@ -34,6 +34,8 @@ worker's included: a schedule's hooks (a scheduled publish) reach untrusted plug
 
 *Amended* on 22 October 2026 (the team and users rename, naming pull requests 6 and 7, [0004](0004-the-code-and-the-api.md) point 18): the paths and the cited test titles follow the code's new names.
 
+*Amended* on 23 October 2026 (the approval flow pull request, plugin platform design §7.1 item 11): point 6 is built. The setting is `SHADE_PLUGIN_APPROVAL` (off by default, read only from the environment); points 2, 5 and 6, the threat rows on a changed package and on approving with a stolen session, and *Consequences* say how, and new threat rows cover a replayed sign-in, a non-admin, the setting off and a revoked approval.
+
 *Amended* on 22 October 2026 (the user API pull request): the visitor API is now the user API (Dimitri, 22 October 2026, after the team and users rename): its paths are `/api/v1/user/*` (were `/api/v1/visitor/*`), so a plugin's public routes are under `/api/v1/user/<name>/…`. "Visitor" still means anyone on the site, signed in or not: the render context's `visitor`, the tree's `visitor` bindings and the content API's `visitorAccounts` keep the word, and so do the signed `abilities` kinds (`visitorRoutes`…).
 
 ## Context
@@ -111,8 +113,9 @@ What changed against the old records:
      versions, the SDK's promise and plugins that require plugins are in
      [0009](0009-the-sdk-contract-and-where-plugins-appear.md).
    - At start the API loads what still checks out and leaves out the rest, with the reason on the Plugins screen and in
-     the log (`invalid`, `signature`, `shade`, `modules`, `capabilities`, `abilities` for a package built before the
-     capabilities declaration, `requires`), so one bad package never stops an instance.
+     the log (`invalid`, `signature`, `approval` for an approved package whose approval no longer holds, `shade`,
+     `modules`, `capabilities`, `abilities` for a package built before the capabilities declaration, `requires`), so
+     one bad package never stops an instance.
 3. **Core never knows a plugin.** No code, table, migration, text, build step or test of core names a plugin or reaches
    into a plugin's folder; core only offers the manifest parts any plugin fills. A plugin brings its collections'
    tables, its texts, its styles and its tests (unit and Postgres tests with `@shadestack/plugin-sdk/testing`, browser
@@ -156,20 +159,36 @@ What changed against the old records:
      are allowed; then, in technical details closed until opened, the keys it trusts by name and fingerprint (the
      first 8 characters of each key's SHA-256, never the key), whether approvals are on, whether development
      folders are loaded, and each approved package's hash.
-6. **Trusted by approval** (to be built). For operators who don't sign, an approval flow the operator switches on per
-   instance (an environment setting, off by default; its name is chosen when it is built). With it on, an admin may
-   install a package no trusted key signed:
-   - the admin signs in again with their password and with two-factor or a passkey. An admin with neither is told to
-     set one up first, and cannot approve until they have;
+6. **Trusted by approval** (built 23 October 2026). For operators who don't sign, an approval flow the operator switches
+   on per instance: `SHADE_PLUGIN_APPROVAL`, off by default, read only from the environment by `config.ts` (no database
+   row and no admin switch, so an admin session can't switch it on). Off, none of `/api/plugins/approvals` exists and
+   approved packages are left out at start (reason `approval`). With it on, an admin may install a package no trusted
+   key signed (`shade/features/plugin-manager/server/approvals.ts`; the Plugins screen's Approvals panel):
+   - the package is uploaded and waits (`plugin_package_pending`, one version per name, audited
+     `plugins.approval-requested`); nothing in it runs, and the checks below are worked out from the file alone. A
+     sandbox package is never approved: it stays untrusted (point 7);
+   - the admin signs in again with their password and with two-factor (a code or a backup code) or a passkey, never the
+     password alone. An admin with neither is told to set one up first, and cannot approve until they have. Signing in
+     again gives a ticket: 32 random bytes kept in the cache only as their SHA-256, for five minutes, used once, bound
+     to the team member, the session and the package's hash. Five attempts per team member a quarter hour; each
+     failure is audited (`plugins.approve-failed`);
    - SHADE shows the automated checks: what `shade-plugin build` checks (no environment variables read, no import of the
      SDK's testing entries, only shared modules imported, the code doing no more than its declaration, a stylesheet
      scoped to the plugin), the modules it imports (`importedModules`) and its declaration
      ([0008](0008-one-capabilities-declaration.md));
-   - the admin confirms by typing the plugin's name;
-   - SHADE shows a vulnerability check too: the package's modules and dependencies against the advisory list shipped
-     with each SHADE release. It makes no outside call and, like the other checks, it is information;
-   - SHADE records the package's hash (SHA-256 of the file), the approver and the time, audits it (`plugins.approve`)
-     and raises the `plugins` security alert to every admin ([0019](0019-errors-alerts-and-security-testing.md)).
+   - the admin acknowledges each finding of the checks, agrees to its capabilities as at install, and confirms by
+     typing the plugin's name;
+   - SHADE shows a vulnerability check too: the packages bundled into it (`bundled`, written by `shade-plugin build`)
+     against the advisory list shipped with each SHADE release (`advisories.ts`, "as of" its date; "unknown" for a
+     package that doesn't list them). It makes no outside call and, like the other checks, it is information. What the
+     code does beyond its declaration can't be read without running it, so the screen shows the declaration and every
+     start holds the code to it (point 2's `capabilities`);
+   - SHADE records the package's hash (SHA-256 of the file's canonical JSON), the approver, the time and the checks
+     (`plugin_approvals`), installs it with its approval (`plugin_packages.approval_id`, no signature), audits it
+     (`plugins.approve`) and raises the `plugins` security alert to every admin
+     ([0019](0019-errors-alerts-and-security-testing.md)). It runs after the next restart, like a signed package.
+   - An admin may revoke an approval (`plugins.revoke`, the same alert): the plugin is switched off at once in every
+     container (its processes and schedules stop with it), can't be switched on again, and is left out at the next start.
 
    Any change to the code makes it untrusted until approved again: a package whose hash is not approved and that no
    trusted key signed is left out at start. The approved version keeps running until the new one is approved. **The
@@ -330,8 +349,13 @@ registry is on the AT Protocol, its admin JSON is Block Kit, and on Cloudflare i
 | A plugin claiming trust in its manifest or package | Trust is worked out from the package and the instance's state only (`trustOf`); a `trust`, `trusted` or `approval` key is refused | `shade/kernel/plugins/trust.test.ts`: "never reads trust from the manifest: trust, trusted and approval keys are refused", "does not run a server package that no trusted key signed and nobody approved"; `packages.test.ts`: "works trust out from the package and the trusted keys, and refuses a package that claims it (decision 0007)" |
 | A signed sandbox package running as trusted | The package's format sets the ceiling: a sandbox package is untrusted whoever signed it | `trust.test.ts`: "keeps a sandbox package untrusted, even when a trusted key signed it" |
 | A package whose key the operator removed still running | Every start checks packages again and leaves out what no longer checks out, saying why | `packages.test.ts`: "loads at start only what still checks out against the trusted keys", "says why it left a package out at start, on the Plugins screen too, and asks no restart for it" |
-| A changed package keeping its approval | The approval is for one hash; another hash is untrusted until approved again | To be built |
-| Approval with a stolen session, or unseen | Re-authentication with the password and two-factor or a passkey; audited; alert to every admin | To be built |
+| A changed package keeping its approval | The approval is for one hash; another hash is untrusted until approved again; a new version waits while the approved one runs | `shade/kernel/plugins/trust.test.ts`: "trusts an approved package only for its hash: one changed byte is untrusted again"; `shade/features/plugin-manager/server/approvals.test.ts`: "leaves a package changed after its approval out at the next start: one changed byte is another hash (decision 0007)", "keeps the approved version running until a new version is approved" |
+| Approval with a stolen session, or unseen | Signing in again with the password and two-factor or a passkey, never the password alone; an admin with neither is refused; failures audited and limited; an alert to every admin | `shade/features/plugin-manager/server/approvals.test.ts`: "approves only after signing in again within five minutes: the password with two-factor or a passkey, never the password alone", "refuses an admin with neither two-factor nor a passkey, and tells them to set one up", "limits signing in again to five attempts per team member in a quarter hour, each failure audited", "records the hash, the approver and the time, audits plugins.approve and raises the plugins alert"; e2e `plugins-approvals.spec.ts`: "approves a server package nobody signed after signing in again with a passkey, and revokes it (decision 0007)" |
+| A replayed sign-in: a ticket used twice, from another session, by another admin or for another package | The ticket is single use, five minutes, bound to the team member, the session and the hash | `shade/features/plugin-manager/server/approvals.test.ts`: "uses a ticket once, for one session and one package hash" |
+| Someone other than an admin approving, or a plugin approving itself | `plugins.manage` and a signed-in team member on every step; `plugins.*` is never a plugin's | `shade/features/plugin-manager/server/approvals.test.ts`: "never lets a plugin's own actor approve, install or revoke (plugins.* is never grantable)"; `apps/api/src/routes/access.test.ts`: "answers every route as the table says, for every actor" |
+| Approvals used where the operator never switched them on | `SHADE_PLUGIN_APPROVAL` is off by default and read only from the environment; off, no route exists and approved packages don't run | `apps/api/src/config.test.ts`: "reads SHADE_PLUGIN_APPROVAL as off by default"; `access.test.ts`: "ignores approvals and mounts no approval routes while SHADE_PLUGIN_APPROVAL is off"; `shade/features/plugin-manager/server/approvals.test.ts`: "answers NOT_FOUND to every approval call while approvals are off", "ignores approvals while SHADE_PLUGIN_APPROVAL is off: an approved package is left out at start, saying so"; `trust.test.ts`: "ignores approvals while SHADE_PLUGIN_APPROVAL is off" |
+| A revoked approval still running | Revoking switches the plugin off everywhere, keeps it off and leaves it out at the next start | `shade/features/plugin-manager/server/approvals.test.ts`: "leaves a revoked package out at the next start, with the reason" |
+| A sandbox package or a package claiming trust getting approved | Only server packages are approved; a claim is refused as at install | `shade/features/plugin-manager/server/approvals.test.ts`: "never approves a sandbox package or one that claims trust: they stay what they are" |
 | A plugin reading the instance's environment (database URL, `APP_SECRET`) | `shade-plugin build` refuses code that reads environment variables; secrets are sealed settings | `package.test.ts`: "refuses a plugin whose own code reads environment variables: its secrets are encrypted settings" |
 | A plugin reading another's secrets, or secrets sent back to the browser | Sealed, sent once, never returned; read only by their own plugin | `shade/features/plugin-manager/server/plugins.test.ts`: "keeps secrets encrypted and never sends them back" |
 | A package unpacked outside its folder | Paths are checked before unpacking | `shade/features/plugin-manager/shared/packages.test.ts`: "refuses a path that would leave the plugin folder when unpacked, and a package without plugin.mjs" |
@@ -362,9 +386,10 @@ Not covered: trusted code that sets out to get around SHADE's checks (point 9).
   (the list is in [0004](0004-the-code-and-the-api.md) point 18). Test names keep their old words until the code they
   test changes. SDK names among them change directly in `contract.json` with a release note while 0.1.0 is unreleased
   ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)).
-- The approval flow (an environment setting, the screen, the hash record, the vulnerability check on the shipped
-  advisory list, the `plugins.approve` audit and its alert, the
-  start-up check) is to be built.
+- The approval flow is built (23 October 2026): `SHADE_PLUGIN_APPROVAL`, the Approvals panel, `plugin_approvals` and
+  `plugin_package_pending`, the checks with the advisory list shipped in `advisories.ts`, signing in again, the
+  `plugins.approve` and `plugins.revoke` audits and their alert, and the start-up check. The advisory list is brought up
+  to date by hand before each release until a release step does it.
 - The sandbox's dependency `workerd` has a native binary per operating system and needs glibc: the image is Debian slim,
   not Alpine.
 - The developer docs have a page on writing an untrusted plugin (a sandbox package); the user guide explains uploading
