@@ -45,13 +45,12 @@ test('schedules an entry to be published, and the job publishes it', async ({ pa
   await dialog.getByRole('button', { name: 'Schedule' }).click()
   await expect(pending.getByText(/^Publish on /)).toBeVisible()
 
-  await expect.poll(async () => {
-    const current = await (await page.request.get(`/api/collections/entry-probe-pages/${id}`)).json() as { meta: { status: string } }
-    return current.meta.status
-  }, { timeout: 200_000, intervals: [5000] }).toBe('published')
-
-  const schedules = await (await page.request.get(`/api/schedules?type=entry&collection=entry-probe-pages&id=${id}`)).json() as { action: string, status: string }[]
-  expect(schedules.map(schedule => [schedule.action, schedule.status])).toEqual([['publish', 'done'], ['unpublish', 'canceled']])
+  // The job publishes the entry, then marks the schedule done: waited for on the schedule, the last of the two.
+  const schedules = async () => (await (await page.request.get(`/api/schedules?type=entry&collection=entry-probe-pages&id=${id}`)).json() as { action: string, status: string }[])
+    .map(schedule => [schedule.action, schedule.status])
+  await expect.poll(schedules, { timeout: 200_000, intervals: [5000] }).toEqual([['publish', 'done'], ['unpublish', 'canceled']])
+  const current = await (await page.request.get(`/api/collections/entry-probe-pages/${id}`)).json() as { meta: { status: string } }
+  expect(current.meta.status).toBe('published')
 })
 
 test('schedules an entry from the entry editor, and cancels it', async ({ page }) => {

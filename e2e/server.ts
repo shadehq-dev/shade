@@ -17,7 +17,7 @@ import { PACKAGE_TEST_KEY, REQUIRES_TEST_KEY, UPLOAD_TEST_KEY } from './fixtures
 import { e2ePluginFolders, installE2ePlugins, packE2ePlugins, type E2ePlugin } from './plugins'
 import { ensureTestDatabase, testDatabaseUrl } from '../scripts/test-database.mjs'
 import { ensureTestRedis, testRedisUrl } from '../scripts/test-redis.mjs'
-import { e2eDatabaseName, e2ePort } from './servers'
+import { e2eDatabaseName, e2ePort, e2eRedisPrefix } from './servers'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 /** The Postgres server of the run: E2E_DATABASE_URL, else the tests' server (the test container, started if needed). */
@@ -129,9 +129,8 @@ async function main(): Promise<void> {
       PUBLIC_URL: `http://localhost:${port}`,
       DATABASE_URL: databaseUrl,
       REDIS_URL: testRedis(),
-      // The run's servers share the test Redis: each keeps its own keys, so one server's schedules never take another's
-      // due times (decision 0002 point 3) and their messages never cross.
-      REDIS_PREFIX: `shade-e2e-${index}:`,
+      // The run's servers share the test Redis: each keeps its own keys, for this run only (servers.ts).
+      REDIS_PREFIX: e2eRedisPrefix(index),
       APP_SECRET: randomBytes(48).toString('base64'),
       STORAGE_DRIVER: 'local',
       STORAGE_LOCAL_ROOT: uploads,

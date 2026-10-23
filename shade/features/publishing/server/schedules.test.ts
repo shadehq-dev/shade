@@ -104,6 +104,19 @@ describe.skipIf(!TEST_DATABASE_URL)('scheduled publishing', () => {
     expect((await getEntry(as(eva), POSTS, post.id)).meta.status).toBe('draft')
   })
 
+  it('lists the pending schedules and the last ten that ran, each once', async () => {
+    const eva = await editor()
+    const post = await createEntry(as(eva), POSTS, { data: { title: 'Many plans', slug: 'many-plans', date: '2026-12-20' } })
+    const target = { type: 'entry' as const, collection: POSTS, id: post.id }
+    // Each schedule replaces the one before it: eleven canceled, one pending.
+    const made = []
+    for (let minutes = 20; minutes < 32; minutes++) made.push(await createSchedule(as(eva), { target, action: 'unpublish', ...inMinutes(minutes) }))
+    const listed = await listSchedules(as(eva), target)
+    expect(listed.map(schedule => schedule.status)).toEqual(['pending', ...Array.from({ length: 10 }, () => 'canceled')])
+    expect(listed[0]!.id).toBe(made.at(-1)!.id)
+    expect(new Set(listed.map(schedule => schedule.id)).size).toBe(11)
+  })
+
   it('refuses times in the past or more than a year ahead, collections without drafts, and editors without the right', async () => {
     const eva = await editor()
     const page = await createPage(as(eva), { title: 'Later', slug: 'later' })

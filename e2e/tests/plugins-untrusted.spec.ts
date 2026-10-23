@@ -4,7 +4,7 @@ import { testDatabaseUrl } from '../../scripts/test-database.mjs'
 import { testRedisUrl } from '../../scripts/test-redis.mjs'
 import { createRedisPorts } from '../../apps/api/src/redis/driver'
 import { toasts } from '../helpers'
-import { e2eDatabaseName } from '../servers'
+import { e2eDatabaseName, e2eRedisPrefix } from '../servers'
 
 /**
  * What the sandbox's watchdog leaves when a plugin used too much CPU (decision 0007): switched off, with the reason,
@@ -23,8 +23,8 @@ async function stopLikeTheWatchdog(name: string, reason: string): Promise<void> 
   } finally {
     await db.$client.end()
   }
-  // The server's Redis, as server.ts chose it.
-  const redis = createRedisPorts(process.env.E2E_REDIS_URL ?? testRedisUrl(), { name: 'shade-e2e-watchdog' })
+  // The server's Redis and its keys' prefix, as server.ts chose them: without the prefix the message reaches no server.
+  const redis = createRedisPorts(process.env.E2E_REDIS_URL ?? testRedisUrl(), { prefix: e2eRedisPrefix(test.info().parallelIndex), name: 'shade-e2e-watchdog' })
   try {
     await redis.ports.messages.publish('plugins', { kind: 'disabled' })
   } finally {
@@ -86,11 +86,12 @@ test('uploads a plugin, consents, runs it in the sandbox and removes it', async 
   expect(second.headers()['content-security-policy']).toContain('default-src \'none\'')
 
   // Stopped by the sandbox for using too much CPU: switched off, with the reason; switching on clears it.
-  await stopLikeTheWatchdog('greeter', 'it used 95% CPU for a minute (the limit is 50%)')
-  await expect(async () => {
-    await page.reload()
-    await expect(card.getByTestId('plugin-stopped')).toBeVisible({ timeout: 1000 })
-  }).toPass({ timeout: 20_000 })
+  const reason = 'it used 95% CPU for a minute (the limit is 50%)'
+  await stopLikeTheWatchdog('greeter', reason)
+  // The server re-reads at once on the message (its 5-second re-read would catch a lost one): its catalog says so.
+  const catalog = async () => (await (await page.request.get('/api/plugins/catalog')).json() as { name: string, untrusted: { stoppedReason: string | null } | null }[])
+  await expect.poll(async () => (await catalog()).find(plugin => plugin.name === 'greeter')?.untrusted?.stoppedReason, { timeout: 20_000 }).toBe(reason)
+  await page.reload()
   await expect(card.getByTestId('plugin-stopped')).toHaveText('Stopped by SHADE because it used too much CPU or memory. Switch it on again once it is fixed.')
   await expect(card.getByRole('switch', { name: 'greeter on' })).not.toBeChecked()
   await card.getByRole('switch', { name: 'greeter on' }).click()
