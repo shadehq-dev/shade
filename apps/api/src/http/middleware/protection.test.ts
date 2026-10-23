@@ -6,22 +6,30 @@ import type { AppEnv } from '../env'
 import { onError } from '../errors'
 import { applyWebhookSignature, rateLimit, withIdempotency } from './protection'
 import type { Runtime } from '../../bootstrap/runtime'
+import type { RedisPorts } from '../../redis/driver'
+import { testRedis, type TestRedis } from '../../redis/testing'
 
 describe.skipIf(!TEST_DATABASE_URL)('request protection', () => {
   let test: TestDatabase
   let calls: number
+  /** The instance's Redis, on the test Valkey, and one container's connections to it. */
+  let redis: TestRedis
+  let ports: RedisPorts
 
   beforeEach(async () => {
     test = await createTestDatabase()
+    redis = testRedis()
+    ports = redis.connect()
     calls = 0
   })
   afterEach(async () => {
+    await redis.close()
     await test.drop()
   })
 
-  /** A small app with the runtime pieces protection uses (database, APP_SECRET). */
+  /** A small app with the runtime pieces protection uses (database, Redis, APP_SECRET). */
   function app() {
-    const runtime = { db: test.db, config: { APP_SECRET: 'x'.repeat(32) } } as unknown as Runtime
+    const runtime = { db: test.db, redis: ports, config: { APP_SECRET: 'x'.repeat(32) } } as unknown as Runtime
     return new Hono<AppEnv>()
       .use(async (c, next) => {
         c.set('runtime', runtime)
@@ -70,7 +78,7 @@ describe.skipIf(!TEST_DATABASE_URL)('request protection', () => {
   it('limits one account however many addresses ask for it', async () => {
     const limited = new Hono<AppEnv>()
       .use(async (c, next) => {
-        c.set('runtime', { db: test.db, config: { APP_SECRET: 'x'.repeat(32) } } as unknown as Runtime)
+        c.set('runtime', { db: test.db, redis: ports, config: { APP_SECRET: 'x'.repeat(32) } } as unknown as Runtime)
         await next()
       })
       .post('/login', rateLimit({ name: 'login', key: { account: 'Ann@Example.org' }, limit: 1, windowMs: 60_000 }), c => c.json({ ok: true }))

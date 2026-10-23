@@ -5,6 +5,8 @@ import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../../bootstrap/app'
 import { createRuntime } from '../../bootstrap/runtime'
+import type { RedisPorts } from '../../redis/driver'
+import { memoryRedis } from '../../redis/testing'
 import { loadConfig } from '../../config'
 import { baseContext } from '../context'
 import { resetUnavailableReports } from '../errors'
@@ -39,8 +41,11 @@ const SITE = 'https://www.example.test'
 
 describe.skipIf(!TEST_DATABASE_URL)('signing in when the password cannot be checked', () => {
   let test: TestDatabase
+  let redis: RedisPorts
   beforeEach(async () => {
     test = await createTestDatabase()
+    // The instance's Redis, in memory: the rate limits count on it, afresh with each database.
+    redis = memoryRedis()
     vi.spyOn(console, 'error').mockImplementation(() => {})
     resetUnavailableReports()
   })
@@ -54,7 +59,7 @@ describe.skipIf(!TEST_DATABASE_URL)('signing in when the password cannot be chec
 
   /** The real app with Better Auth on the test database, and an editor with a password. */
   async function app() {
-    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }))
+    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }), { redis })
     const auth = createTeamAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000' })
     Object.assign(runtime, { db: test.db, plugins: async () => ({ plugins: [], routes: new Map(), hooks: { run: async () => {} }, schedules: [] }) })
     Object.defineProperty(runtime, 'auth', { value: auth })

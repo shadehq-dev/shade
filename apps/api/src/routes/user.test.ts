@@ -4,20 +4,25 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../bootstrap/app'
 import { loadConfig } from '../config'
 import { createRuntime } from '../bootstrap/runtime'
+import { testRedis, type TestRedis } from '../redis/testing'
 
 describe.skipIf(!TEST_DATABASE_URL)('visitor routes', () => {
   let test: TestDatabase
+  /** The instance's Redis (the test Valkey): each app a case makes is a container counting on it. */
+  let redis: TestRedis
   beforeEach(async () => {
     test = await createTestDatabase()
+    redis = testRedis()
     await test.db.insert(tables.serviceSettings).values({ name: 'user-accounts', settings: { enabled: true } })
   })
   afterEach(async () => {
+    await redis.close()
     await test.drop()
   })
 
-  /** The real app, on the test database (the rate limiter and the user accounts use it). */
+  /** The real app, on the test database (the user accounts use it) and the instance's Redis (the rate limits). */
   function app() {
-    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }))
+    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }), { redis: redis.connect() })
     Object.assign(runtime, { db: test.db, siteOrigin: async () => 'https://www.example.test' })
     return createApp(runtime)
   }
@@ -27,8 +32,8 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor routes', () => {
     headers: { 'content-type': 'application/json', 'origin': 'https://www.example.test', 'x-forwarded-for': ip }
   })
 
-  it('limits visitor sign-ins per IP in Postgres, shared by every process', async () => {
-    // Two app instances stand for two API processes: the count is shared.
+  it('limits visitor sign-ins per IP in Redis, shared by every container', async () => {
+    // Two app instances on one Valkey stand for two containers: the count is shared.
     const one = app()
     const two = app()
     const statuses = []

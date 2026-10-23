@@ -99,6 +99,13 @@
       "when": 1792714736128,
       "tag": "0013_plugin_manager_approved_packages",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1792779460386,
+      "tag": "0014_protection_rate_limits_to_redis",
+      "breakpoints": true
     }
   ]
 }

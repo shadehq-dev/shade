@@ -174,7 +174,9 @@ describe.skipIf(!TEST_DATABASE_URL)('the team and users rename (migration 0011)'
     const indexes = new Set((await query<{ name: string }>(`select indexname as name from pg_indexes where schemaname = 'public'`)).map(row => row.name))
     const columns = new Set((await query<{ name: string }>(`select table_name || '.' || column_name as name from information_schema.columns where table_schema = 'public'`)).map(row => row.name))
     const missing: string[] = []
-    for (const table of Object.values(snapshot.tables)) {
+    // The database ran every later migration too: leave out what one of them dropped (`rate_limits`, migration 0014).
+    const droppedLater = new Set(['rate_limits'])
+    for (const table of Object.values(snapshot.tables).filter(table => !droppedLater.has(table.name))) {
       for (const column of Object.keys(table.columns)) if (!columns.has(`${table.name}.${column}`)) missing.push(`column ${table.name}.${column}`)
       for (const index of Object.keys(table.indexes)) if (!indexes.has(index)) missing.push(`index ${index}`)
       for (const key of [...Object.keys(table.foreignKeys), ...Object.keys(table.uniqueConstraints), ...Object.keys(table.checkConstraints)]) if (!constraints.has(key)) missing.push(`constraint ${key}`)

@@ -22,7 +22,7 @@ export function baseContext(runtime: Runtime, via: Via): ServiceContext {
     trustedPluginKeys: runtime.config.trustedPluginKeys,
     previews: runtime.previews,
     ...(runtime.checks ? { checks: runtime.checks } : {}),
-    // The ports for work in flight (decision 0003), on Redis; made on first use, like storage. Nothing uses them yet.
+    // The ports for work in flight (decision 0003), on Redis; made on first use, like storage.
     get leases() {
       return runtime.redis.ports.leases
     },

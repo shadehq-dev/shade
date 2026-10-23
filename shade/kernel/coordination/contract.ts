@@ -276,6 +276,16 @@ export function coordinationContract(name: string, make: () => CoordinationHarne
       expect(await counters.hit('sign-in:203.0.113.8', { limit: 5, windowMs: TTL })).toMatchObject({ count: 1, allowed: true })
     }))
 
+    it('reads a counter without counting, and reads 0 once its window ended', run(async ({ ports: { counters }, wait }) => {
+      expect(await counters.peek('sign-in:203.0.113.9')).toBe(0)
+      await counters.hit('sign-in:203.0.113.9', { limit: 5, windowMs: TTL })
+      await counters.hit('sign-in:203.0.113.9', { limit: 5, windowMs: TTL })
+      expect(await counters.peek('sign-in:203.0.113.9')).toBe(2)
+      expect(await counters.peek('sign-in:203.0.113.9')).toBe(2)
+      await wait(TTL * 1.5)
+      expect(await counters.peek('sign-in:203.0.113.9')).toBe(0)
+    }))
+
     it('starts a counter again when it is reset', run(async ({ ports: { counters } }) => {
       await counters.hit('k', { limit: 1, windowMs: 60_000 })
       expect(await counters.hit('k', { limit: 1, windowMs: 60_000 })).toMatchObject({ count: 2, allowed: false })

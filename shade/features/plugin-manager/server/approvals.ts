@@ -236,7 +236,8 @@ export async function approvalPasskeyOptions(ctx: ServiceContext, setting: Appro
  * the password plus a TOTP or backup code, or the password plus a passkey, never the password alone.
  * - FORBIDDEN, worded `NEEDS_SECOND_FACTOR`, for an admin with neither two-factor nor a passkey: nothing is asked.
  * - NOT_FOUND unless that package (name and hash) is waiting for approval.
- * - RATE_LIMITED after five attempts per team member in a quarter hour.
+ * - RATE_LIMITED after five attempts per team member in a quarter hour, counted on the counters port (Redis);
+ *   UNAVAILABLE while they cannot be counted, never an uncounted attempt.
  * - VALIDATION when the password or the second factor is wrong (never saying which), audited `plugins.approve-failed`.
  * - Otherwise a ticket: 32 random bytes, kept in the cache port only as its SHA-256 for five minutes, single use, bound
  *   to the team member, this session and the package's hash. Audited `plugins.approve-reauthenticated`.
@@ -253,7 +254,7 @@ export async function reauthenticateForApproval(ctx: ServiceContext, setting: Ap
   }
   const [row] = await ctx.db.select({ hash: pluginPackagePending.hash }).from(pluginPackagePending).where(eq(pluginPackagePending.name, name))
   if (row?.hash !== hash) throw notFound('That package is not waiting for approval: it was approved, discarded or replaced by a newer upload')
-  const attempt = await hitRateLimit(ctx.db, `plugins.approve:${memberId}`, APPROVAL_ATTEMPTS.limit, APPROVAL_ATTEMPTS.windowMs)
+  const attempt = await hitRateLimit(ctx.counters, `plugins.approve:${memberId}`, APPROVAL_ATTEMPTS.limit, APPROVAL_ATTEMPTS.windowMs)
   if (!attempt.allowed) {
     await approveFailed(ctx, name, 'too many attempts', { hash })
     throw new ShadeError('RATE_LIMITED', 'Too many attempts to sign in again. Try again in a quarter of an hour.')
