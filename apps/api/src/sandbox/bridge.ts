@@ -1,4 +1,4 @@
-import { allowedHostsOf, countPluginRefusal, guardedFetch, isShadeError, networkRefusal, OutboundFailure, OutboundRefusal, sandboxCall, type BridgeContext, type OutboundVerdict } from '@shadestack/core/services'
+import { allowedHostsOf, countPluginRefusal, guardedFetch, isShadeError, networkRefusal, OutboundFailure, OutboundRefusal, RATE_LIMIT_UNAVAILABLE, sandboxCall, type BridgeContext, type OutboundVerdict } from '@shadestack/core/services'
 import type { ErrorCode } from '@shadestack/core/schema'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
@@ -41,7 +41,6 @@ const refuse = (code: ErrorCode, message: string) =>
 
 export function createBridge(options: BridgeOptions): Hono {
   const app = new Hono()
-  const calls = new Map<string, { count: number, since: number }>()
   const send = options.fetch
 
   function pluginOf(request: Request): string | null {
@@ -49,16 +48,22 @@ export function createBridge(options: BridgeOptions): Hono {
     return token ? options.tokens().get(token) ?? null : null
   }
 
-  /** At most CALL_LIMIT calls (and requests) per plugin per minute, in this process. */
-  function limited(plugin: string): boolean {
-    const now = Date.now()
-    const entry = calls.get(plugin)
-    if (!entry || now - entry.since > CALL_WINDOW_MS) {
-      calls.set(plugin, { count: 1, since: now })
-      return false
+  /**
+   * At most CALL_LIMIT calls (and requests) per plugin per minute, across every container of the instance: counted on
+   * the counters port (Redis, decision 0003 point 3) in a window that starts at the plugin's first call. A refusal
+   * when the call is over the limit (429), or UNAVAILABLE (503) while Redis does not answer: an untrusted plugin's
+   * calls are never let through uncounted.
+   */
+  async function limited(plugin: string, refusal: string): Promise<Response | null> {
+    const { counters } = options.ctx
+    try {
+      if (!counters) throw new Error('No counters port')
+      const hit = await counters.hit(`sandbox.calls:${plugin}`, { limit: CALL_LIMIT, windowMs: CALL_WINDOW_MS })
+      return hit.allowed ? null : refuse('RATE_LIMITED', refusal)
+    } catch (error) {
+      console.error(`[sandbox] ${plugin}: its calls cannot be counted`, error)
+      return refuse('UNAVAILABLE', RATE_LIMIT_UNAVAILABLE)
     }
-    entry.count++
-    return entry.count > CALL_LIMIT
   }
 
   app.use('*', bodyLimit({ maxSize: 1024 * 1024, onError: () => refuse('VALIDATION', 'The call is larger than 1 MB') }))
@@ -66,7 +71,8 @@ export function createBridge(options: BridgeOptions): Hono {
   app.post('/rpc', async (c) => {
     const plugin = pluginOf(c.req.raw)
     if (!plugin) return refuse('UNAUTHORIZED', 'Unknown plugin')
-    if (limited(plugin)) return refuse('RATE_LIMITED', 'Too many calls')
+    const callLimited = await limited(plugin, 'Too many calls')
+    if (callLimited) return callLimited
     let sent: { method?: unknown, params?: unknown }
     try {
       sent = await c.req.json()
@@ -87,7 +93,8 @@ export function createBridge(options: BridgeOptions): Hono {
   app.all('/egress', async (c) => {
     const plugin = pluginOf(c.req.raw)
     if (!plugin) return refuse('UNAUTHORIZED', 'Unknown plugin')
-    if (limited(plugin)) return refuse('RATE_LIMITED', 'Too many requests')
+    const requestLimited = await limited(plugin, 'Too many requests')
+    if (requestLimited) return requestLimited
     let target: URL
     try {
       target = new URL(c.req.header('x-shade-target') ?? '')

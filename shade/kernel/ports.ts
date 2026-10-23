@@ -213,6 +213,8 @@ export interface Messages {
 export interface Counters {
   /** One attempt, counted atomically (Lua: INCR, then PEXPIRE on the first), in a fixed window. */
   hit(key: string, window: { limit: number, windowMs: number }): Promise<{ count: number, allowed: boolean, resetAt: number }>
+  /** The count in the counter's window now, without counting a hit: 0 once its window ended (or before its first hit). */
+  peek(key: string): Promise<number>
   reset(key: string): Promise<void>
 }
 

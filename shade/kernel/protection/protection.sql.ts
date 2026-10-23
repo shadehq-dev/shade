@@ -1,18 +1,5 @@
-import { index, integer, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core'
+import { index, integer, pgTable, primaryKey, text } from 'drizzle-orm/pg-core'
 import { createdAt } from '../db/columns'
-
-/**
- * Fixed-window request counters, shared by every API process (the public role may run several). `key` is
- * `<limit name>:<hashed client>`; old windows are deleted as new ones start.
- */
-export const rateLimits = pgTable('rate_limits', {
-  key: text('key').notNull(),
-  windowStart: timestamp('window_start', { withTimezone: true }).notNull(),
-  count: integer('count').notNull().default(0)
-}, t => [
-  primaryKey({ columns: [t.key, t.windowStart] }),
-  index('rate_limits_window_start_idx').on(t.windowStart)
-])
 
 /**
  * Responses of unsafe requests sent with an `Idempotency-Key`, so a retry gets the first answer instead of running

@@ -302,7 +302,6 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   frontendOrigins: internal('the user API\'s CORS allow-list; never sent out'),
   getPaymentById: internal('a payment for its plugin, which checks its own permission first (decisions 0009 and 0010; said in its comment)'),
   hasPublicAddress: internal(SETTLED),
-  hitRateLimit: internal(PROTECTION),
   isAccount: internal('whether an id is a person\'s account, read by kv\'s forUser after its capability check: a yes or no'),
   isEmailConfigured: internal('whether email is set up: a yes or no, no data'),
   isPaymentsConfigured: internal('whether payments are set up: a yes or no, no data'),

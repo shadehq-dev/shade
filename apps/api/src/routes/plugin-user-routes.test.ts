@@ -7,6 +7,8 @@ import { eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createApp } from '../bootstrap/app'
 import { createRuntime } from '../bootstrap/runtime'
+import type { RedisPorts } from '../redis/driver'
+import { memoryRedis } from '../redis/testing'
 import { baseContext } from '../http/context'
 import { loadConfig } from '../config'
 
@@ -44,6 +46,7 @@ const echo = definePlugin({
 
 describe.skipIf(!TEST_DATABASE_URL)('plugins’ routes for users (decision 0011)', () => {
   let test: TestDatabase
+  let redis: RedisPorts
   let loaded: LoadedPlugins
 
   beforeAll(async () => {
@@ -56,14 +59,15 @@ describe.skipIf(!TEST_DATABASE_URL)('plugins’ routes for users (decision 0011)
   })
   beforeEach(async () => {
     await test.db.delete(tables.users)
-    await test.db.delete(tables.rateLimits)
+    // Each case counts its rate limits afresh: the instance's Redis, in memory.
+    redis = memoryRedis()
     await test.db.delete(tables.serviceSettings).where(eq(tables.serviceSettings.name, 'user-accounts'))
     await test.db.insert(tables.serviceSettings).values({ name: 'user-accounts', settings: { enabled: true } })
   })
 
   /** The real app (both roles), on the test database, with the plugins above. */
   function app() {
-    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }))
+    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }), { redis })
     Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE, plugins: async () => loaded })
     // User sign-in on the test database too (the runtime's own is made on its configured one).
     const userAuth = createUserAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: runtime.config.userUrl, siteOrigin: async () => SITE, sendMail: async () => {} })

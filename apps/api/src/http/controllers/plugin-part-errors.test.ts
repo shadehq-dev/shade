@@ -9,6 +9,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import slotProbe from '../../../../../shade/kernel/plugins/fixtures/slot-probe/plugin'
 import { createApp } from '../../bootstrap/app'
 import { createRuntime } from '../../bootstrap/runtime'
+import type { RedisPorts } from '../../redis/driver'
+import { memoryRedis } from '../../redis/testing'
 import { loadConfig } from '../../config'
 import type { AppEnv } from '../env'
 import { onError } from '../errors'
@@ -23,6 +25,7 @@ const report = { plugin: 'slot-probe', part: 'widget', id: 'broken', name: 'Erro
 
 describe.skipIf(!TEST_DATABASE_URL)('reports of plugins’ admin parts', () => {
   let test: TestDatabase
+  let redis: RedisPorts
   beforeAll(async () => {
     await loadPlugins([slotProbe], { db: {} as never, migrate: false })
   })
@@ -31,6 +34,8 @@ describe.skipIf(!TEST_DATABASE_URL)('reports of plugins’ admin parts', () => {
   })
   beforeEach(async () => {
     test = await createTestDatabase()
+    // The instance's Redis, in memory: the rate limits count on it, afresh with each database.
+    redis = memoryRedis()
   })
   afterEach(async () => {
     await test.drop()
@@ -42,7 +47,7 @@ describe.skipIf(!TEST_DATABASE_URL)('reports of plugins’ admin parts', () => {
     return new Hono<AppEnv>()
       .use(async (c, next) => {
         c.set('ctx', ctx as never)
-        c.set('runtime', { db: test.db, config: { APP_SECRET: 'x'.repeat(32) } } as never)
+        c.set('runtime', { db: test.db, redis, config: { APP_SECRET: 'x'.repeat(32) } } as never)
         await next()
       })
       .onError(onError)

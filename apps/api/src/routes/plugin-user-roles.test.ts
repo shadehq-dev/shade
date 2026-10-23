@@ -8,6 +8,8 @@ import { eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../bootstrap/app'
 import { createRuntime } from '../bootstrap/runtime'
+import type { RedisPorts } from '../redis/driver'
+import { memoryRedis } from '../redis/testing'
 import { baseContext } from '../http/context'
 import { loadConfig } from '../config'
 
@@ -70,6 +72,7 @@ const forger = definePlugin({
 
 describe.skipIf(!TEST_DATABASE_URL)('user roles on plugins’ user routes (decision 0011)', () => {
   let test: TestDatabase
+  let redis: RedisPorts
   let loaded: LoadedPlugins
   let places: { a: string, b: string }
 
@@ -86,13 +89,14 @@ describe.skipIf(!TEST_DATABASE_URL)('user roles on plugins’ user routes (decis
   })
   beforeEach(async () => {
     await test.db.delete(tables.users)
-    await test.db.delete(tables.rateLimits)
+    // Each case counts its rate limits afresh: the instance's Redis, in memory.
+    redis = memoryRedis()
     await test.db.delete(tables.serviceSettings).where(eq(tables.serviceSettings.name, 'user-accounts'))
     await test.db.insert(tables.serviceSettings).values({ name: 'user-accounts', settings: { enabled: true } })
   })
 
   function app() {
-    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }))
+    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }), { redis })
     Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE, plugins: async () => loaded })
     const userAuth = createUserAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: runtime.config.userUrl, siteOrigin: async () => SITE, sendMail: async () => {} })
     Object.defineProperty(runtime, 'userAuth', { value: userAuth })
