@@ -1,0 +1,35 @@
+/*
+ * Each plugin's health as the Plugins page shows it (decision 0010 point 23; plugin platform design §5 item 4): what
+ * SHADE measured beside the plugin's own check, from `GET /api/plugins/health`. Browser-safe.
+ */
+
+/** Why SHADE counts a plugin as unhealthy; the admin shows each in its own words. */
+export type HealthProblem
+  = | { kind: 'process', process: string, status: 'failed' | 'backoff' }
+    | { kind: 'schedule', schedule: string }
+    | { kind: 'errors', count: number }
+    | { kind: 'own-check', outcome: HealthCheckOutcome }
+
+/** How the plugin's own check last ended. */
+export type HealthCheckOutcome = 'answered' | 'timeout' | 'failed'
+
+/** One plugin's health. */
+export interface PluginHealth {
+  plugin: string
+  /** False when anything below is a problem: what SHADE measured, or the plugin's own check. */
+  healthy: boolean
+  problems: HealthProblem[]
+  /** What SHADE measured. Dead letters and failed webhooks join with the queue and outgoing webhooks. */
+  measured: {
+    /** Its processes on the current workers. */
+    processes: { process: string, status: string, restarts: number, healthy: boolean }[]
+    /** Its schedules, with how their last run on any worker ended; `null` before one ran (or Redis forgot it). */
+    schedules: { schedule: string, lastRun: { ok: boolean, at: string } | null }[]
+    /** Errors SHADE recorded for it in this hour and the hour before (its routes, hooks, schedules, processes, sandbox). */
+    errors: number
+  }
+  /** Its own check's last answer; `null` when it has none, or it has not run yet. */
+  own: { ok: boolean, outcome: HealthCheckOutcome, note: string | null, checkedAt: string } | null
+  /** Whether the plugin has a `health` check at all. */
+  hasCheck: boolean
+}

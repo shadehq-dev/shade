@@ -57,7 +57,7 @@
     },
     "alerts": {
       "title": "Beveiligingsmeldingen",
-      "intro": "Gemaakt door regels over aanmeldingen, limieten op verzoeken, API-tokens, plugins, rollen, geweigerde acties en nieuwe fouten. Elke actieve beheerder krijgt hooguit één e-mail per regel per uur; herhalingen binnen dat uur worden hier geteld.",
+      "intro": "Gemaakt door regels over aanmeldingen, limieten op verzoeken, API-tokens, plugins, rollen, geweigerde acties, nieuwe fouten en plugins die aandacht vragen. Elke actieve beheerder krijgt hooguit één e-mail per regel per uur; herhalingen binnen dat uur worden hier geteld.",
       "empty": "Geen meldingen",
       "times": "één keer | {count} keer",
       "emailed": "Gemaild",
@@ -71,7 +71,8 @@
         "user-roles": "Een gebruiker kreeg een rol die rollen geeft",
         "permission-refusals": "Veel geweigerde acties door één account",
         "plugin-refusals": "Veel geweigerde acties door één plugin",
-        "new-error": "Een nieuwe fout"
+        "new-error": "Een nieuwe fout",
+        "plugin-health": "Een plugin is niet gezond"
       },
       "help": {
         "failed-sign-ins": "Tien of meer mislukte aanmeldingen binnen 15 minuten, voor welke accounts ook.",
@@ -82,7 +83,8 @@
         "user-roles": "Een gebruiker kreeg een gebruikersrol waarvan de leden zelf rollen mogen geven (zoals een manager), van een beheerder of van een andere gebruiker.",
         "permission-refusals": "Eén account kreeg binnen een uur 20 of meer acties geweigerd.",
         "plugin-refusals": "Een plugin die zelfstandig werkt kreeg binnen een uur 10 of meer acties geweigerd: acties die zijn toestemming hem niet gaf.",
-        "new-error": "Een fout die nog niet in de log stond."
+        "new-error": "Een fout die nog niet in de log stond.",
+        "plugin-health": "Een plugin vraagt al 10 minuten aandacht: een proces dat stopte, een planning waarvan de laatste keer mislukte, veel fouten, of zijn eigen controle. Bekijk de plugin op de pagina Plugins."
       },
       "settings": {
         "title": "Beveiligingsmeldingen",

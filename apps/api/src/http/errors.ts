@@ -39,7 +39,9 @@ export const onError: ErrorHandler<AppEnv> = (error, c) => {
   const runtime = c.get('runtime') as AppEnv['Variables']['runtime'] | undefined
   const report = () => {
     console.error(`[${c.var.requestId ?? '-'}] ${c.req.method} ${c.req.path}`, error)
-    void runtime?.reportError({ source: 'api', error, request: { id: c.var.requestId ?? null, method: c.req.method, path: c.req.path } })
+    // A plugin route's error is the plugin's, counted in its health (decision 0010 point 23).
+    const plugin = c.var.pluginAnswer?.plugin ?? null
+    void runtime?.reportError({ source: 'api', plugin, error, request: { id: c.var.requestId ?? null, method: c.req.method, path: c.req.path } })
   }
   if (isShadeError(error)) {
     if (error.code === 'UNAVAILABLE') {

@@ -115,7 +115,8 @@ const sandboxProbe = untrustedPluginOf({
     passed.push(request)
     return Response.json({ ok: true })
   },
-  hook: async () => {}
+  hook: async () => {},
+  health: async () => ({ ok: true })
 })
 
 /** What each path parameter is called with. */

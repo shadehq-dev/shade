@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { PluginHealth } from '../../shared/health'
 import type { PluginBackupSummary, PluginInfo } from '../../shared/plugins'
 import type { ProcessStatusView } from '../../shared/processes'
 import type { TrustInfo } from '../../shared/trust'
@@ -15,7 +16,8 @@ definePageMeta({ can: 'plugins.read' })
  * they may do, and are removed instead of uninstalled; admins allow and upload them above the list. Trust is visible
  * (decision 0007): the instance's trust in a card at the top (InstanceTrustCard), and each plugin's in
  * its badge (PluginTrustBadge), both as SHADE worked them out. A plugin with processes (decision 0010 point 16) shows
- * them on its card (PluginProcessesTable), refreshed every 10 seconds while the page is open.
+ * them on its card (PluginProcessesTable), and a plugin that is on its health (decision 0010 point 23, PluginHealthCard),
+ * both refreshed every 10 seconds while the page is open.
  */
 const { t, te } = useI18n()
 const can = useCan()
@@ -29,13 +31,16 @@ const { data: trust, refresh: refreshTrust } = await useFetch<TrustInfo>('/api/p
 // Plugins' processes on every worker (decision 0010 point 16), refreshed every 10 seconds while the page is open.
 const { data: processes, refresh: refreshProcesses } = await useFetch<ProcessStatusView[]>('/api/plugins/processes', { default: () => [] })
 const processesOf = (plugin: PluginInfo) => processes.value.filter(row => row.plugin === plugin.name)
+// Each plugin's health (decision 0010 point 23): what SHADE measured beside the plugin's own check.
+const { data: health, refresh: refreshHealth } = await useFetch<PluginHealth[]>('/api/plugins/health', { default: () => [] })
+const healthOf = (plugin: PluginInfo) => health.value.find(row => row.plugin === plugin.name)
 let processTimer: ReturnType<typeof setInterval> | undefined
 onMounted(() => {
-  processTimer = setInterval(() => void refreshProcesses(), 10_000)
+  processTimer = setInterval(() => void Promise.all([refreshProcesses(), refreshHealth()]), 10_000)
 })
 onBeforeUnmount(() => clearInterval(processTimer))
-/** The plugins and the counts and switch of the trust card change together. */
-const refresh = () => Promise.all([refreshPlugins(), refreshTrust()])
+/** The plugins, the counts and switch of the trust card, and the health of the plugins that are on change together. */
+const refresh = () => Promise.all([refreshPlugins(), refreshTrust(), refreshHealth()])
 const manage = computed(() => can('plugins.manage'))
 const busy = ref<string | null>(null)
 const settingsOf = ref<PluginInfo | null>(null)
@@ -223,6 +228,12 @@ const servicePath = (service: string) => (service === 'user-accounts' ? '/users'
                 :rows="processesOf(plugin)"
                 class="mt-2"
                 @restarted="refreshProcesses()"
+              />
+              <!-- Its health (decision 0010 point 23), while it is on: a badge, and what is wrong when something is. -->
+              <PluginHealthCard
+                v-if="plugin.enabled && healthOf(plugin)"
+                :health="healthOf(plugin)!"
+                class="mt-2"
               />
             </div>
             <div class="flex items-center gap-2">

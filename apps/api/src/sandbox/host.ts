@@ -385,7 +385,32 @@ export class SandboxHost implements SandboxCaller {
     })
     if (!answer.ok) throw new Error(`the ${plugin} plugin answered ${answer.status} to ${hook}`)
   }
+
+  /**
+   * An untrusted plugin's own health check (decision 0010 point 23): `GET /__shade/health`, answered with
+   * `{ ok, note? }` (at most 4 KB). `signal` is the round's limit; anything else throws, which counts as unhealthy.
+   */
+  async health(plugin: string, signal: AbortSignal): Promise<{ ok: boolean, note?: string }> {
+    const address = this.addressOf(plugin)
+    if (!address) throw new Error('The plugin is not running')
+    const answer = await fetch(`http://127.0.0.1:${address.port}/__shade/health`, { headers: { 'x-shade-inbound': address.inbound }, signal })
+    if (!answer.ok) throw new Error(`The plugin answered ${answer.status} to its health check`)
+    const text = await answer.text()
+    if (text.length > HEALTH_ANSWER_MAX) throw new Error('The health answer is longer than 4 KB')
+    let body: unknown
+    try {
+      body = JSON.parse(text)
+    } catch {
+      throw new Error('The health answer is not JSON')
+    }
+    const { ok, note } = (body ?? {}) as { ok?: unknown, note?: unknown }
+    if (typeof ok !== 'boolean' || (note !== undefined && typeof note !== 'string')) throw new Error('The health answer is not { ok, note }')
+    return note === undefined ? { ok } : { ok, note }
+  }
 }
+
+/** The longest health answer an untrusted plugin may give. */
+const HEALTH_ANSWER_MAX = 4096
 
 /** What workerd needs from the environment to run; the API's own variables never reach it. */
 const SANDBOX_ENV = ['PATH', 'Path', 'SystemRoot', 'SYSTEMROOT', 'windir', 'TEMP', 'TMP', 'TMPDIR', 'LANG', 'TZ']

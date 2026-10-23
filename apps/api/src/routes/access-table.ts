@@ -102,6 +102,7 @@ GET /api/plugins/catalog/enabled                                   401       401
 GET /api/plugins/catalog/switches                                  401       401  200    200    401  401   401  401       401         401 401       200
 GET /api/plugins/content-probe/mine                                404       404  404    404    404  404   404  404       404         404 404       404
 GET /api/plugins/content-probe/posts                               404       404  404    404    404  404   404  404       404         404 404       404
+GET /api/plugins/health                                            401       401  403    403    401  401   401  401       401         401 401       200
 GET /api/plugins/packages                                          401       401  403    403    401  401   401  401       401         401 401       200
 GET /api/plugins/packages/:name/:version/*                         401       401  404    404    401  401   401  401       401         401 401       404
 GET /api/plugins/packages/admin                                    401       401  200    200    401  401   401  401       401         401 401       200

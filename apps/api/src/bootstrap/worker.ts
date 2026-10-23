@@ -2,12 +2,15 @@ import { hostname } from 'node:os'
 import { randomBytes } from 'node:crypto'
 import {
   alertsJob,
+  asPluginItself,
   capabilityActive,
   EMAIL_RETRY_JOB,
   KV_PURGE_JOB,
   MEDIA_ORPHANS_JOB,
   PROCESS_STATUS_PURGE_JOB,
   parseCron,
+  pluginHealthJob,
+  recordScheduleRun,
   RETENTION_JOB,
   reportMissingWorker,
   Scheduler,
@@ -32,8 +35,9 @@ import type { Runtime } from './runtime'
  * §4.1): the kernel's `Scheduler` with core's schedules and the plugins', on leases, the plugins' processes on the
  * kernel's `ProcessSupervisor` (processes.ts), and the worker's heartbeat. Runs on `worker` and `all`
  * (`config.runsBackground`), never on `admin` or `public`: there is no fallback, and the admin says when no worker
- * answers (`watchForWorker`). Queue consumers, the outbox relay and the plugins' health checks join it in their own
- * pull requests (§7.1).
+ * answers (`watchForWorker`). The plugins' health checks run as one of core's schedules, every 5 minutes, and the
+ * scheduler keeps how each run ended for the plugins' health (decision 0010 point 23). Queue consumers and the outbox
+ * relay join it in their own pull requests (§7.1).
  *
  * What stays in every container: the accessibility check's worker threads (in the process that publishes, the worker
  * too when a schedule publishes), and the sandbox of untrusted plugins with its 5-second re-read (`Runtime.follow`):
@@ -61,8 +65,9 @@ export async function backgroundSchedules(runtime: Runtime): Promise<ScheduledWo
   })
   // Retention (decision 0018), plugins' expired and retention-limited kv keys (decision 0010 point 18), email retries,
   // left-behind media files, the status rows of workers gone for a day (decision 0010 point 16), scheduled publishing
-  // (decision 0012) and the security alerts (decision 0019), then the plugins'.
-  const all: BackgroundSchedule[] = [RETENTION_JOB, KV_PURGE_JOB, EMAIL_RETRY_JOB, MEDIA_ORPHANS_JOB, PROCESS_STATUS_PURGE_JOB, schedulesJob(runtime.db), alertsJob(runtime.db), ...gated]
+  // (decision 0012), the security alerts (decision 0019) and the plugins' health checks (decision 0010 point 23), then
+  // the plugins'.
+  const all: BackgroundSchedule[] = [RETENTION_JOB, KV_PURGE_JOB, EMAIL_RETRY_JOB, MEDIA_ORPHANS_JOB, PROCESS_STATUS_PURGE_JOB, schedulesJob(runtime.db), alertsJob(runtime.db), healthChecksJob(runtime), ...gated]
   return all.map(schedule => ({
     name: schedule.name,
     plugin: schedule.plugin,
@@ -70,6 +75,24 @@ export async function backgroundSchedules(runtime: Runtime): Promise<ScheduledWo
     timing: 'cron' in schedule ? { cron: parseCron(schedule.cron), timeZone: schedule.timeZone } : { intervalMs: schedule.intervalMs },
     run: schedule.run
   }))
+}
+
+/** A context as the system, for core's own work outside a request. */
+const systemContext = (runtime: Runtime, name: string): ServiceContext => ({ ...baseContext(runtime, 'cli'), actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name } })
+
+/**
+ * The plugins' health checks (decision 0010 point 23): each plugin's own check as its own actor, on the API's pool, and
+ * the `plugin-health` alert as the system.
+ */
+function healthChecksJob(runtime: Runtime): BackgroundSchedule {
+  const system = systemContext(runtime, 'plugins.health')
+  return pluginHealthJob({
+    db: runtime.db,
+    cache: runtime.redis.ports.cache,
+    plugins: installedPlugins,
+    contextFor: plugin => asPluginItself(systemContext(runtime, 'plugins.health'), plugin),
+    system
+  })
 }
 
 export interface BackgroundOptions {
@@ -115,13 +138,24 @@ export async function startBackground(runtime: Runtime, options: BackgroundOptio
   }
   await beat()
 
+  let runsUnrecorded = false
   const scheduler = new Scheduler({
     leases,
     holder,
     clock,
-    contextFactory: (name): ServiceContext => ({ ...baseContext(runtime, 'cli'), actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name } }),
+    contextFactory: (name): ServiceContext => systemContext(runtime, name),
     isPluginOn,
     onError: report,
+    // How each run ended, for its plugin's health: logged once per outage while Redis does not answer.
+    onRun: (name, run) => {
+      recordScheduleRun(cache, name, run).then(() => {
+        if (runsUnrecorded) console.info('[worker] schedule runs are recorded again')
+        runsUnrecorded = false
+      }, (error: unknown) => {
+        if (!runsUnrecorded) console.error('[worker] could not record a schedule\'s run', error)
+        runsUnrecorded = true
+      })
+    },
     // The site setting, kept until a container announces a change to the site settings (`site`) or the 60-second
     // safety re-read: read only when a cron schedule names no time zone.
     timeZone: () => runtime.siteTimeZone()

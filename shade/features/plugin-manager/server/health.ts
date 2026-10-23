@@ -1,60 +1,199 @@
+import { eq } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
-import type { ShadePlugin } from '../../../kernel/plugins/define'
+import { notFound } from '../../../kernel/errors'
+import { assertCan } from '../../../kernel/permissions'
+import type { PluginHealthCheck, ShadePlugin } from '../../../kernel/plugins/define'
+import { installedPlugins, type BackgroundSchedule } from '../../../kernel/plugins/loader'
+import { pluginKey } from '../../../kernel/plugins/names'
+import { isPluginOn } from '../../../kernel/plugins/switch'
+import type { Cache } from '../../../kernel/ports'
+import { pluginErrorCount, raiseAlert, scrub } from '../../errors/server'
+import type { HealthCheckOutcome, HealthProblem, PluginHealth } from '../shared/health'
+import { pluginHealthChecks } from './health.sql'
+import { processHealthOf } from './process-status'
 
 /*
- * Each plugin's health (decision 0010 point 23): measured by SHADE from what core observes, the same for trusted and
- * untrusted plugins, beside the plugin's own optional `health` check. Not a capability.
+ * Each plugin's health (decision 0010 point 23; plugin platform design §4.9): measured by SHADE from what core
+ * observes, the same for trusted and untrusted plugins, beside the plugin's own optional `health` check. Not a
+ * capability, and never reported by the plugin about itself.
  *
- * Scaffold (plugin platform, Phase 3): the signatures only. Not exported from `@shadestack/core/services` until built.
+ * - Measured: its processes on the current workers (failed or in backoff is unhealthy), how its schedules' last runs
+ *   ended (a failed last run is unhealthy; kept in Redis by the worker's scheduler, `recordScheduleRun`), and the
+ *   errors SHADE recorded for it in this hour and the hour before (10 or more is unhealthy). Dead letters and failed
+ *   outgoing webhooks join when the queue and webhooks are built (§7.1, later).
+ * - Its own check: called every 5 minutes on the worker as the plugin's own actor, with a 10-second limit; no answer in
+ *   time counts as unhealthy, as does one that throws. The last answer is kept in `plugin_health_checks`. An untrusted
+ *   plugin's goes through the sandbox (`untrustedPluginOf` gives it one when its package says `health: true`).
+ * - The same round raises the `plugin-health` alert when a plugin has been unhealthy for 10 minutes, once per stretch.
  */
-
-/** One plugin's health, as the Plugins page's health card shows it (`GET /api/plugins/:name/health`). */
-export interface PluginHealth {
-  plugin: string
-  /** What SHADE measured. */
-  measured: {
-    healthy: boolean
-    processes: { process: string, status: string, restarts: number }[]
-    schedules: { schedule: string, lastResult: 'ok' | 'failed' | null, lastRunAt: string | null }[]
-    deadLetters: number
-    routeErrors: number
-    sandboxErrors: number
-    failedWebhooks: number
-  }
-  /** The plugin's own check's last answer; null when it has none or it never answered. */
-  own: { ok: boolean, note: string | null, checkedAt: string } | null
-}
-
-/** What `runHealthChecks` needs from the API: the plugins that are on, and a context made for each. */
-export interface HealthCheckHost {
-  db: DbOrTx
-  /** The plugins switched on, with their `health` checks. */
-  plugins: () => readonly ShadePlugin[]
-  /** A context as the plugin's own actor (`asPluginItself`, `asPlugin` after naming PR 12). */
-  contextFor: (plugin: string) => ServiceContext
-}
 
 /** How often the worker calls each `health` check, and how long one may take. */
 export const HEALTH_CHECK_INTERVAL_MS = 5 * 60_000
 export const HEALTH_CHECK_TIMEOUT_MS = 10_000
+/** This many errors in this hour and the hour before make a plugin unhealthy. */
+export const PLUGIN_ERRORS_UNHEALTHY = 10
+/** Unhealthy this long raises the `plugin-health` alert. */
+export const PLUGIN_UNHEALTHY_ALERT_MS = 10 * 60_000
+/** How long a schedule's last run is remembered in Redis: a weekly schedule's shows between its runs. */
+export const SCHEDULE_RUN_KEEP_MS = 8 * 86_400_000
+/** How long a plugin's own note, or its check's error, may be as stored. */
+export const HEALTH_NOTE_MAX = 200
 
-/** One plugin's health (`plugins.read`). */
-export async function pluginHealth(ctx: ServiceContext, plugin: string): Promise<PluginHealth> {
-  void [ctx, plugin]
-  // TODO: Build health from processes, schedules, dead letters, route and sandbox errors and failed webhooks;
-  // call each `health` check every 5 minutes with a 10 s limit, no answer counts as unhealthy (plugin platform design
-  // §4.9 health). The processes part is built: `processHealthOf(ctx.db, plugin)` (process-status.ts) gives each
-  // process on the current workers with its status, restarts and whether it counts as healthy (not failed, not in
-  // backoff), for `measured.processes` and `measured.healthy`.
-  throw new Error('Not built yet: pluginHealth')
+const scheduleRunKey = (schedule: string) => `schedule-run:${schedule}`
+const unhealthyKey = (plugin: string) => `plugin-unhealthy:${plugin}`
+
+/**
+ * Keeps how a schedule's run ended, for its plugin's health: the scheduler's `onRun` on the worker. Core's schedules
+ * too (nothing reads theirs yet). Throws when Redis does not answer; the worker logs it.
+ */
+export async function recordScheduleRun(cache: Cache, schedule: string, run: { ok: boolean, at: number }): Promise<void> {
+  await cache.set(scheduleRunKey(schedule), run, SCHEDULE_RUN_KEEP_MS)
 }
 
-/** Calls every plugin's `health` check every 5 minutes on the worker until `signal` aborts, storing each answer. */
-export async function runHealthChecks(host: HealthCheckHost, signal: AbortSignal): Promise<void> {
-  void [host, signal]
-  // TODO: Build health from processes, schedules, dead letters, route and sandbox errors and failed webhooks;
-  // call each `health` check every 5 minutes with a 10 s limit, no answer counts as unhealthy (plugin platform design
-  // §4.9 health: the last answer in `plugin_health_checks`; untrusted plugins' through the bridge).
-  throw new Error('Not built yet: runHealthChecks')
+/** Measures one plugin. `cache` is the context's; without it (or while Redis does not answer) schedules show no run. */
+async function measure(db: DbOrTx, cache: Cache | undefined, plugin: ShadePlugin, now: Date): Promise<PluginHealth> {
+  const processes = await processHealthOf(db, plugin.name, now)
+  const schedules = await Promise.all((plugin.schedules ?? []).map(async (schedule) => {
+    const run = await cache?.get<{ ok: boolean, at: number }>(scheduleRunKey(pluginKey(plugin.name, schedule.name))).catch(() => null)
+    return { schedule: schedule.name, lastRun: run ? { ok: run.ok, at: new Date(run.at).toISOString() } : null }
+  }))
+  const errors = await pluginErrorCount(db, plugin.name, now)
+  const [check] = await db.select().from(pluginHealthChecks).where(eq(pluginHealthChecks.plugin, plugin.name))
+  const own = check ? { ok: check.ok, outcome: check.outcome as HealthCheckOutcome, note: check.note, checkedAt: check.checkedAt.toISOString() } : null
+
+  const problems: HealthProblem[] = [
+    ...processes.flatMap(row => (row.status === 'failed' || row.status === 'backoff' ? [{ kind: 'process' as const, process: row.process, status: row.status }] : [])),
+    ...schedules.flatMap(row => (row.lastRun && !row.lastRun.ok ? [{ kind: 'schedule' as const, schedule: row.schedule }] : [])),
+    ...(errors >= PLUGIN_ERRORS_UNHEALTHY ? [{ kind: 'errors' as const, count: errors }] : []),
+    ...(own && !own.ok ? [{ kind: 'own-check' as const, outcome: own.outcome }] : [])
+  ]
+  return {
+    plugin: plugin.name,
+    healthy: !problems.length,
+    problems,
+    measured: { processes, schedules, errors },
+    own,
+    hasCheck: typeof plugin.health === 'function'
+  }
+}
+
+/** Every installed plugin's health, or one plugin's (`plugins.read`), in the order of the catalog. */
+export async function listPluginHealth(ctx: ServiceContext, plugin?: string, now = new Date()): Promise<PluginHealth[]> {
+  assertCan(ctx.actor, 'plugins.read')
+  const plugins = installedPlugins().filter(candidate => plugin === undefined || candidate.name === plugin)
+  return Promise.all(plugins.map(candidate => measure(ctx.db, ctx.cache, candidate, now)))
+}
+
+/** One plugin's health (`plugins.read`); NOT_FOUND for a plugin that is not installed. */
+export async function pluginHealth(ctx: ServiceContext, plugin: string, now = new Date()): Promise<PluginHealth> {
+  const [health] = await listPluginHealth(ctx, plugin, now)
+  if (!health) throw notFound('Plugin not found')
+  return health
+}
+
+/** What a round of health checks needs from the API. */
+export interface HealthCheckHost {
+  /** The API's own pool: the checks and the measuring run outside the scheduler's transaction. */
+  db: DbOrTx
+  cache?: Cache
+  /** The installed plugins (`installedPlugins`). */
+  plugins: () => readonly ShadePlugin[]
+  /** Whether a plugin is switched on (`isPluginOn`): only those are checked and measured. */
+  isOn?: (plugin: string) => boolean
+  /** A context as the plugin's own actor, for its check. */
+  contextFor: (plugin: string) => ServiceContext
+  /** The system's context, for the alert. */
+  system: ServiceContext
+  /** How long a check may take (default 10 seconds; tests shorten it). */
+  timeoutMs?: number
+}
+
+/** Runs one check within its time limit; never throws. */
+async function runCheck(check: PluginHealthCheck, ctx: ServiceContext, signal: AbortSignal, timeoutMs: number): Promise<{ ok: boolean, outcome: HealthCheckOutcome, note: string | null }> {
+  const limit = new AbortController()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timedOut = new Promise<'timeout'>((resolve) => {
+    timer = setTimeout(() => {
+      limit.abort(new Error(`The health check took longer than ${timeoutMs / 1000} seconds`))
+      resolve('timeout')
+    }, timeoutMs)
+  })
+  try {
+    const answer = await Promise.race([check(ctx, AbortSignal.any([signal, limit.signal])), timedOut])
+    if (answer === 'timeout') return { ok: false, outcome: 'timeout', note: null }
+    if (!answer || typeof answer !== 'object' || typeof answer.ok !== 'boolean') {
+      return { ok: false, outcome: 'failed', note: 'The check answered something other than { ok, note }' }
+    }
+    return { ok: answer.ok, outcome: 'answered', note: typeof answer.note === 'string' ? scrub(answer.note, HEALTH_NOTE_MAX) || null : null }
+  } catch (error) {
+    return { ok: false, outcome: 'failed', note: scrub(error instanceof Error ? error.message : String(error), HEALTH_NOTE_MAX) || null }
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/** A problem in the alert's words (English, as alerts are stored); a plugin's own note is never quoted. */
+function problemLine(problem: HealthProblem): string {
+  switch (problem.kind) {
+    case 'process': return problem.status === 'failed' ? `its process ${problem.process} failed` : `its process ${problem.process} keeps restarting`
+    case 'schedule': return `the last run of its schedule ${problem.schedule} failed`
+    case 'errors': return `${problem.count} errors in the last two hours`
+    case 'own-check': return problem.outcome === 'timeout' ? 'its own check did not answer within 10 seconds' : problem.outcome === 'failed' ? 'its own check failed' : 'its own check says it is not healthy'
+  }
+}
+
+/**
+ * One round on the worker (every 5 minutes, `pluginHealthJob`): calls every switched-on plugin's `health` check at
+ * once, each within its limit, and stores each answer; then measures every switched-on plugin and raises the
+ * `plugin-health` alert for those unhealthy for 10 minutes, once per stretch (how long is kept in Redis). Returns the
+ * plugins the alert was raised for.
+ */
+export async function runHealthChecks(host: HealthCheckHost, signal: AbortSignal, now = () => new Date()): Promise<string[]> {
+  const isOn = host.isOn ?? isPluginOn
+  const plugins = host.plugins().filter(plugin => isOn(plugin.name))
+  await Promise.all(plugins.map(async (plugin) => {
+    if (typeof plugin.health !== 'function') return
+    const result = await runCheck(plugin.health, host.contextFor(plugin.name), signal, host.timeoutMs ?? HEALTH_CHECK_TIMEOUT_MS)
+    const values = { ...result, checkedAt: now() }
+    await host.db.insert(pluginHealthChecks).values({ plugin: plugin.name, ...values })
+      .onConflictDoUpdate({ target: pluginHealthChecks.plugin, set: values })
+  }))
+  signal.throwIfAborted()
+
+  const alerts: { plugin: string, line: string }[] = []
+  for (const plugin of plugins) {
+    const at = now()
+    const health = await measure(host.db, host.cache, plugin, at)
+    if (!host.cache) continue
+    if (health.healthy) {
+      await host.cache.delete(unhealthyKey(plugin.name))
+      continue
+    }
+    const stretch = await host.cache.get<{ since: number, alerted: boolean }>(unhealthyKey(plugin.name)) ?? { since: at.getTime(), alerted: false }
+    const minutes = Math.floor((at.getTime() - stretch.since) / 60_000)
+    if (!stretch.alerted && at.getTime() - stretch.since >= PLUGIN_UNHEALTHY_ALERT_MS) {
+      alerts.push({ plugin: plugin.name, line: `The plugin ${plugin.name} has been unhealthy for ${minutes} minutes: ${health.problems.map(problemLine).join('; ')}` })
+      stretch.alerted = true
+    }
+    // Kept a while past the next round: a worker that stops checking lets the stretch end by itself.
+    await host.cache.set(unhealthyKey(plugin.name), stretch, 3 * HEALTH_CHECK_INTERVAL_MS)
+  }
+  if (alerts.length) await raiseAlert(host.system, 'plugin-health', { count: alerts.length, items: alerts.map(alert => alert.line), actorIds: [] }, now())
+  return alerts.map(alert => alert.plugin)
+}
+
+/**
+ * The round of health checks as a schedule: every 5 minutes on the worker container role, with core's other
+ * schedules, on one worker at a time. It works on the host's own pool, not on the scheduler's transaction for the run:
+ * a check may take 10 seconds, and each answer is kept whatever the others do.
+ */
+export function pluginHealthJob(host: HealthCheckHost): BackgroundSchedule {
+  return {
+    name: 'plugins.health',
+    intervalMs: HEALTH_CHECK_INTERVAL_MS,
+    run: async (_ctx: ServiceContext, signal: AbortSignal): Promise<void> => {
+      await runHealthChecks(host, signal)
+    }
+  }
 }

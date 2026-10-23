@@ -198,7 +198,7 @@ describe.skipIf(!TEST_DATABASE_URL)('rate limits on Valkey, shared by the contai
         adminPages: [],
         code: 'export default {}'
       } as never
-    }, { route: async () => Response.json({ count: 1 }), hook: async () => {} })
+    }, { route: async () => Response.json({ count: 1 }), hook: async () => {}, health: async () => ({ ok: true }) })
     const routes = new Map<string, { plugin: string, route: PluginRoute }>([
       ...Object.entries(trusted).map(([key, route]) => [key, { plugin: 'probe', route }] as const),
       ...sandboxed.server!.routes.map(route => [`${route.method} /sandboxed${route.path}`, { plugin: 'sandboxed', route }] as const)

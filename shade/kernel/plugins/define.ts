@@ -335,15 +335,12 @@ export interface ShadePlugin<N extends string = string> {
    * `stopTimeoutMs` 1000–30000, default 10000; `maxRestarts` 1–50, default 10). Its state shows on the Plugins page.
    */
   processes?: readonly PluginProcess[]
-  /*
-   * The plugin platform's health check (decision 0010 point 23), typed ahead of being built. Not in `CORE_PARTS` yet,
-   * so the loader still refuses a manifest that sets it as a part SHADE doesn't know: accepting it before it does
-   * anything would let a plugin declare what SHADE ignores.
-   */
   /**
-   * Not loaded yet (plugin platform, health). The plugin's own health check (decision 0010 point 23), for what only it
-   * knows, such as an expired provider key: called every 5 minutes on the worker, as the plugin's own actor, with a
-   * 10 s limit; no answer in time counts as unhealthy. Not a capability.
+   * The plugin's own health check (decision 0010 point 23), for what only it knows, such as an expired provider key:
+   * `(ctx, signal) => Promise<{ ok, note? }>`. The worker calls it every 5 minutes as the plugin's own actor, with a
+   * 10 s limit (`signal` aborts then); no answer in time, or throwing, counts as unhealthy. The Plugins page shows it
+   * beside what SHADE measures itself (its processes, schedules and errors). Not a capability. An untrusted plugin
+   * declares `health: true` in its sandbox package and answers `GET /__shade/health`.
    */
   health?: PluginHealthCheck
 }
@@ -390,14 +387,10 @@ export function routeCacheProblems(route: { method: string, auth?: unknown }, ca
   return problems
 }
 
-/**
- * The core parts: the parts of a manifest the kernel itself handles; every other key is a feature part (`manifest-parts.ts`).
- * TODO: add `health` when it is built (plugin platform design §6, §7.1 PR 14), with its contract entry
- * (`plugin-sdk/contract.json`, manifest parts).
- */
+/** The core parts: the parts of a manifest the kernel itself handles; every other key is a feature part (`manifest-parts.ts`). */
 export const CORE_PARTS: readonly string[] = [
   'name', 'version', 'description', 'shade', 'requires', 'shares', 'capabilities', 'onEnable', 'onDisable', 'onUninstall', 'guards',
-  'db', 'server', 'permissions', 'uses', 'hooks', 'sandbox', 'schedules', 'processes', 'allowedSources'
+  'db', 'server', 'permissions', 'uses', 'hooks', 'sandbox', 'schedules', 'processes', 'allowedSources', 'health'
 ]
 
 /** One finding of a plugin's `guards`. `message` is shown to the admin as is (a translation key also works). */

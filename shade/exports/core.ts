@@ -65,6 +65,19 @@ export {
   touchProcessStatus,
   type ProcessStatusView
 } from '../features/plugin-manager/server/process-status'
+export {
+  HEALTH_CHECK_INTERVAL_MS,
+  HEALTH_CHECK_TIMEOUT_MS,
+  listPluginHealth,
+  pluginHealth,
+  pluginHealthJob,
+  PLUGIN_ERRORS_UNHEALTHY,
+  PLUGIN_UNHEALTHY_ALERT_MS,
+  recordScheduleRun,
+  runHealthChecks,
+  type HealthCheckHost
+} from '../features/plugin-manager/server/health'
+export type { HealthProblem, PluginHealth } from '../features/plugin-manager/shared/health'
 export * from '../features/ai/server/ai-changes'
 export * from '../features/audit/server/audit'
 export * from '../blocks/service'

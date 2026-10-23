@@ -215,6 +215,19 @@ export async function countPermissionRefusal(db: DbOrTx, actor: Pick<Actor, 'id'
 }
 
 /**
+ * How many errors SHADE's own capture points recorded for `plugin` in this hour and the hour before (the error log
+ * counts per hour): its routes, hooks, schedules, processes and sandbox. What browsers reported is left out, since
+ * anyone can send it. For the plugin's measured health (decision 0010 point 23); every caller checks first.
+ */
+export async function pluginErrorCount(db: DbOrTx, plugin: string, now = new Date()): Promise<number> {
+  const [row] = await db.select({ value: sql<number>`coalesce(sum(${errorLogHours.count}), 0)`.mapWith(Number) })
+    .from(errorLogHours)
+    .innerJoin(errorLog, eq(errorLog.id, errorLogHours.groupId))
+    .where(and(eq(errorLog.plugin, plugin), eq(errorLog.reported, 'server'), gte(errorLogHours.hour, new Date(hourOf(now).getTime() - HOUR_MS))))
+  return row?.value ?? 0
+}
+
+/**
  * Counts one permission refusal of a plugin acting as itself in the current hour, for the plugin refusal alert
  * (decision 0008). Called by the API when it answers a plugin's refusal, and by `recordError` for a plugin's job or
  * hook that failed on one. Never throws.

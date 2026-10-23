@@ -44,6 +44,13 @@ Redis does not answer, a limited request gets 503, which the error log records a
 2), and the sandbox bridge's call limit for untrusted plugins, which counted in each process's memory, now holds across
 containers too (*The numbers*, *Threat model*).
 
+*Amended* on 23 October 2026 (the plugin health pull request, plugin platform design §7.1 item 14): health per plugin
+is built ([0010](0010-services-shade-gives-plugins.md) point 23), with the alert rule `plugin-health`: raised by the
+worker's round of health checks when a plugin has been unhealthy for 10 minutes, once per stretch, through the same
+throttle, switch, audit and email as the other rules; it names what is wrong in SHADE's words and never quotes the
+plugin's own note (point 3). A plugin route's error is recorded as the plugin's, so it counts in its health. The threat
+row on plugins failing quietly names the tests.
+
 ## Context
 Errors used to be written to the console only; nothing was kept, grouped or reported. A client's software is SHADE, the
 official plugins and a plugin of its own, and error tracking should stay SHADE's instead of each client's. A failed
@@ -172,9 +179,10 @@ What changed against the old records:
      `visitor-groups` until the users pull request, whose migration moved its stored alerts and switch);
    - `new-error`: a new error group. Browser errors are counted ("N new errors reported from browsers, see Errors"),
      never quoted; a server-side error is quoted scrubbed and cut to 120 characters;
-   - to be built: health per plugin, measured by core from its processes, schedules, dead letters, route and sandbox
-     errors and outgoing webhooks, with the plugin's own `health` check where it has one
-     ([0010](0010-services-shade-gives-plugins.md) point 23).
+   - `plugin-health`: a plugin unhealthy for 10 minutes, measured by core from its processes, its schedules' last runs
+     and its errors (dead letters and outgoing webhooks join when they are built), with the plugin's own `health`
+     check where it has one ([0010](0010-services-shade-gives-plugins.md) point 23). Raised by the worker's round of
+     health checks, once per stretch; the plugin's own note is never quoted.
    An alert is listed on the Errors screen and emailed to every active admin in their admin language. At most one alert
    and one email per rule per hour; repeats are counted on it. Each new alert is audited (`errors.alert`). The check is
    one transaction with each rule in its own savepoint, on the API's pool (not the job runner's transaction); emails go
@@ -309,7 +317,7 @@ What changed against the old records:
 | A plugin's answer (an SVG, a page) running script on SHADE's origin, or a user's answer kept by a cache | SHADE replaces every plugin answer's policy, `nosniff` and cache headers after the handler: the SVG policy (no script, `sandbox`), `no-store` unless a public `GET` route declares a cache | `apps/api/src/routes/plugin-routes.test.ts`: "serves a plugin's SVG with a CSP that runs no script", "sets the declared cache headers on public GET routes only, and no-store on user and session routes", "gives an untrusted plugin's routes the same headers: its cache on public GET routes, the SVG policy, and none of its own"; `plugin-user-routes.test.ts`: "never lets a user or token route be cached, even with a cache that got past the loader and headers of its own (decision 0010 point 22)" |
 | Header, cookie, CSP or CORS mistakes behind the real proxy | ZAP on staging; the manual checklist | To be built (staging); the checklist in shade-docs |
 | An attack nobody notices | Internal sessions on staging check that alerts reach an admin | To be built (staging) |
-| A plugin failing quietly (a dead process, a stuck queue) | A process's state, restarts and last error on the Plugins page and each crash in the error log (built); health per plugin, measured by core, with alerts (to be built, [0010](0010-services-shade-gives-plugins.md) point 23) | `apps/api/src/bootstrap/processes.test.ts`: "records a crash in the error log as the plugin's, with the process as its scope"; e2e `plugins-processes.spec.ts`: "shows an admin a plugin's processes with their state, restarts and last error, and restarts a failed one"; health per plugin: to be built |
+| A plugin failing quietly (a dead process, a stuck queue) | A process's state, restarts and last error on the Plugins page and each crash in the error log (built); health per plugin, measured by core, with the `plugin-health` alert (built, [0010](0010-services-shade-gives-plugins.md) point 23) | `apps/api/src/bootstrap/processes.test.ts`: "records a crash in the error log as the plugin's, with the process as its scope"; e2e `plugins-processes.spec.ts`: "shows an admin a plugin's processes with their state, restarts and last error, and restarts a failed one"; `shade/features/plugin-manager/server/health.test.ts`: "raises the plugin-health alert once a plugin has been unhealthy for 10 minutes, once per stretch"; `shade/features/errors/server/alerts.test.ts`: "raises the plugin-health alert from the health checks: throttled and emailed as the rules are, and not while it is off (decision 0010 point 23)" |
 
 **What is left:** a site or admin-part report is still text an outsider chose, shown to admins on the Errors screen (as
 text; Vue escapes it; never in alerts). Errors before the runtime exists stay console-only. Internal testing finds less

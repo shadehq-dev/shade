@@ -95,7 +95,7 @@ export function isUntrustedPlugin(name: string): boolean {
  * plugins (settings, blocks built from existing blocks). An allowlist, so a part added to plugins later stays closed
  * to untrusted ones until it is allowed.
  */
-const UNTRUSTED_CORE_PARTS = ['name', 'version', 'description', 'shade', 'capabilities', 'server', 'hooks', 'sandbox']
+const UNTRUSTED_CORE_PARTS = ['name', 'version', 'description', 'shade', 'capabilities', 'server', 'hooks', 'sandbox', 'health']
 const untrustedParts = () => new Set([...UNTRUSTED_CORE_PARTS, ...manifestParts().filter(part => part.untrusted).map(part => part.key)])
 
 /**
@@ -161,8 +161,8 @@ export const RESERVED_NAMES: ReadonlySet<string> = new Set([
   ...CORE_ACTIONS.map(action => action.split('.')[0]!),
   'collections', 'plugins', 'user', 'visitor', 'public', 'api', 'auth', 'account', 'mcp', 'core', 'shade', 'admin',
   // The areas for managing plugins under `/api/plugins` (cleanup step 7b; `capabilities`, decision 0008; `trust` and
-  // `approvals`, decision 0007; `processes`, decision 0010 point 16).
-  'catalog', 'packages', 'uploads', 'capabilities', 'trust', 'approvals', 'processes',
+  // `approvals`, decision 0007; `processes`, decision 0010 point 16; `health`, decision 0010 point 23).
+  'catalog', 'packages', 'uploads', 'capabilities', 'trust', 'approvals', 'processes', 'health',
   'payments', 'email', 'forms', 'visitors', 'team', 'users', 'scheduling', 'consent', 'privacy', 'retention', 'data', 'ai',
   'pages', 'navigation', 'footer', 'posts'
 ])
@@ -230,6 +230,7 @@ export function validatePlugin(plugin: ShadePlugin, trust: PluginTrustLevel = pl
   }
   problems.push(...repeatProblems('schedule', (plugin.schedules ?? []).map(schedule => schedule.name)))
   problems.push(...processProblems(plugin, trust))
+  if (plugin.health !== undefined && typeof plugin.health !== 'function') problems.push('health must be a function (ctx, signal) => Promise<{ ok, note? }>')
   for (const [role, granted] of Object.entries(plugin.permissions?.grants ?? {})) {
     // A plugin's actor holds its own plugin's `uses` only (decision 0008): no plugin grants to every plugin.
     if (role === 'plugin') problems.push('permissions.grants cannot grant to the plugin role: list what the plugin itself does in uses')

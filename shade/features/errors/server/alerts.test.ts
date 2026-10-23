@@ -14,7 +14,7 @@ import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import type { EmailDriver } from '../../email/server/drivers/types'
 import { personalDataSources } from '../../privacy/server/privacy'
 import { ALERT_RULES, type AlertRule } from '../shared/errors'
-import { ALERT_THROTTLE_MS, alertsJob, checkAlerts, FAILED_SIGN_IN_BURST, getAlertRules, listAlerts, PLUGIN_REFUSAL_SURGE, RATE_LIMITED_REPEAT, REFUSAL_SURGE, updateAlertRules } from './alerts'
+import { ALERT_THROTTLE_MS, alertsJob, checkAlerts, FAILED_SIGN_IN_BURST, getAlertRules, listAlerts, raiseAlert, PLUGIN_REFUSAL_SURGE, RATE_LIMITED_REPEAT, REFUSAL_SURGE, updateAlertRules } from './alerts'
 import { countPermissionRefusal, countPluginRefusal, recordError, reportPluginPartError, reportSiteError } from './errors'
 
 const MINUTE = 60_000
@@ -216,8 +216,11 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
     expect(sent).toEqual([])
   })
 
-  /** What makes each rule fire once, at a given minute (a second call within the hour makes it fire again). */
-  const triggers: Record<AlertRule, (minute: number) => Promise<unknown>> = {
+  /**
+   * What makes each rule fire once, at a given minute (a second call within the hour makes it fire again).
+   * `plugin-health` is raised by the plugins' health checks (`raiseAlert`), tested below and in the plugin manager.
+   */
+  const triggers: Record<Exclude<AlertRule, 'plugin-health'>, (minute: number) => Promise<unknown>> = {
     'failed-sign-ins': async (minute) => {
       for (let i = 0; i < FAILED_SIGN_IN_BURST.count; i++) await audit('team.login-failed', 'Failed sign-in', at(minute), { email: 'a@example.org' })
     },
@@ -239,7 +242,7 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
     'new-error': minute => recordError(context(null), { source: 'api', error: Object.assign(new Error('Broke'), { name: `Broke${String(minute).replace('.', '_')}` }) }, at(minute))
   }
 
-  it.each(ALERT_RULES)('throttles the %s rule to one alert and one email per hour, counting repeats on it', async (rule) => {
+  it.each(ALERT_RULES.filter(rule => rule !== 'plugin-health'))('throttles the %s rule to one alert and one email per hour, counting repeats on it', async (rule) => {
     await triggers[rule](0.5)
     expect(await checkAlerts(context(), at(1))).toEqual([rule])
     expect(sent).toHaveLength(2)
@@ -260,6 +263,30 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
     expect(await checkAlerts(context(), at(later))).toEqual([rule])
     expect(sent).toHaveLength(4)
     expect((await listAlerts(context())).filter(alert => alert.rule === rule)).toHaveLength(2)
+  })
+
+  it('raises the plugin-health alert from the health checks: throttled and emailed as the rules are, and not while it is off (decision 0010 point 23)', async () => {
+    const finding = { count: 1, items: ['The plugin shop has been unhealthy for 10 minutes: its process sync failed'], actorIds: [] }
+    expect(await raiseAlert(context(), 'plugin-health', finding, at(1))).toBe(true)
+    expect(sent).toHaveLength(2)
+    expect(sent[0]!.text).toContain('- The plugin shop has been unhealthy for 10 minutes: its process sync failed')
+    // Within the hour: counted on the same alert, no new email.
+    expect(await raiseAlert(context(), 'plugin-health', { ...finding, items: ['The plugin blog has been unhealthy for 10 minutes: 12 errors in the last two hours'] }, at(20))).toBe(false)
+    expect(sent).toHaveLength(2)
+    const [alert] = (await listAlerts(context())).filter(row => row.rule === 'plugin-health')
+    expect(alert).toMatchObject({ count: 2 })
+    expect(alert!.items).toHaveLength(2)
+    // Switched off by an admin: nothing raised.
+    const admin = await user('bob@example.org')
+    await updateAlertRules(context({ id: admin.id, role: 'admin', name: 'Bob' }), { rules: { 'plugin-health': false } })
+    sent.length = 0
+    expect(await raiseAlert(context(), 'plugin-health', finding, at(90))).toBe(false)
+    expect(sent).toEqual([])
+    // The rules' own check never raises it.
+    await updateAlertRules(context({ id: admin.id, role: 'admin', name: 'Bob' }), { rules: { 'plugin-health': true } })
+    expect(await checkAlerts(context(), at(91))).toEqual([])
+    // Only for those who may read the errors.
+    await expect(raiseAlert(context(null), 'plugin-health', finding, at(92))).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
   })
 
   it('never quotes a site error in an alert, and quotes a server error scrubbed and cut short', async () => {

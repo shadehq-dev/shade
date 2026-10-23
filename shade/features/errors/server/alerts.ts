@@ -166,7 +166,9 @@ const RULES: Record<AlertRule, AlertCheck> = {
     if (total.parts) items.unshift(`plugins' admin parts: ${total.parts} new ${total.parts === 1 ? 'error' : 'errors'} reported from editors' browsers, see Errors in the admin`)
     if (total.site) items.unshift(`site: ${total.site} new browser ${total.site === 1 ? 'error' : 'errors'}, see Errors in the admin`)
     return { count: total.value, items: items.slice(0, MAX_ITEMS), actorIds: [] }
-  }
+  },
+  // Raised by the plugins' health checks on the worker (`raiseAlert`), which know how long a plugin has been unhealthy.
+  'plugin-health': async () => null
 }
 
 /** A server-side error's message as an alert quotes it: scrubbed, at most QUOTED_MESSAGE characters. */
@@ -249,7 +251,8 @@ const WORDS = {
       'user-roles': 'A user was given a role that gives roles',
       'permission-refusals': 'Many refused actions by one account',
       'plugin-refusals': 'Many refused actions by one plugin',
-      'new-error': 'A new error'
+      'new-error': 'A new error',
+      'plugin-health': 'A plugin is unhealthy'
     } satisfies Record<AlertRule, string>,
     switchedOff: 'Security alerts were switched off',
     switchedOffBy: (rule: string, by: string) => `${rule}: switched off by ${by}`,
@@ -266,7 +269,8 @@ const WORDS = {
       'user-roles': 'Een gebruiker kreeg een rol die rollen geeft',
       'permission-refusals': 'Veel geweigerde acties door één account',
       'plugin-refusals': 'Veel geweigerde acties door één plugin',
-      'new-error': 'Een nieuwe fout'
+      'new-error': 'Een nieuwe fout',
+      'plugin-health': 'Een plugin is niet gezond'
     } satisfies Record<AlertRule, string>,
     switchedOff: 'Beveiligingsmeldingen zijn uitgezet',
     switchedOffBy: (rule: string, by: string) => `${rule}: uitgezet door ${by}`,
@@ -374,6 +378,26 @@ export async function checkAlerts(ctx: ServiceContext, now = new Date(), options
       .catch((error: unknown) => console.error(`[alerts] could not mark the ${rule} alert as emailed`, error))
   }
   return raised.map(alert => alert.rule)
+}
+
+/**
+ * Raises an alert for `rule` from outside the rules' own checks, when it is on: the plugins' health checks raise
+ * `plugin-health` (decision 0010 point 23), since only they know how long a plugin has been unhealthy. Throttled,
+ * audited and emailed as a rule's alert is. Returns whether a new alert was raised. Needs `errors.read`.
+ */
+export async function raiseAlert(ctx: ServiceContext, rule: AlertRule, finding: AlertFinding, now = new Date()): Promise<boolean> {
+  assertCan(ctx.actor, 'errors.read')
+  if (!finding.count) return false
+  const alert = await ctx.db.transaction(async (tx) => {
+    if (!(await switches(tx))[rule]) return null
+    return raise(tx, ctx, rule, { ...finding, items: finding.items.map(line) }, now)
+  })
+  if (!alert?.raised) return false
+  if (await emailAdmins(ctx, rule, words => ({ title: words.titles[rule], items: finding.items.map(line) }))) {
+    await ctx.db.update(securityAlerts).set({ emailedAt: new Date() }).where(eq(securityAlerts.id, alert.id))
+      .catch((error: unknown) => console.error(`[alerts] could not mark the ${rule} alert as emailed`, error))
+  }
+  return true
 }
 
 /** How often the job checks the rules. */

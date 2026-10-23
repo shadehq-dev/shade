@@ -334,14 +334,23 @@
     },
     "health": {
       "title": "Gezondheid",
-      "measured": "Gemeten door SHADE",
-      "own": "Eigen controle van de plugin",
       "healthy": "Gezond",
-      "unhealthy": "Niet gezond",
-      "noCheck": "Deze plugin heeft geen eigen controle.",
-      "lastAnswer": "Laatste antwoord: {date}",
-      "deadLetters": "Mislukte taken: {count}",
-      "errors": "Fouten in het afgelopen uur: {count}"
+      "unhealthy": "Vraagt aandacht",
+      "problems": {
+        "processFailed": "Het proces {process} is gestopt en start pas weer als het opnieuw wordt gestart.",
+        "processRestarting": "Het proces {process} stopt steeds en wordt opnieuw gestart.",
+        "schedule": "De laatste keer dat de planning {schedule} liep, is mislukt.",
+        "errors": "{count} fouten in de afgelopen twee uur.",
+        "own": {
+          "answered": "De eigen controle van de plugin meldt dat er iets mis is.",
+          "timeout": "De eigen controle van de plugin gaf binnen 10 seconden geen antwoord.",
+          "failed": "De eigen controle van de plugin is mislukt."
+        }
+      },
+      "seeErrors": "Bekijk Fouten",
+      "note": "De plugin meldt: {note}",
+      "lastAnswer": "Gecontroleerd op {date}",
+      "notRunYet": "De eigen controle van de plugin heeft nog niet gelopen. Die loopt elke 5 minuten."
     },
     "processes": {
       "title": "Processen",

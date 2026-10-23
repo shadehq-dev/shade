@@ -172,7 +172,8 @@ describe('plugin routes\' cache headers (plugin platform, decision 0010 point 22
         if (request.path === '/page') return new Response('<script>alert(1)</script>', { headers: { 'content-type': 'text/html' } })
         return new Response('{"count":1}', { headers: { 'content-type': 'application/json', ...greedy } })
       },
-      hook: async () => {}
+      hook: async () => {},
+      health: async () => ({ ok: true })
     })
     const routes = Object.fromEntries(plugin.server!.routes.map(route => [`${route.method} /probe${route.path}`, route]))
     const api = app(routes)

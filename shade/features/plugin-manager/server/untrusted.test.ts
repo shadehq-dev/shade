@@ -60,7 +60,7 @@ const file = (changes: Record<string, unknown> = {}) => ({
   ...changes
 })
 
-const noSandbox = { route: async () => new Response('{}', { headers: { 'content-type': 'application/json' } }), hook: async () => {} }
+const noSandbox = { route: async () => new Response('{}', { headers: { 'content-type': 'application/json' } }), hook: async () => {}, health: async () => ({ ok: true }) }
 
 describe('the plugin file', () => {
   it('accepts a complete file', () => {
@@ -348,6 +348,16 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     expect(await test.db.select().from(tables.plugins)).toEqual([])
     await reload()
     expect(installedPlugins().map(plugin => plugin.name)).toEqual(['billing'])
+  })
+
+  it('asks the sandbox for its own health check only when its package says it has one (decision 0010 point 23)', async () => {
+    const asked: string[] = []
+    const sandbox = { ...noSandbox, health: async (name: string) => (asked.push(name), { ok: false, note: 'The forecast service is down' }) }
+    const withCheck = untrustedPluginOf({ name: 'weather', version: '1.0.0', manifest: SandboxPackageFile.parse(file({ health: true })), createdAt: new Date() }, sandbox)
+    expect(await withCheck.health!(as(), new AbortController().signal)).toEqual({ ok: false, note: 'The forecast service is down' })
+    expect(asked).toEqual(['weather'])
+    expect(untrustedPluginOf({ name: 'weather', version: '1.0.0', manifest: SandboxPackageFile.parse(file()), createdAt: new Date() }, sandbox).health).toBeUndefined()
+    expect(SandboxPackageFile.safeParse(file({ health: 'yes' })).success).toBe(false)
   })
 
   it('passes hooks about public content only, with ids rather than content; its page hooks hear entries with an address', async () => {

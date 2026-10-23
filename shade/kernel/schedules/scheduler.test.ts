@@ -79,6 +79,28 @@ describe('Scheduler', () => {
     expect(ran).toHaveLength(5)
   })
 
+  it('says how each run ended, for the plugin\'s health, and not the due times it skipped', async () => {
+    const clock = manualClock(0)
+    const { leases } = memoryCoordination(clock)
+    const onRun = vi.fn()
+    const { scheduler } = worker(clock, leases, 'w1', { onRun })
+    let fail = false
+    scheduler.start([every('demo.sync', 1000, async () => {
+      if (fail) throw new Error('the provider did not answer')
+    }, 'demo')])
+    await clock.advance(1000)
+    expect(onRun).toHaveBeenLastCalledWith('demo.sync', { ok: true, at: 1000 })
+    fail = true
+    await clock.advance(1000)
+    expect(onRun).toHaveBeenLastCalledWith('demo.sync', { ok: false, at: 2000 })
+    expect(onRun).toHaveBeenCalledTimes(2)
+    // Another worker's due time: no run here, so nothing to say.
+    await leases.once('schedule:demo.sync:3000', 60_000, 'w2')
+    await clock.advance(1000)
+    expect(onRun).toHaveBeenCalledTimes(2)
+    await scheduler.stop()
+  })
+
   it('runs each due time at the same moment on every worker: a multiple of the interval', () => {
     expect(dueTime(60_000, 125_000)).toBe(120_000)
     expect(dueTime(1000, 1000)).toBe(1000)

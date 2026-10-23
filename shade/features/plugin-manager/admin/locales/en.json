@@ -334,14 +334,23 @@
     },
     "health": {
       "title": "Health",
-      "measured": "Measured by SHADE",
-      "own": "The plugin's own check",
       "healthy": "Healthy",
-      "unhealthy": "Not healthy",
-      "noCheck": "This plugin has no check of its own.",
-      "lastAnswer": "Last answer: {date}",
-      "deadLetters": "Failed jobs: {count}",
-      "errors": "Errors in the last hour: {count}"
+      "unhealthy": "Needs attention",
+      "problems": {
+        "processFailed": "The process {process} stopped and will not start again until it is restarted.",
+        "processRestarting": "The process {process} keeps stopping and is being restarted.",
+        "schedule": "The last run of the schedule {schedule} failed.",
+        "errors": "{count} errors in the last two hours.",
+        "own": {
+          "answered": "The plugin's own check says something is wrong.",
+          "timeout": "The plugin's own check did not answer within 10 seconds.",
+          "failed": "The plugin's own check failed."
+        }
+      },
+      "seeErrors": "See Errors",
+      "note": "The plugin says: {note}",
+      "lastAnswer": "Checked {date}",
+      "notRunYet": "The plugin's own check has not run yet. It runs every 5 minutes."
     },
     "processes": {
       "title": "Processes",

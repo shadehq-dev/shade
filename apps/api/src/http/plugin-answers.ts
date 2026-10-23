@@ -15,6 +15,8 @@ export interface PluginAnswer {
   method: string | null
   /** The route's declared cache, as the manifest or sandbox package gave it. */
   cache?: PluginRouteCache | undefined
+  /** The plugin whose route matched: an error its handler throws is recorded for it (its health, decision 0010 point 23). */
+  plugin?: string | undefined
 }
 
 /** The policy of every other API answer (bootstrap/app.ts): it loads and runs nothing. */

@@ -50,6 +50,11 @@ export interface SchedulerOptions {
   /** This worker's id: the lease's holder. */
   holder: string
   onError: (name: string, error: unknown) => void
+  /**
+   * Called after each run on this worker, with whether it committed (a plugin's health, decision 0010 point 23). A
+   * due time skipped, or a run cut short because the worker stopped, is no run. Must not throw.
+   */
+  onRun?: (name: string, run: { ok: boolean, at: number }) => void
   /** The timers' clock (tests: `manualClock`); the leases' renewals run on the leases' own clock. */
   clock?: CoordinationClock
   /**
@@ -220,6 +225,7 @@ export class Scheduler {
       finish = resolve
     })
     this.#running.set(schedule.name, { stop, done })
+    let started = false
     try {
       // One worker per due time.
       if (!await leases.once(`schedule:${schedule.name}:${due}`, markTtl, holder)) return
@@ -227,14 +233,19 @@ export class Scheduler {
       const lease = await leases.hold(`schedule:${schedule.name}`, SCHEDULE_LEASE_TTL_MS, holder, stop.signal)
       if (!lease) return
       const signal = AbortSignal.any([lease.lost, stop.signal])
+      started = true
       try {
         await this.#run(schedule, signal)
       } finally {
         // Given up at once, so the next due time (here or elsewhere) may take it.
         stop.abort()
       }
+      this.#options.onRun?.(schedule.name, { ok: true, at: this.#clock.now() })
     } catch (error) {
-      if (!(error instanceof SchedulerStopped)) onError(schedule.name, error)
+      if (!(error instanceof SchedulerStopped)) {
+        onError(schedule.name, error)
+        if (started) this.#options.onRun?.(schedule.name, { ok: false, at: this.#clock.now() })
+      }
     } finally {
       this.#running.delete(schedule.name)
       finish()
