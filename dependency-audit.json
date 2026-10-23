@@ -5,6 +5,16 @@
       "reason": "node-forge comes with Nuxt's dev server (nitropack > listhen, for self-signed development certificates). The admin is built to static files (decision 0004): no Nuxt or Nitro code runs in the image or in a browser, and no RSA signature is ever verified with it. No fixed version exists yet.",
       "importers": ["apps__admin"],
       "reviewed": "2026-10-20"
+    },
+    "GHSA-mrhx-c7xc-m3w5": {
+      "reason": "zod 3.25.76 comes with @nuxt/content (through @nuxt/ui), which reads the admin's own content files when the admin is built. The admin is built to static files (decision 0004): no Nuxt code runs in the image, and nothing a visitor or editor sends is validated with this zod. SHADE's own zod, which checks every request's input, is 4.6.7, which has the fix. @nuxt/ui and @nuxt/content are at their latest versions; remove this once they move to zod 4.6.6 or later.",
+      "importers": ["apps__admin"],
+      "reviewed": "2026-10-24"
+    },
+    "GHSA-27r3-jxmh-p828": {
+      "reason": "body-parser comes with express, which @modelcontextprotocol/sdk lists for its own express helpers (server/express.js). SHADE's MCP endpoint imports only the SDK's server/mcp.js and server/streamableHttp.js, which run on @hono/node-server and read the body with the SDK's own reader (server/requestBody.js, with a size limit); express and body-parser are never loaded. The fixed body-parser 2.4.0 is from 22 October 2026: once it is a week old (minimumReleaseAge), an override to it replaces this entry.",
+      "importers": ["shade"],
+      "reviewed": "2026-10-24"
     }
   }
 }

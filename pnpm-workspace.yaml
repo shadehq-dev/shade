@@ -5,6 +5,10 @@ packages:
   - shade/plugin-sdk
   - e2e
 
+# A version is installed only once it has been published for a week (pnpm's minimumReleaseAge, in minutes): a
+# hijacked release is usually found and pulled within days, before it can reach SHADE.
+minimumReleaseAge: 10080
+
 onlyBuiltDependencies:
   - esbuild
   - '@parcel/watcher'
