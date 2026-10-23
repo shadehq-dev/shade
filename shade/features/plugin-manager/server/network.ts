@@ -21,7 +21,7 @@ import { readPluginSettings } from './plugins'
  * whether the plugin catches it or not. A timeout, an answer over the cap or a host that is not found is an
  * `OutboundFailure`, counted nowhere: nothing was refused.
  *
- * One exception, the rule core keeps for its own deploy webhook (`postWebhook`): with `allowInternal: 'rebuild'`, an
+ * One exception, for the site runner (the website plugin's build hook): with `allowInternal: 'rebuild'`, an
  * address from a `fromSettings` setting whose path is exactly `/rebuild` (the site runner, on the instance's own
  * network) may be internal and plain http. Only for the address asked for: a redirect from it is not followed.
  *

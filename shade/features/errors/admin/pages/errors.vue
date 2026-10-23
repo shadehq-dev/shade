@@ -86,7 +86,7 @@ const columns = computed<TableColumn<ErrorGroup>[]>(() => [
     accessorKey: 'message',
     header: t('errors.columns.error'),
     cell: ({ row }) => h('div', { class: 'flex max-w-xl flex-col items-start gap-1 whitespace-normal' }, [
-      h('span', { class: 'font-medium text-highlighted break-all' }, `${row.original.name}: ${row.original.message.slice(0, 200)}`),
+      h('span', { class: 'font-medium text-highlighted break-all' }, `${row.original.name}: ${serverMessage(row.original.message).slice(0, 200)}`),
       row.original.path ? h('span', { class: 'font-mono text-xs text-muted break-all' }, `${row.original.method ?? ''} ${row.original.path}`.trim()) : null,
       row.original.resolvedAt
         ? h(UBadge, { variant: 'subtle', color: 'success', size: 'sm' }, () => t('errors.resolvedBadge'))
@@ -218,7 +218,7 @@ onBeforeUnmount(() => clearInterval(timer))
         <template #body>
           <template v-if="selected">
             <p class="mb-4 font-medium text-highlighted break-all">
-              {{ selected.name }}: {{ selected.message }}
+              {{ selected.name }}: {{ serverMessage(selected.message) }}
             </p>
             <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
               <template v-for="[label, value] in fields" :key="label">

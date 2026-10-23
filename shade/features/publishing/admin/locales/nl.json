@@ -128,7 +128,9 @@
       "removeDescription": "Bezoekers ervan kunnen geen formulieren, paginaweergaven of accounts meer gebruiken, en hij wordt niet meer opnieuw gebouwd.",
       "deployed": "Opnieuw gebouwd {when}",
       "deployFailed": "Build mislukt {when}",
-      "noWebhook": "Geen deploy-webhook"
+      "noWebhook": "Geen deploy-webhook",
+      "webhookHttps": "Een build-hook begint met https://",
+      "webhookAddress": "Gebruik een adres zoals https://www.example.com"
     }
   }
 }

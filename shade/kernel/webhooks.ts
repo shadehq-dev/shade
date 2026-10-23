@@ -1,14 +1,21 @@
-import { lookup } from 'node:dns/promises'
-import { isIP } from 'node:net'
+import { buildHookRedirectMessage } from './build-hooks'
 import { isInternalAddress } from './internal-networks'
+import { guardedFetch, OUTBOUND_TIMEOUT_MS, OutboundFailure, OutboundRefusal, type OutboundSeams, type OutboundVerdict } from './outbound'
 
 /*
- * Calling a webhook an admin entered (deploy webhooks). Redirects are not followed (a public address could send the
- * call on to an internal one), and what is kept of a failure is the status only, never the other side's text.
+ * Calling a webhook an admin entered (the frontends' build hooks). It goes out through `guardedFetch`
+ * (`kernel/outbound.ts`, the way out plugins use too): https only, strictly (`kernel/build-hooks.ts`, the rule the
+ * input schema saves by), and every address the host resolves to must be public, with no exception. The connection
+ * goes to the address that was checked (no second lookup, so DNS rebinding can't swap it), 10 seconds and 5 MB at
+ * most. Redirects are not followed (a redirect is reported, never called), and what is kept of a failure is the
+ * status only, never the other side's text.
  */
 
 /** Whether an IP address is in our own network (`kernel/internal-networks.ts`, shared with plugins' outgoing calls). */
 export { isInternalAddress }
+
+/** The build hook's mask in the admin and its redirect message (`kernel/build-hooks.ts`, browser-safe). */
+export { buildHookRedirectMessage, isMaskedWebhook, maskWebhook } from './build-hooks'
 
 export interface WebhookResult {
   ok: boolean
@@ -17,64 +24,38 @@ export interface WebhookResult {
   error: string | null
 }
 
-export interface WebhookOptions {
-  /**
-   * False: refuse addresses that resolve into our own network (other frontends' webhooks). `'rebuild'`: the site's
-   * deploy webhook (Settings), which may be internal only when its path is exactly `/rebuild` (shade-site's runner
-   * listens there on its own network, shade-docs: content/1.getting-started/3.self-hosting.md); with any other path it
-   * must be a public address too.
-   */
-  allowInternal: false | 'rebuild'
-  fetch?: typeof fetch
-  /** Resolves a host name to its addresses (tests). */
-  resolve?: (host: string) => Promise<string[]>
+/** Stand-ins for the network (tests): a resolver, a dial or the connection (`guardedFetch`'s seams). */
+export type WebhookOptions = OutboundSeams
+
+const INTERNAL = 'The webhook points into the server’s own network, which is not allowed here'
+
+/** The rules for one hop of a webhook's call (exported for tests): https only (`buildHookProblem`'s rule). */
+export function webhookVerdict(url: URL): OutboundVerdict {
+  return url.protocol === 'https:' ? { allow: true } : { allow: false, reason: 'scheme' }
 }
 
-const resolveHost = async (host: string): Promise<string[]> => (await lookup(host, { all: true })).map(entry => entry.address)
+/** SHADE's words for a refusal or failure of `guardedFetch`. */
+function webhookError(error: unknown): string {
+  if (error instanceof OutboundRefusal) {
+    if (error.reason === 'internal') return INTERNAL
+    if (error.reason === 'scheme') return 'The webhook address must start with https://'
+    return 'The webhook address is not valid'
+  }
+  if (error instanceof OutboundFailure) {
+    if (error.reason === 'unresolved') return 'The webhook’s host name was not found'
+    if (error.reason === 'timeout') return `The webhook did not answer within ${OUTBOUND_TIMEOUT_MS / 1000} seconds`
+  }
+  return 'The webhook could not be reached'
+}
 
 /** POSTs to `url` (10 seconds); never throws. */
-export async function postWebhook(url: string, options: WebhookOptions): Promise<WebhookResult> {
-  let target: URL
+export async function postWebhook(url: string, options: WebhookOptions = {}): Promise<WebhookResult> {
   try {
-    target = new URL(url)
-  } catch {
-    return { ok: false, status: null, error: 'The webhook address is not valid' }
-  }
-  if (target.protocol !== 'https:' && target.protocol !== 'http:') return { ok: false, status: null, error: 'The webhook address must start with https://' }
-  if (!(options.allowInternal === 'rebuild' && target.pathname === '/rebuild')) {
-    const host = target.hostname.replace(/^\[|\]$/g, '')
-    let addresses: string[]
-    try {
-      addresses = isIP(host) ? [host] : await (options.resolve ?? resolveHost)(host)
-    } catch {
-      return { ok: false, status: null, error: 'The webhook’s host name was not found' }
-    }
-    if (!addresses.length || addresses.some(isInternalAddress)) return { ok: false, status: null, error: 'The webhook points into the server’s own network, which is not allowed here' }
-  }
-  try {
-    const response = await (options.fetch ?? globalThis.fetch)(url, { method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(10_000) })
-    await response.body?.cancel().catch(() => {})
-    if (response.status >= 300 && response.status < 400) return { ok: false, status: response.status, error: `The webhook answered with a redirect (${response.status}), which is not followed` }
+    const response = await guardedFetch(url, { method: 'POST' }, { check: webhookVerdict }, { ...options, redirect: 'manual' })
+    // Never followed: the failure says where it points (scheme and host only) and that the address needs updating.
+    if (response.status >= 300 && response.status < 400) return { ok: false, status: response.status, error: buildHookRedirectMessage(response.headers.get('location'), url) }
     return response.ok ? { ok: true, status: response.status, error: null } : { ok: false, status: response.status, error: `The webhook answered ${response.status}` }
   } catch (error) {
-    return { ok: false, status: null, error: error instanceof Error && error.name === 'TimeoutError' ? 'The webhook did not answer within 10 seconds' : 'The webhook could not be reached' }
+    return { ok: false, status: null, error: webhookError(error) }
   }
-}
-
-/**
- * The deploy webhook as the admin shows it: its origin and a mask (`https://host/••••••••`), because the rest usually
- * holds a secret token. Sending this value back keeps the stored URL.
- */
-export function maskWebhook(url: string | null): string | null {
-  if (!url) return null
-  try {
-    return `${new URL(url).origin}/••••••••`
-  } catch {
-    return '••••••••'
-  }
-}
-
-/** Whether a webhook sent back is the mask `maskWebhook` showed: then the stored URL stays. */
-export function isMaskedWebhook(url: unknown): boolean {
-  return typeof url === 'string' && url.endsWith('••••••••')
 }

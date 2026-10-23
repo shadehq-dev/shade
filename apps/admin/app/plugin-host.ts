@@ -77,6 +77,7 @@ export function installPluginHost(): void {
       apiErrorOf,
       apiFormErrors,
       formatDate,
+      serverMessage,
       slugify,
       timeAgo,
       useCan,

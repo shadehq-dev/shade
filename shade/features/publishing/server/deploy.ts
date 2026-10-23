@@ -1,8 +1,11 @@
 import { deployFrontends } from './frontends'
 import type { DeployTrigger } from '../../../kernel/ports'
+import type { OutboundSeams } from '../../../kernel/outbound'
 import { asPlugin, type ServiceContext } from '../../../kernel/context'
 import type { Database } from '../../../kernel/db'
+import { noopHooks } from '../../../kernel/hooks'
 import { SYSTEM_ACTOR_ID } from '../../audit/server'
+import { recordError } from '../../errors/server'
 import { rebuildTargets } from './rebuild'
 
 // The deploy port is the kernel's (kernel/ports.ts); `createDeployTrigger` implements it.
@@ -19,10 +22,8 @@ export interface DeployTriggerOptions {
   debounceMs?: number
   /** A steady stream of requests still deploys this long after the first one. Default 120 000 ms. */
   maxWaitMs?: number
-  /** Injected for tests. Defaults to global fetch. */
-  fetch?: typeof fetch
-  /** Resolves webhook host names (tests). */
-  resolve?: (host: string) => Promise<string[]>
+  /** Stand-ins for the network the frontends' webhooks go out on (tests): a resolver, a dial or the connection. */
+  network?: OutboundSeams
   /** Where to report failures (a rebuild target that throws). Default console.error. */
   onError?: (error: unknown) => void
 }
@@ -52,7 +53,6 @@ export function createDeployTrigger(options: DeployTriggerOptions): DeployTrigge
   const { db } = options
   const debounceMs = options.debounceMs ?? 30_000
   const maxWaitMs = Math.max(debounceMs, options.maxWaitMs ?? 120_000)
-  const fetchImpl = options.fetch ?? globalThis.fetch
   const onError = options.onError ?? ((error: unknown) => console.error('[deploy] rebuild failed', error))
 
   let reasons: string[] = []
@@ -62,17 +62,25 @@ export function createDeployTrigger(options: DeployTriggerOptions): DeployTrigge
   /** The rebuild in flight; the next burst waits for it. */
   let running: Promise<void> = Promise.resolve()
 
+  /** The system's context, or `{ db }` with no hooks when there is none. */
+  const systemContext = () => options.context?.() ?? ({ db, actor: null, via: 'cli', hooks: noopHooks } as unknown as ServiceContext)
+
   async function call(burst: string[], requestedById: string | null): Promise<void> {
-    // Other frontends rebuild too (decision 0017); their outcome is kept on each frontend.
-    await deployFrontends(db, fetchImpl, options.resolve)
+    // Other frontends rebuild too (decision 0017); their outcome is kept on each frontend, and a failure goes to the
+    // error log too (decision 0019), in the words the frontend shows (a redirect says where to and what to do).
+    await deployFrontends(db, options.network, async (name, error) => {
+      await recordError(systemContext(), { source: 'api', scope: `rebuild: ${name}`.slice(0, 200), error: new Error(error) })
+    })
     for (const target of rebuildTargets()) {
+      const ctx = systemContext()
       try {
-        const ctx = options.context?.() ?? ({ db, actor: null, via: 'cli' } as unknown as ServiceContext)
         // A rebuild never asks for another: the target's deploy port takes nothing (`requestRebuild` goes through it
         // too), so a target that asks can't make the site rebuild every burst forever.
         const inRebuild = Object.create(ctx, { deploy: { value: noRebuild, enumerable: true } }) as ServiceContext
         await target.run(asPlugin(inRebuild, target.plugin), { reasons: burst, requestedById })
       } catch (error) {
+        // A failed rebuild target (the website plugin's build hook) goes to the error log as the plugin's.
+        await recordError(ctx, { source: `plugin:${target.plugin}`, plugin: target.plugin, scope: 'rebuild', error })
         onError(error)
       }
     }

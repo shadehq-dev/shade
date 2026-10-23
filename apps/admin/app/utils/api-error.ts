@@ -16,13 +16,27 @@ export function apiErrorMessage(error: unknown, fallback?: string): string {
 }
 
 /**
+ * Messages with a value filled in that the admin still shows in its own language: the English sentence's pattern, and
+ * the shell's key that says it, given the pattern's groups as `target`. A build hook that answered with a redirect
+ * (`buildHookRedirectMessage`, core's frontends and the website plugin alike) says where it points, scheme and host.
+ */
+const MESSAGE_PATTERNS: { pattern: RegExp, key: (target: string | undefined) => string }[] = [{
+  pattern: /^The build hook answered with a redirect(?: to (\S+))?\. Update the build hook address to the new one\.$/,
+  key: target => (target ? 'common.errors.buildHookRedirect' : 'common.errors.buildHookRedirectNowhere')
+}]
+
+/**
  * A message from the API in the admin's language (known issue 3.3): the server writes them in English, and the fixed
  * ones have a Dutch translation in `i18n/labels/errors.nl.json`, plugins' in their own files (utils/plugin-texts.ts).
- * Others (with values filled in) stay as they are.
+ * A few with a value filled in have a pattern (`MESSAGE_PATTERNS`); other such messages stay as they are.
  */
 export function serverMessage(message: string): string {
-  const locale = useNuxtApp().$i18n.locale.value
-  return (locale === 'nl' ? (DUTCH_MESSAGES as Record<string, string>)[message] : undefined) ?? pluginText('errors', locale, message) ?? message
+  const { locale, t } = useNuxtApp().$i18n
+  for (const { pattern, key } of MESSAGE_PATTERNS) {
+    const match = pattern.exec(message)
+    if (match) return t(key(match[1]), { target: match[1] ?? '' })
+  }
+  return (locale.value === 'nl' ? (DUTCH_MESSAGES as Record<string, string>)[message] : undefined) ?? pluginText('errors', locale.value, message) ?? message
 }
 
 /** VALIDATION issues as UForm errors (`form.setErrors(...)`), so they appear under the matching fields. */

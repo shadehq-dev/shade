@@ -16,7 +16,9 @@
       "more": "Acties"
     },
     "errors": {
-      "generic": "Er ging iets mis. Probeer het opnieuw."
+      "generic": "Er ging iets mis. Probeer het opnieuw.",
+      "buildHookRedirect": "De build-hook antwoordde met een doorverwijzing naar {target}. Werk het adres van de build-hook bij naar het nieuwe.",
+      "buildHookRedirectNowhere": "De build-hook antwoordde met een doorverwijzing. Werk het adres van de build-hook bij naar het nieuwe."
     },
     "time": {
       "justNow": "zojuist"

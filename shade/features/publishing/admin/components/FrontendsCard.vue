@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Frontend } from '../../shared/frontends'
+import { buildHookProblem, isMaskedWebhook, type Frontend } from '../../shared/frontends'
 
 /**
  * Frontends besides this website (decision 0017): other sites showing SHADE's content. Their visitors may use forms,
@@ -14,14 +14,33 @@ const { data: frontends, refresh } = await useFetch<Frontend[]>('/api/frontends'
 
 const editing = ref<Frontend | 'new' | null>(null)
 const form = reactive({ name: '', address: '', deployWebhookUrl: '' })
+/** Whether saving was tried: an address that isn't one yet is pointed out only then, not while typing. */
+const tried = ref(false)
 function open(frontend: Frontend | 'new') {
   editing.value = frontend
+  tried.value = false
   Object.assign(form, frontend === 'new'
     ? { name: '', address: '', deployWebhookUrl: '' }
     : { name: frontend.name, address: frontend.origin, deployWebhookUrl: frontend.deployWebhookUrl ?? '' })
 }
 
+/**
+ * The build hook's problem by the rule the API saves and calls by (`buildHookProblem`): strictly https. The mask of a
+ * stored hook stands for the stored address, whose problem the API gives.
+ */
+const webhookError = computed(() => {
+  const value = form.deployWebhookUrl.trim()
+  if (!value) return undefined
+  const stored = editing.value && editing.value !== 'new' ? editing.value : null
+  const problem = isMaskedWebhook(value) && stored && value === stored.deployWebhookUrl ? stored.deployWebhookProblem : buildHookProblem(value)
+  if (problem === 'https') return t('publishing.frontends.webhookHttps')
+  if (problem === 'address' && tried.value) return t('publishing.frontends.webhookAddress')
+  return undefined
+})
+
 async function save() {
+  tried.value = true
+  if (webhookError.value) return
   const body = { name: form.name, address: form.address, deployWebhookUrl: form.deployWebhookUrl.trim() || null }
   const target = editing.value
   try {
@@ -61,10 +80,13 @@ const when = (iso: string) => new Date(iso).toLocaleString(locale.value)
           :color="frontend.lastDeploy.ok ? 'success' : 'error'"
           variant="subtle"
           size="sm"
-          :title="frontend.lastDeploy.error ?? undefined"
+          :title="frontend.lastDeploy.error ? serverMessage(frontend.lastDeploy.error) : undefined"
           :label="frontend.lastDeploy.ok ? t('publishing.frontends.deployed', { when: when(frontend.lastDeploy.at) }) : t('publishing.frontends.deployFailed', { when: when(frontend.lastDeploy.at) })"
         />
         <span v-else-if="!frontend.deployWebhookUrl" class="text-xs text-dimmed">{{ t('publishing.frontends.noWebhook') }}</span>
+        <span v-if="frontend.lastDeploy && !frontend.lastDeploy.ok && frontend.lastDeploy.error" class="order-last basis-full text-xs text-error" data-testid="frontend-build-error">
+          {{ serverMessage(frontend.lastDeploy.error) }}
+        </span>
         <div v-if="can('settings.update')" class="ms-auto flex gap-1">
           <UButton
             color="neutral"
@@ -96,7 +118,12 @@ const when = (iso: string) => new Date(iso).toLocaleString(locale.value)
       <UFormField :label="t('publishing.frontends.address')" name="address" required>
         <UInput v-model="form.address" placeholder="https://app.example.com" class="w-full" />
       </UFormField>
-      <UFormField :label="t('publishing.frontends.webhook')" name="deployWebhookUrl" :help="t('publishing.frontends.webhookHelp')">
+      <UFormField
+        :label="t('publishing.frontends.webhook')"
+        name="deployWebhookUrl"
+        :help="t('publishing.frontends.webhookHelp')"
+        :error="webhookError"
+      >
         <UInput v-model="form.deployWebhookUrl" class="w-full" />
       </UFormField>
       <div class="flex gap-2">

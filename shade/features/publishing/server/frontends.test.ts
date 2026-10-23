@@ -6,6 +6,7 @@ import { noopHooks } from '../../../kernel/hooks'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { pluginOfContext } from '../../../kernel/context'
 import { setPluginSwitch } from '../../../kernel/plugins/switch'
+import { eq } from 'drizzle-orm'
 import { createDeployTrigger } from './deploy'
 import { clearRebuildTargets, registerRebuildTarget, requestRebuild, type RebuildBurst } from './rebuild'
 import { createFrontend, deleteFrontend, frontendOrigins, listFrontends, updateFrontend } from './frontends'
@@ -58,16 +59,78 @@ describe.skipIf(!TEST_DATABASE_URL)('frontends', () => {
     expect(audit.filter(entry => entry.targetType === 'frontend').map(entry => entry.summary)).toEqual(expect.arrayContaining([expect.stringContaining('Added the frontend App'), expect.stringContaining('Removed the frontend Voorbeeld app')]))
   })
 
+  it('saves a build hook only over https, never the site runner’s http://…/rebuild, and keeps loading an http one stored before', async () => {
+    const https = 'A build hook must start with https://'
+    for (const url of ['http://deploy.example.test/hook', 'http://shade-site:8081/rebuild?token=abc']) {
+      await expect(createFrontend(as('admin'), { name: 'Plain', address: 'https://plain.example.org', deployWebhookUrl: url }), url)
+        .rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'deployWebhookUrl', message: https }] })
+    }
+    const app = await createFrontend(as('admin'), { name: 'App', address: 'https://app.example.org', deployWebhookUrl: 'https://deploy.example.test/hook?token=abc' })
+    expect(app).toMatchObject({ deployWebhookUrl: 'https://deploy.example.test/••••••••', deployWebhookProblem: null })
+    // The mask sent back keeps the stored https address, which passes the same rule.
+    await updateFrontend(as('admin'), app.id, { name: 'App site', address: 'https://app.example.org', deployWebhookUrl: app.deployWebhookUrl })
+
+    // A public http build hook stored before the rule: it still loads, with its problem for the form.
+    const [old] = await test.db.insert(tables.frontends).values({ name: 'Old', origin: 'https://old.example.org', deployWebhookUrl: 'http://deploy.example.test/hook' }).returning()
+    const listed = (await listFrontends(as('admin'))).find(frontend => frontend.id === old!.id)
+    expect(listed).toMatchObject({ deployWebhookUrl: 'http://deploy.example.test/••••••••', deployWebhookProblem: 'https' })
+    // Saving it again with the mask is refused by the same rule, until the hook is changed or cleared.
+    await expect(updateFrontend(as('admin'), old!.id, { name: 'Old', address: 'https://old.example.org', deployWebhookUrl: listed!.deployWebhookUrl }))
+      .rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'deployWebhookUrl', message: https }] })
+    expect(await updateFrontend(as('admin'), old!.id, { name: 'Old', address: 'https://old.example.org', deployWebhookUrl: 'https://deploy.example.test/hook' })).toMatchObject({ deployWebhookProblem: null })
+  })
+
+  it('fails a frontend’s build on a redirect, telling the admin where it points and to update the address, in the error log too', async () => {
+    await createFrontend(as('admin'), { name: 'Moved', address: 'https://moved.example.org', deployWebhookUrl: 'https://deploy.example.test/hook/secret-token' })
+    const send = async () => new Response(null, { status: 301, headers: { location: 'https://api.vercel.com/v1/integrations/deploy/prj_secret?token=abc' } })
+    const trigger = createDeployTrigger({ db: test.db, debounceMs: 10, network: { send, resolve: async () => ['203.0.113.10'] }, onError: () => {} })
+    trigger.request('Published a page', null)
+    await trigger.flush()
+
+    const message = 'The build hook answered with a redirect to https://api.vercel.com. Update the build hook address to the new one.'
+    const [moved] = await listFrontends(as('admin'))
+    expect(moved!.lastDeploy).toMatchObject({ ok: false, error: message })
+    const logged = await test.db.select().from(tables.errorLog).where(eq(tables.errorLog.scope, 'rebuild: Moved'))
+    expect(logged).toMatchObject([{ source: 'api', message }])
+    expect(JSON.stringify(logged)).not.toMatch(/prj_secret|token=abc|secret-token/)
+  })
+
+  it('never lets a frontend’s build hook reach an internal address, the site runner’s /rebuild included, even when one is stored', async () => {
+    // Stored past the schema (an old row, a direct write): the call refuses them all the same.
+    await test.db.insert(tables.frontends).values([
+      { name: 'Runner', origin: 'https://runner.example.org', deployWebhookUrl: 'http://shade-site:8081/rebuild?token=abc' },
+      { name: 'Inside', origin: 'https://inside.example.org', deployWebhookUrl: 'https://deployer.example.test/rebuild' },
+      { name: 'Metadata', origin: 'https://metadata.example.org', deployWebhookUrl: 'https://169.254.169.254/latest' }
+    ])
+    const called: string[] = []
+    const send = async (url: URL) => {
+      called.push(url.href)
+      return new Response('', { status: 200 })
+    }
+    const trigger = createDeployTrigger({ db: test.db, debounceMs: 10, network: { send, resolve: async () => ['172.18.0.4'] }, onError: () => {} })
+    trigger.request('Published a page', null)
+    await trigger.flush()
+
+    expect(called).toEqual([])
+    const errors = Object.fromEntries((await listFrontends(as('admin'))).map(frontend => [frontend.name, frontend.lastDeploy]))
+    expect(errors).toMatchObject({
+      Runner: { ok: false, error: 'The webhook address must start with https://' },
+      Inside: { ok: false, error: 'The webhook points into the server’s own network, which is not allowed here' },
+      Metadata: { ok: false, error: 'The webhook points into the server’s own network, which is not allowed here' }
+    })
+  })
+
   it('calls each frontend’s webhook with a rebuild, and keeps how it went, also without a webhook of the site itself', async () => {
     const ok = await createFrontend(as('admin'), { name: 'App', address: 'https://app.example.org', deployWebhookUrl: 'https://deploy.example.test/ok' })
     const broken = await createFrontend(as('admin'), { name: 'Shop', address: 'https://shop.example.org', deployWebhookUrl: 'https://deploy.example.test/broken' })
     await createFrontend(as('admin'), { name: 'Live', address: 'https://live.example.org' })
     const called: string[] = []
-    const fakeFetch = (async (url: string) => {
-      called.push(url)
-      return new Response('', { status: url.endsWith('/ok') ? 200 : 500, statusText: url.endsWith('/ok') ? 'OK' : 'Internal Server Error' })
-    }) as unknown as typeof fetch
-    const trigger = createDeployTrigger({ db: test.db, debounceMs: 10, fetch: fakeFetch, resolve: async () => ['203.0.113.10'], onError: () => {} })
+    // The connection guardedFetch makes to the checked address, stood in for (nothing leaves the machine).
+    const send = async (url: URL) => {
+      called.push(url.href)
+      return new Response('', { status: url.pathname === '/ok' ? 200 : 500, statusText: url.pathname === '/ok' ? 'OK' : 'Internal Server Error' })
+    }
+    const trigger = createDeployTrigger({ db: test.db, debounceMs: 10, network: { send, resolve: async () => ['203.0.113.10'] }, onError: () => {} })
     trigger.request('Published a page', null)
     await trigger.flush()
 
@@ -81,10 +144,10 @@ describe.skipIf(!TEST_DATABASE_URL)('frontends', () => {
   it('calls the frontends’ webhooks, then each plugin’s rebuild target that is on, once per burst (decision 0013)', async () => {
     await createFrontend(as('admin'), { name: 'App', address: 'https://app.example.org', deployWebhookUrl: 'https://deploy.example.test/app' })
     const called: string[] = []
-    const fakeFetch = (async (url: string) => {
-      called.push(url)
+    const send = async (url: URL) => {
+      called.push(url.href)
       return new Response('', { status: 200 })
-    }) as unknown as typeof fetch
+    }
     const heard: { plugin: string | null, burst: RebuildBurst }[] = []
     setPluginSwitch(['site-builder', 'off-builder', 'failing'], ['site-builder', 'failing'])
     registerRebuildTarget('failing', async () => {
@@ -97,7 +160,7 @@ describe.skipIf(!TEST_DATABASE_URL)('frontends', () => {
     registerRebuildTarget('off-builder', async () => void called.push('off-builder'))
     const errors: unknown[] = []
     try {
-      const trigger = createDeployTrigger({ db: test.db, debounceMs: 10, fetch: fakeFetch, resolve: async () => ['203.0.113.10'], onError: error => void errors.push(error) })
+      const trigger = createDeployTrigger({ db: test.db, debounceMs: 10, network: { send, resolve: async () => ['203.0.113.10'] }, onError: error => void errors.push(error) })
       trigger.request('Published a page', '11111111-1111-4111-8111-111111111111')
       trigger.request('Published a post', null)
       trigger.request('Published a page', null)
@@ -123,7 +186,7 @@ describe.skipIf(!TEST_DATABASE_URL)('frontends', () => {
     })
     try {
       // The API's context has the trigger itself as its deploy port.
-      const trigger: ReturnType<typeof createDeployTrigger> = createDeployTrigger({ db: test.db, debounceMs: 10, fetch: (async () => new Response('')) as unknown as typeof fetch, context: () => Object.create(as('admin'), { deploy: { value: trigger } }) as ServiceContext })
+      const trigger: ReturnType<typeof createDeployTrigger> = createDeployTrigger({ db: test.db, debounceMs: 10, network: { send: async () => new Response('') }, context: () => Object.create(as('admin'), { deploy: { value: trigger } }) as ServiceContext })
       trigger.request('Published a page', null)
       await trigger.flush()
       await trigger.flush()

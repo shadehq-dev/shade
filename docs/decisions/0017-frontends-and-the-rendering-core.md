@@ -16,6 +16,30 @@ B4).
 
 *Amended* on 22 October 2026 (the user API pull request): the visitor API is now the user API (Dimitri, 22 October 2026, after the team and users rename): its paths are `/api/v1/user/*` (were `/api/v1/visitor/*`), which the site's Caddy passes on to SHADE; `SHADE_VISITOR_URL` and the site's `VISITOR_API_URL` are `SHADE_USER_URL` and `USER_API_URL`; the cookie is `shade_user.*`; in the frameworks' packages `callUserRoute` (`@shadestack/client/user`), `userSessionUrl` and `<ShadeTree userApi>` (were `callVisitorRoute`, `visitorSessionUrl` and `visitorApi`), the meta tag `shade-user-api` (was `shade-visitor-api`); `packages/client/src/user.test.ts` and `packages/astro/src/blocks/user.test.ts` were `visitor.test.ts`, as `apps/api/src/routes/user.test.ts` was. "Visitor" still means anyone on the site, signed in or not: the render context's `visitor`, the tree's `visitor` bindings and the content API's `visitorAccounts` keep the word, and so do the signed `abilities` kinds (`visitorRoutes`…).
 
+*Amended* on 23 October 2026 (core's webhooks through the guarded path, after the `pluginFetch` pull request): point
+4's build hooks go out through `guardedFetch` (`shade/kernel/outbound.ts`), the way out plugins use
+([0008](0008-one-capabilities-declaration.md) point 3). `postWebhook` (`shade/kernel/webhooks.ts`) used to look the
+host up, check it, and then let `fetch` look it up again, so a DNS answer that changed in between could send the call
+inside. Now the call goes over https only, every address the host resolves to must be public, the connection goes to
+the address that was checked, and the call has 10 seconds and at most 5 MB of answer. Redirects are still not
+followed: a redirect is reported as a failed build. Build hooks are strictly https (Dimitri, 23 October 2026), with
+no exception: the admin's form and the input schema that saves a frontend's build hook refuse any other address, with
+one sentence in English and Dutch, and one browser-safe function, `buildHookProblem` (`shade/kernel/build-hooks.ts`),
+is the rule for the form, the schema and `postWebhook`. A frontend's build hook never reaches an address inside the
+server's network, as before: the site runner's plain-http `/rebuild` is the website plugin's build hook, a setting of
+the plugin called through `pluginFetch` with its own exception ([0008](0008-one-capabilities-declaration.md) point 3),
+never a frontend's, so `postWebhook` keeps no exception for it. A build hook over plain http stored before still loads,
+without a migration: its rebuild fails, the form shows the refusal when it is opened, and saving it again needs the
+hook changed or cleared. A build hook that answers with a redirect (Dimitri, 23 October 2026) is still never followed:
+the failed build says where it points and what to do ("The build hook answered with a redirect to
+https://api.vercel.com. Update the build hook address to the new one."), with the scheme and host of its `Location`
+only, never its path or query, which often hold a secret token (a relative one resolved against the hook's own
+address; none, or one that can't be read, says only "a redirect"). `buildHookRedirectMessage`
+(`shade/kernel/build-hooks.ts`, in the SDK's server entry too) writes it for the frontends' build hooks and the website
+plugin's; the frontend's last build, the website plugin's deploy log and the error log keep it (the deploy trigger puts
+every failed build hook and failed rebuild target there), and the admin shows it in Dutch through `serverMessage`. A
+threat row names the tests.
+
 ## Context
 A frontend is a client's website, app or other system that reads from SHADE and writes to it over HTTP. SHADE began with
 one Astro site built into it (old 0004). Since then:
@@ -337,6 +361,8 @@ tampering with what reaches their browser, and another site's page.
 | Another site's page calling the visitor routes with a user's cookie | CORS and sign-in trust only the Site URL's origin and the listed frontends | `apps/api/src/routes/user.test.ts`: "lets browsers on the site and on the listed frontends call the visitor routes, and no others (decision 0017)"; `apps/api/src/bootstrap/app.test.ts`: "answers CORS preflight for visitor routes from the site origin only" |
 | Users' email links or the sign-in cookie going to another host than the site's | Start-up warning; the Site URL is the one address | `app.test.ts`: "warns when visitor links would not go to the site", "says SITE_URL is no longer read…" |
 | A data token reaching more than its grants | The token acts as its team member with only its grants, on collections only | `apps/api/src/routes/data.test.ts`: "refuses everything else: other collections, writing with a read grant, no token", "needs collections for a data token, and only for a data token" |
+| A frontend's build hook reaching into the server's own network (cloud metadata, the database, Redis, the site runner), by an address, a DNS answer, DNS rebinding or a redirect | Saved only over https (`buildHookProblem`); `postWebhook` through `guardedFetch`: https only, every address public with no exception, the connection pinned to the address checked, redirects not followed | `shade/features/publishing/shared/frontends.test.ts`: "refuses a public http:// address", "refuses an internal http:// address, the site runner's http://…/rebuild included"; `shade/features/publishing/server/frontends.test.ts`: "saves a build hook only over https, never the site runner’s http://…/rebuild, and keeps loading an http one stored before", "never lets a frontend’s build hook reach an internal address, the site runner’s /rebuild included, even when one is stored"; `shade/kernel/webhooks.test.ts`: "refuses a lookup that answers public first and internal second, and connects only to the address it checked", "refuses a redirect to an internal address: the redirect is reported, never followed", "never reaches an internal address, written as IP or resolved, whatever its path, the site runner's /rebuild included" |
+| A build hook's secret token shown to the admin or kept in the error log, through a redirect's `Location` | A redirect is never followed; its message keeps only the scheme and host (`redirectTarget`) | `shade/kernel/webhooks.test.ts`: "fails a build on a 301, 302 or 307, saying the scheme and host it points to, never its path or query", "resolves a relative Location against the hook's own address, and says only "a redirect" without one it can read"; `shade/features/publishing/server/frontends.test.ts`: "fails a frontend’s build on a redirect, telling the admin where it points and to update the address, in the error log too"; `plugins/website/server/deploys.test.ts`: "fails a build on a 301, 302 or 307, saying the scheme and host it points to and to update the address, never its path or query" |
 | Anyone triggering a site rebuild | The runner takes only the rebuild token it was given | `site/runner/runner.test.ts`: "only takes the rebuild token it was given" |
 | An inline script on the site running without the policy's consent | The site's Content-Security-Policy hashes the inline scripts that run | `packages/astro/src/integrations/content-security.test.ts`: "hashes the inline scripts that run, not structured data or script files" |
 

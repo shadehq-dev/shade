@@ -1,4 +1,5 @@
 {
+  "A build hook must start with https://": "Een build-hook begint met https://",
   "A public route needs a rate limit": "Een openbare route heeft een snelheidslimiet nodig",
   "A release can only be scheduled to publish": "Een release kan alleen gepland worden om te publiceren",
   "A request with this Idempotency-Key is still running": "Een verzoek met deze Idempotency-Key loopt nog",

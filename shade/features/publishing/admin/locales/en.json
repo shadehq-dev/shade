@@ -128,7 +128,9 @@
       "removeDescription": "Its visitors can no longer use forms, page views or accounts, and it is no longer rebuilt.",
       "deployed": "Rebuilt {when}",
       "deployFailed": "Rebuild failed {when}",
-      "noWebhook": "No deploy webhook"
+      "noWebhook": "No deploy webhook",
+      "webhookHttps": "A build hook must start with https://",
+      "webhookAddress": "Use an address such as https://www.example.com"
     }
   }
 }

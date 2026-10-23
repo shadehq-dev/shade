@@ -214,8 +214,12 @@ export type { PreviewTokenClaims } from '../kernel/ports'
 export { ACCESSIBILITY_BUDGET_MS, checkAccessibilityOnServer, type ServerAccessibilityResult } from '../features/publishing/server/accessibility'
 export { languagesOf, pathOf, publicAddresses, type AddressMove, type AddressSource, type ItemPaths, type PublicAddress, type PublicLanguages } from '../features/paths/server'
 export type { PluginMediaUse, PluginMediaUsers } from '../features/media/server/manifest'
-/** A deploy webhook an admin entered, as the admin shows it (masked) and recognises the mask sent back. */
-export { isMaskedWebhook, maskWebhook } from '../kernel/webhooks'
+/**
+ * A build hook an admin entered: as the admin shows it (masked), the mask sent back recognised, and what a failed build
+ * says when it answered with a redirect, which is never followed (where it points, scheme and host only, and that the
+ * address needs updating; the admin shows it in Dutch too).
+ */
+export { buildHookRedirectMessage, isMaskedWebhook, maskWebhook } from '../kernel/webhooks'
 /**
  * Media as the read API gives it, by id, in a language (`undefined`: the default one) the caller checked is public.
  * Permission `media.read`. Items that don't exist are left out.
