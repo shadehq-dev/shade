@@ -59,3 +59,18 @@ describe('the plugin platform\'s settings (decisions 0003, 0007)', () => {
     for (const off of ['false', '0', '']) expect(loadConfig({ ...BASE, ...redis, SHADE_PLUGIN_APPROVAL: off }).pluginApprovals, off).toBe(false)
   })
 })
+
+describe('KEEP_ALIVE_TIMEOUT_MS', () => {
+  const env = { ...BASE, REDIS_URL: 'redis://:secret@redis:6379' }
+
+  it('is 125 seconds by default, above Traefik\'s 90 s and Caddy\'s 2 minutes, and can be changed', () => {
+    expect(loadConfig(env).KEEP_ALIVE_TIMEOUT_MS).toBe(125_000)
+    expect(loadConfig({ ...env, KEEP_ALIVE_TIMEOUT_MS: '185000' }).KEEP_ALIVE_TIMEOUT_MS).toBe(185_000)
+  })
+
+  it('refuses a value below Node\'s own 5 s, above 280 s or not a whole number', () => {
+    for (const bad of ['4999', '280001', '65.5', 'soon']) {
+      expect(refusal({ ...env, KEEP_ALIVE_TIMEOUT_MS: bad })[0], bad).toMatch(/^\[config\] KEEP_ALIVE_TIMEOUT_MS: /)
+    }
+  })
+})

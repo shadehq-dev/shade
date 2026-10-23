@@ -1,8 +1,8 @@
-import { serve } from '@hono/node-server'
 import { createApp } from './bootstrap/app'
 import { onUnhandledRejection } from './bootstrap/capture'
 import { followRestartRequests } from './bootstrap/restart'
 import { createRuntime } from './bootstrap/runtime'
+import { listen } from './bootstrap/listen'
 import { start } from './bootstrap/start'
 import { startRoleWork } from './bootstrap/worker'
 import { latestRestartRequest } from '@shadestack/core/services'
@@ -34,7 +34,8 @@ async function main(): Promise<void> {
   const stopRoleWork = await startRoleWork(runtime, { processThread: new URL(import.meta.url.endsWith('.ts') ? './process-thread.ts' : './process-thread.mjs', import.meta.url) })
   const app = createApp(runtime)
 
-  const server = serve({ fetch: app.fetch, port: config.PORT, hostname: config.HOST }, (info) => {
+  // Every container role listens here, with keep-alive and headers timeouts above a proxy's (bootstrap/listen.ts).
+  const server = listen(app.fetch, { port: config.PORT, hostname: config.HOST, keepAliveTimeoutMs: config.KEEP_ALIVE_TIMEOUT_MS }, (info) => {
     console.info(`[shade] api role ${config.SHADE_API_ROLE}, listening on http://${config.HOST}:${info.port}`)
   })
 

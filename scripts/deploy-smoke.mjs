@@ -1,7 +1,8 @@
 // The release smoke test of decision 0019: starts a built image with exactly the deployment template's
 // settings (deploy/compose.yml: read-only filesystem, every capability dropped, no published ports, limits) and checks
-// that SHADE works inside them: the admin and public container roles healthy and reaching Redis, security.txt, the
-// admin's page, signing in, and an upload, which writes to the data volume and through sharp; then, while no worker
+// that SHADE works inside them: the admin and public container roles healthy and reaching Redis, security.txt, an
+// idle connection kept open longer than a proxy keeps one, the admin's page, signing in, and an upload, which writes
+// to the data volume and through sharp; then, while no worker
 // runs, the admin's "background work is not running" error (decision 0019), and once the worker container starts, its
 // health check (Redis and Postgres), that it serves nothing else, its process supervisor and the processes' worker
 // thread entry loading within a process's default heap (decision 0010 point 16), and its heartbeat ending the error
@@ -117,6 +118,26 @@ try {
   check('admin: reaches Redis', adminHealth.status === 200 && adminHealth.body.redis === 'up', JSON.stringify(adminHealth))
   const security = inside('public', 'const r = await fetch("http://127.0.0.1:4000/.well-known/security.txt"); console.log(JSON.stringify({ status: r.status, text: await r.text() }))')
   check('public: serves security.txt', security.status === 200 && /^Contact: /m.test(security.text), JSON.stringify(security))
+  // A proxy keeps idle connections to the API open (Traefik 90 s, Caddy 2 minutes): the API must keep them longer, or a
+  // request on a connection it is closing fails (apps/api/src/bootstrap/listen.ts). Node's own 5 s would close this one.
+  const keepAlive = inside('public', `
+    const { connect } = await import('node:net')
+    const socket = connect(4000, '127.0.0.1')
+    const answers = []
+    let closed = false
+    socket.on('data', chunk => answers.push(chunk.toString()))
+    socket.on('close', () => { closed = true })
+    const ask = () => socket.write('GET /health HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: keep-alive\\r\\n\\r\\n')
+    await new Promise(resolve => socket.once('connect', resolve))
+    ask()
+    await new Promise(resolve => setTimeout(resolve, 6500))
+    const open = !closed
+    if (open) ask()
+    await new Promise(resolve => setTimeout(resolve, 1000))
+    socket.destroy()
+    console.log(JSON.stringify({ open, answers: answers.join('').split('HTTP/1.1 200').length - 1 }))
+  `)
+  check('public: keeps an idle connection open past Node\'s default 5 seconds', keepAlive.open && keepAlive.answers === 2, JSON.stringify(keepAlive))
 
   const password = randomBytes(18).toString('base64')
   const created = compose(['exec', '-T', 'admin', 'node', 'console/create-admin.mjs', '--email', 'smoke@example.test', '--name', 'Smoke', '--password-stdin'], { input: `${password}\n` })
