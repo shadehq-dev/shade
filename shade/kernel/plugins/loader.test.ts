@@ -365,6 +365,13 @@ describe('loadPlugins', () => {
     await loadPlugins([], { db: unusedDb, migrate: false, pluginsDir })
   })
 
+  it('loads a plugin\'s own health check, trusted or untrusted, and refuses one that is not a function (decision 0010 point 23)', () => {
+    const health = async () => ({ ok: true })
+    expect(() => validatePlugin(testPlugin('health-test', { health }))).not.toThrow()
+    expect(() => validatePlugin(testPlugin('health-test', { health }), 'untrusted')).not.toThrow()
+    expect(() => validatePlugin(testPlugin('health-test', { health: { ok: true } as never }))).toThrow('health must be a function (ctx, signal) => Promise<{ ok, note? }>')
+  })
+
   it('refuses a process with less than 64 MB, and gives one without memoryMb 64 (Dimitri, 23 October 2026)', () => {
     const run = async () => {}
     const plugin = (memoryMb?: number) => testPlugin('memory-test', {

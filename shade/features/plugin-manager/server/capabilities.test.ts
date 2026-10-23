@@ -22,7 +22,7 @@ import { checkSandboxPackage, installSandboxPackage, listUntrustedPluginRows, sa
  * Capability states and refusals at run time (decision 0008; plugin platform design §3.5, §8).
  */
 
-const noSandbox = { route: async () => new Response('{}', { headers: { 'content-type': 'application/json' } }), hook: async () => {} }
+const noSandbox = { route: async () => new Response('{}', { headers: { 'content-type': 'application/json' } }), hook: async () => {}, health: async () => ({ ok: true }) }
 const kv = { data: { purpose: 'Its cached cards', personal: 'none' } }
 
 /** readme-cards as a sandbox package: public SVG routes, its kv, and its presence process for trusted plugins only. */

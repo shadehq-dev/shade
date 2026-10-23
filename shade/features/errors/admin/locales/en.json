@@ -57,7 +57,7 @@
     },
     "alerts": {
       "title": "Security alerts",
-      "intro": "Raised by rules over sign-ins, rate limits, API tokens, plugins, roles, refused actions and new errors. Every active admin gets at most one email per rule per hour; repeats within the hour are counted here.",
+      "intro": "Raised by rules over sign-ins, rate limits, API tokens, plugins, roles, refused actions, new errors and plugins that need attention. Every active admin gets at most one email per rule per hour; repeats within the hour are counted here.",
       "empty": "No alerts",
       "times": "once | {count} times",
       "emailed": "Emailed",
@@ -71,7 +71,8 @@
         "user-roles": "A user given a role that gives roles",
         "permission-refusals": "Many refused actions by one account",
         "plugin-refusals": "Many refused actions by one plugin",
-        "new-error": "A new error"
+        "new-error": "A new error",
+        "plugin-health": "A plugin needs attention"
       },
       "help": {
         "failed-sign-ins": "Ten or more failed sign-ins within 15 minutes, for any accounts.",
@@ -82,7 +83,8 @@
         "user-roles": "A user was given a user role whose members may give roles themselves (such as a manager), by an admin or by another user.",
         "permission-refusals": "One account was refused 20 or more actions within an hour.",
         "plugin-refusals": "A plugin acting on its own was refused 10 or more actions within an hour: actions its consent did not give it.",
-        "new-error": "An error that was not in the log before."
+        "new-error": "An error that was not in the log before.",
+        "plugin-health": "A plugin has needed attention for 10 minutes: a process that stopped, a schedule whose last run failed, many errors, or its own check. See the plugin on the Plugins page."
       },
       "settings": {
         "title": "Security alerts",

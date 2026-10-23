@@ -49,7 +49,7 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
       throw notFound('Unknown plugin route')
     }
     const { route } = match
-    c.set('pluginAnswer', { auth, method: route.method, cache: route.cache })
+    c.set('pluginAnswer', { auth, method: route.method, cache: route.cache, plugin: match.plugin })
     const limitName = `${match.plugin}:${route.method} ${route.path}`
 
     // Rate limits run before authentication, so floods are cheap to refuse; one per user needs the user first.

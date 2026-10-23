@@ -16,6 +16,7 @@ import * as pluginApprovals from '../http/controllers/plugin-approvals'
 import * as untrustedPlugins from '../http/controllers/untrusted-plugins'
 import * as pluginCapabilities from '../http/controllers/plugin-capabilities'
 import * as pluginTrust from '../http/controllers/plugin-trust'
+import * as pluginHealth from '../http/controllers/plugin-health'
 import * as pluginProcesses from '../http/controllers/plugin-processes'
 import * as retention from '../http/controllers/retention'
 import * as frontends from '../http/controllers/frontends'
@@ -212,6 +213,9 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   api.group({ prefix: '/plugins/processes' }, group => group
     .get('', pluginProcesses.index)
     .post('/:name/:process/restart', pluginProcesses.restart))
+
+  // Plugins' health (decision 0010 point 23): what SHADE measured beside each plugin's own check.
+  api.get('/plugins/health', pluginHealth.index)
 
   // The Plugins page: every plugin, its switch and settings, turning off and backups (decision 0007).
   api.group({ prefix: '/plugins/catalog' }, group => group

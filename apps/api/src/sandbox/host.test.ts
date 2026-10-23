@@ -44,6 +44,14 @@ export default {
         plain: await attempt(async () => (await fetch('http://api.example.test/ok')).status)
       })
     }
+    if (url.pathname === '/break') {
+      await shade.kv.set('broken', true)
+      return reply({ ok: true })
+    }
+    if (url.pathname === '/__shade/health') {
+      if (await shade.kv.get('broken')) return new Response('not today', { headers: { 'content-type': 'text/plain' } })
+      return reply({ ok: true, note: 'Counting' })
+    }
     if (url.pathname.startsWith('/__shade/hooks/')) {
       await shade.kv.set('heard', { hook: url.pathname.split('/').pop(), payload: await request.json() })
       return reply({ ok: true })
@@ -138,6 +146,15 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox', () => {
     await host.hook('counter', 'onPublish', { pageId: 'p1', slug: 'about' })
     const heard = (await test.db.select().from(tables.pluginKvData)).find(row => row.key === 'heard')
     expect(heard?.value).toEqual({ hook: 'onPublish', payload: { pageId: 'p1', slug: 'about' } })
+  })
+
+  it('asks the plugin its own health check, and refuses an answer that is not { ok, note } (decision 0010 point 23)', async () => {
+    const signal = AbortSignal.timeout(10_000)
+    expect(await host.health('counter', signal)).toEqual({ ok: true, note: 'Counting' })
+    await call('/break')
+    await expect(host.health('counter', signal)).rejects.toThrow('The health answer is not JSON')
+    await test.db.delete(tables.pluginKvData).where(and(eq(tables.pluginKvData.plugin, 'counter'), eq(tables.pluginKvData.key, 'broken')))
+    await expect(host.health('nobody', signal)).rejects.toThrow('The plugin is not running')
   })
 
   it('gives an untrusted plugin kv.increment only with the kv capability, atomically', async () => {

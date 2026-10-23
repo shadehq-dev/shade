@@ -334,14 +334,25 @@
     },
     "health": {
       "title": "Gezondheid",
-      "measured": "Gemeten door SHADE",
-      "own": "Eigen controle van de plugin",
       "healthy": "Gezond",
-      "unhealthy": "Niet gezond",
-      "noCheck": "Deze plugin heeft geen eigen controle.",
-      "lastAnswer": "Laatste antwoord: {date}",
-      "deadLetters": "Mislukte taken: {count}",
-      "errors": "Fouten in het afgelopen uur: {count}"
+      "unhealthy": "Vraagt aandacht",
+      "about": "SHADE controleert elke paar minuten of deze plugin werkt zoals het hoort.",
+      "intro": "Er werkt iets in deze plugin niet zoals het hoort. Andere delen kunnen nog wel werken.",
+      "problems": {
+        "processFailed": "Werk dat deze plugin op de achtergrond doet ({process}) is gestopt. Gebruik Herstarten in de lijst hierboven. Stopt het weer, neem dan contact op met de maker van de plugin.",
+        "processRestarting": "Werk dat deze plugin op de achtergrond doet ({process}) stopt steeds. SHADE start het steeds zelf opnieuw. Blijft dit zo, neem dan contact op met de maker van de plugin.",
+        "schedule": "Een taak die deze plugin op vaste tijden doet ({schedule}) is de laatste keer mislukt. Op de volgende vaste tijd probeert hij het opnieuw. Bekijk Fouten voor wat er misging.",
+        "errors": "Deze plugin liep in de afgelopen twee uur tegen {count} fouten aan. Bekijk Fouten voor wat er misging, of neem contact op met de maker van de plugin.",
+        "own": {
+          "answered": "De plugin meldt zelf een probleem. Zijn melding staat hieronder.",
+          "timeout": "De plugin gaf geen antwoord toen SHADE vroeg of hij werkt. Hij is misschien druk of loopt vast. Blijft dit zo, neem dan contact op met de maker van de plugin.",
+          "failed": "SHADE kon de plugin niet vragen of hij werkt. Blijft dit zo, neem dan contact op met de maker van de plugin."
+        }
+      },
+      "seeErrors": "Open Fouten",
+      "note": "De plugin meldt: {note}",
+      "lastAnswer": "Laatst gecontroleerd op {date}",
+      "notRunYet": "De eigen controle van de plugin heeft nog niet gelopen. Die loopt elke 5 minuten."
     },
     "processes": {
       "title": "Processen",

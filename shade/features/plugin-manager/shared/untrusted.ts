@@ -140,6 +140,11 @@ export const SandboxPackageFile = z.object({
   }).strict().optional(),
   routes: z.array(SandboxRoute).max(30).default([]),
   hooks: z.array(SandboxHook).max(SANDBOX_HOOKS.length).default([]),
+  /**
+   * Whether it has its own health check (decision 0010 point 23): the worker asks `GET /__shade/health` every 5
+   * minutes, with a 10-second limit, and expects `{ ok, note? }`. Left out, it has none.
+   */
+  health: z.boolean().optional(),
   /** Blocks built from existing blocks, registered as `<name>.<block>` (decision 0007). */
   blocks: z.array(SandboxBlock).max(10).default([]),
   /** Admin pages described with fields (decision 0007). */

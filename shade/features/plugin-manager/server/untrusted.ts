@@ -69,6 +69,8 @@ export interface SandboxRouteRequest {
 export interface SandboxCaller {
   route(plugin: string, request: SandboxRouteRequest): Promise<Response>
   hook(plugin: string, hook: SandboxHook, payload: unknown): Promise<void>
+  /** Its own health check's answer (decision 0010 point 23); throws when it gives none SHADE can read. */
+  health(plugin: string, signal: AbortSignal): Promise<{ ok: boolean, note?: string }>
 }
 
 /**
@@ -210,6 +212,8 @@ export function untrustedPluginOf(row: Pick<UntrustedRow, 'name' | 'version' | '
     // blocks, so pages holding them stay valid; hidden on the site and in the editor while it is off.
     ...(manifest.blocks?.length ? { blocks: { definitions: manifest.blocks.map(block => pluginBlockDefinition(row.name, block)) } } : {}),
     hooks,
+    // Its own health check (decision 0010 point 23), asked through the sandbox when its package says it has one.
+    ...(manifest.health ? { health: async (_ctx: ServiceContext, signal: AbortSignal) => sandbox.health(row.name, signal) } : {}),
     sandbox: { author: manifest.author ?? null, capabilities: sandboxNames(resolved), hosts: hostsOf(resolved), installedAt: row.createdAt.toISOString(), stoppedReason: row.stoppedReason ?? null, signedBy: row.signedBy ?? null }
   }
 }
@@ -316,7 +320,7 @@ function parseSandboxPackage(file: unknown): SandboxPackageFile {
     throw validation(`"${plugin.name}" is the name of a trusted plugin`, [{ path: 'name', message: 'Taken by a trusted plugin' }])
   }
   try {
-    validatePlugin(untrustedPluginOf({ name: plugin.name, version: plugin.version, manifest: plugin, createdAt: new Date() }, { route: async () => new Response(), hook: async () => {} }))
+    validatePlugin(untrustedPluginOf({ name: plugin.name, version: plugin.version, manifest: plugin, createdAt: new Date() }, { route: async () => new Response(), hook: async () => {}, health: async () => ({ ok: true }) }))
   } catch (error) {
     throw validation('This is not a valid SHADE sandbox package', [{ path: 'name', message: error instanceof Error ? error.message : String(error) }])
   }

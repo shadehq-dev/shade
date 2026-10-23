@@ -1,14 +1,16 @@
 import { boolean, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
 
 /**
- * The last answer of each plugin's own health check (decision 0010 point 23): `ok`, a note, and when it answered. No
- * answer within the time limit is stored as not ok. What SHADE measures itself is not stored here: it is read from
- * where it happens (process status, dead letters, the error log). Scaffold (plugin platform, Phase 3): nothing reads
- * or writes it yet.
+ * The last answer of each plugin's own health check (decision 0010 point 23): `ok`, how it ended, a note, and when.
+ * Written by the worker's round of checks every 5 minutes. What SHADE measures itself is not stored here: it is read
+ * from where it happens (process status, the schedules' last runs, the error log).
  */
 export const pluginHealthChecks = pgTable('plugin_health_checks', {
   plugin: text('plugin').primaryKey(),
   ok: boolean('ok').notNull(),
+  /** `answered`, `timeout` (no answer within 10 seconds) or `failed` (the check threw, or answered something else). */
+  outcome: text('outcome').notNull().default('answered'),
+  /** The plugin's own note when it answered; the error, scrubbed, when it failed. */
   note: text('note'),
   checkedAt: timestamp('checked_at', { withTimezone: true }).notNull().defaultNow()
 })
