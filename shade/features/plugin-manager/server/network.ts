@@ -1,17 +1,120 @@
-import type { ServiceContext } from '../../../kernel/context'
+import { pluginOfContext, type ServiceContext } from '../../../kernel/context'
+import { forbidden, refusedPlugin } from '../../../kernel/errors'
+import { networkRefusal } from '../../../kernel/plugins/capabilities'
+import { guardedFetch, OutboundRefusal, type OutboundSeams, type OutboundVerdict } from '../../../kernel/outbound'
+import { countPluginRefusal } from '../../errors/server'
+import { activeCapabilityParams } from './capabilities'
+import { readPluginSettings } from './plugins'
 
 /*
- * Outgoing requests of trusted plugins (decision 0008 point 3): only to the hosts the `network` capability declares,
- * over https, never to a private address. Untrusted plugins keep the sandbox's gate.
+ * Outgoing requests of trusted plugins (decision 0008 point 3; plugin platform design §4.9): `pluginFetch(ctx, url,
+ * init)`, the SDK's `fetch`. The plugin is the one core made `ctx` for (`pluginOfContext`), and its `network`
+ * capability says where it may go:
+ * - https only, to a host its `hosts` name (`api.example.com`, or `*.example.com` for any name under it) on the
+ *   default port, or to the origin (scheme, host and port) of one of its `fromSettings` settings' current value, read
+ *   at every call, so an admin's change counts at once;
+ * - every hop of a redirect is checked the same way (at most five), and every address a host resolves to must be
+ *   public; the connection goes to the address that was checked (`kernel/outbound.ts`, shared with the sandbox's
+ *   `/egress`);
+ * - 10 seconds for the whole call, at most 5 MB of answer.
+ * A refusal is FORBIDDEN in the capability refusal's words and counted for the plugin (`plugin_refusals`), here,
+ * whether the plugin catches it or not. A timeout, an answer over the cap or a host that is not found is an
+ * `OutboundFailure`, counted nowhere: nothing was refused.
  *
- * Scaffold (plugin platform, Phase 3): the signature only. Not in the SDK until built.
+ * One exception, the rule core keeps for its own deploy webhook (`postWebhook`): with `allowInternal: 'rebuild'`, an
+ * address from a `fromSettings` setting whose path is exactly `/rebuild` (the site runner, on the instance's own
+ * network) may be internal and plain http. Only for the address asked for: a redirect from it is not followed.
+ *
+ * This bounds what core grants a trusted plugin, not what its code can do (decision 0007 point 1, 0008 point 10): a
+ * trusted plugin runs in the API's process and could call Node's `fetch` or `node:https` itself. `pluginFetch` is the
+ * documented, required way; the approval checks show code that goes past it, and nothing stops code that sets out to.
  */
 
-/** `fetch` for the plugin core made `ctx` for, refusing (FORBIDDEN) what its `network` capability doesn't allow. */
-export async function pluginFetch(ctx: ServiceContext, url: string | URL, init?: RequestInit): Promise<Response> {
-  void [ctx, url, init]
-  // TODO: §4.9 network rules (plugin platform design §4.9: https only; host in `hosts` or a `fromSettings`
-  // setting's host; no private address via `kernel/internal-networks.ts`; 10 s timeout, redirects manual; a refusal is
-  // FORBIDDEN, counted per plugin).
-  throw new Error('Not built yet: pluginFetch')
+/** `fetch`'s options, and the site runner's exception. */
+export type PluginFetchInit = RequestInit & {
+  /** `'rebuild'`: an address from a `fromSettings` setting with the path `/rebuild` may be internal (the site runner). */
+  allowInternal?: 'rebuild'
+}
+
+/** The `network` capability's parameters, as declared and agreed to. */
+interface NetworkParams {
+  hosts?: readonly string[]
+  fromSettings?: readonly string[]
+}
+
+let seams: OutboundSeams = {}
+
+/**
+ * Stand-ins for the network in tests (`@shadestack/plugin-sdk/testing`'s `stubPluginNetwork`): a resolver, where a
+ * checked address really connects, or the connection itself. Gives the function that puts the real network back.
+ */
+export function stubPluginNetwork(stand: OutboundSeams | null): () => void {
+  const before = seams
+  seams = stand ?? {}
+  return () => {
+    seams = before
+  }
+}
+
+/** Whether `host` is one the capability names: the same name, or a name under a `*.` wildcard's domain. */
+export function isDeclaredHost(host: string, hosts: readonly string[]): boolean {
+  const name = host.toLowerCase()
+  return hosts.some(entry => entry === name || (entry.startsWith('*.') && name.endsWith(entry.slice(1)) && name.length > entry.length - 1))
+}
+
+/** The origins of the `fromSettings` settings' current values (http and https addresses only). */
+async function settingOrigins(ctx: ServiceContext, plugin: string, names: readonly string[]): Promise<string[]> {
+  if (!names.length) return []
+  const settings = await readPluginSettings(ctx, plugin)
+  const origins: string[] = []
+  for (const name of names) {
+    const value = settings[name]
+    if (typeof value !== 'string' || !value.trim()) continue
+    try {
+      const url = new URL(value.trim())
+      if ((url.protocol === 'https:' || url.protocol === 'http:') && !url.username && !url.password) origins.push(url.origin)
+    } catch {
+      // A setting that is no address names no host.
+    }
+  }
+  return origins
+}
+
+/** The `network` rules for one hop (exported for tests). */
+export function networkVerdict(url: URL, hop: number, rules: { hosts: readonly string[], origins: readonly string[], allowInternal?: 'rebuild' | undefined }): OutboundVerdict {
+  const fromSetting = rules.origins.includes(url.origin)
+  if (hop === 0 && rules.allowInternal === 'rebuild' && fromSetting && url.pathname === '/rebuild') return { allow: true, internal: true }
+  if (url.protocol !== 'https:') return { allow: false, reason: 'scheme' }
+  if (fromSetting) return { allow: true }
+  if (!isDeclaredHost(url.hostname, rules.hosts)) return { allow: false, reason: 'host' }
+  if (url.port !== '') return { allow: false, reason: 'port' }
+  return { allow: true }
+}
+
+/**
+ * `fetch` for the plugin core made `ctx` for, refusing (FORBIDDEN, counted) what its `network` capability doesn't
+ * allow. The answer's body is read in full before it is returned (at most 5 MB). Redirects are followed by default,
+ * each checked; `redirect: 'manual'` returns a redirect as the answer.
+ */
+export async function pluginFetch(ctx: ServiceContext, url: string | URL, init: PluginFetchInit = {}): Promise<Response> {
+  const plugin = pluginOfContext(ctx)
+  if (!plugin) throw forbidden('pluginFetch calls out for a plugin: give it the context SHADE gave the plugin')
+  let params: NetworkParams
+  try {
+    params = (await activeCapabilityParams(ctx, 'network') ?? {}) as NetworkParams
+  } catch (error) {
+    // Counted here, so a refusal the plugin catches still counts; the copy thrown is not counted again.
+    if (refusedPlugin(error) !== plugin) throw error
+    await countPluginRefusal(ctx.db, plugin, 'capability.network')
+    throw forbidden((error as Error).message)
+  }
+  const { allowInternal, redirect, ...request } = init
+  const rules = { hosts: params.hosts ?? [], origins: await settingOrigins(ctx, plugin, params.fromSettings ?? []), allowInternal }
+  try {
+    return await guardedFetch(url, request, { check: (target, hop) => networkVerdict(target, hop, rules) }, { ...seams, redirect: redirect ?? 'follow' })
+  } catch (error) {
+    if (!(error instanceof OutboundRefusal)) throw error
+    await countPluginRefusal(ctx.db, plugin, 'capability.network')
+    throw forbidden(networkRefusal(plugin, error.target, error.reason, 'en'))
+  }
 }

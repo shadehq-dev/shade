@@ -120,6 +120,27 @@ describe('approvalChecks', () => {
     expect(approvalChecks(pkg(), SHIPPED_ADVISORIES).vulnerable?.advisories.map(item => item.bundled)).toEqual(['lodash@4.17.20'])
   })
 
+  it('flags calls of the global fetch and node network modules, past pluginFetch (decision 0008 point 3), not a method named fetch', () => {
+    const calling = approvalChecks(pkg({
+      files: {
+        'plugin.mjs': [
+          'import { pluginFetch } from "@shadestack/plugin-sdk/server"',
+          'import { connect } from "node:tls"',
+          'await pluginFetch(ctx, "https://api.weather.example/v1")',
+          'await fetch("https://api.weather.example/v1")',
+          'await globalThis.fetch(url)',
+          'await globalThis["fetch"](url)',
+          'await client.fetch(url); prefetch(url)'
+        ].join('\n')
+      }
+    }), advisories)
+    expect(calling.findings.filter(finding => finding.kind === 'fetch' || finding.kind === 'import')).toEqual([
+      { id: 'import:node:tls', kind: 'import', subject: 'node:tls' },
+      { id: 'fetch:3', kind: 'fetch', subject: '3' }
+    ])
+    expect(approvalChecks(pkg(), advisories).findings.some(finding => finding.kind === 'fetch')).toBe(false)
+  })
+
   it('reads an advisory\'s several ranges: a version just inside each is on the list, one just outside is not', () => {
     const flagged = (bundled: string[]) => approvalChecks(pkg({ bundled }), SHIPPED_ADVISORIES).vulnerable!.advisories.map(item => item.bundled)
     // lodash: < 4.17.21.

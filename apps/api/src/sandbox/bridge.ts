@@ -1,4 +1,4 @@
-import { allowedHostsOf, isShadeError, readCapped, sandboxCall, type BridgeContext } from '@shadestack/core/services'
+import { allowedHostsOf, countPluginRefusal, guardedFetch, isShadeError, networkRefusal, OutboundFailure, OutboundRefusal, sandboxCall, type BridgeContext, type OutboundVerdict } from '@shadestack/core/services'
 import type { ErrorCode } from '@shadestack/core/schema'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
@@ -7,13 +7,14 @@ import { ERROR_STATUS } from '../http/errors'
 /*
  * The bridge (decision 0007): the only way out of the sandbox. It listens on 127.0.0.1 and is reached only through
  * each plugin's gate worker, which adds the plugin's token. `/rpc` runs the plugin's calls (checked in core,
- * `sandboxCall`); `/egress` runs its `fetch`, to the hosts it was allowed, over https.
+ * `sandboxCall`); `/egress` runs its `fetch`, to the hosts it was allowed, over https, under the same rules as a
+ * trusted plugin's `pluginFetch` (`guardedFetch`, decision 0008 point 3): every address a host resolves to must be
+ * public and the connection goes to the one checked; redirects are followed here, at most five, each checked like the
+ * first; 10 seconds and 5 MB. A refusal is counted for the plugin.
  */
 
 const CALL_LIMIT = 600
 const CALL_WINDOW_MS = 60_000
-const EGRESS_TIMEOUT_MS = 10_000
-const MAX_EGRESS_BYTES = 5 * 1024 * 1024
 /** Headers the plugin may not set on its outgoing requests, or that the gate added. */
 const DROPPED_HEADERS = ['host', 'connection', 'content-length', 'cookie', 'x-shade-token', 'x-shade-target', 'cf-connecting-ip', 'x-forwarded-for']
 
@@ -21,8 +22,18 @@ export interface BridgeOptions {
   ctx: BridgeContext
   /** Token → plugin name, for the plugins running now. */
   tokens: () => ReadonlyMap<string, string>
-  /** For tests: the outgoing fetch. */
+  /** For tests: the outgoing connection, given the checked address (`guardedFetch`'s `send`). */
   fetch?: typeof fetch
+  /** For tests: the resolver of host names (`guardedFetch`'s `resolve`). */
+  resolve?: (host: string) => Promise<string[]>
+}
+
+/** An untrusted plugin's hosts: named public hosts over https on the default port, nothing else (decision 0007). */
+export function egressVerdict(url: URL, hosts: readonly string[]): OutboundVerdict {
+  if (url.protocol !== 'https:') return { allow: false, reason: 'scheme' }
+  if (!hosts.includes(url.hostname)) return { allow: false, reason: 'host' }
+  if (url.port !== '') return { allow: false, reason: 'port' }
+  return { allow: true }
 }
 
 const refuse = (code: ErrorCode, message: string) =>
@@ -31,7 +42,7 @@ const refuse = (code: ErrorCode, message: string) =>
 export function createBridge(options: BridgeOptions): Hono {
   const app = new Hono()
   const calls = new Map<string, { count: number, since: number }>()
-  const outgoing = options.fetch ?? fetch
+  const send = options.fetch
 
   function pluginOf(request: Request): string | null {
     const token = request.headers.get('x-shade-token')
@@ -84,31 +95,32 @@ export function createBridge(options: BridgeOptions): Hono {
       return refuse('VALIDATION', 'No address')
     }
     const hosts = await allowedHostsOf(options.ctx.db, plugin)
-    if (target.protocol !== 'https:' || target.port !== '' || !hosts.includes(target.hostname)) {
-      return refuse('FORBIDDEN', `The ${plugin} plugin may not call ${target.protocol}//${target.host}`)
-    }
     const headers = new Headers(c.req.raw.headers)
     for (const name of DROPPED_HEADERS) headers.delete(name)
     const method = c.req.method
     try {
-      const answer = await outgoing(target, {
+      const answer = await guardedFetch(target, {
         method,
         headers,
-        ...(method === 'GET' || method === 'HEAD' ? {} : { body: await c.req.arrayBuffer() }),
-        redirect: 'manual',
-        signal: AbortSignal.timeout(EGRESS_TIMEOUT_MS)
+        ...(method === 'GET' || method === 'HEAD' ? {} : { body: await c.req.arrayBuffer() })
+      }, { check: url => egressVerdict(url, hosts) }, {
+        ...(send ? { send: (url, request) => send(url, { method: request.method, headers: request.headers, ...(request.body ? { body: request.body } : {}), redirect: 'manual', signal: request.signal }) } : {}),
+        ...(options.resolve ? { resolve: options.resolve } : {})
       })
-      // Read up to the cap only: a host streaming without end must not fill the API's memory.
-      const body = await readCapped(answer, MAX_EGRESS_BYTES)
-      if (!body) return refuse('VALIDATION', 'The answer is larger than 5 MB')
       const passed = new Headers()
       for (const name of ['content-type', 'cache-control', 'etag', 'last-modified', 'location']) {
         const value = answer.headers.get(name)
         if (value) passed.set(name, value)
       }
-      return new Response(body, { status: answer.status, headers: passed })
+      return new Response(answer.body, { status: answer.status, headers: passed })
     } catch (error) {
-      return refuse('VALIDATION', error instanceof Error && error.name === 'TimeoutError' ? 'The request took longer than 10 seconds' : 'The request failed')
+      if (error instanceof OutboundRefusal) {
+        await countPluginRefusal(options.ctx.db, plugin, 'capability.network')
+        return refuse('FORBIDDEN', networkRefusal(plugin, error.target, error.reason, 'en'))
+      }
+      if (error instanceof OutboundFailure && error.reason === 'size') return refuse('VALIDATION', 'The answer is larger than 5 MB')
+      if (error instanceof OutboundFailure && error.reason === 'timeout') return refuse('VALIDATION', 'The request took longer than 10 seconds')
+      return refuse('VALIDATION', 'The request failed')
     }
   })
 

@@ -443,6 +443,7 @@
         "host": "De code noemt {subject}, dat het niet opgeeft",
         "test-entry": "Het importeert testcode ({subject})",
         "environment": "Het leest omgevingsvariabelen ({subject} keer)",
+        "fetch": "Het roept fetch direct aan ({subject} keer), buiten pluginFetch om: de opgegeven hosts begrenzen die aanroepen niet",
         "stylesheet": "De stylesheet reikt buiten de eigen schermen"
       },
       "reauthenticate": "Opnieuw aanmelden",

@@ -64,6 +64,31 @@ export function environmentReaders(dir: string, inputs: readonly string[]): stri
     .map(path => relative(dir, path).split(sep).join('/'))
 }
 
+/** Node's modules that open connections themselves, and `undici`: past `pluginFetch`'s rules. */
+const NETWORK_MODULE = /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)["'`]((?:node:)?(?:http|https|http2|net|tls|dgram)|undici)(?:\/[^"'`]*)?["'`]/g
+/** Calls of the global `fetch`, not a method of that name (`client.fetch`). */
+const GLOBAL_FETCH = /(?:(?<![\w$.])|\bglobalThis\s*\.\s*)fetch\s*\(/
+
+/**
+ * The plugin's own source files the server bundle was made of (not its dependencies) that call out past `pluginFetch`
+ * (decision 0008 point 3): the global `fetch`, or Node's network modules (`node:https`, `node:net`…) and `undici`, as
+ * `path: what`. A warning, not a refusal: a trusted plugin runs in SHADE's process and nothing can stop code that sets
+ * out to call around `pluginFetch` (decision 0007 point 9); the build tells its author, and the approval checks tell an
+ * admin.
+ */
+export function directNetworkCalls(dir: string, inputs: readonly string[]): string[] {
+  const found: string[] = []
+  for (const path of inputs.map(input => resolve(input))) {
+    if (!path.startsWith(dir + sep) || path.includes(`${sep}node_modules${sep}`) || !existsSync(path)) continue
+    const text = readFileSync(path, 'utf8')
+    const name = relative(dir, path).split(sep).join('/')
+    const what = [...new Set([...text.matchAll(NETWORK_MODULE)].map(match => match[1]!))]
+    if (GLOBAL_FETCH.test(text)) what.unshift('fetch')
+    if (what.length) found.push(`${name}: ${what.join(', ')}`)
+  }
+  return found.sort()
+}
+
 /**
  * The SDK's entry points for tests only (decision 0011): `testing` makes what core alone makes on an instance (a
  * user route's context, `userRouteContext`; a context made for any plugin, `pluginContext`) and seeds core's
@@ -158,6 +183,10 @@ export async function buildPluginPackage(folder: string, options: BuildOptions =
     throw new Error(`Plugin "${plugin.name}" imports the SDK's test entries outside its tests (${testImports.join(', ')}). The testing entry makes what only SHADE makes on an instance (a user route's context, a plugin's context); use it in *.test.ts files and e2e/ only.`)
   }
   for (const warning of buildWarnings(dir, plugin, files['plugin.mjs']!, options.contract ?? SDK_CONTRACT)) options.onWarning?.(warning)
+  const direct = directNetworkCalls(dir, Object.keys(bundled.metafile.inputs))
+  if (direct.length) {
+    options.onWarning?.(`Plugin "${plugin.name}" calls out past pluginFetch (${direct.join('; ')}). Use pluginFetch(ctx, url, init) from @shadestack/plugin-sdk/server: it keeps the calls to the hosts its network capability declares, over https, and out of the server's own network. An admin approving the package sees these calls too.`)
+  }
   // What the instance will check on install, checked here first (paths inside the folder, plugin.mjs present).
   // What it may do, for the consent screen; signed with the rest, and checked again when it loads.
   const capabilities = declaredCapabilities(plugin)

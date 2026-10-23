@@ -1,24 +1,14 @@
 import { lookup } from 'node:dns/promises'
-import { BlockList, isIP } from 'node:net'
-import { INTERNAL_NETWORKS } from './internal-networks'
+import { isIP } from 'node:net'
+import { isInternalAddress } from './internal-networks'
 
 /*
  * Calling a webhook an admin entered (deploy webhooks). Redirects are not followed (a public address could send the
  * call on to an internal one), and what is kept of a failure is the status only, never the other side's text.
  */
 
-const internal = new BlockList()
-for (const network of [...INTERNAL_NETWORKS, '0.0.0.0/8', '100.64.0.0/10', '::/128']) {
-  const [address, prefix] = network.split('/') as [string, string]
-  internal.addSubnet(address, Number(prefix), isIP(address) === 6 ? 'ipv6' : 'ipv4')
-}
-
-/** Whether an IP address is in our own network (loopback, private, link-local, carrier-grade NAT). */
-export function isInternalAddress(ip: string): boolean {
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip)
-  if (mapped) return internal.check(mapped[1]!, 'ipv4')
-  return internal.check(ip, isIP(ip) === 6 ? 'ipv6' : 'ipv4')
-}
+/** Whether an IP address is in our own network (`kernel/internal-networks.ts`, shared with plugins' outgoing calls). */
+export { isInternalAddress }
 
 export interface WebhookResult {
   ok: boolean

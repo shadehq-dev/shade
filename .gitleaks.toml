@@ -1,5 +1,5 @@
 # Secret scanning (decision 0020): gitleaks' default rules, with the test fixtures below allowed.
-# They are made-up values shaped like keys, there to test that SHADE hides key-shaped text.
+# They are made-up values shaped like keys, there to test that SHADE hides key-shaped text, and a test certificate's key.
 [extend]
 useDefault = true
 
@@ -8,4 +8,6 @@ description = "Test fixtures shaped like keys"
 paths = [
   '''shade/features/errors/server/fingerprint\.test\.ts''',
   '''packages/client/src/user\.test\.ts''',
+  # A self-signed certificate and key for example.test, for the outgoing-call tests' local https server.
+  '''shade/kernel/fixtures/outbound-tls\.ts''',
 ]

@@ -87,6 +87,7 @@
   "Payments need SHADE's public address (PUBLIC_URL)": "Betalingen hebben het openbare adres van SHADE nodig (PUBLIC_URL)",
   "Periods on one day may not overlap": "Perioden op één dag mogen elkaar niet overlappen",
   "Plugin not found": "Plug-in niet gevonden",
+  "pluginFetch calls out for a plugin: give it the context SHADE gave the plugin": "pluginFetch roept iets aan voor een plug-in: geef het de context die SHADE de plug-in gaf",
   "Process not found": "Proces niet gevonden",
   "Release not found": "Release niet gevonden",
   "Replace a PDF with a PDF": "Vervang een pdf door een pdf",

@@ -12,13 +12,20 @@ import { importedModules } from './packages'
  */
 
 /** The `node:` built-ins flagged as risky on the approval screen. */
-export const RISKY_NODE_MODULES = ['child_process', 'worker_threads', 'fs', 'net', 'http', 'https', 'dgram', 'vm', 'module', 'process', 'inspector'] as const
+export const RISKY_NODE_MODULES = ['child_process', 'worker_threads', 'fs', 'net', 'http', 'https', 'http2', 'tls', 'dgram', 'vm', 'module', 'process', 'inspector'] as const
 
 /** The SDK's testing entries, as `shade-plugin build` refuses them (`TEST_ENTRY_IMPORT` in plugin-sdk/tools/package.ts). */
 const TEST_ENTRY_IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)["'`](@shadestack\/plugin-sdk\/(?:testing|test-database))(?:\.[jt]s)?["'`]/g
 
 /** `process.env`, `process['env']` and `process["env"]`, as the build's environment check reads them. */
 const ENVIRONMENT_READ = /\bprocess\s*(?:\.\s*env\b|\[\s*["'`]env["'`]\s*\])/g
+
+/**
+ * Calls of the global `fetch` (`fetch(`, `globalThis.fetch(`, `globalThis['fetch'](`), not a method of the same name
+ * (`client.fetch(`): a trusted plugin's outgoing calls go through `pluginFetch` (decision 0008 point 3), and these
+ * don't. Its own code and its dependencies alike.
+ */
+const DIRECT_FETCH = /(?:(?<![\w$.])|\bglobalThis\s*\.\s*)fetch\s*\(|\bglobalThis\s*\[\s*["'`]fetch["'`]\s*\]\s*\(/g
 
 /** Host names in `http://` and `https://` literals. */
 const URL_HOST = /\bhttps?:\/\/([a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*)/gi
@@ -118,7 +125,8 @@ export function unscopedRules(css: string, plugin: string): string[] {
  * 3. known-vulnerable dependencies: `bundled` against the advisory list, "unknown" without `bundled`;
  * 4. outbound hosts: those `network` declares, and those in `https?://` literals of `plugin.mjs` that it doesn't;
  * 5. no testing entries: imports of the SDK's testing entries in `plugin.mjs` and its admin files;
- * 6. environment reads: `process.env` anywhere in `plugin.mjs`, dependencies included;
+ * 6. environment reads: `process.env` anywhere in `plugin.mjs`, dependencies included; and calls of the global
+ *    `fetch`, which `pluginFetch`'s rules don't bound (decision 0008 point 3);
  * 7. stylesheet scoped: every rule of `admin-dist/style.css` under the plugin's own markup.
  * Every finding the admin must acknowledge is in `findings`, with an id that stays the same for the same package.
  */
@@ -170,6 +178,8 @@ export function approvalChecks(pkg: Readonly<Record<string, unknown>>, advisorie
 
   const environmentReads = [...code.matchAll(ENVIRONMENT_READ)].length
   if (environmentReads) findings.push({ id: `environment:${environmentReads}`, kind: 'environment', subject: String(environmentReads) })
+  const directFetches = [...code.matchAll(DIRECT_FETCH)].length
+  if (directFetches) findings.push({ id: `fetch:${directFetches}`, kind: 'fetch', subject: String(directFetches) })
 
   const style = files[ADMIN_STYLE_PATH]
   const stylesheetScoped = typeof style === 'string' ? unscopedRules(style, name).length === 0 : null
