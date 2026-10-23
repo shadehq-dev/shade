@@ -96,7 +96,11 @@ test('a package installed with full access runs on the instance, and an update w
   expect(hello.status()).toBe(200)
   expect(await hello.json()).toEqual({ hello: 'from a folder' })
 
+  // The Plugins screen asks for the catalog, trust, processes and backups before the packages: under load that can take
+  // longer than an expectation waits, so the test waits for the packages to arrive.
+  const listed = page.waitForResponse(response => response.request().method() === 'GET' && new URL(response.url()).pathname === '/api/plugins/packages')
   await page.goto('/plugins')
+  expect((await listed).ok()).toBe(true)
   const panel = page.getByTestId('plugin-packages')
   await expect(panel.getByTestId('plugin-package-dev-probe')).toContainText('0.0.1')
   await expect(panel.getByTestId('plugin-package-dev-probe')).toContainText('Running')

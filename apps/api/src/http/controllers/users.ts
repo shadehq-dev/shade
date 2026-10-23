@@ -64,7 +64,7 @@ export async function destroy(c: Ctx) {
 
 /**
  * User accounts (routes/user.ts; decision 0006): Better Auth's own endpoints, while an admin has switched them
- * on. Rate-limited here, in Postgres for every process, before Better Auth sees the request (decision 0006): each
+ * on. Rate-limited here, in Redis for every container, before Better Auth sees the request (decision 0006): each
  * action (sign-in, sign-up, reset …) 10 times a minute per IP (an IPv6 address by its /64), reading the session 120
  * times. On top, per account however many addresses ask (`ACCOUNT_LIMITS`): 20 sign-ins a quarter hour, 3 sign-up and
  * confirmation emails an hour, and 3 reset links an hour of their own. The action is read from the path as a router

@@ -23,7 +23,7 @@
       "paymentsHelp": "Paid payments are bookkeeping records: the law keeps them seven years.",
       "unpaidPayments": "Payments never paid",
       "unpaidPaymentsHelp": "Checkouts that were abandoned, failed or expired.",
-      "requestProtection": "Request protection: counters and stored answers",
+      "requestProtection": "Request protection: stored answers",
       "requestProtectionHelp": "Only needed for minutes; kept for a day.",
       "expiredSessions": "Expired sign-ins of editors",
       "expiredSessionsHelp": "Sessions and sign-in codes of editors, counted from when they expired; an expired one no longer works.",

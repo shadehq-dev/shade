@@ -30,6 +30,14 @@ users' cookie `shade_visitor.*`, the label their signing key is derived with, an
 for one step that needs it (approving a plugin, [0007](0007-trusted-and-untrusted-plugins.md) point 6) is point 2's
 last item, with one option added to the passkey plugin (point 4) and a threat row.
 
+*Amended* on 23 October 2026 (the rate-limit counters pull request, plugin platform design §7.1 item 13): SHADE's
+rate limits count in Redis, on the counters port ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)
+point 3), no longer in Postgres (`rate_limits` is dropped). Point 7's limits, numbers, keys, answers and audit are
+unchanged, and so is each attempt counted in one atomic step. New: sign-in fails closed. While Redis does not answer,
+signing in, the code step, passkeys, links and every user auth action are refused with 503 before Better Auth sees
+them, never let through uncounted (point 7; *Threat model*). Better Auth's own limiter for the team stays in each
+process's memory, a second line behind SHADE's, and its `secondaryStorage` stays off.
+
 ## Context
 The team (was editors) had a hand-written sign-in (sessions, passwords, API tokens, the last-admin guard). User accounts
 were needed for bookings, orders and memberships, with confirmation, password reset and more. Better Auth provides
@@ -44,7 +52,7 @@ keeps Better Auth to the parts it reviewed, and keeps everything that decides wh
 
 What changed against the old records:
 - Redis is required on every instance ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)). SHADE's
-  rate-limit counters move behind an interface that will count in Redis (to be built; today they are in Postgres).
+  rate-limit counters moved behind the counters port and count in Redis (built 23 October 2026; they were in Postgres).
   Custom roles and the plugin switch are announced between containers instead of re-read by polling (built on 22
   October 2026); the roles themselves stay in Postgres. Better
   Auth's own `secondaryStorage` and database rate limits stay off: Redis being there changes nothing for them.
@@ -181,8 +189,8 @@ What changed against the old records:
    - Counted per address: an IPv4 address as it is; an IPv6 address by its /64 network; an IPv4-mapped IPv6 address as
      the IPv4 address it carries, in either spelling (`::ffff:203.0.113.7`, `::ffff:cb00:7107`), so one client never has
      two budgets (`rateLimitSubject`, `apps/api/src/http/client-ip.ts`).
-   - Each attempt counted in one statement, so a burst at once never passes the limit (the flaw of GHSA-44jh-23m7-hpcf
-     in Better Auth's database-backed limiter). The endpoint is read from the path as a router would match it (repeated
+   - Each attempt counted in one atomic step (one script on Redis), so a burst at once never passes the limit (the flaw
+     of GHSA-44jh-23m7-hpcf in Better Auth's database-backed limiter). The endpoint is read from the path as a router would match it (repeated
      slashes as one, any case), so another spelling of `sign-in` never gets a budget of its own (`teamAuthPath`,
      `userAuthAction`).
    - And per account, however many addresses ask, because a /48 holds 65,536 /64s (see the numbers). The reset links'
@@ -193,10 +201,13 @@ What changed against the old records:
      reset link for up to an hour. It only delays: the attacker must keep asking, never gets the link, each refusal is
      audited (`protection.rate-limited`), and an admin can still send the owner a link to choose a password, which no
      user budget limits.
-   - The counters live in Postgres today (`rate_limits`, an upsert per attempt). They move behind a rate-limit interface
-     that counts in Redis ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md); to be built), keeping one
-     atomic count per attempt, the /64 and mapped-address rules, and the per-account limits. A Redis restart resets
-     counters; the per-account limits and the audit of refusals still hold.
+   - The counters live in Redis (since 23 October 2026; before, in Postgres's `rate_limits`, an upsert per attempt),
+     on the counters port ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 3), shared by every
+     container, keeping one atomic count per attempt, the /64 and mapped-address rules, and the per-account limits. A
+     Redis restart resets counters; the per-account limits and the audit of refusals still hold.
+   - Sign-in fails closed: while Redis does not answer, every limited sign-in step and user auth action is refused with
+     503 (`UNAVAILABLE`) before Better Auth sees it, and recorded in the error log. Nobody signs in while Redis is down;
+     that is the price of a limit nobody can switch off by taking Redis down.
 8. **A user's address is confirmed by its owner, not by a link.** User sign-up is open, so someone could sign up
    first with another person's address and a password of their own (pre-account hijacking). Once that address is
    confirmed they could sign in and download everything kept for it (`/api/v1/user/account/data`: form submissions,
@@ -309,7 +320,7 @@ versions, both are given (repository / Advisory Database).
 | Advisory | What | Fixed in | SHADE on 1.7.10 |
 | --- | --- | --- | --- |
 | GHSA-fmh4-wcc4-5jm3 | Organisation invitations accepted by an unconfirmed account | needs `requireEmailVerificationOnInvitation` | **Covers it** (no fixed version), but only with the organisation plugin: not used (point 4 names the setting for later) |
-| GHSA-44jh-23m7-hpcf (September, low) | Database-backed rate limits on PostgreSQL exceeded under concurrency (`better-auth`, `@better-auth/drizzle-adapter`) | 1.7.7 | Past it; Better Auth's limiter is in memory (editors) or off (visitors), and SHADE's counts in one statement |
+| GHSA-44jh-23m7-hpcf (September, low) | Database-backed rate limits on PostgreSQL exceeded under concurrency (`better-auth`, `@better-auth/drizzle-adapter`) | 1.7.7 | Past it; Better Auth's limiter is in memory (editors) or off (visitors), and SHADE's counts each attempt in one atomic step |
 | GHSA-965c-763c-88jm (September, critical) | OAuth state accepted as a magic link token | 1.7.7 | Past it; no magic link, no social or generic OAuth |
 | GHSA-r4xp-prcw-77qf (September) | OAuth Proxy accepts a forged profile | 1.7.7 | Past it; the plugin is not used |
 | GHSA-xg6x-h9c9-2m83 (April) | Two-factor skipped through the session cookie cache | 1.4.6 / 1.4.9 | Past it; no cookie cache either |
@@ -361,7 +372,7 @@ other spellings of `sign-in` still answer 404. 1.7.11 (19 October) is not review
 | An unreviewed version | The exact pin, the lockfile, `REVIEWED_VERSION` matching this record; the advisory check before each release | `better-auth.test.ts`: "pins Better Auth to one exact version everywhere, the one its advisories were checked against"; `scripts/better-auth-advisories.test.ts`: "keeps the advisories that cover a pinned package, from both lists, once each", "counts an advisory from Better Auth’s repository that names no package as covering better-auth, so it is never skipped" |
 | Guessing passwords around a limit: rotating IPv6 addresses in a /64 or /64s in a /48, mixing IPv4 and mapped spellings, a burst at once, another spelling of the path | SHADE's limiter in front, by `rateLimitSubject`, counted in one statement, by the normalised path, and per account | `apps/api/src/routes/auth-limits.test.ts`: "is limited per IPv6 /64: a fresh address in the same network gets no new budget", "counts an IPv4-mapped IPv6 address as its IPv4 address", "holds under a burst of attempts at once: each one is counted in one statement (unlike GHSA-44jh-23m7-hpcf)", "is counted however the path is spelled", "gets no budget of its own from another spelling of the path", "limits signing in to 20 a quarter hour for one address, from 21 networks; other accounts still get in"; `apps/api/src/http/client-ip.test.ts`: "counts every address of one /64 as one, and the next /64 apart (decision 0006)" |
 | Signing in again with a stolen session: the password alone, a passkey or code of another account, or a confirmation that opens a session | The password and a second factor the team member set up; no session made; the step limits and audits attempts | `shade/features/plugin-manager/server/approvals.test.ts`: "approves only after signing in again within five minutes: the password with two-factor or a passkey, never the password alone", "refuses an admin with neither two-factor nor a passkey, and tells them to set one up", "uses a ticket once, for one session and one package hash"; e2e `plugins-approvals.spec.ts`: "approves a server package nobody signed after signing in again with a passkey, and revokes it (decision 0007)" |
-| A rate-limit counter reset by a Redis restart letting a burst through | Per-account limits and audited refusals still hold; counting stays atomic per attempt | To be built with the Redis interface; the Postgres limits are proven by `auth-limits.test.ts` until it moves |
+| A rate-limit counter reset by a Redis restart letting a burst through, or sign-in let through while Redis is down | Per-account limits and audited refusals still hold; counting stays atomic per attempt; while Redis is down sign-in is refused with 503, never uncounted | `auth-limits.test.ts`, on Valkey since 23 October 2026, its assertions unchanged; `apps/api/src/routes/rate-limits.test.ts`: "refuses signing in with 503 before Better Auth sees it, for the team and for users, recorded in the error log"; `shade/features/plugin-manager/server/approvals.test.ts`: "refuses signing in again as UNAVAILABLE while its attempts cannot be counted, before the password is checked" |
 | Keeping the owner from a reset by spending the inbox's budget | Reset links have a budget of their own | `auth-limits.test.ts`: "gives reset emails a budget of their own, so sign-up and resend requests never keep the owner from a reset", "sends one inbox 3 sign-up and confirmation emails an hour together; other inboxes still get theirs" |
 | Pre-account hijacking with open user sign-up | Confirming takes the token and the password; Better Auth's link is off; a reset confirms and ends every session; a second sign-up sends the owner a link | `shade/features/users/server/users.test.ts`: "never confirms through Better Auth's own link, however it is reached (decision 0006)", "gives the address to its owner when someone signed up with it first (pre-account hijacking, decision 0006)", "ends every session when the password is reset, so nobody keeps a way in (decision 0006)", "sends the password link as a reset email that confirms the address once used"; `apps/api/src/routes/user-confirm.test.ts`: "gives a stranger who signed up with someone else’s address nothing, even when the link is opened", "runs the whole flow from the email as sent: sign-up, the link in it, the account page with a wrong and the right password", "refuses another site’s page, malformed input, and works only while accounts are on", "limits guessing the password with one link to ten a quarter hour, however many addresses ask" |
 | A reset token in a log, analytics or browser history | The token travels in the fragment; Better Auth's redirect answers 404; a reset with the token in the query string is refused (400) | `users.test.ts`: "leads to the account page the user came from, on the site only, with the token in the fragment (decision 0006)"; `apps/api/src/routes/user-reset.test.ts`: "runs the whole reset from the email as sent: the token only in the fragment, Better Auth’s redirect refused" (which also posts the token in the query string and expects 400), "sends the user the site’s account page with the token in the fragment, and the reset works", "refuses an editor without the permission (403), an unknown user (404), and no session (401)" |
@@ -399,7 +410,7 @@ API's process: a trusted plugin can do anything that process can
   custom roles that may update but not publish ([0012](0012-drafts-schedules-reviews-and-releases.md)).
 - `api_tokens` has a `grants` column and the kinds `read`, `build`, `mcp` and `data` (in its `scope` column until the
   tokens PR renames it `kind`).
-- The rate-limit interface and Redis counting, and announcing role changes between containers, are to be built
+- The rate-limit interface and Redis counting (built 23 October 2026), and announcing role changes between containers, were to be built
   ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)). `better-auth.test.ts` and
   `better-auth-advisories.mjs` read this record (they named the old one): they move with the references rewrite.
 
@@ -413,4 +424,5 @@ API's process: a trusted plugin can do anything that process can
   used link restores, would be next.
 - A client's frontend can't ask for the password on confirming: only with a confirmation that proves more than a GET,
   never by switching `/verify-email` back on.
-- The rate limits move to Redis: check the limits and tests above against the new counter.
+- The rate limits moved to Redis on 23 October 2026, checked against the limits and tests above; revisit if Redis
+  outages make the 503 on sign-in a real cost.

@@ -49,6 +49,7 @@ import { registerPluginModules } from '../plugin-modules'
 import { baseContext } from '../http/context'
 import { createRedisPorts, type RedisPorts } from '../redis/driver'
 import { hookFailures, sandboxCrashes, type ReportError } from './capture'
+import { oneAtATime } from './one-at-a-time'
 import { createStorageFor } from './storage'
 
 /** A trusted plugin loaded at start: its name, its folder, and the file that exports its manifest. */
@@ -106,8 +107,8 @@ export interface Runtime {
   /**
    * Re-reads the untrusted plugins and which plugins are on, and brings the sandbox in line (decision 0007). Runs at
    * start, right after an admin installs, removes or switches one, when another container announces such a change
-   * (the `plugins` and `sandbox` messages) and every 60 seconds (`follow`). `cause` names what asked for it (and the
-   * time its own steps took) in the warning logged when it is slow.
+   * (the `plugins` and `sandbox` messages) and every 60 seconds (`follow`), one at a time in the order asked for.
+   * `cause` names what asked for it (and the time its own steps took) in the warning logged when it is slow.
    */
   reloadUntrustedPlugins(cause?: ReloadCause): Promise<void>
   /**
@@ -142,7 +143,7 @@ export interface Runtime {
    * The instance's Redis (decision 0003): the five ports for work in flight (leases, queue, messages, counters, cache)
    * on every request's context, its health and its connections. Made on first use; start-up checks that it answers.
    * Messages replace polling (`follow`); the worker's scheduler takes leases and writes its heartbeat in the cache
-   * (bootstrap/worker.ts); rate limits move to counters in their own pull request (plugin platform design §7.1).
+   * (bootstrap/worker.ts); every rate limit counts on the counters (`hitRateLimit`, http/middleware/protection.ts).
    */
   readonly redis: RedisPorts
   /** Signs and reads preview tokens with APP_SECRET (decision 0013): every request's context has it. */
@@ -258,6 +259,65 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
   const report: ReportError = error => runtime.reportError(error)
   const onHookError = hookFailures(report)
 
+  /** One reload of the untrusted plugins (`reloadUntrustedPlugins`, which queues them). */
+  async function reloadUntrusted(cause?: ReloadCause): Promise<void> {
+    // Over its CPU or memory cap, a plugin is stopped and switched off for every process (decision 0007).
+    sandbox ??= new SandboxHost(baseContext(runtime, 'api'), {
+      limits: { memoryMb: config.SANDBOX_MEMORY_MB, cpuPercent: config.SANDBOX_CPU_PERCENT },
+      onLimit: async (name, reason) => {
+        await stopUntrustedPlugin(baseContext(runtime, 'cli'), name, reason)
+        await runtime.reloadUntrustedPlugins({ action: `stopping ${name} over its limits` })
+      },
+      onCrash: sandboxCrashes(report)
+    })
+    const steps: Record<string, number> = { ...cause?.steps }
+    let at = Date.now()
+    const step = (name: string) => {
+      steps[name] = Date.now() - at
+      at = Date.now()
+    }
+    const version = await untrustedPluginsVersion(runtime.db)
+    if (version !== untrustedVersion) {
+      const rows = await listUntrustedPluginRows(runtime.db)
+      // One plugin that no longer passes the checks (a trusted plugin took its name) is left out, not all of them.
+      const accepted: ShadePlugin[] = []
+      for (const row of rows) {
+        const plugin = untrustedPluginOf(row, sandbox)
+        try {
+          setUntrustedPlugins([...accepted, plugin], onHookError)
+          accepted.push(plugin)
+        } catch (error) {
+          if (reportOnce(`untrusted:${row.name}`, `[plugins] the untrusted ${row.name} plugin cannot be loaded`, error)) {
+            await runtime.reportError({ source: `plugin:${row.name}`, plugin: row.name, error }, { hooks: false })
+          }
+        }
+      }
+      setUntrustedPlugins(accepted, onHookError)
+      untrustedRows = rows.filter(row => accepted.some(plugin => plugin.name === row.name))
+      untrustedVersion = version
+    }
+    step('reading the untrusted plugins')
+    await refreshPluginSwitch(runtime.db)
+    step('reading the switches')
+    try {
+      const timing = await sandbox.sync(untrustedRows.filter(row => isPluginOn(row.name)).map(row => ({ name: row.name, code: row.code })))
+      steps['waiting for earlier syncs'] = timing.queuedMs
+      steps['stopping processes'] = timing.stopMs
+      for (const [name, ms] of Object.entries(timing.startMs)) steps[`starting ${name}`] = ms
+    } catch (error) {
+      step('the sync that failed (queue and starts)')
+      if (reportOnce('sandbox', '[sandbox] untrusted plugins could not start', error)) await runtime.reportError({ source: 'sandbox', error }, { hooks: false })
+    }
+    const warning = slowReloadWarning(cause?.action ?? 'the regular re-read of the plugins', steps)
+    if (warning) console.warn(warning)
+  }
+  // One reload at a time (decision 0007): a reload reads the untrusted plugins and the switch, then syncs the sandbox. Two
+  // at once can finish in the other order, and one that read before a change (the 5-second re-read, a message) would
+  // then undo the one after it: the plugin an admin just switched on stopped again. In turn, each reads after the one
+  // before it has synced.
+  const reloadUntrustedInTurn = oneAtATime((cause: ReloadCause | undefined, queuedMs: number) =>
+    reloadUntrusted({ action: cause?.action ?? 'the regular re-read of the plugins', steps: { ...cause?.steps, 'waiting for an earlier reload': queuedMs } }))
+
   const runtime: Runtime = {
     config,
     db,
@@ -318,56 +378,8 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
       })
       return plugins
     },
-    async reloadUntrustedPlugins(cause) {
-      // Over its CPU or memory cap, a plugin is stopped and switched off for every process (decision 0007).
-      sandbox ??= new SandboxHost(baseContext(runtime, 'api'), {
-        limits: { memoryMb: config.SANDBOX_MEMORY_MB, cpuPercent: config.SANDBOX_CPU_PERCENT },
-        onLimit: async (name, reason) => {
-          await stopUntrustedPlugin(baseContext(runtime, 'cli'), name, reason)
-          await runtime.reloadUntrustedPlugins({ action: `stopping ${name} over its limits` })
-        },
-        onCrash: sandboxCrashes(report)
-      })
-      const steps: Record<string, number> = { ...cause?.steps }
-      let at = Date.now()
-      const step = (name: string) => {
-        steps[name] = Date.now() - at
-        at = Date.now()
-      }
-      const version = await untrustedPluginsVersion(runtime.db)
-      if (version !== untrustedVersion) {
-        const rows = await listUntrustedPluginRows(runtime.db)
-        // One plugin that no longer passes the checks (a trusted plugin took its name) is left out, not all of them.
-        const accepted: ShadePlugin[] = []
-        for (const row of rows) {
-          const plugin = untrustedPluginOf(row, sandbox)
-          try {
-            setUntrustedPlugins([...accepted, plugin], onHookError)
-            accepted.push(plugin)
-          } catch (error) {
-            if (reportOnce(`untrusted:${row.name}`, `[plugins] the untrusted ${row.name} plugin cannot be loaded`, error)) {
-              await runtime.reportError({ source: `plugin:${row.name}`, plugin: row.name, error }, { hooks: false })
-            }
-          }
-        }
-        setUntrustedPlugins(accepted, onHookError)
-        untrustedRows = rows.filter(row => accepted.some(plugin => plugin.name === row.name))
-        untrustedVersion = version
-      }
-      step('reading the untrusted plugins')
-      await refreshPluginSwitch(runtime.db)
-      step('reading the switches')
-      try {
-        const timing = await sandbox.sync(untrustedRows.filter(row => isPluginOn(row.name)).map(row => ({ name: row.name, code: row.code })))
-        steps['waiting for earlier syncs'] = timing.queuedMs
-        steps['stopping processes'] = timing.stopMs
-        for (const [name, ms] of Object.entries(timing.startMs)) steps[`starting ${name}`] = ms
-      } catch (error) {
-        step('the sync that failed (queue and starts)')
-        if (reportOnce('sandbox', '[sandbox] untrusted plugins could not start', error)) await runtime.reportError({ source: 'sandbox', error }, { hooks: false })
-      }
-      const warning = slowReloadWarning(cause?.action ?? 'the regular re-read of the plugins', steps)
-      if (warning) console.warn(warning)
+    reloadUntrustedPlugins(cause) {
+      return reloadUntrustedInTurn(cause)
     },
     async follow() {
       if (followers) return

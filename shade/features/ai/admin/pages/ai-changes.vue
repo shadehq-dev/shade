@@ -137,7 +137,13 @@ const columns = computed<TableColumn<AiChange>[]>(() => [
 
     <template #body>
       <ListError v-if="error" :error="error" @retry="refresh()" />
-      <UTable v-else :data="data.items" :columns="columns">
+      <!-- Rows keyed by the change, so a row's open menu stays with it when the list refreshes. -->
+      <UTable
+        v-else
+        :data="data.items"
+        :columns="columns"
+        :get-row-id="(change: AiChange) => change.versionId"
+      >
         <template #empty>
           <ListEmpty icon="i-lucide-sparkles" :title="t('ai.changes.empty')" />
         </template>

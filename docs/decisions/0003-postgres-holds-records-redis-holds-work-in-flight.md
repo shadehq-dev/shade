@@ -46,6 +46,16 @@ plugin's kv is in Postgres (`plugin_kv`), untrusted plugins' moved there from `u
 nothing of kv yet, since nothing needs counters or expiry faster than Postgres gives them. The threat model's row on
 records kept only in Redis names kv's tests.
 
+*Amended* on 23 October 2026 (the rate-limit counters pull request, plugin platform design §7.1 item 13): point 3's
+counters are used, and point 6's Postgres rate limits are gone. Every rate limit counts on the counters port: sign-in
+and the team's auth steps, the user API's (`user.auth.*`, `user.account.*`, `user.data`), forms, error reports, the
+payment webhook, MCP, plugins' declared and default route limits, the approval step's re-authentication, and the
+sandbox bridge's call limit, which counted in each process's memory before and now holds across containers. The
+windows, limits, keys (per address by `rateLimitSubject`, per account, per user, per token), answers (429 with
+`Retry-After` and `RateLimit-*`) and the audit of refusals are unchanged; `rate_limits` is dropped (migration
+`0014_protection_rate_limits_to_redis`) and its purge with it. While Redis does not answer, every limited request is
+refused with 503 (point 3's *Counters*; *Rejected alternatives*). The *Threat model* names the tests.
+
 ## Context
 Postgres has been SHADE's only database. Old 0043 point 7 closed the roadmap item "other databases": splitting plugin
 data into other databases would lose the transactions, foreign keys, privacy and retention queries and the single backup
@@ -131,8 +141,19 @@ What changed against the old records:
        (`UNTRUSTED_SWITCH_REREAD_MS`; [0007](0007-trusted-and-untrusted-plugins.md) point 7), so a sandbox stop or
        switch never waits a minute.
      - The message says only "re-read"; Postgres stays the truth (the row of a restart request is the request).
-   - **Counters**: the same rate limits as today, per address (IPv4 as is, IPv6 by /64, mapped addresses as IPv4) and
-     per account, each attempt counted atomically, so a burst at once still never passes a limit.
+   - **Counters** (built): the same rate limits as before, per address (IPv4 as is, IPv6 by /64, mapped addresses as
+     IPv4) and per account, each attempt counted atomically (one Lua script: INCR, then PEXPIRE on the first), so a
+     burst at once still never passes a limit.
+     - Each limit is the sliding window it was in Postgres (`hitRateLimit`, `shade/kernel/protection/protection.ts`):
+       this window's count plus the previous window's, weighted by how much of it still lies in the last window.
+       Windows are aligned to the clock; each is a counter of its own,
+       `<REDIS_PREFIX>counter:<limit>:<client>:<window>`, that lives two windows, so the previous one can still be read
+       (`peek`). The client is an HMAC of the address, token, account or user, never the value itself.
+     - **Fails closed.** While Redis does not answer (or a container has no counters), a limited request is refused
+       with 503 (`UNAVAILABLE`, `Retry-After: 5`), recorded in the error log at most once every few seconds, and never
+       let through uncounted: sign-in, the user API, plugins' routes and the approval step alike, and the sandbox
+       bridge refuses an untrusted plugin's calls. Once the connection is known to be down a count fails at once, so a
+       lost Redis answers quickly instead of holding requests open.
    - **Cache**: the OpenAPI document (today built once per process and kept until a plugin is switched), read models,
      and what plugins cache through the SDK.
 4. **kv is stored in Postgres.** A plugin's kv keys are records: durable, in the backup, found, exported and erased by
@@ -148,8 +169,10 @@ What changed against the old records:
    - caches are rebuilt on the next read;
    - rate-limit counters start again from zero (see *Threat model*).
 6. **Migration is gradual**. What exists today stays until its replacement is built and tested: Postgres rate limits
-   (`rate_limits`, kept a day under the retention kind `request-protection`, old 0026); the advisory locks of schedules
-   were replaced by leases with the worker container role. Each move is its own pull request with its tests, and
+   (`rate_limits`, kept a day under the retention kind `request-protection`, old 0026) were replaced by the counters on
+   23 October 2026 and the table dropped in the same pull request, nothing being live
+   ([0002](0002-an-instance-anywhere-docker-runs.md) point 6); the advisory locks of schedules were replaced by leases
+   with the worker container role. Each move is its own pull request with its tests, and
    behaviour stays the same for callers. Switching plugins keeps its Postgres advisory lock: it guards a transaction on
    records, not work in flight.
 7. **A plugin needing data outside Postgres gets a data source**, never a second database
@@ -169,6 +192,12 @@ What changed against the old records:
 - **Postgres-only messaging with LISTEN/NOTIFY.** Each process would hold one extra connection outside the pool,
   notifications sent while a listener is disconnected are lost, payloads are capped at 8,000 bytes, and it gives no
   leases, queues or counters. With Redis required for those, one mechanism is simpler.
+- **Rate limits that fail open while Redis is down** (23 October 2026). A limit that lets requests through when it
+  cannot count would turn a Redis outage, or an attacker able to cause one, into unlimited password guessing; sign-in
+  must never be open without its limit ([0006](0006-accounts-roles-and-permissions.md) point 7). A fallback count in
+  Postgres or in each process's memory would be point 2's fallback by another name, untested most of the time. So
+  every limited request waits for Redis, and while it is down gets 503; routes without a limit (the content API,
+  reading) keep working.
 - **Keeping the polling.** Seconds of delay after every switch, and work every few seconds in every process when nothing
   changed.
 - **A Redis client in core or the kernel.** Core would depend on one store's client; ports keep the kernel free of it,
@@ -180,9 +209,11 @@ What changed against the old records:
 ## Threat model
 | Threat | Defence | Proven by |
 | --- | --- | --- |
-| A burst of sign-in attempts passing a limit at once | Each attempt counted in one atomic step: today a Postgres upsert, later a Redis increment | `apps/api/src/routes/auth-limits.test.ts`: "holds under a burst of attempts at once: each one is counted in one statement (unlike GHSA-44jh-23m7-hpcf)"; `shade/kernel/protection/protection.test.ts`: "never lets concurrent requests past the limit" |
+| A burst of sign-in attempts passing a limit at once | Each attempt counted in one atomic step on Redis (a Lua script: INCR, then PEXPIRE); until 23 October 2026 a Postgres upsert | `apps/api/src/routes/auth-limits.test.ts` (on Valkey): "holds under a burst of attempts at once: each one is counted in one statement (unlike GHSA-44jh-23m7-hpcf)"; `shade/kernel/protection/protection.test.ts`: "never lets concurrent requests past the limit"; `shade/kernel/coordination/contract.ts` (memory ports and Redis): "counts every hit of a burst once, in a fixed window" |
+| A limit given a budget per container, so several containers multiply it | Every limit counts on the instance's Redis, the sandbox bridge's call limit too (it counted in each process's memory before) | `apps/api/src/routes/rate-limits.test.ts`: "still limits user.account.confirm to 10, counted across two containers" (and so for `user.auth.read`, `user.data`, `forms.submit`, `errors.report` and `payments.webhook`), "still limits a plugin route to what it declares, trusted or untrusted, across two containers", "counts a token's budget once across containers (MCP's `token` key)"; `apps/api/src/sandbox/bridge.test.ts`: "limits an untrusted plugin to 600 calls a minute across containers, on one Valkey"; `apps/api/src/routes/user.test.ts`: "limits visitor sign-ins per IP in Redis, shared by every container" |
+| A client sending a full budget at the end of one window and again at the start of the next | A sliding window estimated from the previous window and this one, each window's counter kept for two windows | `shade/kernel/protection/protection.test.ts`: "allows no double burst at the edge of a window: the previous window still counts, fading out", "keeps each window two windows long on the counters, so the previous one is still there to weigh" |
 | Guessing passwords around the limits from many addresses | Per-account limits beside per-address ones; IPv6 by /64; mapped addresses as IPv4 | `auth-limits.test.ts`: "limits signing in to 20 a quarter hour for one address, from 21 networks; other accounts still get in", "is limited per IPv6 /64: a fresh address in the same network gets no new budget", "counts an IPv4-mapped IPv6 address as its IPv4 address"; `apps/api/src/http/middleware/protection.test.ts`: "limits one account however many addresses ask for it" |
-| A counter reset by a Redis restart letting a burst through | Counters reset only with Redis; the per-account limits and the window still hold for the next attempts; a Redis restart is logged | To be built (until then counters are in Postgres and survive restarts) |
+| A counter reset by a Redis restart letting a burst through | Counters reset only with Redis; the per-account limits and the window still hold for the next attempts; while Redis is down every limited request is refused with 503, never let through uncounted, and the 503s go to the error log (the lost connection to the console, `[redis]`, once a minute) | `apps/api/src/routes/rate-limits.test.ts`: "refuses signing in with 503 before Better Auth sees it, for the team and for users, recorded in the error log", "refuses every other limited route with 503 too, quickly once the connection is known to be down"; `shade/kernel/protection/protection.test.ts`: "refuses as UNAVAILABLE, counting nothing, without the counters or while they fail (fails closed)"; `bridge.test.ts`: "refuses every call with 503 while the counters do not answer: never an uncounted call"; `shade/features/plugin-manager/server/approvals.test.ts`: "refuses signing in again as UNAVAILABLE while its attempts cannot be counted, before the password is checked" |
 | A forged message between containers (a fake "plugin switched" or "restart") | Redis only on the instance's network, with a password; a message only says "re-read", and the process reads the truth from Postgres | The message: `shade/kernel/coordination/contract.ts` (run on the memory ports and on Redis): "carries only kind and version: a message says re-read, never the truth"; the password: `scripts/deploy-template.test.ts`: "runs Redis with a password, refusing writes when full instead of evicting, and keeping nothing on disk (decision 0003)"; the re-read: `apps/api/src/bootstrap/restart.test.ts`: "changes nothing for a forged message: the row is the request" |
 | A lost message (Redis down while a change is announced) leaving a container on the old plugin switch, roles or Site URL | Postgres holds the change; every container re-reads every 60 seconds, the untrusted plugins' switch every 5 seconds, and everything at once when Redis comes back | `shade/kernel/coordination/follow.test.ts`: "catches a lost message with the safety re-read after 60 seconds", "re-reads at once after a reconnect, for the messages it may have missed"; `apps/api/src/redis/messages.test.ts`: "catches a change whose message was lost, within 60 seconds", "catches a lost message about an untrusted plugin's stop within 5 seconds, while the rest waits for 60", "re-reads at once when Redis comes back, for what it missed meanwhile" |
 | A lease lost mid-run, so a schedule runs twice | Schedules and queued jobs are idempotent; a lease is renewed while the work runs and checked before it commits; a full Redis refuses writes (`noeviction`) instead of evicting a lease | The lease: `shade/kernel/coordination/contract.ts`: "aborts lost when a renewal fails", "raises the fencing token on every new holder", "marks a due time once across holders, until it expires"; schedules on leases: `shade/kernel/schedules/scheduler.test.ts`: "runs a schedule once per due time across workers", "skips a tick while the previous run goes on", "aborts a run whose lease is lost, and rolls its transaction back" |
@@ -197,8 +228,10 @@ What changed against the old records:
 - A Redis client is a new dependency of `apps/api` only, asked for when the work starts.
 - The plugin SDK offers the providers built on the ports (leases, the queue, messages, cache, counters, kv), never Redis
   itself ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)).
-- The retention kind `request-protection` keeps covering idempotency keys; rate-limit counters leave it when they move
-  to Redis, where they expire with their window.
+- The retention kind `request-protection` covers idempotency keys only; rate-limit counters left it when they moved to
+  Redis (23 October 2026), where they expire at most two windows after their first hit.
+- A Redis outage refuses every rate-limited request (sign-in, the user API, forms, plugins' limited routes, the
+  sandbox's calls) with 503 until it is back; the content API and other unlimited routes keep answering.
 
 ## Revisit when
 - A plugin needs data outside Postgres: then a data source ([0005](0005-collections-fields-languages-and-media.md)), not

@@ -15,19 +15,27 @@ test('an empty list says so once, without a pager', async ({ page }) => {
 })
 
 test('a list that could not be loaded says so, and loads again on retry', async ({ page }) => {
+  const LIST = /\/api\/collections\/entry-probe-posts(\?|$)/
   let fail = true
-  await page.route(/\/api\/collections\/entry-probe-posts(\?|$)/, async (route) => {
+  await page.route(LIST, async (route) => {
     if (!fail) return route.fallback()
     await route.fulfill({ status: 500, json: { error: { code: 'INTERNAL', message: 'Something went wrong. Please try again.' } } })
   })
+  // Each step waits for the list's answer before it looks at the screen: under load the admin can take longer to
+  // load than an expectation waits.
+  const listed = () => page.waitForResponse(response => LIST.test(response.url()))
+  const failed = listed()
   await page.goto('/collections/entry-probe-posts')
+  expect((await failed).status()).toBe(500)
   const alert = page.getByRole('alert').filter({ hasText: 'This could not be loaded.' })
   await expect(alert).toBeVisible()
   await expect(page.getByText('No Posts yet')).toHaveCount(0)
   await expectAccessible(page)
 
   fail = false
+  const loaded = listed()
   await alert.getByRole('button', { name: 'Try again' }).click()
+  expect((await loaded).ok()).toBe(true)
   await expect(alert).toHaveCount(0)
   await expect(page.getByRole('table')).toBeVisible()
 })

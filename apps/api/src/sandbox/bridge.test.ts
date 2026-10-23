@@ -1,8 +1,9 @@
 import { eq } from 'drizzle-orm'
-import { noopHooks } from '@shadestack/core/services'
+import { memoryCoordination, noopHooks, type Counters } from '@shadestack/core/services'
 import * as tables from '@shadestack/core/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { testRedis } from '../redis/testing'
 import { createBridge, egressVerdict } from './bridge'
 
 /*
@@ -33,6 +34,8 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox\'s egress (decision 0008 point 
     '/silent': () => new Response(new ReadableStream({ start() {} }))
   }
   let resolveTo: (host: string) => string[] = () => ['203.0.113.10']
+  /** The instance's counters, the call limit's (in memory unless a case says otherwise). */
+  let counters: Counters | undefined
 
   beforeAll(async () => {
     test = await createTestDatabase()
@@ -50,11 +53,12 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox\'s egress (decision 0008 point 
   beforeEach(async () => {
     sent.length = 0
     resolveTo = () => ['203.0.113.10']
+    counters = memoryCoordination().counters
     await test.db.delete(tables.pluginRefusals)
   })
 
   const bridge = () => createBridge({
-    ctx: { db: test.db, hooks: noopHooks } as never,
+    ctx: { db: test.db, hooks: noopHooks, counters } as never,
     tokens: () => new Map([['token', 'counter']]),
     fetch: async (target, init) => {
       const url = new URL(String(target))
@@ -127,4 +131,51 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox\'s egress (decision 0008 point 
     expect(await message(silent)).toBe('The request took longer than 10 seconds')
     expect(await refusals()).toBe(0)
   }, 20_000)
+
+  /*
+   * The call limit (decision 0007; decision 0003 point 3): 600 calls and requests per plugin a minute, counted in Redis
+   * since the rate-limits pull request (plugin platform design §7.1 item 13), so it holds across every container
+   * rather than in each process. Two bridges on one Valkey stand for two containers.
+   */
+  it('limits an untrusted plugin to 600 calls a minute across containers, on one Valkey', async () => {
+    const redis = testRedis()
+    try {
+      const [one, two] = [redis.connect('container-a'), redis.connect('container-b')]
+      const call = (ports: typeof one, path: string) => {
+        counters = ports.ports.counters
+        return bridge().request(path, { method: 'POST', headers: { 'x-shade-token': 'token', 'content-type': 'application/json' }, body: JSON.stringify({ method: 'nothing' }) })
+      }
+      // 300 calls on each container: 600 in all, every one let through to the call itself (an unknown method).
+      for (let i = 0; i < 300; i++) {
+        expect((await call(one, '/rpc')).status).not.toBe(429)
+        expect((await call(two, '/rpc')).status).not.toBe(429)
+      }
+      const refused = await call(one, '/rpc')
+      expect(refused.status).toBe(429)
+      expect(await message(refused)).toBe('Too many calls')
+      // The egress shares the budget.
+      counters = two.ports.counters
+      const egressRefused = await egress('https://api.example.test/ok')
+      expect(egressRefused.status).toBe(429)
+      expect(await message(egressRefused)).toBe('Too many requests')
+      expect(sent).toEqual([])
+      expect(await redis.keys()).toEqual([`${redis.prefix}counter:sandbox.calls:counter`])
+    } finally {
+      await redis.close()
+    }
+  }, 60_000)
+
+  it('refuses every call with 503 while the counters do not answer: never an uncounted call', async () => {
+    counters = {
+      hit: async () => { throw new Error('Redis is not connected (reconnecting)') },
+      peek: async () => 0,
+      reset: async () => {}
+    }
+    const answer = await egress('https://api.example.test/ok')
+    expect(answer.status).toBe(503)
+    expect(await message(answer)).toBe('Requests cannot be counted just now. Try again shortly.')
+    expect(sent).toEqual([])
+    counters = undefined
+    expect((await egress('https://api.example.test/ok')).status).toBe(503)
+  })
 })
