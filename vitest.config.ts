@@ -8,9 +8,12 @@ const INCLUDE = ['shade/**/*.test.ts', 'apps/api/src/**/*.test.ts', 'apps/admin/
 // The SvelteKit package's tests need Svelte's compiler, the Astro components' tests Astro's: their own projects below.
 const EXCLUDE = ['packages/sveltekit/**', 'packages/astro/src/blocks/**', 'packages/astro/src/tree/**', '**/node_modules/**']
 
-/** Test files that need Postgres (they make a test database) or the test Redis, and the rest. Decided by what a file uses. */
+/**
+ * Test files that need Postgres (they make a test database) or the test Redis, and the rest. Decided by what a file
+ * uses; a part of the route sweep (`accessSweep`, apps/api/src/routes/access-sweep.ts) makes its database there.
+ */
 const files = INCLUDE.flatMap(pattern => globSync(pattern, { exclude: EXCLUDE })).map(file => file.replaceAll('\\', '/'))
-const needsDatabase = (file: string) => /createTestDatabase|TEST_DATABASE_URL|TEST_REDIS_URL/.test(readFileSync(file, 'utf8'))
+const needsDatabase = (file: string) => /createTestDatabase|TEST_DATABASE_URL|TEST_REDIS_URL|accessSweep\(/.test(readFileSync(file, 'utf8'))
 const database = files.filter(needsDatabase)
 
 /*
