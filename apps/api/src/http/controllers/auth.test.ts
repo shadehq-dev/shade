@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { AppEnv } from '../env'
 import { onError } from '../errors'
 import type { Runtime } from '../../bootstrap/runtime'
+import type { RedisPorts } from '../../redis/driver'
+import { memoryRedis } from '../../redis/testing'
 import { routes } from '../router'
 import * as auth from './auth'
 
@@ -17,10 +19,13 @@ function signInRoutes(app: Hono<AppEnv>) {
 
 describe.skipIf(!TEST_DATABASE_URL)('passkey sign-in', () => {
   let test: TestDatabase
+  let redis: RedisPorts
   let handled: number
 
   beforeEach(async () => {
     test = await createTestDatabase()
+    // The instance's Redis, in memory: the rate limits count on it, afresh with each case.
+    redis = memoryRedis()
     handled = 0
   })
   afterEach(async () => {
@@ -30,7 +35,7 @@ describe.skipIf(!TEST_DATABASE_URL)('passkey sign-in', () => {
   /** The auth routes with a stand-in for Better Auth's handler, which counts what reaches it. */
   function app() {
     const auth = { handler: async () => (handled++, Response.json({ ok: true })) }
-    const runtime = { db: test.db, config: { APP_SECRET: 'x'.repeat(32) }, auth } as unknown as Runtime
+    const runtime = { db: test.db, config: { APP_SECRET: 'x'.repeat(32) }, auth, redis } as unknown as Runtime
     const api = new Hono<AppEnv>()
       .use(async (c, next) => {
         c.set('runtime', runtime)
@@ -67,10 +72,13 @@ describe.skipIf(!TEST_DATABASE_URL)('passkey sign-in', () => {
 
 describe.skipIf(!TEST_DATABASE_URL)('password and code sign-in', () => {
   let test: TestDatabase
+  let redis: RedisPorts
   let tried: string[]
 
   beforeEach(async () => {
     test = await createTestDatabase()
+    // The instance's Redis, in memory: the rate limits count on it, afresh with each case.
+    redis = memoryRedis()
     tried = []
   })
   afterEach(async () => {
@@ -87,7 +95,7 @@ describe.skipIf(!TEST_DATABASE_URL)('password and code sign-in', () => {
       return { response, headers: new Headers() }
     }
     const auth = { api: { signInEmail: answer('password', { twoFactorRedirect: true }), verifyTOTP: answer('code', {}), verifyBackupCode: answer('backup', {}) } }
-    const runtime = { db: test.db, config: { APP_SECRET: 'x'.repeat(32) }, auth } as unknown as Runtime
+    const runtime = { db: test.db, config: { APP_SECRET: 'x'.repeat(32) }, auth, redis } as unknown as Runtime
     const api = new Hono<AppEnv>()
       .use(async (c, next) => {
         c.set('runtime', runtime)

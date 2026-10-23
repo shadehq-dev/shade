@@ -8,7 +8,7 @@ test('an admin sets how long data is kept, never below the minimum', async ({ pa
   await expect(emailLog).toHaveValue('90')
   await expect(page.getByText('Default 90 days, at least 7.').first()).toBeVisible()
   // Fixed periods are shown, not editable. (A plugin's kinds are listed too: its own browser tests check them.)
-  await expect(page.getByRole('spinbutton', { name: 'Request protection: counters and stored answers' })).toBeDisabled()
+  await expect(page.getByRole('spinbutton', { name: 'Request protection: stored answers' })).toBeDisabled()
 
   await emailLog.fill('30')
   await page.getByRole('button', { name: 'Update retention' }).click()

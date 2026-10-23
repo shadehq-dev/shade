@@ -142,7 +142,7 @@ export interface Runtime {
    * The instance's Redis (decision 0003): the five ports for work in flight (leases, queue, messages, counters, cache)
    * on every request's context, its health and its connections. Made on first use; start-up checks that it answers.
    * Messages replace polling (`follow`); the worker's scheduler takes leases and writes its heartbeat in the cache
-   * (bootstrap/worker.ts); rate limits move to counters in their own pull request (plugin platform design §7.1).
+   * (bootstrap/worker.ts); every rate limit counts on the counters (`hitRateLimit`, http/middleware/protection.ts).
    */
   readonly redis: RedisPorts
   /** Signs and reads preview tokens with APP_SECRET (decision 0013): every request's context has it. */

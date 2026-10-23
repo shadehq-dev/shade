@@ -219,6 +219,10 @@ export function memoryCoordination(clock: CoordinationClock = systemClock): Memo
       keys.set(`counter:${key}`, { value: String(count), expiresAt })
       return { count, allowed: count <= limit, resetAt: expiresAt }
     },
+    async peek(key) {
+      const found = read(`counter:${key}`)
+      return found ? Number(found.value) : 0
+    },
     async reset(key) {
       keys.delete(`counter:${key}`)
     }

@@ -34,6 +34,7 @@ import { userProbeNotes } from '../../../../shade/kernel/plugins/fixtures/user-p
 import { createApp } from '../bootstrap/app'
 import { startRoleWork } from '../bootstrap/worker'
 import { createRuntime, type Runtime } from '../bootstrap/runtime'
+import { memoryRedis } from '../redis/testing'
 import { loadConfig } from '../config'
 import { apiDocument } from '../http/openapi'
 import { ACCESS, ACTORS, type Actor } from './access-table'
@@ -291,7 +292,7 @@ describe.skipIf(!TEST_DATABASE_URL)('every route against every kind of actor (de
       PLUGIN_PACKAGES_DIR: join(scratch, 'plugin-packages'),
       // The approval flow's routes are served too (decision 0007 point 6): only admins reach them.
       SHADE_PLUGIN_APPROVAL: 'true'
-    }))
+    }), { redis: memoryRedis() })
     Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE, adminFrames: async () => [], plugins: async () => loaded })
     Object.defineProperty(runtime, 'auth', { value: createTeamAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: ADMIN }) })
     Object.defineProperty(runtime, 'userAuth', { value: createUserAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: runtime.config.userUrl, siteOrigin: async () => SITE, sendMail: async () => {} }) })

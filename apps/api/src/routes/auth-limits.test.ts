@@ -5,11 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../bootstrap/app'
 import { createRuntime } from '../bootstrap/runtime'
 import { loadConfig } from '../config'
+import { testRedis, type TestRedis } from '../redis/testing'
 
 /*
  * SHADE's own limits stay in front of Better Auth's (decision 0006): signing in and signing up are counted by SHADE's
- * Postgres limiter before Better Auth sees the request, per address, with an IPv6 /64 as one address and an
- * IPv4-mapped IPv6 address as the IPv4 address it carries. Better Auth is replaced here by a stand-in that lets every
+ * limiter on Redis (here the test Valkey, a prefix of its own per case) before Better Auth sees the request, per
+ * address, with an IPv6 /64 as one address and an IPv4-mapped IPv6 address as the IPv4 address it carries. Better Auth is replaced here by a stand-in that lets every
  * attempt through, as if its own limiter had been bypassed (GHSA-p6v2-xcpg-h6xw): SHADE alone must still refuse.
  */
 
@@ -19,20 +20,24 @@ describe.skipIf(!TEST_DATABASE_URL)('SHADE’s limits in front of Better Auth', 
   let test: TestDatabase
   /** Requests that reached Better Auth. */
   let reached: string[]
+  /** The instance's Redis: every app a case makes counts on it, as an instance's containers do. */
+  let redis: TestRedis
 
   beforeEach(async () => {
     test = await createTestDatabase()
+    redis = testRedis()
     reached = []
     await test.db.insert(tables.serviceSettings).values({ name: 'user-accounts', settings: { enabled: true } })
   })
   afterEach(async () => {
     vi.restoreAllMocks()
+    await redis.close()
     await test.drop()
   })
 
   /** The real app on the test database, with both Better Auth instances letting every attempt through. */
   function app() {
-    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }))
+    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }), { redis: redis.connect() })
     const auth = createTeamAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000' })
     const userAuth = createUserAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000', siteOrigin: async () => SITE, sendMail: async () => {} })
     // A password that always needs a code next: a success as far as the limit is concerned.

@@ -32,7 +32,7 @@ describe.skipIf(!TEST_DATABASE_URL)('retention', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    for (const table of [tables.emailLog, tables.formSubmissions, tables.auditLog, tables.rateLimits, tables.serviceSettings]) await test.db.delete(table)
+    for (const table of [tables.emailLog, tables.formSubmissions, tables.auditLog, tables.idempotencyKeys, tables.serviceSettings]) await test.db.delete(table)
   })
 
   const ctx = (role: 'admin' | 'editor' = 'admin', name = 'Admin'): ServiceContext => ({
@@ -76,13 +76,16 @@ describe.skipIf(!TEST_DATABASE_URL)('retention', () => {
     await submission(daysAgo(300))
     await audit(daysAgo(800))
     await audit(daysAgo(10))
-    await test.db.insert(tables.rateLimits).values([{ key: 'yesterday', windowStart: daysAgo(2), count: 1 }, { key: 'today', windowStart: NOW, count: 1 }])
+    await test.db.insert(tables.idempotencyKeys).values([
+      { key: 'yesterday', route: 'POST /x', requestHash: 'h', status: 'done', createdAt: daysAgo(2) },
+      { key: 'today', route: 'POST /x', requestHash: 'h', status: 'done', createdAt: NOW }
+    ])
 
     const deleted = await purgeExpired(ctx('admin', 'retention.purge'), NOW)
     expect(deleted).toEqual({ 'email-log': 1, 'form-submissions': 1, 'audit-log': 1, 'request-protection': 1 })
     expect(await test.db.$count(tables.emailLog)).toBe(1)
     expect(await test.db.$count(tables.formSubmissions)).toBe(1)
-    expect((await test.db.select().from(tables.rateLimits)).map(row => row.key)).toEqual(['today'])
+    expect((await test.db.select().from(tables.idempotencyKeys)).map(row => row.key)).toEqual(['today'])
 
     const purges = (await listAudit(ctx(), { action: 'retention.purge' })).items
     expect(purges.map(item => item.targetId).sort()).toEqual(['audit-log', 'email-log', 'form-submissions', 'request-protection'])
@@ -165,8 +168,11 @@ describe.skipIf(!TEST_DATABASE_URL)('retention', () => {
       payment('never-paid', daysAgo(100), null),
       payment('still-open', daysAgo(10), null)
     ])
-    await test.db.insert(tables.rateLimits).values([{ key: 'old', windowStart: daysAgo(2), count: 1 }, { key: 'new', windowStart: NOW, count: 1 }])
-    await test.db.insert(tables.idempotencyKeys).values([{ key: 'old', route: 'POST /x', requestHash: 'h', status: 'done', createdAt: daysAgo(2) }])
+    await test.db.insert(tables.idempotencyKeys).values([
+      { key: 'old', route: 'POST /x', requestHash: 'h', status: 'done', createdAt: daysAgo(2) },
+      { key: 'older', route: 'POST /x', requestHash: 'h', status: 'done', createdAt: daysAgo(3) },
+      { key: 'new', route: 'POST /x', requestHash: 'h', status: 'done', createdAt: NOW }
+    ])
 
     // Counted first, nothing deleted.
     const due = { 'plugin-backups': 1, 'payments': 1, 'unpaid-payments': 1, 'request-protection': 2 }
@@ -175,7 +181,7 @@ describe.skipIf(!TEST_DATABASE_URL)('retention', () => {
     expect(await purgeExpired(ctx('admin', 'retention.purge'), NOW)).toEqual(due)
     expect((await test.db.select().from(tables.payments)).map(row => row.reference).sort()).toEqual(['paid-recently', 'still-open'])
     expect((await test.db.select().from(tables.pluginBackups)).map(row => row.plugin)).toEqual(['shop'])
-    expect((await test.db.select().from(tables.rateLimits)).map(row => row.key)).toEqual(['new'])
+    expect((await test.db.select().from(tables.idempotencyKeys)).map(row => row.key)).toEqual(['new'])
     expect(await previewPurge(ctx(), NOW)).toEqual({})
     await expect(previewPurge(ctx('editor'), NOW)).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })

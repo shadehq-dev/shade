@@ -16,10 +16,10 @@ import type { AppEnv } from '../env'
 import type { Via } from '@shadestack/core/schema'
 
 /*
- * Request protection around routes: rate limits, idempotency keys and webhook signatures. The decisions and the
- * storage are services (shade/kernel/protection); these helpers turn them into HTTP. Each `apply…` returns the
- * response to send instead of running the handler, or null to go on; the middleware wrappers use them for whole
- * routes, the plugin dispatcher calls them per matched route.
+ * Request protection around routes: rate limits, idempotency keys and webhook signatures. The decisions are services
+ * (shade/kernel/protection), the counts on the counters port (Redis) and the keys in Postgres; these helpers turn
+ * them into HTTP. Each `apply…` returns the response to send instead of running the handler, or null to go on; the
+ * middleware wrappers use them for whole routes, the plugin dispatcher calls them per matched route.
  */
 
 export interface RateLimitOptions {
@@ -44,12 +44,15 @@ export interface RateLimitOptions {
 /**
  * Counts the request; over the limit answers 429 (`RATE_LIMITED`) with `Retry-After`. Sets `RateLimit-Limit`,
  * `RateLimit-Remaining` and `RateLimit-Reset` on every response. Clients are keyed by an HMAC of their IP or token,
- * so neither is stored.
+ * so neither is stored. Counted in Redis (the counters port, keys `<REDIS_PREFIX>counter:<name>:<client>:<window>`),
+ * shared by every container; while Redis does not answer the request is refused with 503 (`UNAVAILABLE`), never let
+ * through uncounted (decision 0006 point 7).
  */
 export async function applyRateLimit(c: Context<AppEnv>, options: RateLimitOptions): Promise<Response | null> {
   const client = subjectOf(c, options.key)
-  const { config, db } = c.var.runtime
-  const result = await hitRateLimit(db, `${options.name}:${clientKey(config.APP_SECRET, client)}`, options.limit, options.windowMs)
+  const { config, db, redis } = c.var.runtime
+  const { counters } = redis.ports
+  const result = await hitRateLimit(counters, `${options.name}:${clientKey(config.APP_SECRET, client)}`, options.limit, options.windowMs)
   const resetSeconds = Math.max(0, Math.ceil((result.resetAt.getTime() - Date.now()) / 1000))
   c.header('RateLimit-Limit', String(result.limit))
   c.header('RateLimit-Remaining', String(result.remaining))
@@ -58,7 +61,7 @@ export async function applyRateLimit(c: Context<AppEnv>, options: RateLimitOptio
   if (options.audit) {
     // Once per client and window: the marker's own limit of one says whether this is the first refusal.
     const client = clientKey(config.APP_SECRET, subjectOf(c, options.key))
-    if ((await hitRateLimit(db, `${options.name}:${client}:audited`, 1, options.windowMs)).allowed) {
+    if ((await hitRateLimit(counters, `${options.name}:${client}:audited`, 1, options.windowMs)).allowed) {
       await recordAudit(db, { actor: null, via: options.audit }, {
         action: 'protection.rate-limited',
         targetType: 'route',

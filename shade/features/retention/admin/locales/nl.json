@@ -23,7 +23,7 @@
       "paymentsHelp": "Betaalde betalingen horen bij de boekhouding: de wet bewaart ze zeven jaar.",
       "unpaidPayments": "Nooit betaalde betalingen",
       "unpaidPaymentsHelp": "Betalingen die zijn afgebroken, mislukt of verlopen.",
-      "requestProtection": "Beveiliging van verzoeken: tellers en bewaarde antwoorden",
+      "requestProtection": "Beveiliging van verzoeken: bewaarde antwoorden",
       "requestProtectionHelp": "Alleen een paar minuten nodig; een dag bewaard.",
       "expiredSessions": "Verlopen aanmeldingen van redacteuren",
       "expiredSessionsHelp": "Sessies en aanmeldcodes van redacteuren, geteld vanaf het verlopen; een verlopen aanmelding werkt niet meer.",

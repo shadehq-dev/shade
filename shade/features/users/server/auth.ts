@@ -153,7 +153,7 @@ export function createUserAuth(options: UserAuthOptions) {
         options.sendMail({ kind: 'verify', to: user.email, name: user.name, url: confirmationLink(link, token, await options.siteOrigin()) })
     },
     // Off: Better Auth's limiter keeps its counts in each process's memory and cannot see the client's IP behind
-    // the proxy. The API limits these routes with SHADE's own limiter instead (Postgres, shared by every process;
+    // the proxy. The API limits these routes with SHADE's own limiter instead (Redis, shared by every container;
     // `user.auth.*` in apps/api/src/http/controllers/users.ts).
     rateLimit: { enabled: false },
     // Better Auth answers its own refusals (a wrong password, an unconfirmed address). Anything else (a password that

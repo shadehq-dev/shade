@@ -6,7 +6,7 @@ import { assertCan } from '../../../kernel/permissions'
 import { recordAudit, auditLog } from '../../audit/server'
 import { readServiceSettings, writeServiceSettings } from '../../services/server'
 import { UpdateRetentionInput, type RetentionOverview } from '../shared/retention'
-import { idempotencyKeys, rateLimits } from '../../../kernel/protection/protection.sql'
+import { idempotencyKeys } from '../../../kernel/protection/protection.sql'
 
 /*
  * Retention (decision 0018). Every kind of personal data has a period; a job deletes what is older (`purgeExpired`,
@@ -202,7 +202,8 @@ registerRetention({
   purge: async (db, before) => (await db.delete(auditLog).where(lt(auditLog.createdAt, before)).returning({ id: auditLog.id })).length
 })
 
-// Request counters and stored checkout answers (request protection): only useful for minutes, kept for a day.
+// Stored checkout answers (request protection's idempotency keys): only useful for minutes, kept for a day. Rate-limit
+// counters are not records: they live in Redis and expire with their window (decision 0003).
 registerRetention({
   key: 'request-protection',
   label: 'retention.kinds.requestProtection',
@@ -210,9 +211,5 @@ registerRetention({
   defaultDays: 1,
   minDays: 1,
   fixed: true,
-  purge: async (db, before) => {
-    const windows = await db.delete(rateLimits).where(lt(rateLimits.windowStart, before)).returning({ key: rateLimits.key })
-    const keys = await db.delete(idempotencyKeys).where(lt(idempotencyKeys.createdAt, before)).returning({ key: idempotencyKeys.key })
-    return windows.length + keys.length
-  }
+  purge: async (db, before) => (await db.delete(idempotencyKeys).where(lt(idempotencyKeys.createdAt, before)).returning({ key: idempotencyKeys.key })).length
 })

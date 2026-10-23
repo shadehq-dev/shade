@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm'
-import { noopHooks, recordError } from '@shadestack/core/services'
+import { memoryCoordination, noopHooks, recordError } from '@shadestack/core/services'
 import * as tables from '@shadestack/core/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -70,7 +70,8 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox', () => {
       manifest: { format: 1, name: 'counter', version: '1.0.0', description: 'Counts', capabilities: ['network:request'], network: { hosts: ['api.example.test'] }, routes: [], hooks: [], blocks: [], adminPages: [], settings: { fields: [{ kind: 'text', name: 'greeting', label: 'Greeting' }], secrets: [] } }
     })
     await test.db.insert(tables.plugins).values({ name: 'counter', enabled: true, settings: { greeting: 'Hallo' } })
-    host = new SandboxHost({ db: test.db, hooks: noopHooks } as never, {
+    // The call limit counts on the instance's counters (Redis), here in memory.
+    host = new SandboxHost({ db: test.db, hooks: noopHooks, counters: memoryCoordination().counters } as never, {
       fetch: async (target) => {
         seen.push(String(target))
         return new Response('fine', { status: 200, headers: { 'content-type': 'text/plain' } })

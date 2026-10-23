@@ -36,6 +36,14 @@ outgoing call of a plugin, through `pluginFetch` or the sandbox's egress, is cou
 `capability.network` where it is refused, so the plugin refusal alert sees it whether the plugin catches the refusal
 or not (*Threat model*).
 
+*Amended* on 23 October 2026 (the rate-limit counters pull request, plugin platform design §7.1 item 13): point 1's
+rate limits count in Redis, on the counters port, shared by every container
+([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 3), with the same limits, keys, 429 and
+`Retry-After`, and the same `protection.rate-limited` audit the `rate-limited` rule reads. A limit fails closed: while
+Redis does not answer, a limited request gets 503, which the error log records at most once every few seconds (point
+2), and the sandbox bridge's call limit for untrusted plugins, which counted in each process's memory, now holds across
+containers too (*The numbers*, *Threat model*).
+
 ## Context
 Errors used to be written to the console only; nothing was kept, grouped or reported. A client's software is SHADE, the
 official plugins and a plugin of its own, and error tracking should stay SHADE's instead of each client's. A failed
@@ -80,7 +88,8 @@ What changed against the old records:
    - untrusted plugins get only what their declaration allows them ([0007](0007-trusted-and-untrusted-plugins.md));
    - the SDK is a contract, not a sandbox: a trusted plugin can do anything the process can, and the services make the
      honest path the easy one ([0009](0009-the-sdk-contract-and-where-plugins-appear.md));
-   - every new route gets an input schema, a body limit, a rate limit (default or declared), an audit entry where it
+   - every new route gets an input schema, a body limit, a rate limit (default or declared, counted on the counters
+     port so it holds across containers, and refused with 503 while Redis does not answer), an audit entry where it
      changes something, CORS limited to the site's origin, and a line in the access table (point 7);
    - personal data is registered with privacy and retention ([0018](0018-privacy-and-the-european-market.md));
    - the architecture test stays at 0 layer lines and 0 cycles ([0004](0004-the-code-and-the-api.md));
@@ -254,6 +263,8 @@ What changed against the old records:
 | Error groups kept | 30 days after last seen, at least 7 | retention kind `error-log` |
 | Wait for the log on an unhandled rejection | 1 second, then exit code 1 | `UNHANDLED_REJECTION_WAIT_MS` (`capture.ts`) |
 | Passwords waiting to be checked | 50 per line, 10 seconds each, then 503 in the log | `PASSWORD_HASH_LINE` (`crypto.ts`) |
+| An untrusted plugin's calls and outgoing requests | 600 a minute per plugin, across every container (in each process's memory until 23 October 2026) | `CALL_LIMIT` (`apps/api/src/sandbox/bridge.ts`) |
+| A rate-limited request while Redis does not answer | refused, 503 with `Retry-After: 5`, in the log at most every 5 seconds | `RATE_LIMIT_UNAVAILABLE` (`protection.ts`), `UNAVAILABLE_REPORT_INTERVAL_MS` (`http/errors.ts`) |
 
 ## Rejected alternatives
 - **Errors on the console only** (before old 0054): nothing kept, grouped or seen.
@@ -272,6 +283,7 @@ What changed against the old records:
 | --- | --- | --- |
 | Personal data and secrets in the log (addresses, passwords, tokens, keys) | Capture points never pass bodies, headers, cookies or IPs; `scrub` on what is kept | `shade/features/errors/server/errors.test.ts`: "stores nothing personal: no body, no address, no query string"; `fingerprint.test.ts`: "takes out email addresses, IP addresses, tokens and query strings", "takes out credentials in URLs, basic credentials and payment providers' keys"; `apps/api/src/http/errors.test.ts`: "records a 500 with the request id, method and path, never the body, its query string or the address" |
 | Other sites' pages writing to the log | Site reports from the Site URL's origin only; size- and rate-limited, validated, path only | `apps/api/src/http/errors.test.ts`: "takes a site error from the site's origin only, and keeps the page's path only", "refuses a report that is too large or malformed, and more than 30 from one address in ten minutes" |
+| A limit lifted by taking Redis down, or multiplied by running more containers | Every limit counts on the instance's Redis; while it does not answer, a limited request gets 503, recorded in the error log, never through uncounted; the sandbox's call limit is the instance's, not each process's | `apps/api/src/routes/rate-limits.test.ts`: "refuses signing in with 503 before Better Auth sees it, for the team and for users, recorded in the error log", "refuses every other limited route with 503 too, quickly once the connection is known to be down", "still limits a plugin route to what it declares, trusted or untrusted, across two containers"; `apps/api/src/sandbox/bridge.test.ts`: "limits an untrusted plugin to 600 calls a minute across containers, on one Valkey", "refuses every call with 503 while the counters do not answer: never an uncounted call" |
 | A flood of made-up errors filling the log (a forged `Origin`) | One overflow group past 100 new groups an hour; known groups keep counting | `errors.test.ts`: "takes made-up site errors in one overflow group past the hourly limit, and keeps counting the groups it has" |
 | Visitors, users or team members writing into admins' inboxes through alerts | Browser reports counted, never quoted; server errors quoted scrubbed and short | `shade/features/errors/server/alerts.test.ts`: "never quotes a site error in an alert, and quotes a server error scrubbed and cut short", "never quotes what an editor's browser reports of a plugin's admin part, and still quotes the plugin's server errors (decision 0019)" |
 | An editor's report hiding a plugin's real server error, or reopening it once resolved | A report's fingerprint includes the part | `errors.test.ts`: "keeps a report apart from the plugin's server-side groups: it never merges into one, overwrites its sample or reopens it" |
@@ -309,6 +321,8 @@ than an outside tester would.
 - The alert rules read the audit log by action and summary; a service that changes how it audits those actions changes
   what the rules see. `alerts.test.ts` covers each rule and its throttling.
 - Every new route needs a line in the access table; that is the point.
+- A Redis outage stops every rate-limited route (sign-in among them) with 503 until it is back, and the error log shows
+  it; routes without a limit keep answering.
 - The template has Redis and a worker container it always has (built). Core's and plugins' schedules and plugins'
   processes run only there, and queued jobs will; with no worker heartbeat the admin shows a clear error.
 - Some scanner findings will be noise; the baselines and the first-look rule keep that from blocking work.

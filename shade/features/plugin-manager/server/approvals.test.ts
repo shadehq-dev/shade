@@ -79,6 +79,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the approval flow (decision 0007)', () => {
     hooks: noopHooks,
     cache: ports.cache,
     messages: ports.messages,
+    counters: ports.counters,
     trustedPluginKeys: []
   })
   const system = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
@@ -193,6 +194,32 @@ describe.skipIf(!TEST_DATABASE_URL)('the approval flow (decision 0007)', () => {
     await expect(attempt(PASSWORD)).rejects.toMatchObject({ code: 'RATE_LIMITED' })
     const failures = (await listAudit(system(), { action: 'plugins.approve-failed' })).items
     expect(failures.map(item => item.meta?.reason)).toEqual(['too many attempts', ...Array(5).fill('wrong password or second factor')])
+  })
+
+  it('refuses signing in again as UNAVAILABLE while its attempts cannot be counted, before the password is checked', async () => {
+    const file = serverPackage()
+    await submitForApproval(as(ann), ON, file)
+    let checked = 0
+    const identity = {
+      ...identityOf(ann, annCookie),
+      confirm: async () => {
+        checked++
+        return null
+      }
+    }
+    const input = { name: 'approve-probe', hash: packageHash(file), password: PASSWORD, code: code() }
+    const withoutCounters = as(ann)
+    delete withoutCounters.counters
+    await expect(reauthenticateForApproval(withoutCounters, ON, identity, input)).rejects.toMatchObject({ code: 'UNAVAILABLE' })
+    const down = {
+      hit: async () => {
+        throw new Error('Redis is not connected (reconnecting)')
+      },
+      peek: async () => 0,
+      reset: async () => {}
+    }
+    await expect(reauthenticateForApproval(Object.assign(as(ann), { counters: down }), ON, identity, input)).rejects.toMatchObject({ code: 'UNAVAILABLE' })
+    expect(checked).toBe(0)
   })
 
   it('refuses an admin with neither two-factor nor a passkey, and tells them to set one up', async () => {
