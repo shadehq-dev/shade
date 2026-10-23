@@ -5,15 +5,15 @@ import { partOf as corePartOf, readGraph } from './graph.ts'
 import { LAYERS, PARTS, type Layer } from './map.ts'
 
 /*
- * SHADE's layer map for Terrace (shadehq-dev/terrace), which draws the code by layer and part and shows the
- * imports between parts. terrace.config.json at the root names this file; Terrace runs it only once its user trusts
+ * SHADE's layer map for Scion (shadehq-dev/scion), which draws the code by layer and part and shows the
+ * imports between parts. scion.config.json at the root names this file; Scion runs it only once its user trusts
  * the folder. It returns the map's layers and parts (map.ts), which part a file is in, and every import between parts
  * as the architecture test sees it (graph.ts, check.ts), with the breaks baseline.json accepts for now marked `known`.
- * Paths are relative to the repository. Files outside `shade/` (the apps, the packages) are left to Terrace, which
+ * Paths are relative to the repository. Files outside `shade/` (the apps, the packages) are left to Scion, which
  * draws them by workspace package.
  */
 
-/** What each layer holds, for Terrace's bands. */
+/** What each layer holds, for Scion's bands. */
 const NOTES: Record<Layer, string> = {
   entry: 'the package\'s entry points and the SDKs',
   management: 'plugins, AI, payments, bookings, visitors',
@@ -38,7 +38,7 @@ export default function architecture({ root }: { root: string, files: string[] }
   const folderOf = (part: string) => existsSync(join(core, 'features', part)) ? `shade/features/${part}` : `shade/${part}`
 
   return {
-    // Top to bottom, as Terrace draws them: map.ts lists the kernel first.
+    // Top to bottom, as Scion draws them: map.ts lists the kernel first.
     layers: [...LAYERS].reverse().map(id => ({ id, note: NOTES[id] })),
     parts: Object.entries(PARTS).map(([name, part]) => ({ name, layer: part.layer, role: part.role, uses: [...part.uses ?? []], folder: folderOf(name) })),
     partOf(path: string): string | null {
