@@ -47,6 +47,13 @@ const Env = z.object({
   /** Where the API's own server listens (src/server.ts). */
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   HOST: z.string().min(1).default('0.0.0.0'),
+  /**
+   * How long an idle keep-alive connection stays open, in milliseconds (bootstrap/listen.ts). Longer than the idle
+   * timeout of any proxy in front of the API (Traefik 90 s, Caddy 2 min, nginx and AWS's load balancer about 60 s), so
+   * the proxy always closes first. Node's own 5 s made a proxy reuse a connection the API was closing (ECONNRESET).
+   * Headers get one second more. At most 280 s: the headers timeout must stay below Node's 300 s request timeout.
+   */
+  KEEP_ALIVE_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(280_000).default(125_000),
 
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
   DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),

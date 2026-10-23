@@ -31,6 +31,14 @@ worker thread (point 4) through the kernel's `ProcessSupervisor`, a singleton ho
 default, of which SHADE's own server code takes about 30 MB per process thread). The *Threat model* gains rows on
 processes running where they should not, and twice.
 
+*Amended* on 23 October 2026 (the keep-alive pull request): point 3's proxy in front of an instance keeps idle
+connections to the API open for a while (Coolify's Traefik 90 seconds, the site's Caddy 2 minutes, nginx and AWS's load
+balancer about 60). The API must keep them open longer, so the proxy always closes first: otherwise the proxy can send a
+request on a connection the API is closing, and it fails (ECONNRESET, a 502). Node's default was 5 seconds. Every
+container role now listens with a keep-alive timeout of 125 seconds and a headers timeout one second more
+(`apps/api/src/bootstrap/listen.ts`), changed by `KEEP_ALIVE_TIMEOUT_MS` (5 to 280 seconds). An operator keeps their
+proxy's idle timeout below it.
+
 ## Context
 Each client always had an instance of their own: their own server, database, uploads, secrets and backups (old 0005).
 Every client runs the same image at some version, pulled from a registry and updated in waves (old 0017). Plugins are
