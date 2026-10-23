@@ -7,7 +7,8 @@
 import '../blocks'
 import { matchPluginRead, pluginReadPath, pluginReadRoutes, readPluginModel } from '../exports/core'
 import { installedPlugins } from '../exports/plugins'
-import { asPlugin as pluginContext, type ServiceContext } from '../kernel/context'
+import { asPlugin as pluginContext, asPluginItself, type ServiceContext } from '../kernel/context'
+import type { ShadePlugin } from '../kernel/plugins/define'
 import { notFound } from '../kernel/errors'
 
 export { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../kernel/db/testing'
@@ -116,4 +117,51 @@ export async function createRedirect(ctx: ServiceContext, input: { from: string,
     if (route) return route.handler(pluginContext(ctx, plugin.name), { params: {}, query: {}, body: input, headers: {}, ip: null })
   }
   throw notFound('No installed plugin keeps redirects')
+}
+
+/** How a process ended in `runProcessOnce`. */
+export interface ProcessRunOnce {
+  /**
+   * `stopped`: it returned after its signal aborted, as a process should. `ended`: it returned before that, which the
+   * worker counts as a crash. `threw`: it threw before its signal aborted (`error`), a crash too. `timeout`: it was
+   * still running its stop timeout after the signal aborted, and the worker would have terminated its thread.
+   */
+  ended: 'stopped' | 'ended' | 'threw' | 'timeout'
+  error?: unknown
+}
+
+/**
+ * Runs one of a plugin's processes once, in this thread, as the worker would (decision 0010 point 16): as the plugin's
+ * own actor, with a signal that aborts after `forMs` (default 100), then waits its `stopTimeoutMs` (from the manifest's
+ * `process` capability, default 10 000) for it to return. For a plugin's own tests: that its process does its work as
+ * its own actor, and honours its signal. `runProcessOnce(ctx, plugin, 'presence', { forMs: 1000 })`.
+ */
+export async function runProcessOnce(ctx: ServiceContext, plugin: ShadePlugin, name: string, options: { forMs?: number } = {}): Promise<ProcessRunOnce> {
+  const process = plugin.processes?.find(candidate => candidate.name === name)
+  if (!process) throw notFound(`The ${plugin.name} plugin has no process named ${name}`)
+  const params = (plugin.capabilities?.process as { processes?: Record<string, { stopTimeoutMs?: number }> } | undefined)?.processes?.[name]
+  const stop = new AbortController()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const result = process.run(asPluginItself(ctx, plugin.name), stop.signal).then(
+    (): ProcessRunOnce => ({ ended: stop.signal.aborted ? 'stopped' : 'ended' }),
+    (error: unknown): ProcessRunOnce => (stop.signal.aborted ? { ended: 'stopped', error } : { ended: 'threw', error })
+  )
+  const aborted = new Promise<void>((resolve) => {
+    timer = setTimeout(() => {
+      stop.abort()
+      resolve()
+    }, options.forMs ?? 100)
+  })
+  const first = await Promise.race([result, aborted.then(() => null)])
+  if (first) {
+    clearTimeout(timer)
+    return first
+  }
+  let waited: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<ProcessRunOnce>((resolve) => {
+    waited = setTimeout(() => resolve({ ended: 'timeout' }), params?.stopTimeoutMs ?? 10_000)
+  })
+  const ended = await Promise.race([result, timeout])
+  clearTimeout(waited)
+  return ended
 }

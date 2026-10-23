@@ -34,6 +34,14 @@ another plugin's kv covers both kinds and names its tests, and rows on kv's quot
 
 *Amended* on 23 October 2026 (the http cache headers and SVG policy pull request, plugin platform design §7.1 item 9): point 22 is built, for trusted and untrusted plugins alike, with what it sets on every plugin answer (the SVG policy, `nosniff`, the plugin's own cache headers dropped) and an untrusted plugin's SVG answers; two rows of the *Threat model*.
 
+*Amended* on 23 October 2026 (the supervisor and process capability pull request, plugin platform design §7.1 item 10): point 16's processes are built: the manifest part `processes` (`{ name, run(ctx, signal) }`,
+its parameters in the `process` capability), the kernel's `ProcessSupervisor` with its numbers, worker threads with a
+heap limit and a heartbeat, a lease per singleton process, the status in `plugin_process_status` with an admin's
+Restart, and crashes in the error log. The *Threat model*'s rows on processes name their tests, and rows on a process
+acting with more than its plugin's grants and an untrusted plugin running one join them; a consequence on the memory a
+process thread needs joins the *Consequences*, with Dimitri's decision of the same day: `memoryMb` is at least 64 and
+64 by default.
+
 ## Context
 Plugins cover many kinds of client systems, and several need the same building blocks: a shop, bookings, event tickets
 and donations all take payments; forms, orders and bookings all send email. Built per plugin, each would be solved
@@ -223,11 +231,34 @@ What changed with this rewrite:
 None of the following exists in code yet. Each comes with its first user, as point 3 says, and each is a capability with
 parameters in [0008](0008-one-capabilities-declaration.md).
 
-16. **Processes** (capability `process`, manifest part `processes`, was "supervised services"; trusted plugins only):
-    long-running work a plugin declares (a connection to a device, a queue consumer). They run on the worker container
-    role, each in a worker thread (`node:worker_threads`), restarted with backoff, with a memory limit, a maximum number
-    of restarts and a graceful stop. Processes never run outside the worker. A singleton process runs once per instance
-    through a Redis lease. Each process's status is kept in a Postgres table and shown in the admin.
+16. **Processes** (built, 23 October 2026; capability `process`, manifest part `processes`, was "supervised services";
+    trusted plugins only): long-running work a plugin declares (a connection to a device, a queue consumer). They run on
+    the worker container role, each in a worker thread (`node:worker_threads`), restarted with backoff, with a memory
+    limit, a maximum number of restarts and a graceful stop. Processes never run outside the worker. A singleton process
+    runs once per instance through a Redis lease. Each process's status is kept in a Postgres table and shown in the
+    admin.
+    - A process is `{ name, run(ctx, signal) }` in the manifest's `processes`, with its parameters under its name in
+      the `process` capability: `mode` (`singleton` or `per-instance`), `memoryMb` (64–256, default 64; the minimum
+      decided by Dimitri on 23 October 2026, see *Consequences*),
+      `stopTimeoutMs` (1000–30000, default 10000), `maxRestarts` (1–50, default 10). The worker runs what the signed
+      (or loaded) declaration says. An untrusted plugin can have no `processes`, and its `process` capability is
+      refused when required and skipped when optional.
+    - The supervisor's numbers: backoff from 1 s doubling to 5 min, plus 0–20 % jitter; `failed` after `maxRestarts`,
+      until an admin's Restart, a switch on or an update; restarts back to 0 after 10 minutes of running; a heartbeat
+      every 5 s, and a thread that misses three is terminated as a crash; a stop posts `stop` (the signal aborts),
+      waits `stopTimeoutMs`, then terminates; a process whose `memoryMb` exceeds what is left of
+      `SHADE_PROCESSES_MEMORY_MB` (192 by default) is `failed` with that reason; a singleton's lease
+      `process:<plugin>:<process>` lives 30 s and is renewed every 10 s, a lost renewal stops it at once, and a worker
+      in standby tries again every 10 s (its lease token is the process's `ctx.leaseToken`).
+    - Each thread loads the process's plugin and the plugins it requires, as the worker did, and runs the process as
+      the plugin's own actor with its own database pool (2 connections) and no environment. The hooks a process fires
+      reach the plugins in its thread; the untrusted plugins' sandbox stays in the worker's main thread.
+    - What runs follows the `plugins` message: a plugin switched on starts its processes, one switched off or whose
+      optional capability is switched off stops them, and an admin's Restart (asked for in Postgres, `plugins.manage`,
+      audited `plugins.process-restart`) restarts the process on every worker that has it. An update takes effect
+      with the restart it needs. Each change is written to `plugin_process_status` (per plugin, process and worker,
+      the last error scrubbed), each crash to the error log (`plugin:<name>`, scope `process:<process>`), and rows of
+      workers gone for a day are deleted.
     - Three parts of the kernel run background work, beside the plugin loader, since core's own schedules use them
       too: `Scheduler` in `kernel/schedules/scheduler.ts`, `ProcessSupervisor` in `kernel/processes/supervisor.ts` and
       `QueueConsumer` in `kernel/queue/consumer.ts`. They use the ports only.
@@ -375,8 +406,12 @@ parameters in [0008](0008-one-capabilities-declaration.md).
 | A user's, a team member's or a token's answer kept by a cache on the way, and served to someone else | `cache` only on public `GET` routes, refused at load and in a sandbox package; `no-store` on every other answer, set by SHADE after the handler, whatever it sent | `apps/api/src/routes/plugin-routes.test.ts`: "sets the declared cache headers on public GET routes only, and no-store on user and session routes", "never caches an error, an answer other than 200, an answer that sets a cookie, or a route that is not GET", "gives an untrusted plugin's routes the same headers: its cache on public GET routes, the SVG policy, and none of its own"; `apps/api/src/routes/plugin-user-routes.test.ts`: "never lets a user or token route be cached, even with a cache that got past the loader and headers of its own (decision 0010 point 22)"; `shade/kernel/plugins/loader.test.ts`: "takes a cache on public GET routes only, never on user, session or token routes, and at most a day (decision 0010 point 22)"; `shade/features/plugin-manager/shared/untrusted.test.ts`: "takes a cache on public GET routes only, as a trusted plugin's route, and at most a day" |
 | A plugin's SVG running script on SHADE's origin | SHADE's policy on every SVG answer (no script, `sandbox`) and `nosniff` on every answer, replacing the plugin's own | `plugin-routes.test.ts`: "serves a plugin's SVG with a CSP that runs no script"; e2e `plugins-untrusted.spec.ts`: "serves an untrusted plugin's SVG with its declared cache and a policy that runs no script" |
 | A plugin failing while it says it is healthy, or hanging so it says nothing | Health measured by core from what it observes; a `health` check that gives no answer in time counts as unhealthy | to be built |
-| A process escaping its memory limit, or restarting forever | Worker thread limits, maximum restarts, backoff | to be built |
-| A singleton process running twice | A Redis lease | to be built |
+| A process escaping its memory limit, or restarting forever | Worker thread limits of at least 64 MB, the worker's memory budget, maximum restarts, backoff | `shade/kernel/plugins/loader.test.ts`: "refuses a process with less than 64 MB, and gives one without memoryMb 64 (Dimitri, 23 October 2026)"; `apps/api/src/worker/threads.test.ts`: "gives a process its heap limit, its plugin and process, and no environment", "says a process that runs out of memory ran out of memory, and keeps a thrown error's message"; `shade/kernel/processes/supervisor.test.ts`: "refuses to start a process beyond the worker's memory budget, with the reason as its status", "marks a process failed after its maximum restarts and starts it no more until an admin restarts it", "restarts a crashed process with exponential backoff and records backoff between starts"; `shade/kernel/processes/backoff.test.ts`: "waits 1, 2, 4 … seconds, capped at five minutes, with at most 20 % jitter" |
+| A process that hangs, or will not stop | A heartbeat every 5 s; three missed and the thread is terminated; a stop waits its stop timeout, then terminates | `supervisor.test.ts`: "terminates a process whose heartbeat stops for 15 seconds, and counts it as a crash", "stops gracefully: aborts the signal, waits the stop timeout, then terminates"; `threads.test.ts`: "carries ready and heartbeats, posts stop to end it gracefully, and terminates one that ignores it" |
+| A singleton process running twice | A Redis lease, renewed while it runs; a lost renewal stops it at once | `supervisor.test.ts`: "runs a singleton process on one worker only", "starts it on another worker once the first one's lease expires", "lets a new worker wait while the old one still holds the lease (blue-green), and take over when it releases", "stops a singleton at once when its lease is lost" |
+| A process doing more than its plugin's grants, or running as an admin | Its thread makes the plugin's own actor, with exactly its `uses` | `apps/api/src/process-thread.test.ts`: "runs a trusted plugin's process as the plugin's own actor until it is stopped, then ends with code 0" |
+| An untrusted plugin keeping work running | `processes` is not a part an untrusted plugin may have, and `process` is for trusted plugins only | `shade/kernel/plugins/loader.test.ts`: "refuses processes in an untrusted plugin, as a part and as a capability (decision 0010 point 16)"; `shade/features/plugin-manager/server/capabilities.test.ts`: "installs readme-cards untrusted with its process capability skipped, and its routes working" |
+| A process that keeps failing without anyone noticing | Its state, restarts and last error on the Plugins page, each crash in the error log, an admin's Restart | `apps/api/src/bootstrap/processes.test.ts`: "records a crash in the error log as the plugin's, with the process as its scope", "runs a plugin's processes as its switch, its capability and an admin's Restart say, following the plugins message"; e2e `plugins-processes.spec.ts`: "shows an admin a plugin's processes with their state, restarts and last error, and restarts a failed one" |
 | A webhook sent to an internal address | Only public addresses | to be built |
 | A forged webhook to a client's system | Each request signed | to be built |
 | An event stream leaking another user's events | Each stream checked like its route, per user | to be built |
@@ -404,6 +439,11 @@ parameters in [0008](0008-one-capabilities-declaration.md).
 - `croner` 10.0.1 is a dependency of `shade`, pinned exactly, since the cron schedules pull request (22 October 2026).
 - Following the clock-change rule exactly, a schedule that runs every hour or more often pauses for the hour the clocks
   go back, since every time in it occurs twice.
+- A process's thread loads SHADE's server code before the plugin's own: about 30 MB of its heap (measured 23 October
+  2026; 32 MB ran out of memory as the thread started). So a process's `memoryMb` is at least 64 and 64 when it gives
+  none (Dimitri, 23 October 2026; the design's 16 was too low to start); the most stays 256, and the worker's
+  `SHADE_PROCESSES_MEMORY_MB` budget stays 192 MB, three processes at the default. A declaration below 64 is refused
+  when the plugin loads and at build, saying so.
 
 ## Revisit when
 - A second provider of any capability is needed (Stripe, another mail API, another channel): write it as a driver.

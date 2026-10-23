@@ -4,13 +4,15 @@ import { updatedAt } from '../../../kernel/db/columns'
 
 /**
  * Plugins' processes as each worker runs them (decision 0003 point 1, decision 0010 point 16), shown on the Plugins
- * page. One row per plugin, process and worker (`holder`); rows of workers not seen for 24 hours are deleted by a core
- * schedule. Scaffold (plugin platform, Phase 3): nothing reads or writes it yet.
+ * page. One row per plugin, process and worker (`holder`), written by the worker's supervisor at every change and
+ * touched every minute while the worker runs; rows of workers not seen for 24 hours are deleted by a core schedule
+ * (`PROCESS_STATUS_PURGE_JOB`). An admin's Restart is asked for here (`restart_requested_at`), and the workers follow it
+ * at the `plugins` message or their next re-read: the row is the truth, the message only says "re-read".
  */
 export const pluginProcessStatus = pgTable('plugin_process_status', {
   plugin: text('plugin').notNull(),
   process: text('process').notNull(),
-  /** The worker's id (host name + pid + start time). */
+  /** The worker's id (host name + pid + a random part). */
   holder: text('holder').notNull(),
   /** `singleton` or `per-instance`. */
   mode: text('mode').notNull(),
@@ -21,11 +23,16 @@ export const pluginProcessStatus = pgTable('plugin_process_status', {
   lastError: text('last_error'),
   lastErrorAt: timestamp('last_error_at', { withTimezone: true }),
   startedAt: timestamp('started_at', { withTimezone: true }),
+  /** Beside the status: "standby on <holder>" for a singleton another worker runs, "lease lost: …". At most 200 characters. */
+  note: text('note'),
+  /** When an admin last asked for a Restart of this process (on every worker that has it). */
+  restartRequestedAt: timestamp('restart_requested_at', { withTimezone: true }),
   updatedAt: updatedAt()
 }, t => [
   primaryKey({ columns: [t.plugin, t.process, t.holder] }),
   index('plugin_process_status_updated_at_idx').on(t.updatedAt),
   check('plugin_process_status_mode_check', sql`${t.mode} in ('singleton', 'per-instance')`),
   check('plugin_process_status_status_check', sql`${t.status} in ('starting', 'running', 'backoff', 'failed', 'stopped')`),
-  check('plugin_process_status_last_error_check', sql`char_length(${t.lastError}) <= 500`)
+  check('plugin_process_status_last_error_check', sql`char_length(${t.lastError}) <= 500`),
+  check('plugin_process_status_note_check', sql`char_length(${t.note}) <= 200`)
 ])

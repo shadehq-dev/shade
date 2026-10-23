@@ -161,12 +161,12 @@ export const RESERVED_NAMES: ReadonlySet<string> = new Set([
   ...CORE_ACTIONS.map(action => action.split('.')[0]!),
   'collections', 'plugins', 'user', 'visitor', 'public', 'api', 'auth', 'account', 'mcp', 'core', 'shade', 'admin',
   // The areas for managing plugins under `/api/plugins` (cleanup step 7b; `capabilities`, decision 0008; `trust`,
-  // decision 0007).
-  'catalog', 'packages', 'uploads', 'capabilities', 'trust',
+  // decision 0007; `processes`, decision 0010 point 16).
+  'catalog', 'packages', 'uploads', 'capabilities', 'trust', 'processes',
   'payments', 'email', 'forms', 'visitors', 'team', 'users', 'scheduling', 'consent', 'privacy', 'retention', 'data', 'ai',
   'pages', 'navigation', 'footer', 'posts'
-  // TODO: add 'approvals' and 'processes' (the plugin platform's management areas under `/api/plugins`) with the PRs
-  // that mount them (plugin platform design §6); adding them now would refuse plugin names.
+  // TODO: add 'approvals' (the approval flow's area under `/api/plugins`) with the PR that mounts it (plugin platform
+  // design §6); adding it now would refuse a plugin name for nothing.
 ])
 
 /** The manifest keys a plugin sets. */
@@ -231,6 +231,7 @@ export function validatePlugin(plugin: ShadePlugin, trust: PluginTrustLevel = pl
     problems.push(...scheduleTimingProblems(schedule as unknown as Record<string, unknown>))
   }
   problems.push(...repeatProblems('schedule', (plugin.schedules ?? []).map(schedule => schedule.name)))
+  problems.push(...processProblems(plugin, trust))
   for (const [role, granted] of Object.entries(plugin.permissions?.grants ?? {})) {
     // A plugin's actor holds its own plugin's `uses` only (decision 0008): no plugin grants to every plugin.
     if (role === 'plugin') problems.push('permissions.grants cannot grant to the plugin role: list what the plugin itself does in uses')
@@ -453,6 +454,44 @@ function registerCatalog(plugins: readonly ShadePlugin[]): { routes: Map<string,
   // Only now is every action registered, collections' included: an unknown one throws, and the load is undone.
   for (const plugin of plugins) setPluginGrants(plugin.name, (plugin.uses ?? []) as readonly string[])
   return { routes, schedules }
+}
+
+/**
+ * What is wrong with a plugin's processes (decision 0010 point 16): trusted plugins only; each `{ name, run }` with a
+ * short name, once; and each with its parameters under its name in the `process` capability, which names no process
+ * the manifest doesn't have. Without them the supervisor wouldn't know its mode or limits.
+ */
+export function processProblems(plugin: ShadePlugin, trust: PluginTrustLevel): string[] {
+  const processes = (plugin as { processes?: unknown }).processes
+  if (processes === undefined) return []
+  if (trust !== 'trusted') return ['processes are for trusted plugins only: an untrusted plugin cannot keep work running']
+  if (!Array.isArray(processes)) return ['processes must be a list of { name, run }']
+  const problems: string[] = []
+  const names: string[] = []
+  for (const process of processes as unknown[]) {
+    if (!isPlainObject(process) || typeof process.name !== 'string' || typeof process.run !== 'function') {
+      problems.push('each process must be { name, run(ctx, signal) }')
+      continue
+    }
+    const problem = shortKeyProblem('process', process.name)
+    if (problem) problems.push(problem)
+    const extra = Object.keys(process).filter(key => key !== 'name' && key !== 'run')
+    if (extra.length) problems.push(`process "${process.name}" has keys SHADE does not know: ${extra.join(', ')} (its parameters go in capabilities.process.processes.${process.name})`)
+    names.push(process.name)
+  }
+  problems.push(...repeatProblems('process', names))
+  const declared = (plugin.capabilities?.process as { processes?: Record<string, unknown> } | undefined)?.processes
+  if (!isPlainObject(declared)) {
+    if (names.length) problems.push(`processes need the process capability with each process's parameters: capabilities: { process: { processes: { ${names[0]}: { mode: 'singleton' } } } }`)
+    return problems
+  }
+  for (const name of names) {
+    if (!(name in declared)) problems.push(`process "${name}" has no parameters in capabilities.process.processes`)
+  }
+  for (const name of Object.keys(declared)) {
+    if (!names.includes(name)) problems.push(`capabilities.process.processes names "${name}", which is not one of the manifest's processes`)
+  }
+  return problems
 }
 
 /**

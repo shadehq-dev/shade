@@ -65,7 +65,7 @@ export interface CapabilityEntry {
 /** A process's parameters (the `process` capability, decision 0010 point 16). */
 export interface ProcessParams {
   mode: 'singleton' | 'per-instance'
-  /** 16..256, default 64: the worker thread's `resourceLimits.maxOldGenerationSizeMb`. */
+  /** 64..256, default 64: the worker thread's `resourceLimits.maxOldGenerationSizeMb` (SHADE's own code takes about 30 MB of it). */
   memoryMb?: number
   /** 1000..30000, default 10000: how long a stop waits before the thread is terminated. */
   stopTimeoutMs?: number
@@ -311,6 +311,7 @@ function derivedLines(plugin: ShadePlugin): Partial<Record<CapabilityName, strin
   add('users', routes.filter(route => routeAuthKind(route) === 'user').map(userRouteLine))
   add('users', sharedUserRolesOf(plugin).map(role => `shared role ${role}`))
   add('schedule', (plugin.schedules ?? []).map(scheduleLine))
+  add('process', (plugin.processes ?? []).map(process => process.name))
   add('allowedSources', (['site', 'admin'] as const).flatMap(side => Object.entries(plugin.allowedSources?.[side] ?? {})
     .flatMap(([kind, sources]) => (sources as readonly string[] | undefined ?? []).map(source => `${side} ${kind} ${source}`))))
   add('sharedCollections', [...(plugin.shares?.collections ?? [])])

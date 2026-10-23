@@ -13,10 +13,22 @@ export const CapabilityNeedSchema = z.enum(['required', 'optional'])
 /** `CapabilityData` (decision 0018): what a data-storing capability keeps. The kernel's, which kv's own definition uses too. */
 export { CapabilityDataSchema }
 
-/** `ProcessParams`, with the limits of the plugin platform design §3.1. */
+/** The least a process's heap may be (Dimitri, 23 October 2026): SHADE's own server code takes about 30 MB of it. */
+export const PROCESS_MIN_MEMORY_MB = 64
+/** The most a process's heap may be. */
+export const PROCESS_MAX_MEMORY_MB = 256
+
+/**
+ * `ProcessParams`, with the limits of the plugin platform design §3.1; `memoryMb` 64–256 (default 64), since a thread
+ * needs about 30 MB for SHADE's own code before the plugin's (decided 23 October 2026).
+ */
 export const ProcessParamsSchema = z.strictObject({
   mode: z.enum(['singleton', 'per-instance']),
-  memoryMb: z.number().int().min(16).max(256).optional(),
+  memoryMb: z.number()
+    .int('memoryMb must be a whole number of MB')
+    .min(PROCESS_MIN_MEMORY_MB, `memoryMb must be at least ${PROCESS_MIN_MEMORY_MB} MB: a process's thread needs about 30 MB for SHADE's own code before the plugin's`)
+    .max(PROCESS_MAX_MEMORY_MB, `memoryMb must be at most ${PROCESS_MAX_MEMORY_MB} MB`)
+    .optional(),
   stopTimeoutMs: z.number().int().min(1000).max(30_000).optional(),
   maxRestarts: z.number().int().min(1).max(50).optional()
 })

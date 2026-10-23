@@ -1,7 +1,8 @@
 // Bundles the API for production with esbuild (decision 0004): the server (`dist/server.mjs`) and the console
 // commands (`dist/console/<name>.mjs`). Workspace code is inlined; sharp and workerd (native) stay outside the bundle and are
 // installed next to it in the image.
-//   node scripts/build.mjs   → dist/server.mjs, dist/accessibility-worker.mjs (decision 0013), dist/console/create-admin.mjs,
+//   node scripts/build.mjs   → dist/server.mjs, dist/accessibility-worker.mjs (decision 0013), dist/process-thread.mjs
+//                               (plugins' processes, decision 0010 point 16), dist/console/create-admin.mjs,
 //                               dist/console/env-file.mjs
 // Server packages (decision 0007) run on the API's own SDK, zod and drizzle: the server is built together with
 // `plugin-hooks.mjs` and one file per shared module (`shared-modules/<name>.mjs`, src/plugin-modules.ts), with code
@@ -40,7 +41,7 @@ export async function buildApi({ outdir = `${root}dist`, extraEntries = {} } = {
     ...common,
     splitting: true,
     chunkNames: 'chunks/[name]-[hash]',
-    entryPoints: { 'server': `${root}src/server.ts`, 'plugin-hooks': `${root}src/plugin-hooks.mjs`, 'accessibility-worker': `${root}src/accessibility-worker.ts`, ...sharedModules(), ...extraEntries },
+    entryPoints: { 'server': `${root}src/server.ts`, 'plugin-hooks': `${root}src/plugin-hooks.mjs`, 'accessibility-worker': `${root}src/accessibility-worker.ts`, 'process-thread': `${root}src/process-thread.ts`, ...sharedModules(), ...extraEntries },
     outdir
   })
   await build({ ...common, entryPoints: { 'create-admin': `${root}src/console/create-admin.ts`, 'env-file': `${root}src/console/env-file.ts` }, outdir: `${outdir}/console` })

@@ -1,21 +1,51 @@
+import { isMainThread, parentPort, workerData } from 'node:worker_threads'
+import { pathToFileURL } from 'node:url'
+import {
+  asPluginItself,
+  createDeployTrigger,
+  createPreviewTokens,
+  createVault,
+  refreshPluginSwitch,
+  SYSTEM_ACTOR_ID,
+  type DeployTrigger,
+  type ServiceContext
+} from '@shadestack/core/services'
+import { createDb, type Database } from '@shadestack/core/db'
+import { loadPlugins, requiredPlugins, type ShadePlugin } from '@shadestack/core/plugins'
+import type { Config } from './config'
+import { registerPluginModules } from './plugin-modules'
+import { createRedisPorts, type RedisPorts } from './redis/driver'
+import type { PluginEntry } from './bootstrap/runtime'
+import { createStorageFor } from './bootstrap/storage'
+
 /*
- * The worker thread entry of a plugin's process (decision 0010 point 16), built next to `accessibility-worker.mjs`
- * once it is built (`scripts/build.mjs` adds the entry then). `config.ts` stays the only reader of the environment:
- * the thread gets its config values in `workerData`.
+ * The worker thread entry of a plugin's process (decision 0010 point 16; plugin platform design §4.4), built next to
+ * `accessibility-worker.mjs` (scripts/build.mjs). The supervisor's thread factory (worker/threads.ts) starts one per
+ * process, on the worker container role only. `config.ts` stays the only reader of the environment: the thread gets
+ * its config values in `workerData`, and no environment at all.
  *
- * Scaffold (plugin platform, Phase 3): the types and the entry's signature; nothing runs at import.
+ * It registers the plugin module hooks, imports the process's plugin and the plugins it requires from those the worker
+ * loaded at start, and loads them as the worker did (actions, the plugin actor's `uses`, collections, hooks; no
+ * migrations), finds the process, and runs it with a context of its own: the plugin's own actor (`asPluginItself`,
+ * `asPlugin` after naming pull request 12), its own small database pool (2 connections), and Redis only when it is
+ * used. It posts 'ready', then a heartbeat every 5 seconds while the process runs; 'stop' from the supervisor aborts
+ * the process's signal. A process that throws, or returns before it was stopped, ends the thread with code 1 and its
+ * error; one that returns after the stop, with code 0. Hooks fired by what a process does reach the plugins loaded in
+ * its thread; untrusted plugins' sandbox stays in the worker's main thread, so their hooks don't hear it.
  */
 
 /** What the supervisor's thread factory passes a thread (`workerData`). */
 export interface ProcessThreadData {
   plugin: string
   process: string
-  databaseUrl: string
-  /** The thread's own pool: 2 connections. */
-  databasePoolMax: number
-  redisUrl: string
-  /** The folder the plugin's package was unpacked to. */
-  packageDir: string
+  /** A singleton's lease token (`ctx.leaseToken`); null for a process on every worker. */
+  leaseToken: number | null
+  /** The worker's config, with the thread's own database pool (`DATABASE_POOL_MAX` 2). */
+  config: Config
+  /** The trusted plugins the worker loaded at start, in its order: each thread loads the same. */
+  plugins: readonly PluginEntry[]
+  /** Where server packages are unpacked: the module hooks give them the API's own SDK, zod and drizzle. */
+  packageRoots: readonly string[]
 }
 
 /** Messages a thread posts to the supervisor. */
@@ -24,11 +54,127 @@ export type ProcessThreadMessage = { type: 'heartbeat' } | { type: 'ready' } | {
 /** Messages the supervisor posts to a thread. */
 export type ProcessThreadCommand = { type: 'stop' }
 
-/** Runs the process in this thread until it is told to stop. */
-export async function runProcessThread(data: ProcessThreadData, post: (message: ProcessThreadMessage) => void): Promise<void> {
-  void [data, post]
-  // TODO: Register module hooks, import the plugin, find the process, build the context (`asPlugin`, today
-  // `asPluginItself`; own pool max 2), run with signal, post heartbeat every 5 s (plugin platform design §4.4, thread
-  // entry).
-  throw new Error('Not built yet: runProcessThread')
+/** How often a running process's thread says it is alive. */
+export const THREAD_HEARTBEAT_MS = 5_000
+
+/** What the thread reports of an error: its name and message, never a stack the status would keep. */
+function errorText(error: unknown): string {
+  return error instanceof Error ? `${error.name === 'Error' ? '' : `${error.name}: `}${error.message}` : String(error)
+}
+
+/**
+ * Runs the process in this thread until `stop` aborts or it ends; resolves to the thread's exit code. Errors are
+ * posted (`error`) before it resolves. `given.db`: a database to use instead of its own pool (tests).
+ */
+export async function runProcessThread(data: ProcessThreadData, post: (message: ProcessThreadMessage) => void, stop: AbortSignal, given: { db?: Database } = {}): Promise<number> {
+  const { config } = data
+  // Its own pool (tests give theirs, which they close themselves).
+  const db = given.db ?? createDb(config.DATABASE_URL, { max: config.DATABASE_POOL_MAX })
+  let redis: RedisPorts | undefined
+  let deploy: DeployTrigger | undefined
+  let heartbeat: ReturnType<typeof setInterval> | undefined
+  const redisPorts = () => {
+    redis ??= createRedisPorts(config.REDIS_URL, { prefix: config.REDIS_PREFIX, name: `shade-process-${data.plugin}`, onError: () => {} })
+    return redis.ports
+  }
+  try {
+    // The plugin and the plugins it requires, as the worker loaded them: its actor gets exactly its `uses`, the
+    // collections it may use are there, and its hooks and theirs hear what it does. Not the whole catalog: each thread
+    // keeps to its own heap limit (SHADE's server code alone takes about 30 MB of it).
+    if (data.packageRoots.length) registerPluginModules(data.packageRoots)
+    const entries = new Map(data.plugins.map(entry => [entry.name, entry]))
+    const plugins: ShadePlugin[] = []
+    for (const queue = [data.plugin]; queue.length;) {
+      const name = queue.shift()!
+      if (plugins.some(plugin => plugin.name === name)) continue
+      const entry = entries.get(name)
+      if (!entry) throw new Error(`The ${name} plugin is not among the plugins this worker loaded`)
+      const plugin = ((await import(pathToFileURL(entry.entry).href)) as { default?: ShadePlugin }).default
+      if (!plugin || plugin.name !== name) throw new Error(`${entry.entry} is not the ${name} plugin`)
+      plugins.push(plugin)
+      queue.push(...Object.keys(requiredPlugins(plugin)))
+    }
+    const loaded = await loadPlugins(plugins, {
+      db,
+      migrate: false,
+      pluginDirs: Object.fromEntries(data.plugins.map(({ name, dir }) => [name, dir])),
+      onHookError: (plugin, hook, error) => console.error(`[process ${data.plugin}:${data.process}] the ${plugin} plugin's ${hook} hook failed`, error)
+    })
+    await refreshPluginSwitch(db)
+    const plugin = loaded.plugins.find(candidate => candidate.name === data.plugin)
+    const found = plugin?.processes?.find(candidate => candidate.name === data.process)
+    if (!found) throw new Error(`The ${data.plugin} plugin has no process named ${data.process}`)
+
+    const vault = createVault(config.APP_SECRET, 'shade:plugin-settings')
+    let storage: ServiceContext['storage'] | undefined
+    const system: ServiceContext = {
+      db,
+      actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: `process ${data.plugin}:${data.process}` },
+      via: 'cli',
+      get storage() {
+        storage ??= createStorageFor(config)
+        return storage
+      },
+      get deploy() {
+        deploy ??= createDeployTrigger({ db, debounceMs: config.DEPLOY_DEBOUNCE_MS, maxWaitMs: config.DEPLOY_MAX_WAIT_MS, context: () => system })
+        return deploy
+      },
+      hooks: loaded.hooks,
+      vault,
+      publicUrl: config.PUBLIC_URL,
+      userUrl: config.userUrl,
+      ...(config.MOLLIE_API_URL ? { providerUrls: { mollie: config.MOLLIE_API_URL } } : {}),
+      trustedPluginKeys: config.trustedPluginKeys,
+      previews: createPreviewTokens(config.APP_SECRET),
+      get leases() {
+        return redisPorts().leases
+      },
+      get queue() {
+        return redisPorts().queue
+      },
+      get messages() {
+        return redisPorts().messages
+      },
+      get counters() {
+        return redisPorts().counters
+      },
+      get cache() {
+        return redisPorts().cache
+      },
+      ...(data.leaseToken === null ? {} : { leaseToken: data.leaseToken })
+    }
+    // The plugin's own actor: what its `uses` lists, nothing more (decision 0008).
+    const ctx = asPluginItself(system, data.plugin)
+
+    if (stop.aborted) return 0
+    post({ type: 'ready' })
+    heartbeat = setInterval(() => post({ type: 'heartbeat' }), THREAD_HEARTBEAT_MS)
+    await found.run(ctx, stop)
+    if (!stop.aborted) {
+      post({ type: 'error', error: 'The process ended by itself: a process runs until it is stopped' })
+      return 1
+    }
+    return 0
+  } catch (error) {
+    // Thrown after the stop is the process ending as it was asked to.
+    if (stop.aborted && (error as { name?: unknown })?.name === 'AbortError') return 0
+    post({ type: 'error', error: errorText(error) })
+    return 1
+  } finally {
+    if (heartbeat) clearInterval(heartbeat)
+    await deploy?.flush().catch(() => {})
+    await redis?.close().catch(() => {})
+    if (!given.db) await db.$client.end({ timeout: 5 }).catch(() => {})
+  }
+}
+
+// Started by the supervisor's thread factory: runs, then ends the thread with the process's exit code.
+if (!isMainThread && parentPort && (workerData as Partial<ProcessThreadData> | null)?.process) {
+  const port = parentPort
+  const stop = new AbortController()
+  port.on('message', (command: ProcessThreadCommand) => {
+    if (command?.type === 'stop') stop.abort()
+  })
+  const code = await runProcessThread(workerData as ProcessThreadData, message => port.postMessage(message), stop.signal)
+  process.exit(code)
 }

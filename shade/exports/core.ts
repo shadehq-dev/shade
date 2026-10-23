@@ -28,7 +28,39 @@ export { follow, SAFETY_REREAD_MS, type Follower, type FollowOptions, type Rerea
 // The worker container role's scheduler (decision 0010 points 16 and 17): schedules on leases, one run per due time.
 export { CRON_RECHECK_MS, dueMarkTtl, dueTime, Scheduler, SCHEDULE_LEASE_TTL_MS, SCHEDULER_STOP_WAIT_MS, type ScheduledWork, type SchedulerOptions } from '../kernel/schedules/scheduler'
 export { nextRun, parseCron, timeZoneProblem, type CronSchedule } from '../kernel/schedules/cron'
-export type { ProcessThread, ThreadFactory } from '../kernel/processes/supervisor'
+// Plugins' processes (decision 0010 point 16): the worker container role's supervisor, and their status for the
+// Plugins page with an admin's Restart.
+export {
+  noMemoryLeft,
+  PROCESS_DEFAULTS,
+  PROCESS_HEARTBEAT_MS,
+  PROCESS_LEASE_TTL_MS,
+  processLeaseName,
+  ProcessSupervisor,
+  withProcessDefaults,
+  type PluginProcess,
+  type ProcessCrash,
+  type ProcessStatus,
+  type ProcessStatusChange,
+  type ProcessThread,
+  type ProcessThreadSpec,
+  type SupervisorOptions,
+  type ThreadFactory,
+  type WantedProcess
+} from '../kernel/processes/supervisor'
+export type { ProcessParams } from '../kernel/plugins/capabilities'
+export {
+  listProcessStatus,
+  PROCESS_STATUS_PURGE_JOB,
+  PROCESS_STATUS_TOUCH_MS,
+  processHealthOf,
+  processRestartRequests,
+  purgeProcessStatus,
+  recordProcessStatus,
+  requestProcessRestart,
+  touchProcessStatus,
+  type ProcessStatusView
+} from '../features/plugin-manager/server/process-status'
 export * from '../features/ai/server/ai-changes'
 export * from '../features/audit/server/audit'
 export * from '../blocks/service'
@@ -78,7 +110,7 @@ export * from '../features/plugin-manager/server/plugin-pages'
 export * from '../features/plugin-manager/server/admin-parts'
 export { instanceTrust, pluginTrustView, type InstanceTrustConfig } from '../features/plugin-manager/server/trust-info'
 // Each plugin's capabilities on this instance (decision 0008): their states, the optional switch, and the refusals.
-export { assertCapability, capabilityActive, capabilityStates, hasCapability, needCapability, setOptionalCapability } from '../features/plugin-manager/server/capabilities'
+export { assertCapability, capabilityActive, capabilityStates, declaredCapabilities, hasCapability, needCapability, setOptionalCapability } from '../features/plugin-manager/server/capabilities'
 // Every plugin's kv (decision 0010 point 18), and its purge on the worker container role.
 export { KV_PURGE_JOB, pluginKv } from '../features/kv/server'
 export * from '../features/data/server/sources'

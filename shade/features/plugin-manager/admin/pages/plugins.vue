@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { PluginBackupSummary, PluginInfo } from '../../shared/plugins'
+import type { ProcessStatusView } from '../../shared/processes'
 import type { TrustInfo } from '../../shared/trust'
 
 // The route refuses what the sidebar hides (the API refuses it anyway).
@@ -13,7 +14,8 @@ definePageMeta({ can: 'plugins.read' })
  * Switching reloads the plugin switch, so the sidebar follows at once. Untrusted plugins (decision 0007) show what
  * they may do, and are removed instead of uninstalled; admins allow and upload them above the list. Trust is visible
  * (decision 0007): the instance's trust in a card at the top (InstanceTrustCard), and each plugin's in
- * its badge (PluginTrustBadge), both as SHADE worked them out.
+ * its badge (PluginTrustBadge), both as SHADE worked them out. A plugin with processes (decision 0010 point 16) shows
+ * them on its card (PluginProcessesTable), refreshed every 10 seconds while the page is open.
  */
 const { t, te } = useI18n()
 const can = useCan()
@@ -24,6 +26,14 @@ useSeoMeta({ title: () => t('plugins.title') })
 
 const { data: plugins, error, refresh: refreshPlugins } = await useFetch<PluginInfo[]>('/api/plugins/catalog', { default: () => [] })
 const { data: trust, refresh: refreshTrust } = await useFetch<TrustInfo>('/api/plugins/trust')
+// Plugins' processes on every worker (decision 0010 point 16), refreshed every 10 seconds while the page is open.
+const { data: processes, refresh: refreshProcesses } = await useFetch<ProcessStatusView[]>('/api/plugins/processes', { default: () => [] })
+const processesOf = (plugin: PluginInfo) => processes.value.filter(row => row.plugin === plugin.name)
+let processTimer: ReturnType<typeof setInterval> | undefined
+onMounted(() => {
+  processTimer = setInterval(() => void refreshProcesses(), 10_000)
+})
+onBeforeUnmount(() => clearInterval(processTimer))
 /** The plugins and the counts and switch of the trust card change together. */
 const refresh = () => Promise.all([refreshPlugins(), refreshTrust()])
 /** The approved packages' hashes, by the plugin's title, for the trust card's technical details. */
@@ -199,6 +209,14 @@ const servicePath = (service: string) => (service === 'user-accounts' ? '/users'
               </p>
               <!-- Its capabilities (decision 0008): active or skipped, with a switch for each optional one. -->
               <PluginCapabilitiesList :plugin="plugin.name" class="mt-1" />
+              <!-- Its processes on every worker (decision 0010 point 16): state, restarts, last error, Restart. -->
+              <PluginProcessesTable
+                v-if="processesOf(plugin).length"
+                :plugin="plugin.name"
+                :rows="processesOf(plugin)"
+                class="mt-2"
+                @restarted="refreshProcesses()"
+              />
             </div>
             <div class="flex items-center gap-2">
               <UButton

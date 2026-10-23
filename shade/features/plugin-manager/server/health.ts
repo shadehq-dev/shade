@@ -44,7 +44,9 @@ export async function pluginHealth(ctx: ServiceContext, plugin: string): Promise
   void [ctx, plugin]
   // TODO: Build health from processes, schedules, dead letters, route and sandbox errors and failed webhooks;
   // call each `health` check every 5 minutes with a 10 s limit, no answer counts as unhealthy (plugin platform design
-  // §4.9 health).
+  // §4.9 health). The processes part is built: `processHealthOf(ctx.db, plugin)` (process-status.ts) gives each
+  // process on the current workers with its status, restarts and whether it counts as healthy (not failed, not in
+  // backoff), for `measured.processes` and `measured.healthy`.
   throw new Error('Not built yet: pluginHealth')
 }
 

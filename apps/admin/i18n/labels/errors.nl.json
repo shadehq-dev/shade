@@ -87,6 +87,7 @@
   "Payments need SHADE's public address (PUBLIC_URL)": "Betalingen hebben het openbare adres van SHADE nodig (PUBLIC_URL)",
   "Periods on one day may not overlap": "Perioden op één dag mogen elkaar niet overlappen",
   "Plugin not found": "Plug-in niet gevonden",
+  "Process not found": "Proces niet gevonden",
   "Release not found": "Release niet gevonden",
   "Replace a PDF with a PDF": "Vervang een pdf door een pdf",
   "Replace a font with a WOFF2 font": "Vervang een lettertype door een WOFF2-lettertype",

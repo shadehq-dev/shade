@@ -1,0 +1,151 @@
+import {
+  capabilityActive,
+  declaredCapabilities,
+  follow,
+  processRestartRequests,
+  ProcessSupervisor,
+  PROCESS_STATUS_TOUCH_MS,
+  recordProcessStatus,
+  refreshPluginSwitch,
+  systemClock,
+  touchProcessStatus,
+  withProcessDefaults,
+  type CoordinationClock,
+  type ProcessCrash,
+  type ProcessParams,
+  type ThreadFactory,
+  type WantedProcess
+} from '@shadestack/core/services'
+import { isPluginOn } from '@shadestack/core/plugins'
+import { nodeThreadFactory, THREAD_DATABASE_POOL_MAX } from '../worker/threads'
+import type { Runtime } from './runtime'
+
+/*
+ * Plugins' processes on the worker container role (decision 0002 point 3, decision 0010 point 16; plugin platform
+ * design §4.4): the kernel's `ProcessSupervisor`, with worker threads from `nodeThreadFactory`, its status written to
+ * `plugin_process_status`, and crashes in the error log (`plugin:<name>`, scope `process:<process>`). Processes never run
+ * outside the worker: only `startBackground` starts this.
+ *
+ * What runs follows the `plugins` channel (decision 0003 point 3): a plugin switched on starts its processes, one
+ * switched off (or removed, or its optional process capability switched off) stops them, and an admin's Restart
+ * (`requestProcessRestart`, asked for in Postgres) restarts them on every worker; the 60-second safety re-read catches a
+ * lost message. An update takes effect after the restart an admin asks for: the worker stops every process gracefully
+ * and exits, and its host starts it again.
+ */
+
+/**
+ * The processes that should run on this worker: those of the trusted plugins loaded at start that are switched on,
+ * whose process capability is active, each with the parameters of its signed (or loaded) declaration, defaults filled
+ * in. Untrusted plugins have none (decision 0007 point 7): they are not among the plugins loaded at start.
+ */
+export async function wantedProcesses(runtime: Runtime): Promise<WantedProcess[]> {
+  const { plugins } = await runtime.plugins()
+  const wanted: WantedProcess[] = []
+  for (const plugin of plugins) {
+    if (!plugin.processes?.length || plugin.sandbox || !isPluginOn(plugin.name)) continue
+    if (!await capabilityActive(runtime.db, plugin.name, 'process')) continue
+    // What the admin agreed to: the declaration of the signed package (or of the development folder).
+    const declared = await declaredCapabilities(runtime.db, plugin.name)
+    if (declared?.trust !== 'trusted') continue
+    const params = (declared.resolved.process?.params as { processes?: Record<string, ProcessParams> } | undefined)?.processes ?? {}
+    for (const process of plugin.processes) {
+      const own = params[process.name]
+      if (own) wanted.push({ plugin: plugin.name, process: process.name, params: withProcessDefaults(own) })
+    }
+  }
+  return wanted
+}
+
+/** A crash as the error log keeps it. */
+function crashError(crash: ProcessCrash): Error {
+  return Object.assign(new Error(`The ${crash.process} process of the ${crash.plugin} plugin stopped: ${crash.error}`), { name: 'ProcessCrash' })
+}
+
+export interface ProcessesOptions {
+  /** This worker's id. */
+  holder: string
+  /** The worker thread entry (server.ts: `process-thread.mjs` beside the built server, or its source under tsx). */
+  entry?: URL | undefined
+  /** Instead of worker threads from `entry` (tests). */
+  threads?: ThreadFactory
+  clock?: CoordinationClock
+}
+
+/** Starts the supervisor and follows the `plugins` channel. Resolves to a function that stops every process. */
+export async function startProcesses(runtime: Runtime, options: ProcessesOptions): Promise<{ stop: () => Promise<void>, supervisor: ProcessSupervisor }> {
+  const { config } = runtime
+  const clock = options.clock ?? systemClock
+  const threads = options.threads ?? (options.entry
+    ? nodeThreadFactory({
+        entry: options.entry,
+        workerData: {
+          config: { ...config, DATABASE_POOL_MAX: THREAD_DATABASE_POOL_MAX },
+          plugins: runtime.pluginEntries(),
+          packageRoots: [config.PLUGIN_PACKAGES_DIR]
+        }
+      })
+    : undefined)
+  if (!threads) throw new Error('startProcesses needs the worker thread entry (process-thread) or a thread factory')
+  let failing = false
+  const supervisor = new ProcessSupervisor({
+    threads,
+    leases: runtime.redis.ports.leases,
+    holder: options.holder,
+    clock,
+    budgetMb: config.SHADE_PROCESSES_MEMORY_MB,
+    onStatus: change => recordProcessStatus(runtime.db, change),
+    onCrash: (crash) => {
+      console.error(`[processes] ${crash.plugin}:${crash.process} stopped (${crash.restarts} restart${crash.restarts === 1 ? '' : 's'}): ${crash.error}`)
+      void runtime.reportError({ source: `plugin:${crash.plugin}`, plugin: crash.plugin, scope: `process:${crash.process}`, error: crashError(crash) })
+    },
+    onError: (error) => {
+      if (!failing) console.error('[processes] could not write a process\'s status or read its lease', error)
+      failing = true
+    }
+  })
+
+  // Restart requests seen so far: a request older than this worker's first read is of a worker before it.
+  let seen: Map<string, number> | undefined
+  const follower = follow({
+    messages: runtime.redis.ports.messages,
+    channels: ['plugins'],
+    ...(options.clock ? { clock: options.clock } : {}),
+    reread: async () => {
+      await refreshPluginSwitch(runtime.db)
+      await supervisor.sync(await wantedProcesses(runtime))
+      const requests = await processRestartRequests(runtime.db)
+      if (seen) {
+        for (const [key, at] of requests) {
+          if (at <= (seen.get(key) ?? 0)) continue
+          const [plugin = '', process = ''] = key.split(':')
+          console.info(`[processes] restarting ${plugin}:${process}, as an admin asked`)
+          await supervisor.restart(plugin, process)
+        }
+      }
+      seen = requests
+    },
+    onError: error => console.error('[processes] could not re-read which processes should run', error)
+  })
+  await follower.ready
+
+  // The rows of this worker stay current while it runs (the Plugins page, the purge of gone workers' rows).
+  let touching = true
+  let timer: unknown
+  const touch = async () => {
+    await touchProcessStatus(runtime.db, options.holder).catch(() => {})
+    if (touching) timer = clock.setTimeout(() => void touch(), PROCESS_STATUS_TOUCH_MS)
+  }
+  timer = clock.setTimeout(() => void touch(), PROCESS_STATUS_TOUCH_MS)
+  const running = supervisor.summary()
+  console.info(`[worker] ${options.holder}: running ${running.length} process${running.length === 1 ? '' : 'es'}`)
+
+  return {
+    supervisor,
+    stop: async () => {
+      touching = false
+      clock.clearTimeout(timer)
+      await follower.stop()
+      await supervisor.stopAll()
+    }
+  }
+}

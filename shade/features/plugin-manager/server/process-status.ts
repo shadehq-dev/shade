@@ -1,48 +1,147 @@
+import { and, desc, eq, isNotNull, lt, max, sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context'
+import { announce } from '../../../kernel/coordination/follow'
 import type { DbOrTx } from '../../../kernel/db'
+import { notFound } from '../../../kernel/errors'
+import { assertCan } from '../../../kernel/permissions'
 import type { ProcessStatus, ProcessStatusChange } from '../../../kernel/processes/supervisor'
+import { recordAudit } from '../../audit/server'
+import { scrub } from '../../errors/server'
+import type { ProcessStatusView } from '../shared/processes'
+import { pluginProcessStatus } from './process-status.sql'
 
 /*
- * Plugins' processes as each worker runs them (`plugin_process_status`, decision 0010 point 16): written by the
- * supervisor's `onStatus`, listed on the Plugins page, restarted by an admin.
- *
- * Scaffold (plugin platform, Phase 3): the signatures only. Not exported from `@shadestack/core/services` until built.
+ * Plugins' processes as each worker runs them (`plugin_process_status`, decision 0010 point 16; plugin platform design
+ * §4.4, §5 item 5): written by the worker's supervisor at every change (`onStatus`), listed on the Plugins page, and
+ * restarted by an admin. A Restart is asked for in Postgres, then announced on the `plugins` channel: every worker
+ * re-reads the requests at once (or at its next re-read, if the message is lost) and restarts the processes it has.
  */
 
-/** One process on one worker, as the Plugins page lists it. */
-export interface ProcessStatusView {
-  plugin: string
-  process: string
-  holder: string
-  mode: 'singleton' | 'per-instance'
-  status: ProcessStatus
-  restarts: number
-  lastError: string | null
-  lastErrorAt: string | null
-  startedAt: string | null
-  updatedAt: string
-}
+export type { ProcessStatusView }
 
-/** Writes one status change (upsert per plugin, process and holder), the error scrubbed and cut to 500 characters. */
+/** How long the last error and the note may be, as stored. */
+export const PROCESS_ERROR_MAX = 500
+export const PROCESS_NOTE_MAX = 200
+/** A worker touches its rows this often while it runs; rows not touched for `PROCESS_SEEN_MS` are of a worker that is gone. */
+export const PROCESS_STATUS_TOUCH_MS = 60_000
+export const PROCESS_SEEN_MS = 3 * 60_000
+/** Rows of workers not seen for a day are deleted (`PROCESS_STATUS_PURGE_JOB`). */
+export const PROCESS_STATUS_KEEP_MS = 86_400_000
+
+const toIso = (value: Date | null) => value?.toISOString() ?? null
+const fromEpoch = (value: number | null) => (value === null ? null : new Date(value))
+
+/**
+ * Writes one status change (upsert per plugin, process and holder), the error scrubbed (no addresses, tokens or keys)
+ * and cut to 500 characters. The supervisor's `onStatus`, on the worker, with the system's database.
+ */
 export async function recordProcessStatus(db: DbOrTx, change: ProcessStatusChange): Promise<void> {
-  void [db, change]
-  // TODO: Upsert per holder; scrub errors; `plugins.read` and `plugins.manage`; restart via the `plugins` message
-  // (plugin platform design §4.4, status table).
-  throw new Error('Not built yet: recordProcessStatus')
+  const values = {
+    mode: change.mode,
+    status: change.status,
+    restarts: change.restarts,
+    lastError: change.lastError === null ? null : scrub(change.lastError, PROCESS_ERROR_MAX),
+    lastErrorAt: fromEpoch(change.lastErrorAt),
+    startedAt: fromEpoch(change.startedAt),
+    note: change.note === null ? null : scrub(change.note, PROCESS_NOTE_MAX),
+    updatedAt: new Date(change.at)
+  }
+  await db.insert(pluginProcessStatus).values({ plugin: change.plugin, process: change.process, holder: change.holder, ...values })
+    .onConflictDoUpdate({ target: [pluginProcessStatus.plugin, pluginProcessStatus.process, pluginProcessStatus.holder], set: values })
 }
 
-/** Every plugin's processes on every worker (`plugins.read`). */
-export async function listProcessStatus(ctx: ServiceContext): Promise<ProcessStatusView[]> {
-  void ctx
-  // TODO: Upsert per holder; scrub errors; `plugins.read` and `plugins.manage`; restart via the `plugins` message
-  // (plugin platform design §4.4, §5 item 5).
-  throw new Error('Not built yet: listProcessStatus')
+/** Marks this worker's rows as seen (every minute while it runs), so they outlive the purge and show as current. */
+export async function touchProcessStatus(db: DbOrTx, holder: string, now = new Date()): Promise<void> {
+  await db.update(pluginProcessStatus).set({ updatedAt: now }).where(eq(pluginProcessStatus.holder, holder))
 }
 
-/** An admin's Restart of a failed process (`plugins.manage`), carried to the workers by the `plugins` message. */
+/** Deletes the rows of workers not seen for a day; returns how many. */
+export async function purgeProcessStatus(db: DbOrTx, now = new Date()): Promise<number> {
+  const deleted = await db.delete(pluginProcessStatus)
+    .where(lt(pluginProcessStatus.updatedAt, new Date(now.getTime() - PROCESS_STATUS_KEEP_MS)))
+    .returning({ plugin: pluginProcessStatus.plugin })
+  return deleted.length
+}
+
+/** The purge of gone workers' rows, every hour on the worker container role, with core's other schedules. */
+export const PROCESS_STATUS_PURGE_JOB = {
+  name: 'processes.purge-status',
+  intervalMs: 60 * 60 * 1000,
+  run: async (ctx: ServiceContext): Promise<void> => {
+    await purgeProcessStatus(ctx.db)
+  }
+}
+
+/**
+ * Every plugin's processes on every worker, or one plugin's (`plugins.read`): by plugin and process, the current
+ * workers first. `seen` is false for the rows of a worker that stopped touching them (stopped or gone).
+ */
+export async function listProcessStatus(ctx: ServiceContext, plugin?: string, now = new Date()): Promise<ProcessStatusView[]> {
+  assertCan(ctx.actor, 'plugins.read')
+  const rows = await ctx.db.select().from(pluginProcessStatus)
+    .where(plugin === undefined ? undefined : eq(pluginProcessStatus.plugin, plugin))
+    .orderBy(pluginProcessStatus.plugin, pluginProcessStatus.process, desc(pluginProcessStatus.updatedAt), pluginProcessStatus.holder)
+  return rows.map(row => ({
+    plugin: row.plugin,
+    process: row.process,
+    holder: row.holder,
+    mode: row.mode as ProcessStatusView['mode'],
+    status: row.status as ProcessStatus,
+    restarts: row.restarts,
+    lastError: row.lastError,
+    lastErrorAt: toIso(row.lastErrorAt),
+    startedAt: toIso(row.startedAt),
+    note: row.note,
+    updatedAt: row.updatedAt.toISOString(),
+    seen: now.getTime() - row.updatedAt.getTime() < PROCESS_SEEN_MS
+  }))
+}
+
+/**
+ * An admin's Restart of a process (`plugins.manage`), on every worker that has it: a failed one starts again with its
+ * restarts at 0, a running one is stopped gracefully and started again. Asked for in Postgres (`restart_requested_at`),
+ * audited `plugins.process-restart`, then announced on the `plugins` channel, which makes every worker re-read the
+ * requests. NOT_FOUND when no worker has (or had) the process.
+ */
 export async function requestProcessRestart(ctx: ServiceContext, plugin: string, process: string): Promise<void> {
-  void [ctx, plugin, process]
-  // TODO: Upsert per holder; scrub errors; `plugins.read` and `plugins.manage`; restart via the `plugins` message
-  // (plugin platform design §4.4 lifecycle).
-  throw new Error('Not built yet: requestProcessRestart')
+  assertCan(ctx.actor, 'plugins.manage')
+  await ctx.db.transaction(async (tx) => {
+    const asked = await tx.update(pluginProcessStatus).set({ restartRequestedAt: sql`now()` })
+      .where(and(eq(pluginProcessStatus.plugin, plugin), eq(pluginProcessStatus.process, process)))
+      .returning({ holder: pluginProcessStatus.holder })
+    if (!asked.length) throw notFound('Process not found')
+    await recordAudit(tx, ctx, {
+      action: 'plugins.process-restart',
+      targetType: 'plugin',
+      targetId: plugin,
+      summary: `Restarted the ${process} process of the ${plugin} plugin`,
+      meta: { process, workers: asked.length }
+    })
+  })
+  // The workers follow it at once; their 60-second re-read catches a lost message.
+  announce(ctx, 'plugins', 'process-restart')
+}
+
+/**
+ * The latest Restart asked for each process (`<plugin>:<process>` → epoch milliseconds), for the workers: a worker
+ * restarts a process it runs when the value grows past what it saw.
+ */
+export async function processRestartRequests(db: DbOrTx): Promise<Map<string, number>> {
+  const rows = await db.select({ plugin: pluginProcessStatus.plugin, process: pluginProcessStatus.process, at: max(pluginProcessStatus.restartRequestedAt) })
+    .from(pluginProcessStatus)
+    .where(isNotNull(pluginProcessStatus.restartRequestedAt))
+    .groupBy(pluginProcessStatus.plugin, pluginProcessStatus.process)
+  return new Map(rows.flatMap(row => (row.at ? [[`${row.plugin}:${row.process}`, new Date(row.at).getTime()] as const] : [])))
+}
+
+/**
+ * A plugin's processes for its measured health (decision 0010 point 23), from the workers that are current: the hook
+ * the health pull request (plugin platform design §7.1 item 14) builds `PluginHealth.measured.processes` from. A
+ * process counts as unhealthy while it is `failed` or in `backoff` on a current worker.
+ */
+export async function processHealthOf(db: DbOrTx, plugin: string, now = new Date()): Promise<{ process: string, status: ProcessStatus, restarts: number, healthy: boolean }[]> {
+  const rows = await db.select().from(pluginProcessStatus).where(eq(pluginProcessStatus.plugin, plugin)).orderBy(pluginProcessStatus.process, desc(pluginProcessStatus.updatedAt))
+  return rows
+    .filter(row => now.getTime() - row.updatedAt.getTime() < PROCESS_SEEN_MS)
+    .map(row => ({ process: row.process, status: row.status as ProcessStatus, restarts: row.restarts, healthy: row.status !== 'failed' && row.status !== 'backoff' }))
 }

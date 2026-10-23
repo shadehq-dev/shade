@@ -17,6 +17,8 @@ import type { PluginRoute, ShadePlugin } from './define'
 import { activeMcpTools, loadPlugins, matchPluginRoute, pluginContentSources, setUntrustedPlugins, validatePlugin } from '../../exports/plugins'
 import { isPluginOn, setPluginSwitch } from './switch'
 import { pluginsRequiring, requiresPlugin, sharedUseProblems, withRequirementsMet } from './requires'
+import { capabilityWords, resolveCapabilities } from './capabilities'
+import { withProcessDefaults } from '../processes/supervisor'
 import { registerRetention, retentionTargets, unregisterRetention } from '../../features/retention/server/retention'
 import { clearCollections, getCollection } from '../../features/entries/shared'
 import { publicConsentCategories } from '../../features/consent/server/consent'
@@ -340,6 +342,57 @@ describe('loadPlugins', () => {
     expect(refused({})).toThrow(/schedule "tidy" needs intervalMs or cron/)
     expect(refused({ intervalMs: 1000, timeZone: 'UTC' })).toThrow(/a time zone goes with a cron expression, not an interval/)
     expect(refused({ intervalMs: 0.5 })).toThrow(/intervalMs must be a whole number of milliseconds, at least 1/)
+  })
+
+  it('loads a trusted plugin\'s processes with their parameters, and refuses a process without them (decision 0010 point 16)', async () => {
+    const run = async () => {}
+    const processes = [{ name: 'presence', run }, { name: 'sync', run }]
+    const capabilities = { process: { processes: { presence: { mode: 'singleton' as const }, sync: { mode: 'per-instance' as const, memoryMb: 128 } } } }
+    const loaded = await loadPlugins([testPlugin('process-test', { processes, capabilities })], { db: unusedDb, migrate: false, pluginsDir })
+    expect(loaded.plugins[0]?.processes?.map(process => process.name)).toEqual(['presence', 'sync'])
+    const refused = (extra: Partial<ShadePlugin>) => () => validatePlugin(testPlugin('process-test', extra))
+    // Each process needs its parameters, and the declaration names no process the manifest doesn't have.
+    expect(refused({ processes })).toThrow(/processes need the process capability with each process's parameters/)
+    expect(refused({ processes, capabilities: { process: { processes: { presence: { mode: 'singleton' } } } } })).toThrow(/process "sync" has no parameters in capabilities.process.processes/)
+    expect(refused({ processes: [{ name: 'presence', run }], capabilities })).toThrow(/capabilities.process.processes names "sync", which is not one of the manifest's processes/)
+    // A short name, once, with a run function and nothing else.
+    expect(refused({ processes: [{ name: 'Presence', run }], capabilities: { process: { processes: { Presence: { mode: 'singleton' } } } } })).toThrow(/process "Presence" must be a short key/)
+    expect(refused({ processes: [{ name: 'presence', run }, { name: 'presence', run }], capabilities: { process: { processes: { presence: { mode: 'singleton' } } } } })).toThrow(/process "presence" is declared twice/)
+    expect(refused({ processes: [{ name: 'presence' }] as never, capabilities: { process: { processes: { presence: { mode: 'singleton' } } } } })).toThrow('each process must be { name, run(ctx, signal) }')
+    expect(refused({ processes: [{ name: 'presence', run, mode: 'singleton' }] as never, capabilities: { process: { processes: { presence: { mode: 'singleton' } } } } })).toThrow(/process "presence" has keys SHADE does not know: mode/)
+    // Its parameters within their limits (decision 0010 point 16).
+    expect(refused({ processes: [{ name: 'presence', run }], capabilities: { process: { processes: { presence: { mode: 'singleton', memoryMb: 512 } } } } })).toThrow('capabilities.process.processes.presence.memoryMb: memoryMb must be at most 256 MB')
+    await loadPlugins([], { db: unusedDb, migrate: false, pluginsDir })
+  })
+
+  it('refuses a process with less than 64 MB, and gives one without memoryMb 64 (Dimitri, 23 October 2026)', () => {
+    const run = async () => {}
+    const plugin = (memoryMb?: number) => testPlugin('memory-test', {
+      processes: [{ name: 'presence', run }],
+      capabilities: { process: { processes: { presence: { mode: 'singleton', ...(memoryMb === undefined ? {} : { memoryMb }) } } } }
+    })
+    // 63 is refused, in one sentence naming the minimum and why; 64 is the least it takes.
+    expect(() => validatePlugin(plugin(63))).toThrow('capabilities.process.processes.presence.memoryMb: memoryMb must be at least 64 MB: a process\'s thread needs about 30 MB for SHADE\'s own code before the plugin\'s')
+    expect(() => validatePlugin(plugin(64))).not.toThrow()
+    // Left out, it is 64: what the worker gives the thread, and what the consent shows.
+    expect(() => validatePlugin(plugin())).not.toThrow()
+    expect(withProcessDefaults({ mode: 'singleton' }).memoryMb).toBe(64)
+    expect(capabilityWords('process', resolveCapabilities(plugin()).process!.params)).toEqual(['presence: singleton, 64 MB, at most 10 restarts'])
+  })
+
+  it('refuses processes in an untrusted plugin, as a part and as a capability (decision 0010 point 16)', () => {
+    const run = async () => {}
+    const uploaded = (extra: Partial<ShadePlugin>): ShadePlugin => ({ name: 'uploaded-probe', version: '1.0.0', description: 'Test', ...extra })
+    const processes = [{ name: 'presence', run }]
+    const process = { processes: { presence: { mode: 'singleton' as const } } }
+    // Not a part an untrusted plugin may have, whatever it declares.
+    expect(() => setUntrustedPlugins([uploaded({ processes })])).toThrow(/may only have/)
+    expect(() => setUntrustedPlugins([uploaded({ processes, capabilities: { process } })])).toThrow(/may only have/)
+    // The capability: refused when required, whatever the sandbox package said.
+    expect(() => setUntrustedPlugins([uploaded({ capabilities: { process } })])).toThrow(/requires the process capability, which needs a trusted plugin/)
+    // And the loader's own check, for a plugin it is told is untrusted.
+    expect(() => validatePlugin(uploaded({ processes, capabilities: { process } }), 'untrusted')).toThrow(/processes are for trusted plugins only/)
+    setUntrustedPlugins([])
   })
 
   it('is all-or-nothing: a failing plugin leaves nothing registered', async () => {
