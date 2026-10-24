@@ -49,7 +49,7 @@
     "better-auth": "1.7.10",
     "croner": "10.0.1",
     "drizzle-orm": "^0.45.4",
-    "nodemailer": "^10.1.2",
+    "nodemailer": "^10.1.7",
     "postgres": "^3.4.9",
     "sharp": "^0.35.5",
     "uqr": "0.1.3",
