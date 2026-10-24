@@ -7,9 +7,9 @@ import { and, asc, eq, ne } from 'drizzle-orm'
 import * as tables from '../../../exports/tables'
 import { createLocalFiles } from '../../media/server/files'
 import { updateSettings } from '../../settings/server/settings'
-import { availableSlots, cancelBooking, ensureCalendar, reserveSlot, updateCalendar } from './scheduling'
+import { availableSlots, cancelBooking, ensureCalendar, reserveSlot, updateCalendar } from './calendars'
 
-describe.skipIf(!TEST_DATABASE_URL)('scheduling', () => {
+describe.skipIf(!TEST_DATABASE_URL)('calendars', () => {
   let test: TestDatabase
 
   beforeEach(async () => {

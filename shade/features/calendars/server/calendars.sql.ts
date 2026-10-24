@@ -1,6 +1,6 @@
 import { index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { createdAt, id, updatedAt } from '../../../kernel/db/columns'
-import type { CalendarSettings } from '../shared/scheduling'
+import type { CalendarSettings } from '../shared/calendars'
 
 /** Calendars of plugins that book time (decision 0010): opening hours, slot length, capacity, closed days. */
 export const calendars = pgTable('calendars', {

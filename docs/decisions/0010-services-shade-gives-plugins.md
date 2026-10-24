@@ -148,7 +148,8 @@ What changed with this rewrite:
    - Email cannot be switched off while user accounts or a plugin need it.
    - Untrusted plugins: `email` reaches only the instance's admins, never other addresses
      ([0007](0007-trusted-and-untrusted-plugins.md)).
-8. **Calendars and availability** (`features/calendars`, was `features/scheduling`; renamed by the naming PRs).
+8. **Calendars and availability** (`features/calendars`, was `features/scheduling`; renamed on 24 October 2026, with
+   the audit action `calendars.hours.update`, was `scheduling.hours.update`, migration 0021).
    - Calendars belong to a plugin (`ensureCalendar(ctx, source, key, name)`), created closed until they get hours:
      opening periods per weekday (no overlaps), slot length, places per slot, a buffer around each booking, closed days,
      minimum notice and how far ahead.
@@ -402,8 +403,8 @@ parameters in [0008](0008-one-capabilities-declaration.md).
 | Payments or email switched off under a plugin that needs them | The capability registry refuses | `payments.test.ts`: "keeps the key while a plugin that takes payments is on …"; `email.test.ts`: "refuses to switch email off while user accounts or a plugin need it …"; `registry.test.ts`: "says what still needs a capability: …" |
 | A sign-in or reset link kept in the email log | Such emails are never kept | `email.test.ts`: "never keeps an email with a sign-in or reset link, not even to try again" |
 | An email lost while the provider is down | Kept and tried again, then given up | `email.test.ts`: "does not lose an email when the provider is down: it tries again later, then gives up" |
-| The last slot taken twice | `reserveSlot` locks the calendar row | `scheduling.test.ts`: "never overbooks the last place, however many ask at once" |
-| A plugin reaching another plugin's calendar | Calendars are per plugin | `scheduling.test.ts`: "keeps a plugin to its own calendar and bookings, and writes in its transaction" |
+| The last slot taken twice | `reserveSlot` locks the calendar row | `calendars.test.ts`: "never overbooks the last place, however many ask at once" |
+| A plugin reaching another plugin's calendar | Calendars are per plugin | `calendars.test.ts`: "keeps a plugin to its own calendar and bookings, and writes in its transaction" |
 | Bots or forged fields in a form | Published forms only, each field checked; honeypot and fill time | `forms.test.ts`: "refuses missing and wrong values, and unpublished forms; drops bots quietly" |
 | A CSV export running formulas in a spreadsheet | Formula-like values defused | `forms.test.ts`: "lists, exports and deletes submissions for editors only" |
 | A plugin reading submissions it was never given | Only connected forms; connecting is an admin's, never a plugin's | `deliveries.test.ts`: "sends a plugin nothing of a form that is not connected to it", "connects only a plugin that can receive submissions, only by an admin, never a plugin itself" |

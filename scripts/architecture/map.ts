@@ -44,6 +44,10 @@ export const PARTS: Record<string, Part> = {
   'errors': { layer: 'foundation', uses: ['audit', 'settings', 'capabilities', 'email', 'privacy', 'retention'], role: 'the error log and security alerts' },
   // A provider behind the `kv` capability (decisions 0003 point 4, 0010): plugins' key-value storage, in Postgres.
   'kv': { layer: 'foundation', uses: ['audit', 'privacy', 'retention'], role: 'the key-value storage of plugins, with atomic counters (kv)' },
+  // Providers and people (decision 0004 point 5): calendars and payments behind their capabilities, users beside the team.
+  'calendars': { layer: 'foundation', uses: ['audit', 'settings'], role: 'calendars and bookings' },
+  'payments': { layer: 'foundation', uses: ['audit', 'capabilities', 'retention'], role: 'payments' },
+  'users': { layer: 'foundation', uses: ['audit', 'settings', 'team', 'capabilities', 'email', 'privacy', 'retention', 'errors'], role: 'users: accounts on the frontends and their user roles' },
 
   'fields': { layer: 'content', role: 'field types' },
   // Entries store block trees and validate them with the block system (blocks fields, the content model).
@@ -57,13 +61,10 @@ export const PARTS: Record<string, Part> = {
   'publishing': { layer: 'publishing', uses: ['rendering'], role: 'delivery: the read API and its manifest part, preview tokens, the accessibility check on publish, rebuilds, frontends, schedules, reviews, releases' },
   'rendering': { layer: 'publishing', role: 'how blocks render the public site: render context, links, images, data items' },
 
-  'scheduling': { layer: 'management', role: 'calendars and bookings' },
-  'payments': { layer: 'management', role: 'payments' },
-  'users': { layer: 'management', role: 'users: accounts on the frontends and their user roles' },
   'ai': { layer: 'management', role: 'MCP tools and AI changes' },
-  // Payments it delivers missed statuses of; scheduling's calendars and the user roles' memberships (decision 0011)
+  // Payments it delivers missed statuses of; the calendars and the user roles' memberships (decision 0011)
   // of a plugin it backs up and removes.
-  'plugin-manager': { layer: 'management', uses: ['payments', 'scheduling', 'users'], role: 'installing and switching plugins' },
+  'plugin-manager': { layer: 'management', uses: ['payments', 'calendars', 'users'], role: 'installing and switching plugins' },
 
   'exports': { layer: 'entry', role: 'the package\'s entry points' },
   'plugin-sdk': { layer: 'entry', uses: ['exports'], role: 'the plugin SDK' },

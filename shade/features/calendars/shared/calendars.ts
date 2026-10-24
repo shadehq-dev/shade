@@ -2,7 +2,7 @@ import * as z from 'zod'
 import { Id, Timestamp } from '../../../kernel/common'
 
 /*
- * Scheduling and availability (decision 0010): plugins that book time (appointments, rentals, classes) keep a
+ * Calendars and availability (decision 0010 point 8; was scheduling): plugins that book time (appointments, rentals, classes) keep a
  * calendar here: when it is open, how long a slot is, how many bookings fit in one, and the days it is closed.
  * The service answers which slots are free and reserves them without overbooking.
  */
@@ -60,20 +60,20 @@ export const Calendar = z.object({
 export type Calendar = z.infer<typeof Calendar>
 
 /** A free (or partly free) slot. */
-export interface Slot {
+export interface TimeSlot {
   start: string
   end: string
   /** Bookings that still fit. */
   left: number
 }
 
-export const SlotQuery = z.object({
+export const TimeSlotQuery = z.object({
   /** First local date (in the calendar's time zone). */
   from: LocalDate,
   /** Last local date. Slots are given for at most 62 days from `from`: a longer range is cut, not refused. */
   to: LocalDate
 }).refine(query => query.from <= query.to, { message: 'Ends before it starts', path: ['to'] })
-export type SlotQuery = z.infer<typeof SlotQuery>
+export type TimeSlotQuery = z.infer<typeof TimeSlotQuery>
 
 export const CalendarBooking = z.object({
   id: Id,
