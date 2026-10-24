@@ -9,7 +9,7 @@ import { requireCapability } from '../../../kernel/plugins/capabilities'
 import { isPluginOn } from '../../../kernel/plugins/switch'
 import { normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../kernel/service-helpers'
 import { recordAudit } from '../../audit/server'
-import { readCapabilitySecrets, readCapabilitySettings, writeCapabilitySettings, neededBy, registerCapability } from '../../capabilities/server'
+import { readCapabilitySecrets, readCapabilitySettings, writeCapabilitySettings, neededBy, registerCapabilitySetup } from '../../capabilities/server'
 import { CheckoutInput, PaymentListQuery, PaymentSettings, RefundInput, UpdatePaymentSettingsInput, type Payment, type PaymentSettingsView, type PaymentStatus } from '../shared/payments'
 import { createMollieProvider } from './providers/mollie'
 import type { PaymentProvider } from './providers/types'
@@ -87,7 +87,7 @@ export async function isPaymentsConfigured(db: DbOrTx): Promise<boolean> {
   return (await stored(db)).configured
 }
 
-registerCapability({ name: CAPABILITY, configured: isPaymentsConfigured })
+registerCapabilitySetup({ name: CAPABILITY, configured: isPaymentsConfigured })
 
 /** The payment settings, without the API key. Permission: `settings.read`. */
 export async function getPaymentSettings(ctx: ServiceContext): Promise<PaymentSettingsView> {

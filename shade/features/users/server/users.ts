@@ -9,7 +9,7 @@ import { likePattern, normalizeUuid, pageOf, toIso } from '../../../kernel/servi
 import { recordAudit } from '../../audit/server'
 import { eraseAccountData } from '../../privacy/server'
 import { isEmailConfigured, sendEmail } from '../../email/server'
-import { readCapabilitySettings, writeCapabilitySettings, missingDependencies, neededBy, registerCapability } from '../../capabilities/server'
+import { readCapabilitySettings, writeCapabilitySettings, missingDependencies, neededBy, registerCapabilitySetup } from '../../capabilities/server'
 import { readSiteSettings } from '../../settings/server'
 import { settingsIn } from '../../settings/shared'
 import { UpdateUserInput, UserAccountSettings, UserListQuery, type User, type UserAccountSettingsView } from '../shared/users'
@@ -31,7 +31,7 @@ export async function isUserAccountsOn(db: DbOrTx): Promise<boolean> {
 }
 
 // Users confirm their address by email: accounts need email, and email stays while they are on.
-registerCapability({ name: CAPABILITY, enabled: isUserAccountsOn, dependsOn: ['email'] })
+registerCapabilitySetup({ name: CAPABILITY, enabled: isUserAccountsOn, dependsOn: ['email'] })
 
 /** Whether accounts are on and email is ready. Permission `settings.read`. */
 export async function getUserAccountSettings(ctx: ServiceContext): Promise<UserAccountSettingsView> {

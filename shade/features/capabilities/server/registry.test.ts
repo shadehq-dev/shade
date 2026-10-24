@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import type { DbOrTx } from '../../../kernel/db'
 import { setPluginCapabilityNeeds, setPluginSwitch } from '../../../kernel/plugins/switch'
-import { missingDependencies, neededBy, readyCapabilities, registerCapability, capabilityStatus } from './registry'
+import { missingDependencies, neededBy, readyCapabilities, registerCapabilitySetup, capabilityStatus } from './registry'
 
 const db = {} as DbOrTx
 const state = { mailConfigured: true, accountsOn: false, statsOn: true }
 
-registerCapability({ name: 'test-mail', configured: async () => state.mailConfigured })
-registerCapability({ name: 'test-accounts', enabled: async () => state.accountsOn, dependsOn: ['test-mail'] })
-registerCapability({ name: 'test-stats', enabled: async () => state.statsOn })
+registerCapabilitySetup({ name: 'test-mail', configured: async () => state.mailConfigured })
+registerCapabilitySetup({ name: 'test-accounts', enabled: async () => state.accountsOn, dependsOn: ['test-mail'] })
+registerCapabilitySetup({ name: 'test-stats', enabled: async () => state.statsOn })
 
 describe('the capability registry (decision 0010 point 2)', () => {
   afterEach(() => {

@@ -8,7 +8,7 @@ import { assertCan } from '../../../kernel/permissions'
 import { requireCapability } from '../../../kernel/plugins/capabilities'
 import { pageOf, toIso } from '../../../kernel/service-helpers'
 import { recordAudit } from '../../audit/server'
-import { readCapabilitySecrets, readCapabilitySettings, writeCapabilitySettings, neededBy, registerCapability } from '../../capabilities/server'
+import { readCapabilitySecrets, readCapabilitySettings, writeCapabilitySettings, neededBy, registerCapabilitySetup } from '../../capabilities/server'
 import { readSiteSettings } from '../../settings/server'
 import { EmailLogQuery, EmailMessage, EmailSettings, SendTestEmailInput, UpdateEmailSettingsInput, type EmailLogEntry, type EmailSettingsView } from '../shared/email'
 import { createBrevoDriver } from './drivers/brevo'
@@ -53,7 +53,7 @@ export async function getEmailSettings(ctx: ServiceContext): Promise<EmailSettin
   return { settings, secrets, configured: isConfigured(settings, secrets) && !secretUnreadable, secretUnreadable }
 }
 
-registerCapability({ name: CAPABILITY, configured: isEmailConfigured })
+registerCapabilitySetup({ name: CAPABILITY, configured: isEmailConfigured })
 
 /**
  * Saves the email settings. Permission: `settings.update`. Secrets: a string replaces the stored one, `null`

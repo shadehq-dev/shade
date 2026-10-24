@@ -9,7 +9,7 @@ import { isCapabilityNeeded } from '../../../kernel/plugins/switch'
  * what still needs it before it may stop working.
  */
 
-export interface CapabilityDefinition {
+export interface CapabilitySetup {
   /** `email`, `payments`, `user-accounts`: also its row in `capability_settings`. */
   name: string
   /** Its settings are complete: it can work. One without settings is always configured. */
@@ -27,14 +27,14 @@ export interface CapabilityStatus {
   ready: boolean
 }
 
-const capabilities = new Map<string, CapabilityDefinition>()
+const capabilities = new Map<string, CapabilitySetup>()
 
 /** Adds a capability. Registering a name again replaces it (a module evaluated again in development). */
-export function registerCapability(capability: CapabilityDefinition): void {
+export function registerCapabilitySetup(capability: CapabilitySetup): void {
   capabilities.set(capability.name, capability)
 }
 
-export function listCapabilities(): CapabilityDefinition[] {
+export function listCapabilities(): CapabilitySetup[] {
   return [...capabilities.values()]
 }
 
