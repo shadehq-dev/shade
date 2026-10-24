@@ -33,7 +33,7 @@ const { data: users } = await useAsyncData('token-users', async () => {
 const ownerOf = (id: string) => users.value.find(user => user.id === id)
 
 const createOpen = ref(false)
-const state = reactive<Partial<CreateApiTokenInput>>({ name: undefined, scope: 'read', userId: undefined, expiresAt: null, grants: {} })
+const state = reactive<Partial<CreateApiTokenInput>>({ name: undefined, kind: 'read', userId: undefined, expiresAt: null, grants: {} })
 /** Collections a data token may be given (pages are not a collection here). */
 // The site's pages (entries with an address of their own) are never a data token's (decision 0006).
 const grantable = computed(() => useCollections().groups.flatMap(group => group.collections).filter(collection => !collection.linkable))
@@ -50,8 +50,8 @@ function setAccess(slug: string, access: string) {
 const created = ref<CreatedApiToken | null>(null)
 
 /** MCP tokens act as an AI user; read tokens as anyone with read access. Deactivated users are not offered. */
-const owners = computed(() => users.value.filter(user => user.active && (state.scope !== 'mcp' || user.role === 'ai')))
-watch(() => state.scope, () => {
+const owners = computed(() => users.value.filter(user => user.active && (state.kind !== 'mcp' || user.role === 'ai')))
+watch(() => state.kind, () => {
   if (state.userId && !owners.value.some(user => user.id === state.userId)) state.userId = undefined
 })
 
@@ -66,7 +66,7 @@ const expiries = computed(() => [
 async function onCreate(event: FormSubmitEvent<CreateApiTokenInput>) {
   const expiresAt = expiry.value === 'never' ? null : new Date(Date.now() + Number(expiry.value) * 86_400_000).toISOString()
   try {
-    created.value = await $fetch<CreatedApiToken>('/api/tokens', { method: 'POST', body: { ...event.data, expiresAt, grants: state.scope === 'data' ? state.grants : {} } })
+    created.value = await $fetch<CreatedApiToken>('/api/tokens', { method: 'POST', body: { ...event.data, expiresAt, grants: state.kind === 'data' ? state.grants : {} } })
     await refresh()
   } catch (error) {
     toast.add({ title: t('team.tokens.createFailed'), description: apiErrorMessage(error), color: 'error' })
@@ -98,25 +98,25 @@ async function revoke(token: ApiToken) {
 watch(createOpen, (open) => {
   if (open) return
   created.value = null
-  Object.assign(state, { name: undefined, scope: 'read', userId: undefined, expiresAt: null, grants: {} })
+  Object.assign(state, { name: undefined, kind: 'read', userId: undefined, expiresAt: null, grants: {} })
   expiry.value = 'never'
 })
 
-const scopes = computed(() => [
-  { label: t('team.tokens.scopes.build'), value: 'build' },
-  { label: t('team.tokens.scopes.read'), value: 'read' },
-  { label: t('team.tokens.scopes.mcp'), value: 'mcp' },
-  { label: t('team.tokens.scopes.data'), value: 'data' }
+const kinds = computed(() => [
+  { label: t('team.tokens.kinds.build'), value: 'build' },
+  { label: t('team.tokens.kinds.read'), value: 'read' },
+  { label: t('team.tokens.kinds.mcp'), value: 'mcp' },
+  { label: t('team.tokens.kinds.data'), value: 'data' }
 ])
 
 const columns = computed<TableColumn<ApiToken>[]>(() => [
   { accessorKey: 'name', header: t('team.fields.name') },
   {
-    accessorKey: 'scope',
-    header: t('team.tokens.columns.scope'),
+    accessorKey: 'kind',
+    header: t('team.tokens.columns.kind'),
     cell: ({ row }) => {
       const grants = Object.entries(row.original.grants ?? {})
-      const badge = h(UBadge, { variant: 'subtle', color: row.original.scope === 'mcp' ? 'info' : row.original.scope === 'data' ? 'primary' : row.original.scope === 'build' ? 'success' : 'neutral' }, () => t(`team.tokens.scopeNames.${row.original.scope}`))
+      const badge = h(UBadge, { variant: 'subtle', color: row.original.kind === 'mcp' ? 'info' : row.original.kind === 'data' ? 'primary' : row.original.kind === 'build' ? 'success' : 'neutral' }, () => t(`team.tokens.kindNames.${row.original.kind}`))
       return grants.length ? h('div', { class: 'flex flex-col gap-1' }, [badge, h('span', { class: 'text-xs text-muted' }, grants.map(([slug, access]) => `${useCollections().bySlug.get(slug)?.labels.plural ?? slug}: ${t(`team.tokens.access.${access}`)}`).join(', '))]) : badge
     }
   },
@@ -228,16 +228,16 @@ const columns = computed<TableColumn<ApiToken>[]>(() => [
             >
               <UInput v-model="state.name" class="w-full" />
             </UFormField>
-            <UFormField :label="t('team.tokens.columns.scope')" name="scope" required>
+            <UFormField :label="t('team.tokens.columns.kind')" name="kind" required>
               <USelect
-                v-model="state.scope"
-                :items="scopes"
+                v-model="state.kind"
+                :items="kinds"
                 value-key="value"
                 class="w-full"
               />
             </UFormField>
             <UFormField
-              v-if="state.scope === 'data'"
+              v-if="state.kind === 'data'"
               :label="t('team.tokens.collections')"
               name="grants"
               :help="t('team.tokens.collectionsHelp')"

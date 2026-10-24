@@ -200,7 +200,7 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
       admin: { email: admin.email, password },
       visitor: { email: 'ann@voorbeeld.test', password: visitorPassword }
     }))
-    const { raw } = await createApiToken({ ...ctx, actor: { id: admin.id, role: 'admin', name: admin.name } }, { name: 'Site build', scope: 'build' })
+    const { raw } = await createApiToken({ ...ctx, actor: { id: admin.id, role: 'admin', name: admin.name } }, { name: 'Site build', kind: 'build' })
     // For trying a site image against this throwaway instance by hand (e2e/.data is never committed).
     writeFileSync(SITE_TOKEN_FILE, raw)
     return raw

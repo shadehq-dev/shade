@@ -29,6 +29,8 @@ and why; the threat model's row on renames is proven by the migration's test.
 
 *Amended* on 24 October 2026 (naming pull request 5, the plugin host tables): point 18 marks it done and adds its names to the table: `untrusted_plugins` and `untrusted_plugin_settings` (were `uploaded_plugins` and `plugin_uploads`), in `untrusted.sql.ts`, renamed by migration 0016.
 
+*Amended* on 24 October 2026 (naming pull request 8, the tokens): point 18 marks it done and adds its names to the table: `api_tokens.kind`, the type `api_token_kind`, `ApiTokenKind` (were `scope`, `api_token_scope`, `ApiTokenScope`), renamed by migration 0017.
+
 ## Context
 The code went through several shapes:
 - **The backend's language.** Go or Rust would use less memory per request on small servers (old 0001). In phase 11 the
@@ -218,7 +220,7 @@ What changed against the old records:
     7. users (both steps of the swap with the team's names, in one release; done, with 6: one migration,
        `0011_users_team_and_users_renamed`, renames the team's table first and then the users', and rewrites the action
        names stored in custom roles and the audit log in the same order);
-    8. tokens (`scope` → `kind`);
+    8. tokens (`scope` → `kind`; done);
     9. rebuild and build (`deploy.*` → `rebuild.*`, `build.report`, build hooks, the website plugin's setting
        `deployWebhookUrl` → `buildHookUrl`);
     10. addresses, and `Published*`, `content.read`, paths and `allowedSources` where not done yet;
@@ -259,6 +261,7 @@ What changed against the old records:
     | `visitorGroupsFor`, `assignVisitorGroupAs`, `giveVisitorGroup`, `takeVisitorGroup`, `listVisitorGroupOptions`, `listVisitorMemberships`, `bindRequestVisitor`, `requestVisitorOf`, `resolveVisitorSession`, `confirmVisitorAddress`, `createVisitorAuth`, `listVisitors` and the other `*Visitor*` services | `userRolesFor`, `assignUserRoleAs`, `giveUserRole`, `takeUserRole`, `listUserRoleOptions`, `listUserMemberships`, `bindRequestUser`, `requestUserOf`, `resolveUserSession`, `confirmUserAddress`, `createUserAuth`, `listUsers`, `*User*` | 7 (done) |
     | the capability setting `visitor-accounts`; privacy kinds `visitor-account`, `visitor-groups`; the alert rule `visitor-groups`; the retention key `expired-visitor-sessions`; the OpenAPI scheme `visitorSession` | `user-accounts`; `user-account`, `user-roles`; `user-roles`; `expired-user-sessions`; `userSession` | 7 (done) |
     | the tables `uploaded_plugins` and `plugin_uploads` (`uploadedPlugins`, `pluginUploads`), with their keys; `uploads.sql.ts` | `untrusted_plugins` and `untrusted_plugin_settings` (`untrustedPlugins`, `untrustedPluginSettings`); `untrusted.sql.ts` (migration 0016) | 5 (done) |
+    | a token's `scope`: the column `api_tokens.scope` and its type `api_token_scope`; `ApiTokenScope`, `apiTokenScopeEnum`; the input's and `ApiToken`'s `scope`; the tokens' audit meta `scope`; the admin's "Scope" (NL "Bereik") | `kind` and `api_token_kind` (migration 0017); `ApiTokenKind`, `apiTokenKindEnum`; `kind`; `kind`; "Kind" (NL "Soort") | 8 (done) |
     | the website plugin's `deployWebhookUrl` | `buildHookUrl` | 9 |
     | `asPlugin` | `forPlugin`: runs plugin code for whoever caused the event, with their rights | 12 |
     | `asPluginItself` | `asPlugin`: acts as the plugin's own actor | 12 |

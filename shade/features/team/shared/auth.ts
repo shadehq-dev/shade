@@ -114,8 +114,8 @@ export type ChangePasswordInput = z.infer<typeof ChangePasswordInput>
  * `read`: public read API. `build`: the site builder, the read API plus reporting builds (`deploy.report`).
  * `mcp`: MCP endpoint (ai-role users only). `data`: the data API for its collections (decision 0017).
  */
-export const ApiTokenScope = z.enum(['read', 'mcp', 'data', 'build'])
-export type ApiTokenScope = z.infer<typeof ApiTokenScope>
+export const ApiTokenKind = z.enum(['read', 'mcp', 'data', 'build'])
+export type ApiTokenKind = z.infer<typeof ApiTokenKind>
 
 export const ApiToken = z.object({
   id: Id,
@@ -123,8 +123,8 @@ export const ApiToken = z.object({
   name: z.string(),
   /** First characters of the raw token, shown in the UI to recognise it (e.g. `shd_3fa9c1`). */
   prefix: z.string(),
-  scope: ApiTokenScope,
-  /** A data token's collections and access; empty for other scopes. */
+  kind: ApiTokenKind,
+  /** A data token's collections and access; empty for other kinds. */
   grants: TokenGrants,
   lastUsedAt: Timestamp.nullable(),
   expiresAt: Timestamp.nullable(),
@@ -134,7 +134,7 @@ export type ApiToken = z.infer<typeof ApiToken>
 
 export const CreateApiTokenInput = z.object({
   name: z.string().trim().min(1).max(80),
-  scope: ApiTokenScope,
+  kind: ApiTokenKind,
   /** User the token acts as. Defaults to the caller. `mcp` tokens must belong to an ai-role user. */
   userId: Id.optional(),
   /** `null` = never expires. */

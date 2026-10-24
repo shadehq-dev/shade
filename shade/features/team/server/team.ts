@@ -1,5 +1,5 @@
 import type { DbOrTx } from '../../../kernel/db'
-import { AdminLocale, ChangePasswordInput, UpdateOwnProfileInput, CreateApiTokenInput, SetOwnLocaleInput, CreateTeamMemberInput, LoginInput, PasswordConfirmInput, TwoFactorCodeInput, UpdateTeamMemberInput, TeamListQuery, type Actor, type ApiToken, type ApiTokenScope, type CreatedApiToken, type LoginResponse, type TwoFactorSetup, type TeamMember } from '../shared/auth'
+import { AdminLocale, ChangePasswordInput, UpdateOwnProfileInput, CreateApiTokenInput, SetOwnLocaleInput, CreateTeamMemberInput, LoginInput, PasswordConfirmInput, TwoFactorCodeInput, UpdateTeamMemberInput, TeamListQuery, type Actor, type ApiToken, type ApiTokenKind, type CreatedApiToken, type LoginResponse, type TwoFactorSetup, type TeamMember } from '../shared/auth'
 import type { Paginated } from '../../../kernel/common'
 import { and, asc, count, desc, eq, ilike, isNull, lt, or } from 'drizzle-orm'
 import type * as z from 'zod'
@@ -54,7 +54,7 @@ const publicTokenColumns = {
   userId: apiTokens.userId,
   name: apiTokens.name,
   prefix: apiTokens.prefix,
-  scope: apiTokens.scope,
+  kind: apiTokens.kind,
   grants: apiTokens.grants,
   lastUsedAt: apiTokens.lastUsedAt,
   expiresAt: apiTokens.expiresAt,
@@ -84,7 +84,7 @@ function toApiToken(row: Omit<typeof apiTokens.$inferSelect, 'tokenHash'>): ApiT
     userId: row.userId,
     name: row.name,
     prefix: row.prefix,
-    scope: row.scope,
+    kind: row.kind,
     grants: row.grants ?? {},
     lastUsedAt: toIsoOrNull(row.lastUsedAt),
     expiresAt: toIsoOrNull(row.expiresAt),
@@ -284,7 +284,7 @@ export async function resolveSession(ctx: ServiceContext, auth: TeamAuth, header
 /**
  * Turns a `Authorization: Bearer <token>` value into an actor.
  *
- * - Returns `null` when the token is unknown, expired, its user is inactive, or its scope ≠ `requiredScope`. A build
+ * - Returns `null` when the token is unknown, expired, its user is inactive, or its kind ≠ `requiredKind`. A build
  *   token also passes where a read token is required: it reads like one, and may report builds besides.
  * - `mcp` tokens only resolve when the owning user has role `ai` (defence in depth; `createApiToken` enforces it too).
  * - Updates `last_used_at` at most once per minute per token, to avoid write amplification.
@@ -293,13 +293,13 @@ export async function resolveSession(ctx: ServiceContext, auth: TeamAuth, header
 export async function resolveApiToken(
   ctx: ServiceContext,
   rawToken: string,
-  requiredScope: ApiTokenScope
+  requiredKind: ApiTokenKind
 ): Promise<Actor | null> {
   if (!rawToken.startsWith('shd_')) return null
   const [row] = await ctx.db
     .select({
       id: apiTokens.id,
-      scope: apiTokens.scope,
+      kind: apiTokens.kind,
       grants: apiTokens.grants,
       expiresAt: apiTokens.expiresAt,
       user: { id: teamMembers.id, role: teamMembers.role, name: teamMembers.name, active: teamMembers.active, customRole: teamMembers.customRole }
@@ -309,9 +309,9 @@ export async function resolveApiToken(
     .where(eq(apiTokens.tokenHash, hashToken(rawToken)))
   if (!row) return null
   if (row.expiresAt && row.expiresAt.getTime() <= Date.now()) return null
-  const scopeFits = row.scope === requiredScope || (requiredScope === 'read' && row.scope === 'build')
-  if (!row.user.active || !scopeFits) return null
-  if (row.scope === 'mcp' && row.user.role !== 'ai') return null
+  const kindFits = row.kind === requiredKind || (requiredKind === 'read' && row.kind === 'build')
+  if (!row.user.active || !kindFits) return null
+  if (row.kind === 'mcp' && row.user.role !== 'ai') return null
 
   await ctx.db.update(apiTokens)
     .set({ lastUsedAt: new Date() })
@@ -320,11 +320,11 @@ export async function resolveApiToken(
       or(isNull(apiTokens.lastUsedAt), lt(apiTokens.lastUsedAt, new Date(Date.now() - TOKEN_TOUCH_INTERVAL_MS)))
     ))
   // A read token only reads, whatever its owner may do (see `can`).
-  if (row.scope === 'read') return { ...actorOf(row.user), readOnly: true }
+  if (row.kind === 'read') return { ...actorOf(row.user), readOnly: true }
   // A build token reads, and reports builds (`deploy.report`).
-  if (row.scope === 'build') return { ...actorOf(row.user), readOnly: true, build: true }
+  if (row.kind === 'build') return { ...actorOf(row.user), readOnly: true, build: true }
   // A data token only reaches its collections (decision 0006).
-  if (row.scope === 'data') return { ...actorOf(row.user), grants: row.grants ?? {} }
+  if (row.kind === 'data') return { ...actorOf(row.user), grants: row.grants ?? {} }
   return actorOf(row.user)
 }
 
@@ -511,7 +511,7 @@ export async function updateTeamMember(ctx: ServiceContext, id: string, input: U
       if (deactivated || becameAi) await tx.delete(authSessions).where(eq(authSessions.userId, userId))
       if (becameAi) await tx.delete(authAccounts).where(credential(userId))
       if (before.role === 'ai' && after.role !== 'ai') {
-        await tx.delete(apiTokens).where(and(eq(apiTokens.userId, userId), eq(apiTokens.scope, 'mcp')))
+        await tx.delete(apiTokens).where(and(eq(apiTokens.userId, userId), eq(apiTokens.kind, 'mcp')))
       }
 
       const [updated] = await tx.update(teamMembers)
@@ -628,17 +628,17 @@ export async function listApiTokens(ctx: ServiceContext): Promise<ApiToken[]> {
  * Creates an API token and returns the raw value **once**.
  * - Permission: `tokens.manage`. Validated with `CreateApiTokenInput`.
  * - `userId` defaults to the actor. NOT_FOUND if the user does not exist; VALIDATION if inactive.
- * - `mcp` scope requires the target user to have role `ai` (VALIDATION otherwise) — AI never
+ * - `mcp` kind requires the target user to have role `ai` (VALIDATION otherwise) — AI never
  *   gets a human's permissions.
  * - `expiresAt` must be in the future when set.
  * - raw = `generateToken('shd')`; stores `hashToken(raw)` and `prefix = raw.slice(0, 10)`.
- * - Audits `tokens.manage` "Created <scope> token <name> for <user>".
+ * - Audits `tokens.manage` "Created <kind> token <name> for <user>".
  */
 export async function createApiToken(ctx: ServiceContext, input: z.input<typeof CreateApiTokenInput>): Promise<CreatedApiToken> {
   assertCan(ctx.actor, 'tokens.manage')
-  const { name, scope, userId, expiresAt, grants } = parseInput(CreateApiTokenInput, input)
-  // A data token names its collections (decision 0006); the other scopes have none.
-  if (scope === 'data') {
+  const { name, kind, userId, expiresAt, grants } = parseInput(CreateApiTokenInput, input)
+  // A data token names its collections (decision 0006); the other kinds have none.
+  if (kind === 'data') {
     const slugs = Object.keys(grants)
     if (!slugs.length) throw validation('Invalid input', [{ path: 'grants', message: 'Choose at least one collection' }])
     // A collection is known by its actions (registered with it), which the token's grants are checked against.
@@ -660,18 +660,18 @@ export async function createApiToken(ctx: ServiceContext, input: z.input<typeof 
     const [owner] = ownerId ? await tx.select().from(teamMembers).where(eq(teamMembers.id, ownerId)) : []
     if (!owner) throw notFound('Team member not found')
     if (!owner.active) throw validation('Invalid input', [{ path: 'userId', message: 'Team member is inactive' }])
-    if (scope === 'mcp' && owner.role !== 'ai') {
-      throw validation('Invalid input', [{ path: 'scope', message: 'MCP tokens must belong to an AI account' }])
+    if (kind === 'mcp' && owner.role !== 'ai') {
+      throw validation('Invalid input', [{ path: 'kind', message: 'MCP tokens must belong to an AI account' }])
     }
     const [created] = await tx.insert(apiTokens)
-      .values({ userId: owner.id, name, scope, grants, tokenHash: hashToken(raw), prefix: raw.slice(0, 10), expiresAt: expires })
+      .values({ userId: owner.id, name, kind, grants, tokenHash: hashToken(raw), prefix: raw.slice(0, 10), expiresAt: expires })
       .returning(publicTokenColumns)
     await recordAudit(tx, ctx, {
       action: 'tokens.manage',
       targetType: 'api_token',
       targetId: created!.id,
-      summary: `Created ${scope} token ${name} for ${owner.email}`,
-      meta: { userId: owner.id, scope, prefix: created!.prefix, expiresAt, ...(scope === 'data' ? { grants } : {}) }
+      summary: `Created ${kind} token ${name} for ${owner.email}`,
+      meta: { userId: owner.id, kind, prefix: created!.prefix, expiresAt, ...(kind === 'data' ? { grants } : {}) }
     })
     return { token: toApiToken(created!), raw }
   })
@@ -694,7 +694,7 @@ export async function revokeApiToken(ctx: ServiceContext, id: string): Promise<v
       targetType: 'api_token',
       targetId: deleted.id,
       summary: `Revoked token ${deleted.name}`,
-      meta: { userId: deleted.userId, scope: deleted.scope, prefix: deleted.prefix }
+      meta: { userId: deleted.userId, kind: deleted.kind, prefix: deleted.prefix }
     })
   })
 }

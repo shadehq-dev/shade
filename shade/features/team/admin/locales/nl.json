@@ -125,7 +125,7 @@
       "newToken": "Nieuw token",
       "info": "Met buildtokens haalt de websitebuild gepubliceerde content op en meldt hij hoe elke build ging. Leestokens halen alleen gepubliceerde content op. MCP-tokens koppelen een AI-assistent als AI-account: die kan concepten lezen en bewerken, maar nooit publiceren of verwijderen.",
       "columns": {
-        "scope": "Bereik",
+        "kind": "Soort",
         "token": "Token",
         "lastUsed": "Laatst gebruikt",
         "expires": "Verloopt"
@@ -138,7 +138,7 @@
       "copy": "Kopiëren",
       "done": "Klaar",
       "nameHelp": "Waar het wordt gebruikt, bijv. “Websitebuild” of “Claude Desktop – Anna”.",
-      "scopes": {
+      "kinds": {
         "build": "Build (websitebuild)",
         "read": "Lezen (gepubliceerde content)",
         "mcp": "MCP (AI-assistent)",
@@ -169,7 +169,7 @@
         "write": "Lezen en schrijven"
       },
       "revoked": "{name} ingetrokken",
-      "scopeNames": {
+      "kindNames": {
         "build": "Bouwen",
         "read": "Lezen",
         "mcp": "MCP",
