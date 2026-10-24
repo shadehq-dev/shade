@@ -33,7 +33,7 @@ const hashOf = (token: string) => createHash('sha256').update(token).digest('hex
 async function issueLink(ctx: ServiceContext, userId: string, validForMs: number): Promise<string> {
   const token = randomBytes(32).toString('base64url')
   await ctx.db.insert(authVerifications).values({ identifier: `${PREFIX}${hashOf(token)}`, value: userId, expiresAt: new Date(Date.now() + validForMs) })
-  return `${(ctx.publicUrl ?? '').replace(/\/+$/, '')}/reset-password?token=${token}`
+  return `${(ctx.adminUrl ?? '').replace(/\/+$/, '')}/reset-password?token=${token}`
 }
 
 const WORDS = {
@@ -150,7 +150,7 @@ export async function requestEmailChange(ctx: ServiceContext, input: RequestEmai
 
   const token = randomBytes(32).toString('base64url')
   await ctx.db.insert(authVerifications).values({ identifier: `${EMAIL_PREFIX}${hashOf(token)}`, value: JSON.stringify({ userId: user.id, email }), expiresAt: new Date(Date.now() + EMAIL_MS) })
-  const url = `${(ctx.publicUrl ?? '').replace(/\/+$/, '')}/confirm-email?token=${token}`
+  const url = `${(ctx.adminUrl ?? '').replace(/\/+$/, '')}/confirm-email?token=${token}`
   const { words, siteName } = await wordsFor(ctx, user.locale)
   await sendEmail(ctx, { to: [email], subject: words.emailSubject(siteName), text: words.email(user.name, siteName, url).join('\n') }, 'email-change', { link: true })
   try {

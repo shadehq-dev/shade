@@ -333,7 +333,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
       return redis
     },
     get auth() {
-      auth ??= createTeamAuth({ db, secret: config.APP_SECRET, baseURL: config.PUBLIC_URL })
+      auth ??= createTeamAuth({ db, secret: config.APP_SECRET, baseURL: config.adminUrl })
       return auth
     },
     get userAuth() {

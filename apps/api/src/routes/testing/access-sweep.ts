@@ -294,7 +294,7 @@ export function accessSweep(part: number, parts = ACCESS_PARTS): void {
         DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test',
         APP_SECRET: 'x'.repeat(32),
         REDIS_URL: 'redis://:test@127.0.0.1:1',
-        PUBLIC_URL: ADMIN,
+        SHADE_API_URL: ADMIN,
         ADMIN_DIST: scratch,
         STORAGE_LOCAL_ROOT: join(scratch, 'uploads'),
         PLUGIN_PACKAGES_DIR: join(scratch, 'plugin-packages'),

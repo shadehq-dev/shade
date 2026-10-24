@@ -136,9 +136,9 @@ What changed against the old records:
      (else `SHADE_API_URL`, was `PUBLIC_URL`); the API warns on the container roles that serve visitors when its host
      is not the site's.
    - **The API's own addresses** are `SHADE_API_URL` (where the API answers) and `SHADE_ADMIN_URL` (where the team
-     opens the admin), replacing `PUBLIC_URL` (renamed in code by the addresses PR). Both default to one address.
-     Subdomains of one domain keep cookies working (`admin.example.com` and `api.example.com`), and the admin's static
-     files may be hosted separately.
+     opens the admin), replacing `PUBLIC_URL` (naming pull request 10). Both default to one address.
+     The admin on a subdomain of the same domain (`admin.example.com` beside `api.example.com`) is routed to the same
+     containers ([0004](0004-the-code-and-the-api.md) point 13).
    - **A frontend's variables keep their names**, each a different address: a frontend's own `SHADE_API_URL` names the
      API as that frontend reaches it (for a site's build often inside the instance's network, `http://shade-api:4000`);
      `SHADE_USER_URL` is where visitors' browsers reach the user API; `USER_API_URL` is where the site's

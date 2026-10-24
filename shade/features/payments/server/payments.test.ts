@@ -69,7 +69,7 @@ describe.skipIf(!TEST_DATABASE_URL)('payments', () => {
     rebuild: { request: () => {}, flush: async () => {} },
     hooks: noopHooks,
     vault: createVault('a-secret-that-is-long-enough-for-tests', 'shade:plugin-settings'),
-    publicUrl: 'https://admin.example.org',
+    apiUrl: 'https://admin.example.org',
     ...(provider ? { payments: provider } : {})
   })
 

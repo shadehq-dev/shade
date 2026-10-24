@@ -35,6 +35,8 @@ and why; the threat model's row on renames is proven by the migration's test.
 
 *Amended* on 24 October 2026 (naming pull request 10, its first part): point 18 adds `content.read` (was `site.read`, migration 0019) and the content API's `Published*` shapes (were `Public*`) to the table; the addresses (`SHADE_API_URL` and `SHADE_ADMIN_URL`, with the admin on a subdomain) follow as the second part (Dimitri, 24 October 2026).
 
+*Amended* on 24 October 2026 (naming pull request 10, its second part; Dimitri, 24 October 2026: the subdomain built with it): points 12 and 13 say how the two addresses work. One container answers both: on the admin's own address it serves the admin and the team's API, so the session cookie, passkeys and the origin check stay on one origin, without CORS; an admin screen opened at the API's address is led there (308, path and query kept). The links in the team's emails (resetting a password, confirming an address) go to the admin's address, since they open admin screens; point 12 named them under the API's. `PUBLIC_URL` alone stops the start with what to rename; beside `SHADE_API_URL` it is ignored with a warning. Hosting the admin's static files apart from the API (a CDN) is not built: it needs CORS with credentials and the API's address in the admin's build.
+
 ## Context
 The code went through several shapes:
 - **The backend's language.** Go or Rust would use less memory per request on small servers (old 0001). In phase 11 the
@@ -173,19 +175,22 @@ What changed against the old records:
     and webhook signature checks as middleware (old 0002).
 12. **`config.ts` is the only place that reads the environment** (old 0049 point 3). `create-admin` reads `DATABASE_URL`
     through it (`readDatabaseUrl`). The sandbox passes the system's own variables (PATH and the like) to workerd; that
-    is not configuration. The addresses (Dimitri, 21 October 2026; today `PUBLIC_URL`, renamed by the addresses PR):
-    - `SHADE_API_URL`: where the API answers (payment webhooks, links in emails to the team, the content API);
-    - `SHADE_ADMIN_URL`: where the team opens the admin; defaults to `SHADE_API_URL`, so one address is enough.
+    is not configuration. The addresses (Dimitri, 21 October 2026; `PUBLIC_URL` until naming pull request 10, which refuses it alone at start):
+    - `SHADE_API_URL`: where the API answers (payment webhooks, the content API, files, `security.txt`);
+    - `SHADE_ADMIN_URL`: where the team opens the admin, and where the links in the team's emails go; defaults to
+      `SHADE_API_URL`, so one address is enough. Both without a path.
     A frontend's own `SHADE_API_URL` names the same thing as that frontend reaches it (often an address inside the
     host's network); `SHADE_USER_URL` (where visitors' browsers reach the user API) and `USER_API_URL`
     (where the site's Caddy forwards them) stay the frontend's settings. The site's own address is the Site URL setting
     ([0017](0017-frontends-and-the-rendering-core.md)).
 13. **The admin is a static single-page app** (`apps/admin`, Nuxt, `nuxt generate`), served by the API with the admin's
-    security headers on one address by default. Better Auth and passkeys need the admin and the API on one site: the
-    session cookie is httpOnly and SameSite=Lax, and passkeys are bound to `SHADE_ADMIN_URL`'s host. So the admin runs
-    on the API's address or on a subdomain of the same domain (`admin.example.com` beside `api.example.com`), where
-    cookies keep working; its static files may then be hosted separately. An admin on another registrable domain than
-    the API is not supported. In development the admin's dev server forwards `/api` and `/uploads` to the API, and
+    security headers on one address by default. Better Auth and passkeys need the admin and the team's API on one
+    origin: the session cookie is httpOnly and SameSite=Lax, and passkeys are bound to `SHADE_ADMIN_URL`'s host. So
+    the admin runs on the API's address or on an address of its own, a subdomain of the same domain
+    (`admin.example.com` beside `api.example.com`), routed to the same containers: there they serve the admin and the
+    team's API, Better Auth answers on that address, the team's changes are taken only from its origin, and an admin
+    screen opened at the API's address is led there (`apps/api/src/http/controllers/admin.ts`). Hosting its static
+    files apart from the API (a CDN) would need CORS with credentials and is not built. In development the admin's dev server forwards `/api` and `/uploads` to the API, and
     `pnpm dev` starts both. The name `apps/admin` stays (old 0031 point 5); "Studio" may be used as wording in the UI.
 14. **MCP is a route group of the API** with its own token, actor and rate limit (old 0031 point 6). Its safety comes
     from core's permission checks (deny by default, drafts only, the `ai` role's limits;
@@ -227,8 +232,8 @@ What changed against the old records:
     8. tokens (`scope` → `kind`; done);
     9. rebuild and build (`deploy.*` → `rebuild.*`, `build.report`, build hooks, the website plugin's setting
        `deployWebhookUrl` → `buildHookUrl`; done);
-    10. addresses, and `Published*`, `content.read`, paths and `allowedSources` where not done yet (`content.read` and
-        `Published*` done; the addresses next, with the admin on a subdomain of the API's domain);
+    10. addresses, and `Published*`, `content.read`, paths and `allowedSources` where not done yet (done:
+        `content.read` and `Published*`, then the addresses with the admin on a subdomain of the API's domain);
     11. ports (`files`, `ThreadChecks`);
     12. context helpers (`asPlugin` → `forPlugin`, then `asPluginItself` → `asPlugin`, in one PR);
     13. `features/services` folded into the capability registry;
@@ -273,6 +278,7 @@ What changed against the old records:
     | the website plugin's deploys: `website_deploys`, `websiteDeploys`, `website.deploys.read`, `website.deploys.trigger`, `/api/plugins/website/deploys` and `…/deploys/report`, the Deploys screen, "Deploy now" | its builds (Dimitri, 24 October 2026): `website_builds` (the plugin's migration 0001), `websiteBuilds`, `website.builds.read`, `website.builds.trigger`, `/api/plugins/website/builds` and `…/builds/report`, the Builds screen (NL Builds), "Rebuild now" | 9 (done) |
     | the website plugin's `deployWebhookUrl` | `buildHookUrl` | 9 (done) |
     | the action `site.read` (stored in custom roles and refusals) | `content.read` (migration 0019) | 10 (done) |
+    | `PUBLIC_URL`; the service context's `publicUrl` | `SHADE_API_URL` and `SHADE_ADMIN_URL`; `apiUrl` and `adminUrl` | 10 (done) |
     | the content API's shapes `PublicPage`, `PublicPageSummary`, `PublicSiteData`, `PublicMedia`, `PublicEntry`, `PublicAddress`, `PublicLanguages`, `PublicSettings`, `PublicSeo`, `PublicForm`, `PublicFormField`, `PublicBlockType`, `PublicConsentCategory`, `PublicEntryListQuery`, `PublicEntryListOptions` | `Published*` | 10 (done) |
     | `asPlugin` | `forPlugin`: runs plugin code for whoever caused the event, with their rights | 12 |
     | `asPluginItself` | `asPlugin`: acts as the plugin's own actor | 12 |
@@ -369,8 +375,8 @@ What changed against the old records:
 - The plugin loader is SHADE's own plumbing to maintain.
 - Route tests live with the controllers in `apps/api`; the browser tests run against the API serving the admin, as in
   production (old 0033).
-- Deployments set `SHADE_API_URL` (and `SHADE_ADMIN_URL` when the admin has its own subdomain) instead of `PUBLIC_URL`
-  once the addresses PR lands; `.env.example` and the deployment guide change with it.
+- Deployments set `SHADE_API_URL` (and `SHADE_ADMIN_URL` when the admin has its own subdomain, routed to the same
+  containers) instead of `PUBLIC_URL`; `.env.example`, `deploy/compose.yml` and the deployment guide say so.
 
 ## Revisit when
 - Profiling shows the API process, not the database, limits a real client (and only with a maintainer fluent in the

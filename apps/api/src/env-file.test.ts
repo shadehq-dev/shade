@@ -35,11 +35,11 @@ describe('SHADE_ENV_FILE', () => {
 
   it('fills what the environment does not set; what is set wins', () => {
     const path = join(scratch, 'shade.env')
-    writeFileSync(path, 'DATABASE_URL=postgres://from-file\nPUBLIC_URL=https://admin.from-file.test\n# a comment\n')
+    writeFileSync(path, 'DATABASE_URL=postgres://from-file\nSHADE_API_URL=https://admin.from-file.test\n# a comment\n')
     chmodSync(path, 0o600)
-    const env: NodeJS.ProcessEnv = { NODE_ENV: 'production', SHADE_ENV_FILE: path, PUBLIC_URL: 'https://admin.from-env.test' }
+    const env: NodeJS.ProcessEnv = { NODE_ENV: 'production', SHADE_ENV_FILE: path, SHADE_API_URL: 'https://admin.from-env.test' }
     expect(readEnvFiles(env)).toBeNull()
-    expect(env).toMatchObject({ DATABASE_URL: 'postgres://from-file', PUBLIC_URL: 'https://admin.from-env.test' })
+    expect(env).toMatchObject({ DATABASE_URL: 'postgres://from-file', SHADE_API_URL: 'https://admin.from-env.test' })
     // In production nothing else is read: no development .env.
     expect(env.APP_SECRET).toBeUndefined()
   })

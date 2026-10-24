@@ -38,7 +38,7 @@ describe.skipIf(!TEST_DATABASE_URL)('password links', () => {
     rebuild: { request: () => {}, flush: async () => {} },
     hooks: noopHooks,
     vault,
-    publicUrl: 'https://admin.example.org',
+    adminUrl: 'https://admin.example.org',
     mail: { send: async message => void sent.push(message) }
   })
   const system = () => ctx({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })

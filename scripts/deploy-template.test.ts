@@ -34,7 +34,7 @@ interface Service {
 }
 
 function template(): Record<string, Service> {
-  const env = { ...process.env, POSTGRES_PASSWORD: 'password', REDIS_PASSWORD: 'redispassword', APP_SECRET: 'x'.repeat(48), PUBLIC_URL: 'https://admin.example.test' }
+  const env = { ...process.env, POSTGRES_PASSWORD: 'password', REDIS_PASSWORD: 'redispassword', APP_SECRET: 'x'.repeat(48), SHADE_API_URL: 'https://admin.example.test' }
   const result = spawnSync('docker', ['compose', '-p', 'shade-template-test', '-f', `${root}deploy/compose.yml`, 'config', '--format', 'json'], { env, encoding: 'utf8' })
   if (result.error || result.status !== 0) throw new Error(`docker compose could not read deploy/compose.yml: ${result.error?.message ?? result.stderr}`)
   return (JSON.parse(result.stdout) as { services: Record<string, Service> }).services

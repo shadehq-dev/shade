@@ -730,7 +730,7 @@ Layers per 0004 point 5: kernel, foundation (people: team, users; records; provi
 - `shade/exports/tables.ts`: the new tables.
 
 **API (`apps/api/src`):**
-- `config.ts`: `REDIS_URL`, the `worker` container role, `SHADE_PLUGIN_APPROVAL`, `SHADE_PROCESSES_MEMORY_MB`, later `SHADE_ORCHESTRATOR`. (The addresses PR separately replaces `PUBLIC_URL` with `SHADE_API_URL` and `SHADE_ADMIN_URL`; nothing in this design needs a public address beyond them.)
+- `config.ts`: `REDIS_URL`, the `worker` container role, `SHADE_PLUGIN_APPROVAL`, `SHADE_PROCESSES_MEMORY_MB`, later `SHADE_ORCHESTRATOR`. (Naming pull request 10 replaced `PUBLIC_URL` with `SHADE_API_URL` and `SHADE_ADMIN_URL`; nothing in this design needs a public address beyond them.)
 - `redis/driver.ts`, `redis/scripts.ts` (the only place `ioredis` is imported).
 - `bootstrap/worker.ts` (`startBackground`), `bootstrap/runtime.ts` (ports, messages, safety re-read at 60 s), `bootstrap/app.ts` (the worker container role serves `/health` only).
 - `worker/threads.ts` (`ThreadFactory` on `node:worker_threads`), `process-thread.ts` (worker thread entry; `scripts/build.mjs` adds the entry).

@@ -44,7 +44,7 @@ export default defineNuxtConfig({
   nitro: {
     devProxy: Object.fromEntries(['/api', '/uploads', '/health'].map(path => [path, {
       target: `${process.env.SHADE_API_DEV_URL ?? 'http://localhost:4000'}${path}`,
-      // The API checks the Origin of changes against PUBLIC_URL, this dev server's address: pass it on unchanged.
+      // The API checks the Origin of changes against SHADE_ADMIN_URL (else SHADE_API_URL), this dev server's address: pass it on unchanged.
       changeOrigin: false
     }]))
   },

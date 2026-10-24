@@ -51,7 +51,7 @@ export interface TeamAuthOptions {
   db: Database
   /** APP_SECRET: signs the session cookie and encrypts two-factor secrets. */
   secret: string
-  /** PUBLIC_URL of the admin. Passkeys are bound to its host name. */
+  /** Where the team opens the admin (`SHADE_ADMIN_URL`): its sign-in is answered there, and passkeys are bound to its host name. */
   baseURL: string
 }
 

@@ -123,8 +123,8 @@ What changed with this rewrite:
      moment.
    - The webhook (`POST /api/v1/user/payments/webhook`) only names a payment; SHADE fetches it again from the
      provider before anything changes. A paid amount or currency that differs counts as failed. The address given to the
-     provider is built from `SHADE_API_URL` (`<SHADE_API_URL>/api/v1/user/payments/webhook`; today `PUBLIC_URL`,
-     renamed by the addresses PR).
+     provider is built from `SHADE_API_URL` (`<SHADE_API_URL>/api/v1/user/payments/webhook`, the service context's
+     `apiUrl`).
    - A checkout validates the cart and the stock, reserves the stock in a transaction, creates the payment and redirects
      to the provider (old 0006); how a shop does that is the commerce plugin's (see *Consequences*).
    - Tests point `MOLLIE_API_URL` (`apps/api/src/config.ts`, Mollie's own API by default) at a local fake Mollie, so a

@@ -242,7 +242,7 @@ async function main(): Promise<void> {
     HOST: '127.0.0.1',
     PORT: apiPort,
     MIGRATIONS_DIR: `${root}shade/kernel/db/migrations`,
-    PUBLIC_URL: apiUrl,
+    SHADE_API_URL: apiUrl,
     DATABASE_URL: databaseUrl,
     REDIS_URL: testRedis(),
     // Its own keys on the test Redis, apart from the browser tests' servers (decision 0002 point 3).

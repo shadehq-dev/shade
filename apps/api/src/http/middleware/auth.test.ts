@@ -20,7 +20,7 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP endpoint tokens', () => {
   })
 
   function app() {
-    const runtime = { db: test.db, config: { PUBLIC_URL: 'https://admin.example.test' }, hooks: { run: async () => {} } } as unknown as Runtime
+    const runtime = { db: test.db, config: { apiUrl: 'https://admin.example.test', adminUrl: 'https://admin.example.test' }, hooks: { run: async () => {} } } as unknown as Runtime
     return new Hono<AppEnv>()
       .use(async (c, next) => {
         c.set('runtime', runtime)

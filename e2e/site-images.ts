@@ -48,7 +48,7 @@ export async function startSiteImages(options: {
   const workspace = dirname(siteDir)
   const dockerfile = join(siteDir, 'Dockerfile')
   const apiUrl = `http://${HOST}:${IMAGES_API_PORT}`
-  options.startApi({ HOST: '0.0.0.0', PORT: IMAGES_API_PORT, PUBLIC_URL: apiUrl, MIGRATE_ON_START: 'false' })
+  options.startApi({ HOST: '0.0.0.0', PORT: IMAGES_API_PORT, SHADE_API_URL: apiUrl, MIGRATE_ON_START: 'false' })
   await waitFor(`http://localhost:${IMAGES_API_PORT}/health`)
   removeSiteContainers()
 
