@@ -194,20 +194,20 @@ function sourceNamed(name: string): DataSource {
   return source
 }
 
-/** Every data source, for the editor (settings forms, bindings). Permission: `site.read`. */
+/** Every data source, for the editor (settings forms, bindings). Permission: `content.read`. */
 export async function listDataSources(ctx: ServiceContext): Promise<DataSourceInfo[]> {
-  assertCan(ctx.actor, 'site.read')
+  assertCan(ctx.actor, 'content.read')
   return allSources().map(({ resolve: _resolve, ...info }) => info)
 }
 
 /**
- * Items of a source for the site and the preview (read token). Permission: `site.read`.
+ * Items of a source for the site and the preview (read token). Permission: `content.read`.
  * - NOT_FOUND for unknown sources and those of switched-off plugins.
  * - Parameters are validated against the source's settings (defaults fill missing ones; VALIDATION otherwise)
  *   and the result is capped at MAX_ITEMS.
  */
 export async function resolveDataSource(ctx: ServiceContext, name: string, parameters: unknown, options: { locale?: string } = {}): Promise<DataItem[]> {
-  assertCan(ctx.actor, 'site.read')
+  assertCan(ctx.actor, 'content.read')
   const source = sourceNamed(name)
   const parsed = settingsSchema(source.parameters).safeParse(parameters ?? {})
   if (!parsed.success) throw fromZodError(parsed.error)
@@ -219,7 +219,7 @@ export async function resolveDataSource(ctx: ServiceContext, name: string, param
 
 /** How the site shows a source's item fields (decision 0005, level 2). NOT_FOUND like `resolveDataSource`. */
 export async function dataSourceShape(ctx: ServiceContext, name: string): Promise<ItemField[]> {
-  assertCan(ctx.actor, 'site.read')
+  assertCan(ctx.actor, 'content.read')
   return itemFieldsOf(sourceNamed(name).item)
 }
 

@@ -2,6 +2,6 @@
 // sources and item paths come from plugins (the `paths` feature part, decision 0013); entries' links are resolved here.
 import './links'
 
-export { addressTitles, entryPaths, hasAddresses, itemPathsOf, languagesOf, pathOf, publicAddresses, registerAddressSource, type AddressSource, type ItemPaths, type PublicAddress, type PublicLanguages } from './addresses'
+export { addressTitles, entryPaths, hasAddresses, itemPathsOf, languagesOf, pathOf, publicAddresses, registerAddressSource, type AddressSource, type ItemPaths, type PublishedAddress, type PublishedLanguages } from './addresses'
 export { followPublicPaths, hasPublicAddress, isSitePath, type AddressMove } from './moves'
 export { publicPaths } from './paths.sql'

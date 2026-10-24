@@ -117,11 +117,11 @@ export function matchPluginRead(path: string): { plugin: string, route: PluginRe
 }
 
 /**
- * The context a read model of `plugin` runs with: the caller's (a read or build token, which must hold `site.read`),
+ * The context a read model of `plugin` runs with: the caller's (a read or build token, which must hold `content.read`),
  * acting as the plugin's reader, recorded as made for the plugin.
  */
 export function readContext(ctx: ServiceContext, plugin: string): ServiceContext {
-  assertCan(ctx.actor, 'site.read')
+  assertCan(ctx.actor, 'content.read')
   return asPlugin(Object.create(ctx, { actor: { value: pluginReader(plugin), enumerable: true } }) as ServiceContext, plugin)
 }
 

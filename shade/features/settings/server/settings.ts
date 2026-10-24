@@ -1,6 +1,6 @@
 import type { DbOrTx } from '../../../kernel/db'
 import { hasContent } from '../../references/server'
-import { DEFAULT_SETTINGS, PublicSettings, SiteSettings, UpdateSiteSettingsInput, type Languages } from '../shared/settings'
+import { DEFAULT_SETTINGS, PublishedSettings, SiteSettings, UpdateSiteSettingsInput, type Languages } from '../shared/settings'
 import { eq } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context'
 import { announce } from '../../../kernel/coordination/follow'
@@ -39,7 +39,7 @@ function readSettings(stored: unknown): SiteSettings {
 /**
  * Site settings, for the Settings screen.
  * - Permission: `settings.read`. No row → `DEFAULT_SETTINGS`.
- * - The site gets `PublicSettings` through the read API, and editors through `getPublicSettings`. The site's build
+ * - The site gets `PublishedSettings` through the read API, and editors through `getPublicSettings`. The site's build
  *   webhook and its Preview address are the website plugin's settings since decision 0013.
  */
 export async function getSettings(ctx: ServiceContext): Promise<SiteSettings> {
@@ -49,12 +49,12 @@ export async function getSettings(ctx: ServiceContext): Promise<SiteSettings> {
 }
 
 /**
- * What every editor may know of the settings (decision 15): the site's name, URL and languages (`PublicSettings`,
- * no SEO defaults), for "View on site" and the like. Permission `site.read`.
+ * What every editor may know of the settings (decision 15): the site's name, URL and languages (`PublishedSettings`,
+ * no SEO defaults), for "View on site" and the like. Permission `content.read`.
  */
-export async function getPublicSettings(ctx: ServiceContext): Promise<PublicSettings> {
-  assertCan(ctx.actor, 'site.read')
-  return PublicSettings.parse(await readSiteSettings(ctx.db))
+export async function getPublicSettings(ctx: ServiceContext): Promise<PublishedSettings> {
+  assertCan(ctx.actor, 'content.read')
+  return PublishedSettings.parse(await readSiteSettings(ctx.db))
 }
 
 /**
@@ -126,11 +126,11 @@ export async function readLanguages(db: DbOrTx): Promise<Languages> {
 }
 
 /**
- * The site's languages, for editors (language switch) and the site. Permission `site.read`, which every role
+ * The site's languages, for editors (language switch) and the site. Permission `content.read`, which every role
  * has: unlike the other settings, languages are not admin-only.
  */
 export async function getLanguages(ctx: ServiceContext): Promise<Languages> {
-  assertCan(ctx.actor, 'site.read')
+  assertCan(ctx.actor, 'content.read')
   const [row] = await ctx.db.select().from(settingsTable).where(eq(settingsTable.id, ROW_ID))
   return (row ? readSettings(row.values) : DEFAULT_SETTINGS).languages
 }

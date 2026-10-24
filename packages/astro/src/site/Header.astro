@@ -10,11 +10,11 @@
  * - Its accessible names are in the page's language (`words.ts`).
  */
 import { resolveLink } from '@shadestack/core/blocks'
-import type { PublicSiteData } from '@shadestack/core/schema'
+import type { PublishedSiteData } from '@shadestack/core/schema'
 import { siteWords } from './words'
 
 interface Props {
-  site: PublicSiteData
+  site: PublishedSiteData
   /** The current page in every visible language, by code. */
   alternates?: Record<string, string>
 }

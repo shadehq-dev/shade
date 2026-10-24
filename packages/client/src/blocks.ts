@@ -22,7 +22,7 @@ export interface RenderBlock {
 }
 
 export interface PrepareOptions {
-  /** `PublicSiteData.blockTemplates`. */
+  /** `PublishedSiteData.blockTemplates`. */
   templates?: BlockTemplates
   /** True on the preview route: blocks are marked for the editor. */
   preview?: boolean
@@ -61,7 +61,7 @@ function prepare(nodes: readonly BlockNode[], options: PrepareOptions, mark: boo
 }
 
 /**
- * A page's blocks (`PublicPage.content`) ready to render. A block built from existing blocks becomes a `#template`
+ * A page's blocks (`PublishedPage.content`) ready to render. A block built from existing blocks becomes a `#template`
  * block whose children are its template's blocks with its values filled in.
  */
 export function prepareBlocks(nodes: readonly BlockNode[], options: PrepareOptions = {}): RenderBlock[] {

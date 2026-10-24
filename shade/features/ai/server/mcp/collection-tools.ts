@@ -74,7 +74,7 @@ function describeField(field: FieldDescriptor): FieldSummary {
 export const listCollectionsTool = defineTool({
   name: 'list_collections',
   description: 'List the content types (collections) available to you, with their fields, so you can read and draft entries.',
-  action: 'site.read',
+  action: 'content.read',
   readOnly: true,
   input: z.object({}),
   handler: async (ctx) => {

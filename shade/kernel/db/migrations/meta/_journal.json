@@ -134,6 +134,13 @@
       "when": 1792808815742,
       "tag": "0018_publishing_rebuild_and_build_renamed",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1792811281417,
+      "tag": "0019_team_content_read_renamed",
+      "breakpoints": true
     }
   ]
 }

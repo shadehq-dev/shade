@@ -7,11 +7,11 @@
  */
 import Icon from '../blocks/parts/Icon.astro'
 import { resolveLink } from '@shadestack/core/blocks'
-import type { PublicSiteData } from '@shadestack/core/schema'
+import type { PublishedSiteData } from '@shadestack/core/schema'
 import { siteWords } from './words'
 
 interface Props {
-  site: PublicSiteData
+  site: PublishedSiteData
 }
 
 const { site } = Astro.props

@@ -80,7 +80,7 @@ describe('MCP tool surface (static)', () => {
   })
 
   it('classifies every action as allowed or forbidden (new actions must be decided explicitly)', () => {
-    const readOnlyExtras = ['site.read', 'media.read'] // read-only, may be unused
+    const readOnlyExtras = ['content.read', 'media.read'] // read-only, may be unused
     for (const action of CORE_ACTIONS) {
       const classified = MCP_ALLOWED_ACTIONS.has(action) || MCP_FORBIDDEN_ACTIONS.includes(action) || readOnlyExtras.includes(action)
       expect(classified, action).toBe(true)
@@ -129,7 +129,7 @@ describe('MCP server (creation)', () => {
   })
 
   it('refuses duplicate tool names', () => {
-    expect(() => createMcpServer(unused, { tools: [...MCP_TOOLS, tool('list_entries', 'site.read')] })).toThrow(/registered twice/)
+    expect(() => createMcpServer(unused, { tools: [...MCP_TOOLS, tool('list_entries', 'content.read')] })).toThrow(/registered twice/)
   })
 })
 
@@ -382,7 +382,7 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
       options = { tools: [...MCP_TOOLS, defineTool({
         name: 'explode',
         description: 'test',
-        action: 'site.read',
+        action: 'content.read',
         readOnly: true,
         input: z.object({}),
         handler: async () => {

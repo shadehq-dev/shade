@@ -21,12 +21,12 @@ export const ConsentCategory = z.object({
 export type ConsentCategory = z.infer<typeof ConsentCategory>
 
 /** A category as the site gets it: in the page's language. */
-export const PublicConsentCategory = z.object({
+export const PublishedConsentCategory = z.object({
   key: z.string(),
   label: z.string(),
   description: z.string()
 })
-export type PublicConsentCategory = z.infer<typeof PublicConsentCategory>
+export type PublishedConsentCategory = z.infer<typeof PublishedConsentCategory>
 
 /** The text for a page language. */
 export function siteText(text: SiteText, locale: string): string {

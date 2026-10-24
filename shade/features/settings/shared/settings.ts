@@ -90,5 +90,5 @@ export const DEFAULT_SETTINGS: SiteSettings = {
 }
 
 /** Settings safe to expose publicly. */
-export const PublicSettings = SiteSettings.omit({ defaultSeo: true, translations: true })
-export type PublicSettings = z.infer<typeof PublicSettings>
+export const PublishedSettings = SiteSettings.omit({ defaultSeo: true, translations: true })
+export type PublishedSettings = z.infer<typeof PublishedSettings>

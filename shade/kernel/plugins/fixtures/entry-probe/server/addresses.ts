@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm'
-import { pathOf, type AddressSource, type ItemPaths, type PublicAddress } from '@shadestack/plugin-sdk/server'
+import { pathOf, type AddressSource, type ItemPaths, type PublishedAddress } from '@shadestack/plugin-sdk/server'
 import { PAGES, POSTS } from '../shared/collections'
 import { entryProbePages, entryProbePosts } from './collections.generated.sql'
 
@@ -17,7 +17,7 @@ function source(collection: string, table: typeof entryProbePages | typeof entry
     covers: slug => slug === collection,
     list: async (ctx, languages) => {
       const rows = await ctx.db.select().from(table).where(eq(table.status, 'published'))
-      const out: PublicAddress[] = []
+      const out: PublishedAddress[] = []
       for (const locale of [languages.default, ...languages.visible]) {
         for (const row of rows) {
           if (row.slug === null) continue

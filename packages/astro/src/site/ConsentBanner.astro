@@ -9,10 +9,10 @@
  * - Plugins' scripts use `window.shadeConsent.has(key)` and the `shade:consent` event on `document`.
  * - Dutch on Dutch pages, English otherwise.
  */
-import type { PublicConsentCategory } from '@shadestack/core/schema'
+import type { PublishedConsentCategory } from '@shadestack/core/schema'
 
 interface Props {
-  categories: PublicConsentCategory[]
+  categories: PublishedConsentCategory[]
   locale: string
 }
 

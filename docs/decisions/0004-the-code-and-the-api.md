@@ -33,6 +33,8 @@ and why; the threat model's row on renames is proven by the migration's test.
 
 *Amended* on 24 October 2026 (naming pull request 9, rebuild and build): point 18 marks it done and adds its names to the table: core's actions `rebuild.*` and `build.report`, the `rebuild` port (`RebuildTrigger`, `ctx.rebuild`), a frontend's `buildHookUrl` and `last_rebuild_*` (migration 0018), `REBUILD_DEBOUNCE_MS` and `REBUILD_MAX_WAIT_MS`; the website plugin's builds (Dimitri, 24 October 2026: `website_builds`, `website.builds.*`, the Builds screen, `/api/plugins/website/builds/report`) and its setting `buildHookUrl`. Point 5's ports: `rebuild` is built.
 
+*Amended* on 24 October 2026 (naming pull request 10, its first part): point 18 adds `content.read` (was `site.read`, migration 0019) and the content API's `Published*` shapes (were `Public*`) to the table; the addresses (`SHADE_API_URL` and `SHADE_ADMIN_URL`, with the admin on a subdomain) follow as the second part (Dimitri, 24 October 2026).
+
 ## Context
 The code went through several shapes:
 - **The backend's language.** Go or Rust would use less memory per request on small servers (old 0001). In phase 11 the
@@ -225,7 +227,8 @@ What changed against the old records:
     8. tokens (`scope` → `kind`; done);
     9. rebuild and build (`deploy.*` → `rebuild.*`, `build.report`, build hooks, the website plugin's setting
        `deployWebhookUrl` → `buildHookUrl`; done);
-    10. addresses, and `Published*`, `content.read`, paths and `allowedSources` where not done yet;
+    10. addresses, and `Published*`, `content.read`, paths and `allowedSources` where not done yet (`content.read` and
+        `Published*` done; the addresses next, with the admin on a subdomain of the API's domain);
     11. ports (`files`, `ThreadChecks`);
     12. context helpers (`asPlugin` → `forPlugin`, then `asPluginItself` → `asPlugin`, in one PR);
     13. `features/services` folded into the capability registry;
@@ -269,6 +272,8 @@ What changed against the old records:
     | a frontend's `deployWebhookUrl`, `deploy_webhook_url`, `last_deploy_*`, `lastDeploy`; the admin's "Deploy webhook" | `buildHookUrl`, `build_hook_url`, `last_rebuild_*` (migration 0018), `lastRebuild`; "Build hook" (NL "Build-hook") | 9 (done) |
     | the website plugin's deploys: `website_deploys`, `websiteDeploys`, `website.deploys.read`, `website.deploys.trigger`, `/api/plugins/website/deploys` and `…/deploys/report`, the Deploys screen, "Deploy now" | its builds (Dimitri, 24 October 2026): `website_builds` (the plugin's migration 0001), `websiteBuilds`, `website.builds.read`, `website.builds.trigger`, `/api/plugins/website/builds` and `…/builds/report`, the Builds screen (NL Builds), "Rebuild now" | 9 (done) |
     | the website plugin's `deployWebhookUrl` | `buildHookUrl` | 9 (done) |
+    | the action `site.read` (stored in custom roles and refusals) | `content.read` (migration 0019) | 10 (done) |
+    | the content API's shapes `PublicPage`, `PublicPageSummary`, `PublicSiteData`, `PublicMedia`, `PublicEntry`, `PublicAddress`, `PublicLanguages`, `PublicSettings`, `PublicSeo`, `PublicForm`, `PublicFormField`, `PublicBlockType`, `PublicConsentCategory`, `PublicEntryListQuery`, `PublicEntryListOptions` | `Published*` | 10 (done) |
     | `asPlugin` | `forPlugin`: runs plugin code for whoever caused the event, with their rights | 12 |
     | `asPluginItself` | `asPlugin`: acts as the plugin's own actor | 12 |
 

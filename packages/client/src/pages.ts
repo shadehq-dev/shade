@@ -1,5 +1,5 @@
 import { createShadeClient, ShadeApiError, type ShadeClient } from '@shadestack/core/sdk'
-import type { PublicPage } from '@shadestack/core/schema'
+import type { PublishedPage } from '@shadestack/core/schema'
 
 /*
  * What a framework's catch-all route needs, once for every framework package (`@shadestack/next`, `@shadestack/nuxt`,
@@ -36,7 +36,7 @@ export function slugOfSegments(segments: readonly string[]): string | null {
  * The published page at a catch-all route's segments, or null when there is none (answer 404). No segments is the
  * home page; a malformed segment is no page, never an error.
  */
-export async function findPage(client: ShadeClient, segments: readonly string[], locale?: string): Promise<PublicPage | null> {
+export async function findPage(client: ShadeClient, segments: readonly string[], locale?: string): Promise<PublishedPage | null> {
   const slug = slugOfSegments(segments)
   if (slug === null) return null
   try {

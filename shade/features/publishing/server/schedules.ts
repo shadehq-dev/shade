@@ -157,7 +157,7 @@ export async function listSchedules(ctx: ServiceContext, query: z.input<typeof S
 
 /** Everything pending, soonest first, as far as the user may read it. Any signed-in user. */
 export async function listUpcomingSchedules(ctx: ServiceContext): Promise<Schedule[]> {
-  assertCan(ctx.actor, 'site.read')
+  assertCan(ctx.actor, 'content.read')
   const t = scheduledPublications
   const rows = (await ctx.db.select().from(t).where(eq(t.status, 'pending')).orderBy(asc(t.runAt)).limit(200))
     .filter(row => can(ctx.actor, actionFor(targetOf(row), 'read')))

@@ -2,7 +2,7 @@ import * as z from 'zod'
 import { Id, Slug, Timestamp } from '../../../kernel/common'
 
 /** One published page in one of the site's visible languages (a page in three languages is three summaries). */
-export const PublicPageSummary = z.object({
+export const PublishedPageSummary = z.object({
   id: Id,
   /** Language code. */
   locale: z.string(),
@@ -15,7 +15,7 @@ export const PublicPageSummary = z.object({
   publishedAt: Timestamp,
   updatedAt: Timestamp
 })
-export type PublicPageSummary = z.infer<typeof PublicPageSummary>
+export type PublishedPageSummary = z.infer<typeof PublishedPageSummary>
 
 /**
  * A site path: starts with `/`, no host, no query or fragment, no `..`. Stored without a trailing slash. Written as

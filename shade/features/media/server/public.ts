@@ -4,7 +4,7 @@ import { validation } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
 import { normalizeUuid } from '../../../kernel/service-helpers'
 import { publicLanguage } from '../../settings/server'
-import type { PublicMedia } from '../shared/media'
+import type { PublishedMedia } from '../shared/media'
 import { media as mediaTable, mediaLocales } from './media.sql'
 
 /*
@@ -12,7 +12,7 @@ import { media as mediaTable, mediaLocales } from './media.sql'
  * public reads alike): absolute URLs, alt text in the page's language with the default language's as fallback.
  */
 
-async function mediaById(ctx: ServiceContext, ids: string[], locale: string | undefined): Promise<Record<string, PublicMedia>> {
+async function mediaById(ctx: ServiceContext, ids: string[], locale: string | undefined): Promise<Record<string, PublishedMedia>> {
   const keys = [...new Set(ids.map(id => normalizeUuid(id)).filter((id): id is string => !!id))].slice(0, 500)
   if (!keys.length) return {}
   const rows = await ctx.db.select().from(mediaTable).where(inArray(mediaTable.id, keys))
@@ -31,11 +31,11 @@ async function mediaById(ctx: ServiceContext, ids: string[], locale: string | un
     alt: altOf.get(row.id) || row.alt,
     focal: row.focal ?? null,
     variants: row.variants.map(variant => ({ width: variant.width, height: variant.height, format: variant.format, url: ctx.storage.url(variant.storageKey) }))
-  } satisfies PublicMedia]))
+  } satisfies PublishedMedia]))
 }
 
 /** Media by ids (max 100; unknown ids omitted), alt text in `locale`. Permission: `media.read`. */
-export async function getPublicMedia(ctx: ServiceContext, ids: string[], locale?: string): Promise<PublicMedia[]> {
+export async function getPublicMedia(ctx: ServiceContext, ids: string[], locale?: string): Promise<PublishedMedia[]> {
   assertCan(ctx.actor, 'media.read')
   if (ids.length > 100) throw validation('Invalid input', [{ path: 'ids', message: 'At most 100 ids' }])
   const byId = await mediaById(ctx, ids, await publicLanguage(ctx.db, locale))
@@ -43,6 +43,6 @@ export async function getPublicMedia(ctx: ServiceContext, ids: string[], locale?
 }
 
 /** Media by ids for other public reads in a language already checked (`undefined`: the default language). */
-export async function publicMediaById(ctx: ServiceContext, ids: string[], locale: string | undefined): Promise<Record<string, PublicMedia>> {
+export async function publicMediaById(ctx: ServiceContext, ids: string[], locale: string | undefined): Promise<Record<string, PublishedMedia>> {
   return mediaById(ctx, ids, locale)
 }

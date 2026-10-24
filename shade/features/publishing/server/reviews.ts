@@ -118,8 +118,8 @@ export async function getReviewQueue(ctx: ServiceContext): Promise<ReviewQueue> 
     .filter(row => can(ctx.actor, actionOn(row.collection, 'publish')))
   const names = await namesOf(ctx, rows)
   const requests = await Promise.all(rows.map(row => requestOf(ctx, row, names)))
-  // The AI change list needs `site.read`; a role that reviews only posts sees its requests without it.
-  const ai = can(ctx.actor, 'site.read') && pendingAiChanges ? await pendingAiChanges(ctx) : []
+  // The AI change list needs `content.read`; a role that reviews only posts sees its requests without it.
+  const ai = can(ctx.actor, 'content.read') && pendingAiChanges ? await pendingAiChanges(ctx) : []
   return { requests, aiChanges: ai.filter(change => can(ctx.actor, actionOn(change.collection, 'publish'))) }
 }
 

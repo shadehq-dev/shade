@@ -44,7 +44,7 @@ const fieldInfo = (field: { name: string, kind: string, label: string, options?:
 export const listDataSourcesTool = defineTool({
   name: 'list_data_sources',
   description: 'List the data sources a List or Cards block can show (decision 0005): the name of each source (for `props.source`), its settings (for `props.parameters`) and the fields of its items (for `props.show` and bindings like `{ "bind": "title" }`).',
-  action: 'site.read',
+  action: 'content.read',
   readOnly: true,
   input: z.object({}),
   handler: async (ctx) => {
@@ -62,7 +62,7 @@ export const listDataSourcesTool = defineTool({
 export const listBlockTypesTool = defineTool({
   name: 'list_block_types',
   description: 'List available block types with their fields, variants, default props and nesting rules. Use it to build valid props for blocks fields.',
-  action: 'site.read',
+  action: 'content.read',
   readOnly: true,
   input: z.object({}),
   handler: async (ctx) => {

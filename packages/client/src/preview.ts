@@ -17,7 +17,7 @@ import {
   type BlockNode,
   type BridgePayload,
   type PreviewToAdminMessage,
-  type PublicMedia
+  type PublishedMedia
 } from '@shadestack/core/schema'
 
 export interface PreviewBridgeOptions {
@@ -25,7 +25,7 @@ export interface PreviewBridgeOptions {
   adminOrigin: string
   pageId: string
   /** The editor's unsaved blocks, to render. Called one at a time; the newest content wins while one runs. */
-  onUpdate?: (content: BlockNode[], media: Record<string, PublicMedia>, token: string | null) => Promise<void> | void
+  onUpdate?: (content: BlockNode[], media: Record<string, PublishedMedia>, token: string | null) => Promise<void> | void
   /** The layout editor's unsaved header or footer. */
   onLayout?: (layout: { navigation?: unknown, footer?: unknown }, token: string | null) => Promise<void> | void
   /** Where the page's blocks are: scroll sync looks at its direct children. Default `main`. */
@@ -168,7 +168,7 @@ export function connectPreview(options: PreviewBridgeOptions): PreviewBridge {
       }
     }
   }
-  const update = latestOnly<{ content: BlockNode[], media: Record<string, PublicMedia> }>(next => options.onUpdate?.(next.content, next.media, token))
+  const update = latestOnly<{ content: BlockNode[], media: Record<string, PublishedMedia> }>(next => options.onUpdate?.(next.content, next.media, token))
   const layout = latestOnly<{ navigation?: unknown, footer?: unknown }>(next => options.onLayout?.(next, token))
 
   const styleTag = (find: () => HTMLStyleElement | null, create: () => HTMLStyleElement, css: string) => {

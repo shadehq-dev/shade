@@ -17,7 +17,7 @@ export { expandTemplate, templateFieldRefs } from './templates'
 export { validateBlockTree } from './validate'
 export { listBlocks } from './registry'
 export { withoutUnavailableBlocks } from './tree/utils'
-export type { PublicBlockType } from './define'
+export type { PublishedBlockType } from './define'
 // The blocks field stores node trees (decision 0014): the registry's node types, the gate, the operations on node trees
 // (`./tree` keeps the block view's adapters for the old editors) and the conversions between the two forms.
 export * from './components'

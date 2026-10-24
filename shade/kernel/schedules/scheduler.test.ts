@@ -236,7 +236,7 @@ describe('Scheduler', () => {
     // A context core made for the plugin (so actAsPlugin takes it), on the run's transaction.
     expect(made).toEqual({ plugin: 'demo', ctxPlugin: 'demo', inTransaction: true })
     expect(can(seen.plugin, 'team.manage')).toBe(false)
-    expect(can(seen.plugin, 'site.read')).toBe(false)
+    expect(can(seen.plugin, 'content.read')).toBe(false)
   })
 
   it('stops: no new runs, and a run in progress gets its time before it is aborted and rolled back', async () => {

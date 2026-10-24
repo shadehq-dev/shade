@@ -1,4 +1,4 @@
-import type { BlockNode, DataResult, HtmlContext, PublicMedia, PublicPage, PublicSiteData, RenderBlock } from '@shadestack/client'
+import type { BlockNode, DataResult, HtmlContext, PublishedMedia, PublishedPage, PublishedSiteData, RenderBlock } from '@shadestack/client'
 import type { Component, Snippet } from 'svelte'
 
 /** What a site's own component for a block type receives. `children` renders its child blocks. */
@@ -12,12 +12,12 @@ export interface ShadeBlockProps {
 export type ShadeComponents = Partial<Record<string, Component<ShadeBlockProps>>>
 
 export interface ShadeBlocksProps {
-  page: Pick<PublicPage, 'content' | 'media' | 'links' | 'locale'>
-  site: Pick<PublicSiteData, 'links' | 'blockTemplates'>
+  page: Pick<PublishedPage, 'content' | 'media' | 'links' | 'locale'>
+  site: Pick<PublishedSiteData, 'links' | 'blockTemplates'>
   /** The blocks to render instead of the page's (the preview's unsaved content). */
   blocks?: BlockNode[]
   /** Media added since the page was read (the preview's). */
-  media?: Record<string, PublicMedia>
+  media?: Record<string, PublishedMedia>
   /** True on the preview route: blocks are marked for SHADE's visual editor. */
   preview?: boolean
   /** The items of the page's data blocks (List, Cards) by block id, as the site resolved them. */

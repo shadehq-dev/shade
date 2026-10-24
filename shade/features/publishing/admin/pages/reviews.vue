@@ -4,7 +4,7 @@ import { diffEntryData, type FieldChange } from '../../../entries/shared'
 import type { ReviewQueue, ReviewRequest } from '../../shared/reviews'
 
 // The route refuses what the sidebar hides (the API refuses it anyway).
-definePageMeta({ can: 'site.read' })
+definePageMeta({ can: 'content.read' })
 
 /**
  * What waits for review (decision 0012), for those who may publish it: review requests from writers, and the AI's

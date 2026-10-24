@@ -255,7 +255,7 @@
       "deleteDescription": "Alleen een rol die niemand heeft kan weg.",
       "deleteFailed": "Kon de rol niet verwijderen",
       "areas": {
-        "site": "Site (gedeelde onderdelen: layout, instellingen, statistieken)",
+        "content": "Content (gepubliceerde content en gedeelde onderdelen: layout, instellingen, statistieken)",
         "media": "Media",
         "theme": "Thema",
         "settings": "Instellingen",

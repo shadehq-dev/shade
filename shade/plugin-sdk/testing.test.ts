@@ -18,7 +18,7 @@ const library = definePlugin({
   version: '0.1.0',
   shade: '*',
   description: 'Test only: a site\'s read models',
-  uses: ['site.read'],
+  uses: ['content.read'],
   read: {
     routes: [
       { path: '/pages', summary: 'Pages', handler: async () => ['library pages'] },

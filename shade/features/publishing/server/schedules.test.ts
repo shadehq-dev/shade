@@ -149,7 +149,7 @@ describe.skipIf(!TEST_DATABASE_URL)('scheduled publishing', () => {
   })
 
   it('runs with the custom role the editor has then (decision 0006)', async () => {
-    const actions = ['site.read', 'collections.entry-probe-pages.read', 'collections.entry-probe-pages.create', 'collections.entry-probe-pages.update', 'collections.entry-probe-pages.publish']
+    const actions = ['content.read', 'collections.entry-probe-pages.read', 'collections.entry-probe-pages.create', 'collections.entry-probe-pages.update', 'collections.entry-probe-pages.publish']
     await createCustomRole(system(), { key: 'page-publisher', name: 'Page publisher', actions })
     const pia = await createTeamMember(system(), { email: 'pia@example.test', name: 'Pia', role: 'editor', customRole: 'page-publisher', password: 'a-long-enough-password' })
     const asPia = context({ id: pia.id, role: 'editor', name: 'Pia', customRole: 'page-publisher' })

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { PublicMedia } from '@shadestack/core/schema'
+import type { PublishedMedia } from '@shadestack/core/schema'
 import { blockHtml, layoutElement, richTextToHtml } from './html'
 
-const photo: PublicMedia = {
+const photo: PublishedMedia = {
   id: '11111111-1111-4111-8111-111111111111',
   url: 'https://admin.example.com/uploads/a.jpg',
   mime: 'image/jpeg',

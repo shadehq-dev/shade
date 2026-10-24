@@ -254,7 +254,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   followPublicPaths: open('runs inside a service that checked already, as the system'),
   handlePaymentWebhook: open('the provider\'s webhook names a payment, which is fetched again from the provider'),
   hasCapability: open('a plugin asks whether it has a capability now (decision 0008): a yes or no about itself'),
-  pluginSiteParts: open('runs inside getPublicSite, after its site.read check'),
+  pluginSiteParts: open('runs inside getPublicSite, after its content.read check'),
   publicAddresses: open('published addresses only, which the site shows anyway'),
   pluginFetch: open(`${PLUGIN_CONTEXT}; refuses any other context, then checks the plugin's network capability and every address (decision 0008 point 3)`),
   pluginKv: open(`${PLUGIN_CONTEXT}; each call checks the plugin's kv capability first (decision 0010 point 18)`),

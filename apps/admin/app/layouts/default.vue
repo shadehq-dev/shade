@@ -25,7 +25,7 @@ const content = (): SidebarLink[] => [
   { label: t('app.nav.dashboard'), icon: 'i-lucide-house', to: '/', exact: true },
   { label: t('app.nav.media'), icon: 'i-lucide-image', to: '/media', requires: 'media.read' },
   { label: t('app.nav.formSubmissions'), icon: 'i-lucide-inbox', to: '/form-submissions', requires: 'collections.forms.read' },
-  { label: t('app.nav.reviews'), icon: 'i-lucide-list-checks', to: '/reviews', requires: 'site.read' },
+  { label: t('app.nav.reviews'), icon: 'i-lucide-list-checks', to: '/reviews', requires: 'content.read' },
   { label: t('app.nav.releases'), icon: 'i-lucide-package', to: '/releases', requires: 'releases.read' }
 ]
 
@@ -60,7 +60,7 @@ const pluginPageLinks = (): SidebarLink[] => pluginPages.value.map(page => ({
   requires: 'plugins.manage'
 }))
 
-const aiChanges = (): SidebarLink => ({ label: t('app.nav.aiChanges'), icon: 'i-lucide-sparkles', to: '/ai-changes', requires: 'site.read' })
+const aiChanges = (): SidebarLink => ({ label: t('app.nav.aiChanges'), icon: 'i-lucide-sparkles', to: '/ai-changes', requires: 'content.read' })
 
 function visible(items: SidebarLink[]): NavigationMenuItem[] {
   return items
@@ -88,7 +88,7 @@ const badges = ref<Record<string, number>>({})
 const coreBadges: { to: string, badge: string, requires: Action }[] = [
   { to: '/form-submissions', badge: '/api/forms/submissions/unread-count', requires: 'collections.forms.read' as Action },
   // What waits for the reviewer (decision 0012).
-  { to: '/reviews', badge: '/api/reviews/count', requires: 'site.read' as Action }
+  { to: '/reviews', badge: '/api/reviews/count', requires: 'content.read' as Action }
 ]
 async function loadBadges() {
   const entries = [...coreBadges, ...pluginSidebar.value.filter(entry => entry.badge).map(entry => ({ to: entry.to, badge: entry.badge!, requires: entry.requires as Action }))]

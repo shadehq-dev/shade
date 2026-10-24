@@ -1,4 +1,4 @@
-import { blockHtml, htmlContext, layoutElement, prepareBlocks, type BlockNode, type DataResult, type HtmlContext, type PublicMedia, type PublicPage, type PublicSiteData, type RenderBlock } from '@shadestack/client'
+import { blockHtml, htmlContext, layoutElement, prepareBlocks, type BlockNode, type DataResult, type HtmlContext, type PublishedMedia, type PublishedPage, type PublishedSiteData, type RenderBlock } from '@shadestack/client'
 import { connectPreview } from '@shadestack/client/preview'
 import { defineComponent, h, nextTick, onBeforeUnmount, onMounted, ref, type Component, type PropType, type VNode, type VNodeChild } from 'vue'
 
@@ -12,8 +12,8 @@ import { defineComponent, h, nextTick, onBeforeUnmount, onMounted, ref, type Com
 /** A site's own components by block type, replacing SHADE's default rendering for those types. */
 export type ShadeComponents = Partial<Record<string, Component>>
 
-type Page = Pick<PublicPage, 'content' | 'media' | 'links' | 'locale'>
-type Site = Pick<PublicSiteData, 'links' | 'blockTemplates'>
+type Page = Pick<PublishedPage, 'content' | 'media' | 'links' | 'locale'>
+type Site = Pick<PublishedSiteData, 'links' | 'blockTemplates'>
 
 const marks = (block: RenderBlock) => (block.selectId ? { 'data-block-id': block.selectId, 'data-block-type': block.type, 'style': 'display:contents' } : null)
 
@@ -50,7 +50,7 @@ const blocksProps = {
   /** The blocks to render instead of the page's (the preview's unsaved content). */
   blocks: { type: Array as PropType<BlockNode[]>, default: undefined },
   /** Media added since the page was read (the preview's). */
-  media: { type: Object as PropType<Record<string, PublicMedia>>, default: undefined },
+  media: { type: Object as PropType<Record<string, PublishedMedia>>, default: undefined },
   /** True on the preview route: blocks are marked for SHADE's visual editor. */
   preview: { type: Boolean, default: false },
   /** The items of the page's data blocks (List, Cards) by block id, as the site resolved them. */
@@ -99,7 +99,7 @@ export const ShadePreview = defineComponent({
   },
   setup(props) {
     const content = ref<BlockNode[] | null>(null)
-    const media = ref<Record<string, PublicMedia>>({})
+    const media = ref<Record<string, PublishedMedia>>({})
     let stop = () => {}
     onMounted(() => {
       stop = connectPreview({

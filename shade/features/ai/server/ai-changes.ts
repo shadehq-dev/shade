@@ -53,14 +53,14 @@ function partsOf(model: Model) {
 /**
  * Entries changed through MCP, newest first: versions whose author is an `ai` user, in every versioned collection the
  * reader may read (pages, posts, a plugin's; decision 23).
- * - Permission: `site.read`; each collection also needs its own read action.
+ * - Permission: `content.read`; each collection also needs its own read action.
  * - Filters: `collection`, `entryId`, `pendingOnly` (nobody reviewed it yet: still the entry's latest version, and
  *   not published — a person publishing it counts as a review).
  * - `previousVersionId`: the version just before, for the diff and revert (null: the AI made the entry).
  * Each collection is queried for the first `page × perPage` rows; merged by date, that holds the requested page.
  */
 export async function listAiChanges(ctx: ServiceContext, query: z.input<typeof ParsedAiChangeQuery>): Promise<Paginated<AiChange>> {
-  assertCan(ctx.actor, 'site.read')
+  assertCan(ctx.actor, 'content.read')
   const parsed = parseInput(ParsedAiChangeQuery, query)
   const { limit, offset } = pageOf(parsed)
   const results = await Promise.all(readable(ctx, parsed.collection).map(async (model) => {

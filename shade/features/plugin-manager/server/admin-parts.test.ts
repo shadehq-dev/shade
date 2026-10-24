@@ -47,7 +47,7 @@ afterEach(() => resetPermissions())
 describe('the admin slot (decision 0009)', () => {
   it('takes widgets, panels, settings sections and a sidebar group of the plugin’s own', () => {
     expect(() => validatePlugin(withAdmin({
-      widgets: [widget, { ...widget, id: 'site', requires: 'site.read', size: 'large' }],
+      widgets: [widget, { ...widget, id: 'site', requires: 'content.read', size: 'large' }],
       panels: [panel, { ...panel, id: 'more', requires: 'collections.forms.update', collections: ['forms'] }],
       settings: [section],
       sidebar: { group: { label: 'Slot test', icon: 'i-lucide-box' }, entries: [{ label: 'Home', icon: 'i-lucide-house', to: '/plugins/slot-test/home', requires: 'slot-test.read' }] },
@@ -58,13 +58,13 @@ describe('the admin slot (decision 0009)', () => {
 
   it('refuses a key it does not know, at every level, instead of ignoring it', () => {
     expect(() => validatePlugin(withAdmin({ widget: [widget] }))).toThrow(/admin: Unrecognized key: "widget"/)
-    expect(() => validatePlugin(withAdmin({ widgets: [{ ...widget, requries: 'site.read' }] }))).toThrow(/admin\.widgets\.0: Unrecognized key: "requries"/)
+    expect(() => validatePlugin(withAdmin({ widgets: [{ ...widget, requries: 'content.read' }] }))).toThrow(/admin\.widgets\.0: Unrecognized key: "requries"/)
     expect(() => validatePlugin(withAdmin({ panels: [{ ...panel, editable: true }] }))).toThrow(/admin\.panels\.0: Unrecognized key: "editable"/)
     expect(() => validatePlugin(withAdmin({ sidebar: { group: { label: 'X', colour: 'red' }, entries: [] } }))).toThrow(/admin\.sidebar/)
   })
 
   it('refuses a settings section with requires: plugin configuration is for admins only, whatever the plugin says', () => {
-    expect(() => validatePlugin(withAdmin({ settings: [{ ...section, requires: 'site.read' }] }))).toThrow(/admin\.settings\.0: Unrecognized key: "requires"/)
+    expect(() => validatePlugin(withAdmin({ settings: [{ ...section, requires: 'content.read' }] }))).toThrow(/admin\.settings\.0: Unrecognized key: "requires"/)
   })
 
   it('refuses a widget or panel without requires: nothing shows to everyone by default', () => {
@@ -186,7 +186,7 @@ describe('the admin parts the server knows of', () => {
     const as = (actor: Actor | null): ServiceContext => ({ actor } as ServiceContext)
     const admin = pluginPackagesAdmin(as({ id: 'a', role: 'admin', name: 'Ada' }), loaded)[0]!
     expect(admin.widgets.map(part => part.id)).toEqual(['everyone', 'admins', 'broken'])
-    expect(admin.widgets[0]).toEqual({ id: 'everyone', label: 'slotProbe.widgets.everyone', requires: 'site.read', size: 'medium', module: '/api/plugins/packages/slot-probe/0.1.0/admin-dist/admin/EveryoneWidget.mjs' })
+    expect(admin.widgets[0]).toEqual({ id: 'everyone', label: 'slotProbe.widgets.everyone', requires: 'content.read', size: 'medium', module: '/api/plugins/packages/slot-probe/0.1.0/admin-dist/admin/EveryoneWidget.mjs' })
     expect(admin.panels[0]).toEqual({ id: 'facts', label: 'slotProbe.panel', requires: 'slot-probe.read', collections: ['forms'], module: '/api/plugins/packages/slot-probe/0.1.0/admin-dist/admin/FactsPanel.mjs' })
     expect(admin.panels.map(part => part.id)).toEqual(['facts', 'broken'])
     expect(admin.settings.map(part => part.id)).toEqual(['general', 'broken'])

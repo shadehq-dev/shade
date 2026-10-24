@@ -671,12 +671,12 @@ describe('a plugin acting as itself, with what it declares in uses (decision 000
 
   it('gives the plugin’s actor exactly its uses: nothing by default, nothing another plugin declared', async () => {
     await loadPlugins([
-      testPlugin('reader', { uses: ['site.read', 'media.read', 'reader.items.manage'] as never[] }),
+      testPlugin('reader', { uses: ['content.read', 'media.read', 'reader.items.manage'] as never[] }),
       testPlugin('quiet')
     ], { db: unusedDb, migrate: false, pluginsDir })
     const reader = pluginActor('reader')
     expect(reader).toEqual({ id: '00000000-0000-0000-0000-000000000000', role: 'plugin', name: 'plugin:reader', plugin: 'reader' })
-    expect(can(reader, 'site.read')).toBe(true)
+    expect(can(reader, 'content.read')).toBe(true)
     expect(can(reader, 'media.read')).toBe(true)
     expect(can(reader, 'reader.items.manage' as never)).toBe(true)
     // Not declared: refused, though an editor may.
@@ -686,7 +686,7 @@ describe('a plugin acting as itself, with what it declares in uses (decision 000
     // Another plugin's actor holds nothing of it, and a plugin actor without a plugin's name nothing at all.
     expect(can(pluginActor('quiet'), 'media.read')).toBe(false)
     expect(can({ role: 'plugin' }, 'media.read')).toBe(false)
-    expect([...pluginGrantsOf('reader')].sort()).toEqual(['media.read', 'reader.items.manage', 'site.read'])
+    expect([...pluginGrantsOf('reader')].sort()).toEqual(['content.read', 'media.read', 'reader.items.manage'])
   })
 
   it('forgets the grants when the catalog loads again without them', async () => {
@@ -711,7 +711,7 @@ describe('a plugin acting as itself, with what it declares in uses (decision 000
     // And `can` refuses them, whatever was set.
     expect(can(pluginActor('greedy'), 'team.manage')).toBe(false)
     // What a plugin may be granted of core's own actions, for the record.
-    expect(CORE_ACTIONS.filter(action => !isForbiddenToPlugins(action))).toEqual(['site.read', 'media.read', 'media.upload', 'media.update', 'rebuild.request'])
+    expect(CORE_ACTIONS.filter(action => !isForbiddenToPlugins(action))).toEqual(['content.read', 'media.read', 'media.upload', 'media.update', 'rebuild.request'])
     // Collections' publish and delete are grantable: the content services are for them.
     for (const action of ['collections.publisher-items.publish', 'collections.publisher-items.delete']) {
       expect(isForbiddenToPlugins(action), action).toBe(false)

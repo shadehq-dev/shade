@@ -1,4 +1,4 @@
-import { findPage as findPageAt, shadeFromEnv as fromEnv, type PublicPage, type ShadeClient } from '@shadestack/client'
+import { findPage as findPageAt, shadeFromEnv as fromEnv, type PublishedPage, type ShadeClient } from '@shadestack/client'
 
 /**
  * `@shadestack/nuxt`: SHADE for a Nuxt site (decision 0017).
@@ -26,6 +26,6 @@ export function shadeFromEnv(env: Record<string, string | undefined> = process.e
  * The published page at a catch-all page's segments (`route.params.slug`), or null when there is none or a segment
  * is malformed (throw a 404 with `createError`). No segments is the home page.
  */
-export function findPage(client: ShadeClient, segments: readonly string[] | string | undefined, locale?: string): Promise<PublicPage | null> {
+export function findPage(client: ShadeClient, segments: readonly string[] | string | undefined, locale?: string): Promise<PublishedPage | null> {
   return findPageAt(client, Array.isArray(segments) ? segments : segments ? [segments as string] : [], locale)
 }

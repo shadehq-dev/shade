@@ -11,7 +11,7 @@ export const FormFieldType = z.enum(['text', 'textarea', 'email', 'phone', 'numb
 export type FormFieldType = z.infer<typeof FormFieldType>
 
 /** One field of a published form, as the site renders it. */
-export interface PublicFormField {
+export interface PublishedFormField {
   id: string
   label: string
   type: FormFieldType
@@ -22,10 +22,10 @@ export interface PublicFormField {
 }
 
 /** A published form, as the site renders it (without where submissions are emailed). */
-export interface PublicForm {
+export interface PublishedForm {
   id: string
   title: string
-  fields: PublicFormField[]
+  fields: PublishedFormField[]
   submitLabel: string
   successMessage: string
   /** The consent checkbox's text; null: no checkbox. Visitors must tick it (decision 9). */
@@ -121,11 +121,11 @@ export type FormData = { title?: string, fields?: { label?: string, type?: strin
  * A form's data as the site shows it. Fields are keyed by position (`f0`, `f1`…): the site and the service both read
  * the published version, and repeater rows get new ids with every version. Answers keep their label as well.
  */
-export function toPublicForm(id: string, data: FormData): PublicForm {
+export function toPublicForm(id: string, data: FormData): PublishedForm {
   return {
     id,
     title: data.title ?? '',
-    fields: (data.fields ?? []).map((field, index): PublicFormField => ({
+    fields: (data.fields ?? []).map((field, index): PublishedFormField => ({
       id: `f${index}`,
       label: field.label ?? '',
       type: FormFieldType.safeParse(field.type).data ?? 'text',
