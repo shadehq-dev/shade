@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { defineConfig, devices } from '@playwright/test'
-import { E2E_ADDRESS_SERVER, E2E_WORKERS, e2eBaseUrl, e2ePort } from './servers'
+import { E2E_WORKERS, e2eBaseUrl, e2ePort } from './servers'
 
 // Generated once per run in the runner; workers and servers inherit the environment, so they see the same values.
 process.env.E2E_ADMIN_EMAIL ??= 'admin@shade.test'
@@ -27,11 +27,11 @@ export default defineConfig({
     { name: 'setup', testMatch: /auth\.setup\.ts/ },
     { name: 'chromium', use: { ...devices['Desktop Chrome'] }, dependencies: ['setup'] }
   ],
-  // One server per worker, and one whose admin has an address of its own (servers.ts).
-  webServer: Array.from({ length: E2E_WORKERS + 1 }, (_, index) => ({
+  // One server per worker (servers.ts). The one whose admin has an address of its own starts with its spec.
+  webServer: Array.from({ length: E2E_WORKERS }, (_, index) => ({
     command: 'node --import tsx server.ts',
     url: `${e2eBaseUrl(index)}/health`,
-    env: { ...process.env as Record<string, string>, E2E_SERVER: String(index), E2E_SERVER_PORT: String(e2ePort(index)), ...(index === E2E_ADDRESS_SERVER ? { E2E_ADMIN_ADDRESS: '1' } : {}) },
+    env: { ...process.env as Record<string, string>, E2E_SERVER: String(index), E2E_SERVER_PORT: String(e2ePort(index)) },
     reuseExistingServer: false,
     timeout: 180_000,
     stdout: 'pipe' as const,
