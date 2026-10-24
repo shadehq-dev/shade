@@ -50,7 +50,7 @@ async function databaseAnswers(db: Database, timeoutMs = 1000): Promise<boolean>
 export function webRoutes(app: Hono<AppEnv>, config: Config): void {
   healthRoute(app, config)
   /** Where to report a security hole (RFC 9116, decision 0019), on every role. */
-  app.get('/.well-known/security.txt', c => c.body(securityTxt(config.securityContacts, new Date(), config.PUBLIC_URL), 200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=86400' }))
+  app.get('/.well-known/security.txt', c => c.body(securityTxt(config.securityContacts, new Date(), config.apiUrl), 200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=86400' }))
   /**
    * What the user API's routes take, the plugins' included, for clients in any framework. Public, like the
    * routes it describes. Kept until a plugin is switched (apiDocument); when the plugins could not be loaded, core's

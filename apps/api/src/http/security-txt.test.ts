@@ -14,7 +14,7 @@ const app = (env: Record<string, string> = {}) => createApp(createRuntime(loadCo
   DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test',
   APP_SECRET: 'x'.repeat(32),
   REDIS_URL: 'redis://:test@127.0.0.1:1',
-  PUBLIC_URL: 'https://admin.example.test',
+  SHADE_API_URL: 'https://admin.example.test',
   ...env
 })))
 

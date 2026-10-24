@@ -21,7 +21,7 @@ describe('api app', () => {
     expect(userUrlWarning('https://example.org', 'https://example.org')).toBeNull()
     // Locally the ports differ, the host does not.
     expect(userUrlWarning('http://localhost:3000', 'http://localhost:4321')).toBeNull()
-    const base = { DATABASE_URL: 'postgres://x', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1', PUBLIC_URL: 'https://admin.example.org' }
+    const base = { DATABASE_URL: 'postgres://x', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1', SHADE_API_URL: 'https://admin.example.org' }
     expect(loadConfig({ ...base, SHADE_USER_URL: 'https://example.org/' }).userUrl).toBe('https://example.org')
   })
 
@@ -53,7 +53,7 @@ describe('api app', () => {
   })
 
   it('sends visitors email links on the address they use, the site in a real deployment', () => {
-    const runtime = (env: Record<string, string>) => createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1', PUBLIC_URL: 'https://admin.example.test', ...env }))
+    const runtime = (env: Record<string, string>) => createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1', SHADE_API_URL: 'https://admin.example.test', ...env }))
     expect(runtime({ SHADE_USER_URL: 'https://www.example.test/' }).userAuth.options.baseURL).toBe('https://www.example.test')
     // Without it, visitors call the API directly (local development), as the site's build does.
     expect(runtime({}).userAuth.options.baseURL).toBe('https://admin.example.test')

@@ -30,9 +30,11 @@ export interface ServiceContext {
   mail?: EmailDriver
   /** Takes payments instead of the configured provider (tests, local development). */
   payments?: PaymentProvider
-  /** SHADE's public address (`PUBLIC_URL`), for links providers call back (payment webhooks). */
-  publicUrl?: string
-  /** Where visitors reach `/api/v1/user` (SHADE_USER_URL, else PUBLIC_URL), for links in visitor emails. */
+  /** Where the API answers (`SHADE_API_URL`), for links providers call back (payment webhooks) and scripts frontends load. */
+  apiUrl?: string
+  /** Where the team opens the admin (`SHADE_ADMIN_URL`, else `SHADE_API_URL`), for links in the team's emails. */
+  adminUrl?: string
+  /** Where visitors reach `/api/v1/user` (SHADE_USER_URL, else SHADE_API_URL), for links in visitor emails. */
   userUrl?: string
   /**
    * Base URLs of outside services by name, instead of their defaults: `mollie` (`MOLLIE_API_URL`). Tests point them at

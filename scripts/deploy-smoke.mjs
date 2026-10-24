@@ -21,7 +21,7 @@ import { nameSuffix } from './test-slot.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const COMPOSE = `${root}deploy/compose.yml`
-const PUBLIC_URL = 'http://admin.smoke.test'
+const SHADE_API_URL = 'http://admin.smoke.test'
 
 const { values } = parseArgs({ options: { image: { type: 'string' }, keep: { type: 'boolean', default: false } } })
 const image = values.image ?? process.env.SHADE_IMAGE
@@ -37,7 +37,7 @@ const env = {
   POSTGRES_PASSWORD: randomBytes(24).toString('hex'),
   REDIS_PASSWORD: randomBytes(24).toString('hex'),
   APP_SECRET: randomBytes(48).toString('base64'),
-  PUBLIC_URL
+  SHADE_API_URL
 }
 
 /** Runs docker with the project's compose file; returns its result (stdout as text). */
@@ -84,7 +84,7 @@ function hardened(service) {
 function backgroundWork(password) {
   return inside('admin', `
     const base = 'http://127.0.0.1:4000'
-    const origin = ${JSON.stringify(PUBLIC_URL)}
+    const origin = ${JSON.stringify(SHADE_API_URL)}
     const password = (await new Promise(resolve => { let text = ''; process.stdin.on('data', d => text += d); process.stdin.on('end', () => resolve(text.trim())) }))
     const login = await fetch(base + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', origin }, body: JSON.stringify({ email: 'smoke@example.test', password }) })
     const cookie = login.headers.getSetCookie().map(line => line.split(';')[0]).join('; ')
@@ -146,7 +146,7 @@ try {
   // In the admin container: the admin's page, signing in, an upload (the data volume, sharp), and the file served.
   const flow = inside('admin', `
     const base = 'http://127.0.0.1:4000'
-    const origin = ${JSON.stringify(PUBLIC_URL)}
+    const origin = ${JSON.stringify(SHADE_API_URL)}
     const out = {}
     out.page = (await fetch(base + '/')).status
     const password = (await new Promise(resolve => { let text = ''; process.stdin.on('data', d => text += d); process.stdin.on('end', () => resolve(text.trim())) }))

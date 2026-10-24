@@ -185,7 +185,7 @@ What changed against the old records:
    - **Code and runtime names:** `Shade*` in code (`ShadeError`, `ShadePlugin`, `createShadeClient`, `useShade`);
      environment variables `SHADE_*` (`SHADE_API_ROLE`, `SHADE_API_URL`, `SHADE_ADMIN_URL`, `SHADE_API_TOKEN`,
      `SHADE_USER_URL`, `SHADE_MEDIA_BASE_URL`, `SHADE_TEST_*`; `SHADE_API_URL` and `SHADE_ADMIN_URL` replace
-     `PUBLIC_URL`, in the addresses PR) and the site's build secret `shade_api_token`; cookies `shade.*` (the team),
+     `PUBLIC_URL`, naming pull request 10) and the site's build secret `shade_api_token`; cookies `shade.*` (the team),
      `shade_user.*` (users), `shade_admin_locale`; browser storage `shade-cart`, `shade-checkout-attempt`,
      `shade-consent`, the `shade:cart` and `shade:consent` events; CSS classes `.shade-*`, `data-shade-*` attributes,
      the meta tags `shade-user-api` and `shade-preview`, the preview bridge's `source: 'shade'`; key derivation: the

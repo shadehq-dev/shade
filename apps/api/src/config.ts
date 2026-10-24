@@ -65,18 +65,28 @@ const Env = z.object({
    */
   PASSWORD_HASH_CONCURRENCY: z.coerce.number().int().min(1).max(16).default(2),
 
-  /** Public URL of the admin and API, without trailing slash. */
-  PUBLIC_URL: z.url().default('http://localhost:3000'),
+  /**
+   * Where the API answers (decision 0004 point 12): payment webhooks, the content API, files, `security.txt`. Without
+   * a path; a trailing slash is ignored.
+   */
+  SHADE_API_URL: z.url().default('http://localhost:3000'),
+  /**
+   * Where the team opens the admin (decision 0004 point 13). Empty: `SHADE_API_URL`, so one address is enough. On an
+   * address of its own (`https://admin.example.com` beside `https://api.example.com`) it must reach these same
+   * containers: the admin is served there, and its sign-in, passkeys and the links in the team's emails use it;
+   * opening the admin at the API's address leads there.
+   */
+  SHADE_ADMIN_URL: z.union([z.url(), z.literal('')]).default(''),
   /**
    * Where visitors' browsers reach `/api/v1/user` (forms, accounts), the same value the site is built with. In the
    * documented deployment that is the site's own domain (its Caddy passes `/api/v1/user` on), so visitor email
-   * links, and the sign-in cookie they set, land on the site. Empty = PUBLIC_URL.
+   * links, and the sign-in cookie they set, land on the site. Empty = SHADE_API_URL.
    */
   SHADE_USER_URL: z.union([z.url(), z.literal('')]).default(''),
 
   STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
   STORAGE_LOCAL_ROOT: z.string().default('.data/uploads'),
-  /** Public base URL of stored files. Empty = `${PUBLIC_URL}/uploads`. */
+  /** Public base URL of stored files. Empty = `${SHADE_API_URL}/uploads`. */
   STORAGE_PUBLIC_BASE_URL: z.string().default(''),
   STORAGE_S3_BUCKET: z.string().default(''),
   STORAGE_S3_REGION: z.string().default('auto'),
@@ -181,8 +191,12 @@ export interface Config extends Env {
    * packages are left out at start (reason `approval`).
    */
   pluginApprovals: boolean
-  /** Where visitors reach `/api/v1/user`, without trailing slash: SHADE_USER_URL, else PUBLIC_URL. */
+  /** Where visitors reach `/api/v1/user`, without trailing slash: SHADE_USER_URL, else SHADE_API_URL. */
   userUrl: string
+  /** `SHADE_API_URL`, without trailing slash. */
+  apiUrl: string
+  /** `SHADE_ADMIN_URL`, else `SHADE_API_URL`, without trailing slash. */
+  adminUrl: string
   /** `SHADE_TRUSTED_PLUGIN_KEYS`, parsed (decision 0007). */
   trustedPluginKeys: TrustedPluginKey[]
   /** `SHADE_DEV_PLUGINS`, as absolute folders; empty in production (refused there). */
@@ -205,7 +219,27 @@ export function legacyEnvWarnings(env: NodeJS.ProcessEnv): string[] {
   const renamed = Object.keys(env)
     .filter(key => key.startsWith('LEGACY_'))
     .map(key => `${key} is ignored: SHADE reads ${key.replace(/^LEGACY_/, 'SHADE_')} (compare your .env with .env.example)`)
-  return env.SITE_URL ? [...renamed, 'SITE_URL is ignored: the site\'s address is the Site URL in Settings (decision 0017)'] : renamed
+  const ignored = [
+    ...(env.SITE_URL ? ['SITE_URL is ignored: the site\'s address is the Site URL in Settings (decision 0017)'] : []),
+    // Alone, PUBLIC_URL stops the start (`addressProblem`).
+    ...(env.PUBLIC_URL !== undefined && env.SHADE_API_URL !== undefined ? ['PUBLIC_URL is ignored: SHADE reads SHADE_API_URL and SHADE_ADMIN_URL (compare your .env with .env.example)'] : [])
+  ]
+  return [...renamed, ...ignored]
+}
+
+/**
+ * What is wrong with the addresses, or null: `PUBLIC_URL` is set without `SHADE_API_URL` (replaced by naming pull
+ * request 10; left alone it would quietly leave every link at the default), or an address has a path, a query or a
+ * scheme other than http(s).
+ */
+export function addressProblem(env: NodeJS.ProcessEnv, apiUrl: string, adminUrl: string): string | null {
+  if (env.PUBLIC_URL !== undefined && env.SHADE_API_URL === undefined) return 'PUBLIC_URL is replaced by SHADE_API_URL (where the API answers) and SHADE_ADMIN_URL (where the team opens the admin; empty: the same address). Rename it (compare your .env with .env.example).'
+  for (const [name, value] of [['SHADE_API_URL', apiUrl], ['SHADE_ADMIN_URL', adminUrl]] as const) {
+    const url = new URL(value)
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return `${name} must start with https:// (or http:// for a local address)`
+    if (url.pathname !== '/' || url.search || url.hash) return `${name} must be an address without a path, such as https://admin.example.com`
+  }
+  return null
 }
 
 /**
@@ -253,7 +287,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     console.error(`[config] ${exposed}`)
     process.exit(1)
   }
-  const userUrl = (value.SHADE_USER_URL || value.PUBLIC_URL).replace(/\/+$/, '')
+  const apiUrl = value.SHADE_API_URL.replace(/\/+$/, '')
+  const adminUrl = (value.SHADE_ADMIN_URL || value.SHADE_API_URL).replace(/\/+$/, '')
+  const addresses = addressProblem(env, apiUrl, adminUrl)
+  if (addresses) {
+    console.error(`[config] ${addresses}`)
+    process.exit(1)
+  }
+  const userUrl = (value.SHADE_USER_URL || apiUrl).replace(/\/+$/, '')
   return {
     ...value,
     STORAGE_LOCAL_ROOT: resolve(value.STORAGE_LOCAL_ROOT),
@@ -266,10 +307,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     healthOnly: value.SHADE_API_ROLE === 'worker',
     pluginApprovals: value.SHADE_PLUGIN_APPROVAL,
     userUrl,
+    apiUrl,
+    adminUrl,
     trustedPluginKeys: parseTrustedKeys(value.SHADE_TRUSTED_PLUGIN_KEYS),
     devPlugins,
     restartOnRequest: env.NODE_ENV === 'production',
-    storageBaseUrl: value.STORAGE_PUBLIC_BASE_URL || `${value.PUBLIC_URL.replace(/\/+$/, '')}/uploads`,
+    storageBaseUrl: value.STORAGE_PUBLIC_BASE_URL || `${apiUrl}/uploads`,
     securityContacts: securityContacts(value.SHADE_SECURITY_CONTACT)
   }
 }

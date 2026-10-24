@@ -69,9 +69,18 @@ export function screens(config: Config) {
     return result
   }
 
+  // With an address of its own (SHADE_ADMIN_URL), the admin is opened only there: its sign-in cookie and passkeys
+  // belong to that host. Elsewhere (the API's address) a screen leads there, path and query kept.
+  const admin = new URL(config.adminUrl)
+  const ownAddress = admin.host !== new URL(config.apiUrl).host
+
   return async function serve(c: Ctx) {
     const path = c.req.path
     if (path === '/api' || API_PREFIXES.some(prefix => path.startsWith(prefix))) return c.notFound()
+    if (ownAddress && new URL(c.req.url).host !== admin.host) {
+      const { pathname, search } = new URL(c.req.url)
+      return c.redirect(`${admin.origin}${pathname}${search}`, 308)
+    }
 
     let file = await fileAt(root, path === '/' ? '/index.html' : path)
     // A route of the app (no extension): its page. A missing file (a script, an image) stays a 404.

@@ -85,7 +85,7 @@
   "Payment not found": "Betaling niet gevonden",
   "Payments are not set up": "Betalingen zijn niet ingesteld",
   "Payments are still needed by a plugin that takes payments: switch it off first": "Betalingen zijn nog nodig voor een plug-in die betalingen ontvangt: zet die eerst uit",
-  "Payments need SHADE's public address (PUBLIC_URL)": "Betalingen hebben het openbare adres van SHADE nodig (PUBLIC_URL)",
+  "Payments need SHADE's address (SHADE_API_URL)": "Betalingen hebben het adres van SHADE nodig (SHADE_API_URL)",
   "Periods on one day may not overlap": "Perioden op één dag mogen elkaar niet overlappen",
   "Plugin not found": "Plug-in niet gevonden",
   "pluginFetch calls out for a plugin: give it the context SHADE gave the plugin": "pluginFetch roept iets aan voor een plug-in: geef het de context die SHADE de plug-in gaf",

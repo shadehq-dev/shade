@@ -40,7 +40,7 @@ import { routes } from '../http/router'
  */
 export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   const limit = defaultBodyLimit(config)
-  const browser = sameOrigin({ origin: config.PUBLIC_URL })
+  const browser = sameOrigin({ origin: config.adminUrl })
   const api = routes(app, { prefix: '/api', middleware: [limit, browser, withSession()] })
 
   // Signing in and the editor's own account.

@@ -16,7 +16,7 @@ describe('env-file (a new env file for a self-hosted server)', () => {
       const file = join(scratch, 'etc', 'shade.env')
       expect(main([file, '--url', 'https://admin.example.org/'])).toBe(0)
       const values = parseEnv(readFileSync(file, 'utf8'))
-      expect(values).toMatchObject({ PUBLIC_URL: 'https://admin.example.org', SHADE_API_ROLE: 'all', STORAGE_DRIVER: 'local' })
+      expect(values).toMatchObject({ SHADE_API_URL: 'https://admin.example.org', SHADE_API_ROLE: 'all', STORAGE_DRIVER: 'local' })
       expect(values.APP_SECRET!.length).toBeGreaterThanOrEqual(32)
       expect(values.DATABASE_URL).toMatch(/^postgres:\/\//)
       expect(values.REDIS_URL).toMatch(/^redis:\/\/:[^@]+@/)

@@ -25,18 +25,18 @@ export function securityContacts(value: string): string[] {
 }
 
 /**
- * The file's text for these contacts on the day of `now` (it expires a year after that day), canonical at the admin's
- * address (`PUBLIC_URL`). Not at the visitors' address: that is the site's domain, whose proxy passes on the visitor
+ * The file's text for these contacts on the day of `now` (it expires a year after that day), canonical at the API's
+ * address (`SHADE_API_URL`). Not at the visitors' address: that is the site's domain, whose proxy passes on the visitor
  * routes only.
  */
-export function securityTxt(contacts: readonly string[], now: Date, publicUrl: string): string {
+export function securityTxt(contacts: readonly string[], now: Date, apiUrl: string): string {
   const day = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
   const expires = new Date(day + 365 * DAY_MS).toISOString().replace(/\.\d{3}Z$/, 'Z')
   return [
     ...contacts.map(contact => `Contact: ${contact}`),
     `Expires: ${expires}`,
     'Preferred-Languages: nl, en',
-    `Canonical: ${new URL(publicUrl).origin}/.well-known/security.txt`,
+    `Canonical: ${new URL(apiUrl).origin}/.well-known/security.txt`,
     ''
   ].join('\n')
 }
