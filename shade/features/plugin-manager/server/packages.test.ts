@@ -111,7 +111,7 @@ describe('a loaded package’s admin screens and site part (roadmap 15.3)', () =
     get storage(): never {
       throw new Error('unused')
     },
-    deploy: { request: () => {}, flush: async () => {} },
+    rebuild: { request: () => {}, flush: async () => {} },
     hooks: noopHooks
   })
 
@@ -176,7 +176,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
     get storage(): never {
       throw new Error('unused')
     },
-    deploy: { request: () => {}, flush: async () => {} },
+    rebuild: { request: () => {}, flush: async () => {} },
     hooks: noopHooks,
     trustedPluginKeys: trusted
   })

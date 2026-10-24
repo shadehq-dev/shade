@@ -137,7 +137,7 @@ export const MCP_COLLECTION_VERBS = ['read', 'create', 'update'] as const
 
 /**
  * Must never be reachable over MCP, whatever the ai role's permissions become: publishing and deleting any
- * collection's entries (`isMcpForbidden`), uploads, users, roles, tokens, settings, webhooks/deploys, audit log.
+ * collection's entries (`isMcpForbidden`), uploads, users, roles, tokens, settings, webhooks/rebuilds, audit log.
  */
 export const MCP_FORBIDDEN_ACTIONS: readonly Action[] = [
   'plugins.read',
@@ -157,10 +157,10 @@ export const MCP_FORBIDDEN_ACTIONS: readonly Action[] = [
   'audit.read',
   'errors.read',
   'errors.manage',
-  'deploy.read',
-  'deploy.trigger',
-  'deploy.report',
-  'deploy.request'
+  'rebuild.read',
+  'rebuild.trigger',
+  'build.report',
+  'rebuild.request'
 ]
 
 /** Whether MCP may never reach `action`: one of `MCP_FORBIDDEN_ACTIONS`, or publishing or deleting any collection's entries. */

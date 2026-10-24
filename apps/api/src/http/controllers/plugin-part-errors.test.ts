@@ -43,7 +43,7 @@ describe.skipIf(!TEST_DATABASE_URL)('reports of plugins’ admin parts', () => {
 
   /** The route with its own middleware, as `actor` (a signed-in editor by default). */
   function app(actor: unknown = { id: '11111111-1111-4111-8111-111111111111', role: 'editor', name: 'Ed' }) {
-    const ctx = { db: test.db, actor, via: 'admin', deploy: { request: () => {}, flush: async () => {} }, hooks: { run: async () => {} } }
+    const ctx = { db: test.db, actor, via: 'admin', rebuild: { request: () => {}, flush: async () => {} }, hooks: { run: async () => {} } }
     return new Hono<AppEnv>()
       .use(async (c, next) => {
         c.set('ctx', ctx as never)

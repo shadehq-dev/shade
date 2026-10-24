@@ -111,7 +111,7 @@ export const ChangePasswordInput = z.object({
 export type ChangePasswordInput = z.infer<typeof ChangePasswordInput>
 
 /**
- * `read`: public read API. `build`: the site builder, the read API plus reporting builds (`deploy.report`).
+ * `read`: public read API. `build`: the site builder, the read API plus reporting builds (`build.report`).
  * `mcp`: MCP endpoint (ai-role users only). `data`: the data API for its collections (decision 0017).
  */
 export const ApiTokenKind = z.enum(['read', 'mcp', 'data', 'build'])

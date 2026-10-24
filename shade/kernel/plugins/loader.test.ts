@@ -711,7 +711,7 @@ describe('a plugin acting as itself, with what it declares in uses (decision 000
     // And `can` refuses them, whatever was set.
     expect(can(pluginActor('greedy'), 'team.manage')).toBe(false)
     // What a plugin may be granted of core's own actions, for the record.
-    expect(CORE_ACTIONS.filter(action => !isForbiddenToPlugins(action))).toEqual(['site.read', 'media.read', 'media.upload', 'media.update', 'deploy.request'])
+    expect(CORE_ACTIONS.filter(action => !isForbiddenToPlugins(action))).toEqual(['site.read', 'media.read', 'media.upload', 'media.update', 'rebuild.request'])
     // Collections' publish and delete are grantable: the content services are for them.
     for (const action of ['collections.publisher-items.publish', 'collections.publisher-items.delete']) {
       expect(isForbiddenToPlugins(action), action).toBe(false)

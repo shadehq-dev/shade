@@ -218,7 +218,7 @@ export async function runDueSchedules(ctx: ServiceContext, now = new Date()): Pr
       status = 'failed'
       error = 'The editor who scheduled this is no longer active'
     } else {
-      // Without spreading: the context's lazy parts (storage, deploy) stay lazy. With their custom role as it is now.
+      // Without spreading: the context's lazy parts (storage, rebuild) stay lazy. With their custom role as it is now.
       const as = Object.create(ctx, { actor: { value: actorOf(user) }, via: { value: 'cli' } }) as ServiceContext
       try {
         if (target.type === 'release') {
@@ -251,7 +251,7 @@ export function schedulesJob(db: Database): BackgroundSchedule {
     name: 'publishing.schedules',
     intervalMs: 60_000,
     run: async (ctx: ServiceContext): Promise<void> => {
-      // Without spreading: the context's lazy parts (storage, deploy) stay lazy.
+      // Without spreading: the context's lazy parts (storage, rebuild) stay lazy.
       await runDueSchedules(Object.create(ctx, { db: { value: db } }) as ServiceContext)
     }
   }

@@ -5,10 +5,10 @@ import { can } from '../../../kernel/permissions'
 import { isPluginOn } from '../../../kernel/plugins/switch'
 
 /*
- * Rebuilds (decision 0013): core's deploy trigger gathers every request for a rebuild of the frontends into one burst
- * (deploy.ts); what a burst rebuilds besides the other frontends' webhooks (decision 0017) is a plugin's business. A
- * plugin adds a rebuild target with the manifest's `rebuild` (the website plugin calls the site's own deploy webhook
- * and keeps the deploy log), and asks for a rebuild after a change of its own with `requestRebuild`.
+ * Rebuilds (decision 0013): core's rebuild trigger gathers every request for a rebuild of the frontends into one burst
+ * (rebuild-trigger.ts); what a burst rebuilds besides the other frontends' webhooks (decision 0017) is a plugin's business. A
+ * plugin adds a rebuild target with the manifest's `rebuild` (the website plugin calls the site's own build hook
+ * and keeps its builds), and asks for a rebuild after a change of its own with `requestRebuild`.
  */
 
 /** What one rebuild is for: the reasons of every request gathered into it, and the first editor who asked. */
@@ -40,16 +40,16 @@ export function rebuildTargets(): { plugin: string, run: RebuildTarget }[] {
   return [...targets].filter(([plugin]) => isPluginOn(plugin)).map(([plugin, run]) => ({ plugin, run }))
 }
 
-/** A reason as the deploy log keeps it: one line, at most 200 characters, named after the plugin that asked. */
+/** A reason as a rebuild keeps it: one line, at most 200 characters, named after the plugin that asked. */
 const reasonOf = (plugin: string, reason: string) => `${plugin}: ${String(reason).replace(/\s+/g, ' ').trim().slice(0, 200) || 'rebuild'}`
 
 /**
  * Asks for a rebuild of the frontends after a change of the plugin's own that the sites show (decision 0013;
  * `@shadestack/plugin-sdk/server`): the theme, a redirect. Gathered with every other request (one rebuild per burst,
  * at most one every two minutes under a steady stream), so it never rebuilds more often than publishing does.
- * - Only from the plugin's own code, with the context SHADE gave it: the reason in the deploy log names the plugin.
+ * - Only from the plugin's own code, with the context SHADE gave it: the reason the rebuild keeps names the plugin.
  * - UNAUTHORIZED without an actor. An editor's change may ask; a read token may not, since it changes nothing. The
- *   plugin's own actor (its schedules, public and user routes) needs `deploy.request` in the manifest's `uses`, shown on
+ *   plugin's own actor (its schedules, public and user routes) needs `rebuild.request` in the manifest's `uses`, shown on
  *   the consent screen, so a route anyone can call never rebuilds the site unless the plugin said so.
  */
 export function requestRebuild(ctx: ServiceContext, reason: string): void {
@@ -57,10 +57,10 @@ export function requestRebuild(ctx: ServiceContext, reason: string): void {
   if (!plugin) throw new Error('requestRebuild is called by a plugin\'s code, with the context SHADE gave it')
   const { actor } = ctx
   if (!actor) throw unauthorized()
-  if (actor.role === 'plugin' ? !can(actor, 'deploy.request') : actor.readOnly) {
+  if (actor.role === 'plugin' ? !can(actor, 'rebuild.request') : actor.readOnly) {
     throw forbidden(actor.role === 'plugin'
-      ? `Plugin "${plugin}" may not ask for a rebuild: deploy.request is not in the manifest's uses`
+      ? `Plugin "${plugin}" may not ask for a rebuild: rebuild.request is not in the manifest's uses`
       : 'A read token changes nothing, so it asks for no rebuild')
   }
-  ctx.deploy.request(reasonOf(plugin, reason), actor.id)
+  ctx.rebuild.request(reasonOf(plugin, reason), actor.id)
 }

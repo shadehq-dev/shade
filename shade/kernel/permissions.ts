@@ -12,7 +12,7 @@ const read = ['site.read', 'media.read'] as const satisfies readonly CoreAction[
  * Modules extend this at runtime with `registerActions` (admin always gets every registered action).
  *
  * - admin: everything.
- * - editor: content, publishing, media and deploys. No user, token or settings management, no audit log. A plugin's
+ * - editor: content, publishing, media and rebuilds. No user, token or settings management, no audit log. A plugin's
  *   own actions (a website's theme and redirects) are granted to editors by the plugin.
  * - ai: reads plus drafts. Never publishes, deletes, uploads or touches site configuration.
  *   `media.update` is further limited to alt text inside the media service.
@@ -25,9 +25,9 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly CoreAction[]>> = {
     'media.upload',
     'media.update',
     'media.delete',
-    'deploy.read',
-    'deploy.trigger',
-    'deploy.report',
+    'rebuild.read',
+    'rebuild.trigger',
+    'build.report',
     'releases.read',
     'releases.manage'
   ],
@@ -40,7 +40,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly CoreAction[]>> = {
 
 /**
  * What a plugin can never be granted in `uses` (decision 0008), whatever its manifest says: what stays with admins
- * (settings, personal records) and what MCP never reaches either (`MCP_FORBIDDEN_ACTIONS`: releases, deploys,
+ * (settings, personal records) and what MCP never reaches either (`MCP_FORBIDDEN_ACTIONS`: releases, rebuilds,
  * deleting media). Of MCP's list only `PLUGIN_GRANTABLE_MCP_FORBIDDEN` may be granted: uploading media, with consent
  * words of its own (`plugins/loader.test.ts` checks the rest of MCP's
  * list stays inside this one). Actions starting with one of `PLUGIN_FORBIDDEN_PREFIXES` are refused too.
@@ -53,9 +53,9 @@ export const PLUGIN_FORBIDDEN_ACTIONS: readonly CoreAction[] = [
   'media.delete',
   'releases.read',
   'releases.manage',
-  'deploy.read',
-  'deploy.trigger',
-  'deploy.report'
+  'rebuild.read',
+  'rebuild.trigger',
+  'build.report'
 ]
 
 /**
@@ -63,7 +63,7 @@ export const PLUGIN_FORBIDDEN_ACTIONS: readonly CoreAction[] = [
  * Dimitri, decision 0008): uploading media. Publishing and deleting entries (`collections.<slug>.publish`, `.delete`),
  * which MCP never reaches either, are granted like every collection's action.
  */
-export const PLUGIN_GRANTABLE_MCP_FORBIDDEN: readonly string[] = ['media.upload', 'deploy.request']
+export const PLUGIN_GRANTABLE_MCP_FORBIDDEN: readonly string[] = ['media.upload', 'rebuild.request']
 
 /**
  * Namespaces a plugin can never be granted anything of: users and roles, tokens, the audit and error logs, plugins,
@@ -219,7 +219,7 @@ function grantAllows(grants: Readonly<Record<string, 'read' | 'write'>>, action:
  * True when `actor` may perform `action`. Anonymous (`null`) actors, unregistered actions and actions of plugins
  * that are off (decision 0007): false. A read token's actor (`readOnly`) gets only the `….read` actions of its
  * owner's role, so an admin's read token is not an admin on plugin token routes. A build token (`build`) also gets
- * `deploy.report`, which nothing else ever gets — not a read token, not a signed-in user. A plugin actor (decision
+ * `build.report`, which nothing else ever gets — not a read token, not a signed-in user. A plugin actor (decision
  * 0008) gets exactly its plugin's `uses`, and never an action that stays with admins.
  */
 export function can(actor: Pick<Actor, 'role' | 'readOnly' | 'build' | 'customRole' | 'grants' | 'plugin'> | null | undefined, action: Action): boolean {
@@ -229,7 +229,7 @@ export function can(actor: Pick<Actor, 'role' | 'readOnly' | 'build' | 'customRo
     if (actor.readOnly && !action.endsWith('.read')) return false
     return !!actor.plugin && registered.has(action) && !isForbiddenToPlugins(action) && (pluginGrants.get(actor.plugin)?.has(action) ?? false)
   }
-  if (action === 'deploy.report' ? !actor.build : actor.readOnly && !action.endsWith('.read')) return false
+  if (action === 'build.report' ? !actor.build : actor.readOnly && !action.endsWith('.read')) return false
   // A data token (decision 0006): only its collections, `read` or `write`, and still within its owner's role.
   if (actor.grants && !grantAllows(actor.grants, action)) return false
   // An editor with a custom role has exactly its actions (decision 0006); an unknown role grants nothing.

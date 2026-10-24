@@ -40,6 +40,8 @@ process's memory, a second line behind SHADE's, and its `secondaryStorage` stays
 
 *Amended* on 24 October 2026 (naming pull request 8, the tokens, [0004](0004-the-code-and-the-api.md) point 18): a token's kind is in `api_tokens.kind` (type `api_token_kind`; was `scope` and `api_token_scope`), `ApiTokenKind` in code, renamed by migration 0017, which also names it `kind` in the tokens' audit entries.
 
+*Amended* on 24 October 2026 (naming pull request 9, rebuild and build, [0004](0004-the-code-and-the-api.md) point 18): `rebuild.*` and `build.report` are the code's names (they were `deploy.*` and `deploy.report`); migration 0018 renamed them where they were stored.
+
 ## Context
 The team (was editors) had a hand-written sign-in (sessions, passwords, API tokens, the last-admin guard). User accounts
 were needed for bookings, orders and memberships, with confirmation, password reset and more. Better Auth provides

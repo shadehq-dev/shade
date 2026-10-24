@@ -283,7 +283,7 @@ export interface ShadePlugin<N extends string = string> {
    * default. The install consent lists them, and an update that asks for more asks again. Session routes, and hooks
    * an editor caused, keep the editor's own rights; these never add to them. Admins' actions (users, tokens, roles,
    * settings, theme, plugins, the audit and error logs), the forms collection (visitors' submissions) and everything
-   * MCP never reaches (uploading media, publishing and deleting pages, redirects, releases, deploys) can never be
+   * MCP never reaches (uploading media, publishing and deleting pages, redirects, releases, rebuilds) can never be
    * listed. Not for untrusted plugins.
    */
   uses?: readonly PluginUse<N>[]

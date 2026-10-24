@@ -37,7 +37,7 @@ describe.skipIf(!TEST_DATABASE_URL)('versions waiting to be published', () => {
     get storage(): never {
       throw new Error('unused')
     },
-    deploy: { request: () => {}, flush: async () => {} },
+    rebuild: { request: () => {}, flush: async () => {} },
     hooks: noopHooks
   })
   const later = localParts(new Date(Date.now() + 7 * 24 * 3_600_000), 'Europe/Amsterdam')

@@ -1,6 +1,6 @@
 import { expect, test } from '../test'
 
-// The site settings (decision 0005). The theme, the deploy webhook and the Preview address are the website plugin's
+// The site settings (decision 0005). The theme, the build hook and the Preview address are the website plugin's
 // (decision 0013): its own browser tests have them.
 
 test('saves the site name, and keeps editors to the public settings', async ({ page, browser, request }) => {
@@ -10,8 +10,8 @@ test('saves the site name, and keeps editors to the public settings', async ({ p
   await page.getByRole('button', { name: 'Save', exact: true }).first().click()
   await expect(page.getByText('Settings saved').first()).toBeVisible()
   expect((await (await page.request.get('/api/settings/public')).json()).siteName).toBe(name)
-  // No deploy webhook or Preview address here any more.
-  await expect(page.getByRole('textbox', { name: 'Deploy webhook URL' })).toHaveCount(0)
+  // No build hook or Preview address here any more.
+  await expect(page.getByRole('textbox', { name: 'Build hook URL' })).toHaveCount(0)
   await expect(page.getByRole('textbox', { name: 'Preview address' })).toHaveCount(0)
 
   const email = `settings-editor-${Date.now()}@shade.test`

@@ -50,7 +50,7 @@ function withoutIds(value: unknown): unknown {
 
 describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
   let test: TestDatabase
-  let deploys: string[]
+  let rebuilds: string[]
   let hooks: string[]
 
   afterAll(() => {
@@ -60,7 +60,7 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     test = await createTestDatabase()
     // Collections with blocks, a slug, a singleton (decision 0013: the built-in collections are forms only).
     await loadEntryProbe(test.db)
-    deploys = []
+    rebuilds = []
     hooks = []
   })
   afterEach(async () => {
@@ -74,7 +74,7 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     get storage(): never {
       throw new Error('unused')
     },
-    deploy: { request: vi.fn((reason: string) => void deploys.push(reason)), flush: async () => {} },
+    rebuild: { request: vi.fn((reason: string) => void rebuilds.push(reason)), flush: async () => {} },
     hooks: { run: async (_ctx, name) => void hooks.push(name) }
   })
   const admin = () => context()
@@ -101,7 +101,7 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     const complete = await save(draft, { title: 'About', slug: 'about', content: [hero('h1', 'Hello')] })
     const published = await publishEntry(admin(), PAGES, complete.id, {})
     expect(published.meta).toMatchObject({ status: 'published', publishedVersionId: complete.meta.latestVersionId, hasUnpublishedChanges: false })
-    expect(deploys).toEqual(['publish page "About"'])
+    expect(rebuilds).toEqual(['publish page "About"'])
     expect(hooks).toContain('onEntryPublish')
   })
 
@@ -173,7 +173,7 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
 
     await unpublishEntry(admin(), PAGES, page.id)
     await unpublishEntry(admin(), PAGES, page.id)
-    expect(deploys.filter(reason => reason.startsWith('unpublish'))).toHaveLength(1)
+    expect(rebuilds.filter(reason => reason.startsWith('unpublish'))).toHaveLength(1)
     await expectCode(getPublicEntry(admin(), PAGES, page.id), 'NOT_FOUND')
   })
 

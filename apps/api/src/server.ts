@@ -14,7 +14,7 @@ import { loadEnvFiles } from './env-file'
  * (migrations, plugins, content model), starts the background work on the `worker` and `all` container roles
  * (bootstrap/worker.ts: the schedules, the plugins' processes and the heartbeat; decision 0002 point 3) and only then
  * listens. The `admin` container role instead watches for a worker's heartbeat. On SIGTERM or SIGINT it stops taking
- * requests, lets the schedules' runs end, stops the processes gracefully, fires a pending deploy and closes the
+ * requests, lets the schedules' runs end, stops the processes gracefully, fires a pending rebuild and closes the
  * database pool.
  */
 async function main(): Promise<void> {

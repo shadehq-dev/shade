@@ -38,7 +38,7 @@ describe.skipIf(!TEST_DATABASE_URL)('user accounts', () => {
     get storage(): never {
       throw new Error('unused')
     },
-    deploy: { request: () => {}, flush: async () => {} },
+    rebuild: { request: () => {}, flush: async () => {} },
     hooks: noopHooks
   })
 

@@ -69,7 +69,7 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
     get storage() {
       return unavailable()
     },
-    get deploy() {
+    get rebuild() {
       return unavailable()
     },
     hooks: noopHooks

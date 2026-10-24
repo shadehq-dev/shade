@@ -207,7 +207,7 @@
             "media_read": "De mediabibliotheek bekijken",
             "media_upload": "Afbeeldingen, pdf-bestanden en lettertypen uploaden naar de mediabibliotheek",
             "media_update": "Media in de bibliotheek wijzigen: de bestanden vervangen en bijsnijden, en de alt-tekst, het focuspunt en de naam aanpassen",
-            "deploy_request": "Na een eigen wijziging een nieuwe build van de site en de andere frontends vragen"
+            "rebuild_request": "Na een eigen wijziging een nieuwe build van de site en de andere frontends vragen"
           },
           "collection": {
             "read": "{collection} lezen, concepten inbegrepen",

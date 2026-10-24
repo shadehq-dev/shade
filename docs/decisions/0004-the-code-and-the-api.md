@@ -31,6 +31,8 @@ and why; the threat model's row on renames is proven by the migration's test.
 
 *Amended* on 24 October 2026 (naming pull request 8, the tokens): point 18 marks it done and adds its names to the table: `api_tokens.kind`, the type `api_token_kind`, `ApiTokenKind` (were `scope`, `api_token_scope`, `ApiTokenScope`), renamed by migration 0017.
 
+*Amended* on 24 October 2026 (naming pull request 9, rebuild and build): point 18 marks it done and adds its names to the table: core's actions `rebuild.*` and `build.report`, the `rebuild` port (`RebuildTrigger`, `ctx.rebuild`), a frontend's `buildHookUrl` and `last_rebuild_*` (migration 0018), `REBUILD_DEBOUNCE_MS` and `REBUILD_MAX_WAIT_MS`; the website plugin's builds (Dimitri, 24 October 2026: `website_builds`, `website.builds.*`, the Builds screen, `/api/plugins/website/builds/report`) and its setting `buildHookUrl`. Point 5's ports: `rebuild` is built.
+
 ## Context
 The code went through several shapes:
 - **The backend's language.** Go or Rust would use less memory per request on small servers (old 0001). In phase 11 the
@@ -123,8 +125,8 @@ What changed against the old records:
      registry ([0005](0005-collections-fields-languages-and-media.md); old 0051). The paths registry, save and publish
      checks, the capability registry and the manifest's feature parts follow the same pattern;
    - an **event** the lower part sends and the higher part listens to;
-   - a **port** on the service context: an interface the kernel declares, implemented by a **driver** (today `deploy`,
-     `storage` and `mail`; `deploy` becomes the `rebuild` port and `storage` the `files` port in the naming PRs).
+   - a **port** on the service context: an interface the kernel declares, implemented by a **driver** (today `rebuild`,
+     `storage` and `mail`; `storage` becomes the `files` port in the naming PRs; `rebuild` was `deploy`).
    Types the kernel must name are declared by the part that owns them, by module augmentation (`HookPayloads`, and each
    feature's part of the plugin manifest, `ShadePlugin`). The manifest is the `definePlugin` object of a plugin's
    `plugin.ts`; its top-level keys are **manifest parts**: **core parts**, which the kernel handles itself (today
@@ -222,7 +224,7 @@ What changed against the old records:
        names stored in custom roles and the audit log in the same order);
     8. tokens (`scope` → `kind`; done);
     9. rebuild and build (`deploy.*` → `rebuild.*`, `build.report`, build hooks, the website plugin's setting
-       `deployWebhookUrl` → `buildHookUrl`);
+       `deployWebhookUrl` → `buildHookUrl`; done);
     10. addresses, and `Published*`, `content.read`, paths and `allowedSources` where not done yet;
     11. ports (`files`, `ThreadChecks`);
     12. context helpers (`asPlugin` → `forPlugin`, then `asPluginItself` → `asPlugin`, in one PR);
@@ -262,7 +264,11 @@ What changed against the old records:
     | the capability setting `visitor-accounts`; privacy kinds `visitor-account`, `visitor-groups`; the alert rule `visitor-groups`; the retention key `expired-visitor-sessions`; the OpenAPI scheme `visitorSession` | `user-accounts`; `user-account`, `user-roles`; `user-roles`; `expired-user-sessions`; `userSession` | 7 (done) |
     | the tables `uploaded_plugins` and `plugin_uploads` (`uploadedPlugins`, `pluginUploads`), with their keys; `uploads.sql.ts` | `untrusted_plugins` and `untrusted_plugin_settings` (`untrustedPlugins`, `untrustedPluginSettings`); `untrusted.sql.ts` (migration 0016) | 5 (done) |
     | a token's `scope`: the column `api_tokens.scope` and its type `api_token_scope`; `ApiTokenScope`, `apiTokenScopeEnum`; the input's and `ApiToken`'s `scope`; the tokens' audit meta `scope`; the admin's "Scope" (NL "Bereik") | `kind` and `api_token_kind` (migration 0017); `ApiTokenKind`, `apiTokenKindEnum`; `kind`; `kind`; "Kind" (NL "Soort") | 8 (done) |
-    | the website plugin's `deployWebhookUrl` | `buildHookUrl` | 9 |
+    | the actions `deploy.read`, `deploy.trigger`, `deploy.request`, `deploy.report` (and stored in custom roles, the audit log and refusals) | `rebuild.read`, `rebuild.trigger`, `rebuild.request`, `build.report` (migration 0018) | 9 (done) |
+    | the port `deploy` (`DeployTrigger`, `createDeployTrigger`, `ctx.deploy`, `publishing/server/deploy.ts`); `DEPLOY_DEBOUNCE_MS`, `DEPLOY_MAX_WAIT_MS` | `rebuild` (`RebuildTrigger`, `createRebuildTrigger`, `ctx.rebuild`, `rebuild-trigger.ts`); `REBUILD_DEBOUNCE_MS`, `REBUILD_MAX_WAIT_MS` | 9 (done) |
+    | a frontend's `deployWebhookUrl`, `deploy_webhook_url`, `last_deploy_*`, `lastDeploy`; the admin's "Deploy webhook" | `buildHookUrl`, `build_hook_url`, `last_rebuild_*` (migration 0018), `lastRebuild`; "Build hook" (NL "Build-hook") | 9 (done) |
+    | the website plugin's deploys: `website_deploys`, `websiteDeploys`, `website.deploys.read`, `website.deploys.trigger`, `/api/plugins/website/deploys` and `…/deploys/report`, the Deploys screen, "Deploy now" | its builds (Dimitri, 24 October 2026): `website_builds` (the plugin's migration 0001), `websiteBuilds`, `website.builds.read`, `website.builds.trigger`, `/api/plugins/website/builds` and `…/builds/report`, the Builds screen (NL Builds), "Rebuild now" | 9 (done) |
+    | the website plugin's `deployWebhookUrl` | `buildHookUrl` | 9 (done) |
     | `asPlugin` | `forPlugin`: runs plugin code for whoever caused the event, with their rights | 12 |
     | `asPluginItself` | `asPlugin`: acts as the plugin's own actor | 12 |
 

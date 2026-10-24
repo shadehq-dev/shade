@@ -126,7 +126,7 @@ describe.skipIf(!TEST_DATABASE_URL)('pluginFetch (decision 0008 point 3)', () =>
     get storage(): never {
       throw new Error('unused')
     },
-    deploy: { request: () => {}, flush: async () => {} },
+    rebuild: { request: () => {}, flush: async () => {} },
     hooks: noopHooks,
     vault
   })

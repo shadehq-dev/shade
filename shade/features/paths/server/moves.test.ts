@@ -62,7 +62,7 @@ describe.skipIf(!TEST_DATABASE_URL)('moved addresses', () => {
     get storage(): never {
       throw new Error('unused')
     },
-    deploy: { request: () => {}, flush: async () => {} },
+    rebuild: { request: () => {}, flush: async () => {} },
     hooks
   })
   const rename = async (id: string, slug: string) => {

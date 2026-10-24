@@ -19,7 +19,7 @@ test('lists another frontend whose visitors may use the visitor routes', async (
   await card.getByLabel('Name').fill(`App ${stamp}`)
   await card.getByLabel('Address').fill(`${origin}/start`)
   // A build hook is strictly https: a public http address, and the site runner's http://…/rebuild, are refused in the form.
-  const hook = card.getByLabel('Deploy webhook')
+  const hook = card.getByLabel('Build hook')
   const refusal = card.getByText('A build hook must start with https://')
   await hook.fill('http://deploy.example.test/hook')
   await expect(refusal).toBeVisible()
@@ -32,7 +32,7 @@ test('lists another frontend whose visitors may use the visitor routes', async (
   await hook.fill('')
   await card.getByRole('button', { name: 'Save' }).click()
   await expect(card.getByText(origin)).toBeVisible()
-  await expect(card.getByText('No deploy webhook')).toBeVisible()
+  await expect(card.getByText('No build hook')).toBeVisible()
 
   // The API re-reads the list within ten seconds.
   await expect(async () => {

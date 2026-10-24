@@ -17,7 +17,7 @@ declare module '../../../kernel/plugins/define' {
     /**
      * What the plugin rebuilds when the frontends rebuild (decision 0013): called once per gathered burst of rebuild
      * requests, while the plugin is on, with the system's context made for the plugin (the website plugin calls the
-     * site's deploy webhook, a secret setting, and keeps its deploy log). Listed on the consent screen.
+     * site's build hook, a secret setting, and keeps its builds). Listed on the consent screen.
      */
     rebuild?: RebuildTarget
   }

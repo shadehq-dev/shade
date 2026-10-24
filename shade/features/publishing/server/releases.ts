@@ -298,7 +298,7 @@ async function runItem(ctx: ServiceContext, item: ItemRow, note: string, prechec
  *   nothing changed, the issues name each failing item (path = its id), and the release keeps the reason in `error`.
  * - The items' publish prechecks (the website's accessibility check) run first, before the transaction, so they hold
  *   no lock on the release or its items; CONFLICT when its items changed meanwhile (and nothing is published).
- * - The items' deploy requests and hooks run once the transaction committed; a pending schedule is marked done.
+ * - The items' rebuild requests and hooks run once the transaction committed; a pending schedule is marked done.
  * - Audit `releases.publish`, plus each item's own publish entry noted with the release's name.
  */
 export async function publishRelease(ctx: ServiceContext, id: string, input: z.input<typeof PublishReleaseInput> = {}): Promise<ReleaseWithItems> {
@@ -307,7 +307,7 @@ export async function publishRelease(ctx: ServiceContext, id: string, input: z.i
   const release = await rowOf(ctx, id)
   assertOpen(release)
 
-  const deploys: [string, string | null | undefined][] = []
+  const rebuilds: [string, string | null | undefined][] = []
   const hooks: Parameters<HookRunner['run']>[] = []
   const failures: { path: string, message: string }[] = []
   const itemNote = `Release "${release.name}"${note ? `: ${note}` : ''}`
@@ -325,11 +325,11 @@ export async function publishRelease(ctx: ServiceContext, id: string, input: z.i
       // Its items as they were checked, or none of them goes live.
       if (fingerprint(items) !== fingerprint(before)) throw conflict('The release changed while its items were being checked: publish it again')
 
-      // The publish services run on this transaction (theirs become savepoints); deploys and hooks wait for the commit.
+      // The publish services run on this transaction (theirs become savepoints); rebuilds and hooks wait for the commit.
       // Without spreading: the context's lazy parts stay lazy.
       const inner = Object.create(ctx, {
         db: { value: tx as unknown as Database },
-        deploy: { value: { request: (reason: string, actorId?: string | null) => void deploys.push([reason, actorId]), flush: async () => {} } },
+        rebuild: { value: { request: (reason: string, actorId?: string | null) => void rebuilds.push([reason, actorId]), flush: async () => {} } },
         hooks: { value: { run: async (...args: Parameters<HookRunner['run']>) => void hooks.push(args) } }
       }) as ServiceContext
       for (const item of items) {
@@ -351,7 +351,7 @@ export async function publishRelease(ctx: ServiceContext, id: string, input: z.i
     if (failures.length) await ctx.db.update(releasesTable).set({ error: failures.map(failure => failure.message).join('\n').slice(0, 2000) }).where(eq(releasesTable.id, id))
     throw error
   }
-  for (const [reason, actorId] of deploys) ctx.deploy.request(reason, actorId)
+  for (const [reason, actorId] of rebuilds) ctx.rebuild.request(reason, actorId)
   for (const [, name, payload] of hooks) await ctx.hooks.run(ctx, name, payload as never)
   return getRelease(ctx, id)
 }

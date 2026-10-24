@@ -259,7 +259,8 @@
         "media": "Media",
         "theme": "Theme",
         "settings": "Settings",
-        "deploy": "Deploys",
+        "rebuild": "Rebuilds",
+        "build": "Builds",
         "redirects": "Redirects",
         "releases": "Releases"
       },
@@ -270,7 +271,7 @@
         "publish": "Publish",
         "delete": "Delete",
         "upload": "Upload",
-        "trigger": "Deploy now",
+        "trigger": "Rebuild now",
         "report": "Report builds (build token)",
         "manage": "Manage"
       },

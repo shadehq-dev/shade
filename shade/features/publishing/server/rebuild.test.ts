@@ -6,7 +6,7 @@ import { requestRebuild } from './rebuild'
 
 /*
  * A plugin asks for a rebuild after a change of its own (decision 0013): gathered with every other request by the
- * deploy trigger, named after the plugin in the deploy log, and never from a request that changes nothing.
+ * rebuild trigger, named after the plugin in the reasons it keeps, and never from a request that changes nothing.
  */
 describe('requestRebuild', () => {
   afterEach(() => resetPermissions())
@@ -20,7 +20,7 @@ describe('requestRebuild', () => {
       get storage(): never {
         throw new Error('unused')
       },
-      deploy: { request: (reason: string, by?: string | null) => void requests.push([reason, by]), flush: async () => {} },
+      rebuild: { request: (reason: string, by?: string | null) => void requests.push([reason, by]), flush: async () => {} },
       hooks: { run: async () => {} }
     } as ServiceContext
     return plugin ? asPlugin(ctx, plugin) : ctx
@@ -34,10 +34,10 @@ describe('requestRebuild', () => {
     expect(requests).toEqual([['site-builder: update theme', editor.id], [`site-builder: ${'x'.repeat(200)}`, editor.id]])
   })
 
-  it('needs deploy.request in the uses of the plugin’s own actor, and refuses a read token and no actor', () => {
+  it('needs rebuild.request in the uses of the plugin’s own actor, and refuses a read token and no actor', () => {
     requests.length = 0
-    expect(() => requestRebuild(context(pluginActor('site-builder'), 'site-builder'), 'nightly')).toThrow(/deploy\.request is not in the manifest's uses/)
-    setPluginGrants('site-builder', ['deploy.request'])
+    expect(() => requestRebuild(context(pluginActor('site-builder'), 'site-builder'), 'nightly')).toThrow(/rebuild\.request is not in the manifest's uses/)
+    setPluginGrants('site-builder', ['rebuild.request'])
     requestRebuild(context(pluginActor('site-builder'), 'site-builder'), 'nightly')
     expect(requests).toEqual([['site-builder: nightly', pluginActor('site-builder').id]])
     expect(() => requestRebuild(context({ ...editor, readOnly: true }, 'site-builder'), 'x')).toThrow(/A read token changes nothing/)

@@ -469,10 +469,10 @@ export async function exportUntrustedPluginData(ctx: ServiceContext, name: strin
 // ── The bridge: what an untrusted plugin may call ───────────────────────────────────────────────────────────
 
 /**
- * What the bridge needs from the API: no actor (it acts as the plugin), the database, the vault, deploys, and the
+ * What the bridge needs from the API: no actor (it acts as the plugin), the database, the vault, rebuilds, and the
  * counters its call limit counts on (decision 0003 point 3).
  */
-export type BridgeContext = Pick<ServiceContext, 'db' | 'vault' | 'deploy' | 'hooks' | 'storage' | 'publicUrl' | 'counters'>
+export type BridgeContext = Pick<ServiceContext, 'db' | 'vault' | 'rebuild' | 'hooks' | 'storage' | 'publicUrl' | 'counters'>
 
 /** That the untrusted plugin is installed: NOT_FOUND otherwise, before anything else is looked at. */
 async function assertUntrusted(db: DbOrTx, plugin: string): Promise<void> {

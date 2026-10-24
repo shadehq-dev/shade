@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import {
   adminFrameOrigins,
-  createDeployTrigger,
+  createRebuildTrigger,
   createPreviewTokens,
   createWorkerChecks,
   createTeamAuth,
@@ -26,7 +26,7 @@ import {
   readSiteSettings,
   settleFormDeliveries,
   type CoordinationClock,
-  type DeployTrigger,
+  type RebuildTrigger,
   type Follower,
   type RereadCause,
   type TeamAuth,
@@ -78,7 +78,7 @@ export interface Runtime {
   readonly auth: TeamAuth
   /** Better Auth for users (decision 0006): a separate instance, served on the public role. Created on first use. */
   readonly userAuth: UserAuth
-  readonly deploy: DeployTrigger
+  readonly rebuild: RebuildTrigger
   /** Encrypts stored secrets (plugin settings), keyed from APP_SECRET. */
   readonly vault: Vault
   /**
@@ -180,7 +180,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
   let storage: StorageDriver | undefined
   let auth: TeamAuth | undefined
   let userAuth: UserAuth | undefined
-  let deploy: DeployTrigger | undefined
+  let rebuild: RebuildTrigger | undefined
   let redis: RedisPorts | undefined
   let plugins: Promise<LoadedPlugins> | undefined
   let followers: Follower[] | undefined
@@ -351,9 +351,9 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
       return storage
     },
     vault,
-    get deploy() {
-      deploy ??= deployTriggerOrLog(() => createDeployTrigger({ db, debounceMs: config.DEPLOY_DEBOUNCE_MS, maxWaitMs: config.DEPLOY_MAX_WAIT_MS, context: () => systemContext('rebuild') }))
-      return deploy
+    get rebuild() {
+      rebuild ??= rebuildTriggerOrLog(() => createRebuildTrigger({ db, debounceMs: config.REBUILD_DEBOUNCE_MS, maxWaitMs: config.REBUILD_MAX_WAIT_MS, context: () => systemContext('rebuild') }))
+      return rebuild
     },
     plugins() {
       // The server packages (decision 0007); in development, plugin folders from SHADE_DEV_PLUGINS join them or
@@ -470,7 +470,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
     async close() {
       await Promise.all((followers ?? []).map(follower => follower.stop()))
       await sandbox?.close()
-      if (deploy) await deploy.flush()
+      if (rebuild) await rebuild.flush()
       // Form submissions still being sent to plugins (decision 0010): each handler has at most its timeout.
       await settleFormDeliveries()
       await redis?.close()
@@ -554,16 +554,16 @@ function loadFailure(message: string): Error {
 }
 
 /**
- * The deploy trigger, or — when it cannot be created (a misconfiguration) — one that only logs what would have been
+ * The rebuild trigger, or — when it cannot be created (a misconfiguration) — one that only logs what would have been
  * rebuilt, so publishing keeps working.
  */
-function deployTriggerOrLog(create: () => DeployTrigger): DeployTrigger {
+function rebuildTriggerOrLog(create: () => RebuildTrigger): RebuildTrigger {
   try {
     return create()
   } catch (error) {
-    reportOnce('deploy', '[deploy] automatic deploys are unavailable; publishing continues without rebuilding the site', error)
+    reportOnce('rebuild', '[rebuild] automatic rebuilds are unavailable; publishing continues without rebuilding the site', error)
     return {
-      request: reason => console.info(`[deploy] rebuild requested (not sent): ${reason}`),
+      request: reason => console.info(`[rebuild] rebuild requested (not sent): ${reason}`),
       flush: async () => {}
     }
   }

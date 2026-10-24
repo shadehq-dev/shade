@@ -29,7 +29,7 @@ const photo = async (width: number, height: number, format: 'jpeg' | 'png' = 'jp
 describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
   let test: TestDatabase
   let root: string
-  let deploys: string[]
+  let rebuilds: string[]
   let hooks: string[]
 
   /** The media item a plugin says it uses beyond its collections (the `mediaUsers` feature part): a theme's web font. */
@@ -50,7 +50,7 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     fontInUse = null
     await loadEntryProbe(test.db, { plugins: [fontProbe] })
     root = await mkdtemp(path.join(tmpdir(), 'shade-media-'))
-    deploys = []
+    rebuilds = []
     hooks = []
   })
   afterEach(async () => {
@@ -63,7 +63,7 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     actor,
     via: 'admin',
     storage: createLocalStorage({ root, publicBaseUrl: 'https://admin.example.com/uploads' }),
-    deploy: { request: (reason: string) => void deploys.push(reason), flush: async () => {} },
+    rebuild: { request: (reason: string) => void rebuilds.push(reason), flush: async () => {} },
     hooks: { run: async (_ctx, name) => void hooks.push(name) }
   })
   const admin = () => context()
@@ -161,9 +161,9 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     await expectCode(deleteMedia(admin(), font.id), 'CONFLICT')
     // A font is replaced by a font, never by an image; replacing it rebuilds the site: the plugin's use is live.
     await expectCode(replaceMedia(admin(), font.id, { filename: 'x.png', data: await photo(20, 20, 'png') }), 'VALIDATION')
-    deploys.length = 0
+    rebuilds.length = 0
     expect((await replaceMedia(admin(), font.id, { filename: 'Inter-2.woff2', data: woff2 })).mime).toBe('font/woff2')
-    expect(deploys).toHaveLength(1)
+    expect(rebuilds).toHaveLength(1)
   })
 
   it('sorts the library by date, name or size', async () => {
@@ -232,11 +232,11 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     // Publishing needs alt text first.
     await expectCode(publishEntry(admin(), PAGES, page.id, {}), 'VALIDATION')
     await updateMedia(admin(), media.id, { alt: 'Our office' })
-    expect(deploys).toEqual([])
+    expect(rebuilds).toEqual([])
     await publishEntry(admin(), PAGES, page.id, {})
-    deploys.length = 0
+    rebuilds.length = 0
     await updateMedia(admin(), media.id, { focal: { x: 0.5, y: 0.25 } })
-    expect(deploys).toEqual(['Media "hero.jpg" updated'])
+    expect(rebuilds).toEqual(['Media "hero.jpg" updated'])
 
     // Removed from the draft but still in the published version: still in use.
     const live = await getEntry(admin(), PAGES, page.id)

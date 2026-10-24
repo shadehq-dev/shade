@@ -16,7 +16,7 @@ import { cancelSchedule, createSchedule, listSchedules, listUpcomingSchedules, r
 
 describe.skipIf(!TEST_DATABASE_URL)('scheduled publishing', () => {
   let test: TestDatabase
-  let deploys: string[]
+  let rebuilds: string[]
 
   afterAll(() => {
     resetEntryProbe()
@@ -24,7 +24,7 @@ describe.skipIf(!TEST_DATABASE_URL)('scheduled publishing', () => {
   beforeEach(async () => {
     test = await createTestDatabase()
     await loadEntryProbe(test.db)
-    deploys = []
+    rebuilds = []
   })
   afterEach(async () => {
     await test.drop()
@@ -37,7 +37,7 @@ describe.skipIf(!TEST_DATABASE_URL)('scheduled publishing', () => {
     get storage(): never {
       throw new Error('unused')
     },
-    deploy: { request: (reason: string) => void deploys.push(reason), flush: async () => {} },
+    rebuild: { request: (reason: string) => void rebuilds.push(reason), flush: async () => {} },
     hooks: { run: async () => {} }
   })
   const system = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
@@ -61,7 +61,7 @@ describe.skipIf(!TEST_DATABASE_URL)('scheduled publishing', () => {
 
     expect(await runDueSchedules(system(), new Date(Date.now() + 11 * 60_000))).toBe(1)
     expect((await getPage(as(eva), page.id)).status).toBe('published')
-    expect(deploys).toEqual(['publish page "Winter sale"'])
+    expect(rebuilds).toEqual(['publish page "Winter sale"'])
     const [done] = await listSchedules(as(eva), { type: 'entry', collection: PAGES, id: page.id })
     expect(done).toMatchObject({ status: 'done', error: null })
     // Audited as Eva's publish, run by the job.

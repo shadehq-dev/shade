@@ -20,7 +20,7 @@ describe('ai role', () => {
     expect(can(ai, action)).toBe(false)
   })
 
-  it.each<Action>(['team.manage', 'tokens.manage', 'settings.update', 'deploy.trigger', 'deploy.request', 'media.upload'])(
+  it.each<Action>(['team.manage', 'tokens.manage', 'settings.update', 'rebuild.trigger', 'rebuild.request', 'media.upload'])(
     'cannot %s',
     (action) => {
       expect(can(ai, action)).toBe(false)
@@ -89,7 +89,7 @@ describe('admin role', () => {
   it('can do everything', () => {
     expect(ROLE_PERMISSIONS.admin).toEqual(CORE_ACTIONS)
     // Except reporting builds: that is the build token's alone.
-    for (const action of CORE_ACTIONS) expect(can(actor('admin'), action), action).toBe(action !== 'deploy.report')
+    for (const action of CORE_ACTIONS) expect(can(actor('admin'), action), action).toBe(action !== 'build.report')
   })
 })
 
@@ -98,17 +98,17 @@ describe('read tokens', () => {
     const token = { ...actor('admin'), readOnly: true as const }
     for (const action of CORE_ACTIONS) expect(can(token, action)).toBe(action.endsWith('.read'))
     expect(() => assertCan(token, 'team.manage')).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }))
-    expect(can({ ...actor('ai'), readOnly: true }, 'deploy.read')).toBe(false) // never more than the role
+    expect(can({ ...actor('ai'), readOnly: true }, 'rebuild.read')).toBe(false) // never more than the role
   })
 
   it('never report builds; only a build token does', () => {
-    expect(can({ ...actor('admin'), readOnly: true }, 'deploy.report')).toBe(false)
-    expect(can(actor('admin'), 'deploy.report')).toBe(false) // a session is not a build either
-    expect(can(actor('editor'), 'deploy.report')).toBe(false)
+    expect(can({ ...actor('admin'), readOnly: true }, 'build.report')).toBe(false)
+    expect(can(actor('admin'), 'build.report')).toBe(false) // a session is not a build either
+    expect(can(actor('editor'), 'build.report')).toBe(false)
     const build = { ...actor('admin'), readOnly: true as const, build: true as const }
-    for (const action of CORE_ACTIONS) expect(can(build, action), action).toBe(action.endsWith('.read') || action === 'deploy.report')
-    expect(can({ ...actor('editor'), readOnly: true, build: true }, 'deploy.report')).toBe(true)
-    expect(can({ ...actor('ai'), readOnly: true, build: true }, 'deploy.report')).toBe(false) // never more than the role
+    for (const action of CORE_ACTIONS) expect(can(build, action), action).toBe(action.endsWith('.read') || action === 'build.report')
+    expect(can({ ...actor('editor'), readOnly: true, build: true }, 'build.report')).toBe(true)
+    expect(can({ ...actor('ai'), readOnly: true, build: true }, 'build.report')).toBe(false) // never more than the role
   })
 })
 

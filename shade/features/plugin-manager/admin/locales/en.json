@@ -207,7 +207,7 @@
             "media_read": "See the media library",
             "media_upload": "Upload images, PDF files and fonts to the media library",
             "media_update": "Change media in the library: replace and crop its files, and edit alt text, focal point and name",
-            "deploy_request": "Ask for a new build of the site and the other frontends after a change of its own"
+            "rebuild_request": "Ask for a new build of the site and the other frontends after a change of its own"
           },
           "collection": {
             "read": "Read {collection}, drafts included",

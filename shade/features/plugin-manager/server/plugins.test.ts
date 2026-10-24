@@ -32,7 +32,7 @@ const shop = definePlugin({ name: 'shop', version: '1.0.0', description: 'Sells 
 
 describe.skipIf(!TEST_DATABASE_URL)('plugin switch and settings', () => {
   let test: TestDatabase
-  let deploys: string[]
+  let rebuilds: string[]
   const vault = createVault('a-test-secret-that-is-long-enough-to-use')
 
   beforeAll(async () => {
@@ -45,7 +45,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin switch and settings', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    deploys = []
+    rebuilds = []
     await test.db.delete(tables.plugins)
     await refreshPluginSwitch(test.db)
   })
@@ -58,7 +58,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin switch and settings', () => {
     get storage(): never {
       throw new Error('unused')
     },
-    deploy: { request: reason => void deploys.push(reason), flush: async () => {} },
+    rebuild: { request: reason => void rebuilds.push(reason), flush: async () => {} },
     hooks: noopHooks,
     vault
   })

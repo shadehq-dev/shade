@@ -66,7 +66,7 @@ describe.skipIf(!TEST_DATABASE_URL)('payments', () => {
     actor: role ? { id: SYSTEM_ACTOR_ID, role, name: 'CLI' } : null,
     via: 'api',
     storage: createLocalStorage({ root: '.', publicBaseUrl: 'https://admin.example.org/uploads' }),
-    deploy: { request: () => {}, flush: async () => {} },
+    rebuild: { request: () => {}, flush: async () => {} },
     hooks: noopHooks,
     vault: createVault('a-secret-that-is-long-enough-for-tests', 'shade:plugin-settings'),
     publicUrl: 'https://admin.example.org',

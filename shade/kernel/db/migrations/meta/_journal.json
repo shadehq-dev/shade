@@ -127,6 +127,13 @@
       "when": 1792806651096,
       "tag": "0017_team_api_token_kind_renamed",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1792808815742,
+      "tag": "0018_publishing_rebuild_and_build_renamed",
+      "breakpoints": true
     }
   ]
 }

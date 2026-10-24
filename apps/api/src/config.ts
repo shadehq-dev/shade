@@ -107,9 +107,9 @@ const Env = z.object({
   SHADE_DEV_PLUGINS: z.string().default(''),
   /** Where server packages are unpacked at start (decision 0007); emptied every start. */
   PLUGIN_PACKAGES_DIR: z.string().default('.data/plugin-packages'),
-  DEPLOY_DEBOUNCE_MS: z.coerce.number().int().min(0).default(30_000),
-  /** A steady stream of changes still deploys this long after the first one (at least the debounce). */
-  DEPLOY_MAX_WAIT_MS: z.coerce.number().int().min(0).default(120_000),
+  REBUILD_DEBOUNCE_MS: z.coerce.number().int().min(0).default(30_000),
+  /** A steady stream of changes still rebuilds this long after the first one (at least the debounce). */
+  REBUILD_MAX_WAIT_MS: z.coerce.number().int().min(0).default(120_000),
 
   /** JSON body limit for ordinary requests. Uploads have their own limit (MAX_UPLOAD_BYTES). */
   BODY_LIMIT_BYTES: z.coerce.number().int().min(1024).default(1024 * 1024),

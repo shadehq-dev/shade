@@ -51,7 +51,7 @@ describe.skipIf(!TEST_DATABASE_URL)('custom roles', () => {
     get storage(): never {
       throw new Error('unused')
     },
-    get deploy(): never {
+    get rebuild(): never {
       throw new Error('unused')
     },
     hooks: noopHooks

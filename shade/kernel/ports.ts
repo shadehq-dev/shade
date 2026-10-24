@@ -3,7 +3,7 @@ import * as z from 'zod'
 /*
  * The ports of the service context (decision 0004): what the kernel lends every service, defined here and
  * implemented by the parts that own them (storage by media, email drivers by email, payment providers by payments,
- * the deploy trigger by publishing). Services depend on these shapes, never on an implementation.
+ * the rebuild trigger by publishing). Services depend on these shapes, never on an implementation.
  */
 
 /**
@@ -85,17 +85,17 @@ export interface PaymentProvider {
 }
 
 /**
- * Asks the frontends to rebuild (decision 0017). Services call `ctx.deploy.request(...)` after committing a change
+ * Asks the frontends to rebuild (decision 0017). Services call `ctx.rebuild.request(...)` after committing a change
  * that affects the live site.
  */
-export interface DeployTrigger {
+export interface RebuildTrigger {
   /**
    * Requests a rebuild. Returns immediately; never throws into the calling service.
-   * @param reason Short human-readable cause, stored in the deploy log (e.g. `publish page "about"`).
+   * @param reason Short human-readable cause, kept with the rebuild (e.g. `publish page "about"`).
    * @param actorId User who caused it, for the log.
    */
   request(reason: string, actorId?: string | null): void
-  /** Fires any pending burst now (graceful shutdown, "Deploy now" button). */
+  /** Fires any pending burst now (graceful shutdown, "Rebuild now" button). */
   flush(): Promise<void>
 }
 

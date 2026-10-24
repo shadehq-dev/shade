@@ -10,6 +10,8 @@ pool).
 *Amended* on 22 October 2026 (the worker container role pull request): the scheduled-publish schedule runs on the worker
 container role, on a Redis lease instead of the single-runner lock (*Threat model*).
 
+*Amended* on 24 October 2026 (naming pull request 9, rebuild and build, [0004](0004-the-code-and-the-api.md) point 18): the cited test title follows the code ("with rebuilds and hooks after the commit").
+
 ## Context
 Dimitri chose the editorial workflow in October 2026: "publish on 1 December at 09:00, followed by a rebuild" (scheduled
 publishing); "a role that writes but cannot publish, 'submit for review', approve or send back with a comment, in the
@@ -146,7 +148,7 @@ What changed with this rewrite:
 | Submitting what can't be reviewed, or by someone who may not | Refused (CONFLICT, FORBIDDEN) | `reviews.test.ts`: "refuses what cannot be reviewed" |
 | The AI's changes going live unseen | They wait in the same queue | `reviews.test.ts`: "puts the AI's unreviewed changes in the same queue" |
 | A plugin acting as itself using the review queue | `assertSignedIn` refuses the plugin role | `reviews.test.ts`: "a writer submits, a reviewer approves: the submitted version is published, by the reviewer" (a plugin's actor gets FORBIDDEN for the queue) |
-| A release half published | One transaction; nothing goes live when one item fails | `releases.test.ts`: "publishes and unpublishes everything in it at once, with deploys and hooks after the commit", "publishes nothing when one item cannot go live, and says which and why"; e2e `releases.spec.ts`: "pages and an entry added to a release go live together" |
+| A release half published | One transaction; nothing goes live when one item fails | `releases.test.ts`: "publishes and unpublishes everything in it at once, with rebuilds and hooks after the commit", "publishes nothing when one item cannot go live, and says which and why"; e2e `releases.spec.ts`: "pages and an entry added to a release go live together" |
 | An item with no publish permission going live in a release | Checked per item | `releases.test.ts`: "publishes nothing when one item cannot go live, and says which and why" (a custom role that may publish pages only) |
 | The AI, MCP or a plugin managing releases | `releases.*` never for `ai`, MCP or plugins | `releases.test.ts`: "keeps an item in one open release, and refuses the ai role"; `loader.test.ts`: "can never grant what stays with admins … the rest of MCP's forbidden list" |
 | A scheduled release running with rights the team member lost | Runs as the scheduler with their rights then | `releases.test.ts`: "goes live at a set time through the scheduler, as the editor who scheduled it" |

@@ -2,7 +2,7 @@ import type { ServiceContext } from '@shadestack/core/services'
 import type { Via } from '@shadestack/core/schema'
 import type { Runtime } from '../bootstrap/runtime'
 
-/** ServiceContext without an actor; auth middleware fills `actor`. Storage, deploy, hooks and the Redis ports resolve lazily. */
+/** ServiceContext without an actor; auth middleware fills `actor`. Storage, rebuild, hooks and the Redis ports resolve lazily. */
 export function baseContext(runtime: Runtime, via: Via): ServiceContext {
   return {
     db: runtime.db,
@@ -11,8 +11,8 @@ export function baseContext(runtime: Runtime, via: Via): ServiceContext {
     get storage() {
       return runtime.storage
     },
-    get deploy() {
-      return runtime.deploy
+    get rebuild() {
+      return runtime.rebuild
     },
     hooks: runtime.hooks,
     vault: runtime.vault,

@@ -113,12 +113,12 @@
     },
     "frontends": {
       "title": "Andere frontends",
-      "description": "Andere sites die deze inhoud tonen, bijvoorbeeld een app in een ander framework. Hun bezoekers kunnen formulieren, paginaweergaven en accounts gebruiken, en bij elke nieuwe build van de site wordt ook hun deploy-webhook aangeroepen.",
+      "description": "Andere sites die deze inhoud tonen, bijvoorbeeld een app in een ander framework. Hun bezoekers kunnen formulieren, paginaweergaven en accounts gebruiken, en bij elke nieuwe build van de site wordt ook hun build-hook aangeroepen.",
       "none": "Alleen deze website.",
       "add": "Frontend toevoegen",
       "name": "Naam",
       "address": "Adres",
-      "webhook": "Deploy-webhook",
+      "webhook": "Build-hook",
       "webhookHelp": "Niet verplicht: aangeroepen als de inhoud verandert, net als die van de website. Laat leeg voor een site die de API live leest.",
       "saved": "Bewaard",
       "saveFailed": "Kon de frontend niet bewaren",
@@ -126,9 +126,9 @@
       "remove": "{name} verwijderen",
       "removeTitle": "{name} verwijderen?",
       "removeDescription": "Bezoekers ervan kunnen geen formulieren, paginaweergaven of accounts meer gebruiken, en hij wordt niet meer opnieuw gebouwd.",
-      "deployed": "Opnieuw gebouwd {when}",
-      "deployFailed": "Build mislukt {when}",
-      "noWebhook": "Geen deploy-webhook",
+      "rebuilt": "Opnieuw gebouwd {when}",
+      "rebuildFailed": "Build mislukt {when}",
+      "noWebhook": "Geen build-hook",
       "webhookHttps": "Een build-hook begint met https://",
       "webhookAddress": "Gebruik een adres zoals https://www.example.com"
     }

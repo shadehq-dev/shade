@@ -113,12 +113,12 @@
     },
     "frontends": {
       "title": "Other frontends",
-      "description": "Other sites that show this content, for example an app built in another framework. Their visitors can use forms, page views and accounts, and each rebuild of the site also calls their deploy webhook.",
+      "description": "Other sites that show this content, for example an app built in another framework. Their visitors can use forms, page views and accounts, and each rebuild of the site also calls their build hook.",
       "none": "Only this website.",
       "add": "Add a frontend",
       "name": "Name",
       "address": "Address",
-      "webhook": "Deploy webhook",
+      "webhook": "Build hook",
       "webhookHelp": "Optional: called when content changes, like the website's own. Leave empty for a site that reads the API live.",
       "saved": "Saved",
       "saveFailed": "Could not save the frontend",
@@ -126,9 +126,9 @@
       "remove": "Remove {name}",
       "removeTitle": "Remove {name}?",
       "removeDescription": "Its visitors can no longer use forms, page views or accounts, and it is no longer rebuilt.",
-      "deployed": "Rebuilt {when}",
-      "deployFailed": "Rebuild failed {when}",
-      "noWebhook": "No deploy webhook",
+      "rebuilt": "Rebuilt {when}",
+      "rebuildFailed": "Rebuild failed {when}",
+      "noWebhook": "No build hook",
       "webhookHttps": "A build hook must start with https://",
       "webhookAddress": "Use an address such as https://www.example.com"
     }

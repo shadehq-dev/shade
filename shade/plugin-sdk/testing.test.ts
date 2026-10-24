@@ -47,7 +47,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the deprecated read helpers of the testing 
     get storage(): never {
       throw new Error('unused')
     },
-    deploy: { request: () => {}, flush: async () => {} },
+    rebuild: { request: () => {}, flush: async () => {} },
     hooks: noopHooks
   })
 

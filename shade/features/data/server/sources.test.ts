@@ -38,7 +38,7 @@ describe.skipIf(!TEST_DATABASE_URL)('data sources', () => {
     actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
     via: 'admin',
     storage: createLocalStorage({ root: '.', publicBaseUrl: 'https://admin.example.org/uploads' }),
-    deploy: { request: () => {}, flush: async () => {} },
+    rebuild: { request: () => {}, flush: async () => {} },
     hooks: noopHooks
   })
 

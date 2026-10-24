@@ -24,15 +24,15 @@ describe('the consent’s words for what a plugin’s own actor may do (decision
 
   it('says all a grant allows: media.update replaces and crops files, site.read reaches data sources and schedules', () => {
     // What a plugin may be granted of core's own actions: each has words of its own, pinned here.
-    expect(PLUGIN_GRANTABLE_CORE_ACTIONS).toEqual(['site.read', 'media.read', 'media.upload', 'media.update', 'deploy.request'])
+    expect(PLUGIN_GRANTABLE_CORE_ACTIONS).toEqual(['site.read', 'media.read', 'media.upload', 'media.update', 'rebuild.request'])
     const words = (language: 'en' | 'nl', action: string) => lookup(texts(language), pluginUseText(action).key)
     expect(words('en', 'media.update')).toBe('Change media in the library: replace and crop its files, and edit alt text, focal point and name')
     expect(words('nl', 'media.update')).toBe('Media in de bibliotheek wijzigen: de bestanden vervangen en bijsnijden, en de alt-tekst, het focuspunt en de naam aanpassen')
     expect(words('en', 'site.read')).toBe('Read the published site: its entries and settings, data sources and what is scheduled to publish')
     expect(words('nl', 'site.read')).toBe('De gepubliceerde site lezen: de items en instellingen, gegevensbronnen en wat gepland staat om te publiceren')
     // Asking for a rebuild on its own (decision 0013).
-    expect(words('en', 'deploy.request')).toBe('Ask for a new build of the site and the other frontends after a change of its own')
-    expect(words('nl', 'deploy.request')).toBe('Na een eigen wijziging een nieuwe build van de site en de andere frontends vragen')
+    expect(words('en', 'rebuild.request')).toBe('Ask for a new build of the site and the other frontends after a change of its own')
+    expect(words('nl', 'rebuild.request')).toBe('Na een eigen wijziging een nieuwe build van de site en de andere frontends vragen')
   })
 
   it('words every kind of ability, receiving form submissions plainly (decision 0010)', () => {
