@@ -11,7 +11,7 @@ test('reviews a change an AI client made over MCP, and reverts it', async ({ pag
   })
   const { id: pageId, meta } = await created.json() as { id: string, meta: { latestVersionId: string } }
   const ai = await (await page.request.post('/api/team', { data: { email: `bot-${stamp}@shade.test`, name: 'Schrijfbot', role: 'ai' } })).json() as { id: string }
-  const { raw } = await (await page.request.post('/api/tokens', { data: { name: `Bot ${stamp}`, scope: 'mcp', userId: ai.id } })).json() as { raw: string }
+  const { raw } = await (await page.request.post('/api/tokens', { data: { name: `Bot ${stamp}`, kind: 'mcp', userId: ai.id } })).json() as { raw: string }
 
   // The AI changes the spacer through MCP: a new draft version, nothing published.
   const call = await page.request.post('/api/mcp', {

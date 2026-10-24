@@ -27,8 +27,8 @@ describe.skipIf(!TEST_DATABASE_URL)('the data API', () => {
     api = createApp(runtime)
     const system: ServiceContext = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', hooks: noopHooks, deploy: { request: () => {}, flush: async () => {} } } as unknown as ServiceContext
     const owner = await createTeamMember(system, { email: 'crm@example.test', name: 'CRM', role: 'editor', password: 'a-long-enough-password' })
-    writer = (await createApiToken(system, { name: 'CRM', scope: 'data', userId: owner.id, grants: { 'entry-probe-posts': 'write' } })).raw
-    reader = (await createApiToken(system, { name: 'Dashboard', scope: 'data', userId: owner.id, grants: { 'entry-probe-posts': 'read' } })).raw
+    writer = (await createApiToken(system, { name: 'CRM', kind: 'data', userId: owner.id, grants: { 'entry-probe-posts': 'write' } })).raw
+    reader = (await createApiToken(system, { name: 'Dashboard', kind: 'data', userId: owner.id, grants: { 'entry-probe-posts': 'read' } })).raw
   })
   afterEach(async () => {
     await test.drop()
@@ -58,11 +58,11 @@ describe.skipIf(!TEST_DATABASE_URL)('the data API', () => {
 
   it('needs collections for a data token, and only for a data token', async () => {
     const system: ServiceContext = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', hooks: noopHooks, deploy: { request: () => {}, flush: async () => {} } } as unknown as ServiceContext
-    await expect(createApiToken(system, { name: 'x', scope: 'data', grants: {} })).rejects.toMatchObject({ code: 'VALIDATION' })
-    await expect(createApiToken(system, { name: 'x', scope: 'data', grants: { nonsense: 'read' } })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(createApiToken(system, { name: 'x', kind: 'data', grants: {} })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(createApiToken(system, { name: 'x', kind: 'data', grants: { nonsense: 'read' } })).rejects.toMatchObject({ code: 'VALIDATION' })
     // Entries with an address of their own (a website's pages, `linkable`) are the site's, never a data token's.
-    await expect(createApiToken(system, { name: 'x', scope: 'data', grants: { 'entry-probe-pages': 'read' } })).rejects.toMatchObject({ code: 'VALIDATION' })
-    await expect(createApiToken(system, { name: 'x', scope: 'read', grants: { 'entry-probe-posts': 'read' } })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(createApiToken(system, { name: 'x', kind: 'data', grants: { 'entry-probe-pages': 'read' } })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(createApiToken(system, { name: 'x', kind: 'read', grants: { 'entry-probe-posts': 'read' } })).rejects.toMatchObject({ code: 'VALIDATION' })
   })
 
   it('is described in the OpenAPI document', async () => {

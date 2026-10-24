@@ -96,7 +96,7 @@ test('an admin switches alert rules in Settings, and the alerts job lists what i
   await expectAccessible(page)
 
   // A new token: the job (every minute) raises an alert, listed on the Errors screen.
-  const created = await page.request.post('/api/tokens', { data: { name: `Alert check ${Date.now()}`, scope: 'read' } })
+  const created = await page.request.post('/api/tokens', { data: { name: `Alert check ${Date.now()}`, kind: 'read' } })
   expect(created.ok()).toBe(true)
   await expect.poll(async () => {
     const alerts = await (await page.request.get('/api/errors/alerts')).json() as { rule: string }[]

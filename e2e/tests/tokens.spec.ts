@@ -38,7 +38,7 @@ test('creates a build token that reads like a read token', async ({ page }) => {
   await page.getByRole('button', { name: 'New token' }).click()
   const modal = page.getByRole('dialog')
   await modal.getByLabel('Name').fill(name)
-  await modal.getByRole('combobox', { name: 'Scope' }).click()
+  await modal.getByRole('combobox', { name: 'Kind' }).click()
   await page.getByRole('option', { name: 'Build (website build)' }).click()
   await modal.getByRole('button', { name: 'Create token' }).click()
 
@@ -53,7 +53,7 @@ test('marks the tokens of a deactivated user, and does not offer that user', asy
   const stamp = Date.now()
   const user = await (await page.request.post('/api/team', { data: { email: `bouw-${stamp}@example.test`, name: `Bouw ${stamp}`, role: 'editor' } })).json() as { id: string }
   const name = `Bouwtoken ${stamp}`
-  expect((await page.request.post('/api/tokens', { data: { name, scope: 'read', userId: user.id } })).ok()).toBe(true)
+  expect((await page.request.post('/api/tokens', { data: { name, kind: 'read', userId: user.id } })).ok()).toBe(true)
   expect((await page.request.patch(`/api/team/${user.id}`, { data: { active: false } })).ok()).toBe(true)
 
   await page.goto('/tokens')
@@ -72,7 +72,7 @@ test('creates a data token for the posts that another system can write with (the
   await page.getByRole('button', { name: 'New token' }).click()
   const modal = page.getByRole('dialog')
   await modal.getByLabel('Name').fill(name)
-  await modal.getByRole('combobox', { name: 'Scope' }).click()
+  await modal.getByRole('combobox', { name: 'Kind' }).click()
   await page.getByRole('option', { name: 'Data (other systems)' }).click()
   await modal.getByRole('combobox', { name: 'Posts: Collections' }).click()
   await page.getByRole('option', { name: 'Read and write' }).click()

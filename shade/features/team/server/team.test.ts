@@ -232,7 +232,7 @@ describe.skipIf(!TEST_DATABASE_URL)('team service', () => {
     expect(await actorOf(cookie)).toBeNull()
     expect(await test.db.select().from(tables.authAccounts).where(eq(tables.authAccounts.userId, ed.id))).toHaveLength(0)
 
-    const token = await createApiToken(system(), { name: 'claude', scope: 'mcp', userId: ed.id })
+    const token = await createApiToken(system(), { name: 'claude', kind: 'mcp', userId: ed.id })
     await updateTeamMember(system(), ed.id, { role: 'editor' })
     expect(await resolveApiToken(anonymous(), token.raw, 'mcp')).toBeNull()
   })
@@ -273,11 +273,11 @@ describe.skipIf(!TEST_DATABASE_URL)('team service', () => {
     await signIn('invite@example.com', 'first password set')
   })
 
-  it('creates, scopes, expires and revokes API tokens', async () => {
+  it('creates, limits by kind, expires and revokes API tokens', async () => {
     const ann = await create('ann@example.com', 'admin')
     const bot = await create('bot@example.com', 'ai', false)
 
-    const read = await createApiToken(as(ann), { name: 'site build', scope: 'read' })
+    const read = await createApiToken(as(ann), { name: 'site build', kind: 'read' })
     expect(read.token.prefix).toBe(read.raw.slice(0, 10))
     expect(read.token.userId).toBe(ann.id)
     const reader = await resolveApiToken(anonymous(), read.raw, 'read')
@@ -285,13 +285,13 @@ describe.skipIf(!TEST_DATABASE_URL)('team service', () => {
     // An admin's read token is not an admin: it reads, and nothing else.
     expect(can(reader, 'site.read')).toBe(true)
     expect(can(reader, 'team.manage')).toBe(false)
-    await expectCode(createApiToken(context(reader), { name: 'escalate', scope: 'read' }), 'FORBIDDEN')
+    await expectCode(createApiToken(context(reader), { name: 'escalate', kind: 'read' }), 'FORBIDDEN')
     expect(await resolveApiToken(anonymous(), read.raw, 'mcp')).toBeNull()
     expect(await resolveApiToken(anonymous(), read.raw, 'build')).toBeNull()
     expect(can(reader, 'deploy.report')).toBe(false)
 
     // A build token reads like a read token, and may also report builds.
-    const build = await createApiToken(as(ann), { name: 'site runner', scope: 'build' })
+    const build = await createApiToken(as(ann), { name: 'site runner', kind: 'build' })
     const builder = await resolveApiToken(anonymous(), build.raw, 'read')
     expect(builder).toMatchObject({ id: ann.id, role: 'admin', readOnly: true, build: true })
     expect(await resolveApiToken(anonymous(), build.raw, 'build')).toMatchObject({ build: true })
@@ -303,14 +303,14 @@ describe.skipIf(!TEST_DATABASE_URL)('team service', () => {
     await revokeApiToken(as(ann), build.token.id)
 
     // AI never gets a human's permissions.
-    await expectCode(createApiToken(as(ann), { name: 'mcp', scope: 'mcp' }), 'VALIDATION')
-    const mcp = await createApiToken(as(ann), { name: 'claude', scope: 'mcp', userId: bot.id })
+    await expectCode(createApiToken(as(ann), { name: 'mcp', kind: 'mcp' }), 'VALIDATION')
+    const mcp = await createApiToken(as(ann), { name: 'claude', kind: 'mcp', userId: bot.id })
     expect(await resolveApiToken(anonymous(), mcp.raw, 'mcp')).toMatchObject({ role: 'ai' })
 
     const past = new Date(Date.now() - 60 * 60 * 1000).toISOString()
-    await expectCode(createApiToken(as(ann), { name: 'old', scope: 'read', expiresAt: past }), 'VALIDATION')
+    await expectCode(createApiToken(as(ann), { name: 'old', kind: 'read', expiresAt: past }), 'VALIDATION')
     const soon = new Date(Date.now() + 60 * 60 * 1000).toISOString()
-    const expiring = await createApiToken(as(ann), { name: 'soon', scope: 'read', expiresAt: soon })
+    const expiring = await createApiToken(as(ann), { name: 'soon', kind: 'read', expiresAt: soon })
     await test.db.update(tables.apiTokens).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(tables.apiTokens.id, expiring.token.id))
     expect(await resolveApiToken(anonymous(), expiring.raw, 'read')).toBeNull()
 
@@ -354,7 +354,7 @@ describe.skipIf(!TEST_DATABASE_URL)('team service', () => {
   it('deletes an account for good, keeping what they did but not who they are', async () => {
     const ann = await create('ann@example.com', 'admin')
     const bea = await create('bea@example.com', 'editor')
-    await createApiToken(as(ann), { name: 'site build', scope: 'read', userId: bea.id })
+    await createApiToken(as(ann), { name: 'site build', kind: 'read', userId: bea.id })
     await setOwnLocale(as(bea), { locale: 'nl' }) // an audit entry by Bea
 
     await expectCode(deleteTeamMember(as(bea), ann.id), 'FORBIDDEN')

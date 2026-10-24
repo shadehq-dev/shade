@@ -287,7 +287,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugins’ routes for users (decision 0011)
 
     const system = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', hooks: noopHooks, deploy: { request: () => {}, flush: async () => {} } } as unknown as ServiceContext
     const admin = await createTeamMember(system, { email: 'cache-admin@example.test', name: 'Admin', role: 'admin', password: 'een-lang-wachtwoord' })
-    const token = await createApiToken(system, { name: 'build', scope: 'read', userId: admin.id })
+    const token = await createApiToken(system, { name: 'build', kind: 'read', userId: admin.id })
     const exported = await api.request('/api/plugins/user-echo/export', { headers: { 'authorization': `Bearer ${token.raw}`, 'x-forwarded-for': '203.0.113.14' } })
     expect(exported.status).toBe(200)
     expect(exported.headers.get('cache-control')).toBe('no-store')

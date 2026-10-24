@@ -28,7 +28,7 @@ describe.skipIf(!TEST_DATABASE_URL)('blocks for other frameworks', () => {
     api = createApp(runtime)
     const system = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', hooks: noopHooks, deploy: { request: () => {}, flush: async () => {} } } as unknown as ServiceContext
     const owner = await createTeamMember(system, { email: 'build@example.test', name: 'Build', role: 'editor', password: 'a-long-enough-password' })
-    token = (await createApiToken(system, { name: 'Next.js site', scope: 'read', userId: owner.id })).raw
+    token = (await createApiToken(system, { name: 'Next.js site', kind: 'read', userId: owner.id })).raw
   })
   afterEach(async () => {
     await test.drop()

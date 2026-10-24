@@ -38,6 +38,8 @@ signing in, the code step, passkeys, links and every user auth action are refuse
 them, never let through uncounted (point 7; *Threat model*). Better Auth's own limiter for the team stays in each
 process's memory, a second line behind SHADE's, and its `secondaryStorage` stays off.
 
+*Amended* on 24 October 2026 (naming pull request 8, the tokens, [0004](0004-the-code-and-the-api.md) point 18): a token's kind is in `api_tokens.kind` (type `api_token_kind`; was `scope` and `api_token_scope`), `ApiTokenKind` in code, renamed by migration 0017, which also names it `kind` in the tokens' audit entries.
+
 ## Context
 The team (was editors) had a hand-written sign-in (sessions, passwords, API tokens, the last-admin guard). User accounts
 were needed for bookings, orders and memberships, with confirmation, password reset and more. Better Auth provides
@@ -68,7 +70,7 @@ What changed against the old records:
   and **team members** (was editors, as people; `editor` stays a role), **users** (was visitor accounts: a visitor who
   signed in; a visitor is anyone on a frontend), the team's actions `team.*` (was `users.*`) and the users' `users.*`
   (was `visitors.*`, so `users.roles` was `visitors.groups`), `build.report` (was `deploy.report`), `rebuild.*` (was
-  `deploy.*`), a token's **kind** (the column `api_tokens.scope` becomes `kind`), `SHADE_ADMIN_URL` (was `PUBLIC_URL`).
+  `deploy.*`), a token's **kind** (the column `api_tokens.kind`, was `scope`), `SHADE_ADMIN_URL` (was `PUBLIC_URL`).
   The team's tables (`users` and `auth_*`) left the `users` names in the team PR (`team_members`); the users' tables
   (`visitors` and `visitor_*`) took them in the users PR: two steps in one release, one migration (22 October 2026,
   built). Where code still uses an old name it
@@ -272,8 +274,8 @@ What changed against the old records:
     - Every change is audited (`roles.create`, `roles.update`, `roles.delete`, and `team.update` when a team member's
       role changes), and raises the `admins` security alert.
 12. **API tokens are SHADE's own**, for systems, not people: hashed, shown once, with expiry, revocation and last use
-    tracked; managed on the API tokens screen with `tokens.manage`, where a token's **kind** (the column `scope` today,
-    `kind` after the tokens PR) and, for a data token, its
+    tracked; managed on the API tokens screen with `tokens.manage`, where a token's **kind** (the column `kind`, was
+    `scope`) and, for a data token, its
     collections and their access are chosen.
     - **read**: only reads, whatever its owner may do. **build**: reads like a read token and may report builds
       (`build.report`, was `deploy.report`); no other token does. **mcp**: for AI accounts' MCP clients; an account
@@ -383,7 +385,7 @@ other spellings of `sign-in` still answer 404. 1.7.11 (19 October) is not review
 | A custom role reaching what stays with admins, an admin or AI account given one, or a role in use deleted | The Roles service refuses them | `shade/features/team/server/roles.test.ts`: "keeps users, tokens, the audit log, settings and plugins with admins", "lets a role read the settings, but not the records with personal data behind them", "refuses admins' actions, unknown actions and keys, roles for non-editors, and deleting a role in use" |
 | A role taken away still working | Roles take effect on the next request | `roles.test.ts`: "changes take effect at once, and the role can be taken away"; e2e `roles.spec.ts`: "a custom role gives an editor exactly the chosen actions" |
 | An account given the `plugin` role to escape custom roles, or a person passing as a plugin | `TeamRole` refuses `plugin`; `TeamMemberName` refuses `plugin:` names | `shade/kernel/permissions.test.ts`: "cannot be given to an account, so it never gets a custom role either (0006)"; `team.test.ts`: "never lets a person pass as a plugin: no "plugin:" names, and the audit log marks a plugin by its role (decision 0008)" |
-| A token doing more than its kind | Read tokens only read; only build tokens report builds; data tokens reach their collections within their owner's role | `permissions.test.ts`: "only read, whatever the owner may do", "never report builds; only a build token does", "reach only their collections, read or write, within the role of their owner"; `apps/api/src/routes/data.test.ts`: "refuses everything else: other collections, writing with a read grant, no token"; `team.test.ts`: "creates, scopes, expires and revokes API tokens" |
+| A token doing more than its kind | Read tokens only read; only build tokens report builds; data tokens reach their collections within their owner's role | `permissions.test.ts`: "only read, whatever the owner may do", "never report builds; only a build token does", "reach only their collections, read or write, within the role of their owner"; `apps/api/src/routes/data.test.ts`: "refuses everything else: other collections, writing with a read grant, no token"; `team.test.ts`: "creates, limits by kind, expires and revokes API tokens" |
 | The AI publishing, deleting or touching configuration | `MCP_FORBIDDEN_ACTIONS` and `isMcpForbidden`; the `ai` role drafts only | `shade/features/ai/server/mcp/tools.test.ts`: "never uses a forbidden action", "classifies every action as allowed or forbidden (new actions must be decided explicitly)", "never lets MCP publish or delete entries of any collection, a plugin's too", "drafts entries, never publishing them" |
 
 What is left: the owner's own mailbox. Whoever reads it can confirm or reset any account for that address, as with every
@@ -408,8 +410,8 @@ API's process: a trusted plugin can do anything that process can
   visitors page). A user who resets is signed out on every device.
 - New tables `custom_roles` and `team_members.custom_role`; the actor carries the custom role's key. Review workflows build on
   custom roles that may update but not publish ([0012](0012-drafts-schedules-reviews-and-releases.md)).
-- `api_tokens` has a `grants` column and the kinds `read`, `build`, `mcp` and `data` (in its `scope` column until the
-  tokens PR renames it `kind`).
+- `api_tokens` has a `grants` column and the kinds `read`, `build`, `mcp` and `data` (in its `kind` column; `scope` until
+  naming pull request 8).
 - The rate-limit interface and Redis counting (built 23 October 2026), and announcing role changes between containers, were to be built
   ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)). `better-auth.test.ts` and
   `better-auth-advisories.mjs` read this record (they named the old one): they move with the references rewrite.

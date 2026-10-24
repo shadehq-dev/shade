@@ -1,12 +1,7 @@
-import { cpSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { randomBytes } from 'node:crypto'
-import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createDb, type Database } from './index'
-import { runMigrations } from './migrate'
+import { databaseBefore, MIGRATIONS, type DatabaseBefore } from './migration-testing'
 import { TEST_DATABASE_URL } from './testing'
 
 /*
@@ -17,48 +12,16 @@ import { TEST_DATABASE_URL } from './testing'
  */
 
 const MIGRATION = '0011_users_team_and_users_renamed'
-const migrations = fileURLToPath(new URL('./migrations', import.meta.url))
 
 const TEAM = { admin: '11111111-1111-4111-8111-111111111111', editor: '22222222-2222-4222-8222-222222222222' }
 const USERS = { ann: '33333333-3333-4333-8333-333333333333', bob: '44444444-4444-4444-8444-444444444444' }
 
-/** A copy of the migrations folder without 0011 and those after it (they expect its names): the database as it was before. */
-function migrationsBefore(): string {
-  const folder = mkdtempSync(join(tmpdir(), 'shade-migrations-'))
-  cpSync(migrations, folder, { recursive: true })
-  const journal = JSON.parse(readFileSync(join(folder, 'meta', '_journal.json'), 'utf8')) as { entries: { idx: number, tag: string }[] }
-  const from = journal.entries.find(entry => entry.tag === MIGRATION)!.idx
-  for (const entry of journal.entries.filter(entry => entry.idx >= from)) {
-    unlinkSync(join(folder, `${entry.tag}.sql`))
-    unlinkSync(join(folder, 'meta', `${String(entry.idx).padStart(4, '0')}_snapshot.json`))
-  }
-  journal.entries = journal.entries.filter(entry => entry.idx < from)
-  writeFileSync(join(folder, 'meta', '_journal.json'), JSON.stringify(journal))
-  return folder
-}
-
 describe.skipIf(!TEST_DATABASE_URL)('the team and users rename (migration 0011)', () => {
-  const name = `shade_test_${randomBytes(6).toString('hex')}`
-  let db: Database
-  let folder: string
-
-  const url = () => {
-    const url = new URL(TEST_DATABASE_URL!)
-    url.pathname = `/${name}`
-    return url.toString()
-  }
-  const query = <T extends Record<string, unknown>>(text: string) => db.$client.unsafe(text) as unknown as Promise<T[]>
+  let before: DatabaseBefore
+  const query = <T extends Record<string, unknown>>(text: string) => before.query<T>(text)
 
   beforeAll(async () => {
-    const admin = postgres(TEST_DATABASE_URL!, { max: 1, onnotice: () => {} })
-    try {
-      await admin.unsafe(`CREATE DATABASE ${name}`)
-    } finally {
-      await admin.end()
-    }
-    db = createDb(url(), { max: 2 })
-    folder = migrationsBefore()
-    await runMigrations(db, folder)
+    before = await databaseBefore(MIGRATION)
 
     // The rows as SHADE wrote them before the rename.
     await query(`insert into custom_roles (key, name, actions) values
@@ -91,20 +54,11 @@ describe.skipIf(!TEST_DATABASE_URL)('the team and users rename (migration 0011)'
       ('alerts', '{"rules": {"visitor-groups": false, "admins": true}}'),
       ('retention', '{"days": {"expired-visitor-sessions": 3, "expired-sessions": 2}}')`)
 
-    // The migration, as drizzle runs it.
-    const sql = readFileSync(join(migrations, `${MIGRATION}.sql`), 'utf8')
-    for (const statement of sql.split('--> statement-breakpoint')) await query(statement)
+    await before.migrate()
   })
 
   afterAll(async () => {
-    await db?.$client.end()
-    rmSync(folder, { recursive: true, force: true })
-    const admin = postgres(TEST_DATABASE_URL!, { max: 1, onnotice: () => {} })
-    try {
-      await admin.unsafe(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`)
-    } finally {
-      await admin.end()
-    }
+    await before?.drop()
   })
 
   it('keeps the team in team_members and the users in users, with their sessions and sign-in records', async () => {
@@ -170,7 +124,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the team and users rename (migration 0011)'
   })
 
   it('leaves the tables, keys and indexes the schema names (meta/0011_snapshot.json)', async () => {
-    const snapshot = JSON.parse(readFileSync(join(migrations, 'meta', '0011_snapshot.json'), 'utf8')) as {
+    const snapshot = JSON.parse(readFileSync(join(MIGRATIONS, 'meta', '0011_snapshot.json'), 'utf8')) as {
       tables: Record<string, { name: string, columns: Record<string, unknown>, indexes: Record<string, unknown>, foreignKeys: Record<string, unknown>, uniqueConstraints: Record<string, unknown>, checkConstraints: Record<string, unknown> }>
     }
     const constraints = new Set((await query<{ name: string }>(`select conname as name from pg_constraint join pg_namespace on pg_namespace.oid = connamespace where nspname = 'public'`)).map(row => row.name))

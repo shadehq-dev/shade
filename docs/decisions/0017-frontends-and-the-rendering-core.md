@@ -40,6 +40,8 @@ plugin's; the frontend's last build, the website plugin's deploy log and the err
 every failed build hook and failed rebuild target there), and the admin shows it in Dutch through `serverMessage`. A
 threat row names the tests.
 
+*Amended* on 24 October 2026 (naming pull request 8, the tokens, [0004](0004-the-code-and-the-api.md) point 18): point 4 says a data token is of kind `data` in the column `kind` (was `scope`).
+
 ## Context
 A frontend is a client's website, app or other system that reads from SHADE and writes to it over HTTP. SHADE began with
 one Astro site built into it (old 0004). Since then:
@@ -104,7 +106,7 @@ What changed against the old records:
    - `@iconify-json/lucide` is a dependency of `@shadestack/astro` (point 10).
    - They carry SHADE's version and are published with it ([0020](0020-releases-licence-and-names.md)).
 4. **What other systems and frontends get** (old 0041):
-   - **data tokens:** a token of kind `data` (the column is `scope` until the tokens PR) with grants per collection,
+   - **data tokens:** a token of kind `data` (the column `kind`, `scope` until naming pull request 8) with grants per collection,
      `read` or `write`, for `/api/v1/data/collections/<slug>/…` (list, read, create, update, delete, publish,
      unpublish), in the OpenAPI document. The token acts as the team member it belongs to, with their permissions and
      only what its grants allow: `read` allows `collections.<slug>.read`; `write` also create, update, delete and

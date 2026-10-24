@@ -32,13 +32,13 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP endpoint tokens', () => {
   }
 
   /**
-   * A token of `scope` made by the API for a new AI user; with `role: 'editor'` the user is then changed to an editor
+   * A token of `kind` made by the API for a new AI user; with `role: 'editor'` the user is then changed to an editor
    * behind the API's back (the API would revoke the token), as a stale token would be.
    */
-  async function tokenFor(role: 'ai' | 'editor', scope: 'mcp' | 'read'): Promise<string> {
-    const [user] = await test.db.insert(tables.teamMembers).values({ email: `${role}-${scope}@example.test`, name: role, role: 'ai' }).returning()
+  async function tokenFor(role: 'ai' | 'editor', kind: 'mcp' | 'read'): Promise<string> {
+    const [user] = await test.db.insert(tables.teamMembers).values({ email: `${role}-${kind}@example.test`, name: role, role: 'ai' }).returning()
     const admin = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'admin', hooks: { run: async () => {} } } as never
-    const { raw } = await createApiToken(admin, { name: 'test', scope, userId: user!.id })
+    const { raw } = await createApiToken(admin, { name: 'test', kind, userId: user!.id })
     if (role === 'editor') await test.db.$client`update team_members set role = 'editor' where id = ${user!.id}`
     return raw
   }
@@ -54,7 +54,7 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP endpoint tokens', () => {
     expect((await call(await tokenFor('editor', 'mcp'))).status).toBe(401)
   })
 
-  it('refuses a read-scope token at the MCP endpoint (401)', async () => {
+  it('refuses a read token at the MCP endpoint (401)', async () => {
     expect((await call(await tokenFor('ai', 'read'))).status).toBe(401)
   })
 })

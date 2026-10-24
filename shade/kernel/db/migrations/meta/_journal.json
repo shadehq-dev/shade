@@ -120,6 +120,13 @@
       "when": 1792803893615,
       "tag": "0016_plugin_manager_untrusted_tables_renamed",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1792806651096,
+      "tag": "0017_team_api_token_kind_renamed",
+      "breakpoints": true
     }
   ]
 }

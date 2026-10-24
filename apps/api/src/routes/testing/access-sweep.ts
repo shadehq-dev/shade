@@ -209,7 +209,7 @@ const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown), quer
   'PUT /api/roles/:key': { body: { name: 'Swept', actions: [] } },
   'GET /api/schedules': { query: { type: 'entry', collection: POSTS, id: ID } },
   'POST /api/schedules': { body: { target: { type: 'entry', collection: POSTS, id: ID }, action: 'publish', date: '2030-01-01', time: '12:00' } },
-  'POST /api/tokens': { body: { name: 'Swept', scope: 'read' } },
+  'POST /api/tokens': { body: { name: 'Swept', kind: 'read' } },
   'POST /api/team': { body: { email: 'new@example.test', name: 'New', role: 'editor', password: PASSWORD } },
   'POST /api/users/:id/roles': { body: { role: 'no-such.role' } },
   // User accounts stay on: the user actor needs them.
@@ -318,8 +318,8 @@ export function accessSweep(part: number, parts = ACCESS_PARTS): void {
       await createTeamMember(system, { email: 'sign-in@example.test', name: 'Signs in', role: 'editor', password: PASSWORD })
       const ai = await createTeamMember(system, { email: 'ai@example.test', name: 'Assistant', role: 'ai' })
       const formerAi = await createTeamMember(system, { email: 'former-ai@example.test', name: 'Former assistant', role: 'ai' })
-      const token = async (scope: 'read' | 'build' | 'data' | 'mcp', userId: string, grants: Record<string, 'read' | 'write'> = {}) =>
-        ({ authorization: `Bearer ${(await createApiToken(system, { name: scope, scope, userId, grants })).raw}` })
+      const token = async (kind: 'read' | 'build' | 'data' | 'mcp', userId: string, grants: Record<string, 'read' | 'write'> = {}) =>
+        ({ authorization: `Bearer ${(await createApiToken(system, { name: kind, kind, userId, grants })).raw}` })
       // The tokens of an admin, who holds the most a token can be given.
       credentials.set('read', await token('read', admin.id))
       credentials.set('build', await token('build', admin.id))

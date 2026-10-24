@@ -1,9 +1,9 @@
-import { ApiTokenScope } from '../shared/auth'
+import { ApiTokenKind } from '../shared/auth'
 import { boolean, index, integer, jsonb, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { createdAt, enumValues, id, updatedAt } from '../../../kernel/db/columns'
 import { teamMembers } from '../../../kernel/identity/identity.sql'
 
-export const apiTokenScopeEnum = pgEnum('api_token_scope', enumValues(ApiTokenScope))
+export const apiTokenKindEnum = pgEnum('api_token_kind', enumValues(ApiTokenKind))
 
 /*
  * Better Auth's tables (decision 0006), under its field names. Better Auth answers "who is this"; roles,
@@ -96,8 +96,8 @@ export const apiTokens = pgTable('api_tokens', {
   tokenHash: text('token_hash').notNull().unique(),
   /** First characters of the raw token, for display. */
   prefix: text('prefix').notNull(),
-  scope: apiTokenScopeEnum('scope').notNull(),
-  /** A data token's collections and access (decision 0006); `{}` for other scopes. */
+  kind: apiTokenKindEnum('kind').notNull(),
+  /** A data token's collections and access (decision 0006); `{}` for other kinds. */
   grants: jsonb('grants').$type<Record<string, 'read' | 'write'>>().notNull().default({}),
   lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
   expiresAt: timestamp('expires_at', { withTimezone: true }),
