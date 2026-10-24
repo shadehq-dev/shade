@@ -39,7 +39,7 @@ import {
 } from '../shared/untrusted'
 import { teamMembers } from '../../team/server'
 import { plugins as pluginsTable } from './plugins.sql'
-import { pluginUploads, uploadedPlugins } from './uploads.sql'
+import { untrustedPluginSettings, untrustedPlugins } from './untrusted.sql'
 
 /*
  * Untrusted plugins (decision 0007): checking a sandbox package, the admin's consent, installing and removing, and
@@ -47,7 +47,7 @@ import { pluginUploads, uploadedPlugins } from './uploads.sql'
  * (apps/api/src/sandbox); this file holds the rules.
  */
 
-type UntrustedRow = typeof uploadedPlugins.$inferSelect
+type UntrustedRow = typeof untrustedPlugins.$inferSelect
 
 const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
 
@@ -225,7 +225,7 @@ export function untrustedPluginOf(row: Pick<UntrustedRow, 'name' | 'version' | '
  */
 export async function stopUntrustedPlugin(ctx: ServiceContext, name: string, reason: string): Promise<void> {
   const system = Object.create(ctx, { actor: { value: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Sandbox' } }, via: { value: 'cli' } }) as ServiceContext
-  const t = uploadedPlugins
+  const t = untrustedPlugins
   const [row] = await ctx.db.select({ name: t.name }).from(t).where(eq(t.name, name))
   if (!row) throw notFound('Plugin not found')
   await switchPlugin(system, name, false, { reason }, async (tx) => {
@@ -238,7 +238,7 @@ export async function stopUntrustedPlugin(ctx: ServiceContext, name: string, rea
 
 /** Every untrusted plugin with its code, for the sandbox and the catalog. No permission check: never sent out. */
 export async function listUntrustedPluginRows(db: DbOrTx): Promise<UntrustedRow[]> {
-  return db.select().from(uploadedPlugins).orderBy(asc(uploadedPlugins.name))
+  return db.select().from(untrustedPlugins).orderBy(asc(untrustedPlugins.name))
 }
 
 /**
@@ -248,21 +248,21 @@ export async function listUntrustedPluginRows(db: DbOrTx): Promise<UntrustedRow[
  * this changed. No permission check: never sent out.
  */
 export async function untrustedSwitchState(db: DbOrTx): Promise<string> {
-  const rows = await db.select({ name: uploadedPlugins.name, at: sql<string>`${uploadedPlugins.updatedAt}::text`, on: pluginsTable.enabled })
-    .from(uploadedPlugins)
-    .leftJoin(pluginsTable, eq(pluginsTable.name, uploadedPlugins.name))
-    .orderBy(asc(uploadedPlugins.name))
+  const rows = await db.select({ name: untrustedPlugins.name, at: sql<string>`${untrustedPlugins.updatedAt}::text`, on: pluginsTable.enabled })
+    .from(untrustedPlugins)
+    .leftJoin(pluginsTable, eq(pluginsTable.name, untrustedPlugins.name))
+    .orderBy(asc(untrustedPlugins.name))
   return rows.map(row => `${row.name}@${row.at}:${row.on ? 'on' : 'off'}`).join(',')
 }
 
 /** Changes whenever a plugin is installed, updated or removed: other processes compare it to reload. */
 export async function untrustedPluginsVersion(db: DbOrTx): Promise<string> {
-  const [row] = await db.select({ count: sql<number>`count(*)::int`, last: sql<string | null>`max(${uploadedPlugins.updatedAt})::text` }).from(uploadedPlugins)
+  const [row] = await db.select({ count: sql<number>`count(*)::int`, last: sql<string | null>`max(${untrustedPlugins.updatedAt})::text` }).from(untrustedPlugins)
   return `${row?.count ?? 0}:${row?.last ?? ''}`
 }
 
 async function untrustedAllowed(db: DbOrTx): Promise<boolean> {
-  const [row] = await db.select().from(pluginUploads).where(eq(pluginUploads.id, 1))
+  const [row] = await db.select().from(untrustedPluginSettings).where(eq(untrustedPluginSettings.id, 1))
   return row?.allowed ?? false
 }
 
@@ -290,8 +290,8 @@ export async function updateUntrustedPluginSettings(ctx: ServiceContext, input: 
   assertCan(ctx.actor, 'plugins.manage')
   const { allowUntrusted } = parseInput(UntrustedPluginSettings, input)
   await ctx.db.transaction(async (tx) => {
-    await tx.insert(pluginUploads).values({ id: 1, allowed: allowUntrusted, updatedBy: userIdOf(ctx) })
-      .onConflictDoUpdate({ target: pluginUploads.id, set: { allowed: allowUntrusted, updatedBy: userIdOf(ctx), updatedAt: new Date() } })
+    await tx.insert(untrustedPluginSettings).values({ id: 1, allowed: allowUntrusted, updatedBy: userIdOf(ctx) })
+      .onConflictDoUpdate({ target: untrustedPluginSettings.id, set: { allowed: allowUntrusted, updatedBy: userIdOf(ctx), updatedAt: new Date() } })
     await recordAudit(tx, ctx, { action: 'plugins.uploads', targetType: 'plugin', summary: allowUntrusted ? 'Allowed untrusted plugins' : 'Stopped allowing untrusted plugins' })
   })
   return { allowUntrusted }
@@ -378,7 +378,7 @@ export async function checkSandboxPackage(ctx: ServiceContext, file: unknown): P
   assertCan(ctx.actor, 'plugins.manage')
   const plugin = parseSandboxPackage(file)
   const signature = await signatureAllowing(ctx, file)
-  const [installed] = await ctx.db.select().from(uploadedPlugins).where(eq(uploadedPlugins.name, plugin.name))
+  const [installed] = await ctx.db.select().from(untrustedPlugins).where(eq(untrustedPlugins.name, plugin.name))
   return consentOf(plugin, installed, signature, installed ? await optionalOn(ctx.db, plugin.name) : new Set())
 }
 
@@ -402,14 +402,14 @@ export async function installSandboxPackage(ctx: ServiceContext, input: z.input<
   const { code, ...manifest } = plugin
   const asked = await ctx.db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugins'))`)
-    const [installed] = await tx.select().from(uploadedPlugins).where(eq(uploadedPlugins.name, plugin.name))
+    const [installed] = await tx.select().from(untrustedPlugins).where(eq(untrustedPlugins.name, plugin.name))
     const consent = consentOf(plugin, installed, signature, installed ? await optionalOn(tx, plugin.name) : new Set())
     // The typed name agrees to every required capability; optional ones as the admin switched them, else as they were
     // (off for a new one).
     const agreed: AcceptedCapabilities = { ...Object.fromEntries(consent.consent.capabilities.map(item => [item.name, { on: item.need === 'required' || item.on }])), ...accepted }
     const on = agreedOptional(consent.consent, agreed)
-    await tx.insert(uploadedPlugins).values({ name: plugin.name, version: plugin.version, manifest, code, signedBy, installedBy: userIdOf(ctx) })
-      .onConflictDoUpdate({ target: uploadedPlugins.name, set: { version: plugin.version, manifest, code, signedBy, installedBy: userIdOf(ctx), updatedAt: new Date() } })
+    await tx.insert(untrustedPlugins).values({ name: plugin.name, version: plugin.version, manifest, code, signedBy, installedBy: userIdOf(ctx) })
+      .onConflictDoUpdate({ target: untrustedPlugins.name, set: { version: plugin.version, manifest, code, signedBy, installedBy: userIdOf(ctx), updatedAt: new Date() } })
     await recordCapabilityStates(tx, ctx, plugin.name, consent.consent, sandboxCapabilitiesOf(plugin), on)
     await recordAudit(tx, ctx, {
       action: 'plugins.install',
@@ -442,12 +442,12 @@ export async function removeUntrustedPlugin(ctx: ServiceContext, name: string, i
   const { confirmName } = parseInput(RemoveUntrustedPluginInput, input)
   await ctx.db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugins'))`)
-    const [row] = await tx.select().from(uploadedPlugins).where(eq(uploadedPlugins.name, name))
+    const [row] = await tx.select().from(untrustedPlugins).where(eq(untrustedPlugins.name, name))
     if (!row) throw notFound('Plugin not found')
     if (confirmName.trim() !== name) throw validation('Type the plugin\'s name to confirm', [{ path: 'confirmName', message: `Type "${name}"` }])
     // Its kv goes with it (`exportUntrustedPluginData` saves it first, when the admin wants it).
     const stored = await forgetKv(tx, name)
-    await tx.delete(uploadedPlugins).where(eq(uploadedPlugins.name, name))
+    await tx.delete(untrustedPlugins).where(eq(untrustedPlugins.name, name))
     await tx.delete(pluginsTable).where(eq(pluginsTable.name, name))
     await tx.delete(pluginCapabilities).where(eq(pluginCapabilities.plugin, name))
     await recordAudit(tx, ctx, { action: 'plugins.remove', targetType: 'plugin', targetId: name, summary: `Removed the untrusted ${name} plugin`, meta: { version: row.version, storedItems: stored } })
@@ -459,7 +459,7 @@ export async function removeUntrustedPlugin(ctx: ServiceContext, name: string, i
 /** An untrusted plugin's kv, to save before removing it. Permission: `plugins.manage`. Audit `plugins.export`. */
 export async function exportUntrustedPluginData(ctx: ServiceContext, name: string): Promise<{ plugin: string, version: string, data: Record<string, unknown> }> {
   assertCan(ctx.actor, 'plugins.manage')
-  const [row] = await ctx.db.select().from(uploadedPlugins).where(eq(uploadedPlugins.name, name))
+  const [row] = await ctx.db.select().from(untrustedPlugins).where(eq(untrustedPlugins.name, name))
   if (!row) throw notFound('Plugin not found')
   const items = await kvRowsOf(ctx.db, name)
   await recordAudit(ctx.db, ctx, { action: 'plugins.export', targetType: 'plugin', targetId: name, summary: `Exported the stored data of the untrusted ${name} plugin`, meta: { items: items.length } })
@@ -476,7 +476,7 @@ export type BridgeContext = Pick<ServiceContext, 'db' | 'vault' | 'deploy' | 'ho
 
 /** That the untrusted plugin is installed: NOT_FOUND otherwise, before anything else is looked at. */
 async function assertUntrusted(db: DbOrTx, plugin: string): Promise<void> {
-  const [row] = await db.select({ name: uploadedPlugins.name }).from(uploadedPlugins).where(eq(uploadedPlugins.name, plugin))
+  const [row] = await db.select({ name: untrustedPlugins.name }).from(untrustedPlugins).where(eq(untrustedPlugins.name, plugin))
   if (!row) throw notFound('Plugin not found')
 }
 
@@ -526,7 +526,7 @@ async function kvCall(ctx: BridgeContext, plugin: string, method: string, params
 
 /** The plugin's own settings, secrets opened, from its manifest (the catalog need not be loaded). */
 async function settingsOf(ctx: BridgeContext, plugin: string): Promise<Record<string, unknown>> {
-  const [untrusted] = await ctx.db.select({ manifest: uploadedPlugins.manifest }).from(uploadedPlugins).where(eq(uploadedPlugins.name, plugin))
+  const [untrusted] = await ctx.db.select({ manifest: untrustedPlugins.manifest }).from(untrustedPlugins).where(eq(untrustedPlugins.name, plugin))
   if (!untrusted) throw notFound('Plugin not found')
   const [row] = await ctx.db.select().from(pluginsTable).where(eq(pluginsTable.name, plugin))
   const values: Record<string, unknown> = { ...row?.settings }

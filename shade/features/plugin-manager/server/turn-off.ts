@@ -22,7 +22,7 @@ import { calendarBookings, calendars as calendarsTable } from '../../scheduling/
 import { forgetUserRolesOf, userRolesBackupOf, userMemberships } from '../../users/server'
 import { teamMembers } from '../../team/server'
 import { pluginBackups, plugins as pluginsTable } from './plugins.sql'
-import { uploadedPlugins } from './uploads.sql'
+import { untrustedPlugins } from './untrusted.sql'
 
 /*
  * Turning a plugin off is a guided flow (decision 0007): the impact report, the plugin's guards, what happens to
@@ -379,7 +379,7 @@ export async function setPluginEnabled(ctx: ServiceContext, name: string, input:
   // Switching an untrusted plugin on again clears why the sandbox stopped it (decision 0007).
   if (enabled) {
     await switchPlugin(ctx, name, true, undefined, async (tx) => {
-      await tx.update(uploadedPlugins).set({ stoppedReason: null }).where(and(eq(uploadedPlugins.name, name), isNotNull(uploadedPlugins.stoppedReason)))
+      await tx.update(untrustedPlugins).set({ stoppedReason: null }).where(and(eq(untrustedPlugins.name, name), isNotNull(untrustedPlugins.stoppedReason)))
     })
   } else await turnOffPlugin(ctx, name, { blocks: 'hide' })
   return pluginInfo(ctx.db, name)

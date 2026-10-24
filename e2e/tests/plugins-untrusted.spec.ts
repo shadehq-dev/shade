@@ -19,7 +19,7 @@ async function stopLikeTheWatchdog(name: string, reason: string): Promise<void> 
   const db = createDb(url.toString(), { max: 1 })
   try {
     await db.$client.unsafe('update plugins set enabled = false where name = $1', [name])
-    await db.$client.unsafe('update uploaded_plugins set stopped_reason = $2, updated_at = now() where name = $1', [name, reason])
+    await db.$client.unsafe('update untrusted_plugins set stopped_reason = $2, updated_at = now() where name = $1', [name, reason])
   } finally {
     await db.$client.end()
   }

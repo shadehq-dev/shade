@@ -159,7 +159,7 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
       fields: [{ kind: 'text' as const, name: 'product', label: 'Product', required: true }, { kind: 'number' as const, name: 'price', label: 'Price' }],
       template: [{ id: 'cta', type: 'cta', variant: 'card', props: { headline: 'Nu: {{product}}', body: 'Voor maar € {{price}}', primaryLabel: 'Bekijk', primaryLink: null, secondaryLabel: '', secondaryLink: null } }]
     }
-    await db.insert(tables.uploadedPlugins).values({
+    await db.insert(tables.untrustedPlugins).values({
       name: 'offer-kit',
       version: '1.0.0',
       manifest: { format: 1, name: 'offer-kit', version: '1.0.0', description: 'Offer blocks', capabilities: [], routes: [], hooks: [], blocks: [offerBlock], adminPages: [] },

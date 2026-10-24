@@ -39,7 +39,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox\'s egress (decision 0008 point 
 
   beforeAll(async () => {
     test = await createTestDatabase()
-    await test.db.insert(tables.uploadedPlugins).values({
+    await test.db.insert(tables.untrustedPlugins).values({
       name: 'counter',
       version: '1.0.0',
       code: 'export default {}',

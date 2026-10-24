@@ -22,14 +22,17 @@ const migrations = fileURLToPath(new URL('./migrations', import.meta.url))
 const TEAM = { admin: '11111111-1111-4111-8111-111111111111', editor: '22222222-2222-4222-8222-222222222222' }
 const USERS = { ann: '33333333-3333-4333-8333-333333333333', bob: '44444444-4444-4444-8444-444444444444' }
 
-/** A copy of the migrations folder without 0011: the database as it was before. */
+/** A copy of the migrations folder without 0011 and those after it (they expect its names): the database as it was before. */
 function migrationsBefore(): string {
   const folder = mkdtempSync(join(tmpdir(), 'shade-migrations-'))
   cpSync(migrations, folder, { recursive: true })
-  unlinkSync(join(folder, `${MIGRATION}.sql`))
-  unlinkSync(join(folder, 'meta', '0011_snapshot.json'))
-  const journal = JSON.parse(readFileSync(join(folder, 'meta', '_journal.json'), 'utf8')) as { entries: { tag: string }[] }
-  journal.entries = journal.entries.filter(entry => entry.tag !== MIGRATION)
+  const journal = JSON.parse(readFileSync(join(folder, 'meta', '_journal.json'), 'utf8')) as { entries: { idx: number, tag: string }[] }
+  const from = journal.entries.find(entry => entry.tag === MIGRATION)!.idx
+  for (const entry of journal.entries.filter(entry => entry.idx >= from)) {
+    unlinkSync(join(folder, `${entry.tag}.sql`))
+    unlinkSync(join(folder, 'meta', `${String(entry.idx).padStart(4, '0')}_snapshot.json`))
+  }
+  journal.entries = journal.entries.filter(entry => entry.idx < from)
   writeFileSync(join(folder, 'meta', '_journal.json'), JSON.stringify(journal))
   return folder
 }
@@ -174,9 +177,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the team and users rename (migration 0011)'
     const indexes = new Set((await query<{ name: string }>(`select indexname as name from pg_indexes where schemaname = 'public'`)).map(row => row.name))
     const columns = new Set((await query<{ name: string }>(`select table_name || '.' || column_name as name from information_schema.columns where table_schema = 'public'`)).map(row => row.name))
     const missing: string[] = []
-    // The database ran every later migration too: leave out what one of them dropped (`rate_limits`, migration 0014).
-    const droppedLater = new Set(['rate_limits'])
-    for (const table of Object.values(snapshot.tables).filter(table => !droppedLater.has(table.name))) {
+    for (const table of Object.values(snapshot.tables)) {
       for (const column of Object.keys(table.columns)) if (!columns.has(`${table.name}.${column}`)) missing.push(`column ${table.name}.${column}`)
       for (const index of Object.keys(table.indexes)) if (!indexes.has(index)) missing.push(`index ${index}`)
       for (const key of [...Object.keys(table.foreignKeys), ...Object.keys(table.uniqueConstraints), ...Object.keys(table.checkConstraints)]) if (!constraints.has(key)) missing.push(`constraint ${key}`)
