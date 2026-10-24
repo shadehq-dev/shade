@@ -103,7 +103,7 @@ What changed against the old records:
    - every record and step has a threat model whose rows name real tests, checked to exist; "to be built" where the code
      doesn't exist yet.
 2. **An error log in core** (`shade/features/errors`, a foundation part using audit, settings, the capability registry
-   (today `features/services`), email, privacy and retention). Its `error_log` table holds one row per group of the same
+   (`features/capabilities`), email, privacy and retention). Its `error_log` table holds one row per group of the same
    error:
    - grouped by a fingerprint: source and plugin, the error's name and its top five stack frames, normalised (no line
      numbers, hosts, folders or build hashes; the code's own frames before libraries' and Node's); an error without

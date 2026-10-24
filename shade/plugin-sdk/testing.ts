@@ -7,7 +7,7 @@
 import '../blocks'
 import { matchPluginRead, pluginReadPath, pluginReadRoutes, readPluginModel } from '../exports/core'
 import { installedPlugins } from '../exports/plugins'
-import { asPlugin as pluginContext, asPluginItself, type ServiceContext } from '../kernel/context'
+import { forPlugin as pluginContext, asPlugin, type ServiceContext } from '../kernel/context'
 import type { ShadePlugin } from '../kernel/plugins/define'
 import { notFound } from '../kernel/errors'
 
@@ -20,7 +20,7 @@ export { noopHooks } from '../kernel/hooks'
  * given actor stays, and the plugin's code may read its own settings (`getPluginSettings`), which it may only on a
  * context core made for it (decision 0008). `pluginContext(ctx, 'shop')`.
  */
-export { asPlugin as pluginContext } from '../kernel/context'
+export { forPlugin as pluginContext } from '../kernel/context'
 /**
  * The context a plugin's user route gets when `user` calls it (decision 0011), for testing services that give
  * user roles: `assignUserRole` gives only as the user of the request its context was made for.
@@ -145,7 +145,7 @@ export async function runProcessOnce(ctx: ServiceContext, plugin: ShadePlugin, n
   const params = (plugin.capabilities?.process as { processes?: Record<string, { stopTimeoutMs?: number }> } | undefined)?.processes?.[name]
   const stop = new AbortController()
   let timer: ReturnType<typeof setTimeout> | undefined
-  const result = process.run(asPluginItself(ctx, plugin.name), stop.signal).then(
+  const result = process.run(asPlugin(ctx, plugin.name), stop.signal).then(
     (): ProcessRunOnce => ({ ended: stop.signal.aborted ? 'stopped' : 'ended' }),
     (error: unknown): ProcessRunOnce => (stop.signal.aborted ? { ended: 'stopped', error } : { ended: 'threw', error })
   )

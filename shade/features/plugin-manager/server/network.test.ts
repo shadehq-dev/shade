@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../exports/tables'
-import { asPluginItself, type ServiceContext } from '../../../kernel/context'
+import { asPlugin, type ServiceContext } from '../../../kernel/context'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../kernel/db/testing'
 import { TEST_TLS_CERT, TEST_TLS_KEY } from '../../../kernel/fixtures/outbound-tls'
 import { noopHooks } from '../../../kernel/hooks'
@@ -130,7 +130,7 @@ describe.skipIf(!TEST_DATABASE_URL)('pluginFetch (decision 0008 point 3)', () =>
     hooks: noopHooks,
     vault
   })
-  const own = (plugin = 'fetcher') => asPluginItself(as(), plugin)
+  const own = (plugin = 'fetcher') => asPlugin(as(), plugin)
   const refusals = async (plugin = 'fetcher') =>
     (await test.db.select().from(tables.pluginRefusals).where(eq(tables.pluginRefusals.plugin, plugin)))[0]?.count ?? 0
   /** The hook setting, as an admin sets it on the Plugins page (a secret, sealed). */

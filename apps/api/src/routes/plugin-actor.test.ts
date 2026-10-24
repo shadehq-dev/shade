@@ -84,8 +84,8 @@ describe.skipIf(!TEST_DATABASE_URL)('a plugin acting as itself (decision 0008)',
   it('runs a user route as the plugin’s actor too; the user is still no actor', async () => {
     const api = createApp(runtime())
     await test.db.delete(tables.users)
-    await test.db.delete(tables.serviceSettings).where(eq(tables.serviceSettings.name, 'user-accounts'))
-    await test.db.insert(tables.serviceSettings).values({ name: 'user-accounts', settings: { enabled: true } })
+    await test.db.delete(tables.capabilitySettings).where(eq(tables.capabilitySettings.name, 'user-accounts'))
+    await test.db.insert(tables.capabilitySettings).values({ name: 'user-accounts', settings: { enabled: true } })
     const headers = { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': '203.0.113.61' }
     await api.request('/api/v1/user/auth/sign-up/email', { method: 'POST', headers, body: JSON.stringify({ name: 'Vera', email: 'vera@example.test', password: 'een-lang-wachtwoord' }) })
     await test.db.update(tables.users).set({ emailVerified: true }).where(eq(tables.users.email, 'vera@example.test'))

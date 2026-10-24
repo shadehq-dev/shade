@@ -12,10 +12,10 @@ import { clearPluginGrants, listActions, pluginUseProblem, registerActions, setP
 import { CORE_PARTS, PLUGIN_ROUTE_AUTHS, routeAuthKind, routeCacheProblems, type AnyPlugin, type PluginRoute, type PluginRouteAuthKind, type ShadePlugin } from './define'
 import { namespaceProblem, pluginKey, repeatProblems, shortKeyProblem, snakeName } from './names'
 import { manifestParts } from './manifest-parts'
-import { capabilityProblems, servicesOfCapabilities } from './capabilities'
+import { capabilityProblems, settingsOfCapabilities } from './capabilities'
 import { trustClaimProblems, TRUST_CLAIM_KEYS, type PluginTrustLevel } from './trust'
 import { orderByRequirements, requiredPlugins, requirementProblems, requiresShapeProblems } from './requires'
-import { isPluginOn, setPluginRequirements, setPluginServices } from './switch'
+import { isPluginOn, setPluginRequirements, setPluginCapabilityNeeds } from './switch'
 import { ContentSources, mergeContentSources } from '../content-sources'
 import { isPlainObject, abilityRef } from './user-roles'
 import { parseCron, timeZoneProblem } from '../schedules/cron'
@@ -134,7 +134,7 @@ export function setUntrustedPlugins(plugins: readonly ShadePlugin[], onHookError
     }
   }
   untrusted = plugins
-  setPluginServices(installedPlugins().map(plugin => [plugin.name, servicesOfCapabilities(plugin.capabilities)] as const))
+  setPluginCapabilityNeeds(installedPlugins().map(plugin => [plugin.name, settingsOfCapabilities(plugin.capabilities)] as const))
   untrustedHooks = createHookRunner(plugins, onHookError)
 }
 
@@ -415,7 +415,7 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
   }
   const { routes, schedules } = registered
   startPlugins = plugins
-  setPluginServices(installedPlugins().map(plugin => [plugin.name, servicesOfCapabilities(plugin.capabilities)] as const))
+  setPluginCapabilityNeeds(installedPlugins().map(plugin => [plugin.name, settingsOfCapabilities(plugin.capabilities)] as const))
   setPluginRequirements(plugins.map(plugin => [plugin.name, Object.keys(requiredPlugins(plugin))] as const))
   routeTable = routes
 

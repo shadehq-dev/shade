@@ -1,4 +1,4 @@
-import { asPlugin, type ServiceContext } from '../../../kernel/context'
+import { forPlugin, type ServiceContext } from '../../../kernel/context'
 import { fromZodError, notFound } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
 import { isAvailable } from '../../../kernel/plugins/switch'
@@ -213,7 +213,7 @@ export async function resolveDataSource(ctx: ServiceContext, name: string, param
   if (!parsed.success) throw fromZodError(parsed.error)
   // A plugin's source (`<plugin>.<name>`) runs as that plugin; core's (`collection:…`) as itself.
   const owner = name.includes('.') ? name.split('.')[0]! : null
-  const items = await source.resolve(owner ? asPlugin(ctx, owner) : ctx, parsed.data as Record<string, unknown>, options)
+  const items = await source.resolve(owner ? forPlugin(ctx, owner) : ctx, parsed.data as Record<string, unknown>, options)
   return items.slice(0, MAX_ITEMS)
 }
 

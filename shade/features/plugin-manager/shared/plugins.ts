@@ -14,8 +14,8 @@ export interface PluginInfo {
   holdsData: boolean
   /** Required settings are empty, or a service it needs is not set up: it cannot be switched on yet. */
   needsSetup: boolean
-  /** Foundation services it needs that are not set up yet (`email`). */
-  missingServices: string[]
+  /** Capability settings it needs that are not set up yet (`email`, `user-accounts`). */
+  missingCapabilities: string[]
   /** Plugins this one needs. */
   requires: string[]
   /** Plugins that are on and need this one (it cannot be switched off before them). */

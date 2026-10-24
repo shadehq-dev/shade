@@ -2,7 +2,7 @@ import { hostname } from 'node:os'
 import { randomBytes } from 'node:crypto'
 import {
   alertsJob,
-  asPluginItself,
+  asPlugin,
   capabilityActive,
   EMAIL_RETRY_JOB,
   KV_PURGE_JOB,
@@ -90,7 +90,7 @@ function healthChecksJob(runtime: Runtime): BackgroundSchedule {
     db: runtime.db,
     cache: runtime.redis.ports.cache,
     plugins: installedPlugins,
-    contextFor: plugin => asPluginItself(systemContext(runtime, 'plugins.health'), plugin),
+    contextFor: plugin => asPlugin(systemContext(runtime, 'plugins.health'), plugin),
     system
   })
 }

@@ -1,4 +1,4 @@
-import { asPlugin, bindRequestUser, capabilityActive, forbidden, isUserAccountsOn, readPluginSettings, notFound, pluginActor, resolveUserSession, unauthorized, userRolesFor, type ServiceContext } from '@shadestack/core/services'
+import { forPlugin, bindRequestUser, capabilityActive, forbidden, isUserAccountsOn, readPluginSettings, notFound, pluginActor, resolveUserSession, unauthorized, userRolesFor, type ServiceContext } from '@shadestack/core/services'
 import { DEFAULT_USER_RATE_LIMIT, installedPlugins, isPluginOn, matchPluginRoute, routeAuthKind, routeUserAbility, abilityRef, USER_ROUTE_IP_LIMIT, type PluginRequest, type PluginRouteAuthKind, type PluginUser } from '@shadestack/core/plugins'
 import type { Context } from 'hono'
 import { contextFromSession, contextFromToken, forwardAuthHeaders, requestMeta } from '../middleware/auth'
@@ -117,7 +117,7 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
     if (route.crossOrigin) c.set('crossOrigin', true)
     // A handler answers JSON, or a whole Response of its own (a small HTML page, a file).
     const run = async () => {
-      const result = await route.handler(asPlugin(ctx, match.plugin), request)
+      const result = await route.handler(forPlugin(ctx, match.plugin), request)
       // A Response of the handler's own is copied, so SHADE can set its headers even on one with fixed headers (fetch's).
       return result instanceof Response ? new Response(result.body, result) : c.json(result ?? null)
     }

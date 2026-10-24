@@ -763,23 +763,23 @@ export function capabilitiesFromLegacyFile(file: LegacySandboxFile): ResolvedCap
 export const SANDBOX_CAPABILITY_OF: Partial<Record<CapabilityName, string>> = { content: 'content:read', email: 'email:send', network: 'network:request' }
 
 /**
- * The foundation service each capability needs set up before a plugin that has it is switched on, and that cannot stop
+ * The capability settings each capability needs set up before a plugin that has it is switched on, and that cannot stop
  * while a plugin that is on needs it (capability settings, decision 0008 point 1, plugin platform design §3.4): email,
  * payments, and user accounts (`user-accounts`) for `users`. A plugin that
  * declares `users` optional works without them, the capability skipped until they are on.
  */
-export const CAPABILITY_SERVICE: Partial<Record<CapabilityName, string>> = { email: 'email', payments: 'payments', users: 'user-accounts' }
+export const CAPABILITY_SETTINGS: Partial<Record<CapabilityName, string>> = { email: 'email', payments: 'payments', users: 'user-accounts' }
 
 /**
- * The foundation services a declaration needs (capability settings, decision 0008 point 1): those of its required
+ * The capability settings a declaration needs (decision 0008 point 1): those of its required
  * capabilities, and of optional ones only while they are active.
  */
-export function servicesOfCapabilities(capabilities: PluginCapabilities | ResolvedCapabilities | undefined, active: readonly string[] = []): string[] {
+export function settingsOfCapabilities(capabilities: PluginCapabilities | ResolvedCapabilities | undefined, active: readonly string[] = []): string[] {
   if (!capabilities) return []
   return CAPABILITY_NAMES.filter((name) => {
     const entry = (capabilities as Readonly<Record<string, { need?: CapabilityNeed } | undefined>>)[name]
-    return !!entry && !!CAPABILITY_SERVICE[name] && (entry.need !== 'optional' || active.includes(name))
-  }).map(name => CAPABILITY_SERVICE[name]!)
+    return !!entry && !!CAPABILITY_SETTINGS[name] && (entry.need !== 'optional' || active.includes(name))
+  }).map(name => CAPABILITY_SETTINGS[name]!)
 }
 
 // ── At run time ─────────────────────────────────────────────────────────────────────────────────────────────────

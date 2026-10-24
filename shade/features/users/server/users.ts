@@ -9,7 +9,7 @@ import { likePattern, normalizeUuid, pageOf, toIso } from '../../../kernel/servi
 import { recordAudit } from '../../audit/server'
 import { eraseAccountData } from '../../privacy/server'
 import { isEmailConfigured, sendEmail } from '../../email/server'
-import { readServiceSettings, writeServiceSettings, missingDependencies, neededBy, registerService } from '../../services/server'
+import { readCapabilitySettings, writeCapabilitySettings, missingDependencies, neededBy, registerCapability } from '../../capabilities/server'
 import { readSiteSettings } from '../../settings/server'
 import { settingsIn } from '../../settings/shared'
 import { UpdateUserInput, UserAccountSettings, UserListQuery, type User, type UserAccountSettingsView } from '../shared/users'
@@ -23,15 +23,15 @@ import { userSessions, users } from './users.sql'
  * and deleting an account (a user's request under the GDPR). Signing up and in is Better Auth's (auth.ts).
  */
 
-const SERVICE = 'user-accounts'
+const CAPABILITY = 'user-accounts'
 
 /** True when users can sign up and sign in. */
 export async function isUserAccountsOn(db: DbOrTx): Promise<boolean> {
-  return UserAccountSettings.safeParse((await readServiceSettings(db, SERVICE)).settings).data?.enabled ?? false
+  return UserAccountSettings.safeParse((await readCapabilitySettings(db, CAPABILITY)).settings).data?.enabled ?? false
 }
 
 // Users confirm their address by email: accounts need email, and email stays while they are on.
-registerService({ name: SERVICE, enabled: isUserAccountsOn, dependsOn: ['email'] })
+registerCapability({ name: CAPABILITY, enabled: isUserAccountsOn, dependsOn: ['email'] })
 
 /** Whether accounts are on and email is ready. Permission `settings.read`. */
 export async function getUserAccountSettings(ctx: ServiceContext): Promise<UserAccountSettingsView> {
@@ -46,12 +46,12 @@ export async function getUserAccountSettings(ctx: ServiceContext): Promise<UserA
 export async function updateUserAccountSettings(ctx: ServiceContext, input: z.input<typeof UserAccountSettings>): Promise<UserAccountSettingsView> {
   assertCan(ctx.actor, 'settings.update')
   const settings = parseInput(UserAccountSettings, input)
-  if (settings.enabled && (await missingDependencies(ctx.db, SERVICE)).includes('email')) throw conflict('Set up email first: users confirm their address by email')
+  if (settings.enabled && (await missingDependencies(ctx.db, CAPABILITY)).includes('email')) throw conflict('Set up email first: users confirm their address by email')
   // A plugin that is on and requires the users capability needs accounts (capability settings, decision 0008 point 1).
-  if (!settings.enabled && (await neededBy(ctx.db, SERVICE)).plugins) throw conflict('User accounts are still needed by a plugin with user roles or routes: switch it off first')
+  if (!settings.enabled && (await neededBy(ctx.db, CAPABILITY)).plugins) throw conflict('User accounts are still needed by a plugin with user roles or routes: switch it off first')
   await ctx.db.transaction(async (tx) => {
-    await writeServiceSettings(tx, ctx, SERVICE, settings, {})
-    await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'service', targetId: SERVICE, summary: `Switched user accounts ${settings.enabled ? 'on' : 'off'}` })
+    await writeCapabilitySettings(tx, ctx, CAPABILITY, settings, {})
+    await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'service', targetId: CAPABILITY, summary: `Switched user accounts ${settings.enabled ? 'on' : 'off'}` })
   })
   return getUserAccountSettings(ctx)
 }

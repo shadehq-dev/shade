@@ -25,8 +25,8 @@
       "unpaidPaymentsHelp": "Checkouts that were abandoned, failed or expired.",
       "requestProtection": "Request protection: stored answers",
       "requestProtectionHelp": "Only needed for minutes; kept for a day.",
-      "expiredSessions": "Expired sign-ins of editors",
-      "expiredSessionsHelp": "Sessions and sign-in codes of editors, counted from when they expired; an expired one no longer works.",
+      "expiredSessions": "Expired sign-ins of team members",
+      "expiredSessionsHelp": "Sessions and sign-in codes of team members, counted from when they expired; an expired one no longer works.",
       "expiredUserSessions": "Expired website sign-ins",
       "expiredUserSessionsHelp": "Sessions and sign-in codes of website users, counted from when they expired; an expired one no longer works."
     },

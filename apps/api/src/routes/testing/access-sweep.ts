@@ -333,7 +333,7 @@ export function accessSweep(part: number, parts = ACCESS_PARTS): void {
       await test.db.update(tables.teamMembers).set({ role: 'admin' }).where(eq(tables.teamMembers.id, formerAi.id))
       for (const actor of ['admin', 'editor', 'custom'] as const) credentials.set(actor, { cookie: await signIn(`${actor}@example.test`) })
       credentials.set('anonymous', {})
-      await test.db.insert(tables.serviceSettings).values({ name: 'user-accounts', settings: { enabled: true } })
+      await test.db.insert(tables.capabilitySettings).values({ name: 'user-accounts', settings: { enabled: true } })
       credentials.set('user', { cookie: await userSignIn('vera@example.test') })
       await userSignIn('olga@example.test')
       const idOf = async (email: string) => (await test.db.select({ id: tables.users.id }).from(tables.users).where(eq(tables.users.email, email)))[0]!.id

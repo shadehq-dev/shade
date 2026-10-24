@@ -1,4 +1,4 @@
-import { asPluginItself, type ServiceContext } from '../context'
+import { asPlugin, type ServiceContext } from '../context'
 import type { Database } from '../db'
 import type { Leases } from '../ports'
 import { systemClock, type CoordinationClock } from '../coordination/leases'
@@ -258,7 +258,7 @@ export class Scheduler {
     await ctx.db.transaction(async (tx) => {
       const run: ServiceContext = { ...ctx, db: tx as unknown as Database }
       // A plugin's schedule: a context core made for the plugin, acting as itself (so `actAsPlugin` takes it too).
-      await schedule.run(schedule.plugin ? asPluginItself(run, schedule.plugin) : run, signal)
+      await schedule.run(schedule.plugin ? asPlugin(run, schedule.plugin) : run, signal)
       // Lost meanwhile (another worker may run it now), or the worker stopped: nothing of this run is kept.
       signal.throwIfAborted()
     })

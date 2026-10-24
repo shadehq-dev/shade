@@ -1,7 +1,7 @@
 import { isMainThread, parentPort, workerData } from 'node:worker_threads'
 import { pathToFileURL } from 'node:url'
 import {
-  asPluginItself,
+  asPlugin,
   createRebuildTrigger,
   createPreviewTokens,
   createVault,
@@ -26,8 +26,8 @@ import { createFilesFor } from './bootstrap/files'
  *
  * It registers the plugin module hooks, imports the process's plugin and the plugins it requires from those the worker
  * loaded at start, and loads them as the worker did (actions, the plugin actor's `uses`, collections, hooks; no
- * migrations), finds the process, and runs it with a context of its own: the plugin's own actor (`asPluginItself`,
- * `asPlugin` after naming pull request 12), its own small database pool (2 connections), and Redis only when it is
+ * migrations), finds the process, and runs it with a context of its own: the plugin's own actor (`asPlugin`),
+ * its own small database pool (2 connections), and Redis only when it is
  * used. It posts 'ready', then a heartbeat every 5 seconds while the process runs; 'stop' from the supervisor aborts
  * the process's signal. A process that throws, or returns before it was stopped, ends the thread with code 1 and its
  * error; one that returns after the stop, with code 0. Hooks fired by what a process does reach the plugins loaded in
@@ -145,7 +145,7 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
       ...(data.leaseToken === null ? {} : { leaseToken: data.leaseToken })
     }
     // The plugin's own actor: what its `uses` lists, nothing more (decision 0008).
-    const ctx = asPluginItself(system, data.plugin)
+    const ctx = asPlugin(system, data.plugin)
 
     if (stop.aborted) return 0
     post({ type: 'ready' })

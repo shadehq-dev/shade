@@ -84,7 +84,7 @@ describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
 
     const view = await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
     expect(view).toMatchObject({ configured: true, secrets: { smtpPassword: true, brevoApiKey: false }, settings: { fromAddress: 'info@example.org' } })
-    const [row] = await test.db.select().from(tables.serviceSettings)
+    const [row] = await test.db.select().from(tables.capabilitySettings)
     expect(JSON.stringify(row)).not.toContain('geheim123')
     expect(await isEmailConfigured(test.db)).toBe(true)
 

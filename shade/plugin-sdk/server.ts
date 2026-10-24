@@ -9,7 +9,7 @@ import { media, publicMediaById } from '../features/media/server'
 import { teamMembers } from '../features/team/server'
 import { assignUserRoleAs } from '../features/users/server/roles'
 import { users } from '../features/users/server/users.sql'
-import { asPluginItself, pluginOfContext, type ServiceContext } from '../kernel/context'
+import { asPlugin, pluginOfContext, type ServiceContext } from '../kernel/context'
 import { forbidden, unauthorized } from '../kernel/errors'
 import { assertCan } from '../kernel/permissions'
 
@@ -70,7 +70,7 @@ export function actAsPlugin<C extends ServiceContext>(ctx: C): C {
   if (!plugin || ctx.plugin !== plugin) {
     throw new Error('actAsPlugin needs the context SHADE gave the plugin’s code, unchanged: not a copy, and not another ctx.plugin')
   }
-  return asPluginItself(ctx, plugin)
+  return asPlugin(ctx, plugin)
 }
 /**
  * What every route a plugin's settings section calls to change (or read) the plugin's configuration checks first
@@ -244,7 +244,7 @@ export { asNodeTree, blockToNode, blockTreeRules, blockView, createBlockNode, fi
 export { findEntryLinks, findMediaReferences } from '../fields/blocks/server'
 export { isAvailable } from '../kernel/plugins/switch'
 
-// Foundation services (decision 0010).
+// Capabilities with a provider in foundation (decision 0010).
 export { languageGroups, sendEmail } from '../features/email/server/email'
 export { cancelPayment, createCheckout, getPaymentById, refundPayment } from '../features/payments/server/payments'
 export { availableSlots, cancelBooking, ensureCalendar, reserveSlot, updateCalendar } from '../features/scheduling/server/scheduling'

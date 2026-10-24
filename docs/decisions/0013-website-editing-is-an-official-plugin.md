@@ -123,7 +123,7 @@ What changed from the old records:
      server in a worker thread with a 30-second budget, with the page, the library (its components by their trees; the
      registered blocks as code components, `code: true` from the registry), the styles and the site's languages.
    - Errors refuse the publish with their issues, whichever route publishes: the entry routes, releases, schedules and
-     reviews (the AI never publishes). Each calls the plugin's checks as the plugin's code (`asPlugin`). Warnings are
+     reviews (the AI never publishes). Each calls the plugin's checks as the plugin's code (`forPlugin`). Warnings are
      kept beside the page and shown in its accessibility panel.
    - A run past the budget, one that stopped (`internal`) and a worker that failed don't publish, and go to the error
      log ([0019](0019-errors-alerts-and-security-testing.md)).

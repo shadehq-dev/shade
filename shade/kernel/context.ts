@@ -22,7 +22,7 @@ export interface ServiceContext {
   vault?: Vault
   /**
    * The plugin whose code runs with this context (its routes, hooks, schedules, payment handlers, data sources; decision
-   * 0009), set by core when it calls the plugin (`asPlugin`). Its own settings are all `getPluginSettings` gives it.
+   * 0009), set by core when it calls the plugin (`forPlugin`). Its own settings are all `getPluginSettings` gives it.
    * Code can set it on a context of its own making, so what decides what a plugin may do asks `pluginOfContext`.
    */
   plugin?: string
@@ -79,7 +79,7 @@ export interface ServiceContext {
  * The contexts core made for a plugin's code, with the plugin each was made for (decision 0008). `ctx.plugin` is
  * only a property: a plugin's code can set it on a context of its own making (`Object.create(ctx, { plugin: … })`,
  * `{ ...ctx, plugin: … }`). What reads the plugin to decide what code may do (`actAsPlugin`, `getPluginSettings`)
- * asks `pluginOfContext` instead, which only knows the contexts `asPlugin` and `asPluginItself` made.
+ * asks `pluginOfContext` instead, which only knows the contexts `forPlugin` and `asPlugin` made.
  */
 const pluginContexts = new WeakMap<object, string>()
 
@@ -89,7 +89,7 @@ function recorded<C extends ServiceContext>(ctx: C, plugin: string): C {
 }
 
 /**
- * The plugin core made this context for (`asPlugin`, `asPluginItself`), or null when it made none: core's own
+ * The plugin core made this context for (`forPlugin`, `asPlugin`), or null when it made none: core's own
  * contexts, and contexts copied or made up by a plugin's code. A context derived from one core made
  * (`Object.create(ctx, { db: { value: tx } })`, as a transaction does) is still that plugin's: the nearest context
  * core made along the prototypes decides, never `ctx.plugin`.
@@ -103,14 +103,14 @@ export function pluginOfContext(ctx: object): string | null {
 }
 
 /**
- * The context a plugin's code gets: `ctx` with `plugin` set (decision 0009). Without spreading, so lazy parts (storage,
+ * The context a plugin's code gets: `ctx` with `plugin` set (decision 0009). Without spreading, so lazy parts (files,
  * rebuild) stay lazy. Recorded as made for the plugin (`pluginOfContext`).
  *
  * Another plugin's own actor never carries over (decision 0008): when plugin A's schedule or public route writes an entry,
  * plugin B's hook for it acts as B, with B's `uses`, and is audited as `plugin:B`. An editor's, a token's or the
  * system's actor stays: the hook runs for whoever caused the event, with their own rights.
  */
-export function asPlugin<C extends ServiceContext>(ctx: C, plugin: string): C {
+export function forPlugin<C extends ServiceContext>(ctx: C, plugin: string): C {
   const foreign = ctx.actor?.role === 'plugin' && ctx.actor.plugin !== plugin
   return recorded(Object.create(ctx, {
     plugin: { value: plugin, enumerable: true },
@@ -119,11 +119,11 @@ export function asPlugin<C extends ServiceContext>(ctx: C, plugin: string): C {
 }
 
 /**
- * The context for a plugin's own work that nobody signed in started (decision 0008): `asPlugin`, acting as the
+ * The context for a plugin's own work that nobody signed in started (decision 0008): `forPlugin`, acting as the
  * plugin's own actor whatever `ctx` had, so it may do what its `uses` lists and nothing more. Its schedules, its public and
- * user routes, its payment handlers (a provider's webhook) and its form submissions. Recorded like `asPlugin`'s.
+ * user routes, its payment handlers (a provider's webhook) and its form submissions. Recorded like `forPlugin`'s.
  */
-export function asPluginItself<C extends ServiceContext>(ctx: C, plugin: string): C {
+export function asPlugin<C extends ServiceContext>(ctx: C, plugin: string): C {
   return recorded(Object.create(ctx, {
     plugin: { value: plugin, enumerable: true },
     actor: { value: pluginActor(plugin), enumerable: true }
@@ -135,7 +135,7 @@ export function asPluginItself<C extends ServiceContext>(ctx: C, plugin: string)
  * dispatcher records both on the context of a user route before the handler runs (decision 0011). What acts for a
  * user (`assignUserRole`) asks `requestUserOf`, so a schedule, a public route, a session route or a context a
  * plugin made up never acts as a user whose id it merely knows, and another plugin's code in that request (its
- * hooks, called through `asPlugin`) never acts as the user of a route that isn't its own.
+ * hooks, called through `forPlugin`) never acts as the user of a route that isn't its own.
  */
 const userContexts = new WeakMap<object, { user: string, plugin: string }>()
 
@@ -150,7 +150,7 @@ export function bindRequestUser<C extends object>(ctx: C, userId: string, plugin
 
 /**
  * The user of the request `ctx` was made for, or null: the nearest recorded context along the
- * prototypes decides (`asPlugin` and transactions derive from it), never a property a plugin can set. Only for the
+ * prototypes decides (`forPlugin` and transactions derive from it), never a property a plugin can set. Only for the
  * plugin whose user route it is (`pluginOfContext`): another plugin's hook running in that request gets null.
  */
 export function requestUserOf(ctx: object): string | null {

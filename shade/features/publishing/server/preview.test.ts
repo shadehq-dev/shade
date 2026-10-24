@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { asPlugin, type ServiceContext } from '../../../kernel/context'
+import { forPlugin, type ServiceContext } from '../../../kernel/context'
 import { noopHooks } from '../../../kernel/hooks'
 import { createPreviewToken, createPreviewTokens, PREVIEW_TOKEN_TTL_SECONDS, PUBLISHED_ONLY, readPreviewToken, signPreviewToken, verifyPreviewToken } from './preview'
 import { runAsReader } from './read-api'
@@ -32,8 +32,8 @@ describe('preview tokens', () => {
   // Decision 0013, threat model: preview tokens used by another plugin.
   it('gives a token back only to the plugin that issued it, and only to code SHADE called as that plugin', () => {
     const base = { db: {} as never, actor: { id: VERSION, role: 'editor', name: 'Editor' }, via: 'admin', files: {} as never, rebuild: { request: () => {}, flush: async () => {} }, hooks: noopHooks, previews: createPreviewTokens(SECRET) } as ServiceContext
-    const pages = asPlugin(base, 'pages-probe')
-    const other = asPlugin(base, 'other-probe')
+    const pages = forPlugin(base, 'pages-probe')
+    const other = forPlugin(base, 'other-probe')
     const { token } = createPreviewToken(pages, { subject: PAGE, versionId: VERSION, locale: 'en' })
     expect(readPreviewToken(pages, token)).toEqual({ plugin: 'pages-probe', subject: PAGE, versionId: VERSION, locale: 'en' })
     // Another plugin can't open it, nor make one in the first plugin's name.
@@ -43,12 +43,12 @@ describe('preview tokens', () => {
     expect(() => createPreviewToken(base, { subject: PAGE, versionId: VERSION })).toThrow(/plugin/)
     expect(() => createPreviewToken({ ...base, plugin: 'pages-probe' }, { subject: PAGE, versionId: VERSION })).toThrow(/plugin/)
     // Without anyone signed in there is no preview to show.
-    expect(() => createPreviewToken(asPlugin({ ...base, actor: null }, 'pages-probe'), { subject: PAGE, versionId: VERSION })).toThrow()
+    expect(() => createPreviewToken(forPlugin({ ...base, actor: null }, 'pages-probe'), { subject: PAGE, versionId: VERSION })).toThrow()
   })
 
   it('opens no draft for a reader of published content only, even with a valid token of the issuer', async () => {
     const base = { db: {} as never, actor: { id: VERSION, role: 'editor', name: 'Editor' }, via: 'admin', files: {} as never, rebuild: { request: () => {}, flush: async () => {} }, hooks: noopHooks, previews: createPreviewTokens(SECRET) } as ServiceContext
-    const pages = asPlugin(base, 'pages-probe')
+    const pages = forPlugin(base, 'pages-probe')
     const { token } = createPreviewToken(pages, { subject: PAGE, versionId: VERSION })
     const publishedOnly = Object.create(pages, { [PUBLISHED_ONLY]: { value: true } }) as ServiceContext
     expect(readPreviewToken(pages, token)).not.toBeNull()

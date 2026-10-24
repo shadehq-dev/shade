@@ -1,7 +1,7 @@
 import { rebuildFrontends } from './frontends'
 import type { RebuildTrigger } from '../../../kernel/ports'
 import type { OutboundSeams } from '../../../kernel/outbound'
-import { asPlugin, type ServiceContext } from '../../../kernel/context'
+import { forPlugin, type ServiceContext } from '../../../kernel/context'
 import type { Database } from '../../../kernel/db'
 import { noopHooks } from '../../../kernel/hooks'
 import { SYSTEM_ACTOR_ID } from '../../audit/server'
@@ -77,7 +77,7 @@ export function createRebuildTrigger(options: RebuildTriggerOptions): RebuildTri
         // A rebuild never asks for another: the target's rebuild port takes nothing (`requestRebuild` goes through it
         // too), so a target that asks can't make the site rebuild every burst forever.
         const inRebuild = Object.create(ctx, { rebuild: { value: noRebuild, enumerable: true } }) as ServiceContext
-        await target.run(asPlugin(inRebuild, target.plugin), { reasons: burst, requestedById })
+        await target.run(forPlugin(inRebuild, target.plugin), { reasons: burst, requestedById })
       } catch (error) {
         // A failed rebuild target (the website plugin's build hook) goes to the error log as the plugin's.
         await recordError(ctx, { source: `plugin:${target.plugin}`, plugin: target.plugin, scope: 'rebuild', error })

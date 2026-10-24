@@ -2,7 +2,7 @@
 import '../../../exports/manifest-parts'
 import { and, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { asPlugin, type ServiceContext } from '../../../kernel/context'
+import { forPlugin, type ServiceContext } from '../../../kernel/context'
 import { refusedPlugin } from '../../../kernel/errors'
 import * as tables from '../../../exports/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../kernel/db/testing'
@@ -93,7 +93,7 @@ describe.skipIf(!TEST_DATABASE_URL)('capability states (decision 0008)', () => {
     // A trusted plugin's providers ask the same (email, payments): its context is refused, core's own passes.
     const mailer = definePlugin({ name: 'mailer', version: '1.0.0', description: 'Sends email when it may', capabilities: { email: { need: 'optional' } } })
     await loadPlugins([mailer], { db: test.db, migrate: false, pluginsDir: '.' })
-    const pluginContext = asPlugin(as(), 'mailer')
+    const pluginContext = forPlugin(as(), 'mailer')
     const refused = await assertCapability(pluginContext, 'email').catch((error: unknown) => error)
     expect(refused).toMatchObject({ code: 'FORBIDDEN', message: 'The mailer plugin does not have the email capability (skipped: switched off by an admin)' })
     // A refusal that names the plugin: the API's error handler and recordError count it for the plugin.
@@ -153,11 +153,11 @@ describe.skipIf(!TEST_DATABASE_URL)('capability states (decision 0008)', () => {
     // Required: it cannot be switched on, with the reason, and what users gives is refused meanwhile.
     await expect(setPluginEnabled(as(), 'members', { enabled: true })).rejects.toMatchObject({ code: 'CONFLICT', message: 'members requires the users capability, which needs setting up first: switch user accounts on' })
     expect((await capabilityStates(as(), 'members')).capabilities).toMatchObject([{ name: 'users', need: 'required', state: 'skipped', reason: 'unavailable', needsSetup: true }])
-    await expect(assertCapability(asPlugin(as(), 'members'), 'users')).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'The members plugin does not have the users capability (skipped: user accounts are off)' })
+    await expect(assertCapability(forPlugin(as(), 'members'), 'users')).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'The members plugin does not have the users capability (skipped: user accounts are off)' })
     // Optional: the plugin switches on and works, the capability inactive, and it cannot be switched on yet.
     expect(await setPluginEnabled(as(), 'guests', { enabled: true })).toMatchObject({ enabled: true })
     expect((await capabilityStates(as(), 'guests')).capabilities).toMatchObject([{ name: 'users', need: 'optional', state: 'skipped', needsSetup: true }])
-    expect(await hasCapability(asPlugin(as(), 'guests'), 'users')).toBe(false)
+    expect(await hasCapability(forPlugin(as(), 'guests'), 'users')).toBe(false)
     await expect(setOptionalCapability(as(), 'guests', 'users', { on: true })).rejects.toMatchObject({ code: 'VALIDATION', message: 'guests requires the users capability, which needs setting up first: switch user accounts on' })
 
     // Accounts on (they need email first): the required one works, the optional one can be switched on.
@@ -165,14 +165,14 @@ describe.skipIf(!TEST_DATABASE_URL)('capability states (decision 0008)', () => {
     await updateUserAccountSettings(as(), { enabled: true })
     expect(await setPluginEnabled(as(), 'members', { enabled: true })).toMatchObject({ enabled: true })
     expect((await capabilityStates(as(), 'members')).capabilities).toMatchObject([{ name: 'users', state: 'active', needsSetup: false }])
-    await expect(assertCapability(asPlugin(as(), 'members'), 'users')).resolves.toBeUndefined()
+    await expect(assertCapability(forPlugin(as(), 'members'), 'users')).resolves.toBeUndefined()
     await setOptionalCapability(as(), 'guests', 'users', { on: true })
-    expect(await hasCapability(asPlugin(as(), 'guests'), 'users')).toBe(true)
+    expect(await hasCapability(forPlugin(as(), 'guests'), 'users')).toBe(true)
     // While a plugin that is on requires them, accounts stay on; an optional one doesn't hold them.
     await expect(updateUserAccountSettings(as(), { enabled: false })).rejects.toMatchObject({ code: 'CONFLICT', message: 'User accounts are still needed by a plugin with user roles or routes: switch it off first' })
     await setPluginEnabled(as(), 'members', { enabled: false })
     await updateUserAccountSettings(as(), { enabled: false })
-    expect(await hasCapability(asPlugin(as(), 'guests'), 'users')).toBe(false)
+    expect(await hasCapability(forPlugin(as(), 'guests'), 'users')).toBe(false)
     await loadPlugins([], { db: test.db, migrate: false, pluginsDir: '.' })
   })
 

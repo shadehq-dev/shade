@@ -65,8 +65,8 @@
       "deleteDescription": "The backup is deleted for good.",
       "deleteFailed": "Could not delete the backup"
     },
-    "missingServices": "Set up first:",
-    "services": {
+    "missingCapabilities": "Set up first:",
+    "capabilitySettings": {
       "email": "Email",
       "payments": "Payments",
       "user-accounts": "User accounts"
@@ -105,7 +105,7 @@
         "asks": "This plugin may:",
         "new": "New",
         "publicRoutes": "Answer visitors of the website ({count} addresses)",
-        "editorRoutes": "Answer signed-in editors ({count} addresses)",
+        "editorRoutes": "Answer signed-in team members ({count} addresses)",
         "hooks": "Hear when pages or content are published",
         "hosts": "Internet addresses it may connect to:",
         "never": "It can never see drafts, the team, users, form submissions or orders, and cannot change content.",
@@ -114,7 +114,7 @@
         "signed": "Signed by {key}, a key this instance trusts. That says who made it, not what it may do: check what it asks for below.",
         "unknownKey": "Signed with a key this instance does not trust ({key}), so it counts as unsigned. Nobody has checked this plugin's code. Install it only if you trust where it comes from.",
         "losesSignature": "The installed version was signed with a trusted key, and this file is not. Install it only if you know why.",
-        "blocks": "Add blocks for editors, made of SHADE's own blocks: {names}",
+        "blocks": "Add blocks for the team, made of SHADE's own blocks: {names}",
         "adminPages": "Add pages for admins, forms SHADE shows: {names}"
       },
       "confirmName": "Type {name} to confirm",
@@ -177,7 +177,7 @@
         "places": {
           "title": "Where it shows in the admin",
           "help": "For information: these parts run in the admin with the editor’s own rights, as its pages do, so they reach no new data. Unlike its pages, they run without being opened.",
-          "widgets": "Cards on the dashboard, for the editors who may see them",
+          "widgets": "Cards on the dashboard, for the team members who may see them",
           "panels": "Panels beside the editor of these collections",
           "settings": "Sections of the Settings screen, for admins only",
           "none": "Only on its own pages."
@@ -328,7 +328,7 @@
         "sharedCollections": "Shares these collections with plugins that build on it: those plugins may then be granted them, and their own consent says so",
         "adminPlaces": "Shows in these places of the admin, for information: they run with the editor’s own rights",
         "sideContainer": "Runs a container of its own next to SHADE",
-        "blocks": "Adds blocks for editors, made of SHADE’s own blocks",
+        "blocks": "Adds blocks for the team, made of SHADE’s own blocks",
         "adminPages": "Adds pages for admins, forms SHADE shows"
       }
     },

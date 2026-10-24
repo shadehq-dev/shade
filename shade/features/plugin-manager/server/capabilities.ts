@@ -24,7 +24,7 @@ import { installedPlugins } from '../../../kernel/plugins/loader'
 import type { PluginTrustLevel } from '../../../kernel/plugins/trust'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
 import { countPluginRefusal } from '../../errors/server'
-import { serviceStatus } from '../../services/server'
+import { capabilityStatus } from '../../capabilities/server'
 import {
   CapabilityNameSchema,
   isCapabilityData,
@@ -193,7 +193,7 @@ const needsSetup = (name: CapabilityName, env: CapabilityEnvironment) => name ==
  * the services, so `users` is set up only while users' accounts (`user-accounts`) are on.
  */
 export async function instanceCapabilityEnvironment(db: DbOrTx): Promise<CapabilityEnvironment> {
-  return { ...DEFAULT_CAPABILITY_ENVIRONMENT, usersOn: (await serviceStatus(db, 'user-accounts')).ready }
+  return { ...DEFAULT_CAPABILITY_ENVIRONMENT, usersOn: (await capabilityStatus(db, 'user-accounts')).ready }
 }
 
 /** A plugin's capabilities with their states, for the Plugins page. Permission: `plugins.read`. NOT_FOUND for an unknown plugin. */

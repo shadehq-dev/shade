@@ -9,7 +9,7 @@ import type { BackgroundSchedule } from '../../../kernel/plugins/loader'
 import { normalizeUuid, toIso } from '../../../kernel/service-helpers'
 import { auditLog, recordAudit } from '../../audit/server'
 import { isEmailConfigured, languageGroups, sendEmail } from '../../email/server'
-import { readServiceSettings, writeServiceSettings } from '../../services/server'
+import { readCapabilitySettings, writeCapabilitySettings } from '../../capabilities/server'
 import { readSiteSettings } from '../../settings/server'
 import { ALERT_RULES, UpdateAlertRulesInput, type AlertRule, type AlertRulesView, type SecurityAlert } from '../shared/errors'
 import { errorLog, permissionRefusals, pluginRefusals, securityAlerts } from './errors.sql'
@@ -39,7 +39,7 @@ export const PLUGIN_REFUSAL_SURGE = 10
 /** An alert takes in repeats for this long, and only then can a rule raise (and email) another. */
 export const ALERT_THROTTLE_MS = HOUR_MS
 
-const SERVICE = 'alerts'
+const SETTINGS_ROW = 'alerts'
 /** Where the job keeps when it last looked, so every event is seen once. */
 const CHECKED = 'alerts-checked'
 const MAX_ITEMS = 10
@@ -163,7 +163,7 @@ const RULES: Record<AlertRule, AlertCheck> = {
       .where(and(filter, not(browser)))
       .orderBy(desc(errorLog.firstSeenAt)).limit(MAX_ITEMS)
     const items = rows.map(row => line(`${row.source}: ${row.name}: ${quote(row.message)}`))
-    if (total.parts) items.unshift(`plugins' admin parts: ${total.parts} new ${total.parts === 1 ? 'error' : 'errors'} reported from editors' browsers, see Errors in the admin`)
+    if (total.parts) items.unshift(`plugins' admin parts: ${total.parts} new ${total.parts === 1 ? 'error' : 'errors'} reported from the team's browsers, see Errors in the admin`)
     if (total.site) items.unshift(`site: ${total.site} new browser ${total.site === 1 ? 'error' : 'errors'}, see Errors in the admin`)
     return { count: total.value, items: items.slice(0, MAX_ITEMS), actorIds: [] }
   },
@@ -179,7 +179,7 @@ function quote(message: string): string {
 
 /** Which rules are on: every rule, unless an admin switched it off. */
 async function switches(db: DbOrTx): Promise<Record<AlertRule, boolean>> {
-  const stored = (await readServiceSettings(db, SERVICE)).settings.rules
+  const stored = (await readCapabilitySettings(db, SETTINGS_ROW)).settings.rules
   const rules = stored && typeof stored === 'object' ? stored as Partial<Record<AlertRule, unknown>> : {}
   return Object.fromEntries(ALERT_RULES.map(rule => [rule, rules[rule] !== false])) as Record<AlertRule, boolean>
 }
@@ -203,11 +203,11 @@ export async function updateAlertRules(ctx: ServiceContext, input: z.input<typeo
     const before = await switches(tx)
     const changes = (Object.entries(rules) as [AlertRule, boolean][]).filter(([rule, on]) => before[rule] !== on)
     if (!changes.length) return changes
-    await writeServiceSettings(tx, ctx, SERVICE, { rules: { ...before, ...rules } }, {})
+    await writeCapabilitySettings(tx, ctx, SETTINGS_ROW, { rules: { ...before, ...rules } }, {})
     await recordAudit(tx, ctx, {
       action: 'settings.update',
       targetType: 'service',
-      targetId: SERVICE,
+      targetId: SETTINGS_ROW,
       summary: `Changed the security alerts: ${changes.map(([rule, on]) => `${rule} ${on ? 'on' : 'off'}`).join(', ')}`,
       meta: { changed: Object.fromEntries(changes) }
     })
@@ -353,7 +353,7 @@ export async function checkAlerts(ctx: ServiceContext, now = new Date(), options
   assertCan(ctx.actor, 'errors.read')
   const rules: Record<AlertRule, AlertCheck> = { ...RULES, ...options.rules }
   const raised = await ctx.db.transaction(async (tx) => {
-    const checked = (await readServiceSettings(tx, CHECKED)).settings.at
+    const checked = (await readCapabilitySettings(tx, CHECKED)).settings.at
     const since = typeof checked === 'string' && !Number.isNaN(Date.parse(checked)) ? new Date(checked) : new Date(now.getTime() - ALERTS_INTERVAL_MS)
     const on = await switches(tx)
     const found: { rule: AlertRule, finding: AlertFinding, id: string }[] = []
@@ -369,7 +369,7 @@ export async function checkAlerts(ctx: ServiceContext, now = new Date(), options
         console.error(`[alerts] the ${rule} rule failed`, error)
       }
     }
-    await writeServiceSettings(tx, ctx, CHECKED, { at: now.toISOString() }, {})
+    await writeCapabilitySettings(tx, ctx, CHECKED, { at: now.toISOString() }, {})
     return found
   })
   for (const { rule, finding, id } of raised) {

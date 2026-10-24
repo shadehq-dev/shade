@@ -5,7 +5,7 @@ import sharp from 'sharp'
 import { desc } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createLocalFiles } from '../features/media/server/files'
-import { asPlugin, type ServiceContext } from '../kernel/context'
+import { forPlugin, type ServiceContext } from '../kernel/context'
 import { pluginActor, type Actor } from '../kernel/actor'
 import { setCustomRoles } from '../kernel/permissions'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../kernel/db/testing'
@@ -114,7 +114,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the plugin SDK’s content services (decisi
   })
 
   /** A context as core hands a plugin's code: `ctx.plugin` set, with this actor. */
-  const context = (actor: Actor, plugin = actor.plugin ?? writer.name, withHooks = false): ServiceContext => asPlugin({
+  const context = (actor: Actor, plugin = actor.plugin ?? writer.name, withHooks = false): ServiceContext => forPlugin({
     db: test.db,
     actor,
     via: 'api',
