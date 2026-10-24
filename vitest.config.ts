@@ -6,7 +6,8 @@ import { testSlot } from './scripts/test-slot.mjs'
 
 const INCLUDE = ['shade/**/*.test.ts', 'apps/api/src/**/*.test.ts', 'apps/admin/scripts/**/*.test.ts', 'packages/*/src/**/*.test.ts', 'packages/*/src/**/*.test.tsx', 'scripts/**/*.test.ts']
 // The SvelteKit package's tests need Svelte's compiler, the Astro components' tests Astro's: their own projects below.
-const EXCLUDE = ['packages/sveltekit/**', 'packages/astro/src/blocks/**', 'packages/astro/src/tree/**', '**/node_modules/**']
+// `.data` holds what tests write, such as the plugin template texts.test.ts makes, whose own test is not one of SHADE's.
+const EXCLUDE = ['packages/sveltekit/**', 'packages/astro/src/blocks/**', 'packages/astro/src/tree/**', '**/node_modules/**', '**/.data/**']
 
 /**
  * Test files that need Postgres (they make a test database) or the test Redis, and the rest. Decided by what a file
