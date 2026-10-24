@@ -401,8 +401,9 @@ Not covered: trusted code that sets out to get around SHADE's checks (point 9).
   capabilities and trust pull request ([0004](0004-the-code-and-the-api.md) point 18) renamed the code names that
   carried the old words and that nothing stores or signs (`setUntrustedPlugins`, was `setUploadedPlugins`; "Allow
   untrusted plugins", was "Allow uploaded plugins"; `untrusted.ts`, was `uploads.ts`; the bridge's `kv.*`). What is
-  signed or stored keeps its name until the capabilities declaration is built or the plugin host tables are renamed
-  (the list is in [0004](0004-the-code-and-the-api.md) point 18). Test names keep their old words until the code they
+  signed or stored kept its name until the capabilities declaration was built or the plugin host tables were renamed
+  (both done; the tables are `untrusted_plugins` and `untrusted_plugin_settings`; what still keeps an old name is listed
+  in [0004](0004-the-code-and-the-api.md) point 18). Test names keep their old words until the code they
   test changes. SDK names among them change directly in `contract.json` with a release note while 0.1.0 is unreleased
   ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)).
 - The approval flow is built (23 October 2026): `SHADE_PLUGIN_APPROVAL`, the Approvals panel, `plugin_approvals` and

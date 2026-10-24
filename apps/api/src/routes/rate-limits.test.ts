@@ -39,6 +39,7 @@ describe.skipIf(!TEST_DATABASE_URL)('rate limits on Valkey, shared by the contai
     await test.db.insert(tables.serviceSettings).values({ name: 'user-accounts', settings: { enabled: true } })
   })
   afterEach(async () => {
+    vi.useRealTimers()
     vi.restoreAllMocks()
     await redis.close()
     await test.drop()
@@ -105,6 +106,10 @@ describe.skipIf(!TEST_DATABASE_URL)('rate limits on Valkey, shared by the contai
   ]
 
   it.each(LIMITS)('still limits $name to $limit, counted across two containers', async ({ name, limit, windowMs, send }) => {
+    // The clock stands still a second into an hour (every window here starts then), so a slow run never slides into the
+    // next window, where the earlier requests weigh less and the last one would get through. Timers stay real.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(Math.floor(Date.now() / 3_600_000) * 3_600_000 + 1000)
     const [one, two] = [container(), container()]
     const statuses: number[] = []
     for (let i = 0; i < limit; i++) statuses.push((await send(i % 2 ? one : two, '203.0.113.7', i)).status)

@@ -9,7 +9,7 @@ import { teamMembers } from '../../team/server'
 import type { ApprovedPackageView, PluginTrustView, TrustInfo } from '../shared/trust'
 import { pluginApprovals } from './approvals.sql'
 import { pluginPackages } from './packages.sql'
-import { pluginUploads } from './uploads.sql'
+import { untrustedPluginSettings } from './untrusted.sql'
 
 /*
  * Trust as the Plugins page shows it (decision 0007): the instance's trust card (which keys it trusts, whether approvals
@@ -57,7 +57,7 @@ async function approvedPackages(ctx: ServiceContext): Promise<ApprovedPackageVie
  */
 export async function instanceTrust(ctx: ServiceContext, config: InstanceTrustConfig): Promise<TrustInfo> {
   assertCan(ctx.actor, 'plugins.read')
-  const [uploads] = await ctx.db.select({ allowed: pluginUploads.allowed }).from(pluginUploads).where(eq(pluginUploads.id, 1))
+  const [uploads] = await ctx.db.select({ allowed: untrustedPluginSettings.allowed }).from(untrustedPluginSettings).where(eq(untrustedPluginSettings.id, 1))
   const plugins = installedPlugins()
   const untrusted = plugins.filter(plugin => plugin.sandbox).length
   return {

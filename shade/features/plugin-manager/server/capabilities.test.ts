@@ -49,7 +49,7 @@ describe.skipIf(!TEST_DATABASE_URL)('capability states (decision 0008)', () => {
   })
   beforeEach(async () => {
     setUntrustedPlugins([])
-    for (const table of [tables.uploadedPlugins, tables.plugins, tables.pluginCapabilities, tables.pluginRefusals]) await test.db.delete(table)
+    for (const table of [tables.untrustedPlugins, tables.plugins, tables.pluginCapabilities, tables.pluginRefusals]) await test.db.delete(table)
     await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
   })
 

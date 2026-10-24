@@ -39,7 +39,7 @@ import { packageCapabilities } from '../shared/packages'
 import { pluginCapabilities } from './capabilities.sql'
 import { pluginPackages } from './packages.sql'
 import { sandboxCapabilitiesOf } from './sandbox-capabilities'
-import { uploadedPlugins } from './uploads.sql'
+import { untrustedPlugins } from './untrusted.sql'
 
 /*
  * Each plugin's capabilities on this instance (decision 0008): the consent generated from the declaration, their
@@ -157,7 +157,7 @@ interface Declared {
  * - a development folder: its manifest's declaration, or what its parts need when it declares none.
  */
 async function declaredOf(db: DbOrTx, plugin: string): Promise<Declared | null> {
-  const [untrusted] = await db.select({ manifest: uploadedPlugins.manifest }).from(uploadedPlugins).where(eq(uploadedPlugins.name, plugin))
+  const [untrusted] = await db.select({ manifest: untrustedPlugins.manifest }).from(untrustedPlugins).where(eq(untrustedPlugins.name, plugin))
   if (untrusted) {
     try {
       return { trust: 'untrusted', resolved: sandboxCapabilitiesOf(untrusted.manifest) }

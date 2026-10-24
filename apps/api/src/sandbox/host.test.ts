@@ -71,7 +71,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox', () => {
 
   beforeAll(async () => {
     test = await createTestDatabase()
-    await test.db.insert(tables.uploadedPlugins).values({
+    await test.db.insert(tables.untrustedPlugins).values({
       name: 'counter',
       version: '1.0.0',
       code: CODE,
@@ -163,7 +163,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox', () => {
     const [stored] = await test.db.select().from(tables.pluginKvData).where(and(eq(tables.pluginKvData.plugin, 'counter'), eq(tables.pluginKvData.key, 'hits')))
     expect(stored).toMatchObject({ counter: 20, value: null, userId: null })
     // A package that declares capabilities without kv gets no kv: refused, counted for the plugin, nothing written.
-    await test.db.insert(tables.uploadedPlugins).values({
+    await test.db.insert(tables.untrustedPlugins).values({
       name: 'nokv',
       version: '1.0.0',
       code: CODE,

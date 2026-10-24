@@ -8,7 +8,7 @@ import { recordAudit } from '../../audit/server'
 import { type FieldDescriptor, buildEntrySchema, type CollectionConfig } from '../../entries/shared'
 import { adminPageKey, SaveUntrustedPluginPageInput, type SandboxAdminPage, type UntrustedPluginPage, type UntrustedPluginPageLink } from '../shared/untrusted'
 import { pluginKvData } from '../../kv/server'
-import { uploadedPlugins } from './uploads.sql'
+import { untrustedPlugins } from './untrusted.sql'
 
 /*
  * Admin pages of untrusted plugins (decision 0007): forms described with fields in the sandbox package, rendered
@@ -27,7 +27,7 @@ const schemaOf = (page: SandboxAdminPage) =>
   buildEntrySchema({ slug: 'plugin-page', labels: { singular: 'Page', plural: 'Pages' }, fields: page.fields as unknown as FieldDescriptor[] } as unknown as CollectionConfig, 'publish')
 
 async function pageOf(ctx: ServiceContext, plugin: string, slug: string): Promise<SandboxAdminPage> {
-  const [row] = await ctx.db.select({ manifest: uploadedPlugins.manifest }).from(uploadedPlugins).where(eq(uploadedPlugins.name, plugin))
+  const [row] = await ctx.db.select({ manifest: untrustedPlugins.manifest }).from(untrustedPlugins).where(eq(untrustedPlugins.name, plugin))
   const page = row?.manifest.adminPages?.find(candidate => candidate.slug === slug)
   if (!page) throw notFound('Page not found')
   return page
@@ -36,7 +36,7 @@ async function pageOf(ctx: ServiceContext, plugin: string, slug: string): Promis
 /** The admin pages of untrusted plugins that are on, for the sidebar. Permission: `plugins.manage`. */
 export async function listUntrustedPluginPages(ctx: ServiceContext): Promise<UntrustedPluginPageLink[]> {
   assertCan(ctx.actor, 'plugins.manage')
-  const rows = await ctx.db.select({ name: uploadedPlugins.name, manifest: uploadedPlugins.manifest }).from(uploadedPlugins).orderBy(asc(uploadedPlugins.name))
+  const rows = await ctx.db.select({ name: untrustedPlugins.name, manifest: untrustedPlugins.manifest }).from(untrustedPlugins).orderBy(asc(untrustedPlugins.name))
   return rows.filter(row => isPluginOn(row.name)).flatMap(row => (row.manifest.adminPages ?? []).map(page => linkOf(row.name, page)))
 }
 

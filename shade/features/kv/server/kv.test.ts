@@ -40,7 +40,7 @@ describe.skipIf(!TEST_DATABASE_URL)('pluginKv (decision 0010)', () => {
   })
   beforeEach(async () => {
     setUntrustedPlugins([])
-    for (const table of [tables.pluginKvData, tables.uploadedPlugins, tables.plugins, tables.pluginCapabilities, tables.pluginRefusals, tables.users, tables.auditLog]) await test.db.delete(table)
+    for (const table of [tables.pluginKvData, tables.untrustedPlugins, tables.plugins, tables.pluginCapabilities, tables.pluginRefusals, tables.users, tables.auditLog]) await test.db.delete(table)
     await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
   })
 
@@ -315,9 +315,10 @@ describe.skipIf(!TEST_DATABASE_URL)('pluginKv (decision 0010)', () => {
   it('moves untrusted plugins\' kv into plugin_kv with its plugin and key (migration 0010)', async () => {
     await untrusted('alpha')
     await untrusted('beta')
-    // The table as it was before the migration, with rows as the sandbox wrote them.
+    // The table as it was before the migration, with rows as the sandbox wrote them (its key pointed
+    // at `uploaded_plugins`, `untrusted_plugins` since migration 0016).
     await test.db.execute(sql.raw(`CREATE TABLE "uploaded_plugin_data" (
-      "plugin" text NOT NULL REFERENCES "uploaded_plugins"("name") ON DELETE cascade,
+      "plugin" text NOT NULL REFERENCES "untrusted_plugins"("name") ON DELETE cascade,
       "key" text NOT NULL,
       "value" jsonb NOT NULL,
       "updated_at" timestamp with time zone DEFAULT now() NOT NULL,

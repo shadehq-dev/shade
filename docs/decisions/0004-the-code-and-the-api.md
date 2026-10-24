@@ -27,6 +27,8 @@ and why; the threat model's row on renames is proven by the migration's test.
 
 *Amended* on 22 October 2026 (the user API pull request): the visitor API is now the user API (Dimitri, 22 October 2026, after the team and users rename): its paths are `/api/v1/user/*` (were `/api/v1/visitor/*`), in `routes/user.ts` (was `routes/visitor.ts`), with `SHADE_USER_URL` and a frontend's `USER_API_URL` (were `SHADE_VISITOR_URL` and `VISITOR_API_URL`); point 18 says what the rename changed. "Visitor" still means anyone on the site, signed in or not: the render context's `visitor`, the tree's `visitor` bindings and the content API's `visitorAccounts` keep the word, and so do the signed `abilities` kinds (`visitorRoutes`…).
 
+*Amended* on 24 October 2026 (naming pull request 5, the plugin host tables): point 18 marks it done and adds its names to the table: `untrusted_plugins` and `untrusted_plugin_settings` (were `uploaded_plugins` and `plugin_uploads`), in `untrusted.sql.ts`, renamed by migration 0016.
+
 ## Context
 The code went through several shapes:
 - **The backend's language.** Go or Rust would use less memory per request on small servers (old 0001). In phase 11 the
@@ -211,7 +213,7 @@ What changed against the old records:
        `kv.*` (done: the names nothing stores or signs); the `capabilities` declaration's names and the manifest's
        `services` key gone come with building the declaration ([0008](0008-one-capabilities-declaration.md)), since
        they change signed package fields and behaviour (below the table; done with the capabilities pull request);
-    5. the plugin host tables;
+    5. the plugin host tables (done);
     6. the team (done, with 7);
     7. users (both steps of the swap with the team's names, in one release; done, with 6: one migration,
        `0011_users_team_and_users_renamed`, renames the team's table first and then the users', and rewrites the action
@@ -256,6 +258,7 @@ What changed against the old records:
     | `PluginVisitor`, `PluginVisitorGroup`, `PluginVisitorGroupDefinition`, `PluginVisitorGroups`; `assignVisitorGroup`, `visitorReference`, `visitorRouteContext` | `PluginUser`, `PluginUserRole`, `PluginUserRoleDefinition`, `PluginUserRoles` (and new `PluginUsers`, `PluginUserProfile`); `assignUserRole`, `userReference`, `userRouteContext` | 7 (done) |
     | `visitorGroupsFor`, `assignVisitorGroupAs`, `giveVisitorGroup`, `takeVisitorGroup`, `listVisitorGroupOptions`, `listVisitorMemberships`, `bindRequestVisitor`, `requestVisitorOf`, `resolveVisitorSession`, `confirmVisitorAddress`, `createVisitorAuth`, `listVisitors` and the other `*Visitor*` services | `userRolesFor`, `assignUserRoleAs`, `giveUserRole`, `takeUserRole`, `listUserRoleOptions`, `listUserMemberships`, `bindRequestUser`, `requestUserOf`, `resolveUserSession`, `confirmUserAddress`, `createUserAuth`, `listUsers`, `*User*` | 7 (done) |
     | the capability setting `visitor-accounts`; privacy kinds `visitor-account`, `visitor-groups`; the alert rule `visitor-groups`; the retention key `expired-visitor-sessions`; the OpenAPI scheme `visitorSession` | `user-accounts`; `user-account`, `user-roles`; `user-roles`; `expired-user-sessions`; `userSession` | 7 (done) |
+    | the tables `uploaded_plugins` and `plugin_uploads` (`uploadedPlugins`, `pluginUploads`), with their keys; `uploads.sql.ts` | `untrusted_plugins` and `untrusted_plugin_settings` (`untrustedPlugins`, `untrustedPluginSettings`); `untrusted.sql.ts` (migration 0016) | 5 (done) |
     | the website plugin's `deployWebhookUrl` | `buildHookUrl` | 9 |
     | `asPlugin` | `forPlugin`: runs plugin code for whoever caused the event, with their rights | 12 |
     | `asPluginItself` | `asPlugin`: acts as the plugin's own actor | 12 |
@@ -273,7 +276,8 @@ What changed against the old records:
     key on 21 October 2026, so its code calls `shade.kv`.) Left for naming pull request 5 (the plugin host tables): `uploaded_plugins`,
     `uploaded_plugin_data` and `plugin_uploads`, with their Drizzle names (`uploadedPlugins`, `uploadedPluginData`,
     `pluginUploads`) and `uploads.sql.ts`; `uploaded_plugin_data` moved into `plugin_kv` with the kv pull request (22
-    October 2026) and is gone. Kept as they are: the
+    October 2026) and is gone, and naming pull request 5 (24 October 2026) renamed the other two to `untrusted_plugins`
+    and `untrusted_plugin_settings`, in `untrusted.sql.ts`. Kept as they are: the
     admin API's `/api/plugins/uploads` (its name is a reserved plugin name, `RESERVED_NAMES`, so renaming it changes
     which names a plugin may take), the audit action `plugins.uploads` (stored), the `PluginPackage*` names of server
     packages, and `signPluginFile`, which signs both kinds of package.
