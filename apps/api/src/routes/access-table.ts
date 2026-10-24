@@ -283,7 +283,7 @@ PUT /api/email/settings                                            401       401
 PUT /api/errors/:id/resolved                                       401       401  403    403    401  401   401  401       401         401 401       404
 PUT /api/errors/alert-rules                                        401       401  403    403    401  401   401  401       401         401 401       200
 PUT /api/forms/:id/submissions/:submission/read                    401       401  404    403    401  401   401  401       401         401 401       404
-PUT /api/frontends/:id                                             401       401  403    403    401  401   401  401       401         401 401       409
+PUT /api/frontends/:id                                             401       401  403    403    401  401   401  401       401         401 401       404
 PUT /api/payments/settings                                         401       401  403    403    401  401   401  401       401         401 401       200
 PUT /api/plugins/catalog/:name/enabled                             401       401  403    403    401  401   401  401       401         401 401       404
 PUT /api/plugins/catalog/:name/settings                            401       401  403    403    401  401   401  401       401         401 401       404

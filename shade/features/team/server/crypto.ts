@@ -12,6 +12,22 @@ import { serviceUnavailable } from '../../../kernel/errors'
  */
 
 const SCRYPT = { N: 2 ** 17, r: 8, p: 1 } as const
+
+/** The cost (N) new hashes get: production's, unless the test setup set it lower (`setPasswordHashCostForTests`). */
+let hashCost: number = SCRYPT.N
+/** The least a test may lower it to. */
+const TEST_MIN_N = 2 ** 12
+
+/**
+ * For SHADE's own test suite only (vitest's setup, scripts/test-setup.ts), never exported from an entry point: new
+ * hashes get `N` (2^12 to 2^17) instead of 2^17, so the hundreds of sign-ins in the tests don't each spend half a
+ * second and 128 MiB. Verifying reads N from the stored hash, so a hash made at production cost still verifies, and
+ * `crypto.test.ts` checks the production cost itself.
+ */
+export function setPasswordHashCostForTests(N: number): void {
+  if (!Number.isInteger(N) || (N & (N - 1)) !== 0 || N < TEST_MIN_N || N > SCRYPT.N) throw new Error(`The test hash cost must be a power of two from ${TEST_MIN_N} to ${SCRYPT.N}`)
+  hashCost = N
+}
 const KEY_LENGTH = 32
 const SALT_LENGTH = 16
 
@@ -125,7 +141,8 @@ const maxmem = (N: number, r: number) => 128 * N * r * 2
  */
 export async function hashPassword(password: string, options: PasswordHashOptions = {}): Promise<string> {
   const salt = randomBytes(SALT_LENGTH)
-  const { N, r, p } = SCRYPT
+  const { r, p } = SCRYPT
+  const N = hashCost
   const key = await scrypt(options.line ?? 'team', password, salt, KEY_LENGTH, { N, r, p, maxmem: maxmem(N, r) })
   return `scrypt$N=${N},r=${r},p=${p}$${salt.toString('base64')}$${key.toString('base64')}`
 }

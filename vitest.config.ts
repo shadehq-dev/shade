@@ -6,11 +6,15 @@ import { testSlot } from './scripts/test-slot.mjs'
 
 const INCLUDE = ['shade/**/*.test.ts', 'apps/api/src/**/*.test.ts', 'apps/admin/scripts/**/*.test.ts', 'packages/*/src/**/*.test.ts', 'packages/*/src/**/*.test.tsx', 'scripts/**/*.test.ts']
 // The SvelteKit package's tests need Svelte's compiler, the Astro components' tests Astro's: their own projects below.
-const EXCLUDE = ['packages/sveltekit/**', 'packages/astro/src/blocks/**', 'packages/astro/src/tree/**', '**/node_modules/**']
+// `.data` holds what tests write, such as the plugin template texts.test.ts makes, whose own test is not one of SHADE's.
+const EXCLUDE = ['packages/sveltekit/**', 'packages/astro/src/blocks/**', 'packages/astro/src/tree/**', '**/node_modules/**', '**/.data/**']
 
-/** Test files that need Postgres (they make a test database) or the test Redis, and the rest. Decided by what a file uses. */
+/**
+ * Test files that need Postgres (they make a test database) or the test Redis, and the rest. Decided by what a file
+ * uses; a part of the route sweep (`accessSweep`, apps/api/src/routes/access-sweep.ts) makes its database there.
+ */
 const files = INCLUDE.flatMap(pattern => globSync(pattern, { exclude: EXCLUDE })).map(file => file.replaceAll('\\', '/'))
-const needsDatabase = (file: string) => /createTestDatabase|TEST_DATABASE_URL|TEST_REDIS_URL/.test(readFileSync(file, 'utf8'))
+const needsDatabase = (file: string) => /createTestDatabase|TEST_DATABASE_URL|TEST_REDIS_URL|accessSweep\(/.test(readFileSync(file, 'utf8'))
 const database = files.filter(needsDatabase)
 
 /*
@@ -29,6 +33,8 @@ export default defineConfig({
       test: {
         name: 'unit',
         environment: 'node',
+        // Cheaper password hashes, for the tests only (scripts/test-setup.ts).
+        setupFiles: ['scripts/test-setup.ts'],
         include: INCLUDE,
         exclude: [...EXCLUDE, ...database]
       }
@@ -36,6 +42,7 @@ export default defineConfig({
       test: {
         name: 'db',
         environment: 'node',
+        setupFiles: ['scripts/test-setup.ts'],
         // A test database is a copy of a migrated template (kernel/db/testing.ts); under load that can still take
         // longer than the default 10 seconds.
         hookTimeout: 30_000,

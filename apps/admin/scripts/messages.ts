@@ -13,5 +13,5 @@ const root = fileURLToPath(new URL('../../../', import.meta.url))
 
 /** Every fixed error message in the server code of core and the API. */
 export function serverMessages(): string[] {
-  return messagesIn([join(root, 'shade'), join(root, 'apps/api/src')], ['node_modules', 'admin', 'site', 'locales', 'fixtures', '.output', '.nuxt', '.data'])
+  return messagesIn([join(root, 'shade'), join(root, 'apps/api/src')], ['node_modules', 'admin', 'site', 'locales', 'fixtures', 'testing', '.output', '.nuxt', '.data'])
 }
