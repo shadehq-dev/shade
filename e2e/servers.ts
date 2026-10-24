@@ -20,7 +20,7 @@ export const e2eBaseUrl = (index: number): string => `http://localhost:${e2ePort
 /**
  * One more server, after the workers' own, whose admin has an address of its own (`SHADE_ADMIN_URL`, decision 0004
  * point 13): the API at `localhost`, the admin at `admin.localhost` (a browser reaches every `*.localhost` on this
- * machine). Only `admin-address.spec.ts` uses it.
+ * machine). Only `admin-address.spec.ts` uses it, and starts it (address-server.ts).
  */
 export const E2E_ADDRESS_SERVER = E2E_WORKERS
 

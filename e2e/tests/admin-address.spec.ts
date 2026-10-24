@@ -1,9 +1,10 @@
+import { startAddressServer } from '../address-server'
 import { E2E_ADDRESS_SERVER, e2eAdminAddress, e2eBaseUrl } from '../servers'
 import { expect, test } from '../test'
 
 /*
  * The admin on an address of its own (SHADE_ADMIN_URL, decision 0004 point 13; naming pull request 10): the server
- * after the workers' own answers the API at localhost and the admin at admin.localhost. Opening the admin at the API's
+ * after the workers' own (started here) answers the API at localhost and the admin at admin.localhost. Opening the admin at the API's
  * address leads to the admin's; signing in works there, and the session belongs to the admin's host only.
  */
 
@@ -12,6 +13,14 @@ const ADMIN = e2eAdminAddress()
 
 // Signed out, on this server: the workers' sessions are for their own servers.
 test.use({ baseURL: API, storageState: { cookies: [], origins: [] } })
+
+// The server runs only while this spec does (address-server.ts).
+let stopServer: (() => void) | undefined
+test.beforeAll(async () => {
+  test.setTimeout(200_000)
+  stopServer = await startAddressServer()
+})
+test.afterAll(() => stopServer?.())
 
 test('leads to the admin\'s own address, signs in there, and keeps the session on its host', async ({ page }) => {
   await page.goto(`${API}/login`)
