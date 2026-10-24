@@ -13,7 +13,7 @@ const { t } = useI18n()
 const state = reactive<CalendarSettings>(structuredClone(toRaw(props.settings)))
 watch(() => props.settings, value => Object.assign(state, structuredClone(toRaw(value))))
 
-const days = computed(() => [0, 1, 2, 3, 4, 5, 6].map(index => ({ index, name: t(`scheduling.weekdays.${index}`) })))
+const days = computed(() => [0, 1, 2, 3, 4, 5, 6].map(index => ({ index, name: t(`calendars.weekdays.${index}`) })))
 const newClosed = ref('')
 
 /** Another period fits after the day's last one: at most four, and not after one that ends at 23:59. */
