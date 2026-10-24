@@ -32,7 +32,7 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
     T = Math.floor(Date.now() / (60 * MINUTE)) * 60 * MINUTE + 10 * MINUTE
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(T)
-    await test.db.insert(tables.serviceSettings).values({
+    await test.db.insert(tables.capabilitySettings).values({
       name: 'email',
       settings: { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: '' } }
     })
@@ -189,7 +189,7 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
 
     await recordError(context(null), { source: 'api', error: new Error('Quiet') }, at(0.5))
     await audit('plugins.install', 'Installed the plugin shop 1.0.0', at(0.5))
-    await test.db.delete(tables.serviceSettings).where(eq(tables.serviceSettings.name, 'email'))
+    await test.db.delete(tables.capabilitySettings).where(eq(tables.capabilitySettings.name, 'email'))
     expect(await checkAlerts(context(), at(1))).toEqual(['plugins'])
     expect(sent).toEqual([])
     expect(await listAlerts(context())).toMatchObject([{ rule: 'plugins', emailedAt: null }])
@@ -319,12 +319,12 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
     const [alert] = await listAlerts(context())
     expect(alert!.count).toBe(3)
     expect(alert!.items).toEqual([
-      'plugins\' admin parts: 2 new errors reported from editors\' browsers, see Errors in the admin',
+      'plugins\' admin parts: 2 new errors reported from the team\'s browsers, see Errors in the admin',
       'plugin:shop: Error: The shipping provider answered 502'
     ])
     const everything = JSON.stringify([sent, await listAlerts(context())])
     for (const text of ['evil.example', 'Licence expired', 'keep your shop', '1234']) expect(everything).not.toContain(text)
-    expect(sent.find(message => message.to.includes('bob@example.org'))!.text).toContain('- plugins\' admin parts: 2 new errors reported from editors\' browsers')
+    expect(sent.find(message => message.to.includes('bob@example.org'))!.text).toContain('- plugins\' admin parts: 2 new errors reported from the team\'s browsers')
   })
 
   it('raises the user-roles rule for a role that can give others when given, never for one that can give none or when taken (decision 0011)', async () => {
@@ -379,7 +379,7 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
     const seen: { alerts: number, checked: unknown }[] = []
     const watching: ServiceContext = { ...context(), mail: { send: async (message) => {
       sent.push(message)
-      const [mark] = await test.db.select().from(tables.serviceSettings).where(eq(tables.serviceSettings.name, 'alerts-checked'))
+      const [mark] = await test.db.select().from(tables.capabilitySettings).where(eq(tables.capabilitySettings.name, 'alerts-checked'))
       seen.push({ alerts: (await test.db.select().from(tables.securityAlerts)).length, checked: mark?.settings.at })
     } } }
     expect(await checkAlerts(watching, at(1), { rules: broken })).toEqual(['new-token', 'plugins'])

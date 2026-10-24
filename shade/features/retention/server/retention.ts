@@ -4,7 +4,7 @@ import type { DbOrTx } from '../../../kernel/db'
 import { parseInput, validation } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
 import { recordAudit, auditLog } from '../../audit/server'
-import { readServiceSettings, writeServiceSettings } from '../../services/server'
+import { readCapabilitySettings, writeCapabilitySettings } from '../../capabilities/server'
 import { UpdateRetentionInput, type RetentionOverview } from '../shared/retention'
 import { idempotencyKeys } from '../../../kernel/protection/protection.sql'
 
@@ -31,7 +31,7 @@ export interface RetentionTarget {
   purge: (db: DbOrTx, before: Date, now: Date) => Promise<number>
 }
 
-const SERVICE = 'retention'
+const SETTINGS_ROW = 'retention'
 const DAY_MS = 24 * 60 * 60 * 1000
 
 const targets = new Map<string, RetentionTarget>()
@@ -55,7 +55,7 @@ export function retentionTargets(): RetentionTarget[] {
 
 /** Stored periods, by key; kinds without one use their default. */
 async function storedDays(db: DbOrTx): Promise<Record<string, number>> {
-  const days = (await readServiceSettings(db, SERVICE)).settings.days
+  const days = (await readCapabilitySettings(db, SETTINGS_ROW)).settings.days
   return days && typeof days === 'object' ? days as Record<string, number> : {}
 }
 
@@ -112,11 +112,11 @@ export async function updateRetention(ctx: ServiceContext, input: UpdateRetentio
     const stored = await storedDays(tx)
     const changed = Object.entries(days).filter(([key, value]) => daysOf(targets.get(key)!, stored) !== value)
     if (!changed.length) return
-    await writeServiceSettings(tx, ctx, SERVICE, { days: { ...stored, ...days } }, {})
+    await writeCapabilitySettings(tx, ctx, SETTINGS_ROW, { days: { ...stored, ...days } }, {})
     await recordAudit(tx, ctx, {
       action: 'settings.update',
       targetType: 'service',
-      targetId: SERVICE,
+      targetId: SETTINGS_ROW,
       summary: 'Changed how long data is kept',
       meta: { changed: Object.fromEntries(changed.map(([key, value]) => [key, { from: daysOf(targets.get(key)!, stored), to: value }])) }
     })

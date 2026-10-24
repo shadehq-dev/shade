@@ -1,6 +1,6 @@
 import { installedPlugins, isUntrustedPlugin } from '../../../kernel/plugins/loader'
 import { isPluginOn } from '../../../kernel/plugins/switch'
-import { asPlugin, type ServiceContext } from '../../../kernel/context'
+import { forPlugin, type ServiceContext } from '../../../kernel/context'
 import type { AdminPartKind } from '../../errors/shared'
 
 /*
@@ -17,7 +17,7 @@ export async function adminFrameOrigins(ctx: ServiceContext): Promise<string[]> 
   for (const plugin of installedPlugins()) {
     if (!plugin.adminFrames || !isPluginOn(plugin.name)) continue
     try {
-      for (const origin of (await plugin.adminFrames(asPlugin(ctx, plugin.name))).slice(0, 10)) {
+      for (const origin of (await plugin.adminFrames(forPlugin(ctx, plugin.name))).slice(0, 10)) {
         const url = typeof origin === 'string' ? URL.parse(origin) : null
         if (url && (url.protocol === 'https:' || url.protocol === 'http:') && url.origin === origin.replace(/\/$/, '')) found.add(url.origin)
       }

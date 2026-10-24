@@ -141,6 +141,13 @@
       "when": 1792811281417,
       "tag": "0019_team_content_read_renamed",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1792852215645,
+      "tag": "0020_capabilities_settings_renamed",
+      "breakpoints": true
     }
   ]
 }

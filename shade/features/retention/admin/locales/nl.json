@@ -25,8 +25,8 @@
       "unpaidPaymentsHelp": "Betalingen die zijn afgebroken, mislukt of verlopen.",
       "requestProtection": "Beveiliging van verzoeken: bewaarde antwoorden",
       "requestProtectionHelp": "Alleen een paar minuten nodig; een dag bewaard.",
-      "expiredSessions": "Verlopen aanmeldingen van redacteuren",
-      "expiredSessionsHelp": "Sessies en aanmeldcodes van redacteuren, geteld vanaf het verlopen; een verlopen aanmelding werkt niet meer.",
+      "expiredSessions": "Verlopen aanmeldingen van teamleden",
+      "expiredSessionsHelp": "Sessies en aanmeldcodes van teamleden, geteld vanaf het verlopen; een verlopen aanmelding werkt niet meer.",
       "expiredUserSessions": "Verlopen aanmeldingen op de website",
       "expiredUserSessionsHelp": "Sessies en aanmeldcodes van websitegebruikers, geteld vanaf het verlopen; een verlopen aanmelding werkt niet meer."
     },

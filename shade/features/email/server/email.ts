@@ -8,7 +8,7 @@ import { assertCan } from '../../../kernel/permissions'
 import { requireCapability } from '../../../kernel/plugins/capabilities'
 import { pageOf, toIso } from '../../../kernel/service-helpers'
 import { recordAudit } from '../../audit/server'
-import { readServiceSecrets, readServiceSettings, writeServiceSettings, neededBy, registerService } from '../../services/server'
+import { readCapabilitySecrets, readCapabilitySettings, writeCapabilitySettings, neededBy, registerCapabilitySetup } from '../../capabilities/server'
 import { readSiteSettings } from '../../settings/server'
 import { EmailLogQuery, EmailMessage, EmailSettings, SendTestEmailInput, UpdateEmailSettingsInput, type EmailLogEntry, type EmailSettingsView } from '../shared/email'
 import { createBrevoDriver } from './drivers/brevo'
@@ -24,10 +24,10 @@ import { emailLog } from './email.sql'
  * and enters the settings on the Email screen. Every attempt is logged without its body.
  */
 
-const SERVICE = 'email'
+const CAPABILITY = 'email'
 
 async function stored(db: DbOrTx): Promise<{ settings: EmailSettings | null, secrets: EmailSettingsView['secrets'] }> {
-  const { settings, secrets } = await readServiceSettings(db, SERVICE)
+  const { settings, secrets } = await readCapabilitySettings(db, CAPABILITY)
   const parsed = EmailSettings.safeParse(settings)
   return { settings: parsed.success ? parsed.data : null, secrets: { smtpPassword: !!secrets.smtpPassword, brevoApiKey: !!secrets.brevoApiKey } }
 }
@@ -49,11 +49,11 @@ export async function getEmailSettings(ctx: ServiceContext): Promise<EmailSettin
   assertCan(ctx.actor, 'settings.read')
   const { settings, secrets } = await stored(ctx.db)
   const needed = settings?.driver === 'brevo' ? (secrets.brevoApiKey ? 'brevoApiKey' : null) : (settings && secrets.smtpPassword ? 'smtpPassword' : null)
-  const secretUnreadable = needed !== null && !(await readServiceSecrets(ctx, SERVICE, [needed]))[needed]
+  const secretUnreadable = needed !== null && !(await readCapabilitySecrets(ctx, CAPABILITY, [needed]))[needed]
   return { settings, secrets, configured: isConfigured(settings, secrets) && !secretUnreadable, secretUnreadable }
 }
 
-registerService({ name: SERVICE, configured: isEmailConfigured })
+registerCapabilitySetup({ name: CAPABILITY, configured: isEmailConfigured })
 
 /**
  * Saves the email settings. Permission: `settings.update`. Secrets: a string replaces the stored one, `null`
@@ -72,21 +72,21 @@ export async function updateEmailSettings(ctx: ServiceContext, input: z.input<ty
     }
     if (isConfigured(before.settings, before.secrets) && !isConfigured(settings, after)) {
       // Fixed messages, so the admin can show them in Dutch too.
-      const needed = await neededBy(tx, SERVICE)
-      const visitors = needed.services.includes('user-accounts'), plugins = needed.plugins
+      const needed = await neededBy(tx, CAPABILITY)
+      const visitors = needed.capabilities.includes('user-accounts'), plugins = needed.plugins
       if (visitors && plugins) throw conflict('Email is still needed by user accounts and a plugin that sends email: switch them off first')
       if (visitors) throw conflict('Email is still needed by user accounts: switch them off first')
       if (plugins) throw conflict('Email is still needed by a plugin that sends email: switch it off first')
     }
-    const changedSecrets = await writeServiceSettings(tx, ctx, SERVICE, settings, { smtpPassword, brevoApiKey })
-    await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'service', targetId: SERVICE, summary: `Updated the email settings (${settings.driver})`, meta: { secrets: changedSecrets } })
+    const changedSecrets = await writeCapabilitySettings(tx, ctx, CAPABILITY, settings, { smtpPassword, brevoApiKey })
+    await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'service', targetId: CAPABILITY, summary: `Updated the email settings (${settings.driver})`, meta: { secrets: changedSecrets } })
   })
   return getEmailSettings(ctx)
 }
 
 async function driverFor(ctx: ServiceContext, settings: EmailSettings): Promise<EmailDriver> {
   if (ctx.mail) return ctx.mail
-  const secrets = await readServiceSecrets(ctx, SERVICE, ['smtpPassword', 'brevoApiKey'])
+  const secrets = await readCapabilitySecrets(ctx, CAPABILITY, ['smtpPassword', 'brevoApiKey'])
   if (settings.driver === 'brevo') {
     if (!secrets.brevoApiKey) throw conflict('Email is not set up: the Brevo API key is missing')
     return createBrevoDriver({ apiKey: secrets.brevoApiKey })

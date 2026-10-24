@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { asPlugin, type ServiceContext } from '../../../kernel/context'
+import { forPlugin, type ServiceContext } from '../../../kernel/context'
 import { pluginActor } from '../../../kernel/actor'
 import { resetPermissions, setPluginGrants } from '../../../kernel/permissions'
 import { requestRebuild } from './rebuild'
@@ -23,7 +23,7 @@ describe('requestRebuild', () => {
       rebuild: { request: (reason: string, by?: string | null) => void requests.push([reason, by]), flush: async () => {} },
       hooks: { run: async () => {} }
     } as ServiceContext
-    return plugin ? asPlugin(ctx, plugin) : ctx
+    return plugin ? forPlugin(ctx, plugin) : ctx
   }
   const editor = { id: '11111111-1111-4111-8111-111111111111', role: 'editor' as const, name: 'Ed' }
 

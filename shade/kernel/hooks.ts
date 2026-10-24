@@ -1,4 +1,4 @@
-import { asPlugin, type ServiceContext } from './context'
+import { forPlugin, type ServiceContext } from './context'
 import { isPluginOn } from './plugins/switch'
 
 /**
@@ -35,7 +35,7 @@ export const noopHooks: HookRunner = {
  * - Handlers are grouped per hook name, in the order modules were loaded.
  * - They run one after another; an error is reported via `onError(pluginName, hookName, error)` and the next
  *   handler still runs.
- * - Each handler receives the caller's ctx with its own `plugin` (`asPlugin`): it acts with the editor's, token's or
+ * - Each handler receives the caller's ctx with its own `plugin` (`forPlugin`): it acts with the editor's, token's or
  *   system's rights, never more. When the caller is another plugin acting as itself, the handler acts as its own
  *   plugin instead, with its own `uses` (decision 0008), never with the plugin that caused the event.
  * - Handlers of plugins that are switched off are skipped (decision 0007).
@@ -55,7 +55,7 @@ export function createHookRunner(
       for (const { module, handler } of handlers.get(name) ?? []) {
         if (!isPluginOn(module)) continue
         try {
-          await (handler as HookHandler<typeof name>)(asPlugin(ctx, module), payload)
+          await (handler as HookHandler<typeof name>)(forPlugin(ctx, module), payload)
         } catch (error) {
           onError(module, name, error)
         }

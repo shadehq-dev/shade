@@ -1,6 +1,6 @@
 import { and, asc, eq, sql } from 'drizzle-orm'
 import type * as z from 'zod'
-import { asPluginItself, type ServiceContext } from '../../../kernel/context'
+import { asPlugin, type ServiceContext } from '../../../kernel/context'
 import { announce } from '../../../kernel/coordination/follow'
 import type { DbOrTx } from '../../../kernel/db'
 import { forbidden, fromZodError, notFound, parseInput, refusedPlugin, validation } from '../../../kernel/errors'
@@ -496,7 +496,7 @@ export async function allowedHostsOf(db: DbOrTx, plugin: string): Promise<string
  * sandbox, not the API's error handler, so a refusal is counted for the plugin here (as `needCapability` does).
  */
 async function kvCall(ctx: BridgeContext, plugin: string, method: string, params: Record<string, unknown>): Promise<unknown> {
-  const kv = pluginKv(asPluginItself(ctx as ServiceContext, plugin))
+  const kv = pluginKv(asPlugin(ctx as ServiceContext, plugin))
   const key = params.key as string
   try {
     switch (method) {

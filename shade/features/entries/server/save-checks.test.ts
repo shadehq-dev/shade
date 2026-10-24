@@ -69,7 +69,7 @@ describe.skipIf(!TEST_DATABASE_URL)('save checks', () => {
   })
 
   it('runs on create, save and restore, with the caller\'s context, and refuses with its issues', async () => {
-    // Core's own context, as the entry routes give it: the check still runs as its plugin's code (asPlugin), with the caller's actor.
+    // Core's own context, as the entry routes give it: the check still runs as its plugin's code (forPlugin), with the caller's actor.
     const page = await createEntry(context('Ann'), PAGES, { data: { title: 'Over ons', slug: 'over-ons', content: [] } })
     const saved = await saveEntry(context('Bob'), PAGES, page.id, { data: { ...page.data, title: 'Wie we zijn' }, baseVersionId: page.meta.latestVersionId })
     await restoreEntryVersion(context('Cas'), PAGES, page.id, page.meta.latestVersionId!, { baseVersionId: saved.meta.latestVersionId })

@@ -217,7 +217,7 @@ admins only, which can be relaxed later.
    member started runs as `pluginActor(name)`:
    `{ id: SYSTEM_ACTOR_ID, role: 'plugin', name: 'plugin:<name>', plugin: name }`.
    - **Its schedules**: the kernel's `Scheduler` (the worker container role) gives a plugin's schedule its own actor,
-     whatever the context factory gives: it makes the schedule's context with `asPluginItself`, on the run's
+     whatever the context factory gives: it makes the schedule's context with `asPlugin`, on the run's
      transaction, so a schedule is a recorded plugin context too; core's own schedules (retention, email retries, media
      clean-up, scheduled publish, alerts) keep the system admin. Queued jobs (the `queue` capability, to be built) run
      as the plugin the same way.
@@ -225,26 +225,25 @@ admins only, which can be relaxed later.
    - **Its public and user routes**: the dispatcher (`apps/api/src/http/controllers/plugins.ts`) sets the plugin's
      actor. On a user route the user is no actor (`request.user`, was `request.visitor`;
      [0011](0011-visitors-routes-and-groups.md)).
-   - **Its payment handlers** (`payments.onStatus`) and **form deliveries** act as the plugin itself (`asPluginItself`,
+   - **Its payment handlers** (`payments.onStatus`) and **form deliveries** act as the plugin itself (`asPlugin`,
      `shade/kernel/context.ts`): a provider's webhook, or a status passed on when the plugin is switched on again, is
      nobody's doing, not the admin's who switched it on.
    - **Session and token routes, and hooks a team member caused**, act as the team member, token or system that caused
      them, with their own rights. A plugin's grants never add to a team member's.
    - **Another plugin's hook**: when plugin A acts as itself (its schedule writes a post), plugin B's hook for it acts
-     as B, with B's own grants, audited as `plugin:B` (`asPlugin` swaps a foreign plugin actor for the hook's own). A
+     as B, with B's own grants, audited as `plugin:B` (`forPlugin` swaps a foreign plugin actor for the hook's own). A
      plugin never acts with another plugin's grants.
    - **Its data sources** run with the context of whoever asked (a read token, the preview, a team member), through
-     `asPlugin`. A source that needs the plugin's own grants asks with the SDK's `actAsPlugin(ctx)`. Its read models run
+     `forPlugin`. A source that needs the plugin's own grants asks with the SDK's `actAsPlugin(ctx)`. Its read models run
      as the plugin's reader, reading only ([0013](0013-website-editing-is-an-official-plugin.md)).
-   - **The context helpers' names** are settled. The context helpers PR ([0004](0004-the-code-and-the-api.md) point
-     18) swaps them in one change: `asPlugin` becomes `forPlugin` (runs plugin code for whoever caused the event, with
-     their rights), and `asPluginItself` becomes `asPlugin` (acts as the plugin's own actor). Until then this record
-     uses today's names.
+   - **The context helpers' names** (naming pull request 12, [0004](0004-the-code-and-the-api.md) point 18):
+     `forPlugin` runs plugin code for whoever caused the event, with their rights (was `asPlugin`), and `asPlugin`
+     acts as the plugin's own actor (was `asPluginItself`). The two swapped in one change.
    - **Personal data sources, guards and `onEnable`/`onDisable`** get the caller's context unchanged: the admin who
      looks up, erases or exports, opens the turn-off flow or switches the plugin (or the user's own context for their
      export).
    - **Which plugin a context is for is core's record, not `ctx.plugin`**, which a plugin's code could set on a context
-     of its own making. `asPlugin` and `asPluginItself` record each context they make, with its plugin, in a
+     of its own making. `forPlugin` and `asPlugin` record each context they make, with its plugin, in a
      module-level `WeakMap`, and `pluginOfContext(ctx)` reads the nearest one along the prototypes (so a transaction's
      context derived with `Object.create(ctx, { db: { value: tx } })` is still the plugin's). `actAsPlugin` throws for a
      context core did not make (a copy, or one made up) and for one whose `ctx.plugin` differs from the record.
@@ -319,10 +318,10 @@ admins only, which can be relaxed later.
 | A plugin's schedule or public route doing more with core's content than agreed | `can` gives a plugin actor exactly its `uses` | `loader.test.ts`: "gives the plugin’s actor exactly its uses: nothing by default, nothing another plugin declared"; `shade/plugin-sdk/content.test.ts`: "refuses a plugin’s actor without the grant and allows it with the grant"; `apps/api/src/routes/plugin-actor.test.ts`: "lets it write what its uses list, audited with the plugin’s name, and refuses what they do not (403)" |
 | A schedule keeping an admin's rights | The `Scheduler` replaces the factory's actor | `shade/kernel/schedules/scheduler.test.ts`: "hands a plugin's schedule its own actor whatever the context factory gives, and core's schedules the factory's (decision 0008)"; `plugin-actor.test.ts`: "runs its job as the plugin’s actor though the API hands jobs the system admin, so a job may not do more than uses list" |
 | A public or user route running as nobody or as an admin | The dispatcher sets the plugin's actor | `plugin-actor.test.ts`: "runs a public route as the plugin’s own actor, not as nobody and not as an admin", "runs a user route as the plugin’s actor too; the user is still no actor" |
-| A payment handler running as nobody, or as the admin who switched the plugin on | `asPluginItself` | `shade/features/payments/server/payments.test.ts`: "follows the provider on webhooks and tells the plugin each change once, as the plugin itself", "passes on a status that came in while the plugin was off as the plugin itself, not as the admin who switched it on" |
+| A payment handler running as nobody, or as the admin who switched the plugin on | `asPlugin` | `shade/features/payments/server/payments.test.ts`: "follows the provider on webhooks and tells the plugin each change once, as the plugin itself", "passes on a status that came in while the plugin was off as the plugin itself, not as the admin who switched it on" |
 | A data source reading more than its plugin's grants, or as another plugin | `actAsPlugin` gives only the recorded plugin's actor | `content.test.ts`: "lets a data source read with the plugin’s own grants through actAsPlugin, and with nothing more" |
 | A plugin's code naming another plugin in a context of its own making, to use its grants or read its settings | Core records the contexts it makes (`pluginOfContext`) | `content.test.ts`: "never lets a plugin’s code pick the plugin actAsPlugin acts as"; `shade/features/plugin-manager/server/plugins.test.ts`: "keeps secrets encrypted and never sends them back" (the spread, the missing name and the bare `{ db, vault }`) |
-| Plugin B's hook using plugin A's grants, audited as A | `asPlugin` swaps a foreign plugin actor for B's own | `loader.test.ts`: "runs another plugin's hook as that plugin when a plugin acting as itself caused it, else as the caller (decision 0008)"; `content.test.ts`: "runs another plugin’s hook as that plugin, with its own uses and its own name in the audit log" |
+| Plugin B's hook using plugin A's grants, audited as A | `forPlugin` swaps a foreign plugin actor for B's own | `loader.test.ts`: "runs another plugin's hook as that plugin when a plugin acting as itself caused it, else as the caller (decision 0008)"; `content.test.ts`: "runs another plugin’s hook as that plugin, with its own uses and its own name in the audit log" |
 | A plugin lifting a team member above their rights in a session route or hook | Those keep the team member's actor | `content.test.ts`: "keeps an editor to their own rights in the plugin’s code: the plugin’s grants never add to them" |
 | A manifest asking for admins' actions, forms, or the rest of MCP's forbidden list | Refused at load; `can` refuses them whatever was set | `loader.test.ts`: "can never grant what stays with admins: users, roles, tokens, settings, plugins, the logs, forms, the rest of MCP’s forbidden list"; `shade/kernel/permissions.test.ts`: "hold exactly what their plugin was granted, and never what stays with admins" |
 | A grant of another plugin's action or unshared collection, an undeclared own action, or an unknown action | Refused at load; the load is undone | `loader.test.ts`: "refuses another plugin’s actions, undeclared own actions, repeats and what is not a list", "grants core’s collections and the plugin’s own, never another plugin’s", "refuses an action SHADE does not know at load, and keeps the plugins loaded before", "grants a required plugin’s shared collections, never one it does not share, nor any of a plugin not required" |

@@ -65,8 +65,8 @@
       "deleteDescription": "De back-up wordt definitief verwijderd.",
       "deleteFailed": "De back-up kon niet worden verwijderd"
     },
-    "missingServices": "Eerst instellen:",
-    "services": {
+    "missingCapabilities": "Eerst instellen:",
+    "capabilitySettings": {
       "email": "E-mail",
       "payments": "Betalingen",
       "user-accounts": "Gebruikersaccounts"
@@ -105,7 +105,7 @@
         "asks": "Deze plugin mag:",
         "new": "Nieuw",
         "publicRoutes": "Bezoekers van de website antwoorden ({count} adressen)",
-        "editorRoutes": "Ingelogde redacteuren antwoorden ({count} adressen)",
+        "editorRoutes": "Ingelogde teamleden antwoorden ({count} adressen)",
         "hooks": "Horen wanneer pagina's of inhoud gepubliceerd worden",
         "hosts": "Internetadressen waarmee hij verbinding mag maken:",
         "never": "Hij ziet nooit concepten, het team, gebruikers, formulierinzendingen of bestellingen, en kan geen inhoud wijzigen.",
@@ -114,7 +114,7 @@
         "signed": "Ondertekend door {key}, een sleutel die deze installatie vertrouwt. Dat zegt wie hem maakte, niet wat hij mag: bekijk hieronder wat hij vraagt.",
         "unknownKey": "Ondertekend met een sleutel die deze installatie niet vertrouwt ({key}), dus hij telt als niet ondertekend. Niemand heeft de code van deze plugin gecontroleerd. Installeer hem alleen als je de herkomst vertrouwt.",
         "losesSignature": "De geïnstalleerde versie was ondertekend met een vertrouwde sleutel, dit bestand niet. Installeer het alleen als je weet waarom.",
-        "blocks": "Blokken toevoegen voor redacteuren, gemaakt van de eigen blokken van SHADE: {names}",
+        "blocks": "Blokken toevoegen voor het team, gemaakt van de eigen blokken van SHADE: {names}",
         "adminPages": "Pagina's toevoegen voor beheerders, formulieren die SHADE toont: {names}"
       },
       "confirmName": "Typ {name} om te bevestigen",
@@ -177,7 +177,7 @@
         "places": {
           "title": "Waar hij in het beheer verschijnt",
           "help": "Ter informatie: deze onderdelen draaien in het beheer met de eigen rechten van de redacteur, net als zijn pagina’s, en komen dus niet bij nieuwe gegevens. Anders dan zijn pagina’s draaien ze zonder dat je ze opent.",
-          "widgets": "Kaarten op het dashboard, voor de redacteuren die ze mogen zien",
+          "widgets": "Kaarten op het dashboard, voor de teamleden die ze mogen zien",
           "panels": "Panelen naast de editor van deze collecties",
           "settings": "Onderdelen van het scherm Instellingen, alleen voor beheerders",
           "none": "Alleen op zijn eigen pagina’s."
@@ -328,7 +328,7 @@
         "sharedCollections": "Deelt deze collecties met plugins die erop voortbouwen: die plugins kunnen er dan rechten op krijgen, en hun eigen toestemming zegt dat",
         "adminPlaces": "Staat op deze plekken in het beheer, ter informatie: ze werken met de eigen rechten van de redacteur",
         "sideContainer": "Draait een eigen container naast SHADE",
-        "blocks": "Voegt blokken toe voor redacteuren, gemaakt van de eigen blokken van SHADE",
+        "blocks": "Voegt blokken toe voor het team, gemaakt van de eigen blokken van SHADE",
         "adminPages": "Voegt pagina’s toe voor beheerders, formulieren die SHADE toont"
       }
     },

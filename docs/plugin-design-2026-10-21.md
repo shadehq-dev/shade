@@ -9,9 +9,8 @@ section lists what changed.
 
 Words follow the glossary, and code names follow its *Code names* table (0004 point 18). This work lands on top of
 naming PRs 2–4, so the kernel's paths are written `shade/kernel/`, with `manifest-parts.ts`, `manifest.ts`,
-`ManifestPart` and `CORE_PARTS`. Where a rename comes in a later naming PR, today's name is given beside the new one:
-`asPlugin` (the plugin's own actor) is today's `asPluginItself` until PR 12. Code that exists today and that no
-settled name covers is named as it is today.
+`ManifestPart` and `CORE_PARTS`; `asPlugin` is the plugin's own actor and `forPlugin` runs plugin code for whoever
+caused the event (naming PR 12). Code that exists today and that no settled name covers is named as it is today.
 
 ---
 
@@ -323,7 +322,7 @@ Allowed-for follows 0008 point 1; what each gives follows 0010.
   - `definition.wider(prev, next)` not empty: more memory, a higher quota, a looser cron, `per-instance` replacing `singleton` (more copies), a longer retention, `personal: 'none'` becoming `'user'` or `'person'`.
 - Taking something away asks nothing. New `adminPlaces` lines are marked and ask nothing.
 - **At start**, a package whose derived capabilities go beyond its signed or approved declaration is left out (reason `capabilities`), as `abilities` is today.
-- **Capability settings** (0010 points 2 and 4): a plugin is switched on only once the capabilities it needs are set up (email, payments, users), and a capability can't be switched off while a plugin that is on needs it. That check moves from `features/services` into the capability registry (0004 point 18, PR 13); this design only feeds it from the declaration.
+- **Capability settings** (0010 points 2 and 4): a plugin is switched on only once the capabilities it needs are set up (email, payments, users), and a capability can't be switched off while a plugin that is on needs it. That check is in the capability registry, `features/capabilities` (was `features/services`; 0004 point 18, naming PR 13); this design only feeds it from the declaration.
 
 ### 3.5 Trust check, optional and skipped
 
@@ -573,7 +572,7 @@ singleton, lease held elsewhere: stays 'stopped' with note "standby on <holder>"
 **The thread entry** is `apps/api/src/process-thread.ts`, built next to `accessibility-thread.mjs`. It:
 - receives `workerData` with config values (database URL, pool max 2, Redis URL, package folder); `config.ts` stays the only reader of the environment;
 - registers the plugin module hooks, imports `plugin.mjs` and finds `processes[name]`;
-- builds a context with `asPlugin` (the plugin's own actor; `asPluginItself` until naming PR 12), runs `start(ctx, signal)`, and posts heartbeats and status.
+- builds a context with `asPlugin` (the plugin's own actor), runs `start(ctx, signal)`, and posts heartbeats and status.
 
 ### 4.5 Leases
 
@@ -799,7 +798,7 @@ Phase 3 writes types, interfaces, zod schemas, tables (`*.sql.ts`, with migratio
 | same | `capabilitiesFromAbilities(abilities)`, `capabilitiesFromLegacyFile(file)` | §3.3 and §3.8 mappings |
 | `kernel/schedules/cron.ts` | `parseCron(expr)`, `nextRun(cron, timeZone, after)` | 5 fields; next run through `croner` 10.0.1 in the schedule's time zone (PR 7); the clock-change rules of §4.8 |
 | `kernel/processes/backoff.ts` | `backoffDelay(restarts, random)` | `min(1000·2^(n−1), 300000)` plus 0–20 % jitter |
-| `kernel/schedules/scheduler.ts` | `class Scheduler` (`start(schedules)`, `stop()`) | Due-time dedupe, lease hold, skip while running, plugins off skip, `asPlugin` (today `asPluginItself`), `onError`, abort on lost lease |
+| `kernel/schedules/scheduler.ts` | `class Scheduler` (`start(schedules)`, `stop()`) | Due-time dedupe, lease hold, skip while running, plugins off skip, `asPlugin`, `onError`, abort on lost lease |
 | `kernel/processes/supervisor.ts` | `class ProcessSupervisor` (`sync`, `restart`, `stopAll`) | The §4.4 state machine, numbers, heartbeat, stop timeout, budget, lease standby and takeover, `onStatus` per change |
 | `kernel/queue/consumer.ts` | `class QueueConsumer` (`start(queues)`, `stop()`) | Claim, run as the plugin's own actor, retry with backoff, dead letters past `retries` (§4.6); built with the queue's first user |
 | `kernel/coordination/memory.ts` | `memoryCoordination(clock?)` returning the five ports | In-memory with an injectable clock; same semantics as Redis (NX, TTL, compare-and-delete, tokens) |
@@ -807,7 +806,7 @@ Phase 3 writes types, interfaces, zod schemas, tables (`*.sql.ts`, with migratio
 | `apps/api/src/redis/scripts.ts` | `RELEASE`, `RENEW`, `HIT` (strings) | Lua for compare-and-delete, compare-and-extend, counter with first PEXPIRE |
 | `apps/api/src/bootstrap/worker.ts` | `startBackground(runtime): Promise<() => Promise<void>>` | `Scheduler`, `ProcessSupervisor`, relay, health checks, heartbeat key; subscribe to `plugins` and `restart` |
 | `apps/api/src/worker/threads.ts` | `nodeThreadFactory(options): ThreadFactory` | `new Worker(process-thread, { workerData, resourceLimits })`; heartbeat via `MessagePort`; `stop`, `terminate` |
-| `apps/api/src/process-thread.ts` | worker thread entry | Register module hooks, import the plugin, find the process, build the context (`asPlugin`, today `asPluginItself`; own pool max 2), run with signal, post heartbeat every 5 s |
+| `apps/api/src/process-thread.ts` | worker thread entry | Register module hooks, import the plugin, find the process, build the context (`asPlugin`; own pool max 2), run with signal, post heartbeat every 5 s |
 | `features/plugin-manager/server/approval-checks.ts` | `approvalChecks(pkg, advisories): ApprovalChecks` | The seven checks of §2.3, information only |
 | `features/plugin-manager/server/approvals.ts` | `submitForApproval`, `listPendingApprovals`, `reauthenticateForApproval`, `approvePluginPackage`, `revokePluginApproval` | §2.3 steps; `plugins.manage` plus `assertSignedIn`; NOT_FOUND when the setting is off; lock, transaction, audit |
 | `features/plugin-manager/server/capabilities.ts` | `capabilityStates(ctx, plugin)`, `setOptionalCapability(ctx, plugin, capability, on)`, `assertCapability(ctx, capability)`, `needCapability(db, plugin, capability)` | States table; asks again if wider; FORBIDDEN with the reason, counted per plugin |
@@ -983,7 +982,7 @@ Also central:
 - **Cron through `croner`** (0010 point 17, 0003 point 3): `croner` pinned to 10.0.1 (MIT, no dependencies of its own, time zones through `Intl`) computes next run times only; the `Scheduler` and its leases decide who runs. `cron-parser` (pulls in luxon) and a parser of our own (summer-time nights) are rejected. It joins `shade/package.json` with the cron schedules PR, not now (§4.8, §6, §7). Open question 1 is closed.
 - **Health measured by SHADE** (0010 point 23, 0008, 0019): built from processes, schedules, dead letters, route and sandbox errors and failed webhooks, for trusted and untrusted plugins; an optional `health` check the worker calls every few minutes with a time limit, no answer counting as unhealthy; both on the Plugins page. Health is not a capability: the `health` capability, `reportHealth`, `ProcessReport` and the self-reported `plugin_health` table are removed (§3.1, §3.2, §4.4, §4.9, §5, §6, §7, §8). Open question 3 is closed.
 - **Kernel parts for background work** (0010 point 16, 0004 point 5): `Scheduler` (`shade/kernel/schedules/scheduler.ts`), `ProcessSupervisor` (`shade/kernel/processes/supervisor.ts`) and `QueueConsumer` (`shade/kernel/queue/consumer.ts`), beside the plugin loader; "worker" stays out of their names. `startScheduler` and the `background/` folder are gone. Open question 6 is closed.
-- **Code names** (0004 point 18, the glossary's *Code names*): `shade/kernel/`, `CORE_PARTS`, `ManifestPart`, `manifest.ts`, `kernel/plugins/manifest-parts.ts`, `shade/exports/manifest-parts.ts`; `asPlugin` → `forPlugin` and `asPluginItself` → `asPlugin`, swapped in one PR; the bridge's `storage.*` → `kv.*` (naming PR 4). Paths throughout now use them; the critical files below keep today's paths. Open question 8 is closed.
+- **Code names** (0004 point 18, the glossary's *Code names*): `shade/kernel/`, `CORE_PARTS`, `ManifestPart`, `manifest.ts`, `kernel/plugins/manifest-parts.ts`, `shade/exports/manifest-parts.ts`; `asPlugin` → `forPlugin` and `asPluginItself` → `asPlugin`, swapped in one PR (naming PR 12, done); the bridge's `storage.*` → `kv.*` (naming PR 4). Paths throughout now use them; the critical files below keep today's paths. Open question 8 is closed.
 - **`buildHookUrl`** (0004 point 18, PR 9): the website plugin's build hook setting (`deployWebhookUrl` until PR 9, 24 October 2026); §3.7 names it in `fromSettings`. Open question 9 is closed.
 - **Carried capabilities are declared explicitly** (`personalData`, `content`, `users` and the rest): `shade-plugin build` refuses what is missing and names it, and `shade-plugin capabilities` prints what the manifest needs (§3.7). Open question 2 is closed.
 - **kv's quotas and data declaration are parameters of the `kv` capability** (`maxKeys`, `maxValueBytes`, `data`; §3.1, §3.2), with today's sandbox limits as defaults. Open question 4 is closed.

@@ -27,7 +27,7 @@ describe.skipIf(!TEST_DATABASE_URL)('SHADE’s limits in front of Better Auth', 
     test = await createTestDatabase()
     redis = testRedis()
     reached = []
-    await test.db.insert(tables.serviceSettings).values({ name: 'user-accounts', settings: { enabled: true } })
+    await test.db.insert(tables.capabilitySettings).values({ name: 'user-accounts', settings: { enabled: true } })
   })
   afterEach(async () => {
     vi.restoreAllMocks()

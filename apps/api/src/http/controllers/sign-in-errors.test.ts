@@ -75,7 +75,7 @@ describe.skipIf(!TEST_DATABASE_URL)('signing in when the password cannot be chec
   })
   /** A user with a confirmed address and PASSWORD, and user accounts on. */
   async function visitor() {
-    await test.db.insert(tables.serviceSettings).values({ name: 'user-accounts', settings: { enabled: true } })
+    await test.db.insert(tables.capabilitySettings).values({ name: 'user-accounts', settings: { enabled: true } })
     const [row] = await test.db.insert(tables.users).values({ email: 'vera@example.com', name: 'Vera', emailVerified: true }).returning()
     await test.db.insert(tables.userAccounts).values({ accountId: row!.id, providerId: 'credential', userId: row!.id, password: await hashPassword(PASSWORD) })
   }

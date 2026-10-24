@@ -11,8 +11,8 @@ let known: readonly string[] = []
 let on = new Set<string>()
 /** Whether the switch is set: before, nothing is off (tests, scripts); after, only known plugins that are on are on. */
 let switched = false
-/** The foundation services each plugin of the catalog needs (decision 0010), set by the plugin loader. */
-let services = new Map<string, readonly string[]>()
+/** The capability settings each plugin of the catalog needs (decision 0010), set by the plugin loader. */
+let needs = new Map<string, readonly string[]>()
 /** Sets the known plugin names and the ones that are on. No names resets it: nothing is off (as tests do between runs). */
 export function setPluginSwitch(names: readonly string[], enabled: Iterable<string>): void {
   known = [...names]
@@ -62,15 +62,15 @@ export function isAvailable(id: string): boolean {
   return !plugin || (on.has(plugin) && isPluginOn(plugin))
 }
 
-/** Sets which foundation services (`email`, `payments`) each plugin needs; the plugin loader calls it with the catalog. */
-export function setPluginServices(needs: Iterable<readonly [string, readonly string[]]>): void {
-  services = new Map(needs)
+/** Sets which capability settings (`email`, `payments`) each plugin needs; the plugin loader calls it with the catalog. */
+export function setPluginCapabilityNeeds(plugins: Iterable<readonly [string, readonly string[]]>): void {
+  needs = new Map(plugins)
 }
 
 /**
- * True when a plugin that is on needs `service` (decision 0010): the service may then not stop working. For the
- * services themselves, which may not import the loader (it loads them).
+ * True when a plugin that is on needs `capability` (decision 0010): it may then not stop working. For the capability
+ * registry, which may not import the loader (it loads the providers).
  */
-export function isServiceNeeded(service: string): boolean {
-  return [...services].some(([name, needs]) => needs.includes(service) && isPluginOn(name))
+export function isCapabilityNeeded(capability: string): boolean {
+  return [...needs].some(([name, wanted]) => wanted.includes(capability) && isPluginOn(name))
 }

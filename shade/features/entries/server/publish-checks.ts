@@ -1,4 +1,4 @@
-import { asPlugin, type ServiceContext } from '../../../kernel/context'
+import { forPlugin, type ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
 
 /**
@@ -6,7 +6,7 @@ import type { DbOrTx } from '../../../kernel/db'
  * across entries, such as the shop's "a SKU belongs to one product", and the website's accessibility check (decision
  * 0013). Registered by the plugin loader from the manifest's `publishChecks`; `publishEntry` runs them in its
  * transaction (`tx`) and refuses with their issues. `ctx` is the publishing caller's context (its actor, its worker
- * checks), made for the plugin whose manifest has the check (`asPlugin`, as core calls a plugin's hooks), so every
+ * checks), made for the plugin whose manifest has the check (`forPlugin`, as core calls a plugin's hooks), so every
  * route that publishes (the entry routes, releases, schedules) runs them alike, and the check may use what needs the
  * context SHADE gave the plugin (`reportError`, `actAsPlugin`). `entry.prechecked` is what the plugin's
  * `publishPrechecks` gave for this publish (`PublishPrecheck`), undefined without one.
@@ -17,7 +17,7 @@ export type PublishCheck = (tx: DbOrTx, entry: { id: string, data: Record<string
  * Slow work a plugin's publish check needs (decision 0013: the website's accessibility check, in a worker thread for up
  * to 30 seconds), run before `publishEntry`'s transaction rather than in it, so it holds no pooled connection and no
  * row lock while it runs or waits for a worker. It gets the version about to be published (`versionId`, its `data`)
- * and the caller's context made for the plugin (`asPlugin`, `ctx.db` outside any transaction of the publish's); what
+ * and the caller's context made for the plugin (`forPlugin`, `ctx.db` outside any transaction of the publish's); what
  * it gives is handed to the plugin's publish checks of that collection as `entry.prechecked`. It refuses nothing: the
  * check in the transaction decides. Inside the transaction core makes sure the version is still the one checked (an
  * entry saved meanwhile, published without naming a version, refuses with CONFLICT); what else the result depends on
@@ -68,7 +68,7 @@ export const hasPublishPrechecks = (collection: string): boolean => !!prechecks.
 /** Runs every precheck of a collection, outside the publish's transaction, for the version about to be published. */
 export async function runPublishPrechecks(collection: string, entry: { id: string, versionId: string, data: Record<string, unknown> }, ctx: ServiceContext): Promise<Prechecked> {
   const results = new Map<string, unknown>()
-  for (const { precheck, plugin } of prechecks.get(collection) ?? []) results.set(plugin ?? '', await precheck(entry, plugin ? asPlugin(ctx, plugin) : ctx))
+  for (const { precheck, plugin } of prechecks.get(collection) ?? []) results.set(plugin ?? '', await precheck(entry, plugin ? forPlugin(ctx, plugin) : ctx))
   return { versionId: entry.versionId, results }
 }
 
@@ -77,7 +77,7 @@ export async function publishCheckIssues(tx: DbOrTx, collection: string, entry: 
   const issues: { path: string, message: string }[] = []
   for (const { check, plugin } of checks.get(collection) ?? []) {
     const given = prechecked?.results.has(plugin ?? '') ? { ...entry, prechecked: prechecked.results.get(plugin ?? '') } : entry
-    issues.push(...await check(tx, given, plugin ? asPlugin(ctx, plugin) : ctx))
+    issues.push(...await check(tx, given, plugin ? forPlugin(ctx, plugin) : ctx))
   }
   return issues
 }

@@ -62,7 +62,7 @@ What changed against the old records:
   which adds the worker container role.
 - The layers are named again (Dimitri, 21 October 2026): the lowest is the **kernel** (was platform), the plugin
   manager and AI sit in **management** (was the capabilities layer), and the foundation is grouped into people, records
-  and providers (point 5). `features/services` folds into the capability registry.
+  and providers (point 5). `features/services` became the capability registry, `features/capabilities`.
 - `PUBLIC_URL` is replaced by `SHADE_API_URL` and `SHADE_ADMIN_URL`, and the admin may run on a subdomain of the API's
   domain (points 12 and 13). Old 0049 point 4 kept the address variables' names to spare deployments' settings; nothing
   is live, so that reason no longer holds.
@@ -115,7 +115,7 @@ What changed against the old records:
    - **management** (was the capabilities layer): the plugin manager and AI;
    - **entry**: `exports` and `plugin-sdk`.
    A part may use any part in a lower layer and the parts of its own layer it lists; the kernel uses nothing.
-   `features/services` folds into the capability registry (point 18). `scripts/architecture/map.ts` is the map: every
+   The capability registry is `features/capabilities` (was `features/services`; point 18). `scripts/architecture/map.ts` is the map: every
    part, its layer, what it may use and what it is for. Today's map still has the old layer and part names until the
    kernel PR. Changing the map is a change in review, with its reason in the pull request.
 6. **Front doors.** A part is entered through `index.ts`, `shared/index.ts` or `server/index.ts`; its other files are
@@ -237,9 +237,12 @@ What changed against the old records:
     10. addresses, and `Published*`, `content.read`, paths and `allowedSources` where not done yet (done:
         `content.read` and `Published*`, then the addresses with the admin on a subdomain of the API's domain);
     11. ports (`files`, `ThreadChecks`; done);
-    12. context helpers (`asPlugin` → `forPlugin`, then `asPluginItself` → `asPlugin`, in one PR);
-    13. `features/services` folded into the capability registry;
-    14. a docs sweep.
+    12. context helpers (`asPlugin` → `forPlugin`, then `asPluginItself` → `asPlugin`, in one PR; done);
+    13. `features/services` folded into the capability registry (done: `features/capabilities`, its table
+        `capability_settings`, migration 0020);
+    14. a docs sweep (done).
+
+    Dimitri had 12 to 14 done in one pass (24 October 2026).
 
     The code names, settled with Dimitri on 21 October 2026:
 
@@ -284,8 +287,11 @@ What changed against the old records:
     | the port `storage` (`ctx.storage`), `StorageDriver`, `createLocalStorage`, `createS3Storage`, `media/server/storage/` | `files` (`ctx.files`), `FilesDriver`, `createLocalFiles`, `createS3Files`, `media/server/files/` | 11 (done) |
     | `WorkerChecks`, `WorkerCheckResult`, `createWorkerChecks({ workerUrl, maxWorkers })`, `accessibility-worker.ts` | `ThreadChecks`, `ThreadCheckResult`, `createThreadChecks({ threadUrl, maxThreads })`, `accessibility-thread.ts` | 11 (done) |
     | the content API's shapes `PublicPage`, `PublicPageSummary`, `PublicSiteData`, `PublicMedia`, `PublicEntry`, `PublicAddress`, `PublicLanguages`, `PublicSettings`, `PublicSeo`, `PublicForm`, `PublicFormField`, `PublicBlockType`, `PublicConsentCategory`, `PublicEntryListQuery`, `PublicEntryListOptions` | `Published*` | 10 (done) |
-    | `asPlugin` | `forPlugin`: runs plugin code for whoever caused the event, with their rights | 12 |
-    | `asPluginItself` | `asPlugin`: acts as the plugin's own actor | 12 |
+    | `asPlugin` | `forPlugin`: runs plugin code for whoever caused the event, with their rights | 12 (done) |
+    | `asPluginItself` | `asPlugin`: acts as the plugin's own actor | 12 (done) |
+    | `features/services` (`registerService`, `serviceStatus`, `readyServices`, `listServices`, `ServiceDefinition`, `ServiceStatus`; `readServiceSettings`, `readServiceSecrets`, `writeServiceSettings`) | `features/capabilities`, the capability registry (`registerCapabilitySetup`, `capabilityStatus`, `readyCapabilities`, `listCapabilities`, `CapabilitySetup`, `CapabilityStatus`; `readCapabilitySettings`, `readCapabilitySecrets`, `writeCapabilitySettings`) | 13 (done) |
+    | the table `service_settings` (`serviceSettings`, `services.sql.ts`), with its keys | `capability_settings` (`capabilitySettings`, `capabilities.sql.ts`; migration 0020) | 13 (done) |
+    | the kernel's `setPluginServices`, `isServiceNeeded`; `servicesOfCapabilities`, `CAPABILITY_SERVICE`; `PluginInfo.missingServices` | `setPluginCapabilityNeeds`, `isCapabilityNeeded`; `settingsOfCapabilities`, `CAPABILITY_SETTINGS`; `missingCapabilities` | 13 (done) |
 
     Naming pull request 4 renamed only names nothing stores or signs. Left for building the capabilities declaration
     ([0008](0008-one-capabilities-declaration.md)), because they are signed or stored: the `capabilities` declaration
@@ -325,7 +331,7 @@ What changed against the old records:
     Dimitri), since their admin page calls the probe's route by its path. What means anyone on the site keeps
     "visitor": the content API's `visitorAccounts`, the render context's `visitor` and the signed abilities kinds.
 
-    The two `asPlugin` names swap in one pull request. New kernel parts get their names from the start: `Scheduler`
+    The two `asPlugin` names swapped in one pull request (12). New kernel parts get their names from the start: `Scheduler`
     (`kernel/schedules/scheduler.ts`), `ProcessSupervisor` (`kernel/processes/supervisor.ts`) and `QueueConsumer`
     (`kernel/queue/consumer.ts`) ([0010](0010-services-shade-gives-plugins.md) point 16).
 

@@ -61,8 +61,8 @@ describe.skipIf(!TEST_DATABASE_URL)('plugins’ routes for users (decision 0011)
     await test.db.delete(tables.users)
     // Each case counts its rate limits afresh: the instance's Redis, in memory.
     redis = memoryRedis()
-    await test.db.delete(tables.serviceSettings).where(eq(tables.serviceSettings.name, 'user-accounts'))
-    await test.db.insert(tables.serviceSettings).values({ name: 'user-accounts', settings: { enabled: true } })
+    await test.db.delete(tables.capabilitySettings).where(eq(tables.capabilitySettings.name, 'user-accounts'))
+    await test.db.insert(tables.capabilitySettings).values({ name: 'user-accounts', settings: { enabled: true } })
   })
 
   /** The real app (both roles), on the test database, with the plugins above. */
@@ -121,7 +121,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugins’ routes for users (decision 0011)
     expect((await call(api, 'GET', '/user-probe/notes', { cookie })).status).toBe(401)
     await test.db.update(tables.users).set({ emailVerified: true })
 
-    await test.db.update(tables.serviceSettings).set({ settings: { enabled: false } }).where(eq(tables.serviceSettings.name, 'user-accounts'))
+    await test.db.update(tables.capabilitySettings).set({ settings: { enabled: false } }).where(eq(tables.capabilitySettings.name, 'user-accounts'))
     const off = await call(api, 'GET', '/user-probe/notes', { cookie })
     expect(off.status).toBe(401)
     expect(await off.json()).toMatchObject({ error: { code: 'UNAUTHORIZED' } })

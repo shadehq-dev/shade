@@ -1,5 +1,5 @@
 import type { ValidationIssue } from '../../../kernel/common'
-import { asPlugin, type ServiceContext } from '../../../kernel/context'
+import { forPlugin, type ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
 
 /**
@@ -10,7 +10,7 @@ import type { DbOrTx } from '../../../kernel/db'
  * own screens do. Issues refuse with VALIDATION; a check may throw another error itself (CONFLICT). A check may also
  * tidy what belongs to the entry in the same transaction (the website's local styles of nodes that are gone); it is
  * undone with the save when the save fails. Entries in another language are checked by their translation's own fields
- * only, not here. `ctx` is the saving caller's context, made for the plugin whose manifest has the check (`asPlugin`).
+ * only, not here. `ctx` is the saving caller's context, made for the plugin whose manifest has the check (`forPlugin`).
  */
 export type SaveCheck = (tx: DbOrTx, entry: { id: string | null, data: Record<string, unknown> }, ctx: ServiceContext) => Promise<ValidationIssue[]>
 
@@ -30,6 +30,6 @@ export function unregisterSaveChecks(collection: string): void {
 /** The issues of every save check of a collection, for one entry about to be written (`id` null: a new one). */
 export async function saveCheckIssues(tx: DbOrTx, collection: string, entry: { id: string | null, data: Record<string, unknown> }, ctx: ServiceContext): Promise<ValidationIssue[]> {
   const issues: ValidationIssue[] = []
-  for (const { check, plugin } of checks.get(collection) ?? []) issues.push(...await check(tx, entry, plugin ? asPlugin(ctx, plugin) : ctx))
+  for (const { check, plugin } of checks.get(collection) ?? []) issues.push(...await check(tx, entry, plugin ? forPlugin(ctx, plugin) : ctx))
   return issues
 }

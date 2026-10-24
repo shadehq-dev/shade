@@ -3,7 +3,7 @@ import { listBlocks, serializeBlock, type PublishedBlockType, type SerializedBlo
 import type { ServiceContext } from '../kernel/context'
 import { assertCan } from '../kernel/permissions'
 import { isAvailable } from '../kernel/plugins/switch'
-import { serviceStatus } from '../features/services/server'
+import { capabilityStatus } from '../features/capabilities/server'
 
 /**
  * Registered block types without their Zod schemas, for the editor and MCP. Permission: `content.read`. Blocks of
@@ -12,7 +12,7 @@ import { serviceStatus } from '../features/services/server'
  */
 export async function listBlockTypes(ctx: ServiceContext): Promise<SerializedBlockDefinition[]> {
   assertCan(ctx.actor, 'content.read')
-  const accounts = (await serviceStatus(ctx.db, 'user-accounts')).enabled
+  const accounts = (await capabilityStatus(ctx.db, 'user-accounts')).enabled
   return listBlocks().filter(block => isAvailable(block.type) && (accounts || !block.personal)).map(serializeBlock)
 }
 
@@ -23,7 +23,7 @@ export async function listBlockTypes(ctx: ServiceContext): Promise<SerializedBlo
  */
 export async function listPublicBlockTypes(ctx: ServiceContext): Promise<PublishedBlockType[]> {
   assertCan(ctx.actor, 'content.read')
-  const accounts = (await serviceStatus(ctx.db, 'user-accounts')).enabled
+  const accounts = (await capabilityStatus(ctx.db, 'user-accounts')).enabled
   return listBlocks().filter(block => isAvailable(block.type) && (accounts || !block.personal)).map((block) => {
     const { $schema: _, ...propsSchema } = z.toJSONSchema(block.props, { io: 'output', unrepresentable: 'any' }) as Record<string, unknown>
     return { ...serializeBlock(block), propsSchema }

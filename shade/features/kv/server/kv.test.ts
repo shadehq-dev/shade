@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../exports/tables'
-import { asPlugin, asPluginItself, type ServiceContext } from '../../../kernel/context'
+import { forPlugin, asPlugin, type ServiceContext } from '../../../kernel/context'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../kernel/db/testing'
 import { noopHooks } from '../../../kernel/hooks'
 import { definePlugin, loadPlugins, setUntrustedPlugins } from '../../../kernel/plugins'
@@ -64,7 +64,7 @@ describe.skipIf(!TEST_DATABASE_URL)('pluginKv (decision 0010)', () => {
   const counter = (kv: Record<string, unknown> = { data: keepsNothing }) =>
     definePlugin({ name: 'counter', version: '1.0.0', description: 'Counts', capabilities: { kv } as never })
   /** The trusted plugin's own context, as core makes it for its routes and schedules. */
-  const own = (plugin = 'counter') => pluginKv(asPluginItself(as(), plugin))
+  const own = (plugin = 'counter') => pluginKv(asPlugin(as(), plugin))
 
   /** An untrusted plugin with kv, installed and in the sandbox's list. */
   async function untrusted(name: string, capabilities: Record<string, unknown> = { kv: { data: keepsNothing } }) {
@@ -215,11 +215,11 @@ describe.skipIf(!TEST_DATABASE_URL)('pluginKv (decision 0010)', () => {
 
     // The plugin is the one core made the context for: a plugin's code naming another in `ctx.plugin`, or making up a
     // context of its own, never reaches another's keys.
-    const counterCtx = asPluginItself(as(), 'counter')
+    const counterCtx = asPlugin(as(), 'counter')
     expect(() => pluginKv({ ...counterCtx, plugin: 'other' } as ServiceContext)).toThrow(/kv is a plugin's own/)
     expect(await pluginKv(Object.create(counterCtx, { plugin: { value: 'alpha' } }) as ServiceContext).get('secret')).toBe('counter')
-    // The plugin's code run for whoever caused an event (`asPlugin`) has the same kv.
-    expect(await pluginKv(asPlugin(as(), 'other')).get('secret')).toBe('other')
+    // The plugin's code run for whoever caused an event (`forPlugin`) has the same kv.
+    expect(await pluginKv(forPlugin(as(), 'other')).get('secret')).toBe('other')
     // A user's keys are another place again: never in the plugin's own list or reads, nor another user's.
     const [ann, bob] = await test.db.insert(tables.users).values([{ email: 'ann@example.org', name: 'Ann' }, { email: 'bob@example.org', name: 'Bob' }]).returning()
     await own('counter').forUser(ann!.id).set('secret', 'ann')

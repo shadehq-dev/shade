@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, lt, ne, or, sql } from 'drizzle-orm'
 import type * as z from 'zod'
-import { asPluginItself, type ServiceContext } from '../../../kernel/context'
+import { asPlugin, type ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
 import { conflict, notFound, parseInput, validation } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
@@ -158,7 +158,7 @@ async function deliver(ctx: ServiceContext, plugin: string, submission: PluginFo
   let delivered = false
   if (handler && isPluginOn(plugin)) {
     try {
-      await runHandler(handler, asPluginItself(ctx, plugin), submission)
+      await runHandler(handler, asPlugin(ctx, plugin), submission)
       delivered = true
     } catch (error) {
       console.error(`[forms] the ${plugin} plugin could not receive submission ${submission.id}`, error)

@@ -124,8 +124,8 @@ async function deleteBackup(backup: PluginBackupSummary) {
   }
 }
 
-/** Where a foundation service is set up: its screen, named after it (user accounts: `/users`). */
-const servicePath = (service: string) => (service === 'user-accounts' ? '/users' : `/${service}`)
+/** Where a capability is set up: its screen, named after it (user accounts: `/users`). */
+const settingsPath = (capability: string) => (capability === 'user-accounts' ? '/users' : `/${capability}`)
 </script>
 
 <template>
@@ -188,11 +188,11 @@ const servicePath = (service: string) => (service === 'user-accounts' ? '/users'
               <p class="mt-1 text-sm text-muted">
                 {{ descriptionOf(plugin) }}
               </p>
-              <p v-if="plugin.missingServices.length" class="mt-1 text-xs text-warning">
-                {{ t('plugins.missingServices') }}
-                <template v-for="(service, index) in plugin.missingServices" :key="service">
+              <p v-if="plugin.missingCapabilities.length" class="mt-1 text-xs text-warning">
+                {{ t('plugins.missingCapabilities') }}
+                <template v-for="(capability, index) in plugin.missingCapabilities" :key="capability">
                   <span v-if="index">, </span>
-                  <ULink :to="servicePath(service)" class="underline">{{ t(`plugins.services.${service}`) }}</ULink>
+                  <ULink :to="settingsPath(capability)" class="underline">{{ t(`plugins.capabilitySettings.${capability}`) }}</ULink>
                 </template>
               </p>
               <!-- Who signed its sandbox package is on its trust badge. -->

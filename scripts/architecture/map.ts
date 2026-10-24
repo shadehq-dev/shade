@@ -30,18 +30,18 @@ export const PARTS: Record<string, Part> = {
 
   'audit': { layer: 'foundation', role: 'the audit log' },
   'settings': { layer: 'foundation', uses: ['audit', 'team', 'references'], role: 'site settings and languages' },
-  'services': { layer: 'foundation', uses: ['audit', 'team'], role: 'the store of service settings and secrets' },
+  'capabilities': { layer: 'foundation', uses: ['audit', 'team'], role: 'the capability registry: which capabilities are set up and which plugins need them, and their settings and secrets' },
   'team': { layer: 'foundation', uses: ['audit', 'settings', 'email', 'privacy', 'retention'], role: 'the team: team members, roles, tokens, sign-in' },
-  'email': { layer: 'foundation', uses: ['audit', 'settings', 'services', 'privacy', 'retention'], role: 'sending email and its log' },
+  'email': { layer: 'foundation', uses: ['audit', 'settings', 'capabilities', 'privacy', 'retention'], role: 'sending email and its log' },
   'media': { layer: 'foundation', uses: ['audit', 'settings', 'team', 'references'], role: 'the media library' },
   'privacy': { layer: 'foundation', uses: ['audit'], role: 'the registry of personal data' },
-  'retention': { layer: 'foundation', uses: ['audit', 'settings', 'services'], role: 'the registry of what is deleted after a period' },
+  'retention': { layer: 'foundation', uses: ['audit', 'settings', 'capabilities'], role: 'the registry of what is deleted after a period' },
   // Who uses what, answered by the parts that know (decision 0004): uses nothing but the kernel.
   'references': { layer: 'foundation', role: 'who uses what: media users, whether there is content' },
   // Below content: forms ask consent with their texts, and the public site data carries the categories.
   'consent': { layer: 'foundation', role: 'consent categories' },
   // Core needs it itself (decision 0019): the API, hooks, jobs, plugins and sites report to it; alerts email admins.
-  'errors': { layer: 'foundation', uses: ['audit', 'settings', 'services', 'email', 'privacy', 'retention'], role: 'the error log and security alerts' },
+  'errors': { layer: 'foundation', uses: ['audit', 'settings', 'capabilities', 'email', 'privacy', 'retention'], role: 'the error log and security alerts' },
   // A provider behind the `kv` capability (decisions 0003 point 4, 0010): plugins' key-value storage, in Postgres.
   'kv': { layer: 'foundation', uses: ['audit', 'privacy', 'retention'], role: 'the key-value storage of plugins, with atomic counters (kv)' },
 

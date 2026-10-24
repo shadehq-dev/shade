@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../kernel/context'
 import * as tables from '../../../exports/tables'
 import { loadPlugins, loadDevPlugins, type ShadePlugin } from '../../../exports/plugins'
-import { asPlugin, bindRequestUser } from '../../../kernel/context'
+import { forPlugin, bindRequestUser } from '../../../kernel/context'
 import { pluginActor } from '../../../kernel/actor'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../kernel/db/testing'
 import { createHookRunner, noopHooks } from '../../../kernel/hooks'
@@ -63,7 +63,7 @@ describe.skipIf(!TEST_DATABASE_URL)('user roles (decision 0011)', () => {
     await test.db.delete(tables.users)
     await test.db.delete(tables.auditLog)
     await test.db.delete(tables.securityAlerts)
-    await test.db.delete(tables.serviceSettings)
+    await test.db.delete(tables.capabilitySettings)
     await test.db.delete(userProbeTasks)
   })
 
@@ -78,9 +78,9 @@ describe.skipIf(!TEST_DATABASE_URL)('user roles (decision 0011)', () => {
     hooks: noopHooks
   })
   /** What a plugin's user route gets: its own actor, in a context core made for it. */
-  const pluginCtx = (plugin: string) => asPlugin(Object.create(ctx(), { actor: { value: pluginActor(plugin), enumerable: true } }) as ServiceContext, plugin)
+  const pluginCtx = (plugin: string) => forPlugin(Object.create(ctx(), { actor: { value: pluginActor(plugin), enumerable: true } }) as ServiceContext, plugin)
   /** What the dispatcher hands a user route of `plugin` called by `userId`: that context, bound to them. */
-  const userCtx = (plugin: string, userId: string) => asPlugin(bindRequestUser(Object.create(ctx(), { actor: { value: pluginActor(plugin), enumerable: true } }) as ServiceContext, userId, plugin), plugin)
+  const userCtx = (plugin: string, userId: string) => forPlugin(bindRequestUser(Object.create(ctx(), { actor: { value: pluginActor(plugin), enumerable: true } }) as ServiceContext, userId, plugin), plugin)
 
   const user = async (email: string, confirmed = true) => (await test.db.insert(tables.users).values({ email, name: email.split('@')[0]!, emailVerified: confirmed }).returning())[0]!
   const rolesOf = async (id: string) => (await test.db.select().from(tables.userMemberships).where(eq(tables.userMemberships.userId, id))).map(row => `${row.role}${row.scope ? `@${row.scope === places.a ? 'a' : 'b'}` : ''}`).sort()
