@@ -148,6 +148,13 @@
       "when": 1792852215645,
       "tag": "0020_capabilities_settings_renamed",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1792867613122,
+      "tag": "0021_calendars_audit_action_renamed",
+      "breakpoints": true
     }
   ]
 }

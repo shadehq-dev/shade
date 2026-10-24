@@ -116,8 +116,9 @@ What changed against the old records:
    - **entry**: `exports` and `plugin-sdk`.
    A part may use any part in a lower layer and the parts of its own layer it lists; the kernel uses nothing.
    The capability registry is `features/capabilities` (was `features/services`; point 18). `scripts/architecture/map.ts` is the map: every
-   part, its layer, what it may use and what it is for. Today's map still has the old layer and part names until the
-   kernel PR. Changing the map is a change in review, with its reason in the pull request.
+   part, its layer, what it may use and what it is for. It follows these layers: payments, calendars and users moved
+   from management to foundation on 24 October 2026. Changing the map is a change in review, with its reason in the
+   pull request.
 6. **Front doors.** A part is entered through `index.ts`, `shared/index.ts` or `server/index.ts`; its other files are
    internal. The kernel's modules are all front doors; the entry layer (`exports`, `plugin-sdk`) may reach anywhere,
    since assembling the packages is its job. No runtime cycles apart from those the map lists as intended

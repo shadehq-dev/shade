@@ -18,7 +18,7 @@ import { SetPluginEnabledInput, UninstallPluginInput, TurnOffPluginInput, type P
 import { enabledDependents, pluginInfo, switchPlugin } from './plugins'
 import { languagesOf, publicAddresses } from '../../paths/server'
 import { readSiteSettings } from '../../settings/server'
-import { calendarBookings, calendars as calendarsTable } from '../../scheduling/server'
+import { calendarBookings, calendars as calendarsTable } from '../../calendars/server'
 import { forgetUserRolesOf, userRolesBackupOf, userMemberships } from '../../users/server'
 import { teamMembers } from '../../team/server'
 import { pluginBackups, plugins as pluginsTable } from './plugins.sql'

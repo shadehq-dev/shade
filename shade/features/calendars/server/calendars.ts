@@ -6,9 +6,9 @@ import { conflict, notFound, parseInput, validation } from '../../../kernel/erro
 import { normalizeUuid, toIso } from '../../../kernel/service-helpers'
 import { recordAudit } from '../../audit/server'
 import { readSiteSettings } from '../../settings/server'
-import { CalendarSettings, SlotQuery, StoredCalendarSettings, type Calendar, type CalendarBooking, type Slot } from '../shared/scheduling'
+import { CalendarSettings, TimeSlotQuery, StoredCalendarSettings, type Calendar, type CalendarBooking, type TimeSlot } from '../shared/calendars'
 import { addDays, localParts, minutesOf, timeOf, weekdayOf, zonedInstant } from './time'
-import { calendarBookings, calendars as calendarsTable } from './scheduling.sql'
+import { calendarBookings, calendars as calendarsTable } from './calendars.sql'
 
 /*
  * The scheduling service (decision 0010). Plugins own calendars (`ensureCalendar`), show free slots
@@ -74,7 +74,7 @@ export async function updateCalendar(ctx: ServiceContext, id: string, input: z.i
   const row = await calendarRow(ctx.db, id)
   const [saved] = await ctx.db.transaction(async (tx) => {
     const result = await tx.update(calendarsTable).set({ settings }).where(eq(calendarsTable.id, row.id)).returning()
-    await recordAudit(tx, ctx, { action: 'scheduling.hours.update', targetType: 'calendar', targetId: row.id, summary: `Changed the opening hours of "${row.name}"` })
+    await recordAudit(tx, ctx, { action: 'calendars.hours.update', targetType: 'calendar', targetId: row.id, summary: `Changed the opening hours of "${row.name}"` })
     return result
   })
   return toCalendar(saved!, timeZone)
@@ -102,8 +102,8 @@ const MAX_DAYS = 62
  * Free slots of a calendar between two local dates (at most 62 days), with how many bookings still fit.
  * Leaves out slots that are full, too soon (`noticeMinutes`) or too far ahead (`daysAhead`).
  */
-export async function availableSlots(ctx: ServiceContext, calendarId: string, query: z.input<typeof SlotQuery>, now = new Date()): Promise<Slot[]> {
-  const { from, to } = parseInput(SlotQuery, query)
+export async function availableSlots(ctx: ServiceContext, calendarId: string, query: z.input<typeof TimeSlotQuery>, now = new Date()): Promise<TimeSlot[]> {
+  const { from, to } = parseInput(TimeSlotQuery, query)
   const calendar = toCalendar(await calendarRow(ctx.db, calendarId), await zoneOf(ctx.db))
   const { settings, timeZone } = calendar
   const today = localParts(now, timeZone).date

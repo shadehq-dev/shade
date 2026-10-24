@@ -247,5 +247,5 @@ export { isAvailable } from '../kernel/plugins/switch'
 // Capabilities with a provider in foundation (decision 0010).
 export { languageGroups, sendEmail } from '../features/email/server/email'
 export { cancelPayment, createCheckout, getPaymentById, refundPayment } from '../features/payments/server/payments'
-export { availableSlots, cancelBooking, ensureCalendar, reserveSlot, updateCalendar } from '../features/scheduling/server/scheduling'
+export { availableSlots, cancelBooking, ensureCalendar, reserveSlot, updateCalendar } from '../features/calendars/server/calendars'
 export { addDays, localParts, zonedInstant } from '../kernel/time'
