@@ -71,7 +71,7 @@ describe.skipIf(!TEST_DATABASE_URL)('user roles (decision 0011)', () => {
     db: test.db,
     actor: { id: admin.id, role, name: 'Anna' },
     via: 'admin',
-    get storage(): never {
+    get files(): never {
       throw new Error('unused')
     },
     rebuild: { request: () => {}, flush: async () => {} },

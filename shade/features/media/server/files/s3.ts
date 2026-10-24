@@ -1,8 +1,8 @@
 import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client, S3ServiceException, type S3ClientConfig } from '@aws-sdk/client-s3'
 import { validation } from '../../../../kernel/errors'
-import type { StorageDriver } from './types'
+import type { FilesDriver } from './types'
 
-export interface S3StorageOptions {
+export interface S3FilesOptions {
   bucket: string
   region: string
   /** Custom endpoint for S3-compatible services (MinIO, R2, Scaleway, Hetzner). */
@@ -42,7 +42,7 @@ const isMissing = (error: unknown) => error instanceof S3ServiceException && (er
  * - Checksums only where S3 requires them: the SDK's default CRC32 headers are refused by some S3-compatible services.
  * - Errors carry the status and S3's error code, never the credentials. Every call times out after 30 seconds.
  */
-export function createS3Storage(options: S3StorageOptions): StorageDriver {
+export function createS3Files(options: S3FilesOptions): FilesDriver {
   const prefix = options.prefix ? options.prefix.replace(/^\/+|\/+$/g, '') + '/' : ''
   const objectKey = (key: string) => `${prefix}${checkKey(key)}`
   const client = new S3Client({

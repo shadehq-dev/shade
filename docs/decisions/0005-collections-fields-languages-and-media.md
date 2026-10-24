@@ -9,6 +9,8 @@ old 0044 (point 9) and old 0051 that are about data.
 
 *Amended* on 22 October 2026 (the team and users rename, naming pull requests 6 and 7, [0004](0004-the-code-and-the-api.md) point 18): the paths and the cited test titles follow the code's new names.
 
+*Amended* on 24 October 2026 (naming pull request 11, the ports, [0004](0004-the-code-and-the-api.md) point 18): media's drivers are the `files` port's (`FilesDriver`, `shade/features/media/server/files/`, was `StorageDriver` in `storage/`), on the service context as `ctx.files`.
+
 ## Context
 Every client keeps different data: team members, products, events, bookings, orders. Writing a module for each kind
 would never end, and a generic table of entries with a JSON blob per row would be simple but leave the data
@@ -138,8 +140,8 @@ What changed against the old records:
      and cropped in place (same id, alt text and focal point). A used item cannot be deleted; an unused one goes with
      every stored file, and files the storage would not delete are remembered and deleted later.
    - Media is stored on the local volume or in an S3-compatible bucket (AWS, Scaleway, Hetzner, Cloudflare R2, MinIO,
-     RustFS), behind `StorageDriver` (`shade/features/media/server/storage/`; the `files` port and its drivers after the
-     ports PR). Nothing outside the driver knows which client it is. The local volume serves one container only: once an
+     RustFS), behind `FilesDriver`, the `files` port's drivers (`shade/features/media/server/files/`; `StorageDriver` in
+     `storage/` until naming pull request 11). Nothing outside the driver knows which client it is. The local volume serves one container only: once an
      instance runs more than one container, S3 is required for files
      ([0002](0002-an-instance-anywhere-docker-runs.md), scaling).
    - S3 goes through **`@aws-sdk/client-s3`** (`storage/s3.ts`), the SDK AWS maintains and Cloudflare recommends for R2,
@@ -246,7 +248,7 @@ What changed against the old records:
 | A switched-off plugin's source still answering | Sources of a plugin that is off disappear | `sources.test.ts`: "takes plugin sources, which disappear while their plugin is off" |
 | A loop over a source that doesn't exist, or with parameters it refuses | `eachSourceIssues` checks an Each against the registry | `sources.test.ts`: "checks the loops of a node tree over its data sources: Each nodes (decision 0014)" |
 | A data token reaching other collections, writing with a read grant, or reaching collections with addresses | Grants per collection; collections with addresses refused | `apps/api/src/routes/data.test.ts`: "refuses everything else: other collections, writing with a read grant, no token", "needs collections for a data token, and only for a data token" |
-| S3 errors leaking credentials, or keys escaping the prefix | Errors name action, key, status and code only; unsafe keys refused | `shade/features/media/server/storage/s3.test.ts`: "refuses unsafe keys and reports S3 errors without credentials" |
+| S3 errors leaking credentials, or keys escaping the prefix | Errors name action, key, status and code only; unsafe keys refused | `shade/features/media/server/files/s3.test.ts`: "refuses unsafe keys and reports S3 errors without credentials" |
 | A file claiming to be an image | The type is sniffed from the content | `shade/features/media/server/media.test.ts`: "refuses files that are not allowed images, whatever they claim" |
 | Deleting media that is still used | Usage from the references registry guards deletes | `media.test.ts`: "reports usage, guards deletes and rebuilds the site when live images change"; `shade/features/references/server/references.test.ts`: "has the answers of the entries part once SHADE has loaded" |
 | Changing the default language under existing content | Settings refuse it once there is content | `shade/features/settings/server/languages.test.ts`: "fixes the default language once there is content" |

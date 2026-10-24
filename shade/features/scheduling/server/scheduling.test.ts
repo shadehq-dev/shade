@@ -5,7 +5,7 @@ import { noopHooks } from '../../../kernel/hooks'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { and, asc, eq, ne } from 'drizzle-orm'
 import * as tables from '../../../exports/tables'
-import { createLocalStorage } from '../../media/server/storage'
+import { createLocalFiles } from '../../media/server/files'
 import { updateSettings } from '../../settings/server/settings'
 import { availableSlots, cancelBooking, ensureCalendar, reserveSlot, updateCalendar } from './scheduling'
 
@@ -23,7 +23,7 @@ describe.skipIf(!TEST_DATABASE_URL)('scheduling', () => {
     db: test.db,
     actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
     via: 'api',
-    storage: createLocalStorage({ root: '.', publicBaseUrl: 'https://admin.example.org/uploads' }),
+    files: createLocalFiles({ root: '.', publicBaseUrl: 'https://admin.example.org/uploads' }),
     rebuild: { request: () => {}, flush: async () => {} },
     hooks: noopHooks
   })

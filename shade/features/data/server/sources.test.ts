@@ -8,7 +8,7 @@ import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../kernel/plugins/
 import { setPluginSwitch } from '../../../kernel/plugins/switch'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { createEntry, publishEntry, saveEntry } from '../../entries/server/collections'
-import { createLocalStorage } from '../../media/server/storage'
+import { createLocalFiles } from '../../media/server/files'
 import type { FieldDescriptor } from '../../../fields'
 import type { NodeTree, TreeNode } from '@shadestack/tree'
 import { clearDataSources, dataBlockIssues, dataSourceShape, eachSourceIssues, filterWhere, listDataSources, registerDataSource, resolveDataSource, type Filter } from './sources'
@@ -37,7 +37,7 @@ describe.skipIf(!TEST_DATABASE_URL)('data sources', () => {
     db: test.db,
     actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
     via: 'admin',
-    storage: createLocalStorage({ root: '.', publicBaseUrl: 'https://admin.example.org/uploads' }),
+    files: createLocalFiles({ root: '.', publicBaseUrl: 'https://admin.example.org/uploads' }),
     rebuild: { request: () => {}, flush: async () => {} },
     hooks: noopHooks
   })

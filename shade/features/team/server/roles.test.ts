@@ -48,7 +48,7 @@ describe.skipIf(!TEST_DATABASE_URL)('custom roles', () => {
     db: test.db,
     actor,
     via: 'admin',
-    get storage(): never {
+    get files(): never {
       throw new Error('unused')
     },
     get rebuild(): never {

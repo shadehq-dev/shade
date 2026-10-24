@@ -66,7 +66,7 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
     db,
     actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'E2E' },
     via: 'cli',
-    get storage() {
+    get files() {
       return unavailable()
     },
     get rebuild() {

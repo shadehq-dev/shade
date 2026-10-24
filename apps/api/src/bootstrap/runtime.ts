@@ -3,7 +3,7 @@ import {
   adminFrameOrigins,
   createRebuildTrigger,
   createPreviewTokens,
-  createWorkerChecks,
+  createThreadChecks,
   createTeamAuth,
   follow,
   frontendOrigins,
@@ -32,9 +32,9 @@ import {
   type TeamAuth,
   type HookRunner,
   type PreviewTokens,
-  type WorkerChecks,
+  type ThreadChecks,
   type LoadedPluginPackage,
-  type StorageDriver,
+  type FilesDriver,
   SYSTEM_ACTOR_ID,
   type Vault,
   type UserAuth
@@ -50,7 +50,7 @@ import { baseContext } from '../http/context'
 import { createRedisPorts, type RedisPorts } from '../redis/driver'
 import { hookFailures, sandboxCrashes, type ReportError } from './capture'
 import { oneAtATime } from './one-at-a-time'
-import { createStorageFor } from './storage'
+import { createFilesFor } from './files'
 
 /** A trusted plugin loaded at start: its name, its folder, and the file that exports its manifest. */
 export interface PluginEntry {
@@ -73,7 +73,7 @@ export interface ReloadCause {
 export interface Runtime {
   config: Config
   db: Database
-  readonly storage: StorageDriver
+  readonly files: FilesDriver
   /** Better Auth for editors (sessions, passwords), created on first use. */
   readonly auth: TeamAuth
   /** Better Auth for users (decision 0006): a separate instance, served on the public role. Created on first use. */
@@ -148,8 +148,8 @@ export interface Runtime {
   readonly redis: RedisPorts
   /** Signs and reads preview tokens with APP_SECRET (decision 0013): every request's context has it. */
   readonly previews: PreviewTokens
-  /** The accessibility check's worker thread (decision 0013), when the server knows its worker script. */
-  readonly checks?: WorkerChecks
+  /** The accessibility check's worker thread (decision 0013), when the server knows its thread entry. */
+  readonly checks?: ThreadChecks
   /** Hook runner that waits for the plugins to load. */
   hooks: HookRunner
   /**
@@ -163,10 +163,10 @@ export interface Runtime {
 
 export interface RuntimeOptions {
   /**
-   * The accessibility check's worker script (`dist/accessibility-worker.mjs`, or `src/accessibility-worker.ts` under
+   * The accessibility check's thread entry (`dist/accessibility-thread.mjs`, or `src/accessibility-thread.ts` under
    * tsx), from server.ts. Without it (tests) checks run in the calling thread.
    */
-  accessibilityWorker?: URL
+  accessibilityThread?: URL
   /** The ports for work in flight, instead of a Redis at REDIS_URL (tests: the memory ports). */
   redis?: RedisPorts
   /** The clock of the 60-second safety re-reads (`follow`; tests: `manualClock`). */
@@ -177,7 +177,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
   const { db, close: closeDb } = createDbWithClose(config)
   // A password hash takes about 128 MiB: only so many at once in this process (crypto.ts).
   limitPasswordHashing(config.PASSWORD_HASH_CONCURRENCY)
-  let storage: StorageDriver | undefined
+  let files: FilesDriver | undefined
   let auth: TeamAuth | undefined
   let userAuth: UserAuth | undefined
   let rebuild: RebuildTrigger | undefined
@@ -254,7 +254,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
   /** The system's context for core's own work outside a request (rebuild targets, the admin's framed origins). */
   const systemContext = (name: string): ServiceContext => ({ ...baseContext(runtime, 'cli'), actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name } })
   const previews = createPreviewTokens(config.APP_SECRET)
-  const checks = options.accessibilityWorker ? createWorkerChecks({ workerUrl: options.accessibilityWorker }) : undefined
+  const checks = options.accessibilityThread ? createThreadChecks({ threadUrl: options.accessibilityThread }) : undefined
   // What fails is recorded in the error log (decision 0019; capture.ts).
   const report: ReportError = error => runtime.reportError(error)
   const onHookError = hookFailures(report)
@@ -346,9 +346,9 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
       })
       return userAuth
     },
-    get storage() {
-      storage ??= createStorageFor(config)
-      return storage
+    get files() {
+      files ??= createFilesFor(config)
+      return files
     },
     vault,
     get rebuild() {

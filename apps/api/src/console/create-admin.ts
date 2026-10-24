@@ -195,7 +195,7 @@ export async function main(argv: string[]): Promise<number> {
     db,
     actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
     via: 'cli',
-    get storage(): never {
+    get files(): never {
       return unavailable('Storage')()
     },
     get rebuild(): never {

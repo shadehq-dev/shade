@@ -10,7 +10,7 @@ import { setPluginSwitch } from '../../../kernel/plugins/switch'
 import { createVault } from '../../../kernel/vault'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { pluginActor } from '../../../kernel/actor'
-import { createLocalStorage } from '../../media/server/storage'
+import { createLocalFiles } from '../../media/server/files'
 import type { Payment, PaymentStatus } from '../shared/payments'
 import { clearPaymentHandlers, createCheckout, deliverMissedPaymentStatuses, getPaymentById, getPaymentSettings, handlePaymentWebhook, isPaymentsConfigured, listPayments, refundPayment, registerPaymentHandler, updatePaymentSettings } from './payments'
 import type { PaymentProvider } from './providers/types'
@@ -65,7 +65,7 @@ describe.skipIf(!TEST_DATABASE_URL)('payments', () => {
     db: test.db,
     actor: role ? { id: SYSTEM_ACTOR_ID, role, name: 'CLI' } : null,
     via: 'api',
-    storage: createLocalStorage({ root: '.', publicBaseUrl: 'https://admin.example.org/uploads' }),
+    files: createLocalFiles({ root: '.', publicBaseUrl: 'https://admin.example.org/uploads' }),
     rebuild: { request: () => {}, flush: async () => {} },
     hooks: noopHooks,
     vault: createVault('a-secret-that-is-long-enough-for-tests', 'shade:plugin-settings'),

@@ -48,7 +48,7 @@ describe.skipIf(!TEST_DATABASE_URL)('pluginKv (decision 0010)', () => {
     db: test.db,
     actor: { id: SYSTEM_ACTOR_ID, role, name: 'CLI' },
     via: 'admin',
-    get storage(): never {
+    get files(): never {
       throw new Error('unused')
     },
     rebuild: { request: () => {}, flush: async () => {} },

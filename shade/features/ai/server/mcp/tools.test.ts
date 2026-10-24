@@ -14,7 +14,7 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../
 import { loadEntryProbe, MENU, PAGES, POSTS, resetEntryProbe } from '../../../../kernel/plugins/fixtures/entry-probe/testing'
 import { SYSTEM_ACTOR_ID } from '../../../audit/server/audit'
 import { createEntry, getEntry, publishEntry } from '../../../entries/server/collections'
-import { createLocalStorage } from '../../../media/server/storage'
+import { createLocalFiles } from '../../../media/server/files'
 import { getMedia, updateMedia, uploadMedia } from '../../../media/server/media'
 import { updateSettings } from '../../../settings/server/settings'
 import { createTeamMember } from '../../../team/server/team'
@@ -156,7 +156,7 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
     db: test.db,
     actor,
     via,
-    storage: createLocalStorage({ root, publicBaseUrl: 'https://admin.example.com/uploads' }),
+    files: createLocalFiles({ root, publicBaseUrl: 'https://admin.example.com/uploads' }),
     rebuild: { request: () => {}, flush: async () => {} },
     hooks: { run: async () => {} }
   })

@@ -66,7 +66,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin health (decision 0010)', () => {
     db: test.db,
     actor: role ? { id: SYSTEM_ACTOR_ID, role, name: 'CLI' } : null,
     via: 'admin',
-    storage: undefined as never,
+    files: undefined as never,
     rebuild: { request: () => {}, flush: async () => {} },
     hooks: noopHooks,
     cache: coordination.cache

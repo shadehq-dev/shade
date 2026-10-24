@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { Readable } from 'node:stream'
 import { CreateBucketCommand, S3Client } from '@aws-sdk/client-s3'
 import { describe, expect, it } from 'vitest'
-import { createS3Storage, type S3StorageOptions } from './s3'
+import { createS3Files, type S3FilesOptions } from './s3'
 
 interface SdkRequest {
   method: string
@@ -44,7 +44,7 @@ function fakeS3() {
     if (request.method === 'HEAD') return answer(200)
     return { response: { statusCode: 200, headers: { 'content-length': String(object.body.byteLength) }, body: Readable.from([Buffer.from(object.body)]) } }
   }
-  return { requestHandler: { handle } as unknown as S3StorageOptions['requestHandler'], objects, requests }
+  return { requestHandler: { handle } as unknown as S3FilesOptions['requestHandler'], objects, requests }
 }
 
 describe('S3 storage', () => {
@@ -52,7 +52,7 @@ describe('S3 storage', () => {
 
   it('puts, reads, checks and deletes objects, path-style under its prefix', async () => {
     const s3 = fakeS3()
-    const storage = createS3Storage({ ...options, forcePathStyle: true, requestHandler: s3.requestHandler })
+    const storage = createS3Files({ ...options, forcePathStyle: true, requestHandler: s3.requestHandler })
     const body = new TextEncoder().encode('hallo')
     await storage.put('media/2026/10/a b.webp', body, { contentType: 'image/webp' })
     expect(s3.requests[0]).toMatchObject({ method: 'PUT', url: expect.stringMatching(/^https:\/\/s3\.nl-ams\.scw\.cloud\/voorbeeld-media\/shade\/media\/2026\/10\/a%20b\.webp/) })
@@ -69,13 +69,13 @@ describe('S3 storage', () => {
 
   it('addresses the bucket in the host name unless path-style is asked for', async () => {
     const s3 = fakeS3()
-    const storage = createS3Storage({ ...options, prefix: '', requestHandler: s3.requestHandler })
+    const storage = createS3Files({ ...options, prefix: '', requestHandler: s3.requestHandler })
     await storage.put('media/x.png', new Uint8Array([1]))
     expect(s3.requests[0]!.url).toMatch(/^https:\/\/voorbeeld-media\.s3\.nl-ams\.scw\.cloud\/media\/x\.png/)
   })
 
   it('refuses unsafe keys and reports S3 errors without credentials', async () => {
-    const storage = createS3Storage({ ...options, secretAccessKey: 'wrong', accessKeyId: 'other', requestHandler: fakeS3().requestHandler })
+    const storage = createS3Files({ ...options, secretAccessKey: 'wrong', accessKeyId: 'other', requestHandler: fakeS3().requestHandler })
     await expect(storage.get('../etc/passwd')).rejects.toMatchObject({ code: 'VALIDATION' })
     await expect(storage.get('/absolute')).rejects.toMatchObject({ code: 'VALIDATION' })
     const error = await storage.put('media/x.png', new Uint8Array([1])).catch((caught: Error) => caught)
@@ -105,7 +105,7 @@ describe.skipIf(!endpoint)('S3 storage (real server)', () => {
   it('stores, reads and deletes a file', async () => {
     const admin = new S3Client({ region: real.region, endpoint: real.endpoint, forcePathStyle: true, credentials: real })
     await admin.send(new CreateBucketCommand({ Bucket: real.bucket }))
-    const storage = createS3Storage(real)
+    const storage = createS3Files(real)
     const body = new Uint8Array(256 * 1024).map((_, index) => index % 251)
     await storage.put('media/2026/10/één bestand.pdf', body, { contentType: 'application/pdf' })
     expect(await storage.exists('media/2026/10/één bestand.pdf')).toBe(true)
@@ -116,7 +116,7 @@ describe.skipIf(!endpoint)('S3 storage (real server)', () => {
     await storage.delete('media/2026/10/één bestand.pdf')
     expect(await storage.exists('media/2026/10/één bestand.pdf')).toBe(false)
 
-    const wrong = createS3Storage({ ...real, secretAccessKey: 'not-the-secret' })
+    const wrong = createS3Files({ ...real, secretAccessKey: 'not-the-secret' })
     await expect(wrong.put('media/x.png', new Uint8Array([1]))).rejects.toThrow(/^S3 put of "media\/x\.png" failed: 403 SignatureDoesNotMatch$/)
   })
 })

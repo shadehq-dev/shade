@@ -1,7 +1,7 @@
 import { pluginActor, type Actor, type Via } from './actor'
 import type { Database } from './db'
 import type { HookRunner } from './hooks'
-import type { Cache, Counters, RebuildTrigger, EmailDriver, Leases, Messages, PaymentProvider, PreviewTokens, StorageDriver, WorkerChecks, WorkQueue } from './ports'
+import type { Cache, Counters, RebuildTrigger, EmailDriver, Leases, Messages, PaymentProvider, PreviewTokens, FilesDriver, ThreadChecks, WorkQueue } from './ports'
 import type { Vault } from './vault'
 
 /**
@@ -14,7 +14,7 @@ export interface ServiceContext {
   /** `null` for anonymous calls (only login, session/token resolution accept that). */
   actor: Actor | null
   via: Via
-  storage: StorageDriver
+  files: FilesDriver
   rebuild: RebuildTrigger
   /** Module lifecycle hooks. Services call `ctx.hooks.run(ctx, 'onPublish', …)` after commit. */
   hooks: HookRunner
@@ -49,7 +49,7 @@ export interface ServiceContext {
    * Checks in a worker thread with a time budget (decision 0013): the accessibility check on publish. The API sets it;
    * without it (scripts, tests) a check runs in this thread.
    */
-  checks?: WorkerChecks
+  checks?: ThreadChecks
   /*
    * The ports for work in flight (decision 0003 point 3), made by the API's Redis driver (`apps/api/src/redis/`) or,
    * in tests, `memoryCoordination`. The API sets them. The worker container role's `Scheduler` takes schedules' leases

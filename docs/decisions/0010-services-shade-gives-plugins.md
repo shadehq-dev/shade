@@ -220,7 +220,7 @@ What changed with this rewrite:
     - The consent words are in English and Dutch, like every capability's.
     - Plugins never get the submissions' actions, `collections.forms.*` ([0008](0008-one-capabilities-declaration.md)).
       Untrusted plugins may not receive submissions.
-11. **Media storage drivers.** Local volume or S3 behind `StorageDriver`
+11. **Media storage drivers.** Local volume or S3 behind `FilesDriver` (the `files` port, was `StorageDriver`)
     ([0005](0005-collections-fields-languages-and-media.md)); private file storage per plugin (`files`, point 21) will
     use the same drivers.
 12. **Retention and privacy as capabilities core keeps.** A plugin registers its kinds of personal data

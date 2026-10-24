@@ -10,7 +10,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../kernel/context'
 import { definePlugin } from '../../../kernel/plugins/define'
 import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../kernel/plugins/fixtures/entry-probe/testing'
-import { createLocalStorage } from './storage'
+import { createLocalFiles } from './files'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { deleteMedia, deleteOrphanedFiles, getMedia, getMediaUsage, listMedia, cropMedia, replaceMedia, updateMedia, uploadMedia } from './media'
 import * as tables from '../../../exports/tables'
@@ -62,7 +62,7 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     db: test.db,
     actor,
     via: 'admin',
-    storage: createLocalStorage({ root, publicBaseUrl: 'https://admin.example.com/uploads' }),
+    files: createLocalFiles({ root, publicBaseUrl: 'https://admin.example.com/uploads' }),
     rebuild: { request: (reason: string) => void rebuilds.push(reason), flush: async () => {} },
     hooks: { run: async (_ctx, name) => void hooks.push(name) }
   })
@@ -85,7 +85,7 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     expect(media.variants.map(v => `${v.width}.${v.format}`)).toEqual(['320.avif', '320.webp', '640.avif', '640.webp', '700.avif', '700.webp'])
     expect(await files()).toBe(7)
 
-    const stored = await context().storage.get(media.storageKey)
+    const stored = await context().files.get(media.storageKey)
     expect(Buffer.from(stored!).includes('GPS 52.37N')).toBe(false)
     expect(hooks).toEqual(['onMediaUpload'])
     expect(await getMedia(admin(), media.id)).toEqual(media)
@@ -125,7 +125,7 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     const replaced = await replaceMedia(admin(), media.id, { filename: 'team-2026.png', data: await photo(400, 400, 'png') })
     expect(replaced).toMatchObject({ id: media.id, filename: 'team-2026.png', mime: 'image/png', width: 400, height: 400, alt: 'Het team', focal: { x: 0.2, y: 0.3 } })
     expect(replaced.storageKey).not.toBe(media.storageKey)
-    expect(await context().storage.get(media.storageKey)).toBeNull()
+    expect(await context().files.get(media.storageKey)).toBeNull()
     expect(await files()).toBe(1 + replaced.variants.length)
 
     // An image stays an image (and a PDF a PDF); AI clients may not replace files.
@@ -271,10 +271,10 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
 
   it('remembers files the storage would not delete, and deletes them later', async () => {
     const media = await uploadMedia(admin(), { filename: 'weg.jpg', data: await photo(40, 40) })
-    const storage = admin().storage
+    const storage = admin().files
     let down = true
     const flaky = { ...storage, delete: async (key: string) => (down ? Promise.reject(new Error('storage unreachable')) : storage.delete(key)) }
-    const withFlaky = () => Object.create(admin(), { storage: { value: flaky } }) as ServiceContext
+    const withFlaky = () => Object.create(admin(), { files: { value: flaky } }) as ServiceContext
 
     await deleteMedia(withFlaky(), media.id)
     const keys = [media.storageKey, ...media.variants.map(variant => variant.storageKey)]

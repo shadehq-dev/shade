@@ -31,7 +31,7 @@ export * from '../kernel/permissions'
 export * from '../kernel/protection/protection'
 export * from '../features/publishing/server/preview'
 export * from '../features/publishing/server/accessibility'
-export type { PreviewTokenClaims, PreviewTokens, WorkerCheckResult, WorkerChecks } from '../kernel/ports'
+export type { PreviewTokenClaims, PreviewTokens, ThreadCheckResult, ThreadChecks } from '../kernel/ports'
 // The plugin platform's ports and the supervisor's thread types (decisions 0003, 0010), for the API's drivers. Its
 // services (capabilities, process status, health) join this entry when built: every service exported
 // here must refuse before it does anything (service-access.test.ts).
@@ -127,7 +127,7 @@ export * from '../features/settings/server/settings'
 export * from '../features/team/server/team'
 export * from '../features/team/server/roles'
 export * from '../features/team/server/password-links'
-export * from '../features/media/server/storage'
+export * from '../features/media/server/files'
 export * from '../features/plugin-manager/server/plugins'
 export * from '../kernel/vault'
 export * from '../features/plugin-manager/server/turn-off'

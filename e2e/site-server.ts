@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url'
 import { getBlock, registerBlock, setRuntimeBlocks } from '@shadestack/core/blocks'
 import {
   createApiToken,
-  createLocalStorage,
+  createLocalFiles,
   createPreviewTokens,
   createVault,
   followPublicPaths,
@@ -102,7 +102,7 @@ function seedContext(db: Database): ServiceContext {
     db,
     actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Site test' },
     via: 'cli',
-    storage: createLocalStorage({ root: uploads, publicBaseUrl: `${apiUrl}/uploads` }),
+    files: createLocalFiles({ root: uploads, publicBaseUrl: `${apiUrl}/uploads` }),
     rebuild: { request: () => {}, flush: async () => {} },
     hooks: noopHooks,
     // The API's own vault, so the email and payment settings it reads are the ones sealed here.

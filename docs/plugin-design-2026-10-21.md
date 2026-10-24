@@ -570,7 +570,7 @@ singleton, lease held elsewhere: stays 'stopped' with note "standby on <holder>"
 - `onEnable` and `onDisable` keep running on the `admin` container role, as today.
 - Processes never run outside the worker container role (0002 point 3).
 
-**The thread entry** is `apps/api/src/process-thread.ts`, built next to `accessibility-worker.mjs`. It:
+**The thread entry** is `apps/api/src/process-thread.ts`, built next to `accessibility-thread.mjs`. It:
 - receives `workerData` with config values (database URL, pool max 2, Redis URL, package folder); `config.ts` stays the only reader of the environment;
 - registers the plugin module hooks, imports `plugin.mjs` and finds `processes[name]`;
 - builds a context with `asPlugin` (the plugin's own actor; `asPluginItself` until naming PR 12), runs `start(ctx, signal)`, and posts heartbeats and status.

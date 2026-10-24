@@ -102,7 +102,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the read slot', () => {
     db: test.db,
     actor,
     via: 'api',
-    get storage(): never {
+    get files(): never {
       throw new Error('unused')
     },
     rebuild: { request: () => {}, flush: async () => {} },

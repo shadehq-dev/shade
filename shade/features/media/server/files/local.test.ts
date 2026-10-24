@@ -2,7 +2,7 @@ import { mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createLocalStorage, resolveKey } from './local'
+import { createLocalFiles, resolveKey } from './local'
 
 describe('resolveKey', () => {
   const root = path.resolve('/data/uploads')
@@ -23,7 +23,7 @@ describe('resolveKey', () => {
   })
 })
 
-describe('createLocalStorage', () => {
+describe('createLocalFiles', () => {
   let root: string
   beforeEach(async () => {
     root = await mkdtemp(path.join(tmpdir(), 'shade-storage-'))
@@ -33,7 +33,7 @@ describe('createLocalStorage', () => {
   })
 
   it('writes, reads, checks and deletes files, tidying empty folders', async () => {
-    const storage = createLocalStorage({ root, publicBaseUrl: 'https://admin.example.com/uploads/' })
+    const storage = createLocalFiles({ root, publicBaseUrl: 'https://admin.example.com/uploads/' })
     const key = 'media/2026/10/a b.png'
     await storage.put(key, new Uint8Array([1, 2, 3]))
     expect(await storage.exists(key)).toBe(true)
@@ -50,7 +50,7 @@ describe('createLocalStorage', () => {
   })
 
   it('refuses unsafe keys on every method', async () => {
-    const storage = createLocalStorage({ root, publicBaseUrl: 'https://admin.example.com/uploads' })
+    const storage = createLocalFiles({ root, publicBaseUrl: 'https://admin.example.com/uploads' })
     await expect(storage.put('../escape.png', new Uint8Array([1]))).rejects.toThrow('Invalid storage key')
     await expect(storage.get('../escape.png')).rejects.toThrow('Invalid storage key')
     expect(() => storage.url('/etc/passwd')).toThrow('Invalid storage key')

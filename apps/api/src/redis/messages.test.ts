@@ -71,7 +71,7 @@ const adminOn = (runtime: Runtime): ServiceContext => ({
   db: runtime.db,
   actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Test' },
   via: 'admin',
-  get storage(): never {
+  get files(): never {
     throw new Error('unused')
   },
   rebuild: { request: () => {}, flush: async () => {} },

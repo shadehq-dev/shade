@@ -8,8 +8,8 @@ export function baseContext(runtime: Runtime, via: Via): ServiceContext {
     db: runtime.db,
     actor: null,
     via,
-    get storage() {
-      return runtime.storage
+    get files() {
+      return runtime.files
     },
     get rebuild() {
       return runtime.rebuild

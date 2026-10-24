@@ -37,6 +37,8 @@ and why; the threat model's row on renames is proven by the migration's test.
 
 *Amended* on 24 October 2026 (naming pull request 10, its second part; Dimitri, 24 October 2026: the subdomain built with it): points 12 and 13 say how the two addresses work. One container answers both: on the admin's own address it serves the admin and the team's API, so the session cookie, passkeys and the origin check stay on one origin, without CORS; an admin screen opened at the API's address is led there (308, path and query kept). The links in the team's emails (resetting a password, confirming an address) go to the admin's address, since they open admin screens; point 12 named them under the API's. `PUBLIC_URL` alone stops the start with what to rename; beside `SHADE_API_URL` it is ignored with a warning. Hosting the admin's static files apart from the API (a CDN) is not built: it needs CORS with credentials and the API's address in the admin's build.
 
+*Amended* on 24 October 2026 (naming pull request 11, the ports): point 5's `storage` port is `files` (`ctx.files`, `FilesDriver`), and the checks in a worker thread are `ThreadChecks`; point 18 marks it done and adds its names to the table.
+
 ## Context
 The code went through several shapes:
 - **The backend's language.** Go or Rust would use less memory per request on small servers (old 0001). In phase 11 the
@@ -130,7 +132,7 @@ What changed against the old records:
      checks, the capability registry and the manifest's feature parts follow the same pattern;
    - an **event** the lower part sends and the higher part listens to;
    - a **port** on the service context: an interface the kernel declares, implemented by a **driver** (today `rebuild`,
-     `storage` and `mail`; `storage` becomes the `files` port in the naming PRs; `rebuild` was `deploy`).
+     `files` and `mail`; `files` was `storage` and `rebuild` was `deploy`, until the naming PRs).
    Types the kernel must name are declared by the part that owns them, by module augmentation (`HookPayloads`, and each
    feature's part of the plugin manifest, `ShadePlugin`). The manifest is the `definePlugin` object of a plugin's
    `plugin.ts`; its top-level keys are **manifest parts**: **core parts**, which the kernel handles itself (today
@@ -234,7 +236,7 @@ What changed against the old records:
        `deployWebhookUrl` → `buildHookUrl`; done);
     10. addresses, and `Published*`, `content.read`, paths and `allowedSources` where not done yet (done:
         `content.read` and `Published*`, then the addresses with the admin on a subdomain of the API's domain);
-    11. ports (`files`, `ThreadChecks`);
+    11. ports (`files`, `ThreadChecks`; done);
     12. context helpers (`asPlugin` → `forPlugin`, then `asPluginItself` → `asPlugin`, in one PR);
     13. `features/services` folded into the capability registry;
     14. a docs sweep.
@@ -279,6 +281,8 @@ What changed against the old records:
     | the website plugin's `deployWebhookUrl` | `buildHookUrl` | 9 (done) |
     | the action `site.read` (stored in custom roles and refusals) | `content.read` (migration 0019) | 10 (done) |
     | `PUBLIC_URL`; the service context's `publicUrl` | `SHADE_API_URL` and `SHADE_ADMIN_URL`; `apiUrl` and `adminUrl` | 10 (done) |
+    | the port `storage` (`ctx.storage`), `StorageDriver`, `createLocalStorage`, `createS3Storage`, `media/server/storage/` | `files` (`ctx.files`), `FilesDriver`, `createLocalFiles`, `createS3Files`, `media/server/files/` | 11 (done) |
+    | `WorkerChecks`, `WorkerCheckResult`, `createWorkerChecks({ workerUrl, maxWorkers })`, `accessibility-worker.ts` | `ThreadChecks`, `ThreadCheckResult`, `createThreadChecks({ threadUrl, maxThreads })`, `accessibility-thread.ts` | 11 (done) |
     | the content API's shapes `PublicPage`, `PublicPageSummary`, `PublicSiteData`, `PublicMedia`, `PublicEntry`, `PublicAddress`, `PublicLanguages`, `PublicSettings`, `PublicSeo`, `PublicForm`, `PublicFormField`, `PublicBlockType`, `PublicConsentCategory`, `PublicEntryListQuery`, `PublicEntryListOptions` | `Published*` | 10 (done) |
     | `asPlugin` | `forPlugin`: runs plugin code for whoever caused the event, with their rights | 12 |
     | `asPluginItself` | `asPlugin`: acts as the plugin's own actor | 12 |

@@ -44,7 +44,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the deprecated read helpers of the testing 
     db: test.db,
     actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Site build', readOnly: true },
     via: 'api',
-    get storage(): never {
+    get files(): never {
       throw new Error('unused')
     },
     rebuild: { request: () => {}, flush: async () => {} },
