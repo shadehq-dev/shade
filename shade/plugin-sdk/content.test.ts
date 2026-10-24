@@ -4,7 +4,7 @@ import path from 'node:path'
 import sharp from 'sharp'
 import { desc } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { createLocalStorage } from '../features/media/server/storage'
+import { createLocalFiles } from '../features/media/server/files'
 import { asPlugin, type ServiceContext } from '../kernel/context'
 import { pluginActor, type Actor } from '../kernel/actor'
 import { setCustomRoles } from '../kernel/permissions'
@@ -118,7 +118,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the plugin SDK’s content services (decisi
     db: test.db,
     actor,
     via: 'api',
-    storage: createLocalStorage({ root, publicBaseUrl: 'https://admin.example.test/uploads' }),
+    files: createLocalFiles({ root, publicBaseUrl: 'https://admin.example.test/uploads' }),
     rebuild: { request: () => {}, flush: async () => {} },
     hooks: withHooks ? hooks : { run: async () => {} }
   }, plugin)

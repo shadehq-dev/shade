@@ -71,7 +71,7 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     db: test.db,
     actor,
     via: 'admin',
-    get storage(): never {
+    get files(): never {
       throw new Error('unused')
     },
     rebuild: { request: vi.fn((reason: string) => void rebuilds.push(reason)), flush: async () => {} },

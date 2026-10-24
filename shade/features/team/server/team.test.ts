@@ -55,7 +55,7 @@ describe.skipIf(!TEST_DATABASE_URL)('team service', () => {
     db: test.db,
     actor,
     via,
-    get storage(): never {
+    get files(): never {
       throw new Error('unused')
     },
     get rebuild(): never {

@@ -6,7 +6,7 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../
 import { noopHooks } from '../../../kernel/hooks'
 import { loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../../kernel/plugins/fixtures/entry-probe/testing'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
-import { createLocalStorage } from '../../media/server/storage'
+import { createLocalFiles } from '../../media/server/files'
 // Links resolve to paths through the address sources (decision 0013), as in the API.
 import '../../paths/server'
 import { createEntry, deleteEntry, getPublicEntry, publishEntry } from './collections'
@@ -34,7 +34,7 @@ describe.skipIf(!TEST_DATABASE_URL)('links to entries', () => {
     db: test.db,
     actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
     via: 'admin',
-    storage: createLocalStorage({ root: '.', publicBaseUrl: 'https://admin.example.org/uploads' }),
+    files: createLocalFiles({ root: '.', publicBaseUrl: 'https://admin.example.org/uploads' }),
     rebuild: { request: () => {}, flush: async () => {} },
     hooks: noopHooks
   })

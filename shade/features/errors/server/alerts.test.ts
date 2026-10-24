@@ -57,7 +57,7 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
       db: test.db,
       actor,
       via: 'cli',
-      storage: undefined as never,
+      files: undefined as never,
       rebuild: { request: () => {}, flush: async () => {} },
       hooks: noopHooks,
       mail: { send: async (message) => {

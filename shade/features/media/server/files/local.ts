@@ -2,9 +2,9 @@ import { randomBytes } from 'node:crypto'
 import { mkdir, readFile, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { validation } from '../../../../kernel/errors'
-import type { StorageDriver } from './types'
+import type { FilesDriver } from './types'
 
-export interface LocalStorageOptions {
+export interface LocalFilesOptions {
   /** Absolute directory where files are written, e.g. `/data/uploads`. Created if missing. */
   root: string
   /** Public URL that maps to `root`, without trailing slash, e.g. `https://admin.example.com/uploads`. */
@@ -26,7 +26,7 @@ const isMissing = (error: unknown) => (error as NodeJS.ErrnoException | null)?.c
  * - `exists`: `stat`, false on `ENOENT`.
  * - `url`: `${publicBaseUrl}/${key}` with each segment `encodeURIComponent`-ed.
  */
-export function createLocalStorage(options: LocalStorageOptions): StorageDriver {
+export function createLocalFiles(options: LocalFilesOptions): FilesDriver {
   const root = path.resolve(options.root)
   const base = options.publicBaseUrl.replace(/\/+$/, '')
 

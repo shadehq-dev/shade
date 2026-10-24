@@ -28,7 +28,7 @@
     "./mcp": "./features/ai/server/mcp/index.ts",
     "./plugins": "./exports/plugins.ts",
     "./fields": "./fields/shared.ts",
-    "./accessibility-worker": "./features/publishing/server/accessibility-worker.ts"
+    "./accessibility-thread": "./features/publishing/server/accessibility-thread.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json && astro check --root . --tsconfig tsconfig.astro.json",

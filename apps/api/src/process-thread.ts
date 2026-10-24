@@ -16,11 +16,11 @@ import type { Config } from './config'
 import { registerPluginModules } from './plugin-modules'
 import { createRedisPorts, type RedisPorts } from './redis/driver'
 import type { PluginEntry } from './bootstrap/runtime'
-import { createStorageFor } from './bootstrap/storage'
+import { createFilesFor } from './bootstrap/files'
 
 /*
  * The worker thread entry of a plugin's process (decision 0010 point 16; plugin platform design §4.4), built next to
- * `accessibility-worker.mjs` (scripts/build.mjs). The supervisor's thread factory (worker/threads.ts) starts one per
+ * `accessibility-thread.mjs` (scripts/build.mjs). The supervisor's thread factory (worker/threads.ts) starts one per
  * process, on the worker container role only. `config.ts` stays the only reader of the environment: the thread gets
  * its config values in `workerData`, and no environment at all.
  *
@@ -106,14 +106,14 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
     if (!found) throw new Error(`The ${data.plugin} plugin has no process named ${data.process}`)
 
     const vault = createVault(config.APP_SECRET, 'shade:plugin-settings')
-    let storage: ServiceContext['storage'] | undefined
+    let files: ServiceContext['files'] | undefined
     const system: ServiceContext = {
       db,
       actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: `process ${data.plugin}:${data.process}` },
       via: 'cli',
-      get storage() {
-        storage ??= createStorageFor(config)
-        return storage
+      get files() {
+        files ??= createFilesFor(config)
+        return files
       },
       get rebuild() {
         rebuild ??= createRebuildTrigger({ db, debounceMs: config.REBUILD_DEBOUNCE_MS, maxWaitMs: config.REBUILD_MAX_WAIT_MS, context: () => system })

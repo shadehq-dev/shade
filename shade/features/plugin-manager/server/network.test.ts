@@ -123,7 +123,7 @@ describe.skipIf(!TEST_DATABASE_URL)('pluginFetch (decision 0008 point 3)', () =>
     db: test.db,
     actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
     via: 'admin',
-    get storage(): never {
+    get files(): never {
       throw new Error('unused')
     },
     rebuild: { request: () => {}, flush: async () => {} },

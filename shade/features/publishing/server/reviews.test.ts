@@ -50,7 +50,7 @@ describe.skipIf(!TEST_DATABASE_URL)('review workflows', () => {
       db: test.db,
       actor,
       via: 'admin',
-      get storage(): never {
+      get files(): never {
         throw new Error('unused')
       },
       rebuild: { request: () => {}, flush: async () => {} },

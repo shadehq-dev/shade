@@ -38,7 +38,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log (decision 0019)', () => {
     db: test.db,
     actor,
     via: 'admin',
-    storage: undefined as never,
+    files: undefined as never,
     rebuild: { request: () => {}, flush: async () => {} },
     hooks
   })

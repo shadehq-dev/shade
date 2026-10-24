@@ -93,7 +93,7 @@ describe.skipIf(!TEST_DATABASE_URL)('form submissions for plugins (decision 0010
     db: test.db,
     actor,
     via: actor ? 'admin' : 'api',
-    get storage(): never {
+    get files(): never {
       throw new Error('unused')
     },
     rebuild: { request: () => {}, flush: async () => {} },

@@ -108,7 +108,7 @@ describe('a loaded package’s admin screens and site part (roadmap 15.3)', () =
     db: undefined as never,
     actor: role === 'plugin' ? pluginActor('dev-probe') : role ? { id: 'u1', role, name: 'Ann' } : null,
     via: 'admin',
-    get storage(): never {
+    get files(): never {
       throw new Error('unused')
     },
     rebuild: { request: () => {}, flush: async () => {} },
@@ -173,7 +173,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
     db: test.db,
     actor: { id: SYSTEM_ACTOR_ID, role, name: 'CLI' },
     via: 'admin',
-    get storage(): never {
+    get files(): never {
       throw new Error('unused')
     },
     rebuild: { request: () => {}, flush: async () => {} },

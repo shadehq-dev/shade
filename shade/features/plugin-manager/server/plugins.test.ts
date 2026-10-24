@@ -55,7 +55,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin switch and settings', () => {
     db: test.db,
     actor: { id: SYSTEM_ACTOR_ID, role, name: 'CLI' },
     via: 'admin',
-    get storage(): never {
+    get files(): never {
       throw new Error('unused')
     },
     rebuild: { request: reason => void rebuilds.push(reason), flush: async () => {} },

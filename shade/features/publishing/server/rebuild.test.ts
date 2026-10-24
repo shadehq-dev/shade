@@ -17,7 +17,7 @@ describe('requestRebuild', () => {
       db: undefined as never,
       actor,
       via: 'admin',
-      get storage(): never {
+      get files(): never {
         throw new Error('unused')
       },
       rebuild: { request: (reason: string, by?: string | null) => void requests.push([reason, by]), flush: async () => {} },

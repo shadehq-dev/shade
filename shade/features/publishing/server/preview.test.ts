@@ -31,7 +31,7 @@ describe('preview tokens', () => {
 
   // Decision 0013, threat model: preview tokens used by another plugin.
   it('gives a token back only to the plugin that issued it, and only to code SHADE called as that plugin', () => {
-    const base = { db: {} as never, actor: { id: VERSION, role: 'editor', name: 'Editor' }, via: 'admin', storage: {} as never, rebuild: { request: () => {}, flush: async () => {} }, hooks: noopHooks, previews: createPreviewTokens(SECRET) } as ServiceContext
+    const base = { db: {} as never, actor: { id: VERSION, role: 'editor', name: 'Editor' }, via: 'admin', files: {} as never, rebuild: { request: () => {}, flush: async () => {} }, hooks: noopHooks, previews: createPreviewTokens(SECRET) } as ServiceContext
     const pages = asPlugin(base, 'pages-probe')
     const other = asPlugin(base, 'other-probe')
     const { token } = createPreviewToken(pages, { subject: PAGE, versionId: VERSION, locale: 'en' })
@@ -47,7 +47,7 @@ describe('preview tokens', () => {
   })
 
   it('opens no draft for a reader of published content only, even with a valid token of the issuer', async () => {
-    const base = { db: {} as never, actor: { id: VERSION, role: 'editor', name: 'Editor' }, via: 'admin', storage: {} as never, rebuild: { request: () => {}, flush: async () => {} }, hooks: noopHooks, previews: createPreviewTokens(SECRET) } as ServiceContext
+    const base = { db: {} as never, actor: { id: VERSION, role: 'editor', name: 'Editor' }, via: 'admin', files: {} as never, rebuild: { request: () => {}, flush: async () => {} }, hooks: noopHooks, previews: createPreviewTokens(SECRET) } as ServiceContext
     const pages = asPlugin(base, 'pages-probe')
     const { token } = createPreviewToken(pages, { subject: PAGE, versionId: VERSION })
     const publishedOnly = Object.create(pages, { [PUBLISHED_ONLY]: { value: true } }) as ServiceContext

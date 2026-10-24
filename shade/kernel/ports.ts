@@ -10,7 +10,7 @@ import * as z from 'zod'
  * Where uploaded files live. Implementations: local filesystem and S3-compatible (phase 03).
  * Keys are relative, forward-slash separated paths such as `media/2026/09/abc123.webp`.
  */
-export interface StorageDriver {
+export interface FilesDriver {
   /** Writes `body` under `key`, overwriting any existing object. */
   put(key: string, body: Uint8Array, options?: { contentType?: string }): Promise<void>
   /** Reads the object, or returns `null` when it does not exist. */
@@ -121,20 +121,20 @@ export interface PreviewTokens {
   verify(token: string, now?: Date): (PreviewTokenClaims & { exp: number }) | null
 }
 
-/** How a check in a worker thread ended: its result, or past its time budget, or the worker failed. */
-export type WorkerCheckResult<T>
+/** How a check in a worker thread ended: its result, or past its time budget, or the thread failed. */
+export type ThreadCheckResult<T>
   = | { status: 'done', result: T }
     | { status: 'timeout', timeoutMs: number }
     | { status: 'failed', error: string }
 
 /**
  * Checks that run in a worker thread with a time budget (decision 0013), so a page that takes long to check never
- * holds up the API: past the budget the worker is stopped and the check counts as failed. The API makes one with the
- * worker script of its build.
+ * holds up the API: past the budget the thread is stopped and the check counts as failed. The API makes one with the
+ * thread entry of its build.
  */
-export interface WorkerChecks {
+export interface ThreadChecks {
   /** `@shadestack/a11y`'s `checkAccessibility` on `input` (decision 0016). */
-  accessibility(input: unknown, options: { timeoutMs: number }): Promise<WorkerCheckResult<unknown>>
+  accessibility(input: unknown, options: { timeoutMs: number }): Promise<ThreadCheckResult<unknown>>
 }
 
 /*

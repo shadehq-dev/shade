@@ -8,7 +8,7 @@ import type { ServiceContext } from '../../../kernel/context'
 import { conflict, forbidden, notFound, parseInput, validation } from '../../../kernel/errors'
 import { createVariants, cropImage, readImageInfo, stripMetadata, type ImageInfo } from './images'
 import { assertCan } from '../../../kernel/permissions'
-import type { StorageDriver } from './storage'
+import type { FilesDriver } from './files'
 import { likePattern, normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
 import { findMediaUsers } from '../../references/server'
@@ -52,7 +52,7 @@ const VARIANT_EXTENSION: Record<VariantFormat, string> = { avif: 'avif', webp: '
 
 type Translations = Media['translations']
 
-function toMedia(storage: StorageDriver, row: MediaRow, translations: Translations = {}): Media {
+function toMedia(storage: FilesDriver, row: MediaRow, translations: Translations = {}): Media {
   return {
     id: row.id,
     filename: row.filename,
@@ -80,7 +80,7 @@ async function loadTranslations(db: DbOrTx, ids: string[]): Promise<Map<string, 
   return out
 }
 
-async function withTranslations(db: DbOrTx, storage: StorageDriver, rows: MediaRow[]): Promise<Media[]> {
+async function withTranslations(db: DbOrTx, storage: FilesDriver, rows: MediaRow[]): Promise<Media[]> {
   const translations = await loadTranslations(db, rows.map(row => row.id))
   return rows.map(row => toMedia(storage, row, translations.get(row.id)))
 }
@@ -132,7 +132,7 @@ async function usageOf(db: DbOrTx, id: string): Promise<MediaUsage[]> {
  * - `search` matches filename and alt (ILIKE). `mime`: exact, or `image/*` → `LIKE 'image/%'`.
  * - `missingAlt` → images without alt text in the default language or in any other site language (decision 0005:
  *   on the site a missing translation falls back to the default alt, so this is where editors find them). Paginate.
- * - Map rows to `Media` adding `url`/variant urls via `ctx.storage.url(key)`.
+ * - Map rows to `Media` adding `url`/variant urls via `ctx.files.url(key)`.
  */
 export async function listMedia(ctx: ServiceContext, query: z.input<typeof ParsedMediaListQuery>): Promise<Paginated<Media>> {
   assertCan(ctx.actor, 'media.read')
@@ -165,14 +165,14 @@ export async function listMedia(ctx: ServiceContext, query: z.input<typeof Parse
     ctx.db.select().from(mediaTable).where(where).orderBy(...order, desc(mediaTable.id)).limit(limit).offset(offset),
     ctx.db.select({ value: count() }).from(mediaTable).where(where)
   ])
-  const storage = ctx.storage
+  const storage = ctx.files
   return { items: await withTranslations(ctx.db, storage, rows), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
 }
 
 /** One media item. Permission: `media.read`. NOT_FOUND. */
 export async function getMedia(ctx: ServiceContext, id: string): Promise<Media> {
   assertCan(ctx.actor, 'media.read')
-  const [media] = await withTranslations(ctx.db, ctx.storage, [await findRow(ctx.db, id)])
+  const [media] = await withTranslations(ctx.db, ctx.files, [await findRow(ctx.db, id)])
   return media!
 }
 
@@ -199,7 +199,7 @@ async function uploadDocument(ctx: ServiceContext & { actor: NonNullable<Service
   const id = randomUUID()
   const now = new Date()
   const storageKey = `media/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}/${id}.${FILE_KINDS[mime]}`
-  await ctx.storage.put(storageKey, file.data, { contentType: mime })
+  await ctx.files.put(storageKey, file.data, { contentType: mime })
   let row: MediaRow
   try {
     row = await ctx.db.transaction(async (tx) => {
@@ -210,10 +210,10 @@ async function uploadDocument(ctx: ServiceContext & { actor: NonNullable<Service
       return inserted!
     })
   } catch (error) {
-    await ctx.storage.delete(storageKey).catch(() => {})
+    await ctx.files.delete(storageKey).catch(() => {})
     throw error
   }
-  const media = toMedia(ctx.storage, row)
+  const media = toMedia(ctx.files, row)
   await ctx.hooks.run(ctx, 'onMediaUpload', { media })
   return media
 }
@@ -264,7 +264,7 @@ export async function uploadMedia(ctx: ServiceContext, file: UploadedFile): Prom
     size: variant.data.byteLength
   }))
 
-  const storage = ctx.storage
+  const storage = ctx.files
   const stored: string[] = []
   let row: MediaRow
   try {
@@ -384,7 +384,7 @@ export async function updateMedia(ctx: ServiceContext, id: string, input: z.inpu
   if (changedLive && (await usageOf(ctx.db, row.id)).some(use => use.in.includes('published'))) {
     ctx.rebuild.request(`Media "${row.filename}" updated`, ctx.actor.id)
   }
-  const [media] = await withTranslations(ctx.db, ctx.storage, [row])
+  const [media] = await withTranslations(ctx.db, ctx.files, [row])
   return media!
 }
 
@@ -439,7 +439,7 @@ export async function cropMedia(ctx: ServiceContext, id: string, input: z.input<
   if (rect.width < 10 || rect.height < 10 || rect.left + rect.width > row.width || rect.top + rect.height > row.height) {
     throw validation('Invalid input', [{ path: 'width', message: 'Choose a part of the image of at least 10 pixels a side' }])
   }
-  const original = await ctx.storage.get(row.storageKey)
+  const original = await ctx.files.get(row.storageKey)
   if (!original) throw notFound('The stored file is missing')
   const data = await cropImage(original, row.mime, rect)
   const info = await readImageInfo(data)
@@ -459,7 +459,7 @@ async function swapFile(
 ): Promise<Media> {
   const now = new Date()
   const base = `media/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}/${row.id}-${now.getTime().toString(36)}`
-  const storage = ctx.storage
+  const storage = ctx.files
   const stored: string[] = []
   let set: Partial<MediaRow>
   try {
@@ -546,7 +546,7 @@ export async function deleteMedia(ctx: ServiceContext, id: string): Promise<void
     })
     return current
   })
-  const storage = ctx.storage
+  const storage = ctx.files
   const keys = [row.storageKey, ...row.variants.map(variant => variant.storageKey)]
   const results = await Promise.allSettled(keys.map(key => storage.delete(key)))
   // A file the storage would not delete is remembered and retried by the `media.orphans` job.
@@ -560,7 +560,7 @@ export async function deleteMedia(ctx: ServiceContext, id: string): Promise<void
  */
 export async function deleteOrphanedFiles(ctx: ServiceContext): Promise<{ deleted: number, failed: number }> {
   const rows = await ctx.db.select().from(mediaOrphans).limit(500)
-  const storage = ctx.storage
+  const storage = ctx.files
   let deleted = 0
   for (const row of rows) {
     try {

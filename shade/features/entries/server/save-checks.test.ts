@@ -61,7 +61,7 @@ describe.skipIf(!TEST_DATABASE_URL)('save checks', () => {
     db: test.db,
     actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name },
     via: 'admin',
-    get storage(): never {
+    get files(): never {
       throw new Error('unused')
     },
     rebuild: { request: () => {}, flush: async () => {} },
