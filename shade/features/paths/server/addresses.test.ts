@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../kernel/context'
-import { hasAddresses, pathOf, publicAddresses, registerAddressSource, type PublicAddress } from './addresses'
+import { hasAddresses, pathOf, publicAddresses, registerAddressSource, type PublishedAddress } from './addresses'
 
 const languages = { default: 'nl', visible: ['en'] }
-const at = (collection: string, id: string, locale: string, slug: string): PublicAddress => ({
+const at = (collection: string, id: string, locale: string, slug: string): PublishedAddress => ({
   collection, id, locale, slug, path: pathOf(languages, locale, slug), title: id, noindex: false, publishedAt: '2026-10-01T00:00:00.000Z', updatedAt: '2026-10-01T00:00:00.000Z'
 })
 

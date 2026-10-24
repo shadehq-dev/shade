@@ -117,7 +117,7 @@ export type SerializedBlockDefinition = Omit<BlockDefinition, 'props' | 'fields'
  * A block type for other frameworks (decision 0017): everything to render SHADE's block trees without SHADE's code,
  * with the props as JSON Schema (from the Zod definition, the shape a client receives).
  */
-export type PublicBlockType = Omit<SerializedBlockDefinition, 'template'> & {
+export type PublishedBlockType = Omit<SerializedBlockDefinition, 'template'> & {
   propsSchema: Record<string, unknown>
   /** For a block built from existing blocks: the built-in blocks it renders as (`expandTemplate`). */
   template?: readonly BlockNode[]

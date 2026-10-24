@@ -2,7 +2,7 @@
 
 import { connectPreview } from '@shadestack/client/preview'
 import { createElement, useEffect, useState, type ReactNode } from 'react'
-import type { BlockNode, PublicMedia } from '@shadestack/client'
+import type { BlockNode, PublishedMedia } from '@shadestack/client'
 import { ShadeBlocks, type ShadeBlocksProps } from './blocks'
 
 export interface ShadePreviewProps extends Omit<ShadeBlocksProps, 'blocks' | 'media' | 'preview'> {
@@ -23,7 +23,7 @@ export interface ShadePreviewProps extends Omit<ShadeBlocksProps, 'blocks' | 'me
  */
 export function ShadePreview({ page, site, components, adminOrigin, onLayout, ...blocksProps }: ShadePreviewProps): ReactNode {
   const [content, setContent] = useState<BlockNode[]>(page.content)
-  const [media, setMedia] = useState<Record<string, PublicMedia>>({})
+  const [media, setMedia] = useState<Record<string, PublishedMedia>>({})
   // Another page (or the same one read again): start from what it has, not the previous page's edits.
   useEffect(() => {
     setContent(page.content)

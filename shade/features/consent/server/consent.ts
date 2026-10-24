@@ -1,12 +1,12 @@
 import { isPluginOn } from '../../../kernel/plugins/switch'
-import { siteText, type PublicConsentCategory } from '../shared/consent'
+import { siteText, type PublishedConsentCategory } from '../shared/consent'
 import { pluginConsentCategories } from './manifest'
 
 /**
  * The consent categories of the plugins that are on, in a page's language, for the site's banner (decision 0018).
  * Empty when nothing needs consent: the site then shows no banner.
  */
-export function publicConsentCategories(locale: string): PublicConsentCategory[] {
+export function publicConsentCategories(locale: string): PublishedConsentCategory[] {
   return [...pluginConsentCategories()]
     .filter(([plugin]) => isPluginOn(plugin))
     .flatMap(([, categories]) => categories.map(category => ({

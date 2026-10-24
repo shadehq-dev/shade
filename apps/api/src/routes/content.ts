@@ -1,4 +1,4 @@
-import { PublicEntryListQuery } from '@shadestack/core/schema'
+import { PublishedEntryListQuery } from '@shadestack/core/schema'
 import { pluginReadPath, pluginReadRoutes } from '@shadestack/core/services'
 import type { Hono } from 'hono'
 import type { Config } from '../config'
@@ -34,7 +34,7 @@ function define(group: RouteGroup): void {
     .get('/media', doc({ summary: 'Media items by id, with their sizes and alt text', query: read.MediaIds }), read.media)
     .get('/data/:name', doc({ summary: 'Items of a data source for a data block, and how to show their fields', query: read.DataQuery }), read.data)
     .get('/plugin-sites', doc({ summary: 'The site parts of server packages (their site and shared sources), for the site build' }), pluginPackages.site)
-    .get('/collections/:slug', doc({ summary: 'Published entries of a collection with a public API', query: PublicEntryListQuery }), read.entries)
+    .get('/collections/:slug', doc({ summary: 'Published entries of a collection with a public API', query: PublishedEntryListQuery }), read.entries)
     .get('/collections/:slug/:idOrSlug', doc({ summary: 'One published entry by id or slug', query: read.Locale }), read.entry)
     // Whatever else is asked: a plugin's read model under its prefix, or 404.
     .get('/*', read.pluginRead)

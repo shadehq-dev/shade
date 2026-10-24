@@ -1,5 +1,5 @@
 import { mainHeadingBlock, type RenderContext } from '@shadestack/core/blocks'
-import type { DataResult, PublicForm, PublicPage, PublicSiteData } from '@shadestack/core/schema'
+import type { DataResult, PublishedForm, PublishedPage, PublishedSiteData } from '@shadestack/core/schema'
 
 /**
  * `@shadestack/astro`: SHADE for an Astro site (decision 0017).
@@ -15,11 +15,11 @@ export interface RenderContextOptions {
   /** Items of the page's data blocks, by block id. */
   data?: Record<string, DataResult>
   /** Forms of the page's Form blocks, by form id. */
-  forms?: Record<string, PublicForm>
+  forms?: Record<string, PublishedForm>
 }
 
 /** What `BlockRenderer` needs besides the blocks: the page's media and links, its language, the site's templates. */
-export function renderContext(page: PublicPage, site: PublicSiteData, options: RenderContextOptions = {}): RenderContext {
+export function renderContext(page: PublishedPage, site: PublishedSiteData, options: RenderContextOptions = {}): RenderContext {
   return {
     forms: options.forms ?? {},
     media: page.media,

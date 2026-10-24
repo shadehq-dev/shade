@@ -28,7 +28,7 @@ describe('ai role', () => {
   )
 
   it('can read the site and draft pages, like any collection that grants it (cleanup step 4)', () => {
-    expect(can(ai, 'site.read')).toBe(true)
+    expect(can(ai, 'content.read')).toBe(true)
     registerCollectionActions(probeCollections)
     try {
       expect(can(ai, 'collections.entry-probe-pages.read' as Action)).toBe(true)
@@ -71,7 +71,7 @@ describe('data tokens (decision 0006)', () => {
       expect(can(writer, 'collections.posts.update' as Action)).toBe(true)
       expect(can(writer, 'collections.posts.publish' as Action)).toBe(true)
       expect(can(writer, 'collections.forms.read' as Action)).toBe(false)
-      expect(can(writer, 'site.read')).toBe(false)
+      expect(can(writer, 'content.read')).toBe(false)
       expect(can(writer, 'media.upload')).toBe(false)
       // An admin's token with a read grant reads that collection and nothing more.
       expect(can(reader, 'collections.posts.read' as Action)).toBe(true)
@@ -114,7 +114,7 @@ describe('read tokens', () => {
 
 describe('assertCan', () => {
   it('throws UNAUTHORIZED for anonymous callers', () => {
-    expect(() => assertCan(null, 'site.read')).toThrow(expect.objectContaining({ code: 'UNAUTHORIZED' }))
+    expect(() => assertCan(null, 'content.read')).toThrow(expect.objectContaining({ code: 'UNAUTHORIZED' }))
   })
 
   it('throws FORBIDDEN when the role lacks the action', () => {

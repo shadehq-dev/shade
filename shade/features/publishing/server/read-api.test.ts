@@ -27,7 +27,7 @@ const shelf = definePlugin({
   shade: '*',
   description: 'Test only: read models',
   requires,
-  uses: ['site.read', 'collections.entry-probe-posts.read', 'collections.entry-probe-posts.create'],
+  uses: ['content.read', 'collections.entry-probe-posts.read', 'collections.entry-probe-posts.create'],
   // Paths under the plugin's prefix: core serves them at /api/v1/content/shelf/….
   read: {
     routes: [
@@ -43,7 +43,7 @@ const shelf = definePlugin({
       } },
       // Another plugin's drafts: not in its uses.
       { path: '/drafts', summary: 'Tries to read pages', handler: async ctx => listEntries(ctx, PAGES, {}) },
-      // What is published on the site: any reader with site.read may read it.
+      // What is published on the site: any reader with content.read may read it.
       { path: '/public', summary: 'Published pages', handler: async ctx => (await listPublicEntries(ctx, PAGES, {})).items.map(item => item.data.title) },
       { path: '/shelf.css', summary: 'A stylesheet', handler: async () => new Response('.shelf{color:red}', { headers: { 'content-type': 'text/css' } }) },
       // After the literal paths: the first route that matches serves.
@@ -150,7 +150,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the read slot', () => {
     await expect(readPluginModel(token(), '/shelf/..')).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })
 
-  it('needs site.read, and serves nothing while the plugin is off', async () => {
+  it('needs content.read, and serves nothing while the plugin is off', async () => {
     await expect(readPluginModel(context(null), '/shelf/posts')).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
     setPluginSwitch(['entry-probe', 'shelf'], ['entry-probe'])
     await expect(readPluginModel(token(), '/shelf/posts')).rejects.toMatchObject({ code: 'NOT_FOUND' })
@@ -166,7 +166,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the read slot', () => {
   })
 
   it('serves a plugin\'s read models only under that plugin\'s prefix, so two plugins never meet', async () => {
-    const twin = definePlugin({ name: 'twin', version: '0.1.0', shade: '*', description: 'Test only', uses: ['site.read'], read: { routes: [{ path: '/posts', summary: 'The same path as shelf\'s', handler: async () => 'twin' }] } })
+    const twin = definePlugin({ name: 'twin', version: '0.1.0', shade: '*', description: 'Test only', uses: ['content.read'], read: { routes: [{ path: '/posts', summary: 'The same path as shelf\'s', handler: async () => 'twin' }] } })
     await loadEntryProbe(test.db, { plugins: [shelf, twin] })
     expect(await readPluginModel(token(), '/twin/posts')).toBe('twin')
     expect(await readPluginModel(token(), '/shelf/posts')).toMatchObject({ total: 0 })

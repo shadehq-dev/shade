@@ -1,14 +1,14 @@
 import { getBlock, isBinding, type BlockDefinition, type BlockNode, type BlockProps, type BlockTemplates } from '../../../blocks'
 import type { ImageValue, LinkValue } from '../../../fields'
-import type { PublicMedia } from '../../media/shared'
+import type { PublishedMedia } from '../../media/shared'
 import type { DataItem, DataResult, ItemField } from '../../data/shared'
-import type { PublicForm } from '../../forms/shared'
+import type { PublishedForm } from '../../forms/shared'
 
 /** Data every block component needs besides its own props. Built by the site per page. */
 export interface RenderContext {
-  /** Media referenced by the page, keyed by id (`PublicPage.media`). */
-  media: Record<string, PublicMedia>
-  /** Paths of linked pages, keyed by page id (`PublicPage.links` merged with `PublicSiteData.links`). */
+  /** Media referenced by the page, keyed by id (`PublishedPage.media`). */
+  media: Record<string, PublishedMedia>
+  /** Paths of linked pages, keyed by page id (`PublishedPage.links` merged with `PublishedSiteData.links`). */
   links: Record<string, string>
   /** True on the /preview route: adds `data-block-id` wrappers and shows unknown blocks. */
   preview: boolean
@@ -20,12 +20,12 @@ export interface RenderContext {
    */
   visitor?: { name: string, email: string } | null
   /** Forms of the page's Form blocks, by form id; resolved by the site (decision 0010). */
-  forms?: Record<string, PublicForm>
+  forms?: Record<string, PublishedForm>
   /** The page being rendered (forms send it along with their submissions). */
   pageId?: string
   /** The page's language (`nl`, `en`): blocks with built-in text (form labels) use it. */
   locale?: string
-  /** The page in every visible language, by code (`PublicPage.alternates`): the language switcher uses it. */
+  /** The page in every visible language, by code (`PublishedPage.alternates`): the language switcher uses it. */
   alternates?: Record<string, string>
   /** Whether visitors can have accounts: when false, personal blocks render nothing (decision 22). */
   visitorAccounts?: boolean
@@ -80,7 +80,7 @@ export function resolveLink(link: LinkValue | null | undefined, context: RenderC
 }
 
 /** The media item for an ImageValue, or `null` when unset or missing from the page's media map. */
-export function resolveImage(image: ImageValue | null | undefined, context: RenderContext): PublicMedia | null {
+export function resolveImage(image: ImageValue | null | undefined, context: RenderContext): PublishedMedia | null {
   if (!image) return null
   return context.media[image.mediaId] ?? null
 }

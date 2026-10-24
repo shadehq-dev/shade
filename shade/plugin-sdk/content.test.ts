@@ -201,8 +201,8 @@ describe.skipIf(!TEST_DATABASE_URL)('the plugin SDK’s content services (decisi
 
   it('lets a data source read with the plugin’s own grants through actAsPlugin, and with nothing more', async () => {
     await createEntry(asWriter(), POSTS, { data: { title: 'On the shelf', slug: 'on-the-shelf' } })
-    // Whoever may read the site, but not the posts (a custom role with site.read only), asks for the source.
-    setCustomRoles([{ key: 'site-only', actions: ['site.read'] }])
+    // Whoever may read the site, but not the posts (a custom role with content.read only), asks for the source.
+    setCustomRoles([{ key: 'site-only', actions: ['content.read'] }])
     try {
       const caller = context({ id: '11111111-1111-4111-8111-111111111111', role: 'editor', name: 'Ed', customRole: 'site-only' }, writer.name)
       // In the caller's own context the source may not read the posts.

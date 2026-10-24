@@ -169,11 +169,11 @@ describe.skipIf(!TEST_DATABASE_URL || !REDIS_URL)('messages between containers, 
   it('gives another container a new custom role at once', async () => {
     const { a, b } = instance()
     await b.follow()
-    await createCustomRole(adminOn(a), { key: 'translator', name: 'Translator', actions: ['site.read'] })
+    await createCustomRole(adminOn(a), { key: 'translator', name: 'Translator', actions: ['content.read'] })
     // Container A loaded it; B's memory is its own (here they share a process, so B's is reset by hand).
     setCustomRoles([])
     expect(customRoleOf('translator')).toBeNull()
-    await eventually(() => expect(customRoleOf('translator')?.actions).toEqual(['site.read']))
+    await eventually(() => expect(customRoleOf('translator')?.actions).toEqual(['content.read']))
   })
 
   it('switches a plugin in another container at once', async () => {
@@ -249,7 +249,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the 60-second safety re-read', () => {
     // Another container changed the Site URL and a role, and their messages were lost (no messages port).
     const elsewhere = lost(adminOn(runtime))
     await updateSettings(elsewhere, { siteUrl: SITE })
-    await createCustomRole(elsewhere, { key: 'translator', name: 'Translator', actions: ['site.read'] })
+    await createCustomRole(elsewhere, { key: 'translator', name: 'Translator', actions: ['content.read'] })
     setCustomRoles([])
     await clock.advance(SAFETY_REREAD_MS - 1)
     expect(await runtime.siteOrigin()).toBe('http://localhost:4321')

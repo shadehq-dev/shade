@@ -1,5 +1,5 @@
 import { listPublicBlockTypes, dataSourceShape, getPublicEntry, resolveDataSource, getPublicMedia, getPublicSite, listPublicEntries, matchPluginRead, notFound, readPluginModel, READ_CONTENT_TYPES } from '@shadestack/core/services'
-import { Id, PublicEntryListQuery } from '@shadestack/core/schema'
+import { Id, PublishedEntryListQuery } from '@shadestack/core/schema'
 import * as z from 'zod'
 import type { Ctx } from '../env'
 import { param, query } from '../input'
@@ -43,14 +43,14 @@ export async function data(c: Ctx) {
 }
 
 /** Published entries of a collection with `publicApi` (404 otherwise). `where`, `sort`, pagination like the admin API. */
-export const entries = async (c: Ctx) => c.json(await listPublicEntries(c.var.ctx, param(c, 'slug'), query(c, PublicEntryListQuery)))
+export const entries = async (c: Ctx) => c.json(await listPublicEntries(c.var.ctx, param(c, 'slug'), query(c, PublishedEntryListQuery)))
 /** One published entry by id or by the collection's slug field (`?locale=en`: translated slugs and text). */
 export const entry = async (c: Ctx) => c.json(await getPublicEntry(c.var.ctx, param(c, 'slug'), param(c, 'idOrSlug'), query(c, Locale)))
 
 /**
  * A plugin's read model (decision 0013): the route a plugin that is on registered for this path under its prefix
  * (`/api/v1/content/<plugin>/…`), run as the plugin's
- * reader in a read-only transaction once the token holds `site.read` (`readPluginModel`). JSON, or the plugin's own
+ * reader in a read-only transaction once the token holds `content.read` (`readPluginModel`). JSON, or the plugin's own
  * answer of an allowed type, never kept by a cache and never sniffed, with only the headers set here. Its own status
  * passes when it is a 2xx or a 4xx (its "not found"); a redirect or any other status is the plugin's bug, a 500, never
  * sent on. 404 for a path nothing serves.

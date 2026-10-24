@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { Id, ListQuery, Timestamp } from '../../../kernel/common'
-import type { PublicMedia } from '../../media/shared'
+import type { PublishedMedia } from '../../media/shared'
 
 /*
  * API shapes of collection entries. An entry's own fields live in `data` (typed per collection with
@@ -114,22 +114,22 @@ export const PublishEntryInput = z.object({
 export type PublishEntryInput = z.infer<typeof PublishEntryInput>
 
 /** A published entry as the read API returns it to the site build. */
-export interface PublicEntry<T = Record<string, unknown>> {
+export interface PublishedEntry<T = Record<string, unknown>> {
   id: string
   collection: string
   data: T
-  /** Media referenced by `data`, keyed by id (like `PublicPage.media`). */
-  media: Record<string, PublicMedia>
+  /** Media referenced by `data`, keyed by id (like `PublishedPage.media`). */
+  media: Record<string, PublishedMedia>
   /** Paths of entries (pages, item pages) linked from `data`, keyed by the entry's id; links that are not public are left out. */
   links: Record<string, string>
   publishedAt: string
   updatedAt: string
 }
 
-export const PublicEntryListQuery = ListQuery.omit({ order: true }).extend({
+export const PublishedEntryListQuery = ListQuery.omit({ order: true }).extend({
   where: EntryListQuery.shape.where,
   depth: EntryListQuery.shape.depth,
   /** One of the site's visible languages (decision 0005). Filters and search use the default language's text. */
   locale: z.string().max(10).optional()
 })
-export type PublicEntryListQuery = z.infer<typeof PublicEntryListQuery>
+export type PublishedEntryListQuery = z.infer<typeof PublishedEntryListQuery>

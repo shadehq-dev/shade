@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { PublicPage, PublicSiteData } from '@shadestack/core/schema'
+import type { PublishedPage, PublishedSiteData } from '@shadestack/core/schema'
 import { renderContext } from './index'
 import { shade } from './integration'
 
@@ -10,8 +10,8 @@ describe('@shadestack/astro (decision 0017)', () => {
   })
 
   it('gives BlockRenderer the page’s media, the links of page and site, and the site’s templates', () => {
-    const page = { id: 'p1', locale: 'en', media: { m1: { id: 'm1' } }, links: { a: '/en/about' }, alternates: { nl: '/over' }, content: [{ id: 's1', type: 'section', props: {}, children: [{ id: 'h1', type: 'hero', props: {} }] }, { id: 'h2', type: 'hero', props: {} }] } as unknown as PublicPage
-    const site = { links: { b: '/en/contact' }, visitorAccounts: true, blockTemplates: { 'shop.offer': [] }, settings: { languages: { default: 'nl' } } } as unknown as PublicSiteData
+    const page = { id: 'p1', locale: 'en', media: { m1: { id: 'm1' } }, links: { a: '/en/about' }, alternates: { nl: '/over' }, content: [{ id: 's1', type: 'section', props: {}, children: [{ id: 'h1', type: 'hero', props: {} }] }, { id: 'h2', type: 'hero', props: {} }] } as unknown as PublishedPage
+    const site = { links: { b: '/en/contact' }, visitorAccounts: true, blockTemplates: { 'shop.offer': [] }, settings: { languages: { default: 'nl' } } } as unknown as PublishedSiteData
     expect(renderContext(page, site, { preview: true })).toMatchObject({
       preview: true,
       pageId: 'p1',

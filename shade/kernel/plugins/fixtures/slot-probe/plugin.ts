@@ -61,9 +61,9 @@ export default definePlugin({
       entries: [{ label: 'slotProbe.sidebar', icon: 'i-lucide-text-cursor-input', to: '/plugins/slot-probe/form', requires: 'slot-probe.read' }]
     },
     widgets: [
-      { id: 'everyone', label: 'slotProbe.widgets.everyone', file: 'admin/EveryoneWidget.vue', requires: 'site.read', size: 'medium' },
+      { id: 'everyone', label: 'slotProbe.widgets.everyone', file: 'admin/EveryoneWidget.vue', requires: 'content.read', size: 'medium' },
       { id: 'admins', label: 'slotProbe.widgets.admins', file: 'admin/AdminsWidget.vue', requires: 'slot-probe.read' },
-      { id: 'broken', label: 'slotProbe.widgets.broken', file: 'admin/BrokenWidget.vue', requires: 'site.read', size: 'large' }
+      { id: 'broken', label: 'slotProbe.widgets.broken', file: 'admin/BrokenWidget.vue', requires: 'content.read', size: 'large' }
     ],
     panels: [
       { id: 'facts', label: 'slotProbe.panel', file: 'admin/FactsPanel.vue', collections: ['forms'], requires: 'slot-probe.read' },

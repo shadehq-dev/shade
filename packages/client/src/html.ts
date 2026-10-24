@@ -1,5 +1,5 @@
 import { displayValue, itemContext, mainHeadingBlock, resolveImage, resolveLink, type RenderContext } from '@shadestack/core/blocks'
-import type { DataResult, ImageValue, ItemField, LinkValue, PublicMedia, PublicPage, PublicSiteData } from '@shadestack/core/schema'
+import type { DataResult, ImageValue, ItemField, LinkValue, PublishedMedia, PublishedPage, PublishedSiteData } from '@shadestack/core/schema'
 import type { RenderBlock } from './blocks'
 
 /*
@@ -31,10 +31,10 @@ export type HtmlContext = Pick<RenderContext, 'media' | 'links'> & {
  * when the site resolved them, its data blocks' items (their media and links too) and the page's other languages.
  */
 export function htmlContext(options: {
-  page: Pick<PublicPage, 'media' | 'links' | 'locale'> & { content?: PublicPage['content'] }
-  site: Pick<PublicSiteData, 'links'>
+  page: Pick<PublishedPage, 'media' | 'links' | 'locale'> & { content?: PublishedPage['content'] }
+  site: Pick<PublishedSiteData, 'links'>
   /** Media added since the page was read (the preview's). */
-  media?: Record<string, PublicMedia>
+  media?: Record<string, PublishedMedia>
   data?: Record<string, DataResult>
   alternates?: Record<string, string>
   icon?: (name: string) => string | null
@@ -141,7 +141,7 @@ export interface ImageOptions {
  * A media item as the Image part renders it: a `<picture>` with an AVIF and a WebP source (every variant, `url widthw`)
  * and the original as the `<img>`, with its size and alt text; `fit: 'cover'` crops around the focal point.
  */
-export function imageHtml(media: PublicMedia | null, options: ImageOptions = {}): string {
+export function imageHtml(media: PublishedMedia | null, options: ImageOptions = {}): string {
   if (!media) return ''
   const sizes = options.sizes ?? '100vw'
   const priority = options.priority ?? options.eager ?? false

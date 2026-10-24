@@ -62,7 +62,7 @@ describe.skipIf(!TEST_DATABASE_URL)('custom roles', () => {
 
   it('lets a role read the settings, but not the records with personal data behind them', async () => {
     // Visitors, payments and the email log need private.read, which stays with admins (architecture review 2, bug 4).
-    await createCustomRole(admin(), { key: 'office', name: 'Office', description: '', actions: ['settings.read', 'site.read'] })
+    await createCustomRole(admin(), { key: 'office', name: 'Office', description: '', actions: ['settings.read', 'content.read'] })
     await expect(createCustomRole(admin(), { key: 'snoop', name: 'Snoop', description: '', actions: ['private.read'] })).rejects.toMatchObject({ code: 'VALIDATION' })
     const actor = { id: SYSTEM_ACTOR_ID, role: 'editor' as const, name: 'Olga', customRole: 'office' }
     expect(can(actor, 'settings.read')).toBe(true)

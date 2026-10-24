@@ -11,7 +11,7 @@ import { uncheckedEntries, applyTranslation, forms as formsTable } from '../../e
 import { addressTitles, hasPublicAddress, languagesOf } from '../../paths/server'
 import { getCollection } from '../../entries/shared'
 import { readSiteSettings } from '../../settings/server'
-import { FormSubmissionQuery, FormSubmitInput, MarkSubmissionInput, toPublicForm, type FormData, type FormSubmission, type PublicForm, type PublicFormField, type SubmissionForm } from '../shared/forms'
+import { FormSubmissionQuery, FormSubmitInput, MarkSubmissionInput, toPublicForm, type FormData, type FormSubmission, type PublishedForm, type PublishedFormField, type SubmissionForm } from '../shared/forms'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data'
 import { deliveriesOf, sendSubmissionToPlugins } from './deliveries'
@@ -30,7 +30,7 @@ const MIN_FILL_MS = 3000
  * The published version of a form, or NOT_FOUND: in the default language (`form`, what is stored and emailed), and
  * in each other language it has a translation for (`translated`, what visitors on those pages see).
  */
-async function publishedForm(ctx: ServiceContext, id: string): Promise<{ form: PublicForm, translated: PublicForm[], notify: string[] }> {
+async function publishedForm(ctx: ServiceContext, id: string): Promise<{ form: PublishedForm, translated: PublishedForm[], notify: string[] }> {
   const key = normalizeUuid(id)
   const entry = key ? await uncheckedEntries.get(ctx, 'forms', key).catch(() => null) : null
   if (!entry?.meta.publishedVersionId) throw notFound('Form not found')
@@ -48,7 +48,7 @@ async function publishedForm(ctx: ServiceContext, id: string): Promise<{ form: P
  * choices: a choice found there is mapped to the default choice at the same position (kept as sent when the
  * translation has more choices than the default). Null when the choice is in no language.
  */
-function defaultChoice(field: PublicFormField, value: string, translated: PublicFormField[]): string | null {
+function defaultChoice(field: PublishedFormField, value: string, translated: PublishedFormField[]): string | null {
   if (field.options.includes(value)) return value
   for (const other of translated) {
     const position = other.options.indexOf(value)
@@ -61,7 +61,7 @@ function defaultChoice(field: PublicFormField, value: string, translated: Public
  * The value of one field, checked against its type; `null` when it is empty. VALIDATION issues are collected.
  * `translated`: the same field in the form's other languages, whose choices are accepted too.
  */
-function checkValue(field: PublicFormField, raw: unknown, issues: { path: string, message: string }[], translated: PublicFormField[] = []): string | null {
+function checkValue(field: PublishedFormField, raw: unknown, issues: { path: string, message: string }[], translated: PublishedFormField[] = []): string | null {
   const path = `values.${field.id}`
   if (field.type === 'checkbox') {
     if (field.required && raw !== true) issues.push({ path, message: 'Required' })

@@ -118,7 +118,7 @@ export const MediaUsage = z.object({
 export type MediaUsage = z.infer<typeof MediaUsage>
 
 /** Media as the public read API serves it: absolute URLs, alt text in the page's language. */
-export const PublicMedia = z.object({
+export const PublishedMedia = z.object({
   id: Id,
   /** Absolute URL of the original. */
   url: z.url(),
@@ -136,4 +136,4 @@ export const PublicMedia = z.object({
     url: z.url()
   }))
 })
-export type PublicMedia = z.infer<typeof PublicMedia>
+export type PublishedMedia = z.infer<typeof PublishedMedia>

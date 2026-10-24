@@ -110,7 +110,7 @@ export {
   saveEntry,
   unpublishEntry,
   type EntryListOptions,
-  type PublicEntryListOptions
+  type PublishedEntryListOptions
 } from '../features/entries/server/collections'
 export * from '../features/publishing/server/schedules'
 export * from '../features/publishing/server/reviews'

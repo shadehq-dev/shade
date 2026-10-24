@@ -14,7 +14,7 @@ import { forbidden, unauthorized } from '../kernel/errors'
 import { assertCan } from '../kernel/permissions'
 
 import { recordError } from '../features/errors/server'
-import type { PublicMedia } from '../features/media/shared/media'
+import type { PublishedMedia } from '../features/media/shared/media'
 import type { PluginUser, PluginUserRole } from '../kernel/plugins/define'
 import { normalizeUuid } from '../kernel/service-helpers'
 // Every part of the manifest (each feature declares its own part, decision 0004).
@@ -201,7 +201,7 @@ export type { SaveCheck } from '../features/entries/server/save-checks'
 export { getEntryVersion, getPublicEntry, listEntryVersions } from '../features/entries/server/collections'
 /** The versions of an entry a release, a schedule or a review holds to publish (decision 0013): what belongs to the entry beside its versions stays while one of them has it. */
 export { versionsAwaitingPublish } from '../features/publishing/server/waiting'
-export type { EntryVersion, PublicEntry } from '../features/entries/shared/entries'
+export type { EntryVersion, PublishedEntry } from '../features/entries/shared/entries'
 
 /*
  * What a plugin needs to keep a website (decision 0013; the website plugin is the first): its part of the read API, the
@@ -212,7 +212,7 @@ export { requestRebuild, type RebuildBurst, type RebuildTarget } from '../featur
 export { createPreviewToken, readPreviewToken } from '../features/publishing/server/preview'
 export type { PreviewTokenClaims } from '../kernel/ports'
 export { ACCESSIBILITY_BUDGET_MS, checkAccessibilityOnServer, type ServerAccessibilityResult } from '../features/publishing/server/accessibility'
-export { languagesOf, pathOf, publicAddresses, type AddressMove, type AddressSource, type ItemPaths, type PublicAddress, type PublicLanguages } from '../features/paths/server'
+export { languagesOf, pathOf, publicAddresses, type AddressMove, type AddressSource, type ItemPaths, type PublishedAddress, type PublishedLanguages } from '../features/paths/server'
 export type { PluginMediaUse, PluginMediaUsers } from '../features/media/server/manifest'
 /**
  * A build hook an admin entered: as the admin shows it (masked), the mask sent back recognised, and what a failed build
@@ -224,7 +224,7 @@ export { buildHookRedirectMessage, isMaskedWebhook, maskWebhook } from '../kerne
  * Media as the read API gives it, by id, in a language (`undefined`: the default one) the caller checked is public.
  * Permission `media.read`. Items that don't exist are left out.
  */
-export async function getPublicMediaById(ctx: ServiceContext, ids: readonly string[], locale?: string): Promise<Record<string, PublicMedia>> {
+export async function getPublicMediaById(ctx: ServiceContext, ids: readonly string[], locale?: string): Promise<Record<string, PublishedMedia>> {
   assertCan(ctx.actor, 'media.read')
   return publicMediaById(ctx, [...new Set(ids)].slice(0, 500), locale)
 }

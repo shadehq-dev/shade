@@ -3,9 +3,9 @@ import type { BlockNode } from '../../../blocks'
 import { buildEntrySchema, columnName, propertyName } from '../shared'
 import { publicBlockViews } from './public-blocks'
 import type { DbOrTx } from '../../../kernel/db'
-import { CreateEntryInput, EntryFilter, EntryListQuery, PublicEntryListQuery, PublishEntryInput, SaveEntryInput, type Entry, type EntryVersion, type EntryVersionSummary, type PublicEntry } from '../shared/entries'
+import { CreateEntryInput, EntryFilter, EntryListQuery, PublishedEntryListQuery, PublishEntryInput, SaveEntryInput, type Entry, type EntryVersion, type EntryVersionSummary, type PublishedEntry } from '../shared/entries'
 import type { FieldDescriptor } from '../../../fields'
-import type { PublicMedia } from '../../media/shared'
+import type { PublishedMedia } from '../../media/shared'
 import type { Action } from '../../../kernel/actions'
 import { ListQuery, type Paginated, type ValidationIssue } from '../../../kernel/common'
 import { and, asc, count, desc, eq, getTableColumns, inArray, ne, type SQL } from 'drizzle-orm'
@@ -59,9 +59,9 @@ type Verb = 'read' | 'create' | 'update' | 'publish' | 'delete'
  * objects), so the services re-validate the parsed shape with `where` as an object.
  */
 const ParsedEntryListQuery = EntryListQuery.extend({ where: EntryFilter.optional() })
-const ParsedPublicEntryListQuery = PublicEntryListQuery.extend({ where: EntryFilter.optional() })
+const ParsedPublishedEntryListQuery = PublishedEntryListQuery.extend({ where: EntryFilter.optional() })
 export type EntryListOptions = z.input<typeof ParsedEntryListQuery>
-export type PublicEntryListOptions = z.input<typeof ParsedPublicEntryListQuery>
+export type PublishedEntryListOptions = z.input<typeof ParsedPublishedEntryListQuery>
 type Key = string | number
 
 const can = (ctx: ServiceContext, model: Model, verb: Verb) =>
@@ -1032,10 +1032,10 @@ function publicModel(ctx: ServiceContext, slug: string): Model {
     throw notFound('Not found')
   }
   if (!model.config.publicApi) throw notFound('Not found')
-  // A plugin's own actor that may read the published site (`site.read` in its `uses`) reads any public collection's
+  // A plugin's own actor that may read the published site (`content.read` in its `uses`) reads any public collection's
   // published entries, as the read API serves them to a read token (decision 0013: the website plugin's item pages of
   // another plugin's collection); never their drafts, which need the collection's own read action.
-  if (ctx.actor?.role === 'plugin' && checkCan(ctx.actor, 'site.read')) return model
+  if (ctx.actor?.role === 'plugin' && checkCan(ctx.actor, 'content.read')) return model
   can(ctx, model, 'read')
   return model
 }
@@ -1063,7 +1063,7 @@ function publicDefaultSort(model: Model): string {
 }
 
 /** Media and page links referenced by published data, resolved like `getPublicPage`; `publicApi.fields` applied. */
-async function toPublicEntries(ctx: ServiceContext, model: Model, rows: PublishedRow[], locale?: string): Promise<PublicEntry[]> {
+async function toPublicEntries(ctx: ServiceContext, model: Model, rows: PublishedRow[], locale?: string): Promise<PublishedEntry[]> {
   const allowed = model.config.publicApi && model.config.publicApi.fields ? new Set<string>(model.config.publicApi.fields) : null
   const visible = rows.map((row) => {
     const data = allowed ? Object.fromEntries(Object.entries(row.data).filter(([key]) => allowed.has(key))) : { ...row.data }
@@ -1078,7 +1078,7 @@ async function toPublicEntries(ctx: ServiceContext, model: Model, rows: Publishe
     return { media: [...new Set(collected.media.map(ref => ref.id))], links: [...collected.links, ...findEntryLinks(data)] }
   })
   const mediaIds = [...new Set(refs.flatMap(ref => ref.media))]
-  const media = new Map<string, PublicMedia>()
+  const media = new Map<string, PublishedMedia>()
   for (let i = 0; i < mediaIds.length; i += 100) {
     for (const item of await getPublicMedia(ctx, mediaIds.slice(i, i + 100), locale)) media.set(item.id, item)
   }
@@ -1107,11 +1107,11 @@ async function toPublicEntries(ctx: ServiceContext, model: Model, rows: Publishe
 export async function listPublicEntries(
   ctx: ServiceContext,
   slug: string,
-  query: PublicEntryListOptions,
+  query: PublishedEntryListOptions,
   internal: { where?: EntryFilter } = {}
-): Promise<Paginated<PublicEntry>> {
+): Promise<Paginated<PublishedEntry>> {
   const model = publicModel(ctx, slug)
-  const parsed = parseInput(ParsedPublicEntryListQuery, query)
+  const parsed = parseInput(ParsedPublishedEntryListQuery, query)
   const locale = await publicLanguage(ctx.db, parsed.locale)
   const fieldsTable = model.versions?.table ?? model.main.table
   // Filters, search and sort see only the public fields: a hidden field may not be probed one filter at a time.
@@ -1128,7 +1128,7 @@ export async function listPublicEntries(
  * One published entry by id, or by the collection's `slugField` value. NOT_FOUND when unpublished. In another
  * language the slug is looked up among that language's translated slugs first, then the default slugs.
  */
-export async function getPublicEntry(ctx: ServiceContext, slug: string, idOrSlug: string, options: { locale?: string } = {}): Promise<PublicEntry> {
+export async function getPublicEntry(ctx: ServiceContext, slug: string, idOrSlug: string, options: { locale?: string } = {}): Promise<PublishedEntry> {
   const model = publicModel(ctx, slug)
   const locale = await publicLanguage(ctx.db, options.locale)
   const side = model.versions ?? model.main

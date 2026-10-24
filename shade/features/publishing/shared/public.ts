@@ -1,12 +1,12 @@
 import * as z from 'zod'
 import { BlockTree } from '../../../blocks'
-import { PublicConsentCategory } from '../../consent/shared/consent'
+import { PublishedConsentCategory } from '../../consent/shared/consent'
 import { Id, Slug, Timestamp } from '../../../kernel/common'
 import { ContentSources } from '../../../kernel/content-sources'
 import { FooterContent, NavigationContent } from './layout'
-import { PublicMedia } from '../../media/shared'
-import { DEFAULT_THEME, PublicSettings, ThemeTokens } from '../../settings/shared'
-import { PublicPageSummary } from '../../paths/shared'
+import { PublishedMedia } from '../../media/shared'
+import { DEFAULT_THEME, PublishedSettings, ThemeTokens } from '../../settings/shared'
+import { PublishedPageSummary } from '../../paths/shared'
 import { PreviewLink, PreviewTokenPayload } from '../../preview/shared'
 
 /*
@@ -17,21 +17,21 @@ import { PreviewLink, PreviewTokenPayload } from '../../preview/shared'
  */
 
 // Media as the public API serves it is media's own shape.
-export { PublicMedia }
+export { PublishedMedia }
 
 /** SEO with defaults from the site settings already applied. */
-export const PublicSeo = z.object({
+export const PublishedSeo = z.object({
   /** Final `<title>`, title template applied. */
   title: z.string(),
   description: z.string(),
-  image: PublicMedia.nullable(),
+  image: PublishedMedia.nullable(),
   noindex: z.boolean(),
   /** Absolute canonical URL. */
   canonical: z.url()
 })
-export type PublicSeo = z.infer<typeof PublicSeo>
+export type PublishedSeo = z.infer<typeof PublishedSeo>
 
-export const PublicPage = z.object({
+export const PublishedPage = z.object({
   id: Id,
   locale: z.string(),
   slug: Slug,
@@ -39,34 +39,34 @@ export const PublicPage = z.object({
   /** The page's path in every visible language, by code (`hreflang` links, the language switch). */
   alternates: z.record(z.string(), z.string()),
   title: z.string(),
-  seo: PublicSeo,
+  seo: PublishedSeo,
   content: BlockTree,
   /** Every media item referenced by `content` (and `seo.image`), keyed by id. */
-  media: z.record(Id, PublicMedia),
+  media: z.record(Id, PublishedMedia),
   /** Path (`/about`) of every page referenced by a `LinkValue` in `content`, keyed by page id. */
   links: z.record(Id, z.string()),
   /**
    * An item page (decision 0013): the item its template was built for. `content` already shows it; the
    * editor's live preview binds unsaved template content to it.
    */
-  item: z.object({ id: z.string(), collection: z.string(), data: z.record(z.string(), z.unknown()), media: z.record(Id, PublicMedia), links: z.record(Id, z.string()) }).optional(),
+  item: z.object({ id: z.string(), collection: z.string(), data: z.record(z.string(), z.unknown()), media: z.record(Id, PublishedMedia), links: z.record(Id, z.string()) }).optional(),
   publishedAt: Timestamp,
   updatedAt: Timestamp
 })
-export type PublicPage = z.infer<typeof PublicPage>
+export type PublishedPage = z.infer<typeof PublishedPage>
 
-export { PreviewLink, PreviewTokenPayload, PublicPageSummary, PublicSettings }
+export { PreviewLink, PreviewTokenPayload, PublishedPageSummary, PublishedSettings }
 
 /**
  * Everything the site layout needs, fetched once per build. `theme`, `fontFaces`, `navigation`, `footer`, `links` and
  * `clientCss` are given by the plugin that keeps them (the website plugin, `read.site`); without it they are the
  * defaults.
  */
-export const PublicSiteData = z.object({
+export const PublishedSiteData = z.object({
   /** The language navigation and footer are in. */
   locale: z.string(),
   /** Settings; `languages.others` lists only the visible languages. */
-  settings: PublicSettings,
+  settings: PublishedSettings,
   theme: ThemeTokens.default(DEFAULT_THEME),
   /** The theme's web fonts with the address of each file (`fontFacesCss`). */
   fontFaces: z.array(z.object({ family: z.string(), url: z.string(), weight: z.enum(['variable', 'normal', 'bold']), style: z.enum(['normal', 'italic']) })).default([]),
@@ -77,7 +77,7 @@ export const PublicSiteData = z.object({
   /** The installed plugins that are on: the layout renders their site parts' `head` (decision 0009). */
   plugins: z.array(z.string()).default([]),
   /** What switched-on plugins need consent for (decision 0018); the layout shows the banner only when not empty. */
-  consent: z.array(PublicConsentCategory).default([]),
+  consent: z.array(PublishedConsentCategory).default([]),
   /** Outside hosts switched-on plugins' site parts load from, for the page's Content-Security-Policy. */
   contentSources: ContentSources.default({}),
   /** The client's own CSS (decision 0013), written after the theme and the blocks' styles; empty when there is none. */
@@ -90,4 +90,4 @@ export const PublicSiteData = z.object({
    */
   blockTemplates: z.record(z.string(), BlockTree).default({})
 })
-export type PublicSiteData = z.infer<typeof PublicSiteData>
+export type PublishedSiteData = z.infer<typeof PublishedSiteData>

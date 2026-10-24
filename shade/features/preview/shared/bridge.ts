@@ -1,7 +1,7 @@
 import * as z from 'zod'
 import { BlockId, BlockTree } from '../../../blocks'
 import { Id } from '../../../kernel/common'
-import { PublicMedia } from '../../media/shared'
+import { PublishedMedia } from '../../media/shared'
 import { ClientCss, ThemeTokens } from '../../settings/shared'
 
 /*
@@ -50,7 +50,7 @@ export const AdminToPreviewMessage = z.discriminatedUnion('type', [
     ...envelope,
     type: z.literal('update'),
     content: BlockTree,
-    media: z.record(Id, PublicMedia).default({})
+    media: z.record(Id, PublishedMedia).default({})
   }),
   /** Scroll-sync: bring a block into view (outline click). */
   z.object({ ...envelope, type: z.literal('scroll-to'), id: BlockId, behavior: z.enum(['smooth', 'instant']).default('smooth') }),
@@ -104,6 +104,6 @@ export type BridgePayload<M> = M extends unknown ? Omit<M, 'source' | 'v'> : nev
 export const PreviewFragmentBody = z.object({
   token: z.string().min(1).max(2000),
   content: BlockTree,
-  media: z.record(Id, PublicMedia).default({})
+  media: z.record(Id, PublishedMedia).default({})
 })
 export type PreviewFragmentBody = z.infer<typeof PreviewFragmentBody>

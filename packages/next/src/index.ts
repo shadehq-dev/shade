@@ -1,4 +1,4 @@
-import { findPage as findPageAt, shadeFromEnv as fromEnv, type PublicPage, type ShadeClient } from '@shadestack/client'
+import { findPage as findPageAt, shadeFromEnv as fromEnv, type PublishedPage, type ShadeClient } from '@shadestack/client'
 
 /**
  * `@shadestack/next`: SHADE for a Next.js site (decision 0017).
@@ -29,6 +29,6 @@ export function shadeFromEnv(env: Record<string, string | undefined> = process.e
  * The published page at a catch-all route's segments (`app/[[...slug]]/page.tsx`: `params.slug`), or null when there
  * is none or a segment is malformed (call `notFound()`). No segments is the home page.
  */
-export function findPage(client: ShadeClient, segments: readonly string[] | undefined, locale?: string): Promise<PublicPage | null> {
+export function findPage(client: ShadeClient, segments: readonly string[] | undefined, locale?: string): Promise<PublishedPage | null> {
   return findPageAt(client, segments ?? [], locale)
 }

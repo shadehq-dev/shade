@@ -1,7 +1,7 @@
 import * as z from 'zod'
 import { Id } from '../../../kernel/common'
 import type { FieldDescriptor } from '../../entries/shared'
-import { PublicMedia } from '../../media/shared'
+import { PublishedMedia } from '../../media/shared'
 
 /*
  * Data sources (decision 0005): named providers of published items that data blocks (the List block, plugin
@@ -65,7 +65,7 @@ export const MAX_ITEMS = 100
 export const DataItem = z.object({
   id: z.string(),
   data: z.record(z.string(), z.unknown()),
-  media: z.record(Id, PublicMedia).default({}),
+  media: z.record(Id, PublishedMedia).default({}),
   links: z.record(Id, z.string()).default({}),
   /** The item's own page (decision 0013), when its collection has a published item template. */
   path: z.string().optional()

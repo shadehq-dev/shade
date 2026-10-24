@@ -1,7 +1,7 @@
-import type { PublicBlockType } from '../blocks'
+import type { PublishedBlockType } from '../blocks'
 import type { DataResult } from '../features/data/shared'
-import type { EntryFilter, PublicEntry } from '../features/entries/shared'
-import type { PublicMedia, PublicPage, PublicPageSummary, PublicSiteData } from '../features/publishing/shared'
+import type { EntryFilter, PublishedEntry } from '../features/entries/shared'
+import type { PublishedMedia, PublishedPage, PublishedPageSummary, PublishedSiteData } from '../features/publishing/shared'
 import type { ApiErrorBody, ErrorCode, Paginated, ValidationIssue } from '../kernel/common'
 
 export interface ShadeClientOptions {
@@ -33,19 +33,19 @@ export class ShadeApiError extends Error {
 
 export interface ShadeClient {
   /** Settings, theme, navigation and footer, in a language (the default when `locale` is missing). */
-  site(locale?: string): Promise<PublicSiteData>
+  site(locale?: string): Promise<PublishedSiteData>
   /** Every published page in every visible language (for getStaticPaths and the sitemap): the website plugin's `/pages`. */
-  pages(): Promise<PublicPageSummary[]>
+  pages(): Promise<PublishedPageSummary[]>
   /** Every redirect of the site (the build makes a redirect page for each). */
   redirects(): Promise<{ from: string, to: string, status: 301 | 302 }[]>
   /** Every block type with its props as JSON Schema, to render block trees in another framework (decision 0017). */
-  blocks(): Promise<PublicBlockType[]>
+  blocks(): Promise<PublishedBlockType[]>
   /** One published page by its slug in a language (`""` = home). Throws ShadeApiError 404 when missing. */
-  page(slug: string, locale?: string): Promise<PublicPage>
+  page(slug: string, locale?: string): Promise<PublishedPage>
   /** Media items by id (unknown ids are omitted), alt text in a language. */
-  media(ids: string[], locale?: string): Promise<PublicMedia[]>
+  media(ids: string[], locale?: string): Promise<PublishedMedia[]>
   /** Draft page for a signed preview token. Throws 401 when the token is invalid or expired. */
-  preview(token: string): Promise<PublicPage>
+  preview(token: string): Promise<PublishedPage>
   /** Items of a data source with a data block's settings, in a language, and how to show their fields (0005). */
   data(source: string, parameters?: Record<string, unknown>, locale?: string): Promise<DataResult>
   /**
@@ -69,11 +69,11 @@ export interface CollectionListOptions {
 }
 
 export interface CollectionClient<T> {
-  list(options?: CollectionListOptions): Promise<Paginated<PublicEntry<T>>>
+  list(options?: CollectionListOptions): Promise<Paginated<PublishedEntry<T>>>
   /** Every published entry, following pagination (use for getStaticPaths). */
-  all(options?: Omit<CollectionListOptions, 'page'>): Promise<PublicEntry<T>[]>
+  all(options?: Omit<CollectionListOptions, 'page'>): Promise<PublishedEntry<T>[]>
   /** One published entry by id or by the collection's slug field, in a language. Throws ShadeApiError 404. */
-  get(idOrSlug: string, locale?: string): Promise<PublicEntry<T>>
+  get(idOrSlug: string, locale?: string): Promise<PublishedEntry<T>>
 }
 
 /**
@@ -112,29 +112,29 @@ export function createShadeClient(options: ShadeClientOptions): ShadeClient {
   }
 
   return {
-    site: locale => get<PublicSiteData>('/site', locale ? { locale } : {}),
-    pages: () => get<PublicPageSummary[]>(`${SITE_READS}/pages`),
+    site: locale => get<PublishedSiteData>('/site', locale ? { locale } : {}),
+    pages: () => get<PublishedPageSummary[]>(`${SITE_READS}/pages`),
     redirects: () => get<{ from: string, to: string, status: 301 | 302 }[]>(`${SITE_READS}/redirects`),
-    blocks: () => get<PublicBlockType[]>('/blocks'),
-    page: (slug, locale) => get<PublicPage>(`${SITE_READS}/pages/by-slug`, { slug, ...(locale ? { locale } : {}) }),
-    media: (ids, locale) => ids.length ? get<PublicMedia[]>('/media', { ids: ids.join(','), ...(locale ? { locale } : {}) }) : Promise.resolve([]),
-    preview: token => get<PublicPage>(`${SITE_READS}/preview`, { token }),
+    blocks: () => get<PublishedBlockType[]>('/blocks'),
+    page: (slug, locale) => get<PublishedPage>(`${SITE_READS}/pages/by-slug`, { slug, ...(locale ? { locale } : {}) }),
+    media: (ids, locale) => ids.length ? get<PublishedMedia[]>('/media', { ids: ids.join(','), ...(locale ? { locale } : {}) }) : Promise.resolve([]),
+    preview: token => get<PublishedPage>(`${SITE_READS}/preview`, { token }),
     data: (source, parameters = {}, locale) => get<DataResult>(`/data/${encodeURIComponent(source)}`, { parameters: JSON.stringify(parameters), ...(locale ? { locale } : {}) }),
     collection<T>(slug: string): CollectionClient<T> {
       const base = `/collections/${encodeURIComponent(slug)}`
-      const list = (options: CollectionListOptions = {}) => get<Paginated<PublicEntry<T>>>(base, toQuery(options))
+      const list = (options: CollectionListOptions = {}) => get<Paginated<PublishedEntry<T>>>(base, toQuery(options))
       return {
         list,
         async all(options = {}) {
           const perPage = options.perPage ?? 100
-          const items: PublicEntry<T>[] = []
+          const items: PublishedEntry<T>[] = []
           for (let page = 1; ; page++) {
             const result = await list({ ...options, page, perPage })
             items.push(...result.items)
             if (items.length >= result.total || result.items.length === 0) return items
           }
         },
-        get: (idOrSlug, locale) => get<PublicEntry<T>>(`${base}/${encodeURIComponent(idOrSlug)}`, locale ? { locale } : {})
+        get: (idOrSlug, locale) => get<PublishedEntry<T>>(`${base}/${encodeURIComponent(idOrSlug)}`, locale ? { locale } : {})
       }
     }
   }

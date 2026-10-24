@@ -43,7 +43,7 @@ describe('loading installed packages (decisions 0007, 0011)', () => {
   })
 
   it('refuses a package whose manifest shows in more places of the admin than its signed list says (decision 0009)', async () => {
-    const admin = 'admin: { widgets: [{ id: "to-ship", label: "To ship", file: "admin/ToShip.vue", requires: "site.read" }], panels: [{ id: "facts", label: "Facts", file: "admin/Facts.vue", requires: "site.read", collections: ["posts"] }] }, '
+    const admin = 'admin: { widgets: [{ id: "to-ship", label: "To ship", file: "admin/ToShip.vue", requires: "content.read" }], panels: [{ id: "facts", label: "Facts", file: "admin/Facts.vue", requires: "content.read", collections: ["posts"] }] }, '
     const withAdmin = (version: string, adminPlaces?: PluginPackageFile['adminPlaces']): PluginPackageFile => {
       const base = pkg(version, { visitorRoutes: ['GET /mine'], publicRoutes: ['GET /count'] })
       return { ...base, ...(adminPlaces ? { adminPlaces } : {}), files: { 'plugin.mjs': base.files['plugin.mjs']!.replace('server: {', `${admin}server: {`) } }

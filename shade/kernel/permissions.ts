@@ -5,7 +5,7 @@ import { CORE_ACTIONS, type Action, type CoreAction, type PluginActionName } fro
 import { forbidden, permissionRefused, unauthorized } from './errors'
 import { isAvailable } from './plugins/switch'
 
-const read = ['site.read', 'media.read'] as const satisfies readonly CoreAction[]
+const read = ['content.read', 'media.read'] as const satisfies readonly CoreAction[]
 
 /**
  * What each role may do with core actions. Deny by default: an action missing here is refused.

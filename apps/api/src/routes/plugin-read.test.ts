@@ -18,7 +18,7 @@ const shelf = definePlugin({
   version: '0.1.0',
   shade: '*',
   description: 'Test only: read models',
-  uses: ['site.read'],
+  uses: ['content.read'],
   // Served under the plugin's prefix: /api/v1/content/shelf/books, …
   read: {
     routes: [

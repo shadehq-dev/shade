@@ -20,7 +20,7 @@ export { defineCollection, type CollectionAction } from '../features/entries/sha
 export { ImageValue, RichTextValue } from '../fields'
 // The read API's shapes SHADE's renderers read, and the preview bridge's messages (decision 0013): a plugin that
 // keeps a website gives them, its editor speaks the bridge.
-export { FooterContent, NavigationContent, NavigationItem, PreviewLayoutBody, PublicMedia, PublicPage, PublicPageSummary, PublicSiteData } from '../features/publishing/shared'
+export { FooterContent, NavigationContent, NavigationItem, PreviewLayoutBody, PublishedMedia, PublishedPage, PublishedPageSummary, PublishedSiteData } from '../features/publishing/shared'
 export { AdminToPreviewMessage, BRIDGE_PROTOCOL_VERSION, PreviewFragmentBody, PreviewLink, PreviewToAdminMessage, PreviewTokenPayload, type BridgePayload } from '../features/preview/shared'
 export { ClientCss, DEFAULT_THEME, ThemeTokens, WebFont } from '../features/settings/shared/theme'
 export { settingsIn, type SiteSettings } from '../features/settings/shared/settings'

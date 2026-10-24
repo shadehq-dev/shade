@@ -75,7 +75,7 @@ const previewsOf = (ctx: ServiceContext): PreviewTokens => {
  * Signs a preview token for the plugin whose code calls it (decision 0013; `@shadestack/plugin-sdk/server`): `subject`
  * names the record in the plugin's terms (a page's id), `versionId` the version to show. Valid 10 minutes. The token
  * names its plugin, which only the context SHADE gave that plugin's code can set, and `readPreviewToken` gives it back
- * to that plugin only. Permission: the caller needs `site.read`; the plugin decides what else the record needs (its
+ * to that plugin only. Permission: the caller needs `content.read`; the plugin decides what else the record needs (its
  * read action) before it calls this.
  */
 export function createPreviewToken(ctx: ServiceContext, claims: Omit<PreviewTokenClaims, 'plugin'>): { token: string, expiresAt: Date } {

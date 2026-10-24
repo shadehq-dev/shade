@@ -2,7 +2,7 @@ import type { ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
 import { isPluginOn } from '../../../kernel/plugins/switch'
 import type { SiteSettings } from '../../settings/shared'
-import type { PublicPageSummary } from '../shared'
+import type { PublishedPageSummary } from '../shared'
 
 /*
  * Public addresses (decision 0004, cleanup step 4; plugins' since decision 0013): the one place that says where
@@ -13,21 +13,21 @@ import type { PublicPageSummary } from '../shared'
  */
 
 /** The public languages: the default and the visible others. */
-export interface PublicLanguages { default: string, visible: string[] }
+export interface PublishedLanguages { default: string, visible: string[] }
 
-export const languagesOf = (settings: SiteSettings): PublicLanguages => ({
+export const languagesOf = (settings: SiteSettings): PublishedLanguages => ({
   default: settings.languages.default,
   visible: settings.languages.others.filter(other => other.visible).map(other => other.code)
 })
 
 /** Site path of a slug: `/about` in the default language, `/en/about` in others. */
-export function pathOf(languages: PublicLanguages, locale: string, slug: string): string {
+export function pathOf(languages: PublishedLanguages, locale: string, slug: string): string {
   if (locale === languages.default) return slug ? `/${slug}` : '/'
   return slug ? `/${locale}/${slug}` : `/${locale}`
 }
 
 /** One public address: an entry of a collection at a path, in one language. */
-export interface PublicAddress extends PublicPageSummary {
+export interface PublishedAddress extends PublishedPageSummary {
   collection: string
 }
 
@@ -38,12 +38,12 @@ export interface AddressSource {
   /** Whether it gives the entries of `collection` addresses. */
   covers: (collection: string) => boolean
   /** The addresses of every entry it covers, in every public language. Reads as the caller (`ctx`). */
-  list: (ctx: ServiceContext, languages: PublicLanguages) => Promise<PublicAddress[]>
+  list: (ctx: ServiceContext, languages: PublishedLanguages) => Promise<PublishedAddress[]>
   /**
    * The paths of some of the entries it covers in one language, by id, for links (a page's links, an entry's link
    * fields); those without an address there are left out. Optional: without it `list` is read.
    */
-  paths?: (ctx: ServiceContext, languages: PublicLanguages, entries: readonly { collection: string, id: string }[], locale: string) => Promise<Map<string, string>>
+  paths?: (ctx: ServiceContext, languages: PublishedLanguages, entries: readonly { collection: string, id: string }[], locale: string) => Promise<Map<string, string>>
 }
 
 /**
@@ -84,9 +84,9 @@ export function hasAddresses(collection: string): boolean {
 }
 
 /** Every public address of every source, in every public language, sorted by path. */
-export async function publicAddresses(ctx: ServiceContext, languages: PublicLanguages): Promise<PublicAddress[]> {
+export async function publicAddresses(ctx: ServiceContext, languages: PublishedLanguages): Promise<PublishedAddress[]> {
   const taken = new Set<string>()
-  const out: PublicAddress[] = []
+  const out: PublishedAddress[] = []
   for (const entry of sources.values()) {
     if (!live(entry)) continue
     for (const address of await entry.source.list(ctx, languages)) {
@@ -103,7 +103,7 @@ export async function publicAddresses(ctx: ServiceContext, languages: PublicLang
  * The paths of linked entries in a language, by id (entries' links, decision 0004): each source's own `paths` for the
  * entries it covers, else its `list`. Entries without an address there are left out (a site renders the link as text).
  */
-export async function entryPaths(ctx: ServiceContext, languages: PublicLanguages, links: readonly { collection: string, id: string }[], locale: string): Promise<Map<string, string>> {
+export async function entryPaths(ctx: ServiceContext, languages: PublishedLanguages, links: readonly { collection: string, id: string }[], locale: string): Promise<Map<string, string>> {
   const out = new Map<string, string>()
   let rest = [...new Map(links.map(link => [link.id, link])).values()]
   for (const entry of sources.values()) {
@@ -133,7 +133,7 @@ export async function itemPathsOf(db: DbOrTx, collection: string, locale?: strin
 }
 
 /** The titles of entries with an address, by id, in the default language (forms' "sent from"); those without one are left out. */
-export async function addressTitles(ctx: ServiceContext, languages: PublicLanguages, ids: readonly string[]): Promise<Map<string, string>> {
+export async function addressTitles(ctx: ServiceContext, languages: PublishedLanguages, ids: readonly string[]): Promise<Map<string, string>> {
   if (!ids.length) return new Map()
   const wanted = new Set(ids)
   return new Map((await publicAddresses(ctx, languages)).filter(address => wanted.has(address.id) && address.locale === languages.default).map(address => [address.id, address.title]))

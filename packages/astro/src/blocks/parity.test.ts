@@ -3,7 +3,7 @@ import { icons } from '@iconify-json/lucide'
 import { describe, expect, it } from 'vitest'
 import { blockHtml, htmlContext, iconsFrom, layoutElement, prepareBlocks, type HtmlContext, type RenderBlock } from '@shadestack/client'
 import { getBlock, type RenderContext } from '@shadestack/core/blocks'
-import type { BlockNode, DataResult, PublicMedia } from '@shadestack/core/schema'
+import type { BlockNode, DataResult, PublishedMedia } from '@shadestack/core/schema'
 import { blockComponents } from './components'
 
 /*
@@ -13,7 +13,7 @@ import { blockComponents } from './components'
  * between tags, how an empty attribute or an apostrophe is written).
  */
 
-const photo: PublicMedia = {
+const photo: PublishedMedia = {
   id: '11111111-1111-4111-8111-111111111111',
   url: 'https://admin.example.com/uploads/a.jpg',
   mime: 'image/jpeg',
@@ -28,7 +28,7 @@ const photo: PublicMedia = {
     { width: 640, height: 427, format: 'avif', url: 'https://admin.example.com/uploads/a-640.avif' }
   ]
 }
-const pdf: PublicMedia = { ...photo, id: '22222222-2222-4222-8222-222222222222', url: 'https://admin.example.com/uploads/prijzen.pdf', mime: 'application/pdf', size: 2_500_000, width: 0, height: 0, focal: null, variants: [] }
+const pdf: PublishedMedia = { ...photo, id: '22222222-2222-4222-8222-222222222222', url: 'https://admin.example.com/uploads/prijzen.pdf', mime: 'application/pdf', size: 2_500_000, width: 0, height: 0, focal: null, variants: [] }
 
 const context = {
   media: { [photo.id]: photo, [pdf.id]: pdf },
@@ -137,7 +137,7 @@ describe('one markup for SHADE\'s blocks (frontend plan step 10)', () => {
 })
 
 // Blocks with data the site resolves (frontend plan step 11): the cards and list items, the page's other languages.
-const itemPhoto: PublicMedia = { ...photo, id: '33333333-3333-4333-8333-333333333333', url: 'https://admin.example.com/uploads/b.jpg', alt: 'Fietsenrek' }
+const itemPhoto: PublishedMedia = { ...photo, id: '33333333-3333-4333-8333-333333333333', url: 'https://admin.example.com/uploads/b.jpg', alt: 'Fietsenrek' }
 const data: Record<string, DataResult> = {
   b1: {
     fields: [

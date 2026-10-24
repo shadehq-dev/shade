@@ -283,7 +283,7 @@ describe.skipIf(!TEST_DATABASE_URL)('team service', () => {
     const reader = await resolveApiToken(anonymous(), read.raw, 'read')
     expect(reader).toMatchObject({ id: ann.id, role: 'admin', readOnly: true })
     // An admin's read token is not an admin: it reads, and nothing else.
-    expect(can(reader, 'site.read')).toBe(true)
+    expect(can(reader, 'content.read')).toBe(true)
     expect(can(reader, 'team.manage')).toBe(false)
     await expectCode(createApiToken(context(reader), { name: 'escalate', kind: 'read' }), 'FORBIDDEN')
     expect(await resolveApiToken(anonymous(), read.raw, 'mcp')).toBeNull()
@@ -297,7 +297,7 @@ describe.skipIf(!TEST_DATABASE_URL)('team service', () => {
     expect(await resolveApiToken(anonymous(), build.raw, 'build')).toMatchObject({ build: true })
     expect(await resolveApiToken(anonymous(), build.raw, 'mcp')).toBeNull()
     expect(await resolveApiToken(anonymous(), build.raw, 'data')).toBeNull()
-    expect(can(builder, 'site.read')).toBe(true)
+    expect(can(builder, 'content.read')).toBe(true)
     expect(can(builder, 'build.report')).toBe(true)
     expect(can(builder, 'rebuild.trigger')).toBe(false)
     await revokeApiToken(as(ann), build.token.id)
