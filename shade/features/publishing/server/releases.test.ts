@@ -14,7 +14,7 @@ import { createSchedule, listSchedules, runDueSchedules } from './schedules'
 
 describe.skipIf(!TEST_DATABASE_URL)('releases', () => {
   let test: TestDatabase
-  let deploys: string[]
+  let rebuilds: string[]
   let hooks: string[]
 
   afterAll(() => {
@@ -23,7 +23,7 @@ describe.skipIf(!TEST_DATABASE_URL)('releases', () => {
   beforeEach(async () => {
     test = await createTestDatabase()
     await loadEntryProbe(test.db)
-    deploys = []
+    rebuilds = []
     hooks = []
   })
   afterEach(async () => {
@@ -37,7 +37,7 @@ describe.skipIf(!TEST_DATABASE_URL)('releases', () => {
     get storage(): never {
       throw new Error('unused')
     },
-    deploy: { request: (reason: string) => void deploys.push(reason), flush: async () => {} },
+    rebuild: { request: (reason: string) => void rebuilds.push(reason), flush: async () => {} },
     hooks: { run: async (_ctx, name) => void hooks.push(name) }
   })
   const system = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
@@ -48,12 +48,12 @@ describe.skipIf(!TEST_DATABASE_URL)('releases', () => {
   })
   const post = (title: string, slug: string) => createEntry(eva, POSTS, { data: { title, slug, date: '2026-12-01' } })
 
-  it('publishes and unpublishes everything in it at once, with deploys and hooks after the commit', async () => {
+  it('publishes and unpublishes everything in it at once, with rebuilds and hooks after the commit', async () => {
     const sale = await createPage(eva, { title: 'Spring sale', slug: 'spring-sale' })
     const winter = await createPage(eva, { title: 'Winter sale', slug: 'winter-sale' })
     await publishPage(eva, winter.id, {})
     const news = await post('Spring is here', 'spring-is-here')
-    deploys = []
+    rebuilds = []
     hooks = []
 
     const release = await createRelease(eva, { name: 'Spring campaign', description: 'Goes live on 1 March' })
@@ -66,14 +66,14 @@ describe.skipIf(!TEST_DATABASE_URL)('releases', () => {
       ['Spring is here', 'publish', 'draft']
     ])
     expect(await releaseOfItem(eva, { collection: PAGES, id: sale.id })).toMatchObject({ release: { id: release.id, name: 'Spring campaign' }, item: { action: 'publish' } })
-    expect(deploys).toEqual([])
+    expect(rebuilds).toEqual([])
 
     const published = await publishRelease(eva, release.id, { note: 'Campaign start' })
     expect(published).toMatchObject({ status: 'published', publishedBy: { name: 'Eva' }, error: null })
     expect((await getPage(eva, sale.id)).status).toBe('published')
     expect((await getPage(eva, winter.id)).status).toBe('draft')
     expect((await getEntry(eva, POSTS, news.id)).meta.status).toBe('published')
-    expect(deploys.length).toBeGreaterThan(0)
+    expect(rebuilds.length).toBeGreaterThan(0)
     expect(hooks).toEqual(expect.arrayContaining(['onEntryPublish', 'onEntryUnpublish']))
     const audit = await test.db.select().from(tables.auditLog)
     expect(audit.map(entry => entry.action)).toEqual(expect.arrayContaining(['releases.create', 'releases.add', 'releases.publish', 'collections.entry-probe-pages.publish', 'collections.entry-probe-posts.publish']))
@@ -111,7 +111,7 @@ describe.skipIf(!TEST_DATABASE_URL)('releases', () => {
     const goneItem = (await addToRelease(asPia, release.id, { collection: PAGES, id: gone.id })).items[1]!
     const newsItem = (await addToRelease(asPia, release.id, { collection: POSTS, id: news.id })).items[2]!
     await deletePage(eva, gone.id)
-    deploys = []
+    rebuilds = []
     hooks = []
 
     const error = await publishRelease(asPia, release.id).catch((cause: unknown) => cause)
@@ -121,7 +121,7 @@ describe.skipIf(!TEST_DATABASE_URL)('releases', () => {
     expect(issues.find(issue => issue.path === newsItem.id)?.message).toMatch(/^Opening news: .*collections\.entry-probe-posts\.publish/)
 
     expect((await getPage(eva, page.id)).status).toBe('draft')
-    expect(deploys).toEqual([])
+    expect(rebuilds).toEqual([])
     expect(hooks).toEqual([])
     const after = await getRelease(asPia, release.id)
     expect(after).toMatchObject({ status: 'open' })

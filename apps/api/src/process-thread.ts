@@ -2,12 +2,12 @@ import { isMainThread, parentPort, workerData } from 'node:worker_threads'
 import { pathToFileURL } from 'node:url'
 import {
   asPluginItself,
-  createDeployTrigger,
+  createRebuildTrigger,
   createPreviewTokens,
   createVault,
   refreshPluginSwitch,
   SYSTEM_ACTOR_ID,
-  type DeployTrigger,
+  type RebuildTrigger,
   type ServiceContext
 } from '@shadestack/core/services'
 import { createDb, type Database } from '@shadestack/core/db'
@@ -71,7 +71,7 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
   // Its own pool (tests give theirs, which they close themselves).
   const db = given.db ?? createDb(config.DATABASE_URL, { max: config.DATABASE_POOL_MAX })
   let redis: RedisPorts | undefined
-  let deploy: DeployTrigger | undefined
+  let rebuild: RebuildTrigger | undefined
   let heartbeat: ReturnType<typeof setInterval> | undefined
   const redisPorts = () => {
     redis ??= createRedisPorts(config.REDIS_URL, { prefix: config.REDIS_PREFIX, name: `shade-process-${data.plugin}`, onError: () => {} })
@@ -115,9 +115,9 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
         storage ??= createStorageFor(config)
         return storage
       },
-      get deploy() {
-        deploy ??= createDeployTrigger({ db, debounceMs: config.DEPLOY_DEBOUNCE_MS, maxWaitMs: config.DEPLOY_MAX_WAIT_MS, context: () => system })
-        return deploy
+      get rebuild() {
+        rebuild ??= createRebuildTrigger({ db, debounceMs: config.REBUILD_DEBOUNCE_MS, maxWaitMs: config.REBUILD_MAX_WAIT_MS, context: () => system })
+        return rebuild
       },
       hooks: loaded.hooks,
       vault,
@@ -162,7 +162,7 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
     return 1
   } finally {
     if (heartbeat) clearInterval(heartbeat)
-    await deploy?.flush().catch(() => {})
+    await rebuild?.flush().catch(() => {})
     await redis?.close().catch(() => {})
     if (!given.db) await db.$client.end({ timeout: 5 }).catch(() => {})
   }

@@ -111,7 +111,7 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     get storage(): never {
       throw new Error('unused')
     },
-    deploy: { request: () => {}, flush: async () => {} },
+    rebuild: { request: () => {}, flush: async () => {} },
     hooks: noopHooks,
     vault,
     trustedPluginKeys: [{ name: 'rg-digital', publicKey: keys.publicKey }]

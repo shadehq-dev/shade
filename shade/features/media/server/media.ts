@@ -313,7 +313,7 @@ export async function uploadMedia(ctx: ServiceContext, file: UploadedFile): Prom
  * - Permission: `media.update`. NOT_FOUND. Validate with `UpdateMediaInput`.
  * - **ai role may only change `alt`**: if `ctx.actor.role === 'ai'` and `focal` or `filename` is present,
  *   throw FORBIDDEN (do not silently drop fields).
- * - Changing alt or focal affects the live site: request a deploy when the item is used by published
+ * - Changing alt or focal affects the live site: request a rebuild when the item is used by published
  *   content (see `getMediaUsage`).
  * - `translations`: codes must be the site's other languages (VALIDATION); given languages are replaced, an empty
  *   alt removes one.
@@ -326,7 +326,7 @@ export async function updateMedia(ctx: ServiceContext, id: string, input: z.inpu
     throw forbidden('AI accounts may only change alt text')
   }
   // Alt text has no drafts: on an image that published content uses, a change would reach the site with the next
-  // deploy, without a person publishing it. AI users may describe images that are not live yet; a person does the
+  // rebuild, without a person publishing it. AI users may describe images that are not live yet; a person does the
   // rest (shade-docs: content/2.guide/7.ai/1.assistants.md: the live site never changes until a human publishes).
   if (ctx.actor.role === 'ai' && (await usageOf(ctx.db, (await findRow(ctx.db, id)).id)).some(use => use.in.includes('published'))) {
     throw conflict('This image is on the live site, so a person sets its alt text in the media library. AI accounts may describe images that are not published yet.')
@@ -382,7 +382,7 @@ export async function updateMedia(ctx: ServiceContext, id: string, input: z.inpu
   })
 
   if (changedLive && (await usageOf(ctx.db, row.id)).some(use => use.in.includes('published'))) {
-    ctx.deploy.request(`Media "${row.filename}" updated`, ctx.actor.id)
+    ctx.rebuild.request(`Media "${row.filename}" updated`, ctx.actor.id)
   }
   const [media] = await withTranslations(ctx.db, ctx.storage, [row])
   return media!
@@ -395,7 +395,7 @@ export async function updateMedia(ctx: ServiceContext, id: string, input: z.inpu
  *   only documents keep fitting. VALIDATION otherwise, and the same checks as an upload (size, sniffed type, metadata
  *   stripped, variants made).
  * - New storage keys (so caches never serve the old file), the old files deleted after the commit.
- * - Audited as `media.update` ("Replaced the file of …"); a deploy is requested when published content uses it.
+ * - Audited as `media.update` ("Replaced the file of …"); a rebuild is requested when published content uses it.
  */
 export async function replaceMedia(ctx: ServiceContext, id: string, file: UploadedFile): Promise<Media> {
   assertCan(ctx.actor, 'media.update')
@@ -415,7 +415,7 @@ export async function replaceMedia(ctx: ServiceContext, id: string, file: Upload
     throw validation(`Unsupported file type for "${filename}": use JPEG, PNG, WebP, AVIF, GIF or PDF`)
   }
 
-  return swapFile(ctx, row, { filename, data: file.data, image: document || font ? null : sniffed!, fileMime: font ? 'font/woff2' : 'application/pdf', summary: `Replaced the file of "${row.filename}"`, deploy: `Media "${filename}" replaced` })
+  return swapFile(ctx, row, { filename, data: file.data, image: document || font ? null : sniffed!, fileMime: font ? 'font/woff2' : 'application/pdf', summary: `Replaced the file of "${row.filename}"`, rebuild: `Media "${filename}" replaced` })
 }
 
 /**
@@ -444,18 +444,18 @@ export async function cropMedia(ctx: ServiceContext, id: string, input: z.input<
   const data = await cropImage(original, row.mime, rect)
   const info = await readImageInfo(data)
   if (!info) throw validation('The image could not be cropped')
-  return swapFile(ctx, row, { filename: row.filename, data, image: info, summary: `Cropped "${row.filename}" to ${rect.width} × ${rect.height}`, deploy: `Media "${row.filename}" cropped`, resetFocal: true })
+  return swapFile(ctx, row, { filename: row.filename, data, image: info, summary: `Cropped "${row.filename}" to ${rect.width} × ${rect.height}`, rebuild: `Media "${row.filename}" cropped`, resetFocal: true })
 }
 
 /**
  * Puts a new file under an existing media item: stored under new keys (an image with metadata stripped and variants
- * made), the row updated and audited in one transaction, the old files deleted after it, and a deploy requested when
+ * made), the row updated and audited in one transaction, the old files deleted after it, and a rebuild requested when
  * published content uses the item.
  */
 async function swapFile(
   ctx: ServiceContext,
   row: MediaRow,
-  file: { filename: string, data: Uint8Array, image: ImageInfo | null, fileMime?: keyof typeof FILE_KINDS, summary: string, deploy: string, resetFocal?: boolean }
+  file: { filename: string, data: Uint8Array, image: ImageInfo | null, fileMime?: keyof typeof FILE_KINDS, summary: string, rebuild: string, resetFocal?: boolean }
 ): Promise<Media> {
   const now = new Date()
   const base = `media/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}/${row.id}-${now.getTime().toString(36)}`
@@ -500,7 +500,7 @@ async function swapFile(
   }
   // The old files go once the new ones are in use.
   await Promise.allSettled([row.storageKey, ...(row.variants as MediaVariant[]).map(variant => variant.storageKey)].map(key => storage.delete(key)))
-  if ((await usageOf(ctx.db, row.id)).some(use => use.in.includes('published'))) ctx.deploy.request(file.deploy, ctx.actor?.id)
+  if ((await usageOf(ctx.db, row.id)).some(use => use.in.includes('published'))) ctx.rebuild.request(file.rebuild, ctx.actor?.id)
   const [media] = await withTranslations(ctx.db, storage, [updated])
   return media!
 }

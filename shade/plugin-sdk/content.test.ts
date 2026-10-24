@@ -119,7 +119,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the plugin SDK’s content services (decisi
     actor,
     via: 'api',
     storage: createLocalStorage({ root, publicBaseUrl: 'https://admin.example.test/uploads' }),
-    deploy: { request: () => {}, flush: async () => {} },
+    rebuild: { request: () => {}, flush: async () => {} },
     hooks: withHooks ? hooks : { run: async () => {} }
   }, plugin)
   const asWriter = () => context(pluginActor(writer.name))

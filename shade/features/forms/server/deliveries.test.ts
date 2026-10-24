@@ -96,7 +96,7 @@ describe.skipIf(!TEST_DATABASE_URL)('form submissions for plugins (decision 0010
     get storage(): never {
       throw new Error('unused')
     },
-    deploy: { request: () => {}, flush: async () => {} },
+    rebuild: { request: () => {}, flush: async () => {} },
     hooks: noopHooks,
     mail: { send: async () => {} }
   })

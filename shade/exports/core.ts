@@ -18,7 +18,7 @@ export {
   type PasswordHashLine,
   type PasswordHashOptions
 } from '../features/team/server/crypto'
-export * from '../features/publishing/server/deploy'
+export * from '../features/publishing/server/rebuild-trigger'
 export * from '../kernel/errors'
 export * from '../kernel/hooks'
 export * from '../kernel/read-capped'

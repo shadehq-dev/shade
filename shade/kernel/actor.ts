@@ -57,7 +57,7 @@ export const Actor = z.object({
   customRole: RoleKey.nullish(),
   /** Set for a read API token: only `….read` actions are allowed, whatever the owner's role (`can`). */
   readOnly: z.literal(true).optional(),
-  /** Set for a build API token (with `readOnly`): it may also report builds (`deploy.report`), nothing else. */
+  /** Set for a build API token (with `readOnly`): it may also report builds (`build.report`), nothing else. */
   build: z.literal(true).optional(),
   /** Set for a data token (decision 0006): only these collections, with this access, within the owner's role. */
   grants: TokenGrants.optional(),

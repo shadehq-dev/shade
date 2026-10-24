@@ -46,6 +46,8 @@ point 10 says what stays a convention, and the threat row on a trusted plugin ca
 tests, with two rows joining it. The SDK's `postWebhook` is removed: a plugin calls its build hook through
 `pluginFetch`.
 
+*Amended* on 24 October 2026 (naming pull request 9, rebuild and build, [0004](0004-the-code-and-the-api.md) point 18): the code cites `PLUGIN_GRANTABLE_MCP_FORBIDDEN = ['media.upload', 'rebuild.request']`.
+
 ## Context
 A plugin's consent screen is where an admin learns what a plugin will do on their instance. Until now SHADE said it in
 three lists, each grown in its own step:
@@ -77,7 +79,7 @@ services refused them and plugins avoided core's services or made up an actor. N
 built. The plugin actor below replaced both.
 
 The review of 20 October 2026 found two things the old records never said, recorded here: old 0059 made `deploy.request`
-(now `rebuild.request`) grantable to plugins (`PLUGIN_GRANTABLE_MCP_FORBIDDEN = ['media.upload', 'deploy.request']` in
+(now `rebuild.request`) grantable to plugins (`PLUGIN_GRANTABLE_MCP_FORBIDDEN = ['media.upload', 'rebuild.request']` in
 `shade/kernel/permissions.ts`), and the grants to publish and delete the site's pages (`collections.pages.publish`,
 `collections.pages.delete`) went with the pages: they are now the website plugin's own collection actions, which only it
 can hold. The theme and redirect actions likewise became the website plugin's own

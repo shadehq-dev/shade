@@ -259,7 +259,8 @@
         "media": "Media",
         "theme": "Thema",
         "settings": "Instellingen",
-        "deploy": "Deploys",
+        "rebuild": "Opnieuw bouwen",
+        "build": "Builds",
         "redirects": "Doorverwijzingen",
         "releases": "Releases"
       },
@@ -270,7 +271,7 @@
         "publish": "Publiceren",
         "delete": "Verwijderen",
         "upload": "Uploaden",
-        "trigger": "Nu deployen",
+        "trigger": "Nu opnieuw bouwen",
         "report": "Builds melden (buildtoken)",
         "manage": "Beheren"
       },

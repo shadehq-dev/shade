@@ -39,7 +39,7 @@ function readSettings(stored: unknown): SiteSettings {
 /**
  * Site settings, for the Settings screen.
  * - Permission: `settings.read`. No row → `DEFAULT_SETTINGS`.
- * - The site gets `PublicSettings` through the read API, and editors through `getPublicSettings`. The site's deploy
+ * - The site gets `PublicSettings` through the read API, and editors through `getPublicSettings`. The site's build
  *   webhook and its Preview address are the website plugin's settings since decision 0013.
  */
 export async function getSettings(ctx: ServiceContext): Promise<SiteSettings> {
@@ -62,7 +62,7 @@ export async function getPublicSettings(ctx: ServiceContext): Promise<PublicSett
  * - Permission: `settings.update`. Validated with `UpdateSiteSettingsInput`; merged onto the current
  *   values (`defaultSeo` merged one level deep) and re-validated as a whole with `SiteSettings`.
  * - Upserts row id 1. Audits `settings.update` with the changed paths.
- * - Requests a deploy after commit when anything changed; a changed Site URL is announced on the `site` channel.
+ * - Requests a rebuild after commit when anything changed; a changed Site URL is announced on the `site` channel.
  */
 export async function updateSettings(ctx: ServiceContext, input: UpdateSiteSettingsInput): Promise<SiteSettings> {
   assertCan(ctx.actor, 'settings.update')
@@ -105,7 +105,7 @@ export async function updateSettings(ctx: ServiceContext, input: UpdateSiteSetti
     })
   })
   if (changed.length) {
-    ctx.deploy.request('update site settings', ctx.actor?.id)
+    ctx.rebuild.request('update site settings', ctx.actor?.id)
     // Every container reads the Site URL again (CORS, user sign-in, the admin's frames; decision 0003 point 3), and
     // the time zone (the plugins' cron schedules without one of their own run in it; decision 0010 point 17).
     if (changed.some(path => ['siteUrl', 'timeZone'].some(key => path === key || path.startsWith(`${key}.`)))) announce(ctx, 'site', 'settings')

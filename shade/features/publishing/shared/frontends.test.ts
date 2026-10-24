@@ -7,9 +7,9 @@ import { buildHookProblem, FrontendInput } from './frontends'
  */
 
 const HTTPS = 'A build hook must start with https://'
-const hook = (deployWebhookUrl: string | null) => FrontendInput.safeParse({ name: 'App', address: 'https://app.example.com', deployWebhookUrl })
-const refusal = (deployWebhookUrl: string) => {
-  const result = hook(deployWebhookUrl)
+const hook = (buildHookUrl: string | null) => FrontendInput.safeParse({ name: 'App', address: 'https://app.example.com', buildHookUrl })
+const refusal = (buildHookUrl: string) => {
+  const result = hook(buildHookUrl)
   return result.success ? null : result.error.issues.map(issue => issue.message)
 }
 

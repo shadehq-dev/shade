@@ -8,7 +8,7 @@ const { user } = useSession()
 
 /**
  * Overview for editors: a greeting, quick actions, and the plugins' cards (PluginWidgets, decision 0009): the website
- * plugin's pages waiting to be published and its site's deploys among them (decision 0013).
+ * plugin's pages waiting to be published and its site's builds among them (decision 0013).
  */
 const greeting = computed(() => {
   const hour = new Date().getHours()

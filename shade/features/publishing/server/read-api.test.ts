@@ -105,7 +105,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the read slot', () => {
     get storage(): never {
       throw new Error('unused')
     },
-    deploy: { request: () => {}, flush: async () => {} },
+    rebuild: { request: () => {}, flush: async () => {} },
     hooks: noopHooks
   })
   /** A read token's context, as the read API's middleware makes it. */

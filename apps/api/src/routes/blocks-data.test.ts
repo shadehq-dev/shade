@@ -26,7 +26,7 @@ describe.skipIf(!TEST_DATABASE_URL)('blocks for other frameworks', () => {
     const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }))
     Object.assign(runtime, { db: test.db, siteOrigin: async () => 'https://www.example.test' })
     api = createApp(runtime)
-    const system = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', hooks: noopHooks, deploy: { request: () => {}, flush: async () => {} } } as unknown as ServiceContext
+    const system = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', hooks: noopHooks, rebuild: { request: () => {}, flush: async () => {} } } as unknown as ServiceContext
     const owner = await createTeamMember(system, { email: 'build@example.test', name: 'Build', role: 'editor', password: 'a-long-enough-password' })
     token = (await createApiToken(system, { name: 'Next.js site', kind: 'read', userId: owner.id })).raw
   })

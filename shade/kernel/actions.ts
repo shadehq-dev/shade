@@ -42,15 +42,15 @@ export const CORE_ACTIONS = [
    */
   'errors.manage',
 
-  'deploy.read',
-  'deploy.trigger',
+  'rebuild.read',
+  'rebuild.trigger',
   /** The site builder reports how a build went. Only a build API token gets it (`can`), within its owner's role. */
-  'deploy.report',
+  'build.report',
   /**
    * A plugin's own actor asks for a rebuild of the frontends after a change of its own (`requestRebuild`, decision
    * 0013), only when its manifest's `uses` lists it. An editor's changes ask without it.
    */
-  'deploy.request',
+  'rebuild.request',
 
   /** See the plugin catalog. */
   'plugins.read',

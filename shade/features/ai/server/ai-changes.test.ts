@@ -37,7 +37,7 @@ describe.skipIf(!TEST_DATABASE_URL)('AI changes', () => {
       get storage(): never {
         throw new Error('unused')
       },
-      deploy: { request: () => {}, flush: async () => {} },
+      rebuild: { request: () => {}, flush: async () => {} },
       hooks: noopHooks
     }
   }

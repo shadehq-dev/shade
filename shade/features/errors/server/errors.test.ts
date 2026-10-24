@@ -39,7 +39,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log (decision 0019)', () => {
     actor,
     via: 'admin',
     storage: undefined as never,
-    deploy: { request: () => {}, flush: async () => {} },
+    rebuild: { request: () => {}, flush: async () => {} },
     hooks
   })
   const admin: Actor = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Admin' }

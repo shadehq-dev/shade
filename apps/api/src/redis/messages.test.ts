@@ -74,7 +74,7 @@ const adminOn = (runtime: Runtime): ServiceContext => ({
   get storage(): never {
     throw new Error('unused')
   },
-  deploy: { request: () => {}, flush: async () => {} },
+  rebuild: { request: () => {}, flush: async () => {} },
   hooks: noopHooks,
   messages: runtime.redis.ports.messages
 })

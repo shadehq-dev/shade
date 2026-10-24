@@ -15,7 +15,7 @@ import { SERVICE_ACCESS } from './service-access'
  * the context, a generic `C extends ServiceContext` or a re-export under another name are found too), so a new one is
  * found without anyone listing it. Each is held to its line in `service-access.ts`.
  *
- * A service that should refuse is called with a context whose database, storage, deploy trigger, hooks and vault
+ * A service that should refuse is called with a context whose database, storage, rebuild trigger, hooks and vault
  * throw when touched: it must refuse first, with nothing read or written.
  */
 
@@ -95,7 +95,7 @@ const untouchable = (part: string): object => new Proxy({}, {
 })
 
 function context(actor: unknown): object {
-  return { db: untouchable('db'), storage: untouchable('storage'), deploy: untouchable('deploy'), hooks: untouchable('hooks'), vault: untouchable('vault'), actor, via: 'admin' }
+  return { db: untouchable('db'), storage: untouchable('storage'), rebuild: untouchable('rebuild'), hooks: untouchable('hooks'), vault: untouchable('vault'), actor, via: 'admin' }
 }
 
 /** An editor whose custom role is unknown: their role grants nothing at all. */

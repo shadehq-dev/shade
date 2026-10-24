@@ -6,6 +6,8 @@ the reasoning on preview and deploys), old 0021 (posts and item pages), old 0008
 own-site switch), old 0043 point 3, old 0012's redirect notes, old 0018's built part (custom CSS), old 0049's amendment
 and old 0044 point 9 as it bears on `website`.
 
+*Amended* on 24 October 2026 (naming pull request 9, rebuild and build, [0004](0004-the-code-and-the-api.md) point 18): the plugin's deploys are its builds (Dimitri, 24 October 2026): the table `website_builds`, the actions `website.builds.read` and `website.builds.trigger`, the Builds screen (NL Builds) with "Rebuild now", `POST /api/plugins/website/builds/report`, the setting `buildHookUrl`; core's rebuild port is `ctx.rebuild`. Custom roles and audit entries that hold `website.deploys.*` keep it, as core never names a plugin's actions and a plugin's migration touches only its own tables; nothing is live, so at most an admin ticks the two again. The cited tests follow the code's names.
+
 ## Context
 SHADE runs underneath client systems ([0001](0001-what-shade-is.md)). It started as a website editor, and the website
 was threaded through core: the AI tools edited pages and read the layout, delivery assembled the site data from the
@@ -39,9 +41,9 @@ What changed from the old records:
   **build** (what a frontend runs; it reports with `build.report`, was `deploy.report`), **build hook** (a frontend's
   webhook, was the deploy webhook), and "deploy" only for shipping a new SHADE image; `rebuild.request` (was
   `deploy.request`); the scheduled-publish schedule (was the schedules job); team members (was editors, except the
-  `editor` role and the visual editor); user accounts (was visitor accounts). Where code still uses an old name (the
-  route `/api/plugins/website/deploys/report`, the actions `website.deploys.*`, the Deploys screen) it is renamed by the
-  naming pull requests ([0004](0004-the-code-and-the-api.md) point 18).
+  `editor` role and the visual editor); user accounts (was visitor accounts). The plugin's builds were its deploys (the route
+  `/api/plugins/website/deploys/report`, the actions `website.deploys.*`, the Deploys screen) until naming pull request
+  9 ([0004](0004-the-code-and-the-api.md) point 18).
 - **Forms** (Dimitri, 21 October 2026): core keeps only the forms intake; a forms plugin owns the form builder; this
   plugin only places a form on a page ([0010](0010-services-shade-gives-plugins.md)).
 - The editor's own decisions (C1, C5, C6) were reserved as old numbers old 0066–old 0068. They are not decided yet;
@@ -60,8 +62,8 @@ What changed from the old records:
 
    Their permissions are the collections' own (`collections.website-pages.read`, `.publish`, …). The plugin's other
    actions are `website.theme.read`, `website.theme.update`, `website.styles.read`, `website.styles.update`,
-   `website.redirects.read`, `website.redirects.manage`, `website.deploys.read` and `website.deploys.trigger` (its
-   builds; renamed by the rebuild/build PR). The `editor` role gets the theme's and styles' read, redirects and builds
+   `website.redirects.read`, `website.redirects.manage`, `website.builds.read` and `website.builds.trigger` (its
+   builds; `website.deploys.*` until naming pull request 9). The `editor` role gets the theme's and styles' read, redirects and builds
    by default; changing the theme and the styles is the admins'. Its `uses` (what its own reader reads,
    [0008](0008-one-capabilities-declaration.md)) are `content.read` (was `site.read`), `media.read` and the read action
    of each of its four collections.
@@ -148,7 +150,7 @@ What changed from the old records:
 9. **Builds and preview.**
    - The plugin's part of every rebuild calls the site's build hook and keeps its build log. The builder reports back
      with `build.report` (was `deploy.report`), using the site's build token
-     (`POST /api/plugins/website/deploys/report`, renamed by the rebuild/build PR).
+     (`POST /api/plugins/website/builds/report`; `…/deploys/report` until naming pull request 9).
    - The build hook is a secret setting of the plugin (it usually holds a token: stored encrypted, never sent to the
      browser). It may call public addresses, or the site runner's `/rebuild` on the internal network, nothing else.
      Empty means no builds are asked for.
@@ -165,7 +167,7 @@ What changed from the old records:
     `website_get_layout`, `website_create_draft_page`, `website_add_block`, `website_update_block_props`,
     `website_move_block`, `website_remove_block_from_draft` and `website_translate_block`. A block edit given the
     version from `website_get_page` is refused when the draft changed since.
-12. **Its admin parts**: the Theme, Redirects and Deploys (its builds) screens under its sidebar group "Site", dashboard
+12. **Its admin parts**: the Theme, Redirects and Builds screens under its sidebar group "Site", dashboard
     widgets (pages, the site's builds) and the accessibility panel beside a page.
 13. **The old visual editor is dropped, not moved**, with the layout's live preview editor. The new editor is built in
     the plugin (editor plan, track C): C1 canvas and transport over the real frontend, C2 structure, C3 style panel, C4
@@ -270,7 +272,7 @@ a page publish (a release, a scheduled publish, a review).
 
 Not an attacker these checks can stop: trusted code ([0007](0007-trusted-and-untrusted-plugins.md)) that sets out to get
 around them. It runs in the API's process and can reach what the process can (the database's own connection, the app
-secret that signs preview tokens, core's rebuild port (today `deploy`) on every context), so the rows on preview tokens
+secret that signs preview tokens, core's rebuild port (`ctx.rebuild`) on every context), so the rows on preview tokens
 and rebuilds hold for code that goes through the SDK (`createPreviewToken`, `readPreviewToken`, `requestRebuild`).
 Against such code the defence is who may make a plugin trusted (a trusted key or the approval flow) and the review
 before that.
@@ -283,9 +285,9 @@ before that.
 | A switched-off plugin still serving the site | Read models, site parts and address sources count only while their plugin is on | `read-api.test.ts`: "needs site.read, and serves nothing while the plugin is off"; `moves.test.ts`: "counts a plugin's sources only while the plugin is on" |
 | One plugin reading another's preview links through the SDK | A preview token names the plugin that made it and is read back only by it, in code SHADE called as it | `preview.test.ts`: "gives a token back only to the plugin that issued it, and only to code SHADE called as that plugin" |
 | A public route rebuilding the site on every call | `requestRebuild` needs `rebuild.request` (was `deploy.request`) in `uses` for the plugin's own actor; a read token asks for nothing; bursts are gathered (also for a request on `ctx.deploy` itself, past the SDK) | `rebuild.test.ts`: "needs deploy.request in the uses of the plugin's own actor, and refuses a read token and no actor"; `frontends.test.ts`: "calls the frontends' webhooks, then each plugin's rebuild target that is on, once per burst (decision 0013)" |
-| A rebuild target making the site rebuild forever | What a rebuild target asks for itself (`requestRebuild`, `ctx.deploy.request`) is dropped | `frontends.test.ts`: "never takes a rebuild asked for from inside a rebuild target, so a target can't make rebuilds loop" |
-| The build hook reaching into the server's network | Only public addresses, or the site runner's `/rebuild`; a refused one is logged as a failed build | `plugins/website/server/deploys.test.ts`: "calls an internal address only for the site runner's /rebuild" |
-| A forged build report | Only the site's build token reports (`build.report`); a read token or a session is refused | `plugins/website/server/deploys.test.ts`: "records the build report on the deploys sent before the build started"; `plugins/website/e2e/website.spec.ts`: "takes build reports from the site's build token only" |
+| A rebuild target making the site rebuild forever | What a rebuild target asks for itself (`requestRebuild`, `ctx.rebuild.request`) is dropped | `frontends.test.ts`: "never takes a rebuild asked for from inside a rebuild target, so a target can't make rebuilds loop" |
+| The build hook reaching into the server's network | Only public addresses, or the site runner's `/rebuild`; a refused one is logged as a failed build | `plugins/website/server/builds.test.ts`: "calls an internal address only for the site runner's /rebuild" |
+| A forged build report | Only the site's build token reports (`build.report`); a read token or a session is refused | `plugins/website/server/builds.test.ts`: "records the build report on the builds sent before the build started"; `plugins/website/e2e/website.spec.ts`: "takes build reports from the site's build token only" |
 | A page published with an accessibility error, or past the check | The publish check runs on every publish route, as the plugin's code, in a worker with a budget; errors, a timeout, a failed worker or an `internal` stop refuse with VALIDATION and go to the error log | `plugins/website/server/accessibility.test.ts`: "refuses a page with an accessibility error, with its issues", "refuses a run past its budget, or one that failed, and writes it to the error log", "refuses with VALIDATION and writes the error log when core's own route publishes, not only the plugin's code"; `save-checks.test.ts`: "runs a publish check as its plugin's code too, with the caller's actor, from core's context"; core's `accessibility.test.ts`: "stops a worker past its budget, and says so", "says a worker failed when it throws, exits without an answer, or answers with no report" |
 | Slow checks holding up every publish, or the server | The check runs before the styles compile (the styles' row is locked only for its upsert); at most two workers at once, each with memory limits | `plugins/website/server/accessibility.test.ts`: "holds nothing other publishes need while a page's check runs…"; core's `accessibility.test.ts`: "runs at most maxWorkers checks at once…", "gives each worker limits on its memory" |
 | A check waiting for a worker holding a pooled connection and the page's row lock (or a release's) for up to 30 seconds, so publishes queue and run out of connections | The worker run is a publish precheck, before the publish's transaction (and a release's), on the version being published; in the transaction only the version (core: CONFLICT when saved meanwhile) and the check's input (the plugin: CONFLICT when components, the styles it reads or languages changed) are compared; the scheduled-publish schedule publishes each due one on the API's pool | `publish-prechecks.test.ts`: "runs before the publish's transaction, on the version being published, …", "lets the entry save while its precheck runs, then refuses with CONFLICT; …", "prechecks each item of a release before the release's transaction, …", "runs a due schedule's precheck after the schedules before it committed, never inside the schedules job's transaction"; `plugins/website/server/accessibility.test.ts`: "checks a page before its publish locks anything: …", "uses a precheck's result only for what it checked, …" |
@@ -320,8 +322,7 @@ error goes to the error log.
 - `GET /api/v1/content/site` takes a plugin's keys as it gives them, checking the shapes SHADE's renderers read. The
   stricter check the old globals service ran before publishing is gone; the plugin's navigation and footer definitions
   must keep matching `NavigationContent` and `FooterContent`.
-- The site runner reports builds (`build.report`) to `/api/plugins/website/deploys/report` until the rebuild/build PR
-  renames the route.
+- The site runner reports builds (`build.report`) to `/api/plugins/website/builds/report`.
 - An instance with SHADE's site sets two addresses in the plugin (the Preview address, the build hook) beside the
   Site URL in core; one without a site sets none and loses nothing.
 - Custom CSS can break after a block's markup changes; the new editor's classes replace it (C3).

@@ -198,8 +198,8 @@ export async function main(argv: string[]): Promise<number> {
     get storage(): never {
       return unavailable('Storage')()
     },
-    get deploy(): never {
-      return unavailable('Deploy')()
+    get rebuild(): never {
+      return unavailable('Rebuild')()
     },
     hooks: noopHooks
   }

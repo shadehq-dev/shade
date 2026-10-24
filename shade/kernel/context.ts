@@ -1,7 +1,7 @@
 import { pluginActor, type Actor, type Via } from './actor'
 import type { Database } from './db'
 import type { HookRunner } from './hooks'
-import type { Cache, Counters, DeployTrigger, EmailDriver, Leases, Messages, PaymentProvider, PreviewTokens, StorageDriver, WorkerChecks, WorkQueue } from './ports'
+import type { Cache, Counters, RebuildTrigger, EmailDriver, Leases, Messages, PaymentProvider, PreviewTokens, StorageDriver, WorkerChecks, WorkQueue } from './ports'
 import type { Vault } from './vault'
 
 /**
@@ -15,7 +15,7 @@ export interface ServiceContext {
   actor: Actor | null
   via: Via
   storage: StorageDriver
-  deploy: DeployTrigger
+  rebuild: RebuildTrigger
   /** Module lifecycle hooks. Services call `ctx.hooks.run(ctx, 'onPublish', …)` after commit. */
   hooks: HookRunner
   /** Encrypts stored secrets (plugin settings). Only services that store secrets need it. */
@@ -102,7 +102,7 @@ export function pluginOfContext(ctx: object): string | null {
 
 /**
  * The context a plugin's code gets: `ctx` with `plugin` set (decision 0009). Without spreading, so lazy parts (storage,
- * deploy) stay lazy. Recorded as made for the plugin (`pluginOfContext`).
+ * rebuild) stay lazy. Recorded as made for the plugin (`pluginOfContext`).
  *
  * Another plugin's own actor never carries over (decision 0008): when plugin A's schedule or public route writes an entry,
  * plugin B's hook for it acts as B, with B's `uses`, and is audited as `plugin:B`. An editor's, a token's or the

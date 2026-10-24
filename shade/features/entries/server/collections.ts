@@ -47,7 +47,7 @@ import { teamMembers } from '../../team/server'
  *   into nested `data` (`entries/mapping.ts`, shared by every function).
  * - Writes run in one transaction: row, child tables (delete + insert in position order), join tables,
  *   snapshot, audit (`collections.<slug>.<verb>`, entry id, version id). After commit: `ctx.hooks.run(...)`,
- *   and `ctx.deploy.request(...)` when published content changed.
+ *   and `ctx.rebuild.request(...)` when published content changed.
  * - Relation targets, media and linked pages must exist (VALIDATION listing the bad `data.<path>`s); the
  *   database's `restrict` foreign keys are the backstop, never the user-facing error.
  */
@@ -300,7 +300,7 @@ async function writeEntry(
 /** Default data of a new entry (every field's default). */
 const defaultData = (model: Model): Data => buildEntrySchema(model.config, 'draft').parse({}) as Data
 
-const deployReason = (model: Model, verb: string, title: string) => `${verb} ${model.config.labels.singular.toLowerCase()} "${title}"`
+const rebuildReason = (model: Model, verb: string, title: string) => `${verb} ${model.config.labels.singular.toLowerCase()} "${title}"`
 
 // ─── populate (depth) ─────────────────────────────────────────────────────────────────────────────
 
@@ -463,7 +463,7 @@ async function create(ctx: ServiceContext, model: Model, input: z.input<typeof C
   })
   await emitCoreEvent(ctx, 'entry.saved', { collection: slug, entry })
   if (hooks) await ctx.hooks.run(ctx, 'onEntrySave', { collection: slug, entry })
-  if (!model.drafts && model.config.publicApi) ctx.deploy.request(deployReason(model, 'create', titleOf(model, entry.data)), ctx.actor?.id)
+  if (!model.drafts && model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'create', titleOf(model, entry.data)), ctx.actor?.id)
   return entry
 }
 
@@ -586,7 +586,7 @@ async function saveData(
   if (changed) {
     await emitCoreEvent(ctx, 'entry.saved', { collection: model.slug, entry })
     if (hooks) await ctx.hooks.run(ctx, 'onEntrySave', { collection: model.slug, entry })
-    if (!model.drafts && model.config.publicApi) ctx.deploy.request(deployReason(model, 'update', titleOf(model, entry.data)), ctx.actor?.id)
+    if (!model.drafts && model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'update', titleOf(model, entry.data)), ctx.actor?.id)
   }
   return entry
 }
@@ -599,7 +599,7 @@ async function saveData(
  * - The collection's plugin prechecks (`publishPrechecks`) run first, outside the transaction, on the version being
  *   published; its publish checks run in the transaction with what they gave. CONFLICT when the entry was saved in
  *   between and no version was named (the latest is then another one than was checked).
- * - Sets `published_version_id`, `published_at`, `status = 'published'`. Requests a deploy when the collection
+ * - Sets `published_version_id`, `published_at`, `status = 'published'`. Requests a rebuild when the collection
  *   has `publicApi`. Hook `onEntryPublish`. Collections without drafts: VALIDATION (they are always live).
  */
 export async function publishEntry(ctx: ServiceContext, slug: string, id: string, input: z.input<typeof PublishEntryInput>): Promise<Entry> {
@@ -711,14 +711,14 @@ async function publish(ctx: ServiceContext, model: Model, id: string, input: z.i
     })
     return (await readEntry(tx, model, key))!
   })
-  if (model.config.publicApi) ctx.deploy.request(deployReason(model, 'publish', title), ctx.actor?.id)
+  if (model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'publish', title), ctx.actor?.id)
   // Publishing and redirects follow (an item page whose slug changed redirects from its old address, decision 0013).
   await emitCoreEvent(ctx, 'entry.published', { collection: slug, entry })
   if (hooks) await ctx.hooks.run(ctx, 'onEntryPublish', { collection: slug, entry })
   return entry
 }
 
-/** Takes an entry off the public API. Permission: publish. Idempotent (no audit, no deploy when not published). */
+/** Takes an entry off the public API. Permission: publish. Idempotent (no audit, no rebuild when not published). */
 export async function unpublishEntry(ctx: ServiceContext, slug: string, id: string): Promise<Entry> {
   const model = resolveModel(slug)
   can(ctx, model, 'publish')
@@ -752,7 +752,7 @@ async function unpublish(ctx: ServiceContext, model: Model, id: string, hooks: b
     return current
   })
   if (changed) {
-    if (model.config.publicApi) ctx.deploy.request(deployReason(model, 'unpublish', titleOf(model, entry.data)), ctx.actor?.id)
+    if (model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'unpublish', titleOf(model, entry.data)), ctx.actor?.id)
     await emitCoreEvent(ctx, 'entry.unpublished', { collection: slug, entry })
     if (hooks) await ctx.hooks.run(ctx, 'onEntryUnpublish', { collection: slug, entry })
   }
@@ -763,7 +763,7 @@ async function unpublish(ctx: ServiceContext, model: Model, id: string, hooks: b
  * Deletes an entry with its children and versions (cascade).
  * - Permission: delete. CONFLICT when other entries reference it (relations, page links, links inside block
  *   trees — in working copies or published versions), listing them.
- * - Singletons cannot be deleted (VALIDATION). Deploys if it was published (or is live without drafts).
+ * - Singletons cannot be deleted (VALIDATION). Asks for a rebuild if it was published (or is live without drafts).
  */
 export async function deleteEntry(ctx: ServiceContext, slug: string, id: string): Promise<void> {
   const model = resolveModel(slug)
@@ -799,7 +799,7 @@ async function remove(ctx: ServiceContext, model: Model, id: string, hooks: bool
       meta: { title }
     })
   })
-  if (wasLive && model.config.publicApi) ctx.deploy.request(deployReason(model, 'delete', title), ctx.actor?.id)
+  if (wasLive && model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'delete', title), ctx.actor?.id)
   await emitCoreEvent(ctx, 'entry.deleted', { collection: slug, id: String(key), data: last })
   if (hooks) await ctx.hooks.run(ctx, 'onEntryDelete', { collection: slug, id: String(key) })
 }
@@ -936,7 +936,7 @@ async function restore(ctx: ServiceContext, model: Model, id: string, versionId:
  * The entry operations without the `collections.<slug>.*` permission check and without entry hooks, for the
  * typed facades in this package (layout). A facade checks its own permission first and runs
  * the hooks itself, with the caller's context. Everything else is the same as the public functions:
- * validation, conflicts, references, deploys, and audit entries in the real user's name.
+ * validation, conflicts, references, rebuilds, and audit entries in the real user's name.
  *
  * Not exported from `@shadestack/core/services` (`exports/core.ts`): routes, MCP and modules only see the checked functions.
  */

@@ -218,7 +218,7 @@ export async function switchPlugin(
     // The other plugins hear it (decision 0013): its item pages are gone or back.
     await ctx.hooks.run(ctx, 'onPluginSwitch', { plugin: name, enabled, redirectItemsTo: enabled ? null : turnOff.redirectItemsTo, itemPaths: enabled ? [] : turnOff.itemPaths })
     const onSite = !!plugin.blocks?.definitions.length || !!plugin.collections?.length || (plugin.server?.routes ?? []).some(route => route.auth === 'public')
-    if (onSite) ctx.deploy.request(`Plugin ${name} switched ${enabled ? 'on' : 'off'}`, ctx.actor.id)
+    if (onSite) ctx.rebuild.request(`Plugin ${name} switched ${enabled ? 'on' : 'off'}`, ctx.actor.id)
   }
 }
 

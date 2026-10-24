@@ -321,7 +321,7 @@ export async function resolveApiToken(
     ))
   // A read token only reads, whatever its owner may do (see `can`).
   if (row.kind === 'read') return { ...actorOf(row.user), readOnly: true }
-  // A build token reads, and reports builds (`deploy.report`).
+  // A build token reads, and reports builds (`build.report`).
   if (row.kind === 'build') return { ...actorOf(row.user), readOnly: true, build: true }
   // A data token only reaches its collections (decision 0006).
   if (row.kind === 'data') return { ...actorOf(row.user), grants: row.grants ?? {} }

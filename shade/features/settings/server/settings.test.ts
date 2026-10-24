@@ -10,15 +10,15 @@ import { DEFAULT_SETTINGS } from '../shared/settings'
 import { getPublicSettings, getSettings, updateSettings } from './settings'
 
 /*
- * The site settings (decision 0005). The theme and the deploy webhook are the website plugin's (decision 0013): its
+ * The site settings (decision 0005). The theme and the build hook are the website plugin's (decision 0013): its
  * own table, and a secret setting of the plugin.
  */
 describe.skipIf(!TEST_DATABASE_URL)('site settings', () => {
   let test: TestDatabase
-  let deploys: string[]
+  let rebuilds: string[]
   beforeEach(async () => {
     test = await createTestDatabase()
-    deploys = []
+    rebuilds = []
     registerCollections(builtinCollections)
     registerCollectionActions(builtinCollections)
   })
@@ -35,26 +35,26 @@ describe.skipIf(!TEST_DATABASE_URL)('site settings', () => {
     get storage(): never {
       throw new Error('unused')
     },
-    deploy: { request: reason => void deploys.push(reason), flush: async () => {} },
+    rebuild: { request: reason => void rebuilds.push(reason), flush: async () => {} },
     hooks: noopHooks
   })
   const expectCode = (promise: Promise<unknown>, code: string) => expect(promise).rejects.toMatchObject({ code })
 
-  it('keeps settings with defaults, audits and deploys only on change', async () => {
+  it('keeps settings with defaults, audits and rebuilds only on change', async () => {
     expect(await getSettings(context())).toEqual(DEFAULT_SETTINGS)
     const updated = await updateSettings(context(), { siteName: 'Acme', defaultSeo: { titleTemplate: '%s | Acme' } as never })
     expect(updated).toMatchObject({ siteName: 'Acme', defaultSeo: { titleTemplate: '%s | Acme', description: '' } })
     await updateSettings(context(), { siteName: 'Acme' })
     await expectCode(updateSettings(context(), { defaultSeo: { titleTemplate: 'no placeholder' } as never }), 'VALIDATION')
-    expect(deploys).toEqual(['update site settings'])
+    expect(rebuilds).toEqual(['update site settings'])
   })
 
-  it('no longer keeps a deploy webhook or a Preview address: they are settings of a plugin', async () => {
+  it('no longer keeps a build hook or a Preview address: they are settings of a plugin', async () => {
     // Sent anyway (an old admin screen): dropped, never stored.
-    await updateSettings(context(), { siteName: 'Voorbeeld', deployWebhookUrl: 'https://deploy.example.com/hook', previewUrl: 'https://preview.example.com' } as never)
+    await updateSettings(context(), { siteName: 'Voorbeeld', buildHookUrl: 'https://deploy.example.com/hook', previewUrl: 'https://preview.example.com' } as never)
     const settings = await getSettings(context())
     expect(settings.siteName).toBe('Voorbeeld')
-    expect(settings).not.toHaveProperty('deployWebhookUrl')
+    expect(settings).not.toHaveProperty('buildHookUrl')
     expect(settings).not.toHaveProperty('previewUrl')
     expect(JSON.stringify((await test.db.select().from(tables.settings))[0]!.values)).not.toContain('deploy.example.com')
   })

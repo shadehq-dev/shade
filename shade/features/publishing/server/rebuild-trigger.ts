@@ -1,5 +1,5 @@
-import { deployFrontends } from './frontends'
-import type { DeployTrigger } from '../../../kernel/ports'
+import { rebuildFrontends } from './frontends'
+import type { RebuildTrigger } from '../../../kernel/ports'
 import type { OutboundSeams } from '../../../kernel/outbound'
 import { asPlugin, type ServiceContext } from '../../../kernel/context'
 import type { Database } from '../../../kernel/db'
@@ -8,10 +8,10 @@ import { SYSTEM_ACTOR_ID } from '../../audit/server'
 import { recordError } from '../../errors/server'
 import { rebuildTargets } from './rebuild'
 
-// The deploy port is the kernel's (kernel/ports.ts); `createDeployTrigger` implements it.
-export type { DeployTrigger }
+// The rebuild port is the kernel's (kernel/ports.ts); `createRebuildTrigger` implements it.
+export type { RebuildTrigger }
 
-export interface DeployTriggerOptions {
+export interface RebuildTriggerOptions {
   db: Database
   /**
    * The system's context a rebuild target runs with (made for its plugin): the API's, with a vault for the plugins'
@@ -20,7 +20,7 @@ export interface DeployTriggerOptions {
   context?: () => ServiceContext
   /** Quiet period before firing. Default 30 000 ms. */
   debounceMs?: number
-  /** A steady stream of requests still deploys this long after the first one. Default 120 000 ms. */
+  /** A steady stream of requests still rebuilds this long after the first one. Default 120 000 ms. */
   maxWaitMs?: number
   /** Stand-ins for the network the frontends' webhooks go out on (tests): a resolver, a dial or the connection. */
   network?: OutboundSeams
@@ -29,31 +29,31 @@ export interface DeployTriggerOptions {
 }
 
 /**
- * Creates the process-wide deploy trigger. One instance per API process.
+ * Creates the process-wide rebuild trigger. One instance per API process.
  *
  * Behaviour:
  * - **Debounce**: each `request` (re)starts a `debounceMs` timer and appends its reason (deduplicated)
  *   and actor to the pending burst. When the timer fires, the whole burst rebuilds **once**. Publishing ten pages in
  *   a minute = one rebuild.
  * - The wait is capped (`maxWaitMs`, 2 minutes after the first request of a burst) so a constant stream of
- *   edits still deploys.
- * - On fire: every other frontend's deploy webhook (decision 0017), then the rebuild target of every plugin that is on
- *   (the manifest's `rebuild`, decision 0013: the website plugin calls the site's own deploy webhook and keeps its
- *   deploy log), each given the burst's reasons and the first editor who asked. A target's own requests for a rebuild
- *   (`requestRebuild`, `ctx.deploy.request`) are dropped, so rebuilds never loop.
+ *   edits still rebuilds.
+ * - On fire: every other frontend's build hook (decision 0017), then the rebuild target of every plugin that is on
+ *   (the manifest's `rebuild`, decision 0013: the website plugin calls the site's own build hook and keeps its
+ *   builds), each given the burst's reasons and the first editor who asked. A target's own requests for a rebuild
+ *   (`requestRebuild`, `ctx.rebuild.request`) are dropped, so rebuilds never loop.
  * - Only one rebuild in flight: a burst that completes while one is running waits for it, then fires (never two
  *   concurrent rebuilds).
  * - Never throws out of `request`; errors (a target that throws) go to `onError`, and the other targets still run.
  * - The timer must not keep the process alive (`timer.unref?.()`).
  */
-/** The deploy port of a rebuild target's context: what it asks for is dropped. */
-const noRebuild: DeployTrigger = { request: () => {}, flush: async () => {} }
+/** The rebuild port of a rebuild target's context: what it asks for is dropped. */
+const noRebuild: RebuildTrigger = { request: () => {}, flush: async () => {} }
 
-export function createDeployTrigger(options: DeployTriggerOptions): DeployTrigger {
+export function createRebuildTrigger(options: RebuildTriggerOptions): RebuildTrigger {
   const { db } = options
   const debounceMs = options.debounceMs ?? 30_000
   const maxWaitMs = Math.max(debounceMs, options.maxWaitMs ?? 120_000)
-  const onError = options.onError ?? ((error: unknown) => console.error('[deploy] rebuild failed', error))
+  const onError = options.onError ?? ((error: unknown) => console.error('[rebuild] rebuild failed', error))
 
   let reasons: string[] = []
   let actorId: string | null = null
@@ -68,15 +68,15 @@ export function createDeployTrigger(options: DeployTriggerOptions): DeployTrigge
   async function call(burst: string[], requestedById: string | null): Promise<void> {
     // Other frontends rebuild too (decision 0017); their outcome is kept on each frontend, and a failure goes to the
     // error log too (decision 0019), in the words the frontend shows (a redirect says where to and what to do).
-    await deployFrontends(db, options.network, async (name, error) => {
+    await rebuildFrontends(db, options.network, async (name, error) => {
       await recordError(systemContext(), { source: 'api', scope: `rebuild: ${name}`.slice(0, 200), error: new Error(error) })
     })
     for (const target of rebuildTargets()) {
       const ctx = systemContext()
       try {
-        // A rebuild never asks for another: the target's deploy port takes nothing (`requestRebuild` goes through it
+        // A rebuild never asks for another: the target's rebuild port takes nothing (`requestRebuild` goes through it
         // too), so a target that asks can't make the site rebuild every burst forever.
-        const inRebuild = Object.create(ctx, { deploy: { value: noRebuild, enumerable: true } }) as ServiceContext
+        const inRebuild = Object.create(ctx, { rebuild: { value: noRebuild, enumerable: true } }) as ServiceContext
         await target.run(asPlugin(inRebuild, target.plugin), { reasons: burst, requestedById })
       } catch (error) {
         // A failed rebuild target (the website plugin's build hook) goes to the error log as the plugin's.

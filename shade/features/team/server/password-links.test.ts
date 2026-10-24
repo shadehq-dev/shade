@@ -35,7 +35,7 @@ describe.skipIf(!TEST_DATABASE_URL)('password links', () => {
     get storage(): never {
       throw new Error('unused')
     },
-    deploy: { request: () => {}, flush: async () => {} },
+    rebuild: { request: () => {}, flush: async () => {} },
     hooks: noopHooks,
     vault,
     publicUrl: 'https://admin.example.org',

@@ -16,9 +16,9 @@ describe.skipIf(!TEST_DATABASE_URL)('PATCH /api/settings', () => {
     await test.drop()
   })
 
-  /** The settings route as an admin, without deploys. */
+  /** The settings route as an admin, without rebuilds. */
   function app() {
-    const ctx = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Admin' }, via: 'admin', deploy: { request: () => {}, flush: async () => {} }, hooks: { run: async () => {} } }
+    const ctx = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Admin' }, via: 'admin', rebuild: { request: () => {}, flush: async () => {} }, hooks: { run: async () => {} } }
     return new Hono<AppEnv>()
       .use(async (c, next) => {
         c.set('ctx', ctx as never)

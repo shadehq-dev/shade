@@ -45,7 +45,7 @@ describe.skipIf(!TEST_DATABASE_URL)('trust on the Plugins page (decision 0007)',
     get storage(): never {
       throw new Error('unused')
     },
-    deploy: { request: () => {}, flush: async () => {} },
+    rebuild: { request: () => {}, flush: async () => {} },
     hooks: noopHooks,
     trustedPluginKeys
   })

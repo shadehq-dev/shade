@@ -74,7 +74,7 @@ describe.skipIf(!TEST_DATABASE_URL)('user roles (decision 0011)', () => {
     get storage(): never {
       throw new Error('unused')
     },
-    deploy: { request: () => {}, flush: async () => {} },
+    rebuild: { request: () => {}, flush: async () => {} },
     hooks: noopHooks
   })
   /** What a plugin's user route gets: its own actor, in a context core made for it. */

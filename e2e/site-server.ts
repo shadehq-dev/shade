@@ -103,7 +103,7 @@ function seedContext(db: Database): ServiceContext {
     actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Site test' },
     via: 'cli',
     storage: createLocalStorage({ root: uploads, publicBaseUrl: `${apiUrl}/uploads` }),
-    deploy: { request: () => {}, flush: async () => {} },
+    rebuild: { request: () => {}, flush: async () => {} },
     hooks: noopHooks,
     // The API's own vault, so the email and payment settings it reads are the ones sealed here.
     vault: createVault(appSecret, 'shade:plugin-settings'),

@@ -92,7 +92,7 @@ describe('MCP tool surface (static)', () => {
     expect(isMcpForbidden('collections.shop-items.publish')).toBe(true)
     expect(isMcpForbidden('collections.shop-items.delete')).toBe(true)
     expect(isMcpForbidden('collections.shop-items.update')).toBe(false)
-    expect(isMcpForbidden('deploy.request')).toBe(true)
+    expect(isMcpForbidden('rebuild.request')).toBe(true)
   })
 
   it('marks only tools with read actions as readOnly', () => {
@@ -157,7 +157,7 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
     actor,
     via,
     storage: createLocalStorage({ root, publicBaseUrl: 'https://admin.example.com/uploads' }),
-    deploy: { request: () => {}, flush: async () => {} },
+    rebuild: { request: () => {}, flush: async () => {} },
     hooks: { run: async () => {} }
   })
   const admin = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, 'admin')

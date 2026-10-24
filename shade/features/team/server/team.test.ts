@@ -58,7 +58,7 @@ describe.skipIf(!TEST_DATABASE_URL)('team service', () => {
     get storage(): never {
       throw new Error('unused')
     },
-    get deploy(): never {
+    get rebuild(): never {
       throw new Error('unused')
     },
     hooks: noopHooks
@@ -288,7 +288,7 @@ describe.skipIf(!TEST_DATABASE_URL)('team service', () => {
     await expectCode(createApiToken(context(reader), { name: 'escalate', kind: 'read' }), 'FORBIDDEN')
     expect(await resolveApiToken(anonymous(), read.raw, 'mcp')).toBeNull()
     expect(await resolveApiToken(anonymous(), read.raw, 'build')).toBeNull()
-    expect(can(reader, 'deploy.report')).toBe(false)
+    expect(can(reader, 'build.report')).toBe(false)
 
     // A build token reads like a read token, and may also report builds.
     const build = await createApiToken(as(ann), { name: 'site runner', kind: 'build' })
@@ -298,8 +298,8 @@ describe.skipIf(!TEST_DATABASE_URL)('team service', () => {
     expect(await resolveApiToken(anonymous(), build.raw, 'mcp')).toBeNull()
     expect(await resolveApiToken(anonymous(), build.raw, 'data')).toBeNull()
     expect(can(builder, 'site.read')).toBe(true)
-    expect(can(builder, 'deploy.report')).toBe(true)
-    expect(can(builder, 'deploy.trigger')).toBe(false)
+    expect(can(builder, 'build.report')).toBe(true)
+    expect(can(builder, 'rebuild.trigger')).toBe(false)
     await revokeApiToken(as(ann), build.token.id)
 
     // AI never gets a human's permissions.
