@@ -15,11 +15,12 @@ export * from '@shadestack/client'
 export { default as ShadeBlocks } from './ShadeBlocks.svelte'
 export { default as ShadePreview } from './ShadePreview.svelte'
 export { default as ShadeTree } from './ShadeTree.svelte'
+export { default as ShadeNode } from './ShadeNode.svelte'
 export { default as ShadeHead } from './ShadeHead.svelte'
 export { default as ShadeClientIsland } from './ShadeClientIsland.svelte'
 export { cacheHeaders, headData, pageSources, renderServerIsland, resolvePage, sitemapXml } from '@shadestack/render'
 export type { HeadData, HeadInput, LibraryComponent, RenderInput, RenderResult, ResolvedNode } from '@shadestack/render'
-export type { ShadeBlockProps, ShadeBlocksProps, ShadeComponents, ShadePreviewProps } from './types'
+export type { CodeComponents, ShadeBlockProps, ShadeBlocksProps, ShadeComponents, ShadePreviewProps } from './types'
 
 /** The read client from `SHADE_API_URL` and `SHADE_API_TOKEN` (a read token): pass `env` from `$env/dynamic/private`. */
 export function shadeFromEnv(env: Record<string, string | undefined>): ShadeClient {

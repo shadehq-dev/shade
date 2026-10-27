@@ -10,6 +10,11 @@ import { bound, el, ex, lit, text, tree } from '../test-helpers'
  * lets a script, an event handler or a script URL through fails here, whatever its own tests say.
  */
 
+/**
+ * The suite's code component (decision 0021), which each renderer's test gives in its own framework: `badge` writes
+ * `<div class="badge" data-tone="{props.tone}"><strong>{props.label}</strong>{slot children}</div>`. A code
+ * component the frontend doesn't have (`gone`) renders nothing.
+ */
 export interface Fixture {
   name: string
   /** What it checks, in a sentence. */
@@ -166,6 +171,25 @@ export const FIXTURES: readonly Fixture[] = [
       el('s', 'section', {}, [el('h', 'h2', {}, [text('t', 'Title')]), { id: 'i1', type: 'component', component: 'card', props: { title: lit({ en: 'In edit mode' }) } } as TreeNode, { id: 'e', type: 'embed', html: '<p>Embedded</p>' } as TreeNode])
     ], { components: { card }, edit: true }),
     html: '<section data-shade-node="s"><h2 data-shade-node="h">Title</h2><article class="card" data-shade-node="c-root" data-shade-instance="i1"><h3 data-shade-node="c-h" data-shade-instance="i1">In edit mode</h3><p data-shade-node="c-fb" data-shade-instance="i1">Nothing here</p></article><p data-shade-node="e">Embedded</p></section>'
+  },
+  {
+    name: 'code components',
+    checks: 'A code component rendered by the frontend\'s own component with its properties (a binding evaluated, text and attributes escaped) and its slot\'s content; one the frontend lacks renders nothing.',
+    input: page([
+      el('s', 'section', {}, [
+        { id: 'b', type: 'component', component: 'badge', props: { label: bound('first(entry.products).name'), tone: lit('<b>"info"') }, slots: { children: [el('p', 'p', {}, [text('pt', 'Inside')])] } } as TreeNode,
+        { id: 'g', type: 'component', component: 'gone' } as TreeNode
+      ])
+    ], { entry, codeComponents: ['badge', 'gone'] }),
+    html: '<section><div class="badge" data-tone="&lt;b&gt;&quot;info&quot;"><strong>Rope</strong><p>Inside</p></div></section>'
+  },
+  {
+    name: 'code components in edit mode',
+    checks: 'In edit mode a code component stands in a shade-code wrapper with its node\'s markers, and its slot\'s content is marked as the rest.',
+    input: page([
+      el('s', 'section', {}, [{ id: 'b', type: 'component', component: 'badge', props: { label: lit('New'), tone: lit('info') }, slots: { children: [el('p', 'p', {}, [text('pt', 'Inside')])] } } as TreeNode])
+    ], { codeComponents: ['badge'], edit: true }),
+    html: '<section data-shade-node="s"><shade-code data-shade-node="b"><div class="badge" data-tone="info"><strong>New</strong><p data-shade-node="p">Inside</p></div></shade-code></section>'
   },
   {
     name: 'languages',

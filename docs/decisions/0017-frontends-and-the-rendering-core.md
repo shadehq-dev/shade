@@ -44,6 +44,8 @@ threat row names the tests.
 
 *Amended* on 24 October 2026 (naming pull request 9, rebuild and build, [0004](0004-the-code-and-the-api.md) point 18): a frontend's build hook is `buildHookUrl` and its last rebuild `last_rebuild_*` (migration 0018); the website plugin's deploy log is its builds; the rebuild trigger is `createRebuildTrigger`.
 
+*Amended* on 27 October 2026 (editor plan C1, [0021](0021-editing-over-the-real-frontend.md)): the rendering core gains code components, components a frontend registers in its own code, which resolve to a `code` node every package renders with the frontend's component, on the server only and held to the conformance suite; the canvas builds on edit mode's markers.
+
 ## Context
 A frontend is a client's website, app or other system that reads from SHADE and writes to it over HTTP. SHADE began with
 one Astro site built into it (old 0004). Since then:
@@ -243,7 +245,7 @@ What changed against the old records:
    - **Edit mode** (`edit: true`) adds `data-shade-node` and `data-shade-instance` markers (a widget's top element and
      each tab or menu item carry its instance's id, an embed's top elements the embed's, an island's wrapper the
      island's) and changes nothing else (a test strips them and compares). Server islands render for nobody in edit
-     mode. The editor's canvas (C1) builds on these markers; to be built.
+     mode. The editor's canvas (C1) builds on these markers ([0021](0021-editing-over-the-real-frontend.md)).
    - **The embed sanitiser** (`sanitizeEmbed`) builds elements from a strict allow-list with its own tokenizer and no
      dependency: scripts, styles, `iframe`, `object`, `embed`, `svg`, `math`, `template`, `noscript`, forms and their
      controls, media, `base`, `meta` and `link` go with their content; unknown tags are unwrapped; no `on…`, `style`,

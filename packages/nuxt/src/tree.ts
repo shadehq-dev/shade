@@ -1,7 +1,7 @@
 import { callUserRoute } from '@shadestack/client/user'
 import type { HeadData, RenderResult } from '@shadestack/render'
-import { createIsland, isScriptJson, isWritableTag, listenIsland, writableAttributes, type Island, type ResolvedClientIsland, type ResolvedNode } from '@shadestack/render/island'
-import { defineComponent, h, onBeforeUnmount, onMounted, ref, shallowRef, useSSRContext, watch, type PropType, type VNodeChild } from 'vue'
+import { createIsland, isScriptJson, isWritableTag, listenIsland, writableAttributes, type Island, type ResolvedClientIsland, type ResolvedCode, type ResolvedNode } from '@shadestack/render/island'
+import { defineComponent, h, onBeforeUnmount, onMounted, ref, shallowRef, useSSRContext, watch, type Component, type PropType, type VNodeChild } from 'vue'
 
 /*
  * A page of the new website editor (decision 0017) in Vue and Nuxt, as render functions: the resolved tree of
@@ -27,19 +27,33 @@ function vueAttributes(node: ResolvedNode & { kind: 'element' }): Record<string,
   return attributes
 }
 
+/**
+ * The frontend's code components (decision 0021), by name: the same names the page gives `resolvePage` as
+ * `codeComponents`. Each is the frontend's own Vue component, given `node` (its properties) as a prop and its slots'
+ * content as Vue slots of the same names.
+ */
+export type CodeComponents = Readonly<Record<string, Component<{ node: ResolvedCode }>>>
+
 /** One resolved node as a Vue node. */
-function renderNode(node: ResolvedNode, key: string | number): VNodeChild {
+function renderNode(node: ResolvedNode, key: string | number, code?: CodeComponents): VNodeChild {
   switch (node.kind) {
     case 'text':
       return node.text
     case 'element':
       if (!isWritableTag(node.tag)) return null
-      return h(node.tag, { ...vueAttributes(node), key: node.key ?? key }, node.children.map((child, index) => renderNode(child, index)))
+      return h(node.tag, { ...vueAttributes(node), key: node.key ?? key }, node.children.map((child, index) => renderNode(child, index, code)))
     case 'server-island':
-      return h('shade-island', { ...writableAttributes(node.attributes), key }, (node.children ?? []).map((child, index) => renderNode(child, index)))
+      return h('shade-island', { ...writableAttributes(node.attributes), key }, (node.children ?? []).map((child, index) => renderNode(child, index, code)))
     case 'client-island':
       // Keyed by the island: another island in the same place (the next page) is a new component.
       return h(ShadeClientIsland, { node, key: `island:${node.key}` })
+    case 'code': {
+      // One the frontend lacks renders nothing; in edit mode it stands in its wrapper with its markers.
+      const component = code && Object.hasOwn(code, node.name) ? code[node.name]! : undefined
+      const slots = Object.fromEntries(Object.entries(node.slots).map(([name, nodes]) => [name, () => nodes.map((child, index) => renderNode(child, index, code))]))
+      const inner = component ? h(component, { node }, slots) : null
+      return Object.keys(node.attributes).length ? h('shade-code', { ...writableAttributes(node.attributes), key }, [inner]) : inner
+    }
   }
 }
 
@@ -101,17 +115,23 @@ function noStore(): void {
   context?.event?.node?.res?.setHeader?.('cache-control', 'private, no-store')
 }
 
-/** The page: `<ShadeTree :result="resolvePage(…)" />`. Link `@shadestack/render/render.css` once. */
+/**
+ * The page: `<ShadeTree :result="resolvePage(…)" />`. Link `@shadestack/render/render.css` once. Code components
+ * (decision 0021): pass the frontend's components by name as `code`.
+ */
 export const ShadeTree = defineComponent({
   name: 'ShadeTree',
-  props: { result: { type: Object as PropType<Pick<RenderResult, 'nodes'> & Partial<Pick<RenderResult, 'personal'>>>, required: true } },
+  props: {
+    result: { type: Object as PropType<Pick<RenderResult, 'nodes'> & Partial<Pick<RenderResult, 'personal'>>>, required: true },
+    code: { type: Object as PropType<CodeComponents>, default: undefined }
+  },
   setup(props) {
     // Rendered for a user: never for a shared cache.
     if (typeof window === 'undefined' && props.result.personal) noStore()
     onMounted(() => {
       void import('@shadestack/render/dom').then(dom => dom.defineWidgets())
     })
-    return () => props.result.nodes.map((node, index) => renderNode(node, index))
+    return () => props.result.nodes.map((node, index) => renderNode(node, index, props.code))
   }
 })
 

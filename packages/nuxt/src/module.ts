@@ -5,7 +5,7 @@ import { addComponent, createResolver, defineNuxtModule } from '@nuxt/kit'
  * other `shade-` tag stays a Vue component (`<shade-tree>`, `<shade-blocks>` and a site's own `Shade…` components
  * written in kebab case).
  */
-export const SHADE_ELEMENTS: ReadonlySet<string> = new Set(['shade-island', 'shade-dialog', 'shade-tabs', 'shade-menu'])
+export const SHADE_ELEMENTS: ReadonlySet<string> = new Set(['shade-island', 'shade-code', 'shade-dialog', 'shade-tabs', 'shade-menu'])
 
 /** Vue's `isCustomElement` with SHADE's elements added to what the app already said. */
 export function shadeCustomElements(previous?: (tag: string) => unknown): (tag: string) => boolean {

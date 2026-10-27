@@ -13,10 +13,11 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "SHADE for any framework: the typed read client, block templates, the theme as CSS and the preview bridge (decision 0017).",
+  "description": "SHADE for any framework: the typed read client, block templates, the theme as CSS, the preview bridge (decision 0017) and the website editor's canvas (decision 0021).",
   "exports": {
     ".": "./src/index.ts",
     "./preview": "./src/preview.ts",
+    "./canvas": "./src/canvas.ts",
     "./user": "./src/user.ts",
     "./blocks.css": "./src/blocks.css"
   },
@@ -27,6 +28,7 @@
     "access": "restricted"
   },
   "dependencies": {
-    "@shadestack/core": "workspace:*"
+    "@shadestack/core": "workspace:*",
+    "@shadestack/tree": "workspace:*"
   }
 }

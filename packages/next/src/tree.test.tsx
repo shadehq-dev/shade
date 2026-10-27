@@ -1,6 +1,7 @@
+import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { headData, resolvePage, type ResolvedNode } from '@shadestack/render'
+import { headData, resolvePage, type ResolvedCode, type ResolvedNode } from '@shadestack/render'
 import { FIXTURES, normalizeHtml } from '@shadestack/render/conformance'
 import { bound, el, lit, text, tree } from '../../render/src/test-helpers'
 import { reactProps } from './nodes'
@@ -8,10 +9,20 @@ import { ShadeJsonLd, shadeMetadata, shadeNoStore, ShadeTree } from './tree'
 
 vi.mock('next/server', () => ({ connection: vi.fn(async () => {}) }))
 
+/** The conformance suite's code component `badge` (decision 0021) in React. */
+function Badge({ node, slots }: { node: ResolvedCode, slots: Record<string, ReactNode> }) {
+  return (
+    <div className="badge" data-tone={String(node.props.tone ?? '')}>
+      <strong>{String(node.props.label ?? '')}</strong>
+      {slots.children}
+    </div>
+  )
+}
+
 describe('ShadeTree for Next.js: the conformance suite (decision 0017)', () => {
   for (const fixture of FIXTURES) {
     it(`${fixture.name}: ${fixture.checks}`, () => {
-      const html = renderToStaticMarkup(<ShadeTree result={resolvePage(fixture.input)} />)
+      const html = renderToStaticMarkup(<ShadeTree result={resolvePage(fixture.input)} code={{ badge: Badge }} />)
       expect(normalizeHtml(html)).toBe(normalizeHtml(fixture.html))
     })
   }

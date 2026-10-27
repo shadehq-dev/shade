@@ -3,7 +3,7 @@
  * the little they need to work, in the theme's variables (decision 0015: SHADE's classes are `shade-`, which a site's
  * styles never define). Link it once, next to the site's compiled styles.
  */
-shade-island, shade-dialog, shade-tabs, shade-menu { display: contents; }
+shade-island, shade-code, shade-dialog, shade-tabs, shade-menu { display: contents; }
 
 .shade-disclosure__summary { cursor: pointer; }
 

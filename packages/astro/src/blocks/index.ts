@@ -4,3 +4,4 @@ import Image from '../site/Image.astro'
 
 export { blockComponents, registerBlockComponents, type AstroComponent } from './components'
 export { BlockRenderer, Image }
+export { blockCode, type BlockCodeContext } from './code'

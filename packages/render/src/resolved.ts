@@ -64,7 +64,28 @@ export interface ResolvedClientIsland {
   island: ClientIslandData
 }
 
-export type ResolvedNode = ResolvedElement | ResolvedText | ResolvedServerIsland | ResolvedClientIsland
+/**
+ * A code component (decision 0021): a component the frontend registered in its own code (`codeComponents`), rendered by
+ * the frontend's component of that name with the node's properties and its slots' content, resolved like the rest
+ * (each framework package renders them with its own nodes component). Its properties are the node's values as plain
+ * data; typed properties come with the component library (editor plan C5). Only outside islands: the frontend renders
+ * it on the server. In edit mode it stands in a `shade-code` wrapper with the node's markers (`attributes`), which
+ * takes no box of its own; outside edit mode `attributes` is empty and it has no wrapper.
+ */
+export interface ResolvedCode {
+  kind: 'code'
+  name: string
+  nodeId: string
+  variant?: string
+  props: Record<string, PlainValue>
+  slots: Record<string, ResolvedNode[]>
+  attributes: AttributeValues
+}
+
+export type ResolvedNode = ResolvedElement | ResolvedText | ResolvedServerIsland | ResolvedClientIsland | ResolvedCode
+
+/** The tag of a code component's wrapper in edit mode (`shade-code { display: contents }` in `render.css`). */
+export const CODE_TAG = 'shade-code'
 
 /** The tag every island's wrapper has (`shade-island { display: contents }` in `render.css`). */
 export const ISLAND_TAG = 'shade-island'
@@ -135,6 +156,8 @@ export type TemplateNode
     | { kind: 'scope', capture?: number, restore?: number, props?: Record<string, LiveValue>, children: TemplateNode[] }
     | ResolvedServerIsland
     | ResolvedClientIsland
+    /** Only outside islands, where nothing is live: a template never holds one. */
+    | ResolvedCode
 
 /** What `evaluateTemplate` needs of the page: its language and texts, as the server rendered it with. */
 export interface RuntimeSettings {

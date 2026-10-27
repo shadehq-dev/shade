@@ -53,6 +53,7 @@ requests rename it ([0004](0004-the-code-and-the-api.md) point 18). File names k
 | [0018](0018-privacy-and-the-european-market.md) | Privacy and the European market | Accepted |
 | [0019](0019-errors-alerts-and-security-testing.md) | Errors, alerts and security testing | Accepted |
 | [0020](0020-releases-licence-and-names.md) | Releases, docs, licence and names | Accepted |
+| [0021](0021-editing-over-the-real-frontend.md) | Editing over the real frontend | Accepted |
 
 Each record starts as Proposed. Dimitri accepts each one; its Status line then reads `**Status: Accepted**` with the
 date.
@@ -152,7 +153,7 @@ the direction of 20 October 2026, the new record states the direction and says w
 | 0063 | One rendering core; the packages own routing, SEO, images and accessible widgets | [0017](0017-frontends-and-the-rendering-core.md) |
 | 0064 | Interactions are data, run by one small runtime | [0015](0015-styles-and-interactions.md) |
 | 0065 | Accessibility is checked on the tree and blocks publishing | [0016](0016-accessibility-blocks-only-wcag-failures.md) |
-| 0066–0068 | Reserved for the editor's own decisions (C1, C5, C6); never written | Each gets the next free number when it is decided ([0013](0013-website-editing-is-an-official-plugin.md)) |
+| 0066–0068 | Reserved for the editor's own decisions (C1, C5, C6); never written | C1 is [0021](0021-editing-over-the-real-frontend.md); C5 and C6 get the next free number when they are decided ([0013](0013-website-editing-is-an-official-plugin.md)) |
 | 0069 | Better Auth kept within bounds | [0006](0006-accounts-roles-and-permissions.md) |
 | 0070 | Visitor groups, declared by plugins and enforced by core | [0011](0011-visitors-routes-and-groups.md) |
 | 0071 | Security testing built into SHADE and its releases | [0019](0019-errors-alerts-and-security-testing.md) (point 8 replaced: internal testing, no paid pentest) |

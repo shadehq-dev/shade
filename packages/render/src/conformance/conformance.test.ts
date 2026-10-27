@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest'
+import { attributesHtml, escapeText, type HtmlOptions } from '../html'
 import { pageHtml } from '../page'
 import { resolvePage } from '../resolve'
 import { FIXTURES, normalizeHtml } from './index'
 
+/** The suite's code component `badge` (decision 0021), as the core writes it. */
+const code: HtmlOptions['code'] = (node, html) => node.name === 'badge'
+  ? `<div${attributesHtml({ 'class': 'badge', 'data-tone': String(node.props.tone ?? '') })}><strong>${escapeText(String(node.props.label ?? ''))}</strong>${html(node.slots.children ?? [])}</div>`
+  : ''
+
 describe('the conformance suite: the core (decision 0017)', () => {
   for (const fixture of FIXTURES) {
     it(`${fixture.name}: ${fixture.checks}`, () => {
-      expect(pageHtml(resolvePage(fixture.input))).toBe(fixture.html)
+      expect(pageHtml(resolvePage(fixture.input), { code })).toBe(fixture.html)
     })
   }
 

@@ -2,6 +2,7 @@ import { experimental_AstroContainer as AstroContainer } from 'astro/container'
 import { describe, expect, it, vi } from 'vitest'
 import { headData, resolvePage, serverIslandPayload, type ResolvedNode } from '@shadestack/render'
 import { FIXTURES, normalizeHtml } from '@shadestack/render/conformance'
+import Badge from './Badge.test-fixture.astro'
 import { applyCacheHeaders } from './cache'
 import PersonalPage from './PersonalPage.test-fixture.astro'
 import ShadeHead from './ShadeHead.astro'
@@ -16,7 +17,7 @@ const streaming = await AstroContainer.create({ streaming: true })
 describe('ShadeTree for Astro: the conformance suite (decision 0017)', () => {
   for (const fixture of FIXTURES) {
     it(`${fixture.name}: ${fixture.checks}`, async () => {
-      const html = await container.renderToString(ShadeTree, { props: { result: resolvePage(fixture.input) } })
+      const html = await container.renderToString(ShadeTree, { props: { result: resolvePage(fixture.input), code: { badge: Badge } } })
       expect(normalizeHtml(html)).toBe(normalizeHtml(fixture.html))
     })
   }

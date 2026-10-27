@@ -1,5 +1,5 @@
 import { createIsland } from './island'
-import { toHtml } from './html'
+import { toHtml, type HtmlOptions } from './html'
 import type { ClientIslandData, ResolvedNode } from './resolved'
 import type { RenderResult } from './resolve'
 
@@ -14,9 +14,9 @@ export function initialView(island: ClientIslandData): readonly ResolvedNode[] {
   return createIsland(island, { onError: () => {} }).view()
 }
 
-/** A resolved page as HTML, client islands with their first view. */
-export function pageHtml(result: Pick<RenderResult, 'nodes'>): string {
-  return toHtml(result.nodes, { islandView: node => initialView(node.island) })
+/** A resolved page as HTML, client islands with their first view, code components as `code` writes them. */
+export function pageHtml(result: Pick<RenderResult, 'nodes'>, options: Pick<HtmlOptions, 'code'> = {}): string {
+  return toHtml(result.nodes, { ...options, islandView: node => initialView(node.island) })
 }
 
 /** What JSON may hold that could end a script element or start a comment in it, and the two line separators. */

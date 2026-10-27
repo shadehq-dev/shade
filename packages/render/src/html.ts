@@ -1,6 +1,6 @@
 import { isVoidTag, isWritableTag, writableAttributes } from './names'
-import type { AttributeValues, ResolvedNode } from './resolved'
-import { ISLAND_TAG } from './resolved'
+import type { AttributeValues, ResolvedCode, ResolvedNode } from './resolved'
+import { CODE_TAG, ISLAND_TAG } from './resolved'
 
 export { isScriptJson, isVoidTag, isWritableAttribute, isWritableTag, writableAttributes } from './names'
 
@@ -29,11 +29,20 @@ export function attributesHtml(attributes: AttributeValues): string {
   return out
 }
 
+/** How `toHtml` writes what only a renderer knows. */
+export interface HtmlOptions {
+  islandView?: (node: ResolvedNode & { kind: 'client-island' }) => readonly ResolvedNode[]
+  /** A code component as HTML; `html` writes its slots' content. */
+  code?: (node: ResolvedCode, html: (nodes: readonly ResolvedNode[]) => string) => string
+}
+
 /**
  * Resolved nodes as HTML. Islands are written as their wrapper with their content: a client island with its first
- * view (`initialView`), a server island with its content when it has it (a placeholder stays an empty wrapper).
+ * view (`initialView`), a server island with its content when it has it (a placeholder stays an empty wrapper). A code
+ * component is the frontend's: `code` writes it (the conformance suite's own), else it is left out; in edit mode it
+ * stands in its `shade-code` wrapper with its markers.
  */
-export function toHtml(nodes: readonly ResolvedNode[], options: { islandView?: (node: ResolvedNode & { kind: 'client-island' }) => readonly ResolvedNode[] } = {}): string {
+export function toHtml(nodes: readonly ResolvedNode[], options: HtmlOptions = {}): string {
   let out = ''
   // Iterative: a stack of what is left to write, so no tree can overflow the call stack.
   const stack: (ResolvedNode | string)[] = [...nodes].reverse()
@@ -53,6 +62,11 @@ export function toHtml(nodes: readonly ResolvedNode[], options: { islandView?: (
         if (isVoidTag(next.tag) && next.tag !== ISLAND_TAG) break
         stack.push(`</${next.tag}>`)
         for (let index = next.children.length - 1; index >= 0; index--) stack.push(next.children[index]!)
+        break
+      }
+      case 'code': {
+        const html = options.code?.(next, inner => toHtml(inner, options)) ?? ''
+        out += Object.keys(next.attributes).length ? `<${CODE_TAG}${attributesHtml(next.attributes)}>${html}</${CODE_TAG}>` : html
         break
       }
       case 'server-island':

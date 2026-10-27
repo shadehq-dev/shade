@@ -53,6 +53,7 @@ import {
   type ClientIslandData,
   type LiveAttribute,
   type LiveValue,
+  type ResolvedCode,
   type ResolvedNode,
   type ServerIslandPayload,
   type StateType,
@@ -118,6 +119,12 @@ export interface RenderInput {
   idScope?: string
   /** The components instances name, by name (the website plugin's library; `shade:` widgets are built in). */
   components?: Readonly<Record<string, LibraryComponent>>
+  /**
+   * The names of the frontend's code components (decision 0021): an instance naming one resolves to a `code` node,
+   * which the framework package renders with the frontend's component of that name. A name the library has too is
+   * refused, so the same tree never renders differently on two frontends.
+   */
+  codeComponents?: readonly string[]
   /** The page's own entry (an item template's item, decision 0013). */
   entry?: Record<string, PlainValue> | null
   /** The site's public settings. */
@@ -916,10 +923,40 @@ export function resolvePage(input: RenderInput): RenderResult {
     return { values, live }
   }
 
+  /**
+   * A code component (decision 0021): its properties now (a binding evaluated, never live), its slots' content
+   * resolved here. Only outside islands and live parts, since the frontend renders it on the server.
+   */
+  const resolveCode = (node: ComponentNode, ctx: Ctx): TemplateNode[] => {
+    if (ctx.island || ctx.inLive) {
+      report(ctx, node.id, { code: 'component', reason: `${node.component} is a code component: it renders on the server, never in an island or a part that changes in the browser` })
+      return []
+    }
+    if (node.classes?.length) report(ctx, node.id, { code: 'property', place: 'classes', reason: `${node.component} is a code component, which takes no classes` })
+    const props: Record<string, PlainValue> = {}
+    for (const [name, value] of Object.entries(node.props ?? {})) {
+      const resolved = resolveValue(value, ctx, node.id, `props.${name}`)
+      if (resolved.kind !== 'static') continue
+      spendValue(resolved.value)
+      props[name] = resolved.value as PlainValue
+    }
+    const slots: Record<string, ResolvedNode[]> = {}
+    // Outside islands nothing is live, so each slot's content is plain resolved nodes.
+    for (const [name, content] of Object.entries(node.slots ?? {})) slots[name] = resolveNodes(content, ctx) as ResolvedNode[]
+    const resolved: ResolvedCode = { kind: 'code', name: node.component, nodeId: node.id, ...(node.variant !== undefined ? { variant: node.variant } : {}), props, slots, attributes: marks(ctx, node.id) }
+    return [resolved]
+  }
+
   const resolveComponent = (node: ComponentNode, ctx: Ctx): TemplateNode[] => {
     if (isWidgetName(node.component)) return resolveWidget(node, ctx)
     const library = input.components
     const component = library && Object.hasOwn(library, node.component) ? library[node.component]! : undefined
+    const code = input.codeComponents?.includes(node.component) === true
+    if (component && code) {
+      report(ctx, node.id, { code: 'component', reason: `${node.component} is both a component of the library and a code component` })
+      return []
+    }
+    if (code) return resolveCode(node, ctx)
     if (!component) {
       report(ctx, node.id, { code: 'component', reason: `There is no component ${node.component}` })
       return []

@@ -1,5 +1,5 @@
-import { createElement, Fragment, type ReactNode } from 'react'
-import { isWritableTag, writableAttributes, type AttributeValues, type ResolvedElement, type ResolvedNode } from '@shadestack/render/island'
+import { createElement, Fragment, type ComponentType, type ReactNode } from 'react'
+import { isWritableTag, writableAttributes, type AttributeValues, type ResolvedCode, type ResolvedElement, type ResolvedNode } from '@shadestack/render/island'
 
 /*
  * Resolved nodes (`@shadestack/render`, decision 0017) as React elements: shared by the server component (`ShadeTree`)
@@ -99,11 +99,20 @@ export function reactProps(tag: string, given: AttributeValues, element?: Resolv
 
 const VOID = new Set(['area', 'br', 'col', 'hr', 'img', 'input', 'source', 'track', 'wbr'])
 
+/**
+ * A code component (decision 0021): the frontend's own React component, given its node (properties) and its slots'
+ * content, already rendered.
+ */
+export type CodeComponent = ComponentType<{ node: ResolvedCode, slots: Record<string, ReactNode> }>
+
+/** The frontend's code components, by name: the same names the page gives `resolvePage` as `codeComponents`. */
+export type CodeComponents = Readonly<Record<string, CodeComponent>>
+
 /** The island component, given by the caller so this file stays importable on the server and in the browser. */
 export type IslandComponent = (props: { node: ResolvedNode & { kind: 'client-island' } }) => ReactNode
 
 /** One resolved node as a React node. */
-export function renderNode(node: ResolvedNode, key: string | number, Island?: IslandComponent): ReactNode {
+export function renderNode(node: ResolvedNode, key: string | number, Island?: IslandComponent, code?: CodeComponents): ReactNode {
   switch (node.kind) {
     case 'text':
       return node.text
@@ -112,16 +121,25 @@ export function renderNode(node: ResolvedNode, key: string | number, Island?: Is
       const props = { ...reactProps(node.tag, node.attributes, node), key: node.key ?? key }
       if (VOID.has(node.tag)) return createElement(node.tag, props)
       if (node.tag === 'textarea') return createElement('textarea', { ...props, defaultValue: node.children.map(child => (child.kind === 'text' ? child.text : '')).join('') })
-      return createElement(node.tag, props, ...node.children.map((child, index) => renderNode(child, index, Island)))
+      return createElement(node.tag, props, ...node.children.map((child, index) => renderNode(child, index, Island, code)))
     }
     case 'server-island':
-      return createElement('shade-island', { ...reactProps('shade-island', node.attributes), key }, ...(node.children ?? []).map((child, index) => renderNode(child, index, Island)))
+      return createElement('shade-island', { ...reactProps('shade-island', node.attributes), key }, ...(node.children ?? []).map((child, index) => renderNode(child, index, Island, code)))
     case 'client-island':
       // Keyed by the island: another island in the same place (the next page of a route) is a new component.
       return Island ? createElement(Island, { node, key: `island:${node.key}` }) : null
+    case 'code': {
+      // One the frontend lacks renders nothing; in edit mode it stands in its wrapper with its markers.
+      const Component = code && Object.hasOwn(code, node.name) ? code[node.name]! : undefined
+      const slots = Object.fromEntries(Object.entries(node.slots).map(([name, nodes]) => [name, renderNodes(nodes, Island, code)]))
+      const inner = Component ? createElement(Component, { node, slots }) : null
+      return Object.keys(node.attributes).length
+        ? createElement('shade-code', { ...reactProps('shade-code', node.attributes), key }, inner)
+        : createElement(Fragment, { key }, inner)
+    }
   }
 }
 
 /** Resolved nodes as a fragment. */
-export const renderNodes = (nodes: readonly ResolvedNode[], Island?: IslandComponent): ReactNode =>
-  createElement(Fragment, null, ...nodes.map((node, index) => renderNode(node, index, Island)))
+export const renderNodes = (nodes: readonly ResolvedNode[], Island?: IslandComponent, code?: CodeComponents): ReactNode =>
+  createElement(Fragment, null, ...nodes.map((node, index) => renderNode(node, index, Island, code)))
