@@ -26,6 +26,8 @@ names, and the signed abilities kinds (`visitorRoutes`, `visitorTables`, `visito
 
 *Amended* on 22 October 2026 (the user API pull request): the visitor API is now the user API (Dimitri, 22 October 2026, after the team and users rename): its paths are `/api/v1/user/*` (were `/api/v1/visitor/*`), `callVisitorRoute` is `callUserRoute` (`@shadestack/client/user`), `SHADE_VISITOR_URL` is `SHADE_USER_URL`, the users' cookie is `shade_user.*` (was `shade_visitor.*`, its signing key's label `shade:user-auth:`), the rate limits are `user.auth.*` and `user.account.*`, and the OpenAPI document's tag for these routes is `User` (was `Visitor`). The test title "never answers a user route on the admin mount, nor an editor route on the visitor mount" says "the user mount". The note of the users pull request above, which kept these names, is as it was. "Visitor" still means anyone on the site, signed in or not: the render context's `visitor`, the tree's `visitor` bindings and the content API's `visitorAccounts` keep the word, and so do the signed `abilities` kinds (`visitorRoutes`…).
 
+*Amended* on 27 October 2026 (roadmap platform step 9 closed): the profile table and default roles wait for their first user, refused at load until then; the threat row on a burst after a Redis restart names its tests, the counters being in Redis since roadmap platform step 10's thirteenth pull request.
+
 ## Context
 A **visitor** is anyone on a client's frontend. A **user** is a visitor who signed in: a customer who books, the staff
 of one location, a manager. Users are never team members. The team runs SHADE in the admin, with roles and permissions
@@ -286,7 +288,7 @@ What changed with this rewrite:
 | An untrusted plugin asking for user roles | Not one of its parts | `manifest.test.ts`: "is no part of an uploaded plugin, …" |
 | An ability passing for a team action, or a team action for an ability | Abilities are checked only on user routes and by `inScope`; `can()` knows only registered actions; a route needing an ability no role gives is refused at load | `roles.test.ts`: "keeps abilities and team actions apart, both ways: no ability passes can(), and no action is an ability (decision 0011)"; the access table (`apps/api/src/routes/access.test.ts`: "answers every route as the table says, for every actor": a user's cookie opens no admin route, a team member's session no user route) |
 | A plugin counting on a default role or a profile table this SHADE does not have | Refused at load until they are built | `manifest.test.ts`: "refuses what is not built yet: a role's default and a profile table (decision 0011)" |
-| A burst of requests passing a user route's limit after Redis restarts, once counters live there | Per-user and per-IP limits stay; what a restart resets is in [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) | to be built |
+| A burst of requests passing a user route's limit after Redis restarts | Per-user and per-IP limits stay; a restart resets only the counters, and while Redis is down every limited request gets 503, never let through uncounted ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)) | `apps/api/src/routes/rate-limits.test.ts`: "refuses every other limited route with 503 too, quickly once the connection is known to be down"; `shade/kernel/protection/protection.test.ts`: "refuses as UNAVAILABLE, counting nothing, without the counters or while they fail (fails closed)" |
 
 ## Consequences
 - Plugins build "my orders", "my bookings" and staff screens on SHADE's own sign-in, and layered access by declaring it;
@@ -300,7 +302,7 @@ What changed with this rewrite:
   `PluginUserRole`, `PluginUserRoleDefinition` and `PluginUserRoles`
   ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)); the users PR renames them in `contract.json` directly,
   with a release note (0.1.0 is not released).
-- The profile table and default roles are to be built after the users PR; until then the loader refuses them.
+- The profile table and default roles are built with their first user; until then the loader refuses them.
 
 ## What this is not
 - Not multi-tenant: one instance serves one client's system; scopes are places inside it, not separate customers.
