@@ -1,4 +1,4 @@
-import { childrenIn, duplicateNode, findNode, idsIn, insertNode, moveNode, removeNode, TreeOperationError, updateNode, type ComponentNode, type ListName, type NodeTree, type TreeNode } from '@shadestack/tree'
+import { childLists, childrenIn, createNodeId, duplicateNode, findNode, idsIn, inputProblem, insertNode, moveNode, removeNode, TreeNode, TreeOperationError, updateNode, type ComponentNode, type ListName, type NodeTree } from '@shadestack/tree'
 import { BLOCK_SLOT, blockToNode, nodeToBlock } from '../fields'
 import { blockTreeRules } from './components'
 import { nestingProblem } from './nesting'
@@ -133,6 +133,35 @@ export function duplicateBlockNode(tree: NodeTree, id: string): { tree: NodeTree
   const found = mustFind(tree, id)
   checkPlacement(tree, found.node.component, found.parent?.id ?? null)
   return duplicateNode(tree, id, blockTreeRules())
+}
+
+/**
+ * Pastes copied blocks (with their children) at `position`, in order, every id new so they never meet the originals:
+ * what the website editor's clipboard holds, which may come from another page or another tab. Each is checked as
+ * `insertBlockNode` checks a block (only blocks, their shape and sizes, the nesting rules, the parent's maximum); the
+ * first refusal refuses the whole paste.
+ * @returns the new tree and the pasted blocks' ids (the editor selects them).
+ */
+export function pasteBlockNodes(tree: NodeTree, nodes: readonly unknown[], position: BlockPosition): { tree: NodeTree, ids: string[] } {
+  let next = tree
+  const ids: string[] = []
+  nodes.forEach((given, offset) => {
+    // The copy comes from outside (the clipboard): its size and shape are checked before it is cloned.
+    const raw = inputProblem(given, blockTreeRules())
+    if (raw) throw new TreeOperationError(raw.code, raw.message)
+    const parsed = TreeNode.safeParse(given)
+    if (!parsed.success) throw new TreeOperationError('structure', 'Only blocks can be pasted')
+    const copy = parsed.data
+    const stack: TreeNode[] = [copy]
+    while (stack.length) {
+      const node = stack.pop()!
+      node.id = createNodeId()
+      for (const [, children] of childLists(node)) stack.push(...children)
+    }
+    next = insertBlockNode(next, copy, { parentId: position.parentId, index: position.index + offset })
+    ids.push(copy.id)
+  })
+  return { tree: next, ids }
 }
 
 /**

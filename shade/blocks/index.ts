@@ -22,6 +22,6 @@ export type { PublishedBlockType } from './define'
 // (`./tree` keeps the block view's adapters for the old editors) and the conversions between the two forms.
 export * from './components'
 export { blockProfileIssues, validateBlocksValue, type ValidateBlocksResult } from './validate'
-export { duplicateBlockNode, findBlockNode, insertBlockNode, moveBlockNode, removeBlockNode, updateBlockNode } from './operations'
+export { duplicateBlockNode, findBlockNode, insertBlockNode, moveBlockNode, pasteBlockNodes, removeBlockNode, updateBlockNode } from './operations'
 export { diffBlockNodes } from './tree/diff'
 export { asNodeTree, BLOCK_SLOT, blockPath, blockToNode, blockView, emptyNodeTree, isNodeTree, nodeToBlock, toBlockTree, toBlocks, toNodes, toNodeTree } from '../fields'

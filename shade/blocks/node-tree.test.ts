@@ -1,11 +1,11 @@
-import { SCHEMA_VERSION, type NodeTree, type TreeNode } from '@shadestack/tree'
+import { idsIn, SCHEMA_VERSION, type NodeTree, type TreeNode } from '@shadestack/tree'
 import { describe, expect, it } from 'vitest'
 import { asNodeTree, blockPath, blockToNode, blockView, emptyNodeTree, toBlockTree, toNodeTree } from '../fields'
 import { blockComponent } from './components'
 import { builtinBlocks, hero as heroDefinition } from './definitions'
 import { getBlock, registerBlock, setRuntimeBlocks } from './registry'
 import { cards, everyBlock, faq, hero, list, pluginBlock, section, STANDARD_TYPES, withPluginBlock } from './fixtures/stored-blocks'
-import { duplicateBlockNode, insertBlockNode, moveBlockNode, removeBlockNode, updateBlockNode } from './operations'
+import { duplicateBlockNode, insertBlockNode, moveBlockNode, pasteBlockNodes, removeBlockNode, updateBlockNode } from './operations'
 import { diffBlockNodes } from './tree/diff'
 import { TreeOperationError } from './tree/operations'
 import type { BlockNode } from './types'
@@ -254,6 +254,22 @@ describe('the operations on node trees', () => {
     for (let level = 0; level < 50_000; level++) deep = { ...section, id: `d${level}`, type: 'component', component: 'section', props: {}, slots: { children: [deep] } }
     expect(() => insertBlockNode(tree(), deep as TreeNode, { parentId: null, index: 0 })).toThrow(/nested too deeply/)
     expect(() => insertBlockNode(tree(), { ...spacer('odd'), onclick: 'x' } as TreeNode, { parentId: null, index: 0 })).toThrow(TreeOperationError)
+  })
+
+  it('paste copied blocks with their children under new ids, in order, checked as any insert', () => {
+    const before = tree()
+    const copied = [before.nodes[1]!, before.nodes[0]!]
+    const { tree: pasted, ids } = pasteBlockNodes(before, copied, { parentId: null, index: 3 })
+    expect(pasted.nodes.map(node => node.id)).toEqual(['top', 'section-1', 'end', ...ids])
+    expect(ids).toHaveLength(2)
+    const pastedIds = [...idsIn(pasted.nodes.slice(3))]
+    // Every id new, the section's children's too: nothing of the copy meets the original.
+    expect(pastedIds.filter(id => idsIn(before.nodes).has(id))).toEqual([])
+    expect(blockView({ version: SCHEMA_VERSION, nodes: pasted.nodes.slice(3) }).map(block => block.type)).toEqual(['section', 'spacer'])
+    expect(() => pasteBlockNodes(before, [blockToNode({ id: 'c', type: 'column', variant: 'default', props: {}, children: [] })], { parentId: null, index: 0 })).toThrow('Column cannot be placed at the top level')
+    for (const given of [{ id: 'p', type: 'element', tag: 'script' }, { ...spacer('odd'), onclick: 'x' }, 'not a node', null]) {
+      expect(() => pasteBlockNodes(before, [given], { parentId: null, index: 0 })).toThrow(TreeOperationError)
+    }
   })
 })
 

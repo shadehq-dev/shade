@@ -216,7 +216,8 @@ describe('packaging a plugin (decision 0007)', () => {
     expect(page).toContain('globalThis.__shadeAdmin.vue')
     expect(page).toContain('globalThis.__shadeAdmin.imports')
     expect(page).toContain('globalThis.__shadeAdmin.resolveComponent')
-    expect(page).toMatch(/export\s*\{\s*\w+ as default\s*\}/)
+    // The default export's name is the minifier's, which may hold a `$`.
+    expect(page).toMatch(/export\s*\{\s*[\w$]+ as default\s*\}/)
     // Its Tailwind classes, on the admin's own variables, without Tailwind's theme or base styles.
     const css = files['admin-dist/style.css']!
     // In the admin's utilities layer, and only inside the plugin's own markup (decision 0009): never on the admin's
@@ -237,7 +238,7 @@ describe('packaging a plugin (decision 0007)', () => {
     // One module each, sharing chunks of the package's own: nothing else is imported, everything comes from the host.
     for (const name of ['FormPage', 'EveryoneWidget', 'AdminsWidget', 'BrokenWidget', 'FactsPanel', 'BrokenPanel', 'SettingsSection', 'BrokenSettings']) {
       const module = files[`admin-dist/admin/${name}.mjs`]!
-      expect(module, name).toMatch(/export\s*\{\s*\w+ as default\s*\}/)
+      expect(module, name).toMatch(/export\s*\{\s*[\w$]+ as default\s*\}/)
       for (const [, from] of module.matchAll(/\bfrom\s*["']([^"']+)["']/g)) expect(from, name).toMatch(/^\.\.\/chunks\//)
       expect(module, name).not.toMatch(/\bimport\s*\(/)
     }

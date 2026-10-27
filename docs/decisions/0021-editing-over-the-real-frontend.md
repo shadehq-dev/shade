@@ -5,6 +5,8 @@
 route renders with the new renderer before C9, its renders come from the frontend's own server, and the old blocks
 render on it as code components, pulled forward from C5.
 
+*Amended* on 27 October 2026 (editor plan C2): the editor changes the tree. The structure panel adds, moves, copies, pastes, duplicates and removes blocks with undo and redo, each change sent to the canvas as a patch (point 2), and Save makes a new draft with the page's `baseVersionId`, refused when someone saved meanwhile. A plugin's compiled screen changes blocks through the admin host's `useBlockOperations`, on the admin's block registry; pasted blocks get new ids and are checked as any insert (`pasteBlockNodes`). Blocks only, until C4 and C5.
+
 ## Context
 The editor plan (`docs/website-editor-plan-2026-10-18.md`) edits pages over the real frontend: the site's own code
 renders the draft inside an iframe in the admin, with every element marked by its node, and the admin owns the tree and
@@ -95,7 +97,6 @@ What was there before C1:
 - Media added to a draft show on the canvas once the draft is saved (the read model resolves the saved version's).
 
 ## Revisit when
-- C2 edits the tree: the editor sends patches, keeps undo and redo, and saves.
 - C3 changes styles: a `styles` message applies the unsaved sheet in the browser, as `mode` does.
 - C5 gives code components typed properties, and the starter components replace the blocks' code components.
 - C9 moves the public pages to the new renderer: the canvas then shows exactly what the live site does.
