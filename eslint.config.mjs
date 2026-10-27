@@ -2,8 +2,28 @@
 // Lints everything outside apps/admin (which has its own Nuxt-aware config). Same style as the admin, plus the
 // folder rules of decision 0004 (browser parts never reach server code), decision 0007 (core never
 // names a plugin: scripts/plugin-names.mjs) and decision 0003 (only the API's Redis driver imports a Redis client).
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { createConfigForNuxt } from '@nuxt/eslint-config/flat'
 import { pluginNamesPlugin } from './scripts/plugin-names.mjs'
+
+/**
+ * The ignore globs of the closest `.gitmodules` above this repository. The gitignore part of Nuxt's config
+ * (eslint-config-flat-gitignore) looks for one upward when the repository has none, and ignores its submodules' paths
+ * as if they were this repository's. In the SHADE workspace that is the workspace's, whose `shade/` and `docs/` are
+ * folders here too: `shade/**` left all of core's code unlinted. This repository has no submodules, so none apply.
+ */
+function outerSubmoduleGlobs() {
+  const here = dirname(fileURLToPath(import.meta.url))
+  if (existsSync(join(here, '.gitmodules'))) return new Set()
+  for (let dir = dirname(here); dir !== dirname(dir); dir = dirname(dir)) {
+    const file = join(dir, '.gitmodules')
+    if (existsSync(file)) return new Set([...readFileSync(file, 'utf8').matchAll(/^\s*path\s*=\s*(.+?)\s*$/gm)].map(match => `${match[1]}/**`))
+  }
+  return new Set()
+}
+const OUTER_SUBMODULES = outerSubmoduleGlobs()
 
 const SERVER_ONLY = ['drizzle-orm', 'drizzle-orm/*', 'postgres', 'sharp', '@modelcontextprotocol/*', 'node:*']
 const SERVER_PARTS = ['**/server', '**/server/**', '**/kernel/db', '**/kernel/db/**']
@@ -127,4 +147,4 @@ export default createConfigForNuxt({
   },
   // The Redis driver: the one place that imports Redis's client (decision 0003 point 3).
   { files: ['apps/api/src/redis/**'], rules: { 'no-restricted-imports': 'off' } }
-)
+).override('gitignore', config => ({ ...config, ignores: (config.ignores ?? []).filter(glob => !OUTER_SUBMODULES.has(glob)) }))
