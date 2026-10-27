@@ -6,11 +6,12 @@ import { bound, el, lit, text, tree } from '../../render/src/test-helpers'
 import { cacheHeaders } from './index'
 import ShadeHead from './ShadeHead.svelte'
 import ShadeTree from './ShadeTree.svelte'
+import Badge from './Badge.test-fixture.svelte'
 
 describe('ShadeTree for SvelteKit: the conformance suite (decision 0017)', () => {
   for (const fixture of FIXTURES) {
     it(`${fixture.name}: ${fixture.checks}`, () => {
-      const html = render(ShadeTree, { props: { result: resolvePage(fixture.input) } }).body
+      const html = render(ShadeTree, { props: { result: resolvePage(fixture.input), code: { badge: Badge } } }).body
       expect(normalizeHtml(html)).toBe(normalizeHtml(fixture.html))
     })
   }

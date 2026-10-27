@@ -5,9 +5,13 @@
  * element whose tag can't be written, or an attribute whose name can't, is left out (`isWritableTag`,
  * `writableAttributes`), as in every renderer. Client islands are custom elements patched in the browser
  * (`ShadeClientIsland`); a server island renders inline when it was resolved with the visitor, or per request with
- * `server:defer` (`ShadeServerIsland`), from the payload the page's result holds for it (never part of its nodes).
+ * `server:defer` (`ShadeServerIsland`), from the payload the page's result holds for it (never part of its nodes). A
+ * code component (decision 0021) is the frontend's own Astro component of that name in `code`, given `node` (its
+ * properties and slots' content, which it renders with this component), `code` and `context` (what the page passes
+ * along); one `code` lacks renders nothing. In edit mode it stands in its `shade-code` wrapper with its markers.
  */
 import { isWritableTag, writableAttributes, type ResolvedNode, type ServerIslandPayload } from '@shadestack/render'
+import type { CodeComponents } from './code'
 import ShadeClientIsland from './ShadeClientIsland.astro'
 import ShadeServerIsland from './ShadeServerIsland.astro'
 import type { UserApi } from './visitor'
@@ -17,9 +21,13 @@ interface Props {
   userApi?: UserApi | undefined
   /** A deferred server island's payload, by its key (`serverIslandPayload` of the page's result). */
   payloadOf?: ((key: string) => ServerIslandPayload | undefined) | undefined
+  /** The frontend's code components, by name. */
+  code?: CodeComponents | undefined
+  /** What the page passes its code components. */
+  context?: unknown
 }
 
-const { nodes, userApi, payloadOf } = Astro.props
+const { nodes, userApi, payloadOf, code, context } = Astro.props
 const VOID = new Set(['area', 'br', 'col', 'hr', 'img', 'input', 'source', 'track', 'wbr'])
 ---
 
@@ -28,11 +36,16 @@ const VOID = new Set(['area', 'br', 'col', 'hr', 'img', 'input', 'source', 'trac
   if (node.kind === 'element') {
     if (!isWritableTag(node.tag)) return null
     const Tag = node.tag
-    return VOID.has(node.tag) ? <Tag {...writableAttributes(node.attributes)} /> : <Tag {...writableAttributes(node.attributes)}><Astro.self nodes={node.children} userApi={userApi} payloadOf={payloadOf} /></Tag>
+    return VOID.has(node.tag) ? <Tag {...writableAttributes(node.attributes)} /> : <Tag {...writableAttributes(node.attributes)}><Astro.self nodes={node.children} userApi={userApi} payloadOf={payloadOf} code={code} context={context} /></Tag>
   }
   if (node.kind === 'client-island') return <ShadeClientIsland node={node} />
+  if (node.kind === 'code') {
+    const Component = code && Object.hasOwn(code, node.name) ? code[node.name] : undefined
+    const inner = Component ? <Component node={node} code={code} context={context} /> : null
+    return Object.keys(node.attributes).length ? <shade-code {...writableAttributes(node.attributes)}>{inner}</shade-code> : inner
+  }
   const attributes = writableAttributes(node.attributes)
-  if (node.children) return <shade-island {...attributes}><Astro.self nodes={node.children} userApi={userApi} payloadOf={payloadOf} /></shade-island>
+  if (node.children) return <shade-island {...attributes}><Astro.self nodes={node.children} userApi={userApi} payloadOf={payloadOf} code={code} context={context} /></shade-island>
   const payload = payloadOf?.(node.key)
   if (!payload) return <shade-island {...attributes}></shade-island>
   return (

@@ -1,0 +1,17 @@
+---
+/**
+ * An old block as a code component (decision 0021), until editor plan C9: the block of this node, with its child blocks,
+ * rendered by SHADE's block components through `BlockRenderer`, from the blocks and render context `blockCode` made
+ * for the page. The renderer wraps the block itself in edit mode; `BlockRenderer` marks its child blocks.
+ */
+import type { CodeComponentProps } from '../tree/code'
+import BlockRenderer from './BlockRenderer.astro'
+import type { BlockCodeContext } from './code'
+
+type Props = CodeComponentProps<BlockCodeContext>
+
+const { node, context } = Astro.props
+const block = context.blocks.get(node.nodeId)
+---
+
+{block && <BlockRenderer blocks={[block]} context={context.render} wrap={false} />}

@@ -1,7 +1,7 @@
 import { renderToString } from '@vue/server-renderer'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createSSRApp, h } from 'vue'
-import { headData, resolvePage, type RenderResult, type ResolvedNode } from '@shadestack/render'
+import { createSSRApp, defineComponent, h, type PropType } from 'vue'
+import { headData, resolvePage, type RenderResult, type ResolvedCode, type ResolvedNode } from '@shadestack/render'
 import { FIXTURES, normalizeHtml } from '@shadestack/render/conformance'
 import { bound, el, lit, text, tree } from '../../render/src/test-helpers'
 import { shadeCustomElements } from './module'
@@ -13,10 +13,16 @@ vi.mock('@nuxt/kit', () => ({
   defineNuxtModule: (definition: unknown) => definition
 }))
 
+/** The conformance suite's code component `badge` (decision 0021) in Vue. */
+const Badge = defineComponent({
+  props: { node: { type: Object as PropType<ResolvedCode>, required: true } },
+  setup: (props, { slots }) => () => h('div', { 'class': 'badge', 'data-tone': String(props.node.props.tone ?? '') }, [h('strong', String(props.node.props.label ?? '')), slots.children?.()])
+})
+
 /** The page as Nuxt renders it on the server, with the SSR context Nuxt gives (its request's event). */
 async function renderPage(result: Pick<RenderResult, 'nodes'> & Partial<Pick<RenderResult, 'personal'>>, context: Record<string, unknown> = {}) {
   const warnings: string[] = []
-  const app = createSSRApp({ render: () => h(ShadeTree, { result }) })
+  const app = createSSRApp({ render: () => h(ShadeTree, { result, code: { badge: Badge } }) })
   app.config.warnHandler = message => warnings.push(message)
   app.config.compilerOptions.isCustomElement = shadeCustomElements()
   const html = await renderToString(app, context)

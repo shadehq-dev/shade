@@ -2,16 +2,18 @@ import { createElement, Fragment, type ReactNode } from 'react'
 import type { HeadData, RenderResult } from '@shadestack/render'
 import { isScriptJson } from '@shadestack/render/island'
 import { ShadeClientIsland, ShadeWidgets } from './island'
-import { renderNodes } from './nodes'
+import { renderNodes, type CodeComponents } from './nodes'
 
 /**
  * A page of the new website editor (decision 0017): the resolved tree of `resolvePage` (`@shadestack/render`) as React
  * elements, in a server component. Client islands hydrate as client components; server islands render inline, with
  * the visitor the page passed to `resolvePage` (resolve on a dynamic route, with the visitor's projection, for pages
- * that have them). Link `@shadestack/render/render.css` and the site's compiled styles once in the root layout.
+ * that have them). Link `@shadestack/render/render.css` and the site's compiled styles once in the root layout. Code
+ * components (decision 0021): pass the frontend's components by name as `code`, the names the page gave `resolvePage`
+ * as `codeComponents`.
  */
-export function ShadeTree({ result }: { result: Pick<RenderResult, 'nodes'> }): ReactNode {
-  return createElement(Fragment, null, renderNodes(result.nodes, ShadeClientIsland), createElement(ShadeWidgets))
+export function ShadeTree({ result, code }: { result: Pick<RenderResult, 'nodes'>, code?: CodeComponents }): ReactNode {
+  return createElement(Fragment, null, renderNodes(result.nodes, ShadeClientIsland, code), createElement(ShadeWidgets))
 }
 
 /**

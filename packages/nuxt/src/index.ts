@@ -13,7 +13,7 @@ export * from '@shadestack/client'
 export { ShadeBlocks, ShadePreview } from './components'
 export type { ShadeComponents } from './components'
 export { ShadeClientIsland, shadeHead, ShadeTree } from './tree'
-export type { ShadeHeadInput } from './tree'
+export type { CodeComponents, ShadeHeadInput } from './tree'
 export { cacheHeaders, headData, pageSources, renderServerIsland, resolvePage, sitemapXml } from '@shadestack/render'
 export type { HeadData, HeadInput, LibraryComponent, RenderInput, RenderResult, ResolvedNode } from '@shadestack/render'
 

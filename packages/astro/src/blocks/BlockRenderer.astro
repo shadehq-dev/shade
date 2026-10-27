@@ -5,6 +5,9 @@
  * - Preview: every block is wrapped in `<div data-block-id style="display:contents">` for the
  *   editor bridge; unknown types render a visible placeholder.
  * - Production: no wrapper, unknown types render nothing.
+ * - The website editor's canvas (`context.edit`, decision 0021): the wrappers mark each block as its node
+ *   (`data-shade-node`); the block a code component renders gets none from here (`wrap={false}`), since the renderer
+ *   wraps it already.
  * - Personal blocks (decision 0017) render as server islands on the site, per visitor; in the preview they render
  *   at once, as for a visitor who is not signed in.
  * - Data blocks with *Always up to date* (`live`) render as server islands too, with the items of the moment; in the
@@ -25,10 +28,14 @@ import '@shadestack/client/blocks.css'
 interface Props {
   blocks: BlockNode[]
   context: RenderContext
+  /** False for the blocks given here only (not their children): the caller wraps them. */
+  wrap?: boolean
 }
 
-const { blocks, context } = Astro.props
-const wrap = context.preview && context.wrap !== false
+const { blocks, context, wrap: wrapThese = true } = Astro.props
+const wrap = context.preview && context.wrap !== false && wrapThese
+/** The marker of a block's wrapper: its node in the canvas, its block in the old preview. */
+const mark = (id: string) => (context.edit ? { 'data-shade-node': id } : { 'data-block-id': id })
 ---
 
 {blocks.map((block) => {
@@ -36,7 +43,7 @@ const wrap = context.preview && context.wrap !== false
   if (template) {
     const expanded = expandTemplate(block, template)
     return context.preview
-      ? <div data-block-id={block.id} data-block-type={block.type} style="display:contents"><Astro.self blocks={expanded} context={{ ...context, wrap: false }} /></div>
+      ? (wrapThese ? <div {...mark(block.id)} data-block-type={block.type} style="display:contents"><Astro.self blocks={expanded} context={{ ...context, wrap: false }} /></div> : <Astro.self blocks={expanded} context={{ ...context, wrap: false }} />)
       : <Astro.self blocks={expanded} context={context} />
   }
 
@@ -45,7 +52,7 @@ const wrap = context.preview && context.wrap !== false
 
   if (!Component) {
     return context.preview
-      ? <div data-block-id={block.id} class="shade-unknown-block">Unknown block type “{block.type}”</div>
+      ? <div {...mark(block.id)} class="shade-unknown-block">Unknown block type “{block.type}”</div>
       : null
   }
 
@@ -68,6 +75,6 @@ const wrap = context.preview && context.wrap !== false
   }
 
   return wrap
-    ? <div data-block-id={block.id} data-block-type={block.type} style="display:contents"><Component {...props} /></div>
+    ? <div {...mark(block.id)} data-block-type={block.type} style="display:contents"><Component {...props} /></div>
     : <Component {...props} />
 })}

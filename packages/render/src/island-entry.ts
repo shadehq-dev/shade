@@ -7,5 +7,5 @@
  */
 export { createIsland, fitsStateType, listenIsland, reportIslandError, type EventDetails, type Island, type IslandError, type IslandOptions } from './island'
 export { isScriptJson, isWritableAttribute, isWritableTag, writableAttributes } from './names'
-export { HANDLER_ATTRIBUTE, ISLAND_ATTRIBUTE, ISLAND_TAG } from './resolved'
-export type { AttributeValues, ClientIslandData, ResolvedClientIsland, ResolvedElement, ResolvedNode, ResolvedServerIsland, ResolvedText } from './resolved'
+export { CODE_TAG, HANDLER_ATTRIBUTE, ISLAND_ATTRIBUTE, ISLAND_TAG } from './resolved'
+export type { AttributeValues, ClientIslandData, ResolvedClientIsland, ResolvedCode, ResolvedElement, ResolvedNode, ResolvedServerIsland, ResolvedText } from './resolved'

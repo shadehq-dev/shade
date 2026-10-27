@@ -3,14 +3,20 @@
    * A page of the new website editor (decision 0017): the resolved tree of `resolvePage` (`@shadestack/render`), its
    * client islands hydrated by Svelte, server islands rendered inline with the visitor the page passed to
    * `resolvePage` (in a `load` function, on the server: there `setHeaders(cacheHeaders(result))` keeps a page that is
-   * the visitor's own out of shared caches). Link `@shadestack/render/render.css` once.
+   * the visitor's own out of shared caches). Link `@shadestack/render/render.css` once. Code components (decision
+   * 0021): pass the frontend's components by name as `code`.
    */
   import type { RenderResult } from '@shadestack/render'
   import type { ResolvedNode } from '@shadestack/render/island'
-  import { onMount } from 'svelte'
+  import { onMount, setContext } from 'svelte'
   import ShadeNode from './ShadeNode.svelte'
+  import { CODE_CONTEXT, type CodeComponents } from './types'
 
-  let { result }: { result: Pick<RenderResult, 'nodes'> } = $props()
+  let { result, code }: { result: Pick<RenderResult, 'nodes'>, code?: CodeComponents } = $props()
+
+  // Set once: the code components a page renders with don't change while it shows.
+  // svelte-ignore state_referenced_locally
+  setContext(CODE_CONTEXT, code)
 
   const keyOf = (node: ResolvedNode, index: number) => (node.kind === 'client-island' ? `c:${node.key}` : `i:${index}`)
 

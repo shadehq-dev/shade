@@ -220,6 +220,49 @@ describe('resolvePage: components', () => {
   })
 })
 
+describe('resolvePage: code components (decision 0021)', () => {
+  const hero = (extra: Record<string, unknown> = {}): TreeNode => ({ id: 'h', type: 'component', component: 'hero', props: { title: lit('Sky'), count: bound('entry.count') }, ...extra } as TreeNode)
+
+  it('gives the frontend the node with its properties now, and its slots\' content resolved', () => {
+    const result = render([hero({ variant: 'wide', slots: { children: [el('p', 'p', {}, [text('t', bound('entry.title'))])] } })], { codeComponents: ['hero'], entry })
+    expect(result.issues).toEqual([])
+    expect(result.nodes).toEqual([{
+      kind: 'code',
+      name: 'hero',
+      nodeId: 'h',
+      variant: 'wide',
+      props: { title: 'Sky', count: 3 },
+      slots: { children: [{ kind: 'element', tag: 'p', attributes: {}, children: [{ kind: 'text', text: 'Sky <days>' }] }] },
+      attributes: {}
+    }])
+  })
+
+  it('marks it in edit mode, inside a component instance too', () => {
+    expect(render([hero()], { codeComponents: ['hero'], entry, edit: true }).nodes[0]).toMatchObject({ kind: 'code', attributes: { 'data-shade-node': 'h' } })
+    const wrapper: LibraryComponent = { interface: { props: {}, slots: {} }, tree: tree(el('w', 'div', {}, [hero()])) }
+    const inside = render([{ id: 'i', type: 'component', component: 'wrapper' } as TreeNode], { components: { wrapper }, codeComponents: ['hero'], entry, edit: true })
+    expect((inside.nodes[0] as { children: unknown[] }).children[0]).toMatchObject({ kind: 'code', attributes: { 'data-shade-node': 'h', 'data-shade-instance': 'i' } })
+  })
+
+  it('refuses one in an island or a loop that changes in the browser, since the frontend renders it on the server', () => {
+    const client = { id: 'ci', type: 'island', render: 'client', children: [hero()] } as TreeNode
+    expect(codes([client], { codeComponents: ['hero'], entry })).toEqual(['component'])
+    const server = { id: 'si', type: 'island', render: 'server', children: [hero()] } as TreeNode
+    expect(codes([server], { codeComponents: ['hero'], entry })).toEqual(['component'])
+  })
+
+  it('refuses a name both the library and the frontend give, and says a code component takes no classes', () => {
+    expect(codes([hero()], { codeComponents: ['hero'], components: { hero: card }, entry })).toEqual(['component'])
+    const result = render([hero({ classes: ['wide'] })], { codeComponents: ['hero'], entry })
+    expect(result.issues).toEqual([{ code: 'property', nodeId: 'h', place: 'classes', reason: 'hero is a code component, which takes no classes' }])
+    expect(result.nodes).toHaveLength(1)
+  })
+
+  it('renders nothing for an unknown component, as before, when the frontend doesn\'t name it', () => {
+    expect(codes([hero()], { entry })).toEqual(['component'])
+  })
+})
+
 describe('resolvePage: islands', () => {
   const visitorTree = (): TreeNode[] => [{
     id: 'si',

@@ -12,6 +12,11 @@ export interface RenderContext {
   links: Record<string, string>
   /** True on the /preview route: adds `data-block-id` wrappers and shows unknown blocks. */
   preview: boolean
+  /**
+   * True in the website editor's canvas (decision 0021), with `preview`: the wrappers mark each block as the node it
+   * is (`data-shade-node`, as the renderer marks nodes) instead of `data-block-id`.
+   */
+  edit?: boolean
   /** Items of the page's data blocks (List, Cards) and their item shape, keyed by block id; resolved by the site (0005). */
   data?: Record<string, DataResult>
   /**

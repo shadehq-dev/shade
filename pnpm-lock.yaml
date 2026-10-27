@@ -195,6 +195,9 @@ importers:
       '@shadestack/core':
         specifier: workspace:*
         version: link:../../shade
+      '@shadestack/tree':
+        specifier: workspace:*
+        version: link:../tree
 
   packages/expressions: {}
 

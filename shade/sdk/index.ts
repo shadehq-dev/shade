@@ -46,6 +46,11 @@ export interface ShadeClient {
   media(ids: string[], locale?: string): Promise<PublishedMedia[]>
   /** Draft page for a signed preview token. Throws 401 when the token is invalid or expired. */
   preview(token: string): Promise<PublishedPage>
+  /**
+   * The same draft with its stored node tree, for the website editor's canvas (decision 0021): the site's edit route
+   * renders `tree` with `@shadestack/render`. Throws 401 when the token is invalid or expired.
+   */
+  canvas(token: string): Promise<PublishedPage & { tree: unknown }>
   /** Items of a data source with a data block's settings, in a language, and how to show their fields (0005). */
   data(source: string, parameters?: Record<string, unknown>, locale?: string): Promise<DataResult>
   /**
@@ -119,6 +124,7 @@ export function createShadeClient(options: ShadeClientOptions): ShadeClient {
     page: (slug, locale) => get<PublishedPage>(`${SITE_READS}/pages/by-slug`, { slug, ...(locale ? { locale } : {}) }),
     media: (ids, locale) => ids.length ? get<PublishedMedia[]>('/media', { ids: ids.join(','), ...(locale ? { locale } : {}) }) : Promise.resolve([]),
     preview: token => get<PublishedPage>(`${SITE_READS}/preview`, { token }),
+    canvas: token => get<PublishedPage & { tree: unknown }>(`${SITE_READS}/canvas`, { token }),
     data: (source, parameters = {}, locale) => get<DataResult>(`/data/${encodeURIComponent(source)}`, { parameters: JSON.stringify(parameters), ...(locale ? { locale } : {}) }),
     collection<T>(slug: string): CollectionClient<T> {
       const base = `/collections/${encodeURIComponent(slug)}`

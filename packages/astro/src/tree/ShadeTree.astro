@@ -11,23 +11,29 @@
  * header too, but only as a fallback, and it is not enough under streaming: inside a layout or component that awaits
  * something first (a menu, a footer), it runs while the page streams, after Astro has sent the headers, and its
  * header is lost.
+ *
+ * Code components (decision 0021): pass the frontend's Astro components by name as `code`, the same names the page
+ * gave `resolvePage` as `codeComponents`, and what they need from the page as `context`.
  */
 import { serverIslandPayload, type RenderResult } from '@shadestack/render'
 import ShadeNodes from './ShadeNodes.astro'
+import type { CodeComponents } from './code'
 import type { UserApi } from './visitor'
 import '@shadestack/render/render.css'
 
 interface Props {
   result: Pick<RenderResult, 'nodes'> & Partial<Pick<RenderResult, 'personal'>>
   userApi?: UserApi | undefined
+  code?: CodeComponents | undefined
+  context?: unknown
 }
 
-const { result, userApi } = Astro.props
+const { result, userApi, code, context } = Astro.props
 if (result.personal) Astro.response.headers.set('cache-control', 'private, no-store')
 const payloadOf = (key: string) => serverIslandPayload(result as RenderResult, key)
 ---
 
-<ShadeNodes nodes={result.nodes} userApi={userApi} payloadOf={payloadOf} />
+<ShadeNodes nodes={result.nodes} userApi={userApi} payloadOf={payloadOf} code={code} context={context} />
 
 <script>
   import { defineWidgets } from '@shadestack/render/dom'
