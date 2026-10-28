@@ -22,7 +22,7 @@ export { ImageValue, RichTextValue } from '../fields'
 // keeps a website gives them, its editor speaks the bridge.
 export { FooterContent, NavigationContent, NavigationItem, PreviewLayoutBody, PublishedMedia, PublishedPage, PublishedPageSummary, PublishedSiteData } from '../features/publishing/shared'
 export { AdminToPreviewMessage, BRIDGE_PROTOCOL_VERSION, CANVAS_PROTOCOL_VERSION, CanvasOperation, CanvasRenderBody, CanvasToEditorMessage, EditorToCanvasMessage, PreviewFragmentBody, PreviewLink, PreviewToAdminMessage, PreviewTokenPayload, type BridgePayload } from '../features/preview/shared'
-export { ClientCss, DEFAULT_THEME, ThemeTokens, WebFont } from '../features/settings/shared/theme'
+export { DEFAULT_THEME, ThemeTokens, WebFont } from '../features/settings/shared/theme'
 export { settingsIn, type SiteSettings } from '../features/settings/shared/settings'
 export { RedirectPath, RedirectTarget } from '../features/paths/shared'
 export { fontFacesCss, themeToCss, themeToCssVariables } from '../blocks/theme'

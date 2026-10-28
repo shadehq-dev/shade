@@ -15,6 +15,7 @@ import { slugField } from './slug/shared'
 import { textField } from './text/shared'
 import { textareaField } from './textarea/shared'
 import { toggleField } from './toggle/shared'
+import { treeField } from './tree/shared'
 import type { SharedFieldType } from './types'
 import { urlField } from './url/shared'
 
@@ -36,7 +37,8 @@ export const FIELD_TYPES: { readonly [K in FieldKind]: SharedFieldType<FieldOf<K
   relation: relationField,
   group: groupField,
   repeater: repeaterField,
-  blocks: blocksField
+  blocks: blocksField,
+  tree: treeField
 }
 
 /** The type of `field`, without narrowing (the engine treats every field alike). */

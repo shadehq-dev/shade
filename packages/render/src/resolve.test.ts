@@ -83,6 +83,10 @@ describe('resolvePage: URLs (every URL place through the runtime\'s url)', () =>
     expect(html([el('i', 'img', { src: { mediaId: '22222222-2222-4222-8222-222222222222' } })], { media })).toBe('<img alt="">')
     expect(html([el('i', 'img', { src: 'data:image/png;base64,AAAA' })])).toBe('<img alt="">')
     expect(html([el('i', 'img', { src: 'https://evil.example/pixel.gif' })])).toBe('<img alt="">')
+    // The media library's own address on a developer's machine is http; written in a tree, http is refused.
+    const local = () => ({ url: 'http://localhost:3000/uploads/a.jpg', width: 1200, alt: 'Sky', variants: [{ url: 'http://localhost:3000/uploads/a-640.jpg', width: 640 }] })
+    expect(html([el('i', 'img', { src: { mediaId: '11111111-1111-4111-8111-111111111111' } })], { media: local })).toContain('src="http://localhost:3000/uploads/a.jpg" srcset="http://localhost:3000/uploads/a-640.jpg 640w, http://localhost:3000/uploads/a.jpg 1200w"')
+    expect(html([el('i', 'img', { src: 'http://localhost:3000/uploads/a.jpg' })])).toBe('<img alt="">')
   })
 
   it('offers a media library image\'s other formats in a picture, with the sizes the tree gives', () => {

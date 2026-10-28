@@ -43,7 +43,7 @@ import {
   type TreeNode,
   type Value
 } from '@shadestack/tree'
-import { addressOf, attributeValue, mediaUrl, type AttributeContext, type LinkResolver, type MediaFile, type MediaResolver } from './attributes'
+import { addressOf, attributeValue, MEDIA_FILE_SCHEMES, mediaUrl, type AttributeContext, type LinkResolver, type MediaFile, type MediaResolver } from './attributes'
 import { createIsland } from './island'
 import { limitError, RENDER_LIMITS, RenderLimitError, type RenderBudget } from './limits'
 import { boundProperty } from './properties'
@@ -577,7 +577,7 @@ export function resolvePage(input: RenderInput): RenderResult {
     const formats = new Map<string, string[]>()
     for (const variant of file.variants ?? []) {
       try {
-        const address = runtime.url(variant.url, ['https'])
+        const address = runtime.url(variant.url, MEDIA_FILE_SCHEMES)
         if (!address || address.includes(',') || !Number.isInteger(variant.width) || variant.width <= 0) continue
         const candidate = `${address} ${variant.width}w`
         const type = variant.type

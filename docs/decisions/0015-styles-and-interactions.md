@@ -24,8 +24,8 @@ of tokens turned into CSS variables that the 17 old blocks read, with the client
 
 What changed from the old records:
 - Old 0018's "theme first, client CSS on top" became "variables first, classes on top" (old 0062). The theme's tokens
-  are the default variables. The Custom CSS field stays as the website plugin keeps it
-  ([0013](0013-website-editing-is-an-official-plugin.md)) until the style panel (C3) replaces it.
+  are the default variables. The website plugin's Custom CSS field went with the blocks in editor plan C3
+  ([0013](0013-website-editing-is-an-official-plugin.md)); the style panel takes its place.
 - Old 0064's "Settled questions" were open until it was accepted; they are decided and stated as decisions here. Its
   "still open" note on running the workspace checks before merging was a step of that work, done, and is left out.
 - Package names are `@shadestack/…` ([0020](0020-releases-licence-and-names.md)).
@@ -118,7 +118,7 @@ What changed from the old records:
    same state and condition only**: at the tablet breakpoint a class's tablet value wins over the node's own base value,
    as in Webstudio and in hand-written CSS with media queries; to win there, the editor sets the node's own value at the
    tablet. This keeps "order is the cascade" with one specificity level, and the origin rules report it (`class`), so
-   the indicator never hides it. Dimitri confirms or changes this before C3 builds the panel on it. **Several states
+   the indicator never hides it. Dimitri confirmed this on 28 October 2026, before C3 builds the panel on it. **Several states
    hold at once**, as the browser matches them: `:focus-visible` only with `:focus`, and a pointer press (`:active`)
    with `:hover`; among the states that hold, the later one in the order wins.
 7. **Where values come from** (`originOf`, `originsOf`): for an element (its classes, tree id and node id), a property
@@ -276,7 +276,7 @@ What changed from the old records:
 - **Local styles keyed by node id alone**: a copied or imported page, or a node given another page's id, would pick up
   that page's styles. Keyed by tree id, then node id.
 - **Local styles winning at every breakpoint**: it needs a second specificity level and breaks "order is the cascade".
-  Kept open for Dimitri before C3 (Revisit when).
+  Dimitri kept the order on 28 October 2026 (point 6).
 - **An animation library such as GSAP**: larger than everything else a static page loads, for what the Web Animations
   API does. Adding one is asked first.
 - **Free easings (`cubic-bezier()`)**: free numbers that can crowd keyframes past the flashing check; a fixed list is
@@ -327,8 +327,7 @@ code), and anything that changes the page's JSON on the way (a stale cache, a pr
 Not covered here: who may change styles and interactions (C6), and content a team member animates or styles out of sight
 (it stays in the page for assistive technology). The accessibility checker can read the interactions to warn about
 content that starts hidden (`opacity: 0` first) with `once: false` and no other way to reveal it
-([0016](0016-accessibility-blocks-only-wcag-failures.md)); it doesn't yet (to be built). The Custom CSS field is the
-website plugin's ([0013](0013-website-editing-is-an-official-plugin.md)).
+([0016](0016-accessibility-blocks-only-wcag-failures.md)); it doesn't yet (to be built).
 
 ## Consequences
 - The style panel (C3) builds on this model: one control per allowed property, the origin kinds as its indicators, the
@@ -355,8 +354,7 @@ website plugin's ([0013](0013-website-editing-is-an-official-plugin.md)).
 - Sites need more modes than light and dark (high contrast, a brand mode): `MODES` grows, with its media query where one
   exists.
 - A shorthand is wanted for smaller output: the origin rules must account for it.
-- Dimitri decides, before C3, that local styles should win over classes at every breakpoint, or that container queries
-  should rank elsewhere: the order changes in `cascade.ts` alone, and the agreement test keeps compiler and origin rules
+- Local styles should win over classes at every breakpoint after all, or container queries should rank elsewhere: the order changes in `cascade.ts` alone, and the agreement test keeps compiler and origin rules
   together.
 - Browsers' scroll-driven animations (`ScrollTimeline`, `ViewTimeline`) are everywhere SHADE supports: `scrollProgress`
   can hand them the work, with the same model.

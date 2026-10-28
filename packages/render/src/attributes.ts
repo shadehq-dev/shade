@@ -1,4 +1,4 @@
-import { ExpressionError, isRecord, MEDIA_SCHEMES, SITE_ONLY, type Runtime } from '@shadestack/expressions/evaluation'
+import { ExpressionError, isRecord, SITE_ONLY, WEB_SCHEMES, type Runtime } from '@shadestack/expressions/evaluation'
 import type { AttributeSpec, ImageLiteral } from '@shadestack/tree'
 
 /*
@@ -45,8 +45,12 @@ export interface AttributeContext {
 /** A checked attribute: the string to write, `true` for a present boolean, null to leave it out. */
 export type AttributeOutput = string | true | null
 
-/** Schemes a resolved media file's address may use: https, or an address on the site. */
-const MEDIA_FILE_SCHEMES = MEDIA_SCHEMES
+/**
+ * Schemes a resolved media file's address may use, or an address on the site. The media library's addresses come from
+ * SHADE's own configuration, never from a tree or a visitor: https on an instance, http on a developer's own machine
+ * (`http://localhost:3000/uploads`), its other sizes' too. Addresses written in a tree keep their place's own schemes.
+ */
+export const MEDIA_FILE_SCHEMES = WEB_SCHEMES
 
 /** Text per language in `locale`, else in `fallback` (the site's default), else '' (the tree's `textIn`). */
 export function translatedText(text: Readonly<Record<string, string>>, locale: string, fallback?: string): string {

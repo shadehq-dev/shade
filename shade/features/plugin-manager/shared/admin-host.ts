@@ -51,7 +51,7 @@ export const ADMIN_HOST_IMPORTS = [
 export const ADMIN_HOST_COMPONENTS = [
   'FieldForm', 'FieldRenderer',
   'BlockPicker', 'FieldBlocks', 'FieldDate', 'FieldFile', 'FieldGroup', 'FieldImage', 'FieldLink', 'FieldNumber', 'FieldRelation', 'FieldRepeater',
-  'FieldRichText', 'FieldSelect', 'FieldText', 'FieldTextarea', 'FieldToggle'
+  'FieldRichText', 'FieldSelect', 'FieldText', 'FieldTextarea', 'FieldToggle', 'FieldTree'
 ] as const
 
 /** Where a compiled admin page lives in a package: `admin/Orders.vue` → `admin-dist/admin/Orders.mjs`. */

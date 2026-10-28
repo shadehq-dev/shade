@@ -21,12 +21,12 @@ type ScalarValue<F>
                     : F extends { kind: 'relation' } ? string
                       : F extends { kind: 'group', fields: infer G extends readonly FieldDescriptor[] } ? InferFields<G>
                         : F extends { kind: 'repeater', fields: infer G extends readonly FieldDescriptor[] } ? InferFields<G>[]
-                          : F extends { kind: 'blocks' } ? NodeTree
+                          : F extends { kind: 'blocks' | 'tree' } ? NodeTree
                             : unknown
 
 /** Optional scalars are nullable; lists (repeater, many relation) are empty arrays instead; toggles default false. */
 type FieldValue<F>
-  = F extends { kind: 'repeater' | 'group' | 'toggle' | 'blocks' } | { kind: 'relation', many: true } ? ScalarValue<F>
+  = F extends { kind: 'repeater' | 'group' | 'toggle' | 'blocks' | 'tree' } | { kind: 'relation', many: true } ? ScalarValue<F>
     : F extends { required: true } ? ScalarValue<F>
       : ScalarValue<F> | null
 

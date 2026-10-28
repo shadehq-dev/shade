@@ -85,8 +85,23 @@ export const probePosts = defineCollection({
   access: { editor: ['read', 'create', 'update', 'publish', 'delete'], ai: ['read', 'create', 'update'] }
 })
 
+/** Entries with a tree field (editor plan C3): elements and text, checked with the site's languages when saved. */
+export const probeSections = defineCollection({
+  slug: 'entry-probe-sections',
+  labels: { singular: 'Section', plural: 'Sections' },
+  titleField: 'title',
+  fields: [
+    { kind: 'text', name: 'title', label: 'Title', required: true, maxLength: 200 },
+    { kind: 'tree', name: 'body', label: 'Body' }
+  ],
+  admin: { group: 'Entry probe', icon: 'i-lucide-layout-template', listColumns: ['title', 'status', 'updatedAt'] },
+  publicApi: {},
+  access: { editor: ['read', 'create', 'update', 'publish', 'delete'] }
+})
+
 export const PAGES = probePages.slug
 export const MENU = probeMenu.slug
 export const POSTS = probePosts.slug
+export const SECTIONS = probeSections.slug
 
-export const probeCollections = [probePages, probeMenu, probePosts]
+export const probeCollections = [probePages, probeMenu, probePosts, probeSections]

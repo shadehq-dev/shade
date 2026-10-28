@@ -6,6 +6,8 @@ the reasoning on preview and deploys), old 0021 (posts and item pages), old 0008
 own-site switch), old 0043 point 3, old 0012's redirect notes, old 0018's built part (custom CSS), old 0049's amendment
 and old 0044 point 9 as it bears on `website`.
 
+*Amended* on 28 October 2026 (editor plan C3, Dimitri, 28 October 2026): pages are built from HTML elements, not blocks. A page's `content` is a tree field ([0014](0014-pages-are-a-typed-node-tree.md)) of elements and text, built in the website editor; a migration emptied the pages' blocks in every version (no site was live), keeping their titles, slugs and SEO. What only existed as blocks is gone from pages until C4 and C5 rebuild it as elements and components: forms, search, entry cards and lists, item templates' bound content, the language switcher, downloads and plugins' blocks. The Custom CSS field is removed with the blocks it styled (point 5); the style panel (C3) takes its place. The page tools for AI clients change pages node by node, and translate texts by node (`website_translate_texts`). The site writes the styles the last publish compiled (point 6) on every page.
+
 *Amended* on 24 October 2026 (naming pull request 9, rebuild and build, [0004](0004-the-code-and-the-api.md) point 18): the plugin's deploys are its builds (Dimitri, 24 October 2026): the table `website_builds`, the actions `website.builds.read` and `website.builds.trigger`, the Builds screen (NL Builds) with "Rebuild now", `POST /api/plugins/website/builds/report`, the setting `buildHookUrl`; core's rebuild port is `ctx.rebuild`. Custom roles and audit entries that hold `website.deploys.*` keep it, as core never names a plugin's actions and a plugin's migration touches only its own tables; nothing is live, so at most an admin ticks the two again. The cited tests follow the code's names.
 
 *Amended* on 24 October 2026 (naming pull request 11, the ports, [0004](0004-the-code-and-the-api.md) point 18): the accessibility check's thread entry is `dist/accessibility-thread.mjs` (was `accessibility-worker.mjs`), and the cited tests say thread for the check's worker thread.
@@ -97,13 +99,11 @@ What changed from the old records:
    - Item pages of a plugin's collection leave the site while that plugin is off: their templates are skipped, so a
      build never trips over a collection it may not read ([0007](0007-trusted-and-untrusted-plugins.md)).
    - Core keeps the item paths of any collection through the paths registry (point 10).
-5. **The theme and the client's CSS.** The theme is a set of tokens (palette, type scale, spacing, radius, container
-   width), kept in the plugin's own table. They are the default variables of the site's styles
-   ([0015](0015-styles-and-interactions.md)): "variables first, classes on top". The Theme screen (admins) has a *Custom
-   CSS* field. The site writes it last on every page, after the theme and the blocks' styles. Saving refuses CSS that
-   would close its `<style>` element, and the Content-Security-Policy keeps it to the site's own files. The theme screen
-   and its Custom CSS field stay until editor plan C3 replaces them; the new editor itself gives no free CSS. The
-   theme's web fonts are media the plugin uses beyond its collections (`mediaUsers`).
+5. **The theme.** The theme is a set of tokens (palette, type scale, spacing, radius, container width), kept in the
+   plugin's own table. They are the default variables of the site's styles ([0015](0015-styles-and-interactions.md)):
+   "variables first, classes on top". The Theme screen (admins) changes them. Its Custom CSS field went with the blocks
+   in editor plan C3; the new editor gives no free CSS. The theme's web fonts are media the plugin uses beyond its
+   collections (`mediaUsers`).
 6. **The site's styles** ([0015](0015-styles-and-interactions.md)): one style sheet beside the trees.
    - Saving the sheet runs `validateStyles` and stores the copy it gives back, with the theme's tokens first. Saving a
      stale sheet stores no local styles of nodes that are gone.
@@ -301,13 +301,12 @@ before that.
 | A later draft taking styling off a version waiting to go live (in a release, a scheduled publish or a review) | A waiting version counts as shown too (`versionsAwaitingPublish`), on saving a page, saving the sheet and publishing; each reads it again with the entry's row locked (`FOR SHARE` against the save's `FOR UPDATE`) and refuses with CONFLICT when a save came in between | `plugins/website/server/styles.test.ts`: "keeps the local styles of a node a version waiting to be published has (a review, a release, a schedule), until nothing holds it"; `waiting.test.ts`: "names the versions an open release, a pending schedule and a pending review hold, and none once they are done", "leaves out unpublishing: …", "never keeps a version a save is replacing: …" |
 | A save check's write surviving a refused save | Save checks run in the save's transaction | `save-checks.test.ts`: "undoes what a check wrote when the save is refused" |
 | A page hiding the account page, the preview, search or the islands' path | Slugs and item addresses may not start with the site's own segments (`RESERVED_SLUGS`) | `plugins/website/server/read.test.ts`: "keeps page and item addresses apart from the languages, the site and each other"; `plugins/website/e2e/website.spec.ts`: "edits pages as entries of its collection, with the site's own paths kept free" |
-| The client's CSS breaking out of its style element | Refused on save; the theme is for admins | `plugins/website/server/theme.test.ts`: "is for admins, and never closes its style element" |
 | The admin framing another origin | `frame-src` holds only http(s) origins the plugins that are on name, asked as each plugin | `admin-parts.test.ts`: "takes the origins that the plugins that are on name, asked as each plugin, and only http(s) origins" |
 | The AI publishing or deleting through a plugin's tools, or editing the layout | MCP never reaches a collection's publish or delete, a plugin's included; the page tools draft only, blocks only; the layout is read only | `tools.test.ts`: "never lets MCP publish or delete entries of any collection, a plugin's too"; `plugins/website/server/mcp.test.ts`: "creates an unpublished page, from blocks only", "never publishes, and reaches neither the layout's writes nor another role's actions" |
 | A data token reaching pages | Data tokens refuse collections whose entries have an address (`linkable`) | `data.test.ts`: "needs collections for a data token, and only for a data token" |
 | Redirect chains and loops | Every redirect points at a final target; a loop is refused | `plugins/website/server/redirects.test.ts`: "never makes chains or loops" |
 | Core growing a website part again, or naming the plugin | The architecture test and the plugin names rule | `architecture.test.ts`: "has none of the website's parts and imports none"; `plugin-names.test.ts` |
-| The editor's saves (C1 on) carrying more than blocks, or a role lifting a lock in the browser only | The block profile still holds for the plugin's trees until the editor lifts it with the expression checker, the embed permission and the component library ([0014](0014-pages-are-a-typed-node-tree.md)); locks enforced by the API (C6) | to be built (C1, C5, C6) |
+| The editor's saves (C1 on) carrying more than elements and text, or a role lifting a lock in the browser only | The tree field's check refuses components, embeds and bindings until C4 and C5 pass their lookups ([0014](0014-pages-are-a-typed-node-tree.md)); locks enforced by the API (C6) | `shade/features/entries/server/tree-field.test.ts`: "refuses what a page built from elements can't hold yet …"; locks: to be built (C6) |
 
 Not covered here: the component library's own screens (C5). A due schedule publishes in its own transaction and is
 marked done after it: a process that stops between the two publishes the same version again a minute later, which
@@ -327,15 +326,15 @@ error goes to the error log.
 - The site runner reports builds (`build.report`) to `/api/plugins/website/builds/report`.
 - An instance with SHADE's site sets two addresses in the plugin (the Preview address, the build hook) beside the
   Site URL in core; one without a site sets none and loses nothing.
-- Custom CSS can break after a block's markup changes; the new editor's classes replace it (C3).
 - The old visual editor's browser tests went with it; the blocks' translations, comparisons and data blocks keep their
   unit tests in core.
 - Scheduled publishing, custom roles, reviews and releases ([0006](0006-accounts-roles-and-permissions.md),
   [0012](0012-drafts-schedules-reviews-and-releases.md)) work on the plugin's collections as on any other.
 
 ## Revisit when
-- The new editor saves more than blocks: lift the block profile for the plugin's trees, with the expression checker, the
-  embed permission and the component library ([0014](0014-pages-are-a-typed-node-tree.md)).
+- Editor plan C4 and C5 bring bindings, embeds and components to pages, with the expression checker, the embed
+  permission and the component library ([0014](0014-pages-are-a-typed-node-tree.md)), and rebuild what only existed as
+  blocks (forms, search, cards and lists, item templates' content).
 - An instance is live: moving tables between owners, or converting stored data, needs a migration path of its own.
 - A second plugin keeps a website (a shop's own pages): read routes are already per plugin, but site keys are first
   come, first served; a namespace for site keys would be the answer.

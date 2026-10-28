@@ -18,7 +18,6 @@
       "BridgePayload": { "since": "0.1.0", "kind": "type" },
       "Calendar": { "since": "0.1.0", "kind": "value" },
       "CalendarSettings": { "since": "0.1.0", "kind": "value" },
-      "ClientCss": { "since": "0.1.0", "kind": "value" },
       "CollectionAction": { "since": "0.1.0", "kind": "type" },
       "CollectionConfig": { "since": "0.1.0", "kind": "type" },
       "ConsentText": { "since": "0.1.0", "kind": "value" },
@@ -94,7 +93,6 @@
       "CalendarSettings": { "since": "0.1.0", "kind": "value" },
       "CapabilityData": { "since": "0.1.0", "kind": "type" },
       "CapabilityNeed": { "since": "0.1.0", "kind": "type" },
-      "ClientCss": { "since": "0.1.0", "kind": "value" },
       "CollectionAction": { "since": "0.1.0", "kind": "type" },
       "CollectionConfig": { "since": "0.1.0", "kind": "type" },
       "ConsentText": { "since": "0.1.0", "kind": "value" },
@@ -331,7 +329,6 @@
       "BridgePayload": { "since": "0.1.0", "kind": "type" },
       "Calendar": { "since": "0.1.0", "kind": "value" },
       "CalendarSettings": { "since": "0.1.0", "kind": "value" },
-      "ClientCss": { "since": "0.1.0", "kind": "value" },
       "CollectionAction": { "since": "0.1.0", "kind": "type" },
       "CollectionConfig": { "since": "0.1.0", "kind": "type" },
       "ConsentText": { "since": "0.1.0", "kind": "value" },
@@ -601,7 +598,8 @@
       "FieldSelect": { "since": "0.1.0", "kind": "component" },
       "FieldText": { "since": "0.1.0", "kind": "component" },
       "FieldTextarea": { "since": "0.1.0", "kind": "component" },
-      "FieldToggle": { "since": "0.1.0", "kind": "component" }
+      "FieldToggle": { "since": "0.1.0", "kind": "component" },
+      "FieldTree": { "since": "0.1.0", "kind": "component" }
     }
   },
   "releases": {
@@ -633,6 +631,8 @@
         "The service context's `publicUrl` is `apiUrl` (where the API answers, `SHADE_API_URL`: links providers call back, scripts a frontend loads), and `adminUrl` is new (where the team opens the admin, `SHADE_ADMIN_URL`, else the API's address: links to the admin in the team's emails), directly, without a deprecation, since 0.1.0 is not released (decision 0009; decision 0004 points 12 and 13, naming pull request 10). The API's `PUBLIC_URL` is replaced by the two.",
         "The service context's `storage` port is `files` (`ctx.files`, its driver type `FilesDriver`), and the checks that run in a worker thread are `ThreadChecks` (`ThreadCheckResult`; the testing entry's `createThreadChecks({ threadUrl, maxThreads })`, was `createWorkerChecks({ workerUrl, maxWorkers })`), directly, without a deprecation, since 0.1.0 is not released (decision 0009; decision 0004 point 18, naming pull request 11). A plugin's tests that build a context give `files` instead of `storage`.",
         "The admin host gains `useBlockOperations` (the blocks' operations on a page's node tree, on the admin's block registry: `create`, `find`, `insert`, `move`, `remove`, `duplicate`, `paste`, `canContain`, with `definitions` and `load`) and the `BlockPicker` component, for the website editor's structure panel (editor plan C2).",
+        "A new field kind, `tree` (`{ kind: 'tree', name: 'content' }`): a node tree of HTML elements and text (decision 0014), checked by `validateTree` with the site's languages when an entry is saved, stored as one value (its text holds every language) and given by the content API as stored. Components, embeds and bindings are refused until the website editor's next steps bring them. Its form editor, `FieldTree`, joins the admin host components; it shows what the tree holds, since the website editor builds it (editor plan C3).",
+        "A published page (`PublishedPage`) gains `tree`, its node tree as saved; the website plugin's pages are built from elements (editor plan C3), so their `content`, the block view, is empty. The site's custom CSS is gone with the blocks it styled: `ClientCss`, the site data's `clientCss` and the preview bridge's `css` message are removed directly (decision 0009, before 0.1.0); the style panel (editor plan C3) takes its place.",
         "The website editor's canvas (decision 0021): the canvas protocol between the editor and a frontend's edit route, version 2 of the preview bridge (`CANVAS_PROTOCOL_VERSION`, `EditorToCanvasMessage`, `CanvasToEditorMessage`, `CanvasOperation` and `CanvasRenderBody`).",
         "Calendars (decision 0010 point 8): the type of a free time slot is `TimeSlot`, was `Slot`; `availableSlots`, `reserveSlot` and the rest keep their names. Without a deprecation, since 0.1.0 is not released."
       ]

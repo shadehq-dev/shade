@@ -2,7 +2,7 @@ import * as z from 'zod'
 import { BlockId, BlockTree } from '../../../blocks'
 import { Id } from '../../../kernel/common'
 import { PublishedMedia } from '../../media/shared'
-import { ClientCss, ThemeTokens } from '../../settings/shared'
+import { ThemeTokens } from '../../settings/shared'
 
 /*
  * postMessage protocol between the admin's visual editor and the site's /preview iframe.
@@ -65,11 +65,6 @@ export const AdminToPreviewMessage = z.discriminatedUnion('type', [
     /** The theme's web fonts with their files' addresses, so fonts added since the page loaded show too. */
     fontFaces: z.array(z.object({ family: z.string().max(60), url: z.string().max(2000), weight: z.enum(['variable', 'normal', 'bold']), style: z.enum(['normal', 'italic']) })).max(12).optional()
   }),
-  /**
-   * The Theme screen's unsaved custom CSS (decision 0013; previewed, decision 14): the preview puts it where the
-   * site's own custom CSS goes, last. Checked like saving it (`ClientCss`). An older bridge ignores it.
-   */
-  z.object({ ...envelope, type: z.literal('css'), css: ClientCss.shape.css }),
   /**
    * A renewed preview token (the link's lasts 10 minutes): the preview renders its next fragments with it, without
    * reloading. An older bridge ignores this message, so it needs no new protocol version.
