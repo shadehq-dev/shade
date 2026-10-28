@@ -16,6 +16,7 @@ import { slugServer } from './slug/server'
 import { textServer } from './text/server'
 import { textareaServer } from './textarea/server'
 import { toggleServer } from './toggle/server'
+import { treeServer } from './tree/server'
 import { urlServer } from './url/server'
 
 /** Every field type's server part, by kind. */
@@ -36,7 +37,8 @@ const SERVER_FIELD_TYPES: { readonly [K in FieldKind]: ServerFieldType<FieldOf<K
   relation: relationServer,
   group: groupServer,
   repeater: repeaterServer,
-  blocks: blocksServer
+  blocks: blocksServer,
+  tree: treeServer
 }
 
 /** The server part of `field`'s type, without narrowing. */

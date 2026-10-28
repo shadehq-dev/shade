@@ -163,6 +163,10 @@
       "moved": "Verplaatst",
       "changed": "Gewijzigd",
       "style": "stijl"
+    },
+    "tree": {
+      "summary": "{count} onderdeel, gebouwd in de visuele editor | {count} onderdelen, gebouwd in de visuele editor",
+      "empty": "Nog leeg. Bouw dit in de visuele editor."
     }
   }
 }

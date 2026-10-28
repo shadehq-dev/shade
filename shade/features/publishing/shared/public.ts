@@ -1,3 +1,4 @@
+import { NodeTree } from '@shadestack/tree'
 import * as z from 'zod'
 import { BlockTree } from '../../../blocks'
 import { PublishedConsentCategory } from '../../consent/shared/consent'
@@ -40,10 +41,19 @@ export const PublishedPage = z.object({
   alternates: z.record(z.string(), z.string()),
   title: z.string(),
   seo: PublishedSeo,
+  /**
+   * The page's blocks (the block view, decision 0014). Empty for the website plugin's pages, which are built from
+   * elements (editor plan C3) and give `tree`; kept for frameworks that render blocks until blocks are revisited.
+   */
   content: BlockTree,
-  /** Every media item referenced by `content` (and `seo.image`), keyed by id. */
+  /**
+   * The page's node tree as it was saved (decision 0014): elements and text, which `@shadestack/render` resolves
+   * (`resolvePage`). An empty tree for a page with none.
+   */
+  tree: NodeTree,
+  /** Every media item referenced by `content` or `tree` (and `seo.image`), keyed by id. */
   media: z.record(Id, PublishedMedia),
-  /** Path (`/about`) of every page referenced by a `LinkValue` in `content`, keyed by page id. */
+  /** Path (`/about`) of every page referenced by a `LinkValue` in `content` or `tree`, keyed by page id. */
   links: z.record(Id, z.string()),
   /**
    * An item page (decision 0013): the item its template was built for. `content` already shows it; the
@@ -58,9 +68,8 @@ export type PublishedPage = z.infer<typeof PublishedPage>
 export { PreviewLink, PreviewTokenPayload, PublishedPageSummary, PublishedSettings }
 
 /**
- * Everything the site layout needs, fetched once per build. `theme`, `fontFaces`, `navigation`, `footer`, `links` and
- * `clientCss` are given by the plugin that keeps them (the website plugin, `read.site`); without it they are the
- * defaults.
+ * Everything the site layout needs, fetched once per build. `theme`, `fontFaces`, `navigation`, `footer` and `links`
+ * are given by the plugin that keeps them (the website plugin, `read.site`); without it they are the defaults.
  */
 export const PublishedSiteData = z.object({
   /** The language navigation and footer are in. */
@@ -80,8 +89,6 @@ export const PublishedSiteData = z.object({
   consent: z.array(PublishedConsentCategory).default([]),
   /** Outside hosts switched-on plugins' site parts load from, for the page's Content-Security-Policy. */
   contentSources: ContentSources.default({}),
-  /** The client's own CSS (decision 0013), written after the theme and the blocks' styles; empty when there is none. */
-  clientCss: z.string().default(''),
   /** Whether visitors can have accounts (decision 0006): without them personal blocks (the Account block) render nothing. */
   visitorAccounts: z.boolean().default(false),
   /**

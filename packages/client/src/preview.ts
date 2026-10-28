@@ -207,15 +207,6 @@ export function connectPreview(options: PreviewBridgeOptions): PreviewBridge {
           return element
         }, fontFacesCss(message.fontFaces ?? []) + themeToCss(message.theme))
         break
-      case 'css':
-        // The unsaved custom CSS in place of the site's own (`style[data-client-css]`, last in the body).
-        styleTag(() => document.querySelector<HTMLStyleElement>('style[data-client-css]'), () => {
-          const element = document.createElement('style')
-          element.dataset.clientCss = ''
-          document.body.append(element)
-          return element
-        }, message.css)
-        break
       case 'token':
         token = message.token
         break

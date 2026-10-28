@@ -8,6 +8,13 @@
       "when": 1792466915887,
       "tag": "0000_entry_probe",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1793148277269,
+      "tag": "0001_entry_probe_sections",
+      "breakpoints": true
     }
   ]
 }

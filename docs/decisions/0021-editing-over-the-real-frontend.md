@@ -7,6 +7,8 @@ render on it as code components, pulled forward from C5.
 
 *Amended* on 27 October 2026 (editor plan C2): the editor changes the tree. The structure panel adds, moves, copies, pastes, duplicates and removes blocks with undo and redo, each change sent to the canvas as a patch (point 2), and Save makes a new draft with the page's `baseVersionId`, refused when someone saved meanwhile. A plugin's compiled screen changes blocks through the admin host's `useBlockOperations`, on the admin's block registry; pasted blocks get new ids and are checked as any insert (`pasteBlockNodes`). Blocks only, until C4 and C5.
 
+*Amended* on 28 October 2026 (editor plan C3, Dimitri, 28 October 2026): pages are built from HTML elements, not blocks. The structure panel works on elements and text with the tree's own operations (`insertNode`, `moveNode`, `duplicateNode`, `updateNode`), checked by its nesting rules; the element picker adds them (inside the selected element when it may hold them, else after it), and the settings panel changes an element's tag, its attributes as its tag allows them and a text's words, per language, each change an `update` patch. The canvas renders the page's tree without code components, and the live site, its preview and its 404 page render on the same renderer (point 9's C9 move, pulled forward for the pages): the canvas shows what the live site does.
+
 ## Context
 The editor plan (`docs/website-editor-plan-2026-10-18.md`) edits pages over the real frontend: the site's own code
 renders the draft inside an iframe in the admin, with every element marked by its node, and the admin owns the tree and
@@ -99,5 +101,5 @@ What was there before C1:
 ## Revisit when
 - C3 changes styles: a `styles` message applies the unsaved sheet in the browser, as `mode` does.
 - C5 gives code components typed properties, and the starter components replace the blocks' code components.
-- C9 moves the public pages to the new renderer: the canvas then shows exactly what the live site does.
+- C9 moves the rest of the site (the header, the footer, the account pages) to the new renderer.
 - A frontend in another framework wants the canvas: its package gets the routes' helpers next to `readCanvasRequest`.

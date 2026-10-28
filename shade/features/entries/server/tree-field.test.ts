@@ -1,0 +1,99 @@
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { ServiceContext } from '../../../kernel/context'
+import * as tables from '../../../exports/tables'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../kernel/db/testing'
+import { ShadeError } from '../../../kernel/errors'
+import { noopHooks } from '../../../kernel/hooks'
+import { loadEntryProbe, resetEntryProbe, SECTIONS } from '../../../kernel/plugins/fixtures/entry-probe/testing'
+import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
+import { createLocalFiles } from '../../media/server/files'
+import { createEntry, getEntry, getPublicEntry, publishEntry, saveEntry } from './collections'
+
+/*
+ * A tree field (editor plan C3): elements and text, checked by `validateTree` with the site's languages when saved,
+ * stored and published as it was checked. Components, embeds and bindings are refused until their lookups come.
+ */
+describe.skipIf(!TEST_DATABASE_URL)('tree fields', () => {
+  let test: TestDatabase
+
+  afterAll(() => {
+    resetEntryProbe()
+  })
+  beforeEach(async () => {
+    test = await createTestDatabase()
+    await loadEntryProbe(test.db)
+    await test.db.insert(tables.settings).values({
+      id: 1,
+      values: { siteName: 'Site', siteUrl: 'https://example.org', languages: { default: 'nl', others: [{ code: 'en', visible: true }] }, defaultSeo: { titleTemplate: '%s' } } as never
+    })
+  })
+  afterEach(async () => {
+    await test.drop()
+  })
+
+  const admin = (): ServiceContext => ({
+    db: test.db,
+    actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
+    via: 'admin',
+    files: createLocalFiles({ root: '.', publicBaseUrl: 'https://admin.example.org/uploads' }),
+    rebuild: { request: () => {}, flush: async () => {} },
+    hooks: noopHooks
+  })
+
+  const text = (id: string, value: Record<string, string>) => ({ id, type: 'text', value: { kind: 'literal', value } })
+  const body = (...nodes: unknown[]) => ({ version: 2, nodes })
+  const section = body({
+    id: 'intro',
+    type: 'element',
+    tag: 'section',
+    classes: ['intro'],
+    children: [
+      { id: 'heading', type: 'element', tag: 'h2', children: [text('heading-text', { nl: 'Welkom', en: 'Welcome' })] },
+      { id: 'more', type: 'element', tag: 'a', attributes: { href: { kind: 'literal', value: '/contact' } }, children: [text('more-text', { nl: 'Contact' })] }
+    ]
+  })
+
+  /** The issues of a refused save, as `{ path, message }`. */
+  const refused = async (value: unknown) => {
+    try {
+      await createEntry(admin(), SECTIONS, { data: { title: 'Intro', body: value } })
+    } catch (error) {
+      expect(error).toBeInstanceOf(ShadeError)
+      return (error as ShadeError).issues ?? []
+    }
+    throw new Error('saved')
+  }
+
+  it('saves elements and text in the site\'s languages, and publishes the tree as it was checked', async () => {
+    const created = await createEntry(admin(), SECTIONS, { data: { title: 'Intro', body: section } })
+    expect((await getEntry(admin(), SECTIONS, created.id)).data.body).toEqual(section)
+
+    const changed = body({ id: 'quote', type: 'element', tag: 'blockquote', children: [text('quote-text', { nl: 'Goed gedaan' })] })
+    await saveEntry(admin(), SECTIONS, created.id, { data: { title: 'Intro', body: changed }, baseVersionId: created.meta.latestVersionId })
+    await publishEntry(admin(), SECTIONS, created.id, {})
+    expect((await getPublicEntry(admin(), SECTIONS, created.id)).data.body).toEqual(changed)
+  })
+
+  it('starts empty, and a tree with nothing in it is a tree', async () => {
+    const created = await createEntry(admin(), SECTIONS, { data: { title: 'Empty' } })
+    expect(created.data.body).toEqual(body())
+  })
+
+  it('refuses text without the default language, or in a language the site doesn\'t have', async () => {
+    expect(await refused(body(text('t', { en: 'Welcome' })))).toEqual([expect.objectContaining({ path: expect.stringMatching(/^data\.body\.nodes\.0/) })])
+    expect((await refused(body(text('t', { nl: 'Welkom', de: 'Willkommen' }))))[0]!.path).toMatch(/^data\.body\.nodes\.0/)
+  })
+
+  it('refuses what a page built from elements can\'t hold yet: scripts, components, embeds and bindings', async () => {
+    const script = body({ id: 's', type: 'element', tag: 'script', children: [] })
+    const component = body({ id: 'c', type: 'component', component: 'hero', props: {} })
+    const embed = body({ id: 'e', type: 'embed', html: '<b>Hi</b>' })
+    const binding = body({ id: 'b', type: 'text', value: { kind: 'binding', expression: { type: 'path', root: 'entry', keys: ['title'] } } })
+    for (const tree of [script, component, embed, binding]) expect((await refused(tree)).length).toBeGreaterThan(0)
+  })
+
+  it('refuses an image that isn\'t in the media library', async () => {
+    const image = body({ id: 'img', type: 'element', tag: 'img', attributes: { src: { kind: 'literal', value: { mediaId: '7d2f9a2e-1c4b-4c8e-9a51-3f0f1b2c3d4e' } }, alt: { kind: 'literal', value: { nl: 'Een foto' } } } })
+    expect((await refused(image)).map(issue => issue.path)).toEqual([expect.stringMatching(/^data\.body\.nodes\.0\.attributes\.src/)])
+  })
+})

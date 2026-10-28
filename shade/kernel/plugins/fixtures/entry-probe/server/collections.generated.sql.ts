@@ -241,6 +241,46 @@ export const entryProbePostsVersionsLocales = pgTable('entry_probe_posts_version
   uniqueIndex('entry_probe_posts_versions_locales_parent_locale_unique').on(t.parentId, t.locale)
 ])
 
+// ─── entry-probe-sections ─────────────────────────────────────────────────────────────────────────
+
+export const entryProbeSections = pgTable('entry_probe_sections', {
+  id: entryId(),
+  title: text('title'),
+  body: jsonb('body').$type<NodeTree>().notNull().default({ version: 2, nodes: [] }),
+  ...publishingColumns((): AnyPgColumn => entryProbeSectionsVersions.id),
+  ...auditColumns()
+}, t => [
+  index('entry_probe_sections_status_idx').on(t.status),
+  index('entry_probe_sections_updated_at_idx').on(t.updatedAt)
+])
+
+export const entryProbeSectionsLocales = pgTable('entry_probe_sections_locales', {
+  ...localeColumns(),
+  parentId: uuid('parent_id').notNull(),
+  title: text('title')
+}, t => [
+  foreignKey({ name: 'entry_probe_sections_locales_parent_fk', columns: [t.parentId], foreignColumns: [entryProbeSections.id] }).onDelete('cascade'),
+  uniqueIndex('entry_probe_sections_locales_parent_locale_unique').on(t.parentId, t.locale)
+])
+
+export const entryProbeSectionsVersions = pgTable('entry_probe_sections_versions', {
+  ...versionColumns(),
+  parentId: versionUuidParent((): AnyPgColumn => entryProbeSections.id),
+  title: text('title'),
+  body: jsonb('body').$type<NodeTree>().notNull().default({ version: 2, nodes: [] })
+}, t => [
+  index('entry_probe_sections_versions_parent_idx').on(t.parentId, t.versionCreatedAt)
+])
+
+export const entryProbeSectionsVersionsLocales = pgTable('entry_probe_sections_versions_locales', {
+  ...localeColumns(),
+  parentId: uuid('parent_id').notNull(),
+  title: text('title')
+}, t => [
+  foreignKey({ name: 'entry_probe_sections_versions_locales_parent_fk', columns: [t.parentId], foreignColumns: [entryProbeSectionsVersions.id] }).onDelete('cascade'),
+  uniqueIndex('entry_probe_sections_versions_locales_parent_locale_unique').on(t.parentId, t.locale)
+])
+
 // ─── lookup for the generic collection service ────────────────────────────────────────────────────
 
 /**
@@ -271,6 +311,14 @@ export const collectionTables = {
     versionChildren: {},
     locales: { '': entryProbePostsLocales },
     versionLocales: { '': entryProbePostsVersionsLocales }
+  },
+  'entry-probe-sections': {
+    main: entryProbeSections,
+    versions: entryProbeSectionsVersions,
+    children: {},
+    versionChildren: {},
+    locales: { '': entryProbeSectionsLocales },
+    versionLocales: { '': entryProbeSectionsVersionsLocales }
   }
 } as const
 

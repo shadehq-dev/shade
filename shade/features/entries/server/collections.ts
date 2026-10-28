@@ -1,3 +1,4 @@
+import { validateTree } from '@shadestack/tree'
 import { blockView, getBlock, isDataBlock, validateBlocksValue } from '../../../blocks'
 import type { BlockNode } from '../../../blocks'
 import { buildEntrySchema, columnName, propertyName } from '../shared'
@@ -178,23 +179,26 @@ const underData = (issues: readonly { path: PropertyKey[], message: string }[]):
  * (and its `allowed` list) — normalised node trees replace the input (an old block tree is converted, decision 0014).
  * Throws VALIDATION with every issue.
  */
-function validateData(model: Model, data: unknown, mode: 'draft' | 'publish'): Data {
+async function validateData(db: DbOrTx, model: Model, data: unknown, mode: 'draft' | 'publish'): Promise<Data> {
   const parsed = buildEntrySchema(model.config, mode).safeParse(data)
   if (!parsed.success) throw validation('Invalid input', underData(parsed.error.issues))
   const value = parsed.data as Data
   // An item template (decision 0013) binds its content to the items of the collection it is the template for.
   const templateFor = model.config.templates ? value[model.config.templates.collection] : undefined
   const rootSource = typeof templateFor === 'string' && templateFor ? `collection:${templateFor}` : undefined
-  const issues = validateBlocks(model.fields, value, 'data', rootSource, !!model.config.dataBlocks)
+  const languages = holdsTree(model.fields) ? await readLanguages(db) : undefined
+  const treeLanguages = languages && { default: languages.default, others: languages.others.map(other => other.code) }
+  const issues = validateBlocks(model.fields, value, 'data', rootSource, !!model.config.dataBlocks, treeLanguages)
   if (issues.length) throw validation('Invalid content', issues)
   return value
 }
 
 /**
- * Block trees of the entry's blocks fields: validated, allowed types, data blocks resolvable. Lists and Cards only go
+ * Trees of the entry's tree fields (`validateTree`), and block trees of its blocks fields: validated, allowed types,
+ * data blocks resolvable. Lists and Cards only go
  * in collections that take them (`dataBlocks`, `onPage`): a page chooses the data they show.
  */
-function validateBlocks(fields: readonly FieldDescriptor[], data: Data, base: string, rootSource?: string, onPage = false): ValidationIssue[] {
+function validateBlocks(fields: readonly FieldDescriptor[], data: Data, base: string, rootSource?: string, onPage = false, languages?: { default: string, others: string[] }): ValidationIssue[] {
   const issues: ValidationIssue[] = []
   for (const field of fields) {
     const value = data[field.name]
@@ -222,13 +226,24 @@ function validateBlocks(fields: readonly FieldDescriptor[], data: Data, base: st
       }
       issues.push(...dataBlocks.issues(blocks, at), ...dataBlocks.eachIssues(result.tree, at))
       data[field.name] = result.tree
+    } else if (field.kind === 'tree') {
+      // Elements and text in the site's languages (decision 0014): no components, embeds or bindings yet, as
+      // `validateTree` refuses them without their lookups (editor plan C4 and C5 bring them).
+      const result = validateTree(value, languages ? { languages } : {})
+      if (result.ok) data[field.name] = result.tree
+      else issues.push(...result.issues.map(issue => ({ path: issue.path ? `${at}.${issue.path}` : at, message: issue.message })))
     } else if (field.kind === 'group' && value) {
-      issues.push(...validateBlocks(field.fields, value as Data, at, undefined, onPage))
+      issues.push(...validateBlocks(field.fields, value as Data, at, undefined, onPage, languages))
     } else if (field.kind === 'repeater' && Array.isArray(value)) {
-      value.forEach((item, index) => issues.push(...validateBlocks(field.fields, item as Data, `${at}.${index}`, undefined, onPage)))
+      value.forEach((item, index) => issues.push(...validateBlocks(field.fields, item as Data, `${at}.${index}`, undefined, onPage, languages)))
     }
   }
   return issues
+}
+
+/** Whether `fields` (or the members of their groups and repeaters) hold a tree field, whose text needs the site's languages. */
+function holdsTree(fields: readonly FieldDescriptor[]): boolean {
+  return fields.some(field => field.kind === 'tree' || ((field.kind === 'group' || field.kind === 'repeater') && holdsTree(field.fields)))
 }
 
 async function assertReferencesExist(db: DbOrTx, model: Model, data: Data): Promise<void> {
@@ -446,7 +461,7 @@ async function create(ctx: ServiceContext, model: Model, input: z.input<typeof C
   const slug = model.slug
   const { data: raw, note } = parseInput(CreateEntryInput, input)
   if (model.singleton) throw validation(`${model.config.labels.singular} is a single entry: save it instead`)
-  const data = validateData(model, raw, model.drafts ? 'draft' : 'publish')
+  const data = await validateData(ctx.db, model, raw, model.drafts ? 'draft' : 'publish')
 
   const entry = await ctx.db.transaction(async (tx) => {
     await assertSaveChecks(ctx, tx, model, null, data)
@@ -492,7 +507,7 @@ async function save(ctx: ServiceContext, model: Model, id: string, input: z.inpu
   const { data: raw, baseVersionId, note, locale: requested } = parseInput(SaveEntryInput, input)
   const locale = await languageOf(ctx.db, requested)
   if (locale) return saveLanguage(ctx, model, key, locale, raw, baseVersionId, note ?? null, hooks)
-  const data = validateData(model, raw, model.drafts ? 'draft' : 'publish')
+  const data = await validateData(ctx.db, model, raw, model.drafts ? 'draft' : 'publish')
   return saveData(ctx, model, key, data, baseVersionId, note ?? null, 'update', {}, hooks)
 }
 
@@ -639,7 +654,7 @@ async function versionToPublish(db: DbOrTx, model: Model, key: Key, requested: s
     .where(and(eq(column(versions.table, 'id'), versionId), eq(column(versions.table, 'parent_id'), key))) as Row[]
   if (!versionRows[0]) throw notFound('Version not found')
   const [snapshot] = await loadData(db, versions, model.fields, versionRows)
-  return { versionId, data: validateData(model, snapshot, 'publish') }
+  return { versionId, data: await validateData(db, model, snapshot, 'publish') }
 }
 
 /**
@@ -924,7 +939,7 @@ export async function restoreEntryVersion(
 async function restore(ctx: ServiceContext, model: Model, id: string, versionId: string, input: { baseVersionId: string | null }, hooks: boolean): Promise<Entry> {
   const key = keyOf(model, id)
   const version = await readVersion(ctx.db, model, key, versionId)
-  const data = validateData(model, version.data, 'draft')
+  const data = await validateData(ctx.db, model, version.data, 'draft')
   const when = version.createdAt.slice(0, 16).replace('T', ' ')
   const note = `Restored from ${when}${version.authorName ? ` (${version.authorName})` : ''}`
   return saveData(ctx, model, key, data, input.baseVersionId, note, 'restore', { restoredFrom: version.id }, hooks, version.translations)

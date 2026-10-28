@@ -163,6 +163,10 @@
       "moved": "Moved",
       "changed": "Changed",
       "style": "style"
+    },
+    "tree": {
+      "summary": "{count} part, built in the visual editor | {count} parts, built in the visual editor",
+      "empty": "Nothing yet. Build this in the visual editor."
     }
   }
 }

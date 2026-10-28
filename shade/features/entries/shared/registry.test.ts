@@ -116,7 +116,7 @@ describe('validateCollections', () => {
     expect(message).toContain('ai.write requires drafts')
     // The ai option without the ai role's grants would be refused by every MCP tool.
     expect(message).toContain('"landing": the ai option needs access.ai to grant read, create, update')
-    expect(message).toContain('"plain": the visual editor needs a blocks field')
+    expect(message).toContain('"plain": the visual editor needs a blocks or tree field')
   })
 
   it('refuses tables that clash across collections or exceed 63 bytes', () => {
