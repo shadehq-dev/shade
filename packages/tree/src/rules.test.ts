@@ -169,6 +169,14 @@ describe('Each over a data source', () => {
     expect(codes([instance('collection:posts')], { components })).toEqual(['property'])
     expect(codes([{ id: 'f', type: 'component', component: 'feed', props: { feed: bound('entry.feed') } }], { components, expressions: pathChecker() })).toEqual(['binding-not-allowed'])
   })
+
+  it('holds a source property to the one data source it names', () => {
+    const library: Record<string, ComponentInterface> = { feed: { props: { feed: { type: 'source', source: 'collection:posts' } }, slots: {} } }
+    const components: ComponentLookup = name => library[name]
+    const instance = (source: string): TreeNode => ({ id: 'f', type: 'component', component: 'feed', props: { feed: lit({ source, parameters: { limit: 3 } }) } }) as TreeNode
+    expect(codes([instance('collection:posts')], { components })).toEqual([])
+    expect(codes([instance('collection:events')], { components })).toEqual(['property'])
+  })
 })
 
 describe('locks', () => {

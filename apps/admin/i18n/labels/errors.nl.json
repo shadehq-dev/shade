@@ -76,6 +76,7 @@
   "Nothing was published: some pages or entries cannot go live yet": "Er is niets gepubliceerd: sommige pagina's of items kunnen nog niet live",
   "Only a team member without a password can be invited": "Alleen een teamlid zonder wachtwoord kan worden uitgenodigd",
   "Only active editors and admins can be invited": "Alleen actieve redacteuren en beheerders kunnen worden uitgenodigd",
+  "Only someone who may embed HTML adds or changes an embed": "Alleen wie HTML mag insluiten, voegt ingesloten HTML toe of wijzigt die",
   "Only data tokens have collections": "Alleen datatokens hebben collecties",
   "Only editors can have a custom role": "Alleen redacteuren kunnen een eigen rol hebben",
   "Only paid payments can be refunded": "Alleen betaalde betalingen kunnen worden terugbetaald",

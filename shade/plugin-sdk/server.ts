@@ -83,7 +83,7 @@ export function assertPluginAdmin(ctx: Pick<ServiceContext, 'actor'>): void {
   assertCan(ctx.actor, 'plugins.manage')
 }
 export { SHADE_VERSION } from '../kernel/version'
-export { assertCan } from '../kernel/permissions'
+export { assertCan, can } from '../kernel/permissions'
 export { ShadeError, conflict, forbidden, isShadeError, notFound, parseInput, unauthorized, validation } from '../kernel/errors'
 export { recordAudit, SYSTEM_ACTOR_ID } from '../features/audit/server/audit'
 export type { HookHandler, HookName, HookPayloads } from '../kernel/hooks'

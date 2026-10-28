@@ -569,7 +569,8 @@ export function propertyProblem(property: ComponentProperty, value: JsonValue): 
     case 'image':
       return ImageLiteral.safeParse(value).success ? null : 'takes an image from the media library'
     case 'source':
-      return SourceLiteral.safeParse(value).success ? null : 'takes a data source with its settings ({ source, parameters })'
+      if (!SourceLiteral.safeParse(value).success) return 'takes a data source with its settings ({ source, parameters })'
+      return property.source && (value as unknown as SourceLiteral).source !== property.source ? `takes items of ${property.source} only` : null
     case 'class':
       return ClassId.safeParse(value).success ? null : 'takes a style class'
     case 'data':

@@ -260,6 +260,7 @@ describe('evaluate: every function', () => {
     expect(run('isEmpty(entry.tags)')).toBe(false)
     expect(run('isEmpty(slice(entry.tags, 3))')).toBe(true)
     expect(run('isEmpty(entry.subtitle)')).toBe(true)
+    expect(run('isEmpty(entry.price)')).toBe(false)
     expect(run('isEmpty(\'\')')).toBe(true)
     expect(run('first(entry.tags)')).toBe('a')
     expect(run('last(entry.tags)')).toBe('c')

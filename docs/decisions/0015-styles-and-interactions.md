@@ -5,6 +5,8 @@ CSS compiler, with old 0065's amendment), old 0064 (the interactions runtime, wi
 holds of old 0018 (layered design) and old 0019's WCAG criteria for motion, and the website editor plan's steps B3 and
 B5.
 
+*Amended* on 28 October 2026 (editor plan C5b, Dimitri, 28 October 2026): a starter component brings its elements' own styles, reading the theme's variables, and its variants' classes, named after it (`hero-split`) and added to the site's styles with it (a class the styles already have is kept as it is). Since an element's own styles beat its classes, what a variant changes is never in the outer element's own styles: the usual look is a default variant's class (`hero-centered`).
+
 *Amended* on 28 October 2026 (editor plan C5a): a component's own nodes' local styles are kept under the tree id `component-<name>` (`TREE_ID` takes no `:`; component names have at most 54 characters so it fits), with the component, and removed with it. A variant adds its classes to the component's top elements.
 
 *Amended* on 28 October 2026 (editor plan C3, the style panel): the website editor styles the selected element with

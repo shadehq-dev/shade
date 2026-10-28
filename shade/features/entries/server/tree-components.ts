@@ -27,3 +27,25 @@ export async function treeComponentsOf(db: DbOrTx, collection: string): Promise<
   const provider = providers.get(collection)
   return provider ? provider(db) : undefined
 }
+
+/*
+ * Raw HTML embeds in a collection's tree fields (editor plan rule 1: a separate permission). Its owner names the action
+ * whoever adds or changes one needs, through the manifest's `treeEmbeds`; someone without it may still save the entry
+ * with its embeds exactly as they were. Without an action, every embed is refused.
+ */
+const embedActions = new Map<string, string>()
+
+/** Lets `collection`'s tree fields hold embeds for whoever may do `action` (the plugin loader, from `treeEmbeds`). */
+export function registerTreeEmbeds(collection: string, action: string): void {
+  embedActions.set(collection, action)
+}
+
+/** Forgets the embed action of a collection (the plugin loader's reset). */
+export function unregisterTreeEmbeds(collection: string): void {
+  embedActions.delete(collection)
+}
+
+/** The action that adds or changes embeds in `collection`'s tree fields, or undefined when they hold none. */
+export function treeEmbedsActionOf(collection: string): string | undefined {
+  return embedActions.get(collection)
+}

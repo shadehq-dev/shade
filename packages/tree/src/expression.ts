@@ -285,8 +285,8 @@ export function createExpressionChecker(environment: TypeEnvironment = {}): Expr
 
 /**
  * A component's properties as the checker types them, from its interface (components.ts): text and choices are text,
- * a toggle is on/off, a link, an image and rich text are what they are. A `source` property's items have no fields the
- * checker knows; C5 gives them with the component's item shape when it has one (`items`).
+ * a toggle is on/off, a link, an image and rich text are what they are. A `source` property's items have the fields of
+ * `items[name]`: its source's item shape, when the property names one (`ComponentProperty.source`); else none.
  */
 export function propertyTypes(props: Readonly<Record<string, { type: string, required?: boolean }>>, items: Readonly<Record<string, ExpressionType>> = {}): ObjectType {
   const fields: Record<string, ExpressionType> = {}

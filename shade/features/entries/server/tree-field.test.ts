@@ -8,11 +8,13 @@ import { loadEntryProbe, resetEntryProbe, SECTIONS } from '../../../kernel/plugi
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { createLocalFiles } from '../../media/server/files'
 import { createEntry, getEntry, getPublicEntry, publishEntry, saveEntry } from './collections'
-import { registerTreeComponents, unregisterTreeComponents } from './tree-components'
+import { registerActions, unregisterActions } from '../../../kernel/permissions'
+import { registerTreeComponents, registerTreeEmbeds, unregisterTreeComponents, unregisterTreeEmbeds } from './tree-components'
 
 /*
  * A tree field (editor plan C3): elements and text, checked by `validateTree` with the site's languages when saved,
- * stored and published as it was checked. Components and embeds are refused until their lookups come (C5); bindings
+ * stored and published as it was checked. Components and embeds are refused unless the collection's owner gives its
+ * components and names who may embed (C5); bindings
  * read what data registers (`treeTypes`: the entry's own fields, the site and the sources' items, tested with the data
  * sources).
  */
@@ -87,7 +89,7 @@ describe.skipIf(!TEST_DATABASE_URL)('tree fields', () => {
     expect((await refused(body(text('t', { nl: 'Welkom', de: 'Willkommen' }))))[0]!.path).toMatch(/^data\.body\.nodes\.0/)
   })
 
-  it('refuses what a page built from elements can\'t hold: scripts, components and embeds (until C5), and bindings to what isn\'t there', async () => {
+  it('refuses what a page built from elements can\'t hold: scripts, and components and embeds without their owner\'s rules, and bindings to what isn\'t there', async () => {
     const script = body({ id: 's', type: 'element', tag: 'script', children: [] })
     const component = body({ id: 'c', type: 'component', component: 'hero', props: {} })
     const embed = body({ id: 'e', type: 'embed', html: '<b>Hi</b>' })
@@ -108,6 +110,35 @@ describe.skipIf(!TEST_DATABASE_URL)('tree fields', () => {
       expect(await refused(body({ id: 'c', type: 'component', component: 'hero', props: {} }))).not.toEqual([])
     } finally {
       unregisterTreeComponents(SECTIONS)
+    }
+  })
+
+  it('takes embeds only for whoever holds the action its collection names; others keep them as they are (C5)', async () => {
+    const editor = (): ServiceContext => ({ ...admin(), actor: { id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Editor' } })
+    const paragraph = (words: string) => ({ id: 'p', type: 'element', tag: 'p', children: [text('p-text', { nl: words })] })
+    const page = (html: string, words = 'Kaart') => body({ id: 'e', type: 'embed', html }, paragraph(words))
+    registerActions('entry-probe', ['entry-probe.embed'] as never)
+    registerTreeEmbeds(SECTIONS, 'entry-probe.embed')
+    try {
+      // The editor may not add one; an admin (who holds every action) may.
+      await expect(createEntry(editor(), SECTIONS, { data: { title: 'Kaart', body: page('<b>Hier</b>') } })).rejects.toThrow(ShadeError)
+      const created = await createEntry(admin(), SECTIONS, { data: { title: 'Kaart', body: page('<b>Hier</b>') } })
+      // The editor saves the page with the embed as it is, changing the rest; changing the embed is refused.
+      const kept = await saveEntry(editor(), SECTIONS, created.id, { data: { title: 'Kaart', body: page('<b>Hier</b>', 'Plattegrond') }, baseVersionId: created.meta.latestVersionId })
+      expect(kept.data.body).toEqual(page('<b>Hier</b>', 'Plattegrond'))
+      let issues: { path: string, message: string }[] = []
+      try {
+        await saveEntry(editor(), SECTIONS, created.id, { data: { title: 'Kaart', body: page('<b>Daar</b>') }, baseVersionId: kept.meta.latestVersionId })
+      } catch (error) {
+        issues = (error as ShadeError).issues ?? []
+      }
+      expect(issues).toEqual([{ path: 'data.body', message: 'Only someone who may embed HTML adds or changes an embed' }])
+      // Publishing what was saved is no change.
+      await publishEntry(admin(), SECTIONS, created.id, {})
+      expect((await getPublicEntry(admin(), SECTIONS, created.id)).data.body).toEqual(page('<b>Hier</b>', 'Plattegrond'))
+    } finally {
+      unregisterTreeEmbeds(SECTIONS)
+      unregisterActions(['entry-probe.embed'])
     }
   })
 
