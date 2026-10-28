@@ -188,12 +188,13 @@ async function validateData(db: DbOrTx, model: Model, data: unknown, mode: 'draf
   const templateFor = model.config.templates ? value[model.config.templates.collection] : undefined
   const rootSource = typeof templateFor === 'string' && templateFor ? `collection:${templateFor}` : undefined
   const languages = holdsTree(model.fields) ? await readLanguages(db) : undefined
-  // A tree's bindings read the entry's own fields, the site, the data sources' items and, in a server island, the
-  // visitor; a client island's route calls name visitor routes of plugins that are on (editor plan C4).
+  // A tree's bindings read the entry's own fields (an item template's item instead, decision 0013), the site, the data
+  // sources' items and, in a server island, the visitor; a client island's route calls name visitor routes of plugins
+  // that are on (editor plan C4).
   const trees: TreeChecks = languages
     ? {
         languages: { default: languages.default, others: languages.others.map(other => other.code) },
-        expressions: createExpressionChecker(dataBlockChecks().treeTypes(model.fields)),
+        expressions: createExpressionChecker(dataBlockChecks().treeTypes(model.fields, rootSource)),
         visitorRoutes: hasVisitorRoute
       }
     : {}

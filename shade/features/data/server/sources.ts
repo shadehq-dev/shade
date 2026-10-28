@@ -230,22 +230,26 @@ export type { DataItem, DataSourceInfo, ItemField } from '../shared/sources'
 
 /**
  * What a node tree's bindings may read when it is saved in an entry with these fields (decisions 0005, 0014), for
- * `createExpressionChecker`: the entry's own fields (`entry.title`), the site (`site.name`) and the items of each data
+ * `createExpressionChecker`: the entry's own fields (`entry.title`), or, in an item template (`itemSource`, its
+ * collection's source, decision 0013), the item it is shown for (`sourceItemType`: nothing when the source is gone);
+ * the site (`site.name`) and the items of each data
  * source that exists and is on (an Each's `post.title`, `sourceItemType`), and inside a server island the visitor
  * (`VISITOR_EXPRESSION_TYPE`: signed in, name, email). Nothing else.
  */
-export function treeTypes(fields: readonly FieldDescriptor[]): TypeEnvironment {
+export function treeTypes(fields: readonly FieldDescriptor[], itemSource?: string): TypeEnvironment {
+  const sourceItem = (name: string) => {
+    try {
+      return sourceItemType(sourceNamed(name).item)
+    } catch {
+      return undefined
+    }
+  }
+  const entry = itemSource ? sourceItem(itemSource) : fieldsExpressionType(fields)
   return {
-    entry: fieldsExpressionType(fields),
+    ...(entry ? { entry } : {}),
     site: SITE_EXPRESSION_TYPE,
     visitor: VISITOR_EXPRESSION_TYPE,
-    sources: ({ source }) => {
-      try {
-        return sourceItemType(sourceNamed(source).item)
-      } catch {
-        return undefined
-      }
-    }
+    sources: ({ source }) => sourceItem(source)
   }
 }
 

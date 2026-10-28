@@ -30,8 +30,11 @@ export interface DataBlockChecks {
    * loops over core's data sources are Each nodes): a source that doesn't exist, parameters it refuses. At `base`.
    */
   eachIssues(tree: NodeTree, base: string): ValidationIssue[]
-  /** What a tree field's bindings may read in an entry with these fields: its own fields, the site, the sources' items. */
-  treeTypes(fields: readonly FieldDescriptor[]): TypeEnvironment
+  /**
+   * What a tree field's bindings may read in an entry with these fields: its own fields (or, in an item template, the
+   * item of `itemSource`), the site, the sources' items.
+   */
+  treeTypes(fields: readonly FieldDescriptor[], itemSource?: string): TypeEnvironment
 }
 
 let links: EntryLinks = { linkable: () => false, paths: async () => new Map() }
