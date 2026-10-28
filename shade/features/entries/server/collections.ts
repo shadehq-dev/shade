@@ -27,6 +27,7 @@ import { hasPublishPrechecks, publishCheckIssues, runPublishPrechecks, type Prec
 import { saveCheckIssues } from './save-checks'
 import { emitCoreEvent } from '../../../kernel/events'
 import { hasVisitorRoute } from '../../../kernel/plugins/loader'
+import { treeComponentsOf } from './tree-components'
 import { getPublicMedia } from '../../media/server'
 import { dataBlockChecks, entryLinks } from './outside'
 import './events'
@@ -190,12 +191,14 @@ async function validateData(db: DbOrTx, model: Model, data: unknown, mode: 'draf
   const languages = holdsTree(model.fields) ? await readLanguages(db) : undefined
   // A tree's bindings read the entry's own fields (an item template's item instead, decision 0013), the site, the data
   // sources' items and, in a server island, the visitor; a client island's route calls name visitor routes of plugins
-  // that are on (editor plan C4).
+  // that are on (editor plan C4); its component instances name components of the collection owner's library (C5).
+  const components = languages ? await treeComponentsOf(db, model.slug) : undefined
   const trees: TreeChecks = languages
     ? {
         languages: { default: languages.default, others: languages.others.map(other => other.code) },
         expressions: createExpressionChecker(dataBlockChecks().treeTypes(model.fields, rootSource)),
-        visitorRoutes: hasVisitorRoute
+        visitorRoutes: hasVisitorRoute,
+        ...(components ? { components } : {})
       }
     : {}
   const issues = validateBlocks(model.fields, value, 'data', rootSource, !!model.config.dataBlocks, trees)
@@ -203,8 +206,8 @@ async function validateData(db: DbOrTx, model: Model, data: unknown, mode: 'draf
   return value
 }
 
-/** How an entry's tree fields are checked: the site's languages, the checker of its bindings, the routes it may call. */
-type TreeChecks = Pick<ValidateTreeOptions, 'languages' | 'expressions' | 'visitorRoutes'>
+/** How an entry's tree fields are checked: the site's languages, the checker of its bindings, the routes it may call, its components. */
+type TreeChecks = Pick<ValidateTreeOptions, 'languages' | 'expressions' | 'visitorRoutes' | 'components'>
 
 /**
  * Trees of the entry's tree fields (`validateTree`, and their Each nodes' data sources), and block trees of its blocks

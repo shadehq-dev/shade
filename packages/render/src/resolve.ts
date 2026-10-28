@@ -164,6 +164,12 @@ export interface RenderInput {
    * editor's unsaved local styles apply; server islands render for nobody.
    */
   edit?: boolean
+  /**
+   * The tree is this library component's own, previewed alone (the website editor's canvas, editor plan C5): bindings
+   * read `props` (its properties' values: defaults or samples), its slots show their fallbacks, and it can't hold an
+   * instance of itself. Give `treeId` the component's (`component-<name>`) for its local styles.
+   */
+  component?: { name: string, props: Readonly<Record<string, PlainValue>> }
 }
 
 /** Ids of SHADE's widgets' parts: what `idScope` may hold. */
@@ -1226,8 +1232,12 @@ export function resolvePage(input: RenderInput): RenderResult {
   }
 
   const top: Ctx = {
-    frame: { treeId: input.treeId ?? 'page', instance: [], chain: [] },
-    values: { ...(input.entry !== undefined ? { entry: input.entry } : {}), ...(input.site !== undefined ? { site: input.site } : {}) },
+    frame: { treeId: input.treeId ?? 'page', instance: [], chain: input.component ? [input.component.name] : [] },
+    values: {
+      ...(input.entry !== undefined ? { entry: input.entry } : {}),
+      ...(input.site !== undefined ? { site: input.site } : {}),
+      ...(input.component ? { props: input.component.props } : {})
+    },
     live: EMPTY_SET,
     liveProps: EMPTY_SET,
     island: null,
@@ -1235,6 +1245,8 @@ export function resolvePage(input: RenderInput): RenderResult {
     path: [],
     place: TOP
   }
+  // A component previewed alone: its slots have no instance's content, so they show their fallbacks.
+  if (input.component) top.frame = { ...top.frame, slots: { content: {}, outer: top } }
   try {
     const nodes = resolveNodes(stored.nodes, top)
     // Each client island's first view, as the renderers will show it: what fails there is the page's issue too (on

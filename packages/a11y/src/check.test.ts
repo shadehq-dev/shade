@@ -319,11 +319,25 @@ describe('failing closed on the rest of the input', () => {
     expect(bare.warnings.map(issue => issue.rule)).toContain('contrast-unresolved')
   })
 
-  it('refuses an instance of a component variant, which it can\'t read yet', () => {
+  it('refuses an instance of a component variant the library doesn\'t describe', () => {
     const tree = { version: 2 as const, nodes: [{ id: 'c', type: 'component' as const, component: 'card', variant: 'wide' }] }
     const report = checkAccessibility({ page: { id: 'page-1', tree }, components: { card: { tree: { version: 2, nodes: [] } } } })
     expect(report.errors).toMatchObject([{ rule: 'component-variant', nodeId: 'c' }])
     expect(canPublish(report)).toBe(false)
+  })
+
+  it('checks a variant as it renders: its property defaults, the instance\'s or the component\'s default one (C5)', () => {
+    // A heading of the title, which the variant `bare` empties.
+    const card = {
+      tree: { version: 2 as const, nodes: [{ id: 'h', type: 'element' as const, tag: 'h2', children: [{ id: 't', type: 'text' as const, value: { kind: 'binding' as const, expression: { type: 'path', root: 'props', keys: ['title'] } } }] }] },
+      defaults: { title: { en: 'Rope' } },
+      variants: { bare: { props: { title: { en: '' } } }, wide: { classes: ['wide'] } }
+    }
+    const instance = (extra: Record<string, unknown> = {}) => ({ version: 2 as const, nodes: [{ id: 'c', type: 'component' as const, component: 'card', ...extra }] })
+    const rules = (tree: unknown, entry: Record<string, unknown> = card) => checkAccessibility({ page: { id: 'page-1', tree: tree as never }, components: { card: entry as never }, languages: { default: 'en' } }).errors.map(issue => issue.rule)
+    expect(rules(instance({ variant: 'wide' }))).not.toContain('heading-empty')
+    expect(rules(instance({ variant: 'bare' }))).toContain('heading-empty')
+    expect(rules(instance(), { ...card, defaultVariant: 'bare' })).toContain('heading-empty')
   })
 
   // Decision 0013: the website's pages hold blocks, code components whose variants their frontend renders.

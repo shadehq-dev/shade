@@ -193,6 +193,13 @@ describe('resolvePage: components', () => {
       .toBe('<article class="card card--raised wide"><h2>Untitled</h2><footer>No footer</footer></article>')
   })
 
+  it('previews a component alone: its properties from what the editor gives, the fallbacks of its slots, never itself (C5)', () => {
+    const own = card.tree as { nodes: TreeNode[] }
+    expect(html(own.nodes, { component: { name: 'card', props: { title: 'Sample' } }, treeId: 'component:card' })).toBe('<article class="card"><h2>Sample</h2><footer>No footer</footer></article>')
+    const result = render([{ id: 'self', type: 'component', component: 'card' } as TreeNode], { components: { card }, component: { name: 'card', props: {} } })
+    expect(result.issues.map(issue => issue.code)).toEqual(['recursion'])
+  })
+
   it('reads slot content in the scope it was written in, the loop around the instance included', () => {
     const each = { id: 'e', type: 'each', source: bound('entry.products'), item: 'product', key: ex('product.id'), children: [instance({ title: bound('product.name') }, { body: [text('t', bound('product.id'))] })] }
     expect(html([each as TreeNode], { components: { card }, entry })).toBe('<article class="card"><h2>Rope</h2>p1<footer>No footer</footer></article><article class="card"><h2>Sail</h2>p2<footer>No footer</footer></article>')

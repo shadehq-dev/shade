@@ -361,24 +361,27 @@ export function renderPage(input: RenderInput, reporter: Reporter): RenderedPage
             reporter.add('code-component-unchecked', opaque, `"${node.component}" is a code component, reviewed in its frontend's repository: the checker can't see into it, so check its headings, names and contrast there`)
             break
           }
-          if (node.variant !== undefined) {
-            // C5 defines what a variant changes (classes, content). Until the library gives the checker a variant's
-            // tree, an instance of one can't be checked, so it is refused rather than checked as the default.
-            reporter.add('component-variant', anchor, `This instance uses the variant ${quote(node.variant)} of "${node.component}", which the checker can't read yet, so it can't check what it renders: use the component's default`)
+          // A variant (editor plan C5) adds its classes to the component's top elements and its property defaults; the
+          // instance's own, or the component's default one. One the library doesn't describe is refused, never checked
+          // as the plain component.
+          const variantName = node.variant ?? entry.defaultVariant
+          const variant = variantName === undefined ? undefined : entry.variants && Object.hasOwn(entry.variants, variantName) ? entry.variants[variantName] : null
+          if (variant === null) {
+            reporter.add('component-variant', anchor, `This instance uses the variant ${quote(variantName!)} of "${node.component}", which the library doesn't describe, so the checker can't check what it renders`)
             break
           }
           const instances = [...scope.owner.instances, { treeId: scope.owner.treeId, nodeId: node.id, component: node.component }]
           const inner: Scope = {
             owner: { treeId: entry.treeId ?? node.component, component: node.component, instances },
             props: new Map(Object.entries(node.props ?? {}).map(([name, value]) => [name, { value, scope }])),
-            defaults: entry.defaults ?? {},
+            defaults: { ...entry.defaults, ...variant?.props },
             slots: new Map(Object.entries(node.slots ?? {}).map(([name, list]) => [name, { nodes: list, scope }])),
             chain: [...scope.chain, node.component]
           }
           // The instance's classes go on the component's top elements, with those of an instance this one stands at
           // the top of.
           const style: RootStyle = {
-            classes: [...node.classes ?? [], ...root?.classes ?? []],
+            classes: [...variant?.classes ?? [], ...node.classes ?? [], ...root?.classes ?? []],
             local: [[scope.owner.treeId, node.id], ...root?.local ?? []]
           }
           push(entry.tree.nodes, { scope: inner, out, parent, choices, root: style, depth: depth + 1 })

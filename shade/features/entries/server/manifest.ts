@@ -6,6 +6,7 @@ import { contentModelProblems, registerContentModel } from './content-model'
 import { registerCollectionTables, unregisterCollectionTables } from './model'
 import { registerPublishCheck, registerPublishPrecheck, unregisterPublishChecks, unregisterPublishPrechecks, type PublishCheck, type PublishPrecheck } from './publish-checks'
 import { registerSaveCheck, unregisterSaveChecks, type SaveCheck } from './save-checks'
+import { registerTreeComponents, unregisterTreeComponents, type TreeComponents } from './tree-components'
 
 declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
@@ -36,6 +37,11 @@ declare module '../../../kernel/plugins/define' {
      * refuse the save with VALIDATION.
      */
     saveChecks?: Record<string, SaveCheck>
+    /**
+     * The components the tree fields of one of the plugin's collections may hold, by collection slug (decision 0014,
+     * editor plan C5): read at each save (`(db) => lookup`). Without it, a tree field refuses every component instance.
+     */
+    treeComponents?: Record<string, TreeComponents>
   }
 }
 
@@ -43,6 +49,7 @@ declare module '../../../kernel/plugins/define' {
 let tables: string[] = []
 let checked: string[] = []
 let saveChecked: string[] = []
+let componentCollections: string[] = []
 let prechecked: string[] = []
 
 registerManifestPart({
@@ -123,6 +130,27 @@ registerManifestPart({
     for (const [collection, precheck] of Object.entries(plugin.publishPrechecks ?? {})) {
       registerPublishPrecheck(collection, precheck, plugin.name)
       prechecked.push(collection)
+    }
+  }
+})
+
+registerManifestPart({
+  key: 'treeComponents',
+  validate: (plugin, problems) => {
+    const own = new Set((plugin.collections ?? []).map(collection => collection.slug))
+    for (const [collection, components] of Object.entries(plugin.treeComponents ?? {})) {
+      if (!own.has(collection)) problems.push(`treeComponents of "${collection}" must be for one of the plugin's own collections`)
+      if (typeof components !== 'function') problems.push(`treeComponents of "${collection}" must be a function (db) => lookup`)
+    }
+  },
+  reset: () => {
+    for (const collection of componentCollections) unregisterTreeComponents(collection)
+    componentCollections = []
+  },
+  register: (plugin) => {
+    for (const [collection, components] of Object.entries(plugin.treeComponents ?? {})) {
+      registerTreeComponents(collection, components)
+      componentCollections.push(collection)
     }
   }
 })

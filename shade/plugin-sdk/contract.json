@@ -45,6 +45,7 @@
       "PreviewLink": { "since": "0.1.0", "kind": "value" },
       "PreviewToAdminMessage": { "since": "0.1.0", "kind": "value" },
       "PreviewTokenPayload": { "since": "0.1.0", "kind": "value" },
+      "PublishedComponent": { "since": "0.1.0", "kind": "value" },
       "PublishedMedia": { "since": "0.1.0", "kind": "value" },
       "PublishedPage": { "since": "0.1.0", "kind": "value" },
       "PublishedPageSummary": { "since": "0.1.0", "kind": "value" },
@@ -185,6 +186,7 @@
       "PublishedSiteData": { "since": "0.1.0", "kind": "value" },
       "PublishCheck": { "since": "0.1.0", "kind": "type" },
       "PublishPrecheck": { "since": "0.1.0", "kind": "type" },
+      "PublishedComponent": { "since": "0.1.0", "kind": "value" },
       "RebuildBurst": { "since": "0.1.0", "kind": "type" },
       "RebuildTarget": { "since": "0.1.0", "kind": "type" },
       "RedirectPath": { "since": "0.1.0", "kind": "value" },
@@ -204,6 +206,7 @@
       "ThemeTokens": { "since": "0.1.0", "kind": "value" },
       "TimeSlot": { "since": "0.1.0", "kind": "type" },
       "Timestamp": { "since": "0.1.0", "kind": "value" },
+      "TreeComponents": { "since": "0.1.0", "kind": "type" },
       "TreeNode": { "since": "0.1.0", "kind": "type" },
       "TreeOperationError": { "since": "0.1.0", "kind": "value" },
       "UploadedFile": { "since": "0.1.0", "kind": "type" },
@@ -378,6 +381,7 @@
       "PreviewLink": { "since": "0.1.0", "kind": "value" },
       "PreviewToAdminMessage": { "since": "0.1.0", "kind": "value" },
       "PreviewTokenPayload": { "since": "0.1.0", "kind": "value" },
+      "PublishedComponent": { "since": "0.1.0", "kind": "value" },
       "PublishedMedia": { "since": "0.1.0", "kind": "value" },
       "PublishedPage": { "since": "0.1.0", "kind": "value" },
       "PublishedPageSummary": { "since": "0.1.0", "kind": "value" },
@@ -538,6 +542,7 @@
       "settings": { "since": "0.1.0", "kind": "part" },
       "shade": { "since": "0.1.0", "kind": "part" },
       "shares": { "since": "0.1.0", "kind": "part" },
+      "treeComponents": { "since": "0.1.0", "kind": "part" },
       "users": { "since": "0.1.0", "kind": "part" },
       "uses": { "since": "0.1.0", "kind": "part" },
       "version": { "since": "0.1.0", "kind": "part" }
@@ -667,7 +672,8 @@
         "The style panel (editor plan C3): a published page (`PublishedPage`) gains `localStyles`, the ids of its tree's nodes with local styles, which a frontend gives `resolvePage` so they get their `data-shade-style` key; the canvas protocol gains `styles`, the editor's compiled CSS (unsaved changes included), which the canvas puts in the page's `<style data-shade-styles>`; in edit mode every element gets its `data-shade-style` key.",
         "A plugin's admin page may be `fullScreen` (`{ path, file, fullScreen: true }`): it gets the whole window, without the admin's sidebar, and brings its own header with a way back (the website editor).",
         "Bindings on pages (editor plan C4): a published page (`PublishedPage`) gains `entry`, the page's own field values its tree's bindings read (`entry.title`), which a frontend gives `resolvePage` with `site` (`{ name, url }`) and the items of the data sources its Each nodes loop over; `treeTypes` (server) says what a tree saved in an entry may read (in an item template, `treeTypes(fields, itemSource)`: the item it is shown for as `entry`), `listDataSources` and `resolveDataSource` (server, with `DataSourceInfo`) give the data sources and their items, and `fieldsExpressionType`, `fieldExpressionType`, `bindableValues`, `SITE_EXPRESSION_TYPE`, `sourceItemType` and `sourceItemValue` (shared) how fields, the site and a data source's items are typed and given to the renderer.",
-        "Islands on pages (editor plan C4b): a server island's bindings read the visitor (`VISITOR_EXPRESSION_TYPE`: `signedIn`, `name`, `email`; the renderer adds `signedIn`), and a client island's route calls name visitor routes of plugins that are on, checked when a tree is saved; `visitorRouteList` (server, with `VisitorRoute`) lists them for an editor."
+        "Islands on pages (editor plan C4b): a server island's bindings read the visitor (`VISITOR_EXPRESSION_TYPE`: `signedIn`, `name`, `email`; the renderer adds `signedIn`), and a client island's route calls name visitor routes of plugins that are on, checked when a tree is saved; `visitorRouteList` (server, with `VisitorRoute`) lists them for an editor.",
+        "Components on pages (editor plan C5): the manifest's `treeComponents` gives a collection's tree fields their components (`(db) => lookup`, a `TreeComponents`; without it every instance is refused); a published page (`PublishedPage`) gains `components`, the library components its tree uses (`PublishedComponent`: tree, interface, defaults, variants, the nodes with local styles), and on the canvas `component`, a component previewed alone; `resolvePage` takes `component` for that."
       ]
     }
   }

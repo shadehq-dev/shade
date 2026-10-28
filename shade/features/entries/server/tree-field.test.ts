@@ -8,6 +8,7 @@ import { loadEntryProbe, resetEntryProbe, SECTIONS } from '../../../kernel/plugi
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { createLocalFiles } from '../../media/server/files'
 import { createEntry, getEntry, getPublicEntry, publishEntry, saveEntry } from './collections'
+import { registerTreeComponents, unregisterTreeComponents } from './tree-components'
 
 /*
  * A tree field (editor plan C3): elements and text, checked by `validateTree` with the site's languages when saved,
@@ -92,6 +93,22 @@ describe.skipIf(!TEST_DATABASE_URL)('tree fields', () => {
     const embed = body({ id: 'e', type: 'embed', html: '<b>Hi</b>' })
     const binding = body({ id: 'b', type: 'text', value: { kind: 'binding', expression: { type: 'path', root: 'entry', keys: ['price'] } } })
     for (const tree of [script, component, embed, binding]) expect((await refused(tree)).length).toBeGreaterThan(0)
+  })
+
+  it('takes component instances only from the components its collection\'s owner gives, checked against them (C5)', async () => {
+    const card = body({ id: 'c', type: 'component', component: 'card', props: { title: { kind: 'literal', value: { nl: 'Touw' } } } })
+    expect((await refused(card)).length).toBeGreaterThan(0)
+    registerTreeComponents(SECTIONS, async () => name => (name === 'card' ? { props: { title: { type: 'text', required: true } }, slots: {} } : undefined))
+    try {
+      const created = await createEntry(admin(), SECTIONS, { data: { title: 'Kaart', body: card } })
+      expect((await getEntry(admin(), SECTIONS, created.id)).data.body).toEqual(card)
+      // A property the component doesn't have, a required one missing, a component the library doesn't have.
+      expect(await refused(body({ id: 'c', type: 'component', component: 'card', props: { title: { kind: 'literal', value: { nl: 'Touw' } }, price: { kind: 'literal', value: 3 } } }))).not.toEqual([])
+      expect(await refused(body({ id: 'c', type: 'component', component: 'card', props: {} }))).not.toEqual([])
+      expect(await refused(body({ id: 'c', type: 'component', component: 'hero', props: {} }))).not.toEqual([])
+    } finally {
+      unregisterTreeComponents(SECTIONS)
+    }
   })
 
   it('refuses an image that isn\'t in the media library', async () => {

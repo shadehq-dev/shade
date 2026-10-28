@@ -20,6 +20,21 @@ import { PreviewLink, PreviewTokenPayload } from '../../preview/shared'
 // Media as the public API serves it is media's own shape.
 export { PublishedMedia }
 
+/**
+ * A library component as a page that uses it gives it to the renderer (editor plan C5): `resolvePage`'s
+ * `components[name]`, with `treeId: component-<name>` and the ids of its tree's nodes with local styles (keyed by that
+ * tree id, as a page's are by its id). Its `interface` is the tree's `ComponentInterface`.
+ */
+export const PublishedComponent = z.object({
+  tree: NodeTree,
+  interface: z.record(z.string(), z.unknown()),
+  defaults: z.record(z.string(), z.unknown()),
+  variants: z.record(z.string(), z.object({ classes: z.array(z.string()).optional(), props: z.record(z.string(), z.unknown()).optional() })),
+  defaultVariant: z.string().optional(),
+  localStyles: z.array(z.string().max(64))
+})
+export type PublishedComponent = z.infer<typeof PublishedComponent>
+
 /** SEO with defaults from the site settings already applied. */
 export const PublishedSeo = z.object({
   /** Final `<title>`, title template applied. */
@@ -61,7 +76,17 @@ export const PublishedPage = z.object({
    * the fields `fieldExpressionType` types, without its trees. Give them to `resolvePage` as `entry`.
    */
   entry: z.record(z.string(), z.unknown()),
-  /** Every media item referenced by `content` or `tree` (and `seo.image`), keyed by id. */
+  /**
+   * The library components `tree` uses, those they use included, by name (editor plan C5): give them to `resolvePage`
+   * as `components` (with `treeId: component-<name>`), and their `localStyles` keyed by that tree id.
+   */
+  components: z.record(z.string(), PublishedComponent),
+  /**
+   * On the editor's canvas only: `tree` is this component's own (decision 0021, C5), previewed alone with these
+   * property values (`resolvePage`'s `component`, `treeId: component-<name>`).
+   */
+  component: z.object({ name: z.string(), props: z.record(z.string(), z.unknown()) }).optional(),
+  /** Every media item referenced by `content`, `tree` or its components' trees (and `seo.image`), keyed by id. */
   media: z.record(Id, PublishedMedia),
   /** Path (`/about`) of every page referenced by a `LinkValue` in `content` or `tree`, keyed by page id. */
   links: z.record(Id, z.string()),
