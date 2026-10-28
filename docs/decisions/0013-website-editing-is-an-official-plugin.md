@@ -6,6 +6,8 @@ the reasoning on preview and deploys), old 0021 (posts and item pages), old 0008
 own-site switch), old 0043 point 3, old 0012's redirect notes, old 0018's built part (custom CSS), old 0049's amendment
 and old 0044 point 9 as it bears on `website`.
 
+*Amended* on 28 October 2026 (item templates, after editor plan C4; Dimitri, 28 October 2026): an item template's tree binds to the item it is shown for. Its `entry` is the item, typed as its collection's data source types an item (its fields, `id` and `path`: `treeTypes(fields, itemSource)`), checked when it is saved and published; an item page gives the item's values as `PublishedPage.entry`, and the preview, the canvas and the editor's live values show the newest published item.
+
 *Amended* on 28 October 2026 (editor plan C3, Dimitri, 28 October 2026): pages are built from HTML elements, not blocks. A page's `content` is a tree field ([0014](0014-pages-are-a-typed-node-tree.md)) of elements and text, built in the website editor; a migration emptied the pages' blocks in every version (no site was live), keeping their titles, slugs and SEO. What only existed as blocks is gone from pages until C4 and C5 rebuild it as elements and components: forms, search, entry cards and lists, item templates' bound content, the language switcher, downloads and plugins' blocks. The Custom CSS field is removed with the blocks it styled (point 5); the style panel (C3) takes its place. The page tools for AI clients change pages node by node, and translate texts by node (`website_translate_texts`). The site writes the styles the last publish compiled (point 6) on every page.
 
 *Amended* on 24 October 2026 (naming pull request 9, rebuild and build, [0004](0004-the-code-and-the-api.md) point 18): the plugin's deploys are its builds (Dimitri, 24 October 2026): the table `website_builds`, the actions `website.builds.read` and `website.builds.trigger`, the Builds screen (NL Builds) with "Rebuild now", `POST /api/plugins/website/builds/report`, the setting `buildHookUrl`; core's rebuild port is `ctx.rebuild`. Custom roles and audit entries that hold `website.deploys.*` keep it, as core never names a plugin's actions and a plugin's migration touches only its own tables; nothing is live, so at most an admin ticks the two again. The cited tests follow the code's names.
@@ -333,9 +335,9 @@ error goes to the error log.
 
 ## Revisit when
 - Editor plan C5 brings embeds and components to pages, with the embed permission and the component library
-  ([0014](0014-pages-are-a-typed-node-tree.md)), and rebuilds what only existed as blocks (forms, search; item
-  templates' content in their own step after C4). Lists of a collection's items are Each nodes since C4a, parts per
-  visitor and interactive parts islands since C4b.
+  ([0014](0014-pages-are-a-typed-node-tree.md)), and rebuilds what only existed as blocks (forms, search). Lists of a
+  collection's items are Each nodes since C4a, parts per visitor and interactive parts islands since C4b, and item
+  templates bind to their item since the step after C4.
 - An instance is live: moving tables between owners, or converting stored data, needs a migration path of its own.
 - A second plugin keeps a website (a shop's own pages): read routes are already per plugin, but site keys are first
   come, first served; a namespace for site keys would be the answer.

@@ -191,6 +191,9 @@ describe.skipIf(!TEST_DATABASE_URL)('data sources', () => {
     expect(types.entry!.fields).toMatchObject({ title: { kind: 'text' }, date: { kind: 'optional', type: { kind: 'date' } }, image: { kind: 'optional', type: { kind: 'image' } }, body: { kind: 'optional', type: { kind: 'richtext' } } })
     expect(types.sources!({ source: 'collection:entry-probe-posts' })).toEqual(sourceItemType(probePosts.fields))
     expect(types.sources!({ source: 'collection:nope' })).toBeUndefined()
+    // An item template's entry is the item it is shown for (decision 0013); a source that is gone gives nothing.
+    expect(treeTypes(probePosts.fields, 'collection:entry-probe-posts').entry).toEqual(sourceItemType(probePosts.fields))
+    expect(treeTypes(probePosts.fields, 'collection:nope').entry).toBeUndefined()
     expect(sourceItemValue({ id: 'p1', data: { title: 'Hallo', id: 'not this' }, path: '/blog/hallo' })).toEqual({ title: 'Hallo', id: 'p1', path: '/blog/hallo' })
   })
 
