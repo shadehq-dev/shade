@@ -180,11 +180,28 @@ function run(input: CheckInput, reporter: Reporter): void {
       } else {
         const read = readPartTree(found.tree)
         if ('problem' in read) reporter.add('input', { ref: { treeId, nodeId: '', component: name, instances: [] }, order: -1 }, `The component ${quote(name)}'s tree can't be read: ${read.problem}`)
-        entry = { treeId, defaults: defaults as Record<string, JsonValue>, tree: 'problem' in read ? null : read.tree }
+        entry = { treeId, defaults: defaults as Record<string, JsonValue>, tree: 'problem' in read ? null : read.tree, ...variantsOf(found) }
       }
     }
     components.set(name, entry)
     return entry
+  }
+
+  /**
+   * A library entry's variants, read as plain data: each a record with classes (texts) and property defaults (JSON).
+   * One that isn't is left out, so an instance of it is refused as a variant the component lacks.
+   */
+  function variantsOf(found: Record<string, unknown>): Pick<LoadedComponent, 'variants' | 'defaultVariant'> {
+    const variants: Record<string, { classes?: string[], props?: Record<string, JsonValue> }> = {}
+    if (isRecord(found.variants)) {
+      for (const [variant, value] of Object.entries(found.variants)) {
+        if (!isRecord(value)) continue
+        const classes = value.classes === undefined ? [] : Array.isArray(value.classes) && value.classes.every(item => typeof item === 'string') ? value.classes as string[] : null
+        const props = value.props === undefined ? {} : plainJson(value.props)
+        if (classes && isRecord(props)) variants[variant] = { classes, props: props as Record<string, JsonValue> }
+      }
+    }
+    return { variants, ...(typeof found.defaultVariant === 'string' ? { defaultVariant: found.defaultVariant } : {}) }
   }
 
   const page = renderPage({

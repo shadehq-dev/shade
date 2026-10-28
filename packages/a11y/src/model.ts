@@ -33,6 +33,18 @@ export interface ComponentEntry {
   code?: boolean | undefined
   treeId?: string | undefined
   defaults?: Readonly<Record<string, JsonValue>> | undefined
+  /**
+   * Its variants (editor plan C5), as the renderer takes them: each one's classes for the component's top elements and
+   * the property defaults it changes. An instance names one, or gets `defaultVariant`.
+   */
+  variants?: Readonly<Record<string, ComponentVariant>> | undefined
+  defaultVariant?: string | undefined
+}
+
+/** What a variant changes: classes on the component's top elements, and property defaults. */
+export interface ComponentVariant {
+  classes?: readonly string[] | undefined
+  props?: Readonly<Record<string, JsonValue>> | undefined
 }
 
 /** The component library: a record by name (read by own key only), or a lookup. */

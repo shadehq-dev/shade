@@ -5,6 +5,8 @@ CSS compiler, with old 0065's amendment), old 0064 (the interactions runtime, wi
 holds of old 0018 (layered design) and old 0019's WCAG criteria for motion, and the website editor plan's steps B3 and
 B5.
 
+*Amended* on 28 October 2026 (editor plan C5a): a component's own nodes' local styles are kept under the tree id `component-<name>` (`TREE_ID` takes no `:`; component names have at most 54 characters so it fits), with the component, and removed with it. A variant adds its classes to the component's top elements.
+
 *Amended* on 28 October 2026 (editor plan C3, the style panel): the website editor styles the selected element with
 this model (Dimitri, 28 October 2026: two steps, the selected element first; the site's variables, breakpoints and
 container queries get a screen of their own next). Styling a bare element sets its own (local) styles; picking one of

@@ -1,6 +1,7 @@
 // Entries' front door for other parts' server code (decision 0004). Grows as parts move off its internals.
 export { setDataBlockChecks, setEntryLinks, type DataBlockChecks, type EntryLinks } from './outside'
 export { registerSaveCheck, type SaveCheck } from './save-checks'
+export type { TreeComponents } from './tree-components'
 export { registerPublishCheck, type Prechecked, type PublishCheck, type PublishPrecheck } from './publish-checks'
 export { forms } from './collections.generated.sql'
 export { createEntry, deleteEntry, getEntry, getEntryVersion, getPublicEntry, getSingleton, listEntries, listEntryVersions, listPublicEntries, lockLatestVersion, precheckPublish, publishEntry, publishEntryPrechecked, restoreEntryVersion, saveEntry, uncheckedEntries, unpublishEntry } from './collections'
