@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import { afterAll, describe, expect, it } from 'vitest'
-import { closureOf, exportedAs, exportTarget, importedModules, LICENCE_TITLES, licenceFor, licenceProblems, packedProblems, releaseOptions, releasePackages, shadeVersion, stagePlan, stagePlans, stagedProblems, tarballPaths, workspacePackages } from './release-packages.mjs'
+import { closureOf, exportedAs, exportTarget, importedModules, LICENCE, licenceProblems, packedProblems, releaseOptions, releasePackages, shadeVersion, stagePlan, stagePlans, stagedProblems, tarballPaths, workspacePackages } from './release-packages.mjs'
 
 /*
  * The release of the SDK and the framework packages (decisions 0009, 0020; `pnpm release:packages`). Publishing needs
@@ -23,11 +23,11 @@ const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
 
 // A core with a feature, an SDK inside it that reaches into core, and a framework package on core.
 write('shade/kernel/version.ts', 'export const SHADE_VERSION = \'0.4.0\'\n')
-write('shade/package.json', json({ name: '@x/shade', version: '0.4.0', license: 'BUSL-1.1', private: true, type: 'module', exports: { './blocks': './blocks.ts' }, publishConfig: { access: 'restricted' }, dependencies: { 'zod': '^4.0.0', '@x/sdk': 'workspace:*' }, devDependencies: { vitest: '^5.0.0' } }))
+write('shade/package.json', json({ name: '@x/shade', version: '0.4.0', license: 'Apache-2.0', private: true, type: 'module', exports: { './blocks': './blocks.ts' }, publishConfig: { access: 'restricted' }, dependencies: { 'zod': '^4.0.0', '@x/sdk': 'workspace:*' }, devDependencies: { vitest: '^5.0.0' } }))
 write('shade/blocks.ts', 'import * as z from \'zod\'\nimport { helper } from \'./features/helper\'\n// import nothing from \'left-pad\'\nexport const blocks = [helper, z]\n')
 write('shade/features/helper.ts', 'export const helper = \'import x from "not-a-module"\'\n')
 write('shade/features/unused.ts', 'export const unused = 1\n')
-write('shade/plugin-sdk/package.json', json({ name: '@x/sdk', version: '0.4.0', license: 'FSL-1.1-ALv2', private: true, type: 'module', exports: { './server': './server.ts', './site': './site.ts', './database': './database.ts' }, bin: { 'x-plugin': './bin/x.mjs' }, publishConfig: { access: 'restricted' }, dependencies: { tsx: '^4.0.0' } }))
+write('shade/plugin-sdk/package.json', json({ name: '@x/sdk', version: '0.4.0', license: 'Apache-2.0', private: true, type: 'module', exports: { './server': './server.ts', './site': './site.ts', './database': './database.ts' }, bin: { 'x-plugin': './bin/x.mjs' }, publishConfig: { access: 'restricted' }, dependencies: { tsx: '^4.0.0' } }))
 // What the SDK reaches besides core: core's own entry point, and a repository script (no package's) with its setup.
 write('shade/plugin-sdk/site.ts', 'export { blocks } from \'../blocks\'\n')
 write('shade/plugin-sdk/database.ts', 'import { url } from \'../../scripts/db.mjs\'\nexport const setup = new URL(\'../../scripts/setup.ts\', import.meta.url)\nexport { url }\n')
@@ -39,7 +39,7 @@ write('shade/plugin-sdk/bin/x.mjs', 'import { register } from \'tsx/esm/api\'\nr
 write('shade/plugin-sdk/cli.ts', 'import { readFileSync } from \'node:fs\'\nexport const theme = readFileSync(new URL(\'./theme.css\', import.meta.url), \'utf8\')\n')
 write('shade/plugin-sdk/theme.css', ':root { color: red }\n')
 write('shade/plugin-sdk/CHANGELOG.md', '# Changelog\n')
-write('packages/client/package.json', json({ name: '@x/client', version: '0.4.0', license: 'FSL-1.1-ALv2', private: true, type: 'module', exports: { '.': './src/index.ts' }, publishConfig: { access: 'restricted' }, dependencies: { '@x/shade': 'workspace:*' }, devDependencies: { 'left-pad': '^1.0.0' } }))
+write('packages/client/package.json', json({ name: '@x/client', version: '0.4.0', license: 'Apache-2.0', private: true, type: 'module', exports: { '.': './src/index.ts' }, publishConfig: { access: 'restricted' }, dependencies: { '@x/shade': 'workspace:*' }, devDependencies: { 'left-pad': '^1.0.0' } }))
 write('packages/client/src/index.ts', 'export { blocks } from \'@x/shade/blocks\'\nexport const pad = async () => (await import(\'left-pad\')).default\n')
 write('packages/unpublished/package.json', json({ name: '@x/unpublished', version: '0.0.1', private: true, exports: { '.': './index.ts' } }))
 write('packages/unpublished/index.ts', 'export {}\n')
@@ -88,7 +88,7 @@ describe('staging a package to publish', () => {
     expect(sdk.packageJson).toEqual({
       name: '@x/sdk',
       version: '0.4.0',
-      license: 'FSL-1.1-ALv2',
+      license: 'Apache-2.0',
       type: 'module',
       exports: { './server': './server.ts', './site': './site.ts', './database': './database.ts' },
       bin: { 'x-plugin': './bin/x.mjs' },
@@ -163,7 +163,7 @@ describe('staging a package to publish', () => {
   })
 
   it('refuses a version other than SHADE’s, a dependency that is not published, and a staged import that leaves the package', () => {
-    write('packages/client/package.json', json({ name: '@x/client', version: '0.3.9', license: 'FSL-1.1-ALv2', private: true, type: 'module', exports: { '.': './src/index.ts' }, publishConfig: {}, dependencies: { '@x/shade': 'workspace:*', '@x/unpublished': 'workspace:*' } }))
+    write('packages/client/package.json', json({ name: '@x/client', version: '0.3.9', license: 'Apache-2.0', private: true, type: 'module', exports: { '.': './src/index.ts' }, publishConfig: {}, dependencies: { '@x/shade': 'workspace:*', '@x/unpublished': 'workspace:*' } }))
     write('packages/client/src/index.ts', 'export { blocks } from \'@x/shade/blocks\'\nexport * from \'@x/unpublished\'\n')
     const workspace = workspacePackages(repo)
     expect(stagePlan(workspace.find(each => each.manifest.name === '@x/client')!, workspace, '0.4.0', undefined, repo).problems).toEqual([
@@ -220,55 +220,46 @@ describe('licences (decision 0020)', () => {
     mkdirSync(dirname(join(licensed, path)), { recursive: true })
     writeFileSync(join(licensed, path), text)
   }
-  const fsl = `${LICENCE_TITLES['FSL-1.1-ALv2']}\n\nThe FSL's terms.\n`
+  const apache = '                                 Apache License\n                           Version 2.0, January 2004\n                        http://www.apache.org/licenses/\n'
   const setUp = () => {
     rmSync(licensed, { recursive: true, force: true })
     put('pnpm-workspace.yaml', 'packages:\n  - apps/*\n  - packages/*\n  - shade\n  - shade/plugin-sdk\n\nonlyBuiltDependencies:\n  - esbuild\n')
-    put('package.json', json({ name: 'x', license: 'BUSL-1.1' }))
-    put('LICENSE.md', `${LICENCE_TITLES['BUSL-1.1']}\n\nThe BSL's terms.\n`)
-    put('shade/package.json', json({ name: '@x/shade', license: 'BUSL-1.1' }))
-    put('apps/api/package.json', json({ name: '@x/api', license: 'BUSL-1.1' }))
-    put('shade/plugin-sdk/package.json', json({ name: '@x/sdk', license: 'FSL-1.1-ALv2' }))
-    put('shade/plugin-sdk/LICENSE.md', fsl)
-    put('packages/client/package.json', json({ name: '@x/client', license: 'FSL-1.1-ALv2' }))
-    put('packages/client/LICENSE.md', fsl.replace(/\n/g, '\r\n'))
+    put('package.json', json({ name: 'x', license: 'Apache-2.0' }))
+    put('LICENSE', apache.replace(/\n/g, '\r\n'))
+    put('NOTICE', 'SHADE\nCopyright 2026 RG Digital (rg-digital.dev)\n')
+    put('shade/package.json', json({ name: '@x/shade', license: 'Apache-2.0' }))
+    put('apps/api/package.json', json({ name: '@x/api', license: 'Apache-2.0' }))
+    put('shade/plugin-sdk/package.json', json({ name: '@x/sdk', license: 'Apache-2.0' }))
+    put('packages/client/package.json', json({ name: '@x/client', license: 'Apache-2.0' }))
   }
 
-  it('core, the apps and the root are BUSL-1.1, the SDK and the framework packages FSL-1.1-ALv2', () => {
-    expect(['.', 'apps/api', 'apps/admin', 'e2e', 'shade'].map(licenceFor)).toEqual(Array(5).fill('BUSL-1.1'))
-    expect(['shade/plugin-sdk', 'packages/client', 'packages/tree'].map(licenceFor)).toEqual(Array(3).fill('FSL-1.1-ALv2'))
-  })
-
-  it('finds every package\'s field and LICENSE.md as the split says, and refuses a wrong field or file', () => {
+  it('finds every package Apache-2.0 under the repository\'s LICENSE and NOTICE, and refuses another field or file', () => {
     setUp()
     expect(licenceProblems(licensed)).toEqual([])
-    put('packages/client/package.json', json({ name: '@x/client', license: 'BUSL-1.1' }))
-    put('shade/package.json', json({ name: '@x/shade', license: 'FSL-1.1-ALv2' }))
+    put('packages/client/package.json', json({ name: '@x/client', license: 'MIT' }))
+    put('shade/package.json', json({ name: '@x/shade' }))
+    put('shade/plugin-sdk/LICENSE.md', 'MIT License\n')
     expect(licenceProblems(licensed)).toEqual([
-      '@x/client (packages/client): its package.json says license "BUSL-1.1", not FSL-1.1-ALv2',
-      '@x/shade (shade): its package.json says license "FSL-1.1-ALv2", not BUSL-1.1'
+      '@x/client (packages/client): its package.json says license "MIT", not Apache-2.0',
+      '@x/shade (shade): its package.json says license undefined, not Apache-2.0',
+      '@x/sdk (shade/plugin-sdk): it has its own LICENSE.md; packages carry the repository\'s LICENSE and NOTICE'
     ])
     setUp()
-    rmSync(join(licensed, 'shade/plugin-sdk/LICENSE.md'))
-    put('shade/LICENSE.md', fsl)
-    put('packages/client/LICENSE.md', `${fsl}A change.\n`)
-    expect(licenceProblems(licensed)).toEqual([
-      '@x/shade (shade): shade/LICENSE.md is FSL-1.1-ALv2, not BUSL-1.1',
-      '@x/sdk (shade/plugin-sdk): LICENSE.md is BUSL-1.1, not FSL-1.1-ALv2 (it needs its own LICENSE.md)',
-      'shade/LICENSE.md differs from packages/client/LICENSE.md: the FSL text is the same, unchanged, everywhere'
-    ])
+    put('LICENSE', 'MIT License\n')
+    rmSync(join(licensed, 'NOTICE'))
+    expect(licenceProblems(licensed)).toEqual(['LICENSE is not the Apache License 2.0', 'There is no NOTICE at the root'])
+    setUp()
+    put('NOTICE', 'Another project\n')
+    expect(licenceProblems(licensed)).toEqual(['NOTICE does not start with SHADE'])
   })
 
-  it('holds for SHADE\'s own packages, and their dry-run tarballs carry the right licence', () => {
+  it('holds for SHADE\'s own packages, and their dry-run tarballs carry LICENSE and NOTICE', () => {
     expect(licenceProblems(shadeRepo)).toEqual([])
-    const folders = new Map(workspacePackages(shadeRepo).map(each => [each.manifest.name, each.folder]))
     const results = releasePackages({ dryRun: true, repo: shadeRepo, log: () => {} })
     expect(results.length).toBeGreaterThan(1)
     for (const result of results) {
-      const expected = licenceFor(folders.get(result.name)!)
-      expect({ name: result.name, ...result.licence }).toEqual({ name: result.name, field: expected, file: expected })
+      expect({ name: result.name, ...result.licence }).toEqual({ name: result.name, field: LICENCE, file: LICENCE, notice: true })
+      expect(result.paths).toEqual(expect.arrayContaining(['LICENSE', 'NOTICE']))
     }
-    expect(results.find(result => result.name === '@shadestack/core')?.licence).toEqual({ field: 'BUSL-1.1', file: 'BUSL-1.1' })
-    expect(results.find(result => result.name === '@shadestack/plugin-sdk')?.licence).toEqual({ field: 'FSL-1.1-ALv2', file: 'FSL-1.1-ALv2' })
   }, 180_000)
 })

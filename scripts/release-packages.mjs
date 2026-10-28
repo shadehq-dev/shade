@@ -23,8 +23,8 @@
 //   relative import resolves inside the package and every other import is a dependency, a peer, Node's own or the
 //   framework's (`astro:`, `$app/`, `#imports`); it holds no file of another published package, and every file it
 //   imports from one is given by that package as published, which it depends on at SHADE's exact version;
-// - and it carries its own licence (decision 0020): the SDK and the framework packages their own LICENSE.md
-//   (FSL-1.1-ALv2), core the root's (BUSL-1.1), with the matching `license` field.
+// - and it carries SHADE's licence (decision 0020): the repository's LICENSE (Apache-2.0) and NOTICE, with
+//   `license: Apache-2.0`.
 import { spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { builtinModules } from 'node:module'
@@ -50,19 +50,14 @@ export function shadeVersion(repo = root) {
 }
 
 /**
- * Each package's licence (decision 0020): the plugin SDK and the framework packages (`packages/`) FSL-1.1-ALv2, each
- * with its own LICENSE.md; everything else, core, the apps, the tests and the root, BUSL-1.1 under the root's
- * LICENSE.md. A licence text is known by its title.
+ * SHADE's licence (decision 0020, amended 28 October 2026): every package Apache-2.0, under the repository's LICENSE
+ * (the Apache License's text) and NOTICE (which a fork keeps, section 4(d)), packed into each package as they are.
  */
-export const LICENCE_TITLES = {
-  'BUSL-1.1': '# Business Source License 1.1',
-  'FSL-1.1-ALv2': '# Functional Source License, Version 1.1, ALv2 Future License'
-}
-export const licenceFor = folder => folder === 'shade/plugin-sdk' || folder.startsWith('packages/') ? 'FSL-1.1-ALv2' : 'BUSL-1.1'
-/** The licence a LICENSE.md text is, by its first line, or null. */
-export const licenceOfText = text => Object.keys(LICENCE_TITLES).find(id => text.split(/\r?\n/, 1)[0] === LICENCE_TITLES[id]) ?? null
-/** The LICENSE.md a package goes out with: its own, else the repository's. */
-export const licenceFileOf = (folder, repo = root) => [join(repo, folder, 'LICENSE.md'), join(repo, 'LICENSE.md')].find(file => existsSync(file)) ?? null
+export const LICENCE = 'Apache-2.0'
+/** Whether a text is the Apache License 2.0, by its title and version lines. */
+export const isApacheLicence = text => /^\s*Apache License\s*\r?\n\s*Version 2\.0, January 2004\s*\r?\n/.test(text)
+/** The first line of SHADE's NOTICE. */
+export const NOTICE_TITLE = 'SHADE'
 
 /** Every folder of the workspace with a package.json, the root ('.') first, by pnpm-workspace.yaml's patterns. */
 export function allPackageFolders(repo = root) {
@@ -75,24 +70,26 @@ export function allPackageFolders(repo = root) {
 }
 
 /**
- * What is wrong with the packages' licences (decision 0020): a `license` field other than the rule's, a LICENSE.md
- * (the package's own, else the root's) of another licence, an FSL text that differs from the others.
+ * What is wrong with the packages' licence (decision 0020): no LICENSE at the root, or one that isn't the Apache
+ * License; no NOTICE, or one that isn't SHADE's; a `license` field other than Apache-2.0; a package with a licence file
+ * of its own, which would go out instead of the repository's.
  */
 export function licenceProblems(repo = root) {
   const problems = []
-  const fslTexts = new Map()
+  const licence = join(repo, 'LICENSE')
+  if (!existsSync(licence)) problems.push('There is no LICENSE at the root')
+  else if (!isApacheLicence(readFileSync(licence, 'utf8'))) problems.push('LICENSE is not the Apache License 2.0')
+  const notice = join(repo, 'NOTICE')
+  if (!existsSync(notice)) problems.push('There is no NOTICE at the root')
+  else if (readFileSync(notice, 'utf8').split(/\r?\n/, 1)[0] !== NOTICE_TITLE) problems.push(`NOTICE does not start with ${NOTICE_TITLE}`)
   for (const folder of allPackageFolders(repo)) {
     const { name = folder, license } = readJson(join(repo, folder, 'package.json'))
-    const expected = licenceFor(folder)
-    if (license !== expected) problems.push(`${name} (${folder}): its package.json says license ${JSON.stringify(license)}, not ${expected}`)
-    const file = licenceFileOf(folder, repo)
-    const text = file ? readFileSync(file, 'utf8').replace(/\r\n/g, '\n') : ''
-    const found = file ? licenceOfText(text) : null
-    if (found !== expected) problems.push(`${name} (${folder}): ${file ? posix(relative(repo, file)) : 'no LICENSE.md'} is ${found ?? 'no known licence'}, not ${expected}${expected === 'FSL-1.1-ALv2' ? ' (it needs its own LICENSE.md)' : ''}`)
-    if (found === 'FSL-1.1-ALv2') fslTexts.set(folder, text)
+    if (license !== LICENCE) problems.push(`${name} (${folder}): its package.json says license ${JSON.stringify(license)}, not ${LICENCE}`)
+    if (folder === '.') continue
+    for (const own of ['LICENSE.md', 'NOTICE']) {
+      if (existsSync(join(repo, folder, own))) problems.push(`${name} (${folder}): it has its own ${own}; packages carry the repository's LICENSE and NOTICE`)
+    }
   }
-  const [first, ...rest] = [...fslTexts]
-  for (const [folder, text] of rest) if (text !== first[1]) problems.push(`${folder}/LICENSE.md differs from ${first[0]}/LICENSE.md: the FSL text is the same, unchanged, everywhere`)
   return problems
 }
 
@@ -550,9 +547,8 @@ export function releasePackages({ dryRun = true, registry, repo = root, log = co
         if (rewrites) writeFileSync(join(stage, to), rewritten(readFileSync(from, 'utf8'), rewrites))
         else copyFileSync(from, join(stage, to))
       }
-      // Its own licence (decision 0020): the package's LICENSE.md, else the repository's (core's).
-      const licenceFile = licenceFileOf(each.folder, repo)
-      if (licenceFile) copyFileSync(licenceFile, join(stage, 'LICENSE.md'))
+      // SHADE's licence (decision 0020): the repository's LICENSE and NOTICE.
+      for (const file of ['LICENSE', 'NOTICE']) if (existsSync(join(repo, file))) copyFileSync(join(repo, file), join(stage, file))
       writeFileSync(join(stage, 'package.json'), `${JSON.stringify(plan.packageJson, null, 2)}\n`)
       problems.push(...stagedProblems(stage, plan.packageJson))
       const out = join(work, 'tarballs')
@@ -567,9 +563,12 @@ export function releasePackages({ dryRun = true, registry, repo = root, log = co
       if (missing.length) problems.push(`${each.manifest.name}: the tarball leaves out ${missing.join(', ')}`)
       problems.push(...packedProblems(plan, listed, plans, workspace, version, repo))
       const packed = tarballEntries(join(out, tarball))
-      const packedLicence = { field: JSON.parse(packed.get('package/package.json') ?? '{}').license ?? null, file: packed.has('package/LICENSE.md') ? licenceOfText(packed.get('package/LICENSE.md')) : null }
-      const expectedLicence = licenceFor(each.folder)
-      if (packedLicence.field !== expectedLicence || packedLicence.file !== expectedLicence) problems.push(`${each.manifest.name}: packed with license ${packedLicence.field} and LICENSE.md ${packedLicence.file ?? 'missing or unknown'}, not ${expectedLicence} (decision 0020)`)
+      const packedLicence = {
+        field: JSON.parse(packed.get('package/package.json') ?? '{}').license ?? null,
+        file: packed.has('package/LICENSE') && isApacheLicence(packed.get('package/LICENSE')) ? LICENCE : null,
+        notice: packed.get('package/NOTICE')?.split(/\r?\n/, 1)[0] === NOTICE_TITLE
+      }
+      if (packedLicence.field !== LICENCE || packedLicence.file !== LICENCE || !packedLicence.notice) problems.push(`${each.manifest.name}: packed with license ${packedLicence.field}, LICENSE ${packedLicence.file ?? 'missing or not the Apache License'} and ${packedLicence.notice ? 'NOTICE' : 'no NOTICE of SHADE\'s'}, not ${LICENCE} with both (decision 0020)`)
       const through = [...new Set(plan.imports.map(entry => entry.provider))]
       results.push({ name: each.manifest.name, version: plan.packageJson.version, licence: packedLicence, files: listed.length, paths: listed, copied: plan.copied, through, tarball: join(out, tarball), dependencies: plan.packageJson.dependencies })
       log(`${each.manifest.name}@${plan.packageJson.version}: ${listed.length} files, ${Object.keys(plan.packageJson.dependencies).length} dependencies${through.length ? `, imports ${new Set(plan.imports.map(entry => entry.file)).size} files of ${through.join(', ')} through ${through.length > 1 ? 'them' : 'it'}` : ''}${plan.copied.length ? `, ${plan.copied.length} repository files copied in (${plan.copied.join(', ')})` : ''}`)
