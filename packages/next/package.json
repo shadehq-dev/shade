@@ -1,6 +1,6 @@
 {
   "name": "@shadestack/next",
-  "license": "FSL-1.1-ALv2",
+  "license": "Apache-2.0",
   "homepage": "https://docs.shadehq.dev",
   "bugs": {
     "url": "https://github.com/shadehq-dev/shade/issues"

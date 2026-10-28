@@ -28,18 +28,15 @@ export interface StagePlan {
 export const INTERNAL_EXPORT: Record<string, string>
 /** SHADE's version, from shade/kernel/version.ts. */
 export function shadeVersion(repo?: string): string
-/** The title (first line) of each licence's LICENSE.md, by its SPDX id. */
-export const LICENCE_TITLES: { 'BUSL-1.1': string, 'FSL-1.1-ALv2': string }
-export type Licence = keyof typeof LICENCE_TITLES
-/** A package folder's licence (decision 0020): the SDK and packages/* FSL-1.1-ALv2, everything else BUSL-1.1. */
-export function licenceFor(folder: string): Licence
-/** The licence a LICENSE.md text is, by its first line, or null. */
-export function licenceOfText(text: string): Licence | null
-/** The LICENSE.md a package goes out with: its own, else the repository's, or null. */
-export function licenceFileOf(folder: string, repo?: string): string | null
+/** Every package's licence (decision 0020): Apache-2.0. */
+export const LICENCE: 'Apache-2.0'
+/** Whether a text is the Apache License 2.0, by its title and version lines. */
+export function isApacheLicence(text: string): boolean
+/** The first line of SHADE's NOTICE. */
+export const NOTICE_TITLE: 'SHADE'
 /** Every workspace folder with a package.json, the root ('.') first. */
 export function allPackageFolders(repo?: string): string[]
-/** What is wrong with the packages' licence fields and LICENSE.md files. */
+/** What is wrong with the repository's LICENSE and NOTICE and the packages' licence fields and files. */
 export function licenceProblems(repo?: string): string[]
 /** The workspace's packages (shade, the plugin SDK, packages/*). */
 export function workspacePackages(repo?: string): WorkspacePackage[]
@@ -66,5 +63,5 @@ export function tarballPaths(file: string): string[]
 /** The files in a gzipped tarball: path → text. */
 export function tarballEntries(file: string): Map<string, string>
 /** Stages, packs and checks every package to publish; publishes them unless it is a dry run. */
-export function releasePackages(options?: { dryRun?: boolean, registry?: string, repo?: string, log?: (message: string) => void }): { name: string, version: string, licence: { field: string | null, file: Licence | null }, files: number, paths: string[], copied: string[], through: string[], tarball: string, dependencies: Record<string, string> }[]
+export function releasePackages(options?: { dryRun?: boolean, registry?: string, repo?: string, log?: (message: string) => void }): { name: string, version: string, licence: { field: string | null, file: 'Apache-2.0' | null, notice: boolean }, files: number, paths: string[], copied: string[], through: string[], tarball: string, dependencies: Record<string, string> }[]
 export function releaseOptions(args: readonly string[], env?: Record<string, string | undefined>): { dryRun: boolean, registry: string | undefined }
