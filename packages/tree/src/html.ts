@@ -29,8 +29,10 @@ export type ContentModel = 'flow' | 'phrasing' | 'transparent' | 'text' | 'none'
  * - `image`: a media library image (`{ mediaId }`, its address resolved by the renderer) or an address on the site,
  *   bindable (an image field): an `img`'s `src`;
  * - `number`: within `min`/`max`, a whole number when `integer`, bindable; `boolean`: present or not, bindable;
+ * - `language`: a language code (`LanguageCode`), bindable (checked again when rendered): a language switcher's
+ *   `lang` and `hreflang` from `page.languages` (editor plan C5c);
  * - `id` (one id), `ids` (space-separated ids), `name` (a form control's or form's name), `enum` (one of `values`),
- *   `tokens` (space-separated, each from `values`), `language`: literal only, so a binding can never set `target`,
+ *   `tokens` (space-separated, each from `values`): literal only, so a binding can never set `target`,
  *   `rel`, `type`, an id or a name. Ids and names are never a DOM property's name (`isDomPropertyName`).
  */
 export type AttributeSpec
@@ -48,7 +50,7 @@ export type AttributeSpec
     | { kind: 'language' }
 
 /** The attribute kinds a binding may give. */
-export const BINDABLE_ATTRIBUTES: ReadonlySet<AttributeSpec['kind']> = new Set(['text', 'string', 'url', 'image', 'number', 'boolean'])
+export const BINDABLE_ATTRIBUTES: ReadonlySet<AttributeSpec['kind']> = new Set(['text', 'string', 'url', 'image', 'number', 'boolean', 'language'])
 
 /** One allowed tag. */
 export interface TagSpec {

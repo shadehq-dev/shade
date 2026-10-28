@@ -15,7 +15,7 @@ import { updateEmailSettings } from '../../email/server/email'
 import '../../paths/server'
 import { createEntry, getEntry, publishEntry, saveEntry, deleteEntry } from '../../entries/server/collections'
 import { eq } from 'drizzle-orm'
-import { countUnreadFormSubmissions, deleteFormSubmission, deleteFormSubmissions, exportFormSubmissions, listFormSubmissions, listSubmissionForms, markFormSubmission, submitForm } from './forms'
+import { countUnreadFormSubmissions, deleteFormSubmission, deleteFormSubmissions, exportFormSubmissions, listFormSubmissions, listPublishedForms, listSubmissionForms, markFormSubmission, readPublishedForm, submitForm, treeFormLookup } from './forms'
 
 describe.skipIf(!TEST_DATABASE_URL)('form builder', () => {
   let test: TestDatabase
@@ -74,6 +74,20 @@ describe.skipIf(!TEST_DATABASE_URL)('form builder', () => {
     const ids = Object.fromEntries((entry.data.fields as { label: string }[]).map((field, index) => [field.label, `f${index}`]))
     return { id: entry.id, ids }
   }
+
+  it('gives the published forms, in each language, to build a form from (editor plan C5c)', async () => {
+    const { id } = await form()
+    const { id: draft } = await form(false)
+    expect(await listPublishedForms(ctx())).toEqual([{ id, title: 'Aanmelden' }])
+    const read = await readPublishedForm(ctx(), id)
+    expect(read.form.fields.map(field => [field.id, field.label, field.required])).toEqual([['f0', 'Naam', true], ['f1', 'E-mail', true], ['f2', 'Dag', false], ['f3', 'Akkoord', true]])
+    expect(read.translations).toEqual({})
+    await expect(readPublishedForm(ctx(), draft)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    // What a tree that sends to it may name.
+    const lookup = await treeFormLookup(ctx().db, { nodes: [{ events: [{ actions: [{ action: 'sendForm', to: id.toUpperCase() }, { action: 'sendForm', to: draft }] }] }] })
+    expect(lookup(id)).toEqual({ fields: [{ name: 'f0', required: true }, { name: 'f1', required: true }, { name: 'f2', required: false }, { name: 'f3', required: true }], consent: false })
+    expect(lookup(draft)).toBeUndefined()
+  })
 
   it('takes a valid submission of a published form, and emails it', async () => {
     const { id, ids } = await form(true, 'Ik ga akkoord.')

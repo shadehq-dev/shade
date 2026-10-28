@@ -1,4 +1,6 @@
-import { and, count, desc, eq, sql } from 'drizzle-orm'
+import { and, count, desc, eq, inArray, sql } from 'drizzle-orm'
+import type { FormInfo } from '@shadestack/tree'
+import type { DbOrTx } from '../../../kernel/db'
 import * as z from 'zod'
 import type { Paginated } from '../../../kernel/common'
 import type { ServiceContext } from '../../../kernel/context'
@@ -7,7 +9,7 @@ import { assertCan } from '../../../kernel/permissions'
 import { normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
 import { languageGroups, sendEmail } from '../../email/server'
-import { uncheckedEntries, applyTranslation, forms as formsTable } from '../../entries/server'
+import { uncheckedEntries, applyTranslation, forms as formsTable, setTreeForms } from '../../entries/server'
 import { addressTitles, hasPublicAddress, languagesOf } from '../../paths/server'
 import { getCollection } from '../../entries/shared'
 import { readSiteSettings } from '../../settings/server'
@@ -42,6 +44,68 @@ async function publishedForm(ctx: ServiceContext, id: string): Promise<{ form: P
   const notify = (data.notify ?? '').split(/[\s,;]+/).filter(entry => address.safeParse(entry).success)
   return { form: toPublicForm(entry.id, data), translated, notify }
 }
+
+/**
+ * A published form in each language it has (editor plan C5c: the Form starter is built from it): the default
+ * language's, and each translation's by its language code. Permission `collections.forms.read`. NOT_FOUND for a form
+ * that isn't published.
+ */
+export async function readPublishedForm(ctx: ServiceContext, id: string): Promise<{ form: PublishedForm, translations: Record<string, PublishedForm> }> {
+  assertCan(ctx.actor, 'collections.forms.read')
+  const key = normalizeUuid(id)
+  const [row] = key ? await ctx.db.select({ id: formsTable.id, versionId: formsTable.publishedVersionId }).from(formsTable).where(eq(formsTable.id, key)) : []
+  if (!row?.versionId) throw notFound('Form not found')
+  const version = await uncheckedEntries.readVersion(ctx.db, 'forms', row.id, row.versionId)
+  const fields = getCollection('forms')?.fields ?? []
+  const translations = Object.fromEntries(Object.entries(version.translations).map(([code, translation]) => [code, toPublicForm(row.id, applyTranslation(fields, version.data, translation).data as FormData)]))
+  return { form: toPublicForm(row.id, version.data as FormData), translations }
+}
+
+/** The published forms, by title: what a Form starter can be built from. Permission `collections.forms.read`. */
+export async function listPublishedForms(ctx: ServiceContext): Promise<{ id: string, title: string }[]> {
+  assertCan(ctx.actor, 'collections.forms.read')
+  const rows = await ctx.db.select({ id: formsTable.id, title: formsTable.title, versionId: formsTable.publishedVersionId }).from(formsTable)
+  return rows.filter(row => row.versionId).map(row => ({ id: row.id, title: row.title ?? '' })).sort((a, b) => a.title.localeCompare(b.title))
+}
+
+/** The most forms one tree's `sendForm` actions are checked against; more is refused as unknown. */
+const MAX_TREE_FORMS = 32
+
+/**
+ * What the published forms the `sendForm` actions anywhere in `value` (entry data, a tree) name take, for
+ * `validateTree`'s `forms` (editor plan C5c): their fields by name and whether they ask for consent. Read with `db`
+ * alone: the check holds for whoever saves. An id that isn't a published form gives undefined.
+ */
+export async function treeFormLookup(db: DbOrTx, value: unknown): Promise<(id: string) => FormInfo | undefined> {
+  const ids = new Set<string>()
+  const stack: unknown[] = [value]
+  while (stack.length && ids.size < MAX_TREE_FORMS) {
+    const next = stack.pop()
+    if (!next || typeof next !== 'object') continue
+    if (Array.isArray(next)) {
+      stack.push(...next)
+      continue
+    }
+    const node = next as Record<string, unknown>
+    const key = node.action === 'sendForm' && typeof node.to === 'string' ? normalizeUuid(node.to) : null
+    if (key) ids.add(key)
+    stack.push(...Object.values(node))
+  }
+  if (!ids.size) return () => undefined
+  const rows = await db.select({ id: formsTable.id, versionId: formsTable.publishedVersionId }).from(formsTable).where(inArray(formsTable.id, [...ids]))
+  const found = new Map<string, FormInfo>()
+  for (const row of rows) {
+    if (!row.versionId) continue
+    const form = toPublicForm(row.id, (await uncheckedEntries.readVersion(db, 'forms', row.id, row.versionId)).data as FormData)
+    found.set(row.id, { fields: form.fields.map(field => ({ name: field.id, required: field.required })), consent: form.consent !== null })
+  }
+  return (id) => {
+    const key = normalizeUuid(id)
+    return key ? found.get(key) : undefined
+  }
+}
+
+setTreeForms(treeFormLookup)
 
 /**
  * A choice as the default language has it. Visitors on a page in another language pick from that language's

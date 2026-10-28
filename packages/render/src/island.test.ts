@@ -89,6 +89,43 @@ describe('client islands (decision 0017)', () => {
     expect(JSON.stringify(data)).not.toContain('secret')
   })
 
+  it('searches the site into a list of search results, repeated like any list; an empty query empties it (C5c)', async () => {
+    const data = islandOf([
+      el('i', 'input', { type: 'search' }, undefined, { events: [{ on: 'input', actions: [{ action: 'setState', state: 'query', value: ex('event.value') }] }] }),
+      el('b', 'button', { type: 'button' }, [text('s', 'Search')], { events: click([{ action: 'searchSite', query: ex('state.query'), results: 'results' }]) }),
+      el('ul', 'ul', {}, [{ id: 'e', type: 'each', source: bound('state.results'), item: 'result', key: ex('result.url'), children: [el('li', 'li', {}, [el('a', 'a', { href: bound('result.url') }, [text('t', bound('result.title'))]), text('x', bound('result.excerpt'))])] } as TreeNode])
+    ], { query: { type: 'text', initial: lit('') }, results: { type: 'list', items: 'searchResult', initial: lit([]) } })
+    const search = vi.fn(async (query: string) => Array.from({ length: 30 }, (_, at) => ({ title: `${query} ${at}`, url: `/p${at}`, excerpt: 'found <b>' })))
+    const island = createIsland(data, { search })
+    await island.dispatch(0, 'input', { value: '  rope ', checked: false })
+    await island.dispatch(1, 'click', { value: '', checked: false })
+    expect(search).toHaveBeenCalledWith('rope')
+    expect(island.state().results).toHaveLength(20)
+    expect(toHtml(island.view())).toContain('<li><a href="/p0">rope 0</a>found &lt;b&gt;</li>')
+    await island.dispatch(0, 'input', { value: ' ', checked: false })
+    await island.dispatch(1, 'click', { value: '', checked: false })
+    expect(search).toHaveBeenCalledTimes(1)
+    expect(island.state().results).toEqual([])
+    // A result that isn't one is refused, as any value that doesn't fit the state.
+    const errors: IslandError[] = []
+    await createIsland(data, { search: async () => [{ title: 'x', url: '/x' }] as never, onError: error => errors.push(error) }).dispatch(1, 'click', { value: '', checked: false })
+    expect(errors).toEqual([])
+    const bad = createIsland(data, { search: async () => [{ title: 'x', url: '/x' }] as never, onError: error => errors.push(error) })
+    await bad.dispatch(0, 'input', { value: 'x', checked: false })
+    await bad.dispatch(1, 'click', { value: '', checked: false })
+    expect(errors).toEqual([{ island: 'ci', place: 'searchSite', code: 'type' }])
+  })
+
+  it('carries a form\'s destination, status and page to the browser, and refuses one without text state (C5c)', () => {
+    const to = '0b4f6a52-6d2c-4f43-9f5e-3d1f9b7d2a11'
+    const form = (status: string) => [el('f', 'form', {}, [el('b', 'button', { type: 'submit' }, [text('s', 'Send')])], { events: [{ on: 'submit', actions: [{ action: 'sendForm', to, status }] }] })]
+    const data = islandOf(form('status'), { status: { type: 'text', initial: lit('') } }, { pageId: 'page-1' })
+    expect(JSON.stringify(data.template)).toContain(JSON.stringify({ action: 'sendForm', to, status: 'status', page: 'page-1' }))
+    expect(createIsland(data).answers(0, 'submit')).toEqual({ prevent: true })
+    const refused = resolvePage({ tree: tree({ id: 'ci', type: 'island', render: 'client', state: { open: { type: 'boolean', initial: lit(false) } }, children: form('open') } as TreeNode), locale: 'en' })
+    expect(refused.issues.map(issue => issue.reason)).toContain('There is no text state open')
+  })
+
   it('runs load events once', async () => {
     const data = islandOf([el('p', 'p', {}, [text('t', bound('state.ready ? \'Ready\' : \'Waiting\''))], { events: [{ on: 'load', actions: [{ action: 'toggleState', state: 'ready' }] }] })], { ready: { type: 'boolean', initial: lit(false) } })
     const island = createIsland(data)

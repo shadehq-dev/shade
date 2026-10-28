@@ -15,6 +15,8 @@ import { valueOf, type Value } from './values'
  * | `toggleState`     | turns one of the island's on/off state around                          |
  * | `navigate`        | goes to a URL, through the same scheme allow-list as links             |
  * | `submitForm`      | submits a form of the island, by its id                                |
+ * | `sendForm`        | sends a form of the island to one of SHADE's forms, its outcome in state |
+ * | `searchSite`      | searches the site's index (the build's), its results in state          |
  * | `callRoute`       | calls a plugin's public or user route (decision 0011, `callUserRoute`)     |
  * | `playInteraction` | plays one of the page's interactions (B5)                              |
  *
@@ -22,6 +24,14 @@ import { valueOf, type Value } from './values'
  * stops the rest and is reported, never skipped silently. `validateTree` checks that events stand only inside client
  * islands, on elements that can have them, and that actions name state the island declares, forms it holds, visitor
  * routes and interactions that exist. `load` runs without a visitor's gesture, so it only takes `LOAD_ACTIONS`.
+ *
+ * `sendForm` (editor plan C5c) sends the form it stands on or in (or the one it names) to a form of the form builder
+ * (`to`, decision 0010): the values of its named controls by name, the hidden `website` field and a `consent` box's
+ * label, as the Form block did. Its outcome goes in a text state (`status`): `sending`, then `sent`, `invalid` (the
+ * form refused a value), `busy` (sent too often) or `failed`. `validateTree`'s `forms` says what each form takes: its
+ * controls' names must be the form's fields, and it must hold every required one (and the consent box when it asks).
+ * `searchSite` searches the site's search index for what `query` gives and puts the results (`SEARCH_RESULT_FIELDS`)
+ * in a list state of `searchResult` items; an empty query empties it.
  *
  * A `navigate` target is a URL through the link allow-list: a literal when the tree is saved, a binding's known texts
  * then too (`knownUrlProblem`), and whatever it gives when it runs (the islands' runtime calls the expressions'
@@ -50,7 +60,25 @@ export const EVENT_TAGS: Readonly<Record<Exclude<EventName, 'load'>, readonly st
  * `submitForm` or a route call that changes something (`POST`, `PUT`, `PATCH`, `DELETE`: a request made in the
  * visitor's name, with their session, that they didn't start). A route call is named with its method.
  */
-export const LOAD_ACTIONS: ReadonlySet<string> = new Set(['setState', 'toggleState', 'playInteraction', 'callRoute GET'])
+export const LOAD_ACTIONS: ReadonlySet<string> = new Set(['setState', 'toggleState', 'playInteraction', 'callRoute GET', 'searchSite'])
+
+/** What `sendForm` puts in its status state, in order: `sending`, then one of the others. */
+export const SEND_FORM_STATUSES = ['sending', 'sent', 'invalid', 'busy', 'failed'] as const
+export type SendFormStatus = typeof SEND_FORM_STATUSES[number]
+
+/** What a form of the form builder takes, for `sendForm` (`validateTree`'s `forms`). */
+export interface FormInfo {
+  /** Its fields' names (`f0`, `f1`…) and whether each is required. */
+  fields: readonly { name: string, required: boolean }[]
+  /** Whether it asks for consent: a `consent` checkbox the visitor must tick. */
+  consent: boolean
+}
+
+/** The names a form's controls may have besides its fields: the honeypot and the consent box. */
+export const FORM_EXTRA_NAMES: readonly string[] = ['website', 'consent']
+
+/** What each of `searchSite`'s results holds: the page's title and address, and the text around what matched. */
+export const SEARCH_RESULT_FIELDS = ['title', 'url', 'excerpt'] as const
 
 /**
  * How long the interactions one `load` plays may run in all, in milliseconds: motion no visitor started stops within
@@ -77,6 +105,8 @@ export type Action
     | { action: 'toggleState', state: Name }
     | { action: 'navigate', to: Value<string> }
     | { action: 'submitForm', form: string }
+    | { action: 'sendForm', form?: string | undefined, to: string, status: Name }
+    | { action: 'searchSite', query: Expression, results: Name }
     | { action: 'callRoute', plugin: string, route: string, method: RouteMethod, body?: Record<Name, Expression> | undefined }
     | { action: 'playInteraction', interaction: string }
 
@@ -110,6 +140,9 @@ export const InteractionId = z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/)
 /** An element's id as a form's `id` attribute holds it: what `submitForm` names. */
 const FormId = z.string().min(1).max(64).regex(/^[A-Za-z][\w-]{0,63}$/)
 
+/** A form of the form builder: its entry's id. */
+const FormEntryId = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, 'The id of a form')
+
 const NavigateTarget = valueOf(z.string().max(2000).superRefine((url, context) => {
   const problem = urlProblem(url, LINK_SCHEMES)
   if (problem) context.addIssue({ code: 'custom', message: problem })
@@ -120,6 +153,8 @@ export const Action: z.ZodType<Action> = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('toggleState'), state: Name }),
   z.strictObject({ action: z.literal('navigate'), to: NavigateTarget }),
   z.strictObject({ action: z.literal('submitForm'), form: FormId }),
+  z.strictObject({ action: z.literal('sendForm'), form: FormId.optional(), to: FormEntryId, status: Name }),
+  z.strictObject({ action: z.literal('searchSite'), query: Expression, results: Name }),
   z.strictObject({
     action: z.literal('callRoute'),
     plugin: PluginName,

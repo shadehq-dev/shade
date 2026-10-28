@@ -13,6 +13,24 @@ const codes = (nodes: TreeNode[], input: Partial<RenderInput> = {}) => render(no
 
 const entry = { title: 'Sky <days>', url: 'javascript:alert(1)', link: 'https://example.com/a', products: [{ id: 'p1', name: 'Rope' }, { id: 'p2', name: 'Sail' }], secret: 'never shown', count: 3 }
 
+describe('the page as data (editor plan C5c)', () => {
+  it('gives bindings page, also inside components and client islands', () => {
+    const languages = [{ code: 'nl', name: 'Nederlands', url: '/over', current: true }, { code: 'en', name: 'English', url: '/en/about', current: false }]
+    const each = { id: 'e', type: 'each', source: bound('page.languages'), item: 'language', key: ex('language.code'), children: [el('a', 'a', { href: bound('language.url'), hreflang: bound('language.code') }, [text('t', bound('language.name'))])] } as TreeNode
+    const switcher: LibraryComponent = { interface: { props: {}, slots: {} }, tree: tree(el('n', 'nav', {}, [each])) }
+    const page = { languages }
+    const result = resolvePage({ tree: tree({ id: 'i', type: 'component', component: 'switcher' } as TreeNode, { id: 'ci', type: 'island', render: 'client', children: [{ ...each, id: 'e2' }] } as TreeNode), components: { switcher }, page, locale: 'nl' })
+    expect(result.issues).toEqual([])
+    const html = pageHtml(result)
+    expect(html).toContain('<nav><a href="/over" hreflang="nl">Nederlands</a><a href="/en/about" hreflang="en">English</a></nav>')
+    expect(html.match(/hreflang="en"/g)).toHaveLength(2)
+    // A bound language is a language code, or the attribute is left out.
+    const odd = resolvePage({ tree: tree(each), page: { languages: [{ code: 'en" onclick="x', name: 'English', url: '/en', current: false }] }, locale: 'nl' })
+    expect(pageHtml(odd)).toBe('<a href="/en">English</a>')
+    expect(odd.issues.map(issue => issue.place)).toEqual(['attributes.hreflang'])
+  })
+})
+
 describe('resolvePage: text and elements', () => {
   it('writes text as text, in the page\'s language with the default as fallback', () => {
     expect(html([el('h', 'h1', {}, [text('t', { en: 'Hello <b>&', nl: 'Hallo' })])])).toBe('<h1>Hello &lt;b&gt;&amp;</h1>')

@@ -48,7 +48,7 @@ export type { KvValue, PluginKv } from '../features/kv/server/kv'
 // The admin's parts: pages, sidebar entries and group, dashboard widgets, entry panels, settings sections (decision 0009).
 export type { PluginAdmin, PluginAdminPage, PluginPanel, PluginSettingsSection, PluginSidebarEntry, PluginSidebarGroup, PluginWidget, PluginWidgetSize } from '../features/plugin-manager/shared/admin-parts'
 // What a plugin's `forms.onSubmission` receives (decision 0010).
-export type { PluginFormSubmission } from '../features/forms/shared/forms'
+export type { PluginFormSubmission, PublishedForm, PublishedFormField } from '../features/forms/shared/forms'
 
 // Services: context, permissions, errors, audit, hooks.
 export type { ServiceContext } from '../kernel/context'
@@ -188,6 +188,8 @@ export { itemPathsOf } from '../features/paths/server'
 export { isSitePath } from '../features/paths/server'
 export { readSiteSettings } from '../features/settings/server/settings'
 export { listDataSources, resolveDataSource, treeTypes } from '../features/data/server/sources'
+// Published forms, for a plugin that builds forms of elements (editor plan C5c) and checks their `sendForm` actions.
+export { listPublishedForms, readPublishedForm, treeFormLookup } from '../features/forms/server'
 export { visitorRouteList, type VisitorRoute } from '../kernel/plugins/loader'
 export { getPluginSettings } from '../features/plugin-manager/server/plugins'
 // Whether the plugin has a capability now (decision 0008), to branch on an optional one an admin may leave off.

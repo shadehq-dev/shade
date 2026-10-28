@@ -303,7 +303,7 @@ describe('validateTree: bindings and scope', () => {
       scopes.push([...context.scope.roots])
       return recorder(expression, context)
     } })
-    expect(scopes).toEqual([['entry', 'site', 'state']])
+    expect(scopes).toEqual([['entry', 'site', 'page', 'state']])
     const serverState: TreeNode = { id: 's2', type: 'island', render: 'server', children: [text(bound('state.open'))] }
     expect(codes([serverState], { expressions: checker })).toEqual(['expression'])
     const client: TreeNode = { id: 'c', type: 'island', render: 'client', state: { open: { type: 'boolean', initial: lit(false) } }, children: [text(bound('state.open')), text(bound('state.missing'))] }

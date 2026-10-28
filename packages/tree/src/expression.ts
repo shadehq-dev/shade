@@ -37,8 +37,8 @@ export const Expression: z.ZodType<Expression> = z.custom<Expression>().superRef
 
 /**
  * The names an expression may read at the place it stands, computed by `validateTree` from the tree around it.
- * - `roots`: the always-available data. `entry` (the page's own entry, an item template's item, decision 0013) and
- *   `site` everywhere; `visitor` (the user's allow-listed projection, editor plan rule 2) only inside a
+ * - `roots`: the always-available data. `entry` (the page's own entry, an item template's item, decision 0013),
+ *   `site` and `page` (`PAGE_TYPE`: the page in each language, editor plan C5c) everywhere; `visitor` (the user's allow-listed projection, editor plan rule 2) only inside a
  *   server island, because a static page has no visitor and a client island's content reaches the browser as it is
  *   (it gets the visitor's data only through a server island around the part that shows it); `props` only in a
  *   component's own tree; `state` only inside a client island; `event` (the element an event runs for) only in an
@@ -56,7 +56,7 @@ export interface Scope {
  * The scope's fixed roots. `event` is the element an event's actions run for (`event.value`, `event.checked`), in
  * those actions only.
  */
-export const SCOPE_ROOTS = ['entry', 'site', 'visitor', 'props', 'state', 'event'] as const
+export const SCOPE_ROOTS = ['entry', 'site', 'page', 'visitor', 'props', 'state', 'event'] as const
 export type ScopeRoot = typeof SCOPE_ROOTS[number]
 
 /**
@@ -90,7 +90,7 @@ export interface ScopeItem {
 export interface ScopeState {
   name: string
   type: 'text' | 'number' | 'boolean' | 'list'
-  items?: 'text' | 'number' | 'boolean' | undefined
+  items?: 'text' | 'number' | 'boolean' | 'searchResult' | undefined
 }
 
 /** What a checker found wrong with an expression: a message, and the part of the expression (`args.0`; '' for all of it). */
@@ -140,6 +140,8 @@ export interface TypeEnvironment {
   /** The page's own entry (an item template's item, decision 0013). */
   entry?: ObjectType
   site?: ObjectType
+  /** The page itself (`PAGE_TYPE`). */
+  page?: ObjectType
   /** The user's allow-listed projection (editor plan rule 2), in server islands only. */
   visitor?: ObjectType
   /** A component's properties, in its own tree (`propertyTypes` maps an interface to them). */
@@ -174,6 +176,7 @@ export const EXPECTED: Readonly<Record<ValueType, Expected>> = {
 const UNAVAILABLE: Record<ScopeRoot, string> = {
   entry: 'entry is not available here',
   site: 'site is not available here',
+  page: 'page is not available here',
   visitor: 'The visitor\'s data is only available inside a server island (a client island\'s content reaches the browser as it is)',
   props: 'props are only available in a component\'s own tree',
   state: 'State is only available inside a client island',
@@ -183,7 +186,17 @@ const UNAVAILABLE: Record<ScopeRoot, string> = {
 /** What an event's actions read of the element they run for: its value (an input's text) and whether it is checked. */
 export const EVENT_TYPE: ObjectType = t.object({ value: t.text, checked: t.boolean })
 
-const STATE_TYPES = { text: t.text, number: t.number, boolean: t.boolean } as const
+/** One of `searchSite`'s results (`SEARCH_RESULT_FIELDS`): what a list state of `searchResult` items holds. */
+export const SEARCH_RESULT_TYPE: ObjectType = t.object({ title: t.text, url: t.url, excerpt: t.text })
+
+/**
+ * What a binding reads of the page (editor plan C5c): `page.languages`, the page in each of the site's languages it
+ * has an address in, the default first: the language's code, its name in that language ("Nederlands"), the page's
+ * address in it, and whether it is the page's own language.
+ */
+export const PAGE_TYPE: ObjectType = t.object({ languages: t.list(t.object({ code: t.text, name: t.text, url: t.url, current: t.boolean })) })
+
+const STATE_TYPES = { text: t.text, number: t.number, boolean: t.boolean, searchResult: SEARCH_RESULT_TYPE } as const
 
 /** A state's type for the checker. */
 export function stateType(state: Pick<ScopeState, 'type' | 'items'>): ExpressionType {

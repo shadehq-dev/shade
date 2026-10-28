@@ -151,10 +151,13 @@ export interface SlotNode {
   locks?: NodeLocks | undefined
 }
 
-/** A piece of state a client island holds: its type and its first value; for a list, its items' type (default text). */
+/**
+ * A piece of state a client island holds: its type and its first value; for a list, its items' type (default text).
+ * A list of `searchResult` items holds `searchSite`'s results (events.ts), and starts empty.
+ */
 export interface StateDeclaration {
   type: 'text' | 'number' | 'boolean' | 'list'
-  items?: 'text' | 'number' | 'boolean' | undefined
+  items?: 'text' | 'number' | 'boolean' | 'searchResult' | undefined
   initial: Value<JsonValue>
 }
 
@@ -284,7 +287,7 @@ export const SlotNodeSchema = z.strictObject({
 
 const StateDeclaration: z.ZodType<StateDeclaration> = z.strictObject({
   type: z.enum(['text', 'number', 'boolean', 'list']),
-  items: z.enum(['text', 'number', 'boolean']).optional(),
+  items: z.enum(['text', 'number', 'boolean', 'searchResult']).optional(),
   initial: valueOf(Json)
 }).refine(state => state.items === undefined || state.type === 'list', { message: 'Only a list says what its items are', path: ['items'] })
 

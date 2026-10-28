@@ -121,8 +121,12 @@ export function attributeValue(spec: AttributeSpec, value: unknown, context: Att
     case 'boolean':
       if (typeof value !== 'boolean') throw new ExpressionError('type', 'The attribute is on or off')
       return value ? true : null
+    case 'language':
+      // The tree's `LanguageCode` (its schemas stay out of the browser).
+      if (typeof value !== 'string' || !/^[a-z]{2,3}(-[A-Z]{2})?$/.test(value)) throw new ExpressionError('type', 'The attribute takes a language code')
+      return value
     default:
-      // Ids, names, enums, tokens and languages are literal only (the tree refuses a binding there).
+      // Ids, names, enums and tokens are literal only (the tree refuses a binding there).
       if (!literal || typeof value !== 'string') throw new ExpressionError('type', 'The attribute takes a literal value only')
       return value
   }

@@ -29,7 +29,7 @@ import { emitCoreEvent } from '../../../kernel/events'
 import { hasVisitorRoute } from '../../../kernel/plugins/loader'
 import { treeComponentsOf, treeEmbedsActionOf } from './tree-components'
 import { getPublicMedia } from '../../media/server'
-import { dataBlockChecks, entryLinks } from './outside'
+import { dataBlockChecks, entryLinks, treeForms } from './outside'
 import './events'
 import './hooks'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
@@ -227,13 +227,16 @@ async function validateData(db: DbOrTx, model: Model, data: unknown, mode: 'draf
   const languages = holdsTree(model.fields) ? await readLanguages(db) : undefined
   // A tree's bindings read the entry's own fields (an item template's item instead, decision 0013), the site, the data
   // sources' items and, in a server island, the visitor; a client island's route calls name visitor routes of plugins
-  // that are on (editor plan C4); its component instances name components of the collection owner's library (C5).
+  // that are on (editor plan C4); its component instances name components of the collection owner's library (C5);
+  // its forms are sent to published forms of the form builder (C5c).
   const components = languages ? await treeComponentsOf(db, model.slug) : undefined
+  const forms = languages ? await treeForms()(db, value) : undefined
   const trees: TreeChecks = languages
     ? {
         languages: { default: languages.default, others: languages.others.map(other => other.code) },
         expressions: createExpressionChecker(dataBlockChecks().treeTypes(model.fields, rootSource)),
         visitorRoutes: hasVisitorRoute,
+        ...(forms ? { forms } : {}),
         ...(components ? { components } : {}),
         ...(embeds ? { embeds: true, ...(embeds === 'any' ? {} : { kept: embeds.kept }) } : {})
       }
@@ -247,7 +250,7 @@ async function validateData(db: DbOrTx, model: Model, data: unknown, mode: 'draf
  * How an entry's tree fields are checked: the site's languages, the checker of its bindings, the routes it may call, its
  * components, whether it may hold embeds, and, for someone who may not add or change them, the ones it may keep.
  */
-type TreeChecks = Pick<ValidateTreeOptions, 'languages' | 'expressions' | 'visitorRoutes' | 'components' | 'embeds'> & { kept?: ReadonlyMap<string, string> }
+type TreeChecks = Pick<ValidateTreeOptions, 'languages' | 'expressions' | 'visitorRoutes' | 'forms' | 'components' | 'embeds'> & { kept?: ReadonlyMap<string, string> }
 
 /**
  * Trees of the entry's tree fields (`validateTree`, and their Each nodes' data sources), and block trees of its blocks
@@ -1035,6 +1038,11 @@ export const uncheckedEntries = {
     return readVersion(ctx.db, model, keyOf(model, id), versionId)
   },
   /** A version with its text in `locale`, as `getEntryVersion` returns it (without the translations). */
+  /** A version as stored, its translations by language, read with `db` alone (for checks without an actor). */
+  readVersion: (db: DbOrTx, slug: string, id: string, versionId: string) => {
+    const model = resolveModel(slug)
+    return readVersion(db, model, keyOf(model, id), versionId)
+  },
   getVersionIn: (ctx: ServiceContext, slug: string, id: string, versionId: string, locale: string | undefined) =>
     readVersionIn(ctx.db, resolveModel(slug), id, versionId, locale),
   restore: (ctx: ServiceContext, slug: string, id: string, versionId: string, input: { baseVersionId: string | null }) =>

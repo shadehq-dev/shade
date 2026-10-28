@@ -27,8 +27,12 @@ const STATE: Record<string, StateDeclaration> = {
   open: { type: 'boolean', initial: lit(false) },
   query: { type: 'text', initial: lit('') },
   count: { type: 'number', initial: lit(0) },
-  tags: { type: 'list', items: 'text', initial: lit(['a']) }
+  tags: { type: 'list', items: 'text', initial: lit(['a']) },
+  results: { type: 'list', items: 'searchResult', initial: lit([]) }
 }
+
+const CONTACT = '0b4f6a52-6d2c-4f43-9f5e-3d1f9b7d2a11'
+const forms: ValidateTreeOptions['forms'] = id => id === CONTACT ? { fields: [{ name: 'f0', required: true }, { name: 'f1', required: false }], consent: true } : undefined
 
 const client = (children: TreeNode[], state = STATE): IslandNode => ({ id: 'island', type: 'island', render: 'client', state, children })
 const on = (event: EventHandler['on'], ...actions: Action[]): EventHandler => ({ on: event, actions })
@@ -177,6 +181,46 @@ describe('actions', () => {
     expect(codes([el('form', { id: 'outside' }), client([button(on('click', { action: 'submitForm', form: 'outside' }))])])).toEqual(['action'])
   })
 
+  it('sendForm sends the form it stands on or names to a published form, its controls named for that form\'s fields', () => {
+    const send = (extra: Partial<Extract<Action, { action: 'sendForm' }>> = {}): Action => ({ action: 'sendForm', to: CONTACT, status: 'query', ...extra })
+    const controls = () => [
+      el('input', { name: 'f0', required: true }),
+      el('textarea', { name: 'f1' }),
+      el('input', { name: 'website', type: 'text' }),
+      el('label', {}, [el('input', { type: 'checkbox', name: 'consent' }), text('Yes')]),
+      el('button', { type: 'submit' }, [text('Send')])
+    ]
+    const form = (children = controls(), events?: EventHandler[], attributes = {}): ElementNode => ({ ...el('form', attributes, children), ...(events ? { events } : {}) })
+    expect(codes([client([form(controls(), [on('submit', send())])])], { forms })).toEqual([])
+    // On a button inside the form, or naming the form by its id from elsewhere in the island.
+    expect(codes([client([form([...controls(), button(on('click', send()))])])], { forms })).toEqual([])
+    expect(codes([client([form(controls(), undefined, { id: 'contact' }), button(on('click', send({ form: 'contact' })))])], { forms })).toEqual([])
+    // No form to send: a button outside one, or a form id the island hasn't.
+    expect(issues([client([form(), button(on('click', send()))])], { forms })[0]?.message).toMatch(/needs the form/)
+    expect(codes([client([form(), button(on('click', send({ form: 'other' })))])], { forms })).toEqual(['action'])
+    // The form's fields: none it hasn't, every required one, and its consent box.
+    expect(issues([client([form([...controls(), el('input', { name: 'f9' })], [on('submit', send())])])], { forms })[0]?.message).toBe('The form has no field f9')
+    expect(issues([client([form(controls().slice(1), [on('submit', send())])])], { forms })[0]?.message).toBe('The form needs its field f0')
+    expect(issues([client([form(controls().filter((_, at) => at !== 3), [on('submit', send())])])], { forms })[0]?.message).toMatch(/needs a consent checkbox/)
+    // A published form that exists, an outcome in text state; deny by default without the forms.
+    expect(issues([client([form(controls(), [on('submit', send({ to: '11111111-2222-4333-8444-555555555555' }))])])], { forms })[0]?.message).toBe('There is no published form with this id')
+    expect(codes([client([form(controls(), [on('submit', send({ status: 'open' }))])])], { forms })).toEqual(['action'])
+    expect(codes([client([form(controls(), [on('submit', send({ status: 'missing' }))])])], { forms })).toEqual(['action'])
+    expect(codes([client([form(controls(), [on('submit', send())])])])).toEqual(['action'])
+    expect(codes([client([form(controls(), [on('submit', send({ to: 'contact' }))])])], { forms })).toEqual(['structure'])
+    // Never on load: no visitor sent it.
+    expect(codes([client([form([...controls(), button(on('load', send()))])])], { forms })).toEqual(['action'])
+  })
+
+  it('searchSite puts what a query finds in a list of search results, also on load', () => {
+    const search = (results = 'results', query = ex('state.query')): Action => ({ action: 'searchSite', query, results })
+    expect(codes([client([button(on('click', search()))])])).toEqual([])
+    expect(codes([client([button(on('load', search()))])])).toEqual([])
+    expect(codes([client([button(on('click', search('tags')))])])).toEqual(['action'])
+    expect(codes([client([button(on('click', search('missing')))])])).toEqual(['action'])
+    expect(codes([client([button(on('click', search('results', ex('state.count'))))])])).toEqual(['expression'])
+  })
+
   it('callRoute calls a plugin\'s visitor route that exists, sending checked data, and never leaves the plugin\'s routes', () => {
     const call = (route: string, extra: Partial<Extract<Action, { action: 'callRoute' }>> = {}): Action => ({ action: 'callRoute', plugin: 'wishlist', route, method: 'POST', ...extra })
     expect(codes([client([button(on('click', call('/items', { body: { slug: ex('entry.slug'), tags: ex('state.tags') } })))])])).toEqual([])
@@ -217,7 +261,7 @@ describe('actions', () => {
     expect(codes([client([button(on('load', play('reveal')))])], { interactions: () => ({ duration: Number.NaN }) })).toEqual(['action'])
   })
 
-  it('refuses an action that is not one of the six, or an expression in it that is not an expression', () => {
+  it('refuses an action that is not one of the eight, or an expression in it that is not an expression', () => {
     expect(codes([client([button(on('click', { action: 'runScript', code: 'alert(1)' } as unknown as Action))])])).toEqual(['structure'])
     expect(codes([client([button(on('click', { action: 'setState', state: 'count', value: { expr: 'state.count + 1' } } as unknown as Action))])])).toEqual(['structure'])
     expect(codes([client([button(on('click', { action: 'toggleState', state: 'open', extra: true } as unknown as Action))])])).toEqual(['structure'])
@@ -230,6 +274,12 @@ describe('island state', () => {
     expect(codes([client([], { tags: { type: 'list', items: 'number', initial: lit(['a']) } })])).toEqual(['state'])
     expect(codes([client([], { tags: { type: 'list', initial: lit([1]) } })])).toEqual(['state'])
     expect(codes([client([], { open: { type: 'boolean', items: 'text', initial: lit(false) } })])).toEqual(['structure'])
+  })
+
+  it('starts a list of search results empty: searchSite fills it', () => {
+    expect(codes([client([], { found: { type: 'list', items: 'searchResult', initial: lit([]) } })])).toEqual([])
+    expect(codes([client([], { found: { type: 'list', items: 'searchResult', initial: lit([{ title: 'a', url: '/a', excerpt: '' }]) } })])).toEqual(['state'])
+    expect(codes([client([], { found: { type: 'list', items: 'searchResult', initial: lit(['a']) } })])).toEqual(['state'])
   })
 })
 

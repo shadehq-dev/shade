@@ -140,6 +140,8 @@
       "PluginCapabilities": { "since": "0.1.0", "kind": "type" },
       "PluginFetchInit": { "since": "0.1.0", "kind": "type" },
       "PluginFormSubmission": { "since": "0.1.0", "kind": "type" },
+      "PublishedForm": { "since": "0.1.0", "kind": "type" },
+      "PublishedFormField": { "since": "0.1.0", "kind": "type" },
       "PluginGuard": { "since": "0.1.0", "kind": "type" },
       "PluginHealthCheck": { "since": "0.1.0", "kind": "type" },
       "PluginKv": { "since": "0.1.0", "kind": "type" },
@@ -282,6 +284,7 @@
       "listEntryVersions": { "since": "0.1.0", "kind": "value" },
       "listMedia": { "since": "0.1.0", "kind": "value" },
       "listPublicEntries": { "since": "0.1.0", "kind": "value" },
+      "listPublishedForms": { "since": "0.1.0", "kind": "value" },
       "localParts": { "since": "0.1.0", "kind": "value" },
       "localeColumns": { "since": "0.1.0", "kind": "value" },
       "maskWebhook": { "since": "0.1.0", "kind": "value" },
@@ -298,6 +301,7 @@
       "publishEntry": { "since": "0.1.0", "kind": "value" },
       "publishingColumns": { "since": "0.1.0", "kind": "value" },
       "readPreviewToken": { "since": "0.1.0", "kind": "value" },
+      "readPublishedForm": { "since": "0.1.0", "kind": "value" },
       "readSiteSettings": { "since": "0.1.0", "kind": "value" },
       "recordAudit": { "since": "0.1.0", "kind": "value" },
       "refundPayment": { "since": "0.1.0", "kind": "value" },
@@ -320,6 +324,7 @@
       "toIsoOrNull": { "since": "0.1.0", "kind": "value" },
       "toNodeTree": { "since": "0.1.0", "kind": "value" },
       "toTranslation": { "since": "0.1.0", "kind": "value" },
+      "treeFormLookup": { "since": "0.1.0", "kind": "value" },
       "treeTypes": { "since": "0.1.0", "kind": "value" },
       "unauthorized": { "since": "0.1.0", "kind": "value" },
       "unpublishEntry": { "since": "0.1.0", "kind": "value" },
@@ -676,7 +681,8 @@
         "Bindings on pages (editor plan C4): a published page (`PublishedPage`) gains `entry`, the page's own field values its tree's bindings read (`entry.title`), which a frontend gives `resolvePage` with `site` (`{ name, url }`) and the items of the data sources its Each nodes loop over; `treeTypes` (server) says what a tree saved in an entry may read (in an item template, `treeTypes(fields, itemSource)`: the item it is shown for as `entry`), `listDataSources` and `resolveDataSource` (server, with `DataSourceInfo`) give the data sources and their items, and `fieldsExpressionType`, `fieldExpressionType`, `bindableValues`, `SITE_EXPRESSION_TYPE`, `sourceItemType` and `sourceItemValue` (shared) how fields, the site and a data source's items are typed and given to the renderer.",
         "Islands on pages (editor plan C4b): a server island's bindings read the visitor (`VISITOR_EXPRESSION_TYPE`: `signedIn`, `name`, `email`; the renderer adds `signedIn`), and a client island's route calls name visitor routes of plugins that are on, checked when a tree is saved; `visitorRouteList` (server, with `VisitorRoute`) lists them for an editor.",
         "Components on pages (editor plan C5): the manifest's `treeComponents` gives a collection's tree fields their components (`(db) => lookup`, a `TreeComponents`; without it every instance is refused); a published page (`PublishedPage`) gains `components`, the library components its tree uses (`PublishedComponent`: tree, interface, defaults, variants, the nodes with local styles), and on the canvas `component`, a component previewed alone; `resolvePage` takes `component` for that.",
-        "Embeds and starter components (editor plan C5b): the manifest's `treeEmbeds` names, per collection, the plugin's own action whoever adds or changes a raw HTML embed in its tree fields needs; someone without it may save an entry with its embeds unchanged, and without it every embed is refused. A component's `source` property may name the one data source it takes (`ComponentProperty.source`), so its tree reads that source's item fields; a data source an instance's property holds is checked like an Each's when a tree is saved. `can` (server) says whether an actor may do an action, without refusing, for what a plugin shows or keeps by permission."
+        "Embeds and starter components (editor plan C5b): the manifest's `treeEmbeds` names, per collection, the plugin's own action whoever adds or changes a raw HTML embed in its tree fields needs; someone without it may save an entry with its embeds unchanged, and without it every embed is refused. A component's `source` property may name the one data source it takes (`ComponentProperty.source`), so its tree reads that source's item fields; a data source an instance's property holds is checked like an Each's when a tree is saved. `can` (server) says whether an actor may do an action, without refusing, for what a plugin shows or keeps by permission.",
+        "Forms, search and languages on pages (editor plan C5c): a client island's `sendForm` action sends a form to a published form of the form builder, and `searchSite` searches the site's index into a list of search results; bindings read the page in each language (`page.languages`). `listPublishedForms` and `readPublishedForm` (server) give the published forms, in each language, to build a form from; `treeFormLookup` what the forms a tree sends to take, for `validateTree`'s `forms`. New types: `PublishedForm`, `PublishedFormField`."
       ]
     }
   }

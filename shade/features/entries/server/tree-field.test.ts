@@ -10,6 +10,8 @@ import { createLocalFiles } from '../../media/server/files'
 import { createEntry, getEntry, getPublicEntry, publishEntry, saveEntry } from './collections'
 import { registerActions, unregisterActions } from '../../../kernel/permissions'
 import { registerTreeComponents, registerTreeEmbeds, unregisterTreeComponents, unregisterTreeEmbeds } from './tree-components'
+// Registers what published forms take, for `sendForm` (C5c).
+import '../../forms/server'
 
 /*
  * A tree field (editor plan C3): elements and text, checked by `validateTree` with the site's languages when saved,
@@ -140,6 +142,41 @@ describe.skipIf(!TEST_DATABASE_URL)('tree fields', () => {
       unregisterTreeEmbeds(SECTIONS)
       unregisterActions(['entry-probe.embed'])
     }
+  })
+
+  it('sends a client island\'s form to a published form with its fields, and reads the page in each language (C5c)', async () => {
+    const contact = await createEntry(admin(), 'forms', { data: { title: 'Contact', fields: [{ label: 'Naam', type: 'text', required: true }, { label: 'Vraag', type: 'textarea', required: false }], submitLabel: 'Verstuur', successMessage: 'Dank je' } })
+    const draft = await createEntry(admin(), 'forms', { data: { title: 'Concept', fields: [{ label: 'Naam', type: 'text', required: true }], submitLabel: 'Verstuur', successMessage: 'Dank je' } })
+    await publishEntry(admin(), 'forms', contact.id, {})
+    const control = (id: string, name: string) => ({ id, type: 'element', tag: 'input', attributes: { name: { kind: 'literal', value: name } } })
+    const island = (to: string, controls = [control('naam', 'f0'), control('vraag', 'f1')]) => body({
+      id: 'i',
+      type: 'island',
+      render: 'client',
+      state: { status: { type: 'text', initial: { kind: 'literal', value: '' } } },
+      children: [{
+        id: 'f',
+        type: 'element',
+        tag: 'form',
+        events: [{ on: 'submit', actions: [{ action: 'sendForm', to, status: 'status' }] }],
+        children: [...controls, { id: 'b', type: 'element', tag: 'button', attributes: { type: { kind: 'literal', value: 'submit' } }, children: [text('b-text', { nl: 'Verstuur' })] }]
+      }]
+    })
+    const saved = await createEntry(admin(), SECTIONS, { data: { title: 'Contact', body: island(contact.id) } })
+    expect(saved.data.body).toEqual(island(contact.id))
+    // A form that isn't published, and a required field left out.
+    expect(await refused(island(draft.id))).toEqual([{ path: 'data.body.nodes.0.children.0.events.0.actions.0.to', message: 'There is no published form with this id' }])
+    expect(await refused(island(contact.id, [control('vraag', 'f1')]))).toEqual([{ path: 'data.body.nodes.0.children.0.events.0.actions.0.to', message: 'The form needs its field f0' }])
+    // The page in each language, for a language switcher.
+    const languages = body({ id: 'n', type: 'element', tag: 'nav', children: [{
+      id: 'e',
+      type: 'each',
+      source: { kind: 'binding', expression: { type: 'path', root: 'page', keys: ['languages'] } },
+      item: 'language',
+      key: { type: 'path', root: 'language', keys: ['code'] },
+      children: [{ id: 'a', type: 'element', tag: 'a', attributes: { href: { kind: 'binding', expression: { type: 'path', root: 'language', keys: ['url'] } }, hreflang: { kind: 'binding', expression: { type: 'path', root: 'language', keys: ['code'] } } }, children: [{ id: 't', type: 'text', value: { kind: 'binding', expression: { type: 'path', root: 'language', keys: ['name'] } } }] }]
+    }] })
+    await expect(createEntry(admin(), SECTIONS, { data: { title: 'Talen', body: languages } })).resolves.toBeTruthy()
   })
 
   it('refuses an image that isn\'t in the media library', async () => {
