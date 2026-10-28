@@ -18,6 +18,13 @@ unsaved local styles apply, and a published page names the nodes with local styl
 ([0017](0017-frontends-and-the-rendering-core.md)): it comes from SHADE's configuration (`http://localhost:3000/uploads`
 on a developer's machine); a `path` written in the styles stays a path on the site.
 
+*Amended* on 28 October 2026 (editor plan C3c, Dimitri, 28 October 2026): the website plugin's Site styles screen
+manages the starting point, breakpoints, container queries and variable collections. Removing what is still used is
+refused, and the screen lists where it is used (validation refuses a sheet that names a breakpoint, container query or
+variable it lacks anyway). The theme's collection is shown, changed on the Theme screen. Renaming a variable rewrites
+every reference to it (Consequences). The starting point (`base`) switches only while no rule is set at a breakpoint;
+saving refuses the switch otherwise, since it turns what every breakpoint means around.
+
 ## Context
 The editor plan's research (`docs/website-editor-plan-2026-10-18.md`) found that what makes Oxygen 6, Bricks, Webflow
 and Webstudio feel developer-grade is real CSS: styling that starts from classes, controls that map 1:1 to CSS
