@@ -227,6 +227,7 @@
       "blockTreeRules": { "since": "0.1.0", "kind": "value" },
       "blockView": { "since": "0.1.0", "kind": "value" },
       "buildHookRedirectMessage": { "since": "0.1.0", "kind": "value" },
+      "can": { "since": "0.1.0", "kind": "value" },
       "cancelBooking": { "since": "0.1.0", "kind": "value" },
       "cancelPayment": { "since": "0.1.0", "kind": "value" },
       "checkAccessibilityOnServer": { "since": "0.1.0", "kind": "value" },
@@ -543,6 +544,7 @@
       "shade": { "since": "0.1.0", "kind": "part" },
       "shares": { "since": "0.1.0", "kind": "part" },
       "treeComponents": { "since": "0.1.0", "kind": "part" },
+      "treeEmbeds": { "since": "0.1.0", "kind": "part" },
       "users": { "since": "0.1.0", "kind": "part" },
       "uses": { "since": "0.1.0", "kind": "part" },
       "version": { "since": "0.1.0", "kind": "part" }
@@ -673,7 +675,8 @@
         "A plugin's admin page may be `fullScreen` (`{ path, file, fullScreen: true }`): it gets the whole window, without the admin's sidebar, and brings its own header with a way back (the website editor).",
         "Bindings on pages (editor plan C4): a published page (`PublishedPage`) gains `entry`, the page's own field values its tree's bindings read (`entry.title`), which a frontend gives `resolvePage` with `site` (`{ name, url }`) and the items of the data sources its Each nodes loop over; `treeTypes` (server) says what a tree saved in an entry may read (in an item template, `treeTypes(fields, itemSource)`: the item it is shown for as `entry`), `listDataSources` and `resolveDataSource` (server, with `DataSourceInfo`) give the data sources and their items, and `fieldsExpressionType`, `fieldExpressionType`, `bindableValues`, `SITE_EXPRESSION_TYPE`, `sourceItemType` and `sourceItemValue` (shared) how fields, the site and a data source's items are typed and given to the renderer.",
         "Islands on pages (editor plan C4b): a server island's bindings read the visitor (`VISITOR_EXPRESSION_TYPE`: `signedIn`, `name`, `email`; the renderer adds `signedIn`), and a client island's route calls name visitor routes of plugins that are on, checked when a tree is saved; `visitorRouteList` (server, with `VisitorRoute`) lists them for an editor.",
-        "Components on pages (editor plan C5): the manifest's `treeComponents` gives a collection's tree fields their components (`(db) => lookup`, a `TreeComponents`; without it every instance is refused); a published page (`PublishedPage`) gains `components`, the library components its tree uses (`PublishedComponent`: tree, interface, defaults, variants, the nodes with local styles), and on the canvas `component`, a component previewed alone; `resolvePage` takes `component` for that."
+        "Components on pages (editor plan C5): the manifest's `treeComponents` gives a collection's tree fields their components (`(db) => lookup`, a `TreeComponents`; without it every instance is refused); a published page (`PublishedPage`) gains `components`, the library components its tree uses (`PublishedComponent`: tree, interface, defaults, variants, the nodes with local styles), and on the canvas `component`, a component previewed alone; `resolvePage` takes `component` for that.",
+        "Embeds and starter components (editor plan C5b): the manifest's `treeEmbeds` names, per collection, the plugin's own action whoever adds or changes a raw HTML embed in its tree fields needs; someone without it may save an entry with its embeds unchanged, and without it every embed is refused. A component's `source` property may name the one data source it takes (`ComponentProperty.source`), so its tree reads that source's item fields; a data source an instance's property holds is checked like an Each's when a tree is saved. `can` (server) says whether an actor may do an action, without refusing, for what a plugin shows or keeps by permission."
       ]
     }
   }

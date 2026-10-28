@@ -140,6 +140,10 @@ describe.skipIf(!TEST_DATABASE_URL)('data sources', () => {
     // A loop over a binding is the expression checker's, not the sources'.
     const bound: TreeNode = { ...each('d', 'collection:entry-probe-posts'), source: { kind: 'binding', expression: { type: 'path', root: 'entry', keys: ['items'] } } } as TreeNode
     expect(eachSourceIssues(tree(bound), 'content')).toEqual([])
+    // A component instance's source property, written in the tree (editor plan C5).
+    const instance = (parameters: Record<string, unknown>): TreeNode => ({ id: 'f', type: 'component', component: 'feed', props: { feed: { kind: 'literal', value: { source: 'collection:entry-probe-posts', parameters } as never }, title: { kind: 'literal', value: { nl: 'Nieuws' } } } })
+    expect(eachSourceIssues(tree(instance({ limit: 6 })), 'content')).toEqual([])
+    expect(eachSourceIssues(tree(instance({ limit: 500 })), 'content')).toEqual([{ path: 'content.nodes.0.props.feed.value.parameters.limit', message: expect.stringMatching(/^Posts: /) }])
   })
 
   it('types what a tree field\'s bindings read: the entry\'s own fields, the site and each source\'s items (editor plan C4)', async () => {

@@ -308,20 +308,22 @@ const FUNCTION_LIST: ExpressionFunction[] = [
   {
     name: 'isEmpty',
     group: 'list',
-    signature: 'isEmpty(listOrText)',
+    signature: 'isEmpty(value)',
     arity: [1, 1],
-    description: 'Whether a list has no items, a text no characters, or a value is nothing.',
+    description: 'Whether a list has no items, a text no characters, or a value (an image, a link, rich text) is nothing.',
     check: (args) => {
-      const problem = arity('isEmpty', args, 1, 1, 'a list or a text')
+      const problem = arity('isEmpty', args, 1, 1, 'a list, a text, an image, a link or rich text')
       if (problem) return problem
       const type = args[0]!.type
       if (type.kind === 'null') return t.boolean
       const kind = required(type).kind
-      return kind === 'list' || kind === 'text' || kind === 'url' ? t.boolean : { arg: 0, code: 'type', problem: `isEmpty takes a list or text, not ${describeType(type)}` }
+      return ['list', 'text', 'url', 'image', 'link', 'richtext'].includes(kind) ? t.boolean : { arg: 0, code: 'type', problem: `isEmpty takes a list, a text, an image, a link or rich text, not ${describeType(type)}` }
     },
     run: ([value]) => {
       if (value === null) return true
       if (typeof value === 'string') return value.length === 0
+      // An image, a link or rich text that is there.
+      if (typeof value === 'object' && !Array.isArray(value)) return false
       return list(value, 'isEmpty').length === 0
     }
   },

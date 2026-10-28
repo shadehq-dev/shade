@@ -255,6 +255,8 @@ describe('checkExpression: the approved functions', () => {
     expect(typeOf('length(entry.count)')).toBe('type@args.0: length takes a list or text, not a number')
     expect(typeOf('isEmpty(entry.products)')).toBe('on/off (true or false)')
     expect(typeOf('isEmpty(entry.count)')).toMatch(/^type@args.0:/)
+    // An image, a link or rich text that may be nothing (a component's optional image, C5b).
+    expect(typeOf('isEmpty(entry.photo)')).toBe('on/off (true or false)')
     expect(typeOf('first(entry.products)')).toBe('a record (id, name, price, stock, …) or nothing')
     expect(typeOf('last(entry.scores)')).toBe('a number or nothing')
     expect(typeOf('first(entry.title)')).toBe('type@args.0: first takes a list, not text')

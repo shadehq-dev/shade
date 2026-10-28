@@ -34,6 +34,12 @@ export interface ComponentProperty {
   translatable?: boolean
   /** Whether an instance must set it. Default false: the component's default applies. */
   required?: boolean
+  /**
+   * For `source`: the one data source it takes (`collection:posts`), so the component's tree reads its items' fields
+   * (`post.title`) and an instance picks only that source's settings. Absent: any source, whose items have no fields
+   * the checker knows.
+   */
+  source?: string
 }
 
 /**

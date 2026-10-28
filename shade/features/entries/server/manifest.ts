@@ -6,7 +6,7 @@ import { contentModelProblems, registerContentModel } from './content-model'
 import { registerCollectionTables, unregisterCollectionTables } from './model'
 import { registerPublishCheck, registerPublishPrecheck, unregisterPublishChecks, unregisterPublishPrechecks, type PublishCheck, type PublishPrecheck } from './publish-checks'
 import { registerSaveCheck, unregisterSaveChecks, type SaveCheck } from './save-checks'
-import { registerTreeComponents, unregisterTreeComponents, type TreeComponents } from './tree-components'
+import { registerTreeComponents, registerTreeEmbeds, unregisterTreeComponents, unregisterTreeEmbeds, type TreeComponents } from './tree-components'
 
 declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
@@ -42,6 +42,12 @@ declare module '../../../kernel/plugins/define' {
      * editor plan C5): read at each save (`(db) => lookup`). Without it, a tree field refuses every component instance.
      */
     treeComponents?: Record<string, TreeComponents>
+    /**
+     * The action whoever adds or changes a raw HTML embed in the tree fields of one of the plugin's collections needs,
+     * by collection slug (editor plan rule 1 and C5): one of the plugin's own actions. Someone without it may save
+     * the entry with its embeds unchanged. Without it, a tree field refuses every embed.
+     */
+    treeEmbeds?: Record<string, string>
   }
 }
 
@@ -50,6 +56,7 @@ let tables: string[] = []
 let checked: string[] = []
 let saveChecked: string[] = []
 let componentCollections: string[] = []
+let embedCollections: string[] = []
 let prechecked: string[] = []
 
 registerManifestPart({
@@ -151,6 +158,27 @@ registerManifestPart({
     for (const [collection, components] of Object.entries(plugin.treeComponents ?? {})) {
       registerTreeComponents(collection, components)
       componentCollections.push(collection)
+    }
+  }
+})
+
+registerManifestPart({
+  key: 'treeEmbeds',
+  validate: (plugin, problems) => {
+    const own = new Set((plugin.collections ?? []).map(collection => collection.slug))
+    for (const [collection, action] of Object.entries(plugin.treeEmbeds ?? {})) {
+      if (!own.has(collection)) problems.push(`treeEmbeds of "${collection}" must be for one of the plugin's own collections`)
+      if (typeof action !== 'string' || !action.startsWith(`${plugin.name}.`)) problems.push(`treeEmbeds of "${collection}" must name one of the plugin's own actions (${plugin.name}.…)`)
+    }
+  },
+  reset: () => {
+    for (const collection of embedCollections) unregisterTreeEmbeds(collection)
+    embedCollections = []
+  },
+  register: (plugin) => {
+    for (const [collection, action] of Object.entries(plugin.treeEmbeds ?? {})) {
+      registerTreeEmbeds(collection, action)
+      embedCollections.push(collection)
     }
   }
 })
