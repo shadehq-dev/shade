@@ -9,6 +9,13 @@ render on it as code components, pulled forward from C5.
 
 *Amended* on 28 October 2026 (editor plan C3, Dimitri, 28 October 2026): pages are built from HTML elements, not blocks. The structure panel works on elements and text with the tree's own operations (`insertNode`, `moveNode`, `duplicateNode`, `updateNode`), checked by its nesting rules; the element picker adds them (inside the selected element when it may hold them, else after it), and the settings panel changes an element's tag, its attributes as its tag allows them and a text's words, per language, each change an `update` patch. The canvas renders the page's tree without code components, and the live site, its preview and its 404 page render on the same renderer (point 9's C9 move, pulled forward for the pages): the canvas shows what the live site does.
 
+*Amended* on 28 October 2026 (editor plan C3, the style panel, [0015](0015-styles-and-interactions.md)): the protocol
+gains `styles`, the CSS the editor compiled from its unsaved styles, which the canvas puts in the page's
+`<style data-shade-styles>` as text (never holding `<`); in edit mode every element carries its `data-shade-style` key,
+so local styles apply before they are saved. One undo history holds the tree and the styles, and Save saves the page,
+then the styles. The editor takes the whole window (Dimitri, 28 October 2026): a full-screen page without the admin's
+sidebar, with its own header and a way back to the pages ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)).
+
 ## Context
 The editor plan (`docs/website-editor-plan-2026-10-18.md`) edits pages over the real frontend: the site's own code
 renders the draft inside an iframe in the admin, with every element marked by its node, and the admin owns the tree and

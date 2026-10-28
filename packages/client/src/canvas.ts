@@ -285,6 +285,18 @@ export function connectCanvas(options: CanvasOptions): Canvas {
       case 'token':
         token = message.token
         break
+      case 'styles': {
+        // The page's compiled styles, replaced by the editor's (unsaved ones too), as text.
+        let sheet = document.querySelector<HTMLStyleElement>('style[data-shade-styles]')
+        if (!sheet) {
+          sheet = document.createElement('style')
+          sheet.dataset.shadeStyles = ''
+          document.head.append(sheet)
+        }
+        sheet.textContent = message.css
+        requestAnimationFrame(redraw)
+        break
+      }
     }
   }
 

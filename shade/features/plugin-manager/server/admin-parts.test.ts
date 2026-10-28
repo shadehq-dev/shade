@@ -118,6 +118,9 @@ describe('the admin slot (decision 0009)', () => {
     const page = (path: string) => withAdmin({ pages: [{ path, file: 'admin/Home.vue' }] })
     expect(() => validatePlugin(page('/plugins/slot-test/../../users'))).toThrow(/admin page "\/plugins\/slot-test\/\.\.\/\.\.\/users" must be under/)
     expect(() => validatePlugin(page('/plugins/slot-test/orders/:id?'))).not.toThrow()
+    // A page may take the whole window (the website editor), and says so with a boolean only.
+    expect(() => validatePlugin(withAdmin({ pages: [{ path: '/plugins/slot-test/edit', file: 'admin/Edit.vue', fullScreen: true }] }))).not.toThrow()
+    expect(() => validatePlugin(withAdmin({ pages: [{ path: '/plugins/slot-test/edit', file: 'admin/Edit.vue', fullScreen: 'yes' as never }] }))).toThrow()
     const badge = (path: string) => withAdmin({ sidebar: [{ label: 'Home', icon: 'i-lucide-house', to: '/plugins/slot-test/home', requires: 'slot-test.read', badge: path }] })
     expect(() => validatePlugin(badge('/../../users/me'))).toThrow(/the badge of sidebar entry "Home" must be a path of one of the plugin's routes/)
     expect(() => validatePlugin(badge('unread-count'))).toThrow(/the badge of sidebar entry "Home"/)

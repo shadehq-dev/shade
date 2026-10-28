@@ -34,6 +34,8 @@ from `contract.json` by `pnpm sdk:changelog`; `sdk.test.ts` fails when this file
 - A published page (`PublishedPage`) gains `tree`, its node tree as saved; the website plugin's pages are built from elements (editor plan C3), so their `content`, the block view, is empty. The site's custom CSS is gone with the blocks it styled: `ClientCss`, the site data's `clientCss` and the preview bridge's `css` message are removed directly (decision 0009, before 0.1.0); the style panel (editor plan C3) takes its place.
 - The website editor's canvas (decision 0021): the canvas protocol between the editor and a frontend's edit route, version 2 of the preview bridge (`CANVAS_PROTOCOL_VERSION`, `EditorToCanvasMessage`, `CanvasToEditorMessage`, `CanvasOperation` and `CanvasRenderBody`).
 - Calendars (decision 0010 point 8): the type of a free time slot is `TimeSlot`, was `Slot`; `availableSlots`, `reserveSlot` and the rest keep their names. Without a deprecation, since 0.1.0 is not released.
+- The style panel (editor plan C3): a published page (`PublishedPage`) gains `localStyles`, the ids of its tree's nodes with local styles, which a frontend gives `resolvePage` so they get their `data-shade-style` key; the canvas protocol gains `styles`, the editor's compiled CSS (unsaved changes included), which the canvas puts in the page's `<style data-shade-styles>`; in edit mode every element gets its `data-shade-style` key.
+- A plugin's admin page may be `fullScreen` (`{ path, file, fullScreen: true }`): it gets the whole window, without the admin's sidebar, and brings its own header with a way back (the website editor).
 
 ### Added
 

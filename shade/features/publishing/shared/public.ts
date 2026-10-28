@@ -51,6 +51,11 @@ export const PublishedPage = z.object({
    * (`resolvePage`). An empty tree for a page with none.
    */
   tree: NodeTree,
+  /**
+   * The ids of `tree`'s nodes that have local styles (decision 0015), keyed by the page's `id` as their tree id: give
+   * them to `resolvePage` (`localStyles: { [id]: … }`), which marks those nodes with `data-shade-style` for the CSS.
+   */
+  localStyles: z.array(z.string().max(64)),
   /** Every media item referenced by `content` or `tree` (and `seo.image`), keyed by id. */
   media: z.record(Id, PublishedMedia),
   /** Path (`/about`) of every page referenced by a `LinkValue` in `content` or `tree`, keyed by page id. */

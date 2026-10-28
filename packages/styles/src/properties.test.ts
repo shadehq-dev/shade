@@ -143,10 +143,13 @@ describe('values as CSS', () => {
 
   it('leaves out an image whose media no longer resolves, or resolves to an unsafe address', () => {
     expect(valueCss({ kind: 'image', mediaId: 'gone' }, 'background-image', { ...context, resolveMedia: () => null })).toBeNull()
-    for (const url of ['javascript:alert(1)', 'data:image/svg+xml,<svg>', '//evil.example/a.png', 'http://example.com/a.png', '/a.png") ; x', '/a b.png', '/a\\b.png', '/a\'.png', '/a(1).png', '/../secret']) {
+    for (const url of ['javascript:alert(1)', 'data:image/svg+xml,<svg>', '//evil.example/a.png', 'http:/example.com/a.png', '/a.png") ; x', '/a b.png', '/a\\b.png', '/a\'.png', '/a(1).png', '/../secret']) {
       expect(valueCss({ kind: 'image', mediaId: 'x' }, 'background-image', { ...context, resolveMedia: () => url }), url).toBeNull()
     }
     expect(valueCss({ kind: 'image', mediaId: 'x' }, 'background-image', { ...context, resolveMedia: () => 'https://cdn.example.com/media/a.webp?w=800' })).toBe('url("https://cdn.example.com/media/a.webp?w=800")')
+    // The media library's address on a developer's machine is http; a path written in the styles stays on the site.
+    expect(valueCss({ kind: 'image', mediaId: 'x' }, 'background-image', { ...context, resolveMedia: () => 'http://localhost:3000/uploads/a.webp' })).toBe('url("http://localhost:3000/uploads/a.webp")')
+    expect(valueCss({ kind: 'image', path: 'http://example.com/a.png' }, 'background-image', context)).toBeNull()
   })
 
   it('checks the whole sample site', () => {

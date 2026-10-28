@@ -238,7 +238,7 @@ describe('rich text, links and images where they stand', () => {
     const prose: LibraryComponent = { interface: { props: { body: { type: 'richtext' } }, slots: {} }, tree: tree(el('r', 'section', {}, [text('t', bound('props.body'))])) }
     const instance = { id: 'x', type: 'component', component: 'prose', props: { body: lit({ en: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hello' }] }] } }) } } as TreeNode
     expect(html([instance], { components: { prose } })).toBe('<section><p>Hello</p></section>')
-    expect(html([instance], { components: { prose }, edit: true })).toBe('<section data-shade-node="r" data-shade-instance="x"><p data-shade-node="t" data-shade-instance="x">Hello</p></section>')
+    expect(html([instance], { components: { prose }, edit: true })).toBe('<section data-shade-style="component:prose:r" data-shade-node="r" data-shade-instance="x"><p data-shade-node="t" data-shade-instance="x">Hello</p></section>')
   })
 
   it('turns a link property into an href and an image property into a media address, checked where they go', () => {

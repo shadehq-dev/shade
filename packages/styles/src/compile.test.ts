@@ -175,7 +175,8 @@ describe('compileStyles', () => {
     const unsafe = compileStyles(styles, { resolveMedia: () => 'javascript:alert(1)' })
     expect(unsafe.ok && unsafe.css).not.toContain('javascript')
     // An address may hold characters the last check looks for elsewhere: an @, a colon, a semicolon.
-    for (const url of ['https://cdn.example.com/media/hero@2x.webp', '/uploads/a;b.webp', 'https://cdn.example.com/x.webp?v=1&f=webp#a:b']) {
+    // The media library's own address on a developer's machine is http.
+    for (const url of ['https://cdn.example.com/media/hero@2x.webp', '/uploads/a;b.webp', 'https://cdn.example.com/x.webp?v=1&f=webp#a:b', 'http://localhost:3000/uploads/a.webp']) {
       expect(css(styles, { resolveMedia: () => url })).toContain(`background-image:url("${url}")`)
     }
   })
