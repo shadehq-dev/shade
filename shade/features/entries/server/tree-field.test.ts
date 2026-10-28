@@ -11,7 +11,9 @@ import { createEntry, getEntry, getPublicEntry, publishEntry, saveEntry } from '
 
 /*
  * A tree field (editor plan C3): elements and text, checked by `validateTree` with the site's languages when saved,
- * stored and published as it was checked. Components, embeds and bindings are refused until their lookups come.
+ * stored and published as it was checked. Components and embeds are refused until their lookups come (C5); bindings
+ * read what data registers (`treeTypes`: the entry's own fields, the site and the sources' items, tested with the data
+ * sources).
  */
 describe.skipIf(!TEST_DATABASE_URL)('tree fields', () => {
   let test: TestDatabase
@@ -84,11 +86,11 @@ describe.skipIf(!TEST_DATABASE_URL)('tree fields', () => {
     expect((await refused(body(text('t', { nl: 'Welkom', de: 'Willkommen' }))))[0]!.path).toMatch(/^data\.body\.nodes\.0/)
   })
 
-  it('refuses what a page built from elements can\'t hold yet: scripts, components, embeds and bindings', async () => {
+  it('refuses what a page built from elements can\'t hold: scripts, components and embeds (until C5), and bindings to what isn\'t there', async () => {
     const script = body({ id: 's', type: 'element', tag: 'script', children: [] })
     const component = body({ id: 'c', type: 'component', component: 'hero', props: {} })
     const embed = body({ id: 'e', type: 'embed', html: '<b>Hi</b>' })
-    const binding = body({ id: 'b', type: 'text', value: { kind: 'binding', expression: { type: 'path', root: 'entry', keys: ['title'] } } })
+    const binding = body({ id: 'b', type: 'text', value: { kind: 'binding', expression: { type: 'path', root: 'entry', keys: ['price'] } } })
     for (const tree of [script, component, embed, binding]) expect((await refused(tree)).length).toBeGreaterThan(0)
   })
 

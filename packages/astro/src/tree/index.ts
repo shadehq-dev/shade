@@ -7,4 +7,4 @@ export { ShadeHead, ShadeNodes, ShadeTree }
 export type { CodeComponentProps, CodeComponents } from './code'
 export { applyCacheHeaders, type AstroResponseContext } from './cache'
 export { visitorProjection, VISITOR_FIELDS, type UserApi } from './visitor'
-export { cacheHeaders, headData, pageSources, renderServerIsland, resolvePage, sitemapXml } from '@shadestack/render'
+export { cacheHeaders, headData, pageSources, renderServerIsland, resolvePage, sitemapXml, sourceKey } from '@shadestack/render'

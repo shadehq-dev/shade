@@ -306,7 +306,7 @@ before that.
 | A data token reaching pages | Data tokens refuse collections whose entries have an address (`linkable`) | `data.test.ts`: "needs collections for a data token, and only for a data token" |
 | Redirect chains and loops | Every redirect points at a final target; a loop is refused | `plugins/website/server/redirects.test.ts`: "never makes chains or loops" |
 | Core growing a website part again, or naming the plugin | The architecture test and the plugin names rule | `architecture.test.ts`: "has none of the website's parts and imports none"; `plugin-names.test.ts` |
-| The editor's saves (C1 on) carrying more than elements and text, or a role lifting a lock in the browser only | The tree field's check refuses components, embeds and bindings until C4 and C5 pass their lookups ([0014](0014-pages-are-a-typed-node-tree.md)); locks enforced by the API (C6) | `shade/features/entries/server/tree-field.test.ts`: "refuses what a page built from elements can't hold yet …"; locks: to be built (C6) |
+| The editor's saves (C1 on) carrying more than elements, text, If, Each and bindings, a binding reading what the page can't, or a role lifting a lock in the browser only | The tree field's check refuses components and embeds until C5 passes their lookups, and checks bindings against `treeTypes` (C4a, [0014](0014-pages-are-a-typed-node-tree.md)); the publish check again; locks enforced by the API (C6) | `shade/features/entries/server/tree-field.test.ts`: "refuses what a page built from elements can't hold …"; `shade/features/data/server/sources.test.ts`: "types what a tree field's bindings read …"; `plugins/website/server/data.test.ts`; locks: to be built (C6) |
 
 Not covered here: the component library's own screens (C5). A due schedule publishes in its own transaction and is
 marked done after it: a process that stops between the two publishes the same version again a minute later, which
@@ -332,9 +332,10 @@ error goes to the error log.
   [0012](0012-drafts-schedules-reviews-and-releases.md)) work on the plugin's collections as on any other.
 
 ## Revisit when
-- Editor plan C4 and C5 bring bindings, embeds and components to pages, with the expression checker, the embed
+- Editor plan C4b and C5 bring islands, embeds and components to pages, with the visitor's projection, the embed
   permission and the component library ([0014](0014-pages-are-a-typed-node-tree.md)), and rebuild what only existed as
-  blocks (forms, search, cards and lists, item templates' content).
+  blocks (forms, search, item templates' content: their own step after C4). Lists of a collection's items are Each
+  nodes since C4a.
 - An instance is live: moving tables between owners, or converting stored data, needs a migration path of its own.
 - A second plugin keeps a website (a shop's own pages): read routes are already per plugin, but site keys are first
   come, first served; a namespace for site keys would be the answer.
