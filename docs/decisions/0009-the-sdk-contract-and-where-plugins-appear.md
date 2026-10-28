@@ -15,6 +15,10 @@ old 0055, old 0059 and old 0070.
 
 *Amended* on 22 October 2026 (the user API pull request): the visitor API is now the user API (Dimitri, 22 October 2026, after the team and users rename): its paths are `/api/v1/user/*` (were `/api/v1/visitor/*`); `@shadestack/client`'s `callVisitorRoute` is `callUserRoute` (entry `@shadestack/client/user`, was `/visitor`), and the site context's `visitorApiUrl` is `userApiUrl`, renamed directly in `contract.json` with a release note since 0.1.0 is not released. "Visitor" still means anyone on the site, signed in or not: the render context's `visitor`, the tree's `visitor` bindings and the content API's `visitorAccounts` keep the word, and so do the signed `abilities` kinds (`visitorRoutes`…).
 
+*Amended* on 28 October 2026 (editor plan C3): a plugin's admin page may be `fullScreen`; it gets the whole window, in
+the admin's `full-screen` layout, without the sidebar, and brings its own header with a way back (the website editor).
+It stays the plugin's own markup, where its package's stylesheet applies.
+
 ## Context
 Every plugin, official or a client's own, is built on one package: `@shadestack/plugin-sdk`. It began (old 0031) as one
 entry point so plugins stopped importing core's internal files by relative path; commerce and appointments then used

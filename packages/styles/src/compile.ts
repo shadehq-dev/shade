@@ -216,7 +216,7 @@ const CUSTOM_PROPERTY = /^--[a-z][a-z0-9-]{0,63}$/
 /** A `var()` reading a custom property under SHADE's variable prefixes, in any case (declaring one is `grammarProblem`'s). */
 const RESERVED_REFERENCE = new RegExp(String.raw`var\(--(?:${RESERVED_VARIABLE_PREFIXES.join('|')})`, 'i')
 /** A quoted safe address, as `valueCss` writes one (`isSafeImageUrl`). */
-const SAFE_URL = /url\("(?:\/(?!\/)|https:\/\/)[A-Za-z0-9._~!$&*+,;=:@/%?#-]*"\)/g
+const SAFE_URL = /url\("(?:\/(?!\/)|https?:\/\/)[A-Za-z0-9._~!$&*+,;=:@/%?#-]*"\)/g
 
 /** Why the blocks of `css` (its strings and safe addresses already checked) aren't in the compiler's grammar, or null. */
 function grammarProblem(css: string): string | null {

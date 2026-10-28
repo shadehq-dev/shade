@@ -81,11 +81,11 @@ export function cssString(text: string): string {
 }
 
 /**
- * An image address that may stand in `url("…")`: a path on the site, or an https address with no quote,
+ * An image address that may stand in `url("…")`: a path on the site, or an http or https address with no quote,
  * parenthesis, backslash, space or control character, no dot segment, and no percent-escaped dot, slash or backslash
  * (which URL parsers read as a dot segment or a separator). Checked again on what `resolveMedia` gives, never trusted.
  */
-const SAFE_IMAGE_URL = /^(?:\/(?!\/)|https:\/\/[A-Za-z0-9.-]+(?::\d{1,5})?(?:\/|$))[A-Za-z0-9._~!$&*+,;=:@/%?#-]*$/
+const SAFE_IMAGE_URL = /^(?:\/(?!\/)|https?:\/\/[A-Za-z0-9.-]+(?::\d{1,5})?(?:\/|$))[A-Za-z0-9._~!$&*+,;=:@/%?#-]*$/
 /** A dot segment (`/./`, `/../`), plain. */
 export const DOT_SEGMENT = /(^|\/)\.\.?(\/|$)/
 /** A percent-escaped dot, slash or backslash (`%2e`, `%2F`, `%5c`): a dot segment or a separator once decoded. */
@@ -160,7 +160,9 @@ function singleCss(value: SingleValue, context: ValueContext): string | null {
     ].filter(Boolean).join(' ')).join(',')
     case 'image': {
       const url = 'mediaId' in value ? context.resolveMedia?.(value.mediaId) : value.path
-      return typeof url === 'string' && isSafeImageUrl(url) ? `url("${url}")` : null
+      // A media library image's address comes from SHADE's own configuration, http on a developer's machine
+      // (`http://localhost:3000/uploads`); a path an editor writes stays a path on the site (decision 0015).
+      return typeof url === 'string' && isSafeImageUrl(url) && ('mediaId' in value || url.startsWith('/')) ? `url("${url}")` : null
     }
     case 'gradient': return `linear-gradient(${formatNumber(value.angle)}deg,${value.stops.map(stop => `${colorLike(stop.color)}${stop.at === undefined ? '' : ` ${formatNumber(stop.at)}%`}`).join(',')})`
     case 'tracks': {

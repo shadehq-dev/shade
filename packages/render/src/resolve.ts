@@ -158,7 +158,10 @@ export interface RenderInput {
   links?: LinkResolver
   /** Local styles by tree id, then node id (`StyleSheet['local']`, decision 0015): which nodes get `data-shade-style`. */
   localStyles?: Readonly<Record<string, Readonly<Record<string, unknown>>>>
-  /** Edit mode: every element gets `data-shade-node` (and `data-shade-instance`); server islands render for nobody. */
+  /**
+   * Edit mode: every element gets `data-shade-node` (and `data-shade-instance`) and its `data-shade-style` key, so the
+   * editor's unsaved local styles apply; server islands render for nobody.
+   */
   edit?: boolean
 }
 
@@ -669,6 +672,9 @@ export function resolvePage(input: RenderInput): RenderResult {
       const key = localStyleKey(ctx.frame.treeId, node.id)
       attributes[LOCAL_STYLE_ATTRIBUTE] = key
       localStyles.add(key)
+    } else if (input.edit) {
+      // In the editor every element can take local styles before they are saved (editor plan C3).
+      attributes[LOCAL_STYLE_ATTRIBUTE] = localStyleKey(ctx.frame.treeId, node.id)
     }
     const mark = marks(ctx, node.id)
     Object.assign(attributes, mark)

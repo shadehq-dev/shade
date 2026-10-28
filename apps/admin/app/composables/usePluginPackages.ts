@@ -44,11 +44,12 @@ export function usePluginPackages() {
         document.head.append(link)
       }
       for (const page of pkg.pages) {
-        // `meta.plugin`: not found while the plugin is off, like SHADE's own plugins' pages (auth.global.ts).
+        // `meta.plugin`: not found while the plugin is off, like SHADE's own plugins' pages (auth.global.ts). A
+        // full-screen page has its own layout (layouts/full-screen.vue).
         router.addRoute({
           path: page.path,
           name: page.name,
-          meta: { plugin: pkg.name },
+          meta: { plugin: pkg.name, ...(page.fullScreen ? { layout: 'full-screen' } : {}) },
           component: () => import(/* @vite-ignore */ page.module).then((module: { default: unknown }) => module.default as never)
         })
       }

@@ -14,7 +14,8 @@ import { NodeId } from '@shadestack/tree'
  * message is parsed with its schema and dropped when it fails; outside an iframe the canvas stays inert; the edit
  * route answers with `frame-ancestors <admin origin>`.
  *
- * The canvas renders nothing it was not given by the admin and its own server: what a patch holds is checked by the
+ * The canvas renders nothing it was not given by the admin and its own server, and styles only as the editor's compiled
+ * CSS (`styles`), written as the text of its style element: what a patch holds is checked by the
  * tree's operations as it is applied, and again by the renderer (the stored tree read with its schema) on the server.
  */
 
@@ -66,7 +67,13 @@ export const EditorToCanvasMessage = z.discriminatedUnion('type', [
   /** The colour mode to show (`data-shade-mode` on the page, decision 0015), or `null` for the visitor's own. */
   z.strictObject({ ...envelope, type: z.literal('mode'), mode: z.string().regex(/^[a-z][a-z0-9-]{0,31}$/).nullable() }),
   /** A renewed preview token, for the next renders. */
-  z.strictObject({ ...envelope, type: z.literal('token'), token: z.string().min(1).max(2000) })
+  z.strictObject({ ...envelope, type: z.literal('token'), token: z.string().min(1).max(2000) }),
+  /**
+   * The site's styles as the editor has them, unsaved changes included (editor plan C3): the CSS `compileStyles`
+   * wrote, output check passed, in the admin. The canvas puts it in the page's `<style data-shade-styles>` as text, in
+   * place of the CSS the last publish compiled. Never holds `<`.
+   */
+  z.strictObject({ ...envelope, type: z.literal('styles'), css: z.string().max(2_000_000).refine(css => !css.includes('<')) })
 ])
 export type EditorToCanvasMessage = z.infer<typeof EditorToCanvasMessage>
 

@@ -11,11 +11,16 @@ import type { PluginAction } from '../../../kernel/plugins/define'
  * their `requires`, settings sections only to admins. Browser-safe: the admin's screens use the types and views.
  */
 
-/** A page of the plugin's own, at `path` (under `/plugins/<name>/`). `file` is a .vue file relative to the plugin's folder. */
+/**
+ * A page of the plugin's own, at `path` (under `/plugins/<name>/`). `file` is a .vue file relative to the plugin's
+ * folder. A `fullScreen` page gets the whole window, without the admin's sidebar: it brings its own header, with a way
+ * back (the website editor).
+ */
 export interface PluginAdminPage {
   path: string
   file: string
   name?: string
+  fullScreen?: boolean
 }
 
 export interface PluginSidebarEntry<N extends string = string> {
@@ -125,7 +130,7 @@ const SidebarEntry = z.strictObject({ label: Label, icon: Icon, to: z.string().m
  * know (a typo such as `requries`, or a part of a later SHADE) is refused, never ignored.
  */
 export const PluginAdminPart = z.strictObject({
-  pages: z.array(z.strictObject({ path: z.string().max(300), file: VueFile, name: z.string().max(100).optional() })).max(50).optional(),
+  pages: z.array(z.strictObject({ path: z.string().max(300), file: VueFile, name: z.string().max(100).optional(), fullScreen: z.boolean().optional() })).max(50).optional(),
   locales: Folder.optional(),
   sidebar: z.union([
     z.array(SidebarEntry).max(20),

@@ -5,6 +5,19 @@ CSS compiler, with old 0065's amendment), old 0064 (the interactions runtime, wi
 holds of old 0018 (layered design) and old 0019's WCAG criteria for motion, and the website editor plan's steps B3 and
 B5.
 
+*Amended* on 28 October 2026 (editor plan C3, the style panel): the website editor styles the selected element with
+this model (Dimitri, 28 October 2026: two steps, the selected element first; the site's variables, breakpoints and
+container queries get a screen of their own next). Styling a bare element sets its own (local) styles; picking one of
+its classes styles every element with it; classes are made by typing a name (their id from it, never under `shade-` or
+`site-`), renamed and taken off there. A change goes to the rule of the screen previewed (point 6's breakpoint), the
+state and pseudo-element picked, or a container query; each allowed property has its control, and the dot beside it is
+`originsOf`'s kind (point 7). The editor compiles the unsaved sheet with `compileStyles` and sends the canvas the CSS
+([0021](0021-editing-over-the-real-frontend.md)); in edit mode every element carries its `data-shade-style` key so
+unsaved local styles apply, and a published page names the nodes with local styles (`localStyles`) for the renderer
+(point 8). A media library image's address in the styles may be http as well as https, as an image's in the tree
+([0017](0017-frontends-and-the-rendering-core.md)): it comes from SHADE's configuration (`http://localhost:3000/uploads`
+on a developer's machine); a `path` written in the styles stays a path on the site.
+
 ## Context
 The editor plan's research (`docs/website-editor-plan-2026-10-18.md`) found that what makes Oxygen 6, Bricks, Webflow
 and Webstudio feel developer-grade is real CSS: styling that starts from classes, controls that map 1:1 to CSS
@@ -266,7 +279,7 @@ What changed from the old records:
       (`startPageInteractions()`) after their islands hydrate, restart it when an island replaces marked elements, and
       their conformance suite checks the markers ([0017](0017-frontends-and-the-rendering-core.md)). Today the islands'
       runtime only dispatches a `shade:interaction` event for `playInteraction`;
-    - the style panel (C3) and the interactions panel (C7) in the editor; who may change styles and interactions (C6).
+    - the interactions panel (C7) in the editor (the style panel is built, C3); who may change styles and interactions (C6).
       Until C6, interactions are a designer's, like styles; whether the `styles` lock covers interactions or a new lock
       is needed is C6's question.
 

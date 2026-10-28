@@ -649,7 +649,7 @@ export function pluginPackagesAdmin(ctx: ServiceContext, loaded: readonly Loaded
     ...adminPartsView(plugin.admin, file => fileUrl(pkg, adminModulePath(file)), admin),
     name: pkg.name,
     version: pkg.version,
-    pages: (plugin.admin?.pages ?? []).map(page => ({ path: page.path, name: page.name ?? `${plugin.name}${page.path.replaceAll('/', '-')}`, module: fileUrl(pkg, adminModulePath(page.file)) })),
+    pages: (plugin.admin?.pages ?? []).map(page => ({ path: page.path, name: page.name ?? `${plugin.name}${page.path.replaceAll('/', '-')}`, module: fileUrl(pkg, adminModulePath(page.file)), ...(page.fullScreen ? { fullScreen: true } : {}) })),
     sidebar: sidebarEntriesOf(plugin.admin).map(entry => ({
       label: entry.label,
       icon: entry.icon,

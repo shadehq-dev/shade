@@ -365,12 +365,16 @@ describe('resolvePage: embeds, edit mode and limits', () => {
     expect(codes([{ id: 'e', type: 'embed', html: '<p onclick="x()">x</p>' } as TreeNode])).toEqual(['structure'])
   })
 
-  it('marks every element with its node and instances in edit mode, and changes nothing else', () => {
+  it('marks every element with its node, instances and local style key in edit mode, and changes nothing else', () => {
     const nodes = [el('s', 'section', {}, [el('h', 'h1', {}, [text('t', 'Hi')]), { id: 'i1', type: 'component', component: 'card' } as TreeNode])]
     const plain = html(nodes, { components: { card } })
     const edit = html(nodes, { components: { card }, edit: true })
-    expect(edit).toBe('<section data-shade-node="s"><h1 data-shade-node="h">Hi</h1><article class="card" data-shade-node="c-root" data-shade-instance="i1"><h2 data-shade-node="c-h" data-shade-instance="i1">Untitled</h2><footer data-shade-node="c-f" data-shade-instance="i1">No footer</footer></article></section>')
-    expect(edit.replace(/ data-shade-(node|instance)="[^"]*"/g, '')).toBe(plain)
+    expect(edit.replace(/ data-shade-style="[^"]*"/g, '')).toBe('<section data-shade-node="s"><h1 data-shade-node="h">Hi</h1><article class="card" data-shade-node="c-root" data-shade-instance="i1"><h2 data-shade-node="c-h" data-shade-instance="i1">Untitled</h2><footer data-shade-node="c-f" data-shade-instance="i1">No footer</footer></article></section>')
+    expect(edit.replace(/ data-shade-(node|instance|style)="[^"]*"/g, '')).toBe(plain)
+    // Every element can take local styles before they are saved; only those with some count as styled.
+    const result = render([el('p', 'p', {}, [text('t', 'Hi')]), el('q', 'p')], { edit: true, localStyles: { page: { q: {} } } })
+    expect(pageHtml(result)).toBe('<p data-shade-style="page:p" data-shade-node="p">Hi</p><p data-shade-style="page:q" data-shade-node="q"></p>')
+    expect(result.localStyles).toEqual(['page:q'])
   })
 
   it('refuses a tree that is not a node tree', () => {
