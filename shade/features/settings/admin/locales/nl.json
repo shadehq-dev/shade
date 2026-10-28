@@ -40,6 +40,19 @@
         "description": "Laat een veld leeg om de tekst van de standaardtaal te gebruiken."
       },
       "savedApart": "Apart opgeslagen"
+    },
+    "about": {
+      "title": "Over SHADE",
+      "version": "SHADE {version}",
+      "licence": "SHADE mag je vrij gebruiken, aanpassen en hosten, ook commercieel, onder de Apache License 2.0.",
+      "brand": "De naam SHADE en het logo zijn van RG Digital en vallen niet onder die licentie. Een aangepaste versie die je deelt, krijgt een andere naam: zie TRADEMARKS.md in de repository van SHADE.",
+      "notice": "Vermelding",
+      "noNotice": "Deze build heeft geen NOTICE-bestand. De Apache License vraagt elke kopie van SHADE, aangepast of niet, het te bewaren.",
+      "thirdParty": "Software van derden",
+      "thirdPartyHelp": "SHADE is gebouwd op {count} opensourcepakketten. Elk houdt zijn eigen licentie.",
+      "filter": "Zoek een pakket of licentie",
+      "noMatch": "Geen pakket gevonden.",
+      "noList": "De lijst met licenties van derden komt mee met een gebouwde SHADE-image; deze ontwikkelserver heeft hem niet."
     }
   }
 }

@@ -3,15 +3,19 @@
 // installed next to it in the image.
 //   node scripts/build.mjs   → dist/server.mjs, dist/accessibility-thread.mjs (decision 0013), dist/process-thread.mjs
 //                               (plugins' processes, decision 0010 point 16), dist/console/create-admin.mjs,
-//                               dist/console/env-file.mjs
+//                               dist/console/env-file.mjs, and SHADE's licence beside them (decision 0020): LICENSE,
+//                               NOTICE, the admin template's MIT notice (apps/admin/LICENSE, as NOTICE names it) and
+//                               third-party-licences.json, which the About screen reads (src/about.ts)
 // Server packages (decision 0007) run on the API's own SDK, zod and drizzle: the server is built together with
 // `plugin-hooks.mjs` and one file per shared module (`shared-modules/<name>.mjs`, src/plugin-modules.ts), with code
 // splitting, so those files and the server share one copy of everything (`chunks/`).
 import { build } from 'esbuild'
-import { readdirSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { copyFileSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
+const repo = fileURLToPath(new URL('../../..', import.meta.url))
 
 const common = {
   bundle: true,
@@ -47,4 +51,43 @@ export async function buildApi({ outdir = `${root}dist`, extraEntries = {} } = {
   await build({ ...common, entryPoints: { 'create-admin': `${root}src/console/create-admin.ts`, 'env-file': `${root}src/console/env-file.ts` }, outdir: `${outdir}/console` })
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) await buildApi()
+/**
+ * Licences pnpm can't read from a package, checked by hand: vaul-vue (through Nuxt UI) ships no LICENSE file and no
+ * `license` field, and its repository (github.com/unovue/vaul-vue) is MIT; tosource (through @nuxtjs/i18n) has no
+ * `license` field, and its LICENSE file is the zlib licence's text.
+ */
+export const KNOWN_LICENCES = { 'vaul-vue': 'MIT', 'tosource': 'Zlib' }
+
+/** The production packages of the API and the admin, by name, with their versions and licences (`pnpm licenses list`). */
+export function thirdPartyLicences() {
+  const execPath = process.env.npm_execpath
+  const viaNode = execPath && /pnpm/i.test(execPath) && /\.[cm]?js$/.test(execPath)
+  const args = ['licenses', 'list', '--prod', '--json', '--filter', '@shadestack/api', '--filter', '@shadestack/admin']
+  const result = viaNode
+    ? spawnSync(process.execPath, [execPath, ...args], { cwd: repo, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+    : spawnSync('pnpm', args, { cwd: repo, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, shell: process.platform === 'win32' })
+  if (result.status !== 0) throw new Error(`pnpm licenses list failed: ${result.stderr || result.error}`)
+  const byLicence = JSON.parse(result.stdout)
+  const packages = Object.entries(byLicence).flatMap(([license, list]) => list.map(item => ({
+    name: item.name,
+    versions: [...item.versions].sort(),
+    license: license === 'Unknown' && KNOWN_LICENCES[item.name] ? KNOWN_LICENCES[item.name] : license
+  })))
+  // The workspace's own packages are SHADE.
+  return packages.filter(item => !item.name.startsWith('@shadestack/')).sort((a, b) => a.name.localeCompare(b.name))
+}
+
+/** SHADE's licence files and the third-party list, beside the built server in `outdir`. */
+export function writeLicences(outdir = `${root}dist`) {
+  copyFileSync(`${repo}LICENSE`, `${outdir}/LICENSE`)
+  copyFileSync(`${repo}NOTICE`, `${outdir}/NOTICE`)
+  mkdirSync(`${outdir}/apps/admin`, { recursive: true })
+  copyFileSync(`${repo}apps/admin/LICENSE`, `${outdir}/apps/admin/LICENSE`)
+  writeFileSync(`${outdir}/third-party-licences.json`, `${JSON.stringify(thirdPartyLicences(), null, 2)}
+`)
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  await buildApi()
+  writeLicences()
+}

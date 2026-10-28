@@ -287,6 +287,8 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .put('/errors/alert-rules', errors.updateRules)
   // Whether a worker container answers (decision 0002 point 3): every admin screen asks.
   api.get('/health/worker', errors.backgroundWork)
+  // The About screen: SHADE's version, licence and NOTICE (decision 0020).
+  api.get('/about', settings.about)
 
   // The plugins' editor and token routes (`auth: 'session' | 'token'`): each route decides its own authentication,
   // so only the same-origin check runs here.
