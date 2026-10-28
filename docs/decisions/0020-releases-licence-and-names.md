@@ -9,6 +9,34 @@ rename to SHADE), old 0074 (the names shadehq.dev, @shadestack, shadehq-dev), ol
 
 *Amended* on 22 October 2026 (the user API pull request): the visitor API is now the user API (Dimitri, 22 October 2026, after the team and users rename): its paths are `/api/v1/user/*` (were `/api/v1/visitor/*`): the names under SHADE's own prefixes are `SHADE_USER_URL`, the cookie `shade_user.*`, the meta tag `shade-user-api` and the key label `shade:user-auth:`. "Visitor" still means anyone on the site, signed in or not: the render context's `visitor`, the tree's `visitor` bindings and the content API's `visitorAccounts` keep the word, and so do the signed `abilities` kinds (`visitorRoutes`…).
 
+*Amended* on 28 October 2026 (the licence, Dimitri, 28 October 2026): **SHADE's code moves to the Apache License 2.0**
+(`Apache-2.0`), replacing point 3's split. Nothing was published, so every repository changes directly.
+- **What changes:** core and the apps from BUSL-1.1 to Apache-2.0; the SDK and the framework packages from
+  FSL-1.1-ALv2 to Apache-2.0; the official plugins (`shade-plugin-*`), `shade-docs` and `shade-site` to Apache-2.0.
+  There is no change date and no change licence any more: each version is Apache-2.0 from the day it is published.
+  `shade-workspace` gets no licence: it only gathers the other repositories to work on them together.
+- **What stays out:** the brand. The name SHADE, the logo and every brand file (`shade-brand`, and the brand files in
+  the code repositories, which move into their own `brand/` folders) stay RG Digital's, all rights reserved, used only
+  as `TRADEMARKS.md` says. The Apache License grants no trademark rights (its section 6).
+- **Why:** RG Digital earns from building systems on SHADE and running instances for clients, not from licences. SHADE
+  is free to self-host, with nothing behind a paywall. Anyone should be able to check what they may do with the code
+  without asking. A change sent back as a pull request helps everyone who runs SHADE; a licence that limits use pushes
+  people towards forks instead.
+- **What protects SHADE now:** the `NOTICE` file, which a fork must keep under the Apache License (its section 4(d));
+  the trademark policy (`TRADEMARKS.md`), so a fork uses another name and no brand files; and an About screen in the
+  admin that shows the `NOTICE` text, read from the built image, so it stays visible in a running fork.
+- **Contributions:** outside pull requests are welcome, signed off under the Developer Certificate of Origin
+  (`git commit -s`); no contributor agreement. With Apache-2.0 there is no later licence choice for an agreement to keep.
+- **What it replaces in point 3:** the BSL text and its parameters (licensor, Additional Use Grant, Change Date, Change
+  License), "what it refuses" (a competing hosted offering is allowed now, under another name), the FSL for the SDK and
+  the framework packages, the `license` split and the release script's check of it (which now checks Apache-2.0 and
+  that every package carries `LICENSE` and `NOTICE`), "no outside code contributions", and the trademark sentence about
+  the BSL and the FSL. `apps/admin/LICENSE` (the MIT notice of the Nuxt UI dashboard template) stays, and `NOTICE`
+  names it. Which repositories go public, and when, is unchanged; the licence no longer depends on it. Point 3's
+  rejected alternative "Apache-2.0, MIT or plain AGPL now" is rejected no longer, for the reasons above. The
+  threat model's licence row and the *Revisit when* items about the contributor agreement and the other repositories'
+  licences are settled by this note.
+
 ## Context
 Every client runs the same SHADE image ([0002](0002-an-instance-anywhere-docker-runs.md)); plugins are installed
 packages built against a published SDK ([0007](0007-trusted-and-untrusted-plugins.md),
