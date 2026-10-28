@@ -41,6 +41,7 @@
       "light": "Light",
       "dark": "Dark",
       "language": "Language",
+      "about": "About SHADE",
       "logout": "Sign out"
     },
     "nav": {

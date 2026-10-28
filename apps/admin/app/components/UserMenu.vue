@@ -53,6 +53,10 @@ const items = computed<DropdownMenuItem[][]>(() => ([[{
     checked: locale.value === option.code,
     onSelect: () => setLocale(option.code)
   }))
+}, {
+  label: t('app.userMenu.about'),
+  icon: 'i-lucide-info',
+  to: '/about'
 }], [{
   label: t('app.userMenu.logout'),
   icon: 'i-lucide-log-out',

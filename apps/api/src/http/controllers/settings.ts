@@ -1,4 +1,5 @@
 import {
+  aboutShade,
   getLanguages,
   getPublicSettings,
   getSettings,
@@ -7,8 +8,12 @@ import {
   updateSettings
 } from '@shadestack/core/services'
 import type { UpdateSiteSettingsInput } from '@shadestack/core/schema'
+import { aboutFiles } from '../../about'
 import type { Ctx } from '../env'
 import { rawBody } from '../input'
+
+/** SHADE's version, licence, NOTICE and third-party licences, for the About screen (decision 0020): every signed-in team member. */
+export const about = async (c: Ctx) => c.json(aboutShade(c.var.ctx, await aboutFiles()))
 
 /** Site settings and languages (routes/api.ts: /api/settings, /api/languages). */
 export const show = async (c: Ctx) => c.json(await getSettings(c.var.ctx))

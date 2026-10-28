@@ -210,6 +210,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   uploadMedia: checks(),
 
   // The signed-in editor's own account, or what they see filtered by their rights.
+  aboutShade: signedIn({ notice: null, thirdParty: null }),
   backgroundWorkStatus: signedIn({ here: false }),
   changePassword: signedIn(),
   confirmTwoFactor: signedIn(),

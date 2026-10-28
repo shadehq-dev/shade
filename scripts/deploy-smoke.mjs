@@ -2,11 +2,11 @@
 // settings (deploy/compose.yml: read-only filesystem, every capability dropped, no published ports, limits) and checks
 // that SHADE works inside them: the admin and public container roles healthy and reaching Redis, security.txt, an
 // idle connection kept open longer than a proxy keeps one, the admin's page, signing in, and an upload, which writes
-// to the data volume and through sharp; then, while no worker
-// runs, the admin's "background work is not running" error (decision 0019), and once the worker container starts, its
-// health check (Redis and Postgres), that it serves nothing else, its process supervisor and the processes' worker
-// thread entry loading within a process's default heap (decision 0010 point 16), and its heartbeat ending the error
-// (decision 0002 point 3). A change that makes SHADE write outside its volumes fails here.
+// to the data volume and through sharp, and the About screen's NOTICE and third-party licences from the image; then,
+// while no worker runs, the admin's "background work is not running" error (decision 0019), and once the worker
+// container starts, its health check (Redis and Postgres), that it serves nothing else, its process supervisor and the
+// processes' worker thread entry loading within a process's default heap (decision 0010 point 16), and its heartbeat
+// ending the error (decision 0002 point 3). A change that makes SHADE write outside its volumes fails here.
 //
 //   node scripts/deploy-smoke.mjs --image <image>     (or SHADE_IMAGE; build it with `docker build -f apps/api/Dockerfile .`)
 //
@@ -163,6 +163,9 @@ try {
     const url = Array.isArray(media) ? media[0]?.url : undefined
     out.file = url ? (await fetch(base + new URL(url, origin).pathname)).status : null
     out.audit = (await fetch(base + '/api/audit', { headers: { cookie } })).status
+    const about = await fetch(base + '/api/about', { headers: { cookie } })
+    const aboutBody = about.ok ? await about.json() : {}
+    out.about = { status: about.status, notice: typeof aboutBody.notice === 'string' && aboutBody.notice.startsWith('SHADE'), thirdParty: Array.isArray(aboutBody.thirdParty) ? aboutBody.thirdParty.length : null }
     console.log(JSON.stringify(out))
   `, `${password}\n`)
   check('admin: serves the admin\'s page', flow.page === 200, JSON.stringify(flow))
@@ -170,6 +173,7 @@ try {
   check('admin: takes an upload into the data volume', flow.upload === 201, JSON.stringify(flow))
   check('admin: serves the uploaded file', flow.file === 200, JSON.stringify(flow))
   check('admin: reads the audit log', flow.audit === 200, JSON.stringify(flow))
+  check('admin: the About screen has the NOTICE and third-party licences from the image (decision 0020)', flow.about?.status === 200 && flow.about.notice === true && flow.about.thirdParty > 0, JSON.stringify(flow.about))
 
   // No worker container yet: the admin's error on every screen (decision 0019; plugin platform design §4.1).
   const missing = backgroundWork(password)
