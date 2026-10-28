@@ -60,6 +60,7 @@
       "TimeSlot": { "since": "0.1.0", "kind": "type" },
       "Timestamp": { "since": "0.1.0", "kind": "value" },
       "TreeNode": { "since": "0.1.0", "kind": "type" },
+      "VISITOR_EXPRESSION_TYPE": { "since": "0.1.0", "kind": "value" },
       "WebFont": { "since": "0.1.0", "kind": "value" },
       "bindTemplate": { "since": "0.1.0", "kind": "value" },
       "bindableValues": { "since": "0.1.0", "kind": "value" },
@@ -206,6 +207,8 @@
       "TreeNode": { "since": "0.1.0", "kind": "type" },
       "TreeOperationError": { "since": "0.1.0", "kind": "value" },
       "UploadedFile": { "since": "0.1.0", "kind": "type" },
+      "VISITOR_EXPRESSION_TYPE": { "since": "0.1.0", "kind": "value" },
+      "VisitorRoute": { "since": "0.1.0", "kind": "type" },
       "WebFont": { "since": "0.1.0", "kind": "value" },
       "actAsPlugin": { "since": "0.1.0", "kind": "value" },
       "addDays": { "since": "0.1.0", "kind": "value" },
@@ -326,6 +329,7 @@
       "versionIntegerParent": { "since": "0.1.0", "kind": "value" },
       "versionUuidParent": { "since": "0.1.0", "kind": "value" },
       "versionsAwaitingPublish": { "since": "0.1.0", "kind": "value" },
+      "visitorRouteList": { "since": "0.1.0", "kind": "value" },
       "withoutUnavailableBlocks": { "since": "0.1.0", "kind": "value" },
       "zonedInstant": { "since": "0.1.0", "kind": "value" }
     },
@@ -391,6 +395,7 @@
       "TimeSlot": { "since": "0.1.0", "kind": "type" },
       "Timestamp": { "since": "0.1.0", "kind": "value" },
       "TreeNode": { "since": "0.1.0", "kind": "type" },
+      "VISITOR_EXPRESSION_TYPE": { "since": "0.1.0", "kind": "value" },
       "WebFont": { "since": "0.1.0", "kind": "value" },
       "bindTemplate": { "since": "0.1.0", "kind": "value" },
       "bindableValues": { "since": "0.1.0", "kind": "value" },
@@ -661,7 +666,8 @@
         "Calendars (decision 0010 point 8): the type of a free time slot is `TimeSlot`, was `Slot`; `availableSlots`, `reserveSlot` and the rest keep their names. Without a deprecation, since 0.1.0 is not released.",
         "The style panel (editor plan C3): a published page (`PublishedPage`) gains `localStyles`, the ids of its tree's nodes with local styles, which a frontend gives `resolvePage` so they get their `data-shade-style` key; the canvas protocol gains `styles`, the editor's compiled CSS (unsaved changes included), which the canvas puts in the page's `<style data-shade-styles>`; in edit mode every element gets its `data-shade-style` key.",
         "A plugin's admin page may be `fullScreen` (`{ path, file, fullScreen: true }`): it gets the whole window, without the admin's sidebar, and brings its own header with a way back (the website editor).",
-        "Bindings on pages (editor plan C4): a published page (`PublishedPage`) gains `entry`, the page's own field values its tree's bindings read (`entry.title`), which a frontend gives `resolvePage` with `site` (`{ name, url }`) and the items of the data sources its Each nodes loop over; `treeTypes` (server) says what a tree saved in an entry may read, `listDataSources` and `resolveDataSource` (server, with `DataSourceInfo`) give the data sources and their items, and `fieldsExpressionType`, `fieldExpressionType`, `bindableValues`, `SITE_EXPRESSION_TYPE`, `sourceItemType` and `sourceItemValue` (shared) how fields, the site and a data source's items are typed and given to the renderer."
+        "Bindings on pages (editor plan C4): a published page (`PublishedPage`) gains `entry`, the page's own field values its tree's bindings read (`entry.title`), which a frontend gives `resolvePage` with `site` (`{ name, url }`) and the items of the data sources its Each nodes loop over; `treeTypes` (server) says what a tree saved in an entry may read, `listDataSources` and `resolveDataSource` (server, with `DataSourceInfo`) give the data sources and their items, and `fieldsExpressionType`, `fieldExpressionType`, `bindableValues`, `SITE_EXPRESSION_TYPE`, `sourceItemType` and `sourceItemValue` (shared) how fields, the site and a data source's items are typed and given to the renderer.",
+        "Islands on pages (editor plan C4b): a server island's bindings read the visitor (`VISITOR_EXPRESSION_TYPE`: `signedIn`, `name`, `email`; the renderer adds `signedIn`), and a client island's route calls name visitor routes of plugins that are on, checked when a tree is saved; `visitorRouteList` (server, with `VisitorRoute`) lists them for an editor."
       ]
     }
   }

@@ -8,6 +8,8 @@ framework), old 0047 (points 3 and 4: the Astro components and SHADE's site out 
 notes: search), old 0017 (implemented: the site runner image), and the website editor plan ("What the web packages own",
 B4).
 
+*Amended* on 28 October 2026 (editor plan C4b): SHADE's own site defers its pages' server islands (`serverIslands: 'defer'`, rendered per request with `server:defer` and the user API's session), so a prerendered page greets whoever is signed in; a server island reads `visitor.signedIn` besides the projection's fields (`visitorValue`).
+
 *Amended* on 28 October 2026 (editor plan C3): a media library image's address, which SHADE resolves from its own
 configuration, and its other sizes', may be http as well as https (`MEDIA_FILE_SCHEMES` in `packages/render/src/attributes.ts`), so images
 show on a developer's own instance (`http://localhost:3000/uploads`); an address written in a tree keeps its place's

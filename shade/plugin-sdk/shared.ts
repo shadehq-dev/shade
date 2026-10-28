@@ -25,7 +25,7 @@ export { AdminToPreviewMessage, BRIDGE_PROTOCOL_VERSION, CANVAS_PROTOCOL_VERSION
 export { DEFAULT_THEME, ThemeTokens, WebFont } from '../features/settings/shared/theme'
 export { settingsIn, type SiteSettings } from '../features/settings/shared/settings'
 export type { DataSourceInfo } from '../features/data/shared/sources'
-export { bindableValues, fieldExpressionType, fieldsExpressionType, SITE_EXPRESSION_TYPE, sourceItemType, sourceItemValue } from '../features/data/shared/types'
+export { bindableValues, fieldExpressionType, fieldsExpressionType, SITE_EXPRESSION_TYPE, sourceItemType, sourceItemValue, VISITOR_EXPRESSION_TYPE } from '../features/data/shared/types'
 export { RedirectPath, RedirectTarget } from '../features/paths/shared'
 export { fontFacesCss, themeToCss, themeToCssVariables } from '../blocks/theme'
 export { bindTemplate } from '../features/rendering/shared'

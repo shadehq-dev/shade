@@ -6,6 +6,8 @@ amendments by old 0063 and old 0064), with what still holds of old 0013 (loops o
 amended, old 0014 (islands as a node type), old 0041 (blocks as data) and the website editor plan's security rules 1, 2
 and 6 and steps B1 and B2.
 
+*Amended* on 28 October 2026 (editor plan C4b, Dimitri, 28 October 2026): pages hold islands. A server island's bindings read the visitor as `VISITOR_EXPRESSION_TYPE`: `signedIn` (yes or no, which the renderer adds: `visitorValue`, `{ signedIn: false }` for nobody) and the allow-listed `name` and `email`, nothing else of the account. A client island keeps state, and its elements' events run every action but `playInteraction` (which waits for C7's interactions): setting and switching state, `navigate`, `submitForm` and `callRoute`; a route call must name a `user` or `public` route of a plugin that is on (`visitorRoutes`, from `hasVisitorRoute`). The editor edits state and actions in the Data tab.
+
 *Amended* on 28 October 2026 (editor plan C4a, Dimitri, 28 October 2026: C4 in two, data first, then islands): a tree field's bindings are checked when an entry is saved, with a `TypeEnvironment` core makes from the entry's own fields (`entry`), the site (`site`: its name and address) and each data source's items (an item's fields with its `id` and its own page's `path`): `treeTypes`, with `fieldsExpressionType` and `sourceItemType`; files, relations, blocks and trees are not read. Each nodes over a data source are checked as a List block's source was (`eachSourceIssues`). So a page holds bindings, If / Else and Each; `visitor` and client island state come with C4b, components and embeds with C5. The content API gives a page's own field values (`PublishedPage.entry`, `bindableValues`) for the renderer's `entry`; a frontend fetches the items of the sources a tree loops over (`pageSources`) before it renders. The editor's `fx` bar and data picker check with the same types (the website plugin's `/data`).
 
 *Amended* on 28 October 2026 (editor plan C3, Dimitri, 28 October 2026): pages are built from HTML elements, not blocks. Core gains a field kind `tree` (`shade/fields/tree`): a node tree checked by `validateTree` with the site's languages when an entry is saved, stored as one value (its text holds every language) and given by the content API as saved (`PublishedPage.tree`). Without the lookups, components, embeds and bindings are refused, so a tree field holds elements and text until editor plan C4 and C5 pass the expression checker, the embed permission and the component library. The website plugin's pages use it; the block profile (point 10) still holds for blocks fields, which other collections keep until blocks are revisited.
@@ -379,8 +381,7 @@ suite, [0017](0017-frontends-and-the-rendering-core.md)), styles and interaction
   schema version if stored trees change.
 - Storing trees as JSON stops being enough (multiplayer editing, very large pages): a normalised form can come in as a
   schema version with a migration.
-- Editor plan C4b and C5 bring islands, embeds and components to pages: pass the visitor's projection, the embed
-  permission and the component library to the tree field's check (bindings and the Each source check are in place,
-  C4a).
+- Editor plan C5 brings embeds and components to pages: pass the embed permission and the component library to the
+  tree field's check (bindings, the Each source check, the visitor's type and visitor routes are in place, C4).
 - Editor plan C9 rebuilds the site: the block view, the adapters in `shade/blocks/tree`, the old form on input and the
   `{ bind }` values go, and the other languages' text moves into the tree with a migration.

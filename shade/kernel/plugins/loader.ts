@@ -85,6 +85,35 @@ export function installedPlugins(): readonly ShadePlugin[] {
   return [...startPlugins, ...untrusted]
 }
 
+/** A route visitors may call (decision 0011): a `user` or `public` route of a plugin that is on. */
+export interface VisitorRoute {
+  plugin: string
+  method: PluginRoute['method']
+  /** As the manifest declares it: `/items/:id`. */
+  path: string
+  auth: 'user' | 'public'
+}
+
+/**
+ * Every route visitors may call, of the installed plugins that are on: what a client island's `callRoute` may name
+ * (decision 0014), offered by the website editor.
+ */
+export function visitorRouteList(): VisitorRoute[] {
+  return installedPlugins().filter(plugin => isPluginOn(plugin.name)).flatMap(plugin => (plugin.server?.routes ?? []).flatMap((route) => {
+    const auth = routeAuthKind(route)
+    return auth === 'user' || auth === 'public' ? [{ plugin: plugin.name, method: route.method, path: route.path, auth }] : []
+  }))
+}
+
+/**
+ * Whether a plugin that is on has a visitor route `method path` (`/items/featured` matches `/items/:id`): `validateTree`'s
+ * `visitorRoutes`, when a tree with route calls is saved.
+ */
+export function hasVisitorRoute(plugin: string, method: string, path: string): boolean {
+  const routes = new Map(visitorRouteList().filter(route => route.plugin === plugin).map(route => [`${route.method} ${route.path}`, { plugin, route: { method: route.method, path: route.path } as PluginRoute }]))
+  return matchPluginRoute(routes, method, plugin, path) !== null
+}
+
 /** True for an untrusted plugin (it runs in the sandbox). */
 export function isUntrustedPlugin(name: string): boolean {
   return untrusted.some(plugin => plugin.name === name)

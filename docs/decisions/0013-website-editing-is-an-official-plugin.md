@@ -332,10 +332,10 @@ error goes to the error log.
   [0012](0012-drafts-schedules-reviews-and-releases.md)) work on the plugin's collections as on any other.
 
 ## Revisit when
-- Editor plan C4b and C5 bring islands, embeds and components to pages, with the visitor's projection, the embed
-  permission and the component library ([0014](0014-pages-are-a-typed-node-tree.md)), and rebuild what only existed as
-  blocks (forms, search, item templates' content: their own step after C4). Lists of a collection's items are Each
-  nodes since C4a.
+- Editor plan C5 brings embeds and components to pages, with the embed permission and the component library
+  ([0014](0014-pages-are-a-typed-node-tree.md)), and rebuilds what only existed as blocks (forms, search; item
+  templates' content in their own step after C4). Lists of a collection's items are Each nodes since C4a, parts per
+  visitor and interactive parts islands since C4b.
 - An instance is live: moving tables between owners, or converting stored data, needs a migration path of its own.
 - A second plugin keeps a website (a shop's own pages): read routes are already per plugin, but site keys are first
   come, first served; a namespace for site keys would be the answer.

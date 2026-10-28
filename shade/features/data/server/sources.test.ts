@@ -194,6 +194,61 @@ describe.skipIf(!TEST_DATABASE_URL)('data sources', () => {
     expect(sourceItemValue({ id: 'p1', data: { title: 'Hallo', id: 'not this' }, path: '/blog/hallo' })).toEqual({ title: 'Hallo', id: 'p1', path: '/blog/hallo' })
   })
 
+  it('takes islands in a tree field: the visitor in a server island, state and actions in a client island (editor plan C4b)', async () => {
+    const path = (root: string, ...keys: string[]) => ({ type: 'path', root, keys })
+    const text = (id: string, value: unknown) => ({ id, type: 'text', value })
+    const greeting = {
+      id: 'greeting',
+      type: 'island',
+      render: 'server',
+      children: [{
+        id: 'signed-in',
+        type: 'if',
+        condition: { kind: 'binding', expression: path('visitor', 'signedIn') },
+        then: [{ id: 'hello', type: 'element', tag: 'p', children: [text('hello-name', { kind: 'binding', expression: path('visitor', 'name') })] }],
+        else: [{ id: 'sign-in', type: 'element', tag: 'a', attributes: { href: { kind: 'literal', value: '/account' } }, children: [text('sign-in-text', { kind: 'literal', value: { nl: 'Inloggen' } })] }]
+      }]
+    }
+    const button = (events: unknown[]) => ({ id: 'more', type: 'element', tag: 'button', attributes: { type: { kind: 'literal', value: 'button' } }, events, children: [text('more-text', { kind: 'literal', value: { nl: 'Meer' } })] })
+    const toggle = (events: unknown[]) => ({
+      id: 'toggle',
+      type: 'island',
+      render: 'client',
+      state: { open: { type: 'boolean', initial: { kind: 'literal', value: false } }, label: { type: 'text', initial: { kind: 'literal', value: '' } } },
+      children: [
+        button(events),
+        { id: 'shown', type: 'if', condition: { kind: 'binding', expression: path('state', 'open') }, then: [{ id: 'extra', type: 'element', tag: 'p', children: [text('extra-text', { kind: 'binding', expression: path('state', 'label') })] }] },
+        { id: 'signup', type: 'element', tag: 'form', attributes: { id: { kind: 'literal', value: 'signup' } }, children: [] }
+      ]
+    })
+    const actions = [
+      { on: 'click', actions: [
+        { action: 'toggleState', state: 'open' },
+        { action: 'setState', state: 'label', value: path('entry', 'title') },
+        { action: 'submitForm', form: 'signup' },
+        { action: 'navigate', to: { kind: 'literal', value: '/over-ons' } }
+      ] }
+    ]
+    const tree = { version: 2, nodes: [greeting, toggle(actions)] }
+    const created = await createEntry(admin(), SECTIONS, { data: { title: 'Eilanden', body: tree } })
+    await publishEntry(admin(), SECTIONS, created.id, {})
+    expect((await getPublicEntry(admin(), SECTIONS, created.id)).data.body).toEqual(tree)
+
+    const refused = async (nodes: unknown[]) => {
+      try {
+        await createEntry(admin(), SECTIONS, { data: { title: 'Fout', body: { version: 2, nodes } } })
+      } catch (error) {
+        expect(error).toBeInstanceOf(ShadeError)
+        return ((error as ShadeError).issues ?? []).map(issue => `${issue.path}: ${issue.message}`)
+      }
+      throw new Error('saved')
+    }
+    // Nothing of the account but signed in, name and email; state no one declared; a route no plugin has.
+    expect(await refused([{ ...greeting, children: [text('phone', { kind: 'binding', expression: path('visitor', 'phone') })] }])).toEqual([expect.stringMatching(/^data\.body\.nodes\.0\.children\.0\.value/)])
+    expect(await refused([toggle([{ on: 'click', actions: [{ action: 'toggleState', state: 'closed' }] }])])).toEqual([expect.stringMatching(/^data\.body\.nodes\.0\.children\.0\.events\.0\.actions\.0\.state: The island has no state closed/)])
+    expect(await refused([toggle([{ on: 'click', actions: [{ action: 'callRoute', plugin: 'wishlist', method: 'POST', route: '/items' }] }])])).toEqual([expect.stringMatching(/route: The plugin wishlist has no visitor route POST \/items/)])
+  })
+
   it('takes plugin sources, which disappear while their plugin is off', async () => {
     registerDataSource({
       name: 'events.upcoming',
