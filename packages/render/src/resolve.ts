@@ -131,8 +131,9 @@ export interface RenderInput {
   site?: Record<string, PlainValue>
   /**
    * The user's allow-listed projection, made by the caller on the server (editor plan rule 2), or null (the
-   * default) for nobody. Read only inside server islands. A page rendered with a visitor is that visitor's: the result
-   * says so (`personal`) and the packages send it with `Cache-Control: private, no-store`.
+   * default) for nobody. Read only inside server islands, with `signedIn` added (`visitorValue`: true for a
+   * projection, false for nobody). A page rendered with a visitor is that visitor's: the result says so (`personal`)
+   * and the packages send it with `Cache-Control: private, no-store`.
    */
   visitor?: Record<string, PlainValue> | null
   /**
@@ -1144,7 +1145,7 @@ export function resolvePage(input: RenderInput): RenderResult {
       const island: IslandContext = { render: 'server', frame: ctx.frame, deferred, states: {}, visitorFields: new Set(), translations: new Set() }
       const inner: Ctx = deferred
         ? { ...ctx, island, live: new Set([...ctx.live, 'visitor']) }
-        : { ...ctx, island, values: { ...ctx.values, visitor: input.edit ? null : input.visitor ?? null } }
+        : { ...ctx, island, values: { ...ctx.values, visitor: visitorValue(input.edit ? null : input.visitor) } }
       const template = resolveNodes(node.children, inner)
       if (!deferred) {
         // Rendered for a user: the page is theirs, never for a shared cache.
@@ -1258,6 +1259,14 @@ export function resolvePage(input: RenderInput): RenderResult {
   }
 }
 
+/**
+ * What a server island's bindings read as `visitor`: the projection with `signedIn: true`, or `{ signedIn: false }` for
+ * nobody, so a page can tell the two apart (`visitor.signedIn`) while the visitor's other fields read as nothing.
+ */
+export function visitorValue(projection: Record<string, PlainValue> | null | undefined): Record<string, PlainValue> {
+  return projection ? { ...projection, signedIn: true } : { signedIn: false }
+}
+
 /** What `renderServerIsland` needs at the island's request. */
 export interface ServerIslandInput {
   /** The visitor's allow-listed projection (only the fields the payload names are read), or null for nobody. */
@@ -1279,9 +1288,9 @@ export function renderServerIsland(payload: ServerIslandPayload, input: ServerIs
     return { nodes: [], issues: [{ code: 'structure', reason: 'The locale or time zone is not one this runtime knows' }] }
   }
   // Only the fields the island reads, whatever the caller's projection holds.
-  const visitor = input.visitor && !payload.visitorFields.includes('*')
+  const visitor = visitorValue(input.visitor && !payload.visitorFields.includes('*')
     ? Object.fromEntries(payload.visitorFields.filter(field => Object.hasOwn(input.visitor!, field)).map(field => [field, input.visitor![field]!]))
-    : input.visitor
+    : input.visitor)
   try {
     const nodes = evaluateTemplate(payload.template, { visitor }, {
       runtime,

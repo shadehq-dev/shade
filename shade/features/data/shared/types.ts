@@ -79,3 +79,13 @@ export function bindableValues(fields: readonly FieldDescriptor[], data: Readonl
  * frontend gives the renderer these from the site's settings.
  */
 export const SITE_EXPRESSION_TYPE: ObjectType = { kind: 'object', fields: { name: scalar('text'), url: scalar('url') } }
+
+/**
+ * The signed-in visitor as a server island's bindings read them (editor plan rule 2, C4b): whether someone is signed
+ * in, and their name and email, nothing else of the account. The renderer adds `signedIn` (`visitorValue`); a
+ * frontend's projection gives the rest (`visitorProjection` in `@shadestack/astro`).
+ */
+export const VISITOR_EXPRESSION_TYPE: ObjectType = {
+  kind: 'object',
+  fields: { signedIn: scalar('boolean'), name: optional(scalar('text')), email: optional(scalar('text')) }
+}

@@ -26,6 +26,7 @@ import { altTextIssues, collectReferences, findEntryLinks, findReferrers, missin
 import { hasPublishPrechecks, publishCheckIssues, runPublishPrechecks, type Prechecked } from './publish-checks'
 import { saveCheckIssues } from './save-checks'
 import { emitCoreEvent } from '../../../kernel/events'
+import { hasVisitorRoute } from '../../../kernel/plugins/loader'
 import { getPublicMedia } from '../../media/server'
 import { dataBlockChecks, entryLinks } from './outside'
 import './events'
@@ -187,17 +188,22 @@ async function validateData(db: DbOrTx, model: Model, data: unknown, mode: 'draf
   const templateFor = model.config.templates ? value[model.config.templates.collection] : undefined
   const rootSource = typeof templateFor === 'string' && templateFor ? `collection:${templateFor}` : undefined
   const languages = holdsTree(model.fields) ? await readLanguages(db) : undefined
-  // A tree's bindings read the entry's own fields, the site and the data sources' items (editor plan C4).
+  // A tree's bindings read the entry's own fields, the site, the data sources' items and, in a server island, the
+  // visitor; a client island's route calls name visitor routes of plugins that are on (editor plan C4).
   const trees: TreeChecks = languages
-    ? { languages: { default: languages.default, others: languages.others.map(other => other.code) }, expressions: createExpressionChecker(dataBlockChecks().treeTypes(model.fields)) }
+    ? {
+        languages: { default: languages.default, others: languages.others.map(other => other.code) },
+        expressions: createExpressionChecker(dataBlockChecks().treeTypes(model.fields)),
+        visitorRoutes: hasVisitorRoute
+      }
     : {}
   const issues = validateBlocks(model.fields, value, 'data', rootSource, !!model.config.dataBlocks, trees)
   if (issues.length) throw validation('Invalid content', issues)
   return value
 }
 
-/** How an entry's tree fields are checked: the site's languages and the checker of its bindings. */
-type TreeChecks = Pick<ValidateTreeOptions, 'languages' | 'expressions'>
+/** How an entry's tree fields are checked: the site's languages, the checker of its bindings, the routes it may call. */
+type TreeChecks = Pick<ValidateTreeOptions, 'languages' | 'expressions' | 'visitorRoutes'>
 
 /**
  * Trees of the entry's tree fields (`validateTree`, and their Each nodes' data sources), and block trees of its blocks

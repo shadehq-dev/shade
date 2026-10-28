@@ -303,6 +303,19 @@ describe('resolvePage: islands', () => {
     expect(result.personal).toBe(false)
   })
 
+  it('tells a signed-in visitor from nobody with visitor.signedIn, now and deferred', () => {
+    const signedIn = (): TreeNode[] => [{ id: 'si', type: 'island', render: 'server', children: [{ id: 'if', type: 'if', condition: bound('visitor.signedIn'), then: [el('p', 'p', {}, [text('t', 'Welcome back')])], else: [el('o', 'p', {}, [text('o', 'Sign in')])] }] } as TreeNode]
+    expect(html(signedIn(), { visitor: { name: 'Ada' } })).toContain('Welcome back')
+    expect(html(signedIn(), { visitor: null })).toContain('Sign in')
+    // Edit mode renders for nobody.
+    expect(html(signedIn(), { visitor: { name: 'Ada' }, edit: true })).toContain('Sign in')
+    const result = render(signedIn(), { serverIslands: 'defer' })
+    const payload = serverIslandPayload(result, (result.nodes[0] as ResolvedServerIsland).key)!
+    expect(payload.visitorFields).toEqual(['signedIn'])
+    expect(pageHtml({ nodes: renderServerIsland(payload, { visitor: { name: 'Ada' } }).nodes })).toBe('<p>Welcome back</p>')
+    expect(pageHtml({ nodes: renderServerIsland(payload, { visitor: null }).nodes })).toBe('<p>Sign in</p>')
+  })
+
   // A payload holds both branches of a condition on the visitor (`Members only…`): a framework's page data (Nuxt's
   // `useAsyncData`, a SvelteKit `load`) serialises what it is given, so the payload is never in the result's data.
   it('keeps a deferred island\'s payload out of the result\'s data, so no serialisation sends it to the browser', () => {

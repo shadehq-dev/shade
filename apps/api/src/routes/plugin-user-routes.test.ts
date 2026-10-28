@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url'
 import * as tables from '@shadestack/core/tables'
 import { createApiToken, createTeamMember, createUserAuth, erasePersonalData, noopHooks, pluginActor, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
-import { definePlugin, loadDevPlugins, loadPlugins, type LoadedPlugins } from '@shadestack/core/plugins'
+import { definePlugin, hasVisitorRoute, loadDevPlugins, loadPlugins, visitorRouteList, type LoadedPlugins } from '@shadestack/core/plugins'
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createApp } from '../bootstrap/app'
@@ -98,6 +98,17 @@ describe.skipIf(!TEST_DATABASE_URL)('plugins’ routes for users (decision 0011)
     if (options.body !== undefined) headers['content-type'] = 'application/json'
     return api.request(`/api/v1/user${path}`, { method, headers, ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}) })
   }
+
+  it('lists the routes a client island on a page may call: user and public routes of plugins that are on (decision 0014)', () => {
+    expect(visitorRouteList()).toEqual(expect.arrayContaining([{ plugin: 'user-echo', method: 'GET', path: '/who', auth: 'user' }, { plugin: 'user-echo', method: 'POST', path: '/order', auth: 'user' }]))
+    // The team's and tokens' routes are not the visitors'.
+    expect(visitorRouteList().filter(route => route.plugin === 'user-echo').map(route => route.path)).not.toContain('/editors')
+    expect(hasVisitorRoute('user-echo', 'POST', '/order')).toBe(true)
+    expect(hasVisitorRoute('user-echo', 'GET', '/order')).toBe(false)
+    expect(hasVisitorRoute('user-echo', 'GET', '/export')).toBe(false)
+    expect(hasVisitorRoute('user-echo', 'GET', '/who/else')).toBe(false)
+    expect(hasVisitorRoute('nobody', 'GET', '/who')).toBe(false)
+  })
 
   it('hands the handler the user, who is no actor: the plugin acts as itself (decision 0008), in its own context', async () => {
     const api = app()

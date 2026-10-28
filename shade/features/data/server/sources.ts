@@ -11,7 +11,7 @@ import type { BlockNode } from '../../../blocks'
 import { walkNodes, type NodeTree, type TypeEnvironment } from '@shadestack/tree'
 import type { ValidationIssue } from '../../../kernel/common'
 import { DataSourceName, MAX_ITEMS, itemFieldsOf, type DataItem, type DataSourceInfo, type ItemField } from '../shared/sources'
-import { fieldsExpressionType, SITE_EXPRESSION_TYPE, sourceItemType } from '../shared/types'
+import { fieldsExpressionType, SITE_EXPRESSION_TYPE, sourceItemType, VISITOR_EXPRESSION_TYPE } from '../shared/types'
 
 /*
  * The data source registry (decision 0005). Sources return published content only, with validated and capped
@@ -231,12 +231,14 @@ export type { DataItem, DataSourceInfo, ItemField } from '../shared/sources'
 /**
  * What a node tree's bindings may read when it is saved in an entry with these fields (decisions 0005, 0014), for
  * `createExpressionChecker`: the entry's own fields (`entry.title`), the site (`site.name`) and the items of each data
- * source that exists and is on (an Each's `post.title`, `sourceItemType`). Nothing else: `visitor` comes with server islands (C4b).
+ * source that exists and is on (an Each's `post.title`, `sourceItemType`), and inside a server island the visitor
+ * (`VISITOR_EXPRESSION_TYPE`: signed in, name, email). Nothing else.
  */
 export function treeTypes(fields: readonly FieldDescriptor[]): TypeEnvironment {
   return {
     entry: fieldsExpressionType(fields),
     site: SITE_EXPRESSION_TYPE,
+    visitor: VISITOR_EXPRESSION_TYPE,
     sources: ({ source }) => {
       try {
         return sourceItemType(sourceNamed(source).item)
