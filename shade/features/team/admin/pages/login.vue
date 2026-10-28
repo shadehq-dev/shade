@@ -55,8 +55,8 @@ function backToPassword() {
     <UPageCard class="w-full max-w-sm" variant="subtle">
       <div class="mb-6 flex flex-col items-center gap-2 text-center">
         <UColorModeImage
-          light="/shade-logo-ink.svg"
-          dark="/shade-logo-white.svg"
+          light="/brand/shade-logo-ink.svg"
+          dark="/brand/shade-logo-white.svg"
           alt="SHADE"
           class="mb-2 h-8 w-auto"
         />

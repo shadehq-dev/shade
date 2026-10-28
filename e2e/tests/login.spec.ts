@@ -7,6 +7,10 @@ test.describe('login', () => {
     await page.goto('/media')
     await expect(page).toHaveURL(/\/login/)
     await expect(page.getByRole('heading', { name: 'Sign in to SHADE' })).toBeVisible()
+    // The logo, from the admin's brand folder (TRADEMARKS.md), loads.
+    const logo = page.getByRole('img', { name: 'SHADE' })
+    await expect(logo).toHaveAttribute('src', /^\/brand\/shade-logo-(ink|white)\.svg$/)
+    await expect.poll(() => logo.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
   })
 
   test('says nothing about a field only focused, and asks for what is missing in plain words on submit', async ({ page }) => {

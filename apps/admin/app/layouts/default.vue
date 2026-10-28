@@ -199,15 +199,15 @@ const groups = computed<CommandPaletteGroup[]>(() => [
         <div class="flex items-center px-2.5 py-2">
           <UColorModeImage
             v-if="collapsed"
-            light="/shade-mark-ink.svg"
-            dark="/shade-mark-white.svg"
+            light="/brand/shade-mark-ink.svg"
+            dark="/brand/shade-mark-white.svg"
             alt="SHADE"
             class="size-6 shrink-0"
           />
           <UColorModeImage
             v-else
-            light="/shade-logo-ink.svg"
-            dark="/shade-logo-white.svg"
+            light="/brand/shade-logo-ink.svg"
+            dark="/brand/shade-logo-white.svg"
             alt="SHADE"
             class="h-5 w-auto shrink-0"
           />
