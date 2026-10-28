@@ -69,8 +69,23 @@ each other and are merged together. Check `shade-docs` out next to this reposito
 
 ## Contributing and security
 
-Issues and bug reports are welcome; code contributions are not accepted yet. See [CONTRIBUTING.md](CONTRIBUTING.md).
-Report a vulnerability privately, never in a public issue: see [SECURITY.md](SECURITY.md).
+Issues, bug reports and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Report a vulnerability
+privately, never in a public issue: see [SECURITY.md](SECURITY.md).
+
+## Forks and contributions
+
+SHADE is free to use, change and host. That includes commercial use.
+
+If you improve something, please send it back as a pull request.
+It helps everyone who runs SHADE, including you, because you won't
+have to maintain your own changes.
+
+Most changes don't need a fork. If SHADE doesn't do what you need,
+a plugin can usually add it. If it can't, open an issue: that's
+something we want to know.
+
+If you do fork SHADE, please give it a different name and mention
+where it came from. See TRADEMARKS.md.
 
 ## Licence
 
