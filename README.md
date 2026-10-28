@@ -1,4 +1,4 @@
-<picture><source media="(prefers-color-scheme: dark)" srcset="apps/admin/public/shade-logo-white.svg"><img src="apps/admin/public/shade-logo-ink.svg" alt="SHADE" height="40"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="apps/admin/public/brand/shade-logo-white.svg"><img src="apps/admin/public/brand/shade-logo-ink.svg" alt="SHADE" height="40"></picture>
 
 # SHADE
 
