@@ -44,7 +44,7 @@ import {
   type Value
 } from '@shadestack/tree'
 import { addressOf, attributeValue, MEDIA_FILE_SCHEMES, mediaUrl, type AttributeContext, type LinkResolver, type MediaFile, type MediaResolver } from './attributes'
-import { createIsland } from './island'
+import { createIsland, fitsStateType } from './island'
 import { limitError, RENDER_LIMITS, RenderLimitError, type RenderBudget } from './limits'
 import { boundProperty } from './properties'
 import {
@@ -129,6 +129,10 @@ export interface RenderInput {
   entry?: Record<string, PlainValue> | null
   /** The site's public settings. */
   site?: Record<string, PlainValue>
+  /** The page itself, as bindings read it (`page.languages`, `PAGE_TYPE` of `@shadestack/tree`, editor plan C5c). */
+  page?: Record<string, PlainValue>
+  /** The page's id: what a form sent from it (`sendForm`) is kept with. */
+  pageId?: string
   /**
    * The user's allow-listed projection, made by the caller on the server (editor plan rule 2), or null (the
    * default) for nobody. Read only inside server islands, with `signedIn` added (`visitorValue`: true for a
@@ -787,6 +791,19 @@ export function resolvePage(input: RenderInput): RenderResult {
         case 'submitForm':
           out.push(action)
           break
+        case 'sendForm': {
+          if (!Object.hasOwn(island.states, action.status) || island.states[action.status]!.type !== 'text') return refuse(`There is no text state ${action.status}`)
+          out.push({ action: 'sendForm', ...(action.form !== undefined ? { form: action.form } : {}), to: action.to, status: action.status, ...(input.pageId ? { page: input.pageId } : {}) })
+          break
+        }
+        case 'searchSite': {
+          const results = Object.hasOwn(island.states, action.results) ? island.states[action.results] : undefined
+          if (results?.type !== 'list' || results.items !== 'searchResult') return refuse(`There is no list of search results ${action.results}`)
+          const query = templateValue(action.query, ctx, nodeId, `events.${handler.on}`)
+          if (!query) return null
+          out.push({ action: 'searchSite', query, results: action.results })
+          break
+        }
         case 'callRoute': {
           if (!PluginName.safeParse(action.plugin).success || !RoutePath.safeParse(action.route).success) return refuse('The route is not a plugin\'s visitor route')
           const body: Record<string, TemplateValue> = {}
@@ -1009,7 +1026,7 @@ export function resolvePage(input: RenderInput): RenderResult {
     }
     const inner: Ctx = {
       frame,
-      values: { ...(Object.hasOwn(ctx.values, 'entry') ? { entry: ctx.values.entry } : {}), ...(Object.hasOwn(ctx.values, 'site') ? { site: ctx.values.site } : {}), props: props.values },
+      values: { ...(Object.hasOwn(ctx.values, 'entry') ? { entry: ctx.values.entry } : {}), ...(Object.hasOwn(ctx.values, 'site') ? { site: ctx.values.site } : {}), ...(Object.hasOwn(ctx.values, 'page') ? { page: ctx.values.page } : {}), props: props.values },
       live: EMPTY_SET,
       liveProps,
       island: ctx.island,
@@ -1132,12 +1149,6 @@ export function resolvePage(input: RenderInput): RenderResult {
   const stateTypeOf = (declaration: NonNullable<IslandNode['state']>[string]): StateType =>
     declaration.type === 'list' ? { type: 'list', items: declaration.items ?? 'text' } : { type: declaration.type }
 
-  const fitsState = (type: StateType, value: unknown): boolean => {
-    const scalar = (kind: 'text' | 'number' | 'boolean', item: unknown) =>
-      kind === 'text' ? typeof item === 'string' : kind === 'number' ? typeof item === 'number' && Number.isFinite(item) : typeof item === 'boolean'
-    return type.type === 'list' ? Array.isArray(value) && value.length <= RENDER_LIMITS.items && value.every(item => scalar(type.items, item)) : scalar(type.type, value)
-  }
-
   const resolveIsland = (node: IslandNode, ctx: Ctx): TemplateNode[] => {
     if (ctx.island) {
       report(ctx, node.id, { code: 'island', reason: 'Islands don\'t nest' })
@@ -1174,7 +1185,7 @@ export function resolvePage(input: RenderInput): RenderResult {
     for (const [name, declaration] of Object.entries(node.state ?? {})) {
       const type = stateTypeOf(declaration)
       const initial = resolveValue(declaration.initial, ctx, node.id, `state.${name}`)
-      if (initial.kind !== 'static' || !fitsState(type, initial.value)) {
+      if (initial.kind !== 'static' || !fitsStateType(type, initial.value)) {
         if (initial.kind !== 'failed') report(ctx, node.id, { code: 'state', place: `state.${name}`, reason: `The first value of ${name} is not ${type.type === 'list' ? `a list of ${type.items}` : type.type}` })
         return []
       }
@@ -1236,6 +1247,7 @@ export function resolvePage(input: RenderInput): RenderResult {
     values: {
       ...(input.entry !== undefined ? { entry: input.entry } : {}),
       ...(input.site !== undefined ? { site: input.site } : {}),
+      ...(input.page !== undefined ? { page: input.page } : {}),
       ...(input.component ? { props: input.component.props } : {})
     },
     live: EMPTY_SET,

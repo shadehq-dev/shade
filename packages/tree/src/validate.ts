@@ -1,6 +1,6 @@
 import { expressionParts } from '@shadestack/expressions'
 import type { ComponentInterface, ComponentProperty } from './components'
-import { LOAD_ACTIONS, MAX_LOAD_INTERACTION_MS, type Action, type EventHandler, type EventName, type InteractionInfo, type RouteMethod } from './events'
+import { FORM_EXTRA_NAMES, LOAD_ACTIONS, MAX_LOAD_INTERACTION_MS, type Action, type EventHandler, type EventName, type FormInfo, type InteractionInfo, type RouteMethod } from './events'
 import { RESERVED_NAMES, stateType, type Expression, type ExpressionChecker, type ExpressionPlace, type Scope, type ScopeRoot, type ScopeState } from './expression'
 import { attributeSpec, BINDABLE_ATTRIBUTES, isDomPropertyName, isEventAttribute, isVoid, tagSpec, type AttributeSpec } from './html'
 import { inputProblem, DEFAULT_MAX_DEPTH, DEFAULT_MAX_EXPRESSION_PARTS, DEFAULT_MAX_NODES } from './limits'
@@ -68,6 +68,11 @@ export interface ValidateTreeOptions extends TreeRules {
    */
   interactions?: (id: string) => boolean | InteractionInfo
   /**
+   * What a form of the form builder takes (decision 0010), for `sendForm`: undefined when there is no such published
+   * form. Without it, every `sendForm` is refused.
+   */
+  forms?: (id: string) => FormInfo | undefined
+  /**
    * Whether whoever saves may embed raw HTML (editor plan rule 1: a separate permission). Without it, every `embed`
    * node is refused. The API passes it from the saver's role; keeping embeds unchanged from the stored version when
    * someone without the permission saves is editor plan C6's.
@@ -113,7 +118,8 @@ const ID_TOKEN = /^[A-Za-z][\w-]{0,63}$/
  *      or `state` outside a client one, nor give a known `javascript:` URL; at most `maxExpressionParts` parts in all;
  *    - events (events.ts): only inside client islands and on elements that answer them (`placementProblem`), each
  *      event once, actions on the island's declared state (a toggle on on/off state, a value of exactly the state's
- *      type), a `navigate` target that is never nothing, forms the island holds, visitor routes (`visitorRoutes`) and
+ *      type), a `navigate` target that is never nothing, forms the island holds (a `sendForm`'s controls named for
+ *      its form's fields, `forms`), a `searchSite` into a list of results, visitor routes (`visitorRoutes`) and
  *      interactions (`interactions`) that exist; on `load`, which no visitor starts, only `LOAD_ACTIONS`, and
  *      interactions of `MAX_LOAD_INTERACTION_MS` in all (one, when `interactions` doesn't say how long they run).
  *
@@ -244,10 +250,11 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
   const checkState = (name: string, declaration: StateDeclaration, scope: Scope, path: string, nodeId: string) => {
     checkValue(declaration.initial, STATE_TYPES[declaration.type], scope, `${path}.initial`, nodeId, (initial) => {
       const items = declaration.items ?? 'text'
+      // Results start empty: `searchSite` fills them.
       const fits = declaration.type === 'list'
-        ? Array.isArray(initial) && initial.every(item => typeof item === (items === 'text' ? 'string' : items))
+        ? Array.isArray(initial) && (items === 'searchResult' ? initial.length === 0 : initial.every(item => typeof item === (items === 'text' ? 'string' : items)))
         : typeof initial === (declaration.type === 'text' ? 'string' : declaration.type)
-      if (!fits) report('state', `${path}.initial.value`, nodeId, declaration.type === 'list' ? `The state ${name} is a list of ${items}; its first value must be one too` : `The state ${name} is a ${declaration.type}; its first value must be one too`)
+      if (!fits) report('state', `${path}.initial.value`, nodeId, declaration.type === 'list' && items === 'searchResult' ? `The state ${name} holds search results; it starts empty` : declaration.type === 'list' ? `The state ${name} is a list of ${items}; its first value must be one too` : `The state ${name} is a ${declaration.type}; its first value must be one too`)
     })
   }
 
@@ -283,6 +290,29 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
       case 'submitForm':
         if (!island.forms.has(action.form)) report('action', `${path}.form`, nodeId, `The island has no form with the id ${action.form}`)
         break
+      case 'sendForm': {
+        const declared = state(action.status)
+        if (!declared) report('action', `${path}.status`, nodeId, `The island has no state ${action.status}`)
+        else if (declared.type !== 'text') report('action', `${path}.status`, nodeId, `A form's outcome is text; ${action.status} is a ${declared.type}`)
+        const form = action.form === undefined ? island.form : island.forms.get(action.form)
+        if (!form) {
+          report('action', action.form === undefined ? path : `${path}.form`, nodeId, action.form === undefined ? 'Sending a form needs the form: put it on the form or inside it, or name the form' : `The island has no form with the id ${action.form}`)
+        }
+        if (!options.forms) report('action', `${path}.to`, nodeId, 'Forms cannot be checked: no forms were given')
+        else {
+          const info = options.forms(action.to)
+          if (!info) report('action', `${path}.to`, nodeId, 'There is no published form with this id')
+          else if (form) for (const problem of formProblems(form, info)) report('action', `${path}.to`, nodeId, problem)
+        }
+        break
+      }
+      case 'searchSite': {
+        checkExpression(action.query, 'text', scope, `${path}.query`, nodeId)
+        const declared = state(action.results)
+        if (!declared) report('action', `${path}.results`, nodeId, `The island has no state ${action.results}`)
+        else if (declared.type !== 'list' || declared.items !== 'searchResult') report('action', `${path}.results`, nodeId, `Search results go in a list of search results; ${action.results} is not one`)
+        break
+      }
       case 'callRoute':
         if (!options.visitorRoutes) report('action', path, nodeId, 'Route calls cannot be checked: no plugin routes were given')
         else if (!options.visitorRoutes(action.plugin, action.method, action.route)) report('action', `${path}.route`, nodeId, `The plugin ${action.plugin} has no visitor route ${action.method} ${action.route}`)
@@ -373,7 +403,9 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
           if (!tagSpec(node.tag)) return
           for (const [name, value] of Object.entries(node.attributes ?? {})) checkAttribute(node.tag, name, value, scope, `${path}.attributes.${name}`, node.id)
           if (Object.keys(node.attributes ?? {}).length > MAX_ATTRIBUTES) report('attribute', `${path}.attributes`, node.id, `An element may have at most ${MAX_ATTRIBUTES} attributes`)
-          if (node.events) checkEvents(node.events, island, scope, `${path}.events`, node.id)
+          // Inside a form of a client island, a `sendForm` sends that form.
+          if (island && node.tag === 'form') innerIsland = { ...island, form: node }
+          if (node.events) checkEvents(node.events, innerIsland, scope, `${path}.events`, node.id)
           if (isVoid(node.tag) && node.children?.length) {
             report('void', `${path}.children`, node.id, `<${node.tag}> cannot contain anything`)
             return
@@ -419,7 +451,7 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
           const roots: ScopeRoot[] = [...scope.roots, node.render === 'server' ? 'visitor' : 'state']
           const declared: ScopeState[] = node.render === 'client' ? state.map(([name, declaration]) => ({ name, type: declaration.type, items: declaration.items })) : []
           inner = { ...scope, roots, state: declared }
-          innerIsland = node.render === 'client' ? { forms: formIds(node) } : null
+          innerIsland = node.render === 'client' ? { forms: formsIn(node), form: null } : null
           break
         }
         case 'embed':
@@ -435,7 +467,7 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
     })
   }
 
-  const roots: ScopeRoot[] = kind === 'component' ? ['entry', 'site', 'props'] : ['entry', 'site']
+  const roots: ScopeRoot[] = kind === 'component' ? ['entry', 'site', 'page', 'props'] : ['entry', 'site', 'page']
   visit(parsed.data.nodes, TOP, { roots, items: [], state: [] }, null, 'nodes')
 
   if (count > maxNodes) issues.unshift({ code: 'too-large', path: '', message: `A tree may hold at most ${maxNodes} nodes, this one has ${count}` })
@@ -444,27 +476,58 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
 
 const MAX_ATTRIBUTES = 64
 
-/** What actions inside a client island may name: the ids of the forms it holds. */
+/** What actions inside a client island may name: the forms it holds, by their literal ids, and the form they stand on or in. */
 interface IslandContext {
-  forms: ReadonlySet<string>
+  forms: ReadonlyMap<string, ElementNode>
+  form: ElementNode | null
 }
 
-/** The literal ids of the forms in `island`'s own tree (not inside component instances, whose trees are their own). Iterative. */
-function formIds(island: TreeNode): Set<string> {
-  const forms = new Set<string>()
+/** The forms in `island`'s own tree with a literal id (not inside component instances, whose trees are their own). Iterative. */
+function formsIn(island: TreeNode): Map<string, ElementNode> {
+  const forms = new Map<string, ElementNode>()
   const stack: TreeNode[] = [island]
   while (stack.length) {
     const node = stack.pop()!
     if (node.type === 'element' && node.tag === 'form') {
       const id = (node as ElementNode).attributes?.id
-      if (id?.kind === 'literal' && typeof id.value === 'string') forms.add(id.value)
+      if (id?.kind === 'literal' && typeof id.value === 'string') forms.set(id.value, node as ElementNode)
     }
     for (const [, children] of childLists(node)) stack.push(...children)
   }
   return forms
 }
 
-const ATTRIBUTE_TYPES = { text: 'text', string: 'text', url: 'url', image: 'image', number: 'number', boolean: 'boolean' } as const satisfies Partial<Record<AttributeSpec['kind'], ValueType>>
+const CONTROL_TAGS: ReadonlySet<string> = new Set(['input', 'select', 'textarea'])
+const BUTTON_TYPES: ReadonlySet<string> = new Set(['submit', 'button', 'reset', 'image'])
+
+/**
+ * Why `form` can't be sent to a form that takes `info`: a control whose name isn't one of its fields (or the
+ * honeypot and the consent box), a required field or the consent box it lacks. Controls are those in its own tree
+ * with a literal name; buttons send nothing. Iterative.
+ */
+function formProblems(form: ElementNode, info: FormInfo): string[] {
+  const names = new Set<string>()
+  const problems: string[] = []
+  const fields = new Set([...info.fields.map(field => field.name), ...FORM_EXTRA_NAMES])
+  const stack: TreeNode[] = [...form.children ?? []]
+  while (stack.length) {
+    const node = stack.pop()!
+    if (node.type === 'element' && CONTROL_TAGS.has(node.tag)) {
+      const { name, type } = (node as ElementNode).attributes ?? {}
+      const button = node.tag === 'input' && type?.kind === 'literal' && BUTTON_TYPES.has(String(type.value))
+      if (!button && name?.kind === 'literal' && typeof name.value === 'string') {
+        names.add(name.value)
+        if (!fields.has(name.value)) problems.push(`The form has no field ${name.value}`)
+      }
+    }
+    for (const [, children] of childLists(node)) stack.push(...children)
+  }
+  for (const field of info.fields) if (field.required && !names.has(field.name)) problems.push(`The form needs its field ${field.name}`)
+  if (info.consent && !names.has('consent')) problems.push('The form asks for consent: it needs a consent checkbox named consent')
+  return problems
+}
+
+const ATTRIBUTE_TYPES = { text: 'text', string: 'text', url: 'url', image: 'image', number: 'number', boolean: 'boolean', language: 'text' } as const satisfies Partial<Record<AttributeSpec['kind'], ValueType>>
 const STATE_TYPES = { text: 'text', number: 'number', boolean: 'boolean', list: 'list' } as const satisfies Record<StateDeclaration['type'], ValueType>
 /** The type a binding must give for a property, or null when the property is literal only. */
 const PROPERTY_TYPES: Record<ComponentProperty['type'], ValueType | null> = {

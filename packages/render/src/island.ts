@@ -1,5 +1,5 @@
 import { createRuntime, ExpressionError, LINK_SCHEMES, type PlainValue, type Runtime } from '@shadestack/expressions/evaluation'
-import type { EventName, RouteMethod } from '@shadestack/tree'
+import type { EventName, RouteMethod, SendFormStatus } from '@shadestack/tree'
 import { addressOf } from './attributes'
 import { RENDER_LIMITS, RenderLimitError, type RenderBudget } from './limits'
 import { HANDLER_ATTRIBUTE, type ClientIslandData, type ResolvedNode, type StateType, type TemplateAction, type TemplateEvent, type TemplateValue } from './resolved'
@@ -14,6 +14,8 @@ import { evaluateLive, evaluateTemplate, type Handler, type LiveScope, type Temp
  * - `setState` and `toggleState` change the island's own declared state, with values of exactly its type;
  * - `navigate` goes only to a URL that passes the links' scheme allow-list, checked here before going;
  * - `submitForm` submits a form of the island, by its id;
+ * - `sendForm` sends a form to SHADE's form builder (`sendForm`, by default `sendToShade`), its outcome in state;
+ * - `searchSite` searches the site's index (`search`, by default `searchPagefind`), its results in state;
  * - `callRoute` calls a plugin's public or user route through the caller's `callRoute` (`callUserRoute`, decision 0011);
  * - `playInteraction` asks the interactions' runtime (B5) to play one, with an event on the island.
  * An action that fails stops the ones after it and is reported with its code, never the values (decision 0019).
@@ -22,6 +24,10 @@ import { evaluateLive, evaluateTemplate, type Handler, type LiveScope, type Temp
 export interface IslandOptions {
   /** Calls a plugin's public or user route: `callUserRoute(plugin, route, { method, body })` of `@shadestack/client`. */
   callRoute?: (plugin: string, route: string, options: { method: RouteMethod, body?: Record<string, PlainValue> }) => Promise<unknown>
+  /** Sends a form to a form of the form builder, and says how it went. Default: `sendToShade`. */
+  sendForm?: (form: string, body: FormSubmission) => Promise<Exclude<SendFormStatus, 'sending'>>
+  /** Searches the site's index. Default: `searchPagefind`. */
+  search?: (query: string) => Promise<SearchResult[]>
   /** Goes to a checked URL. Default: `location.assign`. */
   navigate?: (url: string) => void
   /** A failed action or expression. Default: `reportIslandError`. */
@@ -58,6 +64,68 @@ export function reportIslandError(error: IslandError): void {
   })
 }
 
+/** What `sendForm` sends: what core's `/api/v1/user/forms/:id/submit` takes (`FormSubmitInput`). */
+export interface FormSubmission {
+  values: Record<string, string | boolean>
+  website: string
+  elapsedMs: number
+  consent?: string
+  pageId?: string
+}
+
+/** A search result's fields: `@shadestack/tree`'s `SEARCH_RESULT_FIELDS` (its schemas stay out of the browser). */
+const SEARCH_RESULT_FIELDS = ['title', 'url', 'excerpt'] as const
+
+/** One of `searchSite`'s results. */
+export type SearchResult = Record<typeof SEARCH_RESULT_FIELDS[number], string>
+
+/** The most results `searchSite` keeps. */
+export const SEARCH_RESULTS = 20
+
+/**
+ * The default `sendForm`: posts to SHADE's user API, at the address the page names in its `shade-user-api` meta tag
+ * (as the Form block did), else on the frontend's own origin (a proxy sending `/api/v1/user/*` to SHADE). Without
+ * the visitor's cookies: sending a form is public. A refused value is `invalid`, too many sends `busy`, anything else
+ * `failed`.
+ */
+export async function sendToShade(form: string, body: FormSubmission): Promise<Exclude<SendFormStatus, 'sending'>> {
+  const base = (globalThis.document?.querySelector<HTMLMetaElement>('meta[name="shade-user-api"]')?.content ?? '').replace(/\/+$/, '')
+  try {
+    const response = await fetch(`${base}/api/v1/user/forms/${encodeURIComponent(form)}/submit`, {
+      method: 'POST',
+      headers: { 'accept': 'application/json', 'content-type': 'application/json' },
+      credentials: 'omit',
+      body: JSON.stringify(body)
+    })
+    if (response.ok) return 'sent'
+    return response.status === 429 ? 'busy' : response.status === 400 || response.status === 422 ? 'invalid' : 'failed'
+  } catch {
+    return 'failed'
+  }
+}
+
+/** Text without markup: an excerpt's `<mark>`s and entities, read by the browser's parser (which runs nothing). */
+const plainText = (html: string): string =>
+  typeof DOMParser === 'undefined' ? html.replace(/<[^>]*>/g, '') : new DOMParser().parseFromString(html, 'text/html').body.textContent ?? ''
+
+interface Pagefind {
+  search: (query: string) => Promise<{ results: { data: () => Promise<{ url: string, excerpt: string, meta?: { title?: string } }> }[] } | null>
+}
+
+let pagefind: Promise<Pagefind> | null = null
+
+/**
+ * The default `search`: Pagefind's index, which the site's build writes to `/pagefind` (`@shadestack/astro`), loaded
+ * once. Pagefind follows the page's `<html lang>`. Its first `SEARCH_RESULTS` results, as plain text.
+ */
+export async function searchPagefind(query: string): Promise<SearchResult[]> {
+  const address = '/pagefind/pagefind.js'
+  pagefind ??= import(/* @vite-ignore */ address) as Promise<Pagefind>
+  const found = await (await pagefind).search(query)
+  const results = await Promise.all((found?.results ?? []).slice(0, SEARCH_RESULTS).map(result => result.data()))
+  return results.map(result => ({ title: plainText(result.meta?.title ?? ''), url: result.url, excerpt: plainText(result.excerpt) }))
+}
+
 /** What an event the island answers carries from its element. */
 export interface EventDetails {
   value: string
@@ -85,9 +153,17 @@ export interface Island {
 const scalar = (kind: 'text' | 'number' | 'boolean', value: unknown) =>
   kind === 'text' ? typeof value === 'string' : kind === 'number' ? typeof value === 'number' && Number.isFinite(value) : typeof value === 'boolean'
 
+/** Whether `value` is one search result: exactly its fields, each text. */
+const isSearchResult = (value: unknown): boolean =>
+  !!value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === SEARCH_RESULT_FIELDS.length
+  && SEARCH_RESULT_FIELDS.every(field => typeof (value as Record<string, unknown>)[field] === 'string')
+
 /** Whether `value` is exactly of the state's type (never nothing). */
 export function fitsStateType(type: StateType, value: unknown): boolean {
-  if (type.type === 'list') return Array.isArray(value) && value.length <= RENDER_LIMITS.items && value.every(item => scalar(type.items, item))
+  if (type.type === 'list') {
+    const items = type.items
+    return Array.isArray(value) && value.length <= RENDER_LIMITS.items && value.every(item => items === 'searchResult' ? isSearchResult(item) : scalar(items, item))
+  }
   return scalar(type.type, value)
 }
 
@@ -106,6 +182,8 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
   const listeners = new Set<() => void>()
   let cached: { version: number, nodes: readonly ResolvedNode[], handlers: Handler[] } | null = null
   let started = false
+  // When the island came into the page: a form sent much sooner is a bot's (core's `submitForm`).
+  const openedAt = Date.now()
 
   const render = () => {
     if (cached?.version === version) return cached
@@ -165,6 +243,52 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
             const form = root?.querySelector(`form[id="${CSS.escape(action.form)}"]`)
             if (!(form instanceof HTMLFormElement)) throw new ExpressionError('structure', 'The island has no such form')
             form.requestSubmit()
+            break
+          }
+          case 'sendForm': {
+            const root = element?.closest('shade-island')
+            const form = action.form === undefined ? element?.closest('form') : root?.querySelector(`form[id="${CSS.escape(action.form)}"]`)
+            if (!(form instanceof HTMLFormElement)) throw new ExpressionError('structure', 'The island has no such form')
+            if (!form.reportValidity()) {
+              setState(action.status, 'invalid')
+              return
+            }
+            const values: Record<string, string | boolean> = {}
+            let consent = ''
+            for (const control of form.elements) {
+              if (!(control instanceof HTMLInputElement || control instanceof HTMLSelectElement || control instanceof HTMLTextAreaElement) || !control.name || control.disabled) continue
+              if (control instanceof HTMLInputElement && ['submit', 'button', 'reset', 'image'].includes(control.type)) continue
+              if (control.name === 'website') continue
+              if (control.name === 'consent') {
+                // The consent the visitor ticked, as the text they saw: kept with the submission.
+                if (control instanceof HTMLInputElement && control.checked) consent = control.labels?.[0]?.textContent?.trim() ?? ''
+                continue
+              }
+              if (control instanceof HTMLInputElement && control.type === 'checkbox') values[control.name] = control.checked
+              else if (control instanceof HTMLInputElement && control.type === 'radio') {
+                if (control.checked) values[control.name] = control.value
+              } else values[control.name] = control.value
+            }
+            const website = form.elements.namedItem('website')
+            setState(action.status, 'sending')
+            const outcome = await (options.sendForm ?? sendToShade)(action.to, {
+              values,
+              website: website instanceof HTMLInputElement ? website.value : '',
+              elapsedMs: Date.now() - openedAt,
+              ...(consent ? { consent } : {}),
+              ...(action.page ? { pageId: action.page } : {})
+            })
+            setState(action.status, outcome)
+            // A form not sent stops the actions after it; its status says why.
+            if (outcome !== 'sent') return
+            form.reset()
+            break
+          }
+          case 'searchSite': {
+            const query = value(action.query, { ...scope, state })
+            const text = typeof query === 'string' ? query.trim() : ''
+            const results = text ? await (options.search ?? searchPagefind)(text) : []
+            setState(action.results, results.slice(0, SEARCH_RESULTS))
             break
           }
           case 'callRoute': {

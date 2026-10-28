@@ -127,6 +127,9 @@ export type TemplateAction
     | { action: 'toggleState', state: string }
     | { action: 'navigate', to: TemplateValue }
     | { action: 'submitForm', form: string }
+    /** `page`: the page it is sent from, kept with the submission. */
+    | { action: 'sendForm', form?: string, to: string, status: string, page?: string }
+    | { action: 'searchSite', query: TemplateValue, results: string }
     | { action: 'callRoute', plugin: string, route: string, method: RouteMethod, body: Record<string, TemplateValue> }
     | { action: 'playInteraction', interaction: string }
 
@@ -168,7 +171,7 @@ export interface RuntimeSettings {
 }
 
 /** The state types a client island declares. */
-export type StateType = { type: 'text' | 'number' | 'boolean' } | { type: 'list', items: 'text' | 'number' | 'boolean' }
+export type StateType = { type: 'text' | 'number' | 'boolean' } | { type: 'list', items: 'text' | 'number' | 'boolean' | 'searchResult' }
 
 /**
  * What a client island needs to hydrate: its key, its state's first values and types, its template, and the page's

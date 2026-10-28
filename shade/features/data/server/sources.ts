@@ -8,7 +8,7 @@ import { itemPathsOf } from '../../paths/server'
 import { type EntryFilter, type FieldDescriptor, buildEntrySchema, getCollection, listCollections, type CollectionConfig } from '../../entries/shared'
 import { getBlock, isDataBlock } from '../../../blocks'
 import type { BlockNode } from '../../../blocks'
-import { SourceLiteral, walkNodes, type NodeTree, type TypeEnvironment } from '@shadestack/tree'
+import { PAGE_TYPE, SourceLiteral, walkNodes, type NodeTree, type TypeEnvironment } from '@shadestack/tree'
 import type { ValidationIssue } from '../../../kernel/common'
 import { DataSourceName, MAX_ITEMS, itemFieldsOf, type DataItem, type DataSourceInfo, type ItemField } from '../shared/sources'
 import { fieldsExpressionType, SITE_EXPRESSION_TYPE, sourceItemType, VISITOR_EXPRESSION_TYPE } from '../shared/types'
@@ -232,7 +232,7 @@ export type { DataItem, DataSourceInfo, ItemField } from '../shared/sources'
  * What a node tree's bindings may read when it is saved in an entry with these fields (decisions 0005, 0014), for
  * `createExpressionChecker`: the entry's own fields (`entry.title`), or, in an item template (`itemSource`, its
  * collection's source, decision 0013), the item it is shown for (`sourceItemType`: nothing when the source is gone);
- * the site (`site.name`) and the items of each data
+ * the site (`site.name`), the page in each language (`page.languages`, `PAGE_TYPE`, editor plan C5c) and the items of each data
  * source that exists and is on (an Each's `post.title`, `sourceItemType`), and inside a server island the visitor
  * (`VISITOR_EXPRESSION_TYPE`: signed in, name, email). Nothing else.
  */
@@ -248,6 +248,7 @@ export function treeTypes(fields: readonly FieldDescriptor[], itemSource?: strin
   return {
     ...(entry ? { entry } : {}),
     site: SITE_EXPRESSION_TYPE,
+    page: PAGE_TYPE,
     visitor: VISITOR_EXPRESSION_TYPE,
     sources: ({ source }) => sourceItem(source)
   }

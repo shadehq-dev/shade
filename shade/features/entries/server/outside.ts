@@ -1,4 +1,5 @@
-import type { NodeTree, TypeEnvironment } from '@shadestack/tree'
+import type { FormInfo, NodeTree, TypeEnvironment } from '@shadestack/tree'
+import type { DbOrTx } from '../../../kernel/db'
 import type { ValidationIssue } from '../../../kernel/common'
 import type { ServiceContext } from '../../../kernel/context'
 import type { FieldDescriptor } from '../shared'
@@ -11,6 +12,8 @@ import type { FieldDescriptor } from '../shared'
  * - Data blocks (data): the fields of a data source's items, and the issues of data blocks, for validating blocks
  *   fields; what a tree field's bindings may read. Until data registers, every source is unknown and bindings read
  *   nothing.
+ * - Forms (forms): what the published forms a tree's `sendForm` actions name take (editor plan C5c). Until forms
+ *   registers, there are none, and every `sendForm` is refused.
  */
 
 export interface EntryLinks {
@@ -37,8 +40,12 @@ export interface DataBlockChecks {
   treeTypes(fields: readonly FieldDescriptor[], itemSource?: string): TypeEnvironment
 }
 
+/** What the published forms the `sendForm` actions anywhere in `value` name take, as `validateTree`'s `forms`. */
+export type TreeForms = (db: DbOrTx, value: unknown) => Promise<(id: string) => FormInfo | undefined>
+
 let links: EntryLinks = { linkable: () => false, paths: async () => new Map() }
 let dataBlocks: DataBlockChecks = { sourceFields: () => undefined, issues: () => [], eachIssues: () => [], treeTypes: () => ({}) }
+let forms: TreeForms = async () => () => undefined
 
 /** Publishing registers which entries can be linked and how their public paths are found. */
 export function setEntryLinks(registered: EntryLinks): void {
@@ -50,5 +57,11 @@ export function setDataBlockChecks(checks: DataBlockChecks): void {
   dataBlocks = checks
 }
 
+/** Forms registers what its published forms take. */
+export function setTreeForms(registered: TreeForms): void {
+  forms = registered
+}
+
 export const entryLinks = (): EntryLinks => links
+export const treeForms = (): TreeForms => forms
 export const dataBlockChecks = (): DataBlockChecks => dataBlocks

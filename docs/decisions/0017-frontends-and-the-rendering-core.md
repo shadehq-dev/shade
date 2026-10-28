@@ -55,6 +55,8 @@ threat row names the tests.
 
 *Amended* on 27 October 2026 (editor plan C1, [0021](0021-editing-over-the-real-frontend.md)): the rendering core gains code components, components a frontend registers in its own code, which resolve to a `code` node every package renders with the frontend's component, on the server only and held to the conformance suite; the canvas builds on edit mode's markers.
 
+*Amended* on 28 October 2026 (editor plan C5c, [0014](0014-pages-are-a-typed-node-tree.md)): the islands' runtime sends forms and searches. `sendForm` posts a form's named values to SHADE's user API (`/api/v1/user/forms/:id/submit`) at the address the page's `shade-user-api` meta tag names, else on the frontend's own origin, without the visitor's cookies, as the Form block did; `searchSite` loads Pagefind's index (`/pagefind/pagefind.js`, which `@shadestack/astro` builds) once and keeps its first 20 results as plain text. Both are options a framework may replace (`IslandOptions.sendForm`, `search`). `RenderInput` gains `page` (what bindings read as `page`) and `pageId` (kept with a form's submission).
+
 ## Context
 A frontend is a client's website, app or other system that reads from SHADE and writes to it over HTTP. SHADE began with
 one Astro site built into it (old 0004). Since then:
