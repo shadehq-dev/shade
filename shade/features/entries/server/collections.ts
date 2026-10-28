@@ -1,4 +1,4 @@
-import { validateTree } from '@shadestack/tree'
+import { createExpressionChecker, validateTree, type ValidateTreeOptions } from '@shadestack/tree'
 import { blockView, getBlock, isDataBlock, validateBlocksValue } from '../../../blocks'
 import type { BlockNode } from '../../../blocks'
 import { buildEntrySchema, columnName, propertyName } from '../shared'
@@ -187,18 +187,24 @@ async function validateData(db: DbOrTx, model: Model, data: unknown, mode: 'draf
   const templateFor = model.config.templates ? value[model.config.templates.collection] : undefined
   const rootSource = typeof templateFor === 'string' && templateFor ? `collection:${templateFor}` : undefined
   const languages = holdsTree(model.fields) ? await readLanguages(db) : undefined
-  const treeLanguages = languages && { default: languages.default, others: languages.others.map(other => other.code) }
-  const issues = validateBlocks(model.fields, value, 'data', rootSource, !!model.config.dataBlocks, treeLanguages)
+  // A tree's bindings read the entry's own fields, the site and the data sources' items (editor plan C4).
+  const trees: TreeChecks = languages
+    ? { languages: { default: languages.default, others: languages.others.map(other => other.code) }, expressions: createExpressionChecker(dataBlockChecks().treeTypes(model.fields)) }
+    : {}
+  const issues = validateBlocks(model.fields, value, 'data', rootSource, !!model.config.dataBlocks, trees)
   if (issues.length) throw validation('Invalid content', issues)
   return value
 }
 
+/** How an entry's tree fields are checked: the site's languages and the checker of its bindings. */
+type TreeChecks = Pick<ValidateTreeOptions, 'languages' | 'expressions'>
+
 /**
- * Trees of the entry's tree fields (`validateTree`), and block trees of its blocks fields: validated, allowed types,
- * data blocks resolvable. Lists and Cards only go
+ * Trees of the entry's tree fields (`validateTree`, and their Each nodes' data sources), and block trees of its blocks
+ * fields: validated, allowed types, data blocks resolvable. Lists and Cards only go
  * in collections that take them (`dataBlocks`, `onPage`): a page chooses the data they show.
  */
-function validateBlocks(fields: readonly FieldDescriptor[], data: Data, base: string, rootSource?: string, onPage = false, languages?: { default: string, others: string[] }): ValidationIssue[] {
+function validateBlocks(fields: readonly FieldDescriptor[], data: Data, base: string, rootSource?: string, onPage = false, trees: TreeChecks = {}): ValidationIssue[] {
   const issues: ValidationIssue[] = []
   for (const field of fields) {
     const value = data[field.name]
@@ -227,15 +233,17 @@ function validateBlocks(fields: readonly FieldDescriptor[], data: Data, base: st
       issues.push(...dataBlocks.issues(blocks, at), ...dataBlocks.eachIssues(result.tree, at))
       data[field.name] = result.tree
     } else if (field.kind === 'tree') {
-      // Elements and text in the site's languages (decision 0014): no components, embeds or bindings yet, as
-      // `validateTree` refuses them without their lookups (editor plan C4 and C5 bring them).
-      const result = validateTree(value, languages ? { languages } : {})
-      if (result.ok) data[field.name] = result.tree
-      else issues.push(...result.issues.map(issue => ({ path: issue.path ? `${at}.${issue.path}` : at, message: issue.message })))
+      // Elements, text in the site's languages, If and Each, and bindings to what `treeTypes` gives (decision 0014,
+      // editor plan C4): no components or embeds yet, as `validateTree` refuses them without their lookups (C5).
+      const result = validateTree(value, trees)
+      if (result.ok) {
+        data[field.name] = result.tree
+        issues.push(...dataBlockChecks().eachIssues(result.tree, at))
+      } else issues.push(...result.issues.map(issue => ({ path: issue.path ? `${at}.${issue.path}` : at, message: issue.message })))
     } else if (field.kind === 'group' && value) {
-      issues.push(...validateBlocks(field.fields, value as Data, at, undefined, onPage, languages))
+      issues.push(...validateBlocks(field.fields, value as Data, at, undefined, onPage, trees))
     } else if (field.kind === 'repeater' && Array.isArray(value)) {
-      value.forEach((item, index) => issues.push(...validateBlocks(field.fields, item as Data, `${at}.${index}`, undefined, onPage, languages)))
+      value.forEach((item, index) => issues.push(...validateBlocks(field.fields, item as Data, `${at}.${index}`, undefined, onPage, trees)))
     }
   }
   return issues

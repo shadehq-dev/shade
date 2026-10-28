@@ -1,6 +1,7 @@
-import type { NodeTree } from '@shadestack/tree'
+import type { NodeTree, TypeEnvironment } from '@shadestack/tree'
 import type { ValidationIssue } from '../../../kernel/common'
 import type { ServiceContext } from '../../../kernel/context'
+import type { FieldDescriptor } from '../shared'
 
 /*
  * What entries asks of the parts above it, without importing them (decision 0004): they register here at load.
@@ -8,7 +9,8 @@ import type { ServiceContext } from '../../../kernel/context'
  *   linked, and the paths of linked entries for entries' public reads. Until publishing registers, nothing can be
  *   linked and links resolve to nothing, as on an instance without a site.
  * - Data blocks (data): the fields of a data source's items, and the issues of data blocks, for validating blocks
- *   fields. Until data registers, every source is unknown.
+ *   fields; what a tree field's bindings may read. Until data registers, every source is unknown and bindings read
+ *   nothing.
  */
 
 export interface EntryLinks {
@@ -28,10 +30,12 @@ export interface DataBlockChecks {
    * loops over core's data sources are Each nodes): a source that doesn't exist, parameters it refuses. At `base`.
    */
   eachIssues(tree: NodeTree, base: string): ValidationIssue[]
+  /** What a tree field's bindings may read in an entry with these fields: its own fields, the site, the sources' items. */
+  treeTypes(fields: readonly FieldDescriptor[]): TypeEnvironment
 }
 
 let links: EntryLinks = { linkable: () => false, paths: async () => new Map() }
-let dataBlocks: DataBlockChecks = { sourceFields: () => undefined, issues: () => [], eachIssues: () => [] }
+let dataBlocks: DataBlockChecks = { sourceFields: () => undefined, issues: () => [], eachIssues: () => [], treeTypes: () => ({}) }
 
 /** Publishing registers which entries can be linked and how their public paths are found. */
 export function setEntryLinks(registered: EntryLinks): void {

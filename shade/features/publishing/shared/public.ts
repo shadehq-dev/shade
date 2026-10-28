@@ -56,6 +56,11 @@ export const PublishedPage = z.object({
    * them to `resolvePage` (`localStyles: { [id]: … }`), which marks those nodes with `data-shade-style` for the CSS.
    */
   localStyles: z.array(z.string().max(64)),
+  /**
+   * The page's own field values in its language, as its tree's bindings read them (`entry.title`, editor plan C4):
+   * the fields `fieldExpressionType` types, without its trees. Give them to `resolvePage` as `entry`.
+   */
+  entry: z.record(z.string(), z.unknown()),
   /** Every media item referenced by `content` or `tree` (and `seo.image`), keyed by id. */
   media: z.record(Id, PublishedMedia),
   /** Path (`/about`) of every page referenced by a `LinkValue` in `content` or `tree`, keyed by page id. */

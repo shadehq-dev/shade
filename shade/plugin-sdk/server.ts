@@ -187,6 +187,7 @@ export type { DataSource } from '../features/data/server/sources'
 export { itemPathsOf } from '../features/paths/server'
 export { isSitePath } from '../features/paths/server'
 export { readSiteSettings } from '../features/settings/server/settings'
+export { listDataSources, resolveDataSource, treeTypes } from '../features/data/server/sources'
 export { getPluginSettings } from '../features/plugin-manager/server/plugins'
 // Whether the plugin has a capability now (decision 0008), to branch on an optional one an admin may leave off.
 export { hasCapability } from '../features/plugin-manager/server/capabilities'

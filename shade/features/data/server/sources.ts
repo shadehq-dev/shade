@@ -8,9 +8,10 @@ import { itemPathsOf } from '../../paths/server'
 import { type EntryFilter, type FieldDescriptor, buildEntrySchema, getCollection, listCollections, type CollectionConfig } from '../../entries/shared'
 import { getBlock, isDataBlock } from '../../../blocks'
 import type { BlockNode } from '../../../blocks'
-import { walkNodes, type NodeTree } from '@shadestack/tree'
+import { walkNodes, type NodeTree, type TypeEnvironment } from '@shadestack/tree'
 import type { ValidationIssue } from '../../../kernel/common'
 import { DataSourceName, MAX_ITEMS, itemFieldsOf, type DataItem, type DataSourceInfo, type ItemField } from '../shared/sources'
+import { fieldsExpressionType, SITE_EXPRESSION_TYPE, sourceItemType } from '../shared/types'
 
 /*
  * The data source registry (decision 0005). Sources return published content only, with validated and capped
@@ -227,6 +228,25 @@ export type { DataItem, DataSourceInfo, ItemField } from '../shared/sources'
 
 // ─── checks on save ──────────────────────────────────────────────────────────────────────────────
 
+/**
+ * What a node tree's bindings may read when it is saved in an entry with these fields (decisions 0005, 0014), for
+ * `createExpressionChecker`: the entry's own fields (`entry.title`), the site (`site.name`) and the items of each data
+ * source that exists and is on (an Each's `post.title`, `sourceItemType`). Nothing else: `visitor` comes with server islands (C4b).
+ */
+export function treeTypes(fields: readonly FieldDescriptor[]): TypeEnvironment {
+  return {
+    entry: fieldsExpressionType(fields),
+    site: SITE_EXPRESSION_TYPE,
+    sources: ({ source }) => {
+      try {
+        return sourceItemType(sourceNamed(source).item)
+      } catch {
+        return undefined
+      }
+    }
+  }
+}
+
 /** Item field names of a source, or undefined when there is no such source (for `validateBlockTree`). */
 export function dataSourceFields(name: string): { name: string, kind: string }[] | undefined {
   try {
@@ -307,4 +327,4 @@ export function eachSourceIssues(tree: NodeTree, base: string): ValidationIssue[
 }
 
 // Entries validates blocks fields with these (decision 0004: data registers, entries asks).
-setDataBlockChecks({ sourceFields: dataSourceFields, issues: dataBlockIssues, eachIssues: eachSourceIssues })
+setDataBlockChecks({ sourceFields: dataSourceFields, issues: dataBlockIssues, eachIssues: eachSourceIssues, treeTypes })
