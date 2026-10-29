@@ -352,6 +352,9 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
           if (!declared) report('action', `${path}.status`, nodeId, `The island has no state ${action.status}`)
           else if (declared.type !== 'text') report('action', `${path}.status`, nodeId, `How a call went is text; ${action.status} is a ${declared.type}`)
         }
+        if (action.form === true && !island.form) report('action', `${path}.form`, nodeId, 'Sending a form needs the form: put it on the form or inside it, or name the form')
+        else if (typeof action.form === 'string' && !island.forms.has(action.form)) report('action', `${path}.form`, nodeId, `The island has no form with the id ${action.form}`)
+        if (action.form !== undefined && (action.method === 'GET' || action.method === 'DELETE')) report('action', `${path}.form`, nodeId, `A ${action.method} call sends no form: send it with POST, PUT or PATCH`)
         break
       }
       case 'playInteraction':

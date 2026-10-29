@@ -29,6 +29,11 @@ describe('the page as data (editor plan C5c)', () => {
     expect(pageHtml(odd)).toBe('<a href="/en">English</a>')
     expect(odd.issues.map(issue => issue.place)).toEqual(['attributes.hreflang'])
   })
+
+  it('gives page.language, the locale the page is rendered in, whatever the frontend passes', () => {
+    expect(html([text('t', bound('page.language'))], { locale: 'nl' })).toBe('nl')
+    expect(html([text('t', bound('page.language'))], { locale: 'en', page: { language: 'de', languages: [] } })).toBe('en')
+  })
 })
 
 describe('resolvePage: text and elements', () => {

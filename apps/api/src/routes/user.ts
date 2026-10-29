@@ -21,7 +21,9 @@ const PREFIX = '/api/v1/user'
  * Visitor-facing routes (public role), under their own prefix so a proxy can send them to the public role by path.
  * Browsers on the site call them cross-origin: CORS allows the site's origin only. User accounts and the plugins'
  * user routes (`auth: 'user'`, decision 0011) send the session cookie (CORS with credentials, the plugins'
- * routes for the site's own origin only); every other route here works without credentials. Each route has its
+ * routes for the site's own origin only). The plugins' public routes take credentialed calls from the site's origin
+ * too, since a page's route call sends the cookie whatever the route (decision 0014) and a public route never reads
+ * it; other frontends call them without (decision 0011 point 8). Every other route here works without credentials. Each route has its
  * own rate limit.
  *
  * Served at `/api/v1/user` (described in the OpenAPI document, decision 0004). Users' sign-in (Better Auth's
@@ -39,24 +41,30 @@ export function userRoutes(app: Hono<AppEnv>, config: Config, document?: Describ
   const visitor = cors({ origin, allowMethods: ['GET', 'POST'], maxAge: 600 })
   const account = cors({ origin, allowMethods: ['GET', 'POST'], allowHeaders: ['content-type'], credentials: true, maxAge: 600 })
   const pluginUser = cors({ origin: siteOnly, allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], allowHeaders: ['content-type', 'idempotency-key'], credentials: true, maxAge: 600 })
+  const pluginPublic = cors({ origin: siteOnly, allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], allowHeaders: ['content-type', 'idempotency-key'], credentials: true, maxAge: 600 })
 
   /**
-   * True for a plugin's user route; for a preflight, the route the browser asks to call. Plugins that could not be
-   * read get no credentials (the dispatcher reports the error).
+   * Whose a plugin's route is (`user` or `public`), else null; for a preflight, the route the browser asks to call.
+   * Plugins that could not be read get no credentials (the dispatcher reports the error).
    */
-  const isPluginUserRoute = async (c: Context<AppEnv>): Promise<boolean> => {
+  const pluginRouteKind = async (c: Context<AppEnv>): Promise<'user' | 'public' | null> => {
     const [name, ...rest] = c.req.path.slice(PREFIX.length + 1).split('/')
-    if (!name || CORE_SEGMENTS.has(name)) return false
+    if (!name || CORE_SEGMENTS.has(name)) return null
     const method = c.req.method === 'OPTIONS' ? (c.req.header('access-control-request-method') ?? '') : c.req.method
     const loaded = await c.var.runtime.plugins().catch(() => null)
     const match = loaded ? matchPluginRoute(loaded.routes, method, name, `/${rest.join('/')}`) : null
-    return !!match && routeAuthKind(match.route) === 'user'
+    const kind = match ? routeAuthKind(match.route) : null
+    return kind === 'user' || kind === 'public' ? kind : null
   }
 
   // CORS also answers the browser's preflight (OPTIONS), which matches no route, so it is mounted on the prefix.
   app.use(`${PREFIX}/*`, async (c, next) => {
     if (c.req.path.startsWith(`${PREFIX}/auth/`) || c.req.path.startsWith(`${PREFIX}/account/`)) return account(c, next)
-    return (await isPluginUserRoute(c) ? pluginUser : visitor)(c, next)
+    const kind = await pluginRouteKind(c)
+    if (kind === 'user') return pluginUser(c, next)
+    // A public route: with credentials for the site's own origin, without for the other frontends.
+    if (kind === 'public' && await siteOnly(c.req.header('origin') ?? '', c)) return pluginPublic(c, next)
+    return visitor(c, next)
   })
 
   routes(app, { prefix: PREFIX, middleware: [defaultBodyLimit(config)], ...(document ? { document: { routes: document, tag: 'User', auth: 'none' } } : {}) })

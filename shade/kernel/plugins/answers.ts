@@ -7,7 +7,8 @@ import { isObjectMember, type TypeEnvironment } from '@shadestack/tree'
  * checked when the page is saved, and the editor offers its fields. SHADE checks every answer against the schema before
  * sending it, so the browser never gets more or other than the type says. Answers are what a page shows: text (a URL
  * where the schema says so), numbers, on/off, lists and objects of these, each maybe nothing; a route gives times and
- * prices already written out in the visitor's language, so no date or money type is needed.
+ * prices written out in the visitor's language, or dates and times as ISO text (`z.iso.date()`, `z.iso.datetime()`)
+ * that a page writes with `formatDate` in its own language and the site's time zone.
  */
 
 type ObjectType = NonNullable<TypeEnvironment['entry']>
@@ -66,7 +67,7 @@ function typeOf(schema: JsonSchema, depth: number, at: string): AnswerType {
 
 function one(kind: string, schema: JsonSchema, depth: number, at: string): AnswerType {
   switch (kind) {
-    case 'string': return { kind: schema.format === 'uri' ? 'url' : 'text' }
+    case 'string': return { kind: schema.format === 'uri' ? 'url' : schema.format === 'date' || schema.format === 'date-time' ? 'date' : 'text' }
     case 'number':
     case 'integer': return { kind: 'number' }
     case 'boolean': return { kind: 'boolean' }

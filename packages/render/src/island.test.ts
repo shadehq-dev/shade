@@ -85,7 +85,7 @@ describe('client islands (decision 0017)', () => {
     ], { name: { type: 'text', initial: lit('Rope') } }, { entry: { title: 'Shop', secret: 'x' } })
     const callRoute = vi.fn(async () => null)
     await createIsland(data, { callRoute }).dispatch(0, 'click', { value: '', checked: false })
-    expect(callRoute).toHaveBeenCalledWith('wishlist', '/items', { method: 'POST', body: { name: 'Rope', page: 'Shop' } })
+    expect(callRoute).toHaveBeenCalledWith('wishlist', '/items', { method: 'POST', baseUrl: '', body: { name: 'Rope', page: 'Shop' } })
     expect(JSON.stringify(data)).not.toContain('secret')
   })
 
@@ -105,7 +105,7 @@ describe('client islands (decision 0017)', () => {
     const island = createIsland(data, { callRoute, onError: error => errors.push(error) })
     await island.dispatch(0, 'click', { value: '', checked: false })
     // Only text, numbers and on/off go in the address.
-    expect(callRoute).toHaveBeenCalledWith('bookings', '/slots', { method: 'GET', query: { offset: 0 } })
+    expect(callRoute).toHaveBeenCalledWith('bookings', '/slots', { method: 'GET', baseUrl: '', query: { offset: 0 } })
     expect(toHtml(island.view())).toContain('Monday 2 November')
     expect(island.state()).toMatchObject({ offset: 7, how: 'done' })
     for (const [status, how] of [[429, 'busy'], [422, 'refused'], [401, 'refused'], [500, 'failed']] as const) {

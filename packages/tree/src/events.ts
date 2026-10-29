@@ -38,7 +38,10 @@ import { valueOf, type Value } from './values'
  * into it are checked when saved); its `status` a text state that says how the call went (`CALL_ROUTE_STATUSES`):
  * `sending`, then `done`, `refused` (the route refused it: a value, a sign-in or a role), `busy` (called too often) or
  * `failed`. With a `status`, a call that doesn't go well stops the actions after it without being reported: the
- * island shows its status instead.
+ * island shows its status instead. With `form` (`true` for the form it stands on or in, or a form's id), it sends that
+ * form as `sendForm` does: the values of its named controls by name, the hidden `website` field, `elapsedMs` (how long
+ * the island has been open, against bots) and a ticked `consent` box's label as `consent`; `body`'s fields come on top.
+ * A form the browser finds invalid isn't sent: the status says `refused`.
  *
  * A `navigate` target is a URL through the link allow-list: a literal when the tree is saved, a binding's known texts
  * then too (`knownUrlProblem`), and whatever it gives when it runs (the islands' runtime calls the expressions'
@@ -118,7 +121,7 @@ export type Action
     | { action: 'submitForm', form: string }
     | { action: 'sendForm', form?: string | undefined, to: string, status: Name }
     | { action: 'searchSite', query: Expression, results: Name }
-    | { action: 'callRoute', plugin: string, route: string, method: RouteMethod, query?: Record<Name, Expression> | undefined, body?: Record<Name, Expression> | undefined, result?: Name | undefined, status?: Name | undefined }
+    | { action: 'callRoute', plugin: string, route: string, method: RouteMethod, query?: Record<Name, Expression> | undefined, body?: Record<Name, Expression> | undefined, form?: true | string | undefined, result?: Name | undefined, status?: Name | undefined }
     | { action: 'playInteraction', interaction: string }
 
 export type ActionName = Action['action']
@@ -177,6 +180,7 @@ export const Action: z.ZodType<Action> = z.discriminatedUnion('action', [
     body: z.record(Name, Expression)
       .refine(body => Object.keys(body).length <= MAX_BODY_FIELDS, `A route call sends at most ${MAX_BODY_FIELDS} fields`)
       .optional(),
+    form: z.union([z.literal(true), FormId]).optional(),
     result: Name.optional(),
     status: Name.optional()
   }),

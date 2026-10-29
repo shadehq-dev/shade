@@ -257,6 +257,18 @@ describe('actions', () => {
     expect(codes([client([loading({ action: 'setState', state: 'wishlist', value: ex('null') })], state)])).toEqual(['action'])
   })
 
+  it('callRoute sends a form it stands on, or names, as sendForm does, and never with GET or DELETE', () => {
+    const post = (extra: Partial<Extract<Action, { action: 'callRoute' }>> = {}): Action => ({ action: 'callRoute', plugin: 'wishlist', route: '/items', method: 'POST', form: true, ...extra })
+    const form = (children: TreeNode[], attributes = {}, events?: EventHandler[]): ElementNode => ({ ...el('form', attributes, children), ...(events ? { events } : {}) })
+    const fields = () => [el('input', { name: 'wish' }), el('button', { type: 'submit' }, [text('Send')])]
+    expect(codes([client([form(fields(), {}, [on('submit', post())])])])).toEqual([])
+    expect(codes([client([form(fields(), { id: 'wish' }), button(on('click', post({ form: 'wish' })))])])).toEqual([])
+    expect(issues([client([form(fields()), button(on('click', post()))])])[0]?.message).toMatch(/needs the form/)
+    expect(codes([client([form(fields()), button(on('click', post({ form: 'other' })))])])).toEqual(['action'])
+    expect(issues([client([form(fields(), {}, [on('submit', post({ method: 'GET' }))])])])[0]?.message).toMatch(/A GET call sends no form/)
+    expect(codes([client([form(fields(), {}, [on('submit', post({ form: false as never }))])])])).toEqual(['structure'])
+  })
+
   it('an answer state names a visitor route that says what it answers, and starts as nothing', () => {
     const answer = (route: string, method: 'GET' | 'POST' = 'GET', initial: unknown = null): Record<string, StateDeclaration> => ({ kept: { type: 'answer', route: { plugin: 'wishlist', method, route }, initial: lit(initial as null) } })
     expect(codes([client([], answer('/items'))])).toEqual([])

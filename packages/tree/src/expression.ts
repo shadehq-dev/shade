@@ -198,9 +198,10 @@ export const SEARCH_RESULT_TYPE: ObjectType = t.object({ title: t.text, url: t.u
 /**
  * What a binding reads of the page (editor plan C5c): `page.languages`, the page in each of the site's languages it
  * has an address in, the default first: the language's code, its name in that language ("Nederlands"), the page's
- * address in it, and whether it is the page's own language.
+ * address in it, and whether it is the page's own language; and `page.language`, the code of the page's own language
+ * (the renderer's locale), which a route call sends so a plugin answers in it.
  */
-export const PAGE_TYPE: ObjectType = t.object({ languages: t.list(t.object({ code: t.text, name: t.text, url: t.url, current: t.boolean })) })
+export const PAGE_TYPE: ObjectType = t.object({ language: t.text, languages: t.list(t.object({ code: t.text, name: t.text, url: t.url, current: t.boolean })) })
 
 const STATE_TYPES = { text: t.text, number: t.number, boolean: t.boolean, searchResult: SEARCH_RESULT_TYPE } as const
 

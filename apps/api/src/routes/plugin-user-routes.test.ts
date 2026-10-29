@@ -271,7 +271,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugins’ routes for users (decision 0011)
     expect(await (await order(bob)).json()).toEqual({ for: 'bob@example.test' })
   })
 
-  it('sends the session cookie cross-origin for the site\'s own origin only, on user routes only', async () => {
+  it('sends the session cookie cross-origin for the site\'s own origin only', async () => {
     await test.db.insert(tables.frontends).values({ name: 'App', origin: 'https://app.example.test' })
     const api = app()
     const preflight = (path: string, origin: string, method = 'POST') => api.request(`/api/v1/user${path}`, {
@@ -285,10 +285,14 @@ describe.skipIf(!TEST_DATABASE_URL)('plugins’ routes for users (decision 0011)
     // Another frontend may call the public routes, never with the user's cookie; another site gets nothing.
     expect((await preflight('/user-probe/notes', 'https://app.example.test')).headers.get('access-control-allow-origin')).toBeNull()
     expect((await preflight('/user-probe/notes', 'https://evil.example')).headers.get('access-control-allow-origin')).toBeNull()
+    // A public route: the site's pages call it with credentials (a route call sends them whatever the route, decision
+    // 0014); another frontend without.
     const ping = await preflight('/user-probe/ping', SITE, 'GET')
     expect(ping.headers.get('access-control-allow-origin')).toBe(SITE)
-    expect(ping.headers.get('access-control-allow-credentials')).toBeNull()
-    expect((await preflight('/user-probe/ping', 'https://app.example.test', 'GET')).headers.get('access-control-allow-origin')).toBe('https://app.example.test')
+    expect(ping.headers.get('access-control-allow-credentials')).toBe('true')
+    const other = await preflight('/user-probe/ping', 'https://app.example.test', 'GET')
+    expect(other.headers.get('access-control-allow-origin')).toBe('https://app.example.test')
+    expect(other.headers.get('access-control-allow-credentials')).toBeNull()
   })
 
   it('describes the plugins\' user routes in the OpenAPI document, under the user\'s session', async () => {
