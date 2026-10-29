@@ -73,7 +73,14 @@ export const EditorToCanvasMessage = z.discriminatedUnion('type', [
    * wrote, output check passed, in the admin. The canvas puts it in the page's `<style data-shade-styles>` as text, in
    * place of the CSS the last publish compiled. Never holds `<`.
    */
-  z.strictObject({ ...envelope, type: z.literal('styles'), css: z.string().max(2_000_000).refine(css => !css.includes('<')) })
+  z.strictObject({ ...envelope, type: z.literal('styles'), css: z.string().max(2_000_000).refine(css => !css.includes('<')) }),
+  /**
+   * Plays interactions on the canvas (editor plan C7): a page's interactions JSON as `pageInteractions` writes it
+   * (`@shadestack/interactions`, checked again by its runtime), its nodes found by their `data-shade-interaction` keys,
+   * which edit mode writes on every element. They play as their triggers say: the editor sends the one it previews
+   * as starting on load. `null` stops what plays; so does the next render.
+   */
+  z.strictObject({ ...envelope, type: z.literal('play'), interactions: z.unknown() })
 ])
 export type EditorToCanvasMessage = z.infer<typeof EditorToCanvasMessage>
 

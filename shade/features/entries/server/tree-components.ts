@@ -1,4 +1,4 @@
-import type { ComponentLookup } from '@shadestack/tree'
+import type { ComponentLookup, InteractionInfo } from '@shadestack/tree'
 import type { DbOrTx } from '../../../kernel/db'
 
 /*
@@ -76,4 +76,31 @@ export function unregisterTreeRoles(collection: string): void {
 /** The actions of a designer and a builder in `collection`'s tree fields, or undefined when it has no roles. */
 export function treeRolesOf(collection: string): TreeRoleActions | undefined {
   return roleActions.get(collection)
+}
+
+/*
+ * The interactions a collection's tree fields may play (decision 0015, editor plan C7): an island's `playInteraction`
+ * names one of the entry's own, which only the collection's owner keeps (the website plugin's interactions, by the
+ * entry's id). Without it, every `playInteraction` is refused.
+ */
+
+/** What `playInteraction` in the trees of entry `entryId` (null: one being created) may name, and how long each runs. */
+export type TreeInteractions = (db: DbOrTx, entryId: string | null) => Promise<(id: string) => false | InteractionInfo>
+
+const interactionProviders = new Map<string, TreeInteractions>()
+
+/** Gives `collection`'s tree fields their interactions (the plugin loader, from `treeInteractions`). */
+export function registerTreeInteractions(collection: string, interactions: TreeInteractions): void {
+  interactionProviders.set(collection, interactions)
+}
+
+/** Forgets the interactions of a collection (the plugin loader's reset). */
+export function unregisterTreeInteractions(collection: string): void {
+  interactionProviders.delete(collection)
+}
+
+/** What the trees of entry `entryId` of `collection` may play now, or undefined when the collection has none. */
+export async function treeInteractionsOf(db: DbOrTx, collection: string, entryId: string | null): Promise<((id: string) => false | InteractionInfo) | undefined> {
+  const provider = interactionProviders.get(collection)
+  return provider ? provider(db, entryId) : undefined
 }

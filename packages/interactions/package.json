@@ -10,6 +10,7 @@
     "url": "git+https://github.com/shadehq-dev/shade.git",
     "directory": "packages/interactions"
   },
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "description": "The website editor's interactions: triggers, targets, keyframes and timelines as data, their validation, the page's JSON and one small runtime on the Web Animations API (decision 0015). Framework-free.",
@@ -19,6 +20,9 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
+  },
+  "publishConfig": {
+    "access": "restricted"
   },
   "dependencies": {
     "@shadestack/styles": "workspace:*",

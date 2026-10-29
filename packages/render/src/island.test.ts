@@ -126,6 +126,14 @@ describe('client islands (decision 0017)', () => {
     expect(refused.issues.map(issue => issue.reason)).toContain('There is no text state open')
   })
 
+  it('asks the page to play an interaction of its own tree, from the element whose action ran (C7)', async () => {
+    const data = islandOf([el('b', 'button', { type: 'button' }, [text('t', 'Open')], { events: click([{ action: 'playInteraction', interaction: 'open' }]) })], {}, { treeId: 'page-1' })
+    const asked: unknown[] = []
+    const from = { closest: () => ({ dispatchEvent: (event: CustomEvent) => asked.push(event.detail) }) } as unknown as Element
+    await createIsland(data).dispatch(0, 'click', { value: '', checked: false }, from)
+    expect(asked).toEqual([{ interaction: 'open', tree: 'page-1', from }])
+  })
+
   it('runs load events once', async () => {
     const data = islandOf([el('p', 'p', {}, [text('t', bound('state.ready ? \'Ready\' : \'Waiting\''))], { events: [{ on: 'load', actions: [{ action: 'toggleState', state: 'ready' }] }] })], { ready: { type: 'boolean', initial: lit(false) } })
     const island = createIsland(data)

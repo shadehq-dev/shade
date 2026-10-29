@@ -3,8 +3,8 @@ import { InteractionId, MAX_LOAD_INTERACTION_MS, SCHEMA_VERSION, removeNode, val
 import { describe, expect, it } from 'vitest'
 import type { Interaction, SiteInteractions } from './model'
 import {
-  INTERACTION_ATTRIBUTE, interactionAttribute, interactionLookup, interactionNodes, interactionReferences, pageInteractions,
-  serializePageInteractions, widthBands
+  INTERACTION_ATTRIBUTE, interactionAttribute, interactionLookup, interactionNodes, interactionReferences, missingStyles,
+  pageInteractionNodes, pageInteractions, serializePageInteractions, widthBands
 } from './page'
 import { PAGE_NAME, readPageInteractions, type PageInteractions } from './runtime'
 import { el, fadeIn, ms, num, pageTree, sheet, siteOptions, siteStyles } from './test-helpers'
@@ -115,6 +115,20 @@ describe('a page\'s interactions (decision 0015)', () => {
     expect(interactionReferences(site, 'page-1', removed)).toEqual([{ interaction: 'tap', node: 'menuButton' }])
     // And validation, which the save runs, refuses them too.
     expect(validateInteractions(site, { ...siteOptions(), trees: () => removed }).ok).toBe(false)
+  })
+
+  it('give a renderer the nodes to mark from what a page was published with (C7)', () => {
+    const site: SiteInteractions = { version: 1, trees: { 'page-1': [fadeIn(), fadeIn({ id: 'tap', trigger: { on: 'click', node: 'menuButton' }, targets: ['panel'] })], 'card-component': [fadeIn({ targets: ['root'] })] } }
+    const page = pageInteractions(site, ['page-1', 'card-component'], styles)!
+    expect(pageInteractionNodes(page)).toEqual({ 'page-1': { title: true, menuButton: true, panel: true }, 'card-component': { root: true } })
+  })
+
+  it('say which breakpoints and colour variables they use that new styles no longer have (C7)', () => {
+    const tinted = fadeIn({ id: 'tint', scope: { base: true, breakpoints: ['tablet'] }, animation: { kind: 'keyframes', keyframes: [{ backgroundColor: ref('brand') }, { color: ref('brand') }], timing: { duration: ms(300) } } })
+    const site: SiteInteractions = { version: 1, trees: { 'page-1': [fadeIn(), tinted] } }
+    expect(missingStyles(site, styles)).toEqual([])
+    const without = { ...styles, breakpoints: styles.breakpoints.filter(breakpoint => breakpoint.id !== 'tablet'), variables: styles.variables.map(collection => ({ ...collection, variables: collection.variables.filter(variable => variable.name !== 'brand') })) }
+    expect(missingStyles(site, without)).toEqual([{ tree: 'page-1', interaction: 'tint', breakpoint: 'tablet' }, { tree: 'page-1', interaction: 'tint', variable: 'brand' }])
   })
 })
 

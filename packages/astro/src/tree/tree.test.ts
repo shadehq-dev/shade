@@ -1,6 +1,7 @@
 import { experimental_AstroContainer as AstroContainer } from 'astro/container'
 import { describe, expect, it, vi } from 'vitest'
-import { headData, resolvePage, serverIslandPayload, type ResolvedNode } from '@shadestack/render'
+import { INTERACTION_ATTRIBUTE as RUNTIME_ATTRIBUTE } from '@shadestack/interactions/runtime'
+import { headData, INTERACTION_ATTRIBUTE, resolvePage, serverIslandPayload, type ResolvedNode } from '@shadestack/render'
 import { FIXTURES, normalizeHtml } from '@shadestack/render/conformance'
 import Badge from './Badge.test-fixture.astro'
 import { applyCacheHeaders } from './cache'
@@ -28,6 +29,29 @@ describe('ShadeTree for Astro: the conformance suite (decision 0017)', () => {
     const data = /<script type="application\/json" data-shade-island-data[^>]*>([^<]*)<\/script>/.exec(html)
     expect(data).not.toBeNull()
     expect(JSON.parse(data![1]!)).toMatchObject({ key: 'ci', state: { count: 2, open: false } })
+  })
+})
+
+describe('interactions (decision 0015, editor plan C7)', () => {
+  const page = {
+    version: 1,
+    interactions: [{ tree: 'page', id: 'fade', trigger: { on: 'load' }, targets: ['h'], steps: [{ targets: ['h'], keyframes: [{ offset: 0, opacity: 0 }, { offset: 1, opacity: 1 }], duration: 300, delay: 0, at: 0, easing: 'ease', iterations: 1, direction: 'normal' }], reducedMotion: 'opacity' }]
+  }
+  const result = resolvePage({ tree: { version: 2, nodes: [{ id: 'h', type: 'element', tag: 'h1', children: [{ id: 't', type: 'text', value: { kind: 'literal', value: { en: '</script>' } } }] }] }, treeId: 'page', locale: 'en', interactionNodes: { page: { h: true } } })
+
+  it('marks what they animate with the attribute the runtime finds it by', () => {
+    expect(INTERACTION_ATTRIBUTE).toBe(RUNTIME_ATTRIBUTE)
+    expect(result.interactions).toEqual(['page:h'])
+  })
+
+  it('writes the page\'s interactions and their runtime only for a page that has some, as JSON nothing can end', async () => {
+    const html = await container.renderToString(ShadeTree, { props: { result, interactions: page } })
+    const json = /<script type="application\/json" id="shade-interactions"[^>]*>([^<]*)<\/script>/.exec(html)
+    expect(json).not.toBeNull()
+    expect(JSON.parse(json![1]!)).toMatchObject({ version: 1, interactions: [{ id: 'fade' }] })
+    for (const none of [undefined, null, { version: 1, interactions: [] }, { version: 9, interactions: [] }]) {
+      expect(await container.renderToString(ShadeTree, { props: { result, interactions: none } })).not.toContain('shade-interactions')
+    }
   })
 })
 

@@ -1,0 +1,58 @@
+---
+/**
+ * A page's interactions (decision 0015, editor plan C7): the JSON `pageInteractions` wrote at publish
+ * (`serializePageInteractions`: nothing in it can end the script) and `@shadestack/interactions`' runtime, which finds
+ * the elements `resolvePage` marked (`interactionNodes`). `ShadeTree` renders it only for a page that has
+ * interactions, so a page without any loads no runtime.
+ *
+ * The runtime starts once the page's islands are mounted, plays what an island's `playInteraction` asks for (the
+ * `shade:interaction` event, with its tree and the element whose action ran), and starts again when an island replaces
+ * an element it animates.
+ */
+import { PAGE_INTERACTIONS_ID } from '@shadestack/interactions'
+
+interface Props {
+  json: string
+}
+
+const { json } = Astro.props
+---
+
+<script type="application/json" id={PAGE_INTERACTIONS_ID} set:html={json} />
+
+<script>
+  import { INTERACTION_ATTRIBUTE, startPageInteractions, type InteractionsRuntime } from '@shadestack/interactions/runtime'
+
+  let runtime: InteractionsRuntime | null = null
+  let restart = 0
+  const start = () => {
+    runtime?.stop()
+    runtime = startPageInteractions()
+  }
+
+  // An island's `playInteraction`: its tree's interaction, from the element whose action ran. The runtime reports
+  // what it can't play.
+  document.addEventListener('shade:interaction', (event) => {
+    const detail = (event as CustomEvent<{ interaction?: unknown, tree?: unknown, from?: unknown }>).detail
+    if (typeof detail?.interaction !== 'string') return
+    void runtime?.play(detail.interaction, {
+      ...(typeof detail.tree === 'string' ? { tree: detail.tree } : {}),
+      ...(detail.from instanceof Element ? { from: detail.from } : {})
+    }).catch(() => {})
+  })
+
+  // An island that replaced an animated element: the runtime starts again on the new one, once per frame.
+  const replacedAnimated = (records: MutationRecord[]) => records.some(record => [...record.removedNodes].some(node =>
+    node instanceof Element && (node.hasAttribute(INTERACTION_ATTRIBUTE) || node.querySelector(`[${INTERACTION_ATTRIBUTE}]`) !== null)))
+  new MutationObserver((records) => {
+    if (!replacedAnimated(records) || restart) return
+    restart = requestAnimationFrame(() => {
+      restart = 0
+      start()
+    })
+  }).observe(document.body, { childList: true, subtree: true })
+
+  // After the islands are mounted, so their first views are the elements animated.
+  if (document.querySelector('shade-island')) void customElements.whenDefined('shade-island').then(() => requestAnimationFrame(start))
+  else start()
+</script>

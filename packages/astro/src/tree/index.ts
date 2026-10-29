@@ -6,5 +6,6 @@ import ShadeTree from './ShadeTree.astro'
 export { ShadeHead, ShadeNodes, ShadeTree }
 export type { CodeComponentProps, CodeComponents } from './code'
 export { applyCacheHeaders, type AstroResponseContext } from './cache'
+export { interactionNodes } from './interactions'
 export { visitorProjection, VISITOR_FIELDS, type UserApi } from './visitor'
 export { cacheHeaders, headData, pageSources, renderServerIsland, resolvePage, sitemapXml, sourceKey } from '@shadestack/render'

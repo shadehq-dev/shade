@@ -29,6 +29,7 @@
   },
   "dependencies": {
     "@shadestack/core": "workspace:*",
+    "@shadestack/interactions": "workspace:*",
     "@shadestack/tree": "workspace:*"
   }
 }

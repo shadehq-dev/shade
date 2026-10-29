@@ -1,4 +1,4 @@
-import { breakpointsInOrder, type LengthValue, type StyleSheet } from '@shadestack/styles'
+import { breakpointsInOrder, findVariable, type LengthValue, type StyleSheet } from '@shadestack/styles'
 import type { InteractionInfo, NodeTree } from '@shadestack/tree'
 import type { BreakpointScope, Interaction, InteractionKeyframe, SiteInteractions, Timing } from './model'
 import { milliseconds } from './model'
@@ -82,6 +82,51 @@ export function interactionReferences(interactions: SiteInteractions, treeId: st
     for (const node of named) if (nodes.get(node)?.type !== 'element') broken.push({ interaction: interaction.id, node })
   }
   return broken
+}
+
+/** A breakpoint or colour variable an interaction uses that the styles no longer have. */
+export interface MissingStyle {
+  tree: string
+  interaction: string
+  breakpoint?: string
+  variable?: string
+}
+
+/**
+ * What a site's interactions use of its styles that `styles` doesn't have: breakpoints of their scopes, and colour
+ * variables of their keyframes (or ones that are no longer colours). Saving styles that remove them is refused
+ * (editor plan C7), as validation would refuse those interactions.
+ */
+export function missingStyles(interactions: SiteInteractions, styles: StyleSheet): MissingStyle[] {
+  const breakpoints = new Set(styles.breakpoints.map(breakpoint => breakpoint.id))
+  const missing: MissingStyle[] = []
+  for (const [tree, list] of Object.entries(interactions.trees)) {
+    for (const interaction of list) {
+      for (const breakpoint of new Set(interaction.scope?.breakpoints ?? [])) {
+        if (!breakpoints.has(breakpoint)) missing.push({ tree, interaction: interaction.id, breakpoint })
+      }
+      const frames = interaction.animation.kind === 'keyframes' ? interaction.animation.keyframes : interaction.animation.steps.flatMap(step => step.keyframes)
+      const variables = new Set(frames.flatMap(frame => [frame.color?.name, frame.backgroundColor?.name]).filter((name): name is string => !!name))
+      for (const variable of variables) {
+        if (findVariable(styles, variable)?.variable.type !== 'color') missing.push({ tree, interaction: interaction.id, variable })
+      }
+    }
+  }
+  return missing
+}
+
+/**
+ * The nodes a page's interactions start from or animate, by tree id, then node id: what a renderer gives
+ * `resolvePage` as `interactionNodes` for the interactions a page was published with.
+ */
+export function pageInteractionNodes(page: PageInteractions): Record<string, Record<string, true>> {
+  const nodes: Record<string, Record<string, true>> = {}
+  for (const interaction of page.interactions) {
+    const own = (nodes[interaction.tree] ??= {})
+    if ('node' in interaction.trigger && typeof interaction.trigger.node === 'string') own[interaction.trigger.node] = true
+    for (const target of interaction.targets) own[target] = true
+  }
+  return nodes
 }
 
 /**

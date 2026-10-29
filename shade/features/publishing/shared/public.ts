@@ -72,6 +72,13 @@ export const PublishedPage = z.object({
    */
   localStyles: z.array(z.string().max(64)),
   /**
+   * The page's interactions (decision 0015, editor plan C7) as its last publish made them: `PageInteractions` of
+   * `@shadestack/interactions`, or null for none. Give them to the renderer (`ShadeTree`'s `interactions`, which reads
+   * them again) and their nodes to `resolvePage` (`interactionNodes`, from `pageInteractionNodes`). A preview has the
+   * draft's; the editor's canvas none, since the editor plays them there.
+   */
+  interactions: z.unknown(),
+  /**
    * The page's own field values in its language, as its tree's bindings read them (`entry.title`, editor plan C4):
    * the fields `fieldExpressionType` types, without its trees. Give them to `resolvePage` as `entry`.
    */
