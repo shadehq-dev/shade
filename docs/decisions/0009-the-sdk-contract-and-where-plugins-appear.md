@@ -21,6 +21,10 @@ It stays the plugin's own markup, where its package's stylesheet applies.
 
 *Amended* on 29 October 2026 (editor plan C9, Dimitri, 28 October 2026: "remove now, rebuild next" and the theme on the canvas): the manifest part `blocks`, `defineBlock` and the block types, the block tree helpers, the preview bridge v1 and the admin host's `useBlockOperations`, `BlockPicker` and `FieldBlocks` are removed from the SDK, directly in `contract.json` with a release note (before 0.1.0, as point 4 allows). A plugin's site part (`site/index.ts`) exports only `head`.
 
+*Amended* on 29 October 2026 (the plugins' starter components, Dimitri, 29 October 2026: keep core out): point 21,
+plugins hand each other data with `contributes` and `accepts`, never a requirement; untrusted plugins may contribute
+(point 20). The website editor takes components from other plugins this way ([0013](0013-website-editing-is-an-official-plugin.md)).
+
 ## Context
 Every plugin, official or a client's own, is built on one package: `@shadestack/plugin-sdk`. It began (old 0031) as one
 entry point so plugins stopped importing core's internal files by relative path; commerce and appointments then used
@@ -228,7 +232,20 @@ What changed with this rewrite:
 20. **Untrusted plugins get none of points 10-18.** They may not have `requires`, `shares`, `uses` or any `admin` part;
     they keep admin pages described with fields, for admins only ([0007](0007-trusted-and-untrusted-plugins.md)). A
     sandbox package declares its capabilities like a server package does
-    ([0008](0008-one-capabilities-declaration.md)).
+    ([0008](0008-one-capabilities-declaration.md)). They may contribute (point 21), never accept.
+21. **Contributions: data one plugin hands another, never a requirement** (`kernel/plugins/contributions.ts`). A
+    plugin declares `contributes: { <plugin>: { <key>: data } }`, plain JSON of at most 256 KB in all, such as
+    `{ website: { starters: [...] } }`; the receiver declares `accepts: { <key>: schema }` (trusted plugins only) and
+    reads what it is given with `pluginContributions(name, key)`. Core passes the data on and never knows what it is.
+    - A contribution counts only while both plugins are installed and on. Neither requires the other: a client who
+      uses the shop without website editing installs the shop alone, and nothing of its contribution happens.
+    - Each contribution is parsed by the receiver's schema when read, never at start: a receiver that changes what it
+      accepts leaves out what no longer fits (`contributionIssues` says why) instead of keeping SHADE from starting.
+      What a receiver does with it is the receiver's to check: the website editor checks a given component as any
+      component, refuses raw HTML in it, and only shows it when an admin adds it.
+    - Not a capability and not on the consent: data handed over gives the giver nothing of the receiver's, and the
+      receiver decides what it takes. Rejected: a core part per kind of data (`starters` in core would put website
+      words into core), and a plugin-to-plugin API through `requires` (bookings would need website editing).
 
 ## Rejected alternatives
 - **Core's tables in the SDK** (as first built): every core table, users and API tokens included, for three real uses.
@@ -291,6 +308,8 @@ What changed with this rewrite:
 | An untrusted plugin putting code into the admin | The admin manifest part accepts no untrusted plugins | `admin-parts.test.ts`: "leaves admin parts to plugins with full access …" |
 | An update quietly adding admin parts | Listed for information, signed, checked at start | `admin-parts.test.ts`: "asks no new consent …"; `packages.test.ts`: "lists where an update shows in the admin for information …", "lists where it shows in the admin, and finds the places its signed list leaves out"; `plugin-packages.test.ts` (API): "refuses a package whose manifest shows in more places of the admin than its signed list says" |
 | A host component a plugin's screens rely on missing from the admin | The admin is checked against `ADMIN_HOST_COMPONENTS` | `apps/admin/scripts/plugin-host.test.ts` |
+| A contribution carrying code, filling memory, or reaching a plugin that is off | Plain JSON only, 256 KB at most, checked at load; counted only while both plugins are on | `contributions.test.ts` (kernel): "checks a manifest's contributions on their own …"; `contributions.test.ts` (plugin manager): "hands the receiver what trusted and untrusted plugins that are on give it, …" |
+| A receiver changing its schema and stopping SHADE from starting, or taking what doesn't fit | Parsed by the receiver's schema when read; what doesn't fit is left out with why | `contributions.test.ts` (kernel): "leaves out what doesn't fit the receiver's schema, saying why, and keeps the rest" |
 
 ## Consequences
 - Adding a name to the SDK means adding it to `contract.json` with `since` and running `pnpm sdk:changelog`; renaming

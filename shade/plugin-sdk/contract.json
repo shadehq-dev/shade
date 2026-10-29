@@ -70,6 +70,7 @@
       "ActionRegistry": { "since": "0.1.0", "kind": "type" },
       "AddressMove": { "since": "0.1.0", "kind": "type" },
       "AddressSource": { "since": "0.1.0", "kind": "type" },
+      "AnswerType": { "since": "0.1.0", "kind": "type" },
       "CANVAS_PROTOCOL_VERSION": { "since": "0.1.0", "kind": "value" },
       "CanvasOperation": { "since": "0.1.0", "kind": "value" },
       "CanvasRenderBody": { "since": "0.1.0", "kind": "value" },
@@ -83,6 +84,7 @@
       "CollectionAction": { "since": "0.1.0", "kind": "type" },
       "CollectionConfig": { "since": "0.1.0", "kind": "type" },
       "ConsentText": { "since": "0.1.0", "kind": "value" },
+      "ContributionIssue": { "since": "0.1.0", "kind": "type" },
       "DEFAULT_THEME": { "since": "0.1.0", "kind": "value" },
       "DataItem": { "since": "0.1.0", "kind": "type" },
       "DataSource": { "since": "0.1.0", "kind": "type" },
@@ -116,6 +118,7 @@
       "PluginAdmin": { "since": "0.1.0", "kind": "type" },
       "PluginAdminPage": { "since": "0.1.0", "kind": "type" },
       "PluginCapabilities": { "since": "0.1.0", "kind": "type" },
+      "PluginContribution": { "since": "0.1.0", "kind": "type" },
       "PluginFetchInit": { "since": "0.1.0", "kind": "type" },
       "PluginFormSubmission": { "since": "0.1.0", "kind": "type" },
       "PublishedForm": { "since": "0.1.0", "kind": "type" },
@@ -207,6 +210,7 @@
       "childColumns": { "since": "0.1.0", "kind": "value" },
       "collectionReferences": { "since": "0.1.0", "kind": "value" },
       "conflict": { "since": "0.1.0", "kind": "value" },
+      "contributionIssues": { "since": "0.1.0", "kind": "value" },
       "createCheckout": { "since": "0.1.0", "kind": "value" },
       "createEntry": { "since": "0.1.0", "kind": "value" },
       "createPreviewToken": { "since": "0.1.0", "kind": "value" },
@@ -220,6 +224,7 @@
       "fieldsExpressionType": { "since": "0.1.0", "kind": "value" },
       "findEntryLinks": { "since": "0.1.0", "kind": "value" },
       "findMediaReferences": { "since": "0.1.0", "kind": "value" },
+      "findVisitorRoute": { "since": "0.1.0", "kind": "value" },
       "fontFacesCss": { "since": "0.1.0", "kind": "value" },
       "forbidden": { "since": "0.1.0", "kind": "value" },
       "getCollection": { "since": "0.1.0", "kind": "value" },
@@ -257,6 +262,7 @@
       "pageOf": { "since": "0.1.0", "kind": "value" },
       "parseInput": { "since": "0.1.0", "kind": "value" },
       "pathOf": { "since": "0.1.0", "kind": "value" },
+      "pluginContributions": { "since": "0.1.0", "kind": "value" },
       "pluginFetch": { "since": "0.1.0", "kind": "value" },
       "pluginKv": { "since": "0.1.0", "kind": "value" },
       "publicAddresses": { "since": "0.1.0", "kind": "value" },
@@ -451,12 +457,14 @@
       "sdkImportsOf": { "since": "0.1.0", "kind": "value" }
     },
     "manifest": {
+      "accepts": { "since": "0.1.0", "kind": "part" },
       "admin": { "since": "0.1.0", "kind": "part" },
       "adminFrames": { "since": "0.1.0", "kind": "part" },
       "allowedSources": { "since": "0.1.0", "kind": "part" },
       "capabilities": { "since": "0.1.0", "kind": "part" },
       "collections": { "since": "0.1.0", "kind": "part" },
       "consent": { "since": "0.1.0", "kind": "part" },
+      "contributes": { "since": "0.1.0", "kind": "part" },
       "dataSources": { "since": "0.1.0", "kind": "part" },
       "db": { "since": "0.1.0", "kind": "part" },
       "description": { "since": "0.1.0", "kind": "part" },
@@ -626,7 +634,8 @@
         "Roles and locks on pages (editor plan C6, decision 0022): the manifest's `treeRoles` names, per collection, the plugin's own actions of a designer and of a builder (`{ design, build }`). When an entry of that collection is saved, whoever holds neither is a content editor: texts, media and properties only; a builder also places, moves and removes components; and both are held to the nodes' locks, compared with the stored version. Without it, whoever may save an entry may change anything.",
         "Interactions on pages (editor plan C7, decision 0015): the manifest's `treeInteractions` gives, per collection, what an island's `playInteraction` in an entry's trees may play (`(db, entryId) => lookup`, a `TreeInteractions`); without it every `playInteraction` is refused. A published page (`PublishedPage`) gains `interactions`, the `PageInteractions` its last publish made (a preview's from its draft), which a frontend gives its renderer. The canvas protocol gains `play`, the interactions the editor previews on the canvas (`null` stops them).",
         "Versions and publishing (editor plan C8): the canvas protocol gains `marks`, nodes the editor outlines besides the selection (what a version changed).",
-        "Blocks removed (editor plan C9): pages are trees of elements and components, so `defineBlock`, the manifest's `blocks` part, the block tree helpers (`blockView`, `toNodeTree`, `blockToNode`, `validateBlocksValue`, `createBlockNode`, `insertBlockNode`, `moveBlockNode`, `updateBlockNode`, `removeBlockNode`, `findBlockNode`, `getBlock`, `listBlocks`, `blockTreeRules`, `withoutUnavailableBlocks`, `bindTemplate`, `itemContext`, `displayValue`), their types (`BlockNode`, `BlockTree`, `BlockId`, `BlockType`, `BlockComponentProps`, `RenderContext`), the preview bridge v1 (`BRIDGE_PROTOCOL_VERSION`, `AdminToPreviewMessage`, `PreviewToAdminMessage`, `PreviewFragmentBody`, `PreviewLayoutBody`; the canvas protocol replaces it), the site part's `RichTextContent` and the admin host's `useBlockOperations`, `BlockPicker` and `FieldBlocks` are gone. A plugin's site part keeps its `head`; what plugins showed as blocks comes back as starter components."
+        "Blocks removed (editor plan C9): pages are trees of elements and components, so `defineBlock`, the manifest's `blocks` part, the block tree helpers (`blockView`, `toNodeTree`, `blockToNode`, `validateBlocksValue`, `createBlockNode`, `insertBlockNode`, `moveBlockNode`, `updateBlockNode`, `removeBlockNode`, `findBlockNode`, `getBlock`, `listBlocks`, `blockTreeRules`, `withoutUnavailableBlocks`, `bindTemplate`, `itemContext`, `displayValue`), their types (`BlockNode`, `BlockTree`, `BlockId`, `BlockType`, `BlockComponentProps`, `RenderContext`), the preview bridge v1 (`BRIDGE_PROTOCOL_VERSION`, `AdminToPreviewMessage`, `PreviewToAdminMessage`, `PreviewFragmentBody`, `PreviewLayoutBody`; the canvas protocol replaces it), the site part's `RichTextContent` and the admin host's `useBlockOperations`, `BlockPicker` and `FieldBlocks` are gone. A plugin's site part keeps its `head`; what plugins showed as blocks comes back as starter components.",
+        "Plugins give each other data, and pages keep what routes answer (the plugins' starter components): the manifest's `contributes` hands other plugins plain JSON by their name and a key they accept (`{ website: { starters: [...] } }`), counted only while that plugin is installed and on, never a requirement, at most 256 KB, from trusted and untrusted plugins alike; `accepts` (trusted plugins only) gives each key's schema, and the receiver reads what fits with `pluginContributions(name, key)` (`PluginContribution`), what doesn't with `contributionIssues` (`ContributionIssue`). A public or user route may say what it answers (`PluginRoute.answer`, a zod schema of objects, lists, text, URLs, numbers and on/off, each maybe nothing): SHADE sends only what fits it, and `VisitorRoute` gains its `answer` (`AnswerType`) for the editor's bindings into a client island's answer state; `findVisitorRoute(plugin, method, path)` finds one with its answer, the lookup `validateTree`'s `visitorRoutes` takes."
       ]
     }
   }

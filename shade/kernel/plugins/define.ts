@@ -185,6 +185,15 @@ export interface PluginRoute {
    */
   doc?: { summary: string, description?: string, query?: z.ZodObject, body?: z.ZodType }
   /**
+   * Public and user routes only: what the route answers, as a schema of what a page can show (objects, lists, text,
+   * URLs, numbers, on/off, each maybe nothing; `answers.ts`). A client island may then keep the answer in an answer
+   * state, its bindings checked when the page is saved and offered by the website editor (decision 0014). SHADE checks
+   * every answer against it before sending it, and sends what it parsed (an object's unknown keys left out); an answer
+   * that doesn't fit is an error (500, in the error log), never sent. Times and prices go out written in the visitor's
+   * language.
+   */
+  answer?: z.ZodType
+  /**
    * Parse input with a schema, call the plugin's service, return. Same rules as core routes. The answer is sent as
    * JSON; a `Response` is sent as it is (a small HTML page, a file).
    */
@@ -229,6 +238,18 @@ export interface ShadePlugin<N extends string = string> {
    * screen; an update that shares more asks again. Any other key is refused.
    */
   shares?: { collections?: readonly string[], userRoles?: readonly string[] }
+  /**
+   * What it hands other plugins, by their name and the key they accept (decision 0009, `contributions.ts`): plain JSON,
+   * such as `{ website: { starters: [...] } }`, the components it gives the website editor. Counted only while the
+   * other plugin is installed and on, and checked against that plugin's `accepts` when read; never a requirement. At
+   * most 256 KB in all. Untrusted plugins may contribute too.
+   */
+  contributes?: Readonly<Record<string, Readonly<Record<string, unknown>>>>
+  /**
+   * What other plugins may hand it (trusted plugins only): each key's schema. It reads them with
+   * `pluginContributions(name, key)`; what doesn't fit its schema is left out (`contributionIssues`).
+   */
+  accepts?: Readonly<Record<string, z.ZodType>>
 
   /** Runs after the plugin was switched on, with the admin's context. Errors are logged, not returned. */
   onEnable?: (ctx: ServiceContext) => Promise<void>
@@ -389,7 +410,7 @@ export function routeCacheProblems(route: { method: string, auth?: unknown }, ca
 
 /** The core parts: the parts of a manifest the kernel itself handles; every other key is a feature part (`manifest-parts.ts`). */
 export const CORE_PARTS: readonly string[] = [
-  'name', 'version', 'description', 'shade', 'requires', 'shares', 'capabilities', 'onEnable', 'onDisable', 'onUninstall', 'guards',
+  'name', 'version', 'description', 'shade', 'requires', 'shares', 'contributes', 'accepts', 'capabilities', 'onEnable', 'onDisable', 'onUninstall', 'guards',
   'db', 'server', 'permissions', 'uses', 'hooks', 'sandbox', 'schedules', 'processes', 'allowedSources', 'health'
 ]
 

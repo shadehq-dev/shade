@@ -6,6 +6,8 @@ amendments by old 0063 and old 0064), with what still holds of old 0013 (loops o
 amended, old 0014 (islands as a node type), old 0041 (blocks as data) and the website editor plan's security rules 1, 2
 and 6 and steps B1 and B2.
 
+*Amended* on 29 October 2026 (the plugins' starter components, Dimitri, 29 October 2026: typed route answers, the cart on the server with its id in the browser): a client island keeps what a plugin's route answers and shares state across pages. A visitor route may say what it answers (`PluginRoute.answer`, a schema of objects, lists, text, URLs, numbers and on/off, each maybe nothing); SHADE sends only what fits it. A state of type `answer` names such a route (`route`) and starts as nothing; `callRoute` gains `query` (checked values sent in the address), `result` (an answer state of the same route, so bindings into it are typed by what the route says, when saved) and `status` (a text state: `sending`, then `done`, `refused`, `busy` or `failed`; with a status, a call that doesn't go well stops the actions after it without being reported). Text, number and on/off state may be `kept` in the visitor's browser (local storage, `shade.kept.<name>`): it starts from what was kept once the island is in the page, and every island of the site with a kept state of that name and type shares it. Only `callRoute` changes an answer state. `validateTree`'s `visitorRoutes` gives a route's answer type (`findVisitorRoute`, was `hasVisitorRoute`). Point 15 says so.
+
 *Amended* on 29 October 2026 (editor plan C9, Dimitri, 28 October 2026: "remove now, rebuild next" and the theme on the canvas): blocks are gone. The blocks field, the block registry and its node types, the block view (`toBlockTree`, `blockView`), `validateBlocksValue` and the block operations are removed; a page's content is a `tree` field only, and the public API gives `PublishedPage.tree` (no `content`, no `blockTemplates`). Point 10's block profile no longer applies. The helpers that read a stored value as a tree are `asNodeTree`, `isNodeTree` and `emptyNodeTree` in `fields/tree`; the scanners for links and media in stored JSON are `findEntryLinks` and `findMediaReferences` in `fields/references.ts`.
 
 *Amended* on 29 October 2026 (editor plan C7, [0015](0015-styles-and-interactions.md)): an island's `playInteraction` plays one of its entry's own `action` interactions. A collection's owner gives them through the manifest's `treeInteractions` (`(db, entryId) => lookup`, `interactionLookup`); core passes it to `validateTree` when an entry is saved, restored and published. A new entry has none, and without the part every `playInteraction` is refused, as before.
@@ -285,9 +287,15 @@ What changed from the old records:
       its known texts checked when saved and what it gives checked with `url` before going);
     - `submitForm` (a form of the island, by its id);
     - `callRoute` (a plugin's user route through `callUserRoute`, [0011](0011-visitors-routes-and-groups.md), with
-      a route path of letters, digits, `-` and `_` segments only that can't leave the plugin's routes, and a body of
-      checked expressions; the dispatcher's own checks (session, origin, rate limits) still decide);
+      a route path of letters, digits, `-` and `_` segments only that can't leave the plugin's routes, and a body and
+      address values of checked expressions; the dispatcher's own checks (session, origin, rate limits) still decide).
+      Its answer goes in an `answer` state of that same route (`result`), typed by what the route says it answers, and
+      how it went in a text state (`status`: `sending`, `done`, `refused`, `busy`, `failed`);
     - `playInteraction` (an `action` interaction of the island's tree, [0015](0015-styles-and-interactions.md)).
+
+    Text, number and on/off state may be `kept` in the visitor's browser: an island starts from what was kept under
+    its name once it is in the page, and tells the page's other islands with a kept state of that name and type when
+    it changes (a cart's id on every page). A route's answer state starts as nothing and changes only by its route.
 
     An action that fails stops the rest and is reported. Events are refused outside client islands and on elements that
     don't answer them (only buttons, links, summaries and form controls take clicks and keys), in `validateTree` and the
@@ -354,6 +362,8 @@ with a crafted tree, and data (an entry, a plugin's answer, a user's projection)
 | A `javascript:` URL from data or the visitor at run time, or `style`/`srcdoc` set through compiled code | `compileTemplate` wraps URL attributes in `url` and refuses attributes no expression sets; the renderers call `url` on interpreted URL places | `packages/expressions/src/compile.test.ts`: "wraps a URL attribute in the runtime's url…", "refuses attributes no expression sets…"; `packages/expressions/src/urls.test.ts`: "the runtime's url…" |
 | A page that acts in the visitor's name without them (a `POST`, a form sent or a redirect on `load`) | `load` takes only `LOAD_ACTIONS` | `packages/tree/src/events.test.ts`: "load runs only what changes the island or reads…" |
 | `callRoute` leaving the plugin's routes (`/../auth/sign-out`, `%2e%2e`, `\`), or calling an admin or unknown route | Route paths of letters, digits, `-` and `_` segments only; only routes `visitorRoutes` confirms, none without it | `packages/tree/src/events.test.ts`: "callRoute calls a plugin's visitor route that exists…" |
+| A page reading what a route's answer doesn't hold, or a route sending more than it says | An answer state is typed by the route's declared answer, checked when saved; the API sends only what parses by it | `packages/tree/src/events.test.ts`: "callRoute sends checked values in the address, keeps the answer of its own route, …", "an answer state names a visitor route that says what it answers, …"; `apps/api/src/routes/plugin-user-routes.test.ts`: "sends only what a route says it answers, and never an answer that doesn't fit" |
+| Kept state carrying more than a value, or a forged value in the visitor's storage breaking an island | Only text, numbers and on/off are kept; what was kept is used only when it fits the state's type | `packages/tree/src/events.test.ts`: "keeps only text, numbers and on/off in the browser"; `packages/render/src/island.test.ts`: "keeps marked state in the browser and shares it with the page's other islands of that name" |
 
 Not covered here: who may lift a lock (C6, [0022](0022-what-each-editor-role-may-change.md)), what a renderer outputs (the rendering core's conformance
 suite, [0017](0017-frontends-and-the-rendering-core.md)), styles and interactions

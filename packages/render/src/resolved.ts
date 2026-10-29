@@ -130,7 +130,8 @@ export type TemplateAction
     /** `page`: the page it is sent from, kept with the submission. */
     | { action: 'sendForm', form?: string, to: string, status: string, page?: string }
     | { action: 'searchSite', query: TemplateValue, results: string }
-    | { action: 'callRoute', plugin: string, route: string, method: RouteMethod, body: Record<string, TemplateValue> }
+    /** `result`: the answer state that keeps what it answered; `status`: the text state that says how it went. */
+    | { action: 'callRoute', plugin: string, route: string, method: RouteMethod, query: Record<string, TemplateValue>, body: Record<string, TemplateValue>, result?: string, status?: string }
     /** `tree`: the tree the island stands in, whose interaction of that id plays. */
     | { action: 'playInteraction', interaction: string, tree: string }
 
@@ -172,7 +173,11 @@ export interface RuntimeSettings {
 }
 
 /** The state types a client island declares. */
-export type StateType = { type: 'text' | 'number' | 'boolean' } | { type: 'list', items: 'text' | 'number' | 'boolean' | 'searchResult' }
+/**
+ * A client island state's type: text, a number or on/off (`kept` in the visitor's browser when marked so), a list, or
+ * what a plugin's route answered (`answer`: plain JSON, nothing until it has answered).
+ */
+export type StateType = { type: 'text' | 'number' | 'boolean', kept?: true } | { type: 'list', items: 'text' | 'number' | 'boolean' | 'searchResult' } | { type: 'answer' }
 
 /**
  * What a client island needs to hydrate: its key, its state's first values and types, its template, and the page's

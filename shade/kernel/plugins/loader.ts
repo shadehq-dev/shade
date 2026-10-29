@@ -19,6 +19,9 @@ import { isPluginOn, setPluginRequirements, setPluginCapabilityNeeds } from './s
 import { ContentSources, mergeContentSources } from '../content-sources'
 import { isPlainObject, abilityRef } from './user-roles'
 import { parseCron, timeZoneProblem } from '../schedules/cron'
+import * as z from 'zod'
+import { answerType, type AnswerType } from './answers'
+import { contributionsAmong, contributionShapeProblems, type ContributionIssue, type PluginContribution } from './contributions'
 
 export interface LoadedPlugins {
   plugins: readonly ShadePlugin[]
@@ -92,6 +95,19 @@ export interface VisitorRoute {
   /** As the manifest declares it: `/items/:id`. */
   path: string
   auth: 'user' | 'public'
+  /** What it declares it answers, as the expressions' type (`answers.ts`); none when it declares nothing. */
+  answer?: AnswerType
+}
+
+/** Each route's answer type, worked out once (the loader has refused routes whose answer has none). */
+const answerTypes = new WeakMap<PluginRoute, AnswerType | null>()
+function answerOf(route: PluginRoute): AnswerType | undefined {
+  if (!route.answer) return undefined
+  if (!answerTypes.has(route)) {
+    const found = answerType(route.answer)
+    answerTypes.set(route, 'type' in found ? found.type : null)
+  }
+  return answerTypes.get(route) ?? undefined
 }
 
 /**
@@ -101,17 +117,36 @@ export interface VisitorRoute {
 export function visitorRouteList(): VisitorRoute[] {
   return installedPlugins().filter(plugin => isPluginOn(plugin.name)).flatMap(plugin => (plugin.server?.routes ?? []).flatMap((route) => {
     const auth = routeAuthKind(route)
-    return auth === 'user' || auth === 'public' ? [{ plugin: plugin.name, method: route.method, path: route.path, auth }] : []
+    if (auth !== 'user' && auth !== 'public') return []
+    const answer = answerOf(route)
+    return [{ plugin: plugin.name, method: route.method, path: route.path, auth, ...(answer ? { answer } : {}) }]
   }))
 }
 
 /**
- * Whether a plugin that is on has a visitor route `method path` (`/items/featured` matches `/items/:id`): `validateTree`'s
- * `visitorRoutes`, when a tree with route calls is saved.
+ * A plugin's visitor route `method path`, when a plugin that is on has it (`/items/featured` matches `/items/:id`), with
+ * what it answers: `validateTree`'s `visitorRoutes`, when a tree with route calls or answer states is saved.
  */
-export function hasVisitorRoute(plugin: string, method: string, path: string): boolean {
-  const routes = new Map(visitorRouteList().filter(route => route.plugin === plugin).map(route => [`${route.method} ${route.path}`, { plugin, route: { method: route.method, path: route.path } as PluginRoute }]))
-  return matchPluginRoute(routes, method, plugin, path) !== null
+export function findVisitorRoute(plugin: string, method: string, path: string): { answer?: AnswerType } | undefined {
+  const list = visitorRouteList().filter(route => route.plugin === plugin)
+  const routes = new Map(list.map(route => [`${route.method} ${route.path}`, { plugin, route: { method: route.method, path: route.path } as PluginRoute }]))
+  const match = matchPluginRoute(routes, method, plugin, path)
+  if (!match) return undefined
+  const found = list.find(route => route.method === match.route.method && route.path === match.route.path)
+  return found?.answer ? { answer: found.answer } : {}
+}
+
+/**
+ * What the installed plugins that are on contribute to `receiver` under `key` (decision 0009, `contributions.ts`), each
+ * parsed by the receiver's schema; nothing while the receiver is off. What doesn't fit is `contributionIssues`'.
+ */
+export function pluginContributions(receiver: string, key: string): PluginContribution[] {
+  return contributionsAmong(installedPlugins().filter(plugin => isPluginOn(plugin.name)), receiver, key).contributions
+}
+
+/** The contributions to `receiver` under `key` left out because they don't fit its schema, with why. */
+export function contributionIssues(receiver: string, key: string): ContributionIssue[] {
+  return contributionsAmong(installedPlugins().filter(plugin => isPluginOn(plugin.name)), receiver, key).issues
 }
 
 /** True for an untrusted plugin (it runs in the sandbox). */
@@ -124,7 +159,7 @@ export function isUntrustedPlugin(name: string): boolean {
  * plugins (settings, routes, hooks, email). An allowlist, so a part added to plugins later stays closed
  * to untrusted ones until it is allowed.
  */
-const UNTRUSTED_CORE_PARTS = ['name', 'version', 'description', 'shade', 'capabilities', 'server', 'hooks', 'sandbox', 'health']
+const UNTRUSTED_CORE_PARTS = ['name', 'version', 'description', 'shade', 'capabilities', 'server', 'hooks', 'sandbox', 'health', 'contributes']
 const untrustedParts = () => new Set([...UNTRUSTED_CORE_PARTS, ...manifestParts().filter(part => part.untrusted).map(part => part.key)])
 
 /**
@@ -297,9 +332,18 @@ export function validatePlugin(plugin: ShadePlugin, trust: PluginTrustLevel = pl
     if (route.rateLimit) problems.push(...rateLimitProblems(key, auth, route.rateLimit))
     // A webhook is called by a provider's server, never by a user's browser.
     if (auth === 'user' && route.webhook) problems.push(`route ${key}: a user route cannot be a webhook`)
+    if (route.answer !== undefined) {
+      if (auth !== 'user' && auth !== 'public') problems.push(`route ${key}: only public and user routes say what they answer (pages keep those answers)`)
+      else if (!(route.answer instanceof z.ZodType)) problems.push(`route ${key}: answer must be a zod schema`)
+      else {
+        const found = answerType(route.answer)
+        if ('problem' in found) problems.push(`route ${key}: ${found.problem}`)
+      }
+    }
   }
 
   problems.push(...requiresShapeProblems(plugin))
+  problems.push(...contributionShapeProblems(plugin))
   problems.push(...sharesProblems(plugin))
   for (const part of featureParts) part.validate?.(plugin, problems)
 

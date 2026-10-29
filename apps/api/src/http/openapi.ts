@@ -23,6 +23,12 @@ function schemaOf(schema: z.ZodType): JsonSchema {
   return json
 }
 
+/** JSON Schema of what a route answers (the schema's output side, which SHADE checks every answer against). */
+function answerSchemaOf(schema: z.ZodType): JsonSchema {
+  const { $schema: _, ...json } = z.toJSONSchema(schema, { io: 'output', unrepresentable: 'any' }) as JsonSchema
+  return json
+}
+
 const optional = (schema: z.ZodType) => schema.safeParse(undefined).success
 
 function operationOf(route: DescribedRoute): JsonSchema {
@@ -45,7 +51,9 @@ function operationOf(route: DescribedRoute): JsonSchema {
       : {}),
     security,
     responses: {
-      '2XX': { description: 'Done; JSON unless said otherwise' },
+      '2XX': doc.answer
+        ? { description: 'Done', content: { 'application/json': { schema: answerSchemaOf(doc.answer) } } }
+        : { description: 'Done; JSON unless said otherwise' },
       '4XX': { description: 'Refused: `{ error: { code, message, issues? } }` (VALIDATION, UNAUTHORIZED, FORBIDDEN, NOT_FOUND, CONFLICT, RATE_LIMITED)' }
     }
   }
@@ -67,7 +75,7 @@ export function pluginRoutesDescribed(plugins: readonly ShadePlugin[]): Describe
         path: `/api/v1/user/${plugin.name}${route.path}`,
         tag: pluginTag(plugin.name),
         auth: auth === 'user' ? 'userSession' : 'none',
-        doc: { summary: `${route.method} ${route.path}`, ...route.doc }
+        doc: { summary: `${route.method} ${route.path}`, ...route.doc, ...(route.answer ? { answer: route.answer } : {}) }
       })
     }
   }

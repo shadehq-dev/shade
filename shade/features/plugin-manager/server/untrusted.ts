@@ -208,6 +208,8 @@ export function untrustedPluginOf(row: Pick<UntrustedRow, 'name' | 'version' | '
     ...(manifest.settings?.fields.length ? { settings: { fields: manifest.settings.fields as unknown as FieldDescriptor[], secrets: manifest.settings.secrets } } : {}),
     ...(routes.length ? { server: { routes } } : {}),
     hooks,
+    // What it hands other plugins (decision 0009): checked by the loader, and by each receiver when read.
+    ...(manifest.contributes ? { contributes: manifest.contributes } : {}),
     // Its own health check (decision 0010 point 23), asked through the sandbox when its package says it has one.
     ...(manifest.health ? { health: async (_ctx: ServiceContext, signal: AbortSignal) => sandbox.health(row.name, signal) } : {}),
     sandbox: { author: manifest.author ?? null, capabilities: sandboxNames(resolved), hosts: hostsOf(resolved), installedAt: row.createdAt.toISOString(), stoppedReason: row.stoppedReason ?? null, signedBy: row.signedBy ?? null }

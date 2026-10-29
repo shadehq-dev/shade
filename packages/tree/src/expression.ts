@@ -86,11 +86,17 @@ export interface ScopeItem {
   scope?: Scope | undefined
 }
 
-/** One piece of a client island's state: its name and type (a list's items are text unless `items` says otherwise). */
+/**
+ * One piece of a client island's state: its name and type (a list's items are text unless `items` says otherwise; a
+ * route's answer is what its route declares, `answer`, and nothing until the route has answered).
+ */
 export interface ScopeState {
   name: string
-  type: 'text' | 'number' | 'boolean' | 'list'
+  type: 'text' | 'number' | 'boolean' | 'list' | 'answer'
   items?: 'text' | 'number' | 'boolean' | 'searchResult' | undefined
+  /** For a route's answer: its route, and what it declares it answers. */
+  route?: { plugin: string, method: string, route: string } | undefined
+  answer?: ExpressionType | undefined
 }
 
 /** What a checker found wrong with an expression: a message, and the part of the expression (`args.0`; '' for all of it). */
@@ -198,8 +204,9 @@ export const PAGE_TYPE: ObjectType = t.object({ languages: t.list(t.object({ cod
 
 const STATE_TYPES = { text: t.text, number: t.number, boolean: t.boolean, searchResult: SEARCH_RESULT_TYPE } as const
 
-/** A state's type for the checker. */
-export function stateType(state: Pick<ScopeState, 'type' | 'items'>): ExpressionType {
+/** A state's type for the checker: a route's answer may be nothing (before it answers, or when its route is unknown). */
+export function stateType(state: Pick<ScopeState, 'type' | 'items' | 'answer'>): ExpressionType {
+  if (state.type === 'answer') return state.answer ? t.optional(state.answer) : t.null
   return state.type === 'list' ? t.list(STATE_TYPES[state.items ?? 'text']) : STATE_TYPES[state.type]
 }
 

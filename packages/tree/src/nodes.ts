@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { embedProblem } from './embed'
-import { EventHandlers, type EventHandler } from './events'
+import { EventHandlers, PluginName, ROUTE_METHODS, RoutePath, type EventHandler, type RouteMethod } from './events'
 import { Expression } from './expression'
 import { ClassId, ComponentName, Name, NodeId } from './names'
 import { isVoid } from './html'
@@ -153,12 +153,25 @@ export interface SlotNode {
 
 /**
  * A piece of state a client island holds: its type and its first value; for a list, its items' type (default text).
- * A list of `searchResult` items holds `searchSite`'s results (events.ts), and starts empty.
+ * A list of `searchResult` items holds `searchSite`'s results (events.ts), and starts empty. An `answer` holds what a
+ * plugin's visitor route answered (`callRoute`'s `result`), typed by what the route declares it answers, and starts
+ * as nothing; `route` names that route. Text, number and on/off state may be `kept` in the visitor's browser: it starts
+ * from what the browser kept under its name, and every island on the site with a kept state of that name and type
+ * shares it (a cart's id on every page).
  */
 export interface StateDeclaration {
-  type: 'text' | 'number' | 'boolean' | 'list'
+  type: 'text' | 'number' | 'boolean' | 'list' | 'answer'
   items?: 'text' | 'number' | 'boolean' | 'searchResult' | undefined
+  route?: RouteRef | undefined
+  kept?: true | undefined
   initial: Value<JsonValue>
+}
+
+/** A plugin's visitor route, as an `answer` state names it. */
+export interface RouteRef {
+  plugin: string
+  method: RouteMethod
+  route: string
 }
 
 /**
@@ -285,11 +298,18 @@ export const SlotNodeSchema = z.strictObject({
   locks: NodeLocks.optional()
 })
 
+const RouteRefSchema: z.ZodType<RouteRef> = z.strictObject({ plugin: PluginName, method: z.enum(ROUTE_METHODS), route: RoutePath })
+
 const StateDeclaration: z.ZodType<StateDeclaration> = z.strictObject({
-  type: z.enum(['text', 'number', 'boolean', 'list']),
+  type: z.enum(['text', 'number', 'boolean', 'list', 'answer']),
   items: z.enum(['text', 'number', 'boolean', 'searchResult']).optional(),
+  route: RouteRefSchema.optional(),
+  kept: z.literal(true).optional(),
   initial: valueOf(Json)
-}).refine(state => state.items === undefined || state.type === 'list', { message: 'Only a list says what its items are', path: ['items'] })
+})
+  .refine(state => state.items === undefined || state.type === 'list', { message: 'Only a list says what its items are', path: ['items'] })
+  .refine(state => (state.route !== undefined) === (state.type === 'answer'), { message: 'A route\'s answer names its route, and only it does', path: ['route'] })
+  .refine(state => !state.kept || state.type === 'text' || state.type === 'number' || state.type === 'boolean', { message: 'Only text, a number or on/off is kept in the browser', path: ['kept'] })
 
 export const IslandNodeSchema = z.strictObject({
   id: NodeId,

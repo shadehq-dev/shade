@@ -777,6 +777,7 @@ export function resolvePage(input: RenderInput): RenderResult {
       switch (action.action) {
         case 'setState': {
           if (!Object.hasOwn(island.states, action.state)) return refuse(`There is no state ${action.state}`)
+          if (island.states[action.state]!.type === 'answer') return refuse(`${action.state} keeps a route's answer`)
           const value = templateValue(action.value, ctx, nodeId, `events.${handler.on}`)
           if (!value) return null
           out.push({ action: 'setState', state: action.state, value })
@@ -831,13 +832,28 @@ export function resolvePage(input: RenderInput): RenderResult {
         }
         case 'callRoute': {
           if (!PluginName.safeParse(action.plugin).success || !RoutePath.safeParse(action.route).success) return refuse('The route is not a plugin\'s visitor route')
+          const typeOf = (name: string) => Object.hasOwn(island.states, name) ? island.states[name]!.type : undefined
+          if (action.result !== undefined && typeOf(action.result) !== 'answer') return refuse(`There is no answer state ${action.result}`)
+          if (action.status !== undefined && typeOf(action.status) !== 'text') return refuse(`There is no text state ${action.status}`)
+          const query: Record<string, TemplateValue> = {}
           const body: Record<string, TemplateValue> = {}
-          for (const [field, expression] of Object.entries(action.body ?? {})) {
-            const value = templateValue(expression, ctx, nodeId, `events.${handler.on}`)
-            if (!value) return null
-            body[field] = value
+          for (const [into, fields] of [[query, action.query], [body, action.body]] as const) {
+            for (const [field, expression] of Object.entries(fields ?? {})) {
+              const value = templateValue(expression, ctx, nodeId, `events.${handler.on}`)
+              if (!value) return null
+              into[field] = value
+            }
           }
-          out.push({ action: 'callRoute', plugin: action.plugin, route: action.route, method: action.method, body })
+          out.push({
+            action: 'callRoute',
+            plugin: action.plugin,
+            route: action.route,
+            method: action.method,
+            query,
+            body,
+            ...(action.result !== undefined ? { result: action.result } : {}),
+            ...(action.status !== undefined ? { status: action.status } : {})
+          })
           break
         }
         case 'playInteraction':
@@ -1173,7 +1189,9 @@ export function resolvePage(input: RenderInput): RenderResult {
   // Islands and embeds.
 
   const stateTypeOf = (declaration: NonNullable<IslandNode['state']>[string]): StateType =>
-    declaration.type === 'list' ? { type: 'list', items: declaration.items ?? 'text' } : { type: declaration.type }
+    declaration.type === 'list'
+      ? { type: 'list', items: declaration.items ?? 'text' }
+      : declaration.type === 'answer' ? { type: 'answer' } : { type: declaration.type, ...(declaration.kept ? { kept: true as const } : {}) }
 
   const resolveIsland = (node: IslandNode, ctx: Ctx): TemplateNode[] => {
     if (ctx.island) {
@@ -1212,7 +1230,7 @@ export function resolvePage(input: RenderInput): RenderResult {
       const type = stateTypeOf(declaration)
       const initial = resolveValue(declaration.initial, ctx, node.id, `state.${name}`)
       if (initial.kind !== 'static' || !fitsStateType(type, initial.value)) {
-        if (initial.kind !== 'failed') report(ctx, node.id, { code: 'state', place: `state.${name}`, reason: `The first value of ${name} is not ${type.type === 'list' ? `a list of ${type.items}` : type.type}` })
+        if (initial.kind !== 'failed') report(ctx, node.id, { code: 'state', place: `state.${name}`, reason: `The first value of ${name} is not ${type.type === 'list' ? `a list of ${type.items}` : type.type === 'answer' ? 'nothing' : type.type}` })
         return []
       }
       states[name] = type

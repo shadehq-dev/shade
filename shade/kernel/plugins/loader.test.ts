@@ -180,6 +180,18 @@ describe('validatePlugin', () => {
       .toThrow(/a user route cannot be a webhook/)
   })
 
+  it('takes what a visitor route says it answers only when a page can show it (decision 0014)', () => {
+    const handler = async () => null
+    const route = (answer: unknown, auth: 'user' | 'session' = 'user') => testPlugin('my-shop', { server: { routes: [{ method: 'GET', path: '/x', auth, answer: answer as z.ZodType, handler }] } })
+    expect(() => validatePlugin(route(z.object({ days: z.array(z.object({ label: z.string(), free: z.number().int(), more: z.url().optional() })), note: z.string().nullable() })))).not.toThrow()
+    expect(() => validatePlugin(route(z.object({ x: z.string() }), 'session'))).toThrow(/only public and user routes say what they answer/)
+    expect(() => validatePlugin(route({ type: 'object' }))).toThrow(/answer must be a zod schema/)
+    expect(() => validatePlugin(route(z.union([z.string(), z.number()])))).toThrow(/one of several types/)
+    expect(() => validatePlugin(route(z.object({ when: z.date() })))).toThrow(/can't be described/)
+    expect(() => validatePlugin(route(z.object({ constructor: z.string() })))).toThrow(/a field "constructor" bindings can't read/)
+    expect(() => validatePlugin(route(z.record(z.string(), z.string())))).toThrow(/fields that aren't named/)
+  })
+
   it('refuses a table referring to user accounts unless a personal data source erases it (decision 0011)', () => {
     const notes = pgTable('my_shop_notes', { id: serial('id').primaryKey(), userId: userReference('user_id').notNull() })
     const db = { tables: { notes }, migrationsFolder: 'migrations' }

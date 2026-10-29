@@ -115,6 +115,11 @@ export const SandboxPackageFile = z.object({
   health: z.boolean().optional(),
   /** Admin pages described with fields (decision 0007). */
   adminPages: z.array(SandboxAdminPage).max(5).default([]),
+  /**
+   * What it hands other plugins by name and key (decision 0009, a manifest's `contributes`): plain JSON, such as
+   * components for the website editor; the loader checks its shape and the receiver its content.
+   */
+  contributes: z.record(z.string().max(64), z.record(z.string().max(64), z.json())).optional(),
   code: z.string().min(1).max(MAX_SANDBOX_PACKAGE_BYTES),
   /** Ed25519 over the file without this field, as canonical JSON, with the key named here (decision 0007). */
   signature: z.object({
