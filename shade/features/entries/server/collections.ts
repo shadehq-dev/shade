@@ -1,4 +1,4 @@
-import { createExpressionChecker, validateTree, walkNodes, type ValidateTreeOptions } from '@shadestack/tree'
+import { createExpressionChecker, editProblems, SCHEMA_VERSION, validateTree, walkNodes, type EditorRole, type NodeTree, type ValidateTreeOptions } from '@shadestack/tree'
 import { blockView, getBlock, isDataBlock, validateBlocksValue } from '../../../blocks'
 import type { BlockNode } from '../../../blocks'
 import { buildEntrySchema, columnName, propertyName } from '../shared'
@@ -27,7 +27,7 @@ import { hasPublishPrechecks, publishCheckIssues, runPublishPrechecks, type Prec
 import { saveCheckIssues } from './save-checks'
 import { emitCoreEvent } from '../../../kernel/events'
 import { hasVisitorRoute } from '../../../kernel/plugins/loader'
-import { treeComponentsOf, treeEmbedsActionOf } from './tree-components'
+import { treeComponentsOf, treeEmbedsActionOf, treeRolesOf } from './tree-components'
 import { getPublicMedia } from '../../media/server'
 import { dataBlockChecks, entryLinks, treeForms } from './outside'
 import './events'
@@ -184,14 +184,30 @@ const underData = (issues: readonly { path: PropertyKey[], message: string }[]):
 type EmbedRule = 'any' | { kept: ReadonlyMap<string, string> } | undefined
 
 /**
- * The embed rule for `ctx`'s actor saving in `model`: any embed with the collection's embed action; without it, only
- * the embeds of what is stored now (`stored`, read only then), unchanged.
+ * What a save may change in the entry's tree fields: which embeds they may hold (`embeds`), and, for a builder or a
+ * content editor (editor plan C6, decision 0022: the collection's owner names a designer's and a builder's actions,
+ * `treeRoles`), their `role` with the entry as it is stored, to compare each tree with. Undefined fields: no limit.
  */
-async function embedRule(ctx: ServiceContext, model: Model, stored: () => Promise<unknown>): Promise<EmbedRule> {
-  const action = treeEmbedsActionOf(model.slug)
-  if (!action) return undefined
-  if (checkCan(ctx.actor, action as Action)) return 'any'
-  return { kept: embedsIn(await stored()) }
+interface TreeRights {
+  embeds?: EmbedRule
+  role?: Exclude<EditorRole, 'design'>
+  stored?: unknown
+}
+
+/**
+ * The tree rights of `ctx`'s actor saving in `model`: any embed with the collection's embed action, else only the
+ * embeds of what is stored now, unchanged; and their editor role, with what is stored (`stored`, read only when needed).
+ */
+async function treeRights(ctx: ServiceContext, model: Model, stored: () => Promise<unknown>): Promise<TreeRights> {
+  const embedAction = treeEmbedsActionOf(model.slug)
+  const roles = treeRolesOf(model.slug)
+  const role: EditorRole | undefined = !roles || checkCan(ctx.actor, roles.design as Action) ? undefined : checkCan(ctx.actor, roles.build as Action) ? 'build' : 'content'
+  const mayEmbed = !embedAction || checkCan(ctx.actor, embedAction as Action)
+  const data = role || !mayEmbed ? await stored() : undefined
+  return {
+    ...(embedAction ? { embeds: mayEmbed ? 'any' as const : { kept: embedsIn(data) } } : {}),
+    ...(role ? { role, stored: data ?? null } : {})
+  }
 }
 
 /** The embeds anywhere in stored entry data, by node id: their HTML. */
@@ -217,7 +233,8 @@ function embedsIn(value: unknown): Map<string, string> {
  * (and its `allowed` list) — normalised node trees replace the input (an old block tree is converted, decision 0014).
  * Tree fields hold the embeds `embeds` lets them. Throws VALIDATION with every issue.
  */
-async function validateData(db: DbOrTx, model: Model, data: unknown, mode: 'draft' | 'publish', embeds?: EmbedRule): Promise<Data> {
+async function validateData(db: DbOrTx, model: Model, data: unknown, mode: 'draft' | 'publish', rights: TreeRights = {}): Promise<Data> {
+  const { embeds } = rights
   const parsed = buildEntrySchema(model.config, mode).safeParse(data)
   if (!parsed.success) throw validation('Invalid input', underData(parsed.error.issues))
   const value = parsed.data as Data
@@ -238,7 +255,8 @@ async function validateData(db: DbOrTx, model: Model, data: unknown, mode: 'draf
         visitorRoutes: hasVisitorRoute,
         ...(forms ? { forms } : {}),
         ...(components ? { components } : {}),
-        ...(embeds ? { embeds: true, ...(embeds === 'any' ? {} : { kept: embeds.kept }) } : {})
+        ...(embeds ? { embeds: true, ...(embeds === 'any' ? {} : { kept: embeds.kept }) } : {}),
+        ...(rights.role ? { role: rights.role, stored: rights.stored } : {})
       }
     : {}
   const issues = validateBlocks(model.fields, value, 'data', rootSource, !!model.config.dataBlocks, trees)
@@ -248,9 +266,20 @@ async function validateData(db: DbOrTx, model: Model, data: unknown, mode: 'draf
 
 /**
  * How an entry's tree fields are checked: the site's languages, the checker of its bindings, the routes it may call, its
- * components, whether it may hold embeds, and, for someone who may not add or change them, the ones it may keep.
+ * components, whether it may hold embeds, and, for someone who may not add or change them, the ones it may keep; for a
+ * builder or a content editor, their `role` and the stored value of the same fields (`stored`).
  */
-type TreeChecks = Pick<ValidateTreeOptions, 'languages' | 'expressions' | 'visitorRoutes' | 'forms' | 'components' | 'embeds'> & { kept?: ReadonlyMap<string, string> }
+type TreeChecks = Pick<ValidateTreeOptions, 'languages' | 'expressions' | 'visitorRoutes' | 'forms' | 'components' | 'embeds'> & {
+  kept?: ReadonlyMap<string, string>
+  role?: Exclude<EditorRole, 'design'>
+  stored?: unknown
+}
+
+/** The stored value of field `name` of `stored` (entry data, a group's or a repeater item's), or undefined. */
+const storedField = (stored: unknown, name: string): unknown => (stored && typeof stored === 'object' && !Array.isArray(stored) ? (stored as Record<string, unknown>)[name] : undefined)
+
+/** A stored tree field's tree, or an empty one (a new entry, a field that was empty). */
+const storedTree = (value: unknown): NodeTree => (value && typeof value === 'object' && Array.isArray((value as NodeTree).nodes) ? value as NodeTree : { version: SCHEMA_VERSION, nodes: [] })
 
 /**
  * Trees of the entry's tree fields (`validateTree`, and their Each nodes' data sources), and block trees of its blocks
@@ -288,7 +317,7 @@ function validateBlocks(fields: readonly FieldDescriptor[], data: Data, base: st
     } else if (field.kind === 'tree') {
       // Elements, text in the site's languages, If and Each, and bindings to what `treeTypes` gives (decision 0014,
       // editor plan C4): no components or embeds yet, as `validateTree` refuses them without their lookups (C5).
-      const { kept, ...options } = trees
+      const { kept, role, stored, ...options } = trees
       const result = validateTree(value, options)
       if (result.ok) {
         data[field.name] = result.tree
@@ -298,11 +327,14 @@ function validateBlocks(fields: readonly FieldDescriptor[], data: Data, base: st
             if (node.type === 'embed' && kept.get(node.id) !== node.html) issues.push({ path: at, message: 'Only someone who may embed HTML adds or changes an embed' })
           })
         }
+        // A builder or a content editor changes only what their role may, and nothing a lock keeps (C6).
+        if (role) issues.push(...editProblems(storedTree(storedField(stored, field.name)), result.tree, role).map(problem => ({ path: at, message: problem.message })))
       } else issues.push(...result.issues.map(issue => ({ path: issue.path ? `${at}.${issue.path}` : at, message: issue.message })))
     } else if (field.kind === 'group' && value) {
-      issues.push(...validateBlocks(field.fields, value as Data, at, undefined, onPage, trees))
+      issues.push(...validateBlocks(field.fields, value as Data, at, undefined, onPage, { ...trees, stored: storedField(trees.stored, field.name) }))
     } else if (field.kind === 'repeater' && Array.isArray(value)) {
-      value.forEach((item, index) => issues.push(...validateBlocks(field.fields, item as Data, `${at}.${index}`, undefined, onPage, trees)))
+      const items = storedField(trees.stored, field.name)
+      value.forEach((item, index) => issues.push(...validateBlocks(field.fields, item as Data, `${at}.${index}`, undefined, onPage, { ...trees, stored: Array.isArray(items) ? items[index] : undefined })))
     }
   }
   return issues
@@ -528,7 +560,7 @@ async function create(ctx: ServiceContext, model: Model, input: z.input<typeof C
   const slug = model.slug
   const { data: raw, note } = parseInput(CreateEntryInput, input)
   if (model.singleton) throw validation(`${model.config.labels.singular} is a single entry: save it instead`)
-  const data = await validateData(ctx.db, model, raw, model.drafts ? 'draft' : 'publish', await embedRule(ctx, model, async () => null))
+  const data = await validateData(ctx.db, model, raw, model.drafts ? 'draft' : 'publish', await treeRights(ctx, model, async () => null))
 
   const entry = await ctx.db.transaction(async (tx) => {
     await assertSaveChecks(ctx, tx, model, null, data)
@@ -574,7 +606,7 @@ async function save(ctx: ServiceContext, model: Model, id: string, input: z.inpu
   const { data: raw, baseVersionId, note, locale: requested } = parseInput(SaveEntryInput, input)
   const locale = await languageOf(ctx.db, requested)
   if (locale) return saveLanguage(ctx, model, key, locale, raw, baseVersionId, note ?? null, hooks)
-  const data = await validateData(ctx.db, model, raw, model.drafts ? 'draft' : 'publish', await embedRule(ctx, model, async () => (await readEntry(ctx.db, model, key))?.data))
+  const data = await validateData(ctx.db, model, raw, model.drafts ? 'draft' : 'publish', await treeRights(ctx, model, async () => (await readEntry(ctx.db, model, key))?.data))
   return saveData(ctx, model, key, data, baseVersionId, note ?? null, 'update', {}, hooks)
 }
 
@@ -722,7 +754,7 @@ async function versionToPublish(db: DbOrTx, model: Model, key: Key, requested: s
   if (!versionRows[0]) throw notFound('Version not found')
   const [snapshot] = await loadData(db, versions, model.fields, versionRows)
   // Its embeds were allowed when it was saved.
-  return { versionId, data: await validateData(db, model, snapshot, 'publish', treeEmbedsActionOf(model.slug) ? 'any' : undefined) }
+  return { versionId, data: await validateData(db, model, snapshot, 'publish', treeEmbedsActionOf(model.slug) ? { embeds: 'any' } : {}) }
 }
 
 /**
@@ -1007,7 +1039,7 @@ export async function restoreEntryVersion(
 async function restore(ctx: ServiceContext, model: Model, id: string, versionId: string, input: { baseVersionId: string | null }, hooks: boolean): Promise<Entry> {
   const key = keyOf(model, id)
   const version = await readVersion(ctx.db, model, key, versionId)
-  const data = await validateData(ctx.db, model, version.data, 'draft', await embedRule(ctx, model, async () => (await readEntry(ctx.db, model, key))?.data))
+  const data = await validateData(ctx.db, model, version.data, 'draft', await treeRights(ctx, model, async () => (await readEntry(ctx.db, model, key))?.data))
   const when = version.createdAt.slice(0, 16).replace('T', ' ')
   const note = `Restored from ${when}${version.authorName ? ` (${version.authorName})` : ''}`
   return saveData(ctx, model, key, data, input.baseVersionId, note, 'restore', { restoredFrom: version.id }, hooks, version.translations)

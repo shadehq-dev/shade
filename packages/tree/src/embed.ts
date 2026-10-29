@@ -2,8 +2,8 @@
  * A raw HTML embed (editor plan rule 1): the one node whose content is HTML an editor writes, for what no element or
  * component covers (a map, a booking widget's snippet). Three lines of defence:
  * 1. **A separate permission.** `validateTree` refuses every embed unless it is told the saver may embed
- *    (`embeds: true`); which role holds that permission, and keeping an unchanged embed when someone without it
- *    saves, is editor plan C6's.
+ *    (`embeds: true`); which action holds that permission is the collection owner's (`treeEmbeds`), and core keeps
+ *    an unchanged embed when someone without it saves.
  * 2. **A first check when saved** (`embedProblem`, here): a size limit, and no `<script`, no `on…=` event handler
  *    attribute, no `javascript:` or `vbscript:` URL (also with tab, LF or CR inside, or written with character
  *    references, as browsers read it) and no `srcdoc`, anywhere in the string. It is a tripwire for the

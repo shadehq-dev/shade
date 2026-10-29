@@ -383,7 +383,7 @@ tampering with what reaches their browser, and another site's page.
 | Anyone triggering a site rebuild | The runner takes only the rebuild token it was given | `site/runner/runner.test.ts`: "only takes the rebuild token it was given" |
 | An inline script on the site running without the policy's consent | The site's Content-Security-Policy hashes the inline scripts that run | `packages/astro/src/integrations/content-security.test.ts`: "hashes the inline scripts that run, not structured data or script files" |
 
-**Not covered here:** who may embed or change what (editor plan C6, to be built), what a trusted plugin's user route
+**Not covered here:** who may embed or change what (editor plan C6, [0022](0022-what-each-editor-role-may-change.md)), what a trusted plugin's user route
 does ([0011](0011-visitors-routes-and-groups.md)), styles ([0015](0015-styles-and-interactions.md)), and the
 accessibility of what team members build ([0016](0016-accessibility-blocks-only-wcag-failures.md)).
 

@@ -18,6 +18,7 @@
  * - `validateTree`: the gate before a tree is stored; `migrateTree` and `readTree`: schema versions.
  * - `insertNode`, `moveNode`, `removeNode`, `duplicateNode`, `updateNode`: immutable tree operations.
  * - `diffTrees`: what changed, node by node, for reviews.
+ * - `editProblems` and friends: what each editor role (designer, builder, content editor) may change, and the locks.
  */
 export * from './names'
 export * from './expression'
@@ -35,3 +36,4 @@ export * from './validate'
 export * from './migrations'
 export * from './operations'
 export * from './diff'
+export * from './rights'

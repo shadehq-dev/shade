@@ -8,8 +8,8 @@ import { loadEntryProbe, resetEntryProbe, SECTIONS } from '../../../kernel/plugi
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { createLocalFiles } from '../../media/server/files'
 import { createEntry, getEntry, getPublicEntry, publishEntry, saveEntry } from './collections'
-import { registerActions, unregisterActions } from '../../../kernel/permissions'
-import { registerTreeComponents, registerTreeEmbeds, unregisterTreeComponents, unregisterTreeEmbeds } from './tree-components'
+import { registerActions, setCustomRoles, unregisterActions } from '../../../kernel/permissions'
+import { registerTreeComponents, registerTreeEmbeds, registerTreeRoles, unregisterTreeComponents, unregisterTreeEmbeds, unregisterTreeRoles } from './tree-components'
 // Registers what published forms take, for `sendForm` (C5c).
 import '../../forms/server'
 
@@ -141,6 +141,48 @@ describe.skipIf(!TEST_DATABASE_URL)('tree fields', () => {
     } finally {
       unregisterTreeEmbeds(SECTIONS)
       unregisterActions(['entry-probe.embed'])
+    }
+  })
+
+  it('holds builders and content editors to their role and the locks, against what is stored (C6)', async () => {
+    const as = (customRole: string): ServiceContext => ({ ...admin(), actor: { id: SYSTEM_ACTOR_ID, role: 'editor', customRole, name: customRole } })
+    const card = (id: string, extra: Record<string, unknown> = {}) => ({ id, type: 'component', component: 'card', props: { title: { kind: 'literal', value: { nl: id } } }, ...extra })
+    const page = (...nodes: unknown[]) => body(...nodes)
+    registerActions('entry-probe', ['entry-probe.design', 'entry-probe.build'] as never)
+    registerTreeComponents(SECTIONS, async () => name => (name === 'card' ? { props: { title: { type: 'text', required: true } }, slots: {} } : undefined))
+    registerTreeRoles(SECTIONS, { design: 'entry-probe.design', build: 'entry-probe.build' })
+    setCustomRoles([
+      { key: 'builder', actions: [`collections.${SECTIONS}.read`, `collections.${SECTIONS}.update`, 'entry-probe.build'] },
+      { key: 'writer', actions: [`collections.${SECTIONS}.read`, `collections.${SECTIONS}.update`] }
+    ])
+    const issuesOf = async (save: Promise<unknown>) => {
+      try {
+        await save
+      } catch (error) {
+        return ((error as ShadeError).issues ?? []).map(issue => issue.message)
+      }
+      return []
+    }
+    try {
+      const lockedHeading = { ...section.nodes[0]!, locks: { structure: true, styles: true } }
+      const created = await createEntry(admin(), SECTIONS, { data: { title: 'Kaart', body: page(lockedHeading, card('one')) } })
+      const save = (ctx: ServiceContext, tree: unknown) => saveEntry(ctx, SECTIONS, created.id, { data: { title: 'Kaart', body: tree }, baseVersionId: created.meta.latestVersionId })
+      // A content editor changes texts, not what is on the page.
+      const reworded = { ...lockedHeading, children: [lockedHeading.children[0], { ...lockedHeading.children[1], attributes: { href: { kind: 'literal', value: '/over' } } }] }
+      expect(await issuesOf(save(as('writer'), page(reworded, card('one'))))).toEqual([])
+      expect(await issuesOf(save(as('writer'), page(lockedHeading, card('one'), card('two'))))).toEqual(['Only a builder or a designer adds to a page'])
+      // A builder places components, but not elements, and not past a lock.
+      expect(await issuesOf(save(as('builder'), page(lockedHeading, card('one'), card('two'))))).toEqual([])
+      expect(await issuesOf(save(as('builder'), page(lockedHeading)))).toEqual([])
+      expect(await issuesOf(save(as('builder'), page(card('one'))))).toEqual(['A builder removes components, not elements'])
+      expect(await issuesOf(save(as('builder'), page({ ...lockedHeading, locks: undefined }, card('one'))))).toEqual(['Only a designer sets or lifts locks'])
+      // A designer (an admin holds every action) changes anything.
+      expect(await issuesOf(save(admin(), page(card('one'))))).toEqual([])
+    } finally {
+      setCustomRoles([])
+      unregisterTreeRoles(SECTIONS)
+      unregisterTreeComponents(SECTIONS)
+      unregisterActions(['entry-probe.design', 'entry-probe.build'])
     }
   })
 

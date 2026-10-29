@@ -49,3 +49,31 @@ export function unregisterTreeEmbeds(collection: string): void {
 export function treeEmbedsActionOf(collection: string): string | undefined {
   return embedActions.get(collection)
 }
+
+/*
+ * Who may change what in a collection's tree fields (editor plan C6, decision 0022): its owner names the action of a
+ * designer (anything, locks included) and of a builder (components from the library), through the manifest's
+ * `treeRoles`; anyone else who may save the entry is a content editor (texts, media and properties). Without them,
+ * whoever may save the entry may change anything, as before.
+ */
+export interface TreeRoleActions {
+  design: string
+  build: string
+}
+
+const roleActions = new Map<string, TreeRoleActions>()
+
+/** Gives `collection`'s tree fields their roles' actions (the plugin loader, from `treeRoles`). */
+export function registerTreeRoles(collection: string, actions: TreeRoleActions): void {
+  roleActions.set(collection, actions)
+}
+
+/** Forgets the roles of a collection (the plugin loader's reset). */
+export function unregisterTreeRoles(collection: string): void {
+  roleActions.delete(collection)
+}
+
+/** The actions of a designer and a builder in `collection`'s tree fields, or undefined when it has no roles. */
+export function treeRolesOf(collection: string): TreeRoleActions | undefined {
+  return roleActions.get(collection)
+}

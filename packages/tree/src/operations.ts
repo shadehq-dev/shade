@@ -14,8 +14,8 @@ import { findNode, idsIn, measure, placeBelow, type FoundNode } from './walk'
  * (`rules.maxNodes`, `rules.maxDepth`, as `validateTree`'s) and the nesting rules through `nesting.ts`, the same rules
  * `validateTree` applies. A node they are given is untrusted (the AI tools pass what a model wrote): it goes through
  * `inputProblem` before its schema reads it, and every walk is iterative, so no input can overflow the stack. They
- * don't check attribute values, texts, expressions or locks: `validateTree` does that when the tree is saved, and C6
- * enforces the locks.
+ * don't check attribute values, texts, expressions or locks: `validateTree` does that when the tree is saved, and
+ * `editProblems` (`rights.ts`) the locks.
  */
 
 /** Where a node goes: in `list` (default `children`) of `parentId` (null: the top level), at `index` (clamped). */

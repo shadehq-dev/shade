@@ -5,6 +5,8 @@ CSS compiler, with old 0065's amendment), old 0064 (the interactions runtime, wi
 holds of old 0018 (layered design) and old 0019's WCAG criteria for motion, and the website editor plan's steps B3 and
 B5.
 
+*Amended* on 29 October 2026 (editor plan C6, Dimitri, 29 October 2026, [0022](0022-what-each-editor-role-may-change.md)): the `styles` lock covers a node's interactions too; there is no separate interactions lock. Styles and interactions are a designer's; the website plugin's styles save refuses a change to the own styles of a node with a `styles` lock for whoever isn't a designer.
+
 *Amended* on 28 October 2026 (editor plan C5b, Dimitri, 28 October 2026): a starter component brings its elements' own styles, reading the theme's variables, and its variants' classes, named after it (`hero-split`) and added to the site's styles with it (a class the styles already have is kept as it is). Since an element's own styles beat its classes, what a variant changes is never in the outer element's own styles: the usual look is a default variant's class (`hero-centered`).
 
 *Amended* on 28 October 2026 (editor plan C5a): a component's own nodes' local styles are kept under the tree id `component-<name>` (`TREE_ID` takes no `:`; component names have at most 54 characters so it fits), with the component, and removed with it. A variant adds its classes to the component's top elements.
@@ -290,9 +292,8 @@ What changed from the old records:
       (`startPageInteractions()`) after their islands hydrate, restart it when an island replaces marked elements, and
       their conformance suite checks the markers ([0017](0017-frontends-and-the-rendering-core.md)). Today the islands'
       runtime only dispatches a `shade:interaction` event for `playInteraction`;
-    - the interactions panel (C7) in the editor (the style panel is built, C3); who may change styles and interactions (C6).
-      Until C6, interactions are a designer's, like styles; whether the `styles` lock covers interactions or a new lock
-      is needed is C6's question.
+    - the interactions panel (C7) in the editor (the style panel is built, C3). Who may change styles and interactions is
+      [0022](0022-what-each-editor-role-may-change.md): a designer's, and the `styles` lock keeps a node's interactions too.
 
 ## Rejected alternatives
 - **Free CSS or free selectors** (what Webflow's custom code and the WordPress builders allow): they let editors load
@@ -348,7 +349,7 @@ code), and anything that changes the page's JSON on the way (a stale cache, a pr
 | A stale or edited JSON in the page (offsets out of order, longer self-starting motion) | The runtime checks it again and starts nothing, reporting it | `packages/interactions/src/runtime.test.ts`: "does nothing outside a browser, and nothing but report JSON it cannot read", "refuses keyframe offsets that go back …"; `e2e/tests/interactions.spec.ts`: "refuses keyframe offsets out of order before binding anything, which animate() would throw on" |
 | A cached page that differs per visitor (an interaction JSON from one visitor's Ifs) | `pageInteractions` takes the static set of trees a page can render, worked out at publish | the contract on `pageInteractions`; the renderers' conformance check is to be built |
 
-Not covered here: who may change styles and interactions (C6), and content a team member animates or styles out of sight
+Not covered here: who may change styles and interactions ([0022](0022-what-each-editor-role-may-change.md)), and content a team member animates or styles out of sight
 (it stays in the page for assistive technology). The accessibility checker can read the interactions to warn about
 content that starts hidden (`opacity: 0` first) with `once: false` and no other way to reveal it
 ([0016](0016-accessibility-blocks-only-wcag-failures.md)); it doesn't yet (to be built).
