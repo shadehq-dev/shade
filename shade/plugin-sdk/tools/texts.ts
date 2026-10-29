@@ -1,14 +1,14 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ShadePlugin } from '../../kernel/plugins/define'
-// The manifest's feature parts (blocks, collections), declared by their features' `manifest.ts`.
+// The manifest's feature parts (collections), declared by their features' `manifest.ts`.
 import type {} from '../../exports/manifest-parts'
 
 /*
  * A plugin's texts in both admin languages (decision 0018, known issue 3.3), checked the way SHADE checks its own:
  * - its admin texts: the same keys in every `<language>.json` of its `admin.locales` folder, and every key its admin
  *   code uses present in English;
- * - its definitions' texts (block, collection and field labels, help, choices, variants) are written in English and
+ * - its definitions' texts (collection and field labels, help, choices) are written in English and
  *   shown in Dutch through `labels.nl.json` in the same folder (English → Dutch);
  * - the fixed error messages its server code sends (notFound, validation and the like, and issue messages) are shown
  *   in Dutch through `errors.nl.json` there.
@@ -30,14 +30,9 @@ function fromFields(fields: unknown, out: Set<string>): void {
   }
 }
 
-/** The texts block and collection definitions show in the admin, except translation keys, sorted. */
-export function definitionTexts(blocks: readonly unknown[], collections: readonly unknown[]): string[] {
+/** The texts collection definitions show in the admin, except translation keys, sorted. */
+export function definitionTexts(collections: readonly unknown[]): string[] {
   const out = new Set<string>()
-  for (const block of blocks as Node[]) {
-    for (const key of ['label', 'description'] as const) if (typeof block[key] === 'string') out.add(block[key] as string)
-    if (Array.isArray(block.variants)) for (const variant of block.variants as Node[]) if (typeof variant.label === 'string') out.add(variant.label)
-    fromFields(block.fields, out)
-  }
   for (const collection of collections as Node[]) {
     const labels = collection.labels as { singular?: string, plural?: string } | undefined
     if (labels?.singular) out.add(labels.singular)
@@ -111,7 +106,7 @@ export function checkPluginTexts(plugin: ShadePlugin, dir: string): string[] {
     }
   }
 
-  const texts = definitionTexts(plugin.blocks?.definitions ?? [], plugin.collections ?? [])
+  const texts = definitionTexts(plugin.collections ?? [])
   const labels = (locales ? readJson(join(locales, 'labels.nl.json')) : {}) as Record<string, string>
   for (const text of texts) if (!labels[text]) problems.push(`labels.nl.json lacks "${text}"`)
   for (const text of Object.keys(labels)) if (!texts.includes(text)) problems.push(`labels.nl.json has "${text}", which no definition shows`)

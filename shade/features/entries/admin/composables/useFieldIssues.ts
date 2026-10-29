@@ -2,7 +2,7 @@ import type { InjectionKey, Ref } from 'vue'
 import type { ValidationIssue } from '../../../../kernel/common'
 
 /*
- * Server VALIDATION issues shown next to the fields they belong to. A form (EntryForm, BlockForm) provides the
+ * Server VALIDATION issues shown next to the fields they belong to. A form (EntryForm) provides the
  * issues once; every FieldRenderer below it looks up its own dotted path (`seo.title`, `items.2.label`).
  * The form also provides its current values, so a slug field can follow its `from` field, and, when the editor
  * works in another language than the default, which language that is (decision 0005).
@@ -37,7 +37,7 @@ const key: InjectionKey<FieldContext> = Symbol('shade:field-context')
 
 /**
  * Provides issues and values to the fields of a form. `prefix` is stripped from issue paths
- * (`data` for entries: `data.seo.title` → `seo.title`; `3.props` for the fourth block).
+ * (`data` for entries: `data.seo.title` → `seo.title`).
  */
 export function provideFieldContext(
   issues: Ref<readonly ValidationIssue[] | undefined>,

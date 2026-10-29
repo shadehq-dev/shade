@@ -4,7 +4,7 @@
  */
 export const CORE_ACTIONS = [
   /**
-   * Read the site's published content and its shared parts: settings, languages, block types, data sources, and what
+   * Read the site's published content and its shared parts: settings, languages, data sources, and what
    * plugins add to the read API (read tokens, editors, the ai role). Entries are `collections.<slug>.*`.
    */
   'content.read',

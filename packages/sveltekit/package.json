@@ -13,7 +13,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "SHADE for a SvelteKit site: the block renderer, the preview and the read client (decision 0017).",
+  "description": "SHADE for a SvelteKit site: the tree renderer and the read client (decision 0017).",
   "exports": {
     ".": {
       "svelte": "./src/index.ts",

@@ -19,6 +19,8 @@ old 0055, old 0059 and old 0070.
 the admin's `full-screen` layout, without the sidebar, and brings its own header with a way back (the website editor).
 It stays the plugin's own markup, where its package's stylesheet applies.
 
+*Amended* on 29 October 2026 (editor plan C9, Dimitri, 28 October 2026: "remove now, rebuild next" and the theme on the canvas): the manifest part `blocks`, `defineBlock` and the block types, the block tree helpers, the preview bridge v1 and the admin host's `useBlockOperations`, `BlockPicker` and `FieldBlocks` are removed from the SDK, directly in `contract.json` with a release note (before 0.1.0, as point 4 allows). A plugin's site part (`site/index.ts`) exports only `head`.
+
 ## Context
 Every plugin, official or a client's own, is built on one package: `@shadestack/plugin-sdk`. It began (old 0031) as one
 entry point so plugins stopped importing core's internal files by relative path; commerce and appointments then used

@@ -1,4 +1,3 @@
-import '../../../../blocks'
 import { createServer, type Server } from 'node:http'
 import { mkdtemp, rm } from 'node:fs/promises'
 import type { AddressInfo } from 'node:net'
@@ -25,7 +24,6 @@ import { createMcpServer, MCP_MAX_TOOL_INPUT_ELEMENTS, type McpServerOptions } f
 import { defineTool, type McpToolSpec } from './spec'
 import {
   isMcpForbidden,
-  listBlockTypesTool,
   listDataSourcesTool,
   listMediaWithoutAltTextTool,
   MCP_ALLOWED_ACTIONS,
@@ -37,7 +35,7 @@ import {
 } from './tools'
 
 /*
- * Core's MCP tools: collections, block types, data sources and media. The page tools are the website plugin's
+ * Core's MCP tools: collections, data sources and media. The page tools are the website plugin's
  * (decision 0013), registered through the `mcp` feature part; its tests are its own. The collections under test are the
  * entry-probe fixture's:
  * - pages: ai read + write, the ai role reads, creates and updates;
@@ -46,12 +44,17 @@ import {
  * - forms (built in): ai off, and the ai role has nothing on it.
  */
 
+/** A section of a page's tree: its heading and, with `image`, a picture. */
 const hero = (id: string, headline: string, image: unknown = null) => ({
   id,
-  type: 'hero',
-  variant: 'centered',
-  props: { eyebrow: '', headline, subheadline: '', image, primaryLabel: '', primaryLink: null, secondaryLabel: '', secondaryLink: null }
+  type: 'element',
+  tag: 'section',
+  children: [
+    { id: `${id}-title`, type: 'element', tag: 'h1', children: [{ id: `${id}-text`, type: 'text', value: { kind: 'literal', value: { nl: headline } } }] },
+    ...(image ? [{ id: `${id}-image`, type: 'element', tag: 'img', attributes: { src: { kind: 'literal', value: image }, alt: { kind: 'literal', value: { nl: headline } } } }] : [])
+  ]
 })
+const tree = (...nodes: unknown[]) => ({ version: 2, nodes })
 
 const photo = async () => new Uint8Array(await sharp({ create: { width: 40, height: 30, channels: 3, background: '#3a7' } }).jpeg().toBuffer())
 
@@ -63,7 +66,6 @@ describe('MCP tool surface (static)', () => {
       'get_entry',
       'create_draft_entry',
       'update_draft_entry',
-      'list_block_types',
       'list_data_sources',
       'search_media',
       'list_media_without_alt_text',
@@ -173,8 +175,8 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
     if (message) expect((error as Error).message).toMatch(message)
   }
 
-  async function pageWithBlocks() {
-    const page = await createEntry(admin(), PAGES, { data: { title: 'About', slug: 'about', content: [hero('h1', 'One'), hero('h2', 'Two')] } })
+  async function pageWithSections() {
+    const page = await createEntry(admin(), PAGES, { data: { title: 'About', slug: 'about', content: tree(hero('h1', 'One'), hero('h2', 'Two')) } })
     return publishEntry(admin(), PAGES, page.id, {})
   }
 
@@ -184,13 +186,6 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
       const posts = sources.find(source => source.name === `collection:${POSTS}`)
       expect(posts?.item).toEqual(expect.arrayContaining([expect.objectContaining({ name: 'title', kind: 'text' })]))
       expect(posts?.parameters.map(parameter => parameter.name)).toContain('limit')
-    })
-
-    it('lists block types with fields and a props JSON schema', async () => {
-      const blocks = await call(listBlockTypesTool, {}) as { type: string, fields: unknown[], propsSchema?: { type?: string } }[]
-      const heroType = blocks.find(block => block.type === 'hero')!
-      expect(heroType.fields.length).toBeGreaterThan(0)
-      expect(heroType.propsSchema?.type).toBe('object')
     })
 
     it('searches images and lists those without alt text', async () => {
@@ -214,7 +209,7 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
     it('leaves the alt text of images on the live site to a person', async () => {
       const media = await uploadMedia(admin(), { filename: 'sky.jpg', claimedMime: 'image/jpeg', data: await photo() })
       await updateMedia(admin(), media.id, { alt: 'The sky' })
-      const page = await createEntry(admin(), PAGES, { data: { title: 'Live', slug: 'live', content: [hero('h9', 'Live', { mediaId: media.id })] } })
+      const page = await createEntry(admin(), PAGES, { data: { title: 'Live', slug: 'live', content: tree(hero('h9', 'Live', { mediaId: media.id })) } })
       await publishEntry(admin(), PAGES, page.id, {})
       // Published content uses it: the AI's change would go live without anyone publishing.
       await expectError(call(setAltTextTool, { mediaId: media.id, alt: 'Bikes at sunset' }), 'CONFLICT', /on the live site/)
@@ -230,7 +225,7 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
     })
 
     it('reads and drafts entries of a collection with ai.read and ai.write, never touching the published version', async () => {
-      const page = await pageWithBlocks()
+      const page = await pageWithSections()
       const list = await call(listEntriesTool, { collection: PAGES }) as { total: number }
       expect(list.total).toBe(1)
       const entry = await call(getEntryTool, { collection: PAGES, id: page.id }) as { meta: { latestVersionId: string } }
@@ -242,7 +237,7 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
       // A save based on the version it replaced: someone (here: the AI itself) changed the entry since.
       await expectError(call(updateDraftEntryTool, { collection: PAGES, id: page.id, data: { title: 'Again' }, baseVersionId: entry.meta.latestVersionId }), 'CONFLICT')
 
-      const created = await call(createDraftEntryTool, { collection: PAGES, data: { title: 'Jobs', slug: 'jobs', content: [] } }) as { id: string }
+      const created = await call(createDraftEntryTool, { collection: PAGES, data: { title: 'Jobs', slug: 'jobs', content: tree() } }) as { id: string }
       expect((await getEntry(admin(), PAGES, created.id)).meta).toMatchObject({ status: 'draft', publishedVersionId: null })
     })
 
@@ -332,7 +327,7 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
     })
 
     it('calls a tool and rejects unknown tools', async () => {
-      await pageWithBlocks()
+      await pageWithSections()
       const result = await callTool('list_entries', { collection: PAGES })
       expect(result.isError).toBeFalsy()
       expect(JSON.parse(result.content[0]!.text)).toMatchObject({ total: 1 })
@@ -345,7 +340,7 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
     })
 
     it('refuses arguments with more elements than MCP_MAX_TOOL_INPUT_ELEMENTS before any tool runs (GHSA-46jr-4wx8-v453)', async () => {
-      const page = await pageWithBlocks()
+      const page = await pageWithSections()
       const tooMany = Array.from({ length: MCP_MAX_TOOL_INPUT_ELEMENTS + 1 }, () => 0)
       const refused = await callTool('update_draft_entry', { collection: PAGES, id: page.id, data: { title: tooMany }, baseVersionId: page.meta.latestVersionId })
       expect(refused.isError).toBe(true)
@@ -369,7 +364,7 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
       // Counted for the ai user, like a refusal over the API (decision 0019), and not an error for the log.
       await vi.waitFor(async () => expect(await test.db.select().from(tables.permissionRefusals)).toMatchObject([{ actorId: ai.id, count: 1, lastAction: 'collections.forms.update' }]))
 
-      const page = await pageWithBlocks()
+      const page = await pageWithSections()
       const invalid = await callTool('update_draft_entry', { collection: PAGES, id: page.id, data: { title: 42 }, baseVersionId: page.meta.latestVersionId })
       expect(invalid.isError).toBe(true)
       expect(invalid.content[0]!.text).toMatch(/^VALIDATION: /)

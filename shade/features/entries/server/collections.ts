@@ -1,8 +1,5 @@
 import { createExpressionChecker, editProblems, SCHEMA_VERSION, validateTree, walkNodes, type EditorRole, type NodeTree, type ValidateTreeOptions } from '@shadestack/tree'
-import { blockView, getBlock, isDataBlock, validateBlocksValue } from '../../../blocks'
-import type { BlockNode } from '../../../blocks'
 import { buildEntrySchema, columnName, propertyName } from '../shared'
-import { publicBlockViews } from './public-blocks'
 import type { DbOrTx } from '../../../kernel/db'
 import { CreateEntryInput, EntryFilter, EntryListQuery, PublishedEntryListQuery, PublishEntryInput, SaveEntryInput, type Entry, type EntryVersion, type EntryVersionSummary, type PublishedEntry } from '../shared/entries'
 import type { FieldDescriptor } from '../../../fields'
@@ -29,7 +26,7 @@ import { emitCoreEvent } from '../../../kernel/events'
 import { hasVisitorRoute } from '../../../kernel/plugins/loader'
 import { treeComponentsOf, treeEmbedsActionOf, treeInteractionsOf, treeRolesOf } from './tree-components'
 import { getPublicMedia } from '../../media/server'
-import { dataBlockChecks, entryLinks, treeForms } from './outside'
+import { entryLinks, treeDataChecks, treeForms } from './outside'
 import './events'
 import './hooks'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
@@ -231,9 +228,9 @@ function embedsIn(value: unknown): Map<string, string> {
 }
 
 /**
- * Validates entry data: the collection's Zod schema in `mode`, then every `blocks` field with `validateBlocksValue`
- * (and its `allowed` list) — normalised node trees replace the input (an old block tree is converted, decision 0014).
- * Tree fields hold the embeds `embeds` lets them. Throws VALIDATION with every issue.
+ * Validates entry data: the collection's Zod schema in `mode`, then every tree field with `validateTree` (decision
+ * 0014): the tree it gives back replaces the input. Tree fields hold the embeds `embeds` lets them. Throws VALIDATION
+ * with every issue.
  */
 async function validateData(db: DbOrTx, model: Model, data: unknown, mode: 'draft' | 'publish', rights: TreeRights = {}): Promise<Data> {
   const { embeds } = rights
@@ -255,7 +252,7 @@ async function validateData(db: DbOrTx, model: Model, data: unknown, mode: 'draf
   const trees: TreeChecks = languages
     ? {
         languages: { default: languages.default, others: languages.others.map(other => other.code) },
-        expressions: createExpressionChecker(dataBlockChecks().treeTypes(model.fields, rootSource)),
+        expressions: createExpressionChecker(treeDataChecks().treeTypes(model.fields, rootSource)),
         visitorRoutes: hasVisitorRoute,
         ...(forms ? { forms } : {}),
         ...(components ? { components } : {}),
@@ -264,7 +261,7 @@ async function validateData(db: DbOrTx, model: Model, data: unknown, mode: 'draf
         ...(rights.role ? { role: rights.role, stored: rights.stored } : {})
       }
     : {}
-  const issues = validateBlocks(model.fields, value, 'data', rootSource, !!model.config.dataBlocks, trees)
+  const issues = validateTrees(model.fields, value, 'data', trees)
   if (issues.length) throw validation('Invalid content', issues)
   return value
 }
@@ -287,46 +284,22 @@ const storedField = (stored: unknown, name: string): unknown => (stored && typeo
 const storedTree = (value: unknown): NodeTree => (value && typeof value === 'object' && Array.isArray((value as NodeTree).nodes) ? value as NodeTree : { version: SCHEMA_VERSION, nodes: [] })
 
 /**
- * Trees of the entry's tree fields (`validateTree`, and their Each nodes' data sources), and block trees of its blocks
- * fields: validated, allowed types, data blocks resolvable. Lists and Cards only go
- * in collections that take them (`dataBlocks`, `onPage`): a page chooses the data they show.
+ * The entry's tree fields, in groups and repeaters too: `validateTree` with `trees`' lookups, and their Each nodes'
+ * data sources; the roles and locks (C6) and the embeds kept against what is stored.
  */
-function validateBlocks(fields: readonly FieldDescriptor[], data: Data, base: string, rootSource?: string, onPage = false, trees: TreeChecks = {}): ValidationIssue[] {
+function validateTrees(fields: readonly FieldDescriptor[], data: Data, base: string, trees: TreeChecks = {}): ValidationIssue[] {
   const issues: ValidationIssue[] = []
   for (const field of fields) {
     const value = data[field.name]
     const at = `${base}.${field.name}`
-    if (field.kind === 'blocks') {
-      const dataBlocks = dataBlockChecks()
-      const result = validateBlocksValue(value, { sourceFields: dataBlocks.sourceFields, ...(rootSource ? { rootSource } : {}) })
-      if (!result.ok) {
-        issues.push(...result.issues.map(issue => ({ path: issue.path ? `${at}.${issue.path}` : at, message: issue.message })))
-        continue
-      }
-      // The rules below read the block view: the tree holds blocks only now (the block profile), and issue paths are
-      // block paths.
-      const blocks = blockView(result.tree)
-      for (const [index, node] of blocks.entries()) {
-        if (field.allowed && !field.allowed.includes(node.type)) issues.push({ path: `${at}.${index}.type`, message: `"${node.type}" blocks are not allowed here` })
-      }
-      if (!onPage) {
-        const visit = (nodes: readonly BlockNode[], path: string) => nodes.forEach((node, index) => {
-          const definition = getBlock(node.type)
-          if (definition && isDataBlock(definition)) issues.push({ path: `${path}.${index}.type`, message: 'Lists and Cards only go on pages' })
-          if (node.children) visit(node.children, `${path}.${index}.children`)
-        })
-        visit(blocks, at)
-      }
-      issues.push(...dataBlocks.issues(blocks, at), ...dataBlocks.eachIssues(result.tree, at))
-      data[field.name] = result.tree
-    } else if (field.kind === 'tree') {
-      // Elements, text in the site's languages, If and Each, and bindings to what `treeTypes` gives (decision 0014,
-      // editor plan C4): no components or embeds yet, as `validateTree` refuses them without their lookups (C5).
+    if (field.kind === 'tree') {
+      // Elements, text in the site's languages, logic, components, embeds and bindings to what `treeTypes` gives
+      // (decision 0014, editor plan C3–C5); what the collection's owner gives no lookup for is refused.
       const { kept, role, stored, ...options } = trees
       const result = validateTree(value, options)
       if (result.ok) {
         data[field.name] = result.tree
-        issues.push(...dataBlockChecks().eachIssues(result.tree, at))
+        issues.push(...treeDataChecks().eachIssues(result.tree, at))
         if (kept) {
           walkNodes(result.tree, (node) => {
             if (node.type === 'embed' && kept.get(node.id) !== node.html) issues.push({ path: at, message: 'Only someone who may embed HTML adds or changes an embed' })
@@ -336,10 +309,10 @@ function validateBlocks(fields: readonly FieldDescriptor[], data: Data, base: st
         if (role) issues.push(...editProblems(storedTree(storedField(stored, field.name)), result.tree, role).map(problem => ({ path: at, message: problem.message })))
       } else issues.push(...result.issues.map(issue => ({ path: issue.path ? `${at}.${issue.path}` : at, message: issue.message })))
     } else if (field.kind === 'group' && value) {
-      issues.push(...validateBlocks(field.fields, value as Data, at, undefined, onPage, { ...trees, stored: storedField(trees.stored, field.name) }))
+      issues.push(...validateTrees(field.fields, value as Data, at, { ...trees, stored: storedField(trees.stored, field.name) }))
     } else if (field.kind === 'repeater' && Array.isArray(value)) {
       const items = storedField(trees.stored, field.name)
-      value.forEach((item, index) => issues.push(...validateBlocks(field.fields, item as Data, `${at}.${index}`, undefined, onPage, { ...trees, stored: Array.isArray(items) ? items[index] : undefined })))
+      value.forEach((item, index) => issues.push(...validateTrees(field.fields, item as Data, `${at}.${index}`, { ...trees, stored: Array.isArray(items) ? items[index] : undefined })))
     }
   }
   return issues
@@ -713,7 +686,7 @@ async function saveData(
 /**
  * Publishes a snapshot (default: latest).
  * - Permission: publish. Re-validates the snapshot with `buildEntrySchema(collection, 'publish')` — drafts may be
- *   incomplete, published content may not — including `validateBlocksValue` for blocks fields, the existence of
+ *   incomplete, published content may not — including `validateTree` for tree fields, the existence of
  *   every reference, and the alt-text rule for images.
  * - The collection's plugin prechecks (`publishPrechecks`) run first, outside the transaction, on the version being
  *   published; its publish checks run in the transaction with what they gave. CONFLICT when the entry was saved in
@@ -881,7 +854,7 @@ async function unpublish(ctx: ServiceContext, model: Model, id: string, hooks: b
 
 /**
  * Deletes an entry with its children and versions (cascade).
- * - Permission: delete. CONFLICT when other entries reference it (relations, page links, links inside block
+ * - Permission: delete. CONFLICT when other entries reference it (relations, page links, links inside a
  *   trees — in working copies or published versions), listing them.
  * - Singletons cannot be deleted (VALIDATION). Asks for a rebuild if it was published (or is live without drafts).
  */
@@ -1190,16 +1163,11 @@ function publicDefaultSort(model: Model): string {
 /** Media and page links referenced by published data, resolved like `getPublicPage`; `publicApi.fields` applied. */
 async function toPublicEntries(ctx: ServiceContext, model: Model, rows: PublishedRow[], locale?: string): Promise<PublishedEntry[]> {
   const allowed = model.config.publicApi && model.config.publicApi.fields ? new Set<string>(model.config.publicApi.fields) : null
-  const visible = rows.map((row) => {
-    const data = allowed ? Object.fromEntries(Object.entries(row.data).filter(([key]) => allowed.has(key))) : { ...row.data }
-    // The site reads the block view of every blocks field, nested ones too (decision 0014: its renderers render blocks
-    // as before). Blocks of plugins that are off stay in the entry but never reach the site (decision 0007).
-    return publicBlockViews(model.fields, data)
-  })
+  const visible = rows.map(row => (allowed ? Object.fromEntries(Object.entries(row.data).filter(([key]) => allowed.has(key))) : { ...row.data }))
 
   const refs = visible.map((data) => {
     const collected = collectReferences(model.fields, data)
-    // Field links, and links anywhere else in the data (populated relations' blocks).
+    // Field links, and links anywhere else in the data (populated relations' trees).
     return { media: [...new Set(collected.media.map(ref => ref.id))], links: [...collected.links, ...findEntryLinks(data)] }
   })
   const mediaIds = [...new Set(refs.flatMap(ref => ref.media))]

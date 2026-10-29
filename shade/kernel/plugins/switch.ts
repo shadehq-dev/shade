@@ -1,7 +1,7 @@
 /*
  * Which plugins are on (decision 0007). Every plugin of the catalog is loaded at start; this switch decides which
  * of them are reachable. Off means: its actions are refused (`can`), its routes answer 404, its hooks, schedules and
- * AI tools stop, and its blocks and collections are hidden.
+ * AI tools stop, and its collections are hidden.
  *
  * Browser-safe (no imports): the server sets it from the `plugins` table, the admin from `/api/plugins/catalog`.
  * Until it is set, nothing is switched off (tests, scripts).
@@ -44,7 +44,7 @@ function onWithRequirements(name: string, seen: ReadonlySet<string>): boolean {
 }
 
 /**
- * The plugin something belongs to, by its name: an action (`appointments.read`), a block type
+ * The plugin something belongs to, by its name: an action (`appointments.read`), a data source
  * (`appointments.booking`), a collection action (`collections.commerce-products.read`) or a collection slug
  * (`commerce-products`). Undefined for core.
  */

@@ -107,7 +107,6 @@ const sandboxProbe = untrustedPluginOf({
       { method: 'POST', path: '/editors', auth: 'session' }
     ],
     hooks: [],
-    blocks: [],
     adminPages: [],
     code: 'export default {}'
   } as never

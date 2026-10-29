@@ -1,7 +1,7 @@
 /**
  * The test instance and SHADE's site on it, for site browser tests (site.config.ts): `shade-site`'s own, and the plugins'.
  * 1. A fresh database `<db>_site` with an admin, a read token, the site's settings in Dutch and English, an image, a
- *    price list, two forms, an untrusted plugin's and a server package's blocks, and a visitor. The pages, their
+ *    price list, two forms, a server package, and a visitor. The pages, their
  *    navigation and footer, the theme and the redirects are a plugin's (decision 0013): the website plugin's
  *    `e2e/site-seed.ts` makes them once the API has loaded it (the site's own tests install it, siteE2eConfig).
  * 2. The built API (`pnpm --filter @shadestack/api build` first; it serves the built admin too).
@@ -13,7 +13,6 @@ import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { getBlock, registerBlock, setRuntimeBlocks } from '@shadestack/core/blocks'
 import {
   createApiToken,
   createLocalFiles,
@@ -25,7 +24,6 @@ import {
   updateUserAccountSettings,
   createTeamMember,
   noopHooks,
-  pluginBlockDefinition,
   publishEntry,
   createEntry,
   registerCollectionActions,
@@ -40,7 +38,6 @@ import { builtinCollections, registerCollections } from '@shadestack/core/collec
 import { createDb, runMigrations, type Database } from '@shadestack/core/db'
 import * as tables from '@shadestack/core/tables'
 
-import { helloBlock } from '../shade/kernel/plugins/fixtures/package-probe/shared/block'
 import { PACKAGE_TEST_KEY } from './fixtures/trusted-keys'
 import { installE2ePlugins, packE2ePlugins, registerE2ePlugins, seedE2ePluginSites, type E2ePlugin } from './plugins'
 import { PREVIEW_FILE, SITE_TOKEN_FILE } from './site-paths'
@@ -136,7 +133,7 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
     const picture = { mediaId: image.id }
     // The default social image: shared links show it (absolute URL in og:image).
     await updateSettings(ctx, { defaultSeo: { titleTemplate: '%s · Voorbeeld', description: 'Het voorbeeld van SHADE', image: picture } })
-    // A price list, for the website's Download block.
+    // A price list (a document in the media library).
     await uploadMedia(ctx, { filename: 'prijslijst.pdf', data: new Uint8Array(readFileSync(`${root}e2e/fixtures/prijslijst.pdf`)) })
 
     // A contact form from the form builder (decision 0010): email set up (to a host that does not exist: submissions
@@ -151,28 +148,11 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
       notify: 'info@voorbeeld.test'
     } })
     await publishEntry(ctx, 'forms', contactForm.id, {})
-    // An untrusted plugin with a block built from existing blocks (decision 0007), switched on, on the website's
-    // /afspraak. The API loads it from the database at start; here its block is registered so the page can be saved.
-    const offerBlock = {
-      name: 'offer',
-      label: 'Offer',
-      fields: [{ kind: 'text' as const, name: 'product', label: 'Product', required: true }, { kind: 'number' as const, name: 'price', label: 'Price' }],
-      template: [{ id: 'cta', type: 'cta', variant: 'card', props: { headline: 'Nu: {{product}}', body: 'Voor maar € {{price}}', primaryLabel: 'Bekijk', primaryLink: null, secondaryLabel: '', secondaryLink: null } }]
-    }
-    await db.insert(tables.untrustedPlugins).values({
-      name: 'offer-kit',
-      version: '1.0.0',
-      manifest: { format: 1, name: 'offer-kit', version: '1.0.0', description: 'Offer blocks', capabilities: [], routes: [], hooks: [], blocks: [offerBlock], adminPages: [] },
-      code: 'export default { fetch() { return new Response("{}") } }'
-    })
-    await db.insert(tables.plugins).values({ name: 'offer-kit', enabled: true, settings: {} })
-    setRuntimeBlocks([pluginBlockDefinition('offer-kit', offerBlock)])
-    // A trusted plugin's server package (decision 0007), switched on, on /afspraak too: the site build fetches its block's
-    // component from the API and compiles it with the site (roadmap 15.3). Registered here so the page can be saved.
+    // A trusted plugin's server package (decision 0007), switched on: the site build fetches its site part from the
+    // API and compiles it with the site (roadmap 15.3).
     const probe = JSON.parse(readFileSync(`${root}e2e/fixtures/dev-probe-0.0.1.shade-plugin.json`, 'utf8')) as Record<string, unknown>
     await db.insert(tables.pluginPackages).values({ name: 'dev-probe', version: '0.0.1', package: probe, signedBy: 'shade-tests-packages' })
     await db.insert(tables.plugins).values({ name: 'dev-probe', enabled: true, settings: {} })
-    if (!getBlock(helloBlock.type)) registerBlock(helloBlock)
     // Core's test-consent fixture (one consent category, so the site shows its banner) and a plugin repository's own
     // package (SHADE_E2E_PLUGINS), installed and switched on; their content is seeded once the API runs (plugins.ts).
     await installE2ePlugins(db, plugins, { enabled: true })
@@ -194,7 +174,7 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
 
     mkdirSync(dirname(PREVIEW_FILE), { recursive: true })
     // Test-only data for the site tests: a generated admin login of this throwaway database (the website plugin's
-    // seed adds the theme's preview link and the home page).
+    // seed adds the home page's canvas link).
     writeFileSync(PREVIEW_FILE, JSON.stringify({
       api: apiUrl,
       admin: { email: admin.email, password },
@@ -258,7 +238,7 @@ async function main(): Promise<void> {
   }
   startApi()
   await waitFor(`${apiUrl}/health`)
-  // The installed plugins' tables exist once the API has loaded them: their blocks, data sources and collections join
+  // The installed plugins' tables exist once the API has loaded them: their data sources and collections join
   // this process's content model (loading them registers it, with the built-in collections), and their content goes
   // in now. Their actions are registered once, so the seed's own go first.
   resetPermissions()

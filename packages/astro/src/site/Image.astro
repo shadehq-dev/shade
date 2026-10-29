@@ -7,12 +7,11 @@
  * - `fit="cover"` crops to the container around the focal point (`object-position`).
  * - Missing media renders nothing (publishing already guarantees existence and alt text).
  */
-import type { ImageValue } from '@shadestack/core/schema'
-import { resolveImage, type RenderContext } from '@shadestack/core/blocks'
+import { resolveImage, type ImageValue, type SiteValues } from '@shadestack/core/schema'
 
 interface Props {
   image: ImageValue | null | undefined
-  context: RenderContext
+  context: Pick<SiteValues, 'media'>
   /** `sizes` attribute, e.g. `(min-width: 1024px) 50vw, 100vw`. */
   sizes?: string
   loading?: 'lazy' | 'eager'

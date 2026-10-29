@@ -7,7 +7,7 @@
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { assertCan } from '@shadestack/plugin-sdk/server'
-import { defineBlock } from '@shadestack/plugin-sdk/shared'
+import { defineCollection } from '@shadestack/plugin-sdk/shared'
 import { sql } from 'drizzle-orm'
 import { pgTable } from 'drizzle-orm/pg-core'
 import * as z from 'zod'
@@ -19,7 +19,7 @@ try {
   const plugin = (await import(pathToFileURL(join(folder!, 'notes', 'plugin.mjs')).href)).default
   console.log(JSON.stringify({
     sdkServer: plugin.assertCan === assertCan,
-    sdkShared: plugin.defineBlock === defineBlock,
+    sdkShared: plugin.defineCollection === defineCollection,
     zod: plugin.object === z.object,
     drizzle: plugin.sql === sql,
     pgCore: plugin.pgTable === pgTable

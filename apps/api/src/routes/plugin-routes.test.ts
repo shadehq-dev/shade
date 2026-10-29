@@ -161,7 +161,6 @@ describe('plugin routes\' cache headers (plugin platform, decision 0010 point 22
           { method: 'GET', path: '/page', auth: 'public' }
         ],
         hooks: [],
-        blocks: [],
         adminPages: [],
         code: 'export default {}'
       } as never

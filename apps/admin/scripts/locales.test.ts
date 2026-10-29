@@ -18,12 +18,11 @@ function keys(value: unknown, prefix = ''): string[] {
   return Object.entries(value as Record<string, unknown>).flatMap(([key, child]) => keys(child, prefix ? `${prefix}.${key}` : key))
 }
 
-/** Folders whose .vue/.ts files use admin texts: the app, every feature's and field's admin part, the blocks field's. */
+/** Folders whose .vue/.ts files use admin texts: the app, every feature's and field's admin part. */
 function sourceDirs(): string[] {
   const dirs = [join(root, 'apps/admin/app')]
   for (const feature of readdirSync(join(root, 'shade/features'))) dirs.push(join(root, 'shade/features', feature, 'admin'))
   for (const field of readdirSync(join(root, 'shade/fields'))) dirs.push(join(root, 'shade/fields', field, 'admin'))
-  dirs.push(join(root, 'shade/blocks/admin'))
   return dirs.filter(dir => existsSync(dir))
 }
 

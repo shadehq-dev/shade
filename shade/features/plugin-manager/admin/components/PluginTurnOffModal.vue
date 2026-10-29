@@ -3,11 +3,10 @@ import type { PluginImpact } from '../../shared/plugins'
 
 /**
  * The guided turn-off (decision 0007):
- * 1. Impact: pages using its blocks, its collections, plugins that need it, the data that is kept, and the
- *    plugin's own checks (a blocking one stops here).
- * 2. Choices: keep its blocks hidden in pages, or remove them (new versions, restorable from history).
- * 3. Optional export of its data.
- * 4. When it holds data: type its name to confirm.
+ * 1. Impact: its collections, plugins that need it, the data that is kept, and the plugin's own checks (a blocking
+ *    one stops here).
+ * 2. Optional export of its data.
+ * 3. When it holds data: type its name to confirm.
  */
 const props = defineProps<{ name: string, title: string }>()
 const emit = defineEmits<{ close: [], done: [] }>()
@@ -20,7 +19,6 @@ watch(open, (value) => {
 })
 
 const { data: impact, error } = await useFetch<PluginImpact>(`/api/plugins/catalog/${props.name}/impact`)
-const blocks = ref<'hide' | 'remove'>('hide')
 const confirmText = ref('')
 const exported = ref(false)
 /** Where its item pages send visitors while it is off; empty for no redirects. */
@@ -37,20 +35,10 @@ const titleNamed = (name: string) => {
   return te(key) ? t(key) : name
 }
 
-const blockOptions = computed(() => [
-  { value: 'hide', label: t('plugins.turnOff.blocks.hide'), description: t('plugins.turnOff.blocks.hideHelp') },
-  { value: 'remove', label: t('plugins.turnOff.blocks.remove'), description: t('plugins.turnOff.blocks.removeHelp') }
-])
-
-const editorUrl = useEditorUrl()
-function entryLink(use: PluginImpact['blocks'][number]): string {
-  return editorUrl(use.collection, use.id)
-}
-
 async function turnOff() {
   busy.value = true
   try {
-    await $fetch(`/api/plugins/catalog/${props.name}/turn-off`, { method: 'POST', body: { blocks: blocks.value, confirm: confirmText.value.trim() || undefined, exported: exported.value, ...(impact.value?.itemPages && redirectTo.value.trim() ? { redirectItemsTo: redirectTo.value.trim() } : {}) } })
+    await $fetch(`/api/plugins/catalog/${props.name}/turn-off`, { method: 'POST', body: { confirm: confirmText.value.trim() || undefined, exported: exported.value, ...(impact.value?.itemPages && redirectTo.value.trim() ? { redirectItemsTo: redirectTo.value.trim() } : {}) } })
     emit('done')
   } catch (cause) {
     toast.add({ title: t('plugins.switchFailed'), description: apiErrorMessage(cause), color: 'error' })
@@ -87,21 +75,6 @@ async function turnOff() {
           variant="subtle"
           :title="t('plugins.turnOff.requiredBy', { names: impact.requiredBy.map(titleNamed).join(', ') })"
         />
-
-        <section v-if="impact.blocks.length" class="flex flex-col gap-2">
-          <h3 class="font-medium text-highlighted">
-            {{ t('plugins.turnOff.usedIn', impact.blocks.length) }}
-          </h3>
-          <ul class="flex flex-col gap-1">
-            <li v-for="use in impact.blocks" :key="`${use.collection}-${use.id}`">
-              <ULink :to="entryLink(use)" class="text-primary">
-                {{ use.title }}
-              </ULink>
-              <span v-if="use.in.includes('published')" class="text-muted"> · {{ t('plugins.turnOff.live') }}</span>
-            </li>
-          </ul>
-          <URadioGroup v-model="blocks" :items="blockOptions" :legend="t('plugins.turnOff.blocks.legend')" />
-        </section>
 
         <section v-if="impact.items.some(item => item.count > 0)" class="flex flex-col gap-1">
           <h3 class="font-medium text-highlighted">

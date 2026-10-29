@@ -115,7 +115,7 @@
       "restore": "Terugzetten",
       "loading": "Laden…",
       "savedVersion": "Opgeslagen versie",
-      "noBlocks": "Geen blokken",
+      "noNodes": "Geen inhoud",
       "loadOlder": "Oudere versies laden",
       "empty": "Nog geen versies.",
       "loadFailed": "Kan de geschiedenis niet laden",
@@ -131,31 +131,7 @@
       "restoreFailed": "Kan deze versie niet terugzetten",
       "compare": "Wijzigingen sinds deze versie",
       "compareNone": "Gelijk aan de nieuwste versie.",
-      "blocksInVersion": "Blokken in deze versie"
-    },
-    "blocks": {
-      "cannotDoThat": "Dat kan hier niet",
-      "duplicate": "Dupliceren",
-      "moveUp": "Omhoog",
-      "moveDown": "Omlaag",
-      "collapse": "Inklappen",
-      "expand": "Uitklappen",
-      "blockActions": "Acties voor {name}",
-      "style": "Stijl",
-      "addBlock": "Blok toevoegen",
-      "picker": {
-        "title": "Blok toevoegen",
-        "searchPlaceholder": "Zoek blokken…",
-        "categories": {
-          "hero": "Hero's",
-          "content": "Inhoud",
-          "marketing": "Marketing",
-          "media": "Media",
-          "layout": "Opmaak",
-          "form": "Formulieren"
-        },
-        "noMatches": "Geen blokken gevonden, of ze kunnen hier niet."
-      }
+      "nodesInVersion": "Inhoud in deze versie"
     },
     "changes": {
       "added": "Toegevoegd",

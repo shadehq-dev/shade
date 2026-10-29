@@ -5,8 +5,8 @@ import type { Runtime } from './runtime'
 
 /**
  * Start-up, before the first request is served: the database and Redis checks, core migrations (admin role,
- * MIGRATE_ON_START), then the plugins (their own migrations, permissions, blocks, routes), then the content model,
- * which may use plugin blocks; last the process follows other containers' changes through messages. Each step is
+ * MIGRATE_ON_START), then the plugins (their own migrations, permissions, routes), then the content model, which may
+ * hold plugins' collections; last the process follows other containers' changes through messages. Each step is
  * logged, so a start that hangs shows where. The schedules start after this, on the worker container role
  * (bootstrap/worker.ts, from server.ts).
  */

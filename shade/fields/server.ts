@@ -1,5 +1,4 @@
 import type { FieldDescriptor, FieldKind, FieldOf } from './descriptor'
-import { blocksServer } from './blocks/server'
 import { dateServer } from './date/server'
 import { emailServer } from './email/server'
 import { fileServer } from './file/server'
@@ -37,7 +36,6 @@ const SERVER_FIELD_TYPES: { readonly [K in FieldKind]: ServerFieldType<FieldOf<K
   relation: relationServer,
   group: groupServer,
   repeater: repeaterServer,
-  blocks: blocksServer,
   tree: treeServer
 }
 

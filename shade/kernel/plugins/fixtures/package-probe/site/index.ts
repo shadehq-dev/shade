@@ -1,9 +1,4 @@
-// The site part: the block's component, compiled with the site (roadmap 15.3).
-import Hello from './Hello.astro'
-import { helloBlock } from '../shared/block'
+// The site part: what the probe adds to every page's head, compiled with the site (roadmap 15.3).
+import Head from './Head.astro'
 
-export const components = {
-  'dev-probe.hello': Hello
-}
-
-export const blocks = [helloBlock]
+export const head = Head

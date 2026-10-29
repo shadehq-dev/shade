@@ -10,14 +10,13 @@ definePageMeta({ can: 'content.read' })
 /**
  * Changes the AI made through MCP, to pages and to the entries of other collections (decision 23), for review:
  * awaiting review (still the latest version, not published) or all. Each can be opened in its editor, compared with
- * the version before it (field by field: title, SEO and blocks), or reverted, which restores the previous version as
+ * the version before it (field by field: title, SEO and the tree node by node), or reverted, which restores the previous version as
  * a new version.
  */
 const { t, locale } = useI18n()
 const toast = useToast()
 const confirm = useConfirm()
 const can = useCan()
-const { load: loadDefinitions } = useBlockDefinitions()
 const { bySlug } = useCollections()
 useSeoMeta({ title: () => t('ai.changes.title') })
 
@@ -49,7 +48,6 @@ async function openDiff(change: AiChange) {
   diffChange.value = change
   diff.value = null
   diffOpen.value = true
-  await loadDefinitions().catch(() => null)
   const version = (id: string) => $fetch<{ data: Record<string, unknown> }>(`${apiOf(change)}/versions/${id}`)
   const [after, before] = await Promise.all([version(change.versionId), change.previousVersionId ? version(change.previousVersionId) : null])
   diff.value = diffEntryData(bySlug.get(change.collection)?.fields ?? [], before?.data ?? {}, after.data, locale.value)

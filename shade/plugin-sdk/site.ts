@@ -8,7 +8,6 @@ export * from './shared'
 // SDK). The published SDK imports them through @shadestack/astro, as it imports core through @shadestack/core
 // (scripts/release-packages.mjs, decision 0020).
 export { default as Image } from '../../packages/astro/src/site/Image.astro'
-export { default as RichTextContent } from '../../packages/astro/src/blocks/parts/RichTextContent.astro'
 
 /**
  * What a site part's `head` component (decision 0009) receives: rendered in every page's `<head>` while the plugin

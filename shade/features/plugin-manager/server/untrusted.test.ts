@@ -28,9 +28,6 @@ import {
   untrustedPluginsVersion
 } from './untrusted'
 import { generatePluginKeys, signPluginFile } from './signatures'
-import { getBlock } from '../../../blocks/registry'
-import { listBlockTypes } from '../../../blocks/service'
-import { publicBlockTemplates } from '../../publishing/server/public'
 import { getUntrustedPluginPage, listUntrustedPluginPages, saveUntrustedPluginPage } from './plugin-pages'
 
 const builtIn = definePlugin({
@@ -152,35 +149,6 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     expect((await getSwitches(as())).plugins).toContain('weather')
     const audit = await test.db.select().from(tables.auditLog)
     expect(audit.find(entry => entry.action === 'plugins.install')?.meta).toMatchObject({ version: '1.0.0', capabilities: ['network:request'], hosts: ['api.open-meteo.com'] })
-  })
-
-  it('adds its blocks built from existing blocks: for editors and the site while it is on (decision 0007)', async () => {
-    await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
-    const withBlock = file({
-      blocks: [{
-        name: 'forecast-card',
-        label: 'Forecast card',
-        fields: [{ kind: 'text', name: 'city', label: 'City', required: true }],
-        template: [{ id: 'c', type: 'cta', variant: 'card', props: { headline: 'Weather in {{city}}', body: '', primaryLabel: 'See more', primaryLink: null, secondaryLabel: '', secondaryLink: null } }]
-      }]
-    })
-    expect(await checkSandboxPackage(as(), withBlock)).toMatchObject({ blocks: ['Forecast card'], asksForMore: true })
-    // A template that is not made of built-in blocks is refused on upload.
-    const bad = file({ blocks: [{ name: 'bad', label: 'Bad', template: [{ id: 'x', type: 'billing.invoice', props: {} }] }] })
-    await expect(checkSandboxPackage(as(), bad)).rejects.toMatchObject({ code: 'VALIDATION', issues: [expect.objectContaining({ path: 'blocks.0.template.0.type' })] })
-
-    await installSandboxPackage(as(), { file: withBlock, confirmName: 'weather' })
-    await reload()
-    await updatePluginSettings(as(), 'weather', { values: { apiKey: 'k-123', city: 'Utrecht' } })
-    // Registered while it is off (pages that hold it stay valid), but not offered to editors nor sent to the site.
-    expect(getBlock('weather.forecast-card')).toMatchObject({ label: 'Forecast card', template: [expect.objectContaining({ type: 'cta' })] })
-    expect((await listBlockTypes(as())).map(block => block.type)).not.toContain('weather.forecast-card')
-    expect(publicBlockTemplates()['weather.forecast-card']).toBeUndefined()
-
-    await setPluginEnabled(as(), 'weather', { enabled: true })
-    await refreshPluginSwitch(test.db)
-    expect((await listBlockTypes(as())).find(block => block.type === 'weather.forecast-card')).toMatchObject({ fields: [{ kind: 'text', name: 'city', required: true }] })
-    expect(publicBlockTemplates()['weather.forecast-card']).toEqual([expect.objectContaining({ type: 'cta', props: expect.objectContaining({ headline: 'Weather in {{city}}' }) })])
   })
 
   it('adds admin pages described with fields, saved into its own storage (decision 0007)', async () => {

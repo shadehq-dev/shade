@@ -1,11 +1,10 @@
-import { listBlocks } from '../../../blocks'
 import { listActions, registerCollectionActions, unregisterActions } from '../../../kernel/permissions'
 import type { ShadePlugin } from '../../../kernel/plugins/define'
 import { builtinCollections, clearCollections, registerCollections, validateCollections, type CollectionConfig } from '../shared'
 
 /*
  * The content model: the built-in collections and those of the installed plugins (decision 0007), registered as a
- * whole by the plugin loader once every plugin's blocks and tables are (cleanup step 6), with their
+ * whole by the plugin loader once every plugin's tables are (cleanup step 6), with their
  * `collections.<slug>.<verb>` permissions.
  */
 
@@ -14,14 +13,10 @@ export function contentModel(plugins: readonly ShadePlugin[] = []): CollectionCo
   return [...builtinCollections, ...plugins.flatMap(plugin => plugin.collections ?? [])]
 }
 
-/**
- * What is wrong with the content model as a whole (relations and blocks fields name collections and block types
- * that exist), before anything registers. The plugins' blocks count, though they are not registered yet.
- */
+/** What is wrong with the content model as a whole (relations name collections that exist), before anything registers. */
 export function contentModelProblems(plugins: readonly ShadePlugin[] = []): string[] {
-  const blockTypes = [...listBlocks().map(block => block.type), ...plugins.flatMap(plugin => (plugin.blocks?.definitions ?? []).map(block => block.type))]
   try {
-    validateCollections(contentModel(plugins), { blockTypes })
+    validateCollections(contentModel(plugins))
     return []
   } catch (error) {
     return [error instanceof Error ? error.message : String(error)]
@@ -31,7 +26,7 @@ export function contentModelProblems(plugins: readonly ShadePlugin[] = []): stri
 /** Registers the content model and its permissions, in place of an earlier one. Throws when it does not check out. */
 export function registerContentModel(plugins: readonly ShadePlugin[] = []): void {
   const collections = contentModel(plugins)
-  validateCollections(collections, { blockTypes: listBlocks().map(block => block.type) })
+  validateCollections(collections)
   clearCollections()
   // The content model replaces an earlier one: its collections' actions go first (the admin adds packages' later).
   unregisterActions(listActions().filter(action => action.startsWith('collections.')))

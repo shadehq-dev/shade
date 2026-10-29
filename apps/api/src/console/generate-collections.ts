@@ -6,7 +6,6 @@
  */
 import { writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
-import { listBlocks } from '@shadestack/core/blocks'
 import { builtinCollections, validateCollections } from '@shadestack/core/collections'
 import { planCollection, renderDrizzleSchema } from '@shadestack/core/collections/generate'
 
@@ -14,7 +13,7 @@ const target = fileURLToPath(new URL('../../../../shade/features/entries/server/
 
 async function main(): Promise<void> {
   const collections = builtinCollections
-  validateCollections(collections, { blockTypes: listBlocks().map(block => block.type) })
+  validateCollections(collections)
   const source = renderDrizzleSchema(collections.map(planCollection))
   await writeFile(target, source)
   console.info(`[collections] wrote ${collections.length} collections to ${target}`)

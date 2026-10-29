@@ -1,4 +1,3 @@
-import '../../../blocks'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../kernel/context'
 import * as tables from '../../../exports/tables'
@@ -13,7 +12,7 @@ import type { FieldDescriptor } from '../../../fields'
 import type { NodeTree, TreeNode } from '@shadestack/tree'
 import { ShadeError } from '../../../kernel/errors'
 import { sourceItemType, sourceItemValue } from '../shared/types'
-import { clearDataSources, dataBlockIssues, dataSourceShape, eachSourceIssues, filterWhere, listDataSources, registerDataSource, resolveDataSource, treeTypes, type Filter } from './sources'
+import { clearDataSources, dataSourceShape, eachSourceIssues, filterWhere, listDataSources, registerDataSource, resolveDataSource, treeTypes, type Filter } from './sources'
 
 describe.skipIf(!TEST_DATABASE_URL)('data sources', () => {
   let test: TestDatabase
@@ -45,7 +44,7 @@ describe.skipIf(!TEST_DATABASE_URL)('data sources', () => {
   })
 
   async function published(title: string, slug: string, english?: string, noindex = false) {
-    const page = await createEntry(admin(), PAGES, { data: { title, slug, content: [], ...(noindex ? { seo: { noindex: true } } : {}) } })
+    const page = await createEntry(admin(), PAGES, { data: { title, slug, ...(noindex ? { seo: { noindex: true } } : {}) } })
     let latest = page.meta.latestVersionId
     if (english) latest = (await saveEntry(admin(), PAGES, page.id, { data: { title: english }, baseVersionId: latest, locale: 'en' })).meta.latestVersionId
     await publishEntry(admin(), PAGES, page.id, { versionId: latest! })
@@ -67,7 +66,7 @@ describe.skipIf(!TEST_DATABASE_URL)('data sources', () => {
   it('resolves published items with validated, capped settings, in a language', async () => {
     await published('Over ons', 'over-ons', 'About us')
     await published('Contact', 'contact')
-    await createEntry(admin(), PAGES, { data: { title: 'Concept', slug: 'concept', content: [] } })
+    await createEntry(admin(), PAGES, { data: { title: 'Concept', slug: 'concept' } })
 
     const items = await resolveDataSource(admin(), 'collection:entry-probe-pages', { sort: 'title', limit: 10 })
     expect(items.map(item => item.data.title)).toEqual(['Contact', 'Over ons'])
@@ -111,15 +110,9 @@ describe.skipIf(!TEST_DATABASE_URL)('data sources', () => {
     })
   })
 
-  it('tells the site how to show item fields, and checks the fields a block shows', async () => {
+  it('tells a frontend how to show item fields', async () => {
     const shape = await dataSourceShape(admin(), 'collection:entry-probe-pages')
     expect(shape.find(field => field.name === 'title')).toEqual({ name: 'title', kind: 'text', label: 'Title' })
-
-    const cards = (show: { field: string, label: string }[]) => [{ id: 'c', type: 'cards', variant: 'cards', props: { source: 'collection:entry-probe-pages', parameters: {}, show, columns: '3', empty: '' } }]
-    expect(dataBlockIssues(cards([{ field: 'title', label: '' }]), 'content')).toEqual([])
-    expect(dataBlockIssues(cards([{ field: 'title', label: '' }, { field: 'price', label: 'Prijs' }]), 'content')).toEqual([
-      { path: 'content.0.props.show.1.field', message: 'Cards: items of "collection:entry-probe-pages" have no field "price"' }
-    ])
   })
 
   it('checks the loops of a node tree over its data sources: Each nodes (decision 0014)', () => {

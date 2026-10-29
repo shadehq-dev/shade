@@ -21,16 +21,16 @@ describe('plugin packages’ site parts (roadmap 15.3)', () => {
     mkdirSync(join(dir, 'removed'), { recursive: true })
     writeFileSync(join(dir, 'removed', 'old.ts'), '')
     const entries = writePluginSites([
-      { name: 'probe', version: '1.0.0', files: { 'site/index.ts': 'export const components = {}', 'site/Hello.astro': '<p />', 'shared/block.ts': '' } },
+      { name: 'probe', version: '1.0.0', files: { 'site/index.ts': 'export { default as head } from "./Head.astro"', 'site/Head.astro': '<meta name="probe" />', 'shared/actions.ts': '' } },
       { name: 'no-site', version: '1.0.0', files: { 'shared/x.ts': '' } }
     ], dir)
     expect(entries).toEqual([{ name: 'probe', entry: join(dir, 'probe', 'site', 'index.ts') }])
-    expect(readFileSync(join(dir, 'probe', 'site', 'Hello.astro'), 'utf8')).toBe('<p />')
+    expect(readFileSync(join(dir, 'probe', 'site', 'Head.astro'), 'utf8')).toBe('<meta name="probe" />')
     expect(existsSync(join(dir, 'removed'))).toBe(false)
 
     const code = pluginSitesModule(entries)
     expect(code).toContain(`import * as site0 from ${JSON.stringify(join(dir, 'probe', 'site', 'index.ts').replaceAll(String.fromCharCode(92), '/'))}`)
-    expect(code).toContain('{ name: "probe", components: site0.components ?? {}, blocks: site0.blocks ?? [], head: site0.head ?? null }')
+    expect(code).toContain('{ name: "probe", head: site0.head ?? null }')
     expect(pluginSitesModule([])).toContain('export const pluginSites = [')
   })
 

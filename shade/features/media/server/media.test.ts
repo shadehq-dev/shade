@@ -1,4 +1,3 @@
-import '../../../blocks'
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -112,11 +111,6 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     expect((await listMedia(admin(), { mime: 'application/pdf' })).items.map(m => m.filename)).toEqual(['prijslijst.png'])
     // Only images need alt text.
     expect((await listMedia(admin(), { missingAlt: 'true' })).items.map(m => m.filename)).toEqual(['logo.png'])
-
-    // A page linking the document publishes without alt text for it.
-    const block = { id: 'download', type: 'download', variant: 'card', props: { file: { mediaId: document.id }, title: 'Prijslijst', description: '', label: 'Download' } }
-    const page = await createEntry(admin(), PAGES, { data: { title: 'Prijzen', slug: 'prijzen', content: [block] } })
-    expect((await publishEntry(admin(), PAGES, page.id, {})).meta.status).toBe('published')
   })
 
   it('replaces a file in place: same id, alt and focal point, new files, the old ones gone', async () => {
@@ -241,7 +235,7 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     // Removed from the draft but still in the published version: still in use.
     const live = await getEntry(admin(), PAGES, page.id)
     await saveEntry(admin(), PAGES, page.id, {
-      data: { ...live.data, seo: { ...(live.data.seo as object), image: null }, content: [{ id: 'h1', type: 'hero', variant: 'centered', props: { eyebrow: '', headline: 'Pending', subheadline: '', image: null, primaryLabel: '', primaryLink: null, secondaryLabel: '', secondaryLink: null } }] },
+      data: { ...live.data, seo: { ...(live.data.seo as object), image: null }, content: { version: 2, nodes: [{ id: 'h1', type: 'element', tag: 'h1', children: [{ id: 'h1-text', type: 'text', value: { kind: 'literal', value: { nl: 'Pending' } } }] }] } },
       baseVersionId: live.meta.latestVersionId
     })
     expect((await getMediaUsage(admin(), media.id))[0]).toMatchObject({ in: ['published'] })
@@ -252,9 +246,9 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     await updateSettings(admin(), { defaultSeo: { titleTemplate: '%s', description: '', image: { mediaId: media.id } } })
     expect((await getMediaUsage(admin(), media.id)).map(use => use.kind)).toEqual(['entry', 'settings'])
 
-    // Images inside block trees are found as well.
+    // Images inside a page's tree are found as well.
     const other = await createEntry(admin(), PAGES, {
-      data: { title: 'Home', slug: '', content: [{ id: 'h1', type: 'hero', variant: 'centered', props: { eyebrow: '', headline: 'Hi', subheadline: '', image: { mediaId: media.id }, primaryLabel: '', primaryLink: null, secondaryLabel: '', secondaryLink: null } }] }
+      data: { title: 'Home', slug: '', content: { version: 2, nodes: [{ id: 'pic', type: 'element', tag: 'img', attributes: { src: { kind: 'literal', value: { mediaId: media.id } }, alt: { kind: 'literal', value: { nl: 'Kantoor' } } } }] } }
     })
     expect(await getMediaUsage(admin(), media.id)).toContainEqual({ kind: 'entry', collection: PAGES, id: other.id, title: 'Home', in: ['latest'], locations: ['content'] })
   })

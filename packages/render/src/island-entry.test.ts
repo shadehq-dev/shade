@@ -66,7 +66,7 @@ const NEVER_IN_THE_BROWSER = [
   'render/src/resolve.ts', 'render/src/sanitize.ts', 'render/src/tokenize.ts', 'render/src/index.ts', 'render/src/conformance',
   'tree/src/index.ts', 'tree/src/validate.ts', 'tree/src/nodes.ts', 'tree/src/values.ts',
   'expressions/src/index.ts', 'expressions/src/check.ts', 'expressions/src/compile.ts', 'expressions/src/formula.ts',
-  'client/src/index.ts', 'client/src/html.ts', 'shade/blocks', 'shade/exports'
+  'client/src/index.ts', 'shade/exports'
 ]
 
 /** The most source (in characters, before minifying) the islands and widgets may bring to a browser. */

@@ -47,8 +47,8 @@ export async function packE2ePlugins(extra: readonly string[] = []): Promise<{ p
 }
 
 /**
- * Registers the plugins in this process as the API will (blocks, data sources, actions, their collections' tables),
- * so a seed can put their blocks on pages and their collections' entries in. Nothing is migrated here.
+ * Registers the plugins in this process as the API will (data sources, actions, their collections' tables),
+ * so a seed can put their collections' entries in. Nothing is migrated here.
  */
 export async function registerE2ePlugins(plugins: readonly E2ePlugin[]): Promise<void> {
   if (!plugins.length) return

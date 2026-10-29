@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_THEME } from '../features/settings/shared/theme'
-import { fontFacesCss, themeToCss, themeToCssVariables } from './theme'
+import { DEFAULT_THEME, fontFacesCss, themeToCss, themeToCssVariables } from './theme'
 
 describe('themeToCssVariables', () => {
   const variables = themeToCssVariables(DEFAULT_THEME)
 
-  it('emits every variable blocks may use', () => {
+  it('emits every variable the site\'s styles read', () => {
     expect(variables).toMatchObject({
       '--color-primary': '#2563eb',
       '--color-primary-contrast': '#ffffff',

@@ -1,4 +1,10 @@
-import { userSessionUrl } from '../blocks/user'
+/**
+ * Where the site's server asks who the visitor is: the user API's session route (decision 0011), at `SHADE_USER_URL`
+ * when the deployment is split (decision 0006), else at `SHADE_API_URL`.
+ */
+export function userSessionUrl(env: { SHADE_API_URL: string, SHADE_USER_URL?: string }): string {
+  return `${(env.SHADE_USER_URL || env.SHADE_API_URL).replace(/\/+$/, '')}/api/v1/user/auth/get-session`
+}
 
 /** Where the site's server asks who the visitor is: its environment's `SHADE_API_URL` and `SHADE_USER_URL`. */
 export interface UserApi {

@@ -3,8 +3,6 @@
  * a plugin's tests set up core with. Tests drive core's services through the public core entry
  * (`@shadestack/core/services`); the rest of core stays out of reach for them too.
  */
-// Core's blocks register themselves, as in the running server: pages built in tests can use them.
-import '../blocks'
 import { matchPluginRead, pluginReadPath, pluginReadRoutes, readPluginModel } from '../exports/core'
 import { installedPlugins } from '../exports/plugins'
 import { forPlugin as pluginContext, asPlugin, type ServiceContext } from '../kernel/context'

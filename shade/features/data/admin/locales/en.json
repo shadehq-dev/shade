@@ -1,9 +1,6 @@
 {
   "data": {
     "source": "Data",
-    "sourceHelp": "What this list shows. The blocks inside repeat for every item.",
-    "sourceHelpFields": "What these cards show. Choose the fields below.",
-    "chooseSource": "Choose what to show",
     "parameters": {
       "sort": "Order",
       "limit": "Number of items"

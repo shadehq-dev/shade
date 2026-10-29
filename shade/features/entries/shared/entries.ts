@@ -98,8 +98,8 @@ export const SaveEntryInput = z.object({
   baseVersionId: Id.nullable(),
   note: z.string().trim().max(200).optional(),
   /**
-   * Save the text of another language: `data` holds its translatable fields only (repeater items with their `id`,
-   * blocks as `{ [blockId]: props }`); everything else stays as it is (decision 0005).
+   * Save the text of another language: `data` holds its translatable fields only (repeater items with their
+   * `id`); everything else stays as it is (decision 0005).
    */
   locale: z.string().max(10).optional()
 })

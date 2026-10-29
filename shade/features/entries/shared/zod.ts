@@ -20,12 +20,11 @@ export type { EntrySchemaMode }
  * - select: `z.enum(values)`. richtext: `RichTextValue`. link: `LinkValue`. image/file: `ImageValue`.
  * - relation: `Id`, or `z.array(Id)` (unique ids) when `many`. Existence is checked by the service.
  * - group: nested strict object. repeater: array of strict objects, `max` always, `min` when publishing.
- *   blocks: a node tree, or an old block tree (structure only; the service runs `validateBlocksValue`, decision 0014).
  * - Not required → nullable (lists default to `[]`); `defaultValue` → `.default()`.
  * - Unknown keys → error (strict objects): never store fields that are not in the definition.
  *
  * Modes:
- * - `publish`: required fields must be present and non-empty (strings, lists, blocks); defaults fill the rest.
+ * - `publish`: required fields must be present and non-empty (strings, lists, trees); defaults fill the rest.
  * - `draft`: every field may be null or missing (defaults fill missing ones); formats are still checked.
  * - `patch`: like draft, but missing fields stay missing (no defaults), so only provided fields are changed.
  */

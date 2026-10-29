@@ -683,7 +683,7 @@ export function pluginPackageFile(ctx: ServiceContext, loaded: readonly LoadedPl
 
 /**
  * The site parts of the loaded packages (their `site/` and `shared/` sources), which the site build compiles with
- * the site (roadmap 15.3). Blocks of packages that are off never reach a page, as for SHADE's own plugins.
+ * the site (roadmap 15.3). Site parts of packages that are off never reach a page, as for SHADE's own plugins.
  * Permission: `content.read` (the build's read token).
  */
 export function pluginPackagesSite(ctx: ServiceContext, loaded: readonly LoadedPluginPackage[]): PluginPackageSite[] {

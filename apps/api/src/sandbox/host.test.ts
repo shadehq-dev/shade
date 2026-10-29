@@ -75,7 +75,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox', () => {
       name: 'counter',
       version: '1.0.0',
       code: CODE,
-      manifest: { format: 1, name: 'counter', version: '1.0.0', description: 'Counts', capabilities: ['network:request'], network: { hosts: ['api.example.test'] }, routes: [], hooks: [], blocks: [], adminPages: [], settings: { fields: [{ kind: 'text', name: 'greeting', label: 'Greeting' }], secrets: [] } }
+      manifest: { format: 1, name: 'counter', version: '1.0.0', description: 'Counts', capabilities: ['network:request'], network: { hosts: ['api.example.test'] }, routes: [], hooks: [], adminPages: [], settings: { fields: [{ kind: 'text', name: 'greeting', label: 'Greeting' }], secrets: [] } }
     })
     await test.db.insert(tables.plugins).values({ name: 'counter', enabled: true, settings: { greeting: 'Hallo' } })
     // The call limit counts on the instance's counters (Redis), here in memory.
@@ -167,7 +167,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox', () => {
       name: 'nokv',
       version: '1.0.0',
       code: CODE,
-      manifest: { format: 1, name: 'nokv', version: '1.0.0', description: 'No kv', capabilities: { http: {} }, routes: [], hooks: [], blocks: [], adminPages: [] } as never
+      manifest: { format: 1, name: 'nokv', version: '1.0.0', description: 'No kv', capabilities: { http: {} }, routes: [], hooks: [], adminPages: [] } as never
     })
     await test.db.insert(tables.plugins).values({ name: 'nokv', enabled: true, settings: {} })
     await host.sync([{ name: 'counter', code: CODE }, { name: 'nokv', code: CODE }])

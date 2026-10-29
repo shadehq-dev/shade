@@ -12,13 +12,13 @@ import type { SandboxPackageFile } from '../shared/untrusted'
 
 /*
  * A sandbox package's capabilities (decision 0008; plugin platform design §3.8): its declaration resolved, with the
- * lines its own parts give (routes, blocks, admin pages), or for a package built before, its list read as
+ * lines its own parts give (routes, admin pages), or for a package built before, its list read as
  * capabilities (`capabilitiesFromLegacyFile`). What the install checks against untrusted trust, what the consent shows
  * and what the bridge checks each call against.
  */
 
 /** What a sandbox package carries that its capabilities are read from: the stored manifest is the file without its code. */
-export type SandboxManifest = Pick<SandboxPackageFile, 'name' | 'version' | 'description' | 'capabilities' | 'network' | 'routes' | 'blocks' | 'adminPages'>
+export type SandboxManifest = Pick<SandboxPackageFile, 'name' | 'version' | 'description' | 'capabilities' | 'network' | 'routes' | 'adminPages'>
 
 /** The manifest as a plugin, as far as lines go: its routes, with their cache (part of their `http` lines). */
 function linePlugin(manifest: SandboxManifest): ShadePlugin {
@@ -31,12 +31,9 @@ function linePlugin(manifest: SandboxManifest): ShadePlugin {
   }
 }
 
-/** The lines a sandbox package's own parts give its untrusted-only entries: blocks by label, admin pages by title. */
-function sandboxLines(manifest: SandboxManifest): Partial<Record<'blocks' | 'adminPages', string[]>> {
-  return {
-    ...(manifest.blocks.length ? { blocks: manifest.blocks.map(block => block.label).sort() } : {}),
-    ...(manifest.adminPages.length ? { adminPages: manifest.adminPages.map(page => page.title.en).sort() } : {})
-  }
+/** The lines a sandbox package's own parts give its untrusted-only entries: admin pages by title. */
+function sandboxLines(manifest: SandboxManifest): Partial<Record<'adminPages', string[]>> {
+  return manifest.adminPages.length ? { adminPages: manifest.adminPages.map(page => page.title.en).sort() } : {}
 }
 
 /** True for a sandbox package built before the declaration: its capabilities are a list. */
@@ -44,26 +41,23 @@ export const isLegacySandboxPackage = (manifest: Pick<SandboxPackageFile, 'capab
 
 /**
  * A sandbox package's capabilities, resolved. A package built before reads its list (`capabilitiesFromLegacyFile`: kv
- * always, `content:read` → content, `email:send` → email, `network:request` → network with its hosts, and its routes,
- * blocks and admin pages). Throws an Error naming every problem of a declaration this SHADE cannot read.
+ * always, `content:read` → content, `email:send` → email, `network:request` → network with its hosts, and its routes
+ * and admin pages). Throws an Error naming every problem of a declaration this SHADE cannot read.
  */
 export function sandboxCapabilitiesOf(manifest: SandboxManifest): ResolvedCapabilities {
   if (Array.isArray(manifest.capabilities)) {
-    return capabilitiesFromLegacyFile({ capabilities: manifest.capabilities, network: manifest.network, routes: manifest.routes, blocks: manifest.blocks, adminPages: manifest.adminPages })
+    return capabilitiesFromLegacyFile({ capabilities: manifest.capabilities, network: manifest.network, routes: manifest.routes, adminPages: manifest.adminPages })
   }
   const resolved = resolveCapabilities(linePlugin(manifest), manifest.capabilities)
   const lines = sandboxLines(manifest)
-  for (const name of ['blocks', 'adminPages'] as const) {
-    const entry = resolved[name]
-    if (entry) resolved[name] = { ...entry, lines: lines[name] ?? [] }
-  }
+  if (resolved.adminPages) resolved.adminPages = { ...resolved.adminPages, lines: lines.adminPages ?? [] }
   return resolved
 }
 
-/** What a sandbox package's own parts need: its routes (`http`), blocks and admin pages. */
+/** What a sandbox package's own parts need: its routes (`http`) and admin pages. */
 export function sandboxDerivedCapabilities(manifest: SandboxManifest): ResolvedCapabilities {
   const derived = derivedCapabilities(linePlugin(manifest))
-  for (const [name, lines] of Object.entries(sandboxLines(manifest)) as ['blocks' | 'adminPages', string[]][]) derived[name] = { need: 'required', params: {}, lines }
+  for (const [name, lines] of Object.entries(sandboxLines(manifest)) as ['adminPages', string[]][]) derived[name] = { need: 'required', params: {}, lines }
   const ordered: ResolvedCapabilities = {}
   for (const name of CAPABILITY_NAMES) if (derived[name]) ordered[name] = derived[name]
   return ordered

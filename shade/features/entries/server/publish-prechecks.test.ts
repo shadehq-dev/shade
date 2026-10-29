@@ -1,4 +1,3 @@
-import '../../../blocks'
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { pluginOfContext, type ServiceContext } from '../../../kernel/context'
@@ -108,7 +107,7 @@ describe.skipIf(!TEST_DATABASE_URL)('publish prechecks', () => {
   }
 
   it('runs before the publish\'s transaction, on the version being published, as the plugin\'s code, and hands its result to the check', async () => {
-    const page = await createEntry(context('Ann'), PAGES, { data: { title: 'Over ons', slug: 'over-ons', content: [] } })
+    const page = await createEntry(context('Ann'), PAGES, { data: { title: 'Over ons', slug: 'over-ons' } })
     await publishEntry(context('Dee'), PAGES, page.id, {})
     // The page's row is free while it runs: no transaction of the publish's holds it.
     expect(prechecked).toEqual([{ versionId: page.meta.latestVersionId, title: 'Over ons', actor: 'Dee', plugin: 'entry-probe', pageFree: true, releaseFree: null }])
@@ -117,7 +116,7 @@ describe.skipIf(!TEST_DATABASE_URL)('publish prechecks', () => {
   })
 
   it('lets the entry save while its precheck runs, then refuses with CONFLICT; a version asked for by id still publishes', async () => {
-    const page = await createEntry(context('Ann'), PAGES, { data: { title: 'Over ons', slug: 'over-ons', content: [] } })
+    const page = await createEntry(context('Ann'), PAGES, { data: { title: 'Over ons', slug: 'over-ons' } })
     const { begun, release } = hold()
     const publishing = publishEntry(context('Dee'), PAGES, page.id, {}).then(() => 'published', (error: { code?: string }) => error.code)
     await begun
@@ -139,7 +138,7 @@ describe.skipIf(!TEST_DATABASE_URL)('publish prechecks', () => {
   })
 
   it('prechecks each item of a release before the release\'s transaction, and refuses a release changed meanwhile', async () => {
-    const page = await createEntry(context('Ann'), PAGES, { data: { title: 'Lente', slug: 'lente', content: [] } })
+    const page = await createEntry(context('Ann'), PAGES, { data: { title: 'Lente', slug: 'lente' } })
     const release = await createRelease(context('Ann'), { name: 'Spring' })
     releaseId = release.id
     await addToRelease(context('Ann'), release.id, { collection: PAGES, id: page.id })
@@ -149,8 +148,8 @@ describe.skipIf(!TEST_DATABASE_URL)('publish prechecks', () => {
     expect(checked).toEqual([{ checkedVersion: page.meta.latestVersionId }])
 
     // An item added while the others were checked: nothing goes live.
-    const other = await createEntry(context('Ann'), PAGES, { data: { title: 'Zomer', slug: 'zomer', content: [] } })
-    const late = await createEntry(context('Ann'), PAGES, { data: { title: 'Herfst', slug: 'herfst', content: [] } })
+    const other = await createEntry(context('Ann'), PAGES, { data: { title: 'Zomer', slug: 'zomer' } })
+    const late = await createEntry(context('Ann'), PAGES, { data: { title: 'Herfst', slug: 'herfst' } })
     const next = await createRelease(context('Ann'), { name: 'Summer' })
     releaseId = next.id
     await addToRelease(context('Ann'), next.id, { collection: PAGES, id: other.id })
@@ -165,8 +164,8 @@ describe.skipIf(!TEST_DATABASE_URL)('publish prechecks', () => {
 
   it('runs a due schedule\'s precheck after the schedules before it committed, never inside the schedules job\'s transaction', async () => {
     const eva = await createTeamMember(context('Ann'), { email: 'eva@example.test', name: 'Eva', role: 'editor', password: 'a-long-enough-password' })
-    const spring = await createEntry(context('Ann'), PAGES, { data: { title: 'Lente', slug: 'lente', content: [] } })
-    const summer = await createEntry(context('Ann'), PAGES, { data: { title: 'Zomer', slug: 'zomer', content: [] } })
+    const spring = await createEntry(context('Ann'), PAGES, { data: { title: 'Lente', slug: 'lente' } })
+    const summer = await createEntry(context('Ann'), PAGES, { data: { title: 'Zomer', slug: 'zomer' } })
     const due = new Date(Date.now() - 60_000)
     for (const [page, at] of [[spring, 0], [summer, 1]] as const) {
       await test.db.insert(scheduledPublications).values({ targetType: 'entry', collection: PAGES, targetId: page.id, action: 'publish', versionId: page.meta.latestVersionId, runAt: new Date(due.getTime() + at), createdBy: eva.id })

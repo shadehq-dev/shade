@@ -3,7 +3,7 @@ import type { ShadePlugin } from './define'
 
 /*
  * The feature parts of the plugin manifest: the parts a feature owns (decision 0004), such as retention kinds, MCP
- * tools, data sources, blocks and collections; the core parts are the kernel's own (`CORE_PARTS`, define.ts). The
+ * tools, data sources and collections; the core parts are the kernel's own (`CORE_PARTS`, define.ts). The
  * feature declares its key on `ShadePlugin` (module augmentation in its `manifest.ts`) and registers a manifest part
  * here that checks and registers it. The loader runs the manifest parts and never names a feature;
  * `exports/manifest-parts.ts` loads every one before plugins are loaded.
@@ -20,7 +20,7 @@ export interface ManifestPart {
   validate?: (plugin: ShadePlugin, problems: string[]) => void
   /** Checks across the whole catalog (collections that refer to each other), after every plugin's own checks. */
   validateAll?: (plugins: readonly ShadePlugin[], problems: string[]) => void
-  /** Clashes with what is registered already (a block type taken), checked by `loadPlugins` before registering. */
+  /** Clashes with what is registered already (a data source taken), checked by `loadPlugins` before registering. */
   conflicts?: (plugin: ShadePlugin) => string[]
   /** Forgets what earlier loads registered through this feature part, before the catalog registers again. */
   reset?: () => void

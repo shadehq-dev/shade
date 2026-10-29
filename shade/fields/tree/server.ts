@@ -1,5 +1,5 @@
 import { emptyTree } from '@shadestack/tree'
-import { findEntryLinks, findMediaReferences } from '../blocks/server'
+import { findEntryLinks, findMediaReferences } from '../references'
 import { IMAGES } from '../image/server'
 import type { ServerFieldType } from '../server-types'
 

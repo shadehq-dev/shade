@@ -199,7 +199,6 @@ describe.skipIf(!TEST_DATABASE_URL)('rate limits on Valkey, shared by the contai
         capabilities: { http: {} },
         routes: [{ method: 'GET', path: '/count', auth: 'public', rateLimit: { limit: 2, windowMs: 60_000 } }],
         hooks: [],
-        blocks: [],
         adminPages: [],
         code: 'export default {}'
       } as never

@@ -13,7 +13,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "SHADE for a Nuxt site: the module, the block renderer, the preview and the read client (decision 0017).",
+  "description": "SHADE for a Nuxt site: the module, the tree renderer and the read client (decision 0017).",
   "exports": {
     ".": "./src/index.ts",
     "./module": "./src/module.ts"

@@ -21,6 +21,9 @@ import { NodeId } from '@shadestack/tree'
 
 export const CANVAS_PROTOCOL_VERSION = 2
 
+/** Distributive helper: a message without the envelope fields, for senders. */
+export type BridgePayload<M> = M extends unknown ? Omit<M, 'source' | 'v'> : never
+
 const envelope = {
   source: z.literal('shade'),
   v: z.literal(CANVAS_PROTOCOL_VERSION)

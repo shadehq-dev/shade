@@ -11,6 +11,8 @@ old 0044 (point 9) and old 0051 that are about data.
 
 *Amended* on 24 October 2026 (naming pull request 11, the ports, [0004](0004-the-code-and-the-api.md) point 18): media's drivers are the `files` port's (`FilesDriver`, `shade/features/media/server/files/`, was `StorageDriver` in `storage/`), on the service context as `ctx.files`.
 
+*Amended* on 29 October 2026 (editor plan C9, Dimitri, 28 October 2026: "remove now, rebuild next" and the theme on the canvas): blocks are gone. The `blocks` field kind, the block registry (`shade/blocks`), data blocks (a List or Cards block over a data source) and their admin are removed; a page is a `tree` field ([0014](0014-pages-are-a-typed-node-tree.md)), and a data source is read by an Each or a component's `source` property, checked by `eachSourceIssues` (`setTreeDataChecks`). A field's other language no longer holds block text by block id: a tree keeps every language in its texts. The fixture collections that had a blocks field have a tree field, in the same column.
+
 ## Context
 Every client keeps different data: team members, products, events, bookings, orders. Writing a module for each kind
 would never end, and a generic table of entries with a JSON blob per row would be simple but leave the data

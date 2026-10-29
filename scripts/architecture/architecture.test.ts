@@ -102,13 +102,13 @@ describe('the architecture checks', () => {
       ['kernel/hooks.ts', 'features/forms/server/forms.ts'],
       ['features/forms/server/forms.ts', 'features/entries/server/collections.ts'],
       ['features/entries/server/collections.ts', 'features/forms/server/forms.ts'],
-      ['features/data/server/index.ts', 'features/blocks/shared/index.ts', true],
-      ['features/blocks/shared/index.ts', 'features/data/server/index.ts', true]
+      ['features/data/server/index.ts', 'features/fields/shared/index.ts', true],
+      ['features/fields/shared/index.ts', 'features/data/server/index.ts', true]
     ]))
-    // Type-only imports count for the direction (blocks may not know data), not for cycles.
+    // Type-only imports count for the direction (fields may not know data), not for cycles.
     expect(found.layer).toEqual([
-      'features/blocks/shared/index.ts -> features/data/server/index.ts',
       'features/entries/server/collections.ts -> features/forms/server/forms.ts',
+      'features/fields/shared/index.ts -> features/data/server/index.ts',
       'kernel/hooks.ts -> features/forms/server/forms.ts'
     ])
     expect(found.door).toContain('features/forms/server/forms.ts -> features/entries/server/collections.ts')

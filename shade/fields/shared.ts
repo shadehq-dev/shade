@@ -1,5 +1,4 @@
 import type { FieldDescriptor, FieldKind, FieldOf } from './descriptor'
-import { blocksField } from './blocks/shared'
 import { dateField } from './date/shared'
 import { emailField } from './email/shared'
 import { fileField } from './file/shared'
@@ -37,7 +36,6 @@ export const FIELD_TYPES: { readonly [K in FieldKind]: SharedFieldType<FieldOf<K
   relation: relationField,
   group: groupField,
   repeater: repeaterField,
-  blocks: blocksField,
   tree: treeField
 }
 

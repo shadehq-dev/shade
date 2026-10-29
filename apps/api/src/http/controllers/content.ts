@@ -1,4 +1,4 @@
-import { listPublicBlockTypes, dataSourceShape, getPublicEntry, resolveDataSource, getPublicMedia, getPublicSite, listPublicEntries, matchPluginRead, notFound, readPluginModel, READ_CONTENT_TYPES } from '@shadestack/core/services'
+import { dataSourceShape, getPublicEntry, resolveDataSource, getPublicMedia, getPublicSite, listPublicEntries, matchPluginRead, notFound, readPluginModel, READ_CONTENT_TYPES } from '@shadestack/core/services'
 import { Id, PublishedEntryListQuery } from '@shadestack/core/schema'
 import * as z from 'zod'
 import type { Ctx } from '../env'
@@ -9,7 +9,7 @@ export const Locale = z.object({ locale: z.string().max(10).optional() })
 export const MediaIds = Locale.extend({
   ids: z.string().transform(value => value.split(',').filter(Boolean)).pipe(z.array(Id).max(100))
 })
-/** `parameters` is the block's settings as JSON. */
+/** `parameters` is the source's settings as JSON. */
 export const DataQuery = Locale.extend({
   parameters: z.string().max(4000).default('{}').transform((text, issue) => {
     try {
@@ -26,8 +26,6 @@ export const DataQuery = Locale.extend({
  * Served by the admin role: it is build traffic, not visitor traffic.
  */
 export const site = async (c: Ctx) => c.json(await getPublicSite(c.var.ctx, query(c, Locale).locale))
-/** Every block type with its props as JSON Schema, for other frameworks (decision 0017). */
-export const blocks = async (c: Ctx) => c.json(await listPublicBlockTypes(c.var.ctx))
 
 /** `?ids=<uuid>,<uuid>&locale=en` */
 export async function media(c: Ctx) {
@@ -35,7 +33,7 @@ export async function media(c: Ctx) {
   return c.json(await getPublicMedia(c.var.ctx, ids, locale))
 }
 
-/** Items of a data source for a data block, and how to show their fields: `?parameters=<json>&locale=en` (0005). */
+/** Items of a data source, and how to show their fields: `?parameters=<json>&locale=en` (0005). */
 export async function data(c: Ctx) {
   const { parameters, locale } = query(c, DataQuery)
   const name = param(c, 'name')

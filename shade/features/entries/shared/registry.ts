@@ -4,7 +4,7 @@ import { planCollection, type TablePlan } from './plan'
 import { columnName, RESERVED_NAMES, snakeCase, tableName } from './naming'
 import { fieldSchema } from './zod'
 
-// Same pattern as the block registry: filled once at startup (API) or at import time (admin, site).
+// Filled once at startup (API) or at import time (admin, site).
 const registry = new Map<string, CollectionConfig>()
 
 /**
@@ -37,14 +37,6 @@ const CORE_TABLES = new Set(['team_members', 'users', 'auth_sessions', 'auth_acc
 const KEBAB = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
 const CAMEL = /^[a-z][a-zA-Z0-9]*$/
 
-export interface ValidateCollectionsOptions {
-  /**
-   * Registered block types, to check `blocks` fields' `allowed` lists. The collections package does not depend
-   * on @shadestack/blocks, so callers pass `listBlocks().map(b => b.type)`. Omitted: that check is skipped.
-   */
-  blockTypes?: readonly string[]
-}
-
 /**
  * Checks a whole content model before it is registered or generated. Throws one Error listing every problem:
  * - slugs: kebab-case, unique, not a core table (`users`, `media`, …); every planned table name unique across
@@ -54,17 +46,16 @@ export interface ValidateCollectionsOptions {
  * - relation `to` names an existing collection; singletons cannot be relation targets.
  * - `titleField` / `slugField` exist at the top level and are text/slug fields; `slugField` should be `unique`.
  * - `index`/`unique` only on scalar kinds; `listColumns`, `indexes` and `publicApi.fields` reference real fields.
- * - `blocks` fields: `allowed` types exist in the block registry; `editor: 'visual'` requires a blocks or tree field.
+ * - `editor: 'visual'` requires a tree field.
  * - `ai.write` requires `drafts` (AI only ever writes drafts).
  * - `required` is refused on groups and toggles (it would do nothing); `defaultValue` must pass the field's schema.
  * - The `ai` option needs the matching grants in `access.ai` (read; create and update for `ai.write`): without them
  *   the ai role has no permission on the collection, and the MCP tools refuse it whatever the option says.
  */
-export function validateCollections(collections: readonly CollectionConfig[], options: ValidateCollectionsOptions = {}): void {
+export function validateCollections(collections: readonly CollectionConfig[]): void {
   const problems: string[] = []
   const bySlug = new Map<string, CollectionConfig>()
   const tableOwners = new Map<string, string>()
-  const blockTypes = options.blockTypes ? new Set(options.blockTypes) : null
 
   for (const collection of collections) {
     const where = `Collection "${collection.slug}"`
@@ -100,7 +91,7 @@ export function validateCollections(collections: readonly CollectionConfig[], op
         if (field.defaultValue !== undefined && !fieldSchema(field, 'draft').safeParse(field.defaultValue).success) {
           problems.push(`${label}: defaultValue is not a valid ${field.kind} value`)
         }
-        type.validate?.(field, { label, problems, collections: bySlug, blockTypes: blockTypes ?? undefined })
+        type.validate?.(field, { label, problems, collections: bySlug })
         const nested = type.nested?.(field)
         if (nested?.table === 'same') visit(nested.fields, [...path, field.name], [...prefix, field.name], columns)
         else if (nested) visit(nested.fields, [...path, field.name], [], new Set())
@@ -142,11 +133,11 @@ export function validateCollections(collections: readonly CollectionConfig[], op
       const { collection: forField, path } = collection.templates
       if (top.get(forField)?.kind !== 'text') problems.push(`${where}: templates.collection "${forField}" must be a top-level text field`)
       if (top.get(path)?.kind !== 'slug') problems.push(`${where}: templates.path "${path}" must be a top-level slug field`)
-      if (!collection.fields.some(field => field.kind === 'blocks' || field.kind === 'tree')) problems.push(`${where}: templates need a blocks or tree field`)
+      if (!collection.fields.some(field => field.kind === 'tree')) problems.push(`${where}: templates need a tree field`)
     }
     if (collection.linkable && (!collection.publicApi || collection.singleton)) problems.push(`${where}: linkable needs publicApi, and no singleton`)
-    if (collection.admin?.editor === 'visual' && !collection.fields.some(field => field.kind === 'blocks' || field.kind === 'tree')) {
-      problems.push(`${where}: the visual editor needs a blocks or tree field`)
+    if (collection.admin?.editor === 'visual' && !collection.fields.some(field => field.kind === 'tree')) {
+      problems.push(`${where}: the visual editor needs a tree field`)
     }
     if (collection.ai && collection.ai.write && collection.drafts === false) {
       problems.push(`${where}: ai.write requires drafts (AI only ever writes drafts)`)

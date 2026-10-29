@@ -1,4 +1,3 @@
-import '../../../blocks'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../kernel/context'
 import * as tables from '../../../exports/tables'
@@ -72,7 +71,7 @@ describe.skipIf(!TEST_DATABASE_URL)('moved addresses', () => {
   }
 
   it('tells the plugins where published entries moved, and remembers where they are', async () => {
-    const page = await createEntry(admin(), PAGES, { data: { title: 'Over ons', slug: 'over-ons', content: [] } })
+    const page = await createEntry(admin(), PAGES, { data: { title: 'Over ons', slug: 'over-ons' } })
     await publishEntry(admin(), PAGES, page.id, {})
     expect(heard).toEqual([{ moves: [{ collection: PAGES, id: page.id, locale: 'nl', title: 'Over ons', from: null, to: '/over-ons' }], live: ['/over-ons'] }])
 

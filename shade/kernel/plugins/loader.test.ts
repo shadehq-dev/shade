@@ -3,8 +3,6 @@ import { sql } from 'drizzle-orm'
 import { pgTable, serial, text } from 'drizzle-orm/pg-core'
 import * as z from 'zod'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { defineBlock } from '../../blocks/define'
-import { getBlock, registerBlock, unregisterBlock } from '../../blocks/registry'
 import { MCP_FORBIDDEN_ACTIONS, MCP_TOOLS } from '../../features/ai/server/mcp/tools'
 import { createTestDatabase, TEST_DATABASE_URL } from '../db/testing'
 import { createHookRunner } from '../hooks'
@@ -56,15 +54,6 @@ const tool = (name: string, action: string, readOnly = true) => ({
 /** A retention kind, as plugins declare it. */
 const retentionKind = { key: 'items', label: 'x', defaultDays: 30, minDays: 7, purge: async () => 0 }
 
-const block = (type: string) => defineBlock({
-  type,
-  label: 'Test block',
-  category: 'content',
-  props: z.object({}),
-  defaultProps: {},
-  fields: []
-} as never)
-
 afterEach(() => resetPermissions())
 
 describe('validatePlugin', () => {
@@ -86,10 +75,6 @@ describe('validatePlugin', () => {
     const table = pgTable('items', { id: serial('id').primaryKey() })
     expect(() => validatePlugin(testPlugin('my-shop', { db: { tables: { table }, migrationsFolder: 'migrations' } })))
       .toThrow(/table "items" must start with "my_shop_"/)
-  })
-
-  it('rejects block types not prefixed with <name>.', () => {
-    expect(() => validatePlugin(testPlugin('my-shop', { blocks: { definitions: [block('hero-2')] } }))).toThrow(/block type "hero-2"/)
   })
 
   it('rejects admin pages outside /plugins/<name>/', () => {
@@ -213,13 +198,13 @@ describe('validatePlugin', () => {
   it('rejects collection slugs without the plugin prefix and lists every problem at once', () => {
     const error = (() => {
       try {
-        validatePlugin(testPlugin('my-shop', { collections: [{ slug: 'products' } as never], blocks: { definitions: [block('x')] } }))
+        validatePlugin(testPlugin('my-shop', { collections: [{ slug: 'products' } as never], schedules: [{ name: 'Tidy Up', intervalMs: 1000, run: async () => {} }] }))
       } catch (thrown) {
         return (thrown as Error).message
       }
     })()
     expect(error).toMatch(/collection "products"/)
-    expect(error).toMatch(/block type "x"/)
+    expect(error).toMatch(/schedule "Tidy Up"/)
   })
 
   it('rejects collections without their generated tables (decision 0007)', () => {
@@ -292,11 +277,6 @@ describe('loadPlugins', () => {
     expect(can({ role: 'editor' }, 'grants-test.items.read' as never)).toBe(true)
     expect(can({ role: 'editor' }, 'grants-test.items.manage' as never)).toBe(false)
     expect(can({ role: 'admin' }, 'grants-test.items.manage' as never)).toBe(true)
-  })
-
-  it('registers block definitions (getBlock returns them)', async () => {
-    await loadPlugins([testPlugin('blocks-test', { blocks: { definitions: [block('blocks-test.card')] } })], { db: unusedDb, migrate: false, pluginsDir })
-    expect(getBlock('blocks-test.card')?.label).toBe('Test block')
   })
 
   it('exposes only safe-for-ai plugin tools next to MCP_TOOLS', async () => {
@@ -403,31 +383,28 @@ describe('loadPlugins', () => {
   })
 
   it('is all-or-nothing: a failing plugin leaves nothing registered', async () => {
-    const good = testPlugin('all-or-nothing', { blocks: { definitions: [block('all-or-nothing.card')] } })
+    const good = testPlugin('all-or-nothing', { retention: [{ ...retentionKind, key: 'items' }] })
     const bad = testPlugin('media')
     await expect(loadPlugins([good, bad], { db: unusedDb, migrate: false, pluginsDir })).rejects.toThrow(/reserved/)
     expect(listActions()).not.toContain('all-or-nothing.items.read')
-    expect(getBlock('all-or-nothing.card')).toBeUndefined()
+    expect(retentionTargets().map(target => target.key)).not.toContain('all-or-nothing.items')
   })
 
   it('refuses what a plugin declares twice, before anything registers (second architecture review)', () => {
     const twice = (extra: Partial<ShadePlugin>) => () => validatePlugin(testPlugin('twice', extra))
-    expect(twice({ blocks: { definitions: [block('twice.card'), block('twice.card')] } })).toThrow(/block type "twice\.card" is declared twice/)
     expect(twice({ retention: [retentionKind, retentionKind] })).toThrow(/retention kind "items" is declared twice/)
     expect(twice({ schedules: [{ name: 'tidy', intervalMs: 1000, run: async () => {} }, { name: 'tidy', intervalMs: 5000, run: async () => {} }] })).toThrow(/schedule "tidy" is declared twice/)
     expect(twice({ db: { tables: {}, collectionTables: { pages: {} } } as never })).toThrow(/collection table "pages" must start with "twice-"/)
   })
 
   it('keeps the plugins loaded before when registering fails halfway', async () => {
-    const before = testPlugin('before', { blocks: { definitions: [block('before.card')] } })
+    const before = testPlugin('before')
     await loadPlugins([before], { db: unusedDb, migrate: false, pluginsDir })
     // Taken outside any plugin, so validation cannot see it: the retention registry throws while registering.
     registerRetention({ ...retentionKind, key: 'broken.items' })
     try {
-      const broken = testPlugin('broken', { blocks: { definitions: [block('broken.card')] }, retention: [retentionKind] })
+      const broken = testPlugin('broken', { retention: [retentionKind] })
       await expect(loadPlugins([before, broken], { db: unusedDb, migrate: false, pluginsDir })).rejects.toThrow(/already registered/)
-      expect(getBlock('before.card')).toBeDefined()
-      expect(getBlock('broken.card')).toBeUndefined()
       expect(can({ role: 'editor' }, 'before.items.read' as never)).toBe(true)
       expect(listActions()).not.toContain('broken.items.read')
     } finally {
@@ -441,21 +418,6 @@ describe('loadPlugins', () => {
     const upload = { name: 'upload-visitor', version: '1.0.0', description: 'x', sandbox: true, server: { routes: [route] } }
     expect(() => setUntrustedPlugins([upload as never])).toThrow(/may only have public and session routes/)
     expect(matchPluginRoute(loaded.routes, 'GET', 'upload-visitor', '/mine')).toBeNull()
-  })
-
-  it('leaves no routes of an uploaded plugin whose slot fails', async () => {
-    const loaded = await loadPlugins([], { db: unusedDb, migrate: false, pluginsDir })
-    // Taken outside any plugin: setting the untrusted plugins' blocks throws.
-    registerBlock(block('upload.card'))
-    try {
-      const route = { method: 'GET' as const, path: '/stats', auth: 'public' as const, rateLimit: { limit: 60, windowMs: 60_000, key: 'ip' as const }, handler: async () => null }
-      const uploadedBlock = { ...block('upload.card'), template: [{ type: 'hero' }] }
-      const upload = { name: 'upload', version: '1.0.0', description: 'x', sandbox: true, server: { routes: [route] }, blocks: { definitions: [uploadedBlock] } }
-      expect(() => setUntrustedPlugins([upload as never])).toThrow(/already registered/)
-      expect(matchPluginRoute(loaded.routes, 'GET', 'upload', '/stats')).toBeNull()
-    } finally {
-      unregisterBlock('upload.card')
-    }
   })
 
   it('refuses to migrate a plugin without generated migrations', async () => {
@@ -623,11 +585,10 @@ describe('one way to register (cleanup step 6)', () => {
   const kept = { key: 'items', label: 'x', defaultDays: 30, minDays: 7, purge: async () => 0 }
 
   it('loads the catalog again: what a load registered is forgotten first, not refused as taken', async () => {
-    const plugin = testPlugin('again', { blocks: { definitions: [block('again.card')] }, retention: [kept] })
+    const plugin = testPlugin('again', { retention: [kept] })
     await loadPlugins([plugin], { db: unusedDb, migrate: false, pluginsDir })
     await loadPlugins([plugin], { db: unusedDb, migrate: false, pluginsDir })
     expect(can({ role: 'editor' }, 'again.items.read' as never)).toBe(true)
-    expect(getBlock('again.card')).toBeDefined()
     expect(retentionTargets().filter(target => target.key === 'again.items')).toHaveLength(1)
   })
 
@@ -645,8 +606,8 @@ describe('one way to register (cleanup step 6)', () => {
     await loadPlugins([one], { db: unusedDb, migrate: false, pluginsDir })
     await expect(loadPlugins([one, testPlugin('one-more', {
       permissions: { actions: ['one-more.items.read'] as never[], grants: { ai: ['one-more.items.read'] as never[] } },
-      blocks: { definitions: [block('one.card')] }
-    })], { db: unusedDb, migrate: false, pluginsDir })).rejects.toThrow(/block type "one\.card" must start with "one-more\."/)
+      mcp: { tools: [{ ...tool('one_list'), spec: { ...tool('one_list').spec, action: 'one-more.items.read' as never } }] }
+    })], { db: unusedDb, migrate: false, pluginsDir })).rejects.toThrow(/MCP tool "one_list" must start with "one_more_"/)
   })
 
   it('registers the content model with the plugins’ collections, and refuses one that does not fit', async () => {
@@ -755,13 +716,13 @@ describe('a plugin acting as itself, with what it declares in uses (decision 000
 
   it('leaves uses to plugins with full access: an uploaded plugin may not declare them (platform plan, rule 3)', () => {
     const sandboxed = testPlugin('boxed', { permissions: undefined, uses: ['media.read'] as never[], server: { routes: [] } })
-    expect(() => setUntrustedPlugins([sandboxed])).toThrow('may only have settings, routes, hooks, email and blocks')
+    expect(() => setUntrustedPlugins([sandboxed])).toThrow('may only have settings, routes, hooks and email')
   })
 
   it('leaves form submissions to plugins with full access, and needs an onSubmission function (decision 0010)', () => {
     const onSubmission = async () => {}
     const boxed = testPlugin('boxed', { permissions: undefined, forms: { onSubmission }, server: { routes: [] } } as never)
-    expect(() => setUntrustedPlugins([boxed])).toThrow('may only have settings, routes, hooks, email and blocks')
+    expect(() => setUntrustedPlugins([boxed])).toThrow('may only have settings, routes, hooks and email')
     expect(() => validatePlugin(testPlugin('leads', { forms: { onSubmission: 'yes' } } as never))).toThrow('forms needs an onSubmission function')
     expect(() => validatePlugin(testPlugin('leads', { forms: { onSubmission } } as never))).not.toThrow()
   })
@@ -911,7 +872,7 @@ describe('plugins that build on other plugins, and the collections they share (d
   })
 
   it('leaves requires and shares to plugins with full access: an uploaded plugin may not declare them', () => {
-    expect(() => setUntrustedPlugins([testPlugin('boxed', { permissions: undefined, requires: { base: '^1.0.0' }, server: { routes: [] } })])).toThrow('may only have settings, routes, hooks, email and blocks')
-    expect(() => setUntrustedPlugins([testPlugin('boxed', { permissions: undefined, shares: { collections: [] }, server: { routes: [] } })])).toThrow('may only have settings, routes, hooks, email and blocks')
+    expect(() => setUntrustedPlugins([testPlugin('boxed', { permissions: undefined, requires: { base: '^1.0.0' }, server: { routes: [] } })])).toThrow('may only have settings, routes, hooks and email')
+    expect(() => setUntrustedPlugins([testPlugin('boxed', { permissions: undefined, shares: { collections: [] }, server: { routes: [] } })])).toThrow('may only have settings, routes, hooks and email')
   })
 })

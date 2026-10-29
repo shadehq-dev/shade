@@ -1,20 +1,11 @@
-import { blockView } from '../../../blocks'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { BlockNode } from '../../../blocks/types'
 import type { ServiceContext } from '../../../kernel/context'
 import * as tables from '../../../exports/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../kernel/db/testing'
 import { noopHooks } from '../../../kernel/hooks'
-import { loadEntryProbe, MENU, PAGES, POSTS, resetEntryProbe } from '../../../kernel/plugins/fixtures/entry-probe/testing'
+import { loadEntryProbe, MENU, PAGES, resetEntryProbe } from '../../../kernel/plugins/fixtures/entry-probe/testing'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { createEntry, getEntry, getEntryVersion, getSingleton, restoreEntryVersion, saveEntry } from './collections'
-
-const hero = (id: string, headline: string): BlockNode => ({
-  id,
-  type: 'hero',
-  variant: 'centered',
-  props: { eyebrow: '', headline, subheadline: 'Welkom', image: null, primaryLabel: '', primaryLink: null, secondaryLabel: '', secondaryLink: null }
-})
 
 describe.skipIf(!TEST_DATABASE_URL)('entries in other languages', () => {
   let test: TestDatabase
@@ -45,8 +36,8 @@ describe.skipIf(!TEST_DATABASE_URL)('entries in other languages', () => {
     hooks: noopHooks
   })
 
-  const createPage = (title: string, slug: string, content: BlockNode[] = []) =>
-    createEntry(admin(), PAGES, { data: { title, slug, content } })
+  const createPage = (title: string, slug: string) =>
+    createEntry(admin(), PAGES, { data: { title, slug } })
 
   it('reads a page in another language, falling back where text is missing', async () => {
     const page = await createPage('Over ons', 'over-ons')
@@ -105,84 +96,9 @@ describe.skipIf(!TEST_DATABASE_URL)('entries in other languages', () => {
 
   it('only changes translatable text and refuses anything else', async () => {
     const page = await createPage('Over ons', 'over-ons')
-    await expect(saveEntry(admin(), PAGES, page.id, { data: { content: [], published: true } as never, baseVersionId: page.meta.latestVersionId, locale: 'en' }))
+    // A tree holds every language itself: it is never part of another language's text.
+    await expect(saveEntry(admin(), PAGES, page.id, { data: { content: { version: 2, nodes: [] }, published: true } as never, baseVersionId: page.meta.latestVersionId, locale: 'en' }))
       .rejects.toMatchObject({ code: 'VALIDATION' })
-  })
-
-  it('translates block text per block, following the default language tree', async () => {
-    const page = await createPage('Home', '', [hero('h1', 'Welkom thuis'), hero('h2', 'Onze diensten')])
-    const en = await saveEntry(admin(), PAGES, page.id, {
-      data: { title: 'Home', content: { h1: { headline: 'Welcome home', image: 'not translatable' }, gone: { headline: 'dropped' } } },
-      baseVersionId: page.meta.latestVersionId,
-      locale: 'en'
-    })
-    const content = blockView(en.data.content)
-    expect(content.map(node => node.props.headline)).toEqual(['Welcome home', 'Onze diensten'])
-    expect(content[0]!.props.image).toBeNull()
-    expect(en.meta.missing).toEqual(['content.0.props.subheadline', 'content.1.props.headline', 'content.1.props.subheadline'])
-
-    // A version reads in a language too (history comparison); the default language without one.
-    const headlines = async (locale?: string) =>
-      blockView((await getEntryVersion(admin(), PAGES, page.id, en.meta.latestVersionId!, locale ? { locale } : {})).data.content).map(node => node.props.headline)
-    expect(await headlines('en')).toEqual(['Welcome home', 'Onze diensten'])
-    expect(await headlines()).toEqual(['Welkom thuis', 'Onze diensten'])
-  })
-
-  it('translates the labels of the fields a Cards block shows, by item id', async () => {
-    const cards: BlockNode = { id: 'c1', type: 'cards', variant: 'cards', props: { source: `collection:${POSTS}`, parameters: {}, live: false, show: [{ field: 'title', label: 'Titel' }, { field: 'date', label: '' }], columns: '3', empty: '' } }
-    const page = await createPage('Nieuws', 'nieuws', [cards])
-    const shown = blockView(page.data.content)[0]!.props.show as { id: string, label: string }[]
-    expect(shown[0]!.id).toMatch(/^[\w-]+$/)
-    const en = await saveEntry(admin(), PAGES, page.id, {
-      data: { content: { c1: { show: [{ id: shown[0]!.id, label: 'Title' }] } } },
-      baseVersionId: page.meta.latestVersionId,
-      locale: 'en'
-    })
-    expect((blockView(en.data.content)[0]!.props.show as { label: string }[]).map(item => item.label)).toEqual(['Title', ''])
-    // The Dutch label stays.
-    expect((blockView((await getEntry(admin(), PAGES, page.id)).data.content)[0]!.props.show as { label: string }[])[0]!.label).toBe('Titel')
-  })
-
-  it('translates the items in a block repeater by item id, also after they move', async () => {
-    const answer = (text: string) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] })
-    const faq: BlockNode = {
-      id: 'q1',
-      type: 'faq',
-      variant: 'accordion',
-      props: { headline: 'Vragen', intro: '', structuredData: false, items: [{ question: 'Wat?', answer: answer('Dit.') }, { question: 'Wie?', answer: answer('Wij.') }] }
-    }
-    const page = await createPage('FAQ', 'faq', [faq])
-    // Saving gave every item an id; translations attach to those.
-    const items = () => (blockView(page.data.content)[0]!.props.items as { id: string, question: string }[])
-    const [what, who] = items()
-    expect(what!.id).toMatch(/^[\w-]+$/)
-    expect(who!.id).not.toBe(what!.id)
-
-    const en = await saveEntry(admin(), PAGES, page.id, {
-      data: { content: { q1: { items: [{ id: what!.id, question: 'What?' }, { id: who!.id, question: 'Who?', answer: answer('Us.') }, { id: 'gone', question: 'Dropped' }] } } },
-      baseVersionId: page.meta.latestVersionId,
-      locale: 'en'
-    })
-    const translated = () => (blockView(en.data.content)[0]!.props.items as { question: string, answer: unknown }[])
-    expect(translated().map(item => item.question)).toEqual(['What?', 'Who?'])
-    expect(translated()[1]!.answer).toEqual(answer('Us.'))
-    // The first answer is not translated yet: it shows the default text and is reported missing.
-    expect(translated()[0]!.answer).toEqual(answer('Dit.'))
-    expect(en.meta.missing).toContain('content.0.props.items.0.answer')
-    expect(en.meta.missing).not.toContain('content.0.props.items.0.question')
-    expect(en.meta.missing).not.toContain('content.0.props.items.1.answer')
-
-    // The default language swaps the questions: each translation stays with its own question.
-    const swapped = { ...faq, props: { ...faq.props, items: [items()[1], items()[0]] } }
-    const reordered = await saveEntry(admin(), PAGES, page.id, { data: { content: [swapped] }, baseVersionId: en.meta.latestVersionId })
-    const english = await getEntry(admin(), PAGES, page.id, { locale: 'en' })
-    expect((blockView(english.data.content)[0]!.props.items as { question: string }[]).map(item => item.question)).toEqual(['Who?', 'What?'])
-
-    // Removing a question removes its translation.
-    const fewer = { ...faq, props: { ...faq.props, items: [items()[0]] } }
-    await saveEntry(admin(), PAGES, page.id, { data: { content: [fewer] }, baseVersionId: reordered.meta.latestVersionId })
-    const left = await getEntry(admin(), PAGES, page.id, { locale: 'en' })
-    expect((blockView(left.data.content)[0]!.props.items as { question: string }[]).map(item => item.question)).toEqual(['What?'])
   })
 
   it('keeps repeater translations with their items when the default language reorders them', async () => {
@@ -218,7 +134,7 @@ describe.skipIf(!TEST_DATABASE_URL)('entries in other languages', () => {
     expect((await getEntryVersion(admin(), PAGES, page.id, english.meta.latestVersionId!, { locale: 'en' })).data.title).toBe('About us')
 
     // A default-language save keeps the English text in its snapshot too.
-    const renamed = await saveEntry(admin(), PAGES, page.id, { data: { title: 'Wie wij zijn', slug: 'over-ons', content: [] }, baseVersionId: later.meta.latestVersionId })
+    const renamed = await saveEntry(admin(), PAGES, page.id, { data: { title: 'Wie wij zijn', slug: 'over-ons' }, baseVersionId: later.meta.latestVersionId })
     expect((await getEntryVersion(admin(), PAGES, page.id, renamed.meta.latestVersionId!, { locale: 'en' })).data.title).toBe('About')
 
     const restored = await restoreEntryVersion(admin(), PAGES, page.id, english.meta.latestVersionId!, { baseVersionId: renamed.meta.latestVersionId })

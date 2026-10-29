@@ -509,7 +509,7 @@ async function swapFile(
  * Finds every reference to a media item.
  * - Permission: `media.read`. NOT_FOUND.
  * - Image/file fields of every collection (main tables = working copies, versions = published version only),
- *   `mediaId`s inside block trees, and `settings.defaultSeo.image`. Older history does not count.
+ *   `mediaId`s inside trees, and `settings.defaultSeo.image`. Older history does not count.
  * - Each hit names the entry (title, or the singleton's name) and the field paths (`seo.image`, `content`).
  */
 export async function getMediaUsage(ctx: ServiceContext, id: string): Promise<MediaUsage[]> {

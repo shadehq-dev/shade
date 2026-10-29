@@ -7,7 +7,7 @@ import { asksForMore } from '../../kernel/plugins/capabilities'
 import { compileAdminPages } from './admin'
 import { buildPluginPackage, bundledPackagesOf, loadPluginManifest, neededDeclaration, signPluginPackage } from './package'
 
-// Core's fixture plugin: server code, a table with its migration, an admin page with texts, a site block.
+// Core's fixture plugin: server code, a table with its migration, an admin page with texts, a site head part.
 const probe = fileURLToPath(new URL('../../kernel/plugins/fixtures/package-probe', import.meta.url))
 // Inside the repository, so the bundle's imports of the SDK, zod and drizzle resolve as they will on an instance.
 const scratch = fileURLToPath(new URL('../../.data/package-test', import.meta.url))
@@ -25,9 +25,9 @@ describe('packaging a plugin (decision 0007)', () => {
       'admin-dist/style.css',
       'admin/locales/en.json',
       'admin/locales/nl.json',
-      'site/Hello.astro',
+      'site/Head.astro',
       'site/index.ts',
-      'shared/block.ts'
+      'shared/actions.ts'
     ]))
     // The admin's sources are compiled, not shipped.
     expect(paths.some(path => path.endsWith('.vue'))).toBe(false)

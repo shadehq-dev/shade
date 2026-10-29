@@ -244,9 +244,10 @@ export async function reportError(ctx: ServiceContext, error: unknown, scope?: s
   if (!plugin) throw new Error('reportError is called by a plugin\'s code, with the context SHADE gave it')
   await recordError(ctx, { source: `plugin:${plugin}`, plugin, scope: scope?.slice(0, 100) ?? null, error })
 }
-// The blocks field's node trees and their block view (decision 0014), and the blocks' operations, for a plugin's tools.
-export { asNodeTree, blockToNode, blockTreeRules, blockView, createBlockNode, findBlockNode, getBlock, insertBlockNode, listBlocks, moveBlockNode, removeBlockNode, toNodeTree, TreeOperationError, updateBlockNode, validateBlocksValue, withoutUnavailableBlocks } from '../blocks'
-export { findEntryLinks, findMediaReferences } from '../fields/blocks/server'
+// A tree field's stored value as a node tree (decision 0014), and what the tree's operations throw, for a plugin's tools.
+export { asNodeTree } from '../fields/tree/shared'
+export { TreeOperationError } from '@shadestack/tree'
+export { findEntryLinks, findMediaReferences } from '../fields/references'
 export { isAvailable } from '../kernel/plugins/switch'
 
 // Capabilities with a provider in foundation (decision 0010).

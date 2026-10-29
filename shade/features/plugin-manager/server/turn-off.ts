@@ -1,6 +1,5 @@
 import { and, count, desc, eq, getTableName, inArray, isNotNull, sql } from 'drizzle-orm'
 import type * as z from 'zod'
-import { blockView, toNodeTree, type BlockNode } from '../../../blocks'
 import type { ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
 import { conflict, notFound, parseInput, validation } from '../../../kernel/errors'
@@ -12,7 +11,7 @@ import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
 import { getCollection } from '../../entries/shared'
 import { isEmailConfigured, languageGroups, sendEmail } from '../../email/server'
 import { forgetKv, kvRowsOf, pluginKvData } from '../../kv/server'
-import { getEntry, saveEntry, uncheckedEntries, findBlockUsers, resolveModel } from '../../entries/server'
+import { uncheckedEntries, resolveModel } from '../../entries/server'
 import { forgetFormPlugin } from '../../forms/server'
 import { SetPluginEnabledInput, UninstallPluginInput, TurnOffPluginInput, type PluginBackupSummary, type PluginImpact, type PluginInfo } from '../shared/plugins'
 import { enabledDependents, pluginInfo, switchPlugin } from './plugins'
@@ -25,8 +24,7 @@ import { pluginBackups, plugins as pluginsTable } from './plugins.sql'
 import { untrustedPlugins } from './untrusted.sql'
 
 /*
- * Turning a plugin off is a guided flow (decision 0007): the impact report, the plugin's guards, what happens to
- * its blocks, an optional export, a typed confirmation when it holds data. Uninstall is the only destructive step:
+ * Turning a plugin off is a guided flow (decision 0007): the impact report, the plugin's guards, an optional export, a typed confirmation when it holds data. Uninstall is the only destructive step:
  * it backs the data up (`plugin_backups`), then deletes it with the plugin's settings.
  */
 
@@ -84,18 +82,17 @@ async function guardsOf(ctx: ServiceContext, plugin: ShadePlugin): Promise<Plugi
 
 /**
  * What switching a plugin off (or uninstalling it) affects. Permission: `plugins.manage`.
- * - Entries whose blocks use the plugin's block types; its collections' entries (their item pages disappear);
- *   plugins that are on and require it; rows in its tables; its guards.
+ * - Its collections' entries (their item pages disappear); plugins that are on and require it; rows in its tables;
+ *   its guards.
  * - `holdsData`: something would be lost by an uninstall, so the turn-off asks for the plugin's name.
  */
 export async function getPluginImpact(ctx: ServiceContext, name: string): Promise<PluginImpact> {
   assertCan(ctx.actor, 'plugins.manage')
   const plugin = pluginNamed(name)
-  const [rows, data, items, blocks, guards, itemPages] = await Promise.all([
+  const [rows, data, items, guards, itemPages] = await Promise.all([
     ctx.db.select().from(pluginsTable),
     tableCounts(ctx.db, plugin),
     itemCounts(ctx.db, plugin),
-    plugin.blocks?.definitions.length ? findBlockUsers(ctx.db, `${name}.`) : Promise.resolve([]),
     guardsOf(ctx, plugin),
     itemPagePaths(ctx, plugin)
   ])
@@ -103,7 +100,6 @@ export async function getPluginImpact(ctx: ServiceContext, name: string): Promis
   return {
     plugin: name,
     enabled: on.has(name),
-    blocks,
     items,
     itemPages: itemPages.length,
     requiredBy: enabledDependents(name, new Map(rows.map(row => [row.name, row]))),
@@ -113,18 +109,10 @@ export async function getPluginImpact(ctx: ServiceContext, name: string): Promis
   }
 }
 
-/** Removes every block of `prefix` types from a tree (children included). */
-function withoutBlocks(tree: BlockNode[], prefix: string): BlockNode[] {
-  return tree.filter(node => !node.type.startsWith(prefix)).map(node => node.children ? { ...node, children: withoutBlocks(node.children, prefix) } : node)
-}
-
 /**
  * Switches a plugin off, the guided way.
  * - Permission: `plugins.manage`. CONFLICT when a guard blocks or a plugin that is on requires it.
  * - VALIDATION when the plugin holds data and `confirm` is not its name.
- * - `blocks: 'hide'` keeps its blocks in pages (hidden while it is off, back when it returns); `'remove'` saves a
- *   new working copy of every entry without them (restorable from history; published versions keep them, hidden,
- *   until the entry is published again).
  * - `redirectItemsTo`: every public item page of its collections should redirect there (302) while it is off. The
  *   switch's hook (`onPluginSwitch`) carries it with the item pages' paths, and the plugin that keeps redirects (the
  *   website plugin, decision 0013) makes them, and removes them when the plugin is switched on again.
@@ -143,24 +131,10 @@ export async function turnOffPlugin(ctx: ServiceContext, name: string, input: z.
     throw validation('Invalid input', [{ path: 'confirm', message: `Type "${name}" to confirm` }])
   }
 
-  let removedFrom = 0
-  if (choices.blocks === 'remove') {
-    for (const user of impact.blocks.filter(candidate => candidate.in.includes('latest'))) {
-      const config = getCollection(user.collection)!
-      const entry = await getEntry(ctx, user.collection, user.id)
-      const patch: Record<string, unknown> = {}
-      for (const field of config.fields) {
-        // On the block view, stored as a node tree again (decision 0014).
-        if (field.kind === 'blocks') patch[field.name] = toNodeTree(withoutBlocks(blockView(entry.data[field.name]), `${name}.`))
-      }
-      await saveEntry(ctx, user.collection, user.id, { data: { ...entry.data, ...patch }, baseVersionId: entry.meta.latestVersionId ?? null, note: `Removed the ${name} plugin's blocks` } as never)
-      removedFrom++
-    }
-  }
   // The item pages' paths, while they still exist: the switch's hook carries them to the plugin that redirects.
   const paths = choices.redirectItemsTo ? await itemPagePaths(ctx, pluginNamed(name)) : []
-  await switchPlugin(ctx, name, false, { blocks: choices.blocks, removedFrom, exported: choices.exported ?? false, redirectItemsTo: choices.redirectItemsTo ?? null, redirected: paths.length }, undefined, { redirectItemsTo: choices.redirectItemsTo ?? null, itemPaths: paths })
-  await notifyAdmins(ctx, name, { blocks: choices.blocks, removedFrom, redirectItemsTo: choices.redirectItemsTo ?? null, redirected: paths.length })
+  await switchPlugin(ctx, name, false, { exported: choices.exported ?? false, redirectItemsTo: choices.redirectItemsTo ?? null, redirected: paths.length }, undefined, { redirectItemsTo: choices.redirectItemsTo ?? null, itemPaths: paths })
+  await notifyAdmins(ctx, name, { redirectItemsTo: choices.redirectItemsTo ?? null, redirected: paths.length })
   return getPluginImpact(ctx, name)
 }
 
@@ -168,21 +142,17 @@ const OFF_WORDS = {
   nl: {
     subject: (plugin: string) => `De plug-in ${plugin} is uitgezet`,
     body: (who: string, plugin: string, choices: string[]) => [`${who} heeft de plug-in ${plugin} uitgezet.`, '', ...choices, '', 'De gegevens van de plug-in zijn bewaard. Je kunt hem weer aanzetten, exporteren of verwijderen op de pagina Plug-ins in je SHADE-beheer.'],
-    hidden: 'Blokken van de plug-in zijn verborgen; ze komen terug als hij weer aangaat.',
-    removed: (count: number) => `Blokken van de plug-in zijn verwijderd uit ${count} pagina('s) of item(s) (terug te halen uit de geschiedenis).`,
     redirected: (count: number, to: string) => `${count} itempagina('s) verwijzen door naar ${to}.`
   },
   en: {
     subject: (plugin: string) => `The ${plugin} plugin was switched off`,
     body: (who: string, plugin: string, choices: string[]) => [`${who} switched off the ${plugin} plugin.`, '', ...choices, '', 'The plugin\'s data is kept. You can switch it on again, export or uninstall it on the Plugins page of your SHADE admin.'],
-    hidden: 'Its blocks are hidden; they come back when it is switched on again.',
-    removed: (count: number) => `Its blocks were removed from ${count} page(s) or item(s) (restorable from history).`,
     redirected: (count: number, to: string) => `${count} item page(s) redirect to ${to}.`
   }
 }
 
 /** Tells the other active admins that a plugin was switched off (decision 0007, step 6). Never throws. */
-async function notifyAdmins(ctx: ServiceContext, name: string, done: { blocks: 'hide' | 'remove', removedFrom: number, redirectItemsTo: string | null, redirected: number }): Promise<void> {
+async function notifyAdmins(ctx: ServiceContext, name: string, done: { redirectItemsTo: string | null, redirected: number }): Promise<void> {
   try {
     if (!await isEmailConfigured(ctx.db)) return
     const admins = await ctx.db.select({ id: teamMembers.id, email: teamMembers.email }).from(teamMembers)
@@ -190,10 +160,7 @@ async function notifyAdmins(ctx: ServiceContext, name: string, done: { blocks: '
     const others = admins.filter(admin => admin.id !== ctx.actor?.id).map(admin => admin.email)
     for (const { language, to } of await languageGroups(ctx.db, others)) {
       const words = language === 'nl' ? OFF_WORDS.nl : OFF_WORDS.en
-      const choices = [
-        done.blocks === 'remove' ? words.removed(done.removedFrom) : words.hidden,
-        ...(done.redirectItemsTo && done.redirected ? [words.redirected(done.redirected, done.redirectItemsTo)] : [])
-      ]
+      const choices = done.redirectItemsTo && done.redirected ? [words.redirected(done.redirected, done.redirectItemsTo)] : []
       await sendEmail(ctx, { to, subject: words.subject(name), text: words.body(ctx.actor?.name ?? 'SHADE', name, choices).join('\n') }, 'plugins')
     }
   } catch (error) {
@@ -368,7 +335,7 @@ export async function deletePluginBackup(ctx: ServiceContext, id: string): Promi
  * Switches a plugin on or off.
  * - Permission: `plugins.manage`. NOT_FOUND for names outside the catalog.
  * - On: CONFLICT while it needs setup, or while a plugin it requires is off.
- * - Off goes through the guided turn-off (`turnOffPlugin`, blocks kept and hidden): it refuses when the plugin
+ * - Off goes through the guided turn-off (`turnOffPlugin`): it refuses when the plugin
  *   holds data, which needs the typed confirmation.
  */
 export async function setPluginEnabled(ctx: ServiceContext, name: string, input: z.input<typeof SetPluginEnabledInput>): Promise<PluginInfo> {
@@ -381,6 +348,6 @@ export async function setPluginEnabled(ctx: ServiceContext, name: string, input:
     await switchPlugin(ctx, name, true, undefined, async (tx) => {
       await tx.update(untrustedPlugins).set({ stoppedReason: null }).where(and(eq(untrustedPlugins.name, name), isNotNull(untrustedPlugins.stoppedReason)))
     })
-  } else await turnOffPlugin(ctx, name, { blocks: 'hide' })
+  } else await turnOffPlugin(ctx, name, {})
   return pluginInfo(ctx.db, name)
 }

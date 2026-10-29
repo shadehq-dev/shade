@@ -1,9 +1,6 @@
 {
   "data": {
     "source": "Gegevens",
-    "sourceHelp": "Wat deze lijst toont. De blokken erin herhalen zich voor elk item.",
-    "sourceHelpFields": "Wat deze kaarten tonen. Kies hieronder de velden.",
-    "chooseSource": "Kies wat je wilt tonen",
     "parameters": {
       "sort": "Volgorde",
       "limit": "Aantal items"

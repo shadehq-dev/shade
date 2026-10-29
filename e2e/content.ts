@@ -1,7 +1,9 @@
-import { blockView } from '@shadestack/core/blocks'
+/** A tree field's value with one heading of these words (decision 0014), for content the tests save over the API. */
+export const headingTree = (words: string) => ({
+  version: 2,
+  nodes: [{ id: 'title', type: 'element', tag: 'h1', children: [{ id: 'title-text', type: 'text', value: { kind: 'literal', value: { nl: words } } }] }]
+})
 
-/**
- * A blocks field's blocks, from the node tree the admin API gives for it (decision 0014): its block view, typed as the
- * caller reads it.
- */
-export const blocksOf = <T>(content: T): T => blockView(content) as unknown as T
+/** The words of a stored tree's heading (`headingTree`). */
+export const headingOf = (content: unknown): string =>
+  (content as { nodes: { children: { value: { value: { nl: string } } }[] }[] }).nodes[0]!.children[0]!.value.value.nl

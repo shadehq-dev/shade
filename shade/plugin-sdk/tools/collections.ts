@@ -1,7 +1,6 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { builtinBlocks } from '../../blocks/definitions'
 import { planCollection, renderDrizzleSchema } from '../../features/entries/server/generate'
 import { validateCollections } from '../../features/entries/shared/registry'
 import type { ShadePlugin } from '../../kernel/plugins/define'
@@ -31,8 +30,7 @@ export async function generatePluginCollections(dir: string): Promise<{ file: st
   const plugin = ((await import(pathToFileURL(entry).href)) as { default?: ShadePlugin }).default
   if (!plugin?.name) throw new Error(`${entry} has no plugin as its default export (definePlugin)`)
   const collections = plugin.collections ?? []
-  // Their blocks may be SHADE's own or the plugin's.
-  validateCollections(collections, { blockTypes: [...builtinBlocks, ...plugin.blocks?.definitions ?? []].map(block => block.type) })
+  validateCollections(collections)
   writeFileSync(file, collections.length ? renderDrizzleSchema(collections.map(planCollection), { for: 'plugin' }) : EMPTY)
   return { file, collections: collections.length }
 }

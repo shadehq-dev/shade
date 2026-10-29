@@ -24,7 +24,6 @@ import { agreedOptional, capabilityActive, capabilityConsent, declaredCapabiliti
 import { pluginCapabilities } from './capabilities.sql'
 import { sandboxCapabilitiesOf, undeclaredSandboxCapabilities, type SandboxManifest } from './sandbox-capabilities'
 import type { AcceptedCapabilities } from '../shared/capabilities'
-import { pluginBlockDefinition, pluginBlockIssues } from './plugin-blocks'
 import { signatureOf } from './signatures'
 import {
   InstallPluginInput,
@@ -208,9 +207,6 @@ export function untrustedPluginOf(row: Pick<UntrustedRow, 'name' | 'version' | '
     capabilities: declarationOf(resolved),
     ...(manifest.settings?.fields.length ? { settings: { fields: manifest.settings.fields as unknown as FieldDescriptor[], secrets: manifest.settings.secrets } } : {}),
     ...(routes.length ? { server: { routes } } : {}),
-    // Blocks built from existing blocks (decision 0007): kept registered while it is off, like a trusted plugin's
-    // blocks, so pages holding them stay valid; hidden on the site and in the editor while it is off.
-    ...(manifest.blocks?.length ? { blocks: { definitions: manifest.blocks.map(block => pluginBlockDefinition(row.name, block)) } } : {}),
     hooks,
     // Its own health check (decision 0010 point 23), asked through the sandbox when its package says it has one.
     ...(manifest.health ? { health: async (_ctx: ServiceContext, signal: AbortSignal) => sandbox.health(row.name, signal) } : {}),
@@ -302,9 +298,7 @@ function parseSandboxPackage(file: unknown): SandboxPackageFile {
   const parsed = SandboxPackageFile.safeParse(file)
   if (!parsed.success) throw fromZodError(parsed.error, 'This is not a valid SHADE sandbox package')
   const plugin = parsed.data
-  const blockIssues = pluginBlockIssues(plugin.blocks)
-  if (blockIssues.length) throw validation('This is not a valid SHADE sandbox package', blockIssues)
-  // Its capabilities (decision 0008): a declaration this SHADE reads, covering its routes, blocks and admin pages, and
+  // Its capabilities (decision 0008): a declaration this SHADE reads, covering its routes and admin pages, and
   // nothing an untrusted plugin may not have (a required one is refused in one sentence; an optional one is skipped).
   let resolved: ResolvedCapabilities
   try {
@@ -336,7 +330,6 @@ function consentOf(file: SandboxPackageFile, installed: UntrustedRow | undefined
         version: installed.version,
         capabilities: sandboxNames(previous),
         hosts: hostsOf(previous),
-        blocks: (installed.manifest.blocks ?? []).map(block => block.label),
         adminPages: (installed.manifest.adminPages ?? []).map(page => page.title.en)
       }
     : null
@@ -356,7 +349,6 @@ function consentOf(file: SandboxPackageFile, installed: UntrustedRow | undefined
     hosts,
     routes: file.routes.map(route => ({ method: route.method, path: route.path, auth: route.auth })),
     hooks: file.hooks,
-    blocks: file.blocks.map(block => block.label),
     adminPages: file.adminPages.map(page => page.title.en),
     installed: before,
     asksForMore: !before || capabilities.asksForMore || newRoutesOrHooks,

@@ -84,7 +84,7 @@ export const SEARCH_RESULTS = 20
 
 /**
  * The default `sendForm`: posts to SHADE's user API, at the address the page names in its `shade-user-api` meta tag
- * (as the Form block did), else on the frontend's own origin (a proxy sending `/api/v1/user/*` to SHADE). Without
+ * (as forms do), else on the frontend's own origin (a proxy sending `/api/v1/user/*` to SHADE). Without
  * the visitor's cookies: sending a form is public. A refused value is `invalid`, too many sends `busy`, anything else
  * `failed`.
  */

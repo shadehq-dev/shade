@@ -17,7 +17,7 @@ const optional = (type: ExpressionType): ExpressionType => ({ kind: 'optional', 
 
 /**
  * The type a binding reads a field's published value as, or undefined for a field bindings don't read: files and
- * relations (their values are ids, not something to show), blocks and trees (content of their own). A field that may
+ * relations (their values are ids, not something to show), trees (content of their own). A field that may
  * be empty may be nothing; a toggle is always on or off, a group always there, a repeater always a list.
  */
 export function fieldExpressionType(field: FieldDescriptor): ExpressionType | undefined {

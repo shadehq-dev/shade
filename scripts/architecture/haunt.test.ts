@@ -21,7 +21,7 @@ describe('SHADE’s layer map for Haunt', () => {
     expect(map.layers.map(layer => layer.id)).toEqual([...LAYERS].reverse())
     expect(map.parts.map(part => part.name).sort()).toEqual(Object.keys(PARTS).sort())
     expect(map.parts.find(part => part.name === 'kernel')).toMatchObject({ layer: 'kernel', folder: 'shade/kernel' })
-    expect(map.parts.find(part => part.name === 'entries')).toMatchObject({ layer: 'content', folder: 'shade/features/entries', uses: ['fields', 'blocks'] })
+    expect(map.parts.find(part => part.name === 'entries')).toMatchObject({ layer: 'content', folder: 'shade/features/entries', uses: ['fields'] })
   })
 
   it('places core’s files in their parts and leaves the rest to Haunt', () => {

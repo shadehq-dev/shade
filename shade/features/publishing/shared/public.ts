@@ -1,6 +1,5 @@
 import { NodeTree } from '@shadestack/tree'
 import * as z from 'zod'
-import { BlockTree } from '../../../blocks'
 import { PublishedConsentCategory } from '../../consent/shared/consent'
 import { Id, Slug, Timestamp } from '../../../kernel/common'
 import { ContentSources } from '../../../kernel/content-sources'
@@ -57,11 +56,6 @@ export const PublishedPage = z.object({
   title: z.string(),
   seo: PublishedSeo,
   /**
-   * The page's blocks (the block view, decision 0014). Empty for the website plugin's pages, which are built from
-   * elements (editor plan C3) and give `tree`; kept for frameworks that render blocks until blocks are revisited.
-   */
-  content: BlockTree,
-  /**
    * The page's node tree as it was saved (decision 0014): elements and text, which `@shadestack/render` resolves
    * (`resolvePage`). An empty tree for a page with none.
    */
@@ -93,13 +87,12 @@ export const PublishedPage = z.object({
    * property values (`resolvePage`'s `component`, `treeId: component-<name>`).
    */
   component: z.object({ name: z.string(), props: z.record(z.string(), z.unknown()) }).optional(),
-  /** Every media item referenced by `content`, `tree` or its components' trees (and `seo.image`), keyed by id. */
+  /** Every media item referenced by `tree` or its components' trees (and `seo.image`), keyed by id. */
   media: z.record(Id, PublishedMedia),
-  /** Path (`/about`) of every page referenced by a `LinkValue` in `content` or `tree`, keyed by page id. */
+  /** Path (`/about`) of every page referenced by a `LinkValue` in `tree`, keyed by page id. */
   links: z.record(Id, z.string()),
   /**
-   * An item page (decision 0013): the item its template was built for. `content` already shows it; the
-   * editor's live preview binds unsaved template content to it.
+   * An item page (decision 0013): the item its template was built for, which the tree's bindings read as `entry`.
    */
   item: z.object({ id: z.string(), collection: z.string(), data: z.record(z.string(), z.unknown()), media: z.record(Id, PublishedMedia), links: z.record(Id, z.string()) }).optional(),
   publishedAt: Timestamp,
@@ -131,12 +124,7 @@ export const PublishedSiteData = z.object({
   consent: z.array(PublishedConsentCategory).default([]),
   /** Outside hosts switched-on plugins' site parts load from, for the page's Content-Security-Policy. */
   contentSources: ContentSources.default({}),
-  /** Whether visitors can have accounts (decision 0006): without them personal blocks (the Account block) render nothing. */
-  visitorAccounts: z.boolean().default(false),
-  /**
-   * Blocks built from existing blocks (untrusted plugins that are on, decision 0007), by type: the built-in blocks the
-   * site renders instead, with the block's values filled in (`expandTemplate`).
-   */
-  blockTemplates: z.record(z.string(), BlockTree).default({})
+  /** Whether visitors can have accounts (decision 0006): without them a server island's visitor is never signed in. */
+  visitorAccounts: z.boolean().default(false)
 })
 export type PublishedSiteData = z.infer<typeof PublishedSiteData>
