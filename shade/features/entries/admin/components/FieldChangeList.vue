@@ -23,7 +23,8 @@ const labelOf = (change: FieldChange) => change.labels.join(' › ')
         <p v-if="change.labels.length" class="mb-1 font-medium">
           {{ labelOf(change) }}
         </p>
-        <BlockChangeList :changes="change.changes" />
+        <TreeChangeList v-if="change.kind === 'tree'" :changes="change.changes" :more="change.more" />
+        <BlockChangeList v-else :changes="change.changes" />
       </template>
     </li>
   </ul>

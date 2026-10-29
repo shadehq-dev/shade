@@ -63,6 +63,10 @@ describe('the canvas protocol (decision 0021)', () => {
     expect(EditorToCanvasMessage.safeParse({ ...envelope, type: 'styles', css: '</style><script>x()</script>' }).success).toBe(false)
     expect(EditorToCanvasMessage.safeParse({ ...envelope, type: 'patch', base: 0, revision: 1, operations: [{ op: 'duplicate', id: 'a' }] }).success).toBe(false)
     expect(EditorToCanvasMessage.safeParse({ ...envelope, type: 'tree', tree, revision: 0, extra: true }).success).toBe(false)
+    // Outlines of what a version changed (C8): node ids only, at most 200.
+    expect(EditorToCanvasMessage.safeParse({ ...envelope, type: 'marks', ids: ['a', 'b'] }).success).toBe(true)
+    expect(EditorToCanvasMessage.safeParse({ ...envelope, type: 'marks', ids: ['a"]'] }).success).toBe(false)
+    expect(EditorToCanvasMessage.safeParse({ ...envelope, type: 'marks', ids: Array.from({ length: 201 }, (_, index) => `n${index}`) }).success).toBe(false)
     expect(CanvasToEditorMessage.safeParse({ ...envelope, type: 'rendered', revision: 4 }).success).toBe(true)
     expect(CanvasToEditorMessage.safeParse({ ...envelope, type: 'error', reason: 'something else' }).success).toBe(false)
   })

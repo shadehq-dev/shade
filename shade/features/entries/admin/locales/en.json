@@ -162,7 +162,38 @@
       "removed": "Removed",
       "moved": "Moved",
       "changed": "Changed",
-      "style": "style"
+      "style": "style",
+      "nodes": {
+        "text": "Text",
+        "if": "Show if",
+        "each": "Repeat",
+        "island": "Interactive part",
+        "embed": "Embedded HTML",
+        "slot": "Slot",
+        "component": "Component",
+        "element": "Element"
+      },
+      "fields": {
+        "value": "text",
+        "valueIn": "text ({language})",
+        "tag": "element type",
+        "classes": "style",
+        "events": "actions",
+        "condition": "condition",
+        "source": "what it repeats",
+        "item": "item name",
+        "index": "position name",
+        "key": "key",
+        "variant": "variant",
+        "component": "component",
+        "render": "where it runs",
+        "locks": "locks",
+        "html": "HTML",
+        "name": "name",
+        "state": "values"
+      },
+      "more": "And {count} more changes.",
+      "treeNote": "Styles and animations are kept with the site, not in versions: publishing puts their latest state live."
     },
     "tree": {
       "summary": "{count} part, built in the visual editor | {count} parts, built in the visual editor",

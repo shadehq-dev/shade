@@ -162,7 +162,38 @@
       "removed": "Verwijderd",
       "moved": "Verplaatst",
       "changed": "Gewijzigd",
-      "style": "stijl"
+      "style": "stijl",
+      "nodes": {
+        "text": "Tekst",
+        "if": "Toon als",
+        "each": "Herhaal",
+        "island": "Interactief deel",
+        "embed": "Ingesloten HTML",
+        "slot": "Vak",
+        "component": "Component",
+        "element": "Element"
+      },
+      "fields": {
+        "value": "tekst",
+        "valueIn": "tekst ({language})",
+        "tag": "soort element",
+        "classes": "stijl",
+        "events": "acties",
+        "condition": "voorwaarde",
+        "source": "waarover het herhaalt",
+        "item": "naam van het item",
+        "index": "naam van de positie",
+        "key": "sleutel",
+        "variant": "variant",
+        "component": "component",
+        "render": "waar het draait",
+        "locks": "vergrendelingen",
+        "html": "HTML",
+        "name": "naam",
+        "state": "waarden"
+      },
+      "more": "En nog {count} wijzigingen.",
+      "treeNote": "Stijlen en animaties horen bij de site, niet bij versies: publiceren zet hun laatste stand live."
     },
     "tree": {
       "summary": "{count} onderdeel, gebouwd in de visuele editor | {count} onderdelen, gebouwd in de visuele editor",
