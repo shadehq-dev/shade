@@ -23,8 +23,7 @@ export const ADMIN_VUE_IMPORTS = [
 
 /**
  * The admin's own names a page may use without importing them: Nuxt's and Nuxt UI's composables, and SHADE's
- * (permissions, confirmations, API errors, the session, languages, media, the blocks' operations on a page's tree with
- * the admin's block registry). The admin provides exactly these
+ * (permissions, confirmations, API errors, the session, languages, media). The admin provides exactly these
  * (apps/admin/app/utils/plugin-host.ts); a test checks both lists match.
  */
 export const ADMIN_HOST_IMPORTS = [
@@ -32,7 +31,7 @@ export const ADMIN_HOST_IMPORTS = [
   '$fetch', 'createError', 'definePageMeta', 'navigateTo', 'refDebounced', 'useAsyncData', 'useColorMode', 'useEventListener', 'useFetch',
   'useHead', 'useI18n', 'useNuxtApp', 'useOverlay', 'useRoute', 'useRouter', 'useSeoMeta', 'useState', 'useToast',
   // SHADE
-  'apiErrorMessage', 'apiErrorOf', 'apiFormErrors', 'formatDate', 'serverMessage', 'slugify', 'timeAgo', 'useBlockOperations', 'useCan', 'useConfirm',
+  'apiErrorMessage', 'apiErrorOf', 'apiFormErrors', 'formatDate', 'serverMessage', 'slugify', 'timeAgo', 'useCan', 'useConfirm',
   'useLabel', 'useLanguages', 'useMedia', 'usePluginSwitch', 'useSession', 'useUnsavedGuard'
 ] as const
 
@@ -44,13 +43,11 @@ export const ADMIN_HOST_IMPORTS = [
  *   `issuePrefix` stripped from their paths, `disabled`); every field through `FieldRenderer`;
  * - `FieldRenderer`: one field with its label, help and the server's message for it (`field`, `v-model`, `path`);
  * - the field editors themselves, one per field kind (`FieldText`, `FieldSelect`, …: `field`, `v-model`), which
- *   `FieldRenderer` picks by the field's kind;
- * - `BlockPicker`: the block types the nesting rules allow at a place (`definitions`, `parentType`, `ancestors`,
- *   `v-model:open`, `@pick`), as the blocks field and the website editor's structure panel offer them.
+ *   `FieldRenderer` picks by the field's kind.
  */
 export const ADMIN_HOST_COMPONENTS = [
   'FieldForm', 'FieldRenderer',
-  'BlockPicker', 'FieldBlocks', 'FieldDate', 'FieldFile', 'FieldGroup', 'FieldImage', 'FieldLink', 'FieldNumber', 'FieldRelation', 'FieldRepeater',
+  'FieldDate', 'FieldFile', 'FieldGroup', 'FieldImage', 'FieldLink', 'FieldNumber', 'FieldRelation', 'FieldRepeater',
   'FieldRichText', 'FieldSelect', 'FieldText', 'FieldTextarea', 'FieldToggle', 'FieldTree'
 ] as const
 

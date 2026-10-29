@@ -1,11 +1,10 @@
-import { blockView, toNodeTree } from '../../../blocks'
+import type { NodeTree } from '@shadestack/tree'
 import * as tables from '../../../exports/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../kernel/db/testing'
-import type { BlockNode } from '../../../blocks/types'
 import type { Entry } from '../shared/entries'
 import type { ErrorCode } from '../../../kernel/common'
 import { eq } from 'drizzle-orm'
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { ServiceContext } from '../../../kernel/context'
 import { loadEntryProbe, MENU, PAGES, POSTS, resetEntryProbe } from '../../../kernel/plugins/fixtures/entry-probe/testing'
 import {
@@ -23,19 +22,18 @@ import {
   saveEntry,
   unpublishEntry
 } from './collections'
+import { registerTreeComponents, unregisterTreeComponents } from './tree-components'
 import { createTeamMember } from '../../team/server/team'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 
 // Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see @shadestack/db/testing).
 
-const hero = (id: string, headline: string, extra: Record<string, unknown> = {}): BlockNode => ({
-  id,
-  type: 'hero',
-  variant: 'centered',
-  props: {
-    eyebrow: '', headline, subheadline: '', image: null, primaryLabel: '', primaryLink: null, secondaryLabel: '', secondaryLink: null, ...extra
-  }
-})
+/** A page's tree, and the nodes the tests build it from: a heading, a picture from the media library. */
+const tree = (...nodes: unknown[]) => ({ version: 2, nodes })
+const heading = (id: string, words: string) => ({ id, type: 'element', tag: 'h1', children: [{ id: `${id}-text`, type: 'text', value: { kind: 'literal', value: { nl: words } } }] })
+const picture = (id: string, mediaId: string) => ({ id, type: 'element', tag: 'img', attributes: { src: { kind: 'literal', value: { mediaId } }, alt: { kind: 'literal', value: { nl: 'Foto' } } } })
+/** The words of a stored tree's first heading. */
+const headingOf = (content: unknown) => ((content as NodeTree).nodes[0] as unknown as { children: { value: { value: { nl: string } } }[] }).children[0]!.value.value.nl
 
 /** Entry data without the `id`s list items carry, for comparing with what was sent. */
 /** Repeater items without their generated ids (an entry link's `id` is its target and stays). */
@@ -58,7 +56,7 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
   })
   beforeEach(async () => {
     test = await createTestDatabase()
-    // Collections with blocks, a slug, a singleton (decision 0013: the built-in collections are forms only).
+    // Collections with a tree, a slug, a singleton (decision 0013: the built-in collections are forms only).
     await loadEntryProbe(test.db)
     rebuilds = []
     hooks = []
@@ -85,7 +83,7 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     return error as never
   }
 
-  const createPage = (title: string | null, slug: string | null, content: BlockNode[] = []) =>
+  const createPage = (title: string | null, slug: string | null, content: unknown = tree()) =>
     createEntry(admin(), PAGES, { data: { title, slug, content } })
   const save = (entry: Entry, data: Record<string, unknown>) =>
     saveEntry(admin(), PAGES, entry.id, { data: { ...entry.data, ...data }, baseVersionId: entry.meta.latestVersionId })
@@ -98,21 +96,20 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     const issues = await expectCode(publishEntry(admin(), PAGES, draft.id, {}), 'VALIDATION')
     expect(issues.issues?.map(issue => issue.path).sort()).toEqual(['data.slug', 'data.title'])
 
-    const complete = await save(draft, { title: 'About', slug: 'about', content: [hero('h1', 'Hello')] })
+    const complete = await save(draft, { title: 'About', slug: 'about', content: tree(heading('h1', 'Hello')) })
     const published = await publishEntry(admin(), PAGES, complete.id, {})
     expect(published.meta).toMatchObject({ status: 'published', publishedVersionId: complete.meta.latestVersionId, hasUnpublishedChanges: false })
     expect(rebuilds).toEqual(['publish page "About"'])
     expect(hooks).toContain('onEntryPublish')
   })
 
-  it('validates block trees on save and stores the normalised tree, as a node tree (decision 0014)', async () => {
-    const page = await createPage('Home', '', [{ ...hero('h1', '  Hi  '), variant: undefined }])
-    expect(page.data.content).toEqual(toNodeTree([{ ...hero('h1', 'Hi') }]))
-    // A node tree is taken as it is, and normalised the same way.
-    const again = await save(page, { content: toNodeTree([{ ...hero('h1', '  Hi again  '), variant: undefined }]) })
-    expect(again.data.content).toEqual(toNodeTree([{ ...hero('h1', 'Hi again') }]))
-    const error = await expectCode(createPage('Bad', 'bad', [{ id: 'x', type: 'nope', props: {} }]), 'VALIDATION')
-    expect(error.issues).toEqual([{ path: 'data.content.0.type', message: 'Unknown block type "nope"' }])
+  it('validates trees on save and stores the tree validation gives back (decision 0014)', async () => {
+    const page = await createPage('Home', '', tree(heading('h1', 'Hi')))
+    expect(page.data.content).toEqual(tree(heading('h1', 'Hi')))
+    const again = await save(page, { content: tree(heading('h1', 'Hi again')) })
+    expect(headingOf(again.data.content)).toBe('Hi again')
+    const error = await expectCode(createPage('Bad', 'bad', tree({ id: 'x', type: 'element', tag: 'script' })), 'VALIDATION')
+    expect(error.issues?.[0]?.path).toMatch(/^data\.content\.nodes\.0/)
   })
 
   it('guards concurrent edits and skips snapshots for unchanged saves', async () => {
@@ -146,20 +143,19 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
   })
 
   it('keeps drafts off the public API until published, and restores old versions as new ones', async () => {
-    const page = await createPage('Pricing', 'pricing', [hero('h1', 'Version one')])
+    const page = await createPage('Pricing', 'pricing', tree(heading('h1', 'Version one')))
     await expectCode(getPublicEntry(admin(), PAGES, 'pricing'), 'NOT_FOUND')
 
     const published = await publishEntry(admin(), PAGES, page.id, {})
-    const edited = await save(published, { content: [hero('h1', 'Version two')] })
+    const edited = await save(published, { content: tree(heading('h1', 'Version two')) })
     expect(edited.meta.hasUnpublishedChanges).toBe(true)
 
     const live = await getPublicEntry(admin(), PAGES, 'pricing')
-    // The public API keeps the block view (decision 0014): the site's renderers read blocks.
-    expect((live.data.content as BlockNode[])[0]!.props.headline).toBe('Version one')
+    expect(headingOf(live.data.content)).toBe('Version one')
     expect((await listPublicEntries(admin(), PAGES, {})).items.map(item => item.id)).toEqual([page.id])
 
     const restored = await restoreEntryVersion(admin(), PAGES, page.id, page.meta.latestVersionId!, { baseVersionId: edited.meta.latestVersionId })
-    expect(blockView(restored.data.content)[0]!.props.headline).toBe('Version one')
+    expect(headingOf(restored.data.content)).toBe('Version one')
     expect(restored.meta.latestVersionId).not.toBe(page.meta.latestVersionId)
     const versions = await listEntryVersions(admin(), PAGES, page.id, {})
     expect(versions.items[0]!.note).toMatch(/^Restored from /)
@@ -236,20 +232,23 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     await expectCode(deleteEntry(admin(), MENU, '1'), 'VALIDATION')
   })
 
-  it('refuses to delete a page that is still linked, from fields or block trees', async () => {
+  it('refuses to delete a page that is still linked, from fields or trees', async () => {
+    // A tree links to an entry through a component's link property: these pages take a `cta` with one.
+    registerTreeComponents(PAGES, async () => name => (name === 'cta' ? { props: { link: { type: 'link' } }, slots: {} } : undefined))
+    onTestFinished(() => unregisterTreeComponents(PAGES))
     const target = await createPage('Target', 'target')
     await saveEntry(admin(), MENU, '1', {
       data: { items: [{ label: 'T', link: { kind: 'entry', collection: PAGES, id: target.id, newTab: false } }] },
       baseVersionId: null
     })
-    const linker = await createPage('Linker', 'linker', [hero('h1', 'Hi', { primaryLabel: 'Go', primaryLink: { kind: 'entry', collection: PAGES, id: target.id, newTab: false } })])
+    const linker = await createPage('Linker', 'linker', tree({ id: 'cta', type: 'component', component: 'cta', props: { link: { kind: 'literal', value: { kind: 'entry', collection: PAGES, id: target.id, newTab: false } } } }))
 
     const error = await expectCode(deleteEntry(admin(), PAGES, target.id), 'CONFLICT')
     expect(error.message).toContain('Menu')
     expect(error.message).toContain('Page "Linker"')
 
     await saveEntry(admin(), MENU, '1', { data: { items: [] }, baseVersionId: (await getSingleton(admin(), MENU)).meta.latestVersionId })
-    await save(linker, { content: [] })
+    await save(linker, { content: tree() })
     // Old menu history and unpublished history never block a delete.
     await deleteEntry(admin(), PAGES, target.id)
     await expectCode(getEntry(admin(), PAGES, target.id), 'NOT_FOUND')
@@ -262,8 +261,8 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     }).returning()
     const missing = '6d7f9a10-0000-4000-8000-000000000000'
 
-    const error = await expectCode(createPage('X', 'x', [hero('h1', 'Hi', { image: { mediaId: missing } })]), 'VALIDATION')
-    expect(error.issues).toEqual([{ path: 'data.content.0.props.image', message: 'This file no longer exists in the media library' }])
+    const error = await expectCode(createPage('X', 'x', tree(picture('p', missing))), 'VALIDATION')
+    expect(error.issues).toEqual([{ path: 'data.content.nodes.0.attributes.src.value', message: 'This file no longer exists in the media library' }])
     await expectCode(createEntry(admin(), PAGES, { data: { title: 'Y', slug: 'y', seo: { image: { mediaId: missing } } } }), 'VALIDATION')
 
     const page = await createEntry(admin(), PAGES, { data: { title: 'Team', slug: 'team', seo: { image: { mediaId: image!.id } } } })
@@ -276,22 +275,18 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     await expect(test.db.delete(tables.media).where(eq(tables.media.id, image!.id))).rejects.toThrow()
   })
 
-  it('checks that media is the kind its field takes, in fields and in blocks', async () => {
+  it('checks that media is the kind its field takes, in fields and in trees', async () => {
     const [pdf, photo] = await test.db.insert(tables.media).values([
       { filename: 'menu.pdf', storageKey: 'media/2026/10/menu.pdf', mime: 'application/pdf', size: 1, width: 0, height: 0 },
       { filename: 'team.jpg', storageKey: 'media/2026/10/team2.jpg', mime: 'image/jpeg', size: 1, width: 10, height: 10, alt: 'Team' }
     ]).returning()
-    const download = (mediaId: string): BlockNode => ({ id: 'd1', type: 'download', variant: 'card', props: { file: { mediaId }, title: '', description: '', label: 'Download' } })
 
-    const inHero = await expectCode(createPage('A', 'a', [hero('h1', 'Hi', { image: { mediaId: pdf!.id } })]), 'VALIDATION')
-    expect(inHero.issues).toEqual([{ path: 'data.content.0.props.image', message: 'This file is not an image' }])
+    const inTree = await expectCode(createPage('A', 'a', tree(picture('p', pdf!.id))), 'VALIDATION')
+    expect(inTree.issues).toEqual([{ path: 'data.content.nodes.0.attributes.src.value', message: 'This file is not an image' }])
     const inSeo = await expectCode(createEntry(admin(), PAGES, { data: { title: 'B', slug: 'b', seo: { image: { mediaId: pdf!.id } } } }), 'VALIDATION')
     expect(inSeo.issues).toEqual([{ path: 'data.seo.image', message: 'This file is not an image' }])
-    // The Download block takes PDFs only.
-    const inDownload = await expectCode(createPage('C', 'c', [download(photo!.id)]), 'VALIDATION')
-    expect(inDownload.issues).toEqual([{ path: 'data.content.0.props.file', message: 'This type of file is not allowed here' }])
 
-    await createPage('D', 'd', [hero('h1', 'Hi', { image: { mediaId: photo!.id } }), { ...download(pdf!.id), id: 'd2' }])
+    await createPage('D', 'd', tree(picture('p', photo!.id)))
   })
 
   it('validates select options and enforces collection permissions', async () => {

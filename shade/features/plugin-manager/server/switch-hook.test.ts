@@ -54,7 +54,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the plugin switch as a hook', () => {
     expect(heard).toEqual([{ by: 'shop', payload: on }, { by: 'listener', payload: on }])
 
     heard.length = 0
-    await turnOffPlugin(admin(), 'shop', { blocks: 'hide', redirectItemsTo: '/winkel' })
+    await turnOffPlugin(admin(), 'shop', { redirectItemsTo: '/winkel' })
     // No item pages without a plugin that gives them addresses; the target still goes along.
     expect(heard).toEqual([{ by: 'listener', payload: { plugin: 'shop', enabled: false, redirectItemsTo: '/winkel', itemPaths: [] } }])
   })

@@ -43,7 +43,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox\'s egress (decision 0008 point 
       name: 'counter',
       version: '1.0.0',
       code: 'export default {}',
-      manifest: { format: 1, name: 'counter', version: '1.0.0', description: 'Counts', capabilities: ['network:request'], network: { hosts: ['api.example.test', 'other.example.test'] }, routes: [], hooks: [], blocks: [], adminPages: [], settings: { fields: [], secrets: [] } }
+      manifest: { format: 1, name: 'counter', version: '1.0.0', description: 'Counts', capabilities: ['network:request'], network: { hosts: ['api.example.test', 'other.example.test'] }, routes: [], hooks: [], adminPages: [], settings: { fields: [], secrets: [] } }
     })
     await test.db.insert(tables.plugins).values({ name: 'counter', enabled: true, settings: {} })
   })

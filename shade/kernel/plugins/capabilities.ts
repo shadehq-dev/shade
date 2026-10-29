@@ -130,8 +130,6 @@ export interface PluginCapabilities {
   /** Information only: asks nothing again. */
   adminPlaces?: CapabilityEntry
   sideContainer?: CapabilityEntry & { containers: Record<string, SideContainerParams> }
-  /** Untrusted plugins only: blocks built from existing blocks. */
-  blocks?: CapabilityEntry
   /** Untrusted plugins only: admin pages described with fields. */
   adminPages?: CapabilityEntry
 }
@@ -143,7 +141,7 @@ export type CapabilityName = keyof PluginCapabilities
 export const CAPABILITY_NAMES = [
   'http', 'schedule', 'kv', 'queue', 'process', 'network', 'files', 'webhooks', 'live', 'notify', 'email', 'payments',
   'users', 'content', 'rebuild', 'forms', 'personalData', 'allowedSources', 'sharedCollections', 'adminPlaces',
-  'sideContainer', 'blocks', 'adminPages'
+  'sideContainer', 'adminPages'
 ] as const satisfies readonly CapabilityName[]
 
 /** One capability as resolved: its need, its parameters normalised, and the lines the consent shows. */
@@ -726,20 +724,19 @@ export const kvWords = (params: { maxKeys?: number, maxValueBytes?: number }): s
   `values of at most ${Math.round((params.maxValueBytes ?? LEGACY_KV_PARAMS.maxValueBytes) / 1024)} KB`
 ]
 
-/** What an old sandbox package carried beside its list: its routes, blocks and admin pages (on its consent before). */
+/** What an old sandbox package carried beside its list: its routes and admin pages (on its consent before). */
 export interface LegacySandboxFile {
   capabilities: readonly string[]
   network?: { hosts: readonly string[] }
   routes?: readonly { method: string, path: string, auth: string, cache?: unknown }[]
-  blocks?: readonly { label: string }[]
   adminPages?: readonly { title: { en: string } }[]
 }
 
 /**
  * An old sandbox package's capabilities (`content:read`, `email:send`, `network:request`) read as capabilities (§3.8),
  * each required: `content:read` → `content`, `email:send` → `email`, `network:request` with `network.hosts` →
- * `network.hosts`, and `kv` always, with today's limits, so old packages keep their kv. Its routes, blocks and admin
- * pages, which its consent always listed, become `http`, `blocks` and `adminPages`.
+ * `network.hosts`, and `kv` always, with today's limits, so old packages keep their kv. Its routes and admin pages,
+ * which its consent always listed, become `http` and `adminPages`.
  */
 export function capabilitiesFromLegacyFile(file: LegacySandboxFile): ResolvedCapabilities {
   const found: ResolvedCapabilities = {}
@@ -752,7 +749,6 @@ export function capabilitiesFromLegacyFile(file: LegacySandboxFile): ResolvedCap
   }
   if (file.capabilities.includes('email:send')) found.email = { need: 'required', params: {}, lines: [] }
   if (file.capabilities.includes('content:read')) found.content = { need: 'required', params: {}, lines: [] }
-  if (file.blocks?.length) found.blocks = { need: 'required', params: {}, lines: normalLines(file.blocks.map(block => block.label)) }
   if (file.adminPages?.length) found.adminPages = { need: 'required', params: {}, lines: normalLines(file.adminPages.map(page => page.title.en)) }
   const ordered: ResolvedCapabilities = {}
   for (const name of CAPABILITY_NAMES) if (found[name]) ordered[name] = found[name]

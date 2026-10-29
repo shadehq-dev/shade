@@ -1,7 +1,5 @@
 import type { Action } from '../../../../kernel/actions'
 import { listDataSources } from '../../../data/server'
-import { getBlock } from '../../../../blocks'
-import { listBlockTypes } from '../../../../blocks/service'
 import { listMedia, updateMedia } from '../../../media/server/media'
 import type { Media } from '../../../media/shared'
 import { Id, ListQuery } from '../../../../kernel/common'
@@ -12,7 +10,7 @@ import { defineTool, type McpToolSpec } from './spec'
 /*
  * Core's tools the AI can call. AI actors are `ai`-role users: reads plus drafts only. Write tools save drafts, so AI
  * edits are versioned, attributable (`via: 'mcp'`), reviewable and never live until a human publishes. Plugins add
- * their own through the `mcp` feature part: the website plugin's page and block tools (decision 0013).
+ * their own through the `mcp` feature part: the website plugin's page and component tools (decision 0013).
  */
 
 /** What the model needs of an image: enough to pick one and to look at it, not storage internals. */
@@ -25,17 +23,6 @@ const mediaSummary = (media: Media) => ({
   url: media.url
 })
 
-/** JSON Schema of a block's props, so the model can build valid props; omitted when a schema cannot be expressed. */
-function propsJsonSchema(type: string): unknown {
-  const props = getBlock(type)?.props
-  if (!props) return undefined
-  try {
-    return z.toJSONSchema(props, { io: 'input', unrepresentable: 'any' })
-  } catch {
-    return undefined
-  }
-}
-
 // ---------- read ----------
 
 /** A field as the model needs it: name, kind, label and, for a choice, its options. */
@@ -43,7 +30,7 @@ const fieldInfo = (field: { name: string, kind: string, label: string, options?:
 
 export const listDataSourcesTool = defineTool({
   name: 'list_data_sources',
-  description: 'List the data sources a List or Cards block can show (decision 0005): the name of each source (for `props.source`), its settings (for `props.parameters`) and the fields of its items (for `props.show` and bindings like `{ "bind": "title" }`).',
+  description: 'List the data sources a page can show (decision 0005): the name of each source (for `source`), its settings (for `parameters`) and the fields of its items (for bindings).',
   action: 'content.read',
   readOnly: true,
   input: z.object({}),
@@ -56,18 +43,6 @@ export const listDataSourcesTool = defineTool({
       parameters: source.parameters.map(fieldInfo),
       item: source.item.map(fieldInfo)
     }))
-  }
-})
-
-export const listBlockTypesTool = defineTool({
-  name: 'list_block_types',
-  description: 'List available block types with their fields, variants, default props and nesting rules. Use it to build valid props for blocks fields.',
-  action: 'content.read',
-  readOnly: true,
-  input: z.object({}),
-  handler: async (ctx) => {
-    const blocks = await listBlockTypes(ctx)
-    return blocks.map(block => ({ ...block, propsSchema: propsJsonSchema(block.type) }))
   }
 })
 
@@ -117,7 +92,6 @@ export const setAltTextTool = defineTool({
 /** Core's MCP tools, in the order clients list them; plugins add theirs (the `mcp` feature part). */
 export const MCP_TOOLS: readonly McpToolSpec[] = [
   ...COLLECTION_TOOLS,
-  listBlockTypesTool,
   listDataSourcesTool,
   searchMediaTool,
   listMediaWithoutAltTextTool,

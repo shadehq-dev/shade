@@ -4,7 +4,7 @@ import { collectionTables } from './server/collections.generated.sql'
 import { PAGES, POSTS, probeCollections } from './shared/collections'
 
 /**
- * A fixture of core's tests (decision 0013): collections with blocks, a slug, a singleton and item pages, with tables
+ * A fixture of core's tests (decision 0013): collections with a tree, a slug, a singleton and item pages, with tables
  * of their own, for the content tests now that the built-in collections are forms only (`testing.ts` loads it). No
  * instance ever has it.
  */

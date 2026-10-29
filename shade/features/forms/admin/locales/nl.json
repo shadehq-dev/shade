@@ -8,7 +8,7 @@
       "sent": "Verstuurd",
       "download": "CSV downloaden",
       "empty": "Nog niets verstuurd via dit formulier.",
-      "noForms": "Nog geen formulieren. Maak er een onder Formulieren en zet het met het blok Formulier op een pagina.",
+      "noForms": "Nog geen formulieren. Maak er een onder Formulieren en zet het met het startcomponent Formulier op een pagina.",
       "delete": {
         "label": "Deze inzending verwijderen",
         "title": "Deze inzending verwijderen?",

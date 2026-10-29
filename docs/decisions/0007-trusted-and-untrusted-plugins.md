@@ -38,6 +38,8 @@ worker's included: a schedule's hooks (a scheduled publish) reach untrusted plug
 
 *Amended* on 22 October 2026 (the user API pull request): the visitor API is now the user API (Dimitri, 22 October 2026, after the team and users rename): its paths are `/api/v1/user/*` (were `/api/v1/visitor/*`), so a plugin's public routes are under `/api/v1/user/<name>/…`. "Visitor" still means anyone on the site, signed in or not: the render context's `visitor`, the tree's `visitor` bindings and the content API's `visitorAccounts` keep the word, and so do the signed `abilities` kinds (`visitorRoutes`…).
 
+*Amended* on 29 October 2026 (editor plan C9, Dimitri, 28 October 2026: "remove now, rebuild next" and the theme on the canvas): a sandbox package no longer declares blocks built from SHADE's blocks. Its manifest has settings, routes, hooks, email and admin pages; the consent no longer lists blocks, a package that declares them is refused at upload, and one installed before loads without them. A trusted plugin's site part keeps only its `head`; what the official plugins showed as blocks comes back as starter components.
+
 ## Context
 A client's system is SHADE, the official plugins it needs and a plugin of its own ([0001](0001-what-shade-is.md)).
 Plugins started as a catalog built into every image and switched on and off by admins. Then every plugin became a

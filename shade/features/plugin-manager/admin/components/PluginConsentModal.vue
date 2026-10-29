@@ -76,7 +76,7 @@ async function install() {
           icon="i-lucide-badge-alert"
           :description="t('plugins.untrusted.consent.losesSignature')"
         />
-        <!-- Generated from its capabilities declaration (decision 0008): kv, routes, content, email, hosts, blocks, pages. -->
+        <!-- Generated from its capabilities declaration (decision 0008): kv, routes, content, email, hosts, pages. -->
         <CapabilityConsentList
           v-model:on="optionalOn"
           :consent="consent.consent"

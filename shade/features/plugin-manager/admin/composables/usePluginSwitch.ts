@@ -2,7 +2,7 @@ import { setPluginSwitch } from '../../../../kernel/plugins/switch'
 
 /**
  * Which plugins are on, in the admin (decision 0007): sets the shared plugin switch, so `useCan` refuses the
- * actions of plugins that are off and their sidebar entries, collections and blocks disappear. Loaded by the
+ * actions of plugins that are off and their sidebar entries and collections disappear. Loaded by the
  * default layout; `reload()` after switching a plugin. The server enforces the same switch on every request.
  */
 export function usePluginSwitch() {

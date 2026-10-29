@@ -5,7 +5,7 @@ export * from './values'
 export { fieldType, hasTranslatable, isTranslatable } from './shared'
 export type { SharedFieldType } from './shared'
 export * from './plan'
-// A blocks field's value, and how its server half finds a block type's fields (decision 0005).
-export * from './blocks/tree'
-export * from './blocks/nodes'
-export { setBlockFields } from './blocks/catalog'
+// A tree field's value as a node tree (decision 0014).
+export { asNodeTree, emptyNodeTree, isNodeTree } from './tree/shared'
+// Links to entries and media inside stored JSON values (trees, layout, SEO).
+export { findEntryLinks, findMediaReferences } from './references'

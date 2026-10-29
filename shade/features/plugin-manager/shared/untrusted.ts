@@ -52,38 +52,6 @@ export const SandboxSettingField = z.discriminatedUnion('kind', [
 ])
 export type SandboxSettingField = z.infer<typeof SandboxSettingField>
 
-/**
- * A field of a block built from existing blocks (decision 0007): what editors fill in. Text-like values can go into
- * the template's text as `{{name}}`; any value as a whole with `{ "$field": "name" }`.
- */
-const BlockFieldBase = { ...SettingBase }
-export const SandboxBlockField = z.discriminatedUnion('kind', [
-  z.object({ ...BlockFieldBase, kind: z.literal('text'), maxLength: z.number().int().min(1).max(500).optional(), defaultValue: z.string().max(500).optional() }).strict(),
-  z.object({ ...BlockFieldBase, kind: z.literal('textarea'), maxLength: z.number().int().min(1).max(5000).optional(), defaultValue: z.string().max(5000).optional() }).strict(),
-  z.object({ ...BlockFieldBase, kind: z.literal('number'), min: z.number().optional(), max: z.number().optional(), defaultValue: z.number().optional() }).strict(),
-  z.object({ ...BlockFieldBase, kind: z.literal('toggle'), defaultValue: z.boolean().optional() }).strict(),
-  z.object({
-    ...BlockFieldBase,
-    kind: z.literal('select'),
-    options: z.array(z.object({ label: Text(80), value: Text(80) }).strict()).min(1).max(50),
-    defaultValue: z.string().optional()
-  }).strict(),
-  z.object({ ...BlockFieldBase, kind: z.literal('image') }).strict(),
-  z.object({ ...BlockFieldBase, kind: z.literal('link') }).strict()
-])
-export type SandboxBlockField = z.infer<typeof SandboxBlockField>
-
-/** A block built from existing blocks: its fields and its template, a tree of built-in blocks (checked on upload). */
-export const SandboxBlock = z.object({
-  name: Name,
-  label: Text(60),
-  description: Text(200).optional(),
-  icon: z.string().regex(/^i-lucide-[a-z0-9-]+$/, 'Use a Lucide icon such as i-lucide-star').optional(),
-  fields: z.array(SandboxBlockField).max(20).default([]),
-  template: z.array(z.unknown()).min(1).max(20)
-}).strict()
-export type SandboxBlock = z.infer<typeof SandboxBlock>
-
 /** A text in the admin's languages: English always, Dutch when given (English otherwise). */
 const AdminText = (max: number) => z.object({ en: Text(max), nl: Text(max).optional() }).strict()
 
@@ -145,8 +113,6 @@ export const SandboxPackageFile = z.object({
    * minutes, with a 10-second limit, and expects `{ ok, note? }`. Left out, it has none.
    */
   health: z.boolean().optional(),
-  /** Blocks built from existing blocks, registered as `<name>.<block>` (decision 0007). */
-  blocks: z.array(SandboxBlock).max(10).default([]),
   /** Admin pages described with fields (decision 0007). */
   adminPages: z.array(SandboxAdminPage).max(5).default([]),
   code: z.string().min(1).max(MAX_SANDBOX_PACKAGE_BYTES),
@@ -177,10 +143,8 @@ export const SandboxPackageFile = z.object({
   for (const secret of file.settings?.secrets ?? []) {
     if (fields.find(field => field.name === secret)?.kind !== 'text') issue.addIssue({ code: 'custom', path: ['settings', 'secrets'], message: `"${secret}" must be a text setting` })
   }
-  unique(file.blocks.map(block => block.name), 'blocks')
   unique(file.adminPages.map(page => page.slug), 'adminPages')
   file.adminPages.forEach((page, index) => unique(page.fields.map(field => field.name), `adminPages.${index}.fields`))
-  file.blocks.forEach((block, index) => unique(block.fields.map(field => field.name), `blocks.${index}.fields`))
   const routes = file.routes.map(route => `${route.method} ${route.auth} ${route.path}`)
   unique(routes, 'routes')
   file.routes.forEach((route, index) => {
@@ -210,12 +174,10 @@ export interface PluginConsent {
   hosts: string[]
   routes: { method: string, path: string, auth: 'public' | 'session' }[]
   hooks: SandboxHook[]
-  /** Blocks it adds for editors (built from existing blocks), by label. */
-  blocks: string[]
   /** Admin pages it adds, by their English title. */
   adminPages: string[]
   /** The version installed now, if any. */
-  installed: { version: string, capabilities: SandboxCapability[], hosts: string[], blocks: string[], adminPages: string[] } | null
+  installed: { version: string, capabilities: SandboxCapability[], hosts: string[], adminPages: string[] } | null
   /** Asks for more than the installed version: the admin consents again. */
   asksForMore: boolean
   /** The consent generated from its capabilities declaration (decision 0008), what the screen shows. */

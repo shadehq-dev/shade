@@ -3,7 +3,7 @@ import { Id, ListQuery, Timestamp } from '../../../kernel/common'
 import { ConsentText, GivenConsent } from '../../consent/shared/consent'
 
 /*
- * The form builder (decision 0010): editors build forms in the `forms` collection; the Form block shows one; what
+ * The form builder (decision 0010): editors build forms in the `forms` collection; a page shows one; what
  * visitors send is kept as submissions.
  */
 
@@ -32,7 +32,7 @@ export interface PublishedForm {
   consent: string | null
 }
 
-/** What the Form block posts. Untrusted: from anonymous visitors. */
+/** What a form on a page posts. Untrusted: from anonymous visitors. */
 export const FormSubmitInput = z.object({
   /** Values by field id. Checked against the form's fields by the service. */
   values: z.record(z.string().max(64), z.union([z.string().max(10_000), z.boolean()])),

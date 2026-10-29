@@ -1,4 +1,3 @@
-import '../../../blocks'
 import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { pluginOfContext, type ServiceContext } from '../../../kernel/context'
@@ -70,7 +69,7 @@ describe.skipIf(!TEST_DATABASE_URL)('save checks', () => {
 
   it('runs on create, save and restore, with the caller\'s context, and refuses with its issues', async () => {
     // Core's own context, as the entry routes give it: the check still runs as its plugin's code (forPlugin), with the caller's actor.
-    const page = await createEntry(context('Ann'), PAGES, { data: { title: 'Over ons', slug: 'over-ons', content: [] } })
+    const page = await createEntry(context('Ann'), PAGES, { data: { title: 'Over ons', slug: 'over-ons' } })
     const saved = await saveEntry(context('Bob'), PAGES, page.id, { data: { ...page.data, title: 'Wie we zijn' }, baseVersionId: page.meta.latestVersionId })
     await restoreEntryVersion(context('Cas'), PAGES, page.id, page.meta.latestVersionId!, { baseVersionId: saved.meta.latestVersionId })
     expect(seen).toEqual([
@@ -87,16 +86,16 @@ describe.skipIf(!TEST_DATABASE_URL)('save checks', () => {
   })
 
   it('runs a publish check as its plugin\'s code too, with the caller\'s actor, from core\'s context', async () => {
-    const page = await createEntry(context('Ann'), PAGES, { data: { title: 'Over ons', slug: 'over-ons', content: [] } })
+    const page = await createEntry(context('Ann'), PAGES, { data: { title: 'Over ons', slug: 'over-ons' } })
     await publishEntry(context('Dee'), PAGES, page.id, {})
     expect(published).toEqual([{ id: page.id, actor: 'Dee', plugin: 'entry-probe' }])
   })
 
   it('undoes what a check wrote when the save is refused', async () => {
     await createEntry(context('Ann'), POSTS, { data: { title: 'Untouched', slug: 'tidy-me' } })
-    await expect(createEntry(context('Ann'), PAGES, { data: { title: 'X', slug: 'taken', content: [] } })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(createEntry(context('Ann'), PAGES, { data: { title: 'X', slug: 'taken' } })).rejects.toMatchObject({ code: 'VALIDATION' })
     expect((await test.db.select().from(entryProbePosts))[0]!.title).toBe('Untouched')
-    await createEntry(context('Ann'), PAGES, { data: { title: 'Y', slug: 'free', content: [] } })
+    await createEntry(context('Ann'), PAGES, { data: { title: 'Y', slug: 'free' } })
     expect((await test.db.select().from(entryProbePosts))[0]!.title).toBe('Tidied')
   })
 })

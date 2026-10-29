@@ -5,7 +5,7 @@ import { getViteConfig } from 'astro/config'
 const root = fileURLToPath(new URL('.', import.meta.url))
 
 /**
- * The block renderer uses server islands (personal blocks), which Astro accepts only with a server adapter. The tests
+ * The tree renderer uses server islands (a page's personal parts), which Astro accepts only with a server adapter. The tests
  * render components and deploy nothing: an adapter that only says it can serve.
  */
 const testAdapter: AstroIntegration = {
@@ -20,7 +20,7 @@ const testAdapter: AstroIntegration = {
 }
 
 /**
- * The Astro package's component tests (the blocks' parity test, the node tree's conformance suite): Astro compiles the
+ * The Astro package's component tests (the node tree's conformance suite): Astro compiles the
  * `.astro` files and renders them (`astro/container`).
  */
 export default getViteConfig({
@@ -28,7 +28,7 @@ export default getViteConfig({
   test: {
     name: 'astro',
     root,
-    include: ['src/blocks/**/*.test.ts', 'src/tree/**/*.test.ts'],
+    include: ['src/tree/**/*.test.ts'],
     environment: 'node'
   }
 }, { root, adapter: testAdapter })

@@ -155,7 +155,7 @@ export async function pluginInfo(db: DbOrTx, name: string): Promise<PluginInfo> 
  * - Audit `plugins.enable` / `plugins.disable` (with `meta`); `alsoInTransaction` runs in the same transaction.
  * - Then the switch is refreshed, `onEnable`/`onDisable` run, the other plugins hear it (`onPluginSwitch`, with the
  *   turn-off's `redirectItemsTo` and item page paths: the website plugin's redirects follow it, decision 0013), and the
- *   site rebuilds when the plugin shows anything there (blocks, collections, user routes).
+ *   site rebuilds when the plugin shows anything there (a head part, collections, user routes).
  */
 export async function switchPlugin(
   ctx: ServiceContext,
@@ -217,7 +217,7 @@ export async function switchPlugin(
     if (enabled) await deliverMissedPaymentStatuses(ctx, name)
     // The other plugins hear it (decision 0013): its item pages are gone or back.
     await ctx.hooks.run(ctx, 'onPluginSwitch', { plugin: name, enabled, redirectItemsTo: enabled ? null : turnOff.redirectItemsTo, itemPaths: enabled ? [] : turnOff.itemPaths })
-    const onSite = !!plugin.blocks?.definitions.length || !!plugin.collections?.length || (plugin.server?.routes ?? []).some(route => route.auth === 'public')
+    const onSite = !!plugin.collections?.length || (plugin.server?.routes ?? []).some(route => route.auth === 'public')
     if (onSite) ctx.rebuild.request(`Plugin ${name} switched ${enabled ? 'on' : 'off'}`, ctx.actor.id)
   }
 }

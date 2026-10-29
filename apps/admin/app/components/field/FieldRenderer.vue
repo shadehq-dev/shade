@@ -3,7 +3,7 @@ import { FIELD_TYPES, holdsTranslatable } from '@shadestack/core/fields'
 import type { FieldDescriptor } from '@shadestack/core/schema'
 
 /**
- * Renders the input component for one field descriptor. Used by BlockForm, EntryForm, FieldGroup and
+ * Renders the input component for one field descriptor. Used by EntryForm, FieldGroup and
  * FieldRepeater (nested fields), so every form in the admin goes through here. Shows the server's validation
  * message for this field's `path` (provided by the enclosing form, see useFieldIssues).
  * In another language than the default, fields that are the same in every language are locked, and text that is

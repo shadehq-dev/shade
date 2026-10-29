@@ -11,8 +11,7 @@ import type { NuxtPage } from 'nuxt/schema'
  * - `components/`  auto-imported by file name (no folder prefix),
  * - `composables/` and `utils/` auto-imported,
  * - `locales/`     the feature's admin texts (`en.json`, `nl.json`), keys prefixed with the feature name.
- * Field types' editor components (`shade/fields/<kind>/admin/`, and the blocks field's in `shade/blocks/admin/`) are
- * auto-imported the same way.
+ * Field types' editor components (`shade/fields/<kind>/admin/`) are auto-imported the same way.
  * Plugins' admin parts are mounted by modules/shade-plugins.ts.
  */
 export default defineNuxtModule({
@@ -27,9 +26,6 @@ export default defineNuxtModule({
     const fieldAdminDirs = readdirSync(fieldsDir)
       .map(name => join(fieldsDir, name, 'admin'))
       .filter(dir => existsSync(dir))
-    // The blocks field's editor is the block system's (decision 0005): shade/blocks/admin, mounted like a field type's.
-    const blocksAdminDir = resolve(nuxt.options.rootDir, '../../shade/blocks/admin')
-    fieldAdminDirs.push(blocksAdminDir)
     // Global, because FieldRenderer resolves them by the name each field type gives (`component`).
     for (const dir of fieldAdminDirs) addComponentsDir({ path: dir, pathPrefix: false, global: true })
 

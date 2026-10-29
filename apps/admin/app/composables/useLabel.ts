@@ -3,7 +3,7 @@ import dutch from '../../i18n/labels/nl.json'
 const DUTCH: Record<string, string> = dutch
 
 /**
- * Shows a text from a content definition (a block, collection or field label, help, choice or variant) in the admin's
+ * Shows a text from a content definition (a collection or field label, help, choice or variant) in the admin's
  * language (known issue 3.3). Definitions are written in English; a translation key (`commerce.settings.…`) goes
  * through i18n, and plain English text is looked up in `i18n/labels/nl.json` on a Dutch admin, then in the plugins'
  * own translations (utils/plugin-texts.ts). Unknown texts stay as they are. Uses the app's i18n instance, so it also works inside computed values

@@ -164,7 +164,7 @@ describe.skipIf(!TEST_DATABASE_URL)('tree fields', () => {
       return []
     }
     try {
-      const lockedHeading = { ...section.nodes[0]!, locks: { structure: true, styles: true } }
+      const lockedHeading = { ...(section.nodes[0] as { children: Record<string, unknown>[] }), locks: { structure: true, styles: true } }
       const created = await createEntry(admin(), SECTIONS, { data: { title: 'Kaart', body: page(lockedHeading, card('one')) } })
       const save = (ctx: ServiceContext, tree: unknown) => saveEntry(ctx, SECTIONS, created.id, { data: { title: 'Kaart', body: tree }, baseVersionId: created.meta.latestVersionId })
       // A content editor changes texts, not what is on the page.

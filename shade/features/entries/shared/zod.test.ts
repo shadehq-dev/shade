@@ -13,7 +13,7 @@ const pagesCollection = defineCollection({
     { kind: 'text', name: 'title', label: 'Title', required: true },
     { kind: 'slug', name: 'slug', label: 'Slug', required: true, allowEmpty: true, unique: true },
     { kind: 'group', name: 'seo', label: 'SEO', fields: [{ kind: 'text', name: 'title', label: 'SEO title' }, { kind: 'image', name: 'image', label: 'Image' }, { kind: 'toggle', name: 'noindex', label: 'Hide' }] },
-    { kind: 'blocks', name: 'content', label: 'Content' }
+    { kind: 'tree', name: 'content', label: 'Content' }
   ]
 })
 const navigationCollection = defineCollection({
@@ -125,7 +125,7 @@ describe('buildEntrySchema', () => {
   })
 
   it('validates collections shaped like a site', () => {
-    const page = buildEntrySchema(pagesCollection, 'publish').safeParse({ title: 'Home', slug: '', content: [] })
+    const page = buildEntrySchema(pagesCollection, 'publish').safeParse({ title: 'Home', slug: '', content: { version: 2, nodes: [] } })
     expect(page.success).toBe(true)
     expect(page.data?.seo).toEqual({ title: null, image: null, noindex: false })
 

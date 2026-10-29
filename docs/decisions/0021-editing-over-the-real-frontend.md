@@ -24,6 +24,8 @@ a `tree`, and nothing changes meanwhile.
 interactions the editor previews (`PageInteractions`, read again by the runtime; `null` stops them). The canvas plays
 them on the elements edit mode marks, and stops them before the next render swaps the page.
 
+*Amended* on 29 October 2026 (editor plan C9, Dimitri, 28 October 2026: "remove now, rebuild next" and the theme on the canvas): the preview bridge version 1 is removed, with the old visual editor's blocks. The canvas protocol (version 2) is the only one; the theme screen uses it too, with the `styles` message ([0013](0013-website-editing-is-an-official-plugin.md)). Code components are a frontend's own components by name; the old blocks no longer stand in as code components.
+
 ## Context
 The editor plan (`docs/website-editor-plan-2026-10-18.md`) edits pages over the real frontend: the site's own code
 renders the draft inside an iframe in the admin, with every element marked by its node, and the admin owns the tree and

@@ -1,6 +1,4 @@
-import { toNodeTree } from '../../../blocks'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { BlockNode } from '../../../blocks/types'
 import type { ServiceContext } from '../../../kernel/context'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../kernel/db/testing'
 import { noopHooks } from '../../../kernel/hooks'
@@ -11,7 +9,8 @@ import { createTeamMember } from '../../team/server/team'
 import type { TeamMember } from '../../team/shared/auth'
 import { listAiChanges, revertAiChange } from './ai-changes'
 
-const spacer = (id: string, size = 'md'): BlockNode => ({ id, type: 'spacer', variant: 'space', props: { size } })
+/** A page's tree of one rule (`<hr>`), its id given; `size` names its class, so two sizes are two versions. */
+const spacer = (id: string, size = 'md') => ({ version: 2, nodes: [{ id, type: 'element', tag: 'hr', attributes: { title: { kind: 'literal', value: { nl: size } } } }] })
 
 describe.skipIf(!TEST_DATABASE_URL)('AI changes', () => {
   let test: TestDatabase
@@ -45,8 +44,8 @@ describe.skipIf(!TEST_DATABASE_URL)('AI changes', () => {
   const asAi = () => context({ id: ai.id, role: 'ai', name: ai.name })
 
   it('lists AI-authored versions with the version before them, and reverts one as a new version', async () => {
-    const page = await createPage(admin(), { title: 'Over ons', slug: 'over-ons', content: [spacer('a')] })
-    const aiVersion = await saveDraft(asAi(), page.id, { content: [spacer('a', 'xl')], baseVersionId: page.draft!.id, note: 'Bigger space' })
+    const page = await createPage(admin(), { title: 'Over ons', slug: 'over-ons', content: spacer('a') })
+    const aiVersion = await saveDraft(asAi(), page.id, { content: spacer('a', 'xl'), baseVersionId: page.draft!.id, note: 'Bigger space' })
 
     const pending = await listAiChanges(admin(), { pendingOnly: true })
     expect(pending.items).toMatchObject([{ versionId: aiVersion.id, collection: PAGES, entryId: page.id, title: 'Over ons', authorName: 'Bot', note: 'Bigger space', isLatest: true, previousVersionId: page.draft!.id }])
@@ -54,7 +53,7 @@ describe.skipIf(!TEST_DATABASE_URL)('AI changes', () => {
     await expect(revertAiChange(asAi(), aiVersion.id, { collection: PAGES })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     const reverted = await revertAiChange(admin(), aiVersion.id, { collection: PAGES })
     const after = await getPage(admin(), page.id)
-    expect(after.data.content).toEqual(toNodeTree([spacer('a')]))
+    expect(after.data.content).toEqual(spacer('a'))
     expect(after.draft!.id).toBe(reverted.versionId)
 
     // Reviewed: no longer pending, still in the full list.
@@ -85,8 +84,8 @@ describe.skipIf(!TEST_DATABASE_URL)('AI changes', () => {
   })
 
   it('treats a published AI change as reviewed', async () => {
-    const page = await createPage(admin(), { title: 'Over ons', slug: 'over-ons', content: [spacer('a')] })
-    const aiVersion = await saveDraft(asAi(), page.id, { content: [spacer('a', 'xl')], baseVersionId: page.draft!.id })
+    const page = await createPage(admin(), { title: 'Over ons', slug: 'over-ons', content: spacer('a') })
+    const aiVersion = await saveDraft(asAi(), page.id, { content: spacer('a', 'xl'), baseVersionId: page.draft!.id })
     await publishPage(admin(), page.id, { versionId: aiVersion.id })
     expect((await listAiChanges(admin(), { pendingOnly: true })).items).toEqual([])
     expect((await listAiChanges(admin(), {})).items).toMatchObject([{ versionId: aiVersion.id, isLatest: true, isPublished: true }])

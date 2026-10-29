@@ -121,7 +121,7 @@ export function isUntrustedPlugin(name: string): boolean {
 
 /**
  * What an untrusted plugin may have (decision 0007): these core parts, and the feature parts that accept untrusted
- * plugins (settings, blocks built from existing blocks). An allowlist, so a part added to plugins later stays closed
+ * plugins (settings, routes, hooks, email). An allowlist, so a part added to plugins later stays closed
  * to untrusted ones until it is allowed.
  */
 const UNTRUSTED_CORE_PARTS = ['name', 'version', 'description', 'shade', 'capabilities', 'server', 'hooks', 'sandbox', 'health']
@@ -130,7 +130,7 @@ const untrustedParts = () => new Set([...UNTRUSTED_CORE_PARTS, ...manifestParts(
 /**
  * Replaces the untrusted plugins (decision 0007): they join the plugins loaded at start (the Plugins screen, the switch, settings),
  * the route table and the hooks, without a restart. They may only have what an untrusted plugin can have
- * (`untrustedParts`): settings, routes, hooks, email and blocks built from existing blocks. A name a plugin loaded at start has, or one that fails
+ * (`untrustedParts`): settings, routes, hooks and email. A name a plugin loaded at start has, or one that fails
  * `validatePlugin`, is refused (Error) and nothing changes.
  */
 export function setUntrustedPlugins(plugins: readonly ShadePlugin[], onHookError: (pluginName: string, hook: string, error: unknown) => void = (pluginName, hook, error) => console.error(`[plugins] ${pluginName} hook ${hook} failed`, error)): void {
@@ -139,7 +139,7 @@ export function setUntrustedPlugins(plugins: readonly ShadePlugin[], onHookError
     const allowed = untrustedParts()
     const other = partsOf(plugin).filter(key => !allowed.has(key))
     if (other.length) {
-      throw new Error(`Untrusted plugin "${plugin.name}" may only have settings, routes, hooks, email and blocks built from existing blocks`)
+      throw new Error(`Untrusted plugin "${plugin.name}" may only have settings, routes, hooks and email`)
     }
     // User identity is for trusted plugins only (decision 0011; 0007 unchanged).
     if (plugin.server?.routes.some(route => route.auth !== 'public' && route.auth !== 'session')) {
@@ -214,7 +214,7 @@ const partsOf = (plugin: ShadePlugin) => Object.keys(plugin).filter(key => (plug
  *   with admins (`pluginUseProblem`); whether each exists is checked once the catalog is registered.
  * - Route paths start with `/`, method + path unique; every route has a known auth mode; public routes declare a
  *   rate limit, and only user routes count per user (decision 0011).
- * - Then each feature part's own checks (block types, collections, publish checks, MCP tools, settings, consent, the admin's
+ * - Then each feature part's own checks (collections, publish checks, MCP tools, settings, consent, the admin's
  *   pages, sidebar, widgets, panels and settings sections, …).
  */
 export function validatePlugin(plugin: ShadePlugin, trust: PluginTrustLevel = plugin.sandbox ? 'untrusted' : 'trusted'): void {
@@ -368,7 +368,7 @@ function rateLimitProblems(key: string, auth: PluginRouteAuthKind, limit: NonNul
  * 1. The given plugins (packages and development folders), rejecting duplicate names, and plugins whose required
  *    plugins (`requires`, decision 0009) are not among them, are of a version outside the range, or require each
  *    other in a cycle. Required plugins come first in everything below, so their parts are registered first.
- * 2. `validatePlugin` each, and check that no action or block type is already taken.
+ * 2. `validatePlugin` each, and check that no action is already taken.
  * 3. Migrations (`options.migrate`): each plugin with `db` runs drizzle's migrator on
  *    `<pluginsDir>/<name>/<db.migrationsFolder>` with its own history table `__drizzle_migrations_<snake_name>`.
  * 4. Permissions: `registerActions(name, permissions.actions, permissions.grants)`; once every feature part registered (the
@@ -377,9 +377,9 @@ function rateLimitProblems(key: string, auth: PluginRouteAuthKind, limit: NonNul
  * 5. Routes: build the route table (the API dispatches `/api/plugins/<name>/*` and `/api/v1/user/<name>/*`).
  * 6. Hooks: `createHookRunner(plugins, onHookError)`.
  * 7. Schedules: collected into `schedules`; the worker container role runs them (`Scheduler`, through `startBackground` in apps/api) — never the admin or public role.
- * 8. Every feature part registers itself (blocks, data sources, collection tables, publish checks, payments, MCP tools,
+ * 8. Every feature part registers itself (data sources, collection tables, publish checks, payments, MCP tools,
  *    retention, personal data, consent; `manifest-parts.ts`). The collections feature part's `finish` registers the content model once
- *    every plugin's blocks and tables are.
+ *    every plugin's tables are.
  *
  * The admin's parts (pages, sidebar, widgets, panels, settings sections; decision 0009) are checked by their feature part and
  * shown by the admin: development plugins' built in by its Nuxt module (`apps/admin/modules/shade-plugins.ts`),

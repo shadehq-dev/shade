@@ -57,10 +57,10 @@ export interface PluginRead {
 }
 
 /** Core's own read routes, by their first segment: a plugin with this name may add no read models. */
-export const CORE_READ_SEGMENTS: ReadonlySet<string> = new Set(['site', 'blocks', 'media', 'data', 'collections', 'plugin-sites', 'openapi.json'])
+export const CORE_READ_SEGMENTS: ReadonlySet<string> = new Set(['site', 'media', 'data', 'collections', 'plugin-sites', 'openapi.json'])
 
 /** The keys of the site data that are core's own. */
-export const CORE_SITE_KEYS: ReadonlySet<string> = new Set(['locale', 'settings', 'plugins', 'consent', 'contentSources', 'visitorAccounts', 'blockTemplates'])
+export const CORE_SITE_KEYS: ReadonlySet<string> = new Set(['locale', 'settings', 'plugins', 'consent', 'contentSources', 'visitorAccounts'])
 
 /** The content types a read model's own `Response` may have. */
 export const READ_CONTENT_TYPES: readonly string[] = ['text/css', 'text/plain', 'application/json', 'application/xml']

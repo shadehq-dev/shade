@@ -16,7 +16,7 @@
     "switchFailed": "Could not switch the plugin",
     "off": {
       "title": "Switch {name} off?",
-      "description": "Its pages, blocks, routes and AI tools stop right away and the site rebuilds. Its data is kept, so switching it on again brings everything back.",
+      "description": "Its pages, routes and AI tools stop right away and the site rebuilds. Its data is kept, so switching it on again brings everything back.",
       "confirm": "Switch off"
     },
     "settings": {
@@ -30,15 +30,6 @@
     "export": "Export data",
     "turnOff": {
       "requiredBy": "Switch these off first: {names}",
-      "usedIn": "Not used in any page | Used in 1 page | Used in {count} pages",
-      "live": "live",
-      "blocks": {
-        "legend": "Its blocks in these pages",
-        "hide": "Keep them, hidden",
-        "hideHelp": "They come back when you switch the plugin on again.",
-        "remove": "Remove them",
-        "removeHelp": "Saves new versions without them; you can restore earlier versions from the history."
-      },
       "items": "Its items disappear from the site",
       "itemCount": "No {label} | 1 of {label} | {count} {label}",
       "dataKept": "Its data is kept",
@@ -114,7 +105,6 @@
         "signed": "Signed by {key}, a key this instance trusts. That says who made it, not what it may do: check what it asks for below.",
         "unknownKey": "Signed with a key this instance does not trust ({key}), so it counts as unsigned. Nobody has checked this plugin's code. Install it only if you trust where it comes from.",
         "losesSignature": "The installed version was signed with a trusted key, and this file is not. Install it only if you know why.",
-        "blocks": "Add blocks for the team, made of SHADE's own blocks: {names}",
         "adminPages": "Add pages for admins, forms SHADE shows: {names}"
       },
       "confirmName": "Type {name} to confirm",
@@ -328,7 +318,6 @@
         "sharedCollections": "Shares these collections with plugins that build on it: those plugins may then be granted them, and their own consent says so",
         "adminPlaces": "Shows in these places of the admin, for information: they run with the editor’s own rights",
         "sideContainer": "Runs a container of its own next to SHADE",
-        "blocks": "Adds blocks for the team, made of SHADE’s own blocks",
         "adminPages": "Adds pages for admins, forms SHADE shows"
       }
     },

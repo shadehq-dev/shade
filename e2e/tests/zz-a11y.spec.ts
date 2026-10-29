@@ -1,3 +1,4 @@
+import { headingTree } from '../content'
 import { expect, test } from '../test'
 import { expectAccessible } from '../a11y'
 
@@ -13,8 +14,8 @@ for (const path of screens) {
   })
 }
 
-test('an entry with blocks meets WCAG 2.1 AA in its editor', async ({ page }) => {
-  const created = await page.request.post('/api/collections/entry-probe-pages', { data: { data: { title: 'Toegankelijk', slug: `a11y-${Date.now()}`, content: [{ id: 'gap', type: 'spacer', variant: 'space', props: { size: 'md' } }] } } })
+test('an entry with a tree meets WCAG 2.1 AA in its editor', async ({ page }) => {
+  const created = await page.request.post('/api/collections/entry-probe-pages', { data: { data: { title: 'Toegankelijk', slug: `a11y-${Date.now()}`, content: headingTree('Toegankelijk') } } })
   const { id } = await created.json() as { id: string }
   await page.goto(`/collections/entry-probe-pages/${id}`)
   await page.waitForLoadState('networkidle')

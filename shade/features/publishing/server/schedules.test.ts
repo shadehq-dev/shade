@@ -1,4 +1,3 @@
-import '../../../blocks'
 import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../kernel/context'

@@ -5,7 +5,6 @@
  * core entry, the plugin SDK), so the loader knows every feature part before it runs and a manifest type-checks with
  * every part and hook. A feature with a new part or hook adds it here.
  */
-import '../blocks/manifest'
 import '../features/ai/server/mcp/manifest'
 import '../features/consent/server/manifest'
 import '../features/data/server/manifest'

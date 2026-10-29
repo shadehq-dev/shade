@@ -1,9 +1,7 @@
 import { inArray } from 'drizzle-orm'
-import { blockView, textLists, getBlock, toNodeTree } from '../../../blocks'
 import { linesOf } from '../../../fields/textarea/shared'
 import type { PgTable } from 'drizzle-orm/pg-core'
 import * as z from 'zod'
-import type { BlockNode } from '../../../blocks'
 import { fieldType, hasTranslatable, isTranslatable } from '../../../fields'
 import { serverFieldType } from '../../../fields/server'
 import { Id } from '../../../kernel/common'
@@ -18,10 +16,8 @@ import { childTable, column, type Side } from './model'
  * Text in the site's other languages (decision 0005, "Implementation design"). The default language lives in the
  * entry's own columns; every other language is a `Translation`: the same shape as entry data, holding only
  * translatable fields — group members as objects, repeater items as `{ id, …members }` (matched to the stored item
- * by id), a blocks field as `{ [blockId]: { prop: value } }`, where a block's repeater prop is again a list of
- * `{ id, …members }` (matched by the item's id). Stored per table in its `<table>_locales` table. A blocks field's
- * node tree (decision 0014) keeps the block ids, so its translations stay as they were: they are laid over its block
- * view (`blockView`) by id.
+ * by id). Stored per table in its `<table>_locales` table. A tree field holds every language itself (decision 0014),
+ * so it is never translated here.
  */
 
 /** Text of one language, shaped like entry data but with translatable fields only. */
@@ -202,9 +198,6 @@ export function applyTranslation(fields: readonly FieldDescriptor[], data: Data,
         missing.push(...merged.missing)
         return merged.data
       })
-    } else if (field.kind === 'blocks' && isTranslatable(field)) {
-      // Translated in the block view (by block id, as stored per language), stored as a node tree again (decision 0014).
-      out[field.name] = toNodeTree(translateTree(blockView(value), (translated as Record<string, Data> | undefined) ?? {}, at(field.name), missing))
     } else if (isTranslatable(field)) {
       if (!isEmpty(translated)) out[field.name] = translated
       else if (!isEmpty(value)) missing.push(at(field.name))
@@ -213,60 +206,12 @@ export function applyTranslation(fields: readonly FieldDescriptor[], data: Data,
   return { data: out, missing }
 }
 
-/**
- * What can be translated in a block type: its top-level text props, and its repeater props with their text members
- * (the items' translations are matched by item id, see `withItemIds` in shade/blocks/tree/utils.ts).
- */
-function blockText(type: string): { props: string[], repeaters: { name: string, members: string[] }[] } {
-  const definition = getBlock(type)
-  const fields = definition?.fields ?? []
-  return {
-    props: fields.filter(field => !fieldType(field).nested && isTranslatable(field)).map(field => field.name),
-    repeaters: fields.flatMap((field) => {
-      const nested = fieldType(field).nested?.(field)
-      if (!nested || nested.table === 'same') return []
-      const members = nested.fields.filter(member => !fieldType(member).nested && isTranslatable(member)).map(member => member.name)
-      return members.length ? [{ name: field.name, members }] : []
-    }).concat(textLists(definition))
-  }
-}
-
-const itemsOf = (value: unknown): Data[] => (Array.isArray(value) ? value.filter((item): item is Data => !!item && typeof item === 'object') : [])
-
-function translateTree(tree: BlockNode[], overrides: Record<string, Data>, base: string, missing: string[]): BlockNode[] {
-  return tree.map((node, index) => {
-    const at = `${base}.${index}`
-    const props = { ...node.props }
-    const text = blockText(node.type)
-    for (const name of text.props) {
-      const translated = overrides[node.id]?.[name]
-      if (!isEmpty(translated)) props[name] = translated
-      else if (!isEmpty(node.props[name])) missing.push(`${at}.props.${name}`)
-    }
-    for (const { name, members } of text.repeaters) {
-      if (!Array.isArray(node.props[name])) continue
-      const byId = new Map(itemsOf(overrides[node.id]?.[name]).map(item => [item.id, item]))
-      props[name] = itemsOf(node.props[name]).map((item, position) => {
-        const translated = typeof item.id === 'string' ? byId.get(item.id) : undefined
-        const out = { ...item }
-        for (const member of members) {
-          if (!isEmpty(translated?.[member])) out[member] = translated![member]
-          else if (!isEmpty(item[member])) missing.push(`${at}.props.${name}.${position}.${member}`)
-        }
-        return out
-      })
-    }
-    const children = node.children ? translateTree(node.children, overrides, `${at}.children`, missing) : undefined
-    return { ...node, props, ...(children ? { children } : {}) }
-  })
-}
-
 // ─── input ───────────────────────────────────────────────────────────────────────────────────────
 
 /**
  * Schema of a translation sent by the editor for one language: translatable fields only, each optional and
  * nullable (null or missing falls back), checked like the field itself (`mode`); repeater items need the `id` of
- * the item they translate; blocks `{ [blockId]: { prop: value } }`.
+ * the item they translate.
  */
 export function translationSchema(fields: readonly FieldDescriptor[], mode: EntrySchemaMode): z.ZodType {
   const shape: Record<string, z.ZodType> = {}
@@ -280,8 +225,6 @@ export function translationSchema(fields: readonly FieldDescriptor[], mode: Entr
         const item = (translationSchema(nested.fields, mode) as z.ZodObject).extend({ id: Id })
         shape[field.name] = z.array(item).max(1000).optional()
       }
-    } else if (field.kind === 'blocks' && isTranslatable(field)) {
-      shape[field.name] = z.record(z.string().max(64), z.record(z.string(), z.unknown())).optional()
     } else if (isTranslatable(field)) {
       const result = type.schema(field, {
         mode,
@@ -298,8 +241,8 @@ export function translationSchema(fields: readonly FieldDescriptor[], mode: Entr
 }
 
 /**
- * Keeps only what can be translated on the entry as it is: repeater items that still exist (by id), blocks that are
- * still in the tree and their translatable props, and drops empty values (they fall back).
+ * Keeps only what can be translated on the entry as it is: repeater items that still exist (by id), and drops empty
+ * values (they fall back).
  */
 export function cleanTranslation(fields: readonly FieldDescriptor[], data: Data, translation: Translation): Translation {
   const out: Translation = {}
@@ -317,31 +260,6 @@ export function cleanTranslation(fields: readonly FieldDescriptor[], data: Data,
         .map(item => ({ id: item.id, ...cleanTranslation(nested.fields, items.get(item.id)!, item) }))
         .filter(item => Object.keys(item).length > 1)
       if (cleaned.length) out[field.name] = cleaned
-    } else if (field.kind === 'blocks') {
-      const nodes = new Map<string, BlockNode>()
-      const collect = (tree: BlockNode[]) => tree.forEach((node) => {
-        nodes.set(node.id, node)
-        if (node.children) collect(node.children)
-      })
-      collect(blockView(data[field.name]))
-      const cleaned: Record<string, Data> = {}
-      for (const [id, props] of Object.entries(value as Record<string, Data>)) {
-        const node = nodes.get(id)
-        if (!node) continue
-        const text = blockText(node.type)
-        const kept: Data = Object.fromEntries(Object.entries(props).filter(([name, prop]) => text.props.includes(name) && !isEmpty(prop)))
-        // Repeater props: items that still exist (by id), with their non-empty text members.
-        for (const { name, members } of text.repeaters) {
-          const stored = new Set(itemsOf(node.props[name]).map(item => item.id).filter(itemId => typeof itemId === 'string'))
-          const items = itemsOf(props[name])
-            .filter(item => typeof item.id === 'string' && stored.has(item.id))
-            .map(item => ({ id: item.id, ...Object.fromEntries(members.filter(member => !isEmpty(item[member])).map(member => [member, item[member]])) }))
-            .filter(item => Object.keys(item).length > 1)
-          if (items.length) kept[name] = items
-        }
-        if (Object.keys(kept).length) cleaned[id] = kept
-      }
-      if (Object.keys(cleaned).length) out[field.name] = cleaned
     } else if (!isEmpty(value)) {
       out[field.name] = value
     }

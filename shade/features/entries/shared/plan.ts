@@ -44,7 +44,6 @@ interface PlanContext {
  * | date | `date`, or `timestamptz` when `time` |
  * | select | `text` + check constraint on the option values |
  * | richtext | `jsonb` (document) |
- * | blocks | `jsonb not null default '[]'` (validated block tree) |
  * | image, file | `<name>_id uuid references media(id)` |
  * | relation | `<name>_id uuid references <target>(id)` |
  * | relation many | join table `<table>_<name>(parent_id → this on delete cascade, <target>_id → target, position)` |
@@ -204,7 +203,6 @@ function addFields(table: TablePlan, fields: readonly FieldDescriptor[], groupPa
  * Adds a `<table>_locales` table to `table` and every repeater table below it that has translatable columns: id,
  * `parent_id` (cascade), `locale`, then those columns, all nullable (missing text falls back to the default
  * language). Unique per (row, language); a column that is unique on the main table is unique per language.
- * A blocks column holds the other language's block text there, by block id (`{ [blockId]: props }`).
  */
 function addLocaleTables(table: TablePlan, singletonMain: boolean): void {
   const translatable = table.columns.filter(column => column.translatable)

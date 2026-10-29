@@ -95,7 +95,7 @@ registerManifestPart({
       if (problem) problems.push(problem)
     }
   },
-  // The content model as a whole: built-in and plugins' collections that refer to each other and to blocks. And a
+  // The content model as a whole: built-in and plugins' collections that refer to each other. And a
   // plugin's own actor (decision 0008) may be granted core's collections, its own and those shared by a plugin it
   // requires (decision 0009), never any other plugin's.
   validateAll: (plugins, problems) => {
@@ -111,7 +111,7 @@ registerManifestPart({
     registerCollectionTables(plugin.db.collectionTables)
     tables.push(...Object.keys(plugin.db.collectionTables))
   },
-  // Registered once every plugin's blocks and tables are: the collections and their permissions.
+  // Registered once every plugin's tables are: the collections and their permissions.
   finish: plugins => registerContentModel(plugins)
 })
 

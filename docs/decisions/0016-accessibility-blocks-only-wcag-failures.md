@@ -5,6 +5,8 @@ checked on the tree) and old 0072 (only WCAG failures block), with the accessibi
 implemented axe checks, the server run of old 0059 point 2, old 0063's images without alt, and the website editor plan's
 security rule 5 and step B6.
 
+*Amended* on 29 October 2026 (editor plan C9, Dimitri, 28 October 2026: "remove now, rebuild next" and the theme on the canvas): the component library the publish check reads has the library components only; registered blocks, which it read as code components, are gone.
+
 *Amended* on 28 October 2026 (editor plan C5a): the checker reads a component's variants (`ComponentEntry.variants`, `defaultVariant`): an instance is checked with its variant's classes and property defaults, the instance's own or the component's default one. Only a variant the library doesn't describe is refused (`component-variant`).
 
 *Amended* on 24 October 2026 (naming pull request 11, the ports, [0004](0004-the-code-and-the-api.md) point 18): the check's thread entry is `dist/accessibility-thread.mjs` (was `accessibility-worker.mjs`), and the cited tests say thread for the check's worker thread.

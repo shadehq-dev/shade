@@ -8,7 +8,7 @@
       "sent": "Sent",
       "download": "Download CSV",
       "empty": "Nothing sent through this form yet.",
-      "noForms": "No forms yet. Build one under Forms, then put it on a page with the Form block.",
+      "noForms": "No forms yet. Build one under Forms, then put it on a page with the Form starter component.",
       "delete": {
         "label": "Delete this submission",
         "title": "Delete this submission?",

@@ -1,7 +1,7 @@
 import { defineCollection } from '../define'
 
 /**
- * Built-in: forms editors build themselves (decision 0010, the form builder). The Form block shows one on a page;
+ * Built-in: forms editors build themselves (decision 0010, the form builder). A page shows one with its form element;
  * what visitors send arrives under Form submissions, and by email when addresses are set.
  */
 export const formsCollection = defineCollection({
@@ -44,7 +44,7 @@ export const formsCollection = defineCollection({
     },
     { kind: 'text', name: 'submitLabel', label: 'Button label', required: true, maxLength: 40, defaultValue: 'Send' },
     { kind: 'textarea', name: 'successMessage', label: 'Message after sending', required: true, maxLength: 300, defaultValue: 'Thank you! We received your message.' },
-    // On the form, not the block, so the server can require it (decision 9).
+    // On the form, not the page, so the server can require it (decision 9).
     { kind: 'text', name: 'consent', label: 'Consent checkbox', maxLength: 300, help: 'Empty: no checkbox. Otherwise visitors must tick it to send the form, and what they agreed to is kept with the submission.' },
     { kind: 'textarea', name: 'notify', label: 'Email submissions to', maxLength: 1000, translatable: false, help: 'Email addresses, separated by commas. Empty: submissions are only kept in the admin.' }
   ],

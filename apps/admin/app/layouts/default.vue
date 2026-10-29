@@ -6,7 +6,7 @@ import type { ClientPluginSidebarEntry } from '~~/modules/shade-plugins'
 const open = ref(false)
 const can = useCan()
 const { t, te, locale } = useI18n()
-// Which plugins are on decides which plugin entries, collections and blocks appear.
+// Which plugins are on decides which plugin entries and collections appear.
 await usePluginSwitch().load().catch(() => null)
 
 useDashboard()

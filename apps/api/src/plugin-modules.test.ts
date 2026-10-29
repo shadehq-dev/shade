@@ -17,11 +17,11 @@ afterAll(() => {
 mkdirSync(join(packages, 'notes'))
 writeFileSync(join(packages, 'notes', 'plugin.mjs'), [
   'import { assertCan } from \'@shadestack/plugin-sdk/server\'',
-  'import { defineBlock } from \'@shadestack/plugin-sdk/shared\'',
+  'import { defineCollection } from \'@shadestack/plugin-sdk/shared\'',
   'import { sql } from \'drizzle-orm\'',
   'import { pgTable } from \'drizzle-orm/pg-core\'',
   'import * as z from \'zod\'',
-  'export default { assertCan, defineBlock, sql, pgTable, object: z.object }'
+  'export default { assertCan, defineCollection, sql, pgTable, object: z.object }'
 ].join('\n'))
 
 /** Runs a check script in its own Node process: the source through tsx, or a built one as it is. */

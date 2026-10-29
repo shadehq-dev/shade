@@ -2,7 +2,7 @@ import * as z from 'zod'
 import { Id } from '../kernel/common'
 
 /**
- * Link target used by link fields, navigation and blocks.
+ * Link target used by link fields, navigation and trees.
  * - `entry`: an entry of a collection with public addresses (a page, a post's item page; cleanup step 4), by collection
  *   and id. It survives slug changes (resolved at render time) and holds no foreign key: a link whose entry is gone
  *   or not public renders as plain text, and the reference checks report it when saving.

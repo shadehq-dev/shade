@@ -24,7 +24,7 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
     })
     // In Dutch too, and the other way round.
     expect(capabilityRefusal('readme-cards', 'process', 'trusted-only', 'nl')).toBe('readme-cards vraagt de mogelijkheid process, die alleen een vertrouwde plugin krijgt')
-    expect(validateCapabilities({ blocks: required({}, ['Card']) }, 'trusted', { orchestrator: 'none' }, 'readme-cards').refused).toEqual(['readme-cards requires the blocks capability, which only untrusted plugins have'])
+    expect(validateCapabilities({ adminPages: required({}, ['Cards']) }, 'trusted', { orchestrator: 'none' }, 'readme-cards').refused).toEqual(['readme-cards requires the adminPages capability, which only untrusted plugins have'])
   })
 
   it('skips an optional capability its trust does not allow, and says why (trust)', () => {
@@ -36,12 +36,12 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
   })
 
   describe('the matrix of need, trust and allowed for', () => {
-    // A definition of each kind that may be optional: email (both), payments (trusted), and blocks made optional for the
+    // A definition of each kind that may be optional: email (both), payments (trusted), and adminPages made optional for the
     // test (untrusted only; its own definition may not be optional).
-    const blocks = capabilityDefinition('blocks')!
-    registerCapability({ ...blocks, canBeOptional: true } as CapabilityDefinition)
-    afterAll(() => registerCapability(blocks))
-    const byAllowed: Record<string, CapabilityName> = { both: 'email', trusted: 'payments', untrusted: 'blocks' }
+    const adminPages = capabilityDefinition('adminPages')!
+    registerCapability({ ...adminPages, canBeOptional: true } as CapabilityDefinition)
+    afterAll(() => registerCapability(adminPages))
+    const byAllowed: Record<string, CapabilityName> = { both: 'email', trusted: 'payments', untrusted: 'adminPages' }
     const cases = (['required', 'optional'] as const).flatMap(need => (['untrusted', 'trusted'] as const).flatMap(trust => (['untrusted', 'trusted', 'both'] as const).map((allowed) => {
       const fits = allowed === 'both' || allowed === trust
       return { need, trust, capability: byAllowed[allowed]!, expected: fits ? 'active' : need === 'required' ? 'refused' : 'skipped (trust)' }

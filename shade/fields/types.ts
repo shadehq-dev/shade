@@ -63,8 +63,6 @@ export interface ValidateContext {
   problems: string[]
   /** Every collection of the content model, by slug: what a field may check of another collection. */
   collections: ReadonlyMap<string, { singleton?: boolean }>
-  /** Registered block types, when known. */
-  blockTypes?: ReadonlySet<string>
 }
 
 /** The browser-safe part of a field type: `fields/<kind>/shared.ts`. */
@@ -90,7 +88,7 @@ export interface SharedFieldType<F extends FieldDescriptor = FieldDescriptor> {
   schema: (field: F, context: SchemaContext) => FieldSchema
   plan: (field: F, context: PlanContext) => void
   validate?: (field: F, context: ValidateContext) => void
-  /** Value a new item starts with (block props, repeater items); `defaultValue` wins when set. */
+  /** Value a new item starts with (repeater items); `defaultValue` wins when set. */
   emptyValue: (field: F, emptyItem: (fields: readonly FieldDescriptor[]) => Record<string, unknown>) => unknown
   /** Text for a list cell. `t` is the admin's translate function. Default: the value as text. */
   cell?: (field: F, value: unknown, t: (key: string, values?: Record<string, unknown> | number) => string) => string

@@ -1,6 +1,5 @@
 // Users tells email which language an editor chose (registered at load, as in the API).
 import '../../team/server/kept-data'
-import '../../../blocks'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../kernel/context'
 import * as tables from '../../../exports/tables'

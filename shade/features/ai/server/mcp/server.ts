@@ -16,7 +16,7 @@ export const MCP_SERVER_INFO = { name: 'shade', version: '0.1.0' } as const
 /**
  * The most array elements and object keys one tool call's arguments may hold together (the SDK's
  * `maxToolInputElements`, GHSA-46jr-4wx8-v453): without it, one request within the body limit could exhaust the
- * API's memory while the SDK validates it. Above the largest input a tool needs: an entry with a full blocks tree
+ * API's memory while the SDK validates it. Above the largest input a tool needs: an entry with a full tree
  * (5000 nodes, `@shadestack/tree`) at about 20 per node. A call over it gets an `isError` result.
  */
 export const MCP_MAX_TOOL_INPUT_ELEMENTS = 100_000

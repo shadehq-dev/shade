@@ -21,7 +21,7 @@ import { media as mediaTable } from '../../media/server'
 /** References found in entry data: media, other entries and pages, each with its dotted path. */
 export type References = FoundReferences
 
-export { findEntryLinks } from '../../../fields/blocks/server'
+export { findEntryLinks } from '../../../fields'
 
 /** References in validated entry data. Paths are relative to `data` (`author`, `items.0.link`, `content.2.props.image`). */
 export function collectReferences(fields: readonly FieldDescriptor[], data: Record<string, unknown>, base = ''): References {
@@ -125,7 +125,7 @@ export async function altTextIssues(db: DbOrTx, refs: References): Promise<Valid
   return issues
 }
 
-/** Pseudo target for `referrers`: columns that can hold a media id (image/file fields, block trees). */
+/** Pseudo target for `referrers`: columns that can hold a media id (image/file fields, trees). */
 
 /** A column that can point at an entry of the target collection, and the chain of tables up to its side's root. */
 interface Referrer {
@@ -133,7 +133,7 @@ interface Referrer {
   /** Root table first, the table holding `column` last. */
   chain: PgTable[]
   column: string
-  /** jsonb block trees, matched by text search on the id. */
+  /** jsonb trees, matched by text search on the id. */
   json: boolean
   /** Dotted field path for messages (`seo.image`, `gallery.image`, `content`). */
   path: string
@@ -179,7 +179,7 @@ async function rootIds(db: DbOrTx, referrer: Referrer, condition: SQL): Promise<
 
 /**
  * Entries (working copies and published versions) of any registered collection that refer to entry `id` of
- * `targetSlug` — relations, page links and page links inside block trees. The entry itself is excluded.
+ * `targetSlug` — relations, page links and page links inside trees. The entry itself is excluded.
  * Returns readable labels such as `Page "About us"` or `Navigation`, for a CONFLICT message.
  */
 export async function findReferrers(db: DbOrTx, targetSlug: string, id: string): Promise<string[]> {
@@ -219,7 +219,7 @@ export async function findReferrers(db: DbOrTx, targetSlug: string, id: string):
 
 /**
  * Entries of every registered collection whose working copy or published version references media `id`
- * (image/file fields, `mediaId` inside block trees). Older history does not count.
+ * (image/file fields, `mediaId` inside trees). Older history does not count.
  */
 async function findMediaUsers(db: DbOrTx, id: string): Promise<MediaUser[]> {
   const users: MediaUser[] = []
@@ -270,72 +270,6 @@ async function findMediaUsers(db: DbOrTx, id: string): Promise<MediaUser[]> {
 export function titleOf(model: Model, data: Record<string, unknown>): string {
   const value = model.titleField ? data[model.titleField] : null
   return typeof value === 'string' && value.trim() ? value : model.singleton ? model.config.labels.singular : 'Untitled'
-}
-
-/** An entry whose blocks include a block type of a plugin (decision 0007, turning a plugin off). */
-export interface BlockUser {
-  collection: string
-  id: string
-  title: string
-  /** Where: the working copy, the published version, or both. */
-  in: ('latest' | 'published')[]
-}
-
-/**
- * Entries whose block fields (top level or in groups) hold a block whose type starts with `typePrefix`
- * (`appointments.`), anywhere in the tree, in the working copy or the published version.
- */
-export async function findBlockUsers(db: DbOrTx, typePrefix: string): Promise<BlockUser[]> {
-  // A block is a component node naming its type (decision 0014); a value no migration converted (a plugin's table)
-  // may still be an old block tree, with the type in `type`.
-  const prefix = JSON.stringify(typePrefix)
-  const path = `$.** ? (@.component starts with ${prefix} || @.type starts with ${prefix})`
-  const users: BlockUser[] = []
-  for (const config of listCollections()) {
-    const columns = blockColumns(config.fields)
-    if (!columns.length) continue
-    const model = resolveModel(config.slug)
-    const hits = new Map<string, Set<'latest' | 'published'>>()
-    const add = (id: string, state: 'latest' | 'published') => hits.set(id, (hits.get(id) ?? new Set()).add(state))
-    const matches = (table: PgTable) => sql.join(columns.map(name => sql`jsonb_path_exists(${column(table, name)}, ${path}::jsonpath)`), sql` or `)
-
-    const latest = await db.select({ id: column(model.main.table, 'id') }).from(model.main.table).where(matches(model.main.table)) as { id: string | number }[]
-    for (const row of latest) add(String(row.id), 'latest')
-    if (model.versions) {
-      const versions = await db.select({ id: column(model.versions.table, 'id') }).from(model.versions.table).where(matches(model.versions.table)) as { id: string }[]
-      if (versions.length) {
-        const published = await db.select({ id: column(model.main.table, 'id') }).from(model.main.table)
-          .where(inArray(column(model.main.table, 'published_version_id'), versions.map(row => row.id))) as { id: string | number }[]
-        for (const row of published) add(String(row.id), 'published')
-      }
-    }
-    if (!hits.size) continue
-    const titles = new Map<string, string>()
-    if (!model.singleton && model.titleField) {
-      const idColumn = column(model.main.table, 'id')
-      const rows = await db.select({ id: idColumn, title: column(model.main.table, columnName(model.titleField)) }).from(model.main.table)
-        .where(inArray(idColumn, [...hits.keys()])) as { id: string, title: string | null }[]
-      for (const row of rows) titles.set(String(row.id), row.title || 'Untitled')
-    }
-    for (const [id, states] of hits) {
-      users.push({
-        collection: config.slug,
-        id,
-        title: model.singleton ? config.labels.singular : titles.get(id) ?? 'Untitled',
-        in: (['latest', 'published'] as const).filter(state => states.has(state))
-      })
-    }
-  }
-  return users
-}
-
-/** Column names of the blocks fields stored on an entry's own table (top level and inside groups). */
-function blockColumns(fields: readonly FieldDescriptor[], prefix: string[] = []): string[] {
-  return fields.flatMap((field) => {
-    const nested = fieldType(field).nested?.(field)
-    if (nested?.table === 'same') return blockColumns(nested.fields, [...prefix, field.name])
-    return field.kind === 'blocks' ? [columnName(...prefix, field.name)] : []
-  })
 }
 
 // Media asks which entries use an item (decision 0004).

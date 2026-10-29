@@ -48,6 +48,8 @@ tests, with two rows joining it. The SDK's `postWebhook` is removed: a plugin ca
 
 *Amended* on 24 October 2026 (naming pull request 9, rebuild and build, [0004](0004-the-code-and-the-api.md) point 18): the code cites `PLUGIN_GRANTABLE_MCP_FORBIDDEN = ['media.upload', 'rebuild.request']`.
 
+*Amended* on 29 October 2026 (editor plan C9, Dimitri, 28 October 2026: "remove now, rebuild next" and the theme on the canvas): the `blocks` capability is removed with the sandbox's blocks ([0007](0007-trusted-and-untrusted-plugins.md)); the sandbox's capabilities are its admin pages, routes, hooks, email and kv.
+
 ## Context
 A plugin's consent screen is where an admin learns what a plugin will do on their instance. Until now SHADE said it in
 three lists, each grown in its own step:

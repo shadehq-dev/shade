@@ -2,16 +2,13 @@ import { findPage as findPageAt, shadeFromEnv as fromEnv, type PublishedPage, ty
 
 /**
  * `@shadestack/nuxt`: SHADE for a Nuxt site (decision 0017).
- * - `@shadestack/nuxt/module`: registers `<ShadeBlocks>` and `<ShadePreview>` and the blocks' stylesheet.
- * - `ShadeBlocks`, `ShadePreview`: also importable directly (plain Vue).
+ * - `@shadestack/nuxt/module`: registers `<ShadeTree>` and the rendering core's stylesheet.
  * - `ShadeTree`: a page of the new website editor, resolved by `@shadestack/render`'s `resolvePage` (decision 0017), with
  *   its client islands hydrated by Vue; `useHead(shadeHead(headData(…)))` for its head.
  * - `shadeFromEnv()` and `findPage()` for a catch-all page (`pages/[...slug].vue`), on the server.
  * - Everything of `@shadestack/client`. Put the theme's CSS (`themeToCss(site.theme)`) in the app's head.
  */
 export * from '@shadestack/client'
-export { ShadeBlocks, ShadePreview } from './components'
-export type { ShadeComponents } from './components'
 export { ShadeClientIsland, shadeHead, ShadeTree } from './tree'
 export type { CodeComponents, ShadeHeadInput } from './tree'
 export { cacheHeaders, headData, pageSources, renderServerIsland, resolvePage, sitemapXml } from '@shadestack/render'

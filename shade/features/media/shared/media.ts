@@ -7,7 +7,7 @@ import { Id, ListQuery, Timestamp } from '../../../kernel/common'
  */
 export const ALLOWED_IMAGE_MIME = ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif'] as const
 
-/** Documents the media library keeps besides images (for file fields and the Download block). */
+/** Documents the media library keeps besides images (for file fields). */
 export const ALLOWED_DOCUMENT_MIME = ['application/pdf'] as const
 
 /** Web fonts for the theme (`.woff2`), kept as they are like documents. */

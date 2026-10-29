@@ -193,13 +193,13 @@ export interface PluginRoute {
 
 /**
  * Manifest of an extension plugin. The core parts are declared here; the parts a feature owns (settings,
- * collections, blocks, data sources, publish checks, MCP tools, payments, retention, personal data, consent, the
+ * collections, data sources, publish checks, MCP tools, payments, retention, personal data, consent, the
  * admin's pages, sidebar, dashboard widgets, entry panels and settings sections) are
  * added by that feature's `manifest.ts` (module augmentation, decision 0004), which also checks and registers
  * them. See shade-docs: content/3.developers/3.plugins.md.
  */
 export interface ShadePlugin<N extends string = string> {
-  /** kebab-case, unique. Prefix of its tables (snake_case), actions, block types, routes and admin paths. */
+  /** kebab-case, unique. Prefix of its tables (snake_case), actions, routes and admin paths. */
   name: N
   /** Semver of the plugin. */
   version: string

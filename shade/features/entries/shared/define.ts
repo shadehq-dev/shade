@@ -45,16 +45,10 @@ export interface CollectionConfig<
   linkable?: boolean
   /**
    * Its entries can be another collection's item template (decision 0013): `collection` is the field naming that
-   * collection (one with `itemPages`), `path` the field with its items' address. A template's blocks bind to the
+   * collection (one with `itemPages`), `path` the field with its items' address. A template's tree binds to the
    * items' fields, and the collection's data source leaves templates out.
    */
   templates?: { collection: F[number]['name'], path: F[number]['name'] }
-  /**
-   * Lists and Cards (data blocks, decision 0005) may stand in its blocks fields: a page chooses which data they show.
-   * Other collections' blocks fields take every other block.
-   */
-  dataBlocks?: boolean
-
   admin?: {
     /** Sidebar group, e.g. "Content", "Shop". Collections without a group go under "Collections". */
     group?: string

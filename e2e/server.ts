@@ -87,7 +87,7 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
     const needs = JSON.parse(readFileSync(`${root}e2e/fixtures/needs-probe-0.1.0.shade-plugin.json`, 'utf8')) as Record<string, unknown>
     await db.insert(tables.pluginPackages).values({ name: 'needs-probe', version: '0.1.0', package: needs, signedBy: 'shade-tests-requires' })
     // A plugin repository's browser tests: its own package (SHADE_E2E_PLUGINS, plugins.ts). Core's own run instead
-    // installs its entry-probe fixture, switched on: collections with blocks, a slug, a singleton and item pages for
+    // installs its entry-probe fixture, switched on: collections with a tree, a slug, a singleton and item pages for
     // the content screens (decision 0013: the built-in collections are forms only); its user-probe fixture,
     // switched on: routes for users (decision 0011); slot-probe,
     // in every place of the admin (decision 0009), and process-probe, with processes on the worker (decision 0010

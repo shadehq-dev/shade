@@ -24,7 +24,7 @@ export const pages = defineCollection({
   labels: { singular: 'Page', plural: 'Pages' },
   fields: [
     { kind: 'group', name: 'seo', label: 'SEO', fields: [{ kind: 'image', name: 'image', label: 'Image' }] },
-    { kind: 'blocks', name: 'content', label: 'Content' }
+    { kind: 'tree', name: 'content', label: 'Content' }
   ]
 })
 export const navigation = defineCollection({
@@ -53,7 +53,7 @@ describe('EntryData', () => {
     }>()
   })
 
-  it('infers blocks, groups, nested repeaters with links and selects', () => {
+  it('infers trees, groups, nested repeaters with links and selects', () => {
     expectTypeOf<EntryData<typeof pages>['content']>().toEqualTypeOf<NodeTree>()
     expectTypeOf<EntryData<typeof pages>['seo']['image']>().toEqualTypeOf<ImageValue | null>()
     expectTypeOf<EntryData<typeof navigation>['items'][number]['children'][number]['link']>().toEqualTypeOf<LinkValue>()

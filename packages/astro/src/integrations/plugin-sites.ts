@@ -54,19 +54,17 @@ export function writePluginSites(sites: readonly PluginPackageSite[], dir: strin
 }
 
 /**
- * The virtual module: each plugin's `site/index.ts` exports `components` (block type → Astro component), for the
- * site to know its data and personal blocks `blocks` (their definitions), and may export `head`, an Astro component
- * the layout renders in every page's `<head>` while the plugin is on (decision 0009).
+ * The virtual module: each plugin's `site/index.ts` may export `head`, an Astro component the layout renders in every
+ * page's `<head>` while the plugin is on (decision 0009).
  */
 export function pluginSitesModule(entries: readonly { name: string, entry: string }[]): string {
   const imports = entries.map((item, index) => `import * as site${index} from ${JSON.stringify(item.entry.split(sep).join('/'))}`)
-  const list = entries.map((item, index) => `  { name: ${JSON.stringify(item.name)}, components: site${index}.components ?? {}, blocks: site${index}.blocks ?? [], head: site${index}.head ?? null }`)
+  const list = entries.map((item, index) => `  { name: ${JSON.stringify(item.name)}, head: site${index}.head ?? null }`)
   return [...imports, 'export const pluginSites = [', list.join(',\n'), ']', ''].join('\n')
 }
 
 /**
- * The block components of the server packages installed on SHADE (decision 0007, roadmap 15.3), compiled with the
- * site: before the build their site parts are fetched from SHADE into `.shade/plugins/` and offered to the site as
+ * The site parts of the server packages installed on SHADE (decision 0007, roadmap 15.3), compiled with the site: before the build their site parts are fetched from SHADE into `.shade/plugins/` and offered to the site as
  * `virtual:shade/plugin-sites`. A build fails when SHADE can't say which there are; other commands go on without.
  */
 export function pluginSites(options: PluginSitesOptions): AstroIntegration {
@@ -80,7 +78,7 @@ export function pluginSites(options: PluginSitesOptions): AstroIntegration {
           entries = writePluginSites(await fetchPluginSites(options.apiUrl, options.token, options.fetch), dir)
         } catch (error) {
           if (command === 'build') throw error
-          logger.warn(`No server packages' blocks: ${error instanceof Error ? error.message : String(error)}`)
+          logger.warn(`No server packages' site parts: ${error instanceof Error ? error.message : String(error)}`)
         }
         if (command === 'dev') {
           for (const folder of options.devPlugins ?? []) {
@@ -88,7 +86,7 @@ export function pluginSites(options: PluginSitesOptions): AstroIntegration {
             if (existsSync(entry)) entries.push({ name: basename(folder), entry })
           }
         }
-        if (entries.length) logger.info(`Plugin blocks from: ${entries.map(item => item.name).join(', ')}`)
+        if (entries.length) logger.info(`Plugin site parts from: ${entries.map(item => item.name).join(', ')}`)
         const code = pluginSitesModule(entries)
         updateConfig({
           vite: {

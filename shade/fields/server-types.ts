@@ -12,7 +12,7 @@ export interface FoundReferences {
   media: { id: string, path: string, image: boolean, accept?: readonly string[] }[]
   /** Relations: entries the data is joined with (populated on read). */
   entries: { collection: string, id: string, path: string }[]
-  /** Links to entries with a public address (link fields, links inside block trees), resolved to paths on read. */
+  /** Links to entries with a public address (link fields, links inside trees), resolved to paths on read. */
   links: { collection: string, id: string, path: string }[]
 }
 

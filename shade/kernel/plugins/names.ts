@@ -1,8 +1,8 @@
 /*
  * The namespace rule for what a plugin registers (cleanup step 6), one rule checked in one place:
- * - Identifiers that other code names (actions in `can()`, block types in page content, data sources, collection
+ * - Identifiers that other code names (actions in `can()`, data sources, collection
  *   slugs in URLs, tables in SQL, MCP tools) are written in full by the plugin and checked: `<name>.…`
- *   (actions, block types, data sources), `<name>-…` (collection slugs) or `<snake_name>_…` (tables, MCP tools).
+ *   (actions, data sources), `<name>-…` (collection slugs) or `<snake_name>_…` (tables, MCP tools).
  * - Keys only SHADE itself uses (schedules, retention kinds, personal data sources, consent categories) are written short
  *   (`orders`) and registered as `<name>.<key>` (`commerce.orders`).
  */
@@ -20,7 +20,7 @@ export function inNamespace(plugin: string, id: string, form: NameForm): boolean
   return id.startsWith(prefix) && id.length > prefix.length
 }
 
-/** The problem with an identifier outside the plugin's namespace, or null. `what` names it: `block type "x"`. */
+/** The problem with an identifier outside the plugin's namespace, or null. `what` names it: `data source "x"`. */
 export function namespaceProblem(plugin: string, what: string, id: string, form: NameForm): string | null {
   return inNamespace(plugin, id, form) ? null : `${what} "${id}" must start with "${prefixOf(plugin, form)}"`
 }
@@ -34,7 +34,7 @@ export function shortKeyProblem(what: string, key: string): string | null {
 }
 
 /**
- * Keys a plugin declares twice, as problems (`block type "x" is declared twice`): the registries refuse a repeat, and
+ * Keys a plugin declares twice, as problems (`data source "x" is declared twice`): the registries refuse a repeat, and
  * finding it while validating keeps a load all or nothing.
  */
 export function repeatProblems(what: string, keys: readonly string[]): string[] {

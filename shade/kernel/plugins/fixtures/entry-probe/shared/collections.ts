@@ -3,11 +3,11 @@ import { defineCollection } from '@shadestack/plugin-sdk/shared'
 /*
  * The collections core's content tests run on (decision 0013): since the built-in collections are forms only, the
  * tests of entries, versions, translations, links, releases, reviews, schedules, media use and the AI's collection
- * tools need collections with blocks, a slug, a singleton and item pages. These are those, with tables of their own
+ * tools need collections with a tree, a slug, a singleton and item pages. These are those, with tables of their own
  * (`shade-plugin collections`, then the fixture's migrations). Test only: no instance has them.
  */
 
-/** Entries with an address of their own and a blocks field: what core's tests call pages. */
+/** Entries with an address of their own and a tree field: what core's tests call pages. */
 export const probePages = defineCollection({
   slug: 'entry-probe-pages',
   labels: { singular: 'Page', plural: 'Pages' },
@@ -27,12 +27,11 @@ export const probePages = defineCollection({
         { kind: 'toggle', name: 'noindex', label: 'Hide from search engines' }
       ]
     },
-    { kind: 'blocks', name: 'content', label: 'Content' }
+    { kind: 'tree', name: 'content', label: 'Content' }
   ],
   admin: { group: 'Entry probe', icon: 'i-lucide-file-text', listColumns: ['title', 'slug', 'status', 'updatedAt'] },
   publicApi: {},
   linkable: true,
-  dataBlocks: true,
   ai: { read: true, write: true },
   access: { editor: ['read', 'create', 'update', 'publish', 'delete'], ai: ['read', 'create', 'update'] }
 })

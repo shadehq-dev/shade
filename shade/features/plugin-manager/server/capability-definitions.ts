@@ -16,7 +16,7 @@ import {
 /*
  * The definitions of the capabilities without a provider of their own (plugin platform design §6), registered by the
  * plugin manager: `http`, `schedule`, `process` and `network`, the entries carried from the manifest's core parts and the
- * admin (`allowedSources`, `sharedCollections`, `adminPlaces`) and the sandbox's (`blocks`, `adminPages`). The others
+ * admin (`allowedSources`, `sharedCollections`, `adminPlaces`) and the sandbox's (`adminPages`). The others
  * register with the feature that gives them: `users` (users), `personalData` (privacy), `forms` (forms), `content`
  * and `rebuild` (publishing), `email` (email), `payments` (payments) and `kv` (kv).
  *
@@ -205,10 +205,8 @@ registerCapability<NoParams>({
   available: always
 })
 
-// The sandbox's own (decision 0007): lines from the sandbox package (its blocks' labels, its pages' titles).
-for (const name of ['blocks', 'adminPages'] as const) {
-  registerCapability<NoParams>({ name, allowedFor: 'untrusted', params: NoCapabilityParams, lines: linesWith(name), canBeOptional: false, available: always })
-}
+// The sandbox's own (decision 0007): lines from the sandbox package (its pages' titles).
+registerCapability<NoParams>({ name: 'adminPages', allowedFor: 'untrusted', params: NoCapabilityParams, lines: linesWith('adminPages'), canBeOptional: false, available: always })
 
 /** Where a plugin shows in the admin, as `adminPlaces` lines: `widgets to-ship`, `panels posts`, `settings general`. */
 export function adminPlaceLines(admin: Parameters<typeof adminPlacesOf>[0]): string[] {

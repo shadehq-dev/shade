@@ -92,7 +92,6 @@ export {
 export type { HealthProblem, PluginHealth } from '../features/plugin-manager/shared/health'
 export * from '../features/ai/server/ai-changes'
 export * from '../features/audit/server/audit'
-export * from '../blocks/service'
 export { contentModel, registerContentModel } from '../features/entries/server/content-model'
 // Everything except `uncheckedEntries`, which only the facades inside core may use.
 export {
@@ -117,8 +116,8 @@ export * from '../features/publishing/server/reviews'
 export * from '../features/publishing/server/releases'
 export * from '../features/publishing/server/frontends'
 export * from '../features/media/server/media'
-// The media references in a block tree (the blocks field's scanner), for the apps.
-export { findMediaReferences } from '../fields/blocks/server'
+// The media references in a tree (the tree field's scanner), for the apps.
+export { findMediaReferences } from '../fields/references'
 export * from '../features/publishing/server/public'
 export * from '../features/publishing/server/read-api'
 export * from '../features/publishing/server/rebuild'
@@ -135,7 +134,6 @@ export * from '../features/plugin-manager/server/turn-off'
 export * from '../features/plugin-manager/server/untrusted'
 export * from '../features/plugin-manager/server/signatures'
 export * from '../features/plugin-manager/server/packages'
-export * from '../features/plugin-manager/server/plugin-blocks'
 export * from '../features/plugin-manager/server/plugin-pages'
 export * from '../features/plugin-manager/server/admin-parts'
 export { instanceTrust, pluginTrustView, type InstanceTrustConfig } from '../features/plugin-manager/server/trust-info'

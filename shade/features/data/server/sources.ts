@@ -3,11 +3,9 @@ import { fromZodError, notFound } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
 import { isAvailable } from '../../../kernel/plugins/switch'
 import { fieldType } from '../../../fields'
-import { listPublicEntries, setDataBlockChecks } from '../../entries/server'
+import { listPublicEntries, setTreeDataChecks } from '../../entries/server'
 import { itemPathsOf } from '../../paths/server'
 import { type EntryFilter, type FieldDescriptor, buildEntrySchema, getCollection, listCollections, type CollectionConfig } from '../../entries/shared'
-import { getBlock, isDataBlock } from '../../../blocks'
-import type { BlockNode } from '../../../blocks'
 import { PAGE_TYPE, SourceLiteral, walkNodes, type NodeTree, type TypeEnvironment } from '@shadestack/tree'
 import type { ValidationIssue } from '../../../kernel/common'
 import { DataSourceName, MAX_ITEMS, itemFieldsOf, type DataItem, type DataSourceInfo, type ItemField } from '../shared/sources'
@@ -254,58 +252,10 @@ export function treeTypes(fields: readonly FieldDescriptor[], itemSource?: strin
   }
 }
 
-/** Item field names of a source, or undefined when there is no such source (for `validateBlockTree`). */
-export function dataSourceFields(name: string): { name: string, kind: string }[] | undefined {
-  try {
-    return sourceNamed(name).item.map(field => ({ name: field.name, kind: field.kind }))
-  } catch {
-    return undefined
-  }
-}
-
-/**
- * Problems with the data blocks of a validated tree: an unknown source, settings the source refuses, or fields to
- * show that its items do not have. Checked
- * when content is saved, so a page never reaches the site build with a list it cannot resolve. Issue paths are
- * under `base` (`content.2.props.parameters.limit`).
- */
-export function dataBlockIssues(tree: readonly BlockNode[], base: string): ValidationIssue[] {
-  const issues: ValidationIssue[] = []
-  const visit = (nodes: readonly BlockNode[], at: string) => nodes.forEach((node, index) => {
-    const path = `${at}.${index}`
-    const definition = getBlock(node.type)
-    const source = node.props.source
-    if (definition && isDataBlock(definition) && typeof source === 'string' && source) {
-      let found: DataSource | undefined
-      try {
-        found = sourceNamed(source)
-      } catch {
-        issues.push({ path: `${path}.props.source`, message: `${definition.label}: the data source "${source}" does not exist` })
-      }
-      if (found) {
-        const parsed = settingsSchema(found.parameters).safeParse(node.props.parameters ?? {})
-        if (!parsed.success) {
-          for (const issue of parsed.error.issues) {
-            issues.push({ path: [path, 'props', 'parameters', ...issue.path.map(String)].join('.'), message: `${definition.label}: ${issue.message}` })
-          }
-        }
-        const names = new Set(found.item.map(field => field.name))
-        const show = Array.isArray(node.props.show) ? node.props.show as { field?: unknown }[] : []
-        show.forEach((entry, at) => {
-          if (!names.has(String(entry.field))) issues.push({ path: `${path}.props.show.${at}.field`, message: `${definition.label}: items of "${source}" have no field "${String(entry.field)}"` })
-        })
-      }
-    }
-    if (node.children) visit(node.children, `${path}.children`)
-  })
-  visit(tree, base)
-  return issues
-}
-
 /**
  * Problems with the data sources written in a node tree (`{ source, parameters }`, decisions 0005, 0014): an Each's,
  * and a component instance's source property (editor plan C5). The node tree checks only their shape (0014), so core
- * checks that the source exists (and is on) and takes those parameters, as it does for a List block's. An Each over a
+ * checks that the source exists (and is on) and takes those parameters. An Each over a
  * binding (`entry.items`, a component's source property in its own tree) is the expression checker's. Issue paths are
  * under `base` (`content.nodes.2.source.value.parameters.limit`).
  */
@@ -340,5 +290,5 @@ export function eachSourceIssues(tree: NodeTree, base: string): ValidationIssue[
   return issues
 }
 
-// Entries validates blocks fields with these (decision 0004: data registers, entries asks).
-setDataBlockChecks({ sourceFields: dataSourceFields, issues: dataBlockIssues, eachIssues: eachSourceIssues, treeTypes })
+// Entries validates tree fields with these (decision 0004: data registers, entries asks).
+setTreeDataChecks({ eachIssues: eachSourceIssues, treeTypes })

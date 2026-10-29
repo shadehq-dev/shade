@@ -1,16 +1,14 @@
 import { SCHEMA_VERSION, summarizeChanges, type NodeTree, type TreeChange } from '@shadestack/tree'
-import { asNodeTree, diffBlockNodes, type BlockChange } from '../../../blocks'
 import type { FieldDescriptor } from '../../../fields'
 
 /**
  * One difference between two versions of an entry. `labels` are the field labels from the collection root (a
- * group's fields: `['SEO', 'SEO title']`). A blocks field lists its block changes, a tree field its changes node by
+ * group's fields: `['SEO', 'SEO title']`). A tree field lists its changes node by
  * node (`summarizeChanges`, editor plan C8, with `more` left out past its limit); any other field (a repeater, a
  * relation, a link…) is changed as a whole.
  */
 export type FieldChange
   = | { kind: 'field', path: string[], labels: string[] }
-    | { kind: 'blocks', path: string[], labels: string[], changes: BlockChange[] }
     | { kind: 'tree', path: string[], labels: string[], changes: TreeChange[], more: number }
 
 /**
@@ -33,10 +31,6 @@ export function diffEntryData(
       const now = after[field.name] ?? null
       if (field.kind === 'group') {
         visit(field.fields, asRecord(old), asRecord(now), at, labelled)
-      } else if (field.kind === 'blocks') {
-        // Node by node (decision 0014), whichever form a version holds (one saved before the migration: a list).
-        const blockChanges = diffBlockNodes(asNodeTree(old), asNodeTree(now))
-        if (blockChanges.length) changes.push({ kind: 'blocks', path: at, labels: labelled, changes: blockChanges })
       } else if (field.kind === 'tree') {
         const { changes: treeChanges, more } = summarizeChanges(treeOf(old), treeOf(now), locale)
         if (treeChanges.length) changes.push({ kind: 'tree', path: at, labels: labelled, changes: treeChanges, more })

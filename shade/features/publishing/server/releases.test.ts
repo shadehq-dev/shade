@@ -1,4 +1,3 @@
-import '../../../blocks'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../kernel/context'
 import * as tables from '../../../exports/tables'

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { asNodeTree, blockView, diffBlockNodes, isNodeTree } from '../../../../blocks'
-import type { BlockNode } from '../../../../blocks'
+import { summarizeChanges, type ChangedNode } from '@shadestack/tree'
+import { asNodeTree, emptyNodeTree, isNodeTree } from '../../../../fields'
 import type { Paginated } from '../../../../kernel/common'
 import { diffEntryData, type FieldChange } from '../../shared/diff'
 import type { FieldDescriptor } from '../../../../fields'
@@ -13,7 +13,7 @@ interface VersionSummary {
   createdAt: string
 }
 
-/** A loaded version: `data` (whose `content` holds blocks when present), or `content` alone. */
+/** A loaded version: `data` (whose `content` holds a tree when present), or `content` alone. */
 interface LoadedVersion {
   id: string
   content?: unknown
@@ -21,12 +21,12 @@ interface LoadedVersion {
 }
 
 /**
- * Version history slide-over for collection entries: newest first, a preview of each version's blocks
- * (when it has any) and "Restore", which copies that version into a new one (history is never rewritten). Uses the
+ * Version history slide-over for collection entries: newest first, an outline of each version's tree
+ * (when it has one) and "Restore", which copies that version into a new one (history is never rewritten). Uses the
  * editor's `baseVersionId` for the conflict guard; without it, the newest version in the list.
  *
  * Opening an older version also compares it with the newest one ("changes since this version"): field by field
- * with `fields`, block by block otherwise. Versions load in `language`, the language being edited, so translated text is compared too.
+ * with `fields`, node by node otherwise. Versions load in `language`, the language being edited, so translated text is compared too.
  */
 const props = defineProps<{
   /** API path of the entry, e.g. `/api/collections/team-members/<id>`. */
@@ -35,7 +35,7 @@ const props = defineProps<{
   baseVersionId?: string | null
   /** Whether the editor may restore (the collection's update permission). */
   canRestore: boolean
-  /** The collection's fields, to compare versions field by field. Without them only blocks are compared. */
+  /** The collection's fields, to compare versions field by field. Without them only the trees are compared. */
   fields?: readonly FieldDescriptor[]
   /** The language being edited; null or missing for the default language. */
   language?: string | null
@@ -57,7 +57,6 @@ const emit = defineEmits<{
 const { t, locale } = useI18n()
 const toast = useToast()
 const confirm = useConfirm()
-const { byType, load: loadBlocks } = useBlockDefinitions()
 
 const perPage = 20
 const versions = ref<Paginated<VersionSummary>>({ items: [], total: 0, page: 1, perPage })
@@ -79,15 +78,14 @@ watch(open, (isOpen) => {
   if (!isOpen) return
   reset()
   void load()
-  void loadBlocks().catch(() => {})
 })
 
 const hasMore = computed(() => versions.value.items.length < versions.value.total)
 
-// An opened version: its blocks as an outline (type and headline-like text) and, for older versions, what changed
+// An opened version: its tree's top nodes as an outline (tag or component, and their first words) and, for older versions, what changed
 // since. Versions never change, so loaded ones are kept while the panel is open.
 const expanded = ref<string | null>(null)
-const previews = ref<Record<string, BlockNode[] | null>>({})
+const previews = ref<Record<string, ChangedNode[] | null>>({})
 const comparisons = ref<Record<string, FieldChange[]>>({})
 let loadedVersions = new Map<string, Promise<LoadedVersion>>()
 
@@ -108,23 +106,23 @@ function fetchVersion(id: string): Promise<LoadedVersion> {
   return loaded
 }
 
-/** A version's blocks: its node tree (decision 0014), or an old block tree. */
+/** A version's tree (decision 0014), or null when it has none. */
 function contentOf(version: LoadedVersion): unknown {
   const content = version.content ?? version.data?.content
-  return Array.isArray(content) || isNodeTree(content) ? content : null
+  return isNodeTree(content) ? content : null
 }
 
-/** A version's blocks in the block view, for the preview; null when it has none. */
-function blocksOf(version: LoadedVersion): BlockNode[] | null {
+/** A version's top nodes, for the outline (everything added to an empty tree lists them); null when it has no tree. */
+function outlineOf(version: LoadedVersion): ChangedNode[] | null {
   const content = contentOf(version)
-  return content === null ? null : blockView(content)
+  return content === null ? null : summarizeChanges(emptyNodeTree(), asNodeTree(content), locale.value).changes.map(change => change.node)
 }
 
 function compare(before: LoadedVersion, after: LoadedVersion): FieldChange[] {
   if (props.fields) return diffEntryData(props.fields, before.data ?? {}, after.data ?? {}, locale.value)
   // Node by node (`diffTrees`), so the history shows every change a review would.
-  const changes = diffBlockNodes(asNodeTree(contentOf(before)), asNodeTree(contentOf(after)))
-  return changes.length ? [{ kind: 'blocks', path: ['content'], labels: [], changes }] : []
+  const { changes, more } = summarizeChanges(asNodeTree(contentOf(before)), asNodeTree(contentOf(after)), locale.value)
+  return changes.length ? [{ kind: 'tree', path: ['content'], labels: [], changes, more }] : []
 }
 
 async function toggle(version: VersionSummary) {
@@ -137,18 +135,17 @@ async function toggle(version: VersionSummary) {
       latest && latest.id !== version.id ? fetchVersion(latest.id) : null
     ])
     if (newest) comparisons.value[version.id] = compare(loaded, newest)
-    previews.value[version.id] = blocksOf(loaded)
+    previews.value[version.id] = outlineOf(loaded)
   } catch (error) {
     toast.add({ title: t('entries.history.versionLoadFailed'), description: apiErrorMessage(error), color: 'error' })
   }
 }
 
-function summaryOf(props: Record<string, unknown>): string {
-  for (const key of ['headline', 'title', 'heading', 'label']) {
-    const value = props[key]
-    if (typeof value === 'string' && value.trim()) return value
-  }
-  return ''
+/** An outlined node as the change lists name it: an element's tag, a component's name, or what it is. */
+function nodeLabel(node: ChangedNode): string {
+  if (node.type === 'element') return `<${node.tag}>`
+  if (node.type === 'component') return node.component ?? ''
+  return t(`entries.changes.nodes.${node.type}`)
 }
 
 async function restore(version: VersionSummary) {
@@ -234,19 +231,18 @@ async function restore(version: VersionSummary) {
               </section>
               <section>
                 <p v-if="comparisons[version.id] && previews[version.id]" class="mb-1 font-medium text-highlighted">
-                  {{ t('entries.history.blocksInVersion') }}
+                  {{ t('entries.history.nodesInVersion') }}
                 </p>
                 <ol class="flex flex-col gap-1">
                   <li v-if="previews[version.id] === null" class="text-muted">
                     {{ version.note ?? t('entries.history.savedVersion') }}
                   </li>
                   <li v-else-if="!previews[version.id]!.length" class="text-muted">
-                    {{ t('entries.history.noBlocks') }}
+                    {{ t('entries.history.noNodes') }}
                   </li>
-                  <li v-for="block in previews[version.id] ?? []" :key="block.id" class="flex items-center gap-2">
-                    <UIcon :name="byType.get(block.type)?.icon ?? 'i-lucide-square'" class="size-4 shrink-0 text-muted" />
-                    <span class="font-medium">{{ byType.get(block.type)?.label ?? block.type }}</span>
-                    <span class="truncate text-muted">{{ summaryOf(block.props) }}</span>
+                  <li v-for="node in previews[version.id] ?? []" :key="node.id" class="flex items-center gap-2">
+                    <span class="font-medium">{{ nodeLabel(node) }}</span>
+                    <span v-if="node.text" class="truncate text-muted">{{ node.text }}</span>
                   </li>
                 </ol>
               </section>

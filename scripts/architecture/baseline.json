@@ -1,11 +1,9 @@
 {
   "layer": [],
   "door": [
-    "features/ai/server/mcp/tools.ts -> blocks/service.ts",
     "features/ai/server/mcp/tools.ts -> features/media/server/media.ts",
     "features/entries/server/filters.ts -> fields/server.ts",
     "features/entries/server/mapping.ts -> fields/server.ts",
-    "features/entries/server/refs.ts -> fields/blocks/server.ts",
     "features/entries/server/refs.ts -> fields/server.ts",
     "features/entries/server/translations.ts -> fields/server.ts",
     "features/entries/server/translations.ts -> fields/textarea/shared.ts",

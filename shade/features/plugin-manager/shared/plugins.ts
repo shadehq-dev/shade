@@ -55,8 +55,6 @@ export type UpdatePluginSettingsInput = z.infer<typeof UpdatePluginSettingsInput
 export interface PluginImpact {
   plugin: string
   enabled: boolean
-  /** Entries whose blocks use the plugin's block types. */
-  blocks: { collection: string, id: string, title: string, in: ('latest' | 'published')[] }[]
   /** The plugin's collections and their entry counts (their item pages disappear). */
   items: { collection: string, label: string, count: number }[]
   /** Public item pages of its collections, every language counted: what `redirectItemsTo` would redirect. */
@@ -72,8 +70,6 @@ export interface PluginImpact {
 }
 
 export const TurnOffPluginInput = z.object({
-  /** `hide`: blocks stay in pages, hidden while the plugin is off. `remove`: new versions without them. */
-  blocks: z.enum(['hide', 'remove']).default('hide'),
   /** The plugin's name, typed by the admin; needed when it holds data. */
   confirm: z.string().max(100).optional(),
   /** Whether the admin downloaded an export first (recorded in the audit entry). */

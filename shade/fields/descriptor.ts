@@ -1,5 +1,5 @@
 /**
- * Field descriptors: how the admin renders a form (block props, collection entries) and, for collections,
+ * Field descriptors: how the admin renders a form (collection entries, plugin settings) and, for collections,
  * how values are stored (see shade-docs: content/3.developers/2.collections.md). Validation comes from Zod schemas — the block's props
  * schema, or the one built from a collection's fields. Plain data (no functions) so definitions serialize.
  */
@@ -20,7 +20,6 @@ import type { FileField } from './file/shared'
 import type { RelationField } from './relation/shared'
 import type { GroupField } from './group/shared'
 import type { RepeaterField } from './repeater/shared'
-import type { BlocksField } from './blocks/shared'
 import type { TreeField } from './tree/shared'
 
 export const FIELD_KINDS = [
@@ -40,7 +39,6 @@ export const FIELD_KINDS = [
   'relation',
   'group',
   'repeater',
-  'blocks',
   'tree'
 ] as const
 export type FieldKind = (typeof FIELD_KINDS)[number]
@@ -48,7 +46,7 @@ export type FieldKind = (typeof FIELD_KINDS)[number]
 // Each field type's descriptor lives in its folder (shade/fields/<kind>/shared.ts); re-exported here with the union.
 export type { BaseField } from './base'
 export { fieldShown } from './base'
-export type { TextField, TextareaField, EmailField, UrlField, SlugField, NumberField, ToggleField, DateField, SelectField, RichTextField, LinkField, ImageField, FileField, RelationField, GroupField, RepeaterField, BlocksField, TreeField, SelectOption, RichTextFeature }
+export type { TextField, TextareaField, EmailField, UrlField, SlugField, NumberField, ToggleField, DateField, SelectField, RichTextField, LinkField, ImageField, FileField, RelationField, GroupField, RepeaterField, TreeField, SelectOption, RichTextFeature }
 
 export type FieldDescriptor<N extends string = string>
   = | TextField<N>
@@ -67,7 +65,6 @@ export type FieldDescriptor<N extends string = string>
     | RelationField<N>
     | GroupField<N>
     | RepeaterField<N>
-    | BlocksField<N>
     | TreeField<N>
 
 /** Narrow a descriptor by kind: `FieldOf<'select'>` is `SelectField`. */

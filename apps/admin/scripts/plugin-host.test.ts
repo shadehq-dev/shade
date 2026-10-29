@@ -28,7 +28,7 @@ describe('the admin’s host for plugin pages', () => {
 
   it('has every component it promises plugins’ forms, among them every field kind’s editor', () => {
     // The admin's own components (app/components, Nuxt's names drop a folder prefix the file repeats: field/FieldForm),
-    // the field kinds' editors (shade/fields/<kind>/admin) and the blocks field's (shade/blocks/admin).
+    // and the field kinds' editors (shade/fields/<kind>/admin).
     const fieldsDir = join(root, 'shade/fields')
     const known = new Set([
       ...vueNames(join(root, 'apps/admin/app/components')),
@@ -38,8 +38,7 @@ describe('the admin’s host for plugin pages', () => {
         } catch {
           return []
         }
-      }),
-      ...vueNames(join(root, 'shade/blocks/admin'))
+      })
     ])
     expect(ADMIN_HOST_COMPONENTS.filter(name => !known.has(name))).toEqual([])
     const editors = new Set(Object.values(FIELD_TYPES).map(type => type.component))

@@ -115,7 +115,7 @@
       "restore": "Restore",
       "loading": "Loading…",
       "savedVersion": "Saved version",
-      "noBlocks": "No blocks",
+      "noNodes": "No content",
       "loadOlder": "Load older versions",
       "empty": "No versions yet.",
       "loadFailed": "Could not load the history",
@@ -131,31 +131,7 @@
       "restoreFailed": "Could not restore this version",
       "compare": "Changes since this version",
       "compareNone": "Same as the latest version.",
-      "blocksInVersion": "Blocks in this version"
-    },
-    "blocks": {
-      "cannotDoThat": "That is not possible here",
-      "duplicate": "Duplicate",
-      "moveUp": "Move up",
-      "moveDown": "Move down",
-      "collapse": "Collapse",
-      "expand": "Expand",
-      "blockActions": "Actions for {name}",
-      "style": "Style",
-      "addBlock": "Add block",
-      "picker": {
-        "title": "Add block",
-        "searchPlaceholder": "Search blocks…",
-        "categories": {
-          "hero": "Heroes",
-          "content": "Content",
-          "marketing": "Marketing",
-          "media": "Media",
-          "layout": "Layout",
-          "form": "Forms"
-        },
-        "noMatches": "No blocks match, or none can go here."
-      }
+      "nodesInVersion": "Content in this version"
     },
     "changes": {
       "added": "Added",

@@ -65,7 +65,7 @@ describe('the read slot (static)', () => {
 
   it('refuses core\'s read routes and site keys, and paths it can\'t serve', () => {
     // A plugin's name is its read models' prefix: one named like a core read route serves none.
-    for (const segment of ['site', 'blocks', 'media', 'data', 'collections', 'plugin-sites']) {
+    for (const segment of ['site', 'media', 'data', 'collections', 'plugin-sites']) {
       const named = definePlugin({ name: segment, version: '0.1.0', shade: '*', description: 'Test only', read: { routes: [route('/x')] } })
       expect(() => validatePlugin(named), segment).toThrow(`/api/v1/content/${segment} is core's`)
     }
@@ -138,8 +138,8 @@ describe.skipIf(!TEST_DATABASE_URL)('the read slot', () => {
   })
 
   it('reads what is published on the site, with params, query and answers of its own', async () => {
-    const page = await createEntry(admin(), PAGES, { data: { title: 'Over ons', slug: 'over-ons', content: [] } })
-    await createEntry(admin(), PAGES, { data: { title: 'Concept', slug: 'concept', content: [] } })
+    const page = await createEntry(admin(), PAGES, { data: { title: 'Over ons', slug: 'over-ons' } })
+    await createEntry(admin(), PAGES, { data: { title: 'Concept', slug: 'concept' } })
     await publishEntry(admin(), PAGES, page.id, {})
     expect(await readPluginModel(token(), '/shelf/public')).toEqual(['Over ons'])
     expect(await readPluginModel(token(), '/shelf/over%20ons', { locale: 'en' })).toEqual({ slug: 'over ons', query: { locale: 'en' } })

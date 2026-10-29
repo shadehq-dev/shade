@@ -80,14 +80,13 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .put('/roles/:key', roles.update)
     .delete('/roles/:key', roles.destroy)
 
-  // Settings, languages, data sources, block types. (A website's theme, layout previews, builds, pages and redirects
+  // Settings, languages, data sources. (A website's theme, layout previews, builds, pages and redirects
   // are the website plugin's routes since decision 0013.)
   api.get('/settings', settings.show)
     .get('/settings/public', settings.publicSettings)
     .patch('/settings', settings.update)
     .get('/languages', settings.languages)
     .get('/data-sources', settings.dataSources)
-    .get('/blocks', settings.blockTypes)
 
   // Scheduled publishing (decision 0012).
   api.get('/schedules', schedules.index)

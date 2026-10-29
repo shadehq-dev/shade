@@ -19,6 +19,7 @@ import { buildPluginPackage, signPluginPackage, type PluginPackage } from '../..
  * that such a package loads and shows the same consent (`capabilitiesFromAbilities`). Remade on 22 October 2026 for the
  * team and users rename: their migrations refer to the team's `team_members`, and 0.0.3's route says `auth: 'user'`.
  * Remade again the same day for the user API: the probe's admin page calls `/api/v1/user/dev-probe/hello`.
+ * Remade on 29 October 2026 when blocks were removed (editor plan C9): the site part is a head part.
  */
 
 /** A package as it was built before the capabilities declaration: its signed list in the old kinds. */

@@ -16,7 +16,7 @@
     "switchFailed": "De plugin kon niet worden omgezet",
     "off": {
       "title": "{name} uitzetten?",
-      "description": "De pagina's, blokken, routes en AI-tools stoppen meteen en de site wordt opnieuw gebouwd. De gegevens blijven bewaard, dus aanzetten brengt alles terug.",
+      "description": "De pagina's, routes en AI-tools stoppen meteen en de site wordt opnieuw gebouwd. De gegevens blijven bewaard, dus aanzetten brengt alles terug.",
       "confirm": "Uitzetten"
     },
     "settings": {
@@ -30,15 +30,6 @@
     "export": "Gegevens exporteren",
     "turnOff": {
       "requiredBy": "Zet deze eerst uit: {names}",
-      "usedIn": "Op geen enkele pagina gebruikt | Gebruikt op 1 pagina | Gebruikt op {count} pagina's",
-      "live": "live",
-      "blocks": {
-        "legend": "De blokken op deze pagina's",
-        "hide": "Bewaren, verborgen",
-        "hideHelp": "Ze komen terug als je de plugin weer aanzet.",
-        "remove": "Verwijderen",
-        "removeHelp": "Slaat nieuwe versies zonder de blokken op; eerdere versies kun je terugzetten vanuit de geschiedenis."
-      },
       "items": "De items verdwijnen van de site",
       "itemCount": "Geen {label} | 1 van {label} | {count} {label}",
       "dataKept": "De gegevens blijven bewaard",
@@ -114,7 +105,6 @@
         "signed": "Ondertekend door {key}, een sleutel die deze installatie vertrouwt. Dat zegt wie hem maakte, niet wat hij mag: bekijk hieronder wat hij vraagt.",
         "unknownKey": "Ondertekend met een sleutel die deze installatie niet vertrouwt ({key}), dus hij telt als niet ondertekend. Niemand heeft de code van deze plugin gecontroleerd. Installeer hem alleen als je de herkomst vertrouwt.",
         "losesSignature": "De geïnstalleerde versie was ondertekend met een vertrouwde sleutel, dit bestand niet. Installeer het alleen als je weet waarom.",
-        "blocks": "Blokken toevoegen voor het team, gemaakt van de eigen blokken van SHADE: {names}",
         "adminPages": "Pagina's toevoegen voor beheerders, formulieren die SHADE toont: {names}"
       },
       "confirmName": "Typ {name} om te bevestigen",
@@ -328,7 +318,6 @@
         "sharedCollections": "Deelt deze collecties met plugins die erop voortbouwen: die plugins kunnen er dan rechten op krijgen, en hun eigen toestemming zegt dat",
         "adminPlaces": "Staat op deze plekken in het beheer, ter informatie: ze werken met de eigen rechten van de redacteur",
         "sideContainer": "Draait een eigen container naast SHADE",
-        "blocks": "Voegt blokken toe voor het team, gemaakt van de eigen blokken van SHADE",
         "adminPages": "Voegt pagina’s toe voor beheerders, formulieren die SHADE toont"
       }
     },

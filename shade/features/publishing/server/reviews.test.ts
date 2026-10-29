@@ -1,9 +1,7 @@
-import '../../../blocks'
 // The ai part registers its pending changes with the review queue when it loads, as it does in the API.
 import '../../ai/server/ai-changes'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createPage, getPage, loadEntryProbe, PAGES, resetEntryProbe, saveDraft } from '../../../kernel/plugins/fixtures/entry-probe/testing'
-import type { BlockNode } from '../../../blocks/types'
 import type { ServiceContext } from '../../../kernel/context'
 import { pluginActor } from '../../../kernel/actor'
 import * as tables from '../../../exports/tables'
@@ -15,12 +13,8 @@ import { createTeamMember } from '../../team/server/team'
 import type { TeamMember } from '../../team/shared/auth'
 import { approveReview, countReviewQueue, getReviewQueue, listReviewRequests, sendBackReview, submitForReview, withdrawReview } from './reviews'
 
-const hero = (id: string, headline: string): BlockNode => ({
-  id,
-  type: 'hero',
-  variant: 'centered',
-  props: { eyebrow: '', headline, subheadline: '', image: null, primaryLabel: '', primaryLink: null, secondaryLabel: '', secondaryLink: null }
-})
+/** A page's tree of one heading. */
+const hero = (id: string, headline: string) => ({ version: 2, nodes: [{ id, type: 'element', tag: 'h1', children: [{ id: `${id}-text`, type: 'text', value: { kind: 'literal', value: { nl: headline } } }] }] })
 
 describe.skipIf(!TEST_DATABASE_URL)('review workflows', () => {
   let test: TestDatabase
@@ -66,7 +60,7 @@ describe.skipIf(!TEST_DATABASE_URL)('review workflows', () => {
 
   it('a writer submits, a reviewer approves: the submitted version is published, by the reviewer', async () => {
     const page = await createPage(asWriter(), { title: 'Opening hours', slug: 'opening-hours' })
-    const v2 = await saveDraft(asWriter(), page.id, { content: [hero('h1', 'Open daily')], baseVersionId: page.draft!.id })
+    const v2 = await saveDraft(asWriter(), page.id, { content: hero('h1', 'Open daily'), baseVersionId: page.draft!.id })
     const request = await submitForReview(asWriter(), { collection: PAGES, id: page.id, note: 'Ready' })
     expect(request).toMatchObject({ status: 'pending', versionId: v2.id, title: 'Opening hours', note: 'Ready', submittedBy: { name: 'Wendy' }, changedSince: false })
 
@@ -79,7 +73,7 @@ describe.skipIf(!TEST_DATABASE_URL)('review workflows', () => {
     expect(await countReviewQueue(asReviewer())).toEqual({ count: 1 })
 
     // Edited after submitting: approving still publishes the reviewed version.
-    await saveDraft(asWriter(), page.id, { content: [hero('h1', 'Open daily, not on Sunday')], baseVersionId: v2.id })
+    await saveDraft(asWriter(), page.id, { content: hero('h1', 'Open daily, not on Sunday'), baseVersionId: v2.id })
     expect((await getReviewQueue(asReviewer())).requests[0]!.changedSince).toBe(true)
     const approved = await approveReview(asReviewer(), request.id, { comment: 'Nice' })
     expect(approved).toMatchObject({ status: 'approved', comment: 'Nice', reviewedBy: { name: 'Rita' } })

@@ -11,28 +11,28 @@ export interface ShadeOptions {
   apiUrl?: string
   /** Where media are downloaded from during the build; default `<apiUrl>/uploads`. Off with `false`. */
   media?: Partial<StaticMediaOptions> | false
-  /** The Pagefind index for the Search block. Off with `false`. */
+  /** The Pagefind index for the site's search. Off with `false`. */
   search?: boolean
   /** A Content-Security-Policy in every built page. Off with `false`. */
   contentSecurity?: Partial<ContentSecurityOptions> | false
   /**
-   * Plugin folders in development mode (`SHADE_DEV_PLUGINS`, decision 0007) whose blocks `astro dev` shows too, next
-   * to those of the packages installed on SHADE.
+   * Plugin folders in development mode (`SHADE_DEV_PLUGINS`, decision 0007) whose site parts `astro dev` uses too,
+   * next to those of the packages installed on SHADE.
    */
   devPlugins?: readonly string[]
-  /** The blocks of the server packages installed on SHADE. Off with `false` (a site that uses none). */
+  /** The site parts (`head`) of the server packages installed on SHADE. Off with `false` (a site that uses none). */
   plugins?: boolean
 }
 
 /**
  * One integration for an Astro site on SHADE (decision 0017): `integrations: [shade()]` in `astro.config`.
  * - Takes Astro's `site` from SHADE's Site URL setting (decision 0017), unless `site` is set in `astro.config`.
- * - Fetches the block components of the server packages installed on SHADE, compiled with the site
+ * - Fetches the site parts of the server packages installed on SHADE, compiled with the site
  *   (`virtual:shade/plugin-sites`).
  * - Declares the environment SHADE needs (`SHADE_API_URL`, `SHADE_API_TOKEN`, `SHADE_USER_URL`, read through
  *   `astro:env/server`) and lets Vite compile SHADE's packages (they ship TypeScript and `.astro` source).
  * - Copies every image the pages use into the build (visitors never load from SHADE).
- * - Indexes the built pages for the Search block (Pagefind).
+ * - Indexes the built pages for the site's search (Pagefind).
  * - Puts a Content-Security-Policy in every built page, with the hashes of its inline scripts. Last.
  */
 export function shade(options: ShadeOptions = {}): AstroIntegration[] {

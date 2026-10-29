@@ -58,7 +58,6 @@ GET /api/audit                                                     401       401
 GET /api/audit/actions                                             401       401  403    403    401  401   401  401       401         401 401       200
 GET /api/auth/*                                                    404       404  404    404    404  404   404  404       404         404 404       404
 GET /api/auth/me                                                   401       401  200    200    401  401   401  401       401         401 401       200
-GET /api/blocks                                                    401       401  200    403    401  401   401  401       401         401 401       200
 GET /api/collections/:slug                                         401       401  200    200    401  401   401  401       401         401 401       200
 GET /api/collections/:slug#pages                                   401       401  200    403    401  401   401  401       401         401 401       200
 GET /api/collections/:slug/:id                                     401       401  404    404    401  401   401  401       401         401 401       404
@@ -142,7 +141,6 @@ GET /api/users/:id/roles                                           401       401
 GET /api/users/roles                                               401       401  403    403    401  401   401  401       401         401 401       200
 GET /api/users/settings                                            401       401  403    403    401  401   401  401       401         401 401       200
 GET /api/v1/content/*                                              401       401  401    401    404  404   401  401       401         401 401       401
-GET /api/v1/content/blocks                                         401       401  401    401    200  200   401  401       401         401 401       401
 GET /api/v1/content/collections/:slug                              401       401  401    401    200  200   401  401       401         401 401       401
 GET /api/v1/content/collections/:slug#pages                        401       401  401    401    200  200   401  401       401         401 401       401
 GET /api/v1/content/collections/:slug/:idOrSlug                    401       401  401    401    404  404   401  401       401         401 401       401

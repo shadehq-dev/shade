@@ -1,4 +1,3 @@
-import type { PublishedBlockType } from '../blocks'
 import type { DataResult } from '../features/data/shared'
 import type { EntryFilter, PublishedEntry } from '../features/entries/shared'
 import type { PublishedMedia, PublishedPage, PublishedPageSummary, PublishedSiteData } from '../features/publishing/shared'
@@ -38,8 +37,6 @@ export interface ShadeClient {
   pages(): Promise<PublishedPageSummary[]>
   /** Every redirect of the site (the build makes a redirect page for each). */
   redirects(): Promise<{ from: string, to: string, status: 301 | 302 }[]>
-  /** Every block type with its props as JSON Schema, to render block trees in another framework (decision 0017). */
-  blocks(): Promise<PublishedBlockType[]>
   /** One published page by its slug in a language (`""` = home). Throws ShadeApiError 404 when missing. */
   page(slug: string, locale?: string): Promise<PublishedPage>
   /** Media items by id (unknown ids are omitted), alt text in a language. */
@@ -51,7 +48,7 @@ export interface ShadeClient {
    * renders `tree` with `@shadestack/render`. Throws 401 when the token is invalid or expired.
    */
   canvas(token: string): Promise<PublishedPage & { tree: unknown }>
-  /** Items of a data source with a data block's settings, in a language, and how to show their fields (0005). */
+  /** Items of a data source with its settings, in a language, and how to show their fields (0005). */
   data(source: string, parameters?: Record<string, unknown>, locale?: string): Promise<DataResult>
   /**
    * Published entries of a collection with `publicApi`. Type the data with the collection definition:
@@ -120,7 +117,6 @@ export function createShadeClient(options: ShadeClientOptions): ShadeClient {
     site: locale => get<PublishedSiteData>('/site', locale ? { locale } : {}),
     pages: () => get<PublishedPageSummary[]>(`${SITE_READS}/pages`),
     redirects: () => get<{ from: string, to: string, status: 301 | 302 }[]>(`${SITE_READS}/redirects`),
-    blocks: () => get<PublishedBlockType[]>('/blocks'),
     page: (slug, locale) => get<PublishedPage>(`${SITE_READS}/pages/by-slug`, { slug, ...(locale ? { locale } : {}) }),
     media: (ids, locale) => ids.length ? get<PublishedMedia[]>('/media', { ids: ids.join(','), ...(locale ? { locale } : {}) }) : Promise.resolve([]),
     preview: token => get<PublishedPage>(`${SITE_READS}/preview`, { token }),

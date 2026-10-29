@@ -1,9 +1,6 @@
-import type { BlockTree } from '../../../blocks'
-import { listBlocks } from '../../../blocks'
 import type { ServiceContext } from '../../../kernel/context'
 import { notFound } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
-import { isAvailable } from '../../../kernel/plugins/switch'
 import { pluginContentSources, pluginsOn } from '../../../kernel/plugins/loader'
 import { capabilityStatus } from '../../capabilities/server'
 import { settingsIn } from '../../settings/shared'
@@ -35,7 +32,7 @@ function publicLocale(languages: PublishedLanguages, locale: string | undefined)
 
 /**
  * The site data in a language: settings (without the SEO defaults and translations, hidden languages left out), the
- * plugins that are on, consent, outside sources, user accounts, blocks built from blocks; and the parts plugins
+ * plugins that are on, consent, outside sources, user accounts; and the parts plugins
  * that are on give (`read.site`: the website plugin's navigation, footer, theme, page links and custom CSS). Permission
  * `content.read`.
  */
@@ -58,14 +55,8 @@ export async function getPublicSite(ctx: ServiceContext, locale?: string): Promi
     plugins: pluginsOn(),
     consent: publicConsentCategories(code),
     contentSources: pluginContentSources('site'),
-    visitorAccounts,
-    blockTemplates: publicBlockTemplates()
+    visitorAccounts
   }) }
-}
-
-/** The templates of blocks built from existing blocks whose plugin is on (decision 0007), by type, for the site. */
-export function publicBlockTemplates(): Record<string, BlockTree> {
-  return Object.fromEntries(listBlocks().filter(block => block.template && isAvailable(block.type)).map(block => [block.type, block.template as BlockTree]))
 }
 
 /**

@@ -2,4 +2,3 @@
 export * from './ai-changes'
 export { PublishedComponent, PublishedMedia, PublishedPage, PublishedPageSummary, PublishedSiteData } from './public'
 export { FooterContent, NavigationContent, NavigationItem } from './layout'
-export { PreviewLayoutBody } from './preview-layout'

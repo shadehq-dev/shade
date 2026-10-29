@@ -4,8 +4,8 @@ import type { FieldDescriptor } from '../../entries/shared'
 import { PublishedMedia } from '../../media/shared'
 
 /*
- * Data sources (decision 0005): named providers of published items that data blocks (the List block, plugin
- * blocks) show. Core registers one per public collection (`collection:<slug>`); plugins add theirs
+ * Data sources (decision 0005): named providers of published items that a page's loops (Each nodes, a component's
+ * source property) show. Core registers one per public collection (`collection:<slug>`); plugins add theirs
  * (`<plugin>.<name>`). Editors change a source's parameters, never its query.
  */
 
@@ -26,7 +26,7 @@ export interface DataSourceInfo {
 }
 
 /**
- * One field of an item as the site needs it to show it (the Cards block, "what to show"): its kind, label and,
+ * One field of an item as a frontend needs it to show it: its kind, label and,
  * for select fields, the option labels. The editor gets the full descriptors (`DataSourceInfo.item`).
  */
 export interface ItemField {
@@ -38,7 +38,7 @@ export interface ItemField {
   time?: boolean
 }
 
-/** Field kinds a block can show by themselves ("what to show"); relations, repeaters and links need a template. */
+/** Field kinds a frontend can show by themselves; relations, repeaters and links need a template. */
 export const SHOWABLE_KINDS: ReadonlySet<string> = new Set(['text', 'textarea', 'slug', 'email', 'url', 'number', 'select', 'toggle', 'date', 'image', 'richtext'])
 
 /** The item shape of a source, slimmed down for the site. */
@@ -52,7 +52,7 @@ export function itemFieldsOf(fields: readonly FieldDescriptor[]): ItemField[] {
   }))
 }
 
-/** What the site gets for a data block: the items and how to show their fields. */
+/** What a frontend gets for a data source: the items and how to show their fields. */
 export interface DataResult {
   items: DataItem[]
   fields: ItemField[]

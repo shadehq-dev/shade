@@ -18,7 +18,7 @@ const NOTES: Record<Layer, string> = {
   entry: 'the package\'s entry points and the SDKs',
   management: 'plugins, AI, payments, bookings, visitors',
   publishing: 'delivery and rendering',
-  content: 'collections, fields, blocks, forms, data sources',
+  content: 'collections, fields, trees, forms, data sources',
   foundation: 'audit, settings, team, email, media, privacy',
   kernel: 'database, context, errors, permissions, hooks, plugins'
 }

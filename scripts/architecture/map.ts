@@ -50,16 +50,14 @@ export const PARTS: Record<string, Part> = {
   'users': { layer: 'foundation', uses: ['audit', 'settings', 'team', 'capabilities', 'email', 'privacy', 'retention', 'errors'], role: 'users: accounts on the frontends and their user roles' },
 
   'fields': { layer: 'content', role: 'field types' },
-  // Entries store block trees and validate them with the block system (blocks fields, the content model).
-  'entries': { layer: 'content', uses: ['fields', 'blocks'], role: 'the collections engine' },
-  'blocks': { layer: 'content', uses: ['fields'], role: 'the block system' },
-  'data': { layer: 'content', uses: ['entries', 'blocks', 'fields', 'paths'], role: 'data sources' },
+  // Entries store node trees and validate them with the tree field (the content model).
+  'entries': { layer: 'content', uses: ['fields'], role: 'the collections engine' },
+  'data': { layer: 'content', uses: ['entries', 'fields', 'paths'], role: 'data sources' },
   'forms': { layer: 'content', uses: ['entries', 'fields', 'paths'], role: 'forms and their submissions' },
-  'preview': { layer: 'content', uses: ['blocks'], role: 'the preview protocol (the bridge\'s messages) and preview links' },
+  'preview': { layer: 'content', role: 'the canvas protocol (the website editor\'s messages) and preview links' },
   'paths': { layer: 'content', uses: ['entries'], role: 'where entries live on the site: the address sources and item paths plugins give, where they were (moves)' },
 
-  'publishing': { layer: 'publishing', uses: ['rendering'], role: 'delivery: the read API and its manifest part, preview tokens, the accessibility check on publish, rebuilds, frontends, schedules, reviews, releases' },
-  'rendering': { layer: 'publishing', role: 'how blocks render the public site: render context, links, images, data items' },
+  'publishing': { layer: 'publishing', role: 'delivery: the read API and its manifest part, preview tokens, the accessibility check on publish, rebuilds, frontends, schedules, reviews, releases' },
 
   'ai': { layer: 'management', role: 'MCP tools and AI changes' },
   // Payments it delivers missed statuses of; the calendars and the user roles' memberships (decision 0011)
@@ -72,8 +70,8 @@ export const PARTS: Record<string, Part> = {
 }
 
 /**
- * Runtime cycles that are meant to be. None in core since the Astro block renderer (which renders nested blocks, which
- * render the renderer) moved to @shadestack/astro (decision 0017).
+ * Runtime cycles that are meant to be. None in core since the Astro block renderer moved to @shadestack/astro
+ * (decision 0017) and was removed (editor plan C9).
  */
 export const INTENDED_CYCLES: readonly ((files: readonly string[]) => boolean)[] = []
 
