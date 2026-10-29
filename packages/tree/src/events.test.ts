@@ -19,7 +19,7 @@ const expressions = createExpressionChecker({
 })
 const options: ValidateTreeOptions = {
   expressions,
-  visitorRoutes: (plugin, method, route) => plugin === 'wishlist' && (method === 'POST' || method === 'GET') && route === '/items',
+  visitorRoutes: (plugin, method, route) => plugin === 'wishlist' && (method === 'POST' || method === 'GET') && route === '/items' ? { answer: method === 'GET' ? t.object({ count: t.number, items: t.list(t.object({ name: t.text })) }) : undefined } : undefined,
   interactions: id => id === 'reveal'
 }
 
@@ -234,6 +234,46 @@ describe('actions', () => {
     expect(codes([client([button(on('click', { ...call('/items'), plugin: '../auth' } as Action))])])).toEqual(['structure'])
     expect(codes([client([button(on('click', call('/items', { body: { slug: ex('entry.missing') } })))])])).toEqual(['expression'])
     expect(codes([client([button(on('click', call('/items', { body: { constructor: ex('1') } })))])])).toEqual(['structure'])
+  })
+
+  it('callRoute sends checked values in the address, keeps the answer of its own route, and says how it went in text', () => {
+    const answered: StateDeclaration = { type: 'answer', route: { plugin: 'wishlist', method: 'GET', route: '/items' }, initial: lit(null) }
+    const state = { ...STATE, wishlist: answered, how: { type: 'text', initial: lit('') } } satisfies Record<string, StateDeclaration>
+    const get = (extra: Partial<Extract<Action, { action: 'callRoute' }>> = {}): Action => ({ action: 'callRoute', plugin: 'wishlist', route: '/items', method: 'GET', ...extra })
+    const loading = (...actions: Action[]) => button(on('click', ...actions))
+    expect(codes([client([loading(get({ query: { page: ex('state.count') }, result: 'wishlist', status: 'how' }))], state)])).toEqual([])
+    // Bindings into the answer are typed by what the route declares, and it may be nothing before the route answers.
+    const shown: TreeNode = { id: 'shown', type: 'text', value: { kind: 'binding', expression: ex('formatNumber(state.wishlist.count ?? 0)') } }
+    expect(codes([client([shown], state)])).toEqual([])
+    const wrong: TreeNode = { id: 'wrong', type: 'text', value: { kind: 'binding', expression: ex('state.wishlist.missing') } }
+    expect(codes([client([wrong], state)])).toEqual(['expression'])
+    expect(codes([client([loading(get({ query: { page: ex('entry.missing') } }))], state)])).toEqual(['expression'])
+    // The answer goes only in a state that keeps that route's answer; the status only in text.
+    expect(codes([client([loading(get({ result: 'query' }))], state)])).toEqual(['action'])
+    expect(codes([client([loading(get({ method: 'POST', result: 'wishlist' }))], state)])).toEqual(['action'])
+    expect(codes([client([loading(get({ status: 'count' }))], state)])).toEqual(['action'])
+    expect(codes([client([loading(get({ result: 'missing' }))], state)])).toEqual(['action'])
+    // Only calling the route changes its answer.
+    expect(codes([client([loading({ action: 'setState', state: 'wishlist', value: ex('null') })], state)])).toEqual(['action'])
+  })
+
+  it('an answer state names a visitor route that says what it answers, and starts as nothing', () => {
+    const answer = (route: string, method: 'GET' | 'POST' = 'GET', initial: unknown = null): Record<string, StateDeclaration> => ({ kept: { type: 'answer', route: { plugin: 'wishlist', method, route }, initial: lit(initial as null) } })
+    expect(codes([client([], answer('/items'))])).toEqual([])
+    expect(codes([client([], answer('/other'))])).toEqual(['state'])
+    // The POST route declares no answer: nothing can be typed, so nothing keeps it.
+    expect(issues([client([], answer('/items', 'POST'))])[0]?.message).toMatch(/doesn't say what it answers/)
+    expect(codes([client([], answer('/items', 'GET', 'x'))])).toEqual(['state'])
+    expect(codes([client([], answer('/items'))], { visitorRoutes: undefined })).toEqual(['state'])
+    expect(codes([client([], { odd: { type: 'answer', initial: lit(null) } as StateDeclaration })])).toEqual(['structure'])
+    expect(codes([client([], { odd: { type: 'text', route: { plugin: 'wishlist', method: 'GET', route: '/items' }, initial: lit('') } })])).toEqual(['structure'])
+  })
+
+  it('keeps only text, numbers and on/off in the browser', () => {
+    expect(codes([client([], { cart: { type: 'text', kept: true, initial: lit('') } })])).toEqual([])
+    expect(codes([client([], { open: { type: 'boolean', kept: true, initial: lit(false) } })])).toEqual([])
+    expect(codes([client([], { tags: { type: 'list', items: 'text', kept: true, initial: lit([]) } })])).toEqual(['structure'])
+    expect(codes([client([], { cart: { type: 'text', kept: false, initial: lit('') } as unknown as StateDeclaration })])).toEqual(['structure'])
   })
 
   it('playInteraction names an interaction the page has', () => {

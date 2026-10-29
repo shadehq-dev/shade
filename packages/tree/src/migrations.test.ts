@@ -31,7 +31,7 @@ const options = (): ValidateTreeOptions => ({
   expressions,
   languages: { default: 'nl', others: ['en'] },
   embeds: true,
-  visitorRoutes: (plugin, method, route) => plugin === 'newsletter' && method === 'POST' && route === '/subscribe',
+  visitorRoutes: (plugin, method, route) => plugin === 'newsletter' && method === 'POST' && route === '/subscribe' ? {} : undefined,
   interactions: id => id === 'thanks'
 })
 

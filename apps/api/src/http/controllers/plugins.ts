@@ -1,6 +1,7 @@
 import { forPlugin, bindRequestUser, capabilityActive, forbidden, isUserAccountsOn, readPluginSettings, notFound, pluginActor, resolveUserSession, unauthorized, userRolesFor, type ServiceContext } from '@shadestack/core/services'
 import { DEFAULT_USER_RATE_LIMIT, installedPlugins, isPluginOn, matchPluginRoute, routeAuthKind, routeUserAbility, abilityRef, USER_ROUTE_IP_LIMIT, type PluginRequest, type PluginRouteAuthKind, type PluginUser } from '@shadestack/core/plugins'
 import type { Context } from 'hono'
+import type * as z from 'zod'
 import { contextFromSession, contextFromToken, forwardAuthHeaders, requestMeta } from '../middleware/auth'
 import { applyRateLimit, applyWebhookSignature, withIdempotency } from '../middleware/protection'
 import { baseContext } from '../context'
@@ -119,10 +120,22 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
     const run = async () => {
       const result = await route.handler(forPlugin(ctx, match.plugin), request)
       // A Response of the handler's own is copied, so SHADE can set its headers even on one with fixed headers (fetch's).
-      return result instanceof Response ? new Response(result.body, result) : c.json(result ?? null)
+      if (result instanceof Response) return new Response(result.body, result)
+      // A route that says what it answers sends only what fits (decision 0014): pages keep the answer as that type.
+      return c.json(route.answer ? checkedAnswer(route.answer, result ?? null, limitName) : result ?? null)
     }
     return route.idempotent ? withIdempotency(c, rawBody ?? '', run, user ? `user:${user.id}` : undefined) : run()
   }
+}
+
+/**
+ * What a route that says what it answers sends: the handler's answer as its schema parses it (an object's unknown keys
+ * left out). An answer that doesn't fit is the plugin's bug: an error (500, in the error log), never sent.
+ */
+function checkedAnswer(schema: z.ZodType, answer: unknown, route: string): unknown {
+  const parsed = schema.safeParse(answer)
+  if (!parsed.success) throw new Error(`The plugin route ${route} answered what it doesn't declare (${parsed.error.issues.map(issue => issue.path.join('.') || 'the answer').join(', ')})`)
+  return parsed.data
 }
 
 /**

@@ -1,5 +1,5 @@
 import { createRuntime, ExpressionError, LINK_SCHEMES, type PlainValue, type Runtime } from '@shadestack/expressions/evaluation'
-import type { EventName, RouteMethod, SendFormStatus } from '@shadestack/tree'
+import type { CallRouteStatus, EventName, RouteMethod, SendFormStatus } from '@shadestack/tree'
 import { addressOf } from './attributes'
 import { RENDER_LIMITS, RenderLimitError, type RenderBudget } from './limits'
 import { HANDLER_ATTRIBUTE, type ClientIslandData, type ResolvedNode, type StateType, type TemplateAction, type TemplateEvent, type TemplateValue } from './resolved'
@@ -16,14 +16,25 @@ import { evaluateLive, evaluateTemplate, type Handler, type LiveScope, type Temp
  * - `submitForm` submits a form of the island, by its id;
  * - `sendForm` sends a form to SHADE's form builder (`sendForm`, by default `sendToShade`), its outcome in state;
  * - `searchSite` searches the site's index (`search`, by default `searchPagefind`), its results in state;
- * - `callRoute` calls a plugin's public or user route through the caller's `callRoute` (`callUserRoute`, decision 0011);
+ * - `callRoute` calls a plugin's public or user route through the caller's `callRoute` (`callUserRoute`, decision 0011),
+ *   keeps its answer in an answer state and says how it went in a text state;
  * - `playInteraction` asks the interactions' runtime (B5) to play one, with an event on the island.
  * An action that fails stops the ones after it and is reported with its code, never the values (decision 0019).
+ *
+ * A state marked `kept` starts, once the island is in the page, from what the visitor's browser kept under its name
+ * (`shade.kept.<name>` in local storage), and every change is kept there and told to the page's other islands with a
+ * kept state of that name and type, so an island on one page and one on the next share it (a cart's id). Where the
+ * browser keeps nothing (a private window, storage turned off) it lives as long as the page.
  */
 
 export interface IslandOptions {
-  /** Calls a plugin's public or user route: `callUserRoute(plugin, route, { method, body })` of `@shadestack/client`. */
-  callRoute?: (plugin: string, route: string, options: { method: RouteMethod, body?: Record<string, PlainValue> }) => Promise<unknown>
+  /**
+   * Calls a plugin's public or user route and gives its JSON answer: `callUserRoute(plugin, route, { method, query,
+   * body })` of `@shadestack/client`. An answer that is not 2xx throws an error with its HTTP `status`.
+   */
+  callRoute?: (plugin: string, route: string, options: { method: RouteMethod, query?: Record<string, string | number | boolean>, body?: Record<string, PlainValue> }) => Promise<unknown>
+  /** Where kept state is kept. Default: the browser's local storage, when it has one. */
+  storage?: Pick<Storage, 'getItem' | 'setItem'> | null
   /** Sends a form to a form of the form builder, and says how it went. Default: `sendToShade`. */
   sendForm?: (form: string, body: FormSubmission) => Promise<Exclude<SendFormStatus, 'sending'>>
   /** Searches the site's index. Default: `searchPagefind`. */
@@ -71,6 +82,16 @@ export interface FormSubmission {
   elapsedMs: number
   consent?: string
   pageId?: string
+}
+
+/** The event a kept state's change is told to the page's other islands with. */
+const KEPT_EVENT = 'shade:kept'
+
+/** How a route call that didn't go well went: called too often, refused (a value, a sign-in, a role), or failed. */
+function callStatus(error: unknown): Exclude<CallRouteStatus, 'sending' | 'done'> {
+  const status = error && typeof error === 'object' && 'status' in error ? (error as { status: unknown }).status : undefined
+  if (status === 429) return 'busy'
+  return typeof status === 'number' && status >= 400 && status < 500 ? 'refused' : 'failed'
 }
 
 /** A search result's fields: `@shadestack/tree`'s `SEARCH_RESULT_FIELDS` (its schemas stay out of the browser). */
@@ -158,8 +179,19 @@ const isSearchResult = (value: unknown): boolean =>
   !!value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === SEARCH_RESULT_FIELDS.length
   && SEARCH_RESULT_FIELDS.every(field => typeof (value as Record<string, unknown>)[field] === 'string')
 
-/** Whether `value` is exactly of the state's type (never nothing). */
+/** Whether `value` is plain JSON: what a route's answer may be. */
+const isJson = (value: unknown, depth = 0): boolean => {
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return true
+  if (typeof value === 'number') return Number.isFinite(value)
+  if (depth > 32 || typeof value !== 'object') return false
+  return Array.isArray(value)
+    ? value.every(item => isJson(item, depth + 1))
+    : Object.getPrototypeOf(value) === Object.prototype && Object.values(value).every(item => isJson(item, depth + 1))
+}
+
+/** Whether `value` is exactly of the state's type (never nothing, except a route's answer before it has answered). */
 export function fitsStateType(type: StateType, value: unknown): boolean {
+  if (type.type === 'answer') return isJson(value)
   if (type.type === 'list') {
     const items = type.items
     return Array.isArray(value) && value.length <= RENDER_LIMITS.items && value.every(item => items === 'searchResult' ? isSearchResult(item) : scalar(items, item))
@@ -200,13 +232,51 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
     return cached
   }
 
-  const setState = (name: string, value: unknown) => {
-    const type = Object.hasOwn(data.types, name) ? data.types[name] : undefined
-    if (!type) throw new ExpressionError('structure', 'The island has no such state')
-    if (!fitsStateType(type, value)) throw new ExpressionError(value === null || value === undefined ? 'empty' : 'type', 'The value does not fit the state')
+  const storage = (): Pick<Storage, 'getItem' | 'setItem'> | null => {
+    if (options.storage !== undefined) return options.storage
+    try {
+      return globalThis.localStorage ?? null
+    } catch {
+      return null
+    }
+  }
+  const keptName = (name: string) => `shade.kept.${name}`
+  const typeOf = (name: string) => Object.hasOwn(data.types, name) ? data.types[name] : undefined
+  const isKept = (name: string) => {
+    const type = typeOf(name)
+    return !!type && type.type !== 'list' && type.type !== 'answer' && type.kept === true
+  }
+
+  const change = (name: string, value: unknown) => {
     state = Object.freeze({ ...state, [name]: value as PlainValue })
     version++
     for (const listener of [...listeners]) listener()
+  }
+
+  const setState = (name: string, value: unknown) => {
+    const type = typeOf(name)
+    if (!type) throw new ExpressionError('structure', 'The island has no such state')
+    if (!fitsStateType(type, value)) throw new ExpressionError(value === null || value === undefined ? 'empty' : 'type', 'The value does not fit the state')
+    change(name, value)
+    if (!isKept(name)) return
+    try {
+      storage()?.setItem(keptName(name), JSON.stringify(value))
+    } catch {
+      // Full or turned off: it lives as long as the page.
+    }
+    globalThis.dispatchEvent?.(new CustomEvent(KEPT_EVENT, { detail: { name, type: type.type, value, from: data.key } }))
+  }
+
+  /** What the browser kept for this state, when it is of the state's type. */
+  const keptValue = (name: string): { value: unknown } | null => {
+    try {
+      const raw = storage()?.getItem(keptName(name))
+      if (raw === null || raw === undefined) return null
+      const value: unknown = JSON.parse(raw)
+      return fitsStateType(typeOf(name)!, value) ? { value } : null
+    } catch {
+      return null
+    }
   }
 
   const value = (template: TemplateValue, scope: LiveScope): unknown => 'live' in template ? evaluateLive(template, scope, runtime) : template.value
@@ -293,9 +363,30 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
           }
           case 'callRoute': {
             if (!options.callRoute) throw new ExpressionError('context', 'This page can\'t call routes')
+            const query: Record<string, string | number | boolean> = {}
+            for (const [field, template] of Object.entries(action.query)) {
+              const given = value(template, { ...scope, state })
+              // Nothing is left out of the address; a list isn't sent there.
+              if (typeof given === 'string' || typeof given === 'number' || typeof given === 'boolean') query[field] = given
+            }
             const body: Record<string, PlainValue> = {}
             for (const [field, template] of Object.entries(action.body)) body[field] = value(template, { ...scope, state }) as PlainValue
-            await options.callRoute(action.plugin, action.route, { method: action.method, ...(Object.keys(body).length ? { body } : {}) })
+            if (action.status !== undefined) setState(action.status, 'sending')
+            let answer: unknown
+            try {
+              answer = await options.callRoute(action.plugin, action.route, {
+                method: action.method,
+                ...(Object.keys(query).length ? { query } : {}),
+                ...(Object.keys(body).length ? { body } : {})
+              })
+            } catch (error) {
+              // With a status, the island shows how it went and the actions after it don't run; without, it is reported.
+              if (action.status === undefined) throw error
+              setState(action.status, callStatus(error))
+              return
+            }
+            if (action.result !== undefined) setState(action.result, answer ?? null)
+            if (action.status !== undefined) setState(action.status, 'done')
             break
           }
           case 'playInteraction':
@@ -331,6 +422,20 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
     start: async (root) => {
       if (started) return
       started = true
+      // Kept state: what the browser kept, then what the page's other islands keep from now on.
+      const kept = Object.keys(data.types).filter(isKept)
+      for (const name of kept) {
+        const found = keptValue(name)
+        if (found && found.value !== state[name]) change(name, found.value)
+      }
+      if (kept.length) {
+        globalThis.addEventListener?.(KEPT_EVENT, (event) => {
+          const detail = (event as CustomEvent<{ name?: string, type?: string, value?: unknown, from?: string } | null>).detail
+          if (!detail?.name || detail.from === data.key || !isKept(detail.name)) return
+          const type = typeOf(detail.name)!
+          if (type.type === detail.type && fitsStateType(type, detail.value) && detail.value !== state[detail.name]) change(detail.name, detail.value)
+        })
+      }
       const { handlers } = render()
       for (let index = 0; index < handlers.length; index++) {
         const loads = handlers[index]!.events.filter(event => event.on === 'load')

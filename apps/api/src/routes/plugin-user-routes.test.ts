@@ -2,8 +2,9 @@ import { fileURLToPath } from 'node:url'
 import * as tables from '@shadestack/core/tables'
 import { createApiToken, createTeamMember, createUserAuth, erasePersonalData, noopHooks, pluginActor, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
-import { definePlugin, hasVisitorRoute, loadDevPlugins, loadPlugins, visitorRouteList, type LoadedPlugins } from '@shadestack/core/plugins'
+import { definePlugin, findVisitorRoute, loadDevPlugins, loadPlugins, visitorRouteList, type LoadedPlugins } from '@shadestack/core/plugins'
 import { eq, sql } from 'drizzle-orm'
+import * as z from 'zod'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createApp } from '../bootstrap/app'
 import { createRuntime } from '../bootstrap/runtime'
@@ -36,6 +37,14 @@ const echo = definePlugin({
   server: {
     routes: [
       { method: 'GET', path: '/who', auth: 'user', handler: async (ctx, request) => ({ actor: ctx.actor, plugin: ctx.plugin ?? null, user: request.user }) },
+      // What it answers is declared (decision 0014): SHADE sends only what fits, and what doesn't fit is never sent.
+      {
+        method: 'GET',
+        path: '/greeting',
+        auth: 'user',
+        answer: z.object({ text: z.string(), count: z.number(), next: z.url().nullable() }),
+        handler: async (_ctx, request) => request.query.odd === '1' ? { text: 'Hi', count: 'many', next: null } : { text: `Hi ${request.user?.name ?? ''}`.trim(), count: 2, next: null, secret: 'kept back' }
+      },
       { method: 'POST', path: '/order', auth: 'user', idempotent: true, handler: async (_ctx, request) => ({ for: request.user?.email }) },
       { method: 'GET', path: '/editors', handler: async () => ({ editors: true }) },
       { method: 'GET', path: '/greedy', auth: 'user', handler: greedy },
@@ -103,11 +112,15 @@ describe.skipIf(!TEST_DATABASE_URL)('plugins’ routes for users (decision 0011)
     expect(visitorRouteList()).toEqual(expect.arrayContaining([{ plugin: 'user-echo', method: 'GET', path: '/who', auth: 'user' }, { plugin: 'user-echo', method: 'POST', path: '/order', auth: 'user' }]))
     // The team's and tokens' routes are not the visitors'.
     expect(visitorRouteList().filter(route => route.plugin === 'user-echo').map(route => route.path)).not.toContain('/editors')
-    expect(hasVisitorRoute('user-echo', 'POST', '/order')).toBe(true)
-    expect(hasVisitorRoute('user-echo', 'GET', '/order')).toBe(false)
-    expect(hasVisitorRoute('user-echo', 'GET', '/export')).toBe(false)
-    expect(hasVisitorRoute('user-echo', 'GET', '/who/else')).toBe(false)
-    expect(hasVisitorRoute('nobody', 'GET', '/who')).toBe(false)
+    expect(findVisitorRoute('user-echo', 'POST', '/order')).toEqual({})
+    expect(findVisitorRoute('user-echo', 'GET', '/order')).toBeUndefined()
+    expect(findVisitorRoute('user-echo', 'GET', '/export')).toBeUndefined()
+    expect(findVisitorRoute('user-echo', 'GET', '/who/else')).toBeUndefined()
+    expect(findVisitorRoute('nobody', 'GET', '/who')).toBeUndefined()
+    // A route that says what it answers gives its type, for the bindings into an island's answer state.
+    expect(findVisitorRoute('user-echo', 'GET', '/greeting')).toEqual({
+      answer: { kind: 'object', fields: { text: { kind: 'text' }, count: { kind: 'number' }, next: { kind: 'optional', type: { kind: 'url' } } } }
+    })
   })
 
   it('hands the handler the user, who is no actor: the plugin acts as itself (decision 0008), in its own context', async () => {
@@ -118,6 +131,17 @@ describe.skipIf(!TEST_DATABASE_URL)('plugins’ routes for users (decision 0011)
     expect(res.headers.get('cache-control')).toBe('no-store')
     const user = await test.db.select({ id: tables.users.id }).from(tables.users).where(eq(tables.users.email, 'ann@example.test'))
     expect(await res.json()).toEqual({ actor: pluginActor('user-echo'), plugin: 'user-echo', user: { id: user[0]!.id, email: 'ann@example.test', roles: [] } })
+  })
+
+  it('sends only what a route says it answers, and never an answer that doesn\'t fit (decision 0014)', async () => {
+    const api = app()
+    const cookie = await signedIn(api, 'ann@example.test', '203.0.113.3')
+    const res = await call(api, 'GET', '/user-echo/greeting', { cookie })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ text: 'Hi', count: 2, next: null })
+    const odd = await call(api, 'GET', '/user-echo/greeting?odd=1', { cookie })
+    expect(odd.status).toBe(500)
+    expect(JSON.stringify(await odd.json())).not.toContain('many')
   })
 
   it('answers 401 without a session, with an unconfirmed address, and while user accounts are off', async () => {
@@ -275,6 +299,9 @@ describe.skipIf(!TEST_DATABASE_URL)('plugins’ routes for users (decision 0011)
     expect(doc.paths['/api/v1/user/user-probe/notes/{id}']!.delete!.parameters).toEqual([expect.objectContaining({ name: 'id' })])
     expect(doc.paths['/api/v1/user/user-probe/ping']!.get!.security).toEqual([])
     expect(doc.tags.map(tag => tag.name)).toContain('Plugin: user-probe')
+    // What a route says it answers is described too.
+    const greeting = doc.paths['/api/v1/user/user-echo/greeting']!.get as unknown as { responses: Record<string, { content?: Record<string, { schema: unknown }> }> }
+    expect(greeting.responses['2XX']?.content?.['application/json']?.schema).toMatchObject({ type: 'object', properties: { text: { type: 'string' }, count: { type: 'number' } } })
     // Editors' routes stay out.
     expect(doc.paths['/api/v1/user/user-echo/editors']).toBeUndefined()
   })

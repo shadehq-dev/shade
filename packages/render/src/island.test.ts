@@ -89,6 +89,61 @@ describe('client islands (decision 0017)', () => {
     expect(JSON.stringify(data)).not.toContain('secret')
   })
 
+  it('keeps a route\'s answer and says how the call went; a call that doesn\'t go well stops the actions after it', async () => {
+    const call = { action: 'callRoute', plugin: 'bookings', route: '/slots', method: 'GET', query: { offset: ex('state.offset'), tags: ex('state.tags') }, result: 'slots', status: 'how' }
+    const data = islandOf([
+      el('b', 'button', { type: 'button' }, [text('t', 'Later')], { events: click([call, { action: 'setState', state: 'offset', value: ex('state.offset + 7') }]) }),
+      { id: 'e', type: 'each', source: bound('state.slots.days'), item: 'day', key: ex('day.label'), children: [text('d', bound('day.label'))] } as TreeNode,
+      text('h', bound('state.how'))
+    ], { offset: { type: 'number', initial: lit(0) }, tags: { type: 'list', items: 'text', initial: lit(['a']) }, slots: { type: 'answer', route: { plugin: 'bookings', method: 'GET', route: '/slots' }, initial: lit(null) }, how: { type: 'text', initial: lit('') } })
+    let fail: number | null = null
+    const callRoute = vi.fn(async () => {
+      if (fail !== null) throw Object.assign(new Error('no'), { status: fail })
+      return { days: [{ label: 'Monday 2 November' }] }
+    })
+    const errors: IslandError[] = []
+    const island = createIsland(data, { callRoute, onError: error => errors.push(error) })
+    await island.dispatch(0, 'click', { value: '', checked: false })
+    // Only text, numbers and on/off go in the address.
+    expect(callRoute).toHaveBeenCalledWith('bookings', '/slots', { method: 'GET', query: { offset: 0 } })
+    expect(toHtml(island.view())).toContain('Monday 2 November')
+    expect(island.state()).toMatchObject({ offset: 7, how: 'done' })
+    for (const [status, how] of [[429, 'busy'], [422, 'refused'], [401, 'refused'], [500, 'failed']] as const) {
+      fail = status
+      await island.dispatch(0, 'click', { value: '', checked: false })
+      expect(island.state()).toMatchObject({ offset: 7, how })
+    }
+    // The last answer stays; nothing is reported: the island shows its status.
+    expect(toHtml(island.view())).toContain('Monday 2 November')
+    expect(errors).toEqual([])
+  })
+
+  it('keeps marked state in the browser and shares it with the page\'s other islands of that name', async () => {
+    const kept = new Map<string, string>()
+    const storage = { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value) }
+    const state = { cart: { type: 'text', kept: true, initial: lit('') }, open: { type: 'boolean', initial: lit(false) } }
+    const setter = islandOf([el('b', 'button', { type: 'button' }, [text('t', 'Add')], { events: click([{ action: 'setState', state: 'cart', value: ex('\'c-1\'') }, { action: 'toggleState', state: 'open' }]) })], state)
+    const first = createIsland(setter, { storage })
+    await first.start()
+    await first.dispatch(0, 'click', { value: '', checked: false })
+    expect(kept).toEqual(new Map([['shade.kept.cart', '"c-1"']]))
+    // A page later: the island starts from what was kept once it is in the page (its first view is the server's).
+    const next = createIsland({ ...setter, key: 'other' }, { storage })
+    expect(next.state().cart).toBe('')
+    await next.start()
+    expect(next.state()).toMatchObject({ cart: 'c-1', open: false })
+    // What was kept but doesn't fit is left alone.
+    kept.set('shade.kept.cart', '42')
+    const odd = createIsland({ ...setter, key: 'odd' }, { storage })
+    await odd.start()
+    expect(odd.state().cart).toBe('')
+    // Without storage it lives as long as the page.
+    const none = createIsland({ ...setter, key: 'none' }, { storage: null })
+    await none.start()
+    await none.dispatch(0, 'click', { value: '', checked: false })
+    expect(none.state().cart).toBe('c-1')
+  })
+
   it('searches the site into a list of search results, repeated like any list; an empty query empties it (C5c)', async () => {
     const data = islandOf([
       el('i', 'input', { type: 'search' }, undefined, { events: [{ on: 'input', actions: [{ action: 'setState', state: 'query', value: ex('event.value') }] }] }),

@@ -33,6 +33,13 @@ import { valueOf, type Value } from './values'
  * `searchSite` searches the site's search index for what `query` gives and puts the results (`SEARCH_RESULT_FIELDS`)
  * in a list state of `searchResult` items; an empty query empties it.
  *
+ * `callRoute` sends `query`'s values in the address (`?offset=14`) and `body`'s as JSON. Its `result` names an
+ * `answer` state of the same route, which keeps what the route answered (typed by what the route declares, so bindings
+ * into it are checked when saved); its `status` a text state that says how the call went (`CALL_ROUTE_STATUSES`):
+ * `sending`, then `done`, `refused` (the route refused it: a value, a sign-in or a role), `busy` (called too often) or
+ * `failed`. With a `status`, a call that doesn't go well stops the actions after it without being reported: the
+ * island shows its status instead.
+ *
  * A `navigate` target is a URL through the link allow-list: a literal when the tree is saved, a binding's known texts
  * then too (`knownUrlProblem`), and whatever it gives when it runs (the islands' runtime calls the expressions'
  * runtime `url` with `LINK_SCHEMES` before it goes anywhere).
@@ -61,6 +68,10 @@ export const EVENT_TAGS: Readonly<Record<Exclude<EventName, 'load'>, readonly st
  * visitor's name, with their session, that they didn't start). A route call is named with its method.
  */
 export const LOAD_ACTIONS: ReadonlySet<string> = new Set(['setState', 'toggleState', 'playInteraction', 'callRoute GET', 'searchSite'])
+
+/** What `callRoute` puts in its status state, in order: `sending`, then one of the others. */
+export const CALL_ROUTE_STATUSES = ['sending', 'done', 'refused', 'busy', 'failed'] as const
+export type CallRouteStatus = typeof CALL_ROUTE_STATUSES[number]
 
 /** What `sendForm` puts in its status state, in order: `sending`, then one of the others. */
 export const SEND_FORM_STATUSES = ['sending', 'sent', 'invalid', 'busy', 'failed'] as const
@@ -107,7 +118,7 @@ export type Action
     | { action: 'submitForm', form: string }
     | { action: 'sendForm', form?: string | undefined, to: string, status: Name }
     | { action: 'searchSite', query: Expression, results: Name }
-    | { action: 'callRoute', plugin: string, route: string, method: RouteMethod, body?: Record<Name, Expression> | undefined }
+    | { action: 'callRoute', plugin: string, route: string, method: RouteMethod, query?: Record<Name, Expression> | undefined, body?: Record<Name, Expression> | undefined, result?: Name | undefined, status?: Name | undefined }
     | { action: 'playInteraction', interaction: string }
 
 export type ActionName = Action['action']
@@ -122,7 +133,7 @@ export interface EventHandler {
 /** The most events one element answers, and actions one event runs. */
 export const MAX_EVENTS = 8
 export const MAX_ACTIONS = 16
-/** The most fields one route call sends. */
+/** The most fields one route call sends, in its body and in its address each. */
 export const MAX_BODY_FIELDS = 16
 
 /** A plugin's name, as `callUserRoute` takes it (`@shadestack/client`). */
@@ -160,9 +171,14 @@ export const Action: z.ZodType<Action> = z.discriminatedUnion('action', [
     plugin: PluginName,
     route: RoutePath,
     method: z.enum(ROUTE_METHODS),
+    query: z.record(Name, Expression)
+      .refine(query => Object.keys(query).length <= MAX_BODY_FIELDS, `A route call sends at most ${MAX_BODY_FIELDS} fields in its address`)
+      .optional(),
     body: z.record(Name, Expression)
       .refine(body => Object.keys(body).length <= MAX_BODY_FIELDS, `A route call sends at most ${MAX_BODY_FIELDS} fields`)
-      .optional()
+      .optional(),
+    result: Name.optional(),
+    status: Name.optional()
   }),
   z.strictObject({ action: z.literal('playInteraction'), interaction: InteractionId })
 ]) as z.ZodType<Action>

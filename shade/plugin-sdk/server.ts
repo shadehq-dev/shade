@@ -190,7 +190,11 @@ export { readSiteSettings } from '../features/settings/server/settings'
 export { listDataSources, resolveDataSource, treeTypes } from '../features/data/server/sources'
 // Published forms, for a plugin that builds forms of elements (editor plan C5c) and checks their `sendForm` actions.
 export { listPublishedForms, readPublishedForm, treeFormLookup } from '../features/forms/server'
-export { visitorRouteList, type VisitorRoute } from '../kernel/plugins/loader'
+export { findVisitorRoute, visitorRouteList, type VisitorRoute } from '../kernel/plugins/loader'
+// What other plugins hand this one (decision 0009): `pluginContributions(name, key)`, checked by its `accepts` schema.
+export { contributionIssues, pluginContributions } from '../kernel/plugins/loader'
+export type { ContributionIssue, PluginContribution } from '../kernel/plugins/contributions'
+export type { AnswerType } from '../kernel/plugins/answers'
 export { getPluginSettings } from '../features/plugin-manager/server/plugins'
 // Whether the plugin has a capability now (decision 0008), to branch on an optional one an admin may leave off.
 export { hasCapability } from '../features/plugin-manager/server/capabilities'

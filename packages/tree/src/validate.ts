@@ -8,6 +8,7 @@ import { ClassId, LanguageCode, Name, type NodeId } from './names'
 import { placeInside, placementProblem, TOP, type Place, type TreeRules } from './nesting'
 import { childLists, NodeTree, SCHEMA_VERSION, type ElementNode, type ListName, type NodeType, type StateDeclaration, type TreeNode } from './nodes'
 import { LINK_SCHEMES, SITE_ONLY, urlProblem } from './urls'
+import type { ExpressionType } from '@shadestack/expressions'
 import { ImageLiteral, LinkLiteral, SourceLiteral, type JsonValue, type Translated, type Value, type ValueType } from './values'
 
 /** What kind of problem an issue is, for the editor to translate and group. Its `message` says it in English. */
@@ -45,6 +46,11 @@ export interface TreeIssue {
   message: string
 }
 
+/** What `validateTree` needs to know of a plugin's visitor route: what it declares it answers, as a type of the expressions. */
+export interface VisitorRouteInfo {
+  answer?: ExpressionType | undefined
+}
+
 export interface ValidateTreeOptions extends TreeRules {
   /**
    * The site's languages (decision 0005). With them, every text must have the default language's and may only have
@@ -57,10 +63,12 @@ export interface ValidateTreeOptions extends TreeRules {
    */
   expressions?: ExpressionChecker
   /**
-   * Whether a plugin has this visitor route (decision 0011), for `callRoute` actions: the API passes the installed
-   * plugins' routes with `auth: 'user'` or `'public'`. Without it, every route call is refused (deny by default).
+   * A plugin's visitor route (decision 0011), for `callRoute` actions and `answer` states: undefined when the plugin
+   * has no such route, otherwise what it declares it answers (`answer`, for bindings into its answer state; none when
+   * it declares nothing, and then no state keeps its answer). The API passes the installed plugins' routes with
+   * `auth: 'user'` or `'public'`. Without it, every route call is refused (deny by default).
    */
-  visitorRoutes?: (plugin: string, method: RouteMethod, route: string) => boolean
+  visitorRoutes?: (plugin: string, method: RouteMethod, route: string) => VisitorRouteInfo | undefined
   /**
    * Whether the page has this interaction (B5), for `playInteraction`: false when it hasn't, true or how long it runs
    * (`InteractionInfo`) when it has. A `load` may play `MAX_LOAD_INTERACTION_MS` in all, and only one interaction when
@@ -248,6 +256,18 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
   }
 
   const checkState = (name: string, declaration: StateDeclaration, scope: Scope, path: string, nodeId: string) => {
+    if (declaration.type === 'answer') {
+      // A route's answer starts as nothing: only its route call fills it.
+      if (declaration.initial.kind !== 'literal' || declaration.initial.value !== null) report('state', `${path}.initial`, nodeId, `The state ${name} keeps a route's answer; it starts as nothing`)
+      const route = declaration.route!
+      if (!options.visitorRoutes) report('state', `${path}.route`, nodeId, 'Route answers cannot be checked: no plugin routes were given')
+      else {
+        const info = options.visitorRoutes(route.plugin, route.method, route.route)
+        if (!info) report('state', `${path}.route`, nodeId, `The plugin ${route.plugin} has no visitor route ${route.method} ${route.route}`)
+        else if (!info.answer) report('state', `${path}.route`, nodeId, `The route ${route.method} ${route.route} of ${route.plugin} doesn't say what it answers, so its answer can't be kept`)
+      }
+      return
+    }
     checkValue(declaration.initial, STATE_TYPES[declaration.type], scope, `${path}.initial`, nodeId, (initial) => {
       const items = declaration.items ?? 'text'
       // Results start empty: `searchSite` fills them.
@@ -275,6 +295,7 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
       case 'setState': {
         const declared = state(action.state)
         if (!declared) report('action', `${path}.state`, nodeId, `The island has no state ${action.state}`)
+        else if (declared.type === 'answer') report('action', `${path}.state`, nodeId, `${action.state} keeps a route's answer: only calling the route changes it`)
         else checkExpression(action.value, STATE_TYPES[declared.type], scope, `${path}.value`, nodeId, { type: stateType(declared) })
         break
       }
@@ -313,11 +334,26 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
         else if (declared.type !== 'list' || declared.items !== 'searchResult') report('action', `${path}.results`, nodeId, `Search results go in a list of search results; ${action.results} is not one`)
         break
       }
-      case 'callRoute':
+      case 'callRoute': {
         if (!options.visitorRoutes) report('action', path, nodeId, 'Route calls cannot be checked: no plugin routes were given')
         else if (!options.visitorRoutes(action.plugin, action.method, action.route)) report('action', `${path}.route`, nodeId, `The plugin ${action.plugin} has no visitor route ${action.method} ${action.route}`)
+        for (const [name, value] of Object.entries(action.query ?? {})) checkExpression(value, 'data', scope, `${path}.query.${name}`, nodeId)
         for (const [name, value] of Object.entries(action.body ?? {})) checkExpression(value, 'data', scope, `${path}.body.${name}`, nodeId)
+        if (action.result !== undefined) {
+          const declared = state(action.result)
+          const keeps = declared?.type === 'answer' ? declared.route : undefined
+          if (!declared) report('action', `${path}.result`, nodeId, `The island has no state ${action.result}`)
+          else if (!keeps || keeps.plugin !== action.plugin || keeps.method !== action.method || keeps.route !== action.route) {
+            report('action', `${path}.result`, nodeId, `${action.result} doesn't keep the answer of ${action.method} ${action.route} of ${action.plugin}`)
+          }
+        }
+        if (action.status !== undefined) {
+          const declared = state(action.status)
+          if (!declared) report('action', `${path}.status`, nodeId, `The island has no state ${action.status}`)
+          else if (declared.type !== 'text') report('action', `${path}.status`, nodeId, `How a call went is text; ${action.status} is a ${declared.type}`)
+        }
         break
+      }
       case 'playInteraction':
         if (!options.interactions) report('action', path, nodeId, 'Interactions cannot be checked: no interactions were given')
         else if (!options.interactions(action.interaction)) report('action', `${path}.interaction`, nodeId, `The page has no interaction ${action.interaction}`)
@@ -449,7 +485,9 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
           // A server island renders per visitor on the server: it may read the visitor. A client island's content
           // reaches the browser as it is: it reads its state, never the visitor.
           const roots: ScopeRoot[] = [...scope.roots, node.render === 'server' ? 'visitor' : 'state']
-          const declared: ScopeState[] = node.render === 'client' ? state.map(([name, declaration]) => ({ name, type: declaration.type, items: declaration.items })) : []
+          const declared: ScopeState[] = node.render === 'client'
+            ? state.map(([name, { type, items, route }]) => ({ name, type, items, route, answer: route ? options.visitorRoutes?.(route.plugin, route.method, route.route)?.answer : undefined }))
+            : []
           inner = { ...scope, roots, state: declared }
           innerIsland = node.render === 'client' ? { forms: formsIn(node), form: null } : null
           break
@@ -528,7 +566,7 @@ function formProblems(form: ElementNode, info: FormInfo): string[] {
 }
 
 const ATTRIBUTE_TYPES = { text: 'text', string: 'text', url: 'url', image: 'image', number: 'number', boolean: 'boolean', language: 'text' } as const satisfies Partial<Record<AttributeSpec['kind'], ValueType>>
-const STATE_TYPES = { text: 'text', number: 'number', boolean: 'boolean', list: 'list' } as const satisfies Record<StateDeclaration['type'], ValueType>
+const STATE_TYPES = { text: 'text', number: 'number', boolean: 'boolean', list: 'list', answer: 'data' } as const satisfies Record<StateDeclaration['type'], ValueType>
 /** The type a binding must give for a property, or null when the property is literal only. */
 const PROPERTY_TYPES: Record<ComponentProperty['type'], ValueType | null> = {
   text: 'text',

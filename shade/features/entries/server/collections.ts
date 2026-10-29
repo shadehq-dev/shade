@@ -23,7 +23,7 @@ import { altTextIssues, collectReferences, findEntryLinks, findReferrers, missin
 import { hasPublishPrechecks, publishCheckIssues, runPublishPrechecks, type Prechecked } from './publish-checks'
 import { saveCheckIssues } from './save-checks'
 import { emitCoreEvent } from '../../../kernel/events'
-import { hasVisitorRoute } from '../../../kernel/plugins/loader'
+import { findVisitorRoute } from '../../../kernel/plugins/loader'
 import { treeComponentsOf, treeEmbedsActionOf, treeInteractionsOf, treeRolesOf } from './tree-components'
 import { getPublicMedia } from '../../media/server'
 import { entryLinks, treeDataChecks, treeForms } from './outside'
@@ -253,7 +253,7 @@ async function validateData(db: DbOrTx, model: Model, data: unknown, mode: 'draf
     ? {
         languages: { default: languages.default, others: languages.others.map(other => other.code) },
         expressions: createExpressionChecker(treeDataChecks().treeTypes(model.fields, rootSource)),
-        visitorRoutes: hasVisitorRoute,
+        visitorRoutes: findVisitorRoute,
         ...(forms ? { forms } : {}),
         ...(components ? { components } : {}),
         ...(interactions ? { interactions } : {}),
