@@ -14,8 +14,14 @@
  *
  * Code components (decision 0021): pass the frontend's Astro components by name as `code`, the same names the page
  * gave `resolvePage` as `codeComponents`, and what they need from the page as `context`.
+ *
+ * Interactions (decision 0015, editor plan C7): pass the page's interactions as published (`PageInteractions`, read
+ * again here) as `interactions`, and give `resolvePage` their nodes (`interactionNodes`); the page then gets them and
+ * the runtime (`ShadeInteractions`), and a page without any loads nothing.
  */
+import { readPageInteractions, serializePageInteractions } from '@shadestack/interactions'
 import { serverIslandPayload, type RenderResult } from '@shadestack/render'
+import ShadeInteractions from './ShadeInteractions.astro'
 import ShadeNodes from './ShadeNodes.astro'
 import type { CodeComponents } from './code'
 import type { UserApi } from './visitor'
@@ -26,14 +32,26 @@ interface Props {
   userApi?: UserApi | undefined
   code?: CodeComponents | undefined
   context?: unknown
+  interactions?: unknown
 }
 
-const { result, userApi, code, context } = Astro.props
+const { result, userApi, code, context, interactions } = Astro.props
+/** The interactions as JSON for the page, or null: none, or a copy that doesn't read as interactions. */
+const interactionsJson = (() => {
+  if (!interactions) return null
+  try {
+    const page = readPageInteractions(interactions)
+    return page.interactions.length ? serializePageInteractions(page) : null
+  } catch {
+    return null
+  }
+})()
 if (result.personal) Astro.response.headers.set('cache-control', 'private, no-store')
 const payloadOf = (key: string) => serverIslandPayload(result as RenderResult, key)
 ---
 
 <ShadeNodes nodes={result.nodes} userApi={userApi} payloadOf={payloadOf} code={code} context={context} />
+{interactionsJson && <ShadeInteractions json={interactionsJson} />}
 
 <script>
   import { defineWidgets } from '@shadestack/render/dom'

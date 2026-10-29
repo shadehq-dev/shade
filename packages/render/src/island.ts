@@ -299,7 +299,7 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
             break
           }
           case 'playInteraction':
-            element?.closest('shade-island')?.dispatchEvent(new CustomEvent('shade:interaction', { bubbles: true, detail: { interaction: action.interaction } }))
+            element?.closest('shade-island')?.dispatchEvent(new CustomEvent('shade:interaction', { bubbles: true, detail: { interaction: action.interaction, tree: action.tree, from: element } }))
             break
         }
       } catch (error) {

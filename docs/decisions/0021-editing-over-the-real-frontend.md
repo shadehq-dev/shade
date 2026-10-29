@@ -16,6 +16,10 @@ so local styles apply before they are saved. One undo history holds the tree and
 then the styles. The editor takes the whole window (Dimitri, 28 October 2026): a full-screen page without the admin's
 sidebar, with its own header and a way back to the pages ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)).
 
+*Amended* on 29 October 2026 (editor plan C7, [0015](0015-styles-and-interactions.md)): the protocol gains `play`, the
+interactions the editor previews (`PageInteractions`, read again by the runtime; `null` stops them). The canvas plays
+them on the elements edit mode marks, and stops them before the next render swaps the page.
+
 ## Context
 The editor plan (`docs/website-editor-plan-2026-10-18.md`) edits pages over the real frontend: the site's own code
 renders the draft inside an iframe in the admin, with every element marked by its node, and the admin owns the tree and

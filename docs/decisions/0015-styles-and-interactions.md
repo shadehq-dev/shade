@@ -5,6 +5,8 @@ CSS compiler, with old 0065's amendment), old 0064 (the interactions runtime, wi
 holds of old 0018 (layered design) and old 0019's WCAG criteria for motion, and the website editor plan's steps B3 and
 B5.
 
+*Amended* on 29 October 2026 (editor plan C7, Dimitri, 29 October 2026: one step; a Motion tab on the element; presets with a from and a to state): interactions are built into the website editor and the site. The website plugin keeps a page's interactions by its id and a component's under `component-<name>` (`website_page_interactions`, `website_component_interactions`, migration 0004), each tree's checked with `validateTreeInteractions` against the tree and the site's styles when saved (`PUT /api/plugins/website/interactions/<tree id>`, `{ interactions, tree? }`: the editor sends its draft tree and saves them before the page, so an island may play one the same save adds). Saving them takes `website.styles.update` and a page's `website.pages.design` or a component's `website.components.manage` ([0022](0022-what-each-editor-role-may-change.md)). A page's save drops those naming nodes no version it shows has (as local styles, `shownNodeIds`); a component's update drops those naming nodes its tree lost; saving styles that remove a breakpoint or colour variable one uses is refused (`missingStyles`). Publishing a page keeps what `pageInteractions` makes of its interactions and its components' (`website_published_interactions`), which a published page carries as `interactions` (a preview's from the draft). The renderer marks their nodes (`resolvePage`'s `interactionNodes`; in edit mode every element), `@shadestack/astro`'s `ShadeTree` writes the JSON and starts the runtime after the islands mount, plays what an island's `playInteraction` asks for (with its tree and the element whose action ran) and starts again when an island replaces an animated element; a page without interactions loads no runtime. The editor's Motion tab adds one from a preset (fade in, slide up, slide in, grow, spin, blur in), edits its trigger, targets (picked in the structure panel), from and to states, timing, screens and reduced motion, and previews it on the canvas (the protocol's `play`). Timelines of several steps get no editor yet: the API and MCP make them. The Next, Nuxt and SvelteKit packages don't start the runtime yet, as they don't start islands.
+
 *Amended* on 29 October 2026 (editor plan C6, Dimitri, 29 October 2026, [0022](0022-what-each-editor-role-may-change.md)): the `styles` lock covers a node's interactions too; there is no separate interactions lock. Styles and interactions are a designer's; the website plugin's styles save refuses a change to the own styles of a node with a `styles` lock for whoever isn't a designer.
 
 *Amended* on 28 October 2026 (editor plan C5b, Dimitri, 28 October 2026): a starter component brings its elements' own styles, reading the theme's variables, and its variants' classes, named after it (`hero-split`) and added to the site's styles with it (a class the styles already have is kept as it is). Since an element's own styles beat its classes, what a variant changes is never in the outer element's own styles: the usual look is a default variant's class (`hero-centered`).
@@ -282,7 +284,7 @@ What changed from the old records:
     false, a `load` plays one interaction at most (the option still takes a plain boolean, so earlier callers keep
     working). **`interactionReferences(site, treeId, tree)`** lists interactions that name nodes a saved tree no longer
     has.
-19. **To be built**, by the website plugin and the renderers:
+19. **Built in C7** (see its amendment above) except where it says "to be built", by the website plugin and the renderers:
     - the website plugin stores interactions beside the trees and styles, runs `validateTreeInteractions` for the tree
       being saved and stores its copy; in the same transaction as a tree's save it removes or refuses what
       `interactionReferences` lists; deleting a tree removes its interactions; copying a page copies them under the
@@ -290,9 +292,10 @@ What changed from the old records:
       published meanwhile leaves out a breakpoint that is gone, `widthBands`);
     - the renderers call `pageInteractions` per page at publish, write the markers and the JSON, start the runtime
       (`startPageInteractions()`) after their islands hydrate, restart it when an island replaces marked elements, and
-      their conformance suite checks the markers ([0017](0017-frontends-and-the-rendering-core.md)). Today the islands'
-      runtime only dispatches a `shade:interaction` event for `playInteraction`;
-    - the interactions panel (C7) in the editor (the style panel is built, C3). Who may change styles and interactions is
+      their conformance suite checks the markers ([0017](0017-frontends-and-the-rendering-core.md)). Built for Astro;
+      Next, Nuxt and SvelteKit are to be built with their islands. Copying a page is to be built, and copies its
+      interactions under the copy's id;
+    - the interactions panel (C7, built: the Motion tab) in the editor. Who may change styles and interactions is
       [0022](0022-what-each-editor-role-may-change.md): a designer's, and the `styles` lock keeps a node's interactions too.
 
 ## Rejected alternatives

@@ -201,7 +201,7 @@ export { pluginKv } from '../features/kv/server/kv'
 export { pluginFetch, type PluginFetchInit } from '../features/plugin-manager/server/network'
 export { OutboundFailure, type OutboundFailureReason } from '../kernel/outbound'
 export type { SaveCheck } from '../features/entries/server/save-checks'
-export type { TreeComponents } from '../features/entries/server/tree-components'
+export type { TreeComponents, TreeInteractions } from '../features/entries/server/tree-components'
 // Versions and the public reads of entries (decision 0013): a plugin's read models read its published versions.
 export { getEntryVersion, getPublicEntry, listEntryVersions } from '../features/entries/server/collections'
 /** The versions of an entry a release, a schedule or a review holds to publish (decision 0013): what belongs to the entry beside its versions stays while one of them has it. */

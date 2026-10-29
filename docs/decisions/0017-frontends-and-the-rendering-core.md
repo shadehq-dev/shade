@@ -8,6 +8,8 @@ framework), old 0047 (points 3 and 4: the Astro components and SHADE's site out 
 notes: search), old 0017 (implemented: the site runner image), and the website editor plan ("What the web packages own",
 B4).
 
+*Amended* on 29 October 2026 (editor plan C7, [0015](0015-styles-and-interactions.md)): a published page carries its `interactions` (the `PageInteractions` its last publish made). `resolvePage` takes `interactionNodes` (by tree id, from `pageInteractionNodes`) and writes `data-shade-interaction="<tree id>:<node id>"` on them, and in edit mode on every element; its result lists them (`interactions`), and the conformance suite holds the four renderers to the markers ("interaction markers"). A client island's `playInteraction` carries its tree id. `@shadestack/astro`'s `ShadeTree` takes `interactions`, writes them and starts the runtime (`ShadeInteractions`); `interactionNodes` gives a page's nodes. `@shadestack/interactions` is published with the other packages.
+
 *Amended* on 28 October 2026 (editor plan C5a): a published page carries the library components its tree uses (`components`: tree, interface, defaults, variants and their nodes with local styles), which a frontend gives `resolvePage` with each one's tree id (`component-<name>`); SHADE's own site does. On the canvas, `component` previews a component alone: its tree as the page's, its sample properties as `props`, its slots' fallbacks.
 
 *Amended* on 28 October 2026 (editor plan C4b): SHADE's own site defers its pages' server islands (`serverIslands: 'defer'`, rendered per request with `server:defer` and the user API's session), so a prerendered page greets whoever is signed in; a server island reads `visitor.signedIn` besides the projection's fields (`visitorValue`).

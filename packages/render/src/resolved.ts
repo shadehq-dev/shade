@@ -131,7 +131,8 @@ export type TemplateAction
     | { action: 'sendForm', form?: string, to: string, status: string, page?: string }
     | { action: 'searchSite', query: TemplateValue, results: string }
     | { action: 'callRoute', plugin: string, route: string, method: RouteMethod, body: Record<string, TemplateValue> }
-    | { action: 'playInteraction', interaction: string }
+    /** `tree`: the tree the island stands in, whose interaction of that id plays. */
+    | { action: 'playInteraction', interaction: string, tree: string }
 
 export interface TemplateEvent {
   on: EventName

@@ -68,6 +68,12 @@ import { sanitizeEmbed } from './sanitize'
 import { evaluateTemplate, type TemplateIssue } from './template'
 import { dialogMarkup, DIALOG_LEVELS, disclosureMarkup, isWidgetName, menuMarkup, skipLinkMarkup, tabsMarkup, WIDGETS, type WidgetName, type WidgetPart } from './widgets'
 
+/**
+ * The attribute the interactions' runtime finds the elements it animates by (`@shadestack/interactions`'
+ * `INTERACTION_ATTRIBUTE`, decision 0015), written as `<tree id>:<node id>` like a local style's key.
+ */
+export const INTERACTION_ATTRIBUTE = 'data-shade-interaction'
+
 /*
  * The rendering core (decision 0017, editor plan B4): a stored tree, its components, the page's data and language in;
  * a resolved tree out (resolved.ts). Everything is decided here, on the server:
@@ -164,8 +170,15 @@ export interface RenderInput {
   /** Local styles by tree id, then node id (`StyleSheet['local']`, decision 0015): which nodes get `data-shade-style`. */
   localStyles?: Readonly<Record<string, Readonly<Record<string, unknown>>>>
   /**
-   * Edit mode: every element gets `data-shade-node` (and `data-shade-instance`) and its `data-shade-style` key, so the
-   * editor's unsaved local styles apply; server islands render for nobody.
+   * The nodes interactions start from or animate, by tree id, then node id (`interactionNodes` of
+   * `@shadestack/interactions`, decision 0015): they get `data-shade-interaction="<tree id>:<node id>"`, which the
+   * interactions' runtime finds them by.
+   */
+  interactionNodes?: Readonly<Record<string, Readonly<Record<string, unknown>>>>
+  /**
+   * Edit mode: every element gets `data-shade-node` (and `data-shade-instance`), its `data-shade-style` key and its
+   * `data-shade-interaction` key, so the editor's unsaved local styles apply and its interactions play on the canvas;
+   * server islands render for nobody.
    */
   edit?: boolean
   /**
@@ -208,6 +221,8 @@ export interface RenderResult {
   classes: string[]
   /** The local styles' keys written (`page:hero`), sorted. */
   localStyles: string[]
+  /** The interactions' keys written (`page:hero`, outside edit mode), sorted: none means the page needs no runtime. */
+  interactions: string[]
   /**
    * Whether the page holds something of the visitor: a server island rendered for a user. Then it is that
    * visitor's page and never for a shared cache: send it with `Cache-Control: private, no-store` (`cacheHeaders`).
@@ -316,11 +331,12 @@ export function resolvePage(input: RenderInput): RenderResult {
   const issues: RenderIssue[] = []
   const classes = new Set<string>()
   const localStyles = new Set<string>()
+  const interactions = new Set<string>()
   const islands: ClientIslandData[] = []
   const payloads = new Map<string, ServerIslandPayload>()
   let personal = false
   const done = (nodes: ResolvedNode[]): RenderResult => {
-    const result: RenderResult = { nodes, islands, classes: [...classes].sort(), localStyles: [...localStyles].sort(), personal, issues }
+    const result: RenderResult = { nodes, islands, classes: [...classes].sort(), localStyles: [...localStyles].sort(), interactions: [...interactions].sort(), personal, issues }
     if (payloads.size) PAYLOADS.set(result, payloads)
     return result
   }
@@ -687,6 +703,15 @@ export function resolvePage(input: RenderInput): RenderResult {
       // In the editor every element can take local styles before they are saved (editor plan C3).
       attributes[LOCAL_STYLE_ATTRIBUTE] = localStyleKey(ctx.frame.treeId, node.id)
     }
+    const animated = input.interactionNodes
+    if (animated && Object.hasOwn(animated, ctx.frame.treeId) && Object.hasOwn(animated[ctx.frame.treeId]!, node.id)) {
+      const key = localStyleKey(ctx.frame.treeId, node.id)
+      attributes[INTERACTION_ATTRIBUTE] = key
+      interactions.add(key)
+    } else if (input.edit) {
+      // In the editor every element can be animated before its interactions are saved (editor plan C7).
+      attributes[INTERACTION_ATTRIBUTE] = localStyleKey(ctx.frame.treeId, node.id)
+    }
     const mark = marks(ctx, node.id)
     Object.assign(attributes, mark)
 
@@ -817,7 +842,8 @@ export function resolvePage(input: RenderInput): RenderResult {
         }
         case 'playInteraction':
           if (!InteractionId.safeParse(action.interaction).success) return refuse('The interaction is not known')
-          out.push(action)
+          // Its tree, so the runtime plays this tree's interaction of that name (a component's may share it).
+          out.push({ action: 'playInteraction', interaction: action.interaction, tree: ctx.frame.treeId })
           break
       }
     }

@@ -27,7 +27,7 @@ import { hasPublishPrechecks, publishCheckIssues, runPublishPrechecks, type Prec
 import { saveCheckIssues } from './save-checks'
 import { emitCoreEvent } from '../../../kernel/events'
 import { hasVisitorRoute } from '../../../kernel/plugins/loader'
-import { treeComponentsOf, treeEmbedsActionOf, treeRolesOf } from './tree-components'
+import { treeComponentsOf, treeEmbedsActionOf, treeInteractionsOf, treeRolesOf } from './tree-components'
 import { getPublicMedia } from '../../media/server'
 import { dataBlockChecks, entryLinks, treeForms } from './outside'
 import './events'
@@ -192,6 +192,8 @@ interface TreeRights {
   embeds?: EmbedRule
   role?: Exclude<EditorRole, 'design'>
   stored?: unknown
+  /** The entry's id, whose interactions its trees may play (C7); absent or null: a new entry, which has none. */
+  entryId?: string | null
 }
 
 /**
@@ -248,6 +250,8 @@ async function validateData(db: DbOrTx, model: Model, data: unknown, mode: 'draf
   // its forms are sent to published forms of the form builder (C5c).
   const components = languages ? await treeComponentsOf(db, model.slug) : undefined
   const forms = languages ? await treeForms()(db, value) : undefined
+  // Its islands play the entry's own interactions (C7).
+  const interactions = languages ? await treeInteractionsOf(db, model.slug, rights.entryId ?? null) : undefined
   const trees: TreeChecks = languages
     ? {
         languages: { default: languages.default, others: languages.others.map(other => other.code) },
@@ -255,6 +259,7 @@ async function validateData(db: DbOrTx, model: Model, data: unknown, mode: 'draf
         visitorRoutes: hasVisitorRoute,
         ...(forms ? { forms } : {}),
         ...(components ? { components } : {}),
+        ...(interactions ? { interactions } : {}),
         ...(embeds ? { embeds: true, ...(embeds === 'any' ? {} : { kept: embeds.kept }) } : {}),
         ...(rights.role ? { role: rights.role, stored: rights.stored } : {})
       }
@@ -269,7 +274,7 @@ async function validateData(db: DbOrTx, model: Model, data: unknown, mode: 'draf
  * components, whether it may hold embeds, and, for someone who may not add or change them, the ones it may keep; for a
  * builder or a content editor, their `role` and the stored value of the same fields (`stored`).
  */
-type TreeChecks = Pick<ValidateTreeOptions, 'languages' | 'expressions' | 'visitorRoutes' | 'forms' | 'components' | 'embeds'> & {
+type TreeChecks = Pick<ValidateTreeOptions, 'languages' | 'expressions' | 'visitorRoutes' | 'forms' | 'components' | 'interactions' | 'embeds'> & {
   kept?: ReadonlyMap<string, string>
   role?: Exclude<EditorRole, 'design'>
   stored?: unknown
@@ -606,7 +611,7 @@ async function save(ctx: ServiceContext, model: Model, id: string, input: z.inpu
   const { data: raw, baseVersionId, note, locale: requested } = parseInput(SaveEntryInput, input)
   const locale = await languageOf(ctx.db, requested)
   if (locale) return saveLanguage(ctx, model, key, locale, raw, baseVersionId, note ?? null, hooks)
-  const data = await validateData(ctx.db, model, raw, model.drafts ? 'draft' : 'publish', await treeRights(ctx, model, async () => (await readEntry(ctx.db, model, key))?.data))
+  const data = await validateData(ctx.db, model, raw, model.drafts ? 'draft' : 'publish', { ...await treeRights(ctx, model, async () => (await readEntry(ctx.db, model, key))?.data), entryId: String(key) })
   return saveData(ctx, model, key, data, baseVersionId, note ?? null, 'update', {}, hooks)
 }
 
@@ -754,7 +759,7 @@ async function versionToPublish(db: DbOrTx, model: Model, key: Key, requested: s
   if (!versionRows[0]) throw notFound('Version not found')
   const [snapshot] = await loadData(db, versions, model.fields, versionRows)
   // Its embeds were allowed when it was saved.
-  return { versionId, data: await validateData(db, model, snapshot, 'publish', treeEmbedsActionOf(model.slug) ? { embeds: 'any' } : {}) }
+  return { versionId, data: await validateData(db, model, snapshot, 'publish', { ...(treeEmbedsActionOf(model.slug) ? { embeds: 'any' as const } : {}), entryId: String(key) }) }
 }
 
 /**
@@ -1039,7 +1044,7 @@ export async function restoreEntryVersion(
 async function restore(ctx: ServiceContext, model: Model, id: string, versionId: string, input: { baseVersionId: string | null }, hooks: boolean): Promise<Entry> {
   const key = keyOf(model, id)
   const version = await readVersion(ctx.db, model, key, versionId)
-  const data = await validateData(ctx.db, model, version.data, 'draft', await treeRights(ctx, model, async () => (await readEntry(ctx.db, model, key))?.data))
+  const data = await validateData(ctx.db, model, version.data, 'draft', { ...await treeRights(ctx, model, async () => (await readEntry(ctx.db, model, key))?.data), entryId: String(key) })
   const when = version.createdAt.slice(0, 16).replace('T', ' ')
   const note = `Restored from ${when}${version.authorName ? ` (${version.authorName})` : ''}`
   return saveData(ctx, model, key, data, input.baseVersionId, note, 'restore', { restoredFrom: version.id }, hooks, version.translations)

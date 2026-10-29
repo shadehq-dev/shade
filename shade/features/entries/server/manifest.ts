@@ -6,7 +6,7 @@ import { contentModelProblems, registerContentModel } from './content-model'
 import { registerCollectionTables, unregisterCollectionTables } from './model'
 import { registerPublishCheck, registerPublishPrecheck, unregisterPublishChecks, unregisterPublishPrechecks, type PublishCheck, type PublishPrecheck } from './publish-checks'
 import { registerSaveCheck, unregisterSaveChecks, type SaveCheck } from './save-checks'
-import { registerTreeComponents, registerTreeEmbeds, registerTreeRoles, unregisterTreeComponents, unregisterTreeEmbeds, unregisterTreeRoles, type TreeComponents, type TreeRoleActions } from './tree-components'
+import { registerTreeComponents, registerTreeEmbeds, registerTreeInteractions, registerTreeRoles, unregisterTreeComponents, unregisterTreeEmbeds, unregisterTreeInteractions, unregisterTreeRoles, type TreeComponents, type TreeInteractions, type TreeRoleActions } from './tree-components'
 
 declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
@@ -55,6 +55,12 @@ declare module '../../../kernel/plugins/define' {
      * against the stored version at every save. Without it, whoever may save an entry may change anything.
      */
     treeRoles?: Record<string, TreeRoleActions>
+    /**
+     * The interactions an island's `playInteraction` may play in the tree fields of one of the plugin's collections,
+     * by collection slug (decision 0015, editor plan C7): read at each save and publish (`(db, entryId) => lookup`,
+     * entryId null for a new entry). Without it, a tree field refuses every `playInteraction`.
+     */
+    treeInteractions?: Record<string, TreeInteractions>
   }
 }
 
@@ -65,6 +71,7 @@ let saveChecked: string[] = []
 let componentCollections: string[] = []
 let embedCollections: string[] = []
 let roleCollections: string[] = []
+let interactionCollections: string[] = []
 let prechecked: string[] = []
 
 registerManifestPart({
@@ -187,6 +194,27 @@ registerManifestPart({
     for (const [collection, action] of Object.entries(plugin.treeEmbeds ?? {})) {
       registerTreeEmbeds(collection, action)
       embedCollections.push(collection)
+    }
+  }
+})
+
+registerManifestPart({
+  key: 'treeInteractions',
+  validate: (plugin, problems) => {
+    const own = new Set((plugin.collections ?? []).map(collection => collection.slug))
+    for (const [collection, interactions] of Object.entries(plugin.treeInteractions ?? {})) {
+      if (!own.has(collection)) problems.push(`treeInteractions of "${collection}" must be for one of the plugin's own collections`)
+      if (typeof interactions !== 'function') problems.push(`treeInteractions of "${collection}" must be a function (db, entryId) => lookup`)
+    }
+  },
+  reset: () => {
+    for (const collection of interactionCollections) unregisterTreeInteractions(collection)
+    interactionCollections = []
+  },
+  register: (plugin) => {
+    for (const [collection, interactions] of Object.entries(plugin.treeInteractions ?? {})) {
+      registerTreeInteractions(collection, interactions)
+      interactionCollections.push(collection)
     }
   }
 })

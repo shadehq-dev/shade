@@ -12,6 +12,7 @@
  * request.
  */
 import { CANVAS_PROTOCOL_VERSION, CanvasRenderBody, EditorToCanvasMessage, type BridgePayload, type CanvasOperation, type CanvasToEditorMessage } from '@shadestack/core/schema'
+import { startInteractions, type InteractionsRuntime } from '@shadestack/interactions/runtime'
 import { insertNode, migrateTree, moveNode, NodeTree, removeNode, updateNode, type NodePatch, type TreeNode } from '@shadestack/tree'
 
 // ─── the draft: what a message does to the canvas's copy (no DOM) ─────────────────────────────────────────────────
@@ -142,6 +143,8 @@ export function connectCanvas(options: CanvasOptions): Canvas {
   let draft: CanvasDraft | null = null
   let selected: { id: string, instance?: string | undefined, label?: string | undefined } | null = null
   let hovered: { id: string, instance?: string | undefined } | null = null
+  /** The interactions the editor last sent to preview (`play`), until it sends others or none. */
+  let playing: InteractionsRuntime | null = null
 
   const style = document.createElement('style')
   style.textContent = OVERLAY_CSS
@@ -238,6 +241,9 @@ export function connectCanvas(options: CanvasOptions): Canvas {
           send({ type: 'error', reason: result.error })
           continue
         }
+        // New elements: a preview playing on the old ones stops.
+        playing?.stop()
+        playing = null
         swap(result.html)
         redraw()
         send({ type: 'rendered', revision: current.revision })
@@ -284,6 +290,11 @@ export function connectCanvas(options: CanvasOptions): Canvas {
         break
       case 'token':
         token = message.token
+        break
+      case 'play':
+        // A preview from the editor's Motion tab (C7): what played before stops, the elements as their styles say.
+        playing?.stop()
+        playing = message.interactions === null ? null : startInteractions(message.interactions)
         break
       case 'styles': {
         // The page's compiled styles, replaced by the editor's (unsaved ones too), as text.
@@ -336,6 +347,7 @@ export function connectCanvas(options: CanvasOptions): Canvas {
   return {
     redraw,
     stop() {
+      playing?.stop()
       window.removeEventListener('message', onMessage)
       document.removeEventListener('click', onClick, true)
       document.removeEventListener('submit', onSubmit, true)

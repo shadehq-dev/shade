@@ -209,6 +209,7 @@
       "TimeSlot": { "since": "0.1.0", "kind": "type" },
       "Timestamp": { "since": "0.1.0", "kind": "value" },
       "TreeComponents": { "since": "0.1.0", "kind": "type" },
+      "TreeInteractions": { "since": "0.1.0", "kind": "type" },
       "TreeNode": { "since": "0.1.0", "kind": "type" },
       "TreeOperationError": { "since": "0.1.0", "kind": "value" },
       "UploadedFile": { "since": "0.1.0", "kind": "type" },
@@ -550,6 +551,7 @@
       "shares": { "since": "0.1.0", "kind": "part" },
       "treeComponents": { "since": "0.1.0", "kind": "part" },
       "treeEmbeds": { "since": "0.1.0", "kind": "part" },
+      "treeInteractions": { "since": "0.1.0", "kind": "part" },
       "treeRoles": { "since": "0.1.0", "kind": "part" },
       "users": { "since": "0.1.0", "kind": "part" },
       "uses": { "since": "0.1.0", "kind": "part" },
@@ -685,7 +687,8 @@
         "Components on pages (editor plan C5): the manifest's `treeComponents` gives a collection's tree fields their components (`(db) => lookup`, a `TreeComponents`; without it every instance is refused); a published page (`PublishedPage`) gains `components`, the library components its tree uses (`PublishedComponent`: tree, interface, defaults, variants, the nodes with local styles), and on the canvas `component`, a component previewed alone; `resolvePage` takes `component` for that.",
         "Embeds and starter components (editor plan C5b): the manifest's `treeEmbeds` names, per collection, the plugin's own action whoever adds or changes a raw HTML embed in its tree fields needs; someone without it may save an entry with its embeds unchanged, and without it every embed is refused. A component's `source` property may name the one data source it takes (`ComponentProperty.source`), so its tree reads that source's item fields; a data source an instance's property holds is checked like an Each's when a tree is saved. `can` (server) says whether an actor may do an action, without refusing, for what a plugin shows or keeps by permission.",
         "Forms, search and languages on pages (editor plan C5c): a client island's `sendForm` action sends a form to a published form of the form builder, and `searchSite` searches the site's index into a list of search results; bindings read the page in each language (`page.languages`). `listPublishedForms` and `readPublishedForm` (server) give the published forms, in each language, to build a form from; `treeFormLookup` what the forms a tree sends to take, for `validateTree`'s `forms`. New types: `PublishedForm`, `PublishedFormField`.",
-        "Roles and locks on pages (editor plan C6, decision 0022): the manifest's `treeRoles` names, per collection, the plugin's own actions of a designer and of a builder (`{ design, build }`). When an entry of that collection is saved, whoever holds neither is a content editor: texts, media and properties only; a builder also places, moves and removes components; and both are held to the nodes' locks, compared with the stored version. Without it, whoever may save an entry may change anything."
+        "Roles and locks on pages (editor plan C6, decision 0022): the manifest's `treeRoles` names, per collection, the plugin's own actions of a designer and of a builder (`{ design, build }`). When an entry of that collection is saved, whoever holds neither is a content editor: texts, media and properties only; a builder also places, moves and removes components; and both are held to the nodes' locks, compared with the stored version. Without it, whoever may save an entry may change anything.",
+        "Interactions on pages (editor plan C7, decision 0015): the manifest's `treeInteractions` gives, per collection, what an island's `playInteraction` in an entry's trees may play (`(db, entryId) => lookup`, a `TreeInteractions`); without it every `playInteraction` is refused. A published page (`PublishedPage`) gains `interactions`, the `PageInteractions` its last publish made (a preview's from its draft), which a frontend gives its renderer. The canvas protocol gains `play`, the interactions the editor previews on the canvas (`null` stops them)."
       ]
     }
   }
