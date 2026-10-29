@@ -143,3 +143,78 @@ export function diffTrees(before: NodeTree, after: NodeTree): NodeChange[] {
   for (const [id, placed] of old) if (!now.has(id)) changes.push({ kind: 'removed', node: placed.node, from: { parentId: placed.parentId, list: placed.list } })
   return changes
 }
+
+/** What a change is about, as a person reads it: the node's kind, its tag or component, and some of its words. */
+export interface ChangedNode {
+  id: string
+  type: TreeNode['type']
+  /** An element's tag. */
+  tag?: string
+  /** A component instance's component. */
+  component?: string
+  /** The first words it shows, in the language asked for or the first one it has, at most 60 characters. */
+  text?: string
+}
+
+/**
+ * One change between two versions of a tree, as the history, reviews and AI changes list it (editor plan C8): a node
+ * added or removed (its subtree with it: the nodes inside it aren't listed again), moved, or changed in `fields`
+ * (`diffTrees`' dotted names: `attributes.href`, `value.nl`). Small enough to send with every version compared.
+ */
+export interface TreeChange {
+  kind: NodeChange['kind']
+  node: ChangedNode
+  fields?: string[]
+}
+
+/** The most changes `summarizeChanges` lists; past it, `more` says how many it left out. */
+export const MAX_SUMMARIZED_CHANGES = 200
+
+/** The first words under `node`, in `locale` or the first language each text has. */
+function wordsOf(node: TreeNode, locale: string | undefined): string | undefined {
+  const stack: TreeNode[] = [node]
+  const words: string[] = []
+  while (stack.length && words.join(' ').length < 60) {
+    const next = stack.shift()!
+    if (next.type === 'text' && next.value.kind === 'literal') {
+      const texts = next.value.value
+      const text = (locale && texts[locale]) || Object.values(texts)[0]
+      if (text) words.push(text.trim())
+    }
+    for (const [, children] of childLists(next)) stack.push(...children)
+  }
+  const text = words.filter(Boolean).join(' ')
+  return text ? (text.length > 60 ? `${text.slice(0, 59)}…` : text) : undefined
+}
+
+function changedNode(node: TreeNode, locale: string | undefined): ChangedNode {
+  const text = wordsOf(node, locale)
+  return {
+    id: node.id,
+    type: node.type,
+    ...(node.type === 'element' ? { tag: node.tag } : {}),
+    ...(node.type === 'component' ? { component: node.component } : {}),
+    ...(text ? { text } : {})
+  }
+}
+
+/**
+ * What changed from `before` to `after` (`diffTrees`), node by node, for a person: a removed or added subtree is one
+ * change, of its top node. At most `MAX_SUMMARIZED_CHANGES`; `more` counts the rest.
+ */
+export function summarizeChanges(before: NodeTree, after: NodeTree, locale?: string): { changes: TreeChange[], more: number } {
+  const all = diffTrees(before, after)
+  const added = new Set(all.filter(change => change.kind === 'added').map(change => change.node.id))
+  const removed = new Set(all.filter(change => change.kind === 'removed').map(change => change.node.id))
+  const listed = all.filter((change) => {
+    if (change.kind === 'added') return change.to.parentId === null || !added.has(change.to.parentId)
+    if (change.kind === 'removed') return change.from.parentId === null || !removed.has(change.from.parentId)
+    return true
+  })
+  const changes = listed.slice(0, MAX_SUMMARIZED_CHANGES).map((change): TreeChange => ({
+    kind: change.kind,
+    node: changedNode(change.node, locale),
+    ...(change.kind === 'changed' ? { fields: change.fields } : {})
+  }))
+  return { changes, more: Math.max(0, listed.length - MAX_SUMMARIZED_CHANGES) }
+}

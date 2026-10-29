@@ -80,7 +80,12 @@ export const EditorToCanvasMessage = z.discriminatedUnion('type', [
    * which edit mode writes on every element. They play as their triggers say: the editor sends the one it previews
    * as starting on load. `null` stops what plays; so does the next render.
    */
-  z.strictObject({ ...envelope, type: z.literal('play'), interactions: z.unknown() })
+  z.strictObject({ ...envelope, type: z.literal('play'), interactions: z.unknown() }),
+  /**
+   * Nodes to outline besides the selection (editor plan C8: what a version changed), on the page (no instance);
+   * an empty list clears them.
+   */
+  z.strictObject({ ...envelope, type: z.literal('marks'), ids: z.array(NodeId).max(200) })
 ])
 export type EditorToCanvasMessage = z.infer<typeof EditorToCanvasMessage>
 

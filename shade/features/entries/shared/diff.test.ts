@@ -40,3 +40,22 @@ describe('diffEntryData', () => {
     expect(diffEntryData(link, { link: { kind: 'url', url: '/a' } }, { link: { kind: 'url', url: '/b' } })).toHaveLength(1)
   })
 })
+
+describe('diffEntryData on a tree field (editor plan C8)', () => {
+  it('lists its changes node by node, with words in the language asked for', () => {
+    const tree: FieldDescriptor[] = [{ kind: 'tree', name: 'content', label: 'Content' }]
+    const heading = (words: Record<string, string>) => ({ id: 'h', type: 'element', tag: 'h1', children: [{ id: 't', type: 'text', value: { kind: 'literal', value: words } }] })
+    const before = { content: { version: 2, nodes: [heading({ nl: 'Welkom', en: 'Welcome' })] } }
+    const after = { content: { version: 2, nodes: [heading({ nl: 'Hallo', en: 'Welcome' })] } }
+    expect(diffEntryData(tree, before, after, 'en')).toEqual([{
+      kind: 'tree',
+      path: ['content'],
+      labels: ['Content'],
+      changes: [{ kind: 'changed', node: { id: 't', type: 'text', text: 'Welcome' }, fields: ['value.nl'] }],
+      more: 0
+    }])
+    // A page with no tree yet is an empty one.
+    expect(diffEntryData(tree, {}, after)[0]).toMatchObject({ kind: 'tree', changes: [{ kind: 'added', node: { id: 'h', tag: 'h1', text: 'Hallo' } }] })
+    expect(diffEntryData(tree, after, after)).toEqual([])
+  })
+})

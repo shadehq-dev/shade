@@ -125,6 +125,7 @@ const OVERLAY_CSS = `
 .shade-canvas-overlay{position:absolute;pointer-events:none;z-index:2147483646;border-radius:2px;display:none}
 .shade-canvas-overlay--hover{outline:1px dashed #2563eb;outline-offset:-1px}
 .shade-canvas-overlay--selected{outline:2px solid #2563eb;outline-offset:-2px}
+.shade-canvas-overlay--marked{outline:2px dashed #d97706;outline-offset:-2px}
 .shade-canvas-overlay__label{position:absolute;top:0;left:0;transform:translateY(-100%);background:#2563eb;color:#fff;font:600 11px/1.6 system-ui,sans-serif;padding:0 6px;border-radius:2px 2px 0 0;white-space:nowrap}
 `
 
@@ -198,7 +199,16 @@ export function connectCanvas(options: CanvasOptions): Canvas {
     text.style.display = label ? 'block' : 'none'
   }
 
+  /** The nodes the editor marked (`marks`), each with an overlay of its own. */
+  let marked: string[] = []
+  const markOverlays: HTMLElement[] = []
+  const placeMarks = () => {
+    while (markOverlays.length < marked.length) markOverlays.push(overlay('shade-canvas-overlay--marked'))
+    markOverlays.forEach((element, index) => place(element, index < marked.length ? { id: marked[index]! } : null, undefined))
+  }
+
   const redraw = () => {
+    placeMarks()
     place(overlays.selected, selected, selected?.label)
     const sameAsSelected = hovered && selected && hovered.id === selected.id && hovered.instance === selected.instance
     place(overlays.hover, sameAsSelected ? null : hovered, undefined)
@@ -291,6 +301,10 @@ export function connectCanvas(options: CanvasOptions): Canvas {
       case 'token':
         token = message.token
         break
+      case 'marks':
+        marked = message.ids
+        redraw()
+        break
       case 'play':
         // A preview from the editor's Motion tab (C7): what played before stops, the elements as their styles say.
         playing?.stop()
@@ -357,6 +371,7 @@ export function connectCanvas(options: CanvasOptions): Canvas {
       window.removeEventListener('scroll', redraw)
       overlays.hover.remove()
       overlays.selected.remove()
+      for (const element of markOverlays) element.remove()
       style.remove()
     }
   }

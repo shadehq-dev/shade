@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { changedFields, diffTrees } from './diff'
+import { changedFields, diffTrees, summarizeChanges } from './diff'
 import type { TreeNode } from './nodes'
 import { insertNode, moveNode, removeNode, updateNode } from './operations'
 import { bound, el, lit, text, tree } from './test-helpers'
@@ -69,5 +69,21 @@ describe('changedFields', () => {
     const before: TreeNode = { ...el('a', { href: '/x' }), locks: { properties: ['attributes.href'] } }
     const after: TreeNode = { ...before, attributes: { href: lit('/y') }, locks: { properties: ['attributes.href'], structure: true } }
     expect(changedFields(before, after)).toEqual(['attributes.href', 'locks.structure'])
+  })
+})
+
+describe('summarizeChanges (editor plan C8)', () => {
+  it('lists a removed or added subtree once, by its top node, with its words and its changed fields', () => {
+    const before = base()
+    let after = removeNode(before, 'section')
+    after = insertNode(after, el('h2', {}, [text({ nl: 'Nieuw', en: 'New' }, 'new-text')], 'new'), { parentId: null, index: 0 })
+    after = updateNode(after, 'aside', { attributes: { id: lit('side') } })
+    const { changes, more } = summarizeChanges(before, after, 'en')
+    expect(more).toBe(0)
+    expect(changes).toEqual([
+      { kind: 'added', node: { id: 'new', type: 'element', tag: 'h2', text: 'New' } },
+      { kind: 'changed', node: { id: 'aside', type: 'element', tag: 'div' }, fields: ['attributes.id'] },
+      { kind: 'removed', node: { id: 'section', type: 'element', tag: 'section', text: 'Welcome Body' } }
+    ])
   })
 })

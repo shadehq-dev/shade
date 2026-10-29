@@ -5,6 +5,8 @@ old 0038, with the workflow parts of old 0003 (drafts and history), old 0036 (re
 and old 0059 (point 2: publish prechecks and `versionsAwaitingPublish`; the scheduled-publish schedule on the API's
 pool).
 
+*Amended* on 29 October 2026 (editor plan C8, Dimitri, 29 October 2026): a tree field's changes are listed node by node in the version history, reviews and AI changes (`summarizeChanges` of `@shadestack/tree`, via `diffEntryData`'s `tree` changes: added, removed (a subtree once), moved and changed with the fields, each with the node's first words; at most 200, the rest counted). Versions hold the tree and the fields only: a site's styles and animations are kept beside them and published with the next publish, which the comparison says. The website editor publishes (or submits for review) from its own header and shows a page's versions there ([0021](0021-editing-over-the-real-frontend.md)).
+
 *Amended* on 21 October 2026: paths and names updated for naming pull requests 2 and 3 ([0004](0004-the-code-and-the-api.md) point 18).
 
 *Amended* on 22 October 2026 (the worker container role pull request): the scheduled-publish schedule runs on the worker

@@ -121,7 +121,7 @@ function blocksOf(version: LoadedVersion): BlockNode[] | null {
 }
 
 function compare(before: LoadedVersion, after: LoadedVersion): FieldChange[] {
-  if (props.fields) return diffEntryData(props.fields, before.data ?? {}, after.data ?? {})
+  if (props.fields) return diffEntryData(props.fields, before.data ?? {}, after.data ?? {}, locale.value)
   // Node by node (`diffTrees`), so the history shows every change a review would.
   const changes = diffBlockNodes(asNodeTree(contentOf(before)), asNodeTree(contentOf(after)))
   return changes.length ? [{ kind: 'blocks', path: ['content'], labels: [], changes }] : []

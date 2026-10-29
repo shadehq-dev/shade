@@ -13,7 +13,7 @@ definePageMeta({ can: 'content.read' })
  * the version before it (field by field: title, SEO and blocks), or reverted, which restores the previous version as
  * a new version.
  */
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const toast = useToast()
 const confirm = useConfirm()
 const can = useCan()
@@ -52,7 +52,7 @@ async function openDiff(change: AiChange) {
   await loadDefinitions().catch(() => null)
   const version = (id: string) => $fetch<{ data: Record<string, unknown> }>(`${apiOf(change)}/versions/${id}`)
   const [after, before] = await Promise.all([version(change.versionId), change.previousVersionId ? version(change.previousVersionId) : null])
-  diff.value = diffEntryData(bySlug.get(change.collection)?.fields ?? [], before?.data ?? {}, after.data)
+  diff.value = diffEntryData(bySlug.get(change.collection)?.fields ?? [], before?.data ?? {}, after.data, locale.value)
 }
 
 /** Updating the entry, which a revert does. */
