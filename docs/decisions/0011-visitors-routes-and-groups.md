@@ -26,6 +26,8 @@ names, and the signed abilities kinds (`visitorRoutes`, `visitorTables`, `visito
 
 *Amended* on 22 October 2026 (the user API pull request): the visitor API is now the user API (Dimitri, 22 October 2026, after the team and users rename): its paths are `/api/v1/user/*` (were `/api/v1/visitor/*`), `callVisitorRoute` is `callUserRoute` (`@shadestack/client/user`), `SHADE_VISITOR_URL` is `SHADE_USER_URL`, the users' cookie is `shade_user.*` (was `shade_visitor.*`, its signing key's label `shade:user-auth:`), the rate limits are `user.auth.*` and `user.account.*`, and the OpenAPI document's tag for these routes is `User` (was `Visitor`). The test title "never answers a user route on the admin mount, nor an editor route on the visitor mount" says "the user mount". The note of the users pull request above, which kept these names, is as it was. "Visitor" still means anyone on the site, signed in or not: the render context's `visitor`, the tree's `visitor` bindings and the content API's `visitorAccounts` keep the word, and so do the signed `abilities` kinds (`visitorRoutes`…).
 
+*Amended* on 30 October 2026 (the plugins' starter components P2): the plugins' public routes also take credentialed calls from the site's origin, since a page's route call sends the cookie whatever the route ([0014](0014-pages-are-a-typed-node-tree.md)); point 8 says so. Other frontends still call them without.
+
 *Amended* on 27 October 2026 (roadmap platform step 9 closed): the profile table and default roles wait for their first user, refused at load until then; the threat row on a burst after a Redis restart names its tests, the counters being in Redis since roadmap platform step 10's thirteenth pull request.
 
 ## Context
@@ -112,8 +114,10 @@ What changed with this rewrite:
 8. **Cookies and CSRF.**
    - The Site URL's origin ([0017](0017-frontends-and-the-rendering-core.md)) is the only one trusted with a user's
      session: credentialed CORS on the user accounts' endpoints and the plugins' user routes, for that origin only.
-     Other frontends may call public routes, never with the cookie. Preflights are matched against the route the browser
-     asks to call.
+     Other frontends may call public routes, never with the cookie. The plugins' public routes also take credentialed
+     calls from that origin (the plugins' starter components, 29 October 2026): a page's route call sends the cookie
+     whatever the route ([0014](0014-pages-are-a-typed-node-tree.md)), and a public route never reads it. Preflights are
+     matched against the route the browser asks to call.
    - Any method but GET and HEAD needs an `Origin` header that is the site's (403 otherwise, also without one).
    - `Sec-Fetch-Site: cross-site` is refused on every method (403): the cookie is SameSite=Lax and rides along on
      another site's link or redirect. Same-site requests and callers that send no such header (servers) pass.

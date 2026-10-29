@@ -30,9 +30,10 @@ import { evaluateLive, evaluateTemplate, type Handler, type LiveScope, type Temp
 export interface IslandOptions {
   /**
    * Calls a plugin's public or user route and gives its JSON answer: `callUserRoute(plugin, route, { method, query,
-   * body })` of `@shadestack/client`. An answer that is not 2xx throws an error with its HTTP `status`.
+   * body, baseUrl })` of `@shadestack/client`, `baseUrl` being where SHADE's user API is (`userApiBase`). An answer
+   * that is not 2xx throws an error with its HTTP `status`.
    */
-  callRoute?: (plugin: string, route: string, options: { method: RouteMethod, query?: Record<string, string | number | boolean>, body?: Record<string, PlainValue> }) => Promise<unknown>
+  callRoute?: (plugin: string, route: string, options: { method: RouteMethod, query?: Record<string, string | number | boolean>, body?: Record<string, PlainValue>, baseUrl: string }) => Promise<unknown>
   /** Where kept state is kept. Default: the browser's local storage, when it has one. */
   storage?: Pick<Storage, 'getItem' | 'setItem'> | null
   /** Sends a form to a form of the form builder, and says how it went. Default: `sendToShade`. */
@@ -75,6 +76,14 @@ export function reportIslandError(error: IslandError): void {
   })
 }
 
+/**
+ * Where SHADE's user API is: the address the page names in its `shade-user-api` meta tag, without a trailing slash,
+ * else the frontend's own origin (`''`, a proxy sending `/api/v1/user/*` to SHADE). Forms and route calls go there.
+ */
+export function userApiBase(): string {
+  return (globalThis.document?.querySelector<HTMLMetaElement>('meta[name="shade-user-api"]')?.content ?? '').replace(/\/+$/, '')
+}
+
 /** What `sendForm` sends: what core's `/api/v1/user/forms/:id/submit` takes (`FormSubmitInput`). */
 export interface FormSubmission {
   values: Record<string, string | boolean>
@@ -82,6 +91,37 @@ export interface FormSubmission {
   elapsedMs: number
   consent?: string
   pageId?: string
+}
+
+/** The form an action sends: the one its element stands on or in, or the island's form with the id `id`. */
+function formOf(element: Element | undefined, id: string | undefined): HTMLFormElement {
+  const form = id === undefined ? element?.closest('form') : element?.closest('shade-island')?.querySelector(`form[id="${CSS.escape(id)}"]`)
+  if (!(form instanceof HTMLFormElement)) throw new ExpressionError('structure', 'The island has no such form')
+  return form
+}
+
+/**
+ * What a form sends: its named controls' values by name (a checkbox on or off, the chosen radio), the hidden `website`
+ * field bots fill in, and the label of a ticked `consent` box, the text the visitor agreed to.
+ */
+function readForm(form: HTMLFormElement): { values: Record<string, string | boolean>, website: string, consent: string } {
+  const values: Record<string, string | boolean> = {}
+  let consent = ''
+  for (const control of form.elements) {
+    if (!(control instanceof HTMLInputElement || control instanceof HTMLSelectElement || control instanceof HTMLTextAreaElement) || !control.name || control.disabled) continue
+    if (control instanceof HTMLInputElement && ['submit', 'button', 'reset', 'image'].includes(control.type)) continue
+    if (control.name === 'website') continue
+    if (control.name === 'consent') {
+      if (control instanceof HTMLInputElement && control.checked) consent = control.labels?.[0]?.textContent?.trim() ?? ''
+      continue
+    }
+    if (control instanceof HTMLInputElement && control.type === 'checkbox') values[control.name] = control.checked
+    else if (control instanceof HTMLInputElement && control.type === 'radio') {
+      if (control.checked) values[control.name] = control.value
+    } else values[control.name] = control.value
+  }
+  const website = form.elements.namedItem('website')
+  return { values, website: website instanceof HTMLInputElement ? website.value : '', consent }
 }
 
 /** The event a kept state's change is told to the page's other islands with. */
@@ -110,7 +150,7 @@ export const SEARCH_RESULTS = 20
  * `failed`.
  */
 export async function sendToShade(form: string, body: FormSubmission): Promise<Exclude<SendFormStatus, 'sending'>> {
-  const base = (globalThis.document?.querySelector<HTMLMetaElement>('meta[name="shade-user-api"]')?.content ?? '').replace(/\/+$/, '')
+  const base = userApiBase()
   try {
     const response = await fetch(`${base}/api/v1/user/forms/${encodeURIComponent(form)}/submit`, {
       method: 'POST',
@@ -316,34 +356,16 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
             break
           }
           case 'sendForm': {
-            const root = element?.closest('shade-island')
-            const form = action.form === undefined ? element?.closest('form') : root?.querySelector(`form[id="${CSS.escape(action.form)}"]`)
-            if (!(form instanceof HTMLFormElement)) throw new ExpressionError('structure', 'The island has no such form')
+            const form = formOf(element, action.form)
             if (!form.reportValidity()) {
               setState(action.status, 'invalid')
               return
             }
-            const values: Record<string, string | boolean> = {}
-            let consent = ''
-            for (const control of form.elements) {
-              if (!(control instanceof HTMLInputElement || control instanceof HTMLSelectElement || control instanceof HTMLTextAreaElement) || !control.name || control.disabled) continue
-              if (control instanceof HTMLInputElement && ['submit', 'button', 'reset', 'image'].includes(control.type)) continue
-              if (control.name === 'website') continue
-              if (control.name === 'consent') {
-                // The consent the visitor ticked, as the text they saw: kept with the submission.
-                if (control instanceof HTMLInputElement && control.checked) consent = control.labels?.[0]?.textContent?.trim() ?? ''
-                continue
-              }
-              if (control instanceof HTMLInputElement && control.type === 'checkbox') values[control.name] = control.checked
-              else if (control instanceof HTMLInputElement && control.type === 'radio') {
-                if (control.checked) values[control.name] = control.value
-              } else values[control.name] = control.value
-            }
-            const website = form.elements.namedItem('website')
+            const { values, website, consent } = readForm(form)
             setState(action.status, 'sending')
             const outcome = await (options.sendForm ?? sendToShade)(action.to, {
               values,
-              website: website instanceof HTMLInputElement ? website.value : '',
+              website,
               elapsedMs: Date.now() - openedAt,
               ...(consent ? { consent } : {}),
               ...(action.page ? { pageId: action.page } : {})
@@ -370,12 +392,24 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
               if (typeof given === 'string' || typeof given === 'number' || typeof given === 'boolean') query[field] = given
             }
             const body: Record<string, PlainValue> = {}
+            if (action.form !== undefined) {
+              // A form goes as `sendForm` sends one: its controls, the honeypot, how long it was open, the consent text.
+              const form = formOf(element, action.form === true ? undefined : action.form)
+              if (!form.reportValidity()) {
+                if (action.status === undefined) throw new ExpressionError('empty', 'The form is not filled in')
+                setState(action.status, 'refused')
+                return
+              }
+              const { values, website, consent } = readForm(form)
+              Object.assign(body, values, { website, elapsedMs: Date.now() - openedAt }, consent ? { consent } : {})
+            }
             for (const [field, template] of Object.entries(action.body)) body[field] = value(template, { ...scope, state }) as PlainValue
             if (action.status !== undefined) setState(action.status, 'sending')
             let answer: unknown
             try {
               answer = await options.callRoute(action.plugin, action.route, {
                 method: action.method,
+                baseUrl: userApiBase(),
                 ...(Object.keys(query).length ? { query } : {}),
                 ...(Object.keys(body).length ? { body } : {})
               })

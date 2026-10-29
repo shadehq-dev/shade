@@ -135,7 +135,10 @@ export interface RenderInput {
   entry?: Record<string, PlainValue> | null
   /** The site's public settings. */
   site?: Record<string, PlainValue>
-  /** The page itself, as bindings read it (`page.languages`, `PAGE_TYPE` of `@shadestack/tree`, editor plan C5c). */
+  /**
+   * The page itself, as bindings read it (`page.languages`, `PAGE_TYPE` of `@shadestack/tree`, editor plan C5c);
+   * `page.language` is always `locale`.
+   */
   page?: Record<string, PlainValue>
   /** The page's id: what a form sent from it (`sendForm`) is kept with. */
   pageId?: string
@@ -851,6 +854,7 @@ export function resolvePage(input: RenderInput): RenderResult {
             method: action.method,
             query,
             body,
+            ...(action.form !== undefined ? { form: action.form } : {}),
             ...(action.result !== undefined ? { result: action.result } : {}),
             ...(action.status !== undefined ? { status: action.status } : {})
           })
@@ -1291,7 +1295,8 @@ export function resolvePage(input: RenderInput): RenderResult {
     values: {
       ...(input.entry !== undefined ? { entry: input.entry } : {}),
       ...(input.site !== undefined ? { site: input.site } : {}),
-      ...(input.page !== undefined ? { page: input.page } : {}),
+      // The page's own language is the locale it is rendered in, whatever the frontend passes.
+      page: { ...(input.page ?? {}), language: input.locale },
       ...(input.component ? { props: input.component.props } : {})
     },
     live: EMPTY_SET,
