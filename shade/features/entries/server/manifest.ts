@@ -6,7 +6,7 @@ import { contentModelProblems, registerContentModel } from './content-model'
 import { registerCollectionTables, unregisterCollectionTables } from './model'
 import { registerPublishCheck, registerPublishPrecheck, unregisterPublishChecks, unregisterPublishPrechecks, type PublishCheck, type PublishPrecheck } from './publish-checks'
 import { registerSaveCheck, unregisterSaveChecks, type SaveCheck } from './save-checks'
-import { registerTreeComponents, registerTreeEmbeds, unregisterTreeComponents, unregisterTreeEmbeds, type TreeComponents } from './tree-components'
+import { registerTreeComponents, registerTreeEmbeds, registerTreeRoles, unregisterTreeComponents, unregisterTreeEmbeds, unregisterTreeRoles, type TreeComponents, type TreeRoleActions } from './tree-components'
 
 declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
@@ -48,6 +48,13 @@ declare module '../../../kernel/plugins/define' {
      * the entry with its embeds unchanged. Without it, a tree field refuses every embed.
      */
     treeEmbeds?: Record<string, string>
+    /**
+     * Who may change what in the tree fields of one of the plugin's collections, by collection slug (editor plan C6,
+     * decision 0022): the plugin's own actions of a designer (anything, and the locks) and of a builder (components
+     * from the library). Whoever else may save an entry is a content editor: texts, media and properties. Checked
+     * against the stored version at every save. Without it, whoever may save an entry may change anything.
+     */
+    treeRoles?: Record<string, TreeRoleActions>
   }
 }
 
@@ -57,6 +64,7 @@ let checked: string[] = []
 let saveChecked: string[] = []
 let componentCollections: string[] = []
 let embedCollections: string[] = []
+let roleCollections: string[] = []
 let prechecked: string[] = []
 
 registerManifestPart({
@@ -179,6 +187,30 @@ registerManifestPart({
     for (const [collection, action] of Object.entries(plugin.treeEmbeds ?? {})) {
       registerTreeEmbeds(collection, action)
       embedCollections.push(collection)
+    }
+  }
+})
+
+registerManifestPart({
+  key: 'treeRoles',
+  validate: (plugin, problems) => {
+    const own = new Set((plugin.collections ?? []).map(collection => collection.slug))
+    for (const [collection, actions] of Object.entries(plugin.treeRoles ?? {})) {
+      if (!own.has(collection)) problems.push(`treeRoles of "${collection}" must be for one of the plugin's own collections`)
+      for (const role of ['design', 'build'] as const) {
+        const action = (actions as Partial<TreeRoleActions> | null)?.[role]
+        if (typeof action !== 'string' || !action.startsWith(`${plugin.name}.`)) problems.push(`treeRoles of "${collection}" must name one of the plugin's own actions as ${role} (${plugin.name}.…)`)
+      }
+    }
+  },
+  reset: () => {
+    for (const collection of roleCollections) unregisterTreeRoles(collection)
+    roleCollections = []
+  },
+  register: (plugin) => {
+    for (const [collection, actions] of Object.entries(plugin.treeRoles ?? {})) {
+      registerTreeRoles(collection, actions)
+      roleCollections.push(collection)
     }
   }
 })

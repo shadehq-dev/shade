@@ -74,8 +74,8 @@ export interface ValidateTreeOptions extends TreeRules {
   forms?: (id: string) => FormInfo | undefined
   /**
    * Whether whoever saves may embed raw HTML (editor plan rule 1: a separate permission). Without it, every `embed`
-   * node is refused. The API passes it from the saver's role; keeping embeds unchanged from the stored version when
-   * someone without the permission saves is editor plan C6's.
+   * node is refused. The API passes it from the saver's role; core keeps embeds unchanged from the stored version
+   * when someone without the permission saves.
    */
   embeds?: boolean
 }
@@ -365,7 +365,7 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
   const checkLocks = (node: TreeNode, path: string) => {
     node.locks?.properties?.forEach((field, index) => {
       const [base = '', key] = field.split('.') as [string, string | undefined]
-      const own = LOCKABLE[node.type]
+      const own = LOCKABLE_FIELDS[node.type]
       let known = own.includes(base) && (key === undefined || Object.hasOwn(LOCKABLE_RECORDS, base))
       if (known && key !== undefined) {
         if (node.type === 'element' && base === 'attributes') known = !isEventAttribute(key) && attributeSpec(node.tag, key) !== undefined
@@ -544,7 +544,7 @@ const PROPERTY_TYPES: Record<ComponentProperty['type'], ValueType | null> = {
 }
 
 /** The fields a lock may name, per node type (`locks.properties`); see `LOCKABLE_RECORDS` for dotted ones. */
-const LOCKABLE: Record<NodeType, readonly string[]> = {
+export const LOCKABLE_FIELDS: Record<NodeType, readonly string[]> = {
   element: ['tag', 'attributes', 'events'],
   text: ['value'],
   component: ['component', 'variant', 'props'],

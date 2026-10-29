@@ -50,8 +50,8 @@ export type AttributeLiteral = string | number | boolean | ImageLiteral | Transl
 /**
  * What an editor without the right to change them may not change on a node (editor plan rule 4 and C6). Stored with
  * the node so a lock moves, copies and versions with it. Only the shape is checked here (`validateTree` also checks
- * that each locked field exists on the node's type); who may set, lift or ignore a lock and what saving checks
- * against the stored version is C6's.
+ * that each locked field exists on the node's type); who may set, lift or ignore a lock, and the check against the
+ * stored version when a tree is saved, are `rights.ts`'s (C6, decision 0022).
  * - `structure`: the node stays where it is, with its child lists as they are: it can't be moved, removed or
  *   duplicated, and nothing is added to, moved in or removed from its lists (a locked section of a page);
  * - `properties`: its own fields, by the dotted names `diffTrees` reports changes with: `tag`, `attributes.href` (or

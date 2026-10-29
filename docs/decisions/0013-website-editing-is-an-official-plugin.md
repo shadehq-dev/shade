@@ -58,8 +58,10 @@ What changed from the old records:
   9 ([0004](0004-the-code-and-the-api.md) point 18).
 - **Forms** (Dimitri, 21 October 2026): core keeps only the forms intake; a forms plugin owns the form builder; this
   plugin only places a form on a page ([0010](0010-services-shade-gives-plugins.md)).
-- The editor's own decisions (C1, C5, C6) were reserved as old numbers old 0066–old 0068. They are not decided yet;
-  under the new numbering each gets the next free number when it is.
+- The editor's own decisions (C1, C5, C6) were reserved as old numbers old 0066–old 0068. Under the new numbering each
+  gets the next free number when it is decided: C1 is [0021](0021-editing-over-the-real-frontend.md), C6 is [0022](0022-what-each-editor-role-may-change.md)
+  (29 October 2026: the pages' roles are this plugin's actions `website.pages.design` and `website.pages.build`, named
+  through the manifest's `treeRoles`); C5 was recorded in the records it changed.
 
 ## Decision
 1. **Website editing is the official plugin `website`**, in its own repository `shadehq-dev/shade-plugin-website`, in

@@ -219,5 +219,15 @@
   "Signing in again needs the cache (Redis)": "Opnieuw aanmelden heeft de cache (Redis) nodig",
   "That package is not waiting for approval: it was approved, discarded or replaced by a newer upload": "Dat pakket wacht niet op goedkeuring: het is goedgekeurd, weggegooid of vervangen door een nieuwere upload",
   "The password or the second factor is not right": "Het wachtwoord of de tweede factor klopt niet",
-  "This approval was revoked already": "Deze goedkeuring is al ingetrokken"
+  "This approval was revoked already": "Deze goedkeuring is al ingetrokken",
+  "Only a builder or a designer adds to a page": "Alleen een bouwer of ontwerper voegt iets toe aan een pagina",
+  "A builder adds components from the library, not elements": "Een bouwer voegt componenten uit de bibliotheek toe, geen elementen",
+  "This part of the page is locked: nothing can be added to it": "Dit deel van de pagina is vergrendeld: er kan niets aan worden toegevoegd",
+  "Only a builder or a designer removes parts of a page": "Alleen een bouwer of ontwerper verwijdert delen van een pagina",
+  "A builder removes components, not elements": "Een bouwer verwijdert componenten, geen elementen",
+  "This part of the page is locked: it stays where it is": "Dit deel van de pagina is vergrendeld: het blijft waar het is",
+  "Only a builder or a designer moves parts of a page": "Alleen een bouwer of ontwerper verplaatst delen van een pagina",
+  "Only components that aren't locked move, and not out of or into a locked part": "Alleen componenten die niet vergrendeld zijn kunnen worden verplaatst, en niet uit of naar een vergrendeld deel",
+  "Only a designer sets or lifts locks": "Alleen een ontwerper zet of haalt vergrendelingen",
+  "Only a designer binds a value to data or changes a binding": "Alleen een ontwerper koppelt een waarde aan gegevens of wijzigt een koppeling"
 }
