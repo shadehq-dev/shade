@@ -118,6 +118,62 @@ describe('client islands (decision 0017)', () => {
     expect(errors).toEqual([])
   })
 
+  it('keeps an idempotency key for an action until a call of it is done, so trying again never orders twice', async () => {
+    const data = islandOf([
+      el('b', 'button', { type: 'button' }, [text('t', 'Pay')], { events: click([{ action: 'callRoute', plugin: 'shop', route: '/checkout', method: 'POST', idempotent: true, status: 'how' }]) })
+    ], { how: { type: 'text', initial: lit('') } })
+    const keys: (string | undefined)[] = []
+    let fail = true
+    const callRoute = vi.fn(async (_plugin: string, _route: string, options: { idempotencyKey?: string }) => {
+      keys.push(options.idempotencyKey)
+      if (fail) throw Object.assign(new Error('no'), { status: 503 })
+      return null
+    })
+    const island = createIsland(data, { callRoute })
+    await island.dispatch(0, 'click', { value: '', checked: false })
+    fail = false
+    await island.dispatch(0, 'click', { value: '', checked: false })
+    await island.dispatch(0, 'click', { value: '', checked: false })
+    // The failed try and the one after it share a key; once done, the next order is a new one.
+    expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/)
+    expect(keys[1]).toBe(keys[0])
+    expect(keys[2]).not.toBe(keys[0])
+  })
+
+  it('repeats a GET call while its condition holds, for two minutes at most', async () => {
+    const data = islandOf([
+      el('p', 'p', {}, [text('t', bound('state.order.status ?? \'\''))], { events: [{ on: 'load', actions: [{ action: 'callRoute', plugin: 'shop', route: '/status', method: 'GET', result: 'order', repeat: { every: 2, while: ex('state.order.status == \'pending\'') } }] }] })
+    ], { order: { type: 'answer', route: { plugin: 'shop', method: 'GET', route: '/status' }, initial: lit(null) } })
+    const answers = ['pending', 'pending', 'paid']
+    const callRoute = vi.fn(async () => ({ status: answers.shift() ?? 'paid' }))
+    const waits: (() => void)[] = []
+    const island = createIsland(data, { callRoute, schedule: run => void waits.push(run) })
+    await island.start()
+    while (waits.length) {
+      waits.shift()!()
+      await new Promise(resolve => setTimeout(resolve, 0))
+    }
+    expect(callRoute).toHaveBeenCalledTimes(3)
+    expect(island.state().order).toEqual({ status: 'paid' })
+    // Still pending after two minutes: it stops asking.
+    vi.useFakeTimers()
+    try {
+      const pending = vi.fn(async () => ({ status: 'pending' }))
+      const later: (() => void)[] = []
+      const slow = createIsland(data, { callRoute: pending, schedule: run => void later.push(run) })
+      await slow.start()
+      for (let at = 0; at < 100 && later.length; at++) {
+        vi.advanceTimersByTime(2000)
+        later.shift()!()
+        await vi.runAllTimersAsync()
+      }
+      expect(pending.mock.calls.length).toBeLessThanOrEqual(61)
+      expect(later).toHaveLength(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('keeps marked state in the browser and shares it with the page\'s other islands of that name', async () => {
     const kept = new Map<string, string>()
     const storage = { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value) }

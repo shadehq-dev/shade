@@ -355,6 +355,11 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
         if (action.form === true && !island.form) report('action', `${path}.form`, nodeId, 'Sending a form needs the form: put it on the form or inside it, or name the form')
         else if (typeof action.form === 'string' && !island.forms.has(action.form)) report('action', `${path}.form`, nodeId, `The island has no form with the id ${action.form}`)
         if (action.form !== undefined && (action.method === 'GET' || action.method === 'DELETE')) report('action', `${path}.form`, nodeId, `A ${action.method} call sends no form: send it with POST, PUT or PATCH`)
+        if (action.idempotent && action.method === 'GET') report('action', `${path}.idempotent`, nodeId, 'A GET call changes nothing: it needs no idempotency key')
+        if (action.repeat) {
+          if (action.method !== 'GET') report('action', `${path}.repeat`, nodeId, `Only a GET call repeats: a ${action.method} call changes something each time`)
+          checkExpression(action.repeat.while, 'boolean', scope, `${path}.repeat.while`, nodeId)
+        }
         break
       }
       case 'playInteraction':

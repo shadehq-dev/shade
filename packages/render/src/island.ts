@@ -33,7 +33,9 @@ export interface IslandOptions {
    * body, baseUrl })` of `@shadestack/client`, `baseUrl` being where SHADE's user API is (`userApiBase`). An answer
    * that is not 2xx throws an error with its HTTP `status`.
    */
-  callRoute?: (plugin: string, route: string, options: { method: RouteMethod, query?: Record<string, string | number | boolean>, body?: Record<string, PlainValue>, baseUrl: string }) => Promise<unknown>
+  callRoute?: (plugin: string, route: string, options: { method: RouteMethod, query?: Record<string, string | number | boolean>, body?: Record<string, PlainValue>, baseUrl: string, idempotencyKey?: string }) => Promise<unknown>
+  /** Waits before a repeating route call (`repeat`). Default: `setTimeout`. */
+  schedule?: (run: () => void, ms: number) => void
   /** Where kept state is kept. Default: the browser's local storage, when it has one. */
   storage?: Pick<Storage, 'getItem' | 'setItem'> | null
   /** Sends a form to a form of the form builder, and says how it went. Default: `sendToShade`. */
@@ -123,6 +125,9 @@ function readForm(form: HTMLFormElement): { values: Record<string, string | bool
   const website = form.elements.namedItem('website')
   return { values, website: website instanceof HTMLInputElement ? website.value : '', consent }
 }
+
+/** How long a repeating route call repeats: `@shadestack/tree`'s `MAX_REPEAT_MS` (its schemas stay out of the browser). */
+const MAX_REPEAT_MS = 120_000
 
 /** The event a kept state's change is told to the page's other islands with. */
 const KEPT_EVENT = 'shade:kept'
@@ -254,6 +259,9 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
   const listeners = new Set<() => void>()
   let cached: { version: number, nodes: readonly ResolvedNode[], handlers: Handler[] } | null = null
   let started = false
+  // An idempotent call's key, kept per action until a call of it is done; a repeating call's first time.
+  const idempotencyKeys = new WeakMap<TemplateAction, string>()
+  const repeating = new WeakMap<TemplateAction, number>()
   // When the island came into the page: a form sent much sooner is a bot's (core's `submitForm`).
   const openedAt = Date.now()
 
@@ -407,9 +415,11 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
             if (action.status !== undefined) setState(action.status, 'sending')
             let answer: unknown
             try {
+              if (action.idempotent && !idempotencyKeys.has(action)) idempotencyKeys.set(action, globalThis.crypto.randomUUID())
               answer = await options.callRoute(action.plugin, action.route, {
                 method: action.method,
                 baseUrl: userApiBase(),
+                ...(action.idempotent ? { idempotencyKey: idempotencyKeys.get(action)! } : {}),
                 ...(Object.keys(query).length ? { query } : {}),
                 ...(Object.keys(body).length ? { body } : {})
               })
@@ -419,8 +429,17 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
               setState(action.status, callStatus(error))
               return
             }
+            idempotencyKeys.delete(action)
             if (action.result !== undefined) setState(action.result, answer ?? null)
             if (action.status !== undefined) setState(action.status, 'done')
+            if (action.repeat) {
+              // Again in a while, as long as its condition holds and two minutes haven't passed since the first.
+              const first = repeating.get(action) ?? Date.now()
+              repeating.set(action, first)
+              if (value(action.repeat.while, { ...scope, state }) === true && Date.now() - first + action.repeat.every * 1000 <= MAX_REPEAT_MS) {
+                (options.schedule ?? ((later: () => void, ms: number) => void setTimeout(later, ms)))(() => void run([action], scope, element), action.repeat.every * 1000)
+              } else repeating.delete(action)
+            }
             break
           }
           case 'playInteraction':
