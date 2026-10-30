@@ -39,6 +39,7 @@
       "PublishedMedia": { "since": "0.1.0", "kind": "value" },
       "PublishedPage": { "since": "0.1.0", "kind": "value" },
       "PublishedPageSummary": { "since": "0.1.0", "kind": "value" },
+      "PublishedPart": { "since": "0.1.0", "kind": "value" },
       "PublishedSiteData": { "since": "0.1.0", "kind": "value" },
       "RedirectPath": { "since": "0.1.0", "kind": "value" },
       "RedirectTarget": { "since": "0.1.0", "kind": "value" },
@@ -163,6 +164,7 @@
       "PublishedMedia": { "since": "0.1.0", "kind": "value" },
       "PublishedPage": { "since": "0.1.0", "kind": "value" },
       "PublishedPageSummary": { "since": "0.1.0", "kind": "value" },
+      "PublishedPart": { "since": "0.1.0", "kind": "value" },
       "PublishedSiteData": { "since": "0.1.0", "kind": "value" },
       "PublishCheck": { "since": "0.1.0", "kind": "type" },
       "PublishPrecheck": { "since": "0.1.0", "kind": "type" },
@@ -344,6 +346,7 @@
       "PublishedMedia": { "since": "0.1.0", "kind": "value" },
       "PublishedPage": { "since": "0.1.0", "kind": "value" },
       "PublishedPageSummary": { "since": "0.1.0", "kind": "value" },
+      "PublishedPart": { "since": "0.1.0", "kind": "value" },
       "PublishedSiteData": { "since": "0.1.0", "kind": "value" },
       "RedirectPath": { "since": "0.1.0", "kind": "value" },
       "RedirectTarget": { "since": "0.1.0", "kind": "value" },
@@ -635,7 +638,8 @@
         "Interactions on pages (editor plan C7, decision 0015): the manifest's `treeInteractions` gives, per collection, what an island's `playInteraction` in an entry's trees may play (`(db, entryId) => lookup`, a `TreeInteractions`); without it every `playInteraction` is refused. A published page (`PublishedPage`) gains `interactions`, the `PageInteractions` its last publish made (a preview's from its draft), which a frontend gives its renderer. The canvas protocol gains `play`, the interactions the editor previews on the canvas (`null` stops them).",
         "Versions and publishing (editor plan C8): the canvas protocol gains `marks`, nodes the editor outlines besides the selection (what a version changed).",
         "Blocks removed (editor plan C9): pages are trees of elements and components, so `defineBlock`, the manifest's `blocks` part, the block tree helpers (`blockView`, `toNodeTree`, `blockToNode`, `validateBlocksValue`, `createBlockNode`, `insertBlockNode`, `moveBlockNode`, `updateBlockNode`, `removeBlockNode`, `findBlockNode`, `getBlock`, `listBlocks`, `blockTreeRules`, `withoutUnavailableBlocks`, `bindTemplate`, `itemContext`, `displayValue`), their types (`BlockNode`, `BlockTree`, `BlockId`, `BlockType`, `BlockComponentProps`, `RenderContext`), the preview bridge v1 (`BRIDGE_PROTOCOL_VERSION`, `AdminToPreviewMessage`, `PreviewToAdminMessage`, `PreviewFragmentBody`, `PreviewLayoutBody`; the canvas protocol replaces it), the site part's `RichTextContent` and the admin host's `useBlockOperations`, `BlockPicker` and `FieldBlocks` are gone. A plugin's site part keeps its `head`; what plugins showed as blocks comes back as starter components.",
-        "Plugins give each other data, and pages keep what routes answer (the plugins' starter components): the manifest's `contributes` hands other plugins plain JSON by their name and a key they accept (`{ website: { starters: [...] } }`), counted only while that plugin is installed and on, never a requirement, at most 256 KB, from trusted and untrusted plugins alike; `accepts` (trusted plugins only) gives each key's schema, and the receiver reads what fits with `pluginContributions(name, key)` (`PluginContribution`), what doesn't with `contributionIssues` (`ContributionIssue`). A public or user route may say what it answers (`PluginRoute.answer`, a zod schema of objects, lists, text, URLs, numbers and on/off, each maybe nothing): SHADE sends only what fits it, and `VisitorRoute` gains its `answer` (`AnswerType`) for the editor's bindings into a client island's answer state; `findVisitorRoute(plugin, method, path)` finds one with its answer, the lookup `validateTree`'s `visitorRoutes` takes."
+        "Plugins give each other data, and pages keep what routes answer (the plugins' starter components): the manifest's `contributes` hands other plugins plain JSON by their name and a key they accept (`{ website: { starters: [...] } }`), counted only while that plugin is installed and on, never a requirement, at most 256 KB, from trusted and untrusted plugins alike; `accepts` (trusted plugins only) gives each key's schema, and the receiver reads what fits with `pluginContributions(name, key)` (`PluginContribution`), what doesn't with `contributionIssues` (`ContributionIssue`). A public or user route may say what it answers (`PluginRoute.answer`, a zod schema of objects, lists, text, URLs, numbers and on/off, each maybe nothing): SHADE sends only what fits it, and `VisitorRoute` gains its `answer` (`AnswerType`) for the editor's bindings into a client island's answer state; `findVisitorRoute(plugin, method, path)` finds one with its answer, the lookup `validateTree`'s `visitorRoutes` takes.",
+        "The site's header and footer as trees (30 October 2026): a published page may carry its `header` and `footer` (`PublishedPart`: a tree, its nodes with local styles and its interactions, keyed by its `id` as their tree id), which a frontend renders around the page with the page's components, media and links; null for a page that shows none."
       ]
     }
   }
