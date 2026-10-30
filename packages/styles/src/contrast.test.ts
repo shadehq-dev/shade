@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  composite, contrastInModes, contrastRatio, isLargeText, meetsContrast, parseHex, relativeLuminance, resolveColor
+  composite, consentContrastIssues, contrastInModes, contrastRatio, isLargeText, meetsContrast, parseHex, relativeLuminance, resolveColor
 } from './contrast'
 import { siteStyles, valid } from './test-helpers'
 import { hex, keyword, ref } from './values'
@@ -83,5 +83,32 @@ describe('contrast through variables, in every mode', () => {
     expect(contrastInModes(styles, hex('#000'), hex('#ffffff80'))[0]).toMatchObject({ exact: false })
     expect(contrastInModes(styles, hex('#000'), hex('#ffffff80'), { backdrop: '#000' })[0]!.ratio).toBeLessThan(21)
     expect(contrastInModes({ variables: [] }, '#000', '#fff')).toEqual([{ mode: 'light', ratio: 21, exact: true }])
+  })
+})
+
+describe('the consent banner\'s colours (decision 0018)', () => {
+  const theme = { id: 'theme', modes: ['light' as const], variables: [
+    { name: 'color-text', type: 'color' as const, values: { light: hex('#111111') } },
+    { name: 'color-background', type: 'color' as const, values: { light: hex('#ffffff') } },
+    { name: 'color-primary', type: 'color' as const, values: { light: hex('#1d4ed8') } },
+    { name: 'color-primary-contrast', type: 'color' as const, values: { light: hex('#ffffff') } }
+  ] }
+  const site = (variables: { name: string, light: string, dark?: string }[]) => ({ id: 'site', modes: variables.some(v => v.dark) ? ['light' as const, 'dark' as const] : ['light' as const], variables: variables.map(v => ({ name: v.name, type: 'color' as const, values: { light: hex(v.light), ...(v.dark ? { dark: hex(v.dark) } : {}) } })) })
+
+  it('leaves the theme\'s own colours alone while the site sets none of its variables', () => {
+    expect(consentContrastIssues({ variables: [theme] })).toEqual([])
+  })
+
+  it('refuses a banner whose text can\'t be read, against the theme where the site sets only one side', () => {
+    expect(consentContrastIssues({ variables: [theme, site([{ name: 'consent-background', light: '#222222' }])] }).map(issue => issue.message))
+      .toEqual([expect.stringContaining('its text on its background'), expect.stringContaining('its buttons\' text on its background')])
+    expect(consentContrastIssues({ variables: [theme, site([{ name: 'consent-background', light: '#fdfdfd' }])] })).toEqual([])
+  })
+
+  it('checks every mode, and the main button\'s text on the accent', () => {
+    const dark = consentContrastIssues({ variables: [theme, site([{ name: 'consent-text', light: '#111111', dark: '#ffffff' }])] })
+    expect(dark).toEqual([expect.objectContaining({ message: expect.stringContaining('in dark mode') })])
+    expect(consentContrastIssues({ variables: [theme, site([{ name: 'consent-accent', light: '#e5e7eb' }])] }).map(issue => issue.message))
+      .toEqual([expect.stringContaining('its buttons\' text'), expect.stringContaining('main button\'s text on the accent')])
   })
 })
