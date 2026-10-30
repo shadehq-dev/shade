@@ -18,6 +18,15 @@ export interface AccessibilityThreadMessage {
   input: CheckInput
 }
 
+/**
+ * What the thread posts back: its report, marked as such. A thread may post other messages first (Node's watch mode
+ * posts each file a thread imports, `watch:import`, as the API runs in development); only this one is the answer.
+ */
+export interface AccessibilityThreadAnswer {
+  type: 'accessibility-report'
+  report: unknown
+}
+
 /** How many checks run at once in one API process, by default: the others wait their turn. */
 export const ACCESSIBILITY_MAX_THREADS = 2
 
@@ -66,7 +75,9 @@ export function createThreadChecks(options: { threadUrl: URL, execArgv?: string[
           done({ status: 'failed', error: error instanceof Error ? error.message.slice(0, 500) : 'The check\'s thread failed to start' })
           return
         }
-        worker.once('message', (report: unknown) => done({ status: 'done', result: report }))
+        worker.on('message', (message: Partial<AccessibilityThreadAnswer> | null) => {
+          if (message?.type === 'accessibility-report') done({ status: 'done', result: message.report })
+        })
         worker.once('error', error => done({ status: 'failed', error: error instanceof Error ? error.message.slice(0, 500) : 'The check\'s thread failed' }))
         worker.once('exit', code => done({ status: 'failed', error: `The check's thread stopped (exit code ${code}) before it answered` }))
       }
