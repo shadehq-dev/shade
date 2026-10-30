@@ -439,7 +439,7 @@ describe('resolvePage: widgets', () => {
 
   it('gives the tree\'s checks the widgets\' interfaces', () => {
     const interfaces: ComponentInterface[] = Object.values(WIDGETS)
-    expect(interfaces.length).toBe(9)
+    expect(interfaces.length).toBe(10)
   })
 
   it('writes an icon from the icon set on the server, never in an interactive part, and never one it doesn\'t have', () => {

@@ -67,7 +67,7 @@ import { isRichText, richTextNodes, type RichTextMode } from './richtext'
 import { sanitizeEmbed } from './sanitize'
 import { evaluateTemplate, type TemplateIssue } from './template'
 import { iconSvg } from './icons'
-import { dialogMarkup, DIALOG_LEVELS, disclosureMarkup, isWidgetName, menuMarkup, skipLinkMarkup, tabsMarkup, WIDGETS, type WidgetName, type WidgetPart } from './widgets'
+import { dialogMarkup, DIALOG_LEVELS, disclosureMarkup, isWidgetName, menuMarkup, navigationMarkup, skipLinkMarkup, tabsMarkup, WIDGETS, type WidgetName, type WidgetPart } from './widgets'
 
 /**
  * The attribute the interactions' runtime finds the elements it animates by (`@shadestack/interactions`'
@@ -1117,11 +1117,11 @@ export function resolvePage(input: RenderInput): RenderResult {
     }
     const { values, live } = resolveProps(node, ui, {}, ctx)
     // A slot's content stands inside the widget's own elements (a `div` in a `details`, in a `dialog`, a tab's panel).
-    const container: Record<string, readonly string[]> = { 'shade:disclosure': ['details', 'div'], 'shade:accordion': ['div'], 'shade:dialog': ['dialog', 'div'], 'shade:tab': ['div'] }
+    const container: Record<string, readonly string[]> = { 'shade:disclosure': ['details', 'div'], 'shade:accordion': ['div'], 'shade:dialog': ['dialog', 'div'], 'shade:tab': ['div'], 'shade:navigation': ['nav', 'div'] }
     const slotPlace = insideTags(ctx.place, Object.hasOwn(container, name) ? container[name]! : [])
     const slot = (slotName: string, inner: Partial<Ctx> = {}) => resolveNodes(node.slots && Object.hasOwn(node.slots, slotName) ? node.slots[slotName]! : [], { ...ctx, accordion: undefined, collect: undefined, place: slotPlace, ...inner })
     const nodeMarks = marks(ctx, node.id)
-    const needsId = name === 'shade:dialog' || name === 'shade:tabs' || name === 'shade:menu'
+    const needsId = name === 'shade:dialog' || name === 'shade:tabs' || name === 'shade:menu' || name === 'shade:navigation'
     if (needsId && ctx.inLive) {
       report(ctx, node.id, { code: 'widget', reason: `${name} can't stand in a part that repeats or changes in the browser` })
       return []
@@ -1153,6 +1153,16 @@ export function resolvePage(input: RenderInput): RenderResult {
         return name === 'shade:tabs'
           ? [tabsMarkup(nextId(), nodeMarks, typeof values.label === 'string' && values.label ? (spendText(values.label), values.label) : undefined, own)]
           : [menuMarkup(nextId(), nodeMarks, label('label'), own)]
+      }
+      case 'shade:navigation': {
+        // Its name and its button's words are fixed when it renders: a landmark's name, read before the page is.
+        if (Object.keys(live).length) report(ctx, node.id, { code: 'widget', reason: 'A navigation\'s properties are fixed when it renders' })
+        const dutch = input.locale.startsWith('nl')
+        const navLabel = typeof values.label === 'string' && values.label ? values.label : (dutch ? 'Hoofdmenu' : 'Main navigation')
+        const toggle = typeof values.toggleLabel === 'string' && values.toggleLabel ? values.toggleLabel : 'Menu'
+        spendText(navLabel)
+        spendText(toggle)
+        return [navigationMarkup(nextId(), nodeMarks, navLabel, [{ kind: 'text', text: toggle }], slot('items'))]
       }
       case 'shade:icon': {
         // The icon set's SVG, written on the server: never in a client island, whose view is rendered in the browser.

@@ -135,10 +135,46 @@ function widgetElements() {
     }
   }
 
-  return [['shade-dialog', ShadeDialog], ['shade-tabs', ShadeTabs], ['shade-menu', ShadeMenu]] as const
+  /**
+   * `shade-navigation`: on narrow screens its button opens and closes the menu (`render.css` hides it there while
+   * closed); Escape closes it and gives the focus back to the button, and so does a click outside it. The button shows
+   * once this upgrades it, so without script the menu simply shows.
+   */
+  class ShadeNavigation extends HTMLElement {
+    #stop = new AbortController()
+
+    connectedCallback(): void {
+      this.#stop = new AbortController()
+      const signal = this.#stop.signal
+      const button = this.querySelector(':scope > .shade-navigation__toggle')
+      if (!focusable(button)) return
+      button.hidden = false
+      this.classList.add('shade-navigation--scripted')
+      const setOpen = (open: boolean) => {
+        button.setAttribute('aria-expanded', String(open))
+        this.classList.toggle('shade-navigation--open', open)
+      }
+      button.addEventListener('click', () => setOpen(button.getAttribute('aria-expanded') !== 'true'), { signal })
+      this.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && button.getAttribute('aria-expanded') === 'true') {
+          setOpen(false)
+          button.focus()
+        }
+      }, { signal })
+      document.addEventListener('pointerdown', (event) => {
+        if (event.target instanceof Node && !this.contains(event.target)) setOpen(false)
+      }, { signal })
+    }
+
+    disconnectedCallback(): void {
+      this.#stop.abort()
+    }
+  }
+
+  return [['shade-dialog', ShadeDialog], ['shade-tabs', ShadeTabs], ['shade-menu', ShadeMenu], ['shade-navigation', ShadeNavigation]] as const
 }
 
-/** Defines SHADE's widget elements (`shade-dialog`, `shade-tabs`, `shade-menu`) once; safe to call again. */
+/** Defines SHADE's widget elements (`shade-dialog`, `shade-tabs`, `shade-menu`, `shade-navigation`) once; safe to call again. */
 export function defineWidgets(registry: CustomElementRegistry | undefined = globalThis.customElements): void {
   if (!registry) return
   for (const [name, element] of widgetElements()) {

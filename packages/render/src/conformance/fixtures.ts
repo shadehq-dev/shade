@@ -266,6 +266,12 @@ export const FIXTURES: readonly Fixture[] = [
     html: '<picture><source type="image/avif" srcset="https://admin.example/bikes-800.avif 800w" sizes="(min-width: 60rem) 50vw, 100vw"><source type="image/webp" srcset="https://admin.example/bikes-800.webp 800w" sizes="(min-width: 60rem) 50vw, 100vw"><img src="https://admin.example/bikes.jpg" sizes="(min-width: 60rem) 50vw, 100vw" srcset="https://admin.example/bikes-800.jpg 800w, https://admin.example/bikes.jpg 1600w" width="1600" height="900" alt="Bikes" loading="lazy"></picture><img src="/uploads/line.png" alt=""><a class="shade-skip-link" href="#main">Skip to content</a>'
   },
   {
+    name: 'navigation',
+    checks: 'A site\'s navigation: a labelled nav around its content, and a button that opens it on narrow screens, hidden until the script upgrades it.',
+    input: page([widget('nav', 'shade:navigation', { label: lit({ en: 'Main' }) }, { items: [el('ul', 'ul', {}, [el('li', 'li', {}, [el('a', 'a', { href: '/about' }, [text('t', 'About')])])])] })]),
+    html: '<shade-navigation class="shade-navigation"><button type="button" class="shade-navigation__toggle" aria-expanded="false" aria-controls="shade:page:1" hidden>Menu</button><nav id="shade:page:1" class="shade-navigation__nav" aria-label="Main"><div class="shade-navigation__content"><ul><li><a href="/about">About</a></li></ul></div></nav></shade-navigation>'
+  },
+  {
     name: 'icons',
     checks: 'A Lucide icon as the icon set\'s own SVG: decorative, hidden from screen readers, or named by its label (escaped); an unknown name renders nothing.',
     input: page([

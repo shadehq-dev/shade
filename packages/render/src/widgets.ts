@@ -17,12 +17,13 @@ import type { AttributeValues, TemplateNode } from './resolved'
  * | `shade:menu`       | a menu button and a `menu` of links                          | `shade-menu`: arrows, Escape, Tab   |
  * | `shade:skip-link`  | a link to the main content, shown when it has focus          | none: the browser's own             |
  * | `shade:icon`       | a Lucide icon as inline SVG, named for screen readers or not | none                                |
+ * | `shade:navigation` | a labelled `nav`, and on narrow screens a button opening it  | `shade-navigation`: open, Escape    |
  *
  * Their ids are reserved: `shade:` can't be a library component's or a plugin's name, and the library can't define
  * one. The website plugin's component lookup (C5) answers for them with `WIDGETS`.
  */
 
-export type WidgetName = 'shade:disclosure' | 'shade:accordion' | 'shade:dialog' | 'shade:tabs' | 'shade:tab' | 'shade:menu' | 'shade:menu-item' | 'shade:skip-link' | 'shade:icon'
+export type WidgetName = 'shade:disclosure' | 'shade:accordion' | 'shade:dialog' | 'shade:tabs' | 'shade:tab' | 'shade:menu' | 'shade:menu-item' | 'shade:skip-link' | 'shade:icon' | 'shade:navigation'
 
 /** The heading levels a dialog's title may have: the only tags its `level` property can name. */
 export const DIALOG_LEVELS: readonly string[] = ['2', '3', '4']
@@ -91,6 +92,15 @@ export const WIDGETS: Readonly<Record<WidgetName, ComponentInterface>> = {
     interactive: true,
     tags: ['a']
   },
+  // A site's menu: what it holds (links, dropdowns, a loop over the navigation) in a labelled nav; on narrow screens a
+  // button opens and closes it, and without script it simply shows.
+  'shade:navigation': {
+    props: { label: { type: 'text' }, toggleLabel: { type: 'text' } },
+    slots: { items: {} },
+    phrasing: false,
+    interactive: true,
+    tags: ['button', 'div', 'nav']
+  },
   // The icon's name is Lucide's (`mail`); its label, when it has one, is what a screen reader says.
   'shade:icon': {
     props: { name: { type: 'text', required: true, translatable: false }, label: { type: 'text' } },
@@ -118,6 +128,17 @@ export interface WidgetPart {
   /** For a menu item: its checked link and whether it opens a new tab. */
   href?: string
   newTab?: boolean
+}
+
+/**
+ * A site's navigation: a labelled `nav` around its content, and a button (hidden until the script upgrades it, so
+ * without script the menu shows) that opens and closes it on narrow screens (`render.css`).
+ */
+export function navigationMarkup(id: string, marks: AttributeValues, label: string, toggle: TemplateNode[], content: TemplateNode[]): TemplateNode {
+  return widgetElement('shade-navigation', { class: 'shade-navigation', ...marks }, [
+    widgetElement('button', { 'type': 'button', 'class': 'shade-navigation__toggle', 'aria-expanded': 'false', 'aria-controls': id, 'hidden': true }, toggle),
+    widgetElement('nav', { 'id': id, 'class': 'shade-navigation__nav', 'aria-label': label }, [widgetElement('div', { class: 'shade-navigation__content' }, content)])
+  ])
 }
 
 /**
