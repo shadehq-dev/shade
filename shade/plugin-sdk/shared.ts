@@ -15,7 +15,7 @@ export { defineCollection, type CollectionAction } from '../features/entries/sha
 export { ImageValue, RichTextValue } from '../fields'
 // The read API's shapes SHADE's renderers read, and the canvas protocol's messages (decisions 0013, 0021): a plugin
 // that keeps a website gives them, its editor speaks the protocol.
-export { FooterContent, NavigationContent, NavigationItem, PublishedComponent, PublishedMedia, PublishedPage, PublishedPageSummary, PublishedSiteData } from '../features/publishing/shared'
+export { FooterContent, NavigationContent, NavigationItem, PublishedComponent, PublishedLayout, PublishedMedia, PublishedPage, PublishedPageSummary, PublishedPart, PublishedSiteData } from '../features/publishing/shared'
 export { CANVAS_PROTOCOL_VERSION, CanvasOperation, CanvasRenderBody, CanvasToEditorMessage, EditorToCanvasMessage, PreviewLink, PreviewTokenPayload, type BridgePayload } from '../features/preview/shared'
 export { DEFAULT_THEME, ThemeTokens, WebFont } from '../features/settings/shared/theme'
 export { settingsIn, type SiteSettings } from '../features/settings/shared/settings'

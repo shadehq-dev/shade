@@ -103,3 +103,31 @@ export function meetsContrast(ratio: number, options: { level?: 'AA' | 'AAA', la
   const level = WCAG_MINIMUMS[options.level ?? 'AA']
   return ratio >= (options.large ? level.largeText : level.text)
 }
+
+/** The consent banner's colour pairs: foreground, background, and what the pair is, each a `consent-*` variable falling back to the theme's. */
+const CONSENT_PAIRS = [
+  { foreground: ['consent-text', 'color-text'], background: ['consent-background', 'color-background'], what: 'its text on its background' },
+  { foreground: ['consent-accent', 'color-primary'], background: ['consent-background', 'color-background'], what: 'its buttons\' text on its background' },
+  { foreground: ['consent-accent-contrast', 'color-primary-contrast'], background: ['consent-accent', 'color-primary'], what: 'its main button\'s text on the accent' }
+] as const
+
+/**
+ * The consent banner's colours (decision 0018: a site restyles it, never hides it): once the site sets any of its
+ * variables (`consent-*`), each falling back to the theme's colour, its text keeps WCAG AA's 4.5:1 in every mode, so
+ * visitors can read what they consent to. A colour that can't be known (a broken variable) isn't judged. The theme's
+ * own colours alone are the theme's concern.
+ */
+export function consentContrastIssues(styles: Pick<StyleSheet, 'variables'>): { path: string, message: string }[] {
+  const names = new Set(styles.variables.flatMap(collection => collection.variables.map(variable => variable.name)))
+  if (![...names].some(name => name.startsWith('consent-'))) return []
+  const pick = ([own, theme]: readonly [string, string]) => ({ kind: 'var' as const, name: names.has(own) ? own : theme })
+  const issues: { path: string, message: string }[] = []
+  for (const pair of CONSENT_PAIRS) {
+    if (!names.has(pair.foreground[0]) && !names.has(pair.background[0])) continue
+    for (const { mode, ratio } of contrastInModes(styles, pick(pair.foreground), pick(pair.background))) {
+      if (ratio === null || meetsContrast(ratio)) continue
+      issues.push({ path: 'variables', message: `The consent banner would be hard to read: ${pair.what} has a contrast of ${ratio.toFixed(2)}:1${mode === 'dark' ? ' in dark mode' : ''}, and visitors need at least 4.5:1 to read what they agree to` })
+    }
+  }
+  return issues
+}

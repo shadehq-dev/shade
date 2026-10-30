@@ -46,6 +46,19 @@ export const PublishedSeo = z.object({
 })
 export type PublishedSeo = z.infer<typeof PublishedSeo>
 
+/**
+ * A header or a footer around a page (the site's header and footer as trees, 30 October 2026): its tree, the ids of
+ * its nodes with local styles and its interactions, keyed by `id` as their tree id, as a page's are. Its components,
+ * media and links are the page's (`components`, `media`, `links`).
+ */
+export const PublishedPart = z.object({
+  id: z.string().max(64),
+  tree: NodeTree,
+  localStyles: z.array(z.string().max(64)),
+  interactions: z.unknown()
+})
+export type PublishedPart = z.infer<typeof PublishedPart>
+
 export const PublishedPage = z.object({
   id: Id,
   locale: z.string(),
@@ -87,6 +100,18 @@ export const PublishedPage = z.object({
    * property values (`resolvePage`'s `component`, `treeId: component-<name>`).
    */
   component: z.object({ name: z.string(), props: z.record(z.string(), z.unknown()) }).optional(),
+  /**
+   * On the editor's canvas only: `tree` is this header's or footer's own, previewed alone on the page that hosts it;
+   * its local styles are keyed by this tree id (`part-<id>`) instead of the page's `id`.
+   */
+  part: z.string().max(64).optional(),
+  /**
+   * The page's header and footer, as the plugin that keeps the site's layout gives them (the website plugin: the
+   * page's own pick, else the default, null for none). Render them around `tree` with the same components, media and
+   * links. Absent from a plugin that gives none, and on the editor's canvas.
+   */
+  header: PublishedPart.nullable().optional(),
+  footer: PublishedPart.nullable().optional(),
   /** Every media item referenced by `tree` or its components' trees (and `seo.image`), keyed by id. */
   media: z.record(Id, PublishedMedia),
   /** Path (`/about`) of every page referenced by a `LinkValue` in `tree`, keyed by page id. */
@@ -99,6 +124,21 @@ export const PublishedPage = z.object({
   updatedAt: Timestamp
 })
 export type PublishedPage = z.infer<typeof PublishedPage>
+
+/**
+ * The default header and footer in a language, for a frontend's own pages that are no page of the site (an account
+ * page, the not-found page's shell): the website plugin's `/layout`. Render them as a page's (`PublishedPage.header`),
+ * with these components, media and links.
+ */
+export const PublishedLayout = z.object({
+  locale: z.string(),
+  header: PublishedPart.nullable(),
+  footer: PublishedPart.nullable(),
+  components: z.record(z.string(), PublishedComponent),
+  media: z.record(Id, PublishedMedia),
+  links: z.record(Id, z.string())
+})
+export type PublishedLayout = z.infer<typeof PublishedLayout>
 
 export { PreviewLink, PreviewTokenPayload, PublishedPageSummary, PublishedSettings }
 

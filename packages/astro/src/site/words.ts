@@ -1,10 +1,10 @@
 /**
- * The few words the site's frame says itself, not the editors: accessible names in the header and the skip link.
+ * The few words the site's frame says itself, not the editors: the skip link.
  * Dutch for Dutch pages, English otherwise (decision 0018), following the page's own language.
  */
 const WORDS = {
-  nl: { skipToContent: 'Naar de inhoud', menu: 'Menu', mainNavigation: 'Hoofdmenu', language: 'Taal', newTab: '(opent in een nieuw tabblad)' },
-  en: { skipToContent: 'Skip to content', menu: 'Menu', mainNavigation: 'Main', language: 'Language', newTab: '(opens in a new tab)' }
+  nl: { skipToContent: 'Naar de inhoud' },
+  en: { skipToContent: 'Skip to content' }
 } as const
 
 export type SiteWords = (typeof WORDS)[keyof typeof WORDS]

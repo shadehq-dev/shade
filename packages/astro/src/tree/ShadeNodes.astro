@@ -39,6 +39,8 @@ const VOID = new Set(['area', 'br', 'col', 'hr', 'img', 'input', 'source', 'trac
     return VOID.has(node.tag) ? <Tag {...writableAttributes(node.attributes)} /> : <Tag {...writableAttributes(node.attributes)}><Astro.self nodes={node.children} userApi={userApi} payloadOf={payloadOf} code={code} context={context} /></Tag>
   }
   if (node.kind === 'client-island') return <ShadeClientIsland node={node} />
+  // The icon set's own SVG (`@shadestack/render`'s icons.ts), written as it is.
+  if (node.kind === 'icon') return <shade-icon {...writableAttributes(node.attributes)} set:html={node.svg} />
   if (node.kind === 'code') {
     const Component = code && Object.hasOwn(code, node.name) ? code[node.name] : undefined
     const inner = Component ? <Component node={node} code={code} context={context} /> : null

@@ -51,8 +51,9 @@ function checkNesting(context: RuleContext): void {
     switch (node.kind) {
       case 'element': {
         inner = node.children
-        // An island's wrapper stands where the island does, which the tree checked; what is in it stands in the same place.
-        if (node.synthetic === 'island') break
+        // An island's or a widget's wrapper stands where the island or the widget does, which the tree checked; what is
+        // in it stands in the same place.
+        if (node.synthetic === 'island' || node.synthetic === 'widget') break
         const tree = asTreeNode(node)
         const problem = placementProblem(place, tree)
         if (problem && (problem.code === 'nesting' || problem.code === 'interactive')) {

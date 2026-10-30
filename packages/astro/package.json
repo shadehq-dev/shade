@@ -30,7 +30,6 @@
     "access": "restricted"
   },
   "dependencies": {
-    "@iconify-json/lucide": "^1.2.145",
     "@shadestack/client": "workspace:*",
     "@shadestack/render": "workspace:*",
     "@shadestack/core": "workspace:*",

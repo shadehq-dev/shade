@@ -1,4 +1,4 @@
-import { attributeSpec, isAllowedTag, isEventAttribute, type Expression, type JsonValue, type NodeTree, type TreeNode, type Value } from '@shadestack/tree'
+import { attributeSpec, isAllowedTag, isEventAttribute, isWidgetName, WIDGETS, type Expression, type JsonValue, type NodeTree, type TreeNode, type Value, type WidgetName } from '@shadestack/tree'
 import { DEFAULT_LIMITS, MAX_RENDERED_DEPTH, type ComponentEntry, type InstanceStep, type NodeLocation } from './model'
 import { quote, type Reporter } from './report'
 
@@ -53,8 +53,11 @@ interface RenderedBase {
 export interface RenderedElement extends RenderedBase {
   kind: 'element'
   tag: string
-  /** `island`: the wrapper an island renders; `main`: the layout's `<main>` around the page. Not the editor's nodes. */
-  synthetic?: 'island' | 'main' | undefined
+  /**
+   * `island`: the wrapper an island renders; `main`: the layout's `<main>` around the page; `widget`: one of SHADE's
+   * accessible widgets (`shade:navigation`…), whose markup and ARIA are SHADE's. Not the editor's nodes.
+   */
+  synthetic?: 'island' | 'main' | 'widget' | undefined
   attributes: ReadonlyMap<string, Known>
   /** Its style classes, with an instance's on a component's top elements. */
   classes: readonly string[]
@@ -84,10 +87,13 @@ export interface RenderedEach extends RenderedBase {
   empty: RenderedNode[]
 }
 
-/** Content the checker can't see into: an embed, or a code component (registered in a frontend's repository). */
+/**
+ * Content the checker can't see into: an embed, a code component (registered in a frontend's repository), or a labelled
+ * icon (`shade:icon` with a `label`: an image with that name).
+ */
 export interface RenderedOpaque extends RenderedBase {
   kind: 'opaque'
-  what: 'embed' | 'code-component'
+  what: 'embed' | 'code-component' | 'icon'
 }
 
 export type RenderedNode = RenderedElement | RenderedText | RenderedIf | RenderedEach | RenderedOpaque
@@ -341,6 +347,45 @@ export function renderPage(input: RenderInput, reporter: Reporter): RenderedPage
           break
         }
         case 'component': {
+          // SHADE's accessible widgets (decision 0017) render their own markup and ARIA, which the renderer's tests
+          // hold; what the page puts in their slots is checked here, in their order. An icon is a name when labelled
+          // and nothing when not (hidden from screen readers).
+          if (isWidgetName(node.component)) {
+            const widget = WIDGETS[node.component as WidgetName] as { slots: Record<string, unknown> } | undefined
+            if (!widget) {
+              reporter.add('component-missing', { ref, order }, `There is no widget "${node.component}", so the checker can't see what this instance renders`)
+              break
+            }
+            // This year is text.
+            if (node.component === 'shade:year') {
+              const year: RenderedText = { kind: 'text', value: { known: true, value: '2000' }, ref, choices, parent, order: count() }
+              out.push(year)
+              texts.push(year)
+              break
+            }
+            if (node.component === 'shade:icon') {
+              if (node.props?.label !== undefined) out.push({ kind: 'opaque', what: 'icon', ref, choices, parent, order: count() })
+              break
+            }
+            const wrapper: RenderedElement = {
+              kind: 'element',
+              tag: node.component === 'shade:navigation' ? 'nav' : 'div',
+              synthetic: 'widget',
+              attributes: new Map(),
+              classes: [],
+              local: [],
+              events: [],
+              children: [],
+              ref,
+              choices,
+              parent,
+              order: count()
+            }
+            out.push(wrapper)
+            elements.push(wrapper)
+            for (const slot of Object.keys(widget.slots)) push(node.slots?.[slot] ?? [], { scope, out: wrapper.children, parent: wrapper, choices, root: null, depth: depth + 1 })
+            break
+          }
           const anchor = { ref, order: order }
           const entry = input.component(node.component)
           if (!entry) {

@@ -1,4 +1,3 @@
-import type { ComponentInterface } from '@shadestack/tree'
 import type { AttributeValues, TemplateNode } from './resolved'
 
 /*
@@ -16,84 +15,15 @@ import type { AttributeValues, TemplateNode } from './resolved'
  * | `shade:tabs`       | `tablist`, `tab` and `tabpanel`, linked by ids               | `shade-tabs`: arrows, Home, End     |
  * | `shade:menu`       | a menu button and a `menu` of links                          | `shade-menu`: arrows, Escape, Tab   |
  * | `shade:skip-link`  | a link to the main content, shown when it has focus          | none: the browser's own             |
+ * | `shade:icon`       | a Lucide icon as inline SVG, named for screen readers or not | none                                |
+ * | `shade:navigation` | a labelled `nav`, and on narrow screens a button opening it  | `shade-navigation`: open, Escape    |
+ * | `shade:year`       | this year as text (the render's, in the site's time zone)    | `shade-year`: the visitor's year    |
  *
  * Their ids are reserved: `shade:` can't be a library component's or a plugin's name, and the library can't define
  * one. The website plugin's component lookup (C5) answers for them with `WIDGETS`.
  */
 
-export type WidgetName = 'shade:disclosure' | 'shade:accordion' | 'shade:dialog' | 'shade:tabs' | 'shade:tab' | 'shade:menu' | 'shade:menu-item' | 'shade:skip-link'
-
-/** The heading levels a dialog's title may have: the only tags its `level` property can name. */
-export const DIALOG_LEVELS: readonly string[] = ['2', '3', '4']
-
-const text = { type: 'text', required: true } as const
-
-/** The widgets' interfaces, for the tree's checks (`ComponentLookup`) and the editor's property panel. */
-export const WIDGETS: Readonly<Record<WidgetName, ComponentInterface>> = {
-  'shade:disclosure': {
-    props: { summary: text, open: { type: 'toggle' } },
-    slots: { content: {} },
-    root: 'details',
-    phrasing: false,
-    interactive: true,
-    tags: ['details', 'div', 'summary']
-  },
-  'shade:accordion': {
-    props: { exclusive: { type: 'toggle' } },
-    slots: { items: { allow: ['shade:disclosure'] } },
-    root: 'div',
-    phrasing: false,
-    interactive: true,
-    tags: ['details', 'div', 'summary']
-  },
-  'shade:dialog': {
-    props: { label: text, title: text, closeLabel: { type: 'text' }, level: { type: 'choice', choices: DIALOG_LEVELS } },
-    slots: { content: {} },
-    phrasing: false,
-    interactive: true,
-    tags: ['button', 'div', 'h2', 'h3', 'h4']
-  },
-  'shade:tabs': {
-    props: { label: { type: 'text' } },
-    slots: { tabs: { allow: ['shade:tab'] } },
-    phrasing: false,
-    interactive: true,
-    tags: ['button', 'div']
-  },
-  'shade:tab': {
-    props: { label: text },
-    slots: { content: {} },
-    phrasing: false,
-    interactive: true,
-    tags: ['button', 'div']
-  },
-  'shade:menu': {
-    props: { label: text },
-    slots: { items: { allow: ['shade:menu-item'] } },
-    phrasing: false,
-    interactive: true,
-    tags: ['a', 'button', 'li', 'ul']
-  },
-  'shade:menu-item': {
-    props: { label: text, link: { type: 'link', required: true } },
-    slots: {},
-    root: 'li',
-    phrasing: false,
-    interactive: true,
-    tags: ['a', 'li']
-  },
-  'shade:skip-link': {
-    props: { label: { type: 'text' }, target: { type: 'text', translatable: false } },
-    slots: {},
-    root: 'a',
-    phrasing: true,
-    interactive: true,
-    tags: ['a']
-  }
-}
-
-/** Whether `name` is one of SHADE's reserved component ids (`shade:…`). */
-export const isWidgetName = (name: string): boolean => name.startsWith('shade:')
+export { DIALOG_LEVELS, isWidgetName, WIDGETS, type WidgetName } from '@shadestack/tree'
 
 /** A widget's own markup element. */
 export const widgetElement = (tag: string, attributes: AttributeValues, children: TemplateNode[]): TemplateNode => ({ kind: 'element', tag, attributes, children })
@@ -109,6 +39,25 @@ export interface WidgetPart {
   /** For a menu item: its checked link and whether it opens a new tab. */
   href?: string
   newTab?: boolean
+}
+
+/**
+ * A site's navigation: a labelled `nav` around its content, and a button (hidden until the script upgrades it, so
+ * without script the menu shows) that opens and closes it on narrow screens (`render.css`).
+ */
+export function navigationMarkup(id: string, marks: AttributeValues, label: string, toggle: TemplateNode[], content: TemplateNode[]): TemplateNode {
+  return widgetElement('shade-navigation', { class: 'shade-navigation', ...marks }, [
+    widgetElement('button', { 'type': 'button', 'class': 'shade-navigation__toggle', 'aria-expanded': 'false', 'aria-controls': id, 'hidden': true }, toggle),
+    widgetElement('nav', { 'id': id, 'class': 'shade-navigation__nav', 'aria-label': label }, [widgetElement('div', { class: 'shade-navigation__content' }, content)])
+  ])
+}
+
+/**
+ * This year (a copyright's): the render's, as text, which `shade-year` sets to the visitor's own, so a page built last
+ * year shows this one. Without script the render's year shows.
+ */
+export function yearMarkup(marks: AttributeValues, year: string): TemplateNode {
+  return widgetElement('shade-year', { ...marks }, [{ kind: 'text', text: year }])
 }
 
 /**

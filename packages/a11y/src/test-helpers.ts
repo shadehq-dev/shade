@@ -11,7 +11,9 @@ import {
   type NodeTree,
   type TreeNode,
   type Translated,
-  type Value
+  type Value,
+  WIDGETS,
+  type WidgetName
 } from '@shadestack/tree'
 import { expect } from 'vitest'
 import { checkAccessibility } from './check'
@@ -107,10 +109,13 @@ function propsRead(nodes: readonly TreeNode[]): Record<string, ComponentProperty
   return found
 }
 
-/** The library's interfaces, computed from the components' trees as C5 will, inner components first. */
+/**
+ * The library's interfaces, computed from the components' trees as C5 will, inner components first; SHADE's widgets by
+ * their `shade:` names, as the website plugin's lookup gives them.
+ */
 export function interfaces(components: Record<string, TestComponent>): (name: string) => ComponentInterface | undefined {
   const library: Record<string, ComponentInterface> = {}
-  const lookup = (name: string) => Object.hasOwn(library, name) ? library[name] : undefined
+  const lookup = (name: string) => name.startsWith('shade:') ? WIDGETS[name as WidgetName] : Object.hasOwn(library, name) ? library[name] : undefined
   const pending = Object.keys(components)
   // Each component may use others: describe until every one is described (the tests' libraries have no cycles).
   for (let round = 0; round < pending.length + 1; round++) {

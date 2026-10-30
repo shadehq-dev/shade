@@ -266,6 +266,28 @@ export const FIXTURES: readonly Fixture[] = [
     html: '<picture><source type="image/avif" srcset="https://admin.example/bikes-800.avif 800w" sizes="(min-width: 60rem) 50vw, 100vw"><source type="image/webp" srcset="https://admin.example/bikes-800.webp 800w" sizes="(min-width: 60rem) 50vw, 100vw"><img src="https://admin.example/bikes.jpg" sizes="(min-width: 60rem) 50vw, 100vw" srcset="https://admin.example/bikes-800.jpg 800w, https://admin.example/bikes.jpg 1600w" width="1600" height="900" alt="Bikes" loading="lazy"></picture><img src="/uploads/line.png" alt=""><a class="shade-skip-link" href="#main">Skip to content</a>'
   },
   {
+    name: 'navigation',
+    checks: 'A site\'s navigation: a labelled nav around its content, and a button that opens it on narrow screens, hidden until the script upgrades it.',
+    input: page([widget('nav', 'shade:navigation', { label: lit({ en: 'Main' }) }, { items: [el('ul', 'ul', {}, [el('li', 'li', {}, [el('a', 'a', { href: '/about' }, [text('t', 'About')])])])] })]),
+    html: '<shade-navigation class="shade-navigation"><button type="button" class="shade-navigation__toggle" aria-expanded="false" aria-controls="shade:page:1" hidden>Menu</button><nav id="shade:page:1" class="shade-navigation__nav" aria-label="Main"><div class="shade-navigation__content"><ul><li><a href="/about">About</a></li></ul></div></nav></shade-navigation>'
+  },
+  {
+    name: 'year',
+    checks: 'This year as the render\'s, in the site\'s time zone (already 2031 in Amsterdam half an hour before New Year in UTC), in the element the script updates.',
+    input: page([el('c', 'p', {}, [text('t', '© '), widget('y', 'shade:year', {}), text('t2', ' Voorbeeld')])], { now: new Date('2030-12-31T23:30:00Z'), timeZone: 'Europe/Amsterdam' }),
+    html: '<p>© <shade-year>2031</shade-year> Voorbeeld</p>'
+  },
+  {
+    name: 'icons',
+    checks: 'A Lucide icon as the icon set\'s own SVG: decorative, hidden from screen readers, or named by its label (escaped); an unknown name renders nothing.',
+    input: page([
+      widget('ic1', 'shade:icon', { name: lit('mail') }),
+      widget('ic2', 'shade:icon', { name: lit('i-lucide-mail'), label: lit({ en: 'Mail & more' }) }),
+      widget('ic3', 'shade:icon', { name: lit('no-such-icon') })
+    ]),
+    html: '<shade-icon><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="1em" height="1em" class="shade-icon" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="m22 7l-8.991 5.727a2 2 0 0 1-2.009 0L2 7"/><rect width="20" height="16" x="2" y="4" rx="2"/></g></svg></shade-icon><shade-icon><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="1em" height="1em" class="shade-icon" role="img" aria-label="Mail &amp; more"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="m22 7l-8.991 5.727a2 2 0 0 1-2.009 0L2 7"/><rect width="20" height="16" x="2" y="4" rx="2"/></g></svg></shade-icon>'
+  },
+  {
     name: 'widgets',
     checks: 'SHADE\'s accessible widgets: disclosure, exclusive accordion, tabs, dialog and menu, with their roles, states and relations.',
     input: page([

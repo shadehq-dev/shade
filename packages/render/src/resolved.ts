@@ -82,7 +82,21 @@ export interface ResolvedCode {
   attributes: AttributeValues
 }
 
-export type ResolvedNode = ResolvedElement | ResolvedText | ResolvedServerIsland | ResolvedClientIsland | ResolvedCode
+/**
+ * An icon (`shade:icon`): the icon set's own SVG (`icons.ts`), never anything a tree holds, which each framework writes
+ * as it is inside a `shade-icon` wrapper (with the node's markers in edit mode). Only outside client islands.
+ */
+export interface ResolvedIcon {
+  kind: 'icon'
+  name: string
+  svg: string
+  attributes: AttributeValues
+}
+
+export type ResolvedNode = ResolvedElement | ResolvedText | ResolvedServerIsland | ResolvedClientIsland | ResolvedCode | ResolvedIcon
+
+/** The tag of an icon's wrapper (`shade-icon { display: contents }` in `render.css`). */
+export const ICON_TAG = 'shade-icon'
 
 /** The tag of a code component's wrapper in edit mode (`shade-code { display: contents }` in `render.css`). */
 export const CODE_TAG = 'shade-code'
@@ -163,6 +177,8 @@ export type TemplateNode
     | ResolvedClientIsland
     /** Only outside islands, where nothing is live: a template never holds one. */
     | ResolvedCode
+    /** Only outside client islands, likewise. */
+    | ResolvedIcon
 
 /** What `evaluateTemplate` needs of the page: its language and texts, as the server rendered it with. */
 export interface RuntimeSettings {

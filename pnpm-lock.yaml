@@ -174,9 +174,6 @@ importers:
 
   packages/astro:
     dependencies:
-      '@iconify-json/lucide':
-        specifier: ^1.2.145
-        version: 1.2.145
       '@shadestack/client':
         specifier: workspace:*
         version: link:../client
@@ -272,6 +269,9 @@ importers:
 
   packages/render:
     dependencies:
+      '@iconify-json/lucide':
+        specifier: ^1.2.145
+        version: 1.2.145
       '@shadestack/expressions':
         specifier: workspace:*
         version: link:../expressions

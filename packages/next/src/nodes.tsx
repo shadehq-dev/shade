@@ -128,6 +128,9 @@ export function renderNode(node: ResolvedNode, key: string | number, Island?: Is
     case 'client-island':
       // Keyed by the island: another island in the same place (the next page of a route) is a new component.
       return Island ? createElement(Island, { node, key: `island:${node.key}` }) : null
+    case 'icon':
+      // The icon set's own SVG (`@shadestack/render`'s icons.ts), written as it is.
+      return createElement('shade-icon', { ...reactProps('shade-icon', node.attributes), key, dangerouslySetInnerHTML: { __html: node.svg } })
     case 'code': {
       // One the frontend lacks renders nothing; in edit mode it stands in its wrapper with its markers.
       const Component = code && Object.hasOwn(code, node.name) ? code[node.name]! : undefined
