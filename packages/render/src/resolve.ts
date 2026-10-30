@@ -66,6 +66,7 @@ import {
 import { isRichText, richTextNodes, type RichTextMode } from './richtext'
 import { sanitizeEmbed } from './sanitize'
 import { evaluateTemplate, type TemplateIssue } from './template'
+import { iconSvg } from './icons'
 import { dialogMarkup, DIALOG_LEVELS, disclosureMarkup, isWidgetName, menuMarkup, skipLinkMarkup, tabsMarkup, WIDGETS, type WidgetName, type WidgetPart } from './widgets'
 
 /**
@@ -1152,6 +1153,22 @@ export function resolvePage(input: RenderInput): RenderResult {
         return name === 'shade:tabs'
           ? [tabsMarkup(nextId(), nodeMarks, typeof values.label === 'string' && values.label ? (spendText(values.label), values.label) : undefined, own)]
           : [menuMarkup(nextId(), nodeMarks, label('label'), own)]
+      }
+      case 'shade:icon': {
+        // The icon set's SVG, written on the server: never in a client island, whose view is rendered in the browser.
+        if (ctx.island?.render === 'client') {
+          report(ctx, node.id, { code: 'widget', reason: 'An icon can\'t stand in an interactive part' })
+          return []
+        }
+        if (Object.keys(live).length) report(ctx, node.id, { code: 'widget', reason: 'An icon\'s properties are fixed when it renders' })
+        const iconName = typeof values.name === 'string' ? values.name : ''
+        const svg = iconSvg(iconName, typeof values.label === 'string' && values.label ? values.label : undefined)
+        if (!svg) {
+          report(ctx, node.id, { code: 'widget', place: 'props.name', reason: `There is no icon "${iconName.slice(0, 64)}"` })
+          return []
+        }
+        spendText(svg)
+        return [{ kind: 'icon', name: iconName, svg, attributes: nodeMarks }]
       }
       case 'shade:skip-link': {
         // To the page's main content: an id the editor gave it (`main` by default), never a URL.

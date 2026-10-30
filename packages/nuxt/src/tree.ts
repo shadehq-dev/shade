@@ -47,6 +47,9 @@ function renderNode(node: ResolvedNode, key: string | number, code?: CodeCompone
     case 'client-island':
       // Keyed by the island: another island in the same place (the next page) is a new component.
       return h(ShadeClientIsland, { node, key: `island:${node.key}` })
+    case 'icon':
+      // The icon set's own SVG (`@shadestack/render`'s icons.ts), written as it is.
+      return h('shade-icon', { ...writableAttributes(node.attributes), key, innerHTML: node.svg })
     case 'code': {
       // One the frontend lacks renders nothing; in edit mode it stands in its wrapper with its markers.
       const component = code && Object.hasOwn(code, node.name) ? code[node.name]! : undefined

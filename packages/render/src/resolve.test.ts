@@ -439,7 +439,17 @@ describe('resolvePage: widgets', () => {
 
   it('gives the tree\'s checks the widgets\' interfaces', () => {
     const interfaces: ComponentInterface[] = Object.values(WIDGETS)
-    expect(interfaces.length).toBe(8)
+    expect(interfaces.length).toBe(9)
+  })
+
+  it('writes an icon from the icon set on the server, never in an interactive part, and never one it doesn\'t have', () => {
+    const result = render([widget('i', 'shade:icon', { name: lit('mail'), label: lit({ en: '"><script>' }) })])
+    expect(pageHtml(result)).toContain('role="img" aria-label="&quot;&gt;&lt;script&gt;"')
+    expect(pageHtml(result)).not.toContain('<script>')
+    expect(codes([widget('i', 'shade:icon', { name: lit('no-such-icon') })])).toEqual(['widget'])
+    expect(codes([widget('i', 'shade:icon', { name: lit('../../etc/passwd') })])).toEqual(['widget'])
+    const island = { id: 'ci', type: 'island', render: 'client', state: {}, children: [widget('i', 'shade:icon', { name: lit('mail') })] } as TreeNode
+    expect(render([island]).issues.map(issue => issue.reason)).toContain('An icon can\'t stand in an interactive part')
   })
 
   it('renders a disclosure and an exclusive accordion as details and summary', () => {

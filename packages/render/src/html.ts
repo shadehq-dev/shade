@@ -1,6 +1,6 @@
 import { isVoidTag, isWritableTag, writableAttributes } from './names'
 import type { AttributeValues, ResolvedCode, ResolvedNode } from './resolved'
-import { CODE_TAG, ISLAND_TAG } from './resolved'
+import { CODE_TAG, ICON_TAG, ISLAND_TAG } from './resolved'
 
 export { isScriptJson, isVoidTag, isWritableAttribute, isWritableTag, writableAttributes } from './names'
 
@@ -64,6 +64,10 @@ export function toHtml(nodes: readonly ResolvedNode[], options: HtmlOptions = {}
         for (let index = next.children.length - 1; index >= 0; index--) stack.push(next.children[index]!)
         break
       }
+      case 'icon':
+        // The icon set's own SVG (icons.ts), written as it is.
+        out += `<${ICON_TAG}${attributesHtml(next.attributes)}>${next.svg}</${ICON_TAG}>`
+        break
       case 'code': {
         const html = options.code?.(next, inner => toHtml(inner, options)) ?? ''
         out += Object.keys(next.attributes).length ? `<${CODE_TAG}${attributesHtml(next.attributes)}>${html}</${CODE_TAG}>` : html

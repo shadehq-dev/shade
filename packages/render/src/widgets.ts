@@ -16,12 +16,13 @@ import type { AttributeValues, TemplateNode } from './resolved'
  * | `shade:tabs`       | `tablist`, `tab` and `tabpanel`, linked by ids               | `shade-tabs`: arrows, Home, End     |
  * | `shade:menu`       | a menu button and a `menu` of links                          | `shade-menu`: arrows, Escape, Tab   |
  * | `shade:skip-link`  | a link to the main content, shown when it has focus          | none: the browser's own             |
+ * | `shade:icon`       | a Lucide icon as inline SVG, named for screen readers or not | none                                |
  *
  * Their ids are reserved: `shade:` can't be a library component's or a plugin's name, and the library can't define
  * one. The website plugin's component lookup (C5) answers for them with `WIDGETS`.
  */
 
-export type WidgetName = 'shade:disclosure' | 'shade:accordion' | 'shade:dialog' | 'shade:tabs' | 'shade:tab' | 'shade:menu' | 'shade:menu-item' | 'shade:skip-link'
+export type WidgetName = 'shade:disclosure' | 'shade:accordion' | 'shade:dialog' | 'shade:tabs' | 'shade:tab' | 'shade:menu' | 'shade:menu-item' | 'shade:skip-link' | 'shade:icon'
 
 /** The heading levels a dialog's title may have: the only tags its `level` property can name. */
 export const DIALOG_LEVELS: readonly string[] = ['2', '3', '4']
@@ -89,6 +90,14 @@ export const WIDGETS: Readonly<Record<WidgetName, ComponentInterface>> = {
     phrasing: true,
     interactive: true,
     tags: ['a']
+  },
+  // The icon's name is Lucide's (`mail`); its label, when it has one, is what a screen reader says.
+  'shade:icon': {
+    props: { name: { type: 'text', required: true, translatable: false }, label: { type: 'text' } },
+    slots: {},
+    phrasing: true,
+    interactive: false,
+    tags: []
   }
 }
 
