@@ -30,6 +30,8 @@ them on the elements edit mode marks, and stops them before the next render swap
 
 *Amended* on 30 October 2026 (the site's header and footer as trees): the editor opens a header or footer at `/plugins/website/parts/<id>/edit`; its canvas shows it alone on the page that hosts it (the token's subject `part:<id>`, `PublishedPage.part` its tree id), as a component's does. The page's own canvas shows the page without them. A header or footer has no animations yet.
 
+*Amended* on 31 October 2026 (the account page as islands, layout plan step 2): the account pages are pages of the site built from the account starters; with the header and footer, every part of SHADE's site that was hand-written now renders on the new renderer, except the page shell, previews and the canvas, which stay code.
+
 ## Context
 The editor plan (`docs/website-editor-plan-2026-10-18.md`) edits pages over the real frontend: the site's own code
 renders the draft inside an iframe in the admin, with every element marked by its node, and the admin owns the tree and
@@ -121,5 +123,4 @@ What was there before C1:
 
 ## Revisit when
 - A frontend's code components need typed properties, as the component library's have had since C5.
-- The account pages move to the new renderer as islands (the header and footer moved on 30 October 2026).
 - A frontend in another framework wants the canvas: its package gets the routes' helpers next to `readCanvasRequest`.
