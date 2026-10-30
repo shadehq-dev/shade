@@ -5,12 +5,15 @@ import { createApp } from '../bootstrap/app'
 import { createRuntime } from '../bootstrap/runtime'
 import { loadConfig } from '../config'
 import { API_ANSWER_CSP, pluginCacheControl, SVG_ANSWER_CSP } from '../http/plugin-answers'
+import { memoryRedis } from '../redis/testing'
 
-// postgres.js connects lazily: a public plugin route without a rate limit touches no database.
+// postgres.js connects lazily: a public plugin route touches no database. Rate limits count in memory, and the origins
+// the user routes' CORS reads are given: nothing waits on the closed port (on Windows a refused connection takes seconds,
+// and a request after one waited behind it, past the test's timeout).
 function app(routes: Record<string, PluginRoute>, role: 'public' | 'all' = 'public') {
-  const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1', SHADE_API_ROLE: role }))
+  const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1', SHADE_API_ROLE: role }), { redis: memoryRedis() })
   const loaded = { plugins: [], hooks: new Map(), schedules: [], routes: new Map(Object.entries(routes).map(([key, route]) => [key, { plugin: 'probe', route }])) }
-  return createApp(Object.assign(runtime, { plugins: async () => loaded as unknown as LoadedPlugins }))
+  return createApp(Object.assign(runtime, { plugins: async () => loaded as unknown as LoadedPlugins, siteOrigin: async () => 'https://www.example.test', frontendOrigins: async () => [] }))
 }
 
 describe('plugins’ visitor routes', () => {
