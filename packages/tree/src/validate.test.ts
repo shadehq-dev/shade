@@ -151,7 +151,8 @@ describe('validateTree: tags and attributes', () => {
     expect(codes([el('img', { width: 1.5 })])).toEqual(['attribute-value'])
     expect(codes([el('div', { title: 'not per language' })])).toEqual(['attribute-value'])
     expect(codes([el('div', { lang: 'english' })])).toEqual(['attribute-value'])
-    expect(codes([el('input', { type: 'password' })])).toEqual(['attribute-value'])
+    // A password field only in a form of a client island, for the account action (events.test.ts).
+    expect(codes([el('input', { type: 'password' })])).toEqual(['password'])
     expect(codes([el('input', { type: 'file' })])).toEqual(['attribute-value'])
   })
 

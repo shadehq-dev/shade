@@ -245,6 +245,39 @@ describe('client islands (decision 0017)', () => {
     expect(asked).toEqual([{ interaction: 'open', tree: 'page-1', from }])
   })
 
+  it('reads who is signed in on load and signs out, keeping who in an account state; a step that goes otherwise stops the actions after it', async () => {
+    const data = islandOf([
+      el('p', 'p', {}, [text('t', bound('state.status'))], { events: [{ on: 'load', actions: [{ action: 'account', step: 'session', status: 'status', user: 'user' }] }] }),
+      el('b', 'button', { type: 'button' }, [text('u', 'Sign out')], { events: click([{ action: 'account', step: 'signOut', status: 'status', user: 'user' }, { action: 'toggleState', state: 'after' }]) })
+    ], { status: { type: 'text', initial: lit('') }, user: { type: 'account', initial: lit(null) }, after: { type: 'boolean', initial: lit(false) } })
+    const steps: string[] = []
+    let next: { status: 'signedIn' | 'signedOut' | 'failed', user?: { name: string, email: string } | null } = { status: 'signedIn', user: { name: 'Ann', email: 'ann@example.org' } }
+    const island = createIsland(data, { account: async (step, fields) => (steps.push(`${step} ${JSON.stringify(fields)}`), next) })
+    await island.start()
+    expect(island.state()).toMatchObject({ status: 'signedIn', user: { name: 'Ann', email: 'ann@example.org' } })
+    expect(toHtml(island.view())).toContain('>signedIn</p>')
+    next = { status: 'signedOut', user: null }
+    await island.dispatch(1, 'click', { value: '', checked: false })
+    expect(island.state()).toMatchObject({ status: 'signedOut', user: null, after: true })
+    // Not as asked: its status says so, and the actions after it don't run.
+    next = { status: 'failed' }
+    await island.dispatch(1, 'click', { value: '', checked: false })
+    expect(island.state()).toMatchObject({ status: 'failed', after: true })
+    expect(steps).toEqual(['session {}', 'signOut {}', 'signOut {}'])
+  })
+
+  it('carries the account steps to the browser only with text status and account state', () => {
+    const button = (action: unknown) => [el('b', 'button', { type: 'button' }, [text('t', 'Go')], { events: click([action]) })]
+    const states = { status: { type: 'text', initial: lit('') }, user: { type: 'account', initial: lit(null) }, open: { type: 'boolean', initial: lit(false) } }
+    const data = islandOf(button({ action: 'account', step: 'signOut', status: 'status', user: 'user' }), states)
+    expect(JSON.stringify(data.template)).toContain(JSON.stringify({ action: 'account', step: 'signOut', status: 'status', user: 'user' }))
+    expect(data.types.user).toEqual({ type: 'account' })
+    const refused = (action: unknown) => resolvePage({ tree: tree({ id: 'ci', type: 'island', render: 'client', state: states, children: button(action) } as TreeNode), locale: 'en' }).issues.map(issue => issue.reason)
+    expect(refused({ action: 'account', step: 'signOut', status: 'open' })).toContain('There is no text state open')
+    expect(refused({ action: 'account', step: 'signOut', status: 'status', user: 'status' })).toContain('There is no account state status')
+    expect(refused({ action: 'setState', state: 'user', value: ex('null') })).toContain('user keeps who is signed in')
+  })
+
   it('runs load events once', async () => {
     const data = islandOf([el('p', 'p', {}, [text('t', bound('state.ready ? \'Ready\' : \'Waiting\''))], { events: [{ on: 'load', actions: [{ action: 'toggleState', state: 'ready' }] }] })], { ready: { type: 'boolean', initial: lit(false) } })
     const island = createIsland(data)

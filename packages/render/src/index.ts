@@ -21,6 +21,7 @@
  *   renderer to. Link `@shadestack/render/render.css` once.
  */
 export * from './resolved'
+export { accountLink, accountStep, forgetAccountLink, type AccountAnswer, type AccountUser } from './account'
 export * from './limits'
 export * from './attributes'
 export * from './html'

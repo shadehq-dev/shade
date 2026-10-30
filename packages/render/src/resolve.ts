@@ -11,12 +11,14 @@ import {
 } from '@shadestack/expressions'
 import { LOCAL_STYLE_ATTRIBUTE, localStyleKey } from '@shadestack/styles'
 import {
+  ACCOUNT_STEPS,
   attributeProblem,
   attributeSpec,
   BINDABLE_ATTRIBUTES,
   ClassId,
   embedProblem,
   eventTagProblem,
+  holdsPassword,
   InteractionId,
   isEventAttribute,
   isVoid,
@@ -673,6 +675,14 @@ export function resolvePage(input: RenderInput): RenderResult {
         failed(ctx, node.id, `attributes.${name}`, error)
       }
     }
+    // A password field stands only in a client island, where the account action sends its form (the save gate
+    // checked it; this tree may never have passed it). Its form posts, so one sent before the island's script runs
+    // never puts the password in the address.
+    if (node.tag === 'input' && attributes.type === 'password' && ctx.island?.render !== 'client') {
+      report(ctx, node.id, { code: 'attribute', place: 'attributes.type', reason: 'A password field stands only in an interactive part' })
+      return []
+    }
+    if (node.tag === 'form' && holdsPassword(node)) attributes.method = 'post'
     let picture: [string, string[]][] = []
     if (node.tag === 'img' && image) {
       // From the media library: the other sizes and formats, the dimensions, lazy loading, the alt text it has.
@@ -778,12 +788,13 @@ export function resolvePage(input: RenderInput): RenderResult {
       return null
     }
     for (const action of handler.actions as Action[]) {
-      const name = action.action === 'callRoute' ? `callRoute ${action.method}` : action.action
+      const name = action.action === 'callRoute' ? `callRoute ${action.method}` : action.action === 'account' ? `account ${action.step}` : action.action
       if (handler.on === 'load' && !LOAD_ACTIONS.has(name)) return refuse(`${name} can't run when the island loads`)
       switch (action.action) {
         case 'setState': {
           if (!Object.hasOwn(island.states, action.state)) return refuse(`There is no state ${action.state}`)
           if (island.states[action.state]!.type === 'answer') return refuse(`${action.state} keeps a route's answer`)
+          if (island.states[action.state]!.type === 'account') return refuse(`${action.state} keeps who is signed in`)
           const value = templateValue(action.value, ctx, nodeId, `events.${handler.on}`)
           if (!value) return null
           out.push({ action: 'setState', state: action.state, value })
@@ -868,6 +879,20 @@ export function resolvePage(input: RenderInput): RenderResult {
             ...(repeat ? { repeat } : {}),
             ...(action.result !== undefined ? { result: action.result } : {}),
             ...(action.status !== undefined ? { status: action.status } : {})
+          })
+          break
+        }
+        case 'account': {
+          const typeOf = (state: string) => Object.hasOwn(island.states, state) ? island.states[state]!.type : undefined
+          if (!(ACCOUNT_STEPS as readonly string[]).includes(action.step)) return refuse('There is no such account step')
+          if (typeOf(action.status) !== 'text') return refuse(`There is no text state ${action.status}`)
+          if (action.user !== undefined && typeOf(action.user) !== 'account') return refuse(`There is no account state ${action.user}`)
+          out.push({
+            action: 'account',
+            step: action.step,
+            status: action.status,
+            ...(action.user !== undefined ? { user: action.user } : {}),
+            ...(action.form !== undefined ? { form: action.form } : {})
           })
           break
         }
@@ -1243,7 +1268,7 @@ export function resolvePage(input: RenderInput): RenderResult {
   const stateTypeOf = (declaration: NonNullable<IslandNode['state']>[string]): StateType =>
     declaration.type === 'list'
       ? { type: 'list', items: declaration.items ?? 'text' }
-      : declaration.type === 'answer' ? { type: 'answer' } : { type: declaration.type, ...(declaration.kept ? { kept: true as const } : {}) }
+      : declaration.type === 'answer' || declaration.type === 'account' ? { type: declaration.type } : { type: declaration.type, ...(declaration.kept ? { kept: true as const } : {}) }
 
   const resolveIsland = (node: IslandNode, ctx: Ctx): TemplateNode[] => {
     if (ctx.island) {

@@ -74,7 +74,7 @@ export const EVENT_TAGS: Readonly<Record<Exclude<EventName, 'load'>, readonly st
  * `submitForm` or a route call that changes something (`POST`, `PUT`, `PATCH`, `DELETE`: a request made in the
  * visitor's name, with their session, that they didn't start). A route call is named with its method.
  */
-export const LOAD_ACTIONS: ReadonlySet<string> = new Set(['setState', 'toggleState', 'playInteraction', 'callRoute GET', 'searchSite'])
+export const LOAD_ACTIONS: ReadonlySet<string> = new Set(['setState', 'toggleState', 'playInteraction', 'callRoute GET', 'searchSite', 'account session'])
 
 /** How long a repeating route call keeps repeating, from its first call: two minutes. */
 export const MAX_REPEAT_MS = 120_000
@@ -86,6 +86,39 @@ export type CallRouteStatus = typeof CALL_ROUTE_STATUSES[number]
 /** What `sendForm` puts in its status state, in order: `sending`, then one of the others. */
 export const SEND_FORM_STATUSES = ['sending', 'sent', 'invalid', 'busy', 'failed'] as const
 export type SendFormStatus = typeof SEND_FORM_STATUSES[number]
+
+/**
+ * The account action's steps (decision 0006, layout plan step 2): what an interactive part may ask SHADE's own account
+ * routes, and nothing else. `session` reads who is signed in, and whether the page was opened from an account email's
+ * link; the others change the account in the visitor's name, so only a visitor starts them (never `load`).
+ */
+export const ACCOUNT_STEPS = ['session', 'signIn', 'signUp', 'signOut', 'forgotPassword', 'resetPassword', 'confirm', 'deleteAccount', 'downloadData'] as const
+export type AccountStep = typeof ACCOUNT_STEPS[number]
+
+/** The controls a step's form sends, by name; a step not here sends no form. */
+export const ACCOUNT_FIELDS: Readonly<Partial<Record<AccountStep, readonly string[]>>> = {
+  signIn: ['email', 'password'],
+  signUp: ['name', 'email', 'password'],
+  forgotPassword: ['email'],
+  resetPassword: ['password'],
+  confirm: ['password'],
+  deleteAccount: ['password']
+}
+
+/**
+ * What the account action puts in its status, in order: `sending`, then one of the others.
+ * - `session`: `signedIn`, `signedOut`, `unavailable` (accounts are off), or, opened from an email's link,
+ *   `confirmLink`, `resetLink` or `linkExpired` (a link of an older kind);
+ * - `signIn`: `signedIn`, `wrong`, `notConfirmed`; `signUp`: `checkEmail`, `exists`, `tooShort`;
+ *   `forgotPassword`: `linkSent`; `resetPassword`: `passwordChanged`, `linkExpired`; `confirm`: `confirmed`, `wrong`,
+ *   `linkExpired`; `signOut`: `signedOut`; `deleteAccount`: `deleted`, `wrong`; `downloadData`: `downloaded`;
+ * - any of them: `tooMany` (too many tries), `unavailable`, `failed`.
+ */
+export const ACCOUNT_STATUSES = [
+  'sending', 'signedIn', 'signedOut', 'unavailable', 'confirmLink', 'resetLink', 'linkExpired', 'checkEmail', 'linkSent',
+  'confirmed', 'passwordChanged', 'deleted', 'downloaded', 'wrong', 'notConfirmed', 'exists', 'tooShort', 'tooMany', 'failed'
+] as const
+export type AccountStatus = typeof ACCOUNT_STATUSES[number]
 
 /** What a form of the form builder takes, for `sendForm` (`validateTree`'s `forms`). */
 export interface FormInfo {
@@ -130,6 +163,7 @@ export type Action
     | { action: 'searchSite', query: Expression, results: Name }
     | { action: 'callRoute', plugin: string, route: string, method: RouteMethod, query?: Record<Name, Expression> | undefined, body?: Record<Name, Expression> | undefined, form?: true | string | undefined, result?: Name | undefined, status?: Name | undefined, idempotent?: true | undefined, repeat?: { every: number, while: Expression } | undefined }
     | { action: 'playInteraction', interaction: string }
+    | { action: 'account', step: AccountStep, status: Name, user?: Name | undefined, form?: string | undefined }
 
 export type ActionName = Action['action']
 
@@ -193,7 +227,8 @@ export const Action: z.ZodType<Action> = z.discriminatedUnion('action', [
     idempotent: z.literal(true).optional(),
     repeat: z.strictObject({ every: z.number().int().min(2).max(60), while: Expression }).optional()
   }),
-  z.strictObject({ action: z.literal('playInteraction'), interaction: InteractionId })
+  z.strictObject({ action: z.literal('playInteraction'), interaction: InteractionId }),
+  z.strictObject({ action: z.literal('account'), step: z.enum(ACCOUNT_STEPS), status: Name, user: Name.optional(), form: FormId.optional() })
 ]) as z.ZodType<Action>
 
 export const EventHandler: z.ZodType<EventHandler> = z.strictObject({

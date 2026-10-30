@@ -1,5 +1,6 @@
 import { createRuntime, ExpressionError, LINK_SCHEMES, type PlainValue, type Runtime } from '@shadestack/expressions/evaluation'
-import type { CallRouteStatus, EventName, RouteMethod, SendFormStatus } from '@shadestack/tree'
+import type { AccountStep, CallRouteStatus, EventName, RouteMethod, SendFormStatus } from '@shadestack/tree'
+import { ACCOUNT_FORM_FIELDS, accountStep, type AccountAnswer } from './account'
 import { addressOf } from './attributes'
 import { RENDER_LIMITS, RenderLimitError, type RenderBudget } from './limits'
 import { HANDLER_ATTRIBUTE, type ClientIslandData, type ResolvedNode, type StateType, type TemplateAction, type TemplateEvent, type TemplateValue } from './resolved'
@@ -18,7 +19,10 @@ import { evaluateLive, evaluateTemplate, type Handler, type LiveScope, type Temp
  * - `searchSite` searches the site's index (`search`, by default `searchPagefind`), its results in state;
  * - `callRoute` calls a plugin's public or user route through the caller's `callRoute` (`callUserRoute`, decision 0011),
  *   keeps its answer in an answer state and says how it went in a text state;
- * - `playInteraction` asks the interactions' runtime (B5) to play one, with an event on the island.
+ * - `playInteraction` asks the interactions' runtime (B5) to play one, with an event on the island;
+ * - `account` runs a step of SHADE's own account routes (`account`, by default `accountStep`): how it went in a text
+ *   state, who is signed in in an account state; a step with a form sends only its own fields.
+
  * An action that fails stops the ones after it and is reported with its code, never the values (decision 0019).
  *
  * A state marked `kept` starts, once the island is in the page, from what the visitor's browser kept under its name
@@ -44,6 +48,8 @@ export interface IslandOptions {
   search?: (query: string) => Promise<SearchResult[]>
   /** Goes to a checked URL. Default: `location.assign`. */
   navigate?: (url: string) => void
+  /** Runs a step of SHADE's own account routes with its form's fields. Default: `accountStep` at `userApiBase()`. */
+  account?: (step: AccountStep, fields: Readonly<Record<string, string>>) => Promise<AccountAnswer>
   /** A failed action or expression. Default: `reportIslandError`. */
   onError?: (error: IslandError) => void
   /**
@@ -125,6 +131,9 @@ function readForm(form: HTMLFormElement): { values: Record<string, string | bool
   const website = form.elements.namedItem('website')
   return { values, website: website instanceof HTMLInputElement ? website.value : '', consent }
 }
+
+/** An account step that went as asked: the actions after it run. */
+const ACCOUNT_DONE: ReadonlySet<string> = new Set(['signedIn', 'signedOut', 'confirmLink', 'resetLink', 'checkEmail', 'linkSent', 'confirmed', 'passwordChanged', 'deleted', 'downloaded'])
 
 /** How long a repeating route call repeats: `@shadestack/tree`'s `MAX_REPEAT_MS` (its schemas stay out of the browser). */
 const MAX_REPEAT_MS = 120_000
@@ -237,6 +246,12 @@ const isJson = (value: unknown, depth = 0): boolean => {
 /** Whether `value` is exactly of the state's type (never nothing, except a route's answer before it has answered). */
 export function fitsStateType(type: StateType, value: unknown): boolean {
   if (type.type === 'answer') return isJson(value)
+  if (type.type === 'account') {
+    if (value === null) return true
+    if (!value || typeof value !== 'object' || Object.getPrototypeOf(value) !== Object.prototype) return false
+    const { name, email, ...rest } = value as Record<string, unknown>
+    return typeof name === 'string' && typeof email === 'string' && !Object.keys(rest).length
+  }
   if (type.type === 'list') {
     const items = type.items
     return Array.isArray(value) && value.length <= RENDER_LIMITS.items && value.every(item => items === 'searchResult' ? isSearchResult(item) : scalar(items, item))
@@ -292,7 +307,7 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
   const typeOf = (name: string) => Object.hasOwn(data.types, name) ? data.types[name] : undefined
   const isKept = (name: string) => {
     const type = typeOf(name)
-    return !!type && type.type !== 'list' && type.type !== 'answer' && type.kept === true
+    return !!type && (type.type === 'text' || type.type === 'number' || type.type === 'boolean') && type.kept === true
   }
 
   const change = (name: string, value: unknown) => {
@@ -440,6 +455,27 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
                 (options.schedule ?? ((later: () => void, ms: number) => void setTimeout(later, ms)))(() => void run([action], scope, element), action.repeat.every * 1000)
               } else repeating.delete(action)
             }
+            break
+          }
+          case 'account': {
+            // Only the step's own fields leave the form; a password is never in state or a binding.
+            const fields: Record<string, string> = {}
+            const names = ACCOUNT_FORM_FIELDS[action.step]
+            let form: HTMLFormElement | null = null
+            if (names) {
+              form = formOf(element, action.form)
+              if (!form.reportValidity()) return
+              const { values } = readForm(form)
+              for (const name of names) fields[name] = typeof values[name] === 'string' ? values[name] : ''
+            }
+            setState(action.status, 'sending')
+            const answer = await (options.account ?? ((step, given) => accountStep(userApiBase(), step, given)))(action.step, fields)
+            for (const control of form?.querySelectorAll('input[type="password"]') ?? []) (control as HTMLInputElement).value = ''
+            if (action.user !== undefined && answer.user !== undefined) setState(action.user, answer.user)
+            setState(action.status, answer.status)
+            // The actions after it run only when it went as asked; its status says why not.
+            if (!ACCOUNT_DONE.has(answer.status)) return
+            form?.reset()
             break
           }
           case 'playInteraction':
