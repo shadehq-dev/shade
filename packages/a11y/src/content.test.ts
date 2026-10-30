@@ -227,3 +227,22 @@ describe('what answers a click', () => {
     expect(rulesOf(report)).toEqual([])
   })
 })
+
+describe('SHADE\'s widgets', () => {
+  it('checks what the page puts in a widget, trusting its own markup', () => {
+    // An empty link in a navigation's items, inside a disclosure, is still an empty link.
+    const menu = (link: TreeNode) => use('shade:navigation', { slots: { items: [use('shade:disclosure', { props: { summary: lit({ en: 'More' }) }, slots: { content: [el('ul', {}, [el('li', {}, [link])])] } })] } })
+    expect(rulesOf(checkPage(inMain(menu(el('a', { href: '/about' }, [txt('About us')])))))).toEqual([])
+    expect(issuesOf(checkPage(inMain(menu(el('a', { href: '/about' }, [], { id: 'empty' })))), 'link-empty')).toMatchObject([{ nodeId: 'empty' }])
+  })
+
+  it('takes a labelled icon as a link\'s name, and an unlabelled one as nothing', () => {
+    const report = (icon: TreeNode) => checkPage(inMain(el('a', { href: 'https://github.com/shadehq-dev' }, [icon], { id: 'social' })))
+    expect(rulesOf(report(use('shade:icon', { props: { name: lit('github'), label: lit({ en: 'GitHub' }) } })))).toEqual([])
+    expect(issuesOf(report(use('shade:icon', { props: { name: lit('github') } })), 'link-empty')).toMatchObject([{ nodeId: 'social' }])
+  })
+
+  it('refuses a widget SHADE doesn\'t have', () => {
+    expect(rulesOf(checkPage({ page: inMain(use('shade:carousel')), unchecked: true }))).toContain('component-missing')
+  })
+})

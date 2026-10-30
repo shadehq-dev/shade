@@ -100,6 +100,11 @@ const words = locale.toLowerCase().startsWith('nl')
 </script>
 
 <style>
+  /*
+   * Restyled by the site's own variables, each falling back to the theme: `--consent-background`, `--consent-text`,
+   * `--consent-border`, `--consent-accent` (buttons), `--consent-accent-contrast` (text on the accent) and
+   * `--consent-radius`.
+   */
   .shade-consent {
     position: fixed;
     inset-inline: var(--space-4);
@@ -110,11 +115,11 @@ const words = locale.toLowerCase().startsWith('nl')
     overflow: auto;
     margin-inline: auto;
     padding: var(--space-6);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius);
-    background: var(--color-background);
-    color: var(--color-text);
-    box-shadow: 0 8px 32px color-mix(in srgb, var(--color-text) 15%, transparent);
+    border: 1px solid var(--consent-border, var(--color-border));
+    border-radius: var(--consent-radius, var(--radius));
+    background: var(--consent-background, var(--color-background));
+    color: var(--consent-text, var(--color-text));
+    box-shadow: 0 8px 32px color-mix(in srgb, var(--consent-text, var(--color-text)) 15%, transparent);
   }
 
   .shade-consent[hidden],
@@ -164,17 +169,17 @@ const words = locale.toLowerCase().startsWith('nl')
   .shade-consent__button,
   .shade-consent__reopen {
     padding: var(--space-2) var(--space-4);
-    border: 1px solid var(--color-primary);
-    border-radius: var(--radius);
-    background: var(--color-background);
-    color: var(--color-primary);
+    border: 1px solid var(--consent-accent, var(--color-primary));
+    border-radius: var(--consent-radius, var(--radius));
+    background: var(--consent-background, var(--color-background));
+    color: var(--consent-accent, var(--color-primary));
     font: inherit;
     cursor: pointer;
   }
 
   .shade-consent__button--primary {
-    background: var(--color-primary);
-    color: var(--color-primary-contrast);
+    background: var(--consent-accent, var(--color-primary));
+    color: var(--consent-accent-contrast, var(--color-primary-contrast));
   }
 
   .shade-consent__reopen {

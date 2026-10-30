@@ -26,6 +26,8 @@ shade-island, shade-code, shade-icon, shade-dialog, shade-tabs, shade-menu { dis
 .shade-skip-link:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .shade-skip-link:focus { position: absolute; z-index: 100; top: 0.5rem; left: 0.5rem; padding: 0.5rem 1rem; background: var(--color-background, Canvas); color: var(--color-text, CanvasText); outline: 2px solid var(--color-primary, Highlight); }
 /* A site's navigation: on narrow screens its button opens it (once the script upgraded it); wider, it always shows. */
+.shade-navigation__toggle { padding: 0.5rem 1rem; border: 1px solid currentColor; border-radius: var(--radius, 0.5rem); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.shade-navigation__toggle:focus-visible { outline: 2px solid var(--color-primary, Highlight); outline-offset: 2px; }
 .shade-navigation__toggle[hidden] { display: none; }
 @media (max-width: 47.99rem) { .shade-navigation--scripted:not(.shade-navigation--open) > .shade-navigation__nav { display: none; } }
 @media (min-width: 48rem) { .shade-navigation__toggle { display: none; } }

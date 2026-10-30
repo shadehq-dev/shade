@@ -5,6 +5,8 @@ checked on the tree) and old 0072 (only WCAG failures block), with the accessibi
 implemented axe checks, the server run of old 0059 point 2, old 0063's images without alt, and the website editor plan's
 security rule 5 and step B6.
 
+*Amended* on 30 October 2026 (the site's header and footer as trees): the website plugin checks a page with the published header and footer it shows as the layout's parts before and after it, so ids and landmarks count across them, and a header or footer alone around an empty page. The checker knows SHADE's widgets ([0017](0017-frontends-and-the-rendering-core.md)): it trusts a widget's own markup and ARIA, checks what the page puts in its slots, and counts a labelled icon (`shade:icon` with a `label`) as a name; an unknown `shade:` name is `component-missing`.
+
 *Amended* on 29 October 2026 (editor plan C9, Dimitri, 28 October 2026: "remove now, rebuild next" and the theme on the canvas): the component library the publish check reads has the library components only; registered blocks, which it read as code components, are gone.
 
 *Amended* on 28 October 2026 (editor plan C5a): the checker reads a component's variants (`ComponentEntry.variants`, `defaultVariant`): an instance is checked with its variant's classes and property defaults, the instance's own or the component's default one. Only a variant the library doesn't describe is refused (`component-variant`).

@@ -101,6 +101,11 @@ export const PublishedPage = z.object({
    */
   component: z.object({ name: z.string(), props: z.record(z.string(), z.unknown()) }).optional(),
   /**
+   * On the editor's canvas only: `tree` is this header's or footer's own, previewed alone on the page that hosts it;
+   * its local styles are keyed by this tree id (`part-<id>`) instead of the page's `id`.
+   */
+  part: z.string().max(64).optional(),
+  /**
    * The page's header and footer, as the plugin that keeps the site's layout gives them (the website plugin: the
    * page's own pick, else the default, null for none). Render them around `tree` with the same components, media and
    * links. Absent from a plugin that gives none, and on the editor's canvas.
@@ -119,6 +124,21 @@ export const PublishedPage = z.object({
   updatedAt: Timestamp
 })
 export type PublishedPage = z.infer<typeof PublishedPage>
+
+/**
+ * The default header and footer in a language, for a frontend's own pages that are no page of the site (an account
+ * page, the not-found page's shell): the website plugin's `/layout`. Render them as a page's (`PublishedPage.header`),
+ * with these components, media and links.
+ */
+export const PublishedLayout = z.object({
+  locale: z.string(),
+  header: PublishedPart.nullable(),
+  footer: PublishedPart.nullable(),
+  components: z.record(z.string(), PublishedComponent),
+  media: z.record(Id, PublishedMedia),
+  links: z.record(Id, z.string())
+})
+export type PublishedLayout = z.infer<typeof PublishedLayout>
 
 export { PreviewLink, PreviewTokenPayload, PublishedPageSummary, PublishedSettings }
 

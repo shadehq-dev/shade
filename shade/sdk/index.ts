@@ -1,6 +1,6 @@
 import type { DataResult } from '../features/data/shared'
 import type { EntryFilter, PublishedEntry } from '../features/entries/shared'
-import type { PublishedMedia, PublishedPage, PublishedPageSummary, PublishedSiteData } from '../features/publishing/shared'
+import type { PublishedLayout, PublishedMedia, PublishedPage, PublishedPageSummary, PublishedSiteData } from '../features/publishing/shared'
 import type { ApiErrorBody, ErrorCode, Paginated, ValidationIssue } from '../kernel/common'
 
 export interface ShadeClientOptions {
@@ -39,6 +39,8 @@ export interface ShadeClient {
   redirects(): Promise<{ from: string, to: string, status: 301 | 302 }[]>
   /** One published page by its slug in a language (`""` = home). Throws ShadeApiError 404 when missing. */
   page(slug: string, locale?: string): Promise<PublishedPage>
+  /** The default header and footer in a language, for the frontend's own pages (an account page, the not-found page). */
+  layout(locale?: string): Promise<PublishedLayout>
   /** Media items by id (unknown ids are omitted), alt text in a language. */
   media(ids: string[], locale?: string): Promise<PublishedMedia[]>
   /** Draft page for a signed preview token. Throws 401 when the token is invalid or expired. */
@@ -118,6 +120,7 @@ export function createShadeClient(options: ShadeClientOptions): ShadeClient {
     pages: () => get<PublishedPageSummary[]>(`${SITE_READS}/pages`),
     redirects: () => get<{ from: string, to: string, status: 301 | 302 }[]>(`${SITE_READS}/redirects`),
     page: (slug, locale) => get<PublishedPage>(`${SITE_READS}/pages/by-slug`, { slug, ...(locale ? { locale } : {}) }),
+    layout: locale => get<PublishedLayout>(`${SITE_READS}/layout`, locale ? { locale } : {}),
     media: (ids, locale) => ids.length ? get<PublishedMedia[]>('/media', { ids: ids.join(','), ...(locale ? { locale } : {}) }) : Promise.resolve([]),
     preview: token => get<PublishedPage>(`${SITE_READS}/preview`, { token }),
     canvas: token => get<PublishedPage & { tree: unknown }>(`${SITE_READS}/canvas`, { token }),

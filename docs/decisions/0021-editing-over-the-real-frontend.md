@@ -26,6 +26,8 @@ them on the elements edit mode marks, and stops them before the next render swap
 
 *Amended* on 29 October 2026 (editor plan C9, Dimitri, 28 October 2026: "remove now, rebuild next" and the theme on the canvas): the preview bridge version 1 is removed, with the old visual editor's blocks. The canvas protocol (version 2) is the only one; the theme screen uses it too, with the `styles` message ([0013](0013-website-editing-is-an-official-plugin.md)). Code components are a frontend's own components by name; the old blocks no longer stand in as code components.
 
+*Amended* on 30 October 2026 (the site's header and footer as trees): the editor opens a header or footer at `/plugins/website/parts/<id>/edit`; its canvas shows it alone on the page that hosts it (the token's subject `part:<id>`, `PublishedPage.part` its tree id), as a component's does. The page's own canvas shows the page without them. A header or footer has no animations yet.
+
 ## Context
 The editor plan (`docs/website-editor-plan-2026-10-18.md`) edits pages over the real frontend: the site's own code
 renders the draft inside an iframe in the admin, with every element marked by its node, and the admin owns the tree and
@@ -118,5 +120,5 @@ What was there before C1:
 ## Revisit when
 - C3 changes styles: a `styles` message applies the unsaved sheet in the browser, as `mode` does.
 - C5 gives code components typed properties, and the starter components replace the blocks' code components.
-- C9 moves the rest of the site (the header, the footer, the account pages) to the new renderer.
+- The account pages move to the new renderer as islands (the header and footer moved on 30 October 2026).
 - A frontend in another framework wants the canvas: its package gets the routes' helpers next to `readCanvasRequest`.

@@ -19,6 +19,8 @@ account id (a plugin's kv keys for a user), point 4 kv's purge; a threat row nam
 
 *Amended* on 22 October 2026 (the user API pull request): the visitor API is now the user API (Dimitri, 22 October 2026, after the team and users rename): its paths are `/api/v1/user/*` (were `/api/v1/visitor/*`), the analytics plugin's and the users' own data among them. "Visitor" still means anyone on the site, signed in or not: the render context's `visitor`, the tree's `visitor` bindings and the content API's `visitorAccounts` keep the word, and so do the signed `abilities` kinds (`visitorRoutes`…).
 
+*Amended* on 30 October 2026 (the site's header and footer as trees, Dimitri, 30 October 2026: restyle only): the consent banner stays core's and stays as it is; a site restyles it with its own variables ([0017](0017-frontends-and-the-rendering-core.md)), never by building it from elements.
+
 ## Context
 Most clients are Dutch businesses; SHADE aims at the European market. That shapes the admin's language, privacy,
 accessibility and the providers behind SHADE's services. The GDPR asks for personal data to be kept no longer than
