@@ -460,6 +460,17 @@ describe('resolvePage: widgets', () => {
     expect(render([island]).issues.map(issue => issue.reason)).toContain('A year can\'t stand in an interactive part')
   })
 
+  it('writes a password field only in an interactive part, its form posting so no address ever holds it', () => {
+    const form = el('f', 'form', {}, [el('p', 'input', { name: 'password', type: 'password' })])
+    const island = { id: 'ci', type: 'island', render: 'client', state: {}, children: [form] } as TreeNode
+    expect(pageHtml(render([island]))).toContain('<form method="post"><input name="password" type="password"></form>')
+    const outside = render([form])
+    expect(pageHtml(outside)).toBe('<form method="post"></form>')
+    expect(outside.issues.map(issue => issue.reason)).toContain('A password field stands only in an interactive part')
+    // A form without a password keeps no method of its own.
+    expect(html([el('g', 'form', {}, [el('q', 'input', { name: 'email', type: 'email' })])])).toBe('<form><input name="email" type="email"></form>')
+  })
+
   it('renders a disclosure and an exclusive accordion as details and summary', () => {
     expect(html([widget('d', 'shade:disclosure', { summary: lit({ en: 'More' }) }, { content: [el('p', 'p', {}, [text('t', 'Inside')])] })]))
       .toBe('<details class="shade-disclosure"><summary class="shade-disclosure__summary">More</summary><div class="shade-disclosure__content"><p>Inside</p></div></details>')

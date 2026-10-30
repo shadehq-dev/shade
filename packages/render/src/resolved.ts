@@ -1,5 +1,5 @@
 import type { Expression, PlainValue } from '@shadestack/expressions/evaluation'
-import type { AttributeSpec, EventKey, EventName, RouteMethod } from '@shadestack/tree'
+import type { AccountStep, AttributeSpec, EventKey, EventName, RouteMethod } from '@shadestack/tree'
 import type { RichTextMode } from './richtext'
 
 /*
@@ -148,6 +148,8 @@ export type TemplateAction
     | { action: 'callRoute', plugin: string, route: string, method: RouteMethod, query: Record<string, TemplateValue>, body: Record<string, TemplateValue>, form?: true | string, result?: string, status?: string, idempotent?: true, repeat?: { every: number, while: TemplateValue } }
     /** `tree`: the tree the island stands in, whose interaction of that id plays. */
     | { action: 'playInteraction', interaction: string, tree: string }
+    /** A step of SHADE's own account routes (decision 0006): `status` says how it went, `user` keeps who is signed in. */
+    | { action: 'account', step: AccountStep, status: string, user?: string, form?: string }
 
 export interface TemplateEvent {
   on: EventName
@@ -191,9 +193,10 @@ export interface RuntimeSettings {
 /** The state types a client island declares. */
 /**
  * A client island state's type: text, a number or on/off (`kept` in the visitor's browser when marked so), a list, or
- * what a plugin's route answered (`answer`: plain JSON, nothing until it has answered).
+ * what a plugin's route answered (`answer`: plain JSON, nothing until it has answered), or who is signed in
+ * (`account`: `{ name, email }`, nothing while no one is).
  */
-export type StateType = { type: 'text' | 'number' | 'boolean', kept?: true } | { type: 'list', items: 'text' | 'number' | 'boolean' | 'searchResult' } | { type: 'answer' }
+export type StateType = { type: 'text' | 'number' | 'boolean', kept?: true } | { type: 'list', items: 'text' | 'number' | 'boolean' | 'searchResult' } | { type: 'answer' } | { type: 'account' }
 
 /**
  * What a client island needs to hydrate: its key, its state's first values and types, its template, and the page's

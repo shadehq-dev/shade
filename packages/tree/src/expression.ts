@@ -92,7 +92,7 @@ export interface ScopeItem {
  */
 export interface ScopeState {
   name: string
-  type: 'text' | 'number' | 'boolean' | 'list' | 'answer'
+  type: 'text' | 'number' | 'boolean' | 'list' | 'answer' | 'account'
   items?: 'text' | 'number' | 'boolean' | 'searchResult' | undefined
   /** For a route's answer: its route, and what it declares it answers. */
   route?: { plugin: string, method: string, route: string } | undefined
@@ -203,11 +203,15 @@ export const SEARCH_RESULT_TYPE: ObjectType = t.object({ title: t.text, url: t.u
  */
 export const PAGE_TYPE: ObjectType = t.object({ language: t.text, languages: t.list(t.object({ code: t.text, name: t.text, url: t.url, current: t.boolean })) })
 
+/** Who is signed in, as an `account` state holds it (the account action's `user`). */
+export const ACCOUNT_USER_TYPE: ObjectType = t.object({ name: t.text, email: t.text })
+
 const STATE_TYPES = { text: t.text, number: t.number, boolean: t.boolean, searchResult: SEARCH_RESULT_TYPE } as const
 
 /** A state's type for the checker: a route's answer may be nothing (before it answers, or when its route is unknown). */
 export function stateType(state: Pick<ScopeState, 'type' | 'items' | 'answer'>): ExpressionType {
   if (state.type === 'answer') return state.answer ? t.optional(state.answer) : t.null
+  if (state.type === 'account') return t.optional(ACCOUNT_USER_TYPE)
   return state.type === 'list' ? t.list(STATE_TYPES[state.items ?? 'text']) : STATE_TYPES[state.type]
 }
 

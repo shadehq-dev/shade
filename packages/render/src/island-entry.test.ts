@@ -69,8 +69,11 @@ const NEVER_IN_THE_BROWSER = [
   'client/src/index.ts', 'shade/exports'
 ]
 
-/** The most source (in characters, before minifying) the islands and widgets may bring to a browser. */
-const BUDGET = 200_000
+/**
+ * The most source (in characters, before minifying) the islands and widgets may bring to a browser. Raised from 200 k
+ * for the account action's client (layout plan step 2, 31 October 2026), which every page with an account part needs.
+ */
+const BUDGET = 210_000
 
 describe('the client islands\' browser bundle (decision 0017)', () => {
   const entries = {

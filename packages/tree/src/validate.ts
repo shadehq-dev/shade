@@ -1,6 +1,6 @@
 import { expressionParts } from '@shadestack/expressions'
 import type { ComponentInterface, ComponentProperty } from './components'
-import { FORM_EXTRA_NAMES, LOAD_ACTIONS, MAX_LOAD_INTERACTION_MS, type Action, type EventHandler, type EventName, type FormInfo, type InteractionInfo, type RouteMethod } from './events'
+import { ACCOUNT_FIELDS, FORM_EXTRA_NAMES, LOAD_ACTIONS, MAX_LOAD_INTERACTION_MS, type Action, type EventHandler, type EventName, type FormInfo, type InteractionInfo, type RouteMethod } from './events'
 import { RESERVED_NAMES, stateType, type Expression, type ExpressionChecker, type ExpressionPlace, type Scope, type ScopeRoot, type ScopeState } from './expression'
 import { attributeSpec, BINDABLE_ATTRIBUTES, isDomPropertyName, isEventAttribute, isVoid, tagSpec, type AttributeSpec } from './html'
 import { inputProblem, DEFAULT_MAX_DEPTH, DEFAULT_MAX_EXPRESSION_PARTS, DEFAULT_MAX_NODES } from './limits'
@@ -35,6 +35,7 @@ export type IssueCode
     | 'expression' // the expression checker refused it
     | 'event' // an event outside a client island, or on an element that doesn't answer it
     | 'action' // an action naming state, a form, a route or an interaction that isn't there
+    | 'password' // a password field outside a form of a client island, with events, or in a form an action other than the account action sends
 
 /** One problem in a tree: where (a dotted path from the tree's root, and the node), what, and in plain English. */
 export interface TreeIssue {
@@ -256,6 +257,11 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
   }
 
   const checkState = (name: string, declaration: StateDeclaration, scope: Scope, path: string, nodeId: string) => {
+    if (declaration.type === 'account') {
+      // Who is signed in starts as nothing: only the account action fills it.
+      if (declaration.initial.kind !== 'literal' || declaration.initial.value !== null) report('state', `${path}.initial`, nodeId, `The state ${name} keeps who is signed in; it starts as nothing`)
+      return
+    }
     if (declaration.type === 'answer') {
       // A route's answer starts as nothing: only its route call fills it.
       if (declaration.initial.kind !== 'literal' || declaration.initial.value !== null) report('state', `${path}.initial`, nodeId, `The state ${name} keeps a route's answer; it starts as nothing`)
@@ -287,15 +293,17 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
     const state = (name: string) => scope.state.find(declared => declared.name === name)
     // `load` runs without the visitor doing anything: it may change the island, never leave the page, send a form
     // or change something on the server in the visitor's name.
-    if (on === 'load' && !LOAD_ACTIONS.has(action.action === 'callRoute' ? `callRoute ${action.method}` : action.action)) {
-      const what = action.action === 'callRoute' ? `a ${action.method} route call` : action.action
-      report('action', path, nodeId, `${what} can't run on load: no visitor started it (on load: set or toggle state, play an interaction, or GET a route)`)
+    const loadName = action.action === 'callRoute' ? `callRoute ${action.method}` : action.action === 'account' ? `account ${action.step}` : action.action
+    if (on === 'load' && !LOAD_ACTIONS.has(loadName)) {
+      const what = action.action === 'callRoute' ? `a ${action.method} route call` : action.action === 'account' ? `the account step ${action.step}` : action.action
+      report('action', path, nodeId, `${what} can't run on load: no visitor started it (on load: set or toggle state, play an interaction, GET a route, or read the account)`)
     }
     switch (action.action) {
       case 'setState': {
         const declared = state(action.state)
         if (!declared) report('action', `${path}.state`, nodeId, `The island has no state ${action.state}`)
         else if (declared.type === 'answer') report('action', `${path}.state`, nodeId, `${action.state} keeps a route's answer: only calling the route changes it`)
+        else if (declared.type === 'account') report('action', `${path}.state`, nodeId, `${action.state} keeps who is signed in: only the account action changes it`)
         else checkExpression(action.value, STATE_TYPES[declared.type], scope, `${path}.value`, nodeId, { type: stateType(declared) })
         break
       }
@@ -318,7 +326,7 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
         const form = action.form === undefined ? island.form : island.forms.get(action.form)
         if (!form) {
           report('action', action.form === undefined ? path : `${path}.form`, nodeId, action.form === undefined ? 'Sending a form needs the form: put it on the form or inside it, or name the form' : `The island has no form with the id ${action.form}`)
-        }
+        } else if (holdsPassword(form)) report('password', path, nodeId, 'A form with a password field goes only to the account action')
         if (!options.forms) report('action', `${path}.to`, nodeId, 'Forms cannot be checked: no forms were given')
         else {
           const info = options.forms(action.to)
@@ -354,11 +362,34 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
         }
         if (action.form === true && !island.form) report('action', `${path}.form`, nodeId, 'Sending a form needs the form: put it on the form or inside it, or name the form')
         else if (typeof action.form === 'string' && !island.forms.has(action.form)) report('action', `${path}.form`, nodeId, `The island has no form with the id ${action.form}`)
+        else if (action.form !== undefined && holdsPassword((action.form === true ? island.form : island.forms.get(action.form))!)) report('password', `${path}.form`, nodeId, 'A form with a password field goes only to the account action')
         if (action.form !== undefined && (action.method === 'GET' || action.method === 'DELETE')) report('action', `${path}.form`, nodeId, `A ${action.method} call sends no form: send it with POST, PUT or PATCH`)
         if (action.idempotent && action.method === 'GET') report('action', `${path}.idempotent`, nodeId, 'A GET call changes nothing: it needs no idempotency key')
         if (action.repeat) {
           if (action.method !== 'GET') report('action', `${path}.repeat`, nodeId, `Only a GET call repeats: a ${action.method} call changes something each time`)
           checkExpression(action.repeat.while, 'boolean', scope, `${path}.repeat.while`, nodeId)
+        }
+        break
+      }
+      case 'account': {
+        const status = state(action.status)
+        if (!status) report('action', `${path}.status`, nodeId, `The island has no state ${action.status}`)
+        else if (status.type !== 'text') report('action', `${path}.status`, nodeId, `How an account step went is text; ${action.status} is a ${status.type}`)
+        if (action.user !== undefined) {
+          const user = state(action.user)
+          if (!user) report('action', `${path}.user`, nodeId, `The island has no state ${action.user}`)
+          else if (user.type !== 'account') report('action', `${path}.user`, nodeId, `Who is signed in goes in an account state; ${action.user} is a ${user.type}`)
+        }
+        const fields = ACCOUNT_FIELDS[action.step]
+        if (!fields) {
+          if (action.form !== undefined) report('action', `${path}.form`, nodeId, `The account step ${action.step} sends no form`)
+          break
+        }
+        const form = action.form === undefined ? island.form : island.forms.get(action.form)
+        if (!form) report('action', action.form === undefined ? path : `${path}.form`, nodeId, action.form === undefined ? `The account step ${action.step} sends a form: put it on the form or inside it, or name the form` : `The island has no form with the id ${action.form}`)
+        else {
+          const names = controlNames(form)
+          for (const field of fields) if (!names.has(field)) report('action', path, nodeId, `The account step ${action.step} needs a control named ${field} in its form`)
         }
         break
       }
@@ -445,6 +476,12 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
       switch (node.type) {
         case 'element': {
           if (!tagSpec(node.tag)) return
+          // A password goes to SHADE's account routes only: in a form of a client island, which only the account action
+          // sends, never read by an event of its own (whose formulas could copy it elsewhere).
+          if (isPassword(node)) {
+            if (!island?.form) report('password', path, node.id, 'A password field stands only in a form of an interactive part, for the account action')
+            if (node.events?.length) report('password', `${path}.events`, node.id, 'A password field answers no events: only the account action reads it, from its form')
+          }
           for (const [name, value] of Object.entries(node.attributes ?? {})) checkAttribute(node.tag, name, value, scope, `${path}.attributes.${name}`, node.id)
           if (Object.keys(node.attributes ?? {}).length > MAX_ATTRIBUTES) report('attribute', `${path}.attributes`, node.id, `An element may have at most ${MAX_ATTRIBUTES} attributes`)
           // Inside a form of a client island, a `sendForm` sends that form.
@@ -551,6 +588,36 @@ const BUTTON_TYPES: ReadonlySet<string> = new Set(['submit', 'button', 'reset', 
  * honeypot and the consent box), a required field or the consent box it lacks. Controls are those in its own tree
  * with a literal name; buttons send nothing. Iterative.
  */
+/** Whether an element is a password field. */
+const isPassword = (node: ElementNode): boolean => node.tag === 'input' && node.attributes?.type?.kind === 'literal' && node.attributes.type.value === 'password'
+
+/** Whether a form holds a password field, however deep. */
+export function holdsPassword(form: ElementNode): boolean {
+  const stack: TreeNode[] = [...form.children ?? []]
+  while (stack.length) {
+    const node = stack.pop()!
+    if (node.type === 'element' && isPassword(node)) return true
+    for (const [, children] of childLists(node)) stack.push(...children)
+  }
+  return false
+}
+
+/** The names of a form's controls (buttons left out), as it sends them. */
+function controlNames(form: ElementNode): Set<string> {
+  const names = new Set<string>()
+  const stack: TreeNode[] = [...form.children ?? []]
+  while (stack.length) {
+    const node = stack.pop()!
+    if (node.type === 'element' && CONTROL_TAGS.has(node.tag)) {
+      const { name, type } = (node as ElementNode).attributes ?? {}
+      const button = node.tag === 'input' && type?.kind === 'literal' && BUTTON_TYPES.has(String(type.value))
+      if (!button && name?.kind === 'literal' && typeof name.value === 'string') names.add(name.value)
+    }
+    for (const [, children] of childLists(node)) stack.push(...children)
+  }
+  return names
+}
+
 function formProblems(form: ElementNode, info: FormInfo): string[] {
   const names = new Set<string>()
   const problems: string[] = []
@@ -574,7 +641,7 @@ function formProblems(form: ElementNode, info: FormInfo): string[] {
 }
 
 const ATTRIBUTE_TYPES = { text: 'text', string: 'text', url: 'url', image: 'image', number: 'number', boolean: 'boolean', language: 'text' } as const satisfies Partial<Record<AttributeSpec['kind'], ValueType>>
-const STATE_TYPES = { text: 'text', number: 'number', boolean: 'boolean', list: 'list', answer: 'data' } as const satisfies Record<StateDeclaration['type'], ValueType>
+const STATE_TYPES = { text: 'text', number: 'number', boolean: 'boolean', list: 'list', answer: 'data', account: 'data' } as const satisfies Record<StateDeclaration['type'], ValueType>
 /** The type a binding must give for a property, or null when the property is literal only. */
 const PROPERTY_TYPES: Record<ComponentProperty['type'], ValueType | null> = {
   text: 'text',
