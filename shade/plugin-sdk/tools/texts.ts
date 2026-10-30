@@ -77,6 +77,18 @@ function keysOf(value: unknown, prefix = ''): string[] {
   return Object.entries(value as Record<string, unknown>).flatMap(([key, child]) => keysOf(child, prefix ? `${prefix}.${key}` : key))
 }
 
+/** Each text with its key. */
+function textsOf(value: unknown, prefix = ''): [string, string][] {
+  if (typeof value === 'string') return [[prefix, value]]
+  return Object.entries(value as Record<string, unknown>).flatMap(([key, child]) => textsOf(child, prefix ? `${prefix}.${key}` : key))
+}
+
+/**
+ * A text the admin's i18n takes for HTML (`<name>`, `</b>`): in development it refuses the whole file, and then every
+ * text of that language, core's too, shows as its key.
+ */
+const HTML_LIKE = /<\/?[A-Za-z]/
+
 const readJson = (file: string): Record<string, unknown> => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown> : {})
 
 function adminFiles(dir: string): string[] {
@@ -98,6 +110,11 @@ export function checkPluginTexts(plugin: ShadePlugin, dir: string): string[] {
   const nlKeys = new Set(keysOf(nl))
   for (const key of enKeys) if (!nlKeys.has(key)) problems.push(`nl.json lacks ${key}`)
   for (const key of nlKeys) if (!enKeys.includes(key)) problems.push(`en.json lacks ${key}`)
+  for (const [file, texts] of [['en.json', en], ['nl.json', nl]] as const) {
+    for (const [key, text] of textsOf(texts)) {
+      if (HTML_LIKE.test(text)) problems.push(`${file}'s ${key} looks like HTML (${text.match(HTML_LIKE)![0]}…): the admin refuses the whole file, so write it without angle brackets`)
+    }
+  }
 
   // Literal keys in its admin code: t('a.b'), te('a.b').
   for (const file of adminFiles(join(dir, 'admin'))) {

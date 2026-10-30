@@ -2,7 +2,7 @@
 // report back. The API builds it as its own file (`dist/accessibility-thread.mjs`), next to the server.
 import { parentPort, workerData } from 'node:worker_threads'
 import { checkAccessibility } from '@shadestack/a11y'
-import type { AccessibilityThreadMessage } from './accessibility'
+import type { AccessibilityThreadAnswer, AccessibilityThreadMessage } from './accessibility'
 
 const { input } = workerData as AccessibilityThreadMessage
-parentPort?.postMessage(checkAccessibility(input))
+parentPort?.postMessage({ type: 'accessibility-report', report: checkAccessibility(input) } satisfies AccessibilityThreadAnswer)

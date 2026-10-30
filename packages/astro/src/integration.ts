@@ -60,7 +60,8 @@ export function shade(options: ShadeOptions = {}): AstroIntegration[] {
               SHADE_USER_URL: envField.string({ context: 'server', access: 'public', default: '' })
             }
           },
-          vite: { ssr: { noExternal: ['@shadestack/core', '@shadestack/client', '@shadestack/astro', '@shadestack/plugin-sdk'] } }
+          // SHADE's packages ship their TypeScript source: Vite compiles them, in `astro dev` too (Node can't load them).
+          vite: { ssr: { noExternal: [/^@shadestack\//] } }
         })
       }
     }

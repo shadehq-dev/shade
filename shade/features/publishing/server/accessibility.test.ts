@@ -19,8 +19,15 @@ describe('the accessibility check on the server', () => {
 
   it('gives the report a thread posts, with the input it was given', async () => {
     const checks = createThreadChecks({ threadUrl: script(`import { parentPort, workerData } from 'node:worker_threads'
-parentPort.postMessage({ errors: [], warnings: [{ rule: 'seen', message: workerData.input.page.id }] })`) })
+parentPort.postMessage({ type: 'accessibility-report', report: { errors: [], warnings: [{ rule: 'seen', message: workerData.input.page.id }] } })`) })
     expect(await checkAccessibilityOnServer({ checks }, input as never)).toEqual({ status: 'done', report: { errors: [], warnings: [{ rule: 'seen', message: 'p' }] } })
+  })
+
+  it('waits for the report past other messages a thread posts first, as under the API\'s watch mode in development', async () => {
+    const checks = createThreadChecks({ threadUrl: script(`import { parentPort } from 'node:worker_threads'
+parentPort.postMessage({ 'watch:import': ['node:worker_threads'] })
+parentPort.postMessage({ type: 'accessibility-report', report: { errors: [], warnings: [] } })`) })
+    expect(await checkAccessibilityOnServer({ checks }, input as never)).toEqual({ status: 'done', report: { errors: [], warnings: [] } })
   })
 
   it('stops a thread past its budget, and says so', async () => {
@@ -36,7 +43,7 @@ parentPort.postMessage({ errors: [], warnings: [{ rule: 'seen', message: workerD
     const exited = await checkAccessibilityOnServer({ checks: createThreadChecks({ threadUrl: script('process.exit(3)') }) }, input as never)
     expect(exited).toEqual({ status: 'failed', error: 'The check\'s thread stopped (exit code 3) before it answered' })
     const odd = await checkAccessibilityOnServer({ checks: createThreadChecks({ threadUrl: script(`import { parentPort } from 'node:worker_threads'
-parentPort.postMessage({ errors: 'none' })`) }) }, input as never)
+parentPort.postMessage({ type: 'accessibility-report', report: { errors: 'none' } })`) }) }, input as never)
     expect(odd).toEqual({ status: 'failed', error: 'The check gave no report' })
   })
 
@@ -49,7 +56,7 @@ const now = Atomics.add(seen, 0, 1) + 1
 for (let most = Atomics.load(seen, 1); now > most; most = Atomics.load(seen, 1)) if (Atomics.compareExchange(seen, 1, most, now) === most) break
 setTimeout(() => {
   Atomics.sub(seen, 0, 1)
-  parentPort.postMessage({ errors: [], warnings: [] })
+  parentPort.postMessage({ type: 'accessibility-report', report: { errors: [], warnings: [] } })
 }, 300)`) })
     const results = await Promise.all(Array.from({ length: 5 }, () => checkAccessibilityOnServer({ checks }, { ...input, counter } as never, { timeoutMs: 20_000 })))
     expect(results.map(result => result.status)).toEqual(['done', 'done', 'done', 'done', 'done'])
@@ -63,7 +70,7 @@ setTimeout(() => {
 
   it('gives each thread limits on its memory', async () => {
     const checks = createThreadChecks({ threadUrl: script(`import { parentPort, resourceLimits } from 'node:worker_threads'
-parentPort.postMessage({ errors: [], warnings: [{ rule: 'limits', message: JSON.stringify(resourceLimits) }] })`) })
+parentPort.postMessage({ type: 'accessibility-report', report: { errors: [], warnings: [{ rule: 'limits', message: JSON.stringify(resourceLimits) }] } })`) })
     const result = await checkAccessibilityOnServer({ checks }, input as never)
     const limits = JSON.parse((result as { report: { warnings: { message: string }[] } }).report.warnings[0]!.message) as Record<string, number>
     expect(limits).toMatchObject({ maxOldGenerationSizeMb: 256, maxYoungGenerationSizeMb: 32 })
