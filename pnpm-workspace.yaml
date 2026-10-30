@@ -8,11 +8,6 @@ packages:
 # A version is installed only once it has been published for a week (pnpm's minimumReleaseAge, in minutes): a
 # hijacked release is usually found and pulled within days, before it can reach SHADE.
 minimumReleaseAge: 10080
-# Exact releases let in before their week (Dimitri, 24 October 2026): they fix advisories that reach SHADE or its
-# audit. Remove an entry once the release is a week old.
-# - body-parser 2.4.0 (22 October): GHSA-27r3-jxmh-p828, through express (overrides below).
-minimumReleaseAgeExclude:
-  - body-parser@2.4.0
 
 # body-parser comes with express through @modelcontextprotocol/sdk; 2.4.0 has the fix for GHSA-27r3-jxmh-p828.
 overrides:
