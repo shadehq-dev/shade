@@ -1,0 +1,99 @@
+import type { ComponentInterface } from './components'
+
+/*
+ * SHADE's accessible widgets' interfaces (decision 0017): components a tree names by a reserved id (`shade:dialog`),
+ * so editors choose what something is and never write ARIA. Their markup and behaviour are `@shadestack/render`'s
+ * (widgets.ts, dom/widgets.ts); their interfaces are here, so whoever checks trees (the website plugin's component
+ * lookup, `validateTree`'s `components`) answers for them without the renderer.
+ */
+
+export type WidgetName = 'shade:disclosure' | 'shade:accordion' | 'shade:dialog' | 'shade:tabs' | 'shade:tab' | 'shade:menu' | 'shade:menu-item' | 'shade:skip-link' | 'shade:icon' | 'shade:navigation'
+
+/** The heading levels a dialog's title may have: the only tags its `level` property can name. */
+export const DIALOG_LEVELS: readonly string[] = ['2', '3', '4']
+
+const text = { type: 'text', required: true } as const
+
+/** The widgets' interfaces, for the tree's checks (`ComponentLookup`) and the editor's property panel. */
+export const WIDGETS: Readonly<Record<WidgetName, ComponentInterface>> = {
+  'shade:disclosure': {
+    props: { summary: text, open: { type: 'toggle' } },
+    slots: { content: {} },
+    root: 'details',
+    phrasing: false,
+    interactive: true,
+    tags: ['details', 'div', 'summary']
+  },
+  'shade:accordion': {
+    props: { exclusive: { type: 'toggle' } },
+    slots: { items: { allow: ['shade:disclosure'] } },
+    root: 'div',
+    phrasing: false,
+    interactive: true,
+    tags: ['details', 'div', 'summary']
+  },
+  'shade:dialog': {
+    props: { label: text, title: text, closeLabel: { type: 'text' }, level: { type: 'choice', choices: DIALOG_LEVELS } },
+    slots: { content: {} },
+    phrasing: false,
+    interactive: true,
+    tags: ['button', 'div', 'h2', 'h3', 'h4']
+  },
+  'shade:tabs': {
+    props: { label: { type: 'text' } },
+    slots: { tabs: { allow: ['shade:tab'] } },
+    phrasing: false,
+    interactive: true,
+    tags: ['button', 'div']
+  },
+  'shade:tab': {
+    props: { label: text },
+    slots: { content: {} },
+    phrasing: false,
+    interactive: true,
+    tags: ['button', 'div']
+  },
+  'shade:menu': {
+    props: { label: text },
+    slots: { items: { allow: ['shade:menu-item'] } },
+    phrasing: false,
+    interactive: true,
+    tags: ['a', 'button', 'li', 'ul']
+  },
+  'shade:menu-item': {
+    props: { label: text, link: { type: 'link', required: true } },
+    slots: {},
+    root: 'li',
+    phrasing: false,
+    interactive: true,
+    tags: ['a', 'li']
+  },
+  'shade:skip-link': {
+    props: { label: { type: 'text' }, target: { type: 'text', translatable: false } },
+    slots: {},
+    root: 'a',
+    phrasing: true,
+    interactive: true,
+    tags: ['a']
+  },
+  // A site's menu: what it holds (links, dropdowns, a loop over the navigation) in a labelled nav; on narrow screens a
+  // button opens and closes it, and without script it simply shows.
+  'shade:navigation': {
+    props: { label: { type: 'text' }, toggleLabel: { type: 'text' } },
+    slots: { items: {} },
+    phrasing: false,
+    interactive: true,
+    tags: ['button', 'div', 'nav']
+  },
+  // The icon's name is Lucide's (`mail`); its label, when it has one, is what a screen reader says.
+  'shade:icon': {
+    props: { name: { type: 'text', required: true, translatable: false }, label: { type: 'text' } },
+    slots: {},
+    phrasing: true,
+    interactive: false,
+    tags: []
+  }
+}
+
+/** Whether `name` is one of SHADE's reserved component ids (`shade:…`). */
+export const isWidgetName = (name: string): boolean => name.startsWith('shade:')
