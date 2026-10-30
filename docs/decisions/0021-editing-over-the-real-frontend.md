@@ -5,6 +5,8 @@
 route renders with the new renderer before C9, its renders come from the frontend's own server, and the old blocks
 render on it as code components, pulled forward from C5.
 
+*Amended* on 30 October 2026 (docs cleanup, Dimitri, 30 October 2026): *Revisit when* no longer lists C3's `styles` message (done since C3b) and the starter components replacing the blocks' code components (done in C5b); code components' typed properties stay open.
+
 *Amended* on 27 October 2026 (editor plan C2): the editor changes the tree. The structure panel adds, moves, copies, pastes, duplicates and removes blocks with undo and redo, each change sent to the canvas as a patch (point 2), and Save makes a new draft with the page's `baseVersionId`, refused when someone saved meanwhile. A plugin's compiled screen changes blocks through the admin host's `useBlockOperations`, on the admin's block registry; pasted blocks get new ids and are checked as any insert (`pasteBlockNodes`). Blocks only, until C4 and C5.
 
 *Amended* on 28 October 2026 (editor plan C3, Dimitri, 28 October 2026): pages are built from HTML elements, not blocks. The structure panel works on elements and text with the tree's own operations (`insertNode`, `moveNode`, `duplicateNode`, `updateNode`), checked by its nesting rules; the element picker adds them (inside the selected element when it may hold them, else after it), and the settings panel changes an element's tag, its attributes as its tag allows them and a text's words, per language, each change an `update` patch. The canvas renders the page's tree without code components, and the live site, its preview and its 404 page render on the same renderer (point 9's C9 move, pulled forward for the pages): the canvas shows what the live site does.
@@ -116,7 +118,6 @@ What was there before C1:
 - Media added to a draft show on the canvas once the draft is saved (the read model resolves the saved version's).
 
 ## Revisit when
-- C3 changes styles: a `styles` message applies the unsaved sheet in the browser, as `mode` does.
-- C5 gives code components typed properties, and the starter components replace the blocks' code components.
+- A frontend's code components need typed properties, as the component library's have had since C5.
 - C9 moves the rest of the site (the header, the footer, the account pages) to the new renderer.
 - A frontend in another framework wants the canvas: its package gets the routes' helpers next to `readCanvasRequest`.

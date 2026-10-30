@@ -6,6 +6,8 @@ the reasoning on preview and deploys), old 0021 (posts and item pages), old 0008
 own-site switch), old 0043 point 3, old 0012's redirect notes, old 0018's built part (custom CSS), old 0049's amendment
 and old 0044 point 9 as it bears on `website`.
 
+*Amended* on 30 October 2026 (docs cleanup, Dimitri, 30 October 2026): *Revisit when* no longer lists C5 bringing embeds and components (done).
+
 *Amended* on 29 October 2026 (the plugins' starter components, Dimitri, 29 October 2026: keep core out): the website plugin accepts starter components from other plugins (`accepts: { starters }`, [0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 21). The Components screen lists them beside its own with the plugin they come from; an admin adds one like any starter. A given starter is a component as data, its name starting with its plugin's (`appointments-booking`), its texts in English and Dutch, each of the site's languages taking its own or the English; it is checked as any component when added, never brings raw HTML, and its route calls name routes of plugins that are on. Components' client islands may call plugins' visitor routes (`visitorRoutes`).
 
 *Amended* on 29 October 2026 (editor plan C9, Dimitri, 28 October 2026: "remove now, rebuild next" and the theme on the canvas): the theme screen previews the home page on the site's edit route (the canvas, [0021](0021-editing-over-the-real-frontend.md)): it sends the canvas the page's tree and, as the `styles` message, the web fonts, the theme's CSS and the site's styles compiled with the unsaved tokens as their theme variables (`createThemePreviewLink` gives a canvas link and the page's id). The layout preview link and its route are removed: the header and footer are edited without a live preview until they become trees. The publish check no longer treats a registered block as a code component. The appointments and commerce plugins' blocks (booking, staff, product grid, add to cart, cart, order status) are removed with the block system; the next step brings them back as starter components the plugins give the editor, and their site tests wait, skipped, for that.
@@ -348,10 +350,6 @@ error goes to the error log.
   [0012](0012-drafts-schedules-reviews-and-releases.md)) work on the plugin's collections as on any other.
 
 ## Revisit when
-- Editor plan C5 brings embeds and components to pages, with the embed permission and the component library
-  ([0014](0014-pages-are-a-typed-node-tree.md)), and rebuilds what only existed as blocks (forms, search). Lists of a
-  collection's items are Each nodes since C4a, parts per visitor and interactive parts islands since C4b, and item
-  templates bind to their item since the step after C4.
 - An instance is live: moving tables between owners, or converting stored data, needs a migration path of its own.
 - A second plugin keeps a website (a shop's own pages): read routes are already per plugin, but site keys are first
   come, first served; a namespace for site keys would be the answer.
