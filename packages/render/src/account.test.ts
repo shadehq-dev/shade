@@ -74,9 +74,9 @@ describe('the account action in the browser', () => {
     stubFetch({ '/auth/sign-in/email': [429] })
     expect(await accountStep(API, 'signIn', { email: 'a@example.org', password: 'x' })).toEqual({ status: 'tooMany' })
     stubFetch({ '/auth/sign-up/email': [422, { code: 'USER_ALREADY_EXISTS' }] })
-    expect(await accountStep(API, 'signUp', { name: 'A', email: 'a@example.org', password: 'x' })).toEqual({ status: 'exists' })
+    expect(await accountStep(API, 'signUp', { fullName: 'A', email: 'a@example.org', password: 'x' })).toEqual({ status: 'exists' })
     stubFetch({ '/auth/sign-up/email': [400, { code: 'PASSWORD_TOO_SHORT' }] })
-    expect(await accountStep(API, 'signUp', { name: 'A', email: 'a@example.org', password: 'x' })).toEqual({ status: 'tooShort' })
+    expect(await accountStep(API, 'signUp', { fullName: 'A', email: 'a@example.org', password: 'x' })).toEqual({ status: 'tooShort' })
     stubFetch({ '/auth/delete-user': [400] })
     expect(await accountStep(API, 'deleteAccount', { password: 'x' })).toEqual({ status: 'wrong' })
     vi.stubGlobal('fetch', vi.fn(async () => {
@@ -88,7 +88,7 @@ describe('the account action in the browser', () => {
   it('links emails back to this page, and says a reset link was sent whether the address has an account or not', async () => {
     openPage('https://site.example/nl/account/')
     const asked = stubFetch({ '/auth/sign-up/email': [200, {}], '/auth/request-password-reset': [200, {}] })
-    expect(await accountStep(API, 'signUp', { name: 'Ann', email: 'ann@example.org', password: 'een-lang-wachtwoord' })).toEqual({ status: 'checkEmail' })
+    expect(await accountStep(API, 'signUp', { fullName: 'Ann', email: 'ann@example.org', password: 'een-lang-wachtwoord' })).toEqual({ status: 'checkEmail' })
     expect(await accountStep(API, 'forgotPassword', { email: 'nobody@example.org' })).toEqual({ status: 'linkSent' })
     expect(asked.map(call => call.body)).toEqual([
       { name: 'Ann', email: 'ann@example.org', password: 'een-lang-wachtwoord', callbackURL: 'https://site.example/nl/account' },

@@ -21,7 +21,7 @@ export interface AccountAnswer {
 /** The fields each step's form sends: `@shadestack/tree`'s `ACCOUNT_FIELDS` (its schemas stay out of the browser). */
 export const ACCOUNT_FORM_FIELDS: Readonly<Partial<Record<AccountStep, readonly string[]>>> = {
   signIn: ['email', 'password'],
-  signUp: ['name', 'email', 'password'],
+  signUp: ['fullName', 'email', 'password'],
   forgotPassword: ['email'],
   resetPassword: ['password'],
   confirm: ['password'],
@@ -127,7 +127,7 @@ export async function accountStep(base: string, step: AccountStep, fields: Reado
         return shared(response) ?? { status: await codeOf(response) === 'EMAIL_NOT_VERIFIED' ? 'notConfirmed' : 'wrong' }
       }
       case 'signUp': {
-        const response = await call('/auth/sign-up/email', { name: fields.name ?? '', email: fields.email ?? '', password: fields.password ?? '', callbackURL: here })
+        const response = await call('/auth/sign-up/email', { name: fields.fullName ?? '', email: fields.email ?? '', password: fields.password ?? '', callbackURL: here })
         if (response.ok) return { status: 'checkEmail' }
         const code = await codeOf(response)
         return shared(response) ?? { status: code.includes('ALREADY_EXISTS') ? 'exists' : code.includes('PASSWORD_TOO_SHORT') ? 'tooShort' : 'failed' }

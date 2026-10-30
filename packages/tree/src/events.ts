@@ -95,10 +95,10 @@ export type SendFormStatus = typeof SEND_FORM_STATUSES[number]
 export const ACCOUNT_STEPS = ['session', 'signIn', 'signUp', 'signOut', 'forgotPassword', 'resetPassword', 'confirm', 'deleteAccount', 'downloadData'] as const
 export type AccountStep = typeof ACCOUNT_STEPS[number]
 
-/** The controls a step's form sends, by name; a step not here sends no form. */
+/** The controls a step's form sends, by name (`fullName`, as a control named `name` clobbers its form's DOM); a step not here sends no form. */
 export const ACCOUNT_FIELDS: Readonly<Partial<Record<AccountStep, readonly string[]>>> = {
   signIn: ['email', 'password'],
-  signUp: ['name', 'email', 'password'],
+  signUp: ['fullName', 'email', 'password'],
   forgotPassword: ['email'],
   resetPassword: ['password'],
   confirm: ['password'],
