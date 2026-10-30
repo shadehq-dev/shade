@@ -269,6 +269,18 @@ describe('actions', () => {
     expect(codes([client([form(fields(), {}, [on('submit', post({ form: false as never }))])])])).toEqual(['structure'])
   })
 
+  it('callRoute sends an idempotency key only when it changes something, and repeats only a GET, while a condition holds', () => {
+    const state = { ...STATE, wishlist: { type: 'answer', route: { plugin: 'wishlist', method: 'GET', route: '/items' }, initial: lit(null) } } satisfies Record<string, StateDeclaration>
+    const call = (extra: Partial<Extract<Action, { action: 'callRoute' }>>): Action => ({ action: 'callRoute', plugin: 'wishlist', route: '/items', method: 'GET', ...extra })
+    const loading = (action: Action) => [client([button(on('load', action))], state)]
+    expect(codes(loading(call({ result: 'wishlist', repeat: { every: 3, while: ex('(state.wishlist.count ?? 0) < 5') } })))).toEqual([])
+    expect(codes([client([button(on('click', call({ method: 'POST', idempotent: true })))], state)])).toEqual([])
+    expect(codes([client([button(on('click', call({ idempotent: true })))], state)])).toEqual(['action'])
+    expect(codes([client([button(on('click', call({ method: 'POST', repeat: { every: 3, while: ex('true') } })))], state)])).toEqual(['action'])
+    expect(codes(loading(call({ repeat: { every: 3, while: ex('state.count') } })))).toEqual(['expression'])
+    for (const every of [1, 61, 2.5]) expect(codes(loading(call({ repeat: { every, while: ex('true') } }))), String(every)).toEqual(['structure'])
+  })
+
   it('an answer state names a visitor route that says what it answers, and starts as nothing', () => {
     const answer = (route: string, method: 'GET' | 'POST' = 'GET', initial: unknown = null): Record<string, StateDeclaration> => ({ kept: { type: 'answer', route: { plugin: 'wishlist', method, route }, initial: lit(initial as null) } })
     expect(codes([client([], answer('/items'))])).toEqual([])

@@ -838,6 +838,12 @@ export function resolvePage(input: RenderInput): RenderResult {
           const typeOf = (name: string) => Object.hasOwn(island.states, name) ? island.states[name]!.type : undefined
           if (action.result !== undefined && typeOf(action.result) !== 'answer') return refuse(`There is no answer state ${action.result}`)
           if (action.status !== undefined && typeOf(action.status) !== 'text') return refuse(`There is no text state ${action.status}`)
+          let repeat: { every: number, while: TemplateValue } | undefined
+          if (action.repeat) {
+            const condition = templateValue(action.repeat.while, ctx, nodeId, `events.${handler.on}`)
+            if (!condition) return null
+            repeat = { every: action.repeat.every, while: condition }
+          }
           const query: Record<string, TemplateValue> = {}
           const body: Record<string, TemplateValue> = {}
           for (const [into, fields] of [[query, action.query], [body, action.body]] as const) {
@@ -855,6 +861,8 @@ export function resolvePage(input: RenderInput): RenderResult {
             query,
             body,
             ...(action.form !== undefined ? { form: action.form } : {}),
+            ...(action.idempotent ? { idempotent: true as const } : {}),
+            ...(repeat ? { repeat } : {}),
             ...(action.result !== undefined ? { result: action.result } : {}),
             ...(action.status !== undefined ? { status: action.status } : {})
           })

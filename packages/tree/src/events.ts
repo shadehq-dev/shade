@@ -41,7 +41,11 @@ import { valueOf, type Value } from './values'
  * island shows its status instead. With `form` (`true` for the form it stands on or in, or a form's id), it sends that
  * form as `sendForm` does: the values of its named controls by name, the hidden `website` field, `elapsedMs` (how long
  * the island has been open, against bots) and a ticked `consent` box's label as `consent`; `body`'s fields come on top.
- * A form the browser finds invalid isn't sent: the status says `refused`.
+ * A form the browser finds invalid isn't sent: the status says `refused`. With `idempotent`, it sends an
+ * `Idempotency-Key` the runtime keeps for that action until a call of it is done, so a visitor clicking twice, or
+ * trying again after a failure, never pays twice (a route with `idempotent`, decision 0010). With `repeat`, a GET call
+ * that went well is made again every `every` seconds (2 to 60) while `while` holds, for at most `MAX_REPEAT_MS` from
+ * the first: a payment's status the page waits for.
  *
  * A `navigate` target is a URL through the link allow-list: a literal when the tree is saved, a binding's known texts
  * then too (`knownUrlProblem`), and whatever it gives when it runs (the islands' runtime calls the expressions'
@@ -71,6 +75,9 @@ export const EVENT_TAGS: Readonly<Record<Exclude<EventName, 'load'>, readonly st
  * visitor's name, with their session, that they didn't start). A route call is named with its method.
  */
 export const LOAD_ACTIONS: ReadonlySet<string> = new Set(['setState', 'toggleState', 'playInteraction', 'callRoute GET', 'searchSite'])
+
+/** How long a repeating route call keeps repeating, from its first call: two minutes. */
+export const MAX_REPEAT_MS = 120_000
 
 /** What `callRoute` puts in its status state, in order: `sending`, then one of the others. */
 export const CALL_ROUTE_STATUSES = ['sending', 'done', 'refused', 'busy', 'failed'] as const
@@ -121,7 +128,7 @@ export type Action
     | { action: 'submitForm', form: string }
     | { action: 'sendForm', form?: string | undefined, to: string, status: Name }
     | { action: 'searchSite', query: Expression, results: Name }
-    | { action: 'callRoute', plugin: string, route: string, method: RouteMethod, query?: Record<Name, Expression> | undefined, body?: Record<Name, Expression> | undefined, form?: true | string | undefined, result?: Name | undefined, status?: Name | undefined }
+    | { action: 'callRoute', plugin: string, route: string, method: RouteMethod, query?: Record<Name, Expression> | undefined, body?: Record<Name, Expression> | undefined, form?: true | string | undefined, result?: Name | undefined, status?: Name | undefined, idempotent?: true | undefined, repeat?: { every: number, while: Expression } | undefined }
     | { action: 'playInteraction', interaction: string }
 
 export type ActionName = Action['action']
@@ -182,7 +189,9 @@ export const Action: z.ZodType<Action> = z.discriminatedUnion('action', [
       .optional(),
     form: z.union([z.literal(true), FormId]).optional(),
     result: Name.optional(),
-    status: Name.optional()
+    status: Name.optional(),
+    idempotent: z.literal(true).optional(),
+    repeat: z.strictObject({ every: z.number().int().min(2).max(60), while: Expression }).optional()
   }),
   z.strictObject({ action: z.literal('playInteraction'), interaction: InteractionId })
 ]) as z.ZodType<Action>
