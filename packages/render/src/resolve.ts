@@ -67,7 +67,7 @@ import { isRichText, richTextNodes, type RichTextMode } from './richtext'
 import { sanitizeEmbed } from './sanitize'
 import { evaluateTemplate, type TemplateIssue } from './template'
 import { iconSvg } from './icons'
-import { dialogMarkup, DIALOG_LEVELS, disclosureMarkup, isWidgetName, menuMarkup, navigationMarkup, skipLinkMarkup, tabsMarkup, WIDGETS, type WidgetName, type WidgetPart } from './widgets'
+import { dialogMarkup, DIALOG_LEVELS, disclosureMarkup, isWidgetName, menuMarkup, navigationMarkup, skipLinkMarkup, tabsMarkup, WIDGETS, yearMarkup, type WidgetName, type WidgetPart } from './widgets'
 
 /**
  * The attribute the interactions' runtime finds the elements it animates by (`@shadestack/interactions`'
@@ -167,6 +167,8 @@ export interface RenderInput {
   defaultLocale?: string
   /** The site's time zone, for dates. Default UTC. */
   timeZone?: string
+  /** When the render happens, for this year (`shade:year`). Default the moment it runs. */
+  now?: Date
   /** The site's texts in this language, for `translate`. */
   translations?: Readonly<Record<string, string>>
   media?: MediaResolver
@@ -1179,6 +1181,17 @@ export function resolvePage(input: RenderInput): RenderResult {
         }
         spendText(svg)
         return [{ kind: 'icon', name: iconName, svg, attributes: nodeMarks }]
+      }
+      case 'shade:year': {
+        // Written on the server in the site's time zone; the visitor's browser sets its own (`shade-year`). Never in a
+        // client island, whose view is rendered in the browser.
+        if (ctx.island?.render === 'client') {
+          report(ctx, node.id, { code: 'widget', reason: 'A year can\'t stand in an interactive part' })
+          return []
+        }
+        const year = new Intl.DateTimeFormat('en', { year: 'numeric', timeZone: input.timeZone ?? 'UTC' }).format(input.now ?? new Date())
+        spendText(year)
+        return [yearMarkup(nodeMarks, year)]
       }
       case 'shade:skip-link': {
         // To the page's main content: an id the editor gave it (`main` by default), never a URL.

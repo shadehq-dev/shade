@@ -272,6 +272,12 @@ export const FIXTURES: readonly Fixture[] = [
     html: '<shade-navigation class="shade-navigation"><button type="button" class="shade-navigation__toggle" aria-expanded="false" aria-controls="shade:page:1" hidden>Menu</button><nav id="shade:page:1" class="shade-navigation__nav" aria-label="Main"><div class="shade-navigation__content"><ul><li><a href="/about">About</a></li></ul></div></nav></shade-navigation>'
   },
   {
+    name: 'year',
+    checks: 'This year as the render\'s, in the site\'s time zone (already 2031 in Amsterdam half an hour before New Year in UTC), in the element the script updates.',
+    input: page([el('c', 'p', {}, [text('t', '© '), widget('y', 'shade:year', {}), text('t2', ' Voorbeeld')])], { now: new Date('2030-12-31T23:30:00Z'), timeZone: 'Europe/Amsterdam' }),
+    html: '<p>© <shade-year>2031</shade-year> Voorbeeld</p>'
+  },
+  {
     name: 'icons',
     checks: 'A Lucide icon as the icon set\'s own SVG: decorative, hidden from screen readers, or named by its label (escaped); an unknown name renders nothing.',
     input: page([

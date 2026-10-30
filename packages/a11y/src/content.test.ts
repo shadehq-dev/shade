@@ -242,6 +242,10 @@ describe('SHADE\'s widgets', () => {
     expect(issuesOf(report(use('shade:icon', { props: { name: lit('github') } })), 'link-empty')).toMatchObject([{ nodeId: 'social' }])
   })
 
+  it('reads this year as text', () => {
+    expect(rulesOf(checkPage(inMain(el('a', { href: '/' }, [use('shade:year')]))))).toEqual([])
+  })
+
   it('refuses a widget SHADE doesn\'t have', () => {
     expect(rulesOf(checkPage({ page: inMain(use('shade:carousel')), unchecked: true }))).toContain('component-missing')
   })

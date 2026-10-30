@@ -7,7 +7,7 @@ import type { ComponentInterface } from './components'
  * lookup, `validateTree`'s `components`) answers for them without the renderer.
  */
 
-export type WidgetName = 'shade:disclosure' | 'shade:accordion' | 'shade:dialog' | 'shade:tabs' | 'shade:tab' | 'shade:menu' | 'shade:menu-item' | 'shade:skip-link' | 'shade:icon' | 'shade:navigation'
+export type WidgetName = 'shade:disclosure' | 'shade:accordion' | 'shade:dialog' | 'shade:tabs' | 'shade:tab' | 'shade:menu' | 'shade:menu-item' | 'shade:skip-link' | 'shade:icon' | 'shade:navigation' | 'shade:year'
 
 /** The heading levels a dialog's title may have: the only tags its `level` property can name. */
 export const DIALOG_LEVELS: readonly string[] = ['2', '3', '4']
@@ -88,6 +88,14 @@ export const WIDGETS: Readonly<Record<WidgetName, ComponentInterface>> = {
   // The icon's name is Lucide's (`mail`); its label, when it has one, is what a screen reader says.
   'shade:icon': {
     props: { name: { type: 'text', required: true, translatable: false }, label: { type: 'text' } },
+    slots: {},
+    phrasing: true,
+    interactive: false,
+    tags: []
+  },
+  // This year, in a copyright: the render's, which the visitor's browser makes its own.
+  'shade:year': {
+    props: {},
     slots: {},
     phrasing: true,
     interactive: false,

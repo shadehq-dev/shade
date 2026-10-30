@@ -17,6 +17,7 @@ import type { AttributeValues, TemplateNode } from './resolved'
  * | `shade:skip-link`  | a link to the main content, shown when it has focus          | none: the browser's own             |
  * | `shade:icon`       | a Lucide icon as inline SVG, named for screen readers or not | none                                |
  * | `shade:navigation` | a labelled `nav`, and on narrow screens a button opening it  | `shade-navigation`: open, Escape    |
+ * | `shade:year`       | this year as text (the render's, in the site's time zone)    | `shade-year`: the visitor's year    |
  *
  * Their ids are reserved: `shade:` can't be a library component's or a plugin's name, and the library can't define
  * one. The website plugin's component lookup (C5) answers for them with `WIDGETS`.
@@ -49,6 +50,14 @@ export function navigationMarkup(id: string, marks: AttributeValues, label: stri
     widgetElement('button', { 'type': 'button', 'class': 'shade-navigation__toggle', 'aria-expanded': 'false', 'aria-controls': id, 'hidden': true }, toggle),
     widgetElement('nav', { 'id': id, 'class': 'shade-navigation__nav', 'aria-label': label }, [widgetElement('div', { class: 'shade-navigation__content' }, content)])
   ])
+}
+
+/**
+ * This year (a copyright's): the render's, as text, which `shade-year` sets to the visitor's own, so a page built last
+ * year shows this one. Without script the render's year shows.
+ */
+export function yearMarkup(marks: AttributeValues, year: string): TemplateNode {
+  return widgetElement('shade-year', { ...marks }, [{ kind: 'text', text: year }])
 }
 
 /**

@@ -356,6 +356,13 @@ export function renderPage(input: RenderInput, reporter: Reporter): RenderedPage
               reporter.add('component-missing', { ref, order }, `There is no widget "${node.component}", so the checker can't see what this instance renders`)
               break
             }
+            // This year is text.
+            if (node.component === 'shade:year') {
+              const year: RenderedText = { kind: 'text', value: { known: true, value: '2000' }, ref, choices, parent, order: count() }
+              out.push(year)
+              texts.push(year)
+              break
+            }
             if (node.component === 'shade:icon') {
               if (node.props?.label !== undefined) out.push({ kind: 'opaque', what: 'icon', ref, choices, parent, order: count() })
               break
