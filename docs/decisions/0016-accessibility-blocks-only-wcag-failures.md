@@ -5,6 +5,8 @@ checked on the tree) and old 0072 (only WCAG failures block), with the accessibi
 implemented axe checks, the server run of old 0059 point 2, old 0063's images without alt, and the website editor plan's
 security rule 5 and step B6.
 
+*Amended* on 30 October 2026 (docs cleanup, Dimitri, 30 October 2026): *Revisit when* no longer lists C5 defining component variants (the checker reads them since C5a).
+
 *Amended* on 29 October 2026 (editor plan C9, Dimitri, 28 October 2026: "remove now, rebuild next" and the theme on the canvas): the component library the publish check reads has the library components only; registered blocks, which it read as code components, are gone.
 
 *Amended* on 28 October 2026 (editor plan C5a): the checker reads a component's variants (`ComponentEntry.variants`, `defaultVariant`): an instance is checked with its variant's classes and property defaults, the instance's own or the component's default one. Only a variant the library doesn't describe is refused (`component-variant`).
@@ -271,6 +273,5 @@ animates out of sight (reading the interactions to warn about content that start
   changing the table.
 - A rule is needed that the tree or the styles can't show today (non-text contrast, a placeholder's contrast, motion):
   add it to `RULES` with its severity and a test.
-- C5 defines component variants: give the checker a variant's tree (or its classes) and check it like any instance.
 - Conditions become comparable (an If's condition and another's are known opposites): `exclusive` can take them, so
   fewer pages need an Else.

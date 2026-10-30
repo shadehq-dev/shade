@@ -5,6 +5,8 @@
 and old 0013 (data sources), with the parts of old 0058 (point 7 and its amendment of old 0052), old 0043 (point 7),
 old 0044 (point 9) and old 0051 that are about data.
 
+*Amended* on 30 October 2026 (docs cleanup, Dimitri, 30 October 2026): *Revisit when* no longer lists C9 moving the blocks field's other languages (the blocks field is gone).
+
 *Amended* on 21 October 2026: paths and names updated for naming pull requests 2 and 3 ([0004](0004-the-code-and-the-api.md) point 18).
 
 *Amended* on 22 October 2026 (the team and users rename, naming pull requests 6 and 7, [0004](0004-the-code-and-the-api.md) point 18): the paths and the cited test titles follow the code's new names.
@@ -278,5 +280,4 @@ What the tree's gate refuses beyond this (scripts, embeds, bindings) is in [0014
 - Admin-defined content types are wanted: generate the same tables and migrations from the admin.
 - A client needs data that must live outside Postgres: a data source over it, not a second database.
 - A plugin needs a field kind that isn't there: a decision of its own.
-- Editor plan C9 moves the blocks field's other languages into the tree, with a migration.
 - Live data sources are built with the frontends' server islands.
