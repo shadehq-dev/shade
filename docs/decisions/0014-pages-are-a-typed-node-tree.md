@@ -6,6 +6,8 @@ amendments by old 0063 and old 0064), with what still holds of old 0013 (loops o
 amended, old 0014 (islands as a node type), old 0041 (blocks as data) and the website editor plan's security rules 1, 2
 and 6 and steps B1 and B2.
 
+*Amended* on 30 October 2026 (docs cleanup, Dimitri, 30 October 2026): *Revisit when* no longer lists C5 bringing embeds and components and C9 rebuilding the site (both done).
+
 *Amended* on 30 October 2026 (the plugins' starter components P3, Dimitri, 29 October 2026: the order page checks again by itself): `callRoute` takes `idempotent` (not on GET): the runtime sends an `Idempotency-Key` it keeps for that action until a call of it is done, so trying again never orders twice; and `repeat` (GET only, `{ every, while }`, every 2 to 60 seconds): after a call that went well, it is made again while the condition holds, for at most `MAX_REPEAT_MS` (two minutes) from the first.
 
 *Amended* on 30 October 2026 (the plugins' starter components P2, Dimitri, 29 October 2026: a route call sends a form as Send to a form does): `callRoute` takes `form` (`true` for the form it stands on or in, or a form's id; POST, PUT or PATCH only), sending its controls by name, `website`, `elapsedMs` and a ticked `consent` box's label, with `body` on top; a form the browser finds invalid isn't sent (`refused`). Bindings read `page.language`, the code of the page's own language (the renderer's locale). A route's answer may hold dates and times (`z.iso.date()`, `z.iso.datetime()`, typed `date`). Route calls go to SHADE's user API (`userApiBase`, the page's `shade-user-api` address), and the plugins' public routes take credentialed calls from the site's origin ([0011](0011-visitors-routes-and-groups.md) point 8).
@@ -407,7 +409,3 @@ suite, [0017](0017-frontends-and-the-rendering-core.md)), styles and interaction
   schema version if stored trees change.
 - Storing trees as JSON stops being enough (multiplayer editing, very large pages): a normalised form can come in as a
   schema version with a migration.
-- Editor plan C5 brings embeds and components to pages: pass the embed permission and the component library to the
-  tree field's check (bindings, the Each source check, the visitor's type and visitor routes are in place, C4).
-- Editor plan C9 rebuilds the site: the block view, the adapters in `shade/blocks/tree`, the old form on input and the
-  `{ bind }` values go, and the other languages' text moves into the tree with a migration.

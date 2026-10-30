@@ -10,6 +10,8 @@ B4).
 
 *Amended* on 30 October 2026 (the site's header and footer as trees, Dimitri, 30 October 2026): two widgets join the set: `shade:navigation`, a labelled `<nav>` whose button opens it on narrow screens (Escape and a click outside close it), and `shade:icon`, a Lucide icon by name (`@iconify-json/lucide` moves from `@shadestack/astro` to `@shadestack/render`), hidden from screen readers unless it has a label, never in a client island. The widgets' interfaces move to `@shadestack/tree` (`WIDGETS`, `isWidgetName`), so whoever checks a tree knows them without the renderer; their markup and behaviour stay the renderer's. `@shadestack/astro/site` drops its Header, Footer and Icon: SHADE's site renders the header and footer trees the website plugin gives it, around the page (`PublishedPage.header`, `.footer`) or the defaults on its own pages. The consent banner keeps its markup and takes its look from the site's own variables (`--consent-background`, `--consent-text`, `--consent-border`, `--consent-accent`, `--consent-accent-contrast`, `--consent-radius`), each falling back to the theme.
 
+*Amended* on 30 October 2026 (docs cleanup, Dimitri, 30 October 2026): *Revisit when* no longer lists C9 removing the old blocks (done; `findPage` going stays open).
+
 *Amended* on 29 October 2026 (editor plan C9, Dimitri, 28 October 2026: "remove now, rebuild next" and the theme on the canvas): the block renderers are removed from every frontend package. `@shadestack/client` keeps the read client, the theme as CSS (`themeToCss`, `fontFacesCss`, now in `@shadestack/core/schema`) and the canvas; its block HTML, `blocks.css` and the preview bridge (`@shadestack/client/preview`) are gone. `@shadestack/astro` drops its block components (`/components`) and `renderContext`; `@shadestack/next`, `@shadestack/nuxt` and `@shadestack/sveltekit` drop `ShadeBlocks` and `ShadePreview`, and Nuxt's module registers only `<ShadeTree>` and the rendering core's stylesheet. A frontend renders pages with `ShadeTree` and shows the editor's drafts on its edit route. The plugin site parts the Astro integration fetches give only their `head`. SHADE's site has no block preview any more: `/preview` shows a saved draft, `/preview/canvas` is the editor's.
 
 *Amended* on 29 October 2026 (editor plan C7, [0015](0015-styles-and-interactions.md)): a published page carries its `interactions` (the `PageInteractions` its last publish made). `resolvePage` takes `interactionNodes` (by tree id, from `pageInteractionNodes`) and writes `data-shade-interaction="<tree id>:<node id>"` on them, and in edit mode on every element; its result lists them (`interactions`), and the conformance suite holds the four renderers to the markers ("interaction markers"). A client island's `playInteraction` carries its tree id. `@shadestack/astro`'s `ShadeTree` takes `interactions`, writes them and starts the runtime (`ShadeInteractions`); `interactionNodes` gives a page's nodes. `@shadestack/interactions` is published with the other packages.
@@ -411,8 +413,7 @@ accessibility of what team members build ([0016](0016-accessibility-blocks-only-
   ([0018](0018-privacy-and-the-european-market.md)).
 
 ## Revisit when
-- The website plugin serves node trees to the packages' catch-all routes: each gains `resolvePage`, and `findPage` goes
-  (editor plan C9 then removes the old blocks).
+- The website plugin serves node trees to the packages' catch-all routes: each gains `resolvePage`, and `findPage` goes.
 - A widget is missing (a combobox, a carousel): add it to `WIDGETS` with ARIA's pattern and a browser test, never by
   letting team members write roles.
 - A static Next, Nuxt or SvelteKit site needs deferred server islands: a per-request route for `renderServerIsland` with
