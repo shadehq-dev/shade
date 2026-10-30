@@ -36,11 +36,13 @@ describe('a plugin’s texts in both admin languages', () => {
     const copy = join(scratch, 'broken')
     cpSync(probe, copy, { recursive: true })
     writeFileSync(join(copy, 'admin', 'locales', 'labels.nl.json'), JSON.stringify({ 'Probe': 'Proef', 'Probe item': 'Proefitem', 'Probe items': 'Proefitems', 'Title': 'Titel', 'Gone': 'Weg' }))
-    writeFileSync(join(copy, 'admin', 'locales', 'nl.json'), JSON.stringify({ devProbe: { sidebar: 'Proef' } }))
+    writeFileSync(join(copy, 'admin', 'locales', 'nl.json'), JSON.stringify({ devProbe: { sidebar: 'Proef <naam>' } }))
     writeFileSync(join(copy, 'server', 'refuse.ts'), 'export const refuse = () => notFound(\'Note not found\')\n')
     const problems = await check(copy)
     expect(problems).toEqual(expect.arrayContaining([
       'nl.json lacks devProbe.title',
+      // Text like HTML: the admin's i18n refuses the whole file, and every text of the language shows as its key.
+      'nl.json\'s devProbe.sidebar looks like HTML (<n…): the admin refuses the whole file, so write it without angle brackets',
       'labels.nl.json lacks "Body"',
       'labels.nl.json has "Gone", which no definition shows',
       'errors.nl.json lacks "Note not found"'
