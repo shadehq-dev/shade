@@ -1,0 +1,31 @@
+import { sql } from 'drizzle-orm'
+import { index, pgEnum, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
+
+export const notificationStatusEnum = pgEnum('notification_status', ['scheduled', 'sent', 'failed', 'cancelled', 'skipped'])
+
+/**
+ * Plugins' notifications sent at a set time (decision 0010 point 25; Dimitri, 31 October 2026: the appointments
+ * plugin's booking reminders first). One row per message a plugin planned, by its own `key` (`reminder:<id>`), so it
+ * can move or call it off; the worker sends it when `send_at` comes, through its channel (`email`, the only one so
+ * far). It holds whom it is for and what it says: found and erased with that person, purged after its period, deleted
+ * with the plugin. Messages sent at once are never kept here (the email log has them).
+ */
+export const notifications = pgTable('notifications', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  plugin: text('plugin').notNull(),
+  key: text('key').notNull(),
+  channel: text('channel').notNull().default('email'),
+  recipient: text('recipient').notNull(),
+  subject: text('subject').notNull(),
+  body: text('body').notNull(),
+  replyTo: text('reply_to'),
+  sendAt: timestamp('send_at', { withTimezone: true }).notNull(),
+  status: notificationStatusEnum('status').notNull().default('scheduled'),
+  sentAt: timestamp('sent_at', { withTimezone: true }),
+  error: text('error'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+}, t => [
+  unique('notifications_plugin_key_unique').on(t.plugin, t.key),
+  index('notifications_due_idx').on(t.sendAt).where(sql`${t.status} = 'scheduled'`),
+  index('notifications_recipient_idx').on(t.recipient)
+])

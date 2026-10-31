@@ -113,7 +113,7 @@ admins only, which can be relaxed later.
    | `files` | private file storage | trusted | `maxBytes`, `data` (what it keeps, its retention) | built (31 October 2026, [0010](0010-services-shade-gives-plugins.md) point 21: in Postgres) |
    | `webhooks` | outgoing signed webhooks with a delivery log (outgoing only) | trusted | the events it sends | built (31 October 2026, [0010](0010-services-shade-gives-plugins.md) point 20) |
    | `live` | live updates to browsers (server-sent events) | trusted | the routes with `live` | built (31 October 2026, [0010](0010-services-shade-gives-plugins.md) point 24) |
-   | `notify` | notifications beyond email | trusted | channels | to be built (`notifications` as proposed) |
+   | `notify` | notifications, at once or at a set time | trusted | channels (`email`) | built (31 October 2026, [0010](0010-services-shade-gives-plugins.md) point 25) |
    | `email` | send email through the email provider; an untrusted plugin only to the instance's admins, never other addresses | both | — | `email:send` (untrusted, `emailAdmins` as proposed); the manifest's `services: ['email']` |
    | `payments` | take payments through the hosted checkout | trusted | — | the manifest's `services: ['payments']` |
    | `users` | user roles and their abilities ([0011](0011-visitors-routes-and-groups.md)), routes for users knowing who they are, tables referring to user accounts, a profile table, roles plugins requiring it may check | trusted | roles, scopes, abilities (`can`), `canGive`, each user route with the ability it needs, the tables, the profile table, the shared roles | `visitorRoutes`, `visitorTables`, `visitorGroups`, `sharedVisitorGroups`; the manifest's `services: ['visitor-accounts']` |
@@ -144,7 +144,7 @@ admins only, which can be relaxed later.
    [0010](0010-services-shade-gives-plugins.md), side containers in [0002](0002-an-instance-anywhere-docker-runs.md).
    The declaration is built: the core part `capabilities`, with its types, registry and checks in
    `shade/kernel/plugins/capabilities.ts`, each feature registering the definitions of the capabilities it gives
-   (`registerCapability`). The capabilities not built yet (`queue`, `notify`,
+   (`registerCapability`). The capabilities not built yet (`queue`,
    `sideContainer`) are known with their parameters, so one is refused when required and skipped when optional, as "not
    offered yet", until its provider is built. Packages built before keep loading: a server package's signed `abilities`
    are read as capabilities (`capabilitiesFromAbilities`), and a sandbox package's three capabilities too

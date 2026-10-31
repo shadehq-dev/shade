@@ -233,5 +233,6 @@
   "A file is bytes (a Uint8Array)": "Een bestand bestaat uit bytes (een Uint8Array)",
   "A file needs its content type, such as application/pdf": "Een bestand heeft zijn inhoudstype nodig, zoals application/pdf",
   "A prefix is a text of at most 200 characters": "Een begin is een tekst van hoogstens 200 tekens",
-  "Private files are a plugin's own: use the context SHADE gave the plugin's code": "Privébestanden horen bij een plugin: gebruik de context die SHADE de code van de plugin gaf"
+  "Private files are a plugin's own: use the context SHADE gave the plugin's code": "Privébestanden horen bij een plugin: gebruik de context die SHADE de code van de plugin gaf",
+  "Notifications are a plugin's own: use the context SHADE gave the plugin's code": "Meldingen horen bij een plugin: gebruik de context die SHADE de code van de plugin gaf"
 }

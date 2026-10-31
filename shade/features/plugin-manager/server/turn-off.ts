@@ -12,6 +12,7 @@ import { getCollection } from '../../entries/shared'
 import { isEmailConfigured, languageGroups, sendEmail } from '../../email/server'
 import { forgetKv, kvRowsOf, pluginKvData } from '../../kv/server'
 import { fileRowsOf, forgetFiles, pluginFileData } from '../../files/server'
+import { forgetNotifications } from '../../notify/server'
 import { uncheckedEntries, resolveModel } from '../../entries/server'
 import { forgetFormPlugin } from '../../forms/server'
 import { SetPluginEnabledInput, UninstallPluginInput, TurnOffPluginInput, type PluginBackupSummary, type PluginImpact, type PluginInfo } from '../shared/plugins'
@@ -287,6 +288,8 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
     const kvKeys = await forgetKv(tx, name)
     // Its private files (decision 0010 point 21), backed up above.
     const files = await forgetFiles(tx, name)
+    // Its notifications (decision 0010 point 25): planned ones go too, so nothing more is sent for it.
+    const notifications = await forgetNotifications(tx, name)
     // Its user roles' memberships (decision 0011): installed again, nobody has its roles until they are given again.
     const roleMemberships = await forgetUserRolesOf(tx, name)
     // Collections: deleting the main rows deletes their versions, items and translations (cascade).
@@ -302,7 +305,7 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
       targetType: 'plugin',
       targetId: name,
       summary: `Uninstalled the ${name} plugin (${backup.rows} rows backed up)`,
-      meta: { backupId: saved!.id, rows: backup.rows, ...forms, userRoleMemberships: roleMemberships, kvKeys, files }
+      meta: { backupId: saved!.id, rows: backup.rows, ...forms, userRoleMemberships: roleMemberships, kvKeys, files, notifications }
     })
     return summaryOf(saved!)
   })

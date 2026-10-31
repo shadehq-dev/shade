@@ -111,6 +111,19 @@ own unbroken series per year, given when an order is paid, attaches the PDF to t
 invoice naming it for each refund, and lets the team download both from the order; the PDFs are made by a small writer
 of the shop's own (standard Helvetica, no dependency). Two threat-model rows name their tests.
 
+*Amended* on 31 October 2026 (the notify pull request, plugin platform design §7.1 item 15; Dimitri chose when a
+reminder goes, that it can't be turned off apart from the booking, and what it says, 31 October 2026): point 25 is
+built, with the appointments plugin's booking reminders as its first user. `notify(ctx, message, { key, at })` tells a
+person something now, or keeps it in Postgres (`notifications`) under the plugin's own key to send at `at`; the same key
+again moves it, `cancelNotification` calls it off, and the worker sends what is due every minute (`NOTIFY_JOB`), each
+claimed first so two workers never send one twice, and only while the plugin is on with the capability (otherwise
+`skipped`). Email is the only channel, through the email service; the `notify` capability covers it, so a plugin needs
+no `email` capability for it. Planned messages are found and erased with the person they are for, purged after 30 days
+once sent, called off or skipped (retention `notifications`), and deleted with the plugin. The appointments plugin plans
+a reminder with each booking (in its transaction), its *Reminder (hours before)* setting deciding when (24 by default,
+0 for none; none for an appointment sooner than that), with when, where and the cancel link, and calls it off with a
+cancellation. Two threat-model rows name their tests.
+
 ## Context
 Plugins cover many kinds of client systems, and several need the same building blocks: a shop, bookings, event tickets
 and donations all take payments; forms, orders and bookings all send email. Built per plugin, each would be solved
@@ -420,8 +433,9 @@ parameters in [0008](0008-one-capabilities-declaration.md).
     route's answer that it changed, so they ask again, fanned out between containers through Redis, each stream checked
     like the route it belongs to (the route runs before the stream opens). Team members' screens follow when one needs
     them.
-25. **Notifications beyond email** (`notify`): one `notify` interface with channels as drivers; SMTP email is the
-    default channel, others (chat, SMS, push) are drivers written when a client needs them.
+25. **Notifications** (`notify`; built 31 October 2026, booking reminders first): one `notify` interface, at once or at
+    a set time, with channels as drivers; email (the email service's SMTP or Brevo) is the only one, others (chat,
+    SMS, push) are drivers written when a client needs them.
 
 ## Rejected alternatives
 - **Capabilities as plugins** (old 0012's "services as plugins"), or **a plugin depending on another plugin for
@@ -500,6 +514,8 @@ parameters in [0008](0008-one-capabilities-declaration.md).
 | Open streams used to tie up the API | Each stream counts against its route's rate limit, ends after five minutes, and one address keeps at most ten open per container | `plugin-live.test.ts`: "answers as usual while the optional live capability is off, and keeps how many streams one address opens in check" |
 | A plugin's private file (an invoice) reached by someone who should not see it | Kept in Postgres, never served by SHADE; a plugin reaches only its own files, from the context SHADE gave its code, and serves them through its own routes after its own check | `shade/features/files/server/files.test.ts`: "keeps a plugin's files, replaces one by its key, lists them by prefix, and gives each plugin only its own", "refuses a plugin without the capability, core's own contexts, odd keys, and files past the plugin's total"; `shade-plugin-commerce` `server/service.test.ts`: "makes an invoice when an order is paid…" (the download needs `commerce.orders.read`) |
 | A plugin filling the database with files | At most 25 MB a file and the declared `maxBytes` together, checked under a lock per plugin so writes at the same moment can't pass it | `files.test.ts`: "refuses a plugin without the capability, core's own contexts, odd keys, and files past the plugin's total" |
+| A reminder sent twice, or after it was called off or its plugin switched off | Each due notification is claimed before it is sent (skipping rows another worker holds); a call-off and a plugin that is off are checked when it is due | `shade/features/notify/server/notify.test.ts`: "sends at once, or keeps it for its time, moves it by its key, and sends it once when due", "calls one off by its key, plans nothing when its change rolls back, and skips one whose plugin is off when due" |
+| A plugin sending messages it may not, or another plugin's | Only from the plugin's own context with the `notify` capability; keys are the plugin's own | `notify.test.ts`: "refuses a plugin without the capability, core's own contexts, a planned one without a key, and odd messages" |
 | A job that ran out of tries lost when Redis restarts | Recorded in Postgres where it belongs (a failed form delivery), before the job leaves the queue | `deliveries.test.ts`: "tries a failing delivery again by itself, and calls it failed only after its last try" |
 
 ## Consequences

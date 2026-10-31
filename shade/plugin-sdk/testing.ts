@@ -64,6 +64,7 @@ export {
   purgeExpired,
   refreshPluginSwitch,
   resolveDataSource,
+  sendDueNotifications,
   setPluginEnabled,
   turnOffPlugin,
   uninstallPlugin,

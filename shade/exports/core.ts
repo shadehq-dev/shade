@@ -147,6 +147,8 @@ export { assertCapability, capabilityActive, capabilityStates, declaredCapabilit
 export { KV_PURGE_JOB, pluginKv } from '../features/kv/server'
 // Every trusted plugin's private files (decision 0010 point 21), and their purge on the worker container role.
 export { FILES_PURGE_JOB, pluginFiles, purgePluginFiles } from '../features/files/server'
+// Notifications (decision 0010 point 25): at once or at a set time; the worker sends what is due.
+export { cancelNotification, NOTIFY_JOB, notify, sendDueNotifications } from '../features/notify/server'
 export * from '../features/data/server/sources'
 export * from '../features/email/server/email'
 export * from '../features/payments/server/payments'
