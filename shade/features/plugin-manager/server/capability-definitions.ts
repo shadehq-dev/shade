@@ -19,7 +19,7 @@ import {
  * register with the feature that gives them: `users` (users), `personalData` (privacy), `forms` (forms), `content`
  * and `rebuild` (publishing), `email` (email), `payments` (payments) and `kv` (kv).
  *
- * Capabilities that are decided but not built yet (`queue`, `notify`, `sideContainer`) are known, with their parameters, so a declaration that asks for one is refused or skipped in plain
+ * Capabilities that are decided but not built yet (`queue`, `sideContainer`) are known, with their parameters, so a declaration that asks for one is refused or skipped in plain
  * words ("this SHADE does not offer it yet") rather than as unknown. Each provider's own definition replaces its entry
  * here when it is built (`registerCapability` replaces on re-register), as `kv`'s did: it registers from
  * `features/kv/server/manifest.ts`, for both kinds of plugin.
@@ -171,7 +171,7 @@ registerCapability<NotifyParams>({
   params: NotifyParamsSchema,
   lines: linesWith('notify', params => params.channels),
   canBeOptional: true,
-  available: notYet
+  available: always
 })
 
 type SideContainerParams = z.infer<typeof SideContainerParamsSchema>

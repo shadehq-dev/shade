@@ -203,6 +203,8 @@ export { hasCapability } from '../features/plugin-manager/server/capabilities'
 export { pluginKv } from '../features/kv/server/kv'
 // The plugin's own private files (decision 0010 point 21): `pluginFiles(ctx)`, in Postgres, never served by SHADE.
 export { pluginFiles, PLUGIN_FILE_MAX_BYTES } from '../features/files/server/files'
+// Notifications (decision 0010 point 25): `notify(ctx, message, { key, at })` now or at a set time; `cancelNotification`.
+export { cancelNotification, notify, type NotificationMessage } from '../features/notify/server/notify'
 // Outgoing signed webhooks (decision 0010 point 20): `sendWebhookEvent(ctx, 'order.paid', data)`, in the change's transaction.
 export { sendWebhookEvent } from '../features/webhooks/server/webhooks'
 // Live updates (decision 0010 point 24): `sendLiveUpdate(ctx, 'order:<id>')` after the change committed, for routes with `live`.

@@ -11,6 +11,8 @@
       "emailLog": "Email log",
       "webhookDeliveries": "Webhook delivery log",
       "webhookDeliveriesHelp": "What each event sent to a webhook address carried, and how it went.",
+      "notifications": "Notifications sent",
+      "notificationsHelp": "Messages plugins planned for a set time (booking reminders), once sent, called off or skipped.",
       "formSubmissions": "Form submissions",
       "auditLog": "Audit log",
       "errorLog": "Error log and security alerts",

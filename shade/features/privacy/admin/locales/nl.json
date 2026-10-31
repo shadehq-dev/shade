@@ -14,6 +14,7 @@
       "formSubmissions": "Formulierinzendingen",
       "emailLog": "E-mails aan deze persoon",
       "webhookDeliveries": "Webhookgebeurtenissen waarin ze genoemd worden",
+      "notifications": "Meldingen aan hen (herinneringen)",
       "pluginBackups": "Back-ups van verwijderde plugins",
       "pluginBackupsKept": "Als geheel bewaard tot de back-up wordt verwijderd (90 dagen na het verwijderen, zie Bewaartermijnen); een back-up bevat ook gegevens van anderen en wordt niet aangepast.",
       "editorAccount": "Account voor de admin",

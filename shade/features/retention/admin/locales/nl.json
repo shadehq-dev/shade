@@ -11,6 +11,8 @@
       "emailLog": "E-maillog",
       "webhookDeliveries": "Afleverlog van webhooks",
       "webhookDeliveriesHelp": "Wat elke gebeurtenis naar een webhookadres meestuurde, en hoe het ging.",
+      "notifications": "Verstuurde meldingen",
+      "notificationsHelp": "Berichten die plugins voor een vast moment plannen (herinneringen aan afspraken), als ze verstuurd, afgeblazen of overgeslagen zijn.",
       "formSubmissions": "Formulierinzendingen",
       "auditLog": "Auditlog",
       "errorLog": "Foutenlog en beveiligingsmeldingen",
