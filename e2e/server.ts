@@ -122,6 +122,8 @@ async function main(): Promise<void> {
     env: {
       ...process.env,
       SHADE_API_ROLE: 'all',
+      // Core's queues retry after 200 ms, 400 ms… instead of a minute, so a form delivery runs out of tries at once.
+      QUEUE_RETRY_WAIT_MS: '200',
       HOST: '127.0.0.1',
       PORT: port,
       MIGRATIONS_DIR: `${root}shade/kernel/db/migrations`,

@@ -43,7 +43,7 @@ const echo = definePlugin({
         path: '/greeting',
         auth: 'user',
         answer: z.object({ text: z.string(), count: z.number(), next: z.url().nullable() }),
-        handler: async (_ctx, request) => request.query.odd === '1' ? { text: 'Hi', count: 'many', next: null } : { text: `Hi ${request.user?.name ?? ''}`.trim(), count: 2, next: null, secret: 'kept back' }
+        handler: async (_ctx, request) => request.query.odd === '1' ? { text: 'Hi', count: 'many', next: null } : { text: 'Hi', count: 2, next: null, secret: 'kept back' }
       },
       { method: 'POST', path: '/order', auth: 'user', idempotent: true, handler: async (_ctx, request) => ({ for: request.user?.email }) },
       { method: 'GET', path: '/editors', handler: async () => ({ editors: true }) },

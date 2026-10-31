@@ -16,7 +16,8 @@ import { readSiteSettings } from '../../settings/server'
 import { FormSubmissionQuery, FormSubmitInput, MarkSubmissionInput, toPublicForm, type FormData, type FormSubmission, type PublishedForm, type PublishedFormField, type SubmissionForm } from '../shared/forms'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data'
-import { deliveriesOf, sendSubmissionToPlugins } from './deliveries'
+import { announceJobs } from '../../queue/server'
+import { deliveriesOf, queueDeliveries } from './deliveries'
 import { formSubmissions } from './forms.sql'
 
 /*
@@ -185,6 +186,7 @@ export async function submitForm(ctx: ServiceContext, id: string, input: z.input
 
   // The page it came from counts only when it has an address on the site (the id comes from the visitor).
   const page = parsed.pageId && await hasPublicAddress(ctx.db, parsed.pageId) ? { id: parsed.pageId.toLowerCase() } : undefined
+  let committedJobs = false
   const row = await ctx.db.transaction(async (tx) => {
     const [inserted] = await tx.insert(formSubmissions).values({
       formId: form.id,
@@ -195,10 +197,12 @@ export async function submitForm(ctx: ServiceContext, id: string, input: z.input
       consent: consent ? { text: consent, at: new Date().toISOString() } : null
     }).returning()
     await recordAudit(tx, ctx, { action: 'forms.submit', targetType: 'form', targetId: form.id, summary: `Received a submission of "${form.title}"` })
+    // The connected plugins' deliveries, as jobs written with it (decision 0010 point 19).
+    if (await queueDeliveries(tx, inserted!)) committedJobs = true
     return inserted!
   })
-  // Stored and committed: the connected plugins get it in the background (decision 0010), never holding up the answer.
-  sendSubmissionToPlugins(ctx, row, form.title)
+  // Stored and committed: the worker sends it to the connected plugins, never holding up the answer.
+  if (committedJobs) announceJobs(ctx)
 
   if (notify.length) {
     try {

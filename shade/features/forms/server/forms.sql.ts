@@ -45,8 +45,9 @@ export const formSubmissionDeliveries = pgTable('form_submission_deliveries', {
   submissionId: uuid('submission_id').notNull().references(() => formSubmissions.id, { onDelete: 'cascade' }),
   plugin: text('plugin').notNull(),
   /**
-   * `sending` (claimed: the handler runs, so nothing sends it again meanwhile), `delivered` or `failed`. A `sending`
-   * long past the handler's timeout was cut off and counts as failed.
+   * `queued` (its job waits for a try: the first, or the next after a failed one), `sending` (claimed: the handler
+   * runs, so nothing sends it again meanwhile), `delivered` or `failed` (its tries ran out). A `sending` long past the
+   * handler's timeout was cut off; the queue gives it again.
    */
   status: text('status').notNull(),
   attempts: integer('attempts').notNull().default(1),

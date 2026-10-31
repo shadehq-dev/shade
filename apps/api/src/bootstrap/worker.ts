@@ -4,17 +4,22 @@ import {
   alertsJob,
   asPlugin,
   capabilityActive,
+  consumedQueues,
   EMAIL_RETRY_JOB,
   KV_PURGE_JOB,
   MEDIA_ORPHANS_JOB,
+  OUTBOX_RELAY_EVERY_MS,
   PROCESS_STATUS_PURGE_JOB,
   parseCron,
   pluginHealthJob,
+  QueueConsumer,
   recordScheduleRun,
+  relayOutbox,
   RETENTION_JOB,
   reportMissingWorker,
   Scheduler,
   schedulesJob,
+  settleJob,
   SYSTEM_ACTOR_ID,
   systemClock,
   WORKER_HEARTBEAT_EVERY_MS,
@@ -36,8 +41,9 @@ import type { Runtime } from './runtime'
  * kernel's `ProcessSupervisor` (processes.ts), and the worker's heartbeat. Runs on `worker` and `all`
  * (`config.runsBackground`), never on `admin` or `public`: there is no fallback, and the admin says when no worker
  * answers (`watchForWorker`). The plugins' health checks run as one of core's schedules, every 5 minutes, and the
- * scheduler keeps how each run ended for the plugins' health (decision 0010 point 23). Queue consumers and the outbox
- * relay join it in their own pull requests (§7.1).
+ * scheduler keeps how each run ended for the plugins' health (decision 0010 point 23). Core's queues run here too
+ * (decision 0010 point 19, `startQueues`): the outbox's relay, woken by the `queue` channel and every 5 seconds, and the
+ * kernel's `QueueConsumer`.
  *
  * What stays in every container: the accessibility check's worker threads (in the process that publishes, the worker
  * too when a schedule publishes), and the sandbox of untrusted plugins with its 5-second re-read (`Runtime.follow`):
@@ -163,6 +169,7 @@ export async function startBackground(runtime: Runtime, options: BackgroundOptio
   const schedules = (await backgroundSchedules(runtime)).filter(options.include ?? (() => true))
   scheduler.start(schedules)
   console.info(`[worker] ${holder}: running ${schedules.length} schedule${schedules.length === 1 ? '' : 's'}`)
+  const queues = await startQueues(runtime, { holder, clock })
   // Plugins' processes (decision 0010 point 16): on the worker container role only, each in a worker thread.
   const processes = options.threads || options.processThread
     ? await startProcesses(runtime, { holder, entry: options.processThread, ...(options.threads ? { threads: options.threads } : {}), ...(options.clock ? { clock: options.clock } : {}) })
@@ -171,8 +178,68 @@ export async function startBackground(runtime: Runtime, options: BackgroundOptio
   return async () => {
     beating = false
     clock.clearTimeout(heartbeatTimer)
-    // Runs in progress get 30 seconds, processes their stop timeout (at most 30): both within the 40-second stop grace.
-    await Promise.all([scheduler.stop(), processes?.stop()])
+    // Runs in progress get 30 seconds, processes their stop timeout (at most 30), jobs theirs (at most 15): all within
+    // the 40-second stop grace.
+    await Promise.all([scheduler.stop(), processes?.stop(), queues()])
+  }
+}
+
+/**
+ * Core's queues on this worker (decision 0010 point 19): the relay sends the outbox's jobs to the queue when a commit
+ * announces some (`queue` channel), after Redis comes back, and every 5 seconds; the consumer then runs them as the
+ * system, and a job done leaves the outbox. Resolves to a function that stops both and waits for the jobs under way.
+ */
+export async function startQueues(runtime: Runtime, options: { holder: string, clock?: CoordinationClock }): Promise<() => Promise<void>> {
+  const clock = options.clock ?? systemClock
+  const { queue, messages } = runtime.redis.ports
+  const report = (error: unknown) => void runtime.reportError({ source: 'api', scope: 'queue', error })
+  const consumer = new QueueConsumer({
+    queue,
+    consumer: options.holder,
+    clock,
+    onSettled: job => settleJob(runtime.db, job),
+    onError: (name, error) => {
+      console.error(`[worker] the queue ${name}:`, error)
+      report(error)
+    }
+  })
+  let stopped = false
+  let timer: unknown
+  let relaying: Promise<void> | null = null
+  let failing = false
+  const relay = (): Promise<void> => {
+    relaying ??= (async () => {
+      try {
+        if (await relayOutbox(runtime.db, queue)) consumer.wake()
+        if (failing) console.info('[worker] the outbox is sent again')
+        failing = false
+      } catch (error) {
+        // Logged once per outage: the jobs wait in the outbox meanwhile.
+        if (!failing) console.error('[worker] could not send the outbox to the queue', error)
+        failing = true
+      } finally {
+        relaying = null
+      }
+    })()
+    return relaying
+  }
+  const tick = () => {
+    if (stopped) return
+    void relay().finally(() => {
+      if (!stopped) timer = clock.setTimeout(tick, OUTBOX_RELAY_EVERY_MS)
+    })
+  }
+  const unsubscribe = await messages.subscribe('queue', () => void relay(), () => void relay()).catch((error: unknown) => {
+    console.error('[worker] could not follow the queue channel; the outbox is read every 5 seconds', error)
+    return null
+  })
+  consumer.start(consumedQueues(name => systemContext(runtime, name), { backoffMs: runtime.config.QUEUE_RETRY_WAIT_MS }))
+  tick()
+  return async () => {
+    stopped = true
+    clock.clearTimeout(timer)
+    await unsubscribe?.().catch(() => {})
+    await consumer.stop()
   }
 }
 

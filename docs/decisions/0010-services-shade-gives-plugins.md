@@ -57,6 +57,17 @@ package and answers `GET /__shade/health`. A plugin unhealthy for 10 minutes rai
 [0019](0019-errors-alerts-and-security-testing.md), once per stretch; the plugin's own note is never quoted in it. The
 threat model's row on a plugin failing while it says it is healthy names its tests.
 
+*Amended* on 31 October 2026 (the queue pull request, plugin platform design §7.1 item 15; Dimitri chose its first
+users and how it shows, 31 October 2026): point 19's queue is built for core's own work, with form deliveries (point 10)
+as its first user. A part defines a queue (`defineQueue` in `features/queue`); a job is written in the transaction of
+the change that asks for it (`queue_outbox`), the worker's relay sends it to the queue (Redis) under its outbox id when
+the commit announces it on the `queue` channel and every 5 seconds, and again after an hour when Redis lost it; the
+kernel's `QueueConsumer` runs it with retries (`backoffMs × 2^(attempt − 1)`), and a job done leaves the outbox. A job
+that runs out of tries shows where it belongs, not in a dead-letter list of its own: a form delivery as failed on the
+Form submissions screen, where Send again stays, and counted on its plugin's health card. A form delivery has five
+tries, about 1, 2, 4 and 8 minutes apart; only the last failure goes to the error log. Plugins get queues of their own
+(`enqueue`, a `queues` part, the `queue` capability) with the first plugin that needs one. Two threat-model rows.
+
 ## Context
 Plugins cover many kinds of client systems, and several need the same building blocks: a shop, bookings, event tickets
 and donations all take payments; forms, orders and bookings all send email. Built per plugin, each would be solved
@@ -199,16 +210,17 @@ What changed with this rewrite:
       is the consent per form. It needs `plugins.manage`, not `collections.forms.update`: connecting sends visitors'
       personal data to a plugin, which is for whoever decides which plugins run. Team members without it see which
       plugins receive a form, with no controls to change it.
-    - After the submission is stored and committed and the visitor has their answer, each connected plugin's handler
-      runs in the background (through the queue once it is built), side by side, as the plugin's own actor, with
-      `PluginFormSubmission` (the form's id and name, each field's id, label and value, the page, the consent and when).
-      A handler has 10 seconds (`SUBMISSION_HANDLER_TIMEOUT_MS`); past it the delivery fails. The API waits for
-      deliveries under way before it closes (`settleFormDeliveries`).
-    - Each delivery is a row of `form_submission_deliveries`: `sending`, then `delivered` or `failed`; a `sending` row a
-      minute past the timeout counts as failed. A failing handler never loses the submission: the error goes to the
-      error log (source `hook`, scope `forms.onSubmission`), and an admin can send it again (`resendFormSubmission`,
+    - Each connected plugin's delivery is a job of the queue (point 19, `forms.deliver`), written with the submission
+      in its transaction; after the commit and the visitor's answer, the worker runs each plugin's handler as the
+      plugin's own actor, with `PluginFormSubmission` (the form's id and name, each field's id, label and value, the
+      page, the consent and when). A try has 10 seconds (`SUBMISSION_HANDLER_TIMEOUT_MS`); past it, it fails.
+    - Each delivery is a row of `form_submission_deliveries`: `queued` (waiting for its first or next try), `sending`,
+      then `delivered`, or `failed` once its five tries ran out (about 1, 2, 4 and 8 minutes apart; Dimitri,
+      31 October 2026); a `sending` row a minute past the timeout was cut off, and the queue gives it again. A failing
+      handler never loses the submission: the last try's error goes to the error log (source `hook`, scope
+      `forms.onSubmission`), the plugin's health card counts it, and an admin can send it again (`resendFormSubmission`,
       audited as `forms.resend`). Only a failed delivery can be sent again, claimed with a conditional update (`failed`
-      → `sending`), so two resends deliver it once. A timed-out handler may still have finished, so a plugin treats a
+      → `sending`), so two resends deliver it once, and a job given twice delivers once. A timed-out handler may still have finished, so a plugin treats a
       submission it already has (by its id) as done.
     - A plugin that is off receives nothing (its delivery fails) and can be sent the submission again once it is on.
       `resendFormSubmission` answers NOT_FOUND for a submission never sent to the plugin (one from before it was
@@ -319,10 +331,12 @@ parameters in [0008](0008-one-capabilities-declaration.md).
     - Uninstalling a trusted plugin backs its keys up with its data, then deletes them; removing an untrusted one
       deletes them (its export saves them first).
     - Redis holds nothing of kv yet.
-19. **A job queue with retries and a dead-letter list** (`queue`): work in flight in Redis; a job that fails past its
-    retries is written to a dead-letter list in Postgres, shown in the admin, where it can be sent again or dropped.
-    The kernel's `QueueConsumer` runs the jobs on the worker container role (point 16). Form deliveries (point 10)
-    move onto it.
+19. **A job queue with retries** (`queue`; built for core's own work, 31 October 2026): work in flight in Redis,
+    written with its change through an outbox in Postgres (`queue_outbox`), so no job is lost with Redis. The kernel's
+    `QueueConsumer` runs the jobs on the worker container role (point 16), retried with backoff. A job past its retries
+    shows where it belongs (Dimitri, 31 October 2026: no list of its own): a form delivery (point 10, the first user) as
+    failed on the Form submissions screen, sent again from there, and counted on its plugin's health card (point 23).
+    Plugins get queues of their own with the first plugin that needs one.
 20. **Outgoing signed webhooks** (`webhooks`, outgoing only): a plugin sends events to other systems; each request is
     signed so the receiver can check it came from this instance, retried, and logged in a delivery log in Postgres. Only
     public addresses, as the website plugin's build hook already allows. How it is signed is decided when it is built.
@@ -394,6 +408,8 @@ parameters in [0008](0008-one-capabilities-declaration.md).
 ## Threat model
 | Threat | Defence | Proven by |
 | --- | --- | --- |
+| A job lost between a change and the queue (Redis down, a worker gone) | The job is written in the change's transaction (`queue_outbox`); the relay sends it again after an hour when it is not done; a claimed job not acked comes back after a minute | `queue.test.ts`: "writes a job only when its change commits", "sends each job to the queue once while it is in flight, again after an hour, and forgets it once done"; `consumer.test.ts`: "runs each job once, acks it and says it is done" |
+| A plugin given a form submission twice, or a failing one hammered | A delivery is claimed with a conditional update before each try, so a job given twice delivers once; retries wait 1, 2, 4 and 8 minutes, then stop | `deliveries.test.ts`: "tries a failing delivery again by itself, and calls it failed only after its last try"; `consumer.test.ts`: "tries a failing job again after 1, 2, 4… times the backoff, then gives it up with its last error" |
 | A forged webhook marking an order paid | The webhook only names a payment; SHADE fetches it from the provider | `providers/mollie.test.ts`: "reads the payment id from a webhook, and nothing else"; `payments.test.ts`: "follows the provider on webhooks and tells the plugin each change once, as the plugin itself" |
 | A payment of a lower amount counting as paid | A differing amount or currency counts as failed | `payments.test.ts`: "counts a payment of the wrong amount as failed" |
 | A double charge on a retried checkout | One payment per idempotency key, also at the same moment | `payments.test.ts`: "starts a checkout once per idempotency key, with the webhook address", "gives two checkouts with the same key at the same moment one payment"; `providers/mollie.test.ts`: "creates a payment with an idempotency key and returns its checkout" |
@@ -433,7 +449,7 @@ parameters in [0008](0008-one-capabilities-declaration.md).
 | A webhook sent to an internal address | Only public addresses | to be built |
 | A forged webhook to a client's system | Each request signed | to be built |
 | An event stream leaking another user's events | Each stream checked like its route, per user | to be built |
-| A dead letter lost when Redis restarts | Dead letters in Postgres | to be built |
+| A job that ran out of tries lost when Redis restarts | Recorded in Postgres where it belongs (a failed form delivery), before the job leaves the queue | `deliveries.test.ts`: "tries a failing delivery again by itself, and calls it failed only after its last try" |
 
 ## Consequences
 - Plugins stay small and consistent: one payment integration, one email provider, one form inbox.

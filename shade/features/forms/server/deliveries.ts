@@ -9,6 +9,7 @@ import { normalizeUuid, toIso } from '../../../kernel/service-helpers'
 import { recordAudit } from '../../audit/server'
 import { forms as formsTable } from '../../entries/server'
 import { recordError } from '../../errors/server'
+import { defineQueue, enqueue } from '../../queue/server'
 import { FormPluginInput, type FormPlugins, type FormSubmission, type PluginFormSubmission } from '../shared/forms'
 import { formPluginConnections, formSubmissionDeliveries, formSubmissions } from './forms.sql'
 
@@ -17,20 +18,27 @@ import { formPluginConnections, formSubmissionDeliveries, formSubmissions } from
  * in its manifest: a plugin that can receive submissions (`forms.onSubmission`, the `formSubmissions` ability on its
  * install consent) gets the submissions of the forms an admin connects to it on the Form submissions screen, which is
  * the consent per form. Connecting, disconnecting and sending again are for admins (`plugins.manage`): where visitors'
- * personal data goes is decided by whoever decides which plugins run. The handler runs after the submission is stored
- * and committed and the visitor has their answer, as the plugin's own actor, for at most
- * `SUBMISSION_HANDLER_TIMEOUT_MS`; a handler that fails or does not answer never loses the submission: the error goes
- * to the error log, and the screen offers to send it again. Plugins never get `collections.forms.*`.
+ * personal data goes is decided by whoever decides which plugins run. Plugins never get `collections.forms.*`.
+ *
+ * Each delivery is a job of the `forms.deliver` queue (decision 0010 point 19), written with the submission
+ * (`queueDeliveries`, in its transaction) and run on the worker container role, as the plugin's own actor, for at most
+ * `SUBMISSION_HANDLER_TIMEOUT_MS` a try. A try that fails waits (`queued`) and is tried again, five tries about 1, 2, 4
+ * and 8 minutes apart (Dimitri, 31 October 2026); only the last failure is `failed`, its error in the error log, and
+ * the Form submissions screen offers to send it again. A submission is never lost: the visitor has their answer
+ * before any plugin runs.
  */
 
 /** What a plugin's `forms.onSubmission` is. */
 export type FormSubmissionHandler = (ctx: ServiceContext, submission: PluginFormSubmission) => Promise<void>
 
-/** How long a plugin's handler may take for one submission before its delivery is recorded as failed. */
+/** How long a plugin's handler may take for one try before the try counts as failed. */
 export const SUBMISSION_HANDLER_TIMEOUT_MS = 10_000
+/** Tries after the first, and the first retry's wait (then 2, 4 and 8 minutes): about 15 minutes in all. */
+export const FORM_DELIVERY_RETRIES = 4
+export const FORM_DELIVERY_BACKOFF_MS = 60_000
 /**
- * A delivery still `sending` after this long was cut off (the process stopped while the handler ran): it counts as
- * failed, so it can be sent again. Well beyond the handler's timeout, so a delivery under way is never sent twice.
+ * A delivery still `sending` after this long was cut off (the process stopped while the handler ran): the queue gives
+ * its job again, and Send again may claim it. Well beyond the handler's timeout, so a try under way never runs twice.
  */
 const SENDING_GIVES_UP_MS = SUBMISSION_HANDLER_TIMEOUT_MS + 50_000
 
@@ -148,25 +156,27 @@ async function runHandler(handler: FormSubmissionHandler, ctx: ServiceContext, s
 }
 
 /**
- * Sends one submission to one plugin whose delivery is claimed (`sending`), as the plugin itself, and records how it
- * went. A plugin that is off or not loaded receives nothing (failed, without an error: nothing ran). A handler that
- * throws or does not answer in time is recorded as failed and its error goes to the error log (`hook`, scope
- * `forms.onSubmission`). Never throws. True when delivered.
+ * One try of sending a submission to a plugin whose delivery is claimed (`sending`), as the plugin itself, recording
+ * how it went: `delivered`; after a failure `queued` for the next try, or `failed` on the last (`final`), its error then
+ * in the error log (`hook`, scope `forms.onSubmission`). A plugin that is off or not loaded receives nothing: a failed
+ * try. Never throws. True when delivered.
  */
-async function deliver(ctx: ServiceContext, plugin: string, submission: PluginFormSubmission): Promise<boolean> {
+async function deliver(ctx: ServiceContext, plugin: string, submission: PluginFormSubmission, final: boolean): Promise<boolean> {
   const handler = handlers.get(plugin)
   let delivered = false
+  let failure: unknown = null
   if (handler && isPluginOn(plugin)) {
     try {
       await runHandler(handler, asPlugin(ctx, plugin), submission)
       delivered = true
     } catch (error) {
-      console.error(`[forms] the ${plugin} plugin could not receive submission ${submission.id}`, error)
-      await recordError(ctx, { source: 'hook', plugin, scope: 'forms.onSubmission', error }).catch(() => null)
+      failure = error
+      console.error(`[forms] the ${plugin} plugin could not receive submission ${submission.id}${final ? '' : ': it is tried again'}`, error)
     }
   }
+  if (failure !== null && final) await recordError(ctx, { source: 'hook', plugin, scope: 'forms.onSubmission', error: failure }).catch(() => null)
   try {
-    await ctx.db.update(formSubmissionDeliveries).set({ status: delivered ? 'delivered' : 'failed', at: new Date() })
+    await ctx.db.update(formSubmissionDeliveries).set({ status: delivered ? 'delivered' : final ? 'failed' : 'queued', at: new Date() })
       .where(and(eq(formSubmissionDeliveries.submissionId, submission.id), eq(formSubmissionDeliveries.plugin, plugin)))
   } catch (error) {
     console.error(`[forms] could not record the delivery of submission ${submission.id} to ${plugin}`, error)
@@ -174,59 +184,69 @@ async function deliver(ctx: ServiceContext, plugin: string, submission: PluginFo
   return delivered
 }
 
-/** Sends a new submission to every plugin connected to its form, side by side. Never throws. */
-async function deliverSubmission(ctx: ServiceContext, row: typeof formSubmissions.$inferSelect, formTitle: string): Promise<void> {
-  try {
-    const connected = await ctx.db.select({ plugin: formPluginConnections.plugin }).from(formPluginConnections)
-      .where(eq(formPluginConnections.formId, row.formId)).orderBy(asc(formPluginConnections.plugin))
-    const submission = toPluginSubmission(row, formTitle)
-    // Settled one by one: one plugin's failure never cuts the others short, and every delivery is recorded before
-    // settleFormDeliveries returns.
-    await Promise.allSettled(connected.map(async ({ plugin }) => {
-      try {
-        // Claimed first: the submission's row shows it under way, and nothing sends it again meanwhile.
-        const [claimed] = await ctx.db.insert(formSubmissionDeliveries).values({ submissionId: row.id, plugin, status: 'sending', at: new Date() })
-          .onConflictDoNothing().returning()
-        if (claimed) await deliver(ctx, plugin, submission)
-      } catch (error) {
-        console.error(`[forms] submission ${row.id} could not be sent to ${plugin}`, error)
-        await recordError(ctx, { source: `plugin:${plugin}`, plugin, scope: 'forms.onSubmission', error }).catch(() => null)
-      }
-    }))
-  } catch (error) {
-    console.error(`[forms] submission ${row.id} could not be sent to its plugins`, error)
-    await recordError(ctx, { source: 'hook', scope: 'forms.onSubmission', error }).catch(() => null)
+/** Claims a delivery for a try: waiting (`queued`), or cut off while `sending`; counts the try. Null when it isn't. */
+async function claimDelivery(db: DbOrTx, submissionId: string, plugin: string, from: readonly ('queued' | 'failed')[]) {
+  const [claimed] = await db.update(formSubmissionDeliveries)
+    .set({ status: 'sending', attempts: sql`${formSubmissionDeliveries.attempts} + 1`, at: new Date() })
+    .where(and(eq(formSubmissionDeliveries.submissionId, submissionId), eq(formSubmissionDeliveries.plugin, plugin), or(
+      inArray(formSubmissionDeliveries.status, [...from]),
+      and(eq(formSubmissionDeliveries.status, 'sending'), lt(formSubmissionDeliveries.at, new Date(Date.now() - SENDING_GIVES_UP_MS)))
+    )))
+    .returning()
+  return claimed ?? null
+}
+
+/**
+ * The deliveries' queue (decision 0010 point 19): one job per submission and plugin, run on the worker as the system,
+ * the handler as the plugin's own actor. A job whose delivery is no longer waiting (delivered, sent again by an admin,
+ * or gone with a disconnected plugin or an erased submission) does nothing, so a job given twice delivers once.
+ */
+export const formDeliveries = defineQueue<{ submissionId: string, plugin: string }>({
+  name: 'forms.deliver',
+  concurrency: 4,
+  retries: FORM_DELIVERY_RETRIES,
+  backoffMs: FORM_DELIVERY_BACKOFF_MS,
+  timeoutMs: SUBMISSION_HANDLER_TIMEOUT_MS + 5_000,
+  handle: async (ctx, { submissionId, plugin }, { last }) => {
+    const claimed = await claimDelivery(ctx.db, submissionId, plugin, ['queued'])
+    if (!claimed) return
+    const [row] = await ctx.db.select().from(formSubmissions).where(eq(formSubmissions.id, submissionId))
+    if (!row) return
+    const [title] = await ctx.db.select({ title: formsTable.title }).from(formsTable).where(eq(formsTable.id, row.formId))
+    if (!await deliver(ctx, plugin, toPluginSubmission(row, title?.title ?? ''), last) && !last) {
+      throw new Error(`The ${plugin} plugin did not receive submission ${submissionId}`)
+    }
+  },
+  // Past its tries without a last word of its own (it stopped part way): failed, so it can be sent again.
+  giveUp: async (ctx, { submissionId, plugin }, error) => {
+    await ctx.db.update(formSubmissionDeliveries).set({ status: 'failed', at: new Date() })
+      .where(and(eq(formSubmissionDeliveries.submissionId, submissionId), eq(formSubmissionDeliveries.plugin, plugin), ne(formSubmissionDeliveries.status, 'delivered')))
+    await recordError(ctx, { source: 'hook', plugin, scope: 'forms.onSubmission', error }).catch(() => null)
   }
-}
-
-/** Deliveries under way in this process (`sendSubmissionToPlugins`), until they are recorded. */
-const pending = new Set<Promise<void>>()
+})
 
 /**
- * Sends a new submission to the plugins connected to its form, in the background (`submitForm`, after the
- * submission is stored and committed): the visitor's answer never waits for a plugin. Each handler has
- * `SUBMISSION_HANDLER_TIMEOUT_MS`; whatever fails is recorded as a failed delivery and in the error log.
+ * Writes a new submission's deliveries, one `queued` row and one job per plugin connected to its form, in the
+ * submission's transaction (`submitForm`): they exist exactly when the submission does. The visitor's answer never
+ * waits for a plugin; `submitForm` wakes the worker after the commit.
  */
-export function sendSubmissionToPlugins(ctx: ServiceContext, row: typeof formSubmissions.$inferSelect, formTitle: string): void {
-  const running: Promise<void> = deliverSubmission(ctx, row, formTitle).finally(() => pending.delete(running))
-  pending.add(running)
+export async function queueDeliveries(tx: DbOrTx, submission: { id: string, formId: string }): Promise<number> {
+  const connected = await tx.select({ plugin: formPluginConnections.plugin }).from(formPluginConnections)
+    .where(eq(formPluginConnections.formId, submission.formId)).orderBy(asc(formPluginConnections.plugin))
+  for (const { plugin } of connected) {
+    await tx.insert(formSubmissionDeliveries).values({ submissionId: submission.id, plugin, status: 'queued', attempts: 0, at: new Date() })
+    await enqueue(tx, formDeliveries, { submissionId: submission.id, plugin })
+  }
+  return connected.length
 }
 
 /**
- * Waits until the deliveries under way in this process are recorded, those started meanwhile too: before the API
- * closes its database connections, and in tests. Each takes at most the handler's timeout.
- */
-export async function settleFormDeliveries(): Promise<void> {
-  while (pending.size) await Promise.allSettled([...pending])
-}
-
-/**
- * Sends a submission to a connected plugin again, after it was not delivered (its handler failed or took too long, or
+ * Sends a submission to a connected plugin again, now, after its tries failed (its handler failed or took too long, or
  * the plugin was off). Permission `plugins.manage`, as connecting. NOT_FOUND for an unknown submission, a plugin not
  * connected to its form, or a submission that was never sent to it (one from before it was connected: connecting is
- * no consent for those); CONFLICT when the plugin received it, or while it is being sent. The delivery is claimed
- * before the handler runs, so two resends at once deliver it once. Audited (`forms.resend`), with whether it was
- * delivered this time.
+ * no consent for those); CONFLICT when the plugin received it, while it is being sent, or while it waits for its next
+ * try. The delivery is claimed before the handler runs, so two resends at once deliver it once. Audited
+ * (`forms.resend`), with whether it was delivered this time.
  */
 export async function resendFormSubmission(ctx: ServiceContext, formId: string, submissionId: string, input: z.input<typeof FormPluginInput>): Promise<{ delivered: boolean }> {
   assertCan(ctx.actor, 'plugins.manage')
@@ -238,21 +258,16 @@ export async function resendFormSubmission(ctx: ServiceContext, formId: string, 
   const [connection] = await ctx.db.select().from(formPluginConnections).where(and(eq(formPluginConnections.formId, row.formId), eq(formPluginConnections.plugin, plugin)))
   if (!connection) throw notFound('The plugin is not connected to this form')
   const delivery = and(eq(formSubmissionDeliveries.submissionId, row.id), eq(formSubmissionDeliveries.plugin, plugin))
-  const [claimed] = await ctx.db.update(formSubmissionDeliveries)
-    .set({ status: 'sending', attempts: sql`${formSubmissionDeliveries.attempts} + 1`, at: new Date() })
-    .where(and(delivery, or(
-      eq(formSubmissionDeliveries.status, 'failed'),
-      and(eq(formSubmissionDeliveries.status, 'sending'), lt(formSubmissionDeliveries.at, new Date(Date.now() - SENDING_GIVES_UP_MS)))
-    )))
-    .returning()
+  const claimed = await claimDelivery(ctx.db, row.id, plugin, ['failed'])
   if (!claimed) {
     const [earlier] = await ctx.db.select({ status: formSubmissionDeliveries.status }).from(formSubmissionDeliveries).where(delivery)
     if (!earlier) throw notFound('This submission was never sent to the plugin: there is nothing to send again')
     if (earlier.status === 'delivered') throw conflict('The plugin already received this submission')
+    if (earlier.status === 'queued') throw conflict('The submission waits for its next try')
     throw conflict('The submission is being sent to the plugin')
   }
   const [title] = await ctx.db.select({ title: formsTable.title }).from(formsTable).where(eq(formsTable.id, row.formId))
-  const delivered = await deliver(ctx, plugin, toPluginSubmission(row, title?.title ?? ''))
+  const delivered = await deliver(ctx, plugin, toPluginSubmission(row, title?.title ?? ''), true)
   await recordAudit(ctx.db, ctx, {
     action: 'forms.resend',
     targetType: 'form-submission',
@@ -263,9 +278,16 @@ export async function resendFormSubmission(ctx: ServiceContext, formId: string, 
   return { delivered }
 }
 
+/** How many form submissions a plugin was not given after all its tries, waiting to be sent again (its health). */
+export async function failedDeliveriesOf(db: DbOrTx, plugin: string): Promise<number> {
+  const [row] = await db.select({ count: sql<number>`count(*)::int` }).from(formSubmissionDeliveries)
+    .where(and(eq(formSubmissionDeliveries.plugin, plugin), eq(formSubmissionDeliveries.status, 'failed')))
+  return row?.count ?? 0
+}
+
 /**
  * The deliveries of these submissions, by submission. One still `sending` long after a handler's time was up was cut
- * off, and shows as failed.
+ * off: the queue gives it again, so it shows as waiting (`queued`).
  */
 export async function deliveriesOf(ctx: ServiceContext, ids: readonly string[]): Promise<Map<string, FormSubmission['deliveries']>> {
   const out = new Map<string, FormSubmission['deliveries']>()
@@ -273,7 +295,7 @@ export async function deliveriesOf(ctx: ServiceContext, ids: readonly string[]):
   const rows = await ctx.db.select().from(formSubmissionDeliveries).where(inArray(formSubmissionDeliveries.submissionId, [...ids])).orderBy(asc(formSubmissionDeliveries.plugin))
   const givenUp = Date.now() - SENDING_GIVES_UP_MS
   for (const row of rows) {
-    const status = row.status === 'sending' && row.at.getTime() < givenUp ? 'failed' : row.status as FormSubmission['deliveries'][number]['status']
+    const status = row.status === 'sending' && row.at.getTime() < givenUp ? 'queued' : row.status as FormSubmission['deliveries'][number]['status']
     out.set(row.submissionId, [...out.get(row.submissionId) ?? [], { plugin: row.plugin, status, at: toIso(row.at) }])
   }
   return out

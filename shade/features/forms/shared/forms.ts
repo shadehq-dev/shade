@@ -61,7 +61,7 @@ export const FormSubmission = z.object({
    * What the plugins connected to the form were sent (decision 0010): delivered; failed (the error is in the error
    * log), which the screen offers to send again; or sending, while the plugin's handler runs.
    */
-  deliveries: z.array(z.object({ plugin: z.string(), status: z.enum(['delivered', 'failed', 'sending']), at: Timestamp })),
+  deliveries: z.array(z.object({ plugin: z.string(), status: z.enum(['delivered', 'failed', 'sending', 'queued']), at: Timestamp })),
   createdAt: Timestamp
 })
 export type FormSubmission = z.infer<typeof FormSubmission>

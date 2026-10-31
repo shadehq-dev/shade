@@ -43,6 +43,8 @@ export const PARTS: Record<string, Part> = {
   // Core needs it itself (decision 0019): the API, hooks, jobs, plugins and sites report to it; alerts email admins.
   'errors': { layer: 'foundation', uses: ['audit', 'settings', 'capabilities', 'email', 'privacy', 'retention'], role: 'the error log and security alerts' },
   // A provider behind the `kv` capability (decisions 0003 point 4, 0010): plugins' key-value storage, in Postgres.
+  // Core's queues (decision 0010 point 19): jobs written with their change (the outbox) and run on the worker.
+  'queue': { layer: 'foundation', role: 'the queues of core: the outbox, its relay and the definitions of the queues' },
   'kv': { layer: 'foundation', uses: ['audit', 'privacy', 'retention'], role: 'the key-value storage of plugins, with atomic counters (kv)' },
   // Providers and people (decision 0004 point 5): calendars and payments behind their capabilities, users beside the team.
   'calendars': { layer: 'foundation', uses: ['audit', 'settings'], role: 'calendars and bookings' },

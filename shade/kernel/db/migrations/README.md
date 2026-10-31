@@ -27,6 +27,7 @@ Applied in order by `pnpm db:migrate` (or at start with `MIGRATE_ON_START=true`)
 | `0019_team_content_read_renamed` | Renames the action `site.read` to `content.read` where it is stored (custom roles, permission and plugins' refusals). Tested in `features/team/server/content-read-migration.test.ts` | It reads every collection's published content and the site's settings, not only a website's (naming pull request 10, decision 0004 point 18) |
 | `0020_capabilities_settings_renamed` | Renames `service_settings` to `capability_settings`, with its keys; the rows stay. Tested in `features/capabilities/server/settings-migration.test.ts` | The services registry is the capability registry, `features/capabilities`, and its settings are capability settings (naming pull request 13, decision 0004 point 18) |
 | `0021_calendars_audit_action_renamed` | Renames the audit action `scheduling.hours.update` to `calendars.hours.update`; summaries stay. Tested in `features/calendars/server/audit-action-migration.test.ts` | The scheduling part is calendars, `features/calendars` (decision 0010 point 8) |
+| `0022_queue_outbox` | Adds `queue_outbox` (a job written with the change that asks for it: its queue, its data, when the worker's relay last sent it) | Core's queues: form deliveries to plugins run on the worker, retried, and no job is lost when Redis is (decision 0010 point 19) |
 
 ## Adding one
 - Change a table (`*.sql.ts`), then `pnpm --filter @shadestack/core db:generate --name <part>_<what_changes>`, so the

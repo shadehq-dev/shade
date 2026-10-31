@@ -126,6 +126,11 @@ const Env = z.object({
   /** Mollie's API. Only changed for tests (a local stand-in) or a proxy. */
   MOLLIE_API_URL: z.url().default('https://api.mollie.com/v2'),
   /**
+   * The first retry's wait of every one of core's queues, instead of each queue's own (a form delivery's is a minute).
+   * Only changed for tests, so a delivery runs out of its tries in seconds.
+   */
+  QUEUE_RETRY_WAIT_MS: z.coerce.number().int().min(1).optional(),
+  /**
    * Where whoever finds a hole in this instance reports it, for `/.well-known/security.txt` (decision 0019): mailto:,
    * https: or tel: addresses (or plain email addresses), comma-separated. Empty: RG Digital's.
    */

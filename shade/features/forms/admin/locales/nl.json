@@ -51,6 +51,7 @@
         "delivered": "afgeleverd",
         "notDelivered": "niet afgeleverd",
         "sending": "wordt verstuurd",
+        "queued": "wacht op verzending",
         "resend": "Opnieuw naar {plugin} sturen",
         "resent": "Naar {plugin} gestuurd",
         "resendFailed": "{plugin} kon hem niet ontvangen: zie Fouten"
