@@ -3,9 +3,7 @@
  * a plugin's tests set up core with. Tests drive core's services through the public core entry
  * (`@shadestack/core/services`); the rest of core stays out of reach for them too.
  */
-import { matchPluginRead, pluginReadPath, pluginReadRoutes, readPluginModel } from '../exports/core'
-import { installedPlugins } from '../exports/plugins'
-import { forPlugin as pluginContext, asPlugin, type ServiceContext } from '../kernel/context'
+import { asPlugin, type ServiceContext } from '../kernel/context'
 import type { ShadePlugin } from '../kernel/plugins/define'
 import { notFound } from '../kernel/errors'
 
@@ -76,50 +74,6 @@ export {
 // What the read API's manifest part and the paths registry need in a plugin's tests (decision 0013): where entries live, the
 // moves that follow a publish, preview tokens and worker checks as the API makes them.
 export { createPreviewTokens, createThreadChecks, followPublicPaths, getPublicSite, inThreadChecks, pluginReader, readPluginModel, updateSettings, uploadMedia } from '../exports/core'
-
-/*
- * Names 0.1.0 had for the website's read models and redirects, which the website plugin keeps since decision 0013.
- * They keep working for as long as the contract keeps them (decision 0009), through what plugins add: the read API's
- * slot and a plugin's own route. They read the route of whichever plugin that is on serves it, under that plugin's
- * prefix: core names no plugin.
- */
-
-/** What the read model at `path` of the plugin that is on and serves one gives: `/pages` → `/<plugin>/pages`. */
-async function readFromThePluginServing(ctx: ServiceContext, path: string, query: Record<string, string> = {}): Promise<unknown> {
-  const found = pluginReadRoutes().find(({ plugin, route }) => route.path === path && matchPluginRead(pluginReadPath(plugin, path)))
-  if (!found) throw notFound(`No plugin that is on serves ${path}`)
-  return readPluginModel(ctx, pluginReadPath(found.plugin, path), query)
-}
-
-/**
- * @deprecated Since 0.1.0: the site's pages are the website plugin's read models (decision 0013); read them as the
- * read API does, under the plugin's prefix: `readPluginModel(ctx, '/<plugin>/pages/by-slug', { slug, locale })`.
- */
-export function getPublicPage(ctx: ServiceContext, slug: string, locale?: string): Promise<unknown> {
-  return readFromThePluginServing(ctx, '/pages/by-slug', { slug, ...(locale ? { locale } : {}) })
-}
-
-/** @deprecated Since 0.1.0: `readPluginModel(ctx, '/<plugin>/pages')` (decision 0013). */
-export function listPublicPages(ctx: ServiceContext): Promise<unknown> {
-  return readFromThePluginServing(ctx, '/pages')
-}
-
-/** @deprecated Since 0.1.0: `readPluginModel(ctx, '/<plugin>/redirects')` (decision 0013). */
-export function listPublicRedirects(ctx: ServiceContext): Promise<unknown> {
-  return readFromThePluginServing(ctx, '/redirects')
-}
-
-/**
- * @deprecated Since 0.1.0: redirects are the website plugin's (decision 0013); call its service. Until then this adds one
- * through the route of an installed plugin that takes `POST /redirects`, as the editor would.
- */
-export async function createRedirect(ctx: ServiceContext, input: { from: string, to: string, status?: 301 | 302, note?: string }): Promise<unknown> {
-  for (const plugin of installedPlugins()) {
-    const route = plugin.server?.routes.find(candidate => candidate.method === 'POST' && candidate.path === '/redirects' && (candidate.auth ?? 'session') === 'session')
-    if (route) return route.handler(pluginContext(ctx, plugin.name), { params: {}, query: {}, body: input, headers: {}, ip: null })
-  }
-  throw notFound('No installed plugin keeps redirects')
-}
 
 /** How a process ended in `runProcessOnce`. */
 export interface ProcessRunOnce {
