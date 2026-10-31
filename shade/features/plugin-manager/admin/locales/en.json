@@ -304,7 +304,7 @@
         "process": "Keeps processes running in the background",
         "network": "Connects to these internet addresses, over https",
         "files": "Keeps private files",
-        "webhooks": "Sends signed messages to outside addresses (webhooks)",
+        "webhooks": "Sends these events as signed messages (webhooks) to the addresses an admin sets up on the Webhooks screen",
         "live": "Sends live updates to browsers",
         "notify": "Sends notifications",
         "email": "Sends email through this site’s email provider; an untrusted plugin only to the admins of this site",
@@ -332,6 +332,7 @@
         "processRestarting": "Background work of this plugin ({process}) keeps stopping. SHADE keeps starting it again by itself. If this lasts, contact the plugin's developer.",
         "schedule": "A task this plugin runs at set times ({schedule}) failed the last time. It tries again at its next time. See Errors for what went wrong.",
         "errors": "This plugin ran into {count} errors in the last two hours. See Errors for what went wrong, or contact the plugin's developer.",
+        "webhooks": "A webhook event of this plugin did not get through after six tries. See why and send it again under Webhooks. | {count} webhook events of this plugin did not get through after six tries each. See why and send them again under Webhooks.",
         "deliveries": "This plugin did not receive a form submission after five tries. Send it again under Form submissions. | This plugin did not receive {count} form submissions after five tries each. Send them again under Form submissions.",
         "own": {
           "answered": "The plugin itself reports a problem. Its message is below.",
@@ -341,6 +342,7 @@
       },
       "seeErrors": "Open Errors",
       "seeSubmissions": "Open Form submissions",
+      "seeWebhooks": "Open Webhooks",
       "note": "The plugin says: {note}",
       "lastAnswer": "Last checked {date}",
       "notRunYet": "The plugin's own check has not run yet. It runs every 5 minutes."

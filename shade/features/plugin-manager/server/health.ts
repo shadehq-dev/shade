@@ -10,6 +10,7 @@ import { isPluginOn } from '../../../kernel/plugins/switch'
 import type { Cache } from '../../../kernel/ports'
 import { pluginErrorCount, raiseAlert, scrub } from '../../errors/server'
 import { failedDeliveriesOf } from '../../forms/server'
+import { failedWebhooksOf } from '../../webhooks/server'
 import type { HealthCheckOutcome, HealthProblem, PluginHealth } from '../shared/health'
 import { pluginHealthChecks } from './health.sql'
 import { processHealthOf } from './process-status'
@@ -23,7 +24,8 @@ import { processHealthOf } from './process-status'
  *   ended (a failed last run is unhealthy; kept in Redis by the worker's scheduler, `recordScheduleRun`), and the
  *   errors SHADE recorded for it in this hour and the hour before (10 or more is unhealthy), and the form submissions it
  *   was not given after all their tries (any is unhealthy until an admin sends them again: a job that gave up shows
- *   where it belongs, and counts here; decision 0010 point 19). Failed outgoing webhooks join when they are built.
+ *   where it belongs, and counts here; decision 0010 point 19), and likewise its webhook events that did not get
+ *   through (point 20).
  * - Its own check: called every 5 minutes on the worker as the plugin's own actor, with a 10-second limit; no answer in
  *   time counts as unhealthy, as does one that throws. The last answer is kept in `plugin_health_checks`. An untrusted
  *   plugin's goes through the sandbox (`untrustedPluginOf` gives it one when its package says `health: true`).
@@ -62,6 +64,7 @@ async function measure(db: DbOrTx, cache: Cache | undefined, plugin: ShadePlugin
   }))
   const errors = await pluginErrorCount(db, plugin.name, now)
   const failedDeliveries = await failedDeliveriesOf(db, plugin.name)
+  const failedWebhooks = await failedWebhooksOf(db, plugin.name)
   const [check] = await db.select().from(pluginHealthChecks).where(eq(pluginHealthChecks.plugin, plugin.name))
   const own = check ? { ok: check.ok, outcome: check.outcome as HealthCheckOutcome, note: check.note, checkedAt: check.checkedAt.toISOString() } : null
 
@@ -70,13 +73,14 @@ async function measure(db: DbOrTx, cache: Cache | undefined, plugin: ShadePlugin
     ...schedules.flatMap(row => (row.lastRun && !row.lastRun.ok ? [{ kind: 'schedule' as const, schedule: row.schedule }] : [])),
     ...(errors >= PLUGIN_ERRORS_UNHEALTHY ? [{ kind: 'errors' as const, count: errors }] : []),
     ...(failedDeliveries ? [{ kind: 'deliveries' as const, count: failedDeliveries }] : []),
+    ...(failedWebhooks ? [{ kind: 'webhooks' as const, count: failedWebhooks }] : []),
     ...(own && !own.ok ? [{ kind: 'own-check' as const, outcome: own.outcome }] : [])
   ]
   return {
     plugin: plugin.name,
     healthy: !problems.length,
     problems,
-    measured: { processes, schedules, errors, failedDeliveries },
+    measured: { processes, schedules, errors, failedDeliveries, failedWebhooks },
     own,
     hasCheck: typeof plugin.health === 'function'
   }
@@ -146,6 +150,7 @@ function problemLine(problem: HealthProblem): string {
     case 'process': return problem.status === 'failed' ? `its background work ${problem.process} has stopped (Restart it on the Plugins page)` : `its background work ${problem.process} keeps stopping`
     case 'schedule': return `its task ${problem.schedule}, which runs at set times, failed the last time`
     case 'errors': return `${problem.count} errors in the last two hours (see Errors)`
+    case 'webhooks': return `${problem.count} webhook event${problem.count === 1 ? '' : 's'} that did not get through after six tries (send ${problem.count === 1 ? 'it' : 'them'} again under Webhooks)`
     case 'deliveries': return `${problem.count} form submission${problem.count === 1 ? '' : 's'} it did not receive after five tries (send ${problem.count === 1 ? 'it' : 'them'} again under Form submissions)`
     case 'own-check': return problem.outcome === 'timeout' ? 'it did not answer when SHADE asked whether it works' : problem.outcome === 'failed' ? 'SHADE could not ask it whether it works' : 'the plugin itself reports a problem (its message is on the Plugins page)'
   }

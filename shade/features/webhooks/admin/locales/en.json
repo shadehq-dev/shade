@@ -1,0 +1,64 @@
+{
+  "webhooks": {
+    "title": "Webhooks",
+    "info": "Plugins can tell other systems when something happens, such as an order that was paid. Add the address of the system that should hear it and pick the events. Each message is signed with the address's own secret (Standard Webhooks), so the other system can check it came from here. A message that does not get through is tried again for about half an hour.",
+    "add": "Add address",
+    "addTitle": "Add a webhook address",
+    "editTitle": "Change the webhook address",
+    "edit": "Change",
+    "create": "Add",
+    "save": "Save",
+    "saved": "Webhook address saved",
+    "saveFailed": "The webhook address could not be saved",
+    "empty": "No webhook addresses yet.",
+    "noEvents": "None of the plugins that are on send events.",
+    "noneYet": "Nothing sent yet",
+    "off": "Off",
+    "remove": "Remove",
+    "removeTitle": "Remove {url}?",
+    "removeDescription": "Events are no longer sent there, and its delivery log goes with it.",
+    "removed": "Webhook address removed",
+    "removeFailed": "The webhook address could not be removed",
+    "secret": "Signing secret",
+    "copyNow": "Copy the signing secret now",
+    "notShownAgain": "It is not shown again. Give it to the system at this address, so it can check each message.",
+    "howToCheck": "The other system checks the headers webhook-id, webhook-timestamp and webhook-signature with this secret, for example with a Standard Webhooks library.",
+    "copy": "Copy",
+    "copied": "Secret copied",
+    "copyFailed": "Could not copy: select the secret and copy it yourself",
+    "done": "Done",
+    "columns": {
+      "address": "Address",
+      "events": "Events",
+      "last": "Last message"
+    },
+    "fields": {
+      "url": "Address",
+      "urlHelp": "Starts with https://. Addresses inside this server's own network are refused.",
+      "description": "Description",
+      "events": "Events",
+      "enabled": "Send events to this address"
+    },
+    "status": {
+      "queued": "waiting to be sent",
+      "sending": "sending",
+      "delivered": "delivered",
+      "failed": "not delivered"
+    },
+    "log": {
+      "open": "Log",
+      "title": "Sent to {url}",
+      "close": "Close",
+      "empty": "Nothing was sent to this address yet.",
+      "loadFailed": "The delivery log could not be loaded",
+      "when": "When",
+      "event": "Event",
+      "status": "How it went",
+      "tries": "{count} try | {count} tries",
+      "answered": "answered {status}",
+      "resend": "Send again",
+      "resent": "It is sent again",
+      "resendFailed": "It could not be sent again"
+    }
+  }
+}

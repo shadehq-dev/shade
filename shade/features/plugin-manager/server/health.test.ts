@@ -96,7 +96,8 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin health (decision 0010)', () => {
         processes: [{ process: 'presence', status: 'running', restarts: 1, healthy: true }],
         schedules: [{ schedule: 'sync', lastRun: { ok: true, at: now.toISOString() } }, { schedule: 'tidy', lastRun: null }],
         errors: 1,
-        failedDeliveries: 0
+        failedDeliveries: 0,
+        failedWebhooks: 0
       },
       own: null,
       hasCheck: true

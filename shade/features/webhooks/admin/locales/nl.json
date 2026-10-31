@@ -1,0 +1,64 @@
+{
+  "webhooks": {
+    "title": "Webhooks",
+    "info": "Plugins kunnen andere systemen laten weten dat er iets gebeurt, zoals een bestelling die betaald is. Voeg het adres toe van het systeem dat het moet horen en kies de gebeurtenissen. Elk bericht wordt ondertekend met het eigen geheim van het adres (Standard Webhooks), zodat het andere systeem kan nagaan dat het van hier komt. Een bericht dat niet aankomt, wordt ongeveer een half uur lang opnieuw geprobeerd.",
+    "add": "Adres toevoegen",
+    "addTitle": "Een webhookadres toevoegen",
+    "editTitle": "Het webhookadres wijzigen",
+    "edit": "Wijzigen",
+    "create": "Toevoegen",
+    "save": "Opslaan",
+    "saved": "Webhookadres opgeslagen",
+    "saveFailed": "Het webhookadres kon niet worden opgeslagen",
+    "empty": "Nog geen webhookadressen.",
+    "noEvents": "Geen van de plugins die aan staan stuurt gebeurtenissen.",
+    "noneYet": "Nog niets verstuurd",
+    "off": "Uit",
+    "remove": "Verwijderen",
+    "removeTitle": "{url} verwijderen?",
+    "removeDescription": "Er worden geen gebeurtenissen meer naartoe gestuurd, en het afleverlog verdwijnt mee.",
+    "removed": "Webhookadres verwijderd",
+    "removeFailed": "Het webhookadres kon niet worden verwijderd",
+    "secret": "Ondertekeningsgeheim",
+    "copyNow": "Kopieer het ondertekeningsgeheim nu",
+    "notShownAgain": "Het wordt niet nog eens getoond. Geef het aan het systeem op dit adres, zodat het elk bericht kan controleren.",
+    "howToCheck": "Het andere systeem controleert de headers webhook-id, webhook-timestamp en webhook-signature met dit geheim, bijvoorbeeld met een Standard Webhooks-bibliotheek.",
+    "copy": "Kopiëren",
+    "copied": "Geheim gekopieerd",
+    "copyFailed": "Kopiëren lukte niet: selecteer het geheim en kopieer het zelf",
+    "done": "Klaar",
+    "columns": {
+      "address": "Adres",
+      "events": "Gebeurtenissen",
+      "last": "Laatste bericht"
+    },
+    "fields": {
+      "url": "Adres",
+      "urlHelp": "Begint met https://. Adressen binnen het eigen netwerk van deze server worden geweigerd.",
+      "description": "Omschrijving",
+      "events": "Gebeurtenissen",
+      "enabled": "Gebeurtenissen naar dit adres sturen"
+    },
+    "status": {
+      "queued": "wacht op verzending",
+      "sending": "wordt verstuurd",
+      "delivered": "afgeleverd",
+      "failed": "niet afgeleverd"
+    },
+    "log": {
+      "open": "Log",
+      "title": "Verstuurd naar {url}",
+      "close": "Sluiten",
+      "empty": "Er is nog niets naar dit adres verstuurd.",
+      "loadFailed": "Het afleverlog kon niet worden geladen",
+      "when": "Wanneer",
+      "event": "Gebeurtenis",
+      "status": "Hoe het ging",
+      "tries": "{count} poging | {count} pogingen",
+      "answered": "antwoordde {status}",
+      "resend": "Opnieuw versturen",
+      "resent": "Het wordt opnieuw verstuurd",
+      "resendFailed": "Het kon niet opnieuw worden verstuurd"
+    }
+  }
+}

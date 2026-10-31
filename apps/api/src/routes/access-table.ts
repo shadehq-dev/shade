@@ -49,6 +49,7 @@ DELETE /api/v1/data/collections/:slug/:id#pages                    401       401
 DELETE /api/v1/user/user-probe/notes/:id                        401       404  401    401    401  401   401  401       401         401 401       401
 DELETE /api/v1/user/user-probe/notes/:id#other                  401       404  401    401    401  401   401  401       401         401 401       401
 DELETE /api/v1/user/user-probe/notes/:id#own                    401       200  401    401    401  401   401  401       401         401 401       401
+DELETE /api/webhooks/:id                                           401       401  403    403    401  401   401  401       401         401 401       404
 GET /*                                                             200       200  200    200    200  200   200  200       200         200 200       200
 GET /.well-known/security.txt                                      200       200  200    200    200  200   200  200       200         200 200       200
 GET /_nuxt_icon/:collection                                        200       200  200    200    200  200   200  200       200         200 200       200
@@ -165,6 +166,9 @@ GET /api/v1/user/user-probe/members/ping                        401       403  4
 GET /api/v1/user/user-probe/notes                               401       200  401    401    401  401   401  401       401         401 401       401
 GET /api/v1/user/user-probe/ping                                200       200  200    200    200  200   200  200       200         200 200       200
 GET /api/v1/user/user-probe/tasks                               401       403  401    401    401  401   401  401       401         401 401       401
+GET /api/webhooks                                                  401       401  403    403    401  401   401  401       401         401 401       200
+GET /api/webhooks/:id/deliveries                                   401       401  403    403    401  401   401  401       401         401 401       404
+GET /api/webhooks/events                                           401       401  403    403    401  401   401  401       401         401 401       200
 GET /health                                                        200       200  200    200    200  200   200  200       200         200 200       200
 GET /uploads/*                                                     404       404  404    404    404  404   404  404       404         404 404       404
 PATCH /api/account/profile                                         401       401  200    200    401  401   401  401       401         401 401       200
@@ -275,6 +279,8 @@ POST /api/v1/user/slot-probe/check                              404       404  4
 POST /api/v1/user/slot-probe/echo                               404       404  404    404    404  404   404  404       404         404 404       404
 POST /api/v1/user/user-probe/notes                              401       200  401    401    401  401   401  401       401         401 401       401
 POST /api/v1/user/user-probe/roles                              401       403  401    401    401  401   401  401       401         401 401       401
+POST /api/webhooks                                                 401       401  403    403    401  401   401  401       401         401 401       422
+POST /api/webhooks/:id/deliveries/:delivery/resend                 401       401  403    403    401  401   401  401       401         401 401       404
 PUT /api/account/locale                                            401       401  200    200    401  401   401  401       401         401 401       200
 PUT /api/collections/:slug/:id                                     401       401  404    403    401  401   401  401       401         401 401       404
 PUT /api/collections/:slug/:id#pages                               401       401  404    403    401  401   401  401       401         401 401       404
@@ -294,6 +300,7 @@ PUT /api/roles/:key                                                401       401
 PUT /api/users/settings                                            401       401  403    403    401  401   401  401       401         401 401       409
 PUT /api/v1/data/collections/:slug/:id                             401       401  401    401    401  401   404  403       403         401 401       401
 PUT /api/v1/data/collections/:slug/:id#pages                       401       401  401    401    401  401   403  403       403         401 401       401
+PUT /api/webhooks/:id                                              401       401  403    403    401  401   401  401       401         401 401       404
 `
 
 function parse(table: string): Record<string, Record<Actor, number>> {

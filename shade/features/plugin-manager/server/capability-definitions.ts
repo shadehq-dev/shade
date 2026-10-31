@@ -147,11 +147,12 @@ registerCapability<WebhooksParams>({
   name: 'webhooks',
   allowedFor: 'trusted',
   params: WebhooksParamsSchema,
-  lines: linesWith('webhooks', hostLines),
+  // Each event is a line: a new event asks again.
+  lines: linesWith('webhooks', params => Object.keys(params.events).map(event => `event ${event}`)),
+  words: params => Object.keys(params.events),
   canBeOptional: true,
-  available: notYet,
-  wider: (prev, next) => widerCapabilityData(prev.data, next.data),
-  data: params => params.data
+  available: always,
+  wider: (prev, next) => Object.keys(next.events).filter(event => !(event in prev.events)).map(event => `sends ${event}`)
 })
 
 type LiveParams = z.infer<typeof LiveParamsSchema>

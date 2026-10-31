@@ -219,5 +219,10 @@
   "Signing in again needs the cache (Redis)": "Opnieuw aanmelden heeft de cache (Redis) nodig",
   "That package is not waiting for approval: it was approved, discarded or replaced by a newer upload": "Dat pakket wacht niet op goedkeuring: het is goedgekeurd, weggegooid of vervangen door een nieuwere upload",
   "The password or the second factor is not right": "Het wachtwoord of de tweede factor klopt niet",
-  "This approval was revoked already": "Deze goedkeuring is al ingetrokken"
+  "This approval was revoked already": "Deze goedkeuring is al ingetrokken",
+  "Delivery not found": "Aflevering niet gevonden",
+  "No plugin that is on sends these events": "Geen plugin die aan staat stuurt deze gebeurtenissen",
+  "Not in the plugin's webhooks capability": "Niet in de webhooks-mogelijkheid van de plugin",
+  "Webhook address not found": "Webhookadres niet gevonden",
+  "Webhook events are a plugin's own: use the context SHADE gave the plugin's code": "Webhookgebeurtenissen horen bij een plugin: gebruik de context die SHADE de code van de plugin gaf"
 }

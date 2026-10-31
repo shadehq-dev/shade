@@ -1,0 +1,290 @@
+import { randomUUID } from 'node:crypto'
+import { and, count, desc, eq, inArray, lt, ne, or, sql } from 'drizzle-orm'
+import type * as z from 'zod'
+import { pluginOfContext, type ServiceContext } from '../../../kernel/context'
+import type { DbOrTx } from '../../../kernel/db'
+import { conflict, forbidden, notFound, parseInput, validation } from '../../../kernel/errors'
+import { assertCan } from '../../../kernel/permissions'
+import { requireCapability } from '../../../kernel/plugins/capabilities'
+import { installedPlugins } from '../../../kernel/plugins/loader'
+import { isPluginOn } from '../../../kernel/plugins/switch'
+import { normalizeUuid, toIso } from '../../../kernel/service-helpers'
+import { postWebhook, type WebhookOptions } from '../../../kernel/webhooks'
+import { recordAudit } from '../../audit/server'
+import { recordError } from '../../errors/server'
+import { announceJobs, defineQueue, enqueue } from '../../queue/server'
+import { WebhookEndpointInput, type WebhookDelivery, type WebhookDeliveryPage, type WebhookDeliveryStatus, type WebhookEndpoint, type WebhookEndpointCreated, type WebhookEvent } from '../shared/webhooks'
+import { generateWebhookSecret, webhookHeaders } from './signing'
+import { webhookDeliveries, webhookEndpoints } from './webhooks.sql'
+// What the delivery log keeps about people, and for how long (privacy and retention, decision 0018).
+import './kept-data'
+
+/*
+ * Outgoing signed webhooks (decision 0010 point 20; Dimitri, 31 October 2026): plugins send events, admins choose where
+ * they go on the Webhooks screen, and SHADE signs, sends, retries and logs each one.
+ *
+ * - A plugin declares the events it sends in its `webhooks` capability (`order.paid`: what it means) and sends one with
+ *   `sendWebhookEvent(ctx, 'order.paid', data)`, in the transaction of the change it is about: one delivery per
+ *   address that takes `<plugin>.order.paid`, and a job of the `webhooks.deliver` queue for each, so a delivery exists
+ *   exactly when the change commits.
+ * - Admins (`plugins.manage`: where the plugins' data goes is the admins' to decide, as connecting a form is) add an
+ *   address (https, public), pick its events, and see its signing secret once. Audited.
+ * - Each message is `{ type, timestamp, data }`, signed with the Standard Webhooks spec (`signing.ts`) and sent
+ *   through `postWebhook` (https only, public addresses only, no redirects, 10 seconds). A try that fails waits
+ *   (`queued`) and is tried again after 1, 2, 4, 8 and 16 minutes; after the sixth it is `failed`, its error in the
+ *   error log and the plugin's health, and the log offers Send again.
+ * - The delivery log keeps what was sent, for `WEBHOOK_LOG_DAYS` by default (retention `webhook-deliveries`), and
+ *   privacy finds and erases what carries a person's address (`kept-data.ts`).
+ */
+
+/** Tries after the first, and the first retry's wait (then 2, 4, 8 and 16 minutes): about half an hour in all. */
+export const WEBHOOK_RETRIES = 5
+export const WEBHOOK_BACKOFF_MS = 60_000
+/** A `sending` delivery older than this was cut off (its worker stopped): the queue gives it again. */
+const SENDING_GIVES_UP_MS = 60_000
+/** Deliveries per page of an address's log. */
+const PAGE_SIZE = 50
+
+/** Stand-ins for the network (tests): `postWebhook`'s seams. */
+let seams: WebhookOptions = {}
+export function setWebhookSeams(given: WebhookOptions): void {
+  seams = given
+}
+
+/** The events each plugin that is on declares, as `<plugin>.<event>` with what it means. */
+function declaredEvents(): WebhookEvent[] {
+  return installedPlugins()
+    .filter(plugin => isPluginOn(plugin.name))
+    .flatMap(plugin => Object.entries((plugin.capabilities?.webhooks as { events?: Record<string, string> } | undefined)?.events ?? {})
+      .map(([event, description]) => ({ key: `${plugin.name}.${event}`, plugin: plugin.name, description })))
+    .sort((a, b) => a.key.localeCompare(b.key))
+}
+
+/** The events an admin can send to an address. Permission `plugins.manage`. */
+export async function listWebhookEvents(ctx: ServiceContext): Promise<WebhookEvent[]> {
+  assertCan(ctx.actor, 'plugins.manage')
+  return declaredEvents()
+}
+
+/** The input checked: events some plugin that is on declares (VALIDATION names the others). */
+function checkedInput(input: unknown) {
+  const parsed = parseInput(WebhookEndpointInput, input)
+  const known = new Set(declaredEvents().map(event => event.key))
+  const unknown = parsed.events.filter(event => !known.has(event))
+  if (unknown.length) throw validation('No plugin that is on sends these events', unknown.map(event => ({ path: 'events', message: `No plugin that is on sends ${event}` })))
+  return { ...parsed, events: [...new Set(parsed.events)].sort() }
+}
+
+async function endpointsOf(db: DbOrTx, ids?: readonly string[]): Promise<WebhookEndpoint[]> {
+  const rows = await db.select().from(webhookEndpoints).where(ids ? inArray(webhookEndpoints.id, [...ids]) : undefined).orderBy(webhookEndpoints.createdAt)
+  if (!rows.length) return []
+  const last = await db.selectDistinctOn([webhookDeliveries.endpointId], { endpointId: webhookDeliveries.endpointId, status: webhookDeliveries.status, at: webhookDeliveries.at })
+    .from(webhookDeliveries).where(inArray(webhookDeliveries.endpointId, rows.map(row => row.id)))
+    .orderBy(webhookDeliveries.endpointId, desc(webhookDeliveries.createdAt))
+  const lastOf = new Map(last.map(row => [row.endpointId, { status: row.status as WebhookDeliveryStatus, at: toIso(row.at) }]))
+  return rows.map(row => ({
+    id: row.id,
+    url: row.url,
+    events: row.events,
+    description: row.description,
+    enabled: row.enabled,
+    createdAt: toIso(row.createdAt),
+    lastDelivery: lastOf.get(row.id) ?? null
+  }))
+}
+
+/** Every address, oldest first, with how its last delivery went. Permission `plugins.manage`. */
+export async function listWebhookEndpoints(ctx: ServiceContext): Promise<WebhookEndpoint[]> {
+  assertCan(ctx.actor, 'plugins.manage')
+  return endpointsOf(ctx.db)
+}
+
+/** An address by id; NOT_FOUND when there is none. */
+async function endpointRow(db: DbOrTx, id: string) {
+  const key = normalizeUuid(id)
+  const [row] = key ? await db.select().from(webhookEndpoints).where(eq(webhookEndpoints.id, key)) : []
+  if (!row) throw notFound('Webhook address not found')
+  return row
+}
+
+/**
+ * Adds an address with its events and a new signing secret, given back this once (sealed with the vault after).
+ * Permission `plugins.manage`. VALIDATION for an address that isn't https or an event no plugin that is on sends.
+ * Audited (`webhooks.create`).
+ */
+export async function createWebhookEndpoint(ctx: ServiceContext, input: z.input<typeof WebhookEndpointInput>): Promise<WebhookEndpointCreated> {
+  assertCan(ctx.actor, 'plugins.manage')
+  const parsed = checkedInput(input)
+  if (!ctx.vault) throw new Error('Webhooks need the vault (APP_SECRET) to keep their secrets')
+  const secret = generateWebhookSecret()
+  const id = await ctx.db.transaction(async (tx) => {
+    const [row] = await tx.insert(webhookEndpoints).values({
+      url: parsed.url,
+      events: parsed.events,
+      description: parsed.description || null,
+      enabled: parsed.enabled ?? true,
+      secretSealed: ctx.vault!.seal(secret),
+      createdBy: ctx.actor?.id ?? null
+    }).returning({ id: webhookEndpoints.id })
+    await recordAudit(tx, ctx, { action: 'webhooks.create', targetType: 'webhook', targetId: row!.id, summary: `Added a webhook address for ${parsed.events.length} event${parsed.events.length === 1 ? '' : 's'}`, meta: { host: new URL(parsed.url).host, events: parsed.events } })
+    return row!.id
+  })
+  return { endpoint: (await endpointsOf(ctx.db, [id]))[0]!, secret }
+}
+
+/** Changes an address, its events or whether it is on (the secret stays). Permission `plugins.manage`. Audited (`webhooks.update`). */
+export async function updateWebhookEndpoint(ctx: ServiceContext, id: string, input: z.input<typeof WebhookEndpointInput>): Promise<WebhookEndpoint> {
+  assertCan(ctx.actor, 'plugins.manage')
+  const row = await endpointRow(ctx.db, id)
+  const parsed = checkedInput(input)
+  await ctx.db.transaction(async (tx) => {
+    await tx.update(webhookEndpoints).set({ url: parsed.url, events: parsed.events, description: parsed.description || null, enabled: parsed.enabled ?? row.enabled, updatedAt: new Date() }).where(eq(webhookEndpoints.id, row.id))
+    await recordAudit(tx, ctx, { action: 'webhooks.update', targetType: 'webhook', targetId: row.id, summary: 'Changed a webhook address', meta: { host: new URL(parsed.url).host, events: parsed.events, enabled: parsed.enabled ?? row.enabled } })
+  })
+  return (await endpointsOf(ctx.db, [row.id]))[0]!
+}
+
+/** Removes an address and its log. Permission `plugins.manage`. Audited (`webhooks.delete`). */
+export async function deleteWebhookEndpoint(ctx: ServiceContext, id: string): Promise<void> {
+  assertCan(ctx.actor, 'plugins.manage')
+  const row = await endpointRow(ctx.db, id)
+  await ctx.db.transaction(async (tx) => {
+    await tx.delete(webhookEndpoints).where(eq(webhookEndpoints.id, row.id))
+    await recordAudit(tx, ctx, { action: 'webhooks.delete', targetType: 'webhook', targetId: row.id, summary: 'Removed a webhook address and its delivery log', meta: { host: new URL(row.url).host } })
+  })
+}
+
+const toDelivery = (row: typeof webhookDeliveries.$inferSelect): WebhookDelivery => {
+  // A try cut off when its worker stopped: the queue gives it again.
+  const cutOff = row.status === 'sending' && row.at.getTime() < Date.now() - SENDING_GIVES_UP_MS
+  return {
+    id: row.id,
+    event: row.event,
+    status: cutOff ? 'queued' : row.status as WebhookDeliveryStatus,
+    attempts: row.attempts,
+    responseStatus: row.responseStatus,
+    error: row.error,
+    createdAt: toIso(row.createdAt),
+    at: toIso(row.at)
+  }
+}
+
+/** An address's delivery log, newest first, 50 a page. Permission `plugins.manage`. */
+export async function listWebhookDeliveries(ctx: ServiceContext, endpointId: string, page = 1): Promise<WebhookDeliveryPage> {
+  assertCan(ctx.actor, 'plugins.manage')
+  const row = await endpointRow(ctx.db, endpointId)
+  const offset = (Math.max(1, Math.floor(page)) - 1) * PAGE_SIZE
+  const [items, [total]] = await Promise.all([
+    ctx.db.select().from(webhookDeliveries).where(eq(webhookDeliveries.endpointId, row.id)).orderBy(desc(webhookDeliveries.createdAt)).limit(PAGE_SIZE).offset(offset),
+    ctx.db.select({ value: count() }).from(webhookDeliveries).where(eq(webhookDeliveries.endpointId, row.id))
+  ])
+  return { items: items.map(toDelivery), total: total?.value ?? 0 }
+}
+
+/** Claims a delivery for a try (waiting, `from`, or cut off while `sending`) and counts it; null when it isn't. */
+async function claimDelivery(db: DbOrTx, id: string, from: readonly WebhookDeliveryStatus[]) {
+  const [claimed] = await db.update(webhookDeliveries)
+    .set({ status: 'sending', attempts: sql`${webhookDeliveries.attempts} + 1`, at: new Date() })
+    .where(and(eq(webhookDeliveries.id, id), or(
+      inArray(webhookDeliveries.status, [...from]),
+      and(eq(webhookDeliveries.status, 'sending'), lt(webhookDeliveries.at, new Date(Date.now() - SENDING_GIVES_UP_MS)))
+    )))
+    .returning()
+  return claimed ?? null
+}
+
+/**
+ * Sends a delivery that did not get through again, from its first try: back to `queued` with a new job. Permission
+ * `plugins.manage`. NOT_FOUND for an unknown delivery; CONFLICT unless it failed. Audited (`webhooks.resend`).
+ */
+export async function resendWebhookDelivery(ctx: ServiceContext, endpointId: string, deliveryId: string): Promise<WebhookDelivery> {
+  assertCan(ctx.actor, 'plugins.manage')
+  const endpoint = await endpointRow(ctx.db, endpointId)
+  const key = normalizeUuid(deliveryId)
+  const [delivery] = key ? await ctx.db.select().from(webhookDeliveries).where(and(eq(webhookDeliveries.id, key), eq(webhookDeliveries.endpointId, endpoint.id))) : []
+  if (!delivery) throw notFound('Delivery not found')
+  const row = await ctx.db.transaction(async (tx) => {
+    const [queued] = await tx.update(webhookDeliveries).set({ status: 'queued', attempts: 0, error: null, responseStatus: null, at: new Date() })
+      .where(and(eq(webhookDeliveries.id, delivery.id), eq(webhookDeliveries.status, 'failed'))).returning()
+    if (!queued) throw conflict(delivery.status === 'delivered' ? 'This event was delivered already' : 'This event is still being sent')
+    await enqueue(tx, webhookQueue, { deliveryId: queued.id })
+    await recordAudit(tx, ctx, { action: 'webhooks.resend', targetType: 'webhook', targetId: endpoint.id, summary: `Sent the event ${queued.event} to a webhook address again`, meta: { delivery: queued.id, event: queued.event } })
+    return queued
+  })
+  announceJobs(ctx)
+  return toDelivery(row)
+}
+
+/**
+ * Sends an event of the plugin `ctx` was made for (`pluginOfContext`), with `data` as the message's `data`, to every
+ * address that takes it: call it in the transaction of the change it is about (`ctx.db` that transaction), so it is
+ * sent exactly when the change commits. FORBIDDEN for core's own contexts and a plugin without the `webhooks`
+ * capability; VALIDATION for an event its capability doesn't list. How many addresses it goes to (none: nothing is kept).
+ */
+export async function sendWebhookEvent(ctx: ServiceContext, event: string, data: unknown): Promise<number> {
+  const plugin = pluginOfContext(ctx)
+  if (!plugin) throw forbidden('Webhook events are a plugin\'s own: use the context SHADE gave the plugin\'s code')
+  const params = await requireCapability(ctx, 'webhooks') as { events?: Record<string, string> } | null
+  if (!params?.events || !(event in params.events)) throw validation(`The ${plugin} plugin does not declare the webhook event ${event}`, [{ path: 'event', message: 'Not in the plugin\'s webhooks capability' }])
+  const key = `${plugin}.${event}`
+  const payload = JSON.parse(JSON.stringify(data ?? null)) as unknown
+  const endpoints = await ctx.db.select({ id: webhookEndpoints.id }).from(webhookEndpoints)
+    .where(and(eq(webhookEndpoints.enabled, true), sql`${webhookEndpoints.events} ? ${key}`))
+  for (const endpoint of endpoints) {
+    const [delivery] = await ctx.db.insert(webhookDeliveries).values({ id: randomUUID(), endpointId: endpoint.id, plugin, event: key, payload: payload as object, status: 'queued' }).returning({ id: webhookDeliveries.id })
+    await enqueue(ctx.db, webhookQueue, { deliveryId: delivery!.id })
+  }
+  if (endpoints.length) announceJobs(ctx)
+  return endpoints.length
+}
+
+/** The message a delivery sends: its event, when it happened and the plugin's data. */
+const messageOf = (row: typeof webhookDeliveries.$inferSelect) => JSON.stringify({ type: row.event, timestamp: row.createdAt.toISOString(), data: row.payload })
+
+/** Records how a try went: delivered, or after a failure `queued` for the next try or `failed` on the last. */
+async function recordTry(ctx: ServiceContext, row: typeof webhookDeliveries.$inferSelect, result: { ok: boolean, status: number | null, error: string | null }, last: boolean): Promise<void> {
+  const status: WebhookDeliveryStatus = result.ok ? 'delivered' : last ? 'failed' : 'queued'
+  await ctx.db.update(webhookDeliveries).set({ status, responseStatus: result.status, error: result.ok ? null : result.error, at: new Date() }).where(eq(webhookDeliveries.id, row.id))
+  if (!result.ok && last) {
+    await recordError(ctx, { source: `plugin:${row.plugin}`, plugin: row.plugin, scope: 'webhooks.deliver', error: new Error(`The webhook event ${row.event} did not get through: ${result.error ?? 'no answer'}`) }).catch(() => null)
+  }
+}
+
+/**
+ * The deliveries' queue: one job per delivery, run on the worker as the system. A delivery no longer waiting (sent
+ * again, delivered, or gone with its address) does nothing, so a job given twice sends once.
+ */
+export const webhookQueue = defineQueue<{ deliveryId: string }>({
+  name: 'webhooks.deliver',
+  concurrency: 4,
+  retries: WEBHOOK_RETRIES,
+  backoffMs: WEBHOOK_BACKOFF_MS,
+  timeoutMs: 15_000,
+  handle: async (ctx, { deliveryId }, { last }) => {
+    const row = await claimDelivery(ctx.db, deliveryId, ['queued'])
+    if (!row) return
+    const [endpoint] = await ctx.db.select().from(webhookEndpoints).where(eq(webhookEndpoints.id, row.endpointId))
+    if (!endpoint) return
+    if (!endpoint.enabled) {
+      await recordTry(ctx, row, { ok: false, status: null, error: 'The address is switched off' }, true)
+      return
+    }
+    if (!ctx.vault) throw new Error('Webhooks need the vault (APP_SECRET) to sign')
+    const body = messageOf(row)
+    const result = await postWebhook(endpoint.url, { ...seams, body, headers: webhookHeaders(ctx.vault.open(endpoint.secretSealed), row.id, body) })
+    await recordTry(ctx, row, result, last)
+    if (!result.ok && !last) throw new Error(result.error ?? 'The webhook did not get through')
+  },
+  // Past its tries without a last word of its own (it stopped part way): failed, so it can be sent again.
+  giveUp: async (ctx, { deliveryId }, error) => {
+    const [row] = await ctx.db.update(webhookDeliveries).set({ status: 'failed', error: error instanceof Error ? error.message : 'It stopped part way', at: new Date() })
+      .where(and(eq(webhookDeliveries.id, deliveryId), ne(webhookDeliveries.status, 'delivered'))).returning()
+    if (row) await recordError(ctx, { source: `plugin:${row.plugin}`, plugin: row.plugin, scope: 'webhooks.deliver', error }).catch(() => null)
+  }
+})
+
+/** How many of a plugin's events did not get through after all their tries, waiting to be sent again (its health). */
+export async function failedWebhooksOf(db: DbOrTx, plugin: string): Promise<number> {
+  const [row] = await db.select({ value: count() }).from(webhookDeliveries).where(and(eq(webhookDeliveries.plugin, plugin), eq(webhookDeliveries.status, 'failed')))
+  return row?.value ?? 0
+}

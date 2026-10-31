@@ -68,6 +68,19 @@ Form submissions screen, where Send again stays, and counted on its plugin's hea
 tries, about 1, 2, 4 and 8 minutes apart; only the last failure goes to the error log. Plugins get queues of their own
 (`enqueue`, a `queues` part, the `queue` capability) with the first plugin that needs one. Two threat-model rows.
 
+*Amended* on 31 October 2026 (the outgoing webhooks pull request, plugin platform design §7.1 item 15; Dimitri chose
+how they are signed, where they are set up and the shop's events, 31 October 2026): point 20 is built, with the shop's
+order events as its first user. Each message is signed with the Standard Webhooks spec (`webhook-id`,
+`webhook-timestamp`, `webhook-signature`: HMAC-SHA256 with a secret per address, `whsec_…`, sealed with the vault and
+shown once). Admins set up where events go on one Webhooks screen (`plugins.manage`: an address, its events from every
+plugin that is on, and its delivery log with Send again); a plugin's `webhooks` capability lists the events it sends
+(no hosts: the addresses are the admins'), and `sendWebhookEvent` sends one in the transaction of the change it is
+about, as a job of core's queue (point 19). Six tries, about 1, 2, 4, 8 and 16 minutes apart, through `postWebhook`
+(https, public addresses only, no redirects); the delivery log keeps 30 days by default (retention
+`webhook-deliveries`), found and erased with a person it names; a plugin's failed events count on its health card.
+The shop sends `order.created`, `order.paid`, `order.cancelled` (also a payment that failed or expired) and
+`order.refunded`, optional. Two threat-model rows name their tests.
+
 ## Context
 Plugins cover many kinds of client systems, and several need the same building blocks: a shop, bookings, event tickets
 and donations all take payments; forms, orders and bookings all send email. Built per plugin, each would be solved
@@ -337,9 +350,11 @@ parameters in [0008](0008-one-capabilities-declaration.md).
     shows where it belongs (Dimitri, 31 October 2026: no list of its own): a form delivery (point 10, the first user) as
     failed on the Form submissions screen, sent again from there, and counted on its plugin's health card (point 23).
     Plugins get queues of their own with the first plugin that needs one.
-20. **Outgoing signed webhooks** (`webhooks`, outgoing only): a plugin sends events to other systems; each request is
-    signed so the receiver can check it came from this instance, retried, and logged in a delivery log in Postgres. Only
-    public addresses, as the website plugin's build hook already allows. How it is signed is decided when it is built.
+20. **Outgoing signed webhooks** (`webhooks`, outgoing only; built 31 October 2026): a plugin sends events to other
+    systems, to the addresses an admin sets up on the Webhooks screen; each request is signed with the Standard
+    Webhooks spec (a secret per address) so the receiver can check it came from this instance, retried on the queue
+    (point 19), and logged in a delivery log in Postgres. Only public addresses, as the website plugin's build hook
+    already allows.
 21. **Private file storage per plugin** (`files`) on the storage drivers: files only the plugin reads, never served
     publicly, exported and erased with its data.
 22. **Cache headers on routes**: a plugin's public route declares how long its answer may be cached; core sets the
@@ -446,8 +461,8 @@ parameters in [0008](0008-one-capabilities-declaration.md).
 | A process doing more than its plugin's grants, or running as an admin | Its thread makes the plugin's own actor, with exactly its `uses` | `apps/api/src/process-thread.test.ts`: "runs a trusted plugin's process as the plugin's own actor until it is stopped, then ends with code 0" |
 | An untrusted plugin keeping work running | `processes` is not a part an untrusted plugin may have, and `process` is for trusted plugins only | `shade/kernel/plugins/loader.test.ts`: "refuses processes in an untrusted plugin, as a part and as a capability (decision 0010 point 16)"; `shade/features/plugin-manager/server/capabilities.test.ts`: "installs readme-cards untrusted with its process capability skipped, and its routes working" |
 | A process that keeps failing without anyone noticing | Its state, restarts and last error on the Plugins page, each crash in the error log, an admin's Restart | `apps/api/src/bootstrap/processes.test.ts`: "records a crash in the error log as the plugin's, with the process as its scope", "runs a plugin's processes as its switch, its capability and an admin's Restart say, following the plugins message"; e2e `plugins-processes.spec.ts`: "shows an admin a plugin's processes with their state, restarts and last error, and restarts a failed one" |
-| A webhook sent to an internal address | Only public addresses | to be built |
-| A forged webhook to a client's system | Each request signed | to be built |
+| A webhook sent to an internal address | Only public addresses, over https, no redirects (`postWebhook`); an address an admin enters is checked again at each try | `shade/features/webhooks/server/webhooks.test.ts`: "never sends into the server's own network" |
+| A forged or replayed webhook to a client's system | Each request signed with the address's own secret, over its id, timestamp and body (Standard Webhooks); the secret is sealed and shown once | `signing.test.ts`: "signs as the spec's example does", "gives each try its id, its own timestamp and the signature of both with the body"; `webhooks.test.ts`: "gives a new address its secret once, keeps it sealed, and audits changes", "sends a plugin's event with its change to the addresses that take it, signed, once delivered" |
 | An event stream leaking another user's events | Each stream checked like its route, per user | to be built |
 | A job that ran out of tries lost when Redis restarts | Recorded in Postgres where it belongs (a failed form delivery), before the job leaves the queue | `deliveries.test.ts`: "tries a failing delivery again by itself, and calls it failed only after its last try" |
 

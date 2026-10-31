@@ -108,8 +108,11 @@ export interface PluginCapabilities {
   /** `hosts`: public names (`*.example.com` for trusted plugins only); `fromSettings`: trusted plugins only. */
   network?: CapabilityEntry & { hosts: string[], fromSettings?: string[] }
   files?: CapabilityEntry & { maxBytes: number, data: CapabilityData }
-  /** Outgoing webhooks only. */
-  webhooks?: CapabilityEntry & { hosts?: string[], fromSettings?: string[], data: CapabilityData }
+  /**
+   * Outgoing webhooks only: the events it sends, each with what it means (English), sent as `<plugin>.<event>`. Where
+   * they go is the admins' (the Webhooks screen); the delivery log is core's.
+   */
+  webhooks?: CapabilityEntry & { events: Record<string, string> }
   live?: CapabilityEntry & { streams: Record<string, { audience: 'team' | 'users' }> }
   notify?: CapabilityEntry & { channels: string[] }
   /** Untrusted plugins: to the instance's admins only. */

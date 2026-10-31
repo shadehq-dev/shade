@@ -6,6 +6,7 @@ import * as collections from '../http/controllers/collections'
 import * as email from '../http/controllers/email'
 import * as errors from '../http/controllers/errors'
 import * as forms from '../http/controllers/forms'
+import * as webhooks from '../http/controllers/webhooks'
 import * as media from '../http/controllers/media'
 import * as payments from '../http/controllers/payments'
 import * as pluginCatalog from '../http/controllers/plugin-catalog'
@@ -267,6 +268,16 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/:id/plugins', forms.plugins)
     .post('/:id/plugins', forms.connect)
     .delete('/:id/plugins/:plugin', forms.disconnect))
+
+  // Outgoing webhooks (decision 0010 point 20): the addresses events go to, and each one's delivery log.
+  api.group({ prefix: '/webhooks' }, group => group
+    .get('/events', webhooks.events)
+    .get('', webhooks.index)
+    .post('', webhooks.store)
+    .put('/:id', webhooks.update)
+    .delete('/:id', webhooks.destroy)
+    .get('/:id/deliveries', webhooks.deliveries)
+    .post('/:id/deliveries/:delivery/resend', webhooks.resend))
 
   api.get('/retention', retention.show)
     .put('/retention', retention.update)
