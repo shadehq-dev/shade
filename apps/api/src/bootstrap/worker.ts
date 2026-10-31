@@ -7,6 +7,7 @@ import {
   consumedQueues,
   EMAIL_RETRY_JOB,
   KV_PURGE_JOB,
+  FILES_PURGE_JOB,
   MEDIA_ORPHANS_JOB,
   OUTBOX_RELAY_EVERY_MS,
   PROCESS_STATUS_PURGE_JOB,
@@ -73,7 +74,7 @@ export async function backgroundSchedules(runtime: Runtime): Promise<ScheduledWo
   // left-behind media files, the status rows of workers gone for a day (decision 0010 point 16), scheduled publishing
   // (decision 0012), the security alerts (decision 0019) and the plugins' health checks (decision 0010 point 23), then
   // the plugins'.
-  const all: BackgroundSchedule[] = [RETENTION_JOB, KV_PURGE_JOB, EMAIL_RETRY_JOB, MEDIA_ORPHANS_JOB, PROCESS_STATUS_PURGE_JOB, schedulesJob(runtime.db), alertsJob(runtime.db), healthChecksJob(runtime), ...gated]
+  const all: BackgroundSchedule[] = [RETENTION_JOB, KV_PURGE_JOB, FILES_PURGE_JOB, EMAIL_RETRY_JOB, MEDIA_ORPHANS_JOB, PROCESS_STATUS_PURGE_JOB, schedulesJob(runtime.db), alertsJob(runtime.db), healthChecksJob(runtime), ...gated]
   return all.map(schedule => ({
     name: schedule.name,
     plugin: schedule.plugin,

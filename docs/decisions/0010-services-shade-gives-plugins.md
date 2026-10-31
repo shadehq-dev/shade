@@ -95,6 +95,22 @@ address keeps at most ten open per container. Visitors only for now (the site's 
 their own first user. The `live` capability is the routes with `live` (it no longer takes `streams`). Two threat-model
 rows name their tests.
 
+*Amended* on 31 October 2026 (the private files pull request, plugin platform design §7.1 item 15; Dimitri chose where
+they are kept, how invoices are numbered and sent, credit invoices, and no PDF library, 31 October 2026): point 21 is
+built, with the shop's invoices as its first user, and points 11 and 21 change where private files live: in Postgres
+(`plugin_files`), not on the media drivers. The media drivers serve what they hold (the local `/uploads` folder serves
+PDFs, and an S3 bucket behind media is publicly readable), so a private file there would be one guessed address away
+from anyone; in Postgres it is never served, is saved in the transaction of the change it belongs to (an invoice
+exactly when its order is paid), is in every backup, and needs no setting of its own. A file is at most 25 MB, and a
+plugin's files together at most its `files` capability's `maxBytes` (now at most 10 GB), checked under a lock per
+plugin; they are purged by the declared retention kind (by when they were written), found through the plugin's own
+personal data part (a source named `files`), and backed up and deleted when the plugin is uninstalled. Large files
+(video) would need the drivers back, with a private bucket, when a plugin needs them. Email takes attachments (at most
+5 and 10 MB together, kept as base64 while a message waits to be tried again). The shop numbers its invoices in their
+own unbroken series per year, given when an order is paid, attaches the PDF to the customer's email, makes a credit
+invoice naming it for each refund, and lets the team download both from the order; the PDFs are made by a small writer
+of the shop's own (standard Helvetica, no dependency). Two threat-model rows name their tests.
+
 ## Context
 Plugins cover many kinds of client systems, and several need the same building blocks: a shop, bookings, event tickets
 and donations all take payments; forms, orders and bookings all send email. Built per plugin, each would be solved
@@ -261,8 +277,8 @@ What changed with this rewrite:
     - Plugins never get the submissions' actions, `collections.forms.*` ([0008](0008-one-capabilities-declaration.md)).
       Untrusted plugins may not receive submissions.
 11. **Media storage drivers.** Local volume or S3 behind `FilesDriver` (the `files` port, was `StorageDriver`)
-    ([0005](0005-collections-fields-languages-and-media.md)); private file storage per plugin (`files`, point 21) will
-    use the same drivers.
+    ([0005](0005-collections-fields-languages-and-media.md)). Private file storage per plugin (`files`, point 21) does
+    not use them: what they hold is served (amended 31 October 2026).
 12. **Retention and privacy as capabilities core keeps.** A plugin registers its kinds of personal data
     (`registerRetention`, the manifest's `retention`, keys prefixed with its name) and its personal data sources; core
     purges and exports them ([0018](0018-privacy-and-the-european-market.md)).
@@ -369,8 +385,9 @@ parameters in [0008](0008-one-capabilities-declaration.md).
     Webhooks spec (a secret per address) so the receiver can check it came from this instance, retried on the queue
     (point 19), and logged in a delivery log in Postgres. Only public addresses, as the website plugin's build hook
     already allows.
-21. **Private file storage per plugin** (`files`) on the storage drivers: files only the plugin reads, never served
-    publicly, exported and erased with its data.
+21. **Private file storage per plugin** (`files`; built 31 October 2026, the shop's invoices first) in Postgres: files
+    only the plugin reads, never served by SHADE, at most 25 MB each, found through the plugin's personal data part,
+    purged by its retention kind, backed up and deleted with the plugin.
 22. **Cache headers on routes**: a plugin's public route declares how long its answer may be cached; core sets the
     headers, and never for user or session routes (always `no-store`). Built on 23 October 2026, for trusted and
     untrusted plugins alike:
@@ -481,6 +498,8 @@ parameters in [0008](0008-one-capabilities-declaration.md).
 | A forged or replayed webhook to a client's system | Each request signed with the address's own secret, over its id, timestamp and body (Standard Webhooks); the secret is sealed and shown once | `signing.test.ts`: "signs as the spec's example does", "gives each try its id, its own timestamp and the signature of both with the body"; `webhooks.test.ts`: "gives a new address its secret once, keeps it sealed, and audits changes", "sends a plugin's event with its change to the addresses that take it, signed, once delivered" |
 | An event stream leaking another user's events | Each stream opens only after its route ran for that caller (rate limit, auth, handler); an update carries no data, only "ask again", so what the page sees is the route's answer to that caller | `apps/api/src/routes/plugin-live.test.ts`: "streams a topic's updates to whoever may read the route, after the route ran, and only that topic's", "opens no stream for a call the route refuses, nor for one a user route doesn't let in" |
 | Open streams used to tie up the API | Each stream counts against its route's rate limit, ends after five minutes, and one address keeps at most ten open per container | `plugin-live.test.ts`: "answers as usual while the optional live capability is off, and keeps how many streams one address opens in check" |
+| A plugin's private file (an invoice) reached by someone who should not see it | Kept in Postgres, never served by SHADE; a plugin reaches only its own files, from the context SHADE gave its code, and serves them through its own routes after its own check | `shade/features/files/server/files.test.ts`: "keeps a plugin's files, replaces one by its key, lists them by prefix, and gives each plugin only its own", "refuses a plugin without the capability, core's own contexts, odd keys, and files past the plugin's total"; `shade-plugin-commerce` `server/service.test.ts`: "makes an invoice when an order is paid…" (the download needs `commerce.orders.read`) |
+| A plugin filling the database with files | At most 25 MB a file and the declared `maxBytes` together, checked under a lock per plugin so writes at the same moment can't pass it | `files.test.ts`: "refuses a plugin without the capability, core's own contexts, odd keys, and files past the plugin's total" |
 | A job that ran out of tries lost when Redis restarts | Recorded in Postgres where it belongs (a failed form delivery), before the job leaves the queue | `deliveries.test.ts`: "tries a failing delivery again by itself, and calls it failed only after its last try" |
 
 ## Consequences

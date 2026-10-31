@@ -127,6 +127,10 @@
       "PublishedFormField": { "since": "0.1.0", "kind": "type" },
       "PluginGuard": { "since": "0.1.0", "kind": "type" },
       "PluginHealthCheck": { "since": "0.1.0", "kind": "type" },
+      "EmailAttachment": { "since": "0.1.0", "kind": "type" },
+      "PluginFile": { "since": "0.1.0", "kind": "type" },
+      "PluginFileInfo": { "since": "0.1.0", "kind": "type" },
+      "PluginFiles": { "since": "0.1.0", "kind": "type" },
       "PluginKv": { "since": "0.1.0", "kind": "type" },
       "PluginMcpTool": { "since": "0.1.0", "kind": "type" },
       "PluginMediaUse": { "since": "0.1.0", "kind": "type" },
@@ -268,7 +272,10 @@
       "pathOf": { "since": "0.1.0", "kind": "value" },
       "pluginContributions": { "since": "0.1.0", "kind": "value" },
       "pluginFetch": { "since": "0.1.0", "kind": "value" },
+      "attachmentContent": { "since": "0.1.0", "kind": "value" },
+      "pluginFiles": { "since": "0.1.0", "kind": "value" },
       "pluginKv": { "since": "0.1.0", "kind": "value" },
+      "PLUGIN_FILE_MAX_BYTES": { "since": "0.1.0", "kind": "value" },
       "publicAddresses": { "since": "0.1.0", "kind": "value" },
       "publishEntry": { "since": "0.1.0", "kind": "value" },
       "publishingColumns": { "since": "0.1.0", "kind": "value" },
@@ -646,7 +653,8 @@
         "Plugins give each other data, and pages keep what routes answer (the plugins' starter components): the manifest's `contributes` hands other plugins plain JSON by their name and a key they accept (`{ website: { starters: [...] } }`), counted only while that plugin is installed and on, never a requirement, at most 256 KB, from trusted and untrusted plugins alike; `accepts` (trusted plugins only) gives each key's schema, and the receiver reads what fits with `pluginContributions(name, key)` (`PluginContribution`), what doesn't with `contributionIssues` (`ContributionIssue`). A public or user route may say what it answers (`PluginRoute.answer`, a zod schema of objects, lists, text, URLs, numbers and on/off, each maybe nothing): SHADE sends only what fits it, and `VisitorRoute` gains its `answer` (`AnswerType`) for the editor's bindings into a client island's answer state; `findVisitorRoute(plugin, method, path)` finds one with its answer, the lookup `validateTree`'s `visitorRoutes` takes.",
         "The site's header and footer as trees (30 October 2026): a published page may carry its `header` and `footer` (`PublishedPart`: a tree, its nodes with local styles and its interactions, keyed by its `id` as their tree id), which a frontend renders around the page with the page's components, media and links; null for a page that shows none. On the editor's canvas a header or footer is previewed alone: `PublishedPage.part` is then its tree id. A frontend's own pages (an account page) take the default header and footer from `PublishedLayout` (the read client's `layout()`).",
         "Outgoing signed webhooks (decision 0010 point 20): the `webhooks` capability lists the events a plugin sends (`events: { 'order.paid': 'What it means' }`, each sent as `<plugin>.order.paid`; it no longer takes `hosts`, `fromSettings` or `data`: where events go is the admins' to set up on the Webhooks screen, and the delivery log is core's). `sendWebhookEvent(ctx, event, data)` in the server entry sends one, in the transaction of the change it is about, to every address that takes it, signed with the Standard Webhooks spec and retried; it answers how many addresses it goes to.",
-        "Live updates (decision 0010 point 24): a public or user GET route with an `answer` may name its answer's topic (`PluginRoute.live`, a function of the request: `order:<id>`); `sendLiveUpdate(ctx, topic)` in the server entry, after the change committed, tells the pages that keep that answer to ask again. The `live` capability is the routes with `live` (it no longer takes `streams`). A client island's repeating route call with `repeat.live` listens (`IslandOptions.listen`, by default `listenForChanges`, the browser's `EventSource`) and asks again at once; `every` stays its safety net."
+        "Live updates (decision 0010 point 24): a public or user GET route with an `answer` may name its answer's topic (`PluginRoute.live`, a function of the request: `order:<id>`); `sendLiveUpdate(ctx, topic)` in the server entry, after the change committed, tells the pages that keep that answer to ask again. The `live` capability is the routes with `live` (it no longer takes `streams`). A client island's repeating route call with `repeat.live` listens (`IslandOptions.listen`, by default `listenForChanges`, the browser's `EventSource`) and asks again at once; `every` stays its safety net.",
+        "Private files (decision 0010 point 21): `pluginFiles(ctx)` in the server entry keeps a trusted plugin's own files in Postgres, never served by SHADE: `put(key, bytes, { contentType })`, `get`, `delete` and `list` (by prefix, with a cursor), each at most `PLUGIN_FILE_MAX_BYTES` (25 MB), together at most the `files` capability's `maxBytes` (now at most 10 GB), purged by its `data.retention` kind, backed up and deleted when the plugin is uninstalled. New types `PluginFiles`, `PluginFile`, `PluginFileInfo`. Email takes `attachments` (at most 5, 10 MB together: PDF, calendar, CSV, PNG or JPEG, each `{ filename, contentType, content }` in base64; `attachmentContent(bytes)` makes the content, `EmailAttachment` is its type)."
       ]
     }
   }

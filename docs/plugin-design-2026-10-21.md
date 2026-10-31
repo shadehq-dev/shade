@@ -269,7 +269,7 @@ Allowed-for follows 0008 point 1; what each gives follows 0010.
 | `queue` | trusted | `queues: { name: { retries ≤ 20, backoffMs, concurrency ≤ 10 } }`, `data` | Enqueue from anywhere; consumers on the worker container role; dead letters in Postgres (0010 point 19) | yes |
 | `process` | trusted | `processes: { name: ProcessParams }` | Processes on the worker container role (§4.4, 0010 point 16) | yes |
 | `network` | both | `hosts` (public names, `*.example.com` allowed for trusted only); `fromSettings` (names of the plugin's url or secret settings whose host is allowed at call time; trusted only) | Untrusted: the gate, as today. Trusted: `pluginFetch` refuses other hosts and private addresses (via `internal-networks.ts`) (0008 point 3) | yes |
-| `files` | trusted | `maxBytes`, `data` | Private files on the `files` port's drivers (local or S3) under `plugins/<name>/private/`, never served (0010 point 21) | yes |
+| `files` | trusted | `maxBytes`, `data` | Private files, never served (0010 point 21; built in Postgres, not on the drivers: 0010 amended 31 October 2026) | yes |
 | `webhooks` | trusted | `hosts`, `fromSettings`, `data` | Outgoing signed webhooks, retried, with a delivery log (0010 point 20) | yes |
 | `live` | trusted | `streams: { name: { audience: 'team' \| 'users' } }` | Server-sent events per stream, fanned out through the messages port, checked like their route (0010 point 24) | yes |
 | `notify` | trusted | `channels` (`email` first) | `notify(ctx, …)` (0010 point 25) | yes |

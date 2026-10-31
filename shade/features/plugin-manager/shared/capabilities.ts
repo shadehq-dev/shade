@@ -66,8 +66,8 @@ export const QueueParamsSchema = z.strictObject({
 /** `process` (decision 0010 point 16): each process with its mode and limits. */
 export const ProcessCapabilityParamsSchema = z.strictObject({ processes: z.record(ShortName, ProcessParamsSchema) })
 
-/** `files` (decision 0010 point 21): how much it may keep, and what. */
-export const FilesParamsSchema = z.strictObject({ maxBytes: z.number().int().min(1).max(100 * 1024 * 1024 * 1024), data: CapabilityDataSchema })
+/** `files` (decision 0010 point 21): the most its private files may hold together (at most 10 GB: they are in Postgres), and what they keep. */
+export const FilesParamsSchema = z.strictObject({ maxBytes: z.number().int().min(1).max(10 * 1024 * 1024 * 1024), data: CapabilityDataSchema })
 
 /** A webhook event's name within its plugin, such as `order.paid`; it is sent as `<plugin>.order.paid`. */
 export const WebhookEventName = z.string().regex(/^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/, 'Use lowercase words joined by dots, such as order.paid').max(60)

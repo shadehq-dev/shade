@@ -29,7 +29,8 @@ export function createSmtpDriver(options: SmtpOptions): EmailDriver {
         to: message.to,
         subject: message.subject,
         text: message.text,
-        ...(message.replyTo ? { replyTo: message.replyTo } : {})
+        ...(message.replyTo ? { replyTo: message.replyTo } : {}),
+        ...(message.attachments?.length ? { attachments: message.attachments.map(file => ({ filename: file.filename, contentType: file.contentType, content: file.content, encoding: 'base64' })) } : {})
       })
     }
   }

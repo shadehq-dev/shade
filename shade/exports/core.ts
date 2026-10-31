@@ -145,6 +145,8 @@ export { SHIPPED_ADVISORIES } from '../features/plugin-manager/server/advisories
 export { assertCapability, capabilityActive, capabilityStates, declaredCapabilities, hasCapability, needCapability, setOptionalCapability } from '../features/plugin-manager/server/capabilities'
 // Every plugin's kv (decision 0010 point 18), and its purge on the worker container role.
 export { KV_PURGE_JOB, pluginKv } from '../features/kv/server'
+// Every trusted plugin's private files (decision 0010 point 21), and their purge on the worker container role.
+export { FILES_PURGE_JOB, pluginFiles, purgePluginFiles } from '../features/files/server'
 export * from '../features/data/server/sources'
 export * from '../features/email/server/email'
 export * from '../features/payments/server/payments'

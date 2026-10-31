@@ -12,6 +12,7 @@ import { createBrevoDriver } from './drivers/brevo'
 import type { EmailDriver } from './drivers/types'
 import { getEmailSettings, isEmailConfigured, listEmailLog, retryEmails, sendEmail, sendTestEmail, updateEmailSettings } from './email'
 import { updateUserAccountSettings } from '../../users/server/users'
+import { attachmentContent } from '../shared/email'
 
 describe('Brevo driver', () => {
   it('posts the message to the API with the key, and reports refusals', async () => {
@@ -110,6 +111,28 @@ describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
       { subject: 'Nieuw bericht', source: 'forms', status: 'sent', to: ['ann@example.org'] }
     ])
     expect(JSON.stringify(await test.db.select().from(tables.emailLog))).not.toContain('Persoonlijke tekst')
+  })
+
+  it('sends files with an email, keeps them while it waits to be tried again, and refuses odd ones', async () => {
+    await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
+    const invoice = { filename: 'factuur-2026-0001.pdf', contentType: 'application/pdf' as const, content: attachmentContent(new TextEncoder().encode('%PDF-1.4 factuur')) }
+    failWith = 'Connection refused'
+    await sendEmail(context(), { to: ['ann@example.org'], subject: 'Je factuur', text: 'Bijgevoegd.', attachments: [invoice] }, 'shop')
+    const [waiting] = await test.db.select().from(tables.emailLog)
+    expect(waiting!.message).toMatchObject({ attachments: [invoice] })
+    failWith = null
+    await retryEmails(context(), new Date(Date.now() + 2 * 60_000))
+    expect(sent).toMatchObject([{ subject: 'Je factuur', attachments: [invoice] }])
+    expect(atob(sent[0]!.attachments![0]!.content)).toBe('%PDF-1.4 factuur')
+    // A name with a path, a type not on the list, or more than 10 MB together is refused, and logged.
+    for (const attachments of [
+      [{ ...invoice, filename: '../factuur.pdf' }],
+      [{ ...invoice, contentType: 'text/html' }],
+      [{ ...invoice, content: 'not base64!' }],
+      [{ ...invoice, content: attachmentContent(new Uint8Array(6 * 1024 * 1024)) }, { ...invoice, content: attachmentContent(new Uint8Array(5 * 1024 * 1024)) }]
+    ]) {
+      await expect(sendEmail(context(), { to: ['ann@example.org'], subject: 'Je factuur', text: 'x', attachments: attachments as never }, 'shop')).rejects.toMatchObject({ code: 'VALIDATION' })
+    }
   })
 
   it('never keeps an email with a sign-in or reset link, not even to try again', async () => {
