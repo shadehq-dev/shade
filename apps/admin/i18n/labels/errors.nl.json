@@ -224,5 +224,9 @@
   "No plugin that is on sends these events": "Geen plugin die aan staat stuurt deze gebeurtenissen",
   "Not in the plugin's webhooks capability": "Niet in de webhooks-mogelijkheid van de plugin",
   "Webhook address not found": "Webhookadres niet gevonden",
-  "Webhook events are a plugin's own: use the context SHADE gave the plugin's code": "Webhookgebeurtenissen horen bij een plugin: gebruik de context die SHADE de code van de plugin gaf"
+  "Webhook events are a plugin's own: use the context SHADE gave the plugin's code": "Webhookgebeurtenissen horen bij een plugin: gebruik de context die SHADE de code van de plugin gaf",
+  "A live topic is 1 to 200 letters, digits and :._-": "Een live onderwerp is 1 tot 200 letters, cijfers en :._-",
+  "Live updates are a plugin's own: use the context SHADE gave the plugin's code": "Live updates horen bij een plugin: gebruik de context die SHADE de code van de plugin gaf",
+  "Live updates are not available just now": "Live updates zijn op dit moment niet beschikbaar",
+  "Not a live topic": "Geen live onderwerp"
 }

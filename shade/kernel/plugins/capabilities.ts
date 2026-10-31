@@ -113,7 +113,8 @@ export interface PluginCapabilities {
    * they go is the admins' (the Webhooks screen); the delivery log is core's.
    */
   webhooks?: CapabilityEntry & { events: Record<string, string> }
-  live?: CapabilityEntry & { streams: Record<string, { audience: 'team' | 'users' }> }
+  /** Its lines are the routes with `live` (decision 0010 point 24). */
+  live?: CapabilityEntry
   notify?: CapabilityEntry & { channels: string[] }
   /** Untrusted plugins: to the instance's admins only. */
   email?: CapabilityEntry
@@ -310,6 +311,7 @@ function derivedLines(plugin: ShadePlugin): Partial<Record<CapabilityName, strin
   }
   add('http', routes.map(routeLine))
   add('users', routes.filter(route => routeAuthKind(route) === 'user').map(userRouteLine))
+  add('live', routes.filter(route => route.live !== undefined).map(route => `${route.method} ${route.path}`))
   add('users', sharedUserRolesOf(plugin).map(role => `shared role ${role}`))
   add('schedule', (plugin.schedules ?? []).map(scheduleLine))
   add('process', (plugin.processes ?? []).map(process => process.name))

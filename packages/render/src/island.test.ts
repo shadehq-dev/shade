@@ -174,6 +174,57 @@ describe('client islands (decision 0017)', () => {
     }
   })
 
+  it('calls a live repeating call again as soon as SHADE says it changed, skipping the scheduled one, and stops listening when done', async () => {
+    const data = islandOf([
+      el('p', 'p', {}, [text('t', bound('state.order.status ?? \'\''))], { events: [{ on: 'load', actions: [{ action: 'callRoute', plugin: 'shop', route: '/status', method: 'GET', query: { order: ex('\'o 1\'') }, result: 'order', repeat: { every: 30, while: ex('state.order.status == \'pending\''), live: true } }] }] })
+    ], { order: { type: 'answer', route: { plugin: 'shop', method: 'GET', route: '/status' }, initial: lit(null) } })
+    const answers = ['pending', 'pending', 'paid']
+    const callRoute = vi.fn(async () => ({ status: answers.shift() ?? 'paid' }))
+    const waits: (() => void)[] = []
+    const addresses: string[] = []
+    const changes: (() => void)[] = []
+    const stop = vi.fn()
+    const island = createIsland(data, {
+      callRoute,
+      schedule: run => void waits.push(run),
+      listen: (address, changed) => {
+        addresses.push(address)
+        changes.push(changed)
+        return stop
+      }
+    })
+    await island.start()
+    // One listener for the route at the address its call has, while it repeats.
+    expect(addresses).toEqual(['/api/v1/user/shop/status?order=o+1'])
+    changes[0]!()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(callRoute).toHaveBeenCalledTimes(2)
+    expect(addresses).toHaveLength(1)
+    // The call scheduled before the update is skipped; the one after it runs.
+    waits.shift()!()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(callRoute).toHaveBeenCalledTimes(2)
+    changes[0]!()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(callRoute).toHaveBeenCalledTimes(3)
+    expect(island.state().order).toEqual({ status: 'paid' })
+    expect(stop).toHaveBeenCalledTimes(1)
+    // A call that fails stops listening too.
+    const failing = createIsland(data, {
+      callRoute: vi.fn().mockResolvedValueOnce({ status: 'pending' }).mockRejectedValue(Object.assign(new Error('busy'), { status: 429 })),
+      schedule: () => {},
+      listen: (_address, changed) => {
+        changes.push(changed)
+        return stop
+      },
+      onError: () => {}
+    })
+    await failing.start()
+    changes.at(-1)!()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(stop).toHaveBeenCalledTimes(2)
+  })
+
   it('keeps marked state in the browser and shares it with the page\'s other islands of that name', async () => {
     const kept = new Map<string, string>()
     const storage = { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value) }

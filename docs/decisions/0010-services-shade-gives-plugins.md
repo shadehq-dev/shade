@@ -81,6 +81,20 @@ about, as a job of core's queue (point 19). Six tries, about 1, 2, 4, 8 and 16 m
 The shop sends `order.created`, `order.paid`, `order.cancelled` (also a payment that failed or expired) and
 `order.refunded`, optional. Two threat-model rows name their tests.
 
+*Amended* on 31 October 2026 (the live updates pull request, plugin platform design §7.1 item 15; Dimitri chose what an
+update carries, what a page does when its connection drops and who gets them first, 31 October 2026): point 24 is
+built, with the shop's Order status page as its first user. A public or user `GET` route that says what it answers
+names its answer's topic (`live: request => 'order:<id>'`); a page that keeps the answer (a client island's repeating
+call with `repeat.live`) asks the route's own address for `text/event-stream`, and the API runs the route as for any
+call (its rate limit, auth and handler) before it opens the stream, so only whoever may read the answer listens. The
+plugin calls `sendLiveUpdate(ctx, topic)` after its change committed; an update says only "ask again" (a `changed`
+event), never what changed, so the route's own check decides what the page sees. Updates go between containers on the
+messages port (`live:<plugin>:<topic>`, decision 0003). The browser reconnects by itself, and the page still asks every
+30 seconds (`every`) in case it missed one; a stream ends after five minutes, is pinged every 25 seconds, and one
+address keeps at most ten open per container. Visitors only for now (the site's islands); team members follow with
+their own first user. The `live` capability is the routes with `live` (it no longer takes `streams`). Two threat-model
+rows name their tests.
+
 ## Context
 Plugins cover many kinds of client systems, and several need the same building blocks: a shop, bookings, event tickets
 and donations all take payments; forms, orders and bookings all send email. Built per plugin, each would be solved
@@ -385,8 +399,10 @@ parameters in [0008](0008-one-capabilities-declaration.md).
     - The Plugins page shows both, and admins are alerted through the alert rules of
       [0019](0019-errors-alerts-and-security-testing.md).
     - Health is not a capability ([0008](0008-one-capabilities-declaration.md)): watching a plugin gives it nothing.
-24. **Live updates** (`live`): server-sent events a plugin sends to users or team members, fanned out between
-    containers through Redis, each stream checked like the route it belongs to.
+24. **Live updates** (`live`; built 31 October 2026, visitors first): server-sent events that tell the pages keeping a
+    route's answer that it changed, so they ask again, fanned out between containers through Redis, each stream checked
+    like the route it belongs to (the route runs before the stream opens). Team members' screens follow when one needs
+    them.
 25. **Notifications beyond email** (`notify`): one `notify` interface with channels as drivers; SMTP email is the
     default channel, others (chat, SMS, push) are drivers written when a client needs them.
 
@@ -463,7 +479,8 @@ parameters in [0008](0008-one-capabilities-declaration.md).
 | A process that keeps failing without anyone noticing | Its state, restarts and last error on the Plugins page, each crash in the error log, an admin's Restart | `apps/api/src/bootstrap/processes.test.ts`: "records a crash in the error log as the plugin's, with the process as its scope", "runs a plugin's processes as its switch, its capability and an admin's Restart say, following the plugins message"; e2e `plugins-processes.spec.ts`: "shows an admin a plugin's processes with their state, restarts and last error, and restarts a failed one" |
 | A webhook sent to an internal address | Only public addresses, over https, no redirects (`postWebhook`); an address an admin enters is checked again at each try | `shade/features/webhooks/server/webhooks.test.ts`: "never sends into the server's own network" |
 | A forged or replayed webhook to a client's system | Each request signed with the address's own secret, over its id, timestamp and body (Standard Webhooks); the secret is sealed and shown once | `signing.test.ts`: "signs as the spec's example does", "gives each try its id, its own timestamp and the signature of both with the body"; `webhooks.test.ts`: "gives a new address its secret once, keeps it sealed, and audits changes", "sends a plugin's event with its change to the addresses that take it, signed, once delivered" |
-| An event stream leaking another user's events | Each stream checked like its route, per user | to be built |
+| An event stream leaking another user's events | Each stream opens only after its route ran for that caller (rate limit, auth, handler); an update carries no data, only "ask again", so what the page sees is the route's answer to that caller | `apps/api/src/routes/plugin-live.test.ts`: "streams a topic's updates to whoever may read the route, after the route ran, and only that topic's", "opens no stream for a call the route refuses, nor for one a user route doesn't let in" |
+| Open streams used to tie up the API | Each stream counts against its route's rate limit, ends after five minutes, and one address keeps at most ten open per container | `plugin-live.test.ts`: "answers as usual while the optional live capability is off, and keeps how many streams one address opens in check" |
 | A job that ran out of tries lost when Redis restarts | Recorded in Postgres where it belongs (a failed form delivery), before the job leaves the queue | `deliveries.test.ts`: "tries a failing delivery again by itself, and calls it failed only after its last try" |
 
 ## Consequences

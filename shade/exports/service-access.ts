@@ -282,6 +282,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   sendEmail: open(PLUGIN_SERVICE),
   sendUserMail: open('Better Auth\'s emails to users (confirm, reset), sent by SHADE itself'),
   sendWebhookEvent: open(`${PLUGIN_CONTEXT}; it checks the webhooks capability of the plugin first, and sends only events it declares (decision 0010 point 20)`),
+  sendLiveUpdate: open(`${PLUGIN_CONTEXT}; it checks the live capability of the plugin first, and says only "ask again" to pages that may already read the route (decision 0010 point 24)`),
   signIn: open('signing in: anonymous by definition'),
   signOut: open('ends the session its cookie names, whoever holds it'),
   stopUntrustedPlugin: open(`${CORE_WORK}: the sandbox stops a plugin that crashes`),

@@ -81,9 +81,6 @@ export const WebhooksParamsSchema = z.strictObject({
   events: z.record(WebhookEventName, z.string().min(1).max(200)).refine(events => Object.keys(events).length > 0 && Object.keys(events).length <= 50, 'List between 1 and 50 events')
 })
 
-/** `live` (decision 0010 point 24): each stream with its audience. */
-export const LiveParamsSchema = z.strictObject({ streams: z.record(ShortName, z.strictObject({ audience: z.enum(['team', 'users']) })) })
-
 /** `notify` (decision 0010 point 25): its channels, email first. */
 export const NotifyParamsSchema = z.strictObject({ channels: z.array(z.enum(['email'])).min(1).max(5) })
 

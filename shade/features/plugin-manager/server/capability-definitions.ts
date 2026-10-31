@@ -3,7 +3,6 @@ import { derivedLinesOf, registerCapability, widerCapabilityData, type Capabilit
 import { adminPlacesOf, ADMIN_PLACE_KINDS } from '../shared/admin-parts'
 import {
   FilesParamsSchema,
-  LiveParamsSchema,
   NetworkParamsSchema,
   NoCapabilityParams,
   NotifyParamsSchema,
@@ -20,7 +19,7 @@ import {
  * register with the feature that gives them: `users` (users), `personalData` (privacy), `forms` (forms), `content`
  * and `rebuild` (publishing), `email` (email), `payments` (payments) and `kv` (kv).
  *
- * Capabilities that are decided but not built yet (`queue`, `files`, `webhooks`, `live`, `notify`, `sideContainer`) are known, with their parameters, so a declaration that asks for one is refused or skipped in plain
+ * Capabilities that are decided but not built yet (`queue`, `files`, `notify`, `sideContainer`) are known, with their parameters, so a declaration that asks for one is refused or skipped in plain
  * words ("this SHADE does not offer it yet") rather than as unknown. Each provider's own definition replaces its entry
  * here when it is built (`registerCapability` replaces on re-register), as `kv`'s did: it registers from
  * `features/kv/server/manifest.ts`, for both kinds of plugin.
@@ -155,16 +154,14 @@ registerCapability<WebhooksParams>({
   wider: (prev, next) => Object.keys(next.events).filter(event => !(event in prev.events)).map(event => `sends ${event}`)
 })
 
-type LiveParams = z.infer<typeof LiveParamsSchema>
-registerCapability<LiveParams>({
+// Its lines are the routes with `live`: whoever may read such a route's answer hears when it changes.
+registerCapability<NoParams>({
   name: 'live',
   allowedFor: 'trusted',
-  params: LiveParamsSchema,
-  lines: linesWith('live', params => Object.keys(params.streams)),
-  words: params => Object.entries(params.streams).map(([name, stream]) => `${name}: ${stream.audience}`),
+  params: NoCapabilityParams,
+  lines: linesWith('live'),
   canBeOptional: true,
-  available: notYet,
-  wider: (prev, next) => Object.entries(next.streams).filter(([name, stream]) => prev.streams[name]?.audience === 'team' && stream.audience === 'users').map(([name]) => `${name} reaches users`)
+  available: always
 })
 
 type NotifyParams = z.infer<typeof NotifyParamsSchema>

@@ -98,7 +98,6 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
       queue: { queues: { mail: { retries: 3, backoffMs: 1000, concurrency: 1 } }, data },
       files: { maxBytes: 1024, data },
       webhooks: { events: { 'card.made': 'A card was made' } },
-      live: { streams: { status: { audience: 'team' } } },
       notify: { channels: ['email'] }
     }
     for (const name of ['schedule', 'process', 'queue', 'files', 'webhooks', 'live', 'notify', 'payments', 'users', 'rebuild', 'forms'] as const) {

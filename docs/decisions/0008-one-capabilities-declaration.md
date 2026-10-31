@@ -112,7 +112,7 @@ admins only, which can be relaxed later.
    | `network` | call these hosts over https | both | the host names (`*.example.com` for trusted plugins only); `fromSettings`, settings whose address it may call (trusted only) | `network:request` and `network.hosts` (untrusted); `hosts` as proposed; trusted plugins' `pluginFetch` since 23 October 2026 |
    | `files` | private file storage | trusted | storage, retention | to be built |
    | `webhooks` | outgoing signed webhooks with a delivery log (outgoing only) | trusted | the events it sends | built (31 October 2026, [0010](0010-services-shade-gives-plugins.md) point 20) |
-   | `live` | live updates to browsers (server-sent events) | trusted | — | to be built (`liveUpdates` as proposed) |
+   | `live` | live updates to browsers (server-sent events) | trusted | the routes with `live` | built (31 October 2026, [0010](0010-services-shade-gives-plugins.md) point 24) |
    | `notify` | notifications beyond email | trusted | channels | to be built (`notifications` as proposed) |
    | `email` | send email through the email provider; an untrusted plugin only to the instance's admins, never other addresses | both | — | `email:send` (untrusted, `emailAdmins` as proposed); the manifest's `services: ['email']` |
    | `payments` | take payments through the hosted checkout | trusted | — | the manifest's `services: ['payments']` |
@@ -144,7 +144,7 @@ admins only, which can be relaxed later.
    [0010](0010-services-shade-gives-plugins.md), side containers in [0002](0002-an-instance-anywhere-docker-runs.md).
    The declaration is built: the core part `capabilities`, with its types, registry and checks in
    `shade/kernel/plugins/capabilities.ts`, each feature registering the definitions of the capabilities it gives
-   (`registerCapability`). The capabilities not built yet (`queue`, `files`, `live`, `notify`,
+   (`registerCapability`). The capabilities not built yet (`queue`, `files`, `notify`,
    `sideContainer`) are known with their parameters, so one is refused when required and skipped when optional, as "not
    offered yet", until its provider is built. Packages built before keep loading: a server package's signed `abilities`
    are read as capabilities (`capabilitiesFromAbilities`), and a sandbox package's three capabilities too

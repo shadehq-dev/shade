@@ -202,6 +202,8 @@ export { hasCapability } from '../features/plugin-manager/server/capabilities'
 export { pluginKv } from '../features/kv/server/kv'
 // Outgoing signed webhooks (decision 0010 point 20): `sendWebhookEvent(ctx, 'order.paid', data)`, in the change's transaction.
 export { sendWebhookEvent } from '../features/webhooks/server/webhooks'
+// Live updates (decision 0010 point 24): `sendLiveUpdate(ctx, 'order:<id>')` after the change committed, for routes with `live`.
+export { sendLiveUpdate } from '../features/live/server/live'
 // The plugin's outgoing requests (decision 0008 point 3): `pluginFetch(ctx, url, init)`, only to what its `network`
 // capability names, over https, never into the server's own network; the one way a plugin should call out.
 export { pluginFetch, type PluginFetchInit } from '../features/plugin-manager/server/network'

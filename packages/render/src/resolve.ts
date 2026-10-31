@@ -852,11 +852,11 @@ export function resolvePage(input: RenderInput): RenderResult {
           const typeOf = (name: string) => Object.hasOwn(island.states, name) ? island.states[name]!.type : undefined
           if (action.result !== undefined && typeOf(action.result) !== 'answer') return refuse(`There is no answer state ${action.result}`)
           if (action.status !== undefined && typeOf(action.status) !== 'text') return refuse(`There is no text state ${action.status}`)
-          let repeat: { every: number, while: TemplateValue } | undefined
+          let repeat: { every: number, while: TemplateValue, live?: true } | undefined
           if (action.repeat) {
             const condition = templateValue(action.repeat.while, ctx, nodeId, `events.${handler.on}`)
             if (!condition) return null
-            repeat = { every: action.repeat.every, while: condition }
+            repeat = { every: action.repeat.every, while: condition, ...(action.repeat.live ? { live: true as const } : {}) }
           }
           const query: Record<string, TemplateValue> = {}
           const body: Record<string, TemplateValue> = {}

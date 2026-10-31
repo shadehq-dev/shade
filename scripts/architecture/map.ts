@@ -47,6 +47,8 @@ export const PARTS: Record<string, Part> = {
   'queue': { layer: 'foundation', role: 'the queues of core: the outbox, its relay and the definitions of the queues' },
   // Outgoing signed webhooks (decision 0010 point 20): addresses, events from plugins, the delivery log, on the queue.
   'webhooks': { layer: 'foundation', uses: ['audit', 'errors', 'privacy', 'queue', 'retention'], role: 'outgoing signed webhooks: the addresses, the events plugins send and the delivery log' },
+  // Live updates (decision 0010 point 24): a plugin tells the pages that keep a route's answer that it changed.
+  'live': { layer: 'foundation', role: 'live updates: a plugin says a route answer changed, and the pages that keep it ask again' },
   'kv': { layer: 'foundation', uses: ['audit', 'privacy', 'retention'], role: 'the key-value storage of plugins, with atomic counters (kv)' },
   // Providers and people (decision 0004 point 5): calendars and payments behind their capabilities, users beside the team.
   'calendars': { layer: 'foundation', uses: ['audit', 'settings'], role: 'calendars and bookings' },

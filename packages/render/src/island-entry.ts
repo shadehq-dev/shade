@@ -5,7 +5,7 @@
  * page's browser bundle carries neither the resolver, the sanitiser nor the tree's schemas (`island-entry.test.ts`
  * holds it to that, and to a size).
  */
-export { createIsland, fitsStateType, listenIsland, reportIslandError, searchPagefind, sendToShade, SEARCH_RESULTS, type EventDetails, type FormSubmission, type Island, type IslandError, type IslandOptions, type SearchResult } from './island'
+export { createIsland, fitsStateType, listenForChanges, listenIsland, reportIslandError, searchPagefind, sendToShade, SEARCH_RESULTS, type EventDetails, type FormSubmission, type Island, type IslandError, type IslandOptions, type SearchResult } from './island'
 export { isScriptJson, isWritableAttribute, isWritableTag, writableAttributes } from './names'
 export { CODE_TAG, HANDLER_ATTRIBUTE, ISLAND_ATTRIBUTE, ISLAND_TAG } from './resolved'
 export type { AttributeValues, ClientIslandData, ResolvedClientIsland, ResolvedCode, ResolvedElement, ResolvedNode, ResolvedServerIsland, ResolvedText } from './resolved'

@@ -158,6 +158,8 @@ export { connectFormPlugin, disconnectFormPlugin, listFormPlugins, resendFormSub
 export { consumedQueues, OUTBOX_RELAY_EVERY_MS, relayOutbox, settleJob } from '../features/queue/server'
 // Outgoing signed webhooks (decision 0010 point 20): the Webhooks screen's services, and a plugin's events.
 export { createWebhookEndpoint, deleteWebhookEndpoint, failedWebhooksOf, listWebhookDeliveries, listWebhookEndpoints, listWebhookEvents, resendWebhookDelivery, sendWebhookEvent, setWebhookSeams, updateWebhookEndpoint } from '../features/webhooks/server'
+// Live updates (decision 0010 point 24): a plugin says a route's answer changed; the API streams it to the pages.
+export { liveChannel, sendLiveUpdate } from '../features/live/server'
 export { QUEUE_POLL_MS, QUEUE_VISIBILITY_MS, QueueConsumer, retryDelay, type ConsumedQueue, type QueueConsumerOptions } from '../kernel/queue/consumer'
 export * from '../features/retention/server/retention'
 export * from '../features/consent/server/consent'

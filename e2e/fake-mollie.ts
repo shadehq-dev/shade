@@ -2,9 +2,14 @@ import { createServer, type Server } from 'node:http'
 
 /**
  * A stand-in for Mollie's API and hosted checkout, for the site tests (the API is pointed at it with
- * MOLLIE_API_URL). It keeps payments in memory; its checkout page has one button that pays, calls the webhook
- * like Mollie does (`id=tr_…`, form-encoded) and sends the customer back.
+ * MOLLIE_API_URL). It keeps payments in memory; its checkout page has a button that pays, calls the webhook like
+ * Mollie does (`id=tr_…`, form-encoded) and sends the customer back, and one that sends the customer back first and
+ * pays `LATER_MS` after, as a bank that confirms a little late does (the order page waits for it, decision 0010 point
+ * 24).
  */
+/** How long the second button's payment comes after the customer is back. */
+export const LATER_MS = 2000
+
 export function startFakeMollie(port: number): Promise<Server> {
   const payments = new Map<string, { status: string, value: string, currency: string, redirectUrl: string, webhookUrl: string }>()
   const base = `http://localhost:${port}`
@@ -36,10 +41,14 @@ export function startFakeMollie(port: number): Promise<Server> {
       const found = payments.get(checkout[1]!)!
       if (request.method === 'GET') {
         response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
-        return response.end(`<!doctype html><title>Mollie (test)</title><p>Te betalen: € ${found.value}</p><form method="post" action="/checkout/${checkout[1]}/pay"><button>Betalen</button></form>`)
+        return response.end(`<!doctype html><title>Mollie (test)</title><p>Te betalen: € ${found.value}</p><form method="post" action="/checkout/${checkout[1]}/pay"><button>Betalen</button><button name="later" value="1">Betalen, later bevestigd</button></form>`)
       }
-      found.status = 'paid'
-      await fetch(found.webhookUrl, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: `id=${checkout[1]}` })
+      const pay = async () => {
+        found.status = 'paid'
+        await fetch(found.webhookUrl, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: `id=${checkout[1]}` })
+      }
+      if (new URLSearchParams(body).get('later') === '1') setTimeout(() => void pay().catch(() => {}), LATER_MS)
+      else await pay()
       response.writeHead(303, { location: found.redirectUrl })
       return response.end()
     }
