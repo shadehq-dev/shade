@@ -402,7 +402,6 @@
       "clearCollections": { "since": "0.1.0", "kind": "value" },
       "createEntry": { "since": "0.1.0", "kind": "value" },
       "createPreviewTokens": { "since": "0.1.0", "kind": "value" },
-      "createRedirect": { "since": "0.1.0", "kind": "value", "deprecated": { "in": "0.1.0", "note": "Redirects are a plugin's since decision 0013: call that plugin's own service." } },
       "createTestDatabase": { "since": "0.1.0", "kind": "value" },
       "createVault": { "since": "0.1.0", "kind": "value" },
       "createThreadChecks": { "since": "0.1.0", "kind": "value" },
@@ -415,7 +414,6 @@
       "getEntry": { "since": "0.1.0", "kind": "value" },
       "getPluginBackup": { "since": "0.1.0", "kind": "value" },
       "getPluginImpact": { "since": "0.1.0", "kind": "value" },
-      "getPublicPage": { "since": "0.1.0", "kind": "value", "deprecated": { "in": "0.1.0", "note": "The site's pages are a plugin's read models since decision 0013: readPluginModel(ctx, '/<plugin>/pages/by-slug', { slug, locale }), under the plugin's prefix." } },
       "getPublicSite": { "since": "0.1.0", "kind": "value" },
       "getRetention": { "since": "0.1.0", "kind": "value" },
       "handlePaymentWebhook": { "since": "0.1.0", "kind": "value" },
@@ -427,8 +425,6 @@
       "listPluginBackups": { "since": "0.1.0", "kind": "value" },
       "listPlugins": { "since": "0.1.0", "kind": "value" },
       "listPublicEntries": { "since": "0.1.0", "kind": "value" },
-      "listPublicPages": { "since": "0.1.0", "kind": "value", "deprecated": { "in": "0.1.0", "note": "readPluginModel(ctx, '/<plugin>/pages') (decision 0013)." } },
-      "listPublicRedirects": { "since": "0.1.0", "kind": "value", "deprecated": { "in": "0.1.0", "note": "readPluginModel(ctx, '/<plugin>/redirects') (decision 0013)." } },
       "loadPlugins": { "since": "0.1.0", "kind": "value" },
       "noopHooks": { "since": "0.1.0", "kind": "value" },
       "pluginContext": { "since": "0.1.0", "kind": "value" },
@@ -659,7 +655,8 @@
         "Outgoing signed webhooks (decision 0010 point 20): the `webhooks` capability lists the events a plugin sends (`events: { 'order.paid': 'What it means' }`, each sent as `<plugin>.order.paid`; it no longer takes `hosts`, `fromSettings` or `data`: where events go is the admins' to set up on the Webhooks screen, and the delivery log is core's). `sendWebhookEvent(ctx, event, data)` in the server entry sends one, in the transaction of the change it is about, to every address that takes it, signed with the Standard Webhooks spec and retried; it answers how many addresses it goes to.",
         "Live updates (decision 0010 point 24): a public or user GET route with an `answer` may name its answer's topic (`PluginRoute.live`, a function of the request: `order:<id>`); `sendLiveUpdate(ctx, topic)` in the server entry, after the change committed, tells the pages that keep that answer to ask again. The `live` capability is the routes with `live` (it no longer takes `streams`). A client island's repeating route call with `repeat.live` listens (`IslandOptions.listen`, by default `listenForChanges`, the browser's `EventSource`) and asks again at once; `every` stays its safety net.",
         "Private files (decision 0010 point 21): `pluginFiles(ctx)` in the server entry keeps a trusted plugin's own files in Postgres, never served by SHADE: `put(key, bytes, { contentType })`, `get`, `delete` and `list` (by prefix, with a cursor), each at most `PLUGIN_FILE_MAX_BYTES` (25 MB), together at most the `files` capability's `maxBytes` (now at most 10 GB), purged by its `data.retention` kind, backed up and deleted when the plugin is uninstalled. New types `PluginFiles`, `PluginFile`, `PluginFileInfo`. Email takes `attachments` (at most 5, 10 MB together: PDF, calendar, CSV, PNG or JPEG, each `{ filename, contentType, content }` in base64; `attachmentContent(bytes)` makes the content, `EmailAttachment` is its type).",
-        "Notifications (decision 0010 point 25): `notify(ctx, message, { key, at })` in the server entry tells a person something now, or at `at` under the plugin's own `key` (the same key again moves it); `cancelNotification(ctx, key)` calls a planned one off. Email is the only channel; declare `capabilities.notify: { channels: ['email'] }` (no `email` capability needed for it). New type `NotificationMessage` (`{ to: { email }, subject, text, replyTo? }`); the testing entry's `sendDueNotifications` sends what is due, as the worker does."
+        "Notifications (decision 0010 point 25): `notify(ctx, message, { key, at })` in the server entry tells a person something now, or at `at` under the plugin's own `key` (the same key again moves it); `cancelNotification(ctx, key)` calls a planned one off. Email is the only channel; declare `capabilities.notify: { channels: ['email'] }` (no `email` capability needed for it). New type `NotificationMessage` (`{ to: { email }, subject, text, replyTo? }`); the testing entry's `sendDueNotifications` sends what is due, as the worker does.",
+        "Removed before 0.1.0 is released (31 October 2026): the testing entry's deprecated `getPublicPage`, `listPublicPages`, `listPublicRedirects` and `createRedirect`. The site's pages and redirects are the website plugin's read models (decision 0013): `readPluginModel(ctx, '/website/pages')`, `'/website/pages/by-slug'` with `{ slug, locale }`, and `'/website/redirects'`; add a redirect through the website plugin's own service or route."
       ]
     }
   }
