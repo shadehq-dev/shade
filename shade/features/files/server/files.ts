@@ -1,0 +1,138 @@
+import { and, asc, eq, gt, like, lt, sql } from 'drizzle-orm'
+import { pluginOfContext, type ServiceContext } from '../../../kernel/context'
+import type { DbOrTx } from '../../../kernel/db'
+import { conflict, forbidden, validation } from '../../../kernel/errors'
+import { requireCapability } from '../../../kernel/plugins/capabilities'
+import { pluginFileData } from './files.sql'
+
+/*
+ * Private files (decision 0010 point 21): every trusted plugin's own files, kept in Postgres (`plugin_files`) behind
+ * the `files` capability, never served by SHADE. A foundation provider: a plugin calls `pluginFiles(ctx)`.
+ *
+ * - The plugin is the one core made the context for (`pluginOfContext`): a plugin can't name another's files.
+ * - Every call checks the capability first (`requireCapability`); the declared `maxBytes` is the plugin's total.
+ * - A file is at most `PLUGIN_FILE_MAX_BYTES`; the total is checked in the write's transaction, under a lock per
+ *   plugin, so concurrent writes can't pass it.
+ * - Pass the transaction of the change a file belongs to (`Object.create(ctx, { db: { value: tx } })`): an invoice is
+ *   kept exactly when its order is paid.
+ * - A plugin serves its files to whoever may read them through its own routes (a `Response` with the bytes), after
+ *   its own permission check.
+ */
+
+/** One file as `get` gives it. */
+export interface PluginFile {
+  key: string
+  contentType: string
+  size: number
+  body: Uint8Array
+  /** When it was first written (ISO); retention counts from here. */
+  createdAt: string
+}
+
+/** One file as `list` gives it, without its bytes. */
+export type PluginFileInfo = Omit<PluginFile, 'body'>
+
+/** One plugin's private files, as `pluginFiles(ctx)` gives them (the SDK's `PluginFiles`). */
+export interface PluginFiles {
+  /** Writes a file under `key`, replacing one with that key (its `createdAt` stays). */
+  put(key: string, body: Uint8Array, options: { contentType: string }): Promise<void>
+  /** The file, or null when there is none. */
+  get(key: string): Promise<PluginFile | null>
+  delete(key: string): Promise<void>
+  /** Files whose key starts with `prefix`, in key order, at most `limit` (default 100, at most 1000), after `cursor`. */
+  list(options?: { prefix?: string, limit?: number, cursor?: string }): Promise<{ files: PluginFileInfo[], cursor: string | null }>
+}
+
+/** The largest one file may be: 25 MB (Dimitri, 31 October 2026). */
+export const PLUGIN_FILE_MAX_BYTES = 25 * 1024 * 1024
+/** The longest key a plugin may give. */
+export const PLUGIN_FILE_MAX_KEY_LENGTH = 200
+const MAX_LIST = 1000
+
+/** A key: 1 to 200 letters, digits and `._-/`, no empty, `.` or `..` segment (`invoices/2026-0001.pdf`). */
+const KEY = /^[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*$/
+/** A content type: `type/subtype`, as `application/pdf`. */
+const CONTENT_TYPE = /^[a-z]+\/[a-z0-9.+-]+$/
+
+function checkedKey(key: unknown): string {
+  if (typeof key !== 'string' || key.length > PLUGIN_FILE_MAX_KEY_LENGTH || !KEY.test(key) || key.split('/').some(part => part === '.' || part === '..')) {
+    throw validation(`A file's key is 1 to ${PLUGIN_FILE_MAX_KEY_LENGTH} letters, digits and ._-/, such as invoices/2026-0001.pdf`)
+  }
+  return key
+}
+
+const t = pluginFileData
+const info = { key: t.key, contentType: t.contentType, size: t.size, createdAt: t.createdAt }
+const isoOf = <R extends { createdAt: Date }>(row: R) => ({ ...row, createdAt: row.createdAt.toISOString() })
+
+/** The plugin whose context this is, with the `files` capability: its total quota. */
+async function checked(ctx: ServiceContext): Promise<{ plugin: string, maxBytes: number }> {
+  const plugin = pluginOfContext(ctx)
+  if (!plugin) throw forbidden('Private files are a plugin\'s own: use the context SHADE gave the plugin\'s code')
+  const params = await requireCapability(ctx, 'files')
+  return { plugin, maxBytes: typeof params?.maxBytes === 'number' ? params.maxBytes : PLUGIN_FILE_MAX_BYTES }
+}
+
+/** One plugin's private files (decision 0010 point 21), in the context's database or transaction. */
+export function pluginFiles(ctx: ServiceContext): PluginFiles {
+  return {
+    async put(key, body, options) {
+      const name = checkedKey(key)
+      if (!(body instanceof Uint8Array)) throw validation('A file is bytes (a Uint8Array)')
+      if (typeof options?.contentType !== 'string' || !CONTENT_TYPE.test(options.contentType)) throw validation('A file needs its content type, such as application/pdf')
+      if (body.byteLength > PLUGIN_FILE_MAX_BYTES) throw validation('A file is at most 25 MB')
+      const { plugin, maxBytes } = await checked(ctx)
+      // A savepoint inside the change's own transaction when it gave one.
+      await ctx.db.transaction(async (tx) => {
+        // One writer per plugin at a time: two can't both take the last bytes.
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`shade:files:${plugin}`}))`)
+        const [used] = await tx.select({ bytes: sql<number>`coalesce(sum(${t.size}), 0)::bigint` }).from(t)
+          .where(and(eq(t.plugin, plugin), sql`${t.key} <> ${name}`))
+        if (Number(used?.bytes ?? 0) + body.byteLength > maxBytes) throw conflict(`The plugin's private files are full (${maxBytes} bytes)`)
+        await tx.insert(t).values({ plugin, key: name, contentType: options.contentType, size: body.byteLength, body })
+          .onConflictDoUpdate({ target: [t.plugin, t.key], set: { contentType: options.contentType, size: body.byteLength, body, updatedAt: sql`now()` } })
+      })
+    },
+
+    async get(key) {
+      const name = checkedKey(key)
+      const { plugin } = await checked(ctx)
+      const [row] = await ctx.db.select({ ...info, body: t.body }).from(t).where(and(eq(t.plugin, plugin), eq(t.key, name)))
+      return row ? isoOf(row) : null
+    },
+
+    async delete(key) {
+      const name = checkedKey(key)
+      const { plugin } = await checked(ctx)
+      await ctx.db.delete(t).where(and(eq(t.plugin, plugin), eq(t.key, name)))
+    },
+
+    async list(options = {}) {
+      const { plugin } = await checked(ctx)
+      const limit = Math.min(Math.max(Math.trunc(options.limit ?? 100), 1), MAX_LIST)
+      const prefix = options.prefix ?? ''
+      if (typeof prefix !== 'string' || prefix.length > PLUGIN_FILE_MAX_KEY_LENGTH) throw validation('A prefix is a text of at most 200 characters')
+      const rows = await ctx.db.select(info).from(t)
+        .where(and(eq(t.plugin, plugin), like(t.key, `${prefix.replace(/[\\%_]/g, '\\$&')}%`), options.cursor ? gt(t.key, options.cursor) : undefined))
+        .orderBy(asc(t.key)).limit(limit + 1)
+      const files = rows.slice(0, limit).map(isoOf)
+      return { files, cursor: rows.length > limit ? files.at(-1)!.key : null }
+    }
+  }
+}
+
+/** A plugin's files as stored, for its backup before uninstalling: each body as base64. */
+export async function fileRowsOf(db: DbOrTx, plugin: string): Promise<Record<string, unknown>[]> {
+  const rows = await db.select().from(t).where(eq(t.plugin, plugin)).orderBy(asc(t.key))
+  return rows.map(row => ({ ...row, body: Buffer.from(row.body).toString('base64') }))
+}
+
+/** Deletes every file of a plugin (uninstalling it, after its backup); returns how many. */
+export async function forgetFiles(db: DbOrTx, plugin: string): Promise<number> {
+  return (await db.delete(t).where(eq(t.plugin, plugin)).returning({ key: t.key })).length
+}
+
+/** Deletes a plugin's files written before `before` (its retention kind's period); returns how many. */
+export async function purgeFiles(db: DbOrTx, plugin: string, before: Date): Promise<number> {
+  return (await db.delete(t).where(and(eq(t.plugin, plugin), lt(t.createdAt, before))).returning({ key: t.key })).length
+}

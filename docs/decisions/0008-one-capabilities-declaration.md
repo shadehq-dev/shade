@@ -110,7 +110,7 @@ admins only, which can be relaxed later.
    | `queue` | a job queue with retries and dead letters | trusted | retries, retention | to be built |
    | `process` | long-running work on the worker container role, each in a worker thread (manifest part `processes`) | trusted | memory, restarts | to be built (was `services`, supervised services) |
    | `network` | call these hosts over https | both | the host names (`*.example.com` for trusted plugins only); `fromSettings`, settings whose address it may call (trusted only) | `network:request` and `network.hosts` (untrusted); `hosts` as proposed; trusted plugins' `pluginFetch` since 23 October 2026 |
-   | `files` | private file storage | trusted | storage, retention | to be built |
+   | `files` | private file storage | trusted | `maxBytes`, `data` (what it keeps, its retention) | built (31 October 2026, [0010](0010-services-shade-gives-plugins.md) point 21: in Postgres) |
    | `webhooks` | outgoing signed webhooks with a delivery log (outgoing only) | trusted | the events it sends | built (31 October 2026, [0010](0010-services-shade-gives-plugins.md) point 20) |
    | `live` | live updates to browsers (server-sent events) | trusted | the routes with `live` | built (31 October 2026, [0010](0010-services-shade-gives-plugins.md) point 24) |
    | `notify` | notifications beyond email | trusted | channels | to be built (`notifications` as proposed) |
@@ -144,7 +144,7 @@ admins only, which can be relaxed later.
    [0010](0010-services-shade-gives-plugins.md), side containers in [0002](0002-an-instance-anywhere-docker-runs.md).
    The declaration is built: the core part `capabilities`, with its types, registry and checks in
    `shade/kernel/plugins/capabilities.ts`, each feature registering the definitions of the capabilities it gives
-   (`registerCapability`). The capabilities not built yet (`queue`, `files`, `notify`,
+   (`registerCapability`). The capabilities not built yet (`queue`, `notify`,
    `sideContainer`) are known with their parameters, so one is refused when required and skipped when optional, as "not
    offered yet", until its provider is built. Packages built before keep loading: a server package's signed `abilities`
    are read as capabilities (`capabilitiesFromAbilities`), and a sandbox package's three capabilities too

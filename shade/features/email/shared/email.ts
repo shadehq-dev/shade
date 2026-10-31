@@ -46,11 +46,38 @@ export const UpdateEmailSettingsInput = EmailSettings.extend({
 export type UpdateEmailSettingsInput = z.infer<typeof UpdateEmailSettingsInput>
 
 /** One plain-text email. Plain text only: no HTML from user input ever reaches a mail. */
+/** The types a file sent with an email may have: an invoice, an appointment for a calendar, a table, a picture. */
+export const EMAIL_ATTACHMENT_TYPES = ['application/pdf', 'text/calendar', 'text/csv', 'image/png', 'image/jpeg'] as const
+/** At most this much together, before base64: what mail servers take without trouble. */
+export const EMAIL_ATTACHMENTS_MAX_BYTES = 10 * 1024 * 1024
+
+/**
+ * A file sent with an email (an invoice), its bytes as base64, so a message that waits to be tried again keeps it. Its
+ * name is plain: letters, digits, spaces and `._-`, with an extension.
+ */
+export const EmailAttachment = z.object({
+  filename: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9 ._-]{0,95}\.[A-Za-z0-9]{1,5}$/, 'A plain file name with an extension, such as factuur-2026-0001.pdf'),
+  contentType: z.enum(EMAIL_ATTACHMENT_TYPES),
+  content: z.base64().min(1)
+})
+export type EmailAttachment = z.infer<typeof EmailAttachment>
+
+/** Bytes as an attachment's `content`. */
+export const attachmentContent = (bytes: Uint8Array): string => {
+  let binary = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(binary)
+}
+
 export const EmailMessage = z.object({
   to: z.array(z.email().max(254)).min(1).max(50),
   subject: z.string().trim().min(1).max(200),
   text: z.string().max(100_000),
-  replyTo: z.email().max(254).optional()
+  replyTo: z.email().max(254).optional(),
+  attachments: z.array(EmailAttachment).max(5).refine(
+    files => files.reduce((sum, file) => sum + Math.floor(file.content.length * 3 / 4), 0) <= EMAIL_ATTACHMENTS_MAX_BYTES,
+    'At most 10 MB of attachments together'
+  ).optional()
 })
 export type EmailMessage = z.infer<typeof EmailMessage>
 

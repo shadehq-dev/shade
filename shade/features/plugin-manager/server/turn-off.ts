@@ -11,6 +11,7 @@ import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
 import { getCollection } from '../../entries/shared'
 import { isEmailConfigured, languageGroups, sendEmail } from '../../email/server'
 import { forgetKv, kvRowsOf, pluginKvData } from '../../kv/server'
+import { fileRowsOf, forgetFiles, pluginFileData } from '../../files/server'
 import { uncheckedEntries, resolveModel } from '../../entries/server'
 import { forgetFormPlugin } from '../../forms/server'
 import { SetPluginEnabledInput, UninstallPluginInput, TurnOffPluginInput, type PluginBackupSummary, type PluginImpact, type PluginInfo } from '../shared/plugins'
@@ -218,6 +219,12 @@ async function collectPluginData(ctx: ServiceContext, plugin: ShadePlugin): Prom
     tablesData[getTableName(pluginKvData)] = kvRows
     rows += kvRows.length
   }
+  // Its private files (decision 0010 point 21), core's table: each body as base64.
+  const fileRows = await fileRowsOf(ctx.db, plugin.name)
+  if (fileRows.length) {
+    tablesData[getTableName(pluginFileData)] = fileRows
+    rows += fileRows.length
+  }
   // Who is in its user roles (decision 0011), core's table.
   const memberships = await userRolesBackupOf(ctx.db, plugin.name)
   if (memberships.length) {
@@ -247,8 +254,8 @@ async function collectPluginData(ctx: ServiceContext, plugin: ShadePlugin): Prom
  * - The plugin's `onUninstall` runs after the backup, before anything is removed; if it throws, nothing is.
  * - Its form connections go, with its deliveries that did not get through (decision 0010): installed again, it receives
  *   no submissions until an admin connects it to a form again.
- * - So do the memberships of its user roles (decision 0011) and its kv (decision 0010 point 18), backed up with its
- *   data.
+ * - So do the memberships of its user roles (decision 0011), its kv (decision 0010 point 18) and its private files
+ *   (point 21), backed up with its data.
  * - Audit `plugins.uninstall` with the backup id and how many form connections and failed deliveries went.
  */
 export async function uninstallPlugin(ctx: ServiceContext, name: string, input: z.input<typeof UninstallPluginInput>): Promise<PluginBackupSummary> {
@@ -278,6 +285,8 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
     await tx.delete(calendarsTable).where(eq(calendarsTable.source, name))
     // Its kv (decision 0010 point 18), backed up above: installed again, it starts with none.
     const kvKeys = await forgetKv(tx, name)
+    // Its private files (decision 0010 point 21), backed up above.
+    const files = await forgetFiles(tx, name)
     // Its user roles' memberships (decision 0011): installed again, nobody has its roles until they are given again.
     const roleMemberships = await forgetUserRolesOf(tx, name)
     // Collections: deleting the main rows deletes their versions, items and translations (cascade).
@@ -293,7 +302,7 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
       targetType: 'plugin',
       targetId: name,
       summary: `Uninstalled the ${name} plugin (${backup.rows} rows backed up)`,
-      meta: { backupId: saved!.id, rows: backup.rows, ...forms, userRoleMemberships: roleMemberships, kvKeys }
+      meta: { backupId: saved!.id, rows: backup.rows, ...forms, userRoleMemberships: roleMemberships, kvKeys, files }
     })
     return summaryOf(saved!)
   })

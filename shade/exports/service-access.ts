@@ -266,6 +266,8 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   publicAddresses: open('published addresses only, which the site shows anyway'),
   pluginFetch: open(`${PLUGIN_CONTEXT}; refuses any other context, then checks the plugin's network capability and every address (decision 0008 point 3)`),
   pluginKv: open(`${PLUGIN_CONTEXT}; each call checks the plugin's kv capability first (decision 0010 point 18)`),
+  pluginFiles: open(`${PLUGIN_CONTEXT}; each call checks the plugin's files capability first, and reaches only its own files (decision 0010 point 21)`),
+  purgePluginFiles: checks(),
   readPreviewToken: open(PLUGIN_CONTEXT),
   recordError: open('the error log\'s capture points (decision 0019): records, never shows'),
   refundPayment: open(PLUGIN_SERVICE),

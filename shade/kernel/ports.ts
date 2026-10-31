@@ -28,6 +28,8 @@ export interface OutgoingEmail {
   subject: string
   text: string
   replyTo?: string
+  /** Files sent with it (an invoice), each body as base64. */
+  attachments?: { filename: string, contentType: string, content: string }[]
   from: { name: string, address: string }
 }
 

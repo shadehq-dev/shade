@@ -169,6 +169,13 @@
       "when": 1793411606171,
       "tag": "0023_webhooks",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1793455032342,
+      "tag": "0024_plugin_files",
+      "breakpoints": true
     }
   ]
 }

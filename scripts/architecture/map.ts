@@ -49,6 +49,8 @@ export const PARTS: Record<string, Part> = {
   'webhooks': { layer: 'foundation', uses: ['audit', 'errors', 'privacy', 'queue', 'retention'], role: 'outgoing signed webhooks: the addresses, the events plugins send and the delivery log' },
   // Live updates (decision 0010 point 24): a plugin tells the pages that keep a route's answer that it changed.
   'live': { layer: 'foundation', role: 'live updates: a plugin says a route answer changed, and the pages that keep it ask again' },
+  // Private files of plugins (decision 0010 point 21): in Postgres, never served.
+  'files': { layer: 'foundation', uses: ['audit', 'retention'], role: 'the private files of plugins, in Postgres, never served (files)' },
   'kv': { layer: 'foundation', uses: ['audit', 'privacy', 'retention'], role: 'the key-value storage of plugins, with atomic counters (kv)' },
   // Providers and people (decision 0004 point 5): calendars and payments behind their capabilities, users beside the team.
   'calendars': { layer: 'foundation', uses: ['audit', 'settings'], role: 'calendars and bookings' },

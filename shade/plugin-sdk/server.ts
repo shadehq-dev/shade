@@ -45,6 +45,7 @@ export type { CapabilityData, CapabilityNeed, PluginCapabilities, ProcessParams 
 export type { PluginHealthCheck, PluginRouteCache } from '../kernel/plugins/define'
 export type { PluginProcess } from '../kernel/processes/supervisor'
 export type { KvValue, PluginKv } from '../features/kv/server/kv'
+export type { PluginFile, PluginFileInfo, PluginFiles } from '../features/files/server/files'
 // The admin's parts: pages, sidebar entries and group, dashboard widgets, entry panels, settings sections (decision 0009).
 export type { PluginAdmin, PluginAdminPage, PluginPanel, PluginSettingsSection, PluginSidebarEntry, PluginSidebarGroup, PluginWidget, PluginWidgetSize } from '../features/plugin-manager/shared/admin-parts'
 // What a plugin's `forms.onSubmission` receives (decision 0010).
@@ -200,6 +201,8 @@ export { getPluginSettings } from '../features/plugin-manager/server/plugins'
 export { hasCapability } from '../features/plugin-manager/server/capabilities'
 // The plugin's own kv (decision 0010 point 18): `pluginKv(ctx)`, with `forUser(id)` for a user's keys.
 export { pluginKv } from '../features/kv/server/kv'
+// The plugin's own private files (decision 0010 point 21): `pluginFiles(ctx)`, in Postgres, never served by SHADE.
+export { pluginFiles, PLUGIN_FILE_MAX_BYTES } from '../features/files/server/files'
 // Outgoing signed webhooks (decision 0010 point 20): `sendWebhookEvent(ctx, 'order.paid', data)`, in the change's transaction.
 export { sendWebhookEvent } from '../features/webhooks/server/webhooks'
 // Live updates (decision 0010 point 24): `sendLiveUpdate(ctx, 'order:<id>')` after the change committed, for routes with `live`.
@@ -260,6 +263,8 @@ export { isAvailable } from '../kernel/plugins/switch'
 
 // Capabilities with a provider in foundation (decision 0010).
 export { languageGroups, sendEmail } from '../features/email/server/email'
+// A file sent with an email (an invoice): its bytes as an attachment's base64 `content`.
+export { attachmentContent, type EmailAttachment } from '../features/email/shared/email'
 export { cancelPayment, createCheckout, getPaymentById, refundPayment } from '../features/payments/server/payments'
 export { availableSlots, cancelBooking, ensureCalendar, reserveSlot, updateCalendar } from '../features/calendars/server/calendars'
 export { addDays, localParts, zonedInstant } from '../kernel/time'

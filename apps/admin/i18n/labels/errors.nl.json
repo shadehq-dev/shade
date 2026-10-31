@@ -228,5 +228,10 @@
   "A live topic is 1 to 200 letters, digits and :._-": "Een live onderwerp is 1 tot 200 letters, cijfers en :._-",
   "Live updates are a plugin's own: use the context SHADE gave the plugin's code": "Live updates horen bij een plugin: gebruik de context die SHADE de code van de plugin gaf",
   "Live updates are not available just now": "Live updates zijn op dit moment niet beschikbaar",
-  "Not a live topic": "Geen live onderwerp"
+  "Not a live topic": "Geen live onderwerp",
+  "A file is at most 25 MB": "Een bestand is hoogstens 25 MB",
+  "A file is bytes (a Uint8Array)": "Een bestand bestaat uit bytes (een Uint8Array)",
+  "A file needs its content type, such as application/pdf": "Een bestand heeft zijn inhoudstype nodig, zoals application/pdf",
+  "A prefix is a text of at most 200 characters": "Een begin is een tekst van hoogstens 200 tekens",
+  "Private files are a plugin's own: use the context SHADE gave the plugin's code": "Privébestanden horen bij een plugin: gebruik de context die SHADE de code van de plugin gaf"
 }
