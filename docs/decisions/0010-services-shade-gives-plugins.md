@@ -306,8 +306,9 @@ What changed with this rewrite:
     previous run goes on, as the plugin's own actor, each run one transaction. They run on the worker container role
     (and `all`) through the kernel's `Scheduler` (point 16): with several workers one takes each due time, and the run
     holds a Redis lease; a lost lease aborts `signal` and rolls the run back. Schedules of plugins that are off skip
-    their due times; errors go to the error log and never crash the process. Trusted plugins only. "Job" now means only
-    a queued job (point 19).
+    their due times; errors go to the error log and never crash the process. Trusted plugins only; untrusted plugins'
+    schedules are decided in [0023](0023-schedules-for-untrusted-plugins.md), to be built with their first user. "Job"
+    now means only a queued job (point 19).
 15. **Cross-origin public routes** (capability `http`). A public route may say `crossOrigin: true`
     (`Cross-Origin-Resource-Policy: cross-origin`), so a script such as analytics' can be loaded from other sites.
 
