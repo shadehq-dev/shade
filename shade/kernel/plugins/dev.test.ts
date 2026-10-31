@@ -18,11 +18,12 @@ describe('development mode: plugins from folders (decision 0007)', () => {
     expect(devPluginsRefusal('development', ['/x'])).toBeNull()
   })
 
+  // Loading the folder compiles its TypeScript: about 2 seconds alone, past 5 while the whole suite runs at once.
   it('loads a plugin from its folder, with that folder as its own', async () => {
     const [loaded] = await loadDevPlugins([fixture('dev-probe')])
     expect(loaded?.plugin.name).toBe('dev-probe')
     expect(loaded?.dir).toBe(fixture('dev-probe'))
-  })
+  }, 30_000)
 
   it('says what is wrong with a folder', async () => {
     await expect(loadDevPlugins([fixture('missing')])).rejects.toThrow(/No plugin\.ts in .*missing/)
