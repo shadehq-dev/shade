@@ -8,6 +8,7 @@ export type HealthProblem
   = | { kind: 'process', process: string, status: 'failed' | 'backoff' }
     | { kind: 'schedule', schedule: string }
     | { kind: 'errors', count: number }
+    | { kind: 'deliveries', count: number }
     | { kind: 'own-check', outcome: HealthCheckOutcome }
 
 /** How the plugin's own check last ended. */
@@ -19,7 +20,7 @@ export interface PluginHealth {
   /** False when anything below is a problem: what SHADE measured, or the plugin's own check. */
   healthy: boolean
   problems: HealthProblem[]
-  /** What SHADE measured. Dead letters and failed webhooks join with the queue and outgoing webhooks. */
+  /** What SHADE measured. Failed outgoing webhooks join with them. */
   measured: {
     /** Its processes on the current workers. */
     processes: { process: string, status: string, restarts: number, healthy: boolean }[]
@@ -27,6 +28,8 @@ export interface PluginHealth {
     schedules: { schedule: string, lastRun: { ok: boolean, at: string } | null }[]
     /** Errors SHADE recorded for it in this hour and the hour before (its routes, hooks, schedules, processes, sandbox). */
     errors: number
+    /** Form submissions it was not given after all their tries, waiting for Send again. */
+    failedDeliveries: number
   }
   /** Its own check's last answer; `null` when it has none, or it has not run yet. */
   own: { ok: boolean, outcome: HealthCheckOutcome, note: string | null, checkedAt: string } | null

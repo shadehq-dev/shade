@@ -16,7 +16,8 @@ import { setPluginEnabled, uninstallPlugin } from '../../plugin-manager/server/t
 import { clearCollections } from '../../entries/shared'
 import { createEntry, deleteEntry, publishEntry } from '../../entries/server/collections'
 import type { PluginFormSubmission } from '../shared/forms'
-import { connectFormPlugin, disconnectFormPlugin, listFormPlugins, resendFormSubmission, settleFormDeliveries, SUBMISSION_HANDLER_TIMEOUT_MS } from './deliveries'
+import { runQueuedJobs } from '../../queue/server'
+import { connectFormPlugin, disconnectFormPlugin, FORM_DELIVERY_RETRIES, listFormPlugins, resendFormSubmission, SUBMISSION_HANDLER_TIMEOUT_MS } from './deliveries'
 import { listFormSubmissions, submitForm } from './forms'
 
 /*
@@ -32,8 +33,6 @@ let failing = false
 let hold: Promise<void> | null = null
 /** Called each time the leads handler starts. */
 let started: () => void = () => {}
-/** The real clock's timer, for waits while the fake timers are on. */
-const realSetTimeout = globalThis.setTimeout
 const leads = definePlugin({
   name: 'leads',
   version: '1.0.0',
@@ -111,10 +110,15 @@ describe.skipIf(!TEST_DATABASE_URL)('form submissions for plugins (decision 0010
     await publishEntry(ctx(), 'forms', entry.id, {})
     return entry.id
   }
-  /** A visitor's submission, and the deliveries it started in the background. */
-  const submit = async (id: string, name = 'Ann') => {
+  /** The last try of a delivery: one that fails then is failed. */
+  const LAST_TRY = FORM_DELIVERY_RETRIES + 1
+  /**
+   * A visitor's submission, and the deliveries it queued, run as the worker would: as their last try unless `attempt`
+   * says otherwise, so a failure is final.
+   */
+  const submit = async (id: string, name = 'Ann', attempt = LAST_TRY) => {
     const answer = await submitForm(ctx(null), id, { values: { f0: name, f1: 'ann@example.org' }, elapsedMs: 9000 }, { ip: null })
-    await settleFormDeliveries()
+    await runQueuedJobs(ctx(), attempt)
     return answer
   }
   const audit = async (action: string) => (await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, action)))
@@ -209,6 +213,38 @@ describe.skipIf(!TEST_DATABASE_URL)('form submissions for plugins (decision 0010
     await expect(disconnectFormPlugin(ctx(), id, 'leads')).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })
 
+  it('tries a failing delivery again by itself, and calls it failed only after its last try', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const id = await form()
+    await connectFormPlugin(ctx(), id, { plugin: 'leads' })
+    failing = true
+    // The first try fails: it waits for the next, with nothing in the error log yet.
+    await submit(id, 'Ann', 1)
+    expect(await deliveries()).toEqual([{ plugin: 'leads', status: 'queued', attempts: 1 }])
+    expect((await listFormSubmissions(ctx(), id, {})).items[0]!.deliveries).toMatchObject([{ plugin: 'leads', status: 'queued' }])
+    expect(await test.db.select().from(tables.errorLog)).toEqual([])
+    expect(await test.db.select().from(tables.queueOutbox)).toHaveLength(1)
+    // Not something to send again while it waits.
+    const [row] = await test.db.select().from(tables.formSubmissions)
+    await expect(resendFormSubmission(ctx(), id, row!.id, { plugin: 'leads' })).rejects.toMatchObject({ code: 'CONFLICT', message: 'The submission waits for its next try' })
+    // The second goes through: delivered, the job done.
+    failing = false
+    await runQueuedJobs(ctx(), 2)
+    expect(await deliveries()).toEqual([{ plugin: 'leads', status: 'delivered', attempts: 2 }])
+    expect(await test.db.select().from(tables.queueOutbox)).toEqual([])
+    // It reached the plugin once.
+    expect(received).toHaveLength(1)
+
+    // Another that fails every time: failed on its last try, its error logged once.
+    failing = true
+    await submit(id, 'Bob', 1)
+    for (let attempt = 2; attempt <= LAST_TRY; attempt++) await runQueuedJobs(ctx(), attempt)
+    expect((await deliveries()).filter(entry => entry.status !== 'delivered')).toEqual([{ plugin: 'leads', status: 'failed', attempts: LAST_TRY }])
+    expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ source: 'hook', plugin: 'leads', scope: 'forms.onSubmission', message: 'The CRM is down' }])
+    expect(await test.db.select().from(tables.queueOutbox)).toEqual([])
+    expect(FORM_DELIVERY_RETRIES).toBe(4)
+  })
+
   it('answers the visitor before any plugin, and records a handler that never answers as failed after its timeout', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const id = await form()
@@ -219,15 +255,16 @@ describe.skipIf(!TEST_DATABASE_URL)('form submissions for plugins (decision 0010
       const reached = new Promise<void>((resolve) => {
         started = resolve
       })
-      const answer = submitForm(ctx(null), id, { values: { f0: 'Ann', f1: 'ann@example.org' }, elapsedMs: 9000 }, { ip: null })
-      // The visitor gets their answer while the handler is still busy (waiting on the real clock).
-      const blocked = new Promise<'blocked'>(resolve => realSetTimeout(() => resolve('blocked'), 3000))
-      expect(await Promise.race([answer, blocked])).toEqual({ ok: true })
+      // The visitor gets their answer before any plugin runs: the delivery waits for the worker.
+      expect(await submitForm(ctx(null), id, { values: { f0: 'Ann', f1: 'ann@example.org' }, elapsedMs: 9000 }, { ip: null })).toEqual({ ok: true })
+      expect(await deliveries()).toEqual([{ plugin: 'leads', status: 'queued', attempts: 0 }])
+      // Its last try, the handler still busy (waiting on the real clock).
+      const running = runQueuedJobs(ctx(), LAST_TRY)
       await reached
       expect(await deliveries()).toEqual([{ plugin: 'leads', status: 'sending', attempts: 1 }])
       expect((await listFormSubmissions(ctx(), id, {})).items[0]!.deliveries).toMatchObject([{ plugin: 'leads', status: 'sending' }])
       await vi.advanceTimersByTimeAsync(SUBMISSION_HANDLER_TIMEOUT_MS)
-      await settleFormDeliveries()
+      await running
     } finally {
       vi.useRealTimers()
       vi.restoreAllMocks()

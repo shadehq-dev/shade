@@ -332,6 +332,7 @@
         "processRestarting": "Background work of this plugin ({process}) keeps stopping. SHADE keeps starting it again by itself. If this lasts, contact the plugin's developer.",
         "schedule": "A task this plugin runs at set times ({schedule}) failed the last time. It tries again at its next time. See Errors for what went wrong.",
         "errors": "This plugin ran into {count} errors in the last two hours. See Errors for what went wrong, or contact the plugin's developer.",
+        "deliveries": "This plugin did not receive a form submission after five tries. Send it again under Form submissions. | This plugin did not receive {count} form submissions after five tries each. Send them again under Form submissions.",
         "own": {
           "answered": "The plugin itself reports a problem. Its message is below.",
           "timeout": "The plugin did not answer when SHADE asked whether it works. It may be busy or stuck. If this lasts, contact the plugin's developer.",
@@ -339,6 +340,7 @@
         }
       },
       "seeErrors": "Open Errors",
+      "seeSubmissions": "Open Form submissions",
       "note": "The plugin says: {note}",
       "lastAnswer": "Last checked {date}",
       "notRunYet": "The plugin's own check has not run yet. It runs every 5 minutes."

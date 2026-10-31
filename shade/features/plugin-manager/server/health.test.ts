@@ -51,7 +51,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin health (decision 0010)', () => {
     coordination = memoryCoordination()
     ownAnswer = async () => ({ ok: true })
     sandboxAnswer = async () => ({ ok: true })
-    for (const table of [tables.pluginHealthChecks, tables.pluginProcessStatus, tables.errorLogHours, tables.errorLog, tables.securityAlerts, tables.auditLog]) await test.db.delete(table)
+    for (const table of [tables.formSubmissionDeliveries, tables.formSubmissions, tables.forms, tables.pluginHealthChecks, tables.pluginProcessStatus, tables.errorLogHours, tables.errorLog, tables.securityAlerts, tables.auditLog]) await test.db.delete(table)
     await loadPlugins([shop, blog], { db: test.db, migrate: false, pluginsDir: '.' })
     setUntrustedPlugins([weather()])
     setPluginSwitch(['shop', 'blog', 'weather'], ['shop', 'blog', 'weather'])
@@ -95,7 +95,8 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin health (decision 0010)', () => {
       measured: {
         processes: [{ process: 'presence', status: 'running', restarts: 1, healthy: true }],
         schedules: [{ schedule: 'sync', lastRun: { ok: true, at: now.toISOString() } }, { schedule: 'tidy', lastRun: null }],
-        errors: 1
+        errors: 1,
+        failedDeliveries: 0
       },
       own: null,
       hasCheck: true
@@ -114,6 +115,14 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin health (decision 0010)', () => {
       { kind: 'schedule', schedule: 'tidy' },
       { kind: 'errors', count: PLUGIN_ERRORS_UNHEALTHY }
     ])
+
+    // A form submission it did not get after all its tries (decision 0010 point 19): unhealthy until sent again.
+    const [form] = await test.db.insert(tables.forms).values({ title: 'Offerte' } as never).returning()
+    const [submission] = await test.db.insert(tables.formSubmissions).values({ formId: form!.id, answers: [] }).returning()
+    await test.db.insert(tables.formSubmissionDeliveries).values({ submissionId: submission!.id, plugin: 'shop', status: 'failed', attempts: 5 })
+    const undelivered = await pluginHealth(context(), 'shop', now)
+    expect(undelivered.measured.failedDeliveries).toBe(1)
+    expect(undelivered.problems).toContainEqual({ kind: 'deliveries', count: 1 })
 
     // An untrusted plugin is measured the same way: its sandbox's crashes are its errors.
     for (let i = 0; i < PLUGIN_ERRORS_UNHEALTHY; i++) await recordError(context(null), { source: 'sandbox', plugin: 'weather', error: Object.assign(new Error('The untrusted weather plugin stopped'), { name: 'SandboxCrash' }) }, now)

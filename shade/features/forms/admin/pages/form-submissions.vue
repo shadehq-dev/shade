@@ -89,6 +89,7 @@ async function disconnect(plugin: string) {
 /** How a delivery went, in a word. */
 function deliveryWord(status: FormSubmission['deliveries'][number]['status']): string {
   if (status === 'delivered') return t('forms.submissions.plugins.delivered')
+  if (status === 'queued') return t('forms.submissions.plugins.queued')
   return status === 'sending' ? t('forms.submissions.plugins.sending') : t('forms.submissions.plugins.notDelivered')
 }
 
@@ -182,7 +183,7 @@ const columns = computed<TableColumn<FormSubmission>[]>(() => [
         header: t('forms.submissions.plugins.column'),
         cell: ({ row }: { row: { original: FormSubmission } }) => h('div', { class: 'flex flex-col items-start gap-1' }, row.original.deliveries.map(delivery => h('div', { 'class': 'flex items-center gap-1', 'data-testid': `delivery-${delivery.plugin}` }, [
           // Not delivered as an outline: the error colour on its own subtle tint is below 4.5:1 (WCAG 1.4.3).
-          h(UBadge, { variant: delivery.status === 'failed' ? 'outline' : 'subtle', color: { delivered: 'success', failed: 'error', sending: 'neutral' }[delivery.status] }, () => `${delivery.plugin}: ${deliveryWord(delivery.status)}`),
+          h(UBadge, { variant: delivery.status === 'failed' ? 'outline' : 'subtle', color: { delivered: 'success', failed: 'error', sending: 'neutral', queued: 'neutral' }[delivery.status] }, () => `${delivery.plugin}: ${deliveryWord(delivery.status)}`),
           delivery.status === 'failed' && managesPlugins.value && connectedNames.value.has(delivery.plugin)
             ? h(UButton, { icon: 'i-lucide-send', color: 'neutral', variant: 'ghost', size: 'xs', label: t('forms.submissions.plugins.resend', { plugin: delivery.plugin }), onClick: () => resend(row.original, delivery.plugin) })
             : null

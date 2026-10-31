@@ -57,7 +57,8 @@ test('shows a field only when it applies, and lets a draft have fewer items than
 })
 
 test('connects a plugin to a form, shows what it was sent, sends a failed one again, and disconnects it', async ({ page }) => {
-  // Core's lead-probe fixture can receive submissions (decision 0010); it fails a submission named "fail-once" once.
+  // Core's lead-probe fixture can receive submissions (decision 0010); it fails a submission named "fail-once" once
+  // and one named "fail-five" five times, every try the queue makes (its retry wait is short here, e2e/server.ts).
   const title = `Offerte ${Date.now()}`
   const created = await (await page.request.post('/api/collections/forms', { data: { data: {
     title,
@@ -77,16 +78,19 @@ test('connects a plugin to a form, shows what it was sent, sends a failed one ag
   await expect(page.getByText('lead-probe now receives the submissions of this form').first()).toBeVisible()
   await expect(plugins.getByTestId('form-plugin-lead-probe')).toBeVisible()
 
-  // The visitor's submission is kept whatever the plugin does; this one fails once, and is sent again. The plugin
-  // gets it after the visitor's answer, so the screen shows it once the delivery is recorded.
+  // The visitor's submission is kept whatever the plugin does. The plugin gets it on the worker after the visitor's
+  // answer, so the screen shows it once the delivery is recorded. One that fails once is tried again and gets through
+  // by itself; one that fails every try shows as not delivered, and is sent again.
   expect((await submit('fail-once')).ok()).toBe(true)
+  expect((await submit('fail-five')).ok()).toBe(true)
   expect((await submit('bob')).ok()).toBe(true)
-  const failed = page.getByRole('row', { name: /fail-once@example\.test/ })
+  const failed = page.getByRole('row', { name: /fail-five@example\.test/ })
   await expect(async () => {
     await page.reload()
+    await expect(page.getByRole('row', { name: /fail-once@example\.test/ }).getByTestId('delivery-lead-probe')).toContainText('lead-probe: delivered', { timeout: 1000 })
     await expect(failed.getByTestId('delivery-lead-probe')).toContainText('lead-probe: not delivered', { timeout: 1000 })
     await expect(page.getByRole('row', { name: /bob@example\.test/ }).getByTestId('delivery-lead-probe')).toContainText('lead-probe: delivered', { timeout: 1000 })
-  }).toPass()
+  }).toPass({ timeout: 30_000 })
   await failed.getByRole('button', { name: 'Send to lead-probe again' }).click()
   await expect(page.getByText('Sent to lead-probe').first()).toBeVisible()
   await expect(failed.getByTestId('delivery-lead-probe')).toContainText('lead-probe: delivered')
@@ -120,7 +124,7 @@ test('shows an editor which plugins receive a form, and leaves connecting them a
   // A submission the plugin fails on: an admin could send it again, an editor cannot. From an address of its own, so
   // the suite's submissions stay under the route's rate limit (five per address in ten minutes).
   expect((await page.request.post(`/api/v1/user/forms/${created.id}/submit`, {
-    data: { values: { f0: 'fail-once', f1: `dina-${stamp}@example.test` }, elapsedMs: 9000 },
+    data: { values: { f0: 'fail-five', f1: `dina-${stamp}@example.test` }, elapsedMs: 9000 },
     headers: { 'x-forwarded-for': '203.0.113.59' }
   })).ok()).toBe(true)
   await page.goto(`/form-submissions?form=${created.id}`)
@@ -128,7 +132,7 @@ test('shows an editor which plugins receive a form, and leaves connecting them a
   await expect(async () => {
     await page.reload()
     await expect(row.getByTestId('delivery-lead-probe')).toContainText('lead-probe: not delivered', { timeout: 1000 })
-  }).toPass()
+  }).toPass({ timeout: 30_000 })
   await expect(row.getByRole('button', { name: 'Send to lead-probe again' })).toBeVisible()
 
   // An editor, who may change forms, from an address of their own (the sign-in rate limit).

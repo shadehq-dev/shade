@@ -332,6 +332,7 @@
         "processRestarting": "Werk dat deze plugin op de achtergrond doet ({process}) stopt steeds. SHADE start het steeds zelf opnieuw. Blijft dit zo, neem dan contact op met de maker van de plugin.",
         "schedule": "Een taak die deze plugin op vaste tijden doet ({schedule}) is de laatste keer mislukt. Op de volgende vaste tijd probeert hij het opnieuw. Bekijk Fouten voor wat er misging.",
         "errors": "Deze plugin liep in de afgelopen twee uur tegen {count} fouten aan. Bekijk Fouten voor wat er misging, of neem contact op met de maker van de plugin.",
+        "deliveries": "Deze plugin heeft een formulierinzending na vijf pogingen niet ontvangen. Verstuur hem opnieuw onder Formulierinzendingen. | Deze plugin heeft {count} formulierinzendingen na elk vijf pogingen niet ontvangen. Verstuur ze opnieuw onder Formulierinzendingen.",
         "own": {
           "answered": "De plugin meldt zelf een probleem. Zijn melding staat hieronder.",
           "timeout": "De plugin gaf geen antwoord toen SHADE vroeg of hij werkt. Hij is misschien druk of loopt vast. Blijft dit zo, neem dan contact op met de maker van de plugin.",
@@ -339,6 +340,7 @@
         }
       },
       "seeErrors": "Open Fouten",
+      "seeSubmissions": "Open Formulierinzendingen",
       "note": "De plugin meldt: {note}",
       "lastAnswer": "Laatst gecontroleerd op {date}",
       "notRunYet": "De eigen controle van de plugin heeft nog niet gelopen. Die loopt elke 5 minuten."

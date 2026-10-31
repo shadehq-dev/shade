@@ -24,7 +24,6 @@ import {
   type ErrorReport,
   type ServiceContext,
   readSiteSettings,
-  settleFormDeliveries,
   type CoordinationClock,
   type RebuildTrigger,
   type Follower,
@@ -471,8 +470,6 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
       await Promise.all((followers ?? []).map(follower => follower.stop()))
       await sandbox?.close()
       if (rebuild) await rebuild.flush()
-      // Form submissions still being sent to plugins (decision 0010): each handler has at most its timeout.
-      await settleFormDeliveries()
       await redis?.close()
       await closeDb()
     }

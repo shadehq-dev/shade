@@ -51,6 +51,7 @@
         "delivered": "delivered",
         "notDelivered": "not delivered",
         "sending": "sending",
+        "queued": "waiting to be sent",
         "resend": "Send to {plugin} again",
         "resent": "Sent to {plugin}",
         "resendFailed": "{plugin} could not receive it: see Errors"
