@@ -45,7 +45,9 @@ import { valueOf, type Value } from './values'
  * `Idempotency-Key` the runtime keeps for that action until a call of it is done, so a visitor clicking twice, or
  * trying again after a failure, never pays twice (a route with `idempotent`, decision 0010). With `repeat`, a GET call
  * that went well is made again every `every` seconds (2 to 60) while `while` holds, for at most `MAX_REPEAT_MS` from
- * the first: a payment's status the page waits for.
+ * the first: a payment's status the page waits for. With `live` too, it is also made again as soon as SHADE says the
+ * answer changed (a route with `live`, decision 0010 point 24): `every` is then only the safety net, for a page whose
+ * connection dropped.
  *
  * A `navigate` target is a URL through the link allow-list: a literal when the tree is saved, a binding's known texts
  * then too (`knownUrlProblem`), and whatever it gives when it runs (the islands' runtime calls the expressions'
@@ -161,7 +163,7 @@ export type Action
     | { action: 'submitForm', form: string }
     | { action: 'sendForm', form?: string | undefined, to: string, status: Name }
     | { action: 'searchSite', query: Expression, results: Name }
-    | { action: 'callRoute', plugin: string, route: string, method: RouteMethod, query?: Record<Name, Expression> | undefined, body?: Record<Name, Expression> | undefined, form?: true | string | undefined, result?: Name | undefined, status?: Name | undefined, idempotent?: true | undefined, repeat?: { every: number, while: Expression } | undefined }
+    | { action: 'callRoute', plugin: string, route: string, method: RouteMethod, query?: Record<Name, Expression> | undefined, body?: Record<Name, Expression> | undefined, form?: true | string | undefined, result?: Name | undefined, status?: Name | undefined, idempotent?: true | undefined, repeat?: { every: number, while: Expression, live?: true | undefined } | undefined }
     | { action: 'playInteraction', interaction: string }
     | { action: 'account', step: AccountStep, status: Name, user?: Name | undefined, form?: string | undefined }
 
@@ -225,7 +227,7 @@ export const Action: z.ZodType<Action> = z.discriminatedUnion('action', [
     result: Name.optional(),
     status: Name.optional(),
     idempotent: z.literal(true).optional(),
-    repeat: z.strictObject({ every: z.number().int().min(2).max(60), while: Expression }).optional()
+    repeat: z.strictObject({ every: z.number().int().min(2).max(60), while: Expression, live: z.literal(true).optional() }).optional()
   }),
   z.strictObject({ action: z.literal('playInteraction'), interaction: InteractionId }),
   z.strictObject({ action: z.literal('account'), step: z.enum(ACCOUNT_STEPS), status: Name, user: Name.optional(), form: FormId.optional() })

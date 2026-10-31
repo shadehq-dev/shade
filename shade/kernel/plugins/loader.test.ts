@@ -15,7 +15,7 @@ import type { PluginRoute, ShadePlugin } from './define'
 import { activeMcpTools, loadPlugins, matchPluginRoute, pluginContentSources, setUntrustedPlugins, validatePlugin } from '../../exports/plugins'
 import { isPluginOn, setPluginSwitch } from './switch'
 import { pluginsRequiring, requiresPlugin, sharedUseProblems, withRequirementsMet } from './requires'
-import { capabilityWords, resolveCapabilities } from './capabilities'
+import { capabilityWords, derivedLinesOf, resolveCapabilities } from './capabilities'
 import { withProcessDefaults } from '../processes/supervisor'
 import { registerRetention, retentionTargets, unregisterRetention } from '../../features/retention/server/retention'
 import { clearCollections, getCollection } from '../../features/entries/shared'
@@ -114,6 +114,25 @@ describe('validatePlugin', () => {
     expect(() => validatePlugin(testPlugin('my-shop', {
       server: { routes: [{ method: 'GET', path: '/script.js', auth: 'public', crossOrigin: true, rateLimit: { limit: 600, windowMs: 60_000, key: 'ip' }, handler }] }
     }))).not.toThrow()
+  })
+
+  it('makes public and user GET routes that say what they answer live, never cached ones, and gives the plugin the live capability (decision 0010 point 24)', () => {
+    const handler = async () => ({ status: 'paid' })
+    const limit = { limit: 60, windowMs: 60_000, key: 'ip' } as const
+    const answer = z.object({ status: z.string() })
+    const topic = () => 'order:1'
+    const plugin = (route: Partial<PluginRoute>) => testPlugin('my-shop', { server: { routes: [{ method: 'GET', path: '/status', handler, ...route } as PluginRoute] } })
+    expect(() => validatePlugin(plugin({ auth: 'public', rateLimit: limit, answer, live: topic }))).not.toThrow()
+    expect(() => validatePlugin(plugin({ auth: 'user', answer, live: topic }))).not.toThrow()
+    for (const auth of ['session', 'token'] as const) {
+      expect(() => validatePlugin(plugin({ auth, live: topic }))).toThrow(/route GET \/status: only public and user GET routes are live/)
+    }
+    expect(() => validatePlugin(plugin({ method: 'POST', auth: 'public', rateLimit: limit, answer, live: topic }))).toThrow(/only public and user GET routes are live/)
+    expect(() => validatePlugin(plugin({ auth: 'public', rateLimit: limit, live: topic }))).toThrow(/a live route says what it answers/)
+    expect(() => validatePlugin(plugin({ auth: 'public', rateLimit: limit, answer, live: topic, cache: { maxAgeSeconds: 60 } }))).toThrow(/a live route is never cached/)
+    expect(() => validatePlugin(plugin({ auth: 'public', rateLimit: limit, answer, live: 'order' as never }))).toThrow(/live must be a function/)
+    expect(derivedLinesOf(plugin({ auth: 'public', rateLimit: limit, answer, live: topic }), 'live')).toEqual(['GET /status'])
+    expect(derivedLinesOf(plugin({ auth: 'public', rateLimit: limit, answer }), 'live')).toEqual([])
   })
 
   it('takes a cache on public GET routes only, never on user, session or token routes, and at most a day (decision 0010 point 22)', () => {

@@ -1,9 +1,10 @@
-import { forPlugin, bindRequestUser, capabilityActive, forbidden, isUserAccountsOn, readPluginSettings, notFound, pluginActor, resolveUserSession, unauthorized, userRolesFor, type ServiceContext } from '@shadestack/core/services'
-import { DEFAULT_USER_RATE_LIMIT, installedPlugins, isPluginOn, matchPluginRoute, routeAuthKind, routeUserAbility, abilityRef, USER_ROUTE_IP_LIMIT, type PluginRequest, type PluginRouteAuthKind, type PluginUser } from '@shadestack/core/plugins'
+import { forPlugin, bindRequestUser, capabilityActive, forbidden, isUserAccountsOn, liveChannel, readPluginSettings, notFound, pluginActor, resolveUserSession, unauthorized, userRolesFor, type ServiceContext } from '@shadestack/core/services'
+import { DEFAULT_USER_RATE_LIMIT, installedPlugins, isPluginOn, LIVE_TOPIC, matchPluginRoute, routeAuthKind, routeUserAbility, abilityRef, USER_ROUTE_IP_LIMIT, type PluginRequest, type PluginRouteAuthKind, type PluginUser } from '@shadestack/core/plugins'
 import type { Context } from 'hono'
 import type * as z from 'zod'
 import { contextFromSession, contextFromToken, forwardAuthHeaders, requestMeta } from '../middleware/auth'
 import { applyRateLimit, applyWebhookSignature, withIdempotency } from '../middleware/protection'
+import { liveStream, wantsLiveUpdates } from '../live'
 import { baseContext } from '../context'
 import type { AppEnv } from '../env'
 
@@ -28,6 +29,9 @@ const SAFE_METHODS = new Set(['GET', 'HEAD'])
  * What the answer's cache and security headers are is SHADE's, never the handler's (decision 0010 point 22): the app
  * sets them from the route once the answer is final (`finishPluginAnswer`, http/plugin-answers.ts): a public GET route's
  * declared `cache` on a 200 answer that sets no cookie, `no-store` on everything else, and the SVG policy on an SVG.
+ * A live route (decision 0010 point 24) asked for `text/event-stream` runs as any call, then streams its answer's
+ * topic's updates instead of the answer (http/live.ts); while its plugin's optional `live` capability is off, it
+ * answers as usual, and the page's repeat asks again instead.
  */
 export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/api/plugins' | '/api/v1/user') {
   return async (c: Context<AppEnv>): Promise<Response> => {
@@ -122,7 +126,15 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
       // A Response of the handler's own is copied, so SHADE can set its headers even on one with fixed headers (fetch's).
       if (result instanceof Response) return new Response(result.body, result)
       // A route that says what it answers sends only what fits (decision 0014): pages keep the answer as that type.
-      return c.json(route.answer ? checkedAnswer(route.answer, result ?? null, limitName) : result ?? null)
+      const answer = route.answer ? checkedAnswer(route.answer, result ?? null, limitName) : result ?? null
+      if (route.live && wantsLiveUpdates(c) && (declared?.live?.need !== 'optional' || await capabilityActive(c.var.runtime.db, match.plugin, 'live'))) {
+        const topic = route.live(request)
+        if (topic !== null && topic !== undefined) {
+          if (typeof topic !== 'string' || !LIVE_TOPIC.test(topic)) throw new Error(`The plugin route ${limitName} gave a live topic that is not 1 to 200 letters, digits and :._-`)
+          return liveStream(c, liveChannel(match.plugin, topic), request.ip ?? 'unknown')
+        }
+      }
+      return c.json(answer)
     }
     return route.idempotent ? withIdempotency(c, rawBody ?? '', run, user ? `user:${user.id}` : undefined) : run()
   }

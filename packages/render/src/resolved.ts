@@ -145,7 +145,7 @@ export type TemplateAction
     | { action: 'sendForm', form?: string, to: string, status: string, page?: string }
     | { action: 'searchSite', query: TemplateValue, results: string }
     /** `result`: the answer state that keeps what it answered; `status`: the text state that says how it went. */
-    | { action: 'callRoute', plugin: string, route: string, method: RouteMethod, query: Record<string, TemplateValue>, body: Record<string, TemplateValue>, form?: true | string, result?: string, status?: string, idempotent?: true, repeat?: { every: number, while: TemplateValue } }
+    | { action: 'callRoute', plugin: string, route: string, method: RouteMethod, query: Record<string, TemplateValue>, body: Record<string, TemplateValue>, form?: true | string, result?: string, status?: string, idempotent?: true, repeat?: { every: number, while: TemplateValue, live?: true } }
     /** `tree`: the tree the island stands in, whose interaction of that id plays. */
     | { action: 'playInteraction', interaction: string, tree: string }
     /** A step of SHADE's own account routes (decision 0006): `status` says how it went, `user` keeps who is signed in. */

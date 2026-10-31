@@ -18,7 +18,8 @@ import { evaluateLive, evaluateTemplate, type Handler, type LiveScope, type Temp
  * - `sendForm` sends a form to SHADE's form builder (`sendForm`, by default `sendToShade`), its outcome in state;
  * - `searchSite` searches the site's index (`search`, by default `searchPagefind`), its results in state;
  * - `callRoute` calls a plugin's public or user route through the caller's `callRoute` (`callUserRoute`, decision 0011),
- *   keeps its answer in an answer state and says how it went in a text state;
+ *   keeps its answer in an answer state and says how it went in a text state; a repeating one with `live` also listens
+ *   to the route's live updates (`listen`) and calls again as soon as one comes;
  * - `playInteraction` asks the interactions' runtime (B5) to play one, with an event on the island;
  * - `account` runs a step of SHADE's own account routes (`account`, by default `accountStep`): how it went in a text
  *   state, who is signed in in an account state; a step with a form sends only its own fields.
@@ -40,6 +41,12 @@ export interface IslandOptions {
   callRoute?: (plugin: string, route: string, options: { method: RouteMethod, query?: Record<string, string | number | boolean>, body?: Record<string, PlainValue>, baseUrl: string, idempotencyKey?: string }) => Promise<unknown>
   /** Waits before a repeating route call (`repeat`). Default: `setTimeout`. */
   schedule?: (run: () => void, ms: number) => void
+  /**
+   * Listens to a live route's updates at its address (`repeat.live`, decision 0010 point 24) and calls `changed` for
+   * each, and when the connection comes back after it dropped; gives what stops listening. Default:
+   * `listenForChanges`, the browser's `EventSource`.
+   */
+  listen?: (address: string, changed: () => void) => () => void
   /** Where kept state is kept. Default: the browser's local storage, when it has one. */
   storage?: Pick<Storage, 'getItem' | 'setItem'> | null
   /** Sends a form to a form of the form builder, and says how it went. Default: `sendToShade`. */
@@ -137,6 +144,31 @@ const ACCOUNT_DONE: ReadonlySet<string> = new Set(['signedIn', 'signedOut', 'con
 
 /** How long a repeating route call repeats: `@shadestack/tree`'s `MAX_REPEAT_MS` (its schemas stay out of the browser). */
 const MAX_REPEAT_MS = 120_000
+
+/**
+ * The default for `listen`: the route's live updates as server-sent events (decision 0010 point 24), with the
+ * visitor's cookies. Each `changed` event only says "ask again", never what changed: the route's own check decides
+ * what the page sees. The browser reconnects by itself; once it is back, something may have changed meanwhile.
+ * Without `EventSource` (a server, an old browser) it listens to nothing: the repeat's `every` still asks.
+ */
+export function listenForChanges(address: string, changed: () => void): () => void {
+  const Source = globalThis.EventSource as typeof EventSource | undefined
+  if (!Source) return () => {}
+  const source = new Source(address, { withCredentials: true })
+  let opened = false
+  source.addEventListener('changed', () => changed())
+  source.addEventListener('open', () => {
+    if (opened) changed()
+    opened = true
+  })
+  return () => source.close()
+}
+
+/** A visitor route's address, as `callUserRoute` makes it. */
+function routeAddress(plugin: string, route: string, query: Readonly<Record<string, string | number | boolean>>): string {
+  const search = new URLSearchParams(Object.entries(query).map(([key, given]) => [key, String(given)]))
+  return `${userApiBase()}/api/v1/user/${plugin}${route}${search.size ? `?${search}` : ''}`
+}
 
 /** The event a kept state's change is told to the page's other islands with. */
 const KEPT_EVENT = 'shade:kept'
@@ -277,6 +309,14 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
   // An idempotent call's key, kept per action until a call of it is done; a repeating call's first time.
   const idempotencyKeys = new WeakMap<TemplateAction, string>()
   const repeating = new WeakMap<TemplateAction, number>()
+  // A repeating call's turn: a scheduled call runs only if no live update called it meanwhile.
+  const turns = new WeakMap<TemplateAction, number>()
+  // A live repeating call's listener, at the address it listens to.
+  const listening = new Map<TemplateAction, { address: string, stop: () => void }>()
+  const stopListening = (action: TemplateAction) => {
+    listening.get(action)?.stop()
+    listening.delete(action)
+  }
   // When the island came into the page: a form sent much sooner is a bot's (core's `submitForm`).
   const openedAt = Date.now()
 
@@ -439,6 +479,8 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
                 ...(Object.keys(body).length ? { body } : {})
               })
             } catch (error) {
+              // A call that didn't go well ends its repeat, live or not.
+              stopListening(action)
               // With a status, the island shows how it went and the actions after it don't run; without, it is reported.
               if (action.status === undefined) throw error
               setState(action.status, callStatus(error))
@@ -451,9 +493,29 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
               // Again in a while, as long as its condition holds and two minutes haven't passed since the first.
               const first = repeating.get(action) ?? Date.now()
               repeating.set(action, first)
+              const turn = (turns.get(action) ?? 0) + 1
+              turns.set(action, turn)
               if (value(action.repeat.while, { ...scope, state }) === true && Date.now() - first + action.repeat.every * 1000 <= MAX_REPEAT_MS) {
-                (options.schedule ?? ((later: () => void, ms: number) => void setTimeout(later, ms)))(() => void run([action], scope, element), action.repeat.every * 1000)
-              } else repeating.delete(action)
+                (options.schedule ?? ((later: () => void, ms: number) => void setTimeout(later, ms)))(() => {
+                  if (turns.get(action) === turn) void run([action], scope, element)
+                }, action.repeat.every * 1000)
+                if (action.repeat.live) {
+                  // And at once when SHADE says the answer changed; the scheduled call is then skipped.
+                  const address = routeAddress(action.plugin, action.route, query)
+                  if (listening.get(action)?.address !== address) {
+                    stopListening(action)
+                    const stop = (options.listen ?? listenForChanges)(address, () => {
+                      turns.set(action, (turns.get(action) ?? 0) + 1)
+                      void run([action], scope, element)
+                    })
+                    listening.set(action, { address, stop })
+                  }
+                }
+              } else {
+                repeating.delete(action)
+                turns.delete(action)
+                stopListening(action)
+              }
             }
             break
           }

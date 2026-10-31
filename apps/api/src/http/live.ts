@@ -1,0 +1,61 @@
+import { serviceUnavailable, ShadeError, type ShadeChannel } from '@shadestack/core/services'
+import type { Context } from 'hono'
+import { streamSSE } from 'hono/streaming'
+import type { AppEnv } from './env'
+
+/**
+ * Live updates' streams (decision 0010 point 24): a page that keeps a live route's answer asks the route's own address
+ * for `text/event-stream`; the dispatcher runs the route as for any call (its rate limit, auth and handler), and only
+ * then opens the stream on the answer's topic. Each update is a `changed` event that says "ask again", never what
+ * changed; so is Redis coming back after it was away (something may have changed meanwhile). A stream ends after
+ * `LIVE_STREAM_MS` (the browser opens it again, through the route's checks), is kept open through proxies with a
+ * comment every `LIVE_PING_MS`, and one address keeps at most `LIVE_STREAMS_PER_IP` open in this container.
+ */
+
+export const LIVE_STREAM_MS = 5 * 60_000
+export const LIVE_PING_MS = 25_000
+export const LIVE_STREAMS_PER_IP = 10
+/** How long the browser waits before it opens a stream that ended or dropped again. */
+const LIVE_RETRY_MS = 5_000
+
+const openStreams = new Map<string, number>()
+
+/** Whether this call asks for the route's live updates rather than its answer (the browser's `EventSource`). */
+export function wantsLiveUpdates(c: Context<AppEnv>): boolean {
+  return c.req.method === 'GET' && (c.req.header('accept') ?? '').includes('text/event-stream')
+}
+
+/** The stream of a topic's updates, for an address that may read the route's answer. */
+export async function liveStream(c: Context<AppEnv>, channel: ShadeChannel, ip: string): Promise<Response> {
+  const open = openStreams.get(ip) ?? 0
+  if (open >= LIVE_STREAMS_PER_IP) throw new ShadeError('RATE_LIMITED', 'Too many live updates open from this address')
+  const { messages } = c.var.runtime.redis.ports
+  let changed: () => void = () => {}
+  // Subscribed before the stream answers: a Redis that is away answers 503, and the page's repeat asks instead.
+  const unsubscribe = await messages.subscribe(channel, () => changed(), () => changed()).catch(() => {
+    throw serviceUnavailable('Live updates are not available just now')
+  })
+  openStreams.set(ip, open + 1)
+  c.header('X-Accel-Buffering', 'no')
+  return streamSSE(c, async (stream) => {
+    const pings = setInterval(() => void stream.write(': ping\n\n').catch(() => {}), LIVE_PING_MS)
+    try {
+      changed = () => void stream.writeSSE({ event: 'changed', data: '{}' }).catch(() => {})
+      await stream.writeSSE({ event: 'ready', data: '{}', retry: LIVE_RETRY_MS })
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, LIVE_STREAM_MS)
+        stream.onAbort(() => {
+          clearTimeout(timer)
+          resolve()
+        })
+      })
+    } finally {
+      clearInterval(pings)
+      changed = () => {}
+      const left = (openStreams.get(ip) ?? 1) - 1
+      if (left > 0) openStreams.set(ip, left)
+      else openStreams.delete(ip)
+      await unsubscribe().catch(() => {})
+    }
+  })
+}
