@@ -614,7 +614,7 @@ A message carries only "re-read". A forged one can at most cause a re-read (0003
   - Then it holds the schedule's lease for the run.
   - Missed due times aren't caught up (logged once).
   - Core's schedules (retention purge, scheduled publish, alerts, email retries, media clean-up) move onto it unchanged (0012, 0018, 0019).
-- **Trusted plugins only** (0007 point 7, 0008 point 1, 0010 point 14). They run in the worker process, as the plugin's own actor (unchanged). A sandbox package declaring `schedule` is refused. Schedules for untrusted plugins are left to a possible later record.
+- **Trusted plugins only** (0007 point 7, 0008 point 1, 0010 point 14). They run in the worker process, as the plugin's own actor (unchanged). A sandbox package declaring `schedule` is refused. Schedules for untrusted plugins are decided in 0023 (31 October 2026), to be built with their first user.
 
 ### 4.9 Other capabilities' runtime, in short
 

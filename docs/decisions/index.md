@@ -55,6 +55,7 @@ requests rename it ([0004](0004-the-code-and-the-api.md) point 18). File names k
 | [0020](0020-releases-licence-and-names.md) | Releases, docs, licence and names | Accepted |
 | [0021](0021-editing-over-the-real-frontend.md) | Editing over the real frontend | Accepted |
 | [0022](0022-what-each-editor-role-may-change.md) | What each editor role may change | Accepted |
+| [0023](0023-schedules-for-untrusted-plugins.md) | Schedules for untrusted plugins | Accepted (to be built) |
 
 Each record starts as Proposed. Dimitri accepts each one; its Status line then reads `**Status: Accepted**` with the
 date.
