@@ -1,13 +1,15 @@
 import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { loadDevPlugins } from '../../kernel/plugins/dev'
 import { createPluginRepository } from './template'
 import { checkPluginTexts, definitionTexts, serverMessages } from './texts'
 
 const probe = fileURLToPath(new URL('../../kernel/plugins/fixtures/package-probe', import.meta.url))
 const scratch = fileURLToPath(new URL('../../.data/texts-test', import.meta.url))
+// Cleared before too: a run stopped part way (a timeout) leaves it, and the template refuses a folder that exists.
+beforeAll(() => rmSync(scratch, { recursive: true, force: true }))
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 
 const check = async (dir: string) => {
@@ -25,12 +27,13 @@ describe('a plugin’s texts in both admin languages', () => {
     expect(serverMessages([join(scratch, 'messages')])).toEqual(['Note not found', 'Use a date'])
   })
 
+  // Two plugins loaded and their sources read: about 2 seconds alone, past 5 while the whole suite runs at once.
   it('passes for core’s fixture plugin and a new plugin from the template', async () => {
     expect(await check(probe)).toEqual([])
     const fresh = join(scratch, 'fresh')
     createPluginRepository('opening-times', fresh)
     expect(await check(fresh)).toEqual([])
-  })
+  }, 30_000)
 
   it('says what is missing or left over', async () => {
     const copy = join(scratch, 'broken')
