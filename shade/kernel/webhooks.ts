@@ -3,7 +3,8 @@ import { isInternalAddress } from './internal-networks'
 import { guardedFetch, OUTBOUND_TIMEOUT_MS, OutboundFailure, OutboundRefusal, type OutboundSeams, type OutboundVerdict } from './outbound'
 
 /*
- * Calling a webhook an admin entered (the frontends' build hooks). It goes out through `guardedFetch`
+ * Calling a webhook an admin entered (the frontends' build hooks, and the Webhooks screen's addresses with a signed
+ * body, decision 0010 point 20). It goes out through `guardedFetch`
  * (`kernel/outbound.ts`, the way out plugins use too): https only, strictly (`kernel/build-hooks.ts`, the rule the
  * input schema saves by), and every address the host resolves to must be public, with no exception. The connection
  * goes to the address that was checked (no second lookup, so DNS rebinding can't swap it), 10 seconds and 5 MB at
@@ -49,9 +50,10 @@ function webhookError(error: unknown): string {
 }
 
 /** POSTs to `url` (10 seconds); never throws. */
-export async function postWebhook(url: string, options: WebhookOptions = {}): Promise<WebhookResult> {
+export async function postWebhook(url: string, options: WebhookOptions & { body?: string, headers?: Record<string, string> } = {}): Promise<WebhookResult> {
+  const { body, headers, ...seams } = options
   try {
-    const response = await guardedFetch(url, { method: 'POST' }, { check: webhookVerdict }, { ...options, redirect: 'manual' })
+    const response = await guardedFetch(url, { method: 'POST', ...(body === undefined ? {} : { body }), ...(headers ? { headers } : {}) }, { check: webhookVerdict }, { ...seams, redirect: 'manual' })
     // Never followed: the failure says where it points (scheme and host only) and that the address needs updating.
     if (response.status >= 300 && response.status < 400) return { ok: false, status: response.status, error: buildHookRedirectMessage(response.headers.get('location'), url) }
     return response.ok ? { ok: true, status: response.status, error: null } : { ok: false, status: response.status, error: `The webhook answered ${response.status}` }

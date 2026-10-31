@@ -9,6 +9,8 @@
     "saveFailed": "De bewaartermijnen konden niet worden opgeslagen",
     "kinds": {
       "emailLog": "E-maillog",
+      "webhookDeliveries": "Afleverlog van webhooks",
+      "webhookDeliveriesHelp": "Wat elke gebeurtenis naar een webhookadres meestuurde, en hoe het ging.",
       "formSubmissions": "Formulierinzendingen",
       "auditLog": "Auditlog",
       "errorLog": "Foutenlog en beveiligingsmeldingen",

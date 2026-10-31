@@ -83,7 +83,11 @@ describe('a package’s list of what it can do, against its manifest (decision 0
     const [dev] = await loadDevPlugins([dir])
     const pkg = await buildPluginPackage(dir)
     // `shade-plugin build` writes it into the declaration the signature covers.
-    expect(pkg.capabilities).toEqual({ email: { need: 'optional', params: {}, lines: [] }, forms: { need: 'required', params: {}, lines: ['onSubmission'] } })
+    expect(pkg.capabilities).toEqual({
+      email: { need: 'optional', params: {}, lines: [] },
+      forms: { need: 'required', params: {}, lines: ['onSubmission'] },
+      webhooks: { need: 'required', params: { events: { 'lead.received': 'A lead came in through a form' } }, lines: ['event lead.received'] }
+    })
     expect(hasUnlistedCapabilities(unlistedCapabilities(dev!.plugin, pkg))).toBe(false)
     expect(unlistedCapabilities(dev!.plugin, { ...pkg, capabilities: { email: pkg.capabilities!.email! } }).capabilities).toEqual({ forms: { need: 'required', params: {}, lines: ['onSubmission'] } })
     const { capabilities: _none, uses: _uses, ...old } = pkg

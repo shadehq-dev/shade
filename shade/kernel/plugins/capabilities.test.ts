@@ -97,7 +97,7 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
       process: presence,
       queue: { queues: { mail: { retries: 3, backoffMs: 1000, concurrency: 1 } }, data },
       files: { maxBytes: 1024, data },
-      webhooks: { hosts: ['hooks.example.com'], data },
+      webhooks: { events: { 'card.made': 'A card was made' } },
       live: { streams: { status: { audience: 'team' } } },
       notify: { channels: ['email'] }
     }
@@ -216,12 +216,15 @@ describe('http lines (decision 0010 point 22)', () => {
 })
 
 describe('data declarations (decision 0018)', () => {
-  it('needs a data declaration with a retention kind of the plugin\'s own for kv, files, queue and webhooks', () => {
+  it('needs a data declaration with a retention kind of the plugin\'s own for kv, files and queue', () => {
     // Without one, the declaration is refused.
     expect(capabilityDeclarationProblems({ kv: {} })).toEqual(['capabilities.kv.data: Invalid input: expected object, received undefined'])
     expect(capabilityDeclarationProblems({ files: { maxBytes: 1024 } })[0]).toMatch(/^capabilities\.files\.data/)
     expect(capabilityDeclarationProblems({ queue: { queues: {} } })[0]).toMatch(/^capabilities\.queue\.data/)
-    expect(capabilityDeclarationProblems({ webhooks: { hosts: [] } })[0]).toMatch(/^capabilities\.webhooks\.data/)
+    // Webhooks keep nothing of the plugin's own (core's delivery log has its own retention); they list their events.
+    expect(capabilityDeclarationProblems({ webhooks: { events: {} } })[0]).toMatch(/^capabilities\.webhooks\.events/)
+    expect(capabilityDeclarationProblems({ webhooks: { events: { 'Order Paid': 'x' } } })[0]).toMatch(/^capabilities\.webhooks\.events/)
+    expect(capabilityDeclarationProblems({ webhooks: { events: { 'order.paid': 'An order was paid' } } })).toEqual([])
     // Data about a person needs a retention kind, and that kind must be the plugin's own.
     const retention = [{ key: 'cards', label: 'Cards', defaultDays: 30, minDays: 1, purge: async () => 0 }]
     const keeping = (data: Record<string, unknown>, extra: Partial<ShadePlugin> = {}) => {

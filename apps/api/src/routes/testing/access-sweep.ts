@@ -125,6 +125,7 @@ const PARAMS: Record<string, string> = {
   versionId: ID,
   itemId: ID,
   submission: ID,
+  delivery: ID,
   membership: ID,
   plugin: 'no-such-plugin',
   capability: 'kv',
@@ -211,6 +212,9 @@ const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown), quer
   'POST /api/tokens': { body: { name: 'Swept', kind: 'read' } },
   'POST /api/team': { body: { email: 'new@example.test', name: 'New', role: 'editor', password: PASSWORD } },
   'POST /api/users/:id/roles': { body: { role: 'no-such.role' } },
+  // An event no plugin sends: refused after the permission check.
+  'POST /api/webhooks': { body: { url: 'https://hooks.example.test/in', events: ['nobody.sends.this'] } },
+  'PUT /api/webhooks/:id': { body: { url: 'https://hooks.example.test/in', events: ['nobody.sends.this'] } },
   // User accounts stay on: the user actor needs them.
   'PUT /api/users/settings': { body: { enabled: true } },
   'PUT /api/account/locale': { body: { locale: 'en' } },

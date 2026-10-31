@@ -200,6 +200,8 @@ export { getPluginSettings } from '../features/plugin-manager/server/plugins'
 export { hasCapability } from '../features/plugin-manager/server/capabilities'
 // The plugin's own kv (decision 0010 point 18): `pluginKv(ctx)`, with `forUser(id)` for a user's keys.
 export { pluginKv } from '../features/kv/server/kv'
+// Outgoing signed webhooks (decision 0010 point 20): `sendWebhookEvent(ctx, 'order.paid', data)`, in the change's transaction.
+export { sendWebhookEvent } from '../features/webhooks/server/webhooks'
 // The plugin's outgoing requests (decision 0008 point 3): `pluginFetch(ctx, url, init)`, only to what its `network`
 // capability names, over https, never into the server's own network; the one way a plugin should call out.
 export { pluginFetch, type PluginFetchInit } from '../features/plugin-manager/server/network'

@@ -58,6 +58,7 @@
       "plugins": "Plugins",
       "email": "Email",
       "payments": "Payments",
+      "webhooks": "Webhooks",
       "users": "Users",
       "formSubmissions": "Form submissions",
       "reviews": "Reviews",
