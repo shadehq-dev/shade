@@ -120,8 +120,8 @@ What changed against the old records:
    - the docs site (Docus) at its root and every published page, for core and the official plugins, in `content/`
      (`1.getting-started`, `2.guide`, `3.developers`, `4.project`, `index.md`); the roadmap and the known issues with it
      (ticking a roadmap step off is part of that step's docs PR);
-   - **the decision records stay in `shade`** (`docs/decisions/`, with `docs/archive/`): they explain the code next to
-     them and are read before changing it;
+   - **the decision records stay in `shade`** (`docs/decisions/`): they explain the code next to them and are read
+     before changing it; the dated plans moved to the docs' *Plans* (`content/4.project/4.plans/`, 3 November 2026);
    - **docs and code change together through paired PRs**: a change to what users can do, or to a feature's code or
      tests, opens a PR in `shade-docs` with the one in `shade` (or a plugin's repository), each linking the other,
      merged together;
@@ -223,7 +223,7 @@ What changed against the old records:
    - **Not renamed:** environment variables keep the `SHADE_` prefix (none was named `cms`; `PUBLIC_URL` is replaced
      by `SHADE_API_URL` and `SHADE_ADMIN_URL`, above), Docker images (`shade`, `shade-site`, `shade-preview`,
      `shade-site-runner`), database names (`shade`, `shade_e2e_*`, `shade_test_*`), plugins' package names
-     (`shade-plugin-*`), and history: `docs/archive` and the dated plans keep the names they were written with.
+     (`shade-plugin-*`), and history: the old archive in git and the dated plans keep the names they were written with.
    - Names follow the wording rule: no category word for SHADE, and no name that repeats a word.
 
 ## Rejected alternatives

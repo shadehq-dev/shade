@@ -46,9 +46,7 @@ function notADecision(text, index, number) {
  */
 export function isChecked(file) {
   return !/(^|\/)pnpm-lock\.yaml$/.test(file)
-    && !/^docs\/[^/]*-20\d\d-\d\d-\d\d\.md$/.test(file)
-    && !/^docs\/architecture-review-[^/]*\.md$/.test(file)
-    && !/^docs\/archive\//.test(file)
+    && !/^content\/4\.project\/4\.plans\//.test(file)
     && !/(^|\/)migrations\//.test(file)
     && !/\.(png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|pdf|zip|tgz|gz|mp4|webm|svg)$/i.test(file)
 }

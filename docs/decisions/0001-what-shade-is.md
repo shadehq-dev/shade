@@ -93,7 +93,8 @@ What changed against the old records:
    - Plain words, short sentences, no hype.
    - Names follow it too: no `cms` in a name, and no name that repeats a word (`@shadestack/core`, not
      `@shadestack/shade`; [0020](0020-releases-licence-and-names.md)).
-   - History keeps its words: the old records in git, `docs/archive` and the dated plans are not rewritten.
+   - History keeps its words: the old records and the archive in git, and the dated plans (shade-docs
+     `content/4.project/4.plans/`), are not rewritten.
    - The words for SHADE's own parts are the glossary's (shade-docs `content/3.developers/0.glossary.md`): one word per
      concept, the same in the records, the docs, the admin and the code.
 
