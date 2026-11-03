@@ -224,7 +224,7 @@ What changed against the old records:
      that the admin says background work is not running, and once it runs, the worker's hardening, its `/health`
      (Redis and Postgres), that it serves nothing else, and that its heartbeat ends the admin's error.
    - **`/.well-known/security.txt`** (RFC 9116) on every role (`SHADE_SECURITY_CONTACT`, RG Digital's
-     `info@rg-digital.dev` by default), expiring a year after the day it is asked for, canonical at the admin's address,
+     `security@rg-digital.dev` by default), expiring a year after the day it is asked for, canonical at the admin's address,
      Dutch and English; a `SECURITY.md` in each repository. Public repositories get GitHub's private vulnerability
      reporting and Dependabot ([0020](0020-releases-licence-and-names.md)).
    - **Checks on every change**, for SHADE, the site and the official plugins: `pnpm security:audit` (`pnpm audit

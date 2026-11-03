@@ -6,7 +6,7 @@
  */
 
 /** RG Digital's address, for an instance that sets no contact of its own. */
-export const DEFAULT_SECURITY_CONTACT = 'mailto:info@rg-digital.dev'
+export const DEFAULT_SECURITY_CONTACT = 'mailto:security@rg-digital.dev'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
