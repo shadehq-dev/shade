@@ -184,7 +184,6 @@
   "That password is not right": "Dat wachtwoord klopt niet",
   "This link no longer works": "Deze link werkt niet meer",
   "The reset token belongs in the request body": "Het resettoken hoort in de body van het verzoek",
-  "No installed plugin keeps redirects": "Geen geïnstalleerde plugin beheert doorverwijzingen",
   "Not content": "Geen inhoud",
   "Unknown read route": "Onbekend leesadres",
   "A plugin gives only its own user roles": "Een plugin geeft alleen zijn eigen gebruikersrollen",
