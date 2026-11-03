@@ -6,6 +6,8 @@
  * every part and hook. A feature with a new part or hook adds it here.
  */
 import '../features/ai/server/mcp/manifest'
+// The calendars capability (decision 0010 point 8): calendars registers the capability it gives.
+import '../features/calendars/server/manifest'
 import '../features/consent/server/manifest'
 import '../features/data/server/manifest'
 // The email capability (decision 0008): email registers the capability it gives.

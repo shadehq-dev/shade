@@ -1,7 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { ServiceContext } from '../../../kernel/context'
+// The capability check the API runs (a plugin without `calendars` is refused), as the plugin manager registers it.
+import '../../plugin-manager/server/capabilities'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { loadPlugins } from '../../../exports/plugins'
+import { asPlugin, type ServiceContext } from '../../../kernel/context'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../kernel/db/testing'
 import { noopHooks } from '../../../kernel/hooks'
+import { resetPermissions } from '../../../kernel/permissions'
+import { definePlugin } from '../../../kernel/plugins/define'
+import { setPluginSwitch } from '../../../kernel/plugins/switch'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { and, asc, eq, ne } from 'drizzle-orm'
 import * as tables from '../../../exports/tables'
@@ -9,9 +15,23 @@ import { createLocalFiles } from '../../media/server/files'
 import { updateSettings } from '../../settings/server/settings'
 import { availableSlots, cancelBooking, ensureCalendar, reserveSlot, updateCalendar } from './calendars'
 
+/** A plugin with calendars, another one, and one without the capability. */
+const bookings = definePlugin({ name: 'bookings', version: '1.0.0', description: 'Test only', capabilities: { calendars: {} } })
+const rentals = definePlugin({ name: 'rentals', version: '1.0.0', description: 'Test only', capabilities: { calendars: {} } })
+const quiet = definePlugin({ name: 'quiet', version: '1.0.0', description: 'Test only' })
+
 describe.skipIf(!TEST_DATABASE_URL)('calendars', () => {
   let test: TestDatabase
 
+  beforeAll(async () => {
+    await loadPlugins([bookings, rentals, quiet], { db: undefined as never, migrate: false })
+    setPluginSwitch(['bookings', 'rentals', 'quiet'], ['bookings', 'rentals', 'quiet'])
+  })
+  afterAll(async () => {
+    await loadPlugins([], { db: undefined as never, migrate: false })
+    setPluginSwitch([], [])
+    resetPermissions()
+  })
   beforeEach(async () => {
     test = await createTestDatabase()
   })
@@ -19,7 +39,8 @@ describe.skipIf(!TEST_DATABASE_URL)('calendars', () => {
     await test.drop()
   })
 
-  const ctx = (): ServiceContext => ({
+  /** Core's own context: the site settings are changed through it. */
+  const site = (): ServiceContext => ({
     db: test.db,
     actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
     via: 'api',
@@ -27,6 +48,8 @@ describe.skipIf(!TEST_DATABASE_URL)('calendars', () => {
     rebuild: { request: () => {}, flush: async () => {} },
     hooks: noopHooks
   })
+  /** The context SHADE gives a plugin's code; the bookings plugin's by default. */
+  const ctx = (plugin = 'bookings'): ServiceContext => asPlugin(site(), plugin)
 
   /** The references of a calendar's bookings that are not canceled, earliest first. */
   const booked = async (calendarId: string) => (await test.db.select().from(tables.calendarBookings)
@@ -38,7 +61,7 @@ describe.skipIf(!TEST_DATABASE_URL)('calendars', () => {
 
   /** Open Monday and Tuesday 09:00–11:00 in hour slots, two places each; closed Tuesday 13 October. */
   async function calendar(capacity = 2) {
-    const created = await ensureCalendar(ctx(), 'bookings', 'default', 'Afspraken')
+    const created = await ensureCalendar(ctx(), 'default', 'Afspraken')
     return updateCalendar(ctx(), created.id, {
       slotMinutes: 60,
       capacity,
@@ -50,8 +73,8 @@ describe.skipIf(!TEST_DATABASE_URL)('calendars', () => {
   }
 
   it('creates a plugin\'s calendar once, closed until it gets hours', async () => {
-    const first = await ensureCalendar(ctx(), 'bookings', 'default', 'Afspraken')
-    expect((await ensureCalendar(ctx(), 'bookings', 'default', 'Afspraken')).id).toBe(first.id)
+    const first = await ensureCalendar(ctx(), 'default', 'Afspraken')
+    expect((await ensureCalendar(ctx(), 'default', 'Afspraken')).id).toBe(first.id)
     expect(await availableSlots(ctx(), first.id, { from: '2026-10-12', to: '2026-10-20' }, now)).toEqual([])
     await expect(updateCalendar(ctx(), first.id, { week: [[{ from: '11:00', to: '09:00' }], [], [], [], [], [], []] })).rejects.toMatchObject({ code: 'VALIDATION' })
   })
@@ -76,29 +99,29 @@ describe.skipIf(!TEST_DATABASE_URL)('calendars', () => {
   it('reserves places until a slot is full, and frees them when canceled', async () => {
     const { id } = await calendar(2)
     const start = '2026-10-19T07:00:00.000Z'
-    const first = await reserveSlot(ctx(), { calendarId: id, start, source: 'bookings', reference: 'a1' }, now)
+    const first = await reserveSlot(ctx(), { calendarId: id, start, reference: 'a1' }, now)
     expect(first).toMatchObject({ start, end: '2026-10-19T08:00:00.000Z', status: 'confirmed' })
     expect((await availableSlots(ctx(), id, { from: '2026-10-19', to: '2026-10-19' }, now))[0]!.left).toBe(1)
 
-    await reserveSlot(ctx(), { calendarId: id, start, source: 'bookings', reference: 'a2' }, now)
-    await expect(reserveSlot(ctx(), { calendarId: id, start, source: 'bookings', reference: 'a3' }, now)).rejects.toMatchObject({ code: 'CONFLICT' })
+    await reserveSlot(ctx(), { calendarId: id, start, reference: 'a2' }, now)
+    await expect(reserveSlot(ctx(), { calendarId: id, start, reference: 'a3' }, now)).rejects.toMatchObject({ code: 'CONFLICT' })
     expect((await availableSlots(ctx(), id, { from: '2026-10-19', to: '2026-10-19' }, now)).map(slot => slot.start)).toEqual(['2026-10-19T08:00:00.000Z'])
 
-    await cancelBooking(ctx(), first.id, 'bookings')
+    await cancelBooking(ctx(), first.id)
     expect(await booked(id)).toEqual(['a2'])
-    await reserveSlot(ctx(), { calendarId: id, start, source: 'bookings', reference: 'a3' }, now)
+    await reserveSlot(ctx(), { calendarId: id, start, reference: 'a3' }, now)
   })
 
   it('never overbooks the last place, however many ask at once', async () => {
     const { id } = await calendar(1)
     const start = '2026-10-20T08:00:00.000Z'
-    const results = await Promise.allSettled(Array.from({ length: 5 }, (_, index) => reserveSlot(ctx(), { calendarId: id, start, source: 'bookings', reference: `r${index}` }, now)))
+    const results = await Promise.allSettled(Array.from({ length: 5 }, (_, index) => reserveSlot(ctx(), { calendarId: id, start, reference: `r${index}` }, now)))
     expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1)
   })
 
   it('refuses times that are not slots: closed, off the grid, too soon or too far', async () => {
     const { id } = await calendar()
-    const refuse = (start: string) => expect(reserveSlot(ctx(), { calendarId: id, start, source: 'bookings', reference: 'x' }, now)).rejects.toMatchObject({ code: 'CONFLICT' })
+    const refuse = (start: string) => expect(reserveSlot(ctx(), { calendarId: id, start, reference: 'x' }, now)).rejects.toMatchObject({ code: 'CONFLICT' })
     await refuse('2026-10-13T07:00:00.000Z') // closed Tuesday
     await refuse('2026-10-19T07:30:00.000Z') // not a slot start
     await refuse('2026-10-12T07:00:00.000Z') // within the notice
@@ -110,10 +133,10 @@ describe.skipIf(!TEST_DATABASE_URL)('calendars', () => {
     const { id, timeZone } = await calendar()
     expect(timeZone).toBe('Europe/Amsterdam')
     // The same 09:00 opening in London is an hour later in UTC than in Amsterdam.
-    await updateSettings(ctx(), { timeZone: 'Europe/London' })
+    await updateSettings(site(), { timeZone: 'Europe/London' })
     const slots = await availableSlots(ctx(), id, { from: '2026-10-19', to: '2026-10-19' }, now)
     expect(slots.map(slot => slot.start)).toEqual(['2026-10-19T08:00:00.000Z', '2026-10-19T09:00:00.000Z'])
-    await expect(updateSettings(ctx(), { timeZone: 'Mars/Olympus' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(updateSettings(site(), { timeZone: 'Mars/Olympus' })).rejects.toMatchObject({ code: 'VALIDATION' })
   })
 
   it('refuses overlapping periods, gives stored overlaps each time once, and drops closed days that have passed', async () => {
@@ -131,21 +154,29 @@ describe.skipIf(!TEST_DATABASE_URL)('calendars', () => {
     const { id } = await calendar(1)
     await updateCalendar(ctx(), id, { slotMinutes: 30, capacity: 1, bufferMinutes: 30, week: [[{ from: '09:00', to: '12:00' }], [], [], [], [], [], []], noticeMinutes: 0, daysAhead: 14 }, now)
     // 10:00 booked: 09:30 and 10:30 are inside its half-hour buffer; 09:00 and 11:00 are free.
-    await reserveSlot(ctx(), { calendarId: id, start: '2026-10-19T08:00:00.000Z', source: 'bookings', reference: 'b1' }, now)
+    await reserveSlot(ctx(), { calendarId: id, start: '2026-10-19T08:00:00.000Z', reference: 'b1' }, now)
     expect((await availableSlots(ctx(), id, { from: '2026-10-19', to: '2026-10-19' }, now)).map(slot => slot.start)).toEqual(['2026-10-19T07:00:00.000Z', '2026-10-19T09:00:00.000Z', '2026-10-19T09:30:00.000Z'])
-    await expect(reserveSlot(ctx(), { calendarId: id, start: '2026-10-19T08:30:00.000Z', source: 'bookings', reference: 'b2' }, now)).rejects.toMatchObject({ code: 'CONFLICT' })
+    await expect(reserveSlot(ctx(), { calendarId: id, start: '2026-10-19T08:30:00.000Z', reference: 'b2' }, now)).rejects.toMatchObject({ code: 'CONFLICT' })
   })
 
-  it('keeps a plugin to its own calendar and bookings, and writes in its transaction', async () => {
+  it('keeps a plugin to its own calendars and bookings, and writes in its transaction', async () => {
     const { id } = await calendar()
     const start = '2026-10-19T07:00:00.000Z'
-    await expect(reserveSlot(ctx(), { calendarId: id, start, source: 'rentals', reference: 'x' }, now)).rejects.toMatchObject({ code: 'VALIDATION' })
-    const booking = await reserveSlot(ctx(), { calendarId: id, start, source: 'bookings', reference: 'a1' }, now)
-    await expect(cancelBooking(ctx(), booking.id, 'rentals')).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    const booking = await reserveSlot(ctx(), { calendarId: id, start, reference: 'a1' }, now)
+    // Another plugin finds neither the calendar nor the booking, and its own calendar of the same key is its own.
+    await expect(reserveSlot(ctx('rentals'), { calendarId: id, start, reference: 'x' }, now)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    await expect(availableSlots(ctx('rentals'), id, { from: '2026-10-19', to: '2026-10-19' }, now)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    await expect(updateCalendar(ctx('rentals'), id, { capacity: 9 }, now)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    await expect(cancelBooking(ctx('rentals'), booking.id)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    expect((await ensureCalendar(ctx('rentals'), 'default', 'Verhuur')).id).not.toBe(id)
+    // Without the capability, or with core's own context, nothing at all.
+    await expect(ensureCalendar(ctx('quiet'), 'default', 'Stil')).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(availableSlots(site(), id, { from: '2026-10-19', to: '2026-10-19' }, now)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    expect(await booked(id)).toEqual(['a1'])
 
     // A plugin's transaction that fails takes the reservation with it.
     await expect(test.db.transaction(async (tx) => {
-      await reserveSlot(Object.create(ctx(), { db: { value: tx } }) as ServiceContext, { calendarId: id, start, source: 'bookings', reference: 'a2' }, now)
+      await reserveSlot(Object.create(ctx(), { db: { value: tx } }) as ServiceContext, { calendarId: id, start, reference: 'a2' }, now)
       throw new Error('the plugin could not store its record')
     })).rejects.toThrow(/could not store/)
     expect(await booked(id)).toEqual(['a1'])

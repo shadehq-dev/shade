@@ -1,5 +1,6 @@
 import { getTableName } from 'drizzle-orm'
 import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core'
+import { forPlugin } from '../../../kernel/context'
 import { pluginKey, repeatProblems, shortKeyProblem } from '../../../kernel/plugins/names'
 import * as z from 'zod'
 import { derivedLinesOf, registerCapability } from '../../../kernel/plugins/capabilities'
@@ -45,7 +46,14 @@ registerManifestPart({
   register: (plugin) => {
     for (const source of plugin.personalData ?? []) {
       const key = pluginKey(plugin.name, source.key)
-      registerPersonalData({ ...source, key })
+      // The plugin's code runs with the plugin's context, for the admin who asked: its own services work there.
+      const { find, erase } = source
+      registerPersonalData({
+        ...source,
+        key,
+        find: (ctx, email) => find(forPlugin(ctx, plugin.name), email),
+        ...(erase ? { erase: (ctx, email) => erase(forPlugin(ctx, plugin.name), email) } : {})
+      })
       registered.push(key)
     }
   },

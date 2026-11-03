@@ -124,6 +124,11 @@ a reminder with each booking (in its transaction), its *Reminder (hours before)*
 0 for none; none for an appointment sooner than that), with when, where and the cancel link, and calls it off with a
 cancellation. Two threat-model rows name their tests.
 
+*Amended* on 3 November 2026 (the refinement review): points 6 and 8. A plugin starts, reads, cancels and refunds only
+its own payments, and keeps only its own calendars and bookings: the services take the plugin from the context SHADE
+gave its code (another plugin's payment, calendar or booking is not found), instead of a `source` argument. Calendars
+need the new `calendars` capability ([0008](0008-one-capabilities-declaration.md)), trusted plugins only.
+
 ## Context
 Plugins cover many kinds of client systems, and several need the same building blocks: a shop, bookings, event tickets
 and donations all take payments; forms, orders and bookings all send email. Built per plugin, each would be solved
@@ -217,7 +222,7 @@ What changed with this rewrite:
      ([0007](0007-trusted-and-untrusted-plugins.md)).
 8. **Calendars and availability** (`features/calendars`, was `features/scheduling`; renamed on 24 October 2026, with
    the audit action `calendars.hours.update`, was `scheduling.hours.update`, migration 0021).
-   - Calendars belong to a plugin (`ensureCalendar(ctx, source, key, name)`), created closed until they get hours:
+   - Calendars belong to a plugin (`ensureCalendar(ctx, key, name)`, with the `calendars` capability), created closed until they get hours:
      opening periods per weekday (no overlaps), slot length, places per slot, a buffer around each booking, closed days,
      minimum notice and how far ahead.
    - One time zone per site (the site setting `timeZone`, Europe/Amsterdam by default), used by every calendar: one

@@ -50,6 +50,11 @@ tests, with two rows joining it. The SDK's `postWebhook` is removed: a plugin ca
 
 *Amended* on 29 October 2026 (editor plan C9, Dimitri, 28 October 2026: "remove now, rebuild next" and the theme on the canvas): the `blocks` capability is removed with the sandbox's blocks ([0007](0007-trusted-and-untrusted-plugins.md)); the sandbox's capabilities are its admin pages, routes, hooks, email and kv.
 
+*Amended* on 3 November 2026 (the refinement review: payments and calendars reach only the calling plugin's own):
+point 1's table gains `calendars`, a plugin's own calendars and bookings ([0010](0010-services-shade-gives-plugins.md)
+point 8), trusted plugins only. Payments and calendars now take the plugin from the context SHADE gave its code, as kv,
+files and notify do, instead of a `source` argument a plugin could set to another plugin's name.
+
 ## Context
 A plugin's consent screen is where an admin learns what a plugin will do on their instance. Until now SHADE said it in
 three lists, each grown in its own step:
@@ -115,7 +120,8 @@ admins only, which can be relaxed later.
    | `live` | live updates to browsers (server-sent events) | trusted | the routes with `live` | built (31 October 2026, [0010](0010-services-shade-gives-plugins.md) point 24) |
    | `notify` | notifications, at once or at a set time | trusted | channels (`email`) | built (31 October 2026, [0010](0010-services-shade-gives-plugins.md) point 25) |
    | `email` | send email through the email provider; an untrusted plugin only to the instance's admins, never other addresses | both | — | `email:send` (untrusted, `emailAdmins` as proposed); the manifest's `services: ['email']` |
-   | `payments` | take payments through the hosted checkout | trusted | — | the manifest's `services: ['payments']` |
+   | `payments` | take payments through the hosted checkout; only its own payments are found, cancelled or refunded | trusted | — | the manifest's `services: ['payments']` |
+   | `calendars` | its own calendars with opening hours, and bookings in them | trusted | — | built (3 November 2026; plugins named their calendars by a `source` argument before) |
    | `users` | user roles and their abilities ([0011](0011-visitors-routes-and-groups.md)), routes for users knowing who they are, tables referring to user accounts, a profile table, roles plugins requiring it may check | trusted | roles, scopes, abilities (`can`), `canGive`, each user route with the ability it needs, the tables, the profile table, the shared roles | `visitorRoutes`, `visitorTables`, `visitorGroups`, `sharedVisitorGroups`; the manifest's `services: ['visitor-accounts']` |
    | `content` | read published content and plugins' read models; for a trusted plugin also serve read models under `/api/v1/content/<plugin>` and keys of the site data | both (untrusted: reading only) | paths, keys | `content:read` (untrusted), `readRoutes` |
    | `rebuild` | take part in every rebuild of the frontends | trusted | — | `rebuilds` |
