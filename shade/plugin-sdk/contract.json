@@ -247,6 +247,7 @@
       "hasCapability": { "since": "0.1.0", "kind": "value" },
       "id": { "since": "0.1.0", "kind": "value" },
       "inScope": { "since": "0.1.0", "kind": "value" },
+      "inTransaction": { "since": "0.1.0", "kind": "value" },
       "isAvailable": { "since": "0.1.0", "kind": "value" },
       "isMaskedWebhook": { "since": "0.1.0", "kind": "value" },
       "isShadeError": { "since": "0.1.0", "kind": "value" },
@@ -319,6 +320,7 @@
       "versionUuidParent": { "since": "0.1.0", "kind": "value" },
       "versionsAwaitingPublish": { "since": "0.1.0", "kind": "value" },
       "visitorRouteList": { "since": "0.1.0", "kind": "value" },
+      "withDb": { "since": "0.1.0", "kind": "value" },
       "zonedInstant": { "since": "0.1.0", "kind": "value" }
     },
     "@shadestack/plugin-sdk/site": {

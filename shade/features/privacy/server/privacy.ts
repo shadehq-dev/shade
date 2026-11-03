@@ -1,6 +1,6 @@
 import { getTableName } from 'drizzle-orm'
 import type { PgTable } from 'drizzle-orm/pg-core'
-import type { ServiceContext } from '../../../kernel/context'
+import { inTransaction, type ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
 import { parseInput, unauthorized } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
@@ -200,7 +200,7 @@ export async function erasePersonalData(ctx: ServiceContext, input: PersonQuery)
   for (const source of personalDataSources()) {
     if (source.erase) {
       const erase = source.erase
-      const count = await ctx.db.transaction(tx => erase(contextWith(ctx, tx as unknown as ServiceContext['db']), email))
+      const count = await inTransaction(ctx, txCtx => erase(txCtx, email))
       if (count) result.deleted[source.key] = count
     } else {
       const kept = (await source.find(ctx, email)).length
@@ -214,11 +214,6 @@ export async function erasePersonalData(ctx: ServiceContext, input: PersonQuery)
     meta: { ...result }
   })
   return result
-}
-
-/** The context with another database handle (a transaction), keeping the lazy getters intact. */
-function contextWith(ctx: ServiceContext, db: ServiceContext['db']): ServiceContext {
-  return Object.create(ctx, { db: { value: db } }) as ServiceContext
 }
 
 // ─── sources ────────────────────────────────────────────────────────────────────────────────────────────────────

@@ -13,7 +13,7 @@ import { pluginFileData } from './files.sql'
  * - Every call checks the capability first (`requireCapability`); the declared `maxBytes` is the plugin's total.
  * - A file is at most `PLUGIN_FILE_MAX_BYTES`; the total is checked in the write's transaction, under a lock per
  *   plugin, so concurrent writes can't pass it.
- * - Pass the transaction of the change a file belongs to (`Object.create(ctx, { db: { value: tx } })`): an invoice is
+ * - Pass the transaction of the change a file belongs to (`withDb(ctx, tx)`): an invoice is
  *   kept exactly when its order is paid.
  * - A plugin serves its files to whoever may read them through its own routes (a `Response` with the bytes), after
  *   its own permission check.
