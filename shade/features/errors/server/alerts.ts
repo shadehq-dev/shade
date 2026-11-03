@@ -294,7 +294,7 @@ async function emailAdmins(ctx: ServiceContext, what: string, compose: (words: W
     for (const { language, to } of await languageGroups(ctx.db, admins.map(admin => admin.email))) {
       const words = WORDS[language]
       const { title, items } = compose(words)
-      await sendEmail(ctx, { to, subject: words.subject(siteName || 'SHADE', title), text: [title, '', ...items.map(item => `- ${item}`), '', words.footer].join('\n') }, 'alerts')
+      await sendEmail(ctx, { to, subject: words.subject(siteName || 'SHADE', title), text: [title, '', ...items.map(item => `- ${item}`), '', words.footer].join('\n') }, { source: 'alerts' })
     }
     return true
   } catch (error) {

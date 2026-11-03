@@ -68,7 +68,7 @@ export async function notify(ctx: ServiceContext, input: NotificationMessage, op
   const plugin = await checked(ctx)
   const message = parseInput(NotificationMessage, input)
   if (!options.at || options.at.getTime() <= Date.now()) {
-    await sendEmail(channelContext(ctx), { to: [message.to.email], subject: message.subject, text: message.text, ...(message.replyTo ? { replyTo: message.replyTo } : {}) }, plugin)
+    await sendEmail(channelContext(ctx), { to: [message.to.email], subject: message.subject, text: message.text, ...(message.replyTo ? { replyTo: message.replyTo } : {}) }, { source: plugin })
     return
   }
   const key = parseInput(NotificationKey, options.key)
@@ -106,7 +106,7 @@ export async function sendDueNotifications(ctx: ServiceContext, now = new Date()
         throw new Skipped('The plugin no longer has the notify capability')
       })
       // The email service: core's own send, as the plugin's message (the notify capability covers its channel).
-      await sendEmail(channelContext(ctx), { to: [row.recipient], subject: row.subject, text: row.body, ...(row.replyTo ? { replyTo: row.replyTo } : {}) }, row.plugin)
+      await sendEmail(channelContext(ctx), { to: [row.recipient], subject: row.subject, text: row.body, ...(row.replyTo ? { replyTo: row.replyTo } : {}) }, { source: row.plugin })
       result.sent++
     } catch (error) {
       const skipped = error instanceof Skipped

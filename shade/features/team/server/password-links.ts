@@ -77,7 +77,7 @@ export async function requestPasswordReset(ctx: ServiceContext, input: ForgotPas
   const url = await issueLink(ctx, user.id, RESET_MS)
   const { words, siteName } = await wordsFor(ctx, user.locale)
   try {
-    await sendEmail(ctx, { to: [user.email], subject: words.resetSubject(siteName), text: words.reset(user.name, siteName, url).join('\n') }, 'password-reset', { link: true })
+    await sendEmail(ctx, { to: [user.email], subject: words.resetSubject(siteName), text: words.reset(user.name, siteName, url).join('\n') }, { source: 'password-reset', link: true })
   } catch (error) {
     console.error('[users] the password reset email could not be sent', error)
   }
@@ -98,7 +98,7 @@ export async function sendInvitation(ctx: ServiceContext, id: string): Promise<{
   if (!await isEmailConfigured(ctx.db)) throw conflict('Set up email first')
   const url = await issueLink(ctx, user.id, INVITE_MS)
   const { words, siteName } = await wordsFor(ctx, user.locale)
-  await sendEmail(ctx, { to: [user.email], subject: words.inviteSubject(siteName), text: words.invite(user.name, siteName, url).join('\n') }, 'invitation', { link: true })
+  await sendEmail(ctx, { to: [user.email], subject: words.inviteSubject(siteName), text: words.invite(user.name, siteName, url).join('\n') }, { source: 'invitation', link: true })
   await recordAudit(ctx.db, ctx, { action: 'team.manage', targetType: 'team-member', targetId: user.id, summary: `Invited ${user.email}` })
   return { ok: true }
 }
@@ -152,9 +152,9 @@ export async function requestEmailChange(ctx: ServiceContext, input: RequestEmai
   await ctx.db.insert(authVerifications).values({ identifier: `${EMAIL_PREFIX}${hashOf(token)}`, value: JSON.stringify({ userId: user.id, email }), expiresAt: new Date(Date.now() + EMAIL_MS) })
   const url = `${(ctx.adminUrl ?? '').replace(/\/+$/, '')}/confirm-email?token=${token}`
   const { words, siteName } = await wordsFor(ctx, user.locale)
-  await sendEmail(ctx, { to: [email], subject: words.emailSubject(siteName), text: words.email(user.name, siteName, url).join('\n') }, 'email-change', { link: true })
+  await sendEmail(ctx, { to: [email], subject: words.emailSubject(siteName), text: words.email(user.name, siteName, url).join('\n') }, { source: 'email-change', link: true })
   try {
-    await sendEmail(ctx, { to: [user.email], subject: words.emailNoticeSubject(siteName), text: words.emailNotice(user.name, siteName, email).join('\n') }, 'email-change')
+    await sendEmail(ctx, { to: [user.email], subject: words.emailNoticeSubject(siteName), text: words.emailNotice(user.name, siteName, email).join('\n') }, { source: 'email-change' })
   } catch (error) {
     console.error('[users] the email change notice could not be sent', error)
   }

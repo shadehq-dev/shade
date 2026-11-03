@@ -38,7 +38,6 @@ const ID = '00000000-0000-4000-8000-0000000000a1'
 /** A built-in collection, so the collection services get as far as their permission check. */
 const FORMS = 'forms'
 
-const PLUGIN_SERVICE = 'a shared service plugins call after their own checks (decision 0010; said in its comment)'
 const PLUGIN_CONTEXT = 'only works with the context SHADE gave a plugin\'s code, and refuses any other'
 const PROTECTION = 'the API\'s request protection (rate limits, idempotency keys), before anyone is known'
 const PLUGIN_LOADER = 'the plugin loader\'s own reads, at start and when plugins change'
@@ -285,7 +284,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   resolveApiToken: open('finds who is calling: the token is the proof'),
   resolveSession: open('finds who is calling: the session cookie is the proof'),
   runDueSchedules: open(`${CORE_WORK}; each schedule runs as the editor who made it, checked again`),
-  sendEmail: open(PLUGIN_SERVICE),
+  sendEmail: open('a shared service plugins and core call after their own checks; it checks a plugin\'s email capability first, and labels its mail with the plugin from its context (decision 0010 point 7)'),
   sendUserMail: open('Better Auth\'s emails to users (confirm, reset), sent by SHADE itself'),
   sendWebhookEvent: open(`${PLUGIN_CONTEXT}; it checks the webhooks capability of the plugin first, and sends only events it declares (decision 0010 point 20)`),
   sendLiveUpdate: open(`${PLUGIN_CONTEXT}; it checks the live capability of the plugin first, and says only "ask again" to pages that may already read the route (decision 0010 point 24)`),

@@ -582,7 +582,7 @@ export async function sandboxCall(ctx: BridgeContext, plugin: string, method: st
       const text = textOf(params, 'text', 20_000)
       const admins = await ctx.db.select({ email: teamMembers.email }).from(teamMembers).where(and(eq(teamMembers.role, 'admin'), eq(teamMembers.active, true)))
       if (!admins.length) return null
-      await sendEmail(reader, { to: admins.map(admin => admin.email).slice(0, 50), subject: `[${plugin}] ${subject}`, text }, `plugin:${plugin}`)
+      await sendEmail(reader, { to: admins.map(admin => admin.email).slice(0, 50), subject: `[${plugin}] ${subject}`, text }, { source: plugin })
       return null
     }
     default:

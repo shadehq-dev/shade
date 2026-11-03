@@ -207,7 +207,7 @@ export async function sendUserMail(ctx: ServiceContext, mail: UserMail): Promise
     const siteName = settingsIn(site, language).siteName
     const text = words[mail.kind]
     const name = mail.name.replace(/[\r\n]+/g, ' ').trim()
-    await sendEmail(ctx, { to: [mail.to], subject: text.subject(siteName).replace(/[\r\n]+/g, ' ').slice(0, 200), text: text.body(name, siteName, mail.url).join('\n') }, 'user-accounts', { link: true })
+    await sendEmail(ctx, { to: [mail.to], subject: text.subject(siteName).replace(/[\r\n]+/g, ' ').slice(0, 200), text: text.body(name, siteName, mail.url).join('\n') }, { source: 'user-accounts', link: true })
   } catch (error) {
     console.error(`[users] the ${mail.kind} email could not be sent`, error)
   }

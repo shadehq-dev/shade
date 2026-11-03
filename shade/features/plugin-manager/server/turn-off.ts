@@ -163,7 +163,7 @@ async function notifyAdmins(ctx: ServiceContext, name: string, done: { redirectI
     for (const { language, to } of await languageGroups(ctx.db, others)) {
       const words = language === 'nl' ? OFF_WORDS.nl : OFF_WORDS.en
       const choices = done.redirectItemsTo && done.redirected ? [words.redirected(done.redirected, done.redirectItemsTo)] : []
-      await sendEmail(ctx, { to, subject: words.subject(name), text: words.body(ctx.actor?.name ?? 'SHADE', name, choices).join('\n') }, 'plugins')
+      await sendEmail(ctx, { to, subject: words.subject(name), text: words.body(ctx.actor?.name ?? 'SHADE', name, choices).join('\n') }, { source: 'plugins' })
     }
   } catch (error) {
     console.error(`[plugins] could not tell the other admins that ${name} was switched off`, error)

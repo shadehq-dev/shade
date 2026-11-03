@@ -128,6 +128,7 @@ cancellation. Two threat-model rows name their tests.
 its own payments, and keeps only its own calendars and bookings: the services take the plugin from the context SHADE
 gave its code (another plugin's payment, calendar or booking is not found), instead of a `source` argument. Calendars
 need the new `calendars` capability ([0008](0008-one-capabilities-declaration.md)), trusted plugins only.
+Point 7 likewise: a plugin's email is labelled with the plugin from its context; it names no `source` of its own.
 
 ## Context
 Plugins cover many kinds of client systems, and several need the same building blocks: a shop, bookings, event tickets
@@ -209,7 +210,8 @@ What changed with this rewrite:
      payments is on.
    - Trusted plugins only.
 7. **Email** (capability `email`, `features/email`).
-   - `sendEmail(ctx, { to, subject, text, replyTo }, source)`: plain text only. It throws CONFLICT when email is not set
+   - `sendEmail(ctx, { to, subject, text, replyTo })`: plain text only. A plugin's email is labelled with the plugin
+     from its context; core's own mail names its label (`{ source: 'forms' }`). It throws CONFLICT when email is not set
      up. A delivery failure waits in the log and is tried again, then given up; the test email fails at once.
    - **SMTP is the default driver** (nodemailer, always encrypted: TLS, or STARTTLS required), so a client uses any
      provider they already have (an EU host, Microsoft 365, Scaleway TEM). **Brevo** (EU, France) over `fetch` is a

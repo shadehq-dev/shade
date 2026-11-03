@@ -234,5 +234,6 @@
   "Private files are a plugin's own: use the context SHADE gave the plugin's code": "Privébestanden horen bij een plugin: gebruik de context die SHADE de code van de plugin gaf",
   "Notifications are a plugin's own: use the context SHADE gave the plugin's code": "Meldingen horen bij een plugin: gebruik de context die SHADE de code van de plugin gaf",
   "Payments are a plugin's own: use the context SHADE gave the plugin's code": "Betalingen horen bij een plugin: gebruik de context die SHADE de code van de plugin gaf",
-  "Calendars are a plugin's own: use the context SHADE gave the plugin's code": "Agenda’s horen bij een plugin: gebruik de context die SHADE de code van de plugin gaf"
+  "Calendars are a plugin's own: use the context SHADE gave the plugin's code": "Agenda’s horen bij een plugin: gebruik de context die SHADE de code van de plugin gaf",
+  "A plugin's email is its own: leave out the source, SHADE names the plugin": "De e-mail van een plugin is van de plugin zelf: laat de bron weg, SHADE noemt de plugin"
 }
