@@ -18,7 +18,7 @@ import './kept-data'
  * (Dimitri, 31 October 2026).
  *
  * - Only from the plugin's own context, with the `notify` capability (`requireCapability`), as kv and files.
- * - Plan a message in the transaction of the change it is about (`Object.create(ctx, { db: { value: tx } })`): a
+ * - Plan a message in the transaction of the change it is about (`withDb(ctx, tx)`): a
  *   booking that rolls back plans nothing, and calling it off with the cancellation is kept exactly when that is.
  * - When it is due, it goes only while the plugin is on and still has the capability; otherwise it is `skipped`.
  */

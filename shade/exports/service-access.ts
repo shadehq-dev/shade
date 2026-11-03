@@ -299,6 +299,8 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   actAsPlugin: open('not a service: marks the context as its plugin\'s own work (decision 0008); reads nothing'),
   asPlugin: open('not a service: marks the context as the plugin acting as itself; reads nothing'),
   forPlugin: open('not a service: marks the context as a plugin\'s, for whoever caused the event; reads nothing'),
+  inTransaction: open('not a service: runs work in a transaction of the context\'s own database, as the same caller; reads nothing'),
+  withDb: open('not a service: puts the same context on another database handle (a transaction); reads nothing'),
   userRouteContext: open('not a service: binds the user of a user route to the context; reads nothing'),
 
   // A database and no actor: they cannot check one, so every caller has checked before (or is SHADE itself).

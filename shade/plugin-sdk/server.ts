@@ -53,6 +53,8 @@ export type { PluginFormSubmission, PublishedForm, PublishedFormField } from '..
 
 // Services: context, permissions, errors, audit, hooks.
 export type { ServiceContext } from '../kernel/context'
+// A context on a transaction, still the plugin's own: what is written with it is kept exactly when the change is.
+export { inTransaction, withDb } from '../kernel/context'
 /**
  * The context for the plugin's own work, acting as itself (decision 0008): `ctx` with the plugin's own actor, which
  * may do exactly what the manifest's `uses` lists, audited as `plugin:<name>`. Core already hands this to the
@@ -61,8 +63,8 @@ export type { ServiceContext } from '../kernel/context'
  * `listEntries(actAsPlugin(ctx), 'shop-products', …)`.
  * - Only ever the plugin core made `ctx` for when it called the plugin's code, never another one. It throws for a
  *   context core did not make (a copy such as `{ ...ctx }`, or one made up), and for one whose `ctx.plugin` the
- *   plugin's code changed: `ctx.plugin` is not what decides. A context derived with `Object.create(ctx, …)` (a
- *   transaction's) is fine.
+ *   plugin's code changed: `ctx.plugin` is not what decides. A context on a transaction (`withDb`, `inTransaction`)
+ *   is fine.
  * - Not for work an editor started (session routes, hooks an editor caused): keep their context there, so they do
  *   only what they may themselves.
  */

@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, lte, or, sql } from 'drizzle-orm'
 import type * as z from 'zod'
-import type { ServiceContext } from '../../../kernel/context'
+import { withDb, type ServiceContext } from '../../../kernel/context'
 import { conflict, isShadeError, notFound, parseInput, validation } from '../../../kernel/errors'
 import { assertCan, assertSignedIn, can } from '../../../kernel/permissions'
 import type { Action } from '../../../kernel/actions'
@@ -251,8 +251,7 @@ export function schedulesJob(db: Database): BackgroundSchedule {
     name: 'publishing.schedules',
     intervalMs: 60_000,
     run: async (ctx: ServiceContext): Promise<void> => {
-      // Without spreading: the context's lazy parts (files, rebuild) stay lazy.
-      await runDueSchedules(Object.create(ctx, { db: { value: db } }) as ServiceContext)
+      await runDueSchedules(withDb(ctx, db))
     }
   }
 }

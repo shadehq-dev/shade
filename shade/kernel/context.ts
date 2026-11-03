@@ -1,5 +1,5 @@
 import { pluginActor, type Actor, type Via } from './actor'
-import type { Database } from './db'
+import type { Database, DbOrTx } from './db'
 import type { HookRunner } from './hooks'
 import type { Cache, Counters, RebuildTrigger, EmailDriver, Leases, Messages, PaymentProvider, PreviewTokens, FilesDriver, ThreadChecks, WorkQueue } from './ports'
 import type { Vault } from './vault'
@@ -90,9 +90,9 @@ function recorded<C extends ServiceContext>(ctx: C, plugin: string): C {
 
 /**
  * The plugin core made this context for (`forPlugin`, `asPlugin`), or null when it made none: core's own
- * contexts, and contexts copied or made up by a plugin's code. A context derived from one core made
- * (`Object.create(ctx, { db: { value: tx } })`, as a transaction does) is still that plugin's: the nearest context
- * core made along the prototypes decides, never `ctx.plugin`.
+ * contexts, and contexts copied or made up by a plugin's code. A context derived from one core made (`withDb`, as a
+ * transaction does) is still that plugin's: the nearest context core made along the prototypes decides, never
+ * `ctx.plugin`.
  */
 export function pluginOfContext(ctx: object): string | null {
   for (let current: object | null = ctx; current; current = Object.getPrototypeOf(current) as object | null) {
@@ -100,6 +100,21 @@ export function pluginOfContext(ctx: object): string | null {
     if (plugin !== undefined) return plugin
   }
   return null
+}
+
+/**
+ * `ctx` with another database handle, mostly a transaction: what a service does with it is kept exactly when the
+ * transaction is (an invoice's file with its order, a reminder with its booking). Without spreading, so the lazy parts
+ * (files, rebuild) stay lazy, and still the plugin's context it was (`pluginOfContext`).
+ */
+export function withDb<C extends ServiceContext>(ctx: C, db: DbOrTx): C {
+  // A transaction is not a `Database` in drizzle's types, but answers everything a service asks of one.
+  return Object.create(ctx, { db: { value: db, enumerable: true } }) as C
+}
+
+/** Runs `work` in a transaction of `ctx`'s database, with `ctx` on that transaction (`withDb`). */
+export function inTransaction<C extends ServiceContext, T>(ctx: C, work: (ctx: C) => Promise<T>): Promise<T> {
+  return ctx.db.transaction(tx => work(withDb(ctx, tx)))
 }
 
 /**
