@@ -44,10 +44,11 @@ export const UpdatePaymentSettingsInput = PaymentSettings.extend({
 })
 export type UpdatePaymentSettingsInput = z.infer<typeof UpdatePaymentSettingsInput>
 
-/** What a plugin asks for: an amount, what it is for, and where the visitor returns. */
+/**
+ * What a plugin asks for: an amount, what it is for, and where the visitor returns. The payment is the calling
+ * plugin's own (its context says which), and its `payments.onStatus` hears every change.
+ */
 export const CheckoutInput = z.object({
-  /** The plugin it is for (`commerce`); its `payments.onStatus` hears every change. */
-  source: z.string().regex(/^[a-z][a-z0-9-]*$/).max(64),
   /** The plugin's own record (an order id). */
   reference: z.string().min(1).max(200),
   amountCents: z.number().int().min(1).max(100_000_000),

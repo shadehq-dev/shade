@@ -309,6 +309,7 @@
         "notify": "Sends notifications",
         "email": "Sends email through this site’s email provider; an untrusted plugin only to the admins of this site",
         "payments": "Takes payments through the payment provider’s checkout, and refunds them",
+        "calendars": "Keeps its own calendars with opening hours, and books times in them",
         "users": "Users: it sees which user is signed in on its routes for users, gives user roles, and keeps data that belongs to user accounts (deleted with the account)",
         "content": "Reads the published content of the site; with addresses listed, adds to what the site and other frontends read when they build",
         "rebuild": "Takes part in every new build of the site and the other frontends",
