@@ -1,9 +1,9 @@
 import { and, asc, count, desc, eq, lte } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Paginated } from '../../../kernel/common'
-import type { ServiceContext } from '../../../kernel/context'
+import { pluginOfContext, type ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
-import { conflict, parseInput } from '../../../kernel/errors'
+import { conflict, forbidden, parseInput } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
 import { requireCapability } from '../../../kernel/plugins/capabilities'
 import { pageOf, toIso } from '../../../kernel/service-helpers'
@@ -120,9 +120,20 @@ export const EMAIL_RETRY_DELAYS_MS = [60_000, 5 * 60_000, 30 * 60_000, 2 * 60 * 
 
 const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error)).slice(0, 500)
 
+/** What `sendEmail` takes besides the message; `source` is core's own label, never a plugin's. */
+export interface SendEmailOptions {
+  /** Core's label for the Email screen (`forms`, `test`, `alerts`); refused with a plugin's context. */
+  source?: string
+  retry?: boolean
+  link?: boolean
+}
+
 /**
- * Sends one plain-text email for `source` (`forms`, `test`). No permission check: callers are services
- * that checked their own. CONFLICT when email is not set up.
+ * Sends one plain-text email. No permission check: callers are services that checked their own. CONFLICT when email
+ * is not set up.
+ * - Who sent it is the email's `source` on the Email screen. A plugin's email is the plugin's own: SHADE takes its
+ *   name from the context it gave the plugin's code, and refuses a `source` the plugin names itself (FORBIDDEN).
+ *   Core's own mail names its label in `source`.
  * - A delivery failure (the provider is down, a time-out) is not lost: the email waits in the log as `retrying`,
  *   with its message, and `retryEmails` tries again on the schedule of `EMAIL_RETRY_DELAYS_MS`. The caller is not
  *   told; it carries on as if the email went out later.
@@ -134,9 +145,13 @@ const reasonOf = (error: unknown) => (error instanceof Error ? error.message : S
  * - A refusal before sending (not set up, an invalid message) is logged as `failed` too, then thrown, so the Email
  *   screen shows mails that never left.
  */
-export async function sendEmail(ctx: ServiceContext, input: z.input<typeof EmailMessage>, source: string, options: { retry?: boolean, link?: boolean } = {}): Promise<void> {
+export async function sendEmail(ctx: ServiceContext, input: z.input<typeof EmailMessage>, options: SendEmailOptions = {}): Promise<void> {
   // A plugin sends email only with the email capability (decision 0008); core's own mail passes.
   await requireCapability(ctx, 'email')
+  const plugin = pluginOfContext(ctx)
+  if (plugin && options.source !== undefined) throw forbidden('A plugin\'s email is its own: leave out the source, SHADE names the plugin')
+  const source = plugin ?? options.source
+  if (!source) throw new Error('Core\'s own email names its source')
   const refused = async (error: unknown) => {
     const raw = (input ?? {}) as { to?: unknown, subject?: unknown }
     await ctx.db.insert(emailLog).values({
@@ -231,7 +246,7 @@ export async function sendTestEmail(ctx: ServiceContext, input: z.input<typeof S
     ? { subject: 'SHADE-testmail', text: 'Dit is een testmail van je SHADE-site. E-mail werkt.' }
     : { subject: 'SHADE test email', text: 'This is a test email from your SHADE site. Email works.' }
   try {
-    await sendEmail(ctx, { to: [to], ...words }, 'test', { retry: false })
+    await sendEmail(ctx, { to: [to], ...words }, { source: 'test', retry: false })
   } catch (error) {
     if (error instanceof Error && error.name !== 'ShadeError') throw conflict(`Sending failed: ${error.message}`)
     throw error

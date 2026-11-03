@@ -223,7 +223,7 @@ export async function submitForm(ctx: ServiceContext, id: string, input: z.input
             dutch ? 'Je vindt hem ook onder Formulierinzendingen in je SHADE-beheer.' : 'It is also under Form submissions in your SHADE admin.'
           ].join('\n'),
           ...(replyTo ? { replyTo: oneLine(answers.find(answer => answer.id === replyTo.id)!.value) } : {})
-        }, 'forms')
+        }, { source: 'forms' })
       }
     } catch (error) {
       console.error(`[forms] the submission of ${row.id} could not be emailed`, error)
