@@ -10,7 +10,7 @@
  *   SHADE's packages is their job.
  * - Runtime imports never form a cycle, apart from the ones in INTENDED_CYCLES.
  *
- * The map is the target of the October 2026 architecture review (docs/archive/plans/architecture-review-2026-10.md); parts are
+ * The map is the target of the October 2026 architecture review (shade-docs: content/4.project/4.plans/1.architecture-review-2026-10.md); parts are
  * named as their folders are today. Change it in a pull request like any other rule.
  */
 

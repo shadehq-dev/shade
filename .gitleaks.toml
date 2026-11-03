@@ -8,6 +8,8 @@ description = "Test fixtures shaped like keys"
 paths = [
   '''shade/features/errors/server/fingerprint\.test\.ts''',
   '''packages/client/src/user\.test\.ts''',
+  # Made-up idempotency keys in a test of the visitor client, since removed (October 2026).
+  '''packages/client/src/visitor\.test\.ts''',
   # A self-signed certificate and key for example.test, for the outgoing-call tests' local https server.
   '''shade/kernel/fixtures/outbound-tls\.ts''',
 ]

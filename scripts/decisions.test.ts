@@ -38,10 +38,9 @@ describe('the decision records', () => {
     ])
   })
 
-  it('leaves the dated plans, reviews and archive in docs/ alone: they cite the earlier records', () => {
-    expect(isChecked('docs/platform-plan-2026-10-18.md')).toBe(false)
-    expect(isChecked('docs/architecture-review-2026-10.md')).toBe(false)
-    expect(isChecked('docs/archive/todo/02-content-core.md')).toBe(false)
+  it('leaves the docs\' plans alone: they cite the earlier records', () => {
+    expect(isChecked('content/4.project/4.plans/5.platform-plan-2026-10-18.md')).toBe(false)
+    expect(isChecked('content/4.project/4.plans/index.md')).toBe(false)
     expect(isChecked('docs/decisions/index.md')).toBe(true)
     expect(isChecked('content/4.project/1.roadmap.md')).toBe(true)
   })

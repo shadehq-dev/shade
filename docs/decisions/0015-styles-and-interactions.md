@@ -34,7 +34,7 @@ every reference to it (Consequences). The starting point (`base`) switches only 
 saving refuses the switch otherwise, since it turns what every breakpoint means around.
 
 ## Context
-The editor plan's research (`docs/website-editor-plan-2026-10-18.md`) found that what makes Oxygen 6, Bricks, Webflow
+The editor plan's research (`shade-docs: content/4.project/4.plans/6.website-editor-plan-2026-10-18.md`) found that what makes Oxygen 6, Bricks, Webflow
 and Webstudio feel developer-grade is real CSS: styling that starts from classes, controls that map 1:1 to CSS
 properties, states, variables with light and dark modes, a breakpoint cascade, and indicators that show where each value
 comes from. None of them offers container queries. The ones that let editors type CSS let them type anything a

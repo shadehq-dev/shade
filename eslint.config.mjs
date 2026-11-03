@@ -73,7 +73,7 @@ export default createConfigForNuxt({
   }
 }).append(
   {
-    ignores: ['apps/admin/**', '**/.astro/**', '**/dist/**', '**/.output/**', '**/node_modules/**', 'docs/archive/**',
+    ignores: ['apps/admin/**', '**/.astro/**', '**/dist/**', '**/.output/**', '**/node_modules/**',
       'e2e/playwright-report/**', 'e2e/test-results/**', 'e2e/.data/**', '**/migrations/**']
   },
   {

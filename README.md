@@ -31,7 +31,6 @@ code.
 | `packages/` | For frontends (decision 0017): `@shadestack/client`, `astro`, `next`, `sveltekit`, `nuxt`, and the new website editor's packages (`tree`, `expressions`, `styles`, `render`, `interactions`, `a11y`). |
 | `e2e/` | `@shadestack/e2e`: the browser tests, and the test instance that SHADE's own site and the plugins' site tests run against. |
 | `docs/decisions/` | Why it is built this way and where it is going (`docs/decisions/index.md` lists them). |
-| `docs/archive/` | The original per-phase checklists and scaffold prompts (history only). |
 
 SHADE's own website is a frontend in its own repository (decision 0017), and the official plugins live in theirs.
 
