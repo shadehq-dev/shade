@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { forPlugin, type ServiceContext } from '../../../kernel/context'
-import { pluginActor } from '../../../kernel/actor'
+import { pluginActor, serviceActor } from '../../../kernel/actor'
 import { resetPermissions, setPluginGrants } from '../../../kernel/permissions'
 import { requestRebuild } from './rebuild'
 
@@ -44,5 +44,12 @@ describe('requestRebuild', () => {
     expect(() => requestRebuild(context(null, 'site-builder'), 'x')).toThrow(expect.objectContaining({ code: 'UNAUTHORIZED' }))
     // Only from a plugin's code, with the context SHADE gave it.
     expect(() => requestRebuild(context(editor), 'x')).toThrow(/called by a plugin's code/)
+  })
+
+  it('needs rebuild.request in the uses of a service calling a plugin’s route with its token (decision 0024)', () => {
+    requests.length = 0
+    expect(() => requestRebuild(context(serviceActor('price-model', ['content.read']), 'site-builder'), 'x')).toThrow(/Service "price-model" may not ask for a rebuild/)
+    requestRebuild(context(serviceActor('price-model', ['rebuild.request']), 'site-builder'), 'prices')
+    expect(requests).toEqual([['site-builder: prices', serviceActor('price-model', []).id]])
   })
 })

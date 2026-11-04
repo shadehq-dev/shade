@@ -15,8 +15,8 @@ export type TeamRole = z.infer<typeof TeamRole>
  * 0008): its schedules and its public and user routes, holding exactly what its manifest's `uses` lists; or `system` for
  * core's own work that no person started (decision 0027): its schedules, the queue's deliveries, reading the site's
  * addresses, holding exactly `SYSTEM_ACTIONS`; or `service` for one of the client's services calling the API with its own
-token (decision 0024), holding exactly the actions its approved declaration `uses`. No team member ever has the
-`plugin`, `system` or `service` role, and none of them gets a custom role.
+ * token (decision 0024), holding exactly the actions its approved declaration `uses`. No team member ever has the
+ * `plugin`, `system` or `service` role, and none of them gets a custom role.
  */
 export const Role = z.enum([...TeamRole.options, 'plugin', 'system', 'service'])
 export type Role = z.infer<typeof Role>
