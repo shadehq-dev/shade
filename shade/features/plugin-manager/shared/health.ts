@@ -10,6 +10,7 @@ export type HealthProblem
     | { kind: 'errors', count: number }
     | { kind: 'deliveries', count: number }
     | { kind: 'webhooks', count: number }
+    | { kind: 'jobs', count: number }
     | { kind: 'own-check', outcome: HealthCheckOutcome }
 
 /** How the plugin's own check last ended. */
@@ -33,6 +34,8 @@ export interface PluginHealth {
     failedDeliveries: number
     /** Its webhook events that did not get through after all their tries, waiting for Send again. */
     failedWebhooks: number
+    /** Its jobs that gave up after all their tries in the last 7 days (decision 0026). */
+    failedJobs: number
   }
   /** Its own check's last answer; `null` when it has none, or it has not run yet. */
   own: { ok: boolean, outcome: HealthCheckOutcome, note: string | null, checkedAt: string } | null

@@ -14,7 +14,8 @@ import { createVault } from '../../../kernel/vault'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { createBrevoDriver } from './drivers/brevo'
 import type { EmailDriver } from './drivers/types'
-import { getEmailSettings, isEmailConfigured, listEmailLog, retryEmails, sendEmail, sendTestEmail, updateEmailSettings } from './email'
+import { emailQueue, getEmailSettings, isEmailConfigured, listEmailLog, sendEmail, sendTestEmail, updateEmailSettings } from './email'
+import { runQueuedJobs } from '../../queue/server/queue'
 import { updateUserAccountSettings } from '../../users/server/users'
 import { attachmentContent } from '../shared/email'
 
@@ -132,10 +133,11 @@ describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
     const invoice = { filename: 'factuur-2026-0001.pdf', contentType: 'application/pdf' as const, content: attachmentContent(new TextEncoder().encode('%PDF-1.4 factuur')) }
     failWith = 'Connection refused'
     await sendEmail(context(), { to: ['ann@example.org'], subject: 'Je factuur', text: 'Bijgevoegd.', attachments: [invoice] }, { source: 'shop' })
-    const [waiting] = await test.db.select().from(tables.emailLog)
-    expect(waiting!.message).toMatchObject({ attachments: [invoice] })
+    // The message, with its file, waits on the queue, not in the log.
+    const [job] = await test.db.select().from(tables.queueOutbox)
+    expect(job).toMatchObject({ queue: emailQueue.name, payload: { message: { attachments: [invoice] } } })
     failWith = null
-    await retryEmails(context(), new Date(Date.now() + 2 * 60_000))
+    await runQueuedJobs(context(), 1)
     expect(sent).toMatchObject([{ subject: 'Je factuur', attachments: [invoice] }])
     expect(atob(sent[0]!.attachments![0]!.content)).toBe('%PDF-1.4 factuur')
     // A name with a path, a type not on the list, or more than 10 MB together is refused, and logged.
@@ -155,9 +157,9 @@ describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
     // The caller carries on (the person asks for a new link); the log shows the failure without the message.
     await sendEmail(context(), { to: ['ann@example.org'], subject: 'Nieuw wachtwoord', text: 'https://admin.example.org/reset?token=geheim' }, { source: 'password-reset', link: true })
     const rows = await test.db.select().from(tables.emailLog)
-    expect(rows).toMatchObject([{ subject: 'Nieuw wachtwoord', source: 'password-reset', status: 'failed', message: null, nextAttemptAt: null }])
+    expect(rows).toMatchObject([{ subject: 'Nieuw wachtwoord', source: 'password-reset', status: 'failed' }])
     expect(JSON.stringify(rows)).not.toContain('token=geheim')
-    expect(await retryEmails(context(), new Date(Date.now() + 60 * 60_000))).toEqual({ sent: 0, failed: 0 })
+    expect(await test.db.select().from(tables.queueOutbox)).toEqual([])
   })
 
   it('labels a plugin\'s email with the plugin itself, and refuses a source it names', async () => {
@@ -179,39 +181,33 @@ describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
 
   it('does not lose an email when the provider is down: it tries again later, then gives up', async () => {
     await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
-    const minute = 60_000
     failWith = 'Connection refused'
     // The caller is not told: the message waits in the log.
     await sendEmail(context(), { to: ['ann@example.org'], subject: 'Je afspraak', text: 'Persoonlijke tekst' }, { source: 'bookings' })
     // The source is only a label: mail labelled 'test' is retried like any other (architecture review, bug 9).
     await sendEmail(context(), { to: ['ann@example.org'], subject: 'Ook later', text: 'x' }, { source: 'test' })
     expect((await test.db.select().from(tables.emailLog).where(eq(tables.emailLog.subject, 'Ook later')))[0]).toMatchObject({ status: 'retrying' })
+    // Erased meanwhile (its person asked, decision 0018): the waiting email is not sent.
     await test.db.delete(tables.emailLog).where(eq(tables.emailLog.subject, 'Ook later'))
     const [waiting] = await test.db.select().from(tables.emailLog)
-    expect(waiting).toMatchObject({ status: 'retrying', attempts: 1, error: 'Connection refused', message: { text: 'Persoonlijke tekst' } })
+    expect(waiting).toMatchObject({ status: 'retrying', attempts: 1, error: 'Connection refused' })
+    expect(JSON.stringify(waiting)).not.toContain('Persoonlijke tekst')
 
-    // Not due yet: nothing happens. Due and the provider is back: it goes out and the body is cleared.
-    const start = waiting!.createdAt.getTime()
-    expect(await retryEmails(context(), new Date(start + 30_000))).toEqual({ sent: 0, failed: 0 })
+    // The provider is back: the queue's next try sends it, and the job keeps nothing of it.
     failWith = null
-    expect(await retryEmails(context(), new Date(start + 2 * minute))).toEqual({ sent: 1, failed: 0 })
+    await runQueuedJobs(context(), 1)
     expect(sent).toMatchObject([{ to: ['ann@example.org'], subject: 'Je afspraak' }])
-    expect(await test.db.select().from(tables.emailLog)).toMatchObject([{ status: 'sent', attempts: 2, message: null, error: null }])
+    expect(await test.db.select().from(tables.emailLog)).toMatchObject([{ status: 'sent', attempts: 2, error: null }])
+    expect(JSON.stringify(await test.db.select().from(tables.queueOutbox))).not.toContain('Persoonlijke tekst')
 
-    // Down for good: five more tries over about fifteen hours, then it is marked failed and the body goes.
+    // Down for good: five more tries (the queue's backoff), then it is marked failed.
     failWith = 'Connection refused'
     await sendEmail(context(), { to: ['bob@example.org'], subject: 'Je bestelling', text: 'Nog een tekst' }, { source: 'shop' })
-    let at = Date.now()
-    let result = { sent: 0, failed: 0 }
-    for (let attempt = 0; attempt < 5; attempt++) {
-      at += 13 * 60 * minute
-      result = await retryEmails(context(), new Date(at))
-    }
-    expect(result).toEqual({ sent: 0, failed: 1 })
+    for (let attempt = 1; attempt <= emailQueue.retries + 1; attempt++) await runQueuedJobs(context(), attempt)
     const [gaveUp] = await test.db.select().from(tables.emailLog).where(eq(tables.emailLog.subject, 'Je bestelling'))
-    expect(gaveUp).toMatchObject({ status: 'failed', attempts: 6, message: null, nextAttemptAt: null })
+    expect(gaveUp).toMatchObject({ status: 'failed', attempts: 6, error: 'Connection refused' })
     expect((await listEmailLog(context(), {})).items.find(item => item.subject === 'Je bestelling')).toMatchObject({ status: 'failed', attempts: 6 })
-    await expect(retryEmails(context('editor'))).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    expect(sent).toHaveLength(1)
   })
 
   it('logs mails refused before sending, and filters the log by status', async () => {
@@ -227,7 +223,7 @@ describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
       ['Nieuw bericht', 'Email is not set up']
     ])
     const waiting = (await listEmailLog(context(), { status: 'retrying' })).items
-    expect(waiting).toMatchObject([{ subject: 'Later', nextAttemptAt: expect.any(String) }])
+    expect(waiting).toMatchObject([{ subject: 'Later', status: 'retrying' }])
     expect((await listEmailLog(context(), { status: 'sent' })).items).toEqual([])
   })
 

@@ -32,7 +32,7 @@ export const PARTS: Record<string, Part> = {
   'settings': { layer: 'foundation', uses: ['audit', 'team', 'references'], role: 'site settings and languages' },
   'capabilities': { layer: 'foundation', uses: ['audit', 'team'], role: 'the capability registry: which capabilities are set up and which plugins need them, and their settings and secrets' },
   'team': { layer: 'foundation', uses: ['audit', 'settings', 'email', 'privacy', 'retention', 'errors'], role: 'the team: team members, roles, tokens, sign-in' },
-  'email': { layer: 'foundation', uses: ['audit', 'settings', 'capabilities', 'privacy', 'retention'], role: 'sending email and its log' },
+  'email': { layer: 'foundation', uses: ['audit', 'settings', 'capabilities', 'privacy', 'queue', 'retention'], role: 'sending email and its log' },
   'media': { layer: 'foundation', uses: ['audit', 'settings', 'team', 'references'], role: 'the media library' },
   'privacy': { layer: 'foundation', uses: ['audit'], role: 'the registry of personal data' },
   'retention': { layer: 'foundation', uses: ['audit', 'settings', 'capabilities'], role: 'the registry of what is deleted after a period' },
@@ -44,13 +44,13 @@ export const PARTS: Record<string, Part> = {
   'errors': { layer: 'foundation', uses: ['audit', 'settings', 'capabilities', 'email', 'privacy', 'retention'], role: 'the error log and security alerts' },
   // A provider behind the `kv` capability (decisions 0003 point 4, 0010): plugins' key-value storage, in Postgres.
   // Core's queues (decision 0010 point 19): jobs written with their change (the outbox) and run on the worker.
-  'queue': { layer: 'foundation', role: 'the queues of core: the outbox, its relay and the definitions of the queues' },
+  'queue': { layer: 'foundation', uses: ['retention'], role: 'the queues of core: the outbox, its relay and the definitions of the queues' },
   // Outgoing signed webhooks (decision 0010 point 20): addresses, events from plugins, the delivery log, on the queue.
   'webhooks': { layer: 'foundation', uses: ['audit', 'errors', 'privacy', 'queue', 'retention'], role: 'outgoing signed webhooks: the addresses, the events plugins send and the delivery log' },
   // Live updates (decision 0010 point 24): a plugin tells the pages that keep a route's answer that it changed.
   'live': { layer: 'foundation', role: 'live updates: a plugin says a route answer changed, and the pages that keep it ask again' },
   // Notifications of plugins (decision 0010 point 25): at once or at a set time, by email so far.
-  'notify': { layer: 'foundation', uses: ['email', 'privacy', 'retention'], role: 'notifications plugins send to people, at once or at a set time, through channels (notify)' },
+  'notify': { layer: 'foundation', uses: ['email', 'privacy', 'queue', 'retention'], role: 'notifications plugins send to people, at once or at a set time, through channels (notify)' },
   // Private files of plugins (decision 0010 point 21): in Postgres, never served.
   'files': { layer: 'foundation', uses: ['audit', 'retention'], role: 'the private files of plugins, in Postgres, never served (files)' },
   'kv': { layer: 'foundation', uses: ['audit', 'privacy', 'retention'], role: 'the key-value storage of plugins, with atomic counters (kv)' },

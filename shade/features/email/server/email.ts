@@ -1,14 +1,14 @@
-import { registerCoreSchedule } from '../../../kernel/schedules/registry'
-import { and, asc, count, desc, eq, lte } from 'drizzle-orm'
+import { and, count, desc, eq } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Paginated } from '../../../kernel/common'
-import { pluginOfContext, systemContext, type ServiceContext } from '../../../kernel/context'
+import { afterCommit, pluginOfContext, systemContext, type ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
 import { conflict, forbidden, parseInput } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
 import { requireCapability } from '../../../kernel/plugins/capabilities'
 import { pageOf, toIso } from '../../../kernel/service-helpers'
 import { recordAudit } from '../../audit/server'
+import { announceJobs, defineQueue, enqueue } from '../../queue/server'
 import { readCapabilitySecrets, readCapabilitySettings, writeCapabilitySettings, neededBy, registerCapabilitySetup } from '../../capabilities/server'
 import { readSiteSettings } from '../../settings/server'
 import { EmailLogQuery, EmailMessage, EmailSettings, SendTestEmailInput, UpdateEmailSettingsInput, type EmailLogEntry, type EmailSettingsView } from '../shared/email'
@@ -125,9 +125,6 @@ export async function sendEmailInLanguages(ctx: ServiceContext, recipients: read
   for (const { language, to } of await languageGroups(ctx.db, recipients)) await sendEmail(ctx, { ...compose(language), to }, options)
 }
 
-/** Waits before each next attempt of a failed email (known issue 3.8): 1 and 5 minutes, half an hour, 2 and 12 hours. */
-export const EMAIL_RETRY_DELAYS_MS = [60_000, 5 * 60_000, 30 * 60_000, 2 * 60 * 60_000, 12 * 60 * 60_000] as const
-
 const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error)).slice(0, 500)
 
 /** What `sendEmail` takes besides the message; `source` is core's own label, never a plugin's. */
@@ -145,9 +142,10 @@ export interface SendEmailOptions {
  * - Who sent it is the email's `source` on the Email screen. A plugin's email is the plugin's own: SHADE takes its
  *   name from the context it gave the plugin's code, and refuses a `source` the plugin names itself (FORBIDDEN).
  *   Core's own mail names its label in `source`.
- * - A delivery failure (the provider is down, a time-out) is not lost: the email waits in the log as `retrying`,
- *   with its message, and `retryEmails` tries again on the schedule of `EMAIL_RETRY_DELAYS_MS`. The caller is not
- *   told; it carries on as if the email went out later.
+ * - A delivery failure (the provider is down, a time-out) is not lost: the log shows it as `retrying`, and the email
+ *   waits on the queue (`email.send`, decision 0026), tried again with its backoff, five times. The caller is not
+ *   told; it carries on as if the email went out later. With the change it was sent in (`ctx.db` a transaction), it is
+ *   kept only when that change is.
  * - `retry: false` (the test email) is never retried: its failure is thrown, so the admin sees what is wrong with
  *   the settings. The source is only a label: no source changes how an email is sent.
  * - `link: true` marks a message that carries a sign-in, reset or confirmation link. It is never stored: a delivery
@@ -187,14 +185,17 @@ export async function sendEmail(ctx: ServiceContext, input: z.input<typeof Email
     await (await driverFor(ctx, settings)).send({ ...message, from: { name: settings.fromName, address: settings.fromAddress } })
   } catch (error) {
     const retry = options.retry !== false && !options.link
-    await ctx.db.insert(emailLog).values({
+    const [entry] = await ctx.db.insert(emailLog).values({
       to: message.to,
       subject: message.subject,
       source,
       status: retry ? 'retrying' : 'failed',
-      error: reasonOf(error),
-      ...(retry ? { message, nextAttemptAt: new Date(Date.now() + EMAIL_RETRY_DELAYS_MS[0]) } : {})
-    })
+      error: reasonOf(error)
+    }).returning({ id: emailLog.id })
+    if (retry) {
+      await enqueue(ctx.db, emailQueue, { logId: entry!.id, message })
+      await afterCommit(ctx, () => announceJobs(ctx))
+    }
     if (options.retry === false) throw error
     if (!retry) {
       console.warn(`[email] ${source} email with a link could not be sent; it is not kept: ${reasonOf(error)}`)
@@ -207,47 +208,34 @@ export async function sendEmail(ctx: ServiceContext, input: z.input<typeof Email
 }
 
 /**
- * Tries the emails that are due again (the `email.retry` job, every minute; at most 20 per run). A success marks the
- * entry `sent`; a failure waits for the next delay, and after the last one the entry is `failed`. Either way the
- * message is cleared once it is no longer waiting. Needs `settings.update` (the system runs it). Nothing happens
- * while email is not set up.
+ * The emails tried again (decision 0026; known issue 3.8): a job per email that failed to go out, with its message, on
+ * the worker, as the system. Five more tries after the first send (the job's first try and its 4 retries), waiting 1
+ * minute and doubling (to an hour); each counts on its log entry, and past the last one the entry is `failed`. The message lives only in the job, cleared once it is finished.
+ * An entry no longer `retrying` (erased with its person, decision 0018) is not sent.
  */
-export async function retryEmails(ctx: ServiceContext, now = new Date()): Promise<{ sent: number, failed: number }> {
-  assertCan(ctx.actor, 'settings.update')
-  const { settings, secrets } = await stored(ctx.db)
-  if (!settings || (!ctx.mail && !isConfigured(settings, secrets))) return { sent: 0, failed: 0 }
-  const due = await ctx.db.select().from(emailLog)
-    .where(and(eq(emailLog.status, 'retrying'), lte(emailLog.nextAttemptAt, now)))
-    .orderBy(asc(emailLog.nextAttemptAt))
-    .limit(20)
-  const result = { sent: 0, failed: 0 }
-  for (const entry of due) {
-    if (!entry.message) continue
+export const emailQueue = defineQueue<{ logId: string, message: z.output<typeof EmailMessage> }>({
+  name: 'email.send',
+  concurrency: 2,
+  retries: 4,
+  backoffMs: 60_000,
+  timeoutMs: 30_000,
+  handle: async (ctx, { logId, message }, { attempt }) => {
+    const [entry] = await ctx.db.select({ status: emailLog.status }).from(emailLog).where(eq(emailLog.id, logId))
+    if (entry?.status !== 'retrying') return
     try {
-      await (await driverFor(ctx, settings)).send({ ...entry.message, from: { name: settings.fromName, address: settings.fromAddress } })
-      await ctx.db.update(emailLog).set({ status: 'sent', error: null, message: null, nextAttemptAt: null, attempts: entry.attempts + 1 }).where(eq(emailLog.id, entry.id))
-      result.sent++
+      const { settings, secrets } = await stored(ctx.db)
+      if (!settings || (!ctx.mail && !isConfigured(settings, secrets))) throw new Error('Email is not set up')
+      await (await driverFor(ctx, settings)).send({ ...message, from: { name: settings.fromName, address: settings.fromAddress } })
     } catch (error) {
-      const delay = EMAIL_RETRY_DELAYS_MS[entry.attempts]
-      await ctx.db.update(emailLog).set({
-        attempts: entry.attempts + 1,
-        error: reasonOf(error),
-        ...(delay === undefined ? { status: 'failed', message: null, nextAttemptAt: null } : { nextAttemptAt: new Date(now.getTime() + delay) })
-      }).where(eq(emailLog.id, entry.id))
-      if (delay === undefined) result.failed++
+      await ctx.db.update(emailLog).set({ attempts: attempt + 1, error: reasonOf(error) }).where(eq(emailLog.id, logId))
+      throw error
     }
+    await ctx.db.update(emailLog).set({ status: 'sent', error: null, attempts: attempt + 1 }).where(eq(emailLog.id, logId))
+  },
+  giveUp: async (ctx, { logId }, error) => {
+    await ctx.db.update(emailLog).set({ status: 'failed', error: reasonOf(error) }).where(and(eq(emailLog.id, logId), eq(emailLog.status, 'retrying')))
   }
-  return result
-}
-
-/** The job that retries failed emails: started with the other jobs, on the worker container role only. */
-export const EMAIL_RETRY_SCHEDULE = {
-  name: 'email.retry',
-  intervalMs: 60_000,
-  run: async (ctx: ServiceContext): Promise<void> => {
-    await retryEmails(ctx)
-  }
-}
+})
 
 /** Sends a test email to check the settings. Permission: `settings.update`. Errors come back readable. */
 export async function sendTestEmail(ctx: ServiceContext, input: z.input<typeof SendTestEmailInput>): Promise<{ ok: true }> {
@@ -285,7 +273,6 @@ export async function listEmailLog(ctx: ServiceContext, query: z.input<typeof Em
       status: row.status as 'sent' | 'failed' | 'retrying',
       error: row.error,
       attempts: row.attempts,
-      nextAttemptAt: row.status === 'retrying' && row.nextAttemptAt ? toIso(row.nextAttemptAt) : null,
       createdAt: toIso(row.createdAt)
     })),
     total: total?.value ?? 0,
@@ -293,6 +280,3 @@ export async function listEmailLog(ctx: ServiceContext, query: z.input<typeof Em
     perPage: parsed.perPage
   }
 }
-
-// The worker runs it with core's other schedules (`coreSchedules`).
-registerCoreSchedule(EMAIL_RETRY_SCHEDULE)

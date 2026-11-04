@@ -316,6 +316,7 @@
         "schedule": "A task this plugin runs at set times ({schedule}) failed the last time. It tries again at its next time. See Errors for what went wrong.",
         "errors": "This plugin ran into {count} errors in the last two hours. See Errors for what went wrong, or contact the plugin's developer.",
         "webhooks": "A webhook event of this plugin did not get through after six tries. See why and send it again under Webhooks. | {count} webhook events of this plugin did not get through after six tries each. See why and send them again under Webhooks.",
+        "jobs": "A job of this plugin gave up after all its tries this week. | {count} jobs of this plugin gave up after all their tries this week.",
         "deliveries": "This plugin did not receive a form submission after five tries. Send it again under Form submissions. | This plugin did not receive {count} form submissions after five tries each. Send them again under Form submissions.",
         "own": {
           "answered": "The plugin itself reports a problem. Its message is below.",

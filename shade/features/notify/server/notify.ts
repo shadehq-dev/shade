@@ -1,6 +1,5 @@
 import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data'
-import { registerCoreSchedule } from '../../../kernel/schedules/registry'
-import { and, eq, getTableName, inArray, lte, sql } from 'drizzle-orm'
+import { and, eq, getTableName, isNull, lte } from 'drizzle-orm'
 import * as z from 'zod'
 import { systemActor } from '../../../kernel/actor'
 import { asPlugin, type ServiceContext } from '../../../kernel/context'
@@ -10,6 +9,7 @@ import { assertCan } from '../../../kernel/permissions'
 import { requireCapability, requirePluginCapability } from '../../../kernel/plugins/capabilities'
 import { isPluginOn } from '../../../kernel/plugins/switch'
 import { EmailMessage, EmailSubject, sendEmail } from '../../email/server'
+import { cancelJob, defineQueue, enqueue } from '../../queue/server'
 import { notifications } from './notify.sql'
 import './kept-data'
 
@@ -17,8 +17,9 @@ import './kept-data'
  * Notify (decision 0010 point 25): one way for a plugin to tell a person something, through channels; email is the
  * only one so far (SMTP or Brevo, the email service's). A message goes at once, or at a set time (`at`): then it is
  * kept in Postgres under the plugin's own key, can be moved (the same key again) or called off (`cancelNotification`),
- * and the worker sends it when it is due (`NOTIFY_SCHEDULE`). The appointments plugin's booking reminders are the first
- * (Dimitri, 31 October 2026).
+ * and a job on the queue sends it when it is due (`notifyQueue`, decision 0026: the job waits in Postgres with the
+ * notification's time and key, no poller). The appointments plugin's booking reminders are the first (Dimitri,
+ * 31 October 2026).
  *
  * - Only from the plugin's own context, with the `notify` capability (`requireCapability`), as kv and files.
  * - Plan a message in the transaction of the change it is about (`withDb(ctx, tx)`): a
@@ -78,9 +79,15 @@ export async function notify(ctx: ServiceContext, input: NotificationMessage, op
   if (message.attachments?.length) throw validation('Attachments go only with a notification sent at once', [{ path: 'attachments', message: 'Not with a later time' }])
   const key = parseInput(NotificationKey, options.key)
   const values = { recipient: message.to.email, subject: message.subject, body: message.text, replyTo: message.replyTo ?? null, sendAt: options.at, status: 'scheduled' as const, sentAt: null, error: null }
-  await ctx.db.insert(notifications).values({ plugin, key, channel: 'email', ...values })
+  const [row] = await ctx.db.insert(notifications).values({ plugin, key, channel: 'email', ...values })
     .onConflictDoUpdate({ target: [notifications.plugin, notifications.key], set: values })
+    .returning({ id: notifications.id })
+  // Its job waits for the time, under the same key: moving the notification moves the job (decision 0026).
+  await enqueue(ctx.db, notifyQueue, { id: row!.id }, { runAt: options.at, key: jobKey(plugin, key) })
 }
+
+/** A notification's job key: the plugin's own key, under the plugin. */
+const jobKey = (plugin: string, key: string) => `${plugin}:${key}`
 
 /** Calls off a planned notification by its key; whether one was waiting. One already sent stays sent. */
 export async function cancelNotification(ctx: ServiceContext, key: string): Promise<boolean> {
@@ -88,49 +95,74 @@ export async function cancelNotification(ctx: ServiceContext, key: string): Prom
   const name = parseInput(NotificationKey, key)
   const cancelled = await ctx.db.update(notifications).set({ status: 'cancelled' })
     .where(and(eq(notifications.plugin, plugin), eq(notifications.key, name), eq(notifications.status, 'scheduled'))).returning({ id: notifications.id })
+  await cancelJob(ctx.db, notifyQueue, jobKey(plugin, name))
   return cancelled.length > 0
 }
 
 /**
- * Sends the notifications that are due, at most `BATCH`. Each is claimed first (`scheduled` → `sent`, skipping rows
- * another worker holds), so two workers never send one twice; then sent through its channel. One whose plugin is off or
- * lost the capability is `skipped`; one the channel refuses is `failed` with the reason (email that fails to arrive is
- * the email service's to try again). Needs `settings.update` (the system runs it). Returns the counts.
+ * Sends one planned notification, by id, if it still waits: it is claimed first (`scheduled` → `sent`), so it goes
+ * once whoever runs it; then sent through its channel. One whose plugin is off or lost the capability is `skipped`; one
+ * the channel refuses is `failed` with the reason (email that fails to arrive is the email service's to try again).
+ * How it went, or null when it no longer waited (sent, called off, deleted with its plugin).
  */
-export async function sendDueNotifications(ctx: ServiceContext, now = new Date()): Promise<{ sent: number, skipped: number, failed: number }> {
-  assertCan(ctx.actor, 'settings.update')
-  const due = await ctx.db.transaction(async tx => tx.update(notifications).set({ status: 'sent', sentAt: now })
-    .where(inArray(notifications.id, sql`(select ${notifications.id} from ${notifications} where ${notifications.status} = 'scheduled' and ${notifications.sendAt} <= ${now.toISOString()} order by ${notifications.sendAt} limit ${BATCH} for update skip locked)`))
-    .returning())
-  const result = { sent: 0, skipped: 0, failed: 0 }
-  for (const row of due) {
-    const pluginCtx = asPlugin(ctx, row.plugin)
-    try {
-      if (!isPluginOn(row.plugin)) throw new Skipped('The plugin is off')
-      await requireCapability(pluginCtx, 'notify').catch(() => {
-        throw new Skipped('The plugin no longer has the notify capability')
-      })
-      // The email service: core's own send, as the plugin's message (the notify capability covers its channel).
-      await sendEmail(channelContext(ctx), { to: [row.recipient], subject: row.subject, text: row.body, ...(row.replyTo ? { replyTo: row.replyTo } : {}) }, { source: row.plugin })
-      result.sent++
-    } catch (error) {
-      const skipped = error instanceof Skipped
-      await ctx.db.update(notifications).set({ status: skipped ? 'skipped' : 'failed', error: error instanceof Error ? error.message.slice(0, 500) : 'Failed' }).where(eq(notifications.id, row.id))
-      result[skipped ? 'skipped' : 'failed']++
-    }
+async function deliver(ctx: ServiceContext, id: string, now: Date): Promise<'sent' | 'skipped' | 'failed' | null> {
+  const [row] = await ctx.db.update(notifications).set({ status: 'sent', sentAt: now })
+    .where(and(eq(notifications.id, id), eq(notifications.status, 'scheduled'))).returning()
+  if (!row) return null
+  try {
+    if (!isPluginOn(row.plugin)) throw new Skipped('The plugin is off')
+    await requireCapability(asPlugin(ctx, row.plugin), 'notify').catch(() => {
+      throw new Skipped('The plugin no longer has the notify capability')
+    })
+    // The email service: core's own send, as the plugin's message (the notify capability covers its channel).
+    await sendEmail(channelContext(ctx), { to: [row.recipient], subject: row.subject, text: row.body, ...(row.replyTo ? { replyTo: row.replyTo } : {}) }, { source: row.plugin })
+    return 'sent'
+  } catch (error) {
+    const skipped = error instanceof Skipped
+    await ctx.db.update(notifications).set({ status: skipped ? 'skipped' : 'failed', error: error instanceof Error ? error.message.slice(0, 500) : 'Failed' }).where(eq(notifications.id, id))
+    return skipped ? 'skipped' : 'failed'
   }
-  return result
 }
+
+/**
+ * The planned notifications' jobs (decision 0026): each waits on the queue until its time, then sends its notification
+ * (`deliver`), as the system on the worker. A refusal is recorded on the notification, not tried again; a try that
+ * fails otherwise (the database) is tried again, three times.
+ */
+export const notifyQueue = defineQueue<{ id: string }>({
+  name: 'notify.send',
+  concurrency: 2,
+  retries: 3,
+  backoffMs: 60_000,
+  timeoutMs: 30_000,
+  handle: async (ctx, { id }) => {
+    await deliver(ctx, id, new Date())
+  },
+  giveUp: async (ctx, { id }, error) => {
+    await ctx.db.update(notifications).set({ status: 'failed', error: error instanceof Error ? error.message.slice(0, 500) : 'Failed' })
+      .where(and(eq(notifications.id, id), eq(notifications.status, 'sent'), isNull(notifications.error)))
+  }
+})
 
 class Skipped extends Error {}
 
-/** Every minute on the worker container role, with core's other schedules. */
-export const NOTIFY_SCHEDULE = {
-  name: 'notify.send',
-  intervalMs: 60 * 1000,
-  run: async (ctx: ServiceContext): Promise<void> => {
-    await sendDueNotifications(ctx)
+/**
+ * Sends the notifications that are due by `now`, at most `BATCH`, at once (tests, and plugins' tests through the SDK's
+ * testing entry; the worker sends them through their jobs): each goes once (`deliver`), and its job is taken back.
+ * Needs `settings.update` (the system). Returns the counts.
+ */
+export async function sendDueNotifications(ctx: ServiceContext, now = new Date()): Promise<{ sent: number, skipped: number, failed: number }> {
+  assertCan(ctx.actor, 'settings.update')
+  const due = await ctx.db.select({ id: notifications.id, plugin: notifications.plugin, key: notifications.key }).from(notifications)
+    .where(and(eq(notifications.status, 'scheduled'), lte(notifications.sendAt, now))).orderBy(notifications.sendAt).limit(BATCH)
+  const result = { sent: 0, skipped: 0, failed: 0 }
+  for (const row of due) {
+    const outcome = await deliver(ctx, row.id, now)
+    if (!outcome) continue
+    result[outcome]++
+    await cancelJob(ctx.db, notifyQueue, jobKey(row.plugin, row.key))
   }
+  return result
 }
 
 /** Deletes every notification of a plugin (uninstalling it); returns how many. */
@@ -144,9 +176,6 @@ export async function scheduledNotifications(db: DbOrTx, plugin: string, before?
     .where(and(eq(notifications.plugin, plugin), eq(notifications.status, 'scheduled'), before ? lte(notifications.sendAt, before) : undefined))
     .orderBy(notifications.sendAt)
 }
-
-// The worker runs it with core's other schedules (`coreSchedules`).
-registerCoreSchedule(NOTIFY_SCHEDULE)
 
 // A plugin's notifications, planned ones too, backed up and forgotten when it is uninstalled, so nothing more is sent
 // for it (review foundation 1).

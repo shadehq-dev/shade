@@ -19,6 +19,7 @@ function problemText(problem: HealthProblem): string {
     case 'errors': return t('pluginManager.health.problems.errors', { count: problem.count })
     case 'deliveries': return t('pluginManager.health.problems.deliveries', problem.count)
     case 'webhooks': return t('pluginManager.health.problems.webhooks', problem.count)
+    case 'jobs': return t('pluginManager.health.problems.jobs', problem.count)
     case 'own-check': return t(`pluginManager.health.problems.own.${problem.outcome}`)
   }
 }
@@ -57,6 +58,9 @@ const ownNote = computed(() => props.health.own?.note ?? null)
         </ULink>
         <ULink v-else-if="problem.kind === 'webhooks'" to="/webhooks" class="underline">
           {{ t('pluginManager.health.seeWebhooks') }}
+        </ULink>
+        <ULink v-else-if="problem.kind === 'jobs'" to="/errors" class="underline">
+          {{ t('pluginManager.health.seeErrors') }}
         </ULink>
       </li>
     </ul>

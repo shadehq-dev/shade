@@ -10,6 +10,7 @@ import { isPluginOn } from '../../../kernel/plugins/switch'
 import type { Cache } from '../../../kernel/ports'
 import { pluginErrorCount, raiseAlert, scrub } from '../../errors/server'
 import { failedDeliveriesOf } from '../../forms/server'
+import { failedJobsOf } from '../../queue/server'
 import { failedWebhooksOf } from '../../webhooks/server'
 import type { HealthCheckOutcome, HealthProblem, PluginHealth } from '../shared/health'
 import { pluginHealthChecks } from './health.sql'
@@ -37,6 +38,8 @@ export const HEALTH_CHECK_INTERVAL_MS = 5 * 60_000
 export const HEALTH_CHECK_TIMEOUT_MS = 10_000
 /** This many errors in this hour and the hour before make a plugin unhealthy. */
 export const PLUGIN_ERRORS_UNHEALTHY = 10
+/** How far back a plugin's jobs that gave up count against it (decision 0026): as long as finished jobs are kept. */
+export const FAILED_JOBS_WINDOW_MS = 7 * 86_400_000
 /** Unhealthy this long raises the `plugin-health` alert. */
 export const PLUGIN_UNHEALTHY_ALERT_MS = 10 * 60_000
 /** How long a schedule's last run is remembered in Redis: a weekly schedule's shows between its runs. */
@@ -65,6 +68,7 @@ async function measure(db: DbOrTx, cache: Cache | undefined, plugin: ShadePlugin
   const errors = await pluginErrorCount(db, plugin.name, now)
   const failedDeliveries = await failedDeliveriesOf(db, plugin.name)
   const failedWebhooks = await failedWebhooksOf(db, plugin.name)
+  const failedJobs = await failedJobsOf(db, plugin.name, new Date(now.getTime() - FAILED_JOBS_WINDOW_MS))
   const [check] = await db.select().from(pluginHealthChecks).where(eq(pluginHealthChecks.plugin, plugin.name))
   const own = check ? { ok: check.ok, outcome: check.outcome as HealthCheckOutcome, note: check.note, checkedAt: check.checkedAt.toISOString() } : null
 
@@ -74,13 +78,14 @@ async function measure(db: DbOrTx, cache: Cache | undefined, plugin: ShadePlugin
     ...(errors >= PLUGIN_ERRORS_UNHEALTHY ? [{ kind: 'errors' as const, count: errors }] : []),
     ...(failedDeliveries ? [{ kind: 'deliveries' as const, count: failedDeliveries }] : []),
     ...(failedWebhooks ? [{ kind: 'webhooks' as const, count: failedWebhooks }] : []),
+    ...(failedJobs ? [{ kind: 'jobs' as const, count: failedJobs }] : []),
     ...(own && !own.ok ? [{ kind: 'own-check' as const, outcome: own.outcome }] : [])
   ]
   return {
     plugin: plugin.name,
     healthy: !problems.length,
     problems,
-    measured: { processes, schedules, errors, failedDeliveries, failedWebhooks },
+    measured: { processes, schedules, errors, failedDeliveries, failedWebhooks, failedJobs },
     own,
     hasCheck: typeof plugin.health === 'function'
   }
@@ -151,6 +156,7 @@ function problemLine(problem: HealthProblem): string {
     case 'schedule': return `its task ${problem.schedule}, which runs at set times, failed the last time`
     case 'errors': return `${problem.count} errors in the last two hours (see Errors)`
     case 'webhooks': return `${problem.count} webhook event${problem.count === 1 ? '' : 's'} that did not get through after six tries (send ${problem.count === 1 ? 'it' : 'them'} again under Webhooks)`
+    case 'jobs': return `${problem.count} job${problem.count === 1 ? '' : 's'} that gave up after all ${problem.count === 1 ? 'its' : 'their'} tries this week (see Errors)`
     case 'deliveries': return `${problem.count} form submission${problem.count === 1 ? '' : 's'} it did not receive after five tries (send ${problem.count === 1 ? 'it' : 'them'} again under Form submissions)`
     case 'own-check': return problem.outcome === 'timeout' ? 'it did not answer when SHADE asked whether it works' : problem.outcome === 'failed' ? 'SHADE could not ask it whether it works' : 'the plugin itself reports a problem (its message is on the Plugins page)'
   }

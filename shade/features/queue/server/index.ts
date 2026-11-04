@@ -2,5 +2,9 @@
  * The queue's front door (decision 0004): core's queues, written in the change's transaction through the outbox and run
  * on the worker container role (decision 0010 point 19).
  */
+// What the queue keeps after a job, and for how long (decision 0026).
+import './kept-data'
+
 export * from './queue'
 export * from './queue.sql'
+export { cancelPluginJob, enqueueJob, failedJobsOf, pluginJobQueue, pluginOfJobQueue, type PluginJob } from './plugin-jobs'

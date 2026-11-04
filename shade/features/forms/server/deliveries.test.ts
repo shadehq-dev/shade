@@ -1,6 +1,6 @@
 // Users tells email which language an editor chose (registered at load, as in the API).
 import '../../team/server/kept-data'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as tables from '../../../exports/tables'
 import { loadPlugins } from '../../../exports/plugins'
@@ -223,7 +223,7 @@ describe.skipIf(!TEST_DATABASE_URL)('form submissions for plugins (decision 0010
     expect(await deliveries()).toEqual([{ plugin: 'leads', status: 'queued', attempts: 1 }])
     expect((await listFormSubmissions(ctx(), id, {})).items[0]!.deliveries).toMatchObject([{ plugin: 'leads', status: 'queued' }])
     expect(await test.db.select().from(tables.errorLog)).toEqual([])
-    expect(await test.db.select().from(tables.queueOutbox)).toHaveLength(1)
+    expect(await test.db.select().from(tables.queueOutbox).where(isNull(tables.queueOutbox.finishedAt))).toHaveLength(1)
     // Not something to send again while it waits.
     const [row] = await test.db.select().from(tables.formSubmissions)
     await expect(resendFormSubmission(ctx(), id, row!.id, { plugin: 'leads' })).rejects.toMatchObject({ code: 'CONFLICT', message: 'The submission waits for its next try' })
@@ -231,7 +231,7 @@ describe.skipIf(!TEST_DATABASE_URL)('form submissions for plugins (decision 0010
     failing = false
     await runQueuedJobs(ctx(), 2)
     expect(await deliveries()).toEqual([{ plugin: 'leads', status: 'delivered', attempts: 2 }])
-    expect(await test.db.select().from(tables.queueOutbox)).toEqual([])
+    expect(await test.db.select().from(tables.queueOutbox).where(isNull(tables.queueOutbox.finishedAt))).toEqual([])
     // It reached the plugin once.
     expect(received).toHaveLength(1)
 
@@ -241,7 +241,7 @@ describe.skipIf(!TEST_DATABASE_URL)('form submissions for plugins (decision 0010
     for (let attempt = 2; attempt <= LAST_TRY; attempt++) await runQueuedJobs(ctx(), attempt)
     expect((await deliveries()).filter(entry => entry.status !== 'delivered')).toEqual([{ plugin: 'leads', status: 'failed', attempts: LAST_TRY }])
     expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ source: 'hook', plugin: 'leads', scope: 'forms.onSubmission', message: 'The CRM is down' }])
-    expect(await test.db.select().from(tables.queueOutbox)).toEqual([])
+    expect(await test.db.select().from(tables.queueOutbox).where(isNull(tables.queueOutbox.finishedAt))).toEqual([])
     expect(FORM_DELIVERY_RETRIES).toBe(4)
   })
 

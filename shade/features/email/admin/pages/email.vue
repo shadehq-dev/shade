@@ -11,7 +11,7 @@ definePageMeta({ can: 'settings.update' })
  * the driver's settings, a test email, and the log of what was sent. Secrets are never shown: a field says
  * whether one is stored; typing replaces it.
  */
-const { t, te, locale } = useI18n()
+const { t, te } = useI18n()
 const can = useCan()
 const toast = useToast()
 useSeoMeta({ title: () => t('email.title') })
@@ -80,7 +80,6 @@ const statusFilter = computed(() => [
 /** Core's sources by name; a plugin's (its name) by its own text `<camelName>.email.source`, else the name itself. */
 const pluginSource = (source: string) => `${source.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase())}.email.source`
 const sourceLabel = (source: string) => (te(`email.log.sources.${source}`) ? t(`email.log.sources.${source}`) : te(pluginSource(source)) ? t(pluginSource(source)) : source)
-const at = (iso: string) => new Date(iso).toLocaleString(locale.value, { dateStyle: 'short', timeStyle: 'short' })
 const columns = computed<TableColumn<EmailLogEntry>[]>(() => [
   { accessorKey: 'createdAt', header: t('email.log.when'), cell: ({ row }) => timeAgo(row.original.createdAt) },
   { accessorKey: 'subject', header: t('email.log.subject') },
@@ -89,10 +88,9 @@ const columns = computed<TableColumn<EmailLogEntry>[]>(() => [
   {
     accessorKey: 'status',
     header: t('email.log.status'),
-    // The reason is shown as text (not only a tooltip), with the next attempt of a mail that waits.
+    // The reason is shown as text (not only a tooltip).
     cell: ({ row }) => h('div', { class: 'flex flex-col items-start gap-1' }, [
       h(UBadge, { variant: 'subtle', color: row.original.status === 'sent' ? 'success' : row.original.status === 'retrying' ? 'warning' : 'error' }, () => t(`email.log.${row.original.status}`)),
-      row.original.nextAttemptAt ? h('span', { class: 'text-xs text-muted' }, t('email.log.nextAttempt', { time: at(row.original.nextAttemptAt) })) : null,
       row.original.error ? h('span', { 'class': 'max-w-80 text-xs whitespace-normal text-error', 'data-testid': 'email-error' }, row.original.error) : null
     ])
   }

@@ -123,10 +123,9 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
   })
 
   it('skips an optional capability this SHADE does not offer yet, and refuses a required one', () => {
-    // A plugin's own queues wait for a plugin that needs them (decision 0010 point 19): core's queues only so far.
+    // A plugin's own jobs are offered (decision 0026): to trusted plugins only.
     const queue = { queues: { mail: { retries: 3, backoffMs: 1000, concurrency: 1 } }, data: { purpose: 'labels.mail', personal: 'none' } }
-    expect(validateCapabilities({ queue: optional(queue) }, 'trusted')).toEqual({ refused: [], skipped: [{ name: 'queue', reason: 'unavailable' }], active: [] })
-    expect(validateCapabilities({ queue: required(queue) }, 'trusted', { orchestrator: 'none' }, 'readme-cards').refused).toEqual(['readme-cards requires queue, which this SHADE does not offer yet'])
+    expect(validateCapabilities({ queue: optional(queue) }, 'trusted')).toEqual({ refused: [], skipped: [], active: ['queue'] })
     // Processes are offered (decision 0010 point 16): to trusted plugins only.
     expect(validateCapabilities({ process: required(presence, ['presence']) }, 'trusted')).toEqual({ refused: [], skipped: [], active: ['process'] })
     const image = `ghcr.io/example/chrome@sha256:${'a'.repeat(64)}`

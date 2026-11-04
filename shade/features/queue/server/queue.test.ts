@@ -1,16 +1,19 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../exports/tables'
 import { SYSTEM_ACTOR_ID } from '../../../kernel/actor'
-import type { ServiceContext } from '../../../kernel/context'
+import { systemContext, type ServiceContext } from '../../../kernel/context'
 import { manualClock, memoryCoordination } from '../../../kernel/coordination/memory'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../kernel/db/testing'
 import { noopHooks } from '../../../kernel/hooks'
 import { QueueConsumer } from '../../../kernel/queue/consumer'
-import { consumedQueues, defineQueue, enqueue, OUTBOX_RESEND_MS, relayOutbox, runQueuedJobs, settleJob } from './queue'
+import { purgeExpired } from '../../retention/server/retention'
+import { cancelJob, consumedQueues, defineQueue, enqueue, OUTBOX_RESEND_MS, relayOutbox, runQueuedJobs, settleJob } from './queue'
+import './kept-data'
 
 /*
- * Core's queues (decision 0010 point 19): a job is written with its change (the outbox), exists only when the change
- * commits, is sent to the queue once while it is in flight, again when Redis lost it, and leaves the outbox when done.
+ * Core's queues (decision 0010 point 19, decision 0026): a job is written with its change (the outbox), exists only when
+ * the change commits, waits in Postgres until it is due, is sent to the queue once while it is in flight, again when
+ * Redis lost it, and is kept finished, without its data, for its retention period.
  */
 
 const seen: string[] = []
@@ -45,6 +48,8 @@ describe.skipIf(!TEST_DATABASE_URL)('core\'s queues (decision 0010 point 19)', (
     failures = 0
   })
   const ctx = (): ServiceContext => ({ db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'queue' }, via: 'cli', hooks: noopHooks } as ServiceContext)
+  /** The jobs not finished, by their data. */
+  const waiting = async () => (await test.db.select().from(tables.queueOutbox)).filter(row => !row.finishedAt).map(row => row.payload)
 
   it('writes a job only when its change commits', async () => {
     await test.db.transaction(async (tx) => {
@@ -76,7 +81,8 @@ describe.skipIf(!TEST_DATABASE_URL)('core\'s queues (decision 0010 point 19)', (
     await clock.advance(0)
     await consumer.stop()
     expect(seen).toEqual(['one'])
-    expect(await test.db.select().from(tables.queueOutbox)).toEqual([])
+    // Finished: kept without its data.
+    expect(await test.db.select().from(tables.queueOutbox)).toMatchObject([{ outcome: 'done', attempts: 1, payload: {}, error: null }])
   })
 
   it('runs the outbox in tests one try at a time, keeping a job that has tries left', async () => {
@@ -84,11 +90,56 @@ describe.skipIf(!TEST_DATABASE_URL)('core\'s queues (decision 0010 point 19)', (
     failures = 2
     expect(await runQueuedJobs(ctx(), 1)).toEqual(['test.probe'])
     expect(seen).toEqual([])
-    expect(await test.db.select().from(tables.queueOutbox)).toHaveLength(1)
-    // Its last try fails too: given up, and gone.
+    expect(await waiting()).toHaveLength(1)
+    // Its last try fails too: given up, kept with its last error.
     await runQueuedJobs(ctx(), 2)
     expect(seen).toEqual(['gave up late'])
-    expect(await test.db.select().from(tables.queueOutbox)).toEqual([])
+    expect(await waiting()).toEqual([])
+    expect(await test.db.select().from(tables.queueOutbox)).toMatchObject([{ outcome: 'gave-up', attempts: 2, error: 'Not yet', payload: {} }])
+  })
+
+  it('keeps a job for later in Postgres until it is due (decision 0026)', async () => {
+    const clock = manualClock()
+    const ports = memoryCoordination(clock)
+    const now = new Date()
+    await enqueue(test.db, probe, { text: 'tomorrow' }, { runAt: new Date(now.getTime() + 24 * 3600_000) })
+    expect(await relayOutbox(test.db, ports.queue, now)).toBe(0)
+    expect(await ports.queue.depth('test.probe')).toMatchObject({ ready: 0, delayed: 0 })
+    expect(await runQueuedJobs(ctx(), 1, now)).toEqual([])
+    // Due: sent and run.
+    const later = new Date(now.getTime() + 24 * 3600_000 + 1)
+    expect(await relayOutbox(test.db, ports.queue, later)).toBe(1)
+    expect(await runQueuedJobs(ctx(), 1, later)).toEqual(['test.probe'])
+    expect(seen).toEqual(['tomorrow'])
+  })
+
+  it('keeps one waiting job per key, replaced by the next, and takes it back (decision 0026)', async () => {
+    const now = Date.now()
+    await enqueue(test.db, probe, { text: 'at nine' }, { key: 'reminder:1', runAt: new Date(now + 3600_000) })
+    await enqueue(test.db, probe, { text: 'at ten' }, { key: 'reminder:1', runAt: new Date(now + 7200_000) })
+    await enqueue(test.db, probe, { text: 'other' }, { key: 'reminder:2', runAt: new Date(now + 3600_000) })
+    expect(await waiting()).toEqual([{ text: 'at ten' }, { text: 'other' }])
+    expect((await test.db.select().from(tables.queueOutbox)).find(row => row.key === 'reminder:1')?.runAt).toEqual(new Date(now + 7200_000))
+
+    expect(await cancelJob(test.db, probe, 'reminder:2')).toBe(true)
+    expect(await cancelJob(test.db, probe, 'reminder:2')).toBe(false)
+    expect(await waiting()).toEqual([{ text: 'at ten' }])
+
+    // Once it ran, the key is free again: a new job, the finished one kept.
+    await runQueuedJobs(ctx(), 1, new Date(now + 7200_001))
+    await enqueue(test.db, probe, { text: 'next week' }, { key: 'reminder:1', runAt: new Date(now + 7 * 24 * 3600_000) })
+    expect(await waiting()).toEqual([{ text: 'next week' }])
+    expect(await cancelJob(test.db, probe, 'reminder:1')).toBe(true)
+    expect(await test.db.select().from(tables.queueOutbox)).toMatchObject([{ key: 'reminder:1', outcome: 'done' }])
+  })
+
+  it('purges finished jobs after 7 days, never waiting ones (decision 0026)', async () => {
+    await enqueue(test.db, probe, { text: 'old' })
+    await runQueuedJobs(ctx())
+    await test.db.update(tables.queueOutbox).set({ finishedAt: new Date(Date.now() - 8 * 24 * 3600_000) })
+    await enqueue(test.db, probe, { text: 'waiting' }, { runAt: new Date(Date.now() - 30 * 24 * 3600_000) })
+    await purgeExpired(systemContext(ctx(), 'retention'))
+    expect((await test.db.select().from(tables.queueOutbox)).map(row => row.payload)).toEqual([{ text: 'waiting' }])
   })
 
   it('defines a queue once', () => {

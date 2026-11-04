@@ -256,5 +256,6 @@
   "Only text, a number or on/off is kept in the browser": "Alleen tekst, een getal of aan/uit wordt in de browser bewaard",
   "Styles are plain JSON data": "Stijlen zijn gewone JSON-gegevens",
   "Text cannot stand here": "Tekst kan hier niet staan",
-  "Core's own work is not a signed-in user": "Het eigen werk van SHADE is geen ingelogde gebruiker"
+  "Core's own work is not a signed-in user": "Het eigen werk van SHADE is geen ingelogde gebruiker",
+  "Jobs are a plugin's own: use the context SHADE gave the plugin's code": "Taken horen bij een plugin: gebruik de context die SHADE de code van de plugin gaf"
 }
