@@ -1,5 +1,9 @@
 // Every feature's manifest part, so plugins load with all their parts (decision 0004).
 import './manifest-parts'
+// The alert rules of the team and users (review foundation 9): registered with the errors part, from here so their
+// front doors don't import errors (settings leads back to the team).
+import '../features/team/server/alerts'
+import '../features/users/server/alerts'
 
 export * from '../kernel/context'
 // The actor a plugin acts as when no editor started its work (decision 0008).

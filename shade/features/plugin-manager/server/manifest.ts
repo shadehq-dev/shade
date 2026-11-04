@@ -1,4 +1,6 @@
 import { CORE_ACTIONS } from '../../../kernel/actions'
+// Its alert rules register with the errors part (review foundation 9).
+import './alerts'
 import type { ServiceContext } from '../../../kernel/context'
 import type { ShadePlugin } from '../../../kernel/plugins/define'
 import { repeatProblems } from '../../../kernel/plugins/names'
