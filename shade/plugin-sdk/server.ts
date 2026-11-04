@@ -213,6 +213,8 @@ export { cancelNotification, notify, type NotificationMessage } from '../feature
 // The plugin's jobs (decision 0026): `enqueueJob(ctx, name, data, { runAt, key })` in the change's transaction, run later on
 // the worker as the plugin (manifest part `jobs`, capability `queue`); `cancelPluginJob(ctx, name, key)` takes one back.
 export { cancelPluginJob, enqueueJob, type PluginJob } from '../features/queue/server/plugin-jobs'
+// Events between plugins (decision 0025): what a listener in the manifest part `on` gets.
+export type { PluginEvent, PluginEventListener } from '../features/webhooks/server/events'
 // Outgoing signed webhooks (decision 0010 point 20): `sendWebhookEvent(ctx, 'order.paid', data)`, in the change's transaction.
 export { sendWebhookEvent } from '../features/webhooks/server/webhooks'
 // Live updates (decision 0010 point 24): `sendLiveUpdate(ctx, 'order:<id>')` in the change's transaction (it goes once that

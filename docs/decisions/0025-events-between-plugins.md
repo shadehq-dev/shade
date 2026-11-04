@@ -1,6 +1,6 @@
 # 0025 — Events between plugins
 
-**Status: Accepted** (4 November 2026), **to be built**, trusted plugins first. Written for the refinement review's finding "plugin-to-plugin events"
+**Status: Accepted** (4 November 2026), **built** the same day, trusted plugins first. Written for the refinement review's finding "plugin-to-plugin events"
 (kernel 15, plugins 14). Dimitri answered its questions the same day.
 
 ## Context
@@ -37,6 +37,23 @@ which is data, not events.
 - **A listener is always optional**: while the sender is off or not installed it hears nothing. A plugin that cannot
   work without the sender says so with `requires` ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)), as it
   can today; an event is never required on its own.
+
+## As built (4 November 2026)
+- `features/webhooks/server/events.ts`: the manifest part `on` (each key `<sender>.<event>`, never the plugin's own;
+  each value `(ctx, event) => Promise<void>`), the `events` capability (lines `hears <event>`, trusted only, may be
+  optional), and the queue `events.deliver` (five retries, a minute doubling to an hour, 30 seconds a try).
+  `sendWebhookEvent` writes one job per listener with the webhook deliveries, in the change's transaction.
+- A listener gets `{ name, plugin, data, at }` (`PluginEvent` in the SDK). One that is off, lost the capability or is
+  gone hears nothing; one past its tries is in the error log as `plugin:<listener>`, scope `events`, which its health
+  card counts.
+
+## Threat model
+| Threat | Mitigation | Test |
+| --- | --- | --- |
+| A listener seeing a change that rolled back | Its job is written in the sender's transaction | `shade/features/webhooks/server/events.test.ts`: "reaches a listener after the sender's change commits, as the listener, with the sender's data only" |
+| A listener acting with the sender's rights | It runs as its own actor (`asPlugin`) and gets only the event | same test |
+| A listener that is off still acting | It is checked when its job runs: off or without the capability, nothing happens | `events.test.ts`: "is quiet while the listener is off, and in the error log as the listener's after its last try" |
+| An untrusted plugin listening, or a plugin hearing what its consent doesn't list | `on` is refused for untrusted plugins and without the `events` capability, whose lines are the events | `events.test.ts`: "refuses a listener of its own events, one without the capability, and odd listeners" |
 
 ## Rejected alternatives
 - **Plugins calling each other's functions**: it ties their versions together and lets one run the other's code with

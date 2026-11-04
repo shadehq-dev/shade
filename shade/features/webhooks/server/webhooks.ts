@@ -13,6 +13,7 @@ import { postWebhook, webhookRedirectMessage, type WebhookOptions } from '../../
 import { recordAudit } from '../../audit/server'
 import { recordError } from '../../errors/server'
 import { announceJobs, defineQueue, enqueue } from '../../queue/server'
+import { queueEvent } from './events'
 import { WebhookEndpointInput, type WebhookDelivery, type WebhookDeliveryPage, type WebhookDeliveryStatus, type WebhookEndpoint, type WebhookEndpointCreated, type WebhookEvent } from '../shared/webhooks'
 import { generateWebhookSecret, webhookHeaders } from './signing'
 import { webhookDeliveries, webhookEndpoints } from './webhooks.sql'
@@ -238,13 +239,15 @@ export async function sendWebhookEvent(ctx: ServiceContext, event: string, data:
   if (!params?.events || !(event in params.events)) throw validation(`The ${plugin} plugin does not declare the webhook event ${event}`, [{ path: 'event', message: 'Not in the plugin\'s webhooks capability' }])
   const key = `${plugin}.${event}`
   const payload = JSON.parse(JSON.stringify(data ?? null)) as unknown
+  // The plugins that listen hear it too (decision 0025), each through a job written with the change.
+  const heard = await queueEvent(ctx.db, plugin, key, payload)
   const endpoints = await ctx.db.select({ id: webhookEndpoints.id }).from(webhookEndpoints)
     .where(and(eq(webhookEndpoints.enabled, true), sql`${webhookEndpoints.events} ? ${key}`))
   for (const endpoint of endpoints) {
     const [delivery] = await ctx.db.insert(webhookDeliveries).values({ id: randomUUID(), endpointId: endpoint.id, plugin, event: key, payload: payload as object, status: 'queued' }).returning({ id: webhookDeliveries.id })
     await enqueue(ctx.db, webhookQueue, { deliveryId: delivery!.id })
   }
-  if (endpoints.length) await afterCommit(ctx, () => announceJobs(ctx))
+  if (endpoints.length || heard) await afterCommit(ctx, () => announceJobs(ctx))
   return endpoints.length
 }
 

@@ -141,6 +141,9 @@ time (`runAt`, waiting in Postgres until due) and a key (one waiting job per key
 trusted plugins get their own (`jobs`, `enqueueJob`, the `queue` capability); email's retries and point 25's planned
 notifications are jobs, without pollers of their own.
 
+*Amended* on 4 November 2026 by [0025](0025-events-between-plugins.md) (events between plugins): point 20's events
+reach the trusted plugins that listen too (manifest part `on`, capability `events`), each through a job of the queue.
+
 ## Context
 Plugins cover many kinds of client systems, and several need the same building blocks: a shop, bookings, event tickets
 and donations all take payments; forms, orders and bookings all send email. Built per plugin, each would be solved
@@ -419,7 +422,9 @@ parameters in [0008](0008-one-capabilities-declaration.md).
     systems, to the addresses an admin sets up on the Webhooks screen; each request is signed with the Standard
     Webhooks spec (a secret per address) so the receiver can check it came from this instance, retried on the queue
     (point 19), and logged in a delivery log in Postgres. Only public addresses, as the website plugin's build hook
-    already allows.
+    already allows. The same events reach the trusted plugins that listen (decision
+    [0025](0025-events-between-plugins.md): the manifest part `on`, the `events` capability), each through a job of the
+    queue, after the sender's change commits, as the listener.
 21. **Private file storage per plugin** (`files`; built 31 October 2026, the shop's invoices first) in Postgres: files
     only the plugin reads, never served by SHADE, at most 25 MB each, found through the plugin's personal data part,
     purged by its retention kind, backed up and deleted with the plugin.
