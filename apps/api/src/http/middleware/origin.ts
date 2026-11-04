@@ -1,7 +1,48 @@
-import type { MiddlewareHandler } from 'hono'
+import type { Context, MiddlewareHandler } from 'hono'
+import { forbidden } from '@shadestack/core/services'
 import type { AppEnv } from '../env'
 
 const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
+
+/** What a route takes from browsers on other sites: one rule, read by `fromElsewhere` (review API 3). */
+export interface OriginRule {
+  /** The one origin a request may come from: the admin's, or the site's (null while it is unknown: none may). */
+  allowed: string | null
+  /**
+   * A request that changes something must name its origin. Browsers always send `Origin` on such a request, so only
+   * scripts and CLI tools leave it out: true for routes a browser calls (the site's), false for the admin's session
+   * routes, which scripts call too and which have no visitor's cookies to abuse.
+   */
+  requireOrigin: boolean
+  /**
+   * Reads (GET) from another site are refused too (`Sec-Fetch-Site: cross-site`): a cookie that rides along when
+   * another site links or redirects to the route must not let it read or do anything. True for the user API.
+   */
+  refuseCrossSiteReads: boolean
+}
+
+/** True when a browser sent this request from another site, by `rule`. */
+export function fromElsewhere(c: Context<AppEnv>, rule: OriginRule): boolean {
+  const unsafe = UNSAFE.has(c.req.method)
+  if (c.req.header('sec-fetch-site') === 'cross-site' && (unsafe || rule.refuseCrossSiteReads)) return true
+  if (!unsafe) return false
+  const origin = c.req.header('origin')
+  if (!origin) return rule.requireOrigin
+  return origin !== rule.allowed
+}
+
+/** Refuses (FORBIDDEN, through the API's error handler) a request from another site, by the rule `ruleOf` gives. */
+export function originGuard(ruleOf: (c: Context<AppEnv>) => OriginRule | Promise<OriginRule>, message = 'Requests from other sites are refused'): MiddlewareHandler<AppEnv> {
+  return async (c, next) => {
+    if (fromElsewhere(c, await ruleOf(c))) throw forbidden(message)
+    return next()
+  }
+}
+
+/** The site's rule: its own origin, named on every change, and no reads from other sites either. */
+export async function siteRule(c: Context<AppEnv>): Promise<OriginRule> {
+  return { allowed: await c.var.runtime.siteOrigin().catch(() => null), requireOrigin: true, refuseCrossSiteReads: true }
+}
 
 /**
  * Refuses state-changing requests to the admin's session routes that a browser sends from another site (CSRF,
@@ -12,17 +53,9 @@ const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
  * - Allowed: same-origin requests, and requests without either header (scripts and CLI tools, which have no
  *   visitor's cookies to abuse). Safe methods (GET, HEAD, OPTIONS) are never checked.
  * Applied by the route groups that take a browser session (routes/api.ts); token routes and the user API have their own
- * rules.
+ * rules (`siteRule`).
  */
 export function sameOrigin(options: { origin: string }): MiddlewareHandler<AppEnv> {
-  const allowed = new URL(options.origin).origin
-  return async (c, next) => {
-    if (!UNSAFE.has(c.req.method)) return next()
-    const origin = c.req.header('origin')
-    const fetchSite = c.req.header('sec-fetch-site')
-    if ((origin && origin !== allowed) || fetchSite === 'cross-site') {
-      return c.json({ error: { code: 'FORBIDDEN', message: 'Requests from other sites are refused' } }, 403)
-    }
-    return next()
-  }
+  const rule: OriginRule = { allowed: new URL(options.origin).origin, requireOrigin: false, refuseCrossSiteReads: false }
+  return originGuard(() => rule)
 }
