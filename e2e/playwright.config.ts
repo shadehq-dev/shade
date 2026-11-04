@@ -18,6 +18,10 @@ export default defineConfig({
   workers: E2E_WORKERS,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
+  // A CI runner is about twice as slow as a developer's machine (four cores for the servers, their databases and the
+  // browsers): a test and each assertion get twice the time there, so a slow runner isn't read as a failure.
+  timeout: process.env.CI ? 60_000 : 30_000,
+  expect: { timeout: process.env.CI ? 10_000 : 5_000 },
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: {
     trace: 'retain-on-failure',

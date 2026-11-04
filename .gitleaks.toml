@@ -12,4 +12,6 @@ paths = [
   '''packages/client/src/visitor\.test\.ts''',
   # A self-signed certificate and key for example.test, for the outgoing-call tests' local https server.
   '''shade/kernel/fixtures/outbound-tls\.ts''',
+  # The public keys the e2e plugin packages are signed with (their private keys are not kept).
+  '''e2e/fixtures/trusted-keys\.ts''',
 ]
