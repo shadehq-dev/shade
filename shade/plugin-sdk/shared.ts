@@ -4,7 +4,7 @@
  */
 // What a plugin's entry panels and settings sections get (decision 0009).
 export type { PluginPanelProps, PluginSettingsProps } from '../features/plugin-manager/shared/admin-parts'
-// Whether a plugin is trusted or untrusted (decision 0007); a plugin reads its own only through `hasCapability` (to be built).
+// Whether a plugin is trusted or untrusted (decision 0007); a plugin asks about what it may do through `hasCapability`.
 export type { PluginTrustLevel } from '../kernel/plugins/trust'
 // A tree field's stored value (decision 0014).
 export type { NodeTree, TreeNode } from '@shadestack/tree'

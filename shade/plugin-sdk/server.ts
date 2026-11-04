@@ -243,7 +243,7 @@ export type { PluginMediaUse, PluginMediaUsers } from '../features/media/server/
  * says when it answered with a redirect, which is never followed (where it points, scheme and host only, and that the
  * address needs updating; the admin shows it in Dutch too).
  */
-export { buildHookRedirectMessage, isMaskedWebhook, maskWebhook } from '../kernel/post-webhook'
+export { buildHookRedirectMessage } from '../kernel/post-webhook'
 /**
  * Media as the read API gives it, by id, in a language (`undefined`: the default one) the caller checked is public.
  * Permission `media.read`. Items that don't exist are left out.
