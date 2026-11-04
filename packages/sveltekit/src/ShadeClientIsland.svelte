@@ -7,7 +7,7 @@
    * subscription and its listener over to it.
    */
   import { callUserRoute } from '@shadestack/client/user'
-  import { createIsland, listenIsland, writableAttributes, type ResolvedClientIsland } from '@shadestack/render/island'
+  import { connectIsland, createIsland, writableAttributes, type ResolvedClientIsland } from '@shadestack/render/island'
   import ShadeNode from './ShadeNode.svelte'
 
   let { node }: { node: ResolvedClientIsland } = $props()
@@ -23,18 +23,11 @@
   const keyOf = (child: (typeof view)[number], index: number) => (child.kind === 'element' && child.key !== undefined ? `k:${child.key}` : `i:${index}`)
 
   $effect(() => {
-    const current = island
-    const element = root
+    if (!root) return
     // A count of changes of whichever island it is, never the island's own version: a new island starts again at 0.
-    const unsubscribe = current.subscribe(() => {
+    return connectIsland(island, root, () => {
       version += 1
     })
-    const stop = element ? listenIsland(element, current) : () => {}
-    if (element) void current.start(element)
-    return () => {
-      unsubscribe()
-      stop()
-    }
   })
 </script>
 

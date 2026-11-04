@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createSSRApp, defineComponent, h, type PropType } from 'vue'
 import { headData, resolvePage, type RenderResult, type ResolvedCode, type ResolvedNode } from '@shadestack/render'
 import { FIXTURES, normalizeHtml } from '@shadestack/render/conformance'
-import { bound, el, lit, text, tree } from '../../render/src/test-helpers'
+import { el, literal, show, tree } from '@shadestack/tree/build'
 import { shadeCustomElements } from './module'
 import { shadeHead, ShadeTree } from './tree'
 
@@ -53,7 +53,7 @@ describe('ShadeTree for Vue and Nuxt: what it is given', () => {
 
   it('renders a client island whose first view fails, on the server, without throwing now or later', async () => {
     const scheduled = vi.spyOn(globalThis, 'queueMicrotask')
-    const failing = { id: 'ci', type: 'island', render: 'client', state: { open: { type: 'boolean', initial: lit(true) } }, children: [el('p', 'p', {}, [text('t', bound('state.open ? upper(entry.title) : \'\''))])] }
+    const failing = { id: 'ci', type: 'island', render: 'client', state: { open: { type: 'boolean', initial: literal(true) } }, children: [el('p', 'p', [show('t', 'state.open ? upper(entry.title) : \'\'')])] }
     const { html } = await renderPage(resolvePage({ tree: tree(failing as never), locale: 'en', entry: { title: 42 } }))
     expect(normalizeHtml(html)).toBe('<shade-island data-shade-island="ci"><p></p></shade-island>')
     await Promise.resolve()
@@ -61,7 +61,7 @@ describe('ShadeTree for Vue and Nuxt: what it is given', () => {
   })
 
   it('sends a page that is the visitor\'s own with no-store, through the request\'s event', async () => {
-    const island = { id: 'si', type: 'island', render: 'server', children: [el('p', 'p', {}, [text('t', bound('visitor.name'))])] }
+    const island = { id: 'si', type: 'island', render: 'server', children: [el('p', 'p', [show('t', 'visitor.name')])] }
     const setHeader = vi.fn()
     const event = { node: { res: { setHeader } } }
     await renderPage(resolvePage({ tree: tree(island as never), locale: 'en', visitor: { name: 'Ada' } }), { event })

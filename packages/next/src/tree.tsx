@@ -1,7 +1,8 @@
 import { createElement, Fragment, type ReactNode } from 'react'
+import { hasPageInteractions } from '@shadestack/interactions/present'
 import type { HeadData, RenderResult } from '@shadestack/render'
-import { isScriptJson } from '@shadestack/render/island'
-import { ShadeClientIsland, ShadeWidgets } from './island'
+import { isScriptJson, reportRenderIssues } from '@shadestack/render/island'
+import { ShadeClientIsland, ShadeInteractions, ShadeWidgets } from './island'
 import { renderNodes, type CodeComponents } from './nodes'
 
 /**
@@ -10,10 +11,12 @@ import { renderNodes, type CodeComponents } from './nodes'
  * the visitor the page passed to `resolvePage` (resolve on a dynamic route, with the visitor's projection, for pages
  * that have them). Link `@shadestack/render/render.css` and the site's compiled styles once in the root layout. Code
  * components (decision 0021): pass the frontend's components by name as `code`, the names the page gave `resolvePage`
- * as `codeComponents`.
+ * as `codeComponents`. A page's interactions (`interactions`, as the content API gives them) run in the browser.
  */
-export function ShadeTree({ result, code }: { result: Pick<RenderResult, 'nodes'>, code?: CodeComponents }): ReactNode {
-  return createElement(Fragment, null, renderNodes(result.nodes, ShadeClientIsland, code), createElement(ShadeWidgets))
+export function ShadeTree({ result, code, interactions }: { result: Pick<RenderResult, 'nodes'> & Partial<Pick<RenderResult, 'issues'>>, code?: CodeComponents, interactions?: unknown }): ReactNode {
+  // What the render left out and why, for whoever runs the site (on the server, once per issue).
+  reportRenderIssues(result)
+  return createElement(Fragment, null, renderNodes(result.nodes, ShadeClientIsland, code), createElement(ShadeWidgets), hasPageInteractions(interactions) ? createElement(ShadeInteractions, { interactions }) : null)
 }
 
 /**
@@ -44,9 +47,14 @@ export interface ShadeMetadata {
   description?: string
   alternates?: { canonical?: string, languages?: Record<string, string> }
   openGraph: { title: string, type?: string, description?: string, url?: string, siteName?: string, locale?: string, images?: { url: string, alt?: string, width?: number, height?: number }[] }
-  twitter?: { card: 'summary_large_image' }
-  robots?: { index: false }
+  twitter?: { card: 'summary' | 'summary_large_image' }
+  robots?: { index: boolean, follow: boolean }
+  /** Every other meta tag of the head data, by its name or property, so none is lost. */
+  other?: Record<string, string>
 }
+
+/** The meta tags `shadeMetadata` maps to Next's own fields; the rest go in `other`. */
+const MAPPED_META = new Set(['description', 'robots', 'twitter:card', 'og:title', 'og:type', 'og:description', 'og:url', 'og:site_name', 'og:locale', 'og:image', 'og:image:alt', 'og:image:width', 'og:image:height'])
 
 /** The head data (`headData` of `@shadestack/render`) as Next's `Metadata`, for `generateMetadata`. */
 export function shadeMetadata(head: HeadData): ShadeMetadata {
@@ -56,6 +64,12 @@ export function shadeMetadata(head: HeadData): ShadeMetadata {
   const image = meta('og:image')
   const description = meta('description')
   const number = (key: string) => (meta(key) ? Number(meta(key)) : undefined)
+  const robots = meta('robots')?.toLowerCase().split(',').map(part => part.trim())
+  const card = meta('twitter:card')
+  const other = Object.fromEntries(head.meta.flatMap((entry) => {
+    const key = entry.name ?? entry.property
+    return key && !MAPPED_META.has(key) ? [[key, entry.content]] : []
+  }))
   return {
     title: head.title,
     ...(description ? { description } : {}),
@@ -69,7 +83,8 @@ export function shadeMetadata(head: HeadData): ShadeMetadata {
       ...(meta('og:locale') ? { locale: meta('og:locale')! } : {}),
       ...(image ? { images: [{ url: image, ...(meta('og:image:alt') ? { alt: meta('og:image:alt')! } : {}), ...(number('og:image:width') ? { width: number('og:image:width')! } : {}), ...(number('og:image:height') ? { height: number('og:image:height')! } : {}) }] } : {})
     },
-    ...(meta('twitter:card') ? { twitter: { card: 'summary_large_image' as const } } : {}),
-    ...(meta('robots') ? { robots: { index: false as const } } : {})
+    ...(card === 'summary' || card === 'summary_large_image' ? { twitter: { card } } : {}),
+    ...(robots ? { robots: { index: !robots.includes('noindex') && !robots.includes('none'), follow: !robots.includes('nofollow') && !robots.includes('none') } } : {}),
+    ...(Object.keys(other).length ? { other } : {})
   }
 }

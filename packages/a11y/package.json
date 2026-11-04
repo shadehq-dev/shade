@@ -15,8 +15,7 @@
   "type": "module",
   "description": "The website editor's accessibility checker (decision 0016): checks a node tree with its components and styles, inside components and through every branch, and returns errors that block publishing and warnings that don't. Framework-free.",
   "exports": {
-    ".": "./src/index.ts",
-    "./renderer-contract.json": "./src/fixtures/renderer-contract.json"
+    ".": "./src/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
@@ -27,5 +26,8 @@
   "dependencies": {
     "@shadestack/styles": "workspace:*",
     "@shadestack/tree": "workspace:*"
+  },
+  "devDependencies": {
+    "@shadestack/render": "workspace:*"
   }
 }

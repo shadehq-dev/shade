@@ -26,7 +26,7 @@ import { quote, type Reporter } from './report'
  * Inside an instance, a property it doesn't set and the component has no default for is known to be unset (it
  * renders nothing), not unknown: a button that shows `props.label` is empty where the label is left out. An
  * attribute that comes to nothing (null, or an unset property) is left out, as renderers leave it out (B4's contract,
- * pinned by `fixtures/renderer-contract.json`): an `alt` bound to an unset property is no alt at all.
+ * pinned by `@shadestack/render/renderer-contract.json`): an `alt` bound to an unset property is no alt at all.
  */
 
 /** The choice that leads into one branch: an If's `then` or `else`, an Each's `items` (which repeat) or `empty`. */

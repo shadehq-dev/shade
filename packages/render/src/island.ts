@@ -638,3 +638,19 @@ export function listenIsland(root: Element, island: Island): () => void {
     for (const [type, listener] of listeners) root.removeEventListener(type, listener, type === 'toggle')
   }
 }
+
+/**
+ * An island running on its wrapper element (review rendering 6): `onChange` after each change of its state (to show its
+ * view again; leave it out where the framework subscribes itself, as React's `useSyncExternalStore` does), its events
+ * caught on the wrapper (`listenIsland`) and its start actions run. Returns what stops it all, for the framework to call
+ * when the element goes or the island is made again from new data. Every renderer runs its islands through it.
+ */
+export function connectIsland(island: Island, element: Element, onChange?: () => void): () => void {
+  const unsubscribe = onChange ? island.subscribe(onChange) : () => {}
+  const unlisten = listenIsland(element, island)
+  void island.start(element)
+  return () => {
+    unsubscribe()
+    unlisten()
+  }
+}

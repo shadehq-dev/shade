@@ -1,5 +1,5 @@
 import { createElement, Fragment, type ComponentType, type ReactNode } from 'react'
-import { isWritableTag, writableAttributes, type AttributeValues, type ResolvedCode, type ResolvedElement, type ResolvedNode } from '@shadestack/render/island'
+import { isVoidTag, isWritableTag, writableAttributes, type AttributeValues, type ResolvedCode, type ResolvedElement, type ResolvedNode } from '@shadestack/render/island'
 
 /*
  * Resolved nodes (`@shadestack/render`, decision 0017) as React elements: shared by the server component (`ShadeTree`)
@@ -97,8 +97,6 @@ export function reactProps(tag: string, given: AttributeValues, element?: Resolv
   return props
 }
 
-const VOID = new Set(['area', 'br', 'col', 'hr', 'img', 'input', 'source', 'track', 'wbr'])
-
 /**
  * A code component (decision 0021): the frontend's own React component, given its node (properties) and its slots'
  * content, already rendered.
@@ -119,7 +117,7 @@ export function renderNode(node: ResolvedNode, key: string | number, Island?: Is
     case 'element': {
       if (!isWritableTag(node.tag)) return null
       const props = { ...reactProps(node.tag, node.attributes, node), key: node.key ?? key }
-      if (VOID.has(node.tag)) return createElement(node.tag, props)
+      if (isVoidTag(node.tag)) return createElement(node.tag, props)
       if (node.tag === 'textarea') return createElement('textarea', { ...props, defaultValue: node.children.map(child => (child.kind === 'text' ? child.text : '')).join('') })
       return createElement(node.tag, props, ...node.children.map((child, index) => renderNode(child, index, Island, code)))
     }

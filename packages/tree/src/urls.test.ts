@@ -1,4 +1,6 @@
+import { URL_ATTRIBUTES } from '@shadestack/expressions'
 import { describe, expect, it } from 'vitest'
+import { GLOBAL_ATTRIBUTES, TAGS } from './html'
 import { LINK_SCHEMES, safeUrl, urlProblem, WEB_SCHEMES } from './urls'
 
 describe('urlProblem', () => {
@@ -42,5 +44,19 @@ describe('safeUrl', () => {
     expect(safeUrl('javascript:alert(1)')).toBeNull()
     expect(safeUrl(42)).toBeNull()
     expect(safeUrl('mailto:a@b.c', WEB_SCHEMES)).toBeNull()
+  })
+})
+
+describe('URL attributes', () => {
+  // The expressions' template compiler has its own list for attributes a place doesn't describe (it can't import the
+  // tree): every URL attribute the tree allows asks for the same schemes there, so neither changes alone (review
+  // rendering 13).
+  it('allow the same schemes as the expressions\' compiler gives them', () => {
+    const specs = [...Object.entries(GLOBAL_ATTRIBUTES), ...Object.values(TAGS).flatMap(tag => Object.entries(tag.attributes ?? {}))]
+    const urls = specs.filter(([, spec]) => spec.kind === 'url')
+    expect(urls.length).toBeGreaterThan(0)
+    for (const [name, spec] of urls) {
+      expect(URL_ATTRIBUTES[name], name).toEqual((spec as { schemes: readonly string[] }).schemes)
+    }
   })
 })

@@ -103,6 +103,15 @@ export const CODE_TAG = 'shade-code'
 
 /** The tag every island's wrapper has (`shade-island { display: contents }` in `render.css`). */
 export const ISLAND_TAG = 'shade-island'
+
+/** SHADE's widgets' elements, defined in the browser by `defineWidgets` (`@shadestack/render/dom`). */
+export const WIDGET_TAGS = ['shade-dialog', 'shade-menu', 'shade-navigation', 'shade-tabs', 'shade-year'] as const
+
+/**
+ * Every custom element a rendered page holds: the wrappers and the widgets. For a framework that must be told which
+ * tags are not its own components (Vue's `isCustomElement`); any other `shade-` tag is not SHADE's.
+ */
+export const SHADE_ELEMENT_TAGS: readonly string[] = [ISLAND_TAG, CODE_TAG, ICON_TAG, ...WIDGET_TAGS]
 /** The wrapper's attribute holding the island's key. */
 export const ISLAND_ATTRIBUTE = 'data-shade-island'
 /** The attribute of an element inside a client island that answers events: its index in the island's handlers. */
