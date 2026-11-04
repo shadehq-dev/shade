@@ -5,6 +5,7 @@ import { pluginSites } from './integrations/plugin-sites'
 import { searchIndex } from './integrations/search-index'
 import { fetchSiteAddress } from './integrations/site-address'
 import { staticMedia, type StaticMediaOptions } from './integrations/static-media'
+import { staticHost, staticHostOptions, type StaticHostName, type StaticHostOptions } from './static-host'
 
 export interface ShadeOptions {
   /** SHADE's address; default `SHADE_API_URL`, else `http://localhost:3000`. */
@@ -22,6 +23,13 @@ export interface ShadeOptions {
   devPlugins?: readonly string[]
   /** The site parts (`head`) of the server packages installed on SHADE. Off with `false` (a site that uses none). */
   plugins?: boolean
+  /**
+   * Writes the files a static host needs into the build (`_headers`, `_redirects`, and on Cloudflare Pages
+   * `_worker.js` with `_routes.json`): `'cloudflare-pages'` or `'netlify'`, or with the forwarding targets
+   * (`{ host, userApiUrl, siteServerUrl }`, default `USER_API_URL` and `SITE_SERVER_URL`). Default
+   * `SHADE_STATIC_HOST`; off (a build for Caddy) when neither is set.
+   */
+  staticHost?: StaticHostName | StaticHostOptions | false
 }
 
 /**
@@ -33,11 +41,13 @@ export interface ShadeOptions {
  *   `astro:env/server`) and lets Vite compile SHADE's packages (they ship TypeScript and `.astro` source).
  * - Copies every image the pages use into the build (visitors never load from SHADE).
  * - Indexes the built pages for the site's search (Pagefind).
- * - Puts a Content-Security-Policy in every built page, with the hashes of its inline scripts. Last.
+ * - Puts a Content-Security-Policy in every built page, with the hashes of its inline scripts.
+ * - For a static host (`staticHost`), writes its headers, redirects and forwarding into the build. Last.
  */
 export function shade(options: ShadeOptions = {}): AstroIntegration[] {
   const apiUrl = options.apiUrl ?? process.env.SHADE_API_URL ?? 'http://localhost:3000'
   const mediaBaseUrl = process.env.SHADE_MEDIA_BASE_URL || `${apiUrl}/uploads`
+  const host = staticHostOptions(options.staticHost)
   const setup: AstroIntegration = {
     name: 'shade',
     hooks: {
@@ -73,7 +83,8 @@ export function shade(options: ShadeOptions = {}): AstroIntegration[] {
     ...(options.search === false ? [] : [searchIndex()]),
     ...(options.contentSecurity === false
       ? []
-      : [contentSecurity({ userApiUrl: process.env.SHADE_USER_URL || apiUrl, mediaBaseUrl, ...options.contentSecurity })])
+      : [contentSecurity({ userApiUrl: process.env.SHADE_USER_URL || apiUrl, mediaBaseUrl, ...options.contentSecurity })]),
+    ...(host ? [staticHost({ ...host, apiUrl, ...(process.env.SHADE_API_TOKEN ? { token: process.env.SHADE_API_TOKEN } : {}) })] : [])
   ]
 }
 
@@ -82,3 +93,4 @@ export { pluginSites, PLUGIN_SITES_MODULE } from './integrations/plugin-sites'
 export { searchIndex } from './integrations/search-index'
 export { fetchSiteAddress } from './integrations/site-address'
 export { staticMedia } from './integrations/static-media'
+export { staticHost, writeStaticHostFiles, STATIC_HOSTS, type StaticHostName, type StaticHostOptions } from './static-host'

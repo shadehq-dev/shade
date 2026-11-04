@@ -122,7 +122,7 @@ export function withContentSecurity(html: string, options: ContentSecurityOption
   return html.replace(/<head[^>]*>/i, head => head + meta)
 }
 
-/** Runs after the other build steps, so the hashes match the pages as they are served. List it last. */
+/** Runs after the other build steps, so the hashes match the pages as they are served. List it last (only the static host's files come after). */
 export function contentSecurity(options: ContentSecurityOptions): AstroIntegration {
   return {
     name: 'shade-content-security',
