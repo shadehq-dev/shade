@@ -46,7 +46,7 @@ import { untrustedPlugins } from './untrusted.sql'
 /*
  * Each plugin's capabilities on this instance (decision 0008): the consent generated from the declaration, their
  * states (`plugin_capabilities`, recorded when an admin agrees), the optional switch on the Plugins page, and the
- * refusal of what a plugin doesn't have at run time (`assertCapability` for trusted plugins' providers,
+ * refusal of what a plugin doesn't have at run time (`requireCapability` for trusted plugins' providers,
  * `needCapability` on the sandbox's bridge).
  */
 
@@ -292,19 +292,9 @@ export async function hasCapability(ctx: ServiceContext, capability: CapabilityN
 
 /**
  * Refuses (FORBIDDEN) unless the plugin core made `ctx` for (`pluginOfContext`, never `ctx.plugin`) has `capability`
- * active: "The readme-cards plugin does not have the process capability (skipped: its trust does not allow it)". Every
- * provider behind a capability starts with it; core's own contexts pass. The refusal names the plugin, so the API's
- * error handler and `recordError` count it in `plugin_refusals` (decision 0008 point 8).
- */
-export async function assertCapability(ctx: ServiceContext, capability: CapabilityName): Promise<void> {
-  const plugin = pluginOfContext(ctx)
-  if (!plugin) return
-  const why = await missingReason(ctx.db, plugin, capability)
-  if (why) throw refusal(plugin, capability, why)
-}
-
-/**
- * `assertCapability`, giving the parameters the plugin declared for the capability (normalised, as resolved), or null
+ * active: "The readme-cards plugin does not have the process capability (skipped: its trust does not allow it)". The
+ * refusal names the plugin, so the API's error handler and `recordError` count it in `plugin_refusals` (decision 0008
+ * point 8). Giving the parameters the plugin declared for the capability (normalised, as resolved), or null
  * for core's own contexts: the kernel's run-time check (`requireCapability`), so a provider below the plugin manager
  * reads its quotas from what the admin agreed to (kv's `maxKeys` and `maxValueBytes`).
  */

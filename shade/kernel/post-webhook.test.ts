@@ -4,7 +4,10 @@ import type { AddressInfo } from 'node:net'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { TEST_TLS_CERT, TEST_TLS_KEY } from './fixtures/outbound-tls'
 import type { OutboundSeams } from './outbound'
-import { isInternalAddress, postWebhook } from './webhooks'
+import { buildHookRedirectMessage, isInternalAddress, postWebhook as post, webhookRedirectMessage } from './post-webhook'
+
+/** A build hook's call, as the frontends make it. */
+const postWebhook = (url: string, options: Omit<Parameters<typeof post>[1], 'redirectMessage'>) => post(url, { ...options, redirectMessage: buildHookRedirectMessage })
 
 /*
  * Core's own webhooks (the frontends' build hooks) go out through `guardedFetch`, like plugins' calls: strictly https,
@@ -99,6 +102,11 @@ describe('postWebhook', () => {
     }
     // Only the first hop was called: the redirect is never followed.
     expect(seen.map(request => request.path.split('?')[0])).toEqual(['/redirect/301', '/redirect/302', '/redirect/307'])
+  })
+
+  it('says a webhook address redirected in a webhook\'s words, not a build hook\'s', async () => {
+    expect(await post(`https://deploy.example.test/redirect/301?to=${encodeURIComponent('https://new.example.test/in')}`, { ...local(), redirectMessage: webhookRedirectMessage }))
+      .toEqual({ ok: false, status: 301, error: 'The webhook answered with a redirect to https://new.example.test. Update the webhook address to the new one.' })
   })
 
   it('resolves a relative Location against the hook\'s own address, and says only "a redirect" without one it can read', async () => {

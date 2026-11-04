@@ -55,7 +55,7 @@ describe('a new plugin repository (shade-plugin init)', () => {
 
   it('refuses a name a plugin may not have, and an existing folder', () => {
     expect(() => createPluginRepository('Opening Times', join(scratch, 'bad'))).toThrow(/kebab-case/)
-    expect(() => createPluginRepository('pages', join(scratch, 'core'))).toThrow(/reserved/)
+    expect(() => createPluginRepository('media', join(scratch, 'core'))).toThrow(/reserved/)
     expect(existsSync(join(scratch, 'bad'))).toBe(false)
     expect(() => createPluginRepository('opening-times', join(scratch, 'shade-plugin-opening-times'))).toThrow(/already exists/)
   })
