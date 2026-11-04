@@ -15,7 +15,7 @@ import { openSealed } from '../../../kernel/vault'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
 import { sendEmail } from '../../email/server'
 import { countPluginRefusal } from '../../errors/server'
-import { forgetKv, KV_MAX_LIST, kvRowsOf, pluginKv, type KvValue } from '../../kv/server'
+import { forgetKv, kvRowsOf, pluginKv, type KvValue } from '../../kv/server'
 import { getPublicEntry, listPublicEntries } from '../../entries/server'
 import { getCollection } from '../../entries/shared'
 import type { FieldDescriptor } from '../../entries/shared'
@@ -504,9 +504,12 @@ async function kvCall(ctx: BridgeContext, plugin: string, method: string, params
         await kv.delete(key)
         return null
       case 'kv.list': {
-        // As before: the keys starting with `prefix`, at most 1000, as a list of texts.
-        const prefix = typeof params.prefix === 'string' ? params.prefix : ''
-        return (await kv.list({ prefix, limit: KV_MAX_LIST })).keys.map(item => item.key)
+        // As a trusted plugin's: a page of keys starting with `prefix`, after `cursor`, and the cursor of the next one.
+        return await kv.list({
+          prefix: typeof params.prefix === 'string' ? params.prefix : '',
+          ...(params.limit === undefined || params.limit === null ? {} : { limit: params.limit as number }),
+          ...(params.cursor === undefined || params.cursor === null ? {} : { cursor: params.cursor as string })
+        })
       }
       default:
         return await kv.increment(key, params.by === undefined ? 1 : params.by as number)
