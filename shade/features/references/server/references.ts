@@ -8,9 +8,15 @@ import type { DbOrTx } from '../../../kernel/db'
  * Registering a name again replaces its answer (a module evaluated again in development).
  */
 
-/** An entry using a media item: in its working copy (`latest`), its published version, or both. */
+/**
+ * What uses a media item: an entry (in its working copy, `latest`, its published version, or both), or the site's
+ * settings (the default social image), each answered by the part that keeps it.
+ */
 export interface MediaUser {
-  collection: string
+  /** Default `entry`. */
+  kind?: 'entry' | 'settings'
+  /** The entry's collection; null for the settings. */
+  collection: string | null
   id: string
   title: string
   in: ('latest' | 'published')[]
