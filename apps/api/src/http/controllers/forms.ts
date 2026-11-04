@@ -12,6 +12,7 @@ import {
   resendFormSubmission,
   submitForm
 } from '@shadestack/core/services'
+import { attachmentHeaders } from '../download'
 import { FormPluginInput, FormSubmissionQuery, FormSubmitInput, MarkSubmissionInput } from '@shadestack/core/schema'
 import { baseContext } from '../context'
 import type { Ctx } from '../env'
@@ -30,7 +31,7 @@ export const destroyAll = async (c: Ctx) => c.json(await deleteFormSubmissions(c
 
 export async function exportCsv(c: Ctx) {
   const csv = await exportFormSubmissions(c.var.ctx, param(c, 'id'))
-  return c.body(csv, 200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="submissions.csv"', 'cache-control': 'no-store' })
+  return c.body(csv, 200, { 'content-type': 'text/csv; charset=utf-8', ...attachmentHeaders('submissions.csv') })
 }
 
 export async function destroy(c: Ctx) {

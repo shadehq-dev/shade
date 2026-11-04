@@ -1,4 +1,5 @@
 import { checkSandboxPackage, exportUntrustedPluginData, getUntrustedPluginPage, getUntrustedPluginSettings, installSandboxPackage, listUntrustedPluginPages, removeUntrustedPlugin, saveUntrustedPluginPage, updateUntrustedPluginSettings, validation } from '@shadestack/core/services'
+import { downloadJson } from '../download'
 import { InstallPluginInput, MAX_SANDBOX_PACKAGE_BYTES, RemoveUntrustedPluginInput, SaveUntrustedPluginPageInput, UntrustedPluginSettings } from '@shadestack/core/schema'
 import { bodyLimit } from 'hono/body-limit'
 import * as z from 'zod'
@@ -46,7 +47,5 @@ export const savePage = async (c: Ctx) => c.json(await saveUntrustedPluginPage(c
 /** The plugin's stored data as a file to save, never cached. */
 export async function exportData(c: Ctx) {
   const name = param(c, 'name')
-  c.header('Content-Disposition', `attachment; filename="${name}-data.json"`)
-  c.header('Cache-Control', 'no-store')
-  return c.json(await exportUntrustedPluginData(c.var.ctx, name))
+  return downloadJson(c, `${name}-data.json`, await exportUntrustedPluginData(c.var.ctx, name))
 }

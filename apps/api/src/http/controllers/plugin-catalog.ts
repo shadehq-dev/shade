@@ -11,16 +11,10 @@ import {
   uninstallPlugin,
   updatePluginSettings
 } from '@shadestack/core/services'
+import { downloadJson } from '../download'
 import { SetPluginEnabledInput, TurnOffPluginInput, UninstallPluginInput, UpdatePluginSettingsInput } from '@shadestack/core/schema'
 import type { Ctx } from '../env'
 import { body, param } from '../input'
-
-/** A JSON file to save, never cached (it may hold personal data). */
-function download(c: Ctx, filename: string, data: unknown): Response {
-  c.header('Content-Disposition', `attachment; filename="${filename}"`)
-  c.header('Cache-Control', 'no-store')
-  return c.json(data)
-}
 
 const stamp = () => new Date().toISOString().slice(0, 10)
 
@@ -34,7 +28,7 @@ export const index = async (c: Ctx) => c.json(await listPlugins(c.var.ctx, c.var
 export const switches = async (c: Ctx) => c.json(await getSwitches(c.var.ctx))
 export const backups = async (c: Ctx) => c.json(await listPluginBackups(c.var.ctx))
 export const backup = async (c: Ctx) =>
-  download(c, `plugin-backup-${param(c, 'id')}.json`, await getPluginBackup(c.var.ctx, param(c, 'id')))
+  downloadJson(c, `plugin-backup-${param(c, 'id')}.json`, await getPluginBackup(c.var.ctx, param(c, 'id')))
 
 export async function destroyBackup(c: Ctx) {
   await deletePluginBackup(c.var.ctx, param(c, 'id'))
@@ -63,7 +57,7 @@ export async function turnOff(c: Ctx) {
 
 export async function exportData(c: Ctx) {
   const name = param(c, 'name')
-  return download(c, `${name}-${stamp()}.json`, (await exportPluginData(c.var.ctx, name)).data)
+  return downloadJson(c, `${name}-${stamp()}.json`, (await exportPluginData(c.var.ctx, name)).data)
 }
 
 export const uninstall = async (c: Ctx) => c.json(await uninstallPlugin(c.var.ctx, param(c, 'name'), await body(c, UninstallPluginInput)))
