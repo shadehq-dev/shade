@@ -1,5 +1,6 @@
+import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data'
 import { advisoryLock } from '../../../kernel/db'
-import { and, asc, eq, gt, inArray, isNull, like, lte, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, eq, getTableName, gt, inArray, isNull, like, lte, or, sql, type SQL } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
 import { conflict, forbidden, notFound, validation } from '../../../kernel/errors'
@@ -287,3 +288,10 @@ export async function kvRowsOf(db: DbOrTx, plugin: string): Promise<(typeof plug
 export async function forgetKv(db: DbOrTx, plugin: string): Promise<number> {
   return (await db.delete(t).where(eq(t.plugin, plugin)).returning({ key: t.key })).length
 }
+
+// A plugin's kv, its own keys and its users', backed up and forgotten when it is uninstalled (review foundation 1).
+registerPluginOwnedData({
+  key: 'kv',
+  backup: async (db, plugin) => ({ [getTableName(pluginKvData)]: await kvRowsOf(db, plugin) }),
+  forget: async (tx, plugin) => ({ kvKeys: await forgetKv(tx, plugin) })
+})

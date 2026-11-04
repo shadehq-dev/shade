@@ -1,4 +1,5 @@
-import { and, count, eq, gt, lt, ne } from 'drizzle-orm'
+import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data'
+import { and, count, eq, getTableName, gt, inArray, lt, ne } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
@@ -193,3 +194,15 @@ export async function cancelBooking(ctx: ServiceContext, id: string): Promise<Ca
   if (!row) throw notFound('Booking not found')
   return toBooking(row)
 }
+
+// A plugin's calendars with their bookings, backed up and forgotten when it is uninstalled (review foundation 1): the
+// bookings go with their calendars (cascade), or a reinstall would find those times still taken.
+registerPluginOwnedData({
+  key: 'calendars',
+  backup: async (db, plugin): Promise<Record<string, unknown[]>> => {
+    const own = await db.select().from(calendarsTable).where(eq(calendarsTable.source, plugin))
+    const bookings = own.length ? await db.select().from(calendarBookings).where(inArray(calendarBookings.calendarId, own.map(calendar => calendar.id))) : []
+    return own.length ? { [getTableName(calendarsTable)]: own, [getTableName(calendarBookings)]: bookings } : {}
+  },
+  forget: async (tx, plugin) => ({ calendars: (await tx.delete(calendarsTable).where(eq(calendarsTable.source, plugin)).returning({ id: calendarsTable.id })).length })
+})
