@@ -66,7 +66,7 @@ export const PLUGIN_FORBIDDEN_ACTIONS: readonly CoreAction[] = [
 export const PLUGIN_GRANTABLE_MCP_FORBIDDEN: readonly string[] = ['media.upload', 'rebuild.request']
 
 /**
- * Namespaces a plugin can never be granted anything of: users and roles, tokens, the audit and error logs, plugins,
+ * Namespaces a plugin can never be granted anything of: the team, users and roles, tokens, the audit and error logs, plugins,
  * and the forms collection, whose actions reach the visitors' form submissions (names, addresses, messages: personal
  * data, otherwise behind `private.read`) and where a form's notifications go.
  */
@@ -136,7 +136,7 @@ export function pluginGrantsOf(plugin: string): string[] {
 }
 
 /**
- * Registers a module's actions and default role grants. Called by the module loader at startup,
+ * Registers a plugin's actions and default role grants. Called by the plugin loader at startup,
  * in SHADE (server and — for `useCan` — the client, from the same module manifests).
  * - Every action must be namespaced `<pluginName>.…` and not registered yet (throws otherwise).
  * - admin is granted every registered action automatically; `grants.admin` is ignored.
@@ -276,7 +276,7 @@ export function resetPermissions(): void {
 
 /**
  * Registers `collections.<slug>.<verb>` for every collection with its default grants (API at startup, admin
- * SPA at load). Admins get everything; a collection without `access` grants editors every verb; ai users
+ * SPA at load). Admins get everything; a collection without `access` grants editors every verb; AI team members
  * get nothing here — their access goes through the collection's `ai` option and MCP (read and drafts only).
  */
 export function registerCollectionActions(
