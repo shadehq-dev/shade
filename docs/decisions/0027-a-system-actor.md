@@ -1,8 +1,8 @@
 # 0027 — A system actor
 
-**Status: Proposed** (4 November 2026). Written for the refinement review's finding "hand-built system contexts"
+**Status: Accepted** (4 November 2026), **to be built**. Written for the refinement review's finding "hand-built system contexts"
 (kernel 13). It amends [0006](0006-accounts-roles-and-permissions.md) and [0008](0008-one-capabilities-declaration.md)
-once accepted.
+in the pull request that builds it.
 
 ## Context
 Work nobody signed in started runs with a context somebody built by hand, each a little differently:
@@ -16,7 +16,7 @@ Work nobody signed in started runs with a context somebody built by hand, each a
 Plugins have their own actor ([0008](0008-one-capabilities-declaration.md)): `pluginActor`, holding only its `uses`.
 Core's own background work has none.
 
-## Decision (proposed)
+## Decision
 1. **A `system` role**, beside the team's roles and `plugin`: the actor of core's own work that no person started. It
    holds the actions core's background work needs, listed in one place (`SYSTEM_ACTIONS` in the kernel: publishing
    what is due, retention, alerts, the queue's deliveries), not every action: a background job that tries anything
@@ -28,7 +28,7 @@ Core's own background work has none.
    plugin's mail keeps its `email` capability.
 4. A plugin's own work keeps `pluginActor` ([0008](0008-one-capabilities-declaration.md)); nothing here widens a plugin.
 
-## Rejected alternatives (so far)
+## Rejected alternatives
 - **Keeping the fake admin**: background work can do whatever an admin can, and a mistake in it is a mistake with every
   right.
 - **No actor for background work**: every service would need a second way to say "core may do this", which is what a
