@@ -1,10 +1,11 @@
+import { teamMemberIdOf } from '../../../kernel/actor'
 import { and, asc, desc, eq, inArray, lte, or, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import { withDb, type ServiceContext } from '../../../kernel/context'
 import { conflict, isShadeError, notFound, parseInput, validation } from '../../../kernel/errors'
 import { assertCan, assertSignedIn, can } from '../../../kernel/permissions'
 import type { Action } from '../../../kernel/actions'
-import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
+import { recordAudit } from '../../audit/server'
 import { getEntry, lockLatestVersion, publishEntry, unpublishEntry } from '../../entries/server'
 import { getCollection } from '../../entries/shared'
 import { zonedInstant } from '../../../kernel/time'
@@ -26,8 +27,6 @@ type Row = typeof scheduledPublications.$inferSelect
 
 const YEAR_MS = 366 * 24 * 60 * 60_000
 const NOTE = 'Scheduled'
-
-const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
 
 const actionFor = (target: ScheduleTarget, verb: 'publish' | 'read'): Action => {
   if (target.type === 'release') return verb === 'read' ? 'releases.read' : 'releases.manage'
@@ -123,7 +122,7 @@ export async function createSchedule(ctx: ServiceContext, input: z.input<typeof 
       action,
       versionId,
       runAt,
-      createdBy: userIdOf(ctx)
+      createdBy: teamMemberIdOf(ctx)
     }).returning()
     await recordAudit(tx, ctx, {
       action: 'publishing.schedule',

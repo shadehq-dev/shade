@@ -8,7 +8,7 @@ import { parseInput } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
 import { likePattern, pageOf, toIso } from '../../../kernel/service-helpers'
 import { auditLog } from './audit.sql'
-import { SYSTEM_ACTOR_ID } from '../../../kernel/actor'
+import { SYSTEM_ACTOR_ID, teamMemberIdOf } from '../../../kernel/actor'
 
 /**
  * Id of the synthetic actor used by CLI scripts (`apps/api/src/console/create-admin.ts`) before any user exists, by
@@ -41,7 +41,7 @@ export async function recordAudit(
   // A malformed action is a bug in the caller: fail loudly instead of writing an entry no filter finds.
   if (!AuditAction.safeParse(entry.action).success) throw new Error(`Invalid audit action "${entry.action}"`)
   await tx.insert(auditLog).values({
-    actorId: ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null,
+    actorId: teamMemberIdOf(ctx),
     actorName: ctx.actor?.name ?? null,
     // Told apart by the actor's role, not its name: anyone could be called `plugin:commerce` (decision 0008).
     actorPlugin: ctx.actor?.role === 'plugin' ? ctx.actor.plugin ?? null : null,

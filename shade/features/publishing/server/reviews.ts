@@ -1,10 +1,11 @@
+import { teamMemberIdOf } from '../../../kernel/actor'
 import { and, desc, eq, inArray } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Action } from '../../../kernel/actions'
 import type { ServiceContext } from '../../../kernel/context'
 import { conflict, notFound, parseInput, validation } from '../../../kernel/errors'
 import { assertCan, can, assertSignedIn } from '../../../kernel/permissions'
-import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
+import { recordAudit } from '../../audit/server'
 import { getEntry, lockLatestVersion, publishEntry, resolveModel, titleOf } from '../../entries/server'
 import { getCollection } from '../../entries/shared'
 import type { AiChange } from '../shared/ai-changes'
@@ -20,7 +21,6 @@ import { reviewRequests } from './reviews.sql'
 
 type Row = typeof reviewRequests.$inferSelect
 
-const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
 const actionOn = (collection: string, verb: 'read' | 'update' | 'publish') =>
   `collections.${collection}.${verb}` as Action
 
@@ -80,7 +80,7 @@ export async function submitForReview(ctx: ServiceContext, input: z.input<typeof
     if (await lockLatestVersion(tx, collection, id) !== state.latest) throw conflict('This was saved again just now: try again')
     await tx.update(t).set({ status: 'superseded', decidedAt: new Date() })
       .where(and(eq(t.collection, collection), eq(t.entryId, id), eq(t.status, 'pending')))
-    const [created] = await tx.insert(t).values({ collection, entryId: id, versionId: state.latest!, note: note || null, submittedBy: userIdOf(ctx) }).returning()
+    const [created] = await tx.insert(t).values({ collection, entryId: id, versionId: state.latest!, note: note || null, submittedBy: teamMemberIdOf(ctx) }).returning()
     await recordAudit(tx, ctx, { action: 'reviews.submit', targetType: collection, targetId: id, summary: `Submitted "${state.title}" for review`, meta: { reviewId: created!.id, versionId: state.latest, ...(note ? { note } : {}) } })
     return created!
   })
@@ -151,7 +151,7 @@ export async function approveReview(ctx: ServiceContext, id: string, input: z.in
   const note = 'Approved review'
   await publishEntry(ctx, row.collection, row.entryId, { versionId: row.versionId, note })
   const [updated] = await ctx.db.transaction(async (tx) => {
-    const changed = await tx.update(reviewRequests).set({ status: 'approved', comment: comment || null, reviewedBy: userIdOf(ctx), decidedAt: new Date() })
+    const changed = await tx.update(reviewRequests).set({ status: 'approved', comment: comment || null, reviewedBy: teamMemberIdOf(ctx), decidedAt: new Date() })
       .where(and(eq(reviewRequests.id, id), eq(reviewRequests.status, 'pending'))).returning()
     await recordAudit(tx, ctx, { action: 'reviews.approve', targetType: row.collection, targetId: row.entryId, summary: 'Approved and published a review request', meta: { reviewId: id, versionId: row.versionId, ...(comment ? { comment } : {}) } })
     return changed
@@ -167,7 +167,7 @@ export async function sendBackReview(ctx: ServiceContext, id: string, input: z.i
   const row = await pendingRow(ctx, id)
   assertCan(ctx.actor, actionOn(row.collection, 'publish'))
   const [updated] = await ctx.db.transaction(async (tx) => {
-    const changed = await tx.update(reviewRequests).set({ status: 'sent-back', comment, reviewedBy: userIdOf(ctx), decidedAt: new Date() })
+    const changed = await tx.update(reviewRequests).set({ status: 'sent-back', comment, reviewedBy: teamMemberIdOf(ctx), decidedAt: new Date() })
       .where(and(eq(reviewRequests.id, id), eq(reviewRequests.status, 'pending'))).returning()
     if (!changed.length) throw conflict('This review request was already decided')
     await recordAudit(tx, ctx, { action: 'reviews.send-back', targetType: row.collection, targetId: row.entryId, summary: 'Sent a review request back', meta: { reviewId: id, comment } })

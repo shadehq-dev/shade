@@ -1,3 +1,4 @@
+import { teamMemberIdOf } from '../../../kernel/actor'
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import { pluginOfContext, type ServiceContext } from '../../../kernel/context'
@@ -12,7 +13,7 @@ import type { ShadePlugin } from '../../../kernel/plugins/define'
 import type { PluginTrust } from '../../../kernel/plugins/trust'
 import { setPluginSwitch } from '../../../kernel/plugins/switch'
 import { openSealed } from '../../../kernel/vault'
-import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
+import { recordAudit } from '../../audit/server'
 import { type FieldDescriptor, buildEntrySchema, getCollection, type CollectionConfig } from '../../entries/shared'
 import { resolveModel } from '../../entries/server'
 import { UpdatePluginSettingsInput, type PluginInfo } from '../shared/plugins'
@@ -34,8 +35,6 @@ import { pluginTrustView } from './trust-info'
  */
 
 type PluginRow = typeof pluginsTable.$inferSelect
-
-const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
 
 function pluginNamed(name: string): ShadePlugin {
   const plugin = installedPlugins().find(candidate => candidate.name === name)
@@ -191,8 +190,8 @@ export async function switchPlugin(
       const dependents = enabledDependents(name, all)
       if (dependents.length) throw conflict(`${dependents.map(other => `"${other}"`).join(', ')} need "${name}": switch them off first`)
     }
-    await tx.insert(pluginsTable).values({ name, enabled, updatedBy: userIdOf(ctx) })
-      .onConflictDoUpdate({ target: pluginsTable.name, set: { enabled, updatedBy: userIdOf(ctx), updatedAt: new Date() } })
+    await tx.insert(pluginsTable).values({ name, enabled, updatedBy: teamMemberIdOf(ctx) })
+      .onConflictDoUpdate({ target: pluginsTable.name, set: { enabled, updatedBy: teamMemberIdOf(ctx), updatedAt: new Date() } })
     await recordAudit(tx, ctx, {
       action: enabled ? 'plugins.enable' : 'plugins.disable',
       targetType: 'plugin',
@@ -296,8 +295,8 @@ export async function updatePluginSettings(ctx: ServiceContext, name: string, in
       const check = completeness(plugin, next)
       if (!check.success) throw fromZodError(check.error, `"${name}" is on, so its required settings cannot be empty`)
     }
-    await tx.insert(pluginsTable).values({ name, settings: nextSettings, secrets: nextSecrets, updatedBy: userIdOf(ctx) })
-      .onConflictDoUpdate({ target: pluginsTable.name, set: { settings: nextSettings, secrets: nextSecrets, updatedBy: userIdOf(ctx), updatedAt: new Date() } })
+    await tx.insert(pluginsTable).values({ name, settings: nextSettings, secrets: nextSecrets, updatedBy: teamMemberIdOf(ctx) })
+      .onConflictDoUpdate({ target: pluginsTable.name, set: { settings: nextSettings, secrets: nextSecrets, updatedBy: teamMemberIdOf(ctx), updatedAt: new Date() } })
     await recordAudit(tx, ctx, {
       action: 'plugins.settings',
       targetType: 'plugin',

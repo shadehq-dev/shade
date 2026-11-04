@@ -1,3 +1,4 @@
+import { teamMemberIdOf } from '../../../kernel/actor'
 import { desc, eq, inArray, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../kernel/context'
@@ -13,7 +14,7 @@ import { installedPlugins, isUntrustedPlugin } from '../../../kernel/plugins/loa
 import { requiredPlugins, requiresRangeProblem } from '../../../kernel/plugins/requires'
 import { trustClaimProblems, trustOf, TRUST_CLAIM_KEYS, type PluginTrust, type TrustApproval } from '../../../kernel/plugins/trust'
 import { SHADE_VERSION } from '../../../kernel/version'
-import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
+import { recordAudit } from '../../audit/server'
 import { ADMIN_STYLE_PATH, adminModulePath, type PluginPackageAdmin, type PluginPackageSite } from '../shared/admin-host'
 import { adminPartsView, adminPlacesBeyond, adminPlacesOf, PluginAdminPlaces, sidebarEntriesOf } from '../shared/admin-parts'
 import { PackageConsentInput, type CapabilityConsent } from '../shared/capabilities'
@@ -76,8 +77,6 @@ export interface PluginPackageSummary {
 }
 
 /** The signed-in user who did it; null for the system (the CLI, start-up), which is no row of `users`. */
-const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
-
 /**
  * The bare modules a bundled plugin.mjs imports: statements starting a line (`import … from "x"`, `import "x"`,
  * `export … from "x"`, as esbuild writes them) and `import("x")` with a literal. Text in strings ("from here") is
@@ -433,7 +432,7 @@ export async function storePackage(tx: DbOrTx, ctx: ServiceContext, input: { pkg
   if (unaccepted.length) {
     throw validation('Agree to what this plugin can do', [{ path: 'accepted', message: `Not agreed to: uses ${unaccepted.join(', ')}` }])
   }
-  const values = { version: pkg.version, package: file, signedBy, approvalId, installedBy: userIdOf(ctx) }
+  const values = { version: pkg.version, package: file, signedBy, approvalId, installedBy: teamMemberIdOf(ctx) }
   await tx.insert(pluginPackages).values({ name: pkg.name, ...values })
     .onConflictDoUpdate({ target: pluginPackages.name, set: { ...values, updatedAt: new Date() } })
   await recordCapabilityStates(tx, ctx, pkg.name, summary.consent, summary.capabilities, on)
@@ -506,7 +505,7 @@ export async function listPluginPackages(ctx: ServiceContext, loaded: Readonly<R
 export async function requestRestart(ctx: ServiceContext): Promise<{ requestedAt: string }> {
   assertCan(ctx.actor, 'plugins.manage')
   const row = await ctx.db.transaction(async (tx) => {
-    const [created] = await tx.insert(instanceRestarts).values({ requestedBy: userIdOf(ctx) }).returning()
+    const [created] = await tx.insert(instanceRestarts).values({ requestedBy: teamMemberIdOf(ctx) }).returning()
     await recordAudit(tx, ctx, { action: 'plugins.restart', targetType: 'plugin', summary: 'Asked the API to restart, for server packages' })
     return created!
   })

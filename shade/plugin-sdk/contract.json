@@ -302,6 +302,7 @@
       "singletonId": { "since": "0.1.0", "kind": "value" },
       "sourceItemType": { "since": "0.1.0", "kind": "value" },
       "sourceItemValue": { "since": "0.1.0", "kind": "value" },
+      "teamMemberIdOf": { "since": "0.1.0", "kind": "value" },
       "teamMemberReference": { "since": "0.1.0", "kind": "value" },
       "themeToCss": { "since": "0.1.0", "kind": "value" },
       "themeToCssVariables": { "since": "0.1.0", "kind": "value" },
