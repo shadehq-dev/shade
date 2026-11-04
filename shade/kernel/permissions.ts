@@ -120,6 +120,11 @@ export function setPluginGrants(plugin: string, uses: readonly string[]): void {
   pluginGrants.set(plugin, new Set(uses))
 }
 
+/** Forgets one plugin's grants (an untrusted plugin that is gone). */
+export function forgetPluginGrants(plugin: string): void {
+  pluginGrants.delete(plugin)
+}
+
 /** Forgets every plugin's grants (the plugin loader, before the catalog loads again). */
 export function clearPluginGrants(): void {
   pluginGrants.clear()

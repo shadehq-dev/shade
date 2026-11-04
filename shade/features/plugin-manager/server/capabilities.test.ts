@@ -114,6 +114,8 @@ describe.skipIf(!TEST_DATABASE_URL)('capability states (decision 0008)', () => {
   it('switches an optional capability on without asking again when nothing widens', async () => {
     const file = readmeCards({ http: {}, kv, content: { need: 'optional' } })
     await installSandboxPackage(as(), { file, confirmName: 'readme-cards' })
+    // As the runtime does after an install: the untrusted plugins load again.
+    await reload()
     expect((await capabilityStates(as(), 'readme-cards')).capabilities.map(item => [item.name, item.state, item.reason])).toEqual([
       ['http', 'active', null],
       ['kv', 'active', null],

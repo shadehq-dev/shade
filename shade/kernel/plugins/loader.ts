@@ -8,7 +8,7 @@ import type { ServiceContext } from '../context'
 import type { Database } from '../db'
 import { runMigrations } from '../db/migrate'
 import { createHookRunner, type HookRunner } from '../hooks'
-import { clearPluginGrants, listActions, pluginUseProblem, registerActions, setPluginGrants, unregisterActions } from '../permissions'
+import { clearPluginGrants, forgetPluginGrants, listActions, pluginUseProblem, registerActions, setPluginGrants, unregisterActions } from '../permissions'
 import { CORE_PARTS, PLUGIN_ROUTE_AUTHS, routeAuthKind, routeCacheProblems, routeLiveProblems, type AnyPlugin, type PluginRoute, type PluginRouteAuthKind, type ShadePlugin } from './define'
 import { namespaceProblem, pluginKey, repeatProblems, shortKeyProblem, snakeName } from './names'
 import { manifestParts } from './manifest-parts'
@@ -197,7 +197,9 @@ export function setUntrustedPlugins(plugins: readonly ShadePlugin[], onHookError
       for (const route of plugin.server?.routes ?? []) routeTable.set(`${route.method} /${plugin.name}${route.path}`, { plugin: plugin.name, route })
     }
   }
+  for (const plugin of untrusted) if (!plugins.some(other => other.name === plugin.name)) forgetPluginGrants(plugin.name)
   untrusted = plugins
+  for (const plugin of plugins) setPluginGrants(plugin.name, untrustedUses(plugin))
   setPluginCapabilityNeeds(installedPlugins().map(plugin => [plugin.name, settingsOfCapabilities(plugin.capabilities)] as const))
   untrustedHooks = createHookRunner(plugins, onHookError)
 }
@@ -505,6 +507,15 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
   return { plugins, routes, hooks, schedules }
 }
 
+/**
+ * What an untrusted plugin's own actor may do: it lists no `uses`, and acts only through the sandbox's calls, each of
+ * which checks its capability first (`sandboxCall`: `content.*` needs `content` active, at the time of the call). Its
+ * reader may read published content (`content.read`) behind that check, and nothing more.
+ */
+function untrustedUses(_plugin: ShadePlugin): string[] {
+  return ['content.read']
+}
+
 /** Forgets what the last load registered and registers `plugins`: actions, routes, schedules and every feature part. */
 function registerCatalog(plugins: readonly ShadePlugin[]): { routes: Map<string, { plugin: string, route: PluginRoute }>, schedules: BackgroundSchedule[] } {
   const routes = new Map<string, { plugin: string, route: PluginRoute }>()
@@ -526,6 +537,8 @@ function registerCatalog(plugins: readonly ShadePlugin[]): { routes: Map<string,
   for (const part of featureParts) part.finish?.(plugins)
   // Only now is every action registered, collections' included: an unknown one throws, and the load is undone.
   for (const plugin of plugins) setPluginGrants(plugin.name, (plugin.uses ?? []) as readonly string[])
+  // The untrusted plugins' too: clearing the grants above forgot theirs.
+  for (const plugin of untrusted) setPluginGrants(plugin.name, untrustedUses(plugin))
   return { routes, schedules }
 }
 
