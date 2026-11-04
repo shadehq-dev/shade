@@ -120,17 +120,20 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
     // A handler answers JSON, or a whole Response of its own (a small HTML page, a file).
     const run = async () => {
       const result = await route.handler(forPlugin(ctx, match.plugin), request)
-      // A Response of the handler's own is copied, so SHADE can set its headers even on one with fixed headers (fetch's).
-      if (result instanceof Response) return new Response(result.body, result)
+      // A Response of the handler's own is copied, so SHADE can set its headers even on one with fixed headers (fetch's);
+      // a page asking a live route for its updates listens instead (an untrusted plugin's routes answer a Response).
+      const listening = route.live && wantsLiveUpdates(c)
+      if (result instanceof Response && !listening) return new Response(result.body, result)
       // A route that says what it answers sends only what fits (decision 0014): pages keep the answer as that type.
-      const answer = route.answer ? checkedAnswer(route.answer, result ?? null, limitName) : result ?? null
-      if (route.live && wantsLiveUpdates(c) && (declared?.live?.need !== 'optional' || await capabilityActive(c.var.runtime.db, match.plugin, 'live'))) {
+      const answer = route.answer && !(result instanceof Response) ? checkedAnswer(route.answer, result ?? null, limitName) : result ?? null
+      if (listening && route.live && (declared?.live?.need !== 'optional' || await capabilityActive(c.var.runtime.db, match.plugin, 'live'))) {
         const topic = route.live(request)
         if (topic !== null && topic !== undefined) {
           if (typeof topic !== 'string' || !LIVE_TOPIC.test(topic)) throw new Error(`The plugin route ${limitName} gave a live topic that is not 1 to 200 letters, digits and :._-`)
           return liveStream(c, liveChannel(match.plugin, topic), request.ip ?? 'unknown')
         }
       }
+      if (result instanceof Response) return new Response(result.body, result)
       return c.json(answer)
     }
     return route.idempotent ? withIdempotency(c, rawBody ?? '', run, user ? `user:${user.id}` : undefined) : run()

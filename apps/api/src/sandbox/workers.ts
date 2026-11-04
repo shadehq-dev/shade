@@ -70,6 +70,13 @@ export function connect(env) {
     },
     email: {
       toAdmins: (subject, text) => call('email.admins', { subject, text })
+    },
+    live: {
+      send: topic => call('live.send', { topic })
+    },
+    notify: {
+      toAdmins: (subject, text, options = {}) => call('notify.admins', { subject, text, at: options.at instanceof Date ? options.at.toISOString() : options.at, key: options.key }),
+      cancel: key => call('notify.cancel', { key })
     }
   }
 }

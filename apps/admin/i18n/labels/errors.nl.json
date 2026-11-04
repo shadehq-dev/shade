@@ -257,5 +257,8 @@
   "Styles are plain JSON data": "Stijlen zijn gewone JSON-gegevens",
   "Text cannot stand here": "Tekst kan hier niet staan",
   "Core's own work is not a signed-in user": "Het eigen werk van SHADE is geen ingelogde gebruiker",
-  "Jobs are a plugin's own: use the context SHADE gave the plugin's code": "Taken horen bij een plugin: gebruik de context die SHADE de code van de plugin gaf"
+  "Jobs are a plugin's own: use the context SHADE gave the plugin's code": "Taken horen bij een plugin: gebruik de context die SHADE de code van de plugin gaf",
+  "\"at\" must be a date and time (ISO 8601)": "\"at\" moet een datum en tijd zijn (ISO 8601)",
+  "A live route is never cached": "Een live route wordt nooit gecachet",
+  "Only a public GET route has live updates": "Alleen een openbare GET-route heeft live updates"
 }

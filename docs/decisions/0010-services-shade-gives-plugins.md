@@ -133,8 +133,10 @@ Point 7 likewise: a plugin's email is labelled with the plugin from its context;
 *Amended* on 4 November 2026 (the refinement review, plugins 11): point 5 says which capabilities untrusted plugins
 may have per capability, and points 19 to 25 did not say it. As built: `queue`, `webhooks`, `files`, `live` and
 `notify` are for trusted plugins only (their definitions' `allowedFor`); cache headers (point 22) are part of a
-route's `http` line and hold for both; health (point 23) is no capability and covers both. Opening some of them to
-untrusted plugins is proposed in [0028](0028-more-capabilities-for-untrusted-plugins.md).
+route's `http` line and hold for both; health (point 23) is no capability and covers both. Since
+[0028](0028-more-capabilities-for-untrusted-plugins.md) (accepted and built 4 November 2026), `live` and `notify` are
+for both: an untrusted plugin's public GET routes may be live and it sends updates through the bridge (`live.send`),
+and it notifies the instance's admins only (`notify.admins`, `notify.cancel`).
 
 *Amended* on 4 November 2026 by [0026](0026-later-work-on-one-queue.md) (later work on one queue): point 19's jobs get a
 time (`runAt`, waiting in Postgres until due) and a key (one waiting job per key), are kept finished for 7 days, and
