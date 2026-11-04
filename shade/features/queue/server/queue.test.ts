@@ -92,6 +92,6 @@ describe.skipIf(!TEST_DATABASE_URL)('core\'s queues (decision 0010 point 19)', (
   })
 
   it('defines a queue once', () => {
-    expect(() => defineQueue({ ...probe })).toThrow('The queue test.probe is defined twice')
+    expect(() => defineQueue({ ...probe })).toThrow('The queue test.probe is registered twice')
   })
 })

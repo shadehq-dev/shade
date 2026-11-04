@@ -1,5 +1,6 @@
+import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data'
 import { registerCoreSchedule } from '../../../kernel/schedules/registry'
-import { and, eq, inArray, lte, sql } from 'drizzle-orm'
+import { and, eq, getTableName, inArray, lte, sql } from 'drizzle-orm'
 import * as z from 'zod'
 import { asPlugin, type ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
@@ -144,3 +145,11 @@ export async function scheduledNotifications(db: DbOrTx, plugin: string, before?
 
 // The worker runs it with core's other schedules (`coreSchedules`).
 registerCoreSchedule(NOTIFY_SCHEDULE)
+
+// A plugin's notifications, planned ones too, backed up and forgotten when it is uninstalled, so nothing more is sent
+// for it (review foundation 1).
+registerPluginOwnedData({
+  key: 'notifications',
+  backup: async (db, plugin) => ({ [getTableName(notifications)]: await db.select().from(notifications).where(eq(notifications.plugin, plugin)) }),
+  forget: async (tx, plugin) => ({ notifications: await forgetNotifications(tx, plugin) })
+})

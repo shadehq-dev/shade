@@ -26,16 +26,21 @@ export const QUEUE_VISIBILITY_MS = 60_000
 export const QUEUE_POLL_MS = 5_000
 
 /** A queue the consumer runs. */
-export interface ConsumedQueue {
+/** How a queue runs (review kernel 16): what its definition says and the consumer reads, kept in one place. */
+export interface QueueSettings {
+  /** `<part>.<queue>`, such as `forms.deliver`. */
   name: string
   /** Jobs at once, in this process. */
   concurrency: number
   /** Tries after the first, before `giveUp`. */
   retries: number
-  /** The first retry's wait; each next one waits twice as long. */
+  /** The first retry's wait; each next one waits twice as long, to an hour (`retryDelay`). */
   backoffMs: number
   /** How long one try may take. Below `QUEUE_VISIBILITY_MS`. */
   timeoutMs: number
+}
+
+export interface ConsumedQueue extends QueueSettings {
   /** Runs a job; throws for a failure worth trying again. */
   handle: (job: QueuedJob, signal: AbortSignal) => Promise<void>
   /** A job past its retries, with its last error: recorded where it belongs. */

@@ -31,7 +31,7 @@ export const PARTS: Record<string, Part> = {
   'audit': { layer: 'foundation', role: 'the audit log' },
   'settings': { layer: 'foundation', uses: ['audit', 'team', 'references'], role: 'site settings and languages' },
   'capabilities': { layer: 'foundation', uses: ['audit', 'team'], role: 'the capability registry: which capabilities are set up and which plugins need them, and their settings and secrets' },
-  'team': { layer: 'foundation', uses: ['audit', 'settings', 'email', 'privacy', 'retention'], role: 'the team: team members, roles, tokens, sign-in' },
+  'team': { layer: 'foundation', uses: ['audit', 'settings', 'email', 'privacy', 'retention', 'errors'], role: 'the team: team members, roles, tokens, sign-in' },
   'email': { layer: 'foundation', uses: ['audit', 'settings', 'capabilities', 'privacy', 'retention'], role: 'sending email and its log' },
   'media': { layer: 'foundation', uses: ['audit', 'settings', 'team', 'references'], role: 'the media library' },
   'privacy': { layer: 'foundation', uses: ['audit'], role: 'the registry of personal data' },

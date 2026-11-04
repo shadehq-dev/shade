@@ -1,5 +1,9 @@
 // Every feature's manifest part, so plugins load with all their parts (decision 0004).
 import './manifest-parts'
+// The alert rules of the team and users (review foundation 9): registered with the errors part, from here so their
+// front doors don't import errors (settings leads back to the team).
+import '../features/team/server/alerts'
+import '../features/users/server/alerts'
 
 export * from '../kernel/context'
 // The actor a plugin acts as when no editor started its work (decision 0008).
@@ -146,7 +150,7 @@ export { capabilityActive, capabilityStates, declaredCapabilities, hasCapability
 // Every plugin's kv (decision 0010 point 18), and its purge on the worker container role.
 export { KV_PURGE_SCHEDULE, pluginKv } from '../features/kv/server'
 // Every trusted plugin's private files (decision 0010 point 21), and their purge on the worker container role.
-export { FILES_PURGE_SCHEDULE, pluginFiles, purgePluginFiles } from '../features/files/server'
+export { pluginFiles } from '../features/files/server'
 // Notifications (decision 0010 point 25): at once or at a set time; the worker sends what is due.
 export { cancelNotification, NOTIFY_SCHEDULE, notify, sendDueNotifications } from '../features/notify/server'
 export * from '../features/data/server/sources'

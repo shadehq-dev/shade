@@ -1,5 +1,9 @@
 // Users tells email which language an editor chose (registered at load, as in the API).
 import '../../team/server/kept-data'
+// The rules of the team, users and plugins, registered by their parts as the API loads them.
+import '../../team/server/alerts'
+import '../../users/server/alerts'
+import '../../plugin-manager/server/alerts'
 import { eq, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { pluginActor, type Actor } from '../../../kernel/actor'

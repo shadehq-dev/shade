@@ -1,11 +1,15 @@
 import { registerCoreSchedule } from '../../../kernel/schedules/registry'
+import { installedPlugins } from '../../../kernel/plugins/loader'
+import { pluginKey } from '../../../kernel/plugins/names'
+import { createRegistry } from '../../../kernel/registry'
 import { lt } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
 import { parseInput, validation } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
 import { recordAudit, auditLog } from '../../audit/server'
-import { readCapabilitySettings, writeCapabilitySettings } from '../../capabilities/server'
+import * as z from 'zod'
+import { readCoreSettings, writeCoreSettings } from '../../capabilities/server'
 import { UpdateRetentionInput, type RetentionOverview } from '../shared/retention'
 import { idempotencyKeys } from '../../../kernel/protection/protection.sql'
 
@@ -28,14 +32,49 @@ export interface RetentionTarget {
   minDays: number
   /** The period cannot be changed (shown for completeness). */
   fixed?: boolean
-  /** Deletes everything older than `before`; returns how many records went. Runs in a transaction of its own. */
-  purge: (db: DbOrTx, before: Date, now: Date) => Promise<number>
+  /**
+   * Deletes everything older than `before`; returns how many records went. Runs in a transaction of its own. None for a
+   * kind that only limits a capability's data (kv's keys, files: `registerCapabilityPurge` purges those).
+   */
+  purge?: (db: DbOrTx, before: Date, now: Date) => Promise<number>
 }
 
 const SETTINGS_ROW = 'retention'
+/** The periods as stored, in whole days by kind; a kind without one uses its default. */
+const StoredDays = z.object({ days: z.record(z.string(), z.number().int().min(1)).default({}) })
 const DAY_MS = 24 * 60 * 60 * 1000
 
 const targets = new Map<string, RetentionTarget>()
+
+/**
+ * A capability's data that a plugin's declared retention kind limits (review foundation 2): kv's keys, files. The
+ * plugin names the kind in its capability's data (`capabilities.kv.data.retention`); retention purges it with the
+ * kind's period, in its own purge and preview, also while the plugin is off.
+ */
+export interface CapabilityPurge {
+  /** The capability whose `data.retention` names the kind. */
+  capability: string
+  /** What is purged, for the audit entry: `kv keys`, `private files`. */
+  noun: (count: number) => string
+  /** Deletes the plugin's data older than `before`; how many went. */
+  purge: (db: DbOrTx, plugin: string, before: Date) => Promise<number>
+}
+
+const capabilityPurges = createRegistry<CapabilityPurge>('capability purge')
+
+/** Adds a capability's purge (its feature, at import). */
+export function registerCapabilityPurge(purge: CapabilityPurge): void {
+  capabilityPurges.register(purge.capability, purge)
+}
+
+/** Each installed plugin's data under the retention kinds its capabilities declare, with the kind's key. */
+function capabilityTargets(): { key: string, plugin: string, purge: CapabilityPurge }[] {
+  return installedPlugins().flatMap(plugin => capabilityPurges.values().flatMap((purge) => {
+    const entry = (plugin.capabilities as Record<string, { data?: { retention?: string } } | undefined> | undefined)?.[purge.capability]
+    const retention = entry?.data?.retention
+    return retention ? [{ key: pluginKey(plugin.name, retention), plugin: plugin.name, purge }] : []
+  }))
+}
 
 /** Adds a kind of data. Throws for a key that is taken, and for a default below the minimum. */
 export function registerRetention(target: RetentionTarget): void {
@@ -56,24 +95,13 @@ export function retentionTargets(): RetentionTarget[] {
 
 /** Stored periods, by key; kinds without one use their default. */
 async function storedDays(db: DbOrTx): Promise<Record<string, number>> {
-  const days = (await readCapabilitySettings(db, SETTINGS_ROW)).settings.days
-  return days && typeof days === 'object' ? days as Record<string, number> : {}
+  return (await readCoreSettings(db, SETTINGS_ROW, StoredDays, { days: {} })).days
 }
 
 function daysOf(target: RetentionTarget, stored: Record<string, number>): number {
   const days = stored[target.key]
   if (target.fixed || typeof days !== 'number') return target.defaultDays
   return Math.max(days, target.minDays)
-}
-
-/**
- * The cut-off of one kind's period at `now` (what is older goes), or null for a kind that is not registered: for what
- * a provider purges by a kind a plugin named (kv's `data.retention`, decision 0018).
- */
-export async function retentionCutoff(db: DbOrTx, key: string, now = new Date()): Promise<Date | null> {
-  const target = targets.get(key)
-  if (!target) return null
-  return new Date(now.getTime() - daysOf(target, await storedDays(db)) * DAY_MS)
 }
 
 /** The periods per kind of data. Permission `settings.read`. */
@@ -113,7 +141,7 @@ export async function updateRetention(ctx: ServiceContext, input: UpdateRetentio
     const stored = await storedDays(tx)
     const changed = Object.entries(days).filter(([key, value]) => daysOf(targets.get(key)!, stored) !== value)
     if (!changed.length) return
-    await writeCapabilitySettings(tx, ctx, SETTINGS_ROW, { days: { ...stored, ...days } }, {})
+    await writeCoreSettings(tx, ctx, SETTINGS_ROW, { days: { ...stored, ...days } })
     await recordAudit(tx, ctx, {
       action: 'settings.update',
       targetType: 'service',
@@ -136,10 +164,12 @@ export async function purgeExpired(ctx: ServiceContext, now = new Date()): Promi
   const stored = await storedDays(ctx.db)
   const deleted: Record<string, number> = {}
   for (const target of retentionTargets()) {
+    const { purge } = target
+    if (!purge) continue
     const days = daysOf(target, stored)
     try {
       await ctx.db.transaction(async (tx) => {
-        const count = await target.purge(tx, new Date(now.getTime() - days * DAY_MS), now)
+        const count = await purge(tx, new Date(now.getTime() - days * DAY_MS), now)
         if (!count) return
         deleted[target.key] = count
         await recordAudit(tx, ctx, {
@@ -152,6 +182,27 @@ export async function purgeExpired(ctx: ServiceContext, now = new Date()): Promi
       })
     } catch (error) {
       console.error(`[retention] could not clean up ${target.key}`, error)
+    }
+  }
+  for (const { key, plugin, purge } of capabilityTargets()) {
+    const target = targets.get(key)
+    if (!target) continue
+    const days = daysOf(target, stored)
+    try {
+      await ctx.db.transaction(async (tx) => {
+        const count = await purge.purge(tx, plugin, new Date(now.getTime() - days * DAY_MS))
+        if (!count) return
+        deleted[key] = (deleted[key] ?? 0) + count
+        await recordAudit(tx, ctx, {
+          action: 'retention.purge',
+          targetType: 'retention',
+          targetId: key,
+          summary: `Deleted ${count} ${purge.noun(count)} of the ${plugin} plugin kept longer than ${key} allows`,
+          meta: { count, days, capability: purge.capability }
+        })
+      })
+    } catch (error) {
+      console.error(`[retention] could not purge the ${purge.capability} of ${plugin}`, error)
     }
   }
   return deleted
@@ -169,14 +220,29 @@ export async function previewPurge(ctx: ServiceContext, now = new Date()): Promi
   const stored = await storedDays(ctx.db)
   const due: Record<string, number> = {}
   for (const target of retentionTargets()) {
+    const { purge } = target
+    if (!purge) continue
     try {
       await ctx.db.transaction(async (tx) => {
-        const count = await target.purge(tx, new Date(now.getTime() - daysOf(target, stored) * DAY_MS), now)
+        const count = await purge(tx, new Date(now.getTime() - daysOf(target, stored) * DAY_MS), now)
         if (count) due[target.key] = count
         throw PREVIEW
       })
     } catch (error) {
       if (error !== PREVIEW) console.error(`[retention] could not count ${target.key}`, error)
+    }
+  }
+  for (const { key, plugin, purge } of capabilityTargets()) {
+    const target = targets.get(key)
+    if (!target) continue
+    try {
+      await ctx.db.transaction(async (tx) => {
+        const count = await purge.purge(tx, plugin, new Date(now.getTime() - daysOf(target, stored) * DAY_MS))
+        if (count) due[key] = (due[key] ?? 0) + count
+        throw PREVIEW
+      })
+    } catch (error) {
+      if (error !== PREVIEW) console.error(`[retention] could not count the ${purge.capability} of ${plugin}`, error)
     }
   }
   return due

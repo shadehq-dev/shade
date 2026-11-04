@@ -1,3 +1,4 @@
+import { createRegistry } from '../registry'
 import * as z from 'zod'
 import type { OutboundRefusalReason } from '../outbound'
 import { pluginOfContext, type ServiceContext } from '../context'
@@ -227,14 +228,14 @@ export type CapabilityLocale = 'en' | 'nl'
 
 // ── The registry ────────────────────────────────────────────────────────────────────────────────────────────────
 
-const definitions = new Map<string, CapabilityDefinition<never>>()
+const definitions = createRegistry<CapabilityDefinition<never>>('capability')
 
 /**
  * Adds a capability's definition to the registry. Each feature registers the capabilities it gives, from its
  * `manifest.ts`; registering a name again replaces it (a module evaluated again in development).
  */
 export function registerCapability<P>(definition: CapabilityDefinition<P>): void {
-  definitions.set(definition.name, definition as unknown as CapabilityDefinition<never>)
+  definitions.register(definition.name, definition as unknown as CapabilityDefinition<never>)
 }
 
 /**
@@ -242,7 +243,7 @@ export function registerCapability<P>(definition: CapabilityDefinition<P>): void
  * (it adds its name to `PluginCapabilities` where it lives, as manifest parts extend `ShadePlugin`).
  */
 export function capabilityNames(): CapabilityName[] {
-  return [...CAPABILITY_NAMES, ...[...definitions.keys()].filter(name => !(CAPABILITY_NAMES as readonly string[]).includes(name)) as CapabilityName[]]
+  return [...CAPABILITY_NAMES, ...definitions.names().filter(name => !(CAPABILITY_NAMES as readonly string[]).includes(name)) as CapabilityName[]]
 }
 
 /**
@@ -258,7 +259,7 @@ export const grewBy = (label: string, prev: number | undefined, next: number | u
 
 /** Every registered capability definition, in the order the features registered them. */
 export function capabilityDefinitions(): readonly CapabilityDefinition[] {
-  return [...definitions.values()] as unknown as readonly CapabilityDefinition[]
+  return definitions.values() as unknown as readonly CapabilityDefinition[]
 }
 
 /** One capability's definition, or undefined when this SHADE does not know it. */

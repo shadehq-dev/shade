@@ -1,3 +1,4 @@
+import { createRegistry } from '../../../kernel/registry'
 import type { DbOrTx } from '../../../kernel/db'
 
 /*
@@ -24,11 +25,11 @@ export interface MediaUser {
   locations: string[]
 }
 
-const mediaUsers = new Map<string, (db: DbOrTx, mediaId: string) => Promise<MediaUser[]>>()
+const mediaUsers = createRegistry<(db: DbOrTx, mediaId: string) => Promise<MediaUser[]>>('media users answer')
 
 /** Adds an answer to "which entries use this media item?". */
 export function registerMediaUsers(name: string, find: (db: DbOrTx, mediaId: string) => Promise<MediaUser[]>): void {
-  mediaUsers.set(name, find)
+  mediaUsers.register(name, find)
 }
 
 /** Every registered answer's media users, in registration order. */
@@ -38,11 +39,11 @@ export async function findMediaUsers(db: DbOrTx, mediaId: string): Promise<Media
   return users
 }
 
-const contentChecks = new Map<string, (db: DbOrTx) => Promise<boolean>>()
+const contentChecks = createRegistry<(db: DbOrTx) => Promise<boolean>>('content check')
 
 /** Adds an answer to "is there any content?" (stored entries, whatever their language). */
 export function registerContentCheck(name: string, check: (db: DbOrTx) => Promise<boolean>): void {
-  contentChecks.set(name, check)
+  contentChecks.register(name, check)
 }
 
 /** Whether any registered check finds content. */
@@ -53,5 +54,5 @@ export async function hasContent(db: DbOrTx): Promise<boolean> {
 
 /** The names of the registered answers, for checking that SHADE's own are there once it has loaded. */
 export function referenceSources(): { mediaUsers: string[], contentChecks: string[] } {
-  return { mediaUsers: [...mediaUsers.keys()], contentChecks: [...contentChecks.keys()] }
+  return { mediaUsers: mediaUsers.names(), contentChecks: contentChecks.names() }
 }

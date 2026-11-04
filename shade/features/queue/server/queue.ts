@@ -1,8 +1,9 @@
+import { createRegistry } from '../../../kernel/registry'
 import { and, eq, isNull, lt, or } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context'
 import { announce } from '../../../kernel/coordination/follow'
 import type { DbOrTx } from '../../../kernel/db'
-import type { ConsumedQueue } from '../../../kernel/queue/consumer'
+import type { ConsumedQueue, QueueSettings } from '../../../kernel/queue/consumer'
 import type { QueuedJob, WorkQueue } from '../../../kernel/ports'
 import { queueOutbox } from './queue.sql'
 
@@ -29,28 +30,18 @@ export const OUTBOX_RELAY_EVERY_MS = 5_000
 const RELAY_BATCH = 100
 
 /** One of core's queues: its job's data is `T`. */
-export interface QueueDefinition<T> {
-  /** `<part>.<queue>`, such as `forms.deliver`. */
-  name: string
-  concurrency: number
-  /** Tries after the first. */
-  retries: number
-  /** The first retry's wait; each next one twice as long. */
-  backoffMs: number
-  /** How long one try may take. */
-  timeoutMs: number
+export interface QueueDefinition<T> extends QueueSettings {
   /** One try, as the system; throws to be tried again. `attempt` counts from 1; `last` on the last try. */
   handle: (ctx: ServiceContext, data: T, job: { attempt: number, last: boolean, signal: AbortSignal }) => Promise<void>
   /** Past its tries, with the last error: recorded where it belongs. */
   giveUp: (ctx: ServiceContext, data: T, error: unknown) => Promise<void>
 }
 
-const queues = new Map<string, QueueDefinition<never>>()
+const queues = createRegistry<QueueDefinition<never>>('queue', 'refuse')
 
 /** Defines one of core's queues (at import, by the part that owns it). */
 export function defineQueue<T>(definition: QueueDefinition<T>): QueueDefinition<T> {
-  if (queues.has(definition.name)) throw new Error(`The queue ${definition.name} is defined twice`)
-  queues.set(definition.name, definition as QueueDefinition<never>)
+  queues.register(definition.name, definition as QueueDefinition<never>)
   return definition
 }
 
@@ -116,7 +107,8 @@ export async function settleJob(db: DbOrTx, job: QueuedJob): Promise<void> {
 /**
  * Runs the outbox's jobs now, in this process, one try each as try `attempt` (tests; the worker runs them for real): a
  * job done, or failed on its last try (given up), leaves the outbox; one that failed with tries left stays. What it
- * ran, by queue, in order.
+ * ran, by queue, in order. A test steps through the tries itself (`attempt`); the waits between them, the claims and
+ * the time limits are the consumer's alone (`QueueConsumer`), tested there.
  */
 export async function runQueuedJobs(ctx: ServiceContext, attempt = 1): Promise<string[]> {
   const ran: string[] = []

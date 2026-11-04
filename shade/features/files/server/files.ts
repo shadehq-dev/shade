@@ -1,6 +1,7 @@
+import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data'
 import { advisoryLock } from '../../../kernel/db'
 import { keyPage, startsWithPattern } from '../../../kernel/service-helpers'
-import { and, asc, eq, like, lt, sql } from 'drizzle-orm'
+import { and, asc, eq, getTableName, like, lt, sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
 import { conflict, forbidden, validation } from '../../../kernel/errors'
@@ -134,3 +135,10 @@ export async function forgetFiles(db: DbOrTx, plugin: string): Promise<number> {
 export async function purgeFiles(db: DbOrTx, plugin: string, before: Date): Promise<number> {
   return (await db.delete(t).where(and(eq(t.plugin, plugin), lt(t.createdAt, before))).returning({ key: t.key })).length
 }
+
+// A plugin's private files, each body as base64, backed up and forgotten when it is uninstalled (review foundation 1).
+registerPluginOwnedData({
+  key: 'files',
+  backup: async (db, plugin) => ({ [getTableName(pluginFileData)]: await fileRowsOf(db, plugin) }),
+  forget: async (tx, plugin) => ({ files: await forgetFiles(tx, plugin) })
+})

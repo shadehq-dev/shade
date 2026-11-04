@@ -1,3 +1,5 @@
+// The alert rule it raises, registered by its part as the API loads it (review foundation 9).
+import './alerts'
 import { fileURLToPath } from 'node:url'
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
