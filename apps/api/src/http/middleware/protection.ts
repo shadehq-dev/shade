@@ -2,10 +2,13 @@ import { createHash } from 'node:crypto'
 import {
   abandonIdempotent,
   clientKey,
+  conflict,
   finishIdempotent,
   hitRateLimit,
+  rateLimited,
   recordAudit,
   startIdempotent,
+  unauthorized,
   validation,
   verifyHmacSignature
 } from '@shadestack/core/services'
@@ -48,7 +51,7 @@ export interface RateLimitOptions {
  * shared by every container; while Redis does not answer the request is refused with 503 (`UNAVAILABLE`), never let
  * through uncounted (decision 0006 point 7).
  */
-export async function applyRateLimit(c: Context<AppEnv>, options: RateLimitOptions): Promise<Response | null> {
+export async function applyRateLimit(c: Context<AppEnv>, options: RateLimitOptions): Promise<void> {
   const client = subjectOf(c, options.key)
   const { config, db, redis } = c.var.runtime
   const { counters } = redis.ports
@@ -57,7 +60,7 @@ export async function applyRateLimit(c: Context<AppEnv>, options: RateLimitOptio
   c.header('RateLimit-Limit', String(result.limit))
   c.header('RateLimit-Remaining', String(result.remaining))
   c.header('RateLimit-Reset', String(resetSeconds))
-  if (result.allowed) return null
+  if (result.allowed) return
   if (options.audit) {
     // Once per client and window: the marker's own limit of one says whether this is the first refusal.
     const client = clientKey(config.APP_SECRET, subjectOf(c, options.key))
@@ -72,7 +75,7 @@ export async function applyRateLimit(c: Context<AppEnv>, options: RateLimitOptio
     }
   }
   c.header('Retry-After', String(resetSeconds))
-  return c.json({ error: { code: 'RATE_LIMITED', message: 'Too many requests. Try again later.' } }, 429)
+  throw rateLimited('Too many requests. Try again later.')
 }
 
 function subjectOf(c: Context<AppEnv>, key: RateLimitOptions['key']): string {
@@ -87,7 +90,10 @@ function subjectOf(c: Context<AppEnv>, key: RateLimitOptions['key']): string {
 
 /** `rateLimit(options)` as Hono middleware for a whole route. */
 export function rateLimit(options: RateLimitOptions): MiddlewareHandler<AppEnv> {
-  return async (c, next) => (await applyRateLimit(c, options)) ?? next()
+  return async (c, next) => {
+    await applyRateLimit(c, options)
+    return next()
+  }
 }
 
 const IDEMPOTENCY_KEY = /^[\x21-\x7e]{8,128}$/
@@ -106,8 +112,8 @@ export async function withIdempotency(c: Context<AppEnv>, rawBody: string, run: 
   const { db } = c.var.runtime
   const start = await startIdempotent(db, key, route, createHash('sha256').update(rawBody).digest('hex'))
   if (start.kind === 'replay') return c.body(start.body, start.status as 200, { 'content-type': 'application/json', 'idempotent-replayed': 'true' })
-  if (start.kind === 'processing') return c.json({ error: { code: 'CONFLICT', message: 'A request with this Idempotency-Key is still running' } }, 409)
-  if (start.kind === 'mismatch') return c.json({ error: { code: 'VALIDATION', message: 'This Idempotency-Key was used for a different request' } }, 422)
+  if (start.kind === 'processing') throw conflict('A request with this Idempotency-Key is still running')
+  if (start.kind === 'mismatch') throw validation('This Idempotency-Key was used for a different request')
   let response: Response
   try {
     response = await run()
@@ -125,7 +131,7 @@ export async function withIdempotency(c: Context<AppEnv>, rawBody: string, run: 
  * No secret configured or a bad signature → 401 without detail. Handlers still re-fetch the resource from the
  * provider: a valid signature only proves who sent it.
  */
-export function applyWebhookSignature(c: Context<AppEnv>, rawBody: string, header: string, secret: string | undefined): Response | null {
-  if (secret && verifyHmacSignature(secret, rawBody, c.req.header(header) ?? '')) return null
-  return c.json({ error: { code: 'UNAUTHORIZED', message: 'Invalid signature' } }, 401)
+export function applyWebhookSignature(c: Context<AppEnv>, rawBody: string, header: string, secret: string | undefined): void {
+  if (secret && verifyHmacSignature(secret, rawBody, c.req.header(header) ?? '')) return
+  throw unauthorized('Invalid signature')
 }

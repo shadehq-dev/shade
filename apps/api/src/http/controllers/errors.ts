@@ -52,7 +52,8 @@ export async function report(c: Ctx) {
 export const partLimit: MiddlewareHandler<AppEnv> = async (c, next) => {
   const account = c.var.ctx.actor?.id
   if (!account) return next()
-  return (await applyRateLimit(c, { ...LIMITS.pluginPartErrors, key: { account } })) ?? next()
+  await applyRateLimit(c, { ...LIMITS.pluginPartErrors, key: { account } })
+  return next()
 }
 
 /**

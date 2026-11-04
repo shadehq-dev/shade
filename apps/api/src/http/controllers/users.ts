@@ -1,6 +1,8 @@
 import {
   confirmUserAddress,
   deleteUser,
+  notFound,
+  validation,
   getUserAccountSettings,
   giveUserRole,
   handleUserAuth,
@@ -77,24 +79,20 @@ export async function destroy(c: Ctx) {
  */
 export async function auth(c: Ctx) {
   const { runtime } = c.var
-  if (!await isUserAccountsOn(runtime.db)) return c.json({ error: { code: 'NOT_FOUND', message: 'Not found' } }, 404)
+  if (!await isUserAccountsOn(runtime.db)) throw notFound()
   const segment = userAuthAction(c.req.path)
   const action = /^[a-z-]{1,40}$/.test(segment) ? segment : 'other'
-  if (action === 'verify-email' || (action === 'reset-password' && c.req.method !== 'POST')) return c.json({ error: { code: 'NOT_FOUND', message: 'Not found' } }, 404)
-  if (action === 'reset-password' && new URL(c.req.url).searchParams.has('token')) {
-    return c.json({ error: { code: 'VALIDATION', message: 'The reset token belongs in the request body' } }, 400)
-  }
-  const limited = await applyRateLimit(c, c.req.method === 'GET'
+  if (action === 'verify-email' || (action === 'reset-password' && c.req.method !== 'POST')) throw notFound()
+  if (action === 'reset-password' && new URL(c.req.url).searchParams.has('token')) throw validation('The reset token belongs in the request body')
+  await applyRateLimit(c, c.req.method === 'GET'
     ? LIMITS.userAuthRead
     : { ...LIMITS.userAuthWrite, name: `user.auth.${action}` })
-  if (limited) return limited
   const perAccount = c.req.method === 'POST' ? ACCOUNT_LIMITS[action] : undefined
   if (perAccount) {
     // Read from a copy: Better Auth reads the request itself.
     const email = AccountEmail.safeParse(await c.req.raw.clone().json().catch(() => null)).data?.email
-    if (!email) return c.json({ error: { code: 'VALIDATION', message: 'Send an email address' } }, 422)
-    const refused = await applyRateLimit(c, { key: { account: email }, audit: 'api', ...perAccount })
-    if (refused) return refused
+    if (!email) throw validation('Send an email address')
+    await applyRateLimit(c, { key: { account: email }, audit: 'api', ...perAccount })
   }
   return handleUserAuth(runtime.userAuth, c.req.raw)
 }
@@ -135,8 +133,7 @@ export async function confirm(c: Ctx) {
   }
   const input = await body(c, ConfirmUserAddressInput)
   // Per link too, however many addresses ask: guessing the password with one token stays slow.
-  const limited = await applyRateLimit(c, { ...LIMITS.userConfirmLink, key: { account: `confirm:${input.token}` } })
-  if (limited) return limited
+  await applyRateLimit(c, { ...LIMITS.userConfirmLink, key: { account: `confirm:${input.token}` } })
   const result = await confirmUserAddress(runtime.userAuth, runtime.db, input, c.req.raw.headers)
   forwardAuthHeaders(c, result.headers)
   c.header('cache-control', 'no-store')

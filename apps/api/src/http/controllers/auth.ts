@@ -48,8 +48,8 @@ const PASSKEY_SIGN_IN_LIMITS: Record<string, string> = {
  */
 export async function login(c: Ctx) {
   const input = await body(c, LoginInput)
-  const limited = await signInLimit(c, 'auth.login') ?? await accountLimit(c, 'auth.login-account', input.email, LIMITS.teamSignInAccount)
-  if (limited) return limited
+  await signInLimit(c, 'auth.login')
+  await accountLimit(c, 'auth.login-account', input.email, LIMITS.teamSignInAccount)
   // A refusal is audited with the IP hashed (decision 0019).
   const result = await signIn(c.var.ctx, c.var.runtime.auth, input, c.req.raw.headers, { ip: requestMeta(c).ip })
   forwardAuthHeaders(c, result.headers)
@@ -58,8 +58,7 @@ export async function login(c: Ctx) {
 
 export async function twoFactor(c: Ctx) {
   const input = await body(c, TwoFactorCodeInput)
-  const limited = await signInLimit(c, 'auth.two-factor')
-  if (limited) return limited
+  await signInLimit(c, 'auth.two-factor')
   const result = await verifyTwoFactor(c.var.ctx, c.var.runtime.auth, input, c.req.raw.headers, { ip: requestMeta(c).ip })
   forwardAuthHeaders(c, result.headers)
   return c.json(result.value)
@@ -68,8 +67,8 @@ export async function twoFactor(c: Ctx) {
 // Password links (known issue 3.5): public, rate limited like signing in. The answer never says whether an account exists.
 export async function forgotPassword(c: Ctx) {
   const input = await body(c, ForgotPasswordInput)
-  const limited = await signInLimit(c, 'auth.forgot-password') ?? await accountLimit(c, 'auth.forgot-password-account', input.email, LIMITS.teamResetAccount)
-  if (limited) return limited
+  await signInLimit(c, 'auth.forgot-password')
+  await accountLimit(c, 'auth.forgot-password-account', input.email, LIMITS.teamResetAccount)
   // Answered at once and the link sent after: waiting for the mail server would make the answer slower for existing
   // accounts than for unknown addresses, and so tell which addresses have an account.
   void requestPasswordReset(c.var.ctx, input).catch(error => console.error('[auth] password reset request failed', error))
@@ -78,16 +77,14 @@ export async function forgotPassword(c: Ctx) {
 
 export async function resetPassword(c: Ctx) {
   const input = await body(c, ResetPasswordInput)
-  const limited = await signInLimit(c, 'auth.reset-password')
-  if (limited) return limited
+  await signInLimit(c, 'auth.reset-password')
   return c.json(await resetPasswordWithLink(c.var.ctx, input))
 }
 
 // Confirming a new email address (decision 17): public, the link is the proof; rate limited like signing in.
 export async function confirmEmail(c: Ctx) {
   const input = await body(c, ConfirmEmailChangeInput)
-  const limited = await signInLimit(c, 'auth.confirm-email')
-  if (limited) return limited
+  await signInLimit(c, 'auth.confirm-email')
   return c.json(await confirmEmailChange(c.var.ctx, input))
 }
 
@@ -108,8 +105,7 @@ export async function betterAuth(c: Ctx, next: Next) {
   if (!PUBLIC_AUTH_PATHS.some(prefix => path.startsWith(prefix))) return next()
   const limitName = PASSKEY_SIGN_IN_LIMITS[path.replace(/\/+$/, '')]
   if (limitName) {
-    const limited = await signInLimit(c, limitName)
-    if (limited) return limited
+    await signInLimit(c, limitName)
   }
   return c.var.runtime.auth.handler(c.req.raw)
 }

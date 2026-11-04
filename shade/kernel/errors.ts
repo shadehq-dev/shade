@@ -26,6 +26,8 @@ export const notFound = (message = 'Not found') => new ShadeError('NOT_FOUND', m
 export const forbidden = (message = 'Forbidden') => new ShadeError('FORBIDDEN', message)
 export const unauthorized = (message = 'Unauthorized') => new ShadeError('UNAUTHORIZED', message)
 export const conflict = (message = 'Conflict') => new ShadeError('CONFLICT', message)
+/** RATE_LIMITED (429): too many requests from this caller; the API sets when to try again (`Retry-After`). */
+export const rateLimited = (message = 'Too many requests. Try again later.') => new ShadeError('RATE_LIMITED', message)
 /**
  * UNAVAILABLE (503): too busy for this request just now, try again shortly. Unlike the other codes it is the server's
  * doing, not the caller's, so the API records it in the error log (decision 0019).

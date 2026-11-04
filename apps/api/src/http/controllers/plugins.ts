@@ -62,12 +62,10 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
     // requests without a session (or with a new forged cookie each time) cannot make the API read sessions endlessly.
     const limit = route.rateLimit ?? (auth === 'user' ? DEFAULT_USER_RATE_LIMIT : undefined)
     if (auth === 'user') {
-      const limited = await applyRateLimit(c, { ...USER_ROUTE_IP_LIMIT, name: `${limitName}:ip` })
-      if (limited) return limited
+      await applyRateLimit(c, { ...USER_ROUTE_IP_LIMIT, name: `${limitName}:ip` })
     }
     if (limit && limit.key !== 'user') {
-      const limited = await applyRateLimit(c, { limit: limit.limit, windowMs: limit.windowMs, key: limit.key, name: limitName })
-      if (limited) return limited
+      await applyRateLimit(c, { limit: limit.limit, windowMs: limit.windowMs, key: limit.key, name: limitName })
     }
 
     let ctx: ServiceContext
@@ -85,8 +83,7 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
       // Whom this request's context acts for: `assignUserRole` gives roles only as this user (decision 0011).
       bindRequestUser(ctx, user.id, match.plugin)
       if (limit?.key === 'user') {
-        const limited = await applyRateLimit(c, { limit: limit.limit, windowMs: limit.windowMs, key: { user: user.id }, name: limitName })
-        if (limited) return limited
+        await applyRateLimit(c, { limit: limit.limit, windowMs: limit.windowMs, key: { user: user.id }, name: limitName })
       }
       // Their roles now, never from the session: a role taken away counts at once (decision 0011).
       user = { ...user, roles: await userRolesFor(ctx.db, user.id, match.plugin) }
@@ -106,8 +103,7 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
     if (route.webhook) {
       // The signing secret is one of the plugin's secret settings; while it is empty every call is refused.
       const secret = (await readPluginSettings(ctx, match.plugin))[route.webhook.secret]
-      const refused = applyWebhookSignature(c, rawBody ?? '', route.webhook.header, typeof secret === 'string' ? secret : undefined)
-      if (refused) return refused
+      applyWebhookSignature(c, rawBody ?? '', route.webhook.header, typeof secret === 'string' ? secret : undefined)
     }
     const request: PluginRequest = {
       params: match.params,
