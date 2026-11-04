@@ -1,7 +1,7 @@
-import { teamMemberIdOf } from '../../../kernel/actor'
+import { pluginReader, teamMemberIdOf } from '../../../kernel/actor'
 import { and, asc, eq, sql } from 'drizzle-orm'
 import type * as z from 'zod'
-import { asPlugin, type ServiceContext } from '../../../kernel/context'
+import { asPlugin, forPlugin, type ServiceContext } from '../../../kernel/context'
 import { announce } from '../../../kernel/coordination/follow'
 import type { DbOrTx } from '../../../kernel/db'
 import { forbidden, fromZodError, notFound, parseInput, refusedPlugin, validation } from '../../../kernel/errors'
@@ -538,7 +538,8 @@ const textOf = (params: Record<string, unknown>, name: string, max: number) => {
 /**
  * One call of an untrusted plugin, checked against what the admin consented to (decision 0008): each method first
  * checks the capability behind it (`needCapability`: declared, allowed for untrusted plugins and, when optional,
- * switched on). The plugin acts as itself: content is read as the most limited role (`ai`), and only what is public.
+ * switched on). The plugin acts as itself: content is read by its own reader (`pluginReader`: reading only), and only
+ * what is public.
  * - `kv.get|set|delete|list|increment` (`kv`): its own kv, through the same service as a trusted plugin's (`pluginKv`,
  *   as the plugin itself): the quotas it declared (by default 10,000 keys of at most 256 KB), keys of its own only,
  *   `ttlMs` on `kv.set`, atomic counters. A package built before always has it.
@@ -552,7 +553,8 @@ const textOf = (params: Record<string, unknown>, name: string, max: number) => {
 export async function sandboxCall(ctx: BridgeContext, plugin: string, method: string, params: Record<string, unknown> = {}): Promise<unknown> {
   await assertUntrusted(ctx.db, plugin)
   const need = (capability: 'kv' | 'content' | 'email') => needCapability(ctx.db, plugin, capability)
-  const reader: ServiceContext = { ...ctx, actor: { id: SYSTEM_ACTOR_ID, role: 'ai', name: `Plugin ${plugin}` }, via: 'api' } as ServiceContext
+  // The plugin's own reader (as its read models read): the plugin's actor, reading only, recorded as its context.
+  const reader = forPlugin(Object.create(ctx, { actor: { value: pluginReader(plugin), enumerable: true }, via: { value: 'api', enumerable: true } }) as ServiceContext, plugin)
 
   switch (method) {
     case 'kv.get':
@@ -581,7 +583,7 @@ export async function sandboxCall(ctx: BridgeContext, plugin: string, method: st
       const text = textOf(params, 'text', 20_000)
       const admins = await ctx.db.select({ email: teamMembers.email }).from(teamMembers).where(and(eq(teamMembers.role, 'admin'), eq(teamMembers.active, true)))
       if (!admins.length) return null
-      await sendEmail(reader, { to: admins.map(admin => admin.email).slice(0, 50), subject: `[${plugin}] ${subject}`, text }, { source: plugin })
+      await sendEmail(reader, { to: admins.map(admin => admin.email).slice(0, 50), subject: `[${plugin}] ${subject}`, text })
       return null
     }
     default:
