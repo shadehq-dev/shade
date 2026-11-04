@@ -1,3 +1,4 @@
+import { createRegistry } from '../../../kernel/registry'
 import { and, eq, isNull, lt, or } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context'
 import { announce } from '../../../kernel/coordination/follow'
@@ -45,12 +46,11 @@ export interface QueueDefinition<T> {
   giveUp: (ctx: ServiceContext, data: T, error: unknown) => Promise<void>
 }
 
-const queues = new Map<string, QueueDefinition<never>>()
+const queues = createRegistry<QueueDefinition<never>>('queue', 'refuse')
 
 /** Defines one of core's queues (at import, by the part that owns it). */
 export function defineQueue<T>(definition: QueueDefinition<T>): QueueDefinition<T> {
-  if (queues.has(definition.name)) throw new Error(`The queue ${definition.name} is defined twice`)
-  queues.set(definition.name, definition as QueueDefinition<never>)
+  queues.register(definition.name, definition as QueueDefinition<never>)
   return definition
 }
 

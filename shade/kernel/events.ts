@@ -1,3 +1,4 @@
+import { createRegistry, type Registry } from './registry'
 import type { ServiceContext } from './context'
 
 /*
@@ -16,14 +17,19 @@ export interface CoreEvents {}
 export type CoreEventName = keyof CoreEvents
 export type CoreEventListener<K extends CoreEventName> = (ctx: ServiceContext, payload: CoreEvents[K]) => void | Promise<void>
 
-const listeners = new Map<CoreEventName, CoreEventListener<CoreEventName>[]>()
+/** Each event's listeners by their key, so a module evaluated again replaces its listener instead of adding one. */
+const listeners = new Map<CoreEventName, Registry<CoreEventListener<CoreEventName>>>()
 
-/** Listens to a core event, from the module that cares (at load, like a registry). */
-export function onCoreEvent<K extends CoreEventName>(name: K, listener: CoreEventListener<K>): void {
-  listeners.set(name, [...listeners.get(name) ?? [], listener as CoreEventListener<CoreEventName>])
+/**
+ * Listens to a core event, from the module that cares (at load, like a registry), under `key` (`paths.moves`): the
+ * same key again replaces the listener (review kernel 11).
+ */
+export function onCoreEvent<K extends CoreEventName>(name: K, key: string, listener: CoreEventListener<K>): void {
+  if (!listeners.has(name)) listeners.set(name, createRegistry(`listener of ${name}`))
+  listeners.get(name)!.register(key, listener as CoreEventListener<CoreEventName>)
 }
 
 /** Sends a core event to every listener, one after another. */
 export async function emitCoreEvent<K extends CoreEventName>(ctx: ServiceContext, name: K, payload: CoreEvents[K]): Promise<void> {
-  for (const listener of listeners.get(name) ?? []) await listener(ctx, payload)
+  for (const listener of listeners.get(name)?.values() ?? []) await listener(ctx, payload)
 }

@@ -56,12 +56,12 @@ export async function followPublicPaths(ctx: ServiceContext): Promise<AddressMov
 }
 
 // Where a deleted entry was last public is no longer needed: nothing can move it any more (decision 0013).
-onCoreEvent('entry.deleted', async (ctx, { id }) => {
+onCoreEvent('entry.deleted', 'paths.moves', async (ctx, { id }) => {
   await ctx.db.delete(publicPaths).where(like(publicPaths.key, `${id}:%`))
 })
 
 // An entry with an address that was published may have moved (decision 0013), whichever route published it.
-onCoreEvent('entry.published', async (ctx, { collection }) => {
+onCoreEvent('entry.published', 'paths.moves', async (ctx, { collection }) => {
   if (hasAddresses(collection)) await followPublicPaths(ctx)
 })
 
