@@ -1,5 +1,5 @@
 import { isVoid, SCHEMA_VERSION, validateTree, type JsonValue, type TreeNode } from '@shadestack/tree'
-import contract from '@shadestack/render/renderer-contract.json'
+import contract from '@shadestack/render/renderer-contract.json' with { type: 'json' }
 import { describe, expect, it } from 'vitest'
 import { renderPage, type Known, type RenderedNode } from './render'
 import { Reporter } from './report'

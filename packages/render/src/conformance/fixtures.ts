@@ -2,7 +2,7 @@ import type { PlainValue } from '@shadestack/expressions'
 import type { TreeNode } from '@shadestack/tree'
 import type { LibraryComponent, RenderInput } from '../resolve'
 import { bound, el, ex, lit, text, tree } from '../test-helpers'
-import contract from './renderer-contract.json'
+import contract from './renderer-contract.json' with { type: 'json' }
 
 /*
  * The conformance suite's fixtures (decision 0017): trees with the HTML every renderer must give for them, the core's
