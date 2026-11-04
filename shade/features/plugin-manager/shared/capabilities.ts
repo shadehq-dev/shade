@@ -158,7 +158,7 @@ export interface CapabilityConsent {
 export const AcceptedCapabilities = z.partialRecord(CapabilityNameSchema, z.strictObject({ on: z.boolean() }))
 export type AcceptedCapabilities = z.infer<typeof AcceptedCapabilities>
 
-/** `PATCH /api/plugins/capabilities/:name/:capability`: an optional capability switched on or off. */
+/** `PUT /api/plugins/capabilities/:name/:capability`: an optional capability switched on or off. */
 export const SetOptionalCapabilityInput = z.strictObject({ on: z.boolean() })
 export type SetOptionalCapabilityInput = z.infer<typeof SetOptionalCapabilityInput>
 

@@ -3,7 +3,7 @@ import type { RetentionOverview } from '../../shared/retention'
 
 /**
  * Settings card: how long each kind of personal data is kept, in days (decision 0018). Core and plugin kinds, each
- * with its default and minimum; fixed periods are shown but not editable. Saved on its own with PUT /api/retention.
+ * with its default and minimum; fixed periods are shown but not editable. Saved on its own with PATCH /api/retention.
  * *Check what goes* shows per kind what the next clean-up deletes (GET /api/retention/preview, nothing deleted);
  * *Clean up now* runs it at once (POST /api/retention/run) instead of waiting for the hourly job.
  */
@@ -56,7 +56,7 @@ async function save() {
   saving.value = true
   errors.value = {}
   try {
-    await $fetch('/api/retention', { method: 'PUT', body: { days: changed } })
+    await $fetch('/api/retention', { method: 'PATCH', body: { days: changed } })
     await refresh()
     toast.add({ title: t('retention.saved'), color: 'success' })
   } catch (error) {

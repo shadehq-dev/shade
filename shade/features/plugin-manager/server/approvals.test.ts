@@ -108,7 +108,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the approval flow (decision 0007)', () => {
     const { approvalId } = await approvePluginPackage(as(ann), ON, identityOf(ann, annCookie), String(file.name), {
       hash,
       ticket,
-      typedName: String(file.name),
+      confirm: String(file.name),
       accepted: { capabilities: {}, uses: [] },
       acknowledged: review.checks.findings.map(finding => finding.id)
     })
@@ -137,7 +137,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the approval flow (decision 0007)', () => {
       await expect(listPendingApprovals(ctx, OFF)).rejects.toMatchObject({ code: 'NOT_FOUND' })
       await expect(approvalReview(ctx, OFF, identity, 'approve-probe')).rejects.toMatchObject({ code: 'NOT_FOUND' })
       await expect(reauthenticateForApproval(ctx, OFF, identity, { name: 'approve-probe', hash: packageHash(file), password: PASSWORD, code: '123456' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
-      await expect(approvePluginPackage(ctx, OFF, identity, 'approve-probe', { hash: packageHash(file), ticket: 'x', typedName: 'approve-probe', acknowledged: [] })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      await expect(approvePluginPackage(ctx, OFF, identity, 'approve-probe', { hash: packageHash(file), ticket: 'x', confirm: 'approve-probe', acknowledged: [] })).rejects.toMatchObject({ code: 'NOT_FOUND' })
       await expect(discardPendingApproval(ctx, OFF, 'approve-probe')).rejects.toMatchObject({ code: 'NOT_FOUND' })
       await expect(revokePluginApproval(ctx, OFF, '00000000-0000-4000-8000-0000000000a1')).rejects.toMatchObject({ code: 'NOT_FOUND' })
     }
@@ -172,17 +172,17 @@ describe.skipIf(!TEST_DATABASE_URL)('the approval flow (decision 0007)', () => {
     expect(await ports.cache.get(`plugins:approval-ticket:${first.ticket}`)).toBeNull()
     // Five minutes later it is gone.
     await clock.advance(5 * 60_000 + 1)
-    const approve = (ticket: string) => approvePluginPackage(as(ann), ON, identity, 'approve-probe', { hash, ticket, typedName: 'approve-probe', acknowledged: [] })
+    const approve = (ticket: string) => approvePluginPackage(as(ann), ON, identity, 'approve-probe', { hash, ticket, confirm: 'approve-probe', acknowledged: [] })
     const review = await approvalReview(as(ann), ON, identity, 'approve-probe')
     const everyFinding = review.checks.findings.map(finding => finding.id)
-    await expect(approvePluginPackage(as(ann), ON, identity, 'approve-probe', { hash, ticket: first.ticket, typedName: 'approve-probe', acknowledged: everyFinding })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(approvePluginPackage(as(ann), ON, identity, 'approve-probe', { hash, ticket: first.ticket, confirm: 'approve-probe', acknowledged: everyFinding })).rejects.toMatchObject({ code: 'FORBIDDEN' })
 
     // A backup code works too, once; within the five minutes the approval goes through.
     const second = await attempt({ code: annApp.backupCodes[0]! })
     // The plugin's name typed, and every finding acknowledged, are needed too.
-    await expect(approvePluginPackage(as(ann), ON, identity, 'approve-probe', { hash, ticket: second.ticket, typedName: 'approve', acknowledged: everyFinding })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(approvePluginPackage(as(ann), ON, identity, 'approve-probe', { hash, ticket: second.ticket, confirm: 'approve', acknowledged: everyFinding })).rejects.toMatchObject({ code: 'VALIDATION' })
     await expect(approve(second.ticket)).rejects.toMatchObject({ code: 'VALIDATION', message: 'Acknowledge every finding of the checks' })
-    const { approvalId } = await approvePluginPackage(as(ann), ON, identity, 'approve-probe', { hash, ticket: second.ticket, typedName: 'approve-probe', acknowledged: everyFinding })
+    const { approvalId } = await approvePluginPackage(as(ann), ON, identity, 'approve-probe', { hash, ticket: second.ticket, confirm: 'approve-probe', acknowledged: everyFinding })
     expect(approvalId).toBeTruthy()
     await expect(attempt({ code: annApp.backupCodes[0]! })).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })
@@ -250,7 +250,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the approval flow (decision 0007)', () => {
     const acknowledged = review.checks.findings.map(finding => finding.id)
     const ticketFor = async (cookie: Headers, forHash = hash) => (await reauthenticateForApproval(as(ann), ON, identityOf(ann, cookie), { name: 'approve-probe', hash: forHash, password: PASSWORD, code: code() })).ticket
     const approve = (cookie: Headers, ticket: string, forHash = hash, member = ann) =>
-      approvePluginPackage(as(member), ON, identityOf(member, cookie), 'approve-probe', { hash: forHash, ticket, typedName: 'approve-probe', acknowledged })
+      approvePluginPackage(as(member), ON, identityOf(member, cookie), 'approve-probe', { hash: forHash, ticket, confirm: 'approve-probe', acknowledged })
 
     // Another session of Ann's (another browser) can't use it, and that used it up: the first session can't either.
     const pendingCode = cookiesOf((await signIn(context(null), auth, { email: 'ann@example.com', password: PASSWORD }, new Headers())).headers)
@@ -267,17 +267,17 @@ describe.skipIf(!TEST_DATABASE_URL)('the approval flow (decision 0007)', () => {
     const newer = serverPackage('1.0.1')
     await submitForApproval(as(ann), ON, newer)
     const newerAcknowledged = (await approvalReview(as(ann), ON, identityOf(ann, annCookie), 'approve-probe')).checks.findings.map(finding => finding.id)
-    await expect(approvePluginPackage(as(ann), ON, identityOf(ann, annCookie), 'approve-probe', { hash: packageHash(newer), ticket: forOld, typedName: 'approve-probe', acknowledged: newerAcknowledged }))
+    await expect(approvePluginPackage(as(ann), ON, identityOf(ann, annCookie), 'approve-probe', { hash: packageHash(newer), ticket: forOld, confirm: 'approve-probe', acknowledged: newerAcknowledged }))
       .rejects.toMatchObject({ code: 'FORBIDDEN' })
     // The old hash is no longer waiting at all.
     await expect(approve(annCookie, forOld)).rejects.toMatchObject({ code: 'CONFLICT' })
 
     // A replayed ticket: the first use approves, the second finds it gone.
     const ticket = await ticketFor(annCookie, packageHash(newer))
-    await approvePluginPackage(as(ann), ON, identityOf(ann, annCookie), 'approve-probe', { hash: packageHash(newer), ticket, typedName: 'approve-probe', acknowledged: newerAcknowledged })
+    await approvePluginPackage(as(ann), ON, identityOf(ann, annCookie), 'approve-probe', { hash: packageHash(newer), ticket, confirm: 'approve-probe', acknowledged: newerAcknowledged })
     await submitForApproval(as(ann), ON, serverPackage('1.0.2'))
     const latest = packageHash(serverPackage('1.0.2'))
-    await expect(approvePluginPackage(as(ann), ON, identityOf(ann, annCookie), 'approve-probe', { hash: latest, ticket, typedName: 'approve-probe', acknowledged: newerAcknowledged }))
+    await expect(approvePluginPackage(as(ann), ON, identityOf(ann, annCookie), 'approve-probe', { hash: latest, ticket, confirm: 'approve-probe', acknowledged: newerAcknowledged }))
       .rejects.toMatchObject({ code: 'FORBIDDEN' })
     expect((await listAudit(system(), { action: 'plugins.approve-failed' })).items.map(item => item.meta?.reason)).toEqual(Array(5).fill('no valid confirmation'))
   })
@@ -358,7 +358,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the approval flow (decision 0007)', () => {
     await expect(listPendingApprovals(plugin, ON)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(approvalReview(plugin, ON, identity, 'approve-probe')).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(reauthenticateForApproval(plugin, ON, identity, { name: 'approve-probe', hash: packageHash(file), password: PASSWORD, code: code() })).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    await expect(approvePluginPackage(plugin, ON, identity, 'approve-probe', { hash: packageHash(file), ticket: 'x', typedName: 'approve-probe', acknowledged: [] })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(approvePluginPackage(plugin, ON, identity, 'approve-probe', { hash: packageHash(file), ticket: 'x', confirm: 'approve-probe', acknowledged: [] })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(discardPendingApproval(plugin, ON, 'approve-probe')).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(installPluginPackage(plugin, file)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     const approvalId = await approveAsAnn(file)

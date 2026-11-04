@@ -15,7 +15,7 @@ watch(() => user.value?.name, (name) => {
   profile.name = name
 })
 const { busy: savingName, run: onSaveName } = useApiAction(async (event: FormSubmitEvent<UpdateOwnProfileInput>) => {
-  await $fetch('/api/account/profile', { method: 'PATCH', body: event.data })
+  await $fetch('/api/account/profile', { method: 'PUT', body: event.data })
   await session.fetch()
   toast.add({ title: t('team.account.nameSaved'), color: 'success' })
 }, { failed: 'team.account.saveFailed' })

@@ -161,7 +161,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log over HTTP (decision 0019)', (
   it('serves the Errors screen\'s routes to signed-in admins only', async () => {
     expect((await app().request('/api/errors')).status).toBe(401)
     expect((await app().request('/api/errors/alerts')).status).toBe(401)
-    const changed = await app().request('/api/errors/alert-rules', { method: 'PUT', body: JSON.stringify({ rules: { 'new-error': false } }), headers: { 'content-type': 'application/json' } })
+    const changed = await app().request('/api/errors/alert-rules', { method: 'PATCH', body: JSON.stringify({ rules: { 'new-error': false } }), headers: { 'content-type': 'application/json' } })
     expect(changed.status).toBe(401)
     // Nothing was switched off.
     expect(await test.db.select().from(tables.capabilitySettings)).toEqual([])

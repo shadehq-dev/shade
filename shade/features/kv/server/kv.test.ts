@@ -70,7 +70,7 @@ describe.skipIf(!TEST_DATABASE_URL)('pluginKv (decision 0010)', () => {
   async function untrusted(name: string, capabilities: Record<string, unknown> = { kv: { data: keepsNothing } }) {
     await installSandboxPackage(as(), {
       file: { format: 1, name, version: '1.0.0', description: 'Keeps things', capabilities, routes: [], code: 'export default { fetch() { return new Response("{}") } }' },
-      confirmName: name
+      confirm: name
     })
     setUntrustedPlugins((await listUntrustedPluginRows(test.db)).map(row => untrustedPluginOf(row, noSandbox)))
   }
@@ -233,7 +233,7 @@ describe.skipIf(!TEST_DATABASE_URL)('pluginKv (decision 0010)', () => {
     expect(() => own('counter').forUser('not-an-id')).toThrow(/A user is named by their account's id/)
 
     // Removing an untrusted plugin deletes only its keys.
-    await removeUntrustedPlugin(as(), 'alpha', { confirmName: 'alpha' })
+    await removeUntrustedPlugin(as(), 'alpha', { confirm: 'alpha' })
     expect((await test.db.select({ plugin: tables.pluginKvData.plugin }).from(tables.pluginKvData)).map(row => row.plugin).sort()).toEqual(['beta', 'counter', 'counter', 'counter', 'other'])
   })
 

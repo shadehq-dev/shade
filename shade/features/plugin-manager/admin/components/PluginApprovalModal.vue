@@ -86,7 +86,7 @@ async function approve() {
     const capabilities = Object.fromEntries(review.value.summary.consent.capabilities.map(item => [item.name, { on: item.need === 'required' || !!optionalOn.value[item.name] }]))
     await $fetch(`/api/plugins/approvals/${encodeURIComponent(name)}/approve`, {
       method: 'POST',
-      body: { hash, ticket, typedName: typedName.value.trim(), accepted: { capabilities, uses: review.value.summary.uses }, acknowledged: acknowledged.value }
+      body: { hash, ticket, confirm: typedName.value.trim(), accepted: { capabilities, uses: review.value.summary.uses }, acknowledged: acknowledged.value }
     })
     toast.add({ title: t('pluginManager.approval.approvedToast', { name }), color: 'success' })
     emit('done')

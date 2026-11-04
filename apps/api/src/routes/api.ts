@@ -54,7 +54,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/auth/me', auth.me)
     .on(['GET', 'POST'], '/auth/*', auth.betterAuth)
     .put('/account/locale', auth.setLocale)
-    .patch('/account/profile', auth.updateProfile)
+    .put('/account/profile', auth.updateProfile)
     .post('/account/email', auth.changeEmail)
     .post('/account/password', auth.updatePassword)
     .post('/account/two-factor/start', auth.startTwoFactorSetup)
@@ -189,7 +189,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   // Each plugin's capabilities (decision 0008): their states, and an admin's switch of an optional one.
   api.group({ prefix: '/plugins/capabilities' }, group => group
     .get('/:name', pluginCapabilities.show)
-    .patch('/:name/:capability', pluginCapabilities.update))
+    .put('/:name/:capability', pluginCapabilities.update))
 
   // The approval flow (decision 0007 point 6): pending packages and their checks, signing in again, approving,
   // discarding and revoking. Only while the operator switched approvals on.
@@ -277,7 +277,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/:id/deliveries/:delivery/resend', webhooks.resend))
 
   api.get('/retention', retention.show)
-    .put('/retention', retention.update)
+    .patch('/retention', retention.update)
     .get('/retention/preview', retention.preview)
     .post('/retention/run', retention.run)
 
@@ -291,7 +291,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .put('/errors/:id/resolved', errors.resolve)
     .get('/errors/alerts', errors.alerts)
     .get('/errors/alert-rules', errors.alertRules)
-    .put('/errors/alert-rules', errors.updateRules)
+    .patch('/errors/alert-rules', errors.updateRules)
   // Whether a worker container answers (decision 0002 point 3): every admin screen asks.
   api.get('/health/worker', errors.backgroundWork)
   // The About screen: SHADE's version, licence and NOTICE (decision 0020).

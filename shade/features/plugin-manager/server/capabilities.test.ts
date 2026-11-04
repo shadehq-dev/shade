@@ -72,7 +72,7 @@ describe.skipIf(!TEST_DATABASE_URL)('capability states (decision 0008)', () => {
 
   it('refuses what a skipped capability gives, with the reason, counted for the plugin', async () => {
     // Reading content is optional for it: left off at install, the bridge refuses it, and says why.
-    await installSandboxPackage(as(), { file: readmeCards({ http: {}, kv, content: { need: 'optional' } }), confirmName: 'readme-cards' })
+    await installSandboxPackage(as(), { file: readmeCards({ http: {}, kv, content: { need: 'optional' } }), confirm: 'readme-cards' })
     await reload()
     await expect(sandboxCall(bridge(), 'readme-cards', 'content.entries', { collection: 'forms' })).rejects.toMatchObject({
       code: 'FORBIDDEN',
@@ -113,7 +113,7 @@ describe.skipIf(!TEST_DATABASE_URL)('capability states (decision 0008)', () => {
 
   it('switches an optional capability on without asking again when nothing widens', async () => {
     const file = readmeCards({ http: {}, kv, content: { need: 'optional' } })
-    await installSandboxPackage(as(), { file, confirmName: 'readme-cards' })
+    await installSandboxPackage(as(), { file, confirm: 'readme-cards' })
     // As the runtime does after an install: the untrusted plugins load again.
     await reload()
     expect((await capabilityStates(as(), 'readme-cards')).capabilities.map(item => [item.name, item.state, item.reason])).toEqual([
@@ -137,7 +137,7 @@ describe.skipIf(!TEST_DATABASE_URL)('capability states (decision 0008)', () => {
     expect(audited).toMatchObject({ targetId: 'readme-cards', summary: 'Switched on the content capability of the readme-cards plugin', meta: { capability: 'content', on: true } })
     // The same version again asks nothing, and keeps it on; an update that widens it asks again.
     expect(await checkSandboxPackage(as(), { ...file, version: '1.0.1' })).toMatchObject({ asksForMore: false, consent: { capabilities: expect.arrayContaining([expect.objectContaining({ name: 'content', on: true, asksAgain: false })]) } })
-    await installSandboxPackage(as(), { file: { ...file, version: '1.0.1' }, confirmName: 'readme-cards' })
+    await installSandboxPackage(as(), { file: { ...file, version: '1.0.1' }, confirm: 'readme-cards' })
     expect(await capabilityActive(test.db, 'readme-cards', 'content')).toBe(true)
     const wider = readmeCards({ http: {}, kv: { ...kv, maxKeys: 50_000 }, content: { need: 'optional' } }, { version: '1.1.0' })
     expect((await checkSandboxPackage(as(), wider)).consent.capabilities.find(item => item.name === 'kv')).toMatchObject({ asksAgain: true, more: ['maxKeys 10000 → 50000'] })
@@ -183,7 +183,7 @@ describe.skipIf(!TEST_DATABASE_URL)('capability states (decision 0008)', () => {
     const consent = await checkSandboxPackage(as(), readmeCards({ http: {}, kv, process: presence }))
     expect(consent.consent.refused).toEqual([])
     expect(consent.consent.capabilities.find(item => item.name === 'process')).toMatchObject({ need: 'optional', skipped: 'trust', on: false })
-    await installSandboxPackage(as(), { file: readmeCards({ http: {}, kv, process: presence }), confirmName: 'readme-cards', accepted: { process: { on: true } } })
+    await installSandboxPackage(as(), { file: readmeCards({ http: {}, kv, process: presence }), confirm: 'readme-cards', accepted: { process: { on: true } } })
     // Skipped for its trust, whatever the admin switched: shown as skipped, with the reason.
     expect((await capabilityStates(as(), 'readme-cards')).capabilities.find(item => item.name === 'process')).toMatchObject({ state: 'skipped', reason: 'trust' })
     await expect(setOptionalCapability(as(), 'readme-cards', 'process', { on: true })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('readme-cards requires the process capability, which needs a trusted plugin') })

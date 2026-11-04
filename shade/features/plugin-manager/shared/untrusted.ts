@@ -190,13 +190,13 @@ export interface UntrustedPluginInfo {
 export const InstallPluginInput = z.object({
   file: z.unknown(),
   /** The plugin's name, typed by the admin: the consent, to its required capabilities among the rest. */
-  confirmName: z.string().max(40),
+  confirm: z.string().max(40),
   /** Its optional capabilities the admin switched on (or off) on the consent (decision 0008); off when not named. */
   accepted: AcceptedCapabilities.optional()
 })
 export type InstallPluginInput = z.infer<typeof InstallPluginInput>
 
-export const RemoveUntrustedPluginInput = z.object({ confirmName: z.string().max(40) })
+export const RemoveUntrustedPluginInput = z.object({ confirm: z.string().max(40) })
 export type RemoveUntrustedPluginInput = z.infer<typeof RemoveUntrustedPluginInput>
 
 /** An untrusted plugin's admin page in the sidebar (plugins that are on). */

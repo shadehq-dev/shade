@@ -22,7 +22,7 @@ const optionalOn = ref<Record<string, boolean>>(Object.fromEntries(props.consent
 
 const { busy: busy, run: install } = useApiAction(async () => {
   const accepted = Object.fromEntries(Object.entries(optionalOn.value).map(([name, on]) => [name, { on }]))
-  await $fetch('/api/plugins/uploads', { method: 'POST', body: { file: props.file, confirmName: confirmText.value.trim(), accepted } })
+  await $fetch('/api/plugins/uploads', { method: 'POST', body: { file: props.file, confirm: confirmText.value.trim(), accepted } })
   toast.add({ title: t('pluginManager.untrusted.installed', { name: props.consent.name }), color: 'success' })
   emit('installed')
 }, { failed: 'pluginManager.untrusted.installFailed' })
@@ -82,7 +82,7 @@ const { busy: busy, run: install } = useApiAction(async () => {
         <p class="text-muted">
           {{ t('pluginManager.untrusted.consent.never') }}
         </p>
-        <UFormField :label="t('pluginManager.untrusted.confirmName', { name: consent.name })" name="confirmName">
+        <UFormField :label="t('pluginManager.untrusted.confirmName', { name: consent.name })" name="confirm">
           <UInput
             v-model="confirmText"
             autocomplete="off"

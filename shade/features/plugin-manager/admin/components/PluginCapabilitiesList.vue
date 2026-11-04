@@ -5,7 +5,7 @@ import type { PluginCapabilitiesView, PluginCapabilityView } from '../../shared/
  * A plugin's capabilities (decision 0008), inside its card: one row per capability with its lines, its parameters in
  * words and its data declaration; active (success) or skipped (neutral) with the reason; a switch for each optional one
  * for `plugins.manage`. Loaded when opened, from `GET /api/plugins/capabilities/:name`; a switch sends
- * `PATCH /api/plugins/capabilities/:name/:capability`.
+ * `PUT /api/plugins/capabilities/:name/:capability`.
  */
 const props = defineProps<{ plugin: string }>()
 
@@ -41,7 +41,7 @@ function dataWords(capability: PluginCapabilityView): string | null {
 async function toggle(capability: PluginCapabilityView, on: boolean) {
   busy.value = capability.name
   try {
-    const changed = await $fetch<PluginCapabilityView>(`/api/plugins/capabilities/${encodeURIComponent(props.plugin)}/${capability.name}`, { method: 'PATCH', body: { on } })
+    const changed = await $fetch<PluginCapabilityView>(`/api/plugins/capabilities/${encodeURIComponent(props.plugin)}/${capability.name}`, { method: 'PUT', body: { on } })
     if (view.value) view.value = { ...view.value, capabilities: view.value.capabilities.map(item => (item.name === changed.name ? changed : item)) }
     toast.add({ title: t(on ? 'pluginManager.capabilities.switchedOn' : 'pluginManager.capabilities.switchedOff', { name: capability.name }), color: 'success' })
   } catch (error) {

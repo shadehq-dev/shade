@@ -10,7 +10,7 @@ const { t } = useI18n()
 const toast = useToast()
 
 async function remove(typed: string) {
-  await $fetch(`/api/plugins/uploads/${props.name}/remove`, { method: 'POST', body: { confirmName: typed } })
+  await $fetch(`/api/plugins/uploads/${props.name}/remove`, { method: 'POST', body: { confirm: typed } })
   toast.add({ title: t('pluginManager.untrusted.removed', { name: props.title }), color: 'success' })
 }
 </script>
