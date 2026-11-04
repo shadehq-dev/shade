@@ -206,6 +206,9 @@ importers:
       '@shadestack/interactions':
         specifier: workspace:*
         version: link:../interactions
+      '@shadestack/render':
+        specifier: workspace:*
+        version: link:../render
       '@shadestack/tree':
         specifier: workspace:*
         version: link:../tree
