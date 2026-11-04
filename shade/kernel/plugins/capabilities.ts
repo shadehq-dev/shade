@@ -140,6 +140,8 @@ export interface PluginCapabilities {
   /** Information only: asks nothing again. */
   adminPlaces?: CapabilityEntry
   sideContainer?: CapabilityEntry & { containers: Record<string, SideContainerParams> }
+  /** The client's services it calls through the host (`callService`, decision 0024), by name. Trusted plugins only. */
+  services?: CapabilityEntry & { names: string[] }
   /** Untrusted plugins only: admin pages described with fields. */
   adminPages?: CapabilityEntry
 }
@@ -151,7 +153,7 @@ export type CapabilityName = keyof PluginCapabilities
 export const CAPABILITY_NAMES = [
   'http', 'schedule', 'kv', 'queue', 'process', 'network', 'files', 'webhooks', 'events', 'live', 'notify', 'email', 'payments',
   'calendars', 'users', 'content', 'rebuild', 'forms', 'personalData', 'allowedSources', 'sharedCollections', 'adminPlaces',
-  'sideContainer', 'adminPages'
+  'sideContainer', 'services', 'adminPages'
 ] as const satisfies readonly CapabilityName[]
 
 /** One capability as resolved: its need, its parameters normalised, and the lines the consent shows. */

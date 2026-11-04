@@ -32,6 +32,7 @@ import {
   type HookRunner,
   type PreviewTokens,
   type ThreadChecks,
+  type ServiceHost,
   type LoadedPluginPackage,
   type FilesDriver,
   systemContext,
@@ -43,6 +44,7 @@ import { isPluginOn, loadDevPlugins, loadPlugins, setUntrustedPlugins, trustOf, 
 import type { PluginPackageLeftOut } from '@shadestack/core/schema'
 import type { Config } from '../config'
 import { SandboxHost, slowReloadWarning } from '../sandbox/host'
+import { createHostAdapter } from '../orchestrators/host'
 import { importPluginPackages, pluginDeprecationWarnings, unpackPluginPackages } from '../plugin-packages'
 import { registerPluginModules } from '../plugin-modules'
 import { baseContext } from '../http/context'
@@ -149,6 +151,8 @@ export interface Runtime {
   readonly previews: PreviewTokens
   /** The accessibility check's worker thread (decision 0013), when the server knows its thread entry. */
   readonly checks?: ThreadChecks
+  /** The host of the client's services (decision 0024): the adapter `host` on SHADE_HOST_URL, or none. */
+  readonly serviceHost?: ServiceHost
   /** Hook runner that waits for the plugins to load. */
   hooks: HookRunner
   /**
@@ -326,6 +330,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
     adminFrames: frames.get,
     previews,
     ...(checks ? { checks } : {}),
+    ...(config.serviceHost ? { serviceHost: createHostAdapter(config.serviceHost) } : {}),
     get redis() {
       // Its connection errors are logged once per outage; the client reconnects on its own.
       redis ??= options.redis ?? createRedisPorts(config.REDIS_URL, { prefix: config.REDIS_PREFIX, onError: redisErrors() })

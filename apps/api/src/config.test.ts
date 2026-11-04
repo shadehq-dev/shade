@@ -58,6 +58,17 @@ describe('the plugin platform\'s settings (decisions 0003, 0007)', () => {
     expect(loadConfig({ ...BASE, ...redis, SHADE_PLUGIN_APPROVAL: 'true' }).pluginApprovals).toBe(true)
     for (const off of ['false', '0', '']) expect(loadConfig({ ...BASE, ...redis, SHADE_PLUGIN_APPROVAL: off }).pluginApprovals, off).toBe(false)
   })
+
+  it('reads the host of the services (decision 0024): both its address and token, or neither', () => {
+    const redis = { REDIS_URL: 'redis://:secret@redis:6379' }
+    const token = 't'.repeat(40)
+    expect(loadConfig({ ...BASE, ...redis }).serviceHost).toBeNull()
+    expect(loadConfig({ ...BASE, ...redis, SHADE_HOST_URL: 'http://shade-host:8090/', SHADE_HOST_TOKEN: token }).serviceHost).toEqual({ url: 'http://shade-host:8090', token })
+    expect(refusal({ ...BASE, ...redis, SHADE_HOST_URL: 'http://shade-host:8090' })).toEqual(['[config] SHADE_HOST_TOKEN: SHADE_HOST_URL and SHADE_HOST_TOKEN go together: set both to run services, or neither'])
+    expect(refusal({ ...BASE, ...redis, SHADE_HOST_TOKEN: token })).toEqual(['[config] SHADE_HOST_URL: SHADE_HOST_URL and SHADE_HOST_TOKEN go together: set both to run services, or neither'])
+    expect(refusal({ ...BASE, ...redis, SHADE_HOST_URL: 'http://shade-host:8090', SHADE_HOST_TOKEN: 'short' })[0]).toContain('at least 32 characters')
+    expect(refusal({ ...BASE, ...redis, SHADE_HOST_URL: 'ftp://shade-host', SHADE_HOST_TOKEN: token })[0]).toContain('SHADE_HOST_URL')
+  })
 })
 
 describe('KEEP_ALIVE_TIMEOUT_MS', () => {

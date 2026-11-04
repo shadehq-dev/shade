@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui'
-import type { ServiceView } from '../../shared/services'
+import type { HostedService, ServiceHostState, ServiceView } from '../../shared/services'
 
 /**
  * The client's services (decision 0024; shade-host plan step H2): an admin pastes a service's declaration
  * (`service.json`), reviews what it asks for, approves it after signing in again, and copies its token, shown once.
- * Revoking takes the token away at once. Admins only (`services.read`, `services.manage`). Nothing runs a service yet.
+ * Revoking takes the token away at once and takes the service off the host. With a host (shade-host plan step H5), each
+ * service's state there, and Start and Stop. Admins only (`services.read`, `services.manage`).
  */
 
 definePageMeta({ can: 'services.read' })
@@ -18,7 +19,37 @@ const toast = useToast()
 const confirm = useConfirm()
 const can = useCan()
 
-const { data: services, error, refresh } = await useFetch<ServiceView[]>('/api/services', { default: () => [] })
+const { data: services, error, refresh: refreshServices } = await useFetch<ServiceView[]>('/api/services', { default: () => [] })
+const { data: host, refresh: refreshHost } = await useAsyncData('services-host', () => $fetch<ServiceHostState>('/api/services/host'), { default: (): ServiceHostState => ({ configured: false }) })
+/** What the screen says about the host: nothing while it answers. */
+const hostNote = computed(() => !host.value.configured ? { kind: 'none' as const } : !host.value.reachable ? { kind: 'unreachable' as const, error: host.value.error } : null)
+
+/** The list and the host's state again, after a change. */
+async function refresh() {
+  await Promise.all([refreshServices(), refreshHost()])
+}
+
+/** A service as the host has it: undefined when there is no host or it is not reachable, null when it is not there. */
+function onHost(name: string): HostedService | null | undefined {
+  const state = host.value
+  if (!state.configured || !state.reachable) return undefined
+  return state.services[name] ?? null
+}
+
+// While a service is getting or scanning its image, the host's state is read again every few seconds.
+const busyOnHost = computed(() => {
+  const state = host.value
+  return state.configured && state.reachable && Object.values(state.services).some(service => ['pulling', 'scanning', 'restarting'].includes(service.status))
+})
+let polling: ReturnType<typeof setInterval> | undefined
+watch(busyOnHost, (busy) => {
+  if (busy && !polling) polling = setInterval(() => void refreshHost(), 3000)
+  if (!busy && polling) {
+    clearInterval(polling)
+    polling = undefined
+  }
+}, { immediate: true })
+onBeforeUnmount(() => clearInterval(polling))
 
 // ─── adding a declaration ────────────────────────────────────────────────────────────────────────────────────
 
@@ -81,7 +112,20 @@ async function revoke(service: ServiceView) {
   }
 }
 
+// ─── starting and stopping on the host ───────────────────────────────────────────────────────────────────────
+
+async function startOrStop(service: ServiceView, action: 'start' | 'stop') {
+  try {
+    await $fetch(`/api/services/${encodeURIComponent(service.name)}/${action}`, { method: 'POST' })
+    toast.add({ title: t(action === 'start' ? 'services.host.started' : 'services.host.stopped', { name: service.name }), color: 'success' })
+  } catch (failure) {
+    toast.add({ title: t(action === 'start' ? 'services.host.startFailed' : 'services.host.stopFailed'), description: apiErrorMessage(failure), color: 'error' })
+  }
+  await refresh()
+}
+
 const statusColor = { pending: 'warning', approved: 'success', revoked: 'neutral' } as const
+const hostColor = { pulling: 'info', scanning: 'info', running: 'success', restarting: 'warning', failed: 'error', stopped: 'neutral' } as const
 
 const columns = computed<TableColumn<ServiceView>[]>(() => [
   {
@@ -124,16 +168,43 @@ const columns = computed<TableColumn<ServiceView>[]>(() => [
     }
   },
   {
+    id: 'host',
+    header: t('services.host.column'),
+    cell: ({ row }) => {
+      const service = row.original
+      const hosted = onHost(service.name)
+      if (hosted === undefined || (service.status !== 'approved' && !hosted)) return null
+      if (!hosted) return h('span', { 'class': 'text-sm text-muted', 'data-testid': `service-host-${service.name}` }, t('services.host.notOnHost'))
+      return h('div', { 'class': 'flex flex-col items-start gap-1', 'data-testid': `service-host-${service.name}` }, [
+        h(UBadge, { color: hostColor[hosted.status], variant: 'subtle' }, () => t(`services.host.status.${hosted.status}`)),
+        h('span', { class: 'text-xs text-muted' }, t(`services.host.isolation.${hosted.isolation}`)),
+        hosted.restarts ? h('span', { class: 'text-xs text-muted' }, t('services.host.restarts', { count: hosted.restarts })) : null,
+        hosted.error ? h('span', { class: 'text-xs text-error break-words' }, hosted.error) : null,
+        service.status === 'revoked' ? h('span', { class: 'text-xs text-warning' }, t('services.host.stillOnHost')) : null
+      ])
+    }
+  },
+  {
     id: 'actions',
     cell: ({ row }) => {
       const service = row.original
       if (!can('services.manage')) return null
+      const hosted = onHost(service.name)
       if (service.status === 'pending') {
         return h('div', { class: 'text-right' }, h(UButton, { 'label': t('services.review'), 'size': 'sm', 'aria-label': `${t('services.review')}: ${service.name}`, 'data-testid': `service-review-${service.name}`, 'onClick': () => (reviewing.value = service) }))
       }
+      const revokeButton = h(UButton, { 'label': t('services.revoke'), 'color': 'error', 'variant': 'ghost', 'size': 'sm', 'aria-label': `${t('services.revoke')}: ${service.name}`, 'data-testid': `service-revoke-${service.name}`, 'onClick': () => revoke(service) })
       if (service.status === 'approved') {
-        return h('div', { class: 'text-right' }, h(UButton, { 'label': t('services.revoke'), 'color': 'error', 'variant': 'ghost', 'size': 'sm', 'aria-label': `${t('services.revoke')}: ${service.name}`, 'data-testid': `service-revoke-${service.name}`, 'onClick': () => revoke(service) }))
+        const running = hosted && ['pulling', 'scanning', 'running', 'restarting'].includes(hosted.status)
+        const hostButton = hosted === undefined
+          ? null
+          : running
+            ? h(UButton, { 'label': t('services.host.stop'), 'color': 'neutral', 'variant': 'outline', 'size': 'sm', 'aria-label': `${t('services.host.stop')}: ${service.name}`, 'data-testid': `service-stop-${service.name}`, 'onClick': () => startOrStop(service, 'stop') })
+            : h(UButton, { 'label': t('services.host.start'), 'size': 'sm', 'aria-label': `${t('services.host.start')}: ${service.name}`, 'data-testid': `service-start-${service.name}`, 'onClick': () => startOrStop(service, 'start') })
+        return h('div', { class: 'flex justify-end gap-2' }, [hostButton, revokeButton])
       }
+      // Revoked, but the host could not take it off then: revoking again does.
+      if (service.status === 'revoked' && hosted) return h('div', { class: 'text-right' }, revokeButton)
       return null
     }
   }
@@ -165,6 +236,22 @@ const columns = computed<TableColumn<ServiceView>[]>(() => [
         color="neutral"
         variant="subtle"
         :description="t('services.info')"
+      />
+      <UAlert
+        v-if="hostNote?.kind === 'none'"
+        icon="i-lucide-server-off"
+        color="warning"
+        variant="subtle"
+        :description="t('services.host.noHost')"
+        data-testid="services-no-host"
+      />
+      <UAlert
+        v-else-if="hostNote?.kind === 'unreachable'"
+        icon="i-lucide-server-crash"
+        color="error"
+        variant="subtle"
+        :description="t('services.host.unreachable', { error: hostNote.error })"
+        data-testid="services-host-unreachable"
       />
       <ListError v-if="error" :error="error" @retry="refresh()" />
       <UTable

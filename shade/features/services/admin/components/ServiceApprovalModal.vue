@@ -70,6 +70,8 @@ async function approve() {
     })
     token.value = approved.token
     toast.add({ title: t('services.approval.approved', { name: props.service.name }), color: 'success' })
+    // Approved all the same: starting it from the list registers it with the host again.
+    if (approved.hostError) toast.add({ title: t('services.host.approvedNotOnHost', { name: props.service.name, error: approved.hostError }), color: 'warning' })
   } catch (error) {
     toast.add({ title: t('services.approval.approveFailed'), description: apiErrorMessage(error), color: 'error' })
   } finally {

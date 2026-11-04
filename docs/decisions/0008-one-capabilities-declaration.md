@@ -58,6 +58,11 @@ point 1's table gains `calendars`, a plugin's own calendars and bookings ([0010]
 point 8), trusted plugins only. Payments and calendars now take the plugin from the context SHADE gave its code, as kv,
 files and notify do, instead of a `source` argument a plugin could set to another plugin's name.
 
+*Amended* on 4 November 2026 (shade-host plan step H5, [0024](0024-a-host-for-client-code.md)): point 1's table gains
+`services`, the client's services a trusted plugin calls through the host with `callService`, by name (`{ names:
+['price-model'] }`), each name a line, so a new one asks again. A call to a service it doesn't name is refused and
+counted for the plugin, as every capability refusal.
+
 ## Context
 A plugin's consent screen is where an admin learns what a plugin will do on their instance. Until now SHADE said it in
 three lists, each grown in its own step:

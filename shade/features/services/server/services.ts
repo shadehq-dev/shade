@@ -1,5 +1,7 @@
 // The alert rule its approvals and revocations raise (decision 0019), registered as the API loads this part.
 import './alerts'
+// What the services keep about people, found and erased through the host (decisions 0018, 0024; step H5).
+import './kept-data'
 import { asc, eq } from 'drizzle-orm'
 import { teamMemberIdOf } from '../../../kernel/actor'
 import type { ServiceContext } from '../../../kernel/context'
@@ -12,14 +14,16 @@ import { toIso, toIsoOrNull } from '../../../kernel/service-helpers'
 import { recordAudit } from '../../audit/server'
 import { apiTokens, confirmIdentity, deleteServiceToken, issueServiceToken, passkeyConfirmationOptions, secondFactorsOf, teamMembers, type TeamAuth } from '../../team/server'
 import { ApproveServiceInput, RegisterServiceInput, ServiceDeclaration, ServiceName, type ApprovedService, type ServiceSecondFactors, type ServiceView } from '../shared/services'
+import { hostRefusal, notOnHost, registerOnHost } from './host'
 import { services } from './services.sql'
 
 /*
  * The client's services (decision 0024; shade-host plan step H2): an admin registers a service's declaration
  * (`service.json`), approves it after signing in again, and may revoke it. Approving gives the service a token of its
  * own (`api_tokens`, kind `service`), which acts as the service with exactly the actions its declaration uses
- * (`serviceActor`, `can`), never one a plugin may not hold (`isForbiddenToPlugins`). Revoking deletes the token. Nothing
- * runs a service yet: the host's orchestrator adapter comes with step H3.
+ * (`serviceActor`, `can`), never one a plugin may not hold (`isForbiddenToPlugins`). Revoking deletes the token. With
+ * a host (`ctx.host`, step H5: host.ts), approving also registers the declaration there, to be started from the
+ * Services screen, and revoking takes it off the host.
  *
  * Admins only: `services.read` and `services.manage` are never a custom role's, a plugin's, a service's, MCP's or the
  * system's. Every change takes the `services` lock, writes in one transaction and is audited: `services.register`,
@@ -113,6 +117,8 @@ export async function registerService(ctx: ServiceContext, input: unknown): Prom
   const repeated = declaration.ports.filter((port, index) => declaration.ports.indexOf(port) !== index)
   const problems: ValidationIssue[] = [
     ...repeated.map(port => ({ path: 'ports', message: `Port ${port} is listed twice`, key: 'services.errors.portTwice', params: { port } })),
+    // Personal data is found and erased through a call on its port (step H5, decision 0018): such a service serves one.
+    ...(declaration.capabilities.personalData && !declaration.ports.length ? [{ path: 'ports', message: 'A service that keeps personal data serves a port, where it answers find and erase', key: 'services.errors.personalDataPort' }] : []),
     ...usesProblems(declaration.capabilities.uses ?? [])
   ]
   if (problems.length) throw validation('This is not a service declaration', problems)
@@ -186,6 +192,9 @@ async function approveFailed(ctx: ServiceContext, name: string, reason: string):
  * - Otherwise, under the `services` lock in one transaction: a token of kind `service` made (owned by the admin, named
  *   after the service, with exactly its uses), the service approved, and the audit `services.approve` with its image,
  *   uses and token prefix, which raises the `services` alert. The token is returned once and never shown again.
+ * - Then, with a host, its declaration is registered there (stopped, to be started from the Services screen). A host
+ *   that cannot be reached or refuses doesn't undo the approval: the answer's `hostError` says why, and starting the
+ *   service registers it.
  */
 export async function approveService(ctx: ServiceContext, identity: ServiceIdentity, name: string, input: ApproveServiceInput): Promise<ApprovedService> {
   assertCan(ctx.actor, 'services.manage')
@@ -233,20 +242,32 @@ export async function approveService(ctx: ServiceContext, identity: ServiceIdent
     })
     return token.raw
   })
-  return { service: await viewOf(ctx.db, name), token: raw }
+  let hostError: string | undefined
+  if (ctx.host) {
+    try {
+      await registerOnHost(ctx.host, row.declaration)
+    } catch (error) {
+      hostError = error instanceof Error ? error.message : String(error)
+    }
+  }
+  return { service: await viewOf(ctx.db, name), token: raw, ...(hostError !== undefined ? { hostError } : {}) }
 }
 
 /**
  * Revokes an approved service (decision 0024): its token is deleted at once, so its next call is refused; the row
- * stays, revoked, and a new declaration may be registered for it. Permission: `services.manage`. NOT_FOUND; CONFLICT
- * unless it is approved. Audit `services.revoke`, which raises the `services` alert.
+ * stays, revoked, and a new declaration may be registered for it. Then, with a host, it is taken off the host (stopped,
+ * its container and network removed). Permission: `services.manage`. NOT_FOUND; CONFLICT unless it is approved, or
+ * revoked and still on the host (revoking again takes it off). Audit `services.revoke`, which raises the `services`
+ * alert. The revocation stands when the host cannot take it off: that is UNAVAILABLE or CONFLICT in the host's words,
+ * and the Services screen shows it still there.
  */
 export async function revokeService(ctx: ServiceContext, name: string): Promise<ServiceView> {
   assertCan(ctx.actor, 'services.manage')
-  await ctx.db.transaction(async (tx) => {
+  const revoked = await ctx.db.transaction(async (tx) => {
     await lockServices(tx)
     const [current] = ServiceName.safeParse(name).success ? await tx.select().from(services).where(eq(services.name, name)) : []
     if (!current) throw notFound({ key: 'services.errors.notFound', params: { name } }, `There is no service ${name}`)
+    if (current.status === 'revoked' && ctx.host) return false
     if (current.status !== 'approved') throw conflict({ key: 'services.errors.notApproved', params: { name } }, `${name} is not approved`)
     if (current.tokenId) await deleteServiceToken(tx, current.tokenId)
     await tx.update(services)
@@ -259,6 +280,16 @@ export async function revokeService(ctx: ServiceContext, name: string): Promise<
       summary: `Revoked the service ${name}, and its token`,
       meta: { image: current.declaration.image, imageDigest: current.imageDigest }
     })
+    return true
   })
+  if (ctx.host) {
+    try {
+      await ctx.host.remove(name)
+    } catch (error) {
+      // Revoked earlier and no longer on the host: there was nothing left to do.
+      if (!notOnHost(error)) throw hostRefusal(error, name)
+      if (!revoked) throw conflict({ key: 'services.errors.notApproved', params: { name } }, `${name} is not approved`)
+    }
+  }
   return viewOf(ctx.db, name)
 }

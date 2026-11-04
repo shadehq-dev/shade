@@ -5,7 +5,8 @@ import { toasts } from '../helpers'
 /*
  * The Services screen (decision 0024; shade-host plan step H2): an admin pastes a service's declaration, reviews what
  * it asks for, signs in again with the password and a passkey (Chromium's virtual authenticator), types its name and
- * approves it; the token, shown once, reads the content API as the service; revoking takes it away.
+ * approves it; the token, shown once, reads the content API as the service; on the host (a stand-in for shade-host,
+ * fake-host.ts) it is started and stopped; revoking takes the token away and the service off the host.
  */
 
 /** Contexts made with `browser.newContext` inherit the project's admin session; these start signed out. */
@@ -20,6 +21,7 @@ test('approves a service after signing in again with a passkey, shows its token 
     description: 'A Python model that tags images',
     image: `ghcr.io/acme/model@sha256:${'b'.repeat(64)}`,
     limits: { cpus: 1, memoryMb: 512, diskMb: 1024 },
+    ports: [8080],
     capabilities: { network: { hosts: ['api.example.com'] }, uses: ['content.read', 'media.read'] }
   }
   // A fresh admin, signed in in a browser of their own with a passkey authenticator.
@@ -98,11 +100,25 @@ test('approves a service after signing in again with a passkey, shows its token 
     await expect(admin.getByTestId('service-token')).toHaveCount(0)
     await expect(row).toContainText('Approved by Services Admin on')
 
+    // On the host: handed over when approved, stopped until started.
+    const onHost = admin.getByTestId(`service-host-${name}`)
+    await expect(onHost).toContainText('Stopped')
+    await expect(onHost).toContainText('in its own container')
+    await admin.getByTestId(`service-start-${name}`).click()
+    await expect(toasts(admin).getByText(`${name} is starting: the host gets and scans its image first.`, { exact: true })).toBeVisible()
+    await expect(onHost).toContainText('Running')
+    await admin.getByTestId(`service-stop-${name}`).click()
+    await expect(toasts(admin).getByText(`${name} was stopped.`, { exact: true })).toBeVisible()
+    await expect(onHost).toContainText('Stopped')
+    await expect(admin.getByTestId(`service-start-${name}`)).toBeVisible()
+
     // Revoke: asked first, then the token is refused.
     await admin.getByTestId(`service-revoke-${name}`).click()
     await admin.getByRole('dialog').getByRole('button', { name: 'Revoke' }).click()
     await expect(toasts(admin).getByText(`${name} was revoked, and its token with it.`, { exact: true })).toBeVisible()
     await expect(row).toContainText('Revoked')
+    // Off the host too.
+    await expect(onHost).toHaveCount(0)
     expect((await admin.request.get('/api/v1/content/site', { headers: { authorization: `Bearer ${token}` } })).status()).toBe(401)
   } finally {
     await context.close()

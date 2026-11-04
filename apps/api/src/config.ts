@@ -161,8 +161,20 @@ const Env = z.object({
    */
   SHADE_PLUGIN_APPROVAL: bool.default(false),
   /** The sum of processes' `memoryMb` a worker container may start (decision 0010 point 16). */
-  SHADE_PROCESSES_MEMORY_MB: z.coerce.number().int().min(16).max(16_384).default(192)
+  SHADE_PROCESSES_MEMORY_MB: z.coerce.number().int().min(16).max(16_384).default(192),
+
+  /*
+   * The host of the client's services (decision 0024): shade-host, beside this instance. Both or neither; without
+   * them services can be approved on the Services screen, never run or called.
+   */
+  /** Where shade-host's API answers, on the instance's own network: `http://shade-host:8090`. */
+  SHADE_HOST_URL: z.union([z.url({ protocol: /^https?$/ }), z.literal('')]).default(''),
+  /** The token shade-host was started with (its own `SHADE_HOST_TOKEN`), at least 32 characters. */
+  SHADE_HOST_TOKEN: z.union([z.string().min(32, 'SHADE_HOST_TOKEN must be at least 32 characters'), z.literal('')]).default('')
 }).superRefine((value, context) => {
+  if (!value.SHADE_HOST_URL !== !value.SHADE_HOST_TOKEN) {
+    context.addIssue({ code: 'custom', path: [value.SHADE_HOST_URL ? 'SHADE_HOST_TOKEN' : 'SHADE_HOST_URL'], message: 'SHADE_HOST_URL and SHADE_HOST_TOKEN go together: set both to run services, or neither' })
+  }
   try {
     securityContacts(value.SHADE_SECURITY_CONTACT)
   } catch (error) {
@@ -214,6 +226,8 @@ export interface Config extends Env {
   storageBaseUrl: string
   /** `SHADE_SECURITY_CONTACT` as URIs, RG Digital's when it is empty (`/.well-known/security.txt`). */
   securityContacts: string[]
+  /** `SHADE_HOST_URL` and `SHADE_HOST_TOKEN` (decision 0024), or null without a host. */
+  serviceHost: { url: string, token: string } | null
 }
 
 /**
@@ -318,6 +332,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     devPlugins,
     restartOnRequest: env.NODE_ENV === 'production',
     storageBaseUrl: value.STORAGE_PUBLIC_BASE_URL || `${apiUrl}/uploads`,
-    securityContacts: securityContacts(value.SHADE_SECURITY_CONTACT)
+    securityContacts: securityContacts(value.SHADE_SECURITY_CONTACT),
+    serviceHost: value.SHADE_HOST_URL ? { url: value.SHADE_HOST_URL.replace(/\/+$/, ''), token: value.SHADE_HOST_TOKEN } : null
   }
 }

@@ -18,10 +18,14 @@ export interface PersonalDataSource {
   key: string
   /** Admin translation key of the kind's name. */
   label: string
-  /** The person's records, as plain data for the export. `email` is lowercase. */
-  find: (ctx: ServiceContext, email: string) => Promise<unknown[]>
+  /**
+   * The person's records, as plain data for the export. `email` is lowercase; `accountIds` are the ids of the user
+   * accounts with that address, read before anything is erased (a source that keeps data by account id elsewhere, as
+   * the client's services do, decision 0024).
+   */
+  find: (ctx: ServiceContext, email: string, accountIds: readonly string[]) => Promise<unknown[]>
   /** Deletes the person's records; returns how many. Absent when they must be kept (`keepReason`). */
-  erase?: (ctx: ServiceContext, email: string) => Promise<number>
+  erase?: (ctx: ServiceContext, email: string, accountIds: readonly string[]) => Promise<number>
   /** Admin translation key: why the records are kept (e.g. bookkeeping law). */
   keepReason?: string
   /**
@@ -156,7 +160,7 @@ async function collect(ctx: ServiceContext, email: string) {
     kinds.push({ key: source.key, label: source.label, records: ids.length ? await source.find(ctx.db, ids) : [], erasable: true })
   }
   for (const source of personalDataSources()) {
-    const records = await source.find(ctx, email)
+    const records = await source.find(ctx, email, ids)
     kinds.push({ key: source.key, label: source.label, records, erasable: !!source.erase, ...(source.keepReason ? { keepReason: source.keepReason } : {}) })
   }
   return kinds
@@ -200,10 +204,10 @@ export async function erasePersonalData(ctx: ServiceContext, input: PersonQuery)
   for (const source of personalDataSources()) {
     if (source.erase) {
       const erase = source.erase
-      const count = await inTransaction(ctx, txCtx => erase(txCtx, email))
+      const count = await inTransaction(ctx, txCtx => erase(txCtx, email, ids))
       if (count) result.deleted[source.key] = count
     } else {
-      const kept = (await source.find(ctx, email)).length
+      const kept = (await source.find(ctx, email, ids)).length
       if (kept) result.kept[source.key] = kept
     }
   }

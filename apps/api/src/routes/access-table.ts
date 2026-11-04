@@ -132,6 +132,7 @@ GET /api/schedules                                                 401       401
 GET /api/schedules#pages                                           401       401  200    403    401  401   401  401       401         401 401       200
 GET /api/services                                                  401       401  403    403    401  401   401  401       401         401 401       200
 GET /api/services/approve/factors                                  401       401  403    403    401  401   401  401       401         401 401       200
+GET /api/services/host                                            401       401  403    403    401  401   401  401       401         401 401       200
 GET /api/settings                                                  401       401  403    403    401  401   401  401       401         401 401       200
 GET /api/settings/public                                           401       401  200    403    401  401   401  401       401         401 401       200
 GET /api/team                                                      401       401  403    403    401  401   401  401       401         401 401       200
@@ -253,6 +254,8 @@ POST /api/schedules/:id/cancel#real                                401       401
 POST /api/services                                                 401       401  403    403    401  401   401  401       401         401 401       422
 POST /api/services/:name/approve                                   401       401  403    403    401  401   401  401       401         401 401       422
 POST /api/services/:name/revoke                                    401       401  403    403    401  401   401  401       401         401 401       404
+POST /api/services/:name/start                                     401       401  403    403    401  401   401  401       401         401 401       404
+POST /api/services/:name/stop                                      401       401  403    403    401  401   401  401       401         401 401       404
 POST /api/services/approve/options                                 401       401  403    403    401  401   401  401       401         401 401       200
 POST /api/team                                                     401       401  403    403    401  401   401  401       401         401 401       201
 POST /api/team/:id/invite                                          401       401  403    403    401  401   401  401       401         401 401       404

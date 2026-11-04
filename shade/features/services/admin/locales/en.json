@@ -1,7 +1,7 @@
 {
   "services": {
     "title": "Services",
-    "info": "Services are the client's own programs, in any language, that run beside this instance. Each one says in its declaration (service.json) what it needs: its image, its limits, the hosts it calls and the actions it may perform here. Approving a service gives it a token of its own that can do exactly those actions. Nothing runs a service yet: that comes with the host.",
+    "info": "Services are the client's own programs, in any language, that run beside this instance on its host (shade-host). Each one says in its declaration (service.json) what it needs: its image, its limits, the ports it serves, the hosts it calls, the actions it may perform here and the personal data it keeps. Approving a service gives it a token of its own that can do exactly those actions, and hands its declaration to the host, where you start and stop it.",
     "add": "Add a service",
     "addTitle": "Add a service",
     "declaration": "Declaration (service.json)",
@@ -32,6 +32,33 @@
     "revokeDescription": "Its token stops working at once. To use the service again, add its declaration and approve it again.",
     "revoked": "{name} was revoked, and its token with it.",
     "revokeFailed": "The service could not be revoked",
+    "host": {
+      "column": "On the host",
+      "noHost": "No host is set up for this instance, so services can be approved here but not run. Set SHADE_HOST_URL and SHADE_HOST_TOKEN to run them with shade-host.",
+      "unreachable": "The host could not be reached: {error}",
+      "notOnHost": "Not on the host",
+      "status": {
+        "pulling": "Getting its image",
+        "scanning": "Scanning its image",
+        "running": "Running",
+        "restarting": "Restarting",
+        "failed": "Failed",
+        "stopped": "Stopped"
+      },
+      "restarts": "Restarts in a row: {count}",
+      "isolation": {
+        "gvisor": "under gVisor",
+        "container": "in its own container"
+      },
+      "stillOnHost": "Revoked, but still on the host: revoke it again to take it off.",
+      "start": "Start",
+      "stop": "Stop",
+      "started": "{name} is starting: the host gets and scans its image first.",
+      "stopped": "{name} was stopped.",
+      "startFailed": "The service could not be started",
+      "stopFailed": "The service could not be stopped",
+      "approvedNotOnHost": "{name} is approved, but the host did not take it: {error}. Start it to try again."
+    },
     "approval": {
       "modalTitle": "Approve {name}",
       "warning": "Approving gives this service a token of its own. With it, the service can do the actions below on this instance, as itself.",
@@ -84,7 +111,16 @@
       "notFound": "There is no service {name}",
       "notPending": "{name} is not waiting for approval",
       "changed": "A new declaration of {name} was added meanwhile: review it again",
-      "notApproved": "{name} is not approved"
+      "notApproved": "{name} is not approved",
+      "personalDataPort": "A service that keeps personal data serves a port, where it answers find and erase",
+      "noHost": "No host is set up for services: set SHADE_HOST_URL and SHADE_HOST_TOKEN",
+      "hostUnreachable": "The host of the services could not be reached: {message}",
+      "notOnHost": "{name} is not on the host: start it from the Services screen",
+      "hostRefused": "The host refused this for {name}: {message}",
+      "serviceTimeout": "{name} did not answer in time",
+      "serviceFailed": "{name} did not answer: {message}",
+      "bodyTooLarge": "A call's body is at most 1 MB",
+      "personalDataNoHost": "The service {name} keeps personal data, and no host is set up to reach it: set SHADE_HOST_URL and SHADE_HOST_TOKEN"
     }
   }
 }

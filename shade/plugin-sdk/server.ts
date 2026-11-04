@@ -225,6 +225,10 @@ export { sendLiveUpdate } from '../features/live/server/live'
 // capability names, over https, never into the server's own network; the one way a plugin should call out.
 export { pluginFetch, type PluginFetchInit } from '../features/plugin-manager/server/network'
 export { OutboundFailure, type OutboundFailureReason } from '../kernel/outbound'
+// The client's services (decision 0024): `callService(ctx, name, request)`, only to the services the plugin's `services`
+// capability names, through the host, never by address; the answer is a `Response`.
+export { callService } from '../features/services/server/calls'
+export type { ServiceRequest } from '../features/services/shared/services'
 export type { SaveCheck } from '../features/entries/server/save-checks'
 export type { TreeComponents, TreeInteractions } from '../features/entries/server/tree-components'
 // Versions and the public reads of entries (decision 0013): a plugin's read models read its published versions.
