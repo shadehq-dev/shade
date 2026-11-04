@@ -86,4 +86,3 @@ export function userRoutes(app: Hono<AppEnv>, config: Config, document?: Describ
     // The plugins' public and user routes (`auth: 'public'` and `'user'`); described from the plugins (http/openapi.ts).
     .on(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], '/:name/*', pluginDispatcher(['public', 'user'], PREFIX))
 }
-
