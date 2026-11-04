@@ -1,3 +1,4 @@
+import { teamMemberIdOf } from '../../../kernel/actor'
 import { and, asc, count, desc, eq, inArray } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Action } from '../../../kernel/actions'
@@ -6,7 +7,7 @@ import type { Database, DbOrTx } from '../../../kernel/db'
 import type { HookRunner } from '../../../kernel/hooks'
 import { conflict, isShadeError, notFound, parseInput, validation } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
-import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
+import { recordAudit } from '../../audit/server'
 import { getEntry, lockLatestVersion, precheckPublish, publishEntry, publishEntryPrechecked, unpublishEntry, resolveModel, titleOf, type Prechecked } from '../../entries/server'
 import { getCollection } from '../../entries/shared'
 import {
@@ -35,7 +36,6 @@ import { scheduledPublications } from './schedules.sql'
 type Row = typeof releasesTable.$inferSelect
 type ItemRow = typeof releaseItems.$inferSelect
 
-const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
 const actionOn = (collection: string, verb: 'read' | 'publish') =>
   `collections.${collection}.${verb}` as Action
 
@@ -152,7 +152,7 @@ export async function createRelease(ctx: ServiceContext, input: z.input<typeof C
   assertCan(ctx.actor, 'releases.manage')
   const { name, description } = parseInput(CreateReleaseInput, input)
   const row = await ctx.db.transaction(async (tx) => {
-    const [created] = await tx.insert(releasesTable).values({ name, description, createdBy: userIdOf(ctx) }).returning()
+    const [created] = await tx.insert(releasesTable).values({ name, description, createdBy: teamMemberIdOf(ctx) }).returning()
     await recordAudit(tx, ctx, { action: 'releases.create', targetType: 'release', targetId: created!.id, summary: `Created the release "${name}"` })
     return created!
   })
@@ -227,7 +227,7 @@ export async function addToRelease(ctx: ServiceContext, releaseId: string, input
   await ctx.db.transaction(async (tx) => {
     // Kept only while it is still the latest, the entry's row held until the item is in (`lockLatestVersion`).
     if (versionId && await lockLatestVersion(tx, collection, id) !== versionId) throw conflict('This was saved again just now: try again')
-    await tx.insert(releaseItems).values({ releaseId, collection, entryId: id, action, versionId, addedBy: userIdOf(ctx) })
+    await tx.insert(releaseItems).values({ releaseId, collection, entryId: id, action, versionId, addedBy: teamMemberIdOf(ctx) })
     await recordAudit(tx, ctx, { action: 'releases.add', targetType: collection, targetId: id, summary: `Added "${state.title}" to the release "${release.name}" (${action})`, meta: { releaseId, action } })
   })
   return getRelease(ctx, releaseId)
@@ -342,7 +342,7 @@ export async function publishRelease(ctx: ServiceContext, id: string, input: z.i
       }
       if (failures.length) throw validation('Nothing was published: some pages or entries cannot go live yet', failures)
 
-      await tx.update(releasesTable).set({ status: 'published', error: null, publishedBy: userIdOf(ctx), publishedAt: new Date() }).where(eq(releasesTable.id, id))
+      await tx.update(releasesTable).set({ status: 'published', error: null, publishedBy: teamMemberIdOf(ctx), publishedAt: new Date() }).where(eq(releasesTable.id, id))
       const s = scheduledPublications
       await tx.update(s).set({ status: 'done', ranAt: new Date() }).where(and(eq(s.targetType, 'release'), eq(s.targetId, id), eq(s.status, 'pending')))
       await recordAudit(tx, ctx, { action: 'releases.publish', targetType: 'release', targetId: id, summary: `Published the release "${release.name}" (${items.length} item(s))${note ? `: ${note}` : ''}`, meta: { items: items.length, ...(note ? { note } : {}) } })

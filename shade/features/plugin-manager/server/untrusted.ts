@@ -1,3 +1,4 @@
+import { teamMemberIdOf } from '../../../kernel/actor'
 import { and, asc, eq, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import { asPlugin, type ServiceContext } from '../../../kernel/context'
@@ -47,8 +48,6 @@ import { untrustedPluginSettings, untrustedPlugins } from './untrusted.sql'
  */
 
 type UntrustedRow = typeof untrustedPlugins.$inferSelect
-
-const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
 
 // ── The sandbox, as core sees it ────────────────────────────────────────────────────────────────────────────
 
@@ -288,8 +287,8 @@ export async function updateUntrustedPluginSettings(ctx: ServiceContext, input: 
   assertCan(ctx.actor, 'plugins.manage')
   const { allowUntrusted } = parseInput(UntrustedPluginSettings, input)
   await ctx.db.transaction(async (tx) => {
-    await tx.insert(untrustedPluginSettings).values({ id: 1, allowed: allowUntrusted, updatedBy: userIdOf(ctx) })
-      .onConflictDoUpdate({ target: untrustedPluginSettings.id, set: { allowed: allowUntrusted, updatedBy: userIdOf(ctx), updatedAt: new Date() } })
+    await tx.insert(untrustedPluginSettings).values({ id: 1, allowed: allowUntrusted, updatedBy: teamMemberIdOf(ctx) })
+      .onConflictDoUpdate({ target: untrustedPluginSettings.id, set: { allowed: allowUntrusted, updatedBy: teamMemberIdOf(ctx), updatedAt: new Date() } })
     await recordAudit(tx, ctx, { action: 'plugins.uploads', targetType: 'plugin', summary: allowUntrusted ? 'Allowed untrusted plugins' : 'Stopped allowing untrusted plugins' })
   })
   return { allowUntrusted }
@@ -402,8 +401,8 @@ export async function installSandboxPackage(ctx: ServiceContext, input: z.input<
     // (off for a new one).
     const agreed: AcceptedCapabilities = { ...Object.fromEntries(consent.consent.capabilities.map(item => [item.name, { on: item.need === 'required' || item.on }])), ...accepted }
     const on = agreedOptional(consent.consent, agreed)
-    await tx.insert(untrustedPlugins).values({ name: plugin.name, version: plugin.version, manifest, code, signedBy, installedBy: userIdOf(ctx) })
-      .onConflictDoUpdate({ target: untrustedPlugins.name, set: { version: plugin.version, manifest, code, signedBy, installedBy: userIdOf(ctx), updatedAt: new Date() } })
+    await tx.insert(untrustedPlugins).values({ name: plugin.name, version: plugin.version, manifest, code, signedBy, installedBy: teamMemberIdOf(ctx) })
+      .onConflictDoUpdate({ target: untrustedPlugins.name, set: { version: plugin.version, manifest, code, signedBy, installedBy: teamMemberIdOf(ctx), updatedAt: new Date() } })
     await recordCapabilityStates(tx, ctx, plugin.name, consent.consent, sandboxCapabilitiesOf(plugin), on)
     await recordAudit(tx, ctx, {
       action: 'plugins.install',

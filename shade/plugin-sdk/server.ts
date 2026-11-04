@@ -90,6 +90,8 @@ export { SHADE_VERSION } from '../kernel/version'
 export { assertCan, can } from '../kernel/permissions'
 export { ShadeError, conflict, forbidden, isShadeError, notFound, parseInput, unauthorized, validation } from '../kernel/errors'
 export { recordAudit, SYSTEM_ACTOR_ID } from '../features/audit/server/audit'
+// The team member behind a change (`createdBy`), or null for the system and for the plugin acting as itself.
+export { teamMemberIdOf } from '../kernel/actor'
 export type { HookHandler, HookName, HookPayloads } from '../kernel/hooks'
 export { likePattern, normalizeUuid, pageOf, toIso, toIsoOrNull } from '../kernel/service-helpers'
 

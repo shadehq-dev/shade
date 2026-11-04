@@ -1,8 +1,8 @@
+import { teamMemberIdOf } from '../../../kernel/actor'
 import { eq } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
 import { openSealed } from '../../../kernel/vault'
-import { SYSTEM_ACTOR_ID } from '../../audit/server'
 import { capabilitySettings } from './capabilities.sql'
 
 /*
@@ -52,7 +52,7 @@ export async function writeCapabilitySettings(
       changed.push(key)
     }
   }
-  const values = { settings, secrets: Object.fromEntries(sealed), updatedBy: ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null }
+  const values = { settings, secrets: Object.fromEntries(sealed), updatedBy: teamMemberIdOf(ctx) }
   await tx.insert(capabilitySettings).values({ name, ...values })
     .onConflictDoUpdate({ target: capabilitySettings.name, set: { ...values, updatedAt: new Date() } })
   return changed

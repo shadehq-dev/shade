@@ -1,3 +1,4 @@
+import { teamMemberIdOf } from '../../../kernel/actor'
 import type { DbOrTx } from '../../../kernel/db'
 import { hasContent } from '../../references/server'
 import { DEFAULT_SETTINGS, PublishedSettings, SiteSettings, UpdateSiteSettingsInput, type Languages } from '../shared/settings'
@@ -6,12 +7,10 @@ import type { ServiceContext } from '../../../kernel/context'
 import { announce } from '../../../kernel/coordination/follow'
 import { conflict, notFound, parseInput, validation } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
-import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
+import { recordAudit } from '../../audit/server'
 import { settings as settingsTable } from './settings.sql'
 
 const ROW_ID = 1
-
-const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
 
 /** Paths (`colors.primary`) whose values differ between two plain objects. */
 function changedPaths(before: unknown, after: unknown, base = ''): string[] {
@@ -95,8 +94,8 @@ export async function updateSettings(ctx: ServiceContext, input: UpdateSiteSetti
       throw conflict('The default language cannot change once there is content: every stored text is in it')
     }
     await tx.insert(settingsTable)
-      .values({ id: ROW_ID, values: next, updatedBy: userIdOf(ctx) })
-      .onConflictDoUpdate({ target: settingsTable.id, set: { values: next, updatedBy: userIdOf(ctx), updatedAt: new Date() } })
+      .values({ id: ROW_ID, values: next, updatedBy: teamMemberIdOf(ctx) })
+      .onConflictDoUpdate({ target: settingsTable.id, set: { values: next, updatedBy: teamMemberIdOf(ctx), updatedAt: new Date() } })
     await recordAudit(tx, ctx, {
       action: 'settings.update',
       targetType: 'settings',
