@@ -1,10 +1,9 @@
 import { createRegistry } from '../../../kernel/registry'
-import type { QueueSettings } from '../../../kernel/queue/consumer'
 import { and, eq, isNull, lt, or } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context'
 import { announce } from '../../../kernel/coordination/follow'
 import type { DbOrTx } from '../../../kernel/db'
-import type { ConsumedQueue } from '../../../kernel/queue/consumer'
+import type { ConsumedQueue, QueueSettings } from '../../../kernel/queue/consumer'
 import type { QueuedJob, WorkQueue } from '../../../kernel/ports'
 import { queueOutbox } from './queue.sql'
 
