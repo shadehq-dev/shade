@@ -1,4 +1,6 @@
 import { CORE_ACTIONS } from '../../../kernel/actions'
+// Its alert rules register with the errors part (review foundation 9).
+import './alerts'
 import type { ServiceContext } from '../../../kernel/context'
 import type { ShadePlugin } from '../../../kernel/plugins/define'
 import { repeatProblems } from '../../../kernel/plugins/names'
@@ -16,7 +18,7 @@ declare module '../../../kernel/plugins/define' {
      * `getPluginSettings`.
      */
     settings?: {
-      fields: FieldDescriptor[]
+      fields: readonly FieldDescriptor[]
       /**
        * Names of top-level text fields that hold secrets (API keys, webhook signing secrets): encrypted in the
        * database and never sent back to the browser.

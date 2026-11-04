@@ -1,6 +1,7 @@
 import { callUserRoute } from '@shadestack/client/user'
+import { hasPageInteractions } from '@shadestack/interactions/present'
 import type { HeadData, RenderResult } from '@shadestack/render'
-import { createIsland, isScriptJson, isWritableTag, listenIsland, writableAttributes, type Island, type ResolvedClientIsland, type ResolvedCode, type ResolvedNode } from '@shadestack/render/island'
+import { connectIsland, createIsland, isScriptJson, reportRenderIssues, isWritableTag, writableAttributes, type Island, type ResolvedClientIsland, type ResolvedCode, type ResolvedNode } from '@shadestack/render/island'
 import { defineComponent, h, onBeforeUnmount, onMounted, ref, shallowRef, useSSRContext, watch, type Component, type PropType, type VNodeChild } from 'vue'
 
 /*
@@ -74,37 +75,27 @@ export const ShadeClientIsland = defineComponent({
     const island = shallowRef<Island>(make(props.node.island))
     const version = shallowRef(island.value.version())
     const root = ref<HTMLElement | null>(null)
-    let mounted = false
+    // Runs in the browser once mounted (connectIsland), and again on the new island when its data changes.
     let stop = () => {}
-    let unsubscribe = () => {}
-    const attach = (current: Island) => {
-      unsubscribe = current.subscribe(() => {
-        version.value = current.version()
-      })
-      if (!mounted || !root.value) return
-      stop = listenIsland(root.value, current)
-      void current.start(root.value)
-    }
-    const detach = () => {
+    const connect = () => {
       stop()
-      unsubscribe()
-      stop = () => {}
-      unsubscribe = () => {}
+      const current = island.value
+      stop = root.value
+        ? connectIsland(current, root.value, () => {
+            version.value = current.version()
+          })
+        : () => {}
     }
-    attach(island.value)
     watch(() => props.node.island, (data) => {
-      detach()
       island.value = make(data)
       version.value = island.value.version()
-      attach(island.value)
+      if (root.value) connect()
     })
     onMounted(() => {
-      mounted = true
-      detach()
-      attach(island.value)
+      connect()
       void import('@shadestack/render/dom').then(dom => dom.defineWidgets())
     })
-    onBeforeUnmount(detach)
+    onBeforeUnmount(() => stop())
     return () => {
       void version.value
       return h('shade-island', { ...writableAttributes(props.node.attributes), ref: root }, island.value.view().map((child, index) => renderNode(child, index)))
@@ -122,19 +113,47 @@ function noStore(): void {
  * The page: `<ShadeTree :result="resolvePage(…)" />`. Link `@shadestack/render/render.css` once. Code components
  * (decision 0021): pass the frontend's components by name as `code`.
  */
+/**
+ * A page's interactions (decision 0015) running in the browser: the runtime is loaded once the page is mounted, given
+ * the interactions as data and started as with every framework (`bootPageInteractions`); it stops when the page goes.
+ * Renders nothing.
+ */
+const ShadeInteractions = defineComponent({
+  name: 'ShadeInteractions',
+  props: { interactions: { type: Object as PropType<object>, required: true } },
+  setup(props) {
+    let stop = () => {}
+    let gone = false
+    onMounted(() => {
+      void import('@shadestack/interactions/runtime').then((runtime) => {
+        if (!gone) stop = runtime.bootPageInteractions({ interactions: props.interactions })
+      })
+    })
+    onBeforeUnmount(() => {
+      gone = true
+      stop()
+    })
+    return () => null
+  }
+})
+
 export const ShadeTree = defineComponent({
   name: 'ShadeTree',
   props: {
-    result: { type: Object as PropType<Pick<RenderResult, 'nodes'> & Partial<Pick<RenderResult, 'personal'>>>, required: true },
-    code: { type: Object as PropType<CodeComponents>, default: undefined }
+    result: { type: Object as PropType<Pick<RenderResult, 'nodes'> & Partial<Pick<RenderResult, 'personal' | 'issues'>>>, required: true },
+    code: { type: Object as PropType<CodeComponents>, default: undefined },
+    /** The page's interactions, as the content API gives them: they run in the browser. */
+    interactions: { type: null as unknown as PropType<unknown>, default: undefined }
   },
   setup(props) {
     // Rendered for a user: never for a shared cache.
     if (typeof window === 'undefined' && props.result.personal) noStore()
+    // What the render left out and why, for whoever runs the site (on the server, once per issue).
+    reportRenderIssues(props.result)
     onMounted(() => {
       void import('@shadestack/render/dom').then(dom => dom.defineWidgets())
     })
-    return () => props.result.nodes.map((node, index) => renderNode(node, index, props.code))
+    return () => [...props.result.nodes.map((node, index) => renderNode(node, index, props.code)), ...(hasPageInteractions(props.interactions) ? [h(ShadeInteractions, { interactions: props.interactions as unknown as object })] : [])]
   }
 })
 

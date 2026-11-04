@@ -17,8 +17,17 @@ export const isWritableTag = (tag: unknown): tag is string => typeof tag === 'st
 /** Whether an attribute may be written: a checked name, never an event handler (`on…`). */
 export const isWritableAttribute = (name: string): boolean => name.length <= 64 && ATTRIBUTE_NAME.test(name) && !/^on/i.test(name)
 
-/** The void elements a resolved tree holds (the tree's `content: 'none'` tags): they have no children and no end tag. */
-const VOID_TAGS: ReadonlySet<string> = new Set(['area', 'br', 'col', 'embed', 'hr', 'img', 'input', 'source', 'track', 'wbr'])
+/**
+ * The void elements a resolved tree holds (the tree's `content: 'none'` tags, `names.test.ts` holds them in step): they
+ * have no children and no end tag. Every renderer writes them with `isVoidTag`.
+ */
+export const VOID_TAGS: ReadonlySet<string> = new Set(['br', 'col', 'hr', 'img', 'input', 'source', 'track', 'wbr'])
+
+/**
+ * Every element HTML parses as void, the obsolete ones (`param`, `frame`, `keygen`) and those a tree never holds (`area`,
+ * `base`, `embed`, `link`, `meta`) too: for reading HTML that came from elsewhere (an embed, a renderer's output), never for writing.
+ */
+export const HTML_VOID_ELEMENTS: ReadonlySet<string> = new Set([...VOID_TAGS, 'area', 'base', 'embed', 'frame', 'keygen', 'link', 'meta', 'param'])
 
 /** Whether an element is void (`img`, `br`, `input`): written without children or an end tag. */
 export const isVoidTag = (tag: string): boolean => VOID_TAGS.has(tag)

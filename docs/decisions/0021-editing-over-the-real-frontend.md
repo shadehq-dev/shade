@@ -82,6 +82,7 @@ What was there before C1:
    components know (and every block built from them) a code component that renders its block with `BlockRenderer`,
    with its child blocks and the page's data and forms. In edit mode the renderer marks the block, and `BlockRenderer`
    marks the blocks inside (`data-shade-node` instead of `data-block-id`). C9 replaces them with starter components.
+   Since C9 (29 October 2026) the old blocks are gone, with `blockCode` and `BlockRenderer`.
 6. **The editor in the admin** is the website plugin's page `/plugins/website/pages/:id/edit`, opened from a panel
    beside the page's form: the canvas at full width or at each of the site's breakpoints, the colour modes when the
    site's variables have a dark one, and a bar with the selected node and the nodes it stands in. In C1 it shows and

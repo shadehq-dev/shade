@@ -1,17 +1,16 @@
+import { teamMemberIdOf } from '../../../kernel/actor'
+import { registerMediaUsers, hasContent } from '../../references/server'
 import type { DbOrTx } from '../../../kernel/db'
-import { hasContent } from '../../references/server'
 import { DEFAULT_SETTINGS, PublishedSettings, SiteSettings, UpdateSiteSettingsInput, type Languages } from '../shared/settings'
 import { eq } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context'
 import { announce } from '../../../kernel/coordination/follow'
 import { conflict, notFound, parseInput, validation } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
-import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
+import { recordAudit } from '../../audit/server'
 import { settings as settingsTable } from './settings.sql'
 
 const ROW_ID = 1
-
-const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
 
 /** Paths (`colors.primary`) whose values differ between two plain objects. */
 function changedPaths(before: unknown, after: unknown, base = ''): string[] {
@@ -26,12 +25,10 @@ function changedPaths(before: unknown, after: unknown, base = ''): string[] {
   return JSON.stringify(before) === JSON.stringify(after) ? [] : [base]
 }
 
-/** Stored settings merged onto the defaults (older rows may lack newer keys; a single `locale` became `languages`). */
+/** Stored settings merged onto the defaults (a row may lack keys added since it was saved). */
 function readSettings(stored: unknown): SiteSettings {
-  const value = (stored ?? {}) as Partial<SiteSettings> & { locale?: string }
-  const languages = value.languages ?? (value.locale ? { default: value.locale.split('-')[0]!, others: [] } : DEFAULT_SETTINGS.languages)
-  const { locale: _legacy, ...rest } = value
-  const merged = { ...DEFAULT_SETTINGS, ...rest, languages, defaultSeo: { ...DEFAULT_SETTINGS.defaultSeo, ...(value.defaultSeo ?? {}) } }
+  const value = (stored ?? {}) as Partial<SiteSettings>
+  const merged = { ...DEFAULT_SETTINGS, ...value, defaultSeo: { ...DEFAULT_SETTINGS.defaultSeo, ...(value.defaultSeo ?? {}) } }
   const parsed = SiteSettings.safeParse(merged)
   return parsed.success ? parsed.data : DEFAULT_SETTINGS
 }
@@ -95,8 +92,8 @@ export async function updateSettings(ctx: ServiceContext, input: UpdateSiteSetti
       throw conflict('The default language cannot change once there is content: every stored text is in it')
     }
     await tx.insert(settingsTable)
-      .values({ id: ROW_ID, values: next, updatedBy: userIdOf(ctx) })
-      .onConflictDoUpdate({ target: settingsTable.id, set: { values: next, updatedBy: userIdOf(ctx), updatedAt: new Date() } })
+      .values({ id: ROW_ID, values: next, updatedBy: teamMemberIdOf(ctx) })
+      .onConflictDoUpdate({ target: settingsTable.id, set: { values: next, updatedBy: teamMemberIdOf(ctx), updatedAt: new Date() } })
     await recordAudit(tx, ctx, {
       action: 'settings.update',
       targetType: 'settings',
@@ -146,3 +143,12 @@ export async function publicLanguage(db: DbOrTx, locale: string | undefined): Pr
   if (!languages.others.some(other => other.visible && other.code === locale)) throw notFound(`The site has no language "${locale}"`)
   return locale
 }
+
+// The default social image is the settings' own use of a media item (review foundation 7): answered here, as entries
+// answer for theirs, so media never reads the settings' row.
+registerMediaUsers('settings', async (db, mediaId) => {
+  const [row] = await db.select({ values: settingsTable.values }).from(settingsTable)
+  return readSettings(row?.values).defaultSeo.image?.mediaId === mediaId
+    ? [{ kind: 'settings', collection: null, id: 'settings', title: 'Site settings', in: ['latest', 'published'], locations: ['defaultSeo.image'] }]
+    : []
+})

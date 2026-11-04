@@ -20,12 +20,8 @@ const text = (value: { en: string, nl?: string } | null | undefined) => (value ?
 useSeoMeta({ title: () => text(page.value?.title) })
 
 const fields = computed(() => (page.value?.fields ?? []) as unknown as FieldDescriptor[])
-const values = ref<Record<string, unknown>>({})
-watch(page, (value) => {
-  values.value = structuredClone(toRaw(value?.values ?? {}))
-}, { immediate: true })
-// Asks before leaving with changes that are not saved (frontend plan step 5).
-useUnsavedGuard(computed(() => JSON.stringify(values.value) !== JSON.stringify(page.value?.values ?? {})))
+// The draft, and the question before leaving with changes that are not saved (frontend plan step 5).
+const { state: values } = useSettingsForm<Record<string, unknown>>(() => page.value?.values ?? {})
 const issues = ref<ValidationIssue[]>([])
 const saving = ref(false)
 provideFieldContext(issues, values)
@@ -35,11 +31,11 @@ async function save() {
   issues.value = []
   try {
     page.value = await $fetch<UntrustedPluginPage>(path.value, { method: 'PUT', body: { values: values.value } })
-    toast.add({ title: t('plugins.untrusted.page.saved'), color: 'success' })
+    toast.add({ title: t('pluginManager.untrusted.page.saved'), color: 'success' })
   } catch (error) {
     const api = apiErrorOf(error)
     if (api?.issues?.length) issues.value = [...api.issues]
-    toast.add({ title: t('plugins.untrusted.page.saveFailed'), description: apiErrorMessage(error), color: 'error' })
+    toast.add({ title: t('pluginManager.untrusted.page.saveFailed'), description: apiErrorMessage(error), color: 'error' })
   } finally {
     saving.value = false
   }
@@ -69,7 +65,7 @@ async function save() {
           {{ text(page.description) }}
         </p>
         <p class="text-xs text-muted">
-          {{ t('plugins.untrusted.page.note', { plugin: page.plugin }) }}
+          {{ t('pluginManager.untrusted.page.note', { plugin: page.plugin }) }}
         </p>
         <FieldRenderer
           v-for="field in fields"
@@ -81,7 +77,7 @@ async function save() {
         <UButton
           type="submit"
           class="self-start"
-          :label="t('plugins.untrusted.page.save')"
+          :label="t('pluginManager.untrusted.page.save')"
           :loading="saving"
         />
       </form>

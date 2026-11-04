@@ -1,0 +1,44 @@
+# 0029 — Error messages by key
+
+**Status: Proposed** (4 November 2026). Written for the refinement review's finding "server errors translated by
+English sentence" (API 8). It amends [0009](0009-the-sdk-contract-and-where-plugins-appear.md) and
+[0018](0018-privacy-and-the-european-market.md) once accepted.
+
+## Context
+Services refuse with a `ShadeError` that carries an English sentence (`validation('Choose a time in the future')`).
+The admin shows it in the editor's language by looking the sentence up:
+- core's sentences in `apps/admin/i18n/labels/errors.nl.json` (236 of them), a plugin's in its own `errors.nl.json`;
+- a sentence with a value in it (a name, a number, an address) matches nothing, so it stays English, unless the admin
+  has a regular expression for it (`MESSAGE_PATTERNS`, one so far);
+- `plugin-sdk/tools/texts.ts` collects the sentences from the code so a test can say which have no Dutch, which is why
+  a message must be a literal `forbidden('…')` call: a templated one is never collected, and never translated.
+Changing a sentence's wording silently breaks its translation until the test runs. Messages with a value are the
+ones an editor most needs to understand ("At least 30 days", "Type "weather" to confirm"), and they are the ones left
+in English.
+
+## Decision (proposed)
+1. **A `ShadeError` may carry a key and parameters**: `validation({ key: 'retention.atLeastDays', params: { days: 30 } },
+   'At least 30 days')`. The English sentence stays: the log, the API's other clients and the OpenAPI document keep
+   reading it. The API sends `{ code, message, key?, params? }`, and each VALIDATION issue may carry the same.
+2. **The admin translates by key** when there is one (`t(key, params)`, from the feature's own `admin/locales`, a
+   plugin's from its texts), and falls back to the sentence otherwise, as now.
+3. **Plugins** may use keys under their own name (`<plugin>.errors.…`), from their admin texts; `errors.nl.json` by
+   sentence keeps working for them until 1.0 and is then deprecated
+   ([0009](0009-the-sdk-contract-and-where-plugins-appear.md): the SDK's names change only with a deprecation).
+4. Core moves its messages to keys feature by feature, those with a value first; `errors.nl.json` shrinks as they
+   move and goes when it is empty. The texts test checks every key a service uses exists in both languages, as the
+   admin's keys are checked today.
+
+## Rejected alternatives (so far)
+- **Keeping sentences, with more patterns**: each pattern is a regular expression over English wording in the admin,
+  far from the code that writes the sentence, and breaks unnoticed when the wording changes.
+- **Keys only, no sentence**: the API's other clients (scripts, the MCP server, frontends) would get a key they cannot
+  read, and the log would too.
+- **Translating on the server**: the server would need the editor's language for every message, and a frontend's own
+  language for its users; the admin already has the texts and the language.
+
+## Consequences
+- Messages with values are shown in Dutch, and a message's wording can change without breaking its translation.
+- `ShadeError`, `ApiErrorBody` and the issue type gain optional fields: additive for plugins and clients.
+- A one-time move of core's messages; the SDK gains the keyed form of each error helper (`validation`, `forbidden`,
+  `notFound`, `conflict`, `unauthorized`, `rateLimited`) in its contract, with a release note.

@@ -31,8 +31,8 @@ export const ADMIN_HOST_IMPORTS = [
   '$fetch', 'createError', 'definePageMeta', 'navigateTo', 'refDebounced', 'useAsyncData', 'useColorMode', 'useEventListener', 'useFetch',
   'useHead', 'useI18n', 'useNuxtApp', 'useOverlay', 'useRoute', 'useRouter', 'useSeoMeta', 'useState', 'useToast',
   // SHADE
-  'apiErrorMessage', 'apiErrorOf', 'apiFormErrors', 'formatDate', 'serverMessage', 'slugify', 'timeAgo', 'useCan', 'useConfirm',
-  'useLabel', 'useLanguages', 'useMedia', 'usePluginSwitch', 'useSession', 'useUnsavedGuard'
+  'apiErrorMessage', 'apiErrorOf', 'apiFormErrors', 'formatDate', 'serverMessage', 'slugify', 'timeAgo', 'useApiAction', 'useApiList', 'useCan', 'useConfirm',
+  'useLabel', 'useLanguages', 'useMedia', 'usePluginSwitch', 'useSession', 'useSettingsForm', 'useUnsavedGuard'
 ] as const
 
 /**
@@ -47,7 +47,7 @@ export const ADMIN_HOST_IMPORTS = [
  */
 export const ADMIN_HOST_COMPONENTS = [
   'FieldForm', 'FieldRenderer',
-  'FieldDate', 'FieldFile', 'FieldGroup', 'FieldImage', 'FieldLink', 'FieldNumber', 'FieldRelation', 'FieldRepeater',
+  'FieldDate', 'FieldEmails', 'FieldFile', 'FieldGroup', 'FieldImage', 'FieldLink', 'FieldNumber', 'FieldRelation', 'FieldRepeater',
   'FieldRichText', 'FieldSelect', 'FieldText', 'FieldTextarea', 'FieldToggle', 'FieldTree'
 ] as const
 

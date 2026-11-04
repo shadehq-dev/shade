@@ -1,8 +1,9 @@
+import { teamMemberIdOf } from '../../../kernel/actor'
+import type * as z from 'zod'
 import { eq } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
 import { openSealed } from '../../../kernel/vault'
-import { SYSTEM_ACTOR_ID } from '../../audit/server'
 import { capabilitySettings } from './capabilities.sql'
 
 /*
@@ -52,8 +53,23 @@ export async function writeCapabilitySettings(
       changed.push(key)
     }
   }
-  const values = { settings, secrets: Object.fromEntries(sealed), updatedBy: ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null }
+  const values = { settings, secrets: Object.fromEntries(sealed), updatedBy: teamMemberIdOf(ctx) }
   await tx.insert(capabilitySettings).values({ name, ...values })
     .onConflictDoUpdate({ target: capabilitySettings.name, set: { ...values, updatedAt: new Date() } })
   return changed
+}
+
+/**
+ * Core's own state kept beside the capabilities' settings (review foundation 12): the retention periods, the alert
+ * rules' switches, when the alerts last looked. Read through `schema`; a row that is missing or no longer fits reads as
+ * `fallback`, so no part reads its row with casts of its own.
+ */
+export async function readCoreSettings<T>(db: DbOrTx, name: string, schema: z.ZodType<T>, fallback: T): Promise<T> {
+  const parsed = schema.safeParse((await readCapabilitySettings(db, name)).settings)
+  return parsed.success ? parsed.data : fallback
+}
+
+/** Writes core's own state under `name` (no secrets), as `writeCapabilitySettings` does. */
+export async function writeCoreSettings<T extends Record<string, unknown>>(tx: DbOrTx, ctx: ServiceContext, name: string, value: T): Promise<void> {
+  await writeCapabilitySettings(tx, ctx, name, value, {})
 }

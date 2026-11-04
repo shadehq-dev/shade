@@ -3,7 +3,7 @@ import type { InteractionInfo, NodeTree } from '@shadestack/tree'
 import type { BreakpointScope, Interaction, InteractionKeyframe, SiteInteractions, Timing } from './model'
 import { milliseconds } from './model'
 import {
-  INTERACTION_ATTRIBUTE, PAGE_INTERACTIONS_ID, PAGE_VERSION, PLAYABLE_TRIGGERS,
+  INTERACTION_ATTRIBUTE, PAGE_INTERACTIONS_ID, PAGE_VERSION, PLAYABLE_TRIGGERS, readPageInteractions,
   type PageInteraction, type PageInteractions, type PageKeyframe, type PageStep, type PageTrigger, type TranslateUnit, type WidthBand
 } from './runtime'
 import { flashSteps } from './flashes'
@@ -252,4 +252,19 @@ const BACKSLASH = String.fromCharCode(0x5C)
  */
 export function serializePageInteractions(page: PageInteractions): string {
   return JSON.stringify(page).replace(SCRIPT_UNSAFE, character => `${BACKSLASH}u${character.charCodeAt(0).toString(16).padStart(4, '0')}`)
+}
+
+/**
+ * A page's interactions (as `readPageInteractions` takes them) as the JSON of its page script
+ * (`PAGE_INTERACTIONS_ID`), or null: none, or a copy that doesn't read as interactions. Every renderer writes the script
+ * from it on the server and starts the runtime in the browser (`bootPageInteractions`).
+ */
+export function pageInteractionsJson(interactions: unknown): string | null {
+  if (!interactions) return null
+  try {
+    const page = readPageInteractions(interactions)
+    return page.interactions.length ? serializePageInteractions(page) : null
+  } catch {
+    return null
+  }
 }

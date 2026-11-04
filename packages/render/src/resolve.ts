@@ -35,6 +35,7 @@ import {
   textIn,
   TOP,
   type Action,
+  type ComponentDefinition,
   type ComponentInterface,
   type ComponentNode,
   type ElementNode,
@@ -99,19 +100,15 @@ export const INTERACTION_ATTRIBUTE = 'data-shade-interaction'
  * its place and is reported in `issues`, without the data's values (decision 0019).
  */
 
-/** A component of the website plugin's library, as the caller gives it: its tree (as stored), interface and settings. */
-export interface LibraryComponent {
-  /** The component's own node tree, as stored (any schema version: it is migrated). */
-  tree: unknown
+/**
+ * A component of a library, as the caller gives it: of its definition (`@shadestack/tree`'s `ComponentDefinition`, any
+ * schema version of its tree: it is migrated) the tree, defaults (the property's empty value without one), variants and
+ * default variant; with its interface, as `describeComponent` and its properties make it.
+ */
+export interface LibraryComponent extends Pick<ComponentDefinition, 'tree'>, Partial<Pick<ComponentDefinition, 'defaults' | 'variants' | 'defaultVariant'>> {
   interface: ComponentInterface
   /** The id its tree's local styles are keyed by (decision 0015). Default `component:<name>`. */
   treeId?: string
-  /** The value of each property an instance leaves unset (the property's empty value without one). */
-  defaults?: Readonly<Record<string, JsonValue>>
-  /** Each variant's classes for the component's top elements, and the defaults it changes. */
-  variants?: Readonly<Record<string, { classes?: readonly string[], props?: Readonly<Record<string, JsonValue>> }>>
-  /** The variant an instance without one gets. */
-  defaultVariant?: string
 }
 
 export type { LinkResolver } from './attributes'
@@ -290,6 +287,11 @@ interface Ctx {
   live: ReadonlySet<string>
   /** The properties of the instance around that are live. */
   liveProps: ReadonlySet<string>
+  /**
+   * The properties the instance around leaves unset, with no default (decision 0016 point 3): one of them given on to an
+   * inner instance as it is (`props.<name>`) counts as not given there, so the inner component's default applies.
+   */
+  unsetProps?: ReadonlySet<string> | undefined
   island: IslandContext | null
   /** Inside a live If or Each. */
   inLive: boolean
@@ -309,6 +311,26 @@ interface Ctx {
 }
 
 const EMPTY_SET: ReadonlySet<string> = new Set()
+
+/**
+ * An instance's classes (its variant's, then its own) on the top elements of its component's own nodes (decision 0016
+ * point 3): after each element's own classes; through If and Each; on a slot's fallback (the component's own content)
+ * but never on what an instance puts in the slot (the outer tree's); on an island's top elements, not its wrapper; and
+ * on an instance at the top as its own, so an inner instance's classes come before an outer one's.
+ */
+function withTopClasses(nodes: readonly TreeNode[], extra: readonly string[]): TreeNode[] {
+  return nodes.map((node): TreeNode => {
+    switch (node.type) {
+      case 'element':
+      case 'component': return { ...node, classes: [...new Set([...(node.classes ?? []), ...extra])] }
+      case 'if': return { ...node, then: withTopClasses(node.then, extra), ...(node.else ? { else: withTopClasses(node.else, extra) } : {}) }
+      case 'each': return { ...node, children: withTopClasses(node.children, extra), ...(node.empty ? { empty: withTopClasses(node.empty, extra) } : {}) }
+      case 'slot': return node.fallback ? { ...node, fallback: withTopClasses(node.fallback, extra) } : node
+      case 'island': return { ...node, children: withTopClasses(node.children, extra) }
+      default: return node
+    }
+  })
+}
 
 /** The empty value of a property an instance and the component leave unset. */
 function emptyValue(property: ComponentInterface['props'][string]): PlainValue {
@@ -522,20 +544,13 @@ export function resolvePage(input: RenderInput): RenderResult {
   // two renders on one page (a header part and the page) apart.
   const nextId = () => `shade:${idScope}:${++ids}`
 
-  /** Adds `extra` classes to the top elements of `nodes` (an instance's variant and own classes). */
-  const addClasses = (nodes: TemplateNode[], extra: readonly string[]): TemplateNode[] => nodes.map((node) => {
-    switch (node.kind) {
-      case 'element': {
-        for (const name of extra) classes.add(name)
-        const current = typeof node.attributes.class === 'string' ? node.attributes.class.split(' ') : []
-        return { ...node, attributes: { ...node.attributes, class: [...new Set([...current, ...extra])].join(' ') } }
-      }
-      case 'if': return { ...node, then: addClasses(node.then, extra), else: addClasses(node.else, extra) }
-      case 'each': return { ...node, children: addClasses(node.children, extra), empty: addClasses(node.empty, extra) }
-      case 'scope': return { ...node, children: addClasses(node.children, extra) }
-      default: return node
-    }
-  })
+  /** Whether `value` gives on, as it is, a property the instance around leaves unset (`props.<name>`). */
+  const passesOnUnset = (value: Value<JsonValue>, ctx: Ctx): boolean => {
+    if (value.kind !== 'binding' || !ctx.unsetProps?.size) return false
+    const expression = value.expression as { type?: unknown, root?: unknown, keys?: unknown }
+    return expression.type === 'path' && expression.root === 'props' && Array.isArray(expression.keys) && expression.keys.length === 1
+      && typeof expression.keys[0] === 'string' && ctx.unsetProps.has(expression.keys[0])
+  }
 
   // Nodes.
 
@@ -989,14 +1004,17 @@ export function resolvePage(input: RenderInput): RenderResult {
   // Components and widgets.
 
   /** An instance's properties: known now, or live; with the component's defaults for those it leaves unset. */
-  const resolveProps = (node: ComponentNode, ui: ComponentInterface, defaults: Readonly<Record<string, JsonValue>>, ctx: Ctx): { values: Record<string, unknown>, live: Record<string, LiveValue> } => {
+  const resolveProps = (node: ComponentNode, ui: ComponentInterface, defaults: Readonly<Record<string, JsonValue>>, ctx: Ctx): { values: Record<string, unknown>, live: Record<string, LiveValue>, unset: Set<string> } => {
     const values: Record<string, unknown> = {}
     const live: Record<string, LiveValue> = {}
+    const unset = new Set<string>()
     for (const name of Object.keys(node.props ?? {})) {
       if (!Object.hasOwn(ui.props, name)) report(ctx, node.id, { code: 'property', place: `props.${name}`, reason: `The component has no property ${name}` })
     }
     for (const [name, property] of Object.entries(ui.props)) {
-      const given = node.props && Object.hasOwn(node.props, name) ? node.props[name]! : undefined
+      const written = node.props && Object.hasOwn(node.props, name) ? node.props[name]! : undefined
+      // An unset property of the instance around, given on as it is: not given here either.
+      const given = written && passesOnUnset(written, ctx) ? undefined : written
       const translatable = (property.type === 'text' || property.type === 'richtext') && property.translatable !== false
       const literal = (value: JsonValue, place: string): unknown => {
         const problem = propertyProblem(property, value)
@@ -1030,9 +1048,13 @@ export function resolvePage(input: RenderInput): RenderResult {
         values[name] = literal(given.value, `props.${name}`)
         continue
       }
-      values[name] = Object.hasOwn(defaults, name) ? literal(defaults[name]!, `defaults.${name}`) : emptyValue(property)
+      if (Object.hasOwn(defaults, name)) values[name] = literal(defaults[name]!, `defaults.${name}`)
+      else {
+        values[name] = emptyValue(property)
+        unset.add(name)
+      }
     }
-    return { values, live }
+    return { values, live, unset }
   }
 
   /**
@@ -1111,14 +1133,16 @@ export function resolvePage(input: RenderInput): RenderResult {
       values: { ...(Object.hasOwn(ctx.values, 'entry') ? { entry: ctx.values.entry } : {}), ...(Object.hasOwn(ctx.values, 'site') ? { site: ctx.values.site } : {}), ...(Object.hasOwn(ctx.values, 'page') ? { page: ctx.values.page } : {}), props: props.values },
       live: EMPTY_SET,
       liveProps,
+      unsetProps: props.unset,
       island: ctx.island,
       inLive: ctx.inLive,
       capture,
       path: [...ctx.path, node.id],
       place: ctx.place
     }
-    let resolved = resolveNodes(stored.nodes, inner)
-    if (top.length) resolved = addClasses(resolved, top)
+    // The instance's classes on its component's top elements, before resolving (decision 0016 point 3): its slots'
+    // content is the outer tree's and goes without them.
+    const resolved = resolveNodes(top.length ? withTopClasses(stored.nodes, top) : stored.nodes, inner)
     if (capture === undefined) return resolved
     return [{ kind: 'scope', capture, ...(liveProps.size ? { props: props.live } : {}), children: resolved }]
   }

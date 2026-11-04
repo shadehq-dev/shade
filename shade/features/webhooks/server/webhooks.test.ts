@@ -7,7 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import * as tables from '../../../exports/tables'
 import { loadPlugins } from '../../../exports/plugins'
 import type { Actor } from '../../../kernel/actor'
-import { asPlugin, type ServiceContext } from '../../../kernel/context'
+import { asPlugin, inTransaction, type ServiceContext } from '../../../kernel/context'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../kernel/db/testing'
 import { noopHooks } from '../../../kernel/hooks'
 import { resetPermissions } from '../../../kernel/permissions'
@@ -46,6 +46,8 @@ const shop = definePlugin({
 })
 /** Without the capability: it sends nothing. */
 const quiet = definePlugin({ name: 'quiet', version: '1.0.0', description: 'Test only' })
+/** With webhooks optional, which nobody switched on: its events go nowhere, and its code is not told off for it. */
+const maybe = definePlugin({ name: 'maybe', version: '1.0.0', description: 'Test only', capabilities: { webhooks: { need: 'optional', events: { 'order.paid': 'An order was paid' } } } })
 
 /** What the stand-in receiver got, and how it answers (200 unless told otherwise). */
 const received: { url: string, headers: Record<string, string>, body: string, address: string }[] = []
@@ -75,7 +77,7 @@ describe.skipIf(!TEST_DATABASE_URL)('outgoing webhooks (decision 0010 point 20)'
   beforeEach(async () => {
     received.length = 0
     answer = 200
-    setPluginSwitch(['shop', 'quiet'], ['shop', 'quiet'])
+    setPluginSwitch(['shop', 'quiet', 'maybe'], ['shop', 'quiet', 'maybe'])
     for (const table of [tables.webhookEndpoints, tables.queueOutbox, tables.auditLog, tables.errorLog]) await test.db.delete(table)
   })
 
@@ -84,7 +86,7 @@ describe.skipIf(!TEST_DATABASE_URL)('outgoing webhooks (decision 0010 point 20)'
   const ctx = (actor: Actor | null = admin): ServiceContext => ({ db: test.db, actor, via: actor ? 'admin' : 'api', vault, hooks: noopHooks } as ServiceContext)
   const shopCtx = () => asPlugin(ctx(null), 'shop')
   /** Sends `event` as the shop would, in a change's transaction (a context on the plugin's, with the transaction). */
-  const send = (event: string, data: unknown) => test.db.transaction(tx => sendWebhookEvent(Object.create(shopCtx(), { db: { value: tx } }) as ServiceContext, event, data))
+  const send = (event: string, data: unknown) => inTransaction(shopCtx(), txCtx => sendWebhookEvent(txCtx, event, data))
 
   it('offers admins the events of the plugins that are on, and keeps addresses to admins', async () => {
     expect(await listWebhookEvents(ctx())).toEqual([
@@ -127,9 +129,15 @@ describe.skipIf(!TEST_DATABASE_URL)('outgoing webhooks (decision 0010 point 20)'
     await expect(sendWebhookEvent(ctx(), 'order.paid', {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(sendWebhookEvent(asPlugin(ctx(null), 'quiet'), 'order.paid', {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(send('order.lost', {})).rejects.toMatchObject({ code: 'VALIDATION' })
+    // Optional and skipped: nothing is sent, and the plugin's code goes on.
+    await loadPlugins([shop, quiet, maybe], { db: undefined as never, migrate: false })
+    setPluginSwitch(['shop', 'quiet', 'maybe'], ['shop', 'quiet', 'maybe'])
+    expect(await inTransaction(asPlugin(ctx(null), 'maybe'), txCtx => sendWebhookEvent(txCtx, 'order.paid', {}))).toBe(0)
+    await loadPlugins([shop, quiet], { db: undefined as never, migrate: false })
+    setPluginSwitch(['shop', 'quiet'], ['shop', 'quiet'])
     // A change that rolls back sends nothing.
-    await expect(test.db.transaction(async (tx) => {
-      await sendWebhookEvent(Object.create(shopCtx(), { db: { value: tx } }) as ServiceContext, 'order.paid', { id: 'gone' })
+    await expect(inTransaction(shopCtx(), async (txCtx) => {
+      await sendWebhookEvent(txCtx, 'order.paid', { id: 'gone' })
       throw new Error('The change failed')
     })).rejects.toThrow('The change failed')
     expect(await send('order.paid', { id: 'o1', email: 'ann@example.org' })).toBe(1)

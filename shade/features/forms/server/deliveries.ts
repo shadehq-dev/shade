@@ -1,3 +1,4 @@
+import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data'
 import { and, asc, eq, inArray, lt, ne, or, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import { asPlugin, type ServiceContext } from '../../../kernel/context'
@@ -300,3 +301,10 @@ export async function deliveriesOf(ctx: ServiceContext, ids: readonly string[]):
   }
   return out
 }
+
+// The forms connected to a plugin, forgotten when it is uninstalled (review foundation 1): installed again, it receives
+// no submissions until an admin connects it again, and nothing that failed before is sent to it.
+registerPluginOwnedData({
+  key: 'forms',
+  forget: async (tx, plugin) => forgetFormPlugin(tx, plugin)
+})

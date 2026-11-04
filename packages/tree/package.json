@@ -16,7 +16,8 @@
   "description": "The website editor's page tree: node types, values, events and actions, validation, schema versions, tree operations and comparison per node (decision 0014). Framework-free.",
   "exports": {
     ".": "./src/index.ts",
-    "./html": "./src/html.ts"
+    "./html": "./src/html.ts",
+    "./build": "./src/build.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

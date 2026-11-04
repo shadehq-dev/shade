@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PluginPartItem } from '~/composables/usePluginParts'
+import type { PluginPartItem } from '~/composables/usePluginContributions'
 
 /**
  * One plugin's dashboard widget, entry panel or settings section (decision 0009), inside an error boundary of its own:

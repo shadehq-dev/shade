@@ -1,26 +1,23 @@
-import { and, count, desc, eq, getTableName, inArray, isNotNull, sql } from 'drizzle-orm'
+import { advisoryLock } from '../../../kernel/db'
+import { teamMemberIdOf } from '../../../kernel/actor'
+import { and, count, desc, eq, getTableName, isNotNull, sql } from 'drizzle-orm'
 import type * as z from 'zod'
-import type { ServiceContext } from '../../../kernel/context'
+import { inTransaction, type ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
 import { conflict, notFound, parseInput, validation } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
 import { installedPlugins } from '../../../kernel/plugins/loader'
+import { pluginOwnedData } from '../../../kernel/plugins/owned-data'
 import type { PluginGuard, ShadePlugin } from '../../../kernel/plugins/define'
 import { normalizeUuid, toIso } from '../../../kernel/service-helpers'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
 import { getCollection } from '../../entries/shared'
 import { isEmailConfigured, languageGroups, sendEmail } from '../../email/server'
-import { forgetKv, kvRowsOf, pluginKvData } from '../../kv/server'
-import { fileRowsOf, forgetFiles, pluginFileData } from '../../files/server'
-import { forgetNotifications } from '../../notify/server'
 import { uncheckedEntries, resolveModel } from '../../entries/server'
-import { forgetFormPlugin } from '../../forms/server'
 import { SetPluginEnabledInput, UninstallPluginInput, TurnOffPluginInput, type PluginBackupSummary, type PluginImpact, type PluginInfo } from '../shared/plugins'
 import { enabledDependents, pluginInfo, switchPlugin } from './plugins'
 import { languagesOf, publicAddresses } from '../../paths/server'
 import { readSiteSettings } from '../../settings/server'
-import { calendarBookings, calendars as calendarsTable } from '../../calendars/server'
-import { forgetUserRolesOf, userRolesBackupOf, userMemberships } from '../../users/server'
 import { teamMembers } from '../../team/server'
 import { pluginBackups, plugins as pluginsTable } from './plugins.sql'
 import { untrustedPlugins } from './untrusted.sql'
@@ -29,8 +26,6 @@ import { untrustedPlugins } from './untrusted.sql'
  * Turning a plugin off is a guided flow (decision 0007): the impact report, the plugin's guards, an optional export, a typed confirmation when it holds data. Uninstall is the only destructive step:
  * it backs the data up (`plugin_backups`), then deletes it with the plugin's settings.
  */
-
-const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
 
 function pluginNamed(name: string): ShadePlugin {
   const plugin = installedPlugins().find(candidate => candidate.name === name)
@@ -163,7 +158,7 @@ async function notifyAdmins(ctx: ServiceContext, name: string, done: { redirectI
     for (const { language, to } of await languageGroups(ctx.db, others)) {
       const words = language === 'nl' ? OFF_WORDS.nl : OFF_WORDS.en
       const choices = done.redirectItemsTo && done.redirected ? [words.redirected(done.redirected, done.redirectItemsTo)] : []
-      await sendEmail(ctx, { to, subject: words.subject(name), text: words.body(ctx.actor?.name ?? 'SHADE', name, choices).join('\n') }, 'plugins')
+      await sendEmail(ctx, { to, subject: words.subject(name), text: words.body(ctx.actor?.name ?? 'SHADE', name, choices).join('\n') }, { source: 'plugins' })
     }
   } catch (error) {
     console.error(`[plugins] could not tell the other admins that ${name} was switched off`, error)
@@ -204,33 +199,13 @@ async function collectPluginData(ctx: ServiceContext, plugin: ShadePlugin): Prom
     collections[collection.slug] = entries
     rows += entries.length
   }
-  // Calendars the plugin owns in the scheduling service (core tables), with their bookings.
-  const calendarRows = await ctx.db.select().from(calendarsTable).where(eq(calendarsTable.source, plugin.name))
-  const bookingRows = calendarRows.length
-    ? await ctx.db.select().from(calendarBookings).where(inArray(calendarBookings.calendarId, calendarRows.map(calendar => calendar.id)))
-    : []
-  if (calendarRows.length) {
-    tablesData[getTableName(calendarsTable)] = calendarRows
-    tablesData[getTableName(calendarBookings)] = bookingRows
-    rows += calendarRows.length + bookingRows.length
-  }
-  // Its kv (decision 0010 point 18), core's table: its own keys and its users'.
-  const kvRows = await kvRowsOf(ctx.db, plugin.name)
-  if (kvRows.length) {
-    tablesData[getTableName(pluginKvData)] = kvRows
-    rows += kvRows.length
-  }
-  // Its private files (decision 0010 point 21), core's table: each body as base64.
-  const fileRows = await fileRowsOf(ctx.db, plugin.name)
-  if (fileRows.length) {
-    tablesData[getTableName(pluginFileData)] = fileRows
-    rows += fileRows.length
-  }
-  // Who is in its user roles (decision 0011), core's table.
-  const memberships = await userRolesBackupOf(ctx.db, plugin.name)
-  if (memberships.length) {
-    tablesData[getTableName(userMemberships)] = memberships
-    rows += memberships.length
+  // What core keeps for it in its own tables (`registerPluginOwnedData`): kv, files, calendars, notifications, roles.
+  for (const owned of pluginOwnedData()) {
+    for (const [table, kept] of Object.entries(await owned.backup?.(ctx.db, plugin.name) ?? {})) {
+      if (!kept.length) continue
+      tablesData[table] = kept
+      rows += kept.length
+    }
   }
   return {
     rows,
@@ -267,45 +242,35 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
   if (confirm !== name) throw validation('Invalid input', [{ path: 'confirm', message: `Type "${name}" to confirm` }])
 
   const backup = await collectPluginData(ctx, plugin)
-  return ctx.db.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugins'))`)
+  return inTransaction(ctx, async (txCtx) => {
+    const tx = txCtx.db
+    await advisoryLock(tx, 'plugins')
     const rows = await tx.select().from(pluginsTable)
     const row = rows.find(candidate => candidate.name === name)
     if (row?.enabled) throw conflict(`Switch the ${name} plugin off before uninstalling it`)
     // Plugins that build on it (decision 0009) would lose what they use: they go first.
     const dependents = enabledDependents(name, new Map(rows.map(candidate => [candidate.name, candidate])))
     if (dependents.length) throw conflict(`${dependents.map(other => `"${other}"`).join(', ')} need "${name}": switch them off first`)
-    const [saved] = await tx.insert(pluginBackups).values({ plugin: name, version: plugin.version, rows: backup.rows, data: backup.data, createdBy: userIdOf(ctx) }).returning()
+    const [saved] = await tx.insert(pluginBackups).values({ plugin: name, version: plugin.version, rows: backup.rows, data: backup.data, createdBy: teamMemberIdOf(ctx) }).returning()
     // The plugin's own clean-up (decision 0007), with the backup safe; if it fails, nothing is removed.
-    if (plugin.onUninstall) await plugin.onUninstall(Object.create(ctx, { db: { value: tx } }) as ServiceContext)
+    if (plugin.onUninstall) await plugin.onUninstall(txCtx)
     const pluginTables = Object.values(plugin.db?.tables ?? {})
     // Together, so references between the plugin's own tables do not get in the way.
     if (pluginTables.length) await tx.execute(sql`truncate ${sql.join(pluginTables.map(table => sql.identifier(getTableName(table))), sql`, `)}`)
-    // Its calendars in the scheduling service; their bookings go with them (cascade). Otherwise a reinstall would find
-    // those times still taken, with no appointment to cancel.
-    await tx.delete(calendarsTable).where(eq(calendarsTable.source, name))
-    // Its kv (decision 0010 point 18), backed up above: installed again, it starts with none.
-    const kvKeys = await forgetKv(tx, name)
-    // Its private files (decision 0010 point 21), backed up above.
-    const files = await forgetFiles(tx, name)
-    // Its notifications (decision 0010 point 25): planned ones go too, so nothing more is sent for it.
-    const notifications = await forgetNotifications(tx, name)
-    // Its user roles' memberships (decision 0011): installed again, nobody has its roles until they are given again.
-    const roleMemberships = await forgetUserRolesOf(tx, name)
+    // What core keeps for it (`registerPluginOwnedData`), backed up above: installed again, it starts with none.
+    const forgotten: Record<string, number> = {}
+    for (const owned of pluginOwnedData()) Object.assign(forgotten, await owned.forget(tx, name))
     // Collections: deleting the main rows deletes their versions, items and translations (cascade).
     for (const collection of plugin.collections ?? []) {
       if (getCollection(collection.slug)) await tx.delete(resolveModel(collection.slug).main.table)
     }
-    // The forms connected to it (decision 0010): installed again, it receives no submissions until an admin connects
-    // it again, and nothing that failed before is sent to it.
-    const forms = await forgetFormPlugin(tx, name)
     await tx.delete(pluginsTable).where(eq(pluginsTable.name, name))
     await recordAudit(tx, ctx, {
       action: 'plugins.uninstall',
       targetType: 'plugin',
       targetId: name,
       summary: `Uninstalled the ${name} plugin (${backup.rows} rows backed up)`,
-      meta: { backupId: saved!.id, rows: backup.rows, ...forms, userRoleMemberships: roleMemberships, kvKeys, files, notifications }
+      meta: { backupId: saved!.id, rows: backup.rows, ...forgotten }
     })
     return summaryOf(saved!)
   })

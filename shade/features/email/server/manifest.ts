@@ -10,6 +10,8 @@ import { registerCapability } from '../../../kernel/plugins/capabilities'
  */
 registerCapability<Record<string, never>>({
   name: 'email',
+  settings: 'email',
+  sandboxName: 'email:send',
   allowedFor: 'both',
   params: z.strictObject({}),
   lines: () => [],

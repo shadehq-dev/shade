@@ -1,6 +1,7 @@
 import type { FieldDescriptor, FieldKind, FieldOf } from './descriptor'
 import { dateServer } from './date/server'
 import { emailServer } from './email/server'
+import { emailsServer } from './emails/server'
 import { fileServer } from './file/server'
 import { groupServer } from './group/server'
 import { imageServer } from './image/server'
@@ -23,6 +24,7 @@ const SERVER_FIELD_TYPES: { readonly [K in FieldKind]: ServerFieldType<FieldOf<K
   text: textServer,
   textarea: textareaServer,
   email: emailServer,
+  emails: emailsServer,
   url: urlServer,
   slug: slugServer,
   number: numberServer,

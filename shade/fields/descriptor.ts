@@ -7,6 +7,7 @@
 import type { TextField } from './text/shared'
 import type { TextareaField } from './textarea/shared'
 import type { EmailField } from './email/shared'
+import type { EmailsField } from './emails/shared'
 import type { UrlField } from './url/shared'
 import type { SlugField } from './slug/shared'
 import type { NumberField } from './number/shared'
@@ -26,6 +27,7 @@ export const FIELD_KINDS = [
   'text',
   'textarea',
   'email',
+  'emails',
   'url',
   'slug',
   'number',
@@ -46,12 +48,13 @@ export type FieldKind = (typeof FIELD_KINDS)[number]
 // Each field type's descriptor lives in its folder (shade/fields/<kind>/shared.ts); re-exported here with the union.
 export type { BaseField } from './base'
 export { fieldShown } from './base'
-export type { TextField, TextareaField, EmailField, UrlField, SlugField, NumberField, ToggleField, DateField, SelectField, RichTextField, LinkField, ImageField, FileField, RelationField, GroupField, RepeaterField, TreeField, SelectOption, RichTextFeature }
+export type { TextField, TextareaField, EmailField, EmailsField, UrlField, SlugField, NumberField, ToggleField, DateField, SelectField, RichTextField, LinkField, ImageField, FileField, RelationField, GroupField, RepeaterField, TreeField, SelectOption, RichTextFeature }
 
 export type FieldDescriptor<N extends string = string>
   = | TextField<N>
     | TextareaField<N>
     | EmailField<N>
+    | EmailsField<N>
     | UrlField<N>
     | SlugField<N>
     | NumberField<N>

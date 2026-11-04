@@ -1,4 +1,5 @@
-import { and, asc, eq, getTableColumns, inArray, sql } from 'drizzle-orm'
+import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data'
+import { and, asc, eq, getTableColumns, getTableName, inArray, sql } from 'drizzle-orm'
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import * as z from 'zod'
 import { SYSTEM_ACTOR_ID } from '../../../kernel/actor'
@@ -382,3 +383,11 @@ export async function forgetUserRolesOf(db: DbOrTx, plugin: string): Promise<num
 export async function userRolesBackupOf(db: DbOrTx, plugin: string): Promise<unknown[]> {
   return db.select().from(userMemberships).where(sql`${userMemberships.role} like ${`${plugin}:%`}`)
 }
+
+// Who has a plugin's user roles, backed up and forgotten when it is uninstalled (review foundation 1): installed again,
+// nobody has its roles until they are given again.
+registerPluginOwnedData({
+  key: 'user-roles',
+  backup: async (db, plugin) => ({ [getTableName(userMemberships)]: await userRolesBackupOf(db, plugin) }),
+  forget: async (tx, plugin) => ({ userRoleMemberships: await forgetUserRolesOf(tx, plugin) })
+})

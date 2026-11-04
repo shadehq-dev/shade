@@ -1,9 +1,11 @@
-import { and, asc, eq, gt, inArray, isNull, like, lte, or, sql, type SQL } from 'drizzle-orm'
-import { pluginOfContext, type ServiceContext } from '../../../kernel/context'
+import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data'
+import { advisoryLock } from '../../../kernel/db'
+import { and, asc, eq, getTableName, gt, inArray, isNull, like, lte, or, sql, type SQL } from 'drizzle-orm'
+import type { ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
 import { conflict, forbidden, notFound, validation } from '../../../kernel/errors'
-import { requireCapability } from '../../../kernel/plugins/capabilities'
-import { normalizeUuid } from '../../../kernel/service-helpers'
+import { pluginOf, requireCapability } from '../../../kernel/plugins/capabilities'
+import { keyPage, normalizeUuid, startsWithPattern } from '../../../kernel/service-helpers'
 import { isAccount } from '../../privacy/server'
 import { pluginKvData } from './kv.sql'
 
@@ -21,7 +23,7 @@ import { pluginKvData } from './kv.sql'
  * - `increment` is one atomic statement: concurrent increments all count.
  * - `forUser(id)` scopes keys to a user account (`user_id`): they are found, exported and erased with the account
  *   (privacy's account data, decision 0018), and deleted when the account is.
- * - A key set with `ttlMs` expires: it reads as missing at once, and the purge (`KV_PURGE_JOB`) deletes it.
+ * - A key set with `ttlMs` expires: it reads as missing at once, and the purge (`KV_PURGE_SCHEDULE`) deletes it.
  * Postgres is the record. Redis holds nothing of kv: the design allows it to speed up counters and expiry later,
  * rebuildable from this table (decision 0003 point 4), and nothing needs that yet.
  */
@@ -140,8 +142,6 @@ const live = (): SQL => or(isNull(t.expiresAt), gt(t.expiresAt, sql`now()`))!
 const sameUser = (scope: Scope): SQL => (scope.userId ? sql`${t.userId} = ${scope.userId}` : sql`${t.userId} is null`)
 
 /** Escapes `%`, `_` and `\` for a LIKE that matches the start of a key. */
-const startsWith = (prefix: string) => `${prefix.replace(/[\\%_]/g, '\\$&')}%`
-
 /**
  * Makes room for one new key of `scope.plugin` in `tx`, under the plugin's lock: CONFLICT when its kv holds `maxKeys`
  * keys already (keys of all its users count). Expired keys are deleted first when it is full, so they never hold a
@@ -149,7 +149,7 @@ const startsWith = (prefix: string) => `${prefix.replace(/[\\%_]/g, '\\$&')}%`
  */
 async function roomForOneMore(tx: DbOrTx, scope: Scope, limits: KvLimits): Promise<void> {
   // One writer of new keys per plugin at a time: two can't both take the last place.
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`shade:kv:${scope.plugin}`}))`)
+  await advisoryLock(tx, `kv:${scope.plugin}`)
   const count = async () => (await tx.select({ count: sql<number>`count(*)::int` }).from(t).where(eq(t.plugin, scope.plugin)))[0]?.count ?? 0
   if (await count() < limits.maxKeys) return
   await tx.delete(t).where(and(eq(t.plugin, scope.plugin), lte(t.expiresAt, sql`now()`)))
@@ -198,15 +198,11 @@ function scopedKv(ctx: ServiceContext, scope: Scope, check: () => Promise<KvLimi
     },
 
     async list(options = {}) {
-      const prefix = options.prefix ?? ''
-      if (typeof prefix !== 'string' || prefix.length > KV_MAX_KEY_LENGTH) throw validation(`A prefix is a text of at most ${KV_MAX_KEY_LENGTH} characters`)
-      const limit = options.limit ?? 100
-      if (!Number.isInteger(limit) || limit < 1 || limit > KV_MAX_LIST) throw validation(`A list gives 1 to ${KV_MAX_LIST} keys at a time`)
-      if (options.cursor !== undefined && typeof options.cursor !== 'string') throw validation('A cursor is the text a list gave')
+      const { prefix, limit, cursor } = keyPage(options, KV_MAX_KEY_LENGTH)
       await check()
-      const after = options.cursor ? [sql`${t.key} collate "C" > ${storedKey(scope, options.cursor)}`] : []
+      const after = cursor ? [sql`${t.key} collate "C" > ${storedKey(scope, cursor)}`] : []
       const rows = await ctx.db.select({ key: t.key, updatedAt: t.updatedAt }).from(t)
-        .where(and(inScope(scope), like(t.key, startsWith(storedKey(scope, prefix))), live(), ...after))
+        .where(and(inScope(scope), like(t.key, startsWithPattern(storedKey(scope, prefix))), live(), ...after))
         .orderBy(asc(sql`${t.key} collate "C"`)).limit(limit + 1)
       const page = rows.slice(0, limit).map(row => ({ key: ownKey(scope, row.key), updatedAt: row.updatedAt.toISOString() }))
       return { keys: page, cursor: rows.length > limit ? page[page.length - 1]!.key : null }
@@ -264,8 +260,7 @@ function scopedKv(ctx: ServiceContext, scope: Scope, check: () => Promise<KvLimi
  * to its quotas: `maxKeys` keys (CONFLICT when full) of at most `maxValueBytes` each (VALIDATION).
  */
 export function pluginKv(ctx: ServiceContext): PluginKv {
-  const plugin = pluginOfContext(ctx)
-  if (!plugin) throw forbidden('kv is a plugin\'s own: use the context SHADE gave the plugin\'s code')
+  const plugin = pluginOf(ctx, () => forbidden('kv is a plugin\'s own: use the context SHADE gave the plugin\'s code'))
   return scopedKv(ctx, { plugin, userId: null }, async () => limitsOf(await requireCapability(ctx, 'kv')))
 }
 
@@ -293,3 +288,10 @@ export async function kvRowsOf(db: DbOrTx, plugin: string): Promise<(typeof plug
 export async function forgetKv(db: DbOrTx, plugin: string): Promise<number> {
   return (await db.delete(t).where(eq(t.plugin, plugin)).returning({ key: t.key })).length
 }
+
+// A plugin's kv, its own keys and its users', backed up and forgotten when it is uninstalled (review foundation 1).
+registerPluginOwnedData({
+  key: 'kv',
+  backup: async (db, plugin) => ({ [getTableName(pluginKvData)]: await kvRowsOf(db, plugin) }),
+  forget: async (tx, plugin) => ({ kvKeys: await forgetKv(tx, plugin) })
+})

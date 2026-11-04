@@ -1,4 +1,4 @@
-import { createIsland, listenIsland, type Island, type IslandOptions } from '../island'
+import { connectIsland, createIsland, type Island, type IslandOptions } from '../island'
 import type { ClientIslandData } from '../resolved'
 import { patchChildren } from './patch'
 
@@ -22,16 +22,7 @@ export const ISLAND_DATA_ATTRIBUTE = 'data-shade-island-data'
 export function mountIsland(wrapper: Element, data: ClientIslandData, options: IslandOptions = {}): { island: Island, stop: () => void } {
   const island = createIsland(data, options)
   patchChildren(wrapper, island.view())
-  const unsubscribe = island.subscribe(() => patchChildren(wrapper, island.view()))
-  const unlisten = listenIsland(wrapper, island)
-  void island.start(wrapper)
-  return {
-    island,
-    stop: () => {
-      unsubscribe()
-      unlisten()
-    }
-  }
+  return { island, stop: connectIsland(island, wrapper, () => patchChildren(wrapper, island.view())) }
 }
 
 /** Defines `<shade-island>`, which mounts itself when its data follows it. Safe to call again. */

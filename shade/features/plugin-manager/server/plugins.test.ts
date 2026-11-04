@@ -22,7 +22,10 @@ const billing = definePlugin({
   settings: {
     fields: [
       { kind: 'text', name: 'apiKey', label: 'API key', required: true },
-      { kind: 'select', name: 'mode', label: 'Mode', options: [{ label: 'Test', value: 'test' }, { label: 'Live', value: 'live' }], defaultValue: 'test' }
+      { kind: 'select', name: 'mode', label: 'Mode', options: [{ label: 'Test', value: 'test' }, { label: 'Live', value: 'live' }], defaultValue: 'test' },
+      { kind: 'number', name: 'days', label: 'Days to pay', defaultValue: 14 },
+      { kind: 'toggle', name: 'remind', label: 'Send reminders' },
+      { kind: 'emails', name: 'notify', label: 'Who hears of a payment' }
     ],
     secrets: ['apiKey']
   },
@@ -80,7 +83,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin switch and settings', () => {
 
     const [row] = await test.db.select().from(tables.plugins)
     expect(JSON.stringify(row)).not.toContain('live_abc123')
-    expect(await readPluginSettings(admin(), 'billing')).toEqual({ apiKey: 'live_abc123', mode: 'live' })
+    expect(await readPluginSettings(admin(), 'billing')).toEqual({ apiKey: 'live_abc123', mode: 'live', days: 14, remind: false, notify: [] })
     // A plugin's code (ctx.plugin) gets its own settings only (decision 0009).
     expect(await getPluginSettings(forPlugin(admin(), 'billing'), 'billing')).toMatchObject({ apiKey: 'live_abc123' })
     await expect(getPluginSettings(forPlugin(admin(), 'snooper'), 'billing')).rejects.toMatchObject({ code: 'FORBIDDEN' })
@@ -98,12 +101,12 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin switch and settings', () => {
 
     // Leaving a secret out keeps it; invalid values are refused.
     await updatePluginSettings(admin(), 'billing', { values: { mode: 'test' } })
-    expect(await readPluginSettings(admin(), 'billing')).toEqual({ apiKey: 'live_abc123', mode: 'test' })
+    expect(await readPluginSettings(admin(), 'billing')).toEqual({ apiKey: 'live_abc123', mode: 'test', days: 14, remind: false, notify: [] })
     await expect(updatePluginSettings(admin(), 'billing', { values: { mode: 'sometimes' } })).rejects.toMatchObject({ code: 'VALIDATION' })
 
     // After an APP_SECRET change the secret reads as missing instead of throwing (architecture review, bug 6).
     const otherVault = { db: test.db, vault: createVault('another-secret-that-is-long-enough-to-use') }
-    expect(await readPluginSettings(otherVault, 'billing')).toEqual({ apiKey: null, mode: 'test' })
+    expect(await readPluginSettings(otherVault, 'billing')).toEqual({ apiKey: null, mode: 'test', days: 14, remind: false, notify: [] })
   })
 
   it('switches plugins on and off in the order their requirements allow', async () => {
@@ -162,5 +165,17 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin switch and settings', () => {
     // A plugin acting as itself is nobody signed in (decision 0008).
     await expect(listEnabledPlugins(Object.create(editor, { actor: { value: pluginActor('shop') } }) as ServiceContext)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(setPluginEnabled(admin(), 'nope', { enabled: true })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  })
+
+  it('gives a plugin its settings as its fields define them: defaults filled in, addresses checked (review plugins 4)', async () => {
+    const own = () => getPluginSettings(forPlugin(admin(), 'billing'), 'billing')
+    await test.db.update(tables.plugins).set({ settings: {} }).where(eq(tables.plugins.name, 'billing'))
+    expect(await own()).toMatchObject({ mode: 'test', days: 14, remind: false, notify: [] })
+    await updatePluginSettings(admin(), 'billing', { values: { mode: 'live', notify: [' Ann@Example.org ', 'ann@example.org', 'bob@example.org'] } })
+    expect(await own()).toMatchObject({ mode: 'live', notify: ['ann@example.org', 'bob@example.org'] })
+    await expect(updatePluginSettings(admin(), 'billing', { values: { notify: ['not an address'] } })).rejects.toMatchObject({ code: 'VALIDATION' })
+    // A stored value that no longer fits its field (a kind that changed) reads as the field's default.
+    await test.db.update(tables.plugins).set({ settings: { days: 'soon', mode: 'never' } }).where(eq(tables.plugins.name, 'billing'))
+    expect(await own()).toMatchObject({ days: 14, mode: 'test' })
   })
 })

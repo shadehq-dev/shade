@@ -38,7 +38,6 @@ const statusItems = computed(() => [{ label: t('payments.filters.allStatuses'), 
 const apiKey = ref('')
 // A key typed in and not saved: ask before leaving (frontend plan step 5).
 useUnsavedGuard(computed(() => !!apiKey.value))
-const saving = ref(false)
 const readonly = computed(() => !can('settings.update'))
 
 /** Payments that still need the stored key: replacing or removing it asks first (decision 3). */
@@ -50,19 +49,12 @@ const keyRisky = () => !needKey.value || confirm({
   danger: true
 })
 
-async function send(mollieApiKey: string | null | undefined) {
-  saving.value = true
-  try {
-    await $fetch('/api/payments/settings', { method: 'PUT', body: { provider: 'mollie', ...(mollieApiKey !== undefined ? { mollieApiKey } : {}) } })
-    apiKey.value = ''
-    await Promise.all([refresh(), refreshList()])
-    toast.add({ title: mollieApiKey === null ? t('payments.keyRemoved') : t('payments.saved'), color: 'success' })
-  } catch (error) {
-    toast.add({ title: t('payments.saveFailed'), description: apiErrorMessage(error), color: 'error' })
-  } finally {
-    saving.value = false
-  }
-}
+const { busy: saving, run: send } = useApiAction(async (mollieApiKey: string | null | undefined) => {
+  await $fetch('/api/payments/settings', { method: 'PUT', body: { provider: 'mollie', ...(mollieApiKey !== undefined ? { mollieApiKey } : {}) } })
+  apiKey.value = ''
+  await Promise.all([refresh(), refreshList()])
+  toast.add({ title: mollieApiKey === null ? t('payments.keyRemoved') : t('payments.saved'), color: 'success' })
+}, { failed: 'payments.saveFailed' })
 
 async function save() {
   if (apiKey.value && !(await keyRisky())) return

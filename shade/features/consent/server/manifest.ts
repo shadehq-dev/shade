@@ -1,5 +1,5 @@
 import { pluginKey } from '../../../kernel/plugins/names'
-import { registerManifestPart } from '../../../kernel/plugins/manifest-parts'
+import { registerPluginValues } from '../../../kernel/plugins/manifest-parts'
 import { ConsentCategory } from '../shared/consent'
 
 declare module '../../../kernel/plugins/define' {
@@ -16,13 +16,11 @@ declare module '../../../kernel/plugins/define' {
 }
 
 /** Each plugin's consent categories, keys registered as `<plugin>.<key>` (`publicConsentCategories` keeps those that are on). */
-const categories = new Map<string, readonly ConsentCategory[]>()
-
 export function pluginConsentCategories(): ReadonlyMap<string, readonly ConsentCategory[]> {
-  return categories
+  return new Map(categories.entries())
 }
 
-registerManifestPart({
+const categories = registerPluginValues<readonly ConsentCategory[]>({
   key: 'consent',
   validate: (plugin, problems) => {
     const keys = new Set<string>()
@@ -32,8 +30,5 @@ registerManifestPart({
       keys.add(category.key)
     }
   },
-  reset: () => categories.clear(),
-  register: (plugin) => {
-    if (plugin.consent?.categories.length) categories.set(plugin.name, plugin.consent.categories.map(category => ({ ...category, key: pluginKey(plugin.name, category.key) })))
-  }
+  of: plugin => (plugin.consent?.categories.length ? plugin.consent.categories.map(category => ({ ...category, key: pluginKey(plugin.name, category.key) })) : undefined)
 })

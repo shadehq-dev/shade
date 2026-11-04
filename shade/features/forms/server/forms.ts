@@ -8,7 +8,7 @@ import { notFound, parseInput, validation } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
 import { normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
-import { languageGroups, sendEmail } from '../../email/server'
+import { sendEmailInLanguages } from '../../email/server'
 import { uncheckedEntries, applyTranslation, forms as formsTable, setTreeForms } from '../../entries/server'
 import { addressTitles, hasPublicAddress, languagesOf } from '../../paths/server'
 import { getCollection } from '../../entries/shared'
@@ -208,23 +208,18 @@ export async function submitForm(ctx: ServiceContext, id: string, input: z.input
     try {
       const site = await readSiteSettings(ctx.db)
       const replyTo = form.fields.find(field => field.type === 'email' && answers.find(answer => answer.id === field.id)?.value)
-      const oneLine = (text: string) => text.replace(/[\r\n]+/g, ' ').trim()
       // In each recipient's own language (decision 0018): an editor's admin language, else the site's.
-      for (const { language, to } of await languageGroups(ctx.db, notify)) {
-        const dutch = language === 'nl'
-        await sendEmail(ctx, {
-          to,
-          subject: oneLine(`${form.title} via ${site.siteName}`).slice(0, 200),
-          text: [
-            dutch ? `Een nieuwe inzending van "${form.title}":` : `A new submission of "${form.title}":`,
-            '',
-            ...answers.flatMap(answer => [`${answer.label}:`, answer.value || '—', '']),
-            '—',
-            dutch ? 'Je vindt hem ook onder Formulierinzendingen in je SHADE-beheer.' : 'It is also under Form submissions in your SHADE admin.'
-          ].join('\n'),
-          ...(replyTo ? { replyTo: oneLine(answers.find(answer => answer.id === replyTo.id)!.value) } : {})
-        }, 'forms')
-      }
+      await sendEmailInLanguages(ctx, notify, language => ({
+        subject: `${form.title} via ${site.siteName}`,
+        text: [
+          language === 'nl' ? `Een nieuwe inzending van "${form.title}":` : `A new submission of "${form.title}":`,
+          '',
+          ...answers.flatMap(answer => [`${answer.label}:`, answer.value || '—', '']),
+          '—',
+          language === 'nl' ? 'Je vindt hem ook onder Formulierinzendingen in je SHADE-beheer.' : 'It is also under Form submissions in your SHADE admin.'
+        ].join('\n'),
+        ...(replyTo ? { replyTo: answers.find(answer => answer.id === replyTo.id)!.value } : {})
+      }), { source: 'forms' })
     } catch (error) {
       console.error(`[forms] the submission of ${row.id} could not be emailed`, error)
     }

@@ -1,6 +1,9 @@
-import { and, count, countDistinct, desc, eq, gt, gte, inArray, like, lte, not, or, sql, type SQL } from 'drizzle-orm'
-import type * as z from 'zod'
-import type { ServiceContext } from '../../../kernel/context'
+import { advisoryLock } from '../../../kernel/db'
+import { createRegistry } from '../../../kernel/registry'
+import { registerCoreSchedule } from '../../../kernel/schedules/registry'
+import { and, count, countDistinct, desc, eq, gt, gte, lte, not, or, sql, type SQL } from 'drizzle-orm'
+import * as z from 'zod'
+import { withDb, type ServiceContext } from '../../../kernel/context'
 import type { Database, DbOrTx } from '../../../kernel/db'
 import { parseInput } from '../../../kernel/errors'
 import { teamMembers } from '../../../kernel/identity/identity.sql'
@@ -9,7 +12,7 @@ import type { BackgroundSchedule } from '../../../kernel/plugins/loader'
 import { normalizeUuid, toIso } from '../../../kernel/service-helpers'
 import { auditLog, recordAudit } from '../../audit/server'
 import { isEmailConfigured, languageGroups, sendEmail } from '../../email/server'
-import { readCapabilitySettings, writeCapabilitySettings } from '../../capabilities/server'
+import { readCoreSettings, writeCoreSettings } from '../../capabilities/server'
 import { readSiteSettings } from '../../settings/server'
 import { ALERT_RULES, UpdateAlertRulesInput, type AlertRule, type AlertRulesView, type SecurityAlert } from '../shared/errors'
 import { errorLog, permissionRefusals, pluginRefusals, securityAlerts } from './errors.sql'
@@ -40,6 +43,10 @@ export const PLUGIN_REFUSAL_SURGE = 10
 export const ALERT_THROTTLE_MS = HOUR_MS
 
 const SETTINGS_ROW = 'alerts'
+/** The rules' switches as stored: a rule switched off is `false`; any other is on. */
+const AlertSwitches = z.object({ rules: z.record(z.string(), z.boolean()).default({}) })
+/** When the alerts last looked (an ISO time), or none yet. */
+const AlertsChecked = z.object({ at: z.iso.datetime({ offset: true }).nullable().default(null) })
 /** Where the job keeps when it last looked, so every event is seen once. */
 const CHECKED = 'alerts-checked'
 const MAX_ITEMS = 10
@@ -67,7 +74,7 @@ const accountIds = (ids: readonly (string | null | undefined)[]) =>
   [...new Set(ids.flatMap(id => (id ? [normalizeUuid(id)] : []).filter((value): value is string => !!value)))].slice(0, MAX_ACTORS)
 
 /** Audit entries matching `where` since the last check. */
-const audited = (where: SQL): AlertCheck => async (db, since, now) => {
+export const audited = (where: SQL): AlertCheck => async (db, since, now) => {
   const filter = and(where, gt(auditLog.createdAt, since), lte(auditLog.createdAt, now))
   const [total] = await db.select({ value: count() }).from(auditLog).where(filter)
   if (!total?.value) return null
@@ -83,7 +90,7 @@ const audited = (where: SQL): AlertCheck => async (db, since, now) => {
 }
 
 /** A burst of `action` entries: at least `count` within the window, and at least one new since the last check. */
-const burst = (action: string, limit: { count: number, windowMs: number }, describe: (total: number, distinct: number) => string, distinctOf: SQL): AlertCheck => async (db, since, now) => {
+export const burst = (action: string, limit: { count: number, windowMs: number }, describe: (total: number, distinct: number) => string, distinctOf: SQL): AlertCheck => async (db, since, now) => {
   const [recent] = await db.select({ value: count(), distinct: countDistinct(distinctOf) }).from(auditLog)
     .where(and(eq(auditLog.action, action), gt(auditLog.createdAt, new Date(now.getTime() - limit.windowMs)), lte(auditLog.createdAt, now)))
   if (!recent || recent.value < limit.count) return null
@@ -94,82 +101,72 @@ const burst = (action: string, limit: { count: number, windowMs: number }, descr
   return { count: fresh.value, items: [describe(recent.value, recent.distinct)], actorIds: [] }
 }
 
-const RULES: Record<AlertRule, AlertCheck> = {
-  'failed-sign-ins': burst('team.login-failed', FAILED_SIGN_IN_BURST,
-    (total, accounts) => `${total} failed sign-ins in the last 15 minutes, for ${accounts} ${accounts === 1 ? 'account' : 'accounts'}`,
-    sql`lower(${auditLog.meta}->>'email')`),
-  'rate-limited': burst('protection.rate-limited', RATE_LIMITED_REPEAT,
-    (total, routes) => `${total} clients refused for too many requests in the last hour, on ${routes} ${routes === 1 ? 'route' : 'routes'}`,
-    sql`${auditLog.targetId}`),
-  'new-token': audited(and(eq(auditLog.action, 'tokens.manage'), like(auditLog.summary, 'Created %'))!),
-  // An approval or a revocation too (decision 0007 point 6): trusting code without a signature, or taking that back.
-  'plugins': audited(inArray(auditLog.action, ['plugins.install', 'plugins.limit', 'plugins.approve', 'plugins.revoke'])),
-  // A custom role created or changed; a team member created as an admin, whose role or custom role changed, or an admin
-  // made active again.
-  'admins': audited(or(
-    inArray(auditLog.action, ['roles.create', 'roles.update']),
-    and(eq(auditLog.action, 'team.manage'), or(
-      sql`${auditLog.meta}->>'role' = 'admin'`,
-      sql`${auditLog.meta}->'changes'->'role' is not null`,
-      sql`${auditLog.meta}->'changes'->'customRole' is not null`,
-      sql`(${auditLog.meta}->'changes'->'active'->>'to' = 'true' and exists (select 1 from ${teamMembers} where ${teamMembers.id}::text = ${auditLog.targetId} and ${teamMembers.role} = 'admin'))`
-    ))
-  )!),
-  // A user given a role that lets its members give roles (decision 0011), as an admin role change is above.
-  'user-roles': audited(and(
-    eq(auditLog.action, 'users.roles'),
-    sql`${auditLog.meta}->>'change' = 'give'`,
-    sql`(${auditLog.meta}->>'canGive')::boolean is true`
-  )!),
-  'permission-refusals': async (db, since, now) => {
-    const hour = new Date(Math.floor(now.getTime() / HOUR_MS) * HOUR_MS)
-    const rows = await db.select({ actorId: permissionRefusals.actorId, count: permissionRefusals.count, lastAction: permissionRefusals.lastAction, name: teamMembers.name, role: teamMembers.role })
-      .from(permissionRefusals).leftJoin(teamMembers, eq(teamMembers.id, permissionRefusals.actorId))
-      .where(and(eq(permissionRefusals.hour, hour), gte(permissionRefusals.count, REFUSAL_SURGE), gt(permissionRefusals.lastAt, since)))
-      .orderBy(desc(permissionRefusals.count)).limit(MAX_ITEMS)
-    if (!rows.length) return null
-    return {
-      count: rows.length,
-      items: rows.map(row => line(`${row.count} refused actions this hour by ${row.name ? `${row.name} (${row.role})` : 'an account that no longer exists'}, the last one ${row.lastAction}`)),
-      actorIds: accountIds(rows.map(row => row.actorId))
-    }
-  },
-  // Counted by the plugin's name: a plugin's actor is no account (decision 0008).
-  'plugin-refusals': async (db, since, now) => {
-    const hour = new Date(Math.floor(now.getTime() / HOUR_MS) * HOUR_MS)
-    const rows = await db.select({ plugin: pluginRefusals.plugin, count: pluginRefusals.count, lastAction: pluginRefusals.lastAction })
-      .from(pluginRefusals)
-      .where(and(eq(pluginRefusals.hour, hour), gte(pluginRefusals.count, PLUGIN_REFUSAL_SURGE), gt(pluginRefusals.lastAt, since)))
-      .orderBy(desc(pluginRefusals.count)).limit(MAX_ITEMS)
-    if (!rows.length) return null
-    return {
-      count: rows.length,
-      items: rows.map(row => line(`${row.count} refused actions this hour by the plugin ${row.plugin} acting as itself, the last one ${row.lastAction}`)),
-      actorIds: []
-    }
-  },
-  // What a browser wrote (a site's visitors; a plugin's admin part in an editor's browser, decision 0019) is the
-  // browser's text, or an attacker's: never quoted, only counted. A server-side error is quoted, scrubbed and cut short.
-  'new-error': async (db, since, now) => {
-    const filter = and(gt(errorLog.firstSeenAt, since), lte(errorLog.firstSeenAt, now))
-    const browser = or(eq(errorLog.reported, 'browser'), eq(errorLog.source, 'site'))!
-    const [total] = await db.select({
-      value: count(),
-      site: sql<number>`count(*) filter (where ${errorLog.source} = 'site')`.mapWith(Number),
-      parts: sql<number>`count(*) filter (where ${errorLog.source} <> 'site' and ${errorLog.reported} = 'browser')`.mapWith(Number)
-    }).from(errorLog).where(filter)
-    if (!total?.value) return null
-    const rows = await db.select({ source: errorLog.source, name: errorLog.name, message: errorLog.message }).from(errorLog)
-      .where(and(filter, not(browser)))
-      .orderBy(desc(errorLog.firstSeenAt)).limit(MAX_ITEMS)
-    const items = rows.map(row => line(`${row.source}: ${row.name}: ${quote(row.message)}`))
-    if (total.parts) items.unshift(`plugins' admin parts: ${total.parts} new ${total.parts === 1 ? 'error' : 'errors'} reported from the team's browsers, see Errors in the admin`)
-    if (total.site) items.unshift(`site: ${total.site} new browser ${total.site === 1 ? 'error' : 'errors'}, see Errors in the admin`)
-    return { count: total.value, items: items.slice(0, MAX_ITEMS), actorIds: [] }
-  },
-  // Raised by the plugins' health checks on the worker (`raiseAlert`), which know how long a plugin has been unhealthy.
-  'plugin-health': async () => null
+/** The checks of the rules, each registered by the part whose records it reads (review foundation 9). */
+const RULES = createRegistry<AlertCheck>('alert rule', 'refuse')
+
+/** Registers the check of one of the rules (`ALERT_RULES`), from the part whose audit entries or records it reads. */
+export function registerAlertRule(rule: AlertRule, check: AlertCheck): void {
+  RULES.register(rule, check)
 }
+
+/** The rules with a check registered (the API loads every part, so all of them). */
+export function registeredAlertRules(): string[] {
+  return RULES.names()
+}
+
+// The rules about the error log, refusals and rate limits; the team's, users' and plugins' register with their parts.
+registerAlertRule('rate-limited', burst('protection.rate-limited', RATE_LIMITED_REPEAT,
+  (total, routes) => `${total} clients refused for too many requests in the last hour, on ${routes} ${routes === 1 ? 'route' : 'routes'}`,
+  sql`${auditLog.targetId}`))
+
+registerAlertRule('permission-refusals', async (db, since, now) => {
+  const hour = new Date(Math.floor(now.getTime() / HOUR_MS) * HOUR_MS)
+  const rows = await db.select({ actorId: permissionRefusals.actorId, count: permissionRefusals.count, lastAction: permissionRefusals.lastAction, name: teamMembers.name, role: teamMembers.role })
+    .from(permissionRefusals).leftJoin(teamMembers, eq(teamMembers.id, permissionRefusals.actorId))
+    .where(and(eq(permissionRefusals.hour, hour), gte(permissionRefusals.count, REFUSAL_SURGE), gt(permissionRefusals.lastAt, since)))
+    .orderBy(desc(permissionRefusals.count)).limit(MAX_ITEMS)
+  if (!rows.length) return null
+  return {
+    count: rows.length,
+    items: rows.map(row => line(`${row.count} refused actions this hour by ${row.name ? `${row.name} (${row.role})` : 'an account that no longer exists'}, the last one ${row.lastAction}`)),
+    actorIds: accountIds(rows.map(row => row.actorId))
+  }
+})
+
+// Counted by the plugin's name: a plugin's actor is no account (decision 0008).
+registerAlertRule('plugin-refusals', async (db, since, now) => {
+  const hour = new Date(Math.floor(now.getTime() / HOUR_MS) * HOUR_MS)
+  const rows = await db.select({ plugin: pluginRefusals.plugin, count: pluginRefusals.count, lastAction: pluginRefusals.lastAction })
+    .from(pluginRefusals)
+    .where(and(eq(pluginRefusals.hour, hour), gte(pluginRefusals.count, PLUGIN_REFUSAL_SURGE), gt(pluginRefusals.lastAt, since)))
+    .orderBy(desc(pluginRefusals.count)).limit(MAX_ITEMS)
+  if (!rows.length) return null
+  return {
+    count: rows.length,
+    items: rows.map(row => line(`${row.count} refused actions this hour by the plugin ${row.plugin} acting as itself, the last one ${row.lastAction}`)),
+    actorIds: []
+  }
+})
+
+// What a browser wrote (a site's visitors; a plugin's admin part in an editor's browser, decision 0019) is the
+// browser's text, or an attacker's: never quoted, only counted. A server-side error is quoted, scrubbed and cut short.
+registerAlertRule('new-error', async (db, since, now) => {
+  const filter = and(gt(errorLog.firstSeenAt, since), lte(errorLog.firstSeenAt, now))
+  const browser = or(eq(errorLog.reported, 'browser'), eq(errorLog.source, 'site'))!
+  const [total] = await db.select({
+    value: count(),
+    site: sql<number>`count(*) filter (where ${errorLog.source} = 'site')`.mapWith(Number),
+    parts: sql<number>`count(*) filter (where ${errorLog.source} <> 'site' and ${errorLog.reported} = 'browser')`.mapWith(Number)
+  }).from(errorLog).where(filter)
+  if (!total?.value) return null
+  const rows = await db.select({ source: errorLog.source, name: errorLog.name, message: errorLog.message }).from(errorLog)
+    .where(and(filter, not(browser)))
+    .orderBy(desc(errorLog.firstSeenAt)).limit(MAX_ITEMS)
+  const items = rows.map(row => line(`${row.source}: ${row.name}: ${quote(row.message)}`))
+  if (total.parts) items.unshift(`plugins' admin parts: ${total.parts} new ${total.parts === 1 ? 'error' : 'errors'} reported from the team's browsers, see Errors in the admin`)
+  if (total.site) items.unshift(`site: ${total.site} new browser ${total.site === 1 ? 'error' : 'errors'}, see Errors in the admin`)
+  return { count: total.value, items: items.slice(0, MAX_ITEMS), actorIds: [] }
+})
 
 /** A server-side error's message as an alert quotes it: scrubbed, at most QUOTED_MESSAGE characters. */
 function quote(message: string): string {
@@ -179,8 +176,7 @@ function quote(message: string): string {
 
 /** Which rules are on: every rule, unless an admin switched it off. */
 async function switches(db: DbOrTx): Promise<Record<AlertRule, boolean>> {
-  const stored = (await readCapabilitySettings(db, SETTINGS_ROW)).settings.rules
-  const rules = stored && typeof stored === 'object' ? stored as Partial<Record<AlertRule, unknown>> : {}
+  const { rules } = await readCoreSettings(db, SETTINGS_ROW, AlertSwitches, { rules: {} })
   return Object.fromEntries(ALERT_RULES.map(rule => [rule, rules[rule] !== false])) as Record<AlertRule, boolean>
 }
 
@@ -203,7 +199,7 @@ export async function updateAlertRules(ctx: ServiceContext, input: z.input<typeo
     const before = await switches(tx)
     const changes = (Object.entries(rules) as [AlertRule, boolean][]).filter(([rule, on]) => before[rule] !== on)
     if (!changes.length) return changes
-    await writeCapabilitySettings(tx, ctx, SETTINGS_ROW, { rules: { ...before, ...rules } }, {})
+    await writeCoreSettings(tx, ctx, SETTINGS_ROW, { rules: { ...before, ...rules } })
     await recordAudit(tx, ctx, {
       action: 'settings.update',
       targetType: 'service',
@@ -294,7 +290,7 @@ async function emailAdmins(ctx: ServiceContext, what: string, compose: (words: W
     for (const { language, to } of await languageGroups(ctx.db, admins.map(admin => admin.email))) {
       const words = WORDS[language]
       const { title, items } = compose(words)
-      await sendEmail(ctx, { to, subject: words.subject(siteName || 'SHADE', title), text: [title, '', ...items.map(item => `- ${item}`), '', words.footer].join('\n') }, 'alerts')
+      await sendEmail(ctx, { to, subject: words.subject(siteName || 'SHADE', title), text: [title, '', ...items.map(item => `- ${item}`), '', words.footer].join('\n') }, { source: 'alerts' })
     }
     return true
   } catch (error) {
@@ -309,7 +305,7 @@ async function emailAdmins(ctx: ServiceContext, what: string, compose: (words: W
  */
 async function raise(tx: DbOrTx, ctx: ServiceContext, rule: AlertRule, finding: AlertFinding, now: Date): Promise<{ id: string, raised: boolean }> {
   // One check of a rule at a time, so two processes never raise the same alert twice.
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`shade:alert:${rule}`}))`)
+  await advisoryLock(tx, `alert:${rule}`)
   const [open] = await tx.select().from(securityAlerts)
     .where(and(eq(securityAlerts.rule, rule), gt(securityAlerts.firstAt, new Date(now.getTime() - ALERT_THROTTLE_MS))))
     .orderBy(desc(securityAlerts.firstAt)).limit(1)
@@ -351,17 +347,19 @@ export interface CheckAlertsOptions {
  */
 export async function checkAlerts(ctx: ServiceContext, now = new Date(), options: CheckAlertsOptions = {}): Promise<AlertRule[]> {
   assertCan(ctx.actor, 'errors.read')
-  const rules: Record<AlertRule, AlertCheck> = { ...RULES, ...options.rules }
+  const rules: Partial<Record<AlertRule, AlertCheck>> = { ...Object.fromEntries(RULES.entries()), ...options.rules }
   const raised = await ctx.db.transaction(async (tx) => {
-    const checked = (await readCapabilitySettings(tx, CHECKED)).settings.at
-    const since = typeof checked === 'string' && !Number.isNaN(Date.parse(checked)) ? new Date(checked) : new Date(now.getTime() - ALERTS_INTERVAL_MS)
+    const { at } = await readCoreSettings(tx, CHECKED, AlertsChecked, { at: null })
+    const since = at ? new Date(at) : new Date(now.getTime() - ALERTS_INTERVAL_MS)
     const on = await switches(tx)
     const found: { rule: AlertRule, finding: AlertFinding, id: string }[] = []
     for (const rule of ALERT_RULES) {
-      if (!on[rule]) continue
+      // A rule whose part isn't loaded has no check: it raises nothing (the API loads every part).
+      const check = rules[rule]
+      if (!on[rule] || !check) continue
       try {
         const alert = await tx.transaction(async (savepoint) => {
-          const finding = await rules[rule](savepoint, since, now)
+          const finding = await check(savepoint, since, now)
           return finding?.count ? { finding, ...await raise(savepoint, ctx, rule, finding, now) } : null
         })
         if (alert?.raised) found.push({ rule, finding: alert.finding, id: alert.id })
@@ -369,7 +367,7 @@ export async function checkAlerts(ctx: ServiceContext, now = new Date(), options
         console.error(`[alerts] the ${rule} rule failed`, error)
       }
     }
-    await writeCapabilitySettings(tx, ctx, CHECKED, { at: now.toISOString() }, {})
+    await writeCoreSettings(tx, ctx, CHECKED, { at: now.toISOString() })
     return found
   })
   for (const { rule, finding, id } of raised) {
@@ -408,12 +406,15 @@ export const ALERTS_INTERVAL_MS = 60_000
  * on `db` (the API's own pool), not on the scheduler's transaction for the run: the check commits by itself before its
  * emails go out.
  */
-export function alertsJob(db: Database): BackgroundSchedule {
+export function alertsSchedule(db: Database): BackgroundSchedule {
   return {
     name: 'errors.alerts',
     intervalMs: ALERTS_INTERVAL_MS,
     run: async (ctx: ServiceContext): Promise<void> => {
-      await checkAlerts({ ...ctx, db })
+      await checkAlerts(withDb(ctx, db))
     }
   }
 }
+
+// The worker runs it with core's other schedules, on the API's own pool (`coreSchedules`).
+registerCoreSchedule(({ db }) => alertsSchedule(db))

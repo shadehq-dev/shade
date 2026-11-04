@@ -1,3 +1,5 @@
+import { validation } from './errors'
+
 /**
  * Helpers shared by the services: pagination, timestamps, id checks and Postgres error checks.
  * Not exported from the package.
@@ -26,6 +28,28 @@ export function normalizeUuid(id: string): string | null {
 /** Escapes `%`, `_` and `\` so user input matches literally inside an ILIKE pattern. */
 export function likePattern(search: string): string {
   return `%${search.replace(/[\\%_]/g, '\\$&')}%`
+}
+
+/** A `like` pattern for values that start with `prefix`, its `%`, `_` and `\` matched as themselves. */
+export function startsWithPattern(prefix: string): string {
+  return `${prefix.replace(/[\\%_]/g, '\\$&')}%`
+}
+
+/** The most keys one page of a plugin's kv or files gives. */
+export const KEY_PAGE_MAX = 1000
+
+/**
+ * A page of a plugin's keys, checked the same for kv and files (review foundation 11): `prefix` a text of at most
+ * `maxKeyLength`, `limit` a whole number from 1 to 1000 (default 100; outside it VALIDATION, never quietly changed), and
+ * `cursor` the text a list gave. Both list in byte order (`collate "C"`), so a cursor means the same in each.
+ */
+export function keyPage(options: { prefix?: unknown, limit?: unknown, cursor?: unknown }, maxKeyLength: number): { prefix: string, limit: number, cursor: string | null } {
+  const prefix = options.prefix ?? ''
+  if (typeof prefix !== 'string' || prefix.length > maxKeyLength) throw validation(`A prefix is a text of at most ${maxKeyLength} characters`)
+  const limit = options.limit ?? 100
+  if (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 1 || limit > KEY_PAGE_MAX) throw validation(`A list gives 1 to ${KEY_PAGE_MAX} keys at a time`)
+  if (options.cursor !== undefined && options.cursor !== null && typeof options.cursor !== 'string') throw validation('A cursor is the text a list gave')
+  return { prefix, limit, cursor: (options.cursor as string | null | undefined) || null }
 }
 
 /**

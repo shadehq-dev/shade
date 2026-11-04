@@ -2,7 +2,7 @@
 
 import { createElement, useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react'
 import { callUserRoute } from '@shadestack/client/user'
-import { createIsland, listenIsland, type ResolvedClientIsland } from '@shadestack/render/island'
+import { connectIsland, createIsland, type ResolvedClientIsland } from '@shadestack/render/island'
 import { reactProps, renderNode } from './nodes'
 
 /*
@@ -18,12 +18,7 @@ export function ShadeClientIsland({ node }: { node: ResolvedClientIsland }): Rea
   const island = useMemo(() => createIsland(node.island, { callRoute: (plugin, route, options) => callUserRoute(plugin, route, options) }), [node.island])
   useSyncExternalStore(island.subscribe, island.version, island.version)
   const root = useRef<HTMLElement>(null)
-  useEffect(() => {
-    if (!root.current) return
-    const stop = listenIsland(root.current, island)
-    void island.start(root.current)
-    return stop
-  }, [island])
+  useEffect(() => (root.current ? connectIsland(island, root.current) : undefined), [island])
   return createElement('shade-island', { ...reactProps('shade-island', node.attributes), ref: root }, ...island.view().map((child, index) => renderNode(child, index)))
 }
 
@@ -32,5 +27,25 @@ export function ShadeWidgets(): ReactNode {
   useEffect(() => {
     void import('@shadestack/render/dom').then(dom => dom.defineWidgets())
   }, [])
+  return null
+}
+
+/**
+ * A page's interactions (decision 0015) running in the browser: the runtime is loaded once the page is mounted, given
+ * the interactions as data (it reads them itself) and started as with every framework (`bootPageInteractions`); it stops
+ * when the page goes. `ShadeTree` renders it only for a page that has interactions. Renders nothing.
+ */
+export function ShadeInteractions({ interactions }: { interactions: unknown }): ReactNode {
+  useEffect(() => {
+    let stop = () => {}
+    let gone = false
+    void import('@shadestack/interactions/runtime').then((runtime) => {
+      if (!gone) stop = runtime.bootPageInteractions({ interactions })
+    })
+    return () => {
+      gone = true
+      stop()
+    }
+  }, [interactions])
   return null
 }

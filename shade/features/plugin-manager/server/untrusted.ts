@@ -1,20 +1,22 @@
+import { advisoryLock } from '../../../kernel/db'
+import { pluginReader, teamMemberIdOf } from '../../../kernel/actor'
 import { and, asc, eq, sql } from 'drizzle-orm'
 import type * as z from 'zod'
-import { asPlugin, type ServiceContext } from '../../../kernel/context'
+import { asPlugin, forPlugin, type ServiceContext } from '../../../kernel/context'
 import { announce } from '../../../kernel/coordination/follow'
 import type { DbOrTx } from '../../../kernel/db'
 import { forbidden, fromZodError, notFound, parseInput, refusedPlugin, validation } from '../../../kernel/errors'
 import type { HookHandlers } from '../../../kernel/hooks'
 import { assertCan } from '../../../kernel/permissions'
 import { readCapped } from '../../../kernel/read-capped'
-import { CAPABILITY_NAMES, SANDBOX_CAPABILITY_OF, type PluginCapabilities, type ResolvedCapabilities } from '../../../kernel/plugins/capabilities'
+import { capabilityDefinition, capabilityNames, type PluginCapabilities, type ResolvedCapabilities } from '../../../kernel/plugins/capabilities'
 import type { PluginRequest, PluginRoute, ShadePlugin } from '../../../kernel/plugins/define'
 import { installedPlugins, isUntrustedPlugin, validatePlugin } from '../../../kernel/plugins/loader'
 import { openSealed } from '../../../kernel/vault'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
 import { sendEmail } from '../../email/server'
 import { countPluginRefusal } from '../../errors/server'
-import { forgetKv, KV_MAX_LIST, kvRowsOf, pluginKv, type KvValue } from '../../kv/server'
+import { forgetKv, kvRowsOf, pluginKv, type KvValue } from '../../kv/server'
 import { getPublicEntry, listPublicEntries } from '../../entries/server'
 import { getCollection } from '../../entries/shared'
 import type { FieldDescriptor } from '../../entries/shared'
@@ -47,8 +49,6 @@ import { untrustedPluginSettings, untrustedPlugins } from './untrusted.sql'
  */
 
 type UntrustedRow = typeof untrustedPlugins.$inferSelect
-
-const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
 
 // ── The sandbox, as core sees it ────────────────────────────────────────────────────────────────────────────
 
@@ -125,7 +125,7 @@ const readQueryOf = (query: unknown): Record<string, string> => {
   return Object.fromEntries(entries) as Record<string, string>
 }
 
-/** Only entries of collections with a public API, the same ones `content:read` may read. */
+/** Only entries of collections with a public API, the same ones the `content` capability may read. */
 const publicCollection = (collection: string | undefined) => !!collection && !!getCollection(collection)?.publicApi
 
 /** A sandbox package's capabilities, or none when this SHADE cannot read its declaration (it gets nothing then). */
@@ -139,7 +139,7 @@ function readCapabilities(manifest: SandboxManifest): ResolvedCapabilities {
 
 /** The sandbox's names (`content:read`, `email:send`, `network:request`) of what a declaration has, sorted. */
 function sandboxNames(resolved: ResolvedCapabilities): SandboxCapability[] {
-  return CAPABILITY_NAMES.filter(name => resolved[name] && SANDBOX_CAPABILITY_OF[name]).map(name => SandboxCapability.parse(SANDBOX_CAPABILITY_OF[name])).sort()
+  return capabilityNames().flatMap(name => (resolved[name] && capabilityDefinition(name)?.sandboxName ? [SandboxCapability.parse(capabilityDefinition(name)!.sandboxName)] : [])).sort()
 }
 
 /** The hosts a declaration's `network` names. */
@@ -147,7 +147,7 @@ const hostsOf = (resolved: ResolvedCapabilities): string[] => (Array.isArray(res
 
 /** A resolved declaration written back as a manifest's `capabilities` (each entry's need and parameters). */
 function declarationOf(resolved: ResolvedCapabilities): PluginCapabilities {
-  return Object.fromEntries(CAPABILITY_NAMES.filter(name => resolved[name]).map(name => [name, { ...(resolved[name]!.need === 'optional' ? { need: 'optional' } : {}), ...resolved[name]!.params }])) as PluginCapabilities
+  return Object.fromEntries(capabilityNames().filter(name => resolved[name]).map(name => [name, { ...(resolved[name]!.need === 'optional' ? { need: 'optional' } : {}), ...resolved[name]!.params }])) as PluginCapabilities
 }
 
 /** The catalog entry for an untrusted plugin: its settings, its routes passed to the sandbox, its hooks, its capabilities. */
@@ -288,8 +288,8 @@ export async function updateUntrustedPluginSettings(ctx: ServiceContext, input: 
   assertCan(ctx.actor, 'plugins.manage')
   const { allowUntrusted } = parseInput(UntrustedPluginSettings, input)
   await ctx.db.transaction(async (tx) => {
-    await tx.insert(untrustedPluginSettings).values({ id: 1, allowed: allowUntrusted, updatedBy: userIdOf(ctx) })
-      .onConflictDoUpdate({ target: untrustedPluginSettings.id, set: { allowed: allowUntrusted, updatedBy: userIdOf(ctx), updatedAt: new Date() } })
+    await tx.insert(untrustedPluginSettings).values({ id: 1, allowed: allowUntrusted, updatedBy: teamMemberIdOf(ctx) })
+      .onConflictDoUpdate({ target: untrustedPluginSettings.id, set: { allowed: allowUntrusted, updatedBy: teamMemberIdOf(ctx), updatedAt: new Date() } })
     await recordAudit(tx, ctx, { action: 'plugins.uploads', targetType: 'plugin', summary: allowUntrusted ? 'Allowed untrusted plugins' : 'Stopped allowing untrusted plugins' })
   })
   return { allowUntrusted }
@@ -380,7 +380,7 @@ export async function checkSandboxPackage(ctx: ServiceContext, file: unknown): P
  * Installs a sandbox package, or updates the untrusted plugin of that name (decision 0007).
  * - Permission: `plugins.manage`. FORBIDDEN while untrusted plugins are not allowed, unless it is signed with a trusted key
  *   (decision 0007; the consent is asked all the same). Who signed it is kept with it.
- * - The consent: `confirmName` must be the plugin's name (VALIDATION otherwise). Typing it agrees to its required
+ * - The consent: `confirm` must be the plugin's name (VALIDATION otherwise). Typing it agrees to its required
  *   capabilities; its optional ones are on only when `accepted` says so (an update keeps what was switched on), and the
  *   states are recorded (`plugin_capabilities`, decision 0008).
  * - A new plugin is installed switched off; an update keeps its switch and settings.
@@ -388,22 +388,22 @@ export async function checkSandboxPackage(ctx: ServiceContext, file: unknown): P
  */
 export async function installSandboxPackage(ctx: ServiceContext, input: z.input<typeof InstallPluginInput>): Promise<PluginConsent> {
   assertCan(ctx.actor, 'plugins.manage')
-  const { file, confirmName, accepted } = parseInput(InstallPluginInput, input)
+  const { file, confirm, accepted } = parseInput(InstallPluginInput, input)
   const plugin = parseSandboxPackage(file)
   const signature = await signatureAllowing(ctx, file)
   const signedBy = signature.status === 'trusted' ? signature.key : null
-  if (confirmName.trim() !== plugin.name) throw validation('Type the plugin\'s name to confirm', [{ path: 'confirmName', message: `Type "${plugin.name}"` }])
+  if (confirm.trim() !== plugin.name) throw validation('Type the plugin\'s name to confirm', [{ path: 'confirm', message: `Type "${plugin.name}"` }])
   const { code, ...manifest } = plugin
   const asked = await ctx.db.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugins'))`)
+    await advisoryLock(tx, 'plugins')
     const [installed] = await tx.select().from(untrustedPlugins).where(eq(untrustedPlugins.name, plugin.name))
     const consent = consentOf(plugin, installed, signature, installed ? await optionalOn(tx, plugin.name) : new Set())
     // The typed name agrees to every required capability; optional ones as the admin switched them, else as they were
     // (off for a new one).
     const agreed: AcceptedCapabilities = { ...Object.fromEntries(consent.consent.capabilities.map(item => [item.name, { on: item.need === 'required' || item.on }])), ...accepted }
     const on = agreedOptional(consent.consent, agreed)
-    await tx.insert(untrustedPlugins).values({ name: plugin.name, version: plugin.version, manifest, code, signedBy, installedBy: userIdOf(ctx) })
-      .onConflictDoUpdate({ target: untrustedPlugins.name, set: { version: plugin.version, manifest, code, signedBy, installedBy: userIdOf(ctx), updatedAt: new Date() } })
+    await tx.insert(untrustedPlugins).values({ name: plugin.name, version: plugin.version, manifest, code, signedBy, installedBy: teamMemberIdOf(ctx) })
+      .onConflictDoUpdate({ target: untrustedPlugins.name, set: { version: plugin.version, manifest, code, signedBy, installedBy: teamMemberIdOf(ctx), updatedAt: new Date() } })
     await recordCapabilityStates(tx, ctx, plugin.name, consent.consent, sandboxCapabilitiesOf(plugin), on)
     await recordAudit(tx, ctx, {
       action: 'plugins.install',
@@ -429,16 +429,16 @@ export async function installSandboxPackage(ctx: ServiceContext, input: z.input<
 /**
  * Removes an untrusted plugin: its code, its kv and its settings.
  * - Permission: `plugins.manage`. NOT_FOUND for names that are not untrusted plugins.
- * - `confirmName` must be the plugin's name (VALIDATION). Audit `plugins.remove`.
+ * - `confirm` must be the plugin's name (VALIDATION). Audit `plugins.remove`.
  */
 export async function removeUntrustedPlugin(ctx: ServiceContext, name: string, input: z.input<typeof RemoveUntrustedPluginInput>): Promise<void> {
   assertCan(ctx.actor, 'plugins.manage')
-  const { confirmName } = parseInput(RemoveUntrustedPluginInput, input)
+  const { confirm } = parseInput(RemoveUntrustedPluginInput, input)
   await ctx.db.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugins'))`)
+    await advisoryLock(tx, 'plugins')
     const [row] = await tx.select().from(untrustedPlugins).where(eq(untrustedPlugins.name, name))
     if (!row) throw notFound('Plugin not found')
-    if (confirmName.trim() !== name) throw validation('Type the plugin\'s name to confirm', [{ path: 'confirmName', message: `Type "${name}"` }])
+    if (confirm.trim() !== name) throw validation('Type the plugin\'s name to confirm', [{ path: 'confirm', message: `Type "${name}"` }])
     // Its kv goes with it (`exportUntrustedPluginData` saves it first, when the admin wants it).
     const stored = await forgetKv(tx, name)
     await tx.delete(untrustedPlugins).where(eq(untrustedPlugins.name, name))
@@ -475,8 +475,8 @@ async function assertUntrusted(db: DbOrTx, plugin: string): Promise<void> {
 }
 
 /**
- * The hosts an untrusted plugin may call: those its `network` capability names, while it has it (decision 0008; a
- * package built before, its `network.hosts` with `network:request`). None otherwise.
+ * The hosts an untrusted plugin may call: those its `network` capability names, while it has it (decision 0008). None
+ * otherwise.
  */
 export async function allowedHostsOf(db: DbOrTx, plugin: string): Promise<string[]> {
   const declared = await declaredCapabilities(db, plugin)
@@ -505,9 +505,12 @@ async function kvCall(ctx: BridgeContext, plugin: string, method: string, params
         await kv.delete(key)
         return null
       case 'kv.list': {
-        // As before: the keys starting with `prefix`, at most 1000, as a list of texts.
-        const prefix = typeof params.prefix === 'string' ? params.prefix : ''
-        return (await kv.list({ prefix, limit: KV_MAX_LIST })).keys.map(item => item.key)
+        // As a trusted plugin's: a page of keys starting with `prefix`, after `cursor`, and the cursor of the next one.
+        return await kv.list({
+          prefix: typeof params.prefix === 'string' ? params.prefix : '',
+          ...(params.limit === undefined || params.limit === null ? {} : { limit: params.limit as number }),
+          ...(params.cursor === undefined || params.cursor === null ? {} : { cursor: params.cursor as string })
+        })
       }
       default:
         return await kv.increment(key, params.by === undefined ? 1 : params.by as number)
@@ -539,21 +542,23 @@ const textOf = (params: Record<string, unknown>, name: string, max: number) => {
 /**
  * One call of an untrusted plugin, checked against what the admin consented to (decision 0008): each method first
  * checks the capability behind it (`needCapability`: declared, allowed for untrusted plugins and, when optional,
- * switched on). The plugin acts as itself: content is read as the most limited role (`ai`), and only what is public.
+ * switched on). The plugin acts as itself: content is read by its own reader (`pluginReader`: reading only), and only
+ * what is public.
  * - `kv.get|set|delete|list|increment` (`kv`): its own kv, through the same service as a trusted plugin's (`pluginKv`,
  *   as the plugin itself): the quotas it declared (by default 10,000 keys of at most 256 KB), keys of its own only,
- *   `ttlMs` on `kv.set`, atomic counters. A package built before always has it.
+ *   `ttlMs` on `kv.set`, atomic counters.
  * - `settings.get`: its own settings, secrets included.
- * - `content.read|entries|entry` (`content`, was `content:read`): a plugin's read model as the read API serves it, by
- *   its path under `/api/v1/content` (`/<plugin>/…`, JSON only), and published entries of collections with a public API.
- * - `email.admins` (`email`, was `email:send`): a notification to the instance's admins, never to other addresses.
+ * - `content.read|entries|entry` (`content`): a plugin's read model as the read API serves it, by its path under
+ *   `/api/v1/content` (`/<plugin>/…`, JSON only), and published entries of collections with a public API.
+ * - `email.admins` (`email`): a notification to the instance's admins, never to other addresses.
  * NOT_FOUND for an unknown plugin or method, FORBIDDEN for a capability it does not have (counted for the plugin),
  * VALIDATION for bad parameters.
  */
 export async function sandboxCall(ctx: BridgeContext, plugin: string, method: string, params: Record<string, unknown> = {}): Promise<unknown> {
   await assertUntrusted(ctx.db, plugin)
   const need = (capability: 'kv' | 'content' | 'email') => needCapability(ctx.db, plugin, capability)
-  const reader: ServiceContext = { ...ctx, actor: { id: SYSTEM_ACTOR_ID, role: 'ai', name: `Plugin ${plugin}` }, via: 'api' } as ServiceContext
+  // The plugin's own reader (as its read models read): the plugin's actor, reading only, recorded as its context.
+  const reader = forPlugin(Object.create(ctx, { actor: { value: pluginReader(plugin), enumerable: true }, via: { value: 'api', enumerable: true } }) as ServiceContext, plugin)
 
   switch (method) {
     case 'kv.get':
@@ -568,7 +573,7 @@ export async function sandboxCall(ctx: BridgeContext, plugin: string, method: st
     // plugin's. Core names no plugin's paths: the caller does.
     case 'content.read':
       await need('content')
-      // Published content only: a preview token it passes opens no draft (`content:read` reads what is published).
+      // Published content only: a preview token it passes opens no draft (the `content` capability reads what is published).
       return jsonOnly(await readPluginModel(reader, textOf(params, 'path', 500), readQueryOf(params.query), { publishedOnly: true }))
     case 'content.entries':
       await need('content')
@@ -582,7 +587,7 @@ export async function sandboxCall(ctx: BridgeContext, plugin: string, method: st
       const text = textOf(params, 'text', 20_000)
       const admins = await ctx.db.select({ email: teamMembers.email }).from(teamMembers).where(and(eq(teamMembers.role, 'admin'), eq(teamMembers.active, true)))
       if (!admins.length) return null
-      await sendEmail(reader, { to: admins.map(admin => admin.email).slice(0, 50), subject: `[${plugin}] ${subject}`, text }, `plugin:${plugin}`)
+      await sendEmail(reader, { to: admins.map(admin => admin.email).slice(0, 50), subject: `[${plugin}] ${subject}`, text })
       return null
     }
     default:

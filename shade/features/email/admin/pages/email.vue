@@ -33,11 +33,10 @@ const { data: log, error: logError, refresh: refreshLog } = await useFetch<Pagin
 })
 
 const blank = () => ({ driver: 'smtp' as 'smtp' | 'brevo', fromName: '', fromAddress: '', smtp: { host: '', port: 587, secure: false, username: '' } })
-const state = reactive(structuredClone(toRaw(view.value?.settings) ?? blank()))
 const secrets = reactive<{ smtpPassword: string, brevoApiKey: string }>({ smtpPassword: '', brevoApiKey: '' })
-const saving = ref(false)
-// Asks before leaving with changes that are not saved (frontend plan step 5): the settings, or a secret typed in.
-useUnsavedGuard(computed(() => JSON.stringify(toRaw(state)) !== JSON.stringify(view.value?.settings ?? blank()) || !!secrets.smtpPassword || !!secrets.brevoApiKey))
+// The draft, and the question before leaving with changes that are not saved (frontend plan step 5): the settings, or
+// a secret typed in.
+const { state } = useSettingsForm(() => view.value?.settings ?? blank(), { alsoUnsaved: () => !!secrets.smtpPassword || !!secrets.brevoApiKey })
 const testTo = ref('')
 const testing = ref(false)
 const readonly = computed(() => !can('settings.update'))
@@ -47,22 +46,15 @@ const drivers = computed(() => [
   { label: t('email.drivers.brevo'), value: 'brevo' }
 ])
 
-async function save() {
-  saving.value = true
-  try {
-    await $fetch('/api/email/settings', {
-      method: 'PUT',
-      body: { ...toRaw(state), ...(secrets.smtpPassword ? { smtpPassword: secrets.smtpPassword } : {}), ...(secrets.brevoApiKey ? { brevoApiKey: secrets.brevoApiKey } : {}) }
-    })
-    Object.assign(secrets, { smtpPassword: '', brevoApiKey: '' })
-    await refresh()
-    toast.add({ title: t('email.saved'), color: 'success' })
-  } catch (error) {
-    toast.add({ title: t('email.saveFailed'), description: apiErrorMessage(error), color: 'error' })
-  } finally {
-    saving.value = false
-  }
-}
+const { busy: saving, run: save } = useApiAction(async () => {
+  await $fetch('/api/email/settings', {
+    method: 'PUT',
+    body: { ...state.value, ...(secrets.smtpPassword ? { smtpPassword: secrets.smtpPassword } : {}), ...(secrets.brevoApiKey ? { brevoApiKey: secrets.brevoApiKey } : {}) }
+  })
+  Object.assign(secrets, { smtpPassword: '', brevoApiKey: '' })
+  await refresh()
+  toast.add({ title: t('email.saved'), color: 'success' })
+}, { failed: 'email.saveFailed' })
 
 async function sendTest() {
   testing.value = true

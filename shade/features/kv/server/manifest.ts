@@ -2,7 +2,7 @@ import * as z from 'zod'
 import {
   CapabilityDataSchema,
   derivedLinesOf,
-  kvWords,
+  grewBy,
   registerCapability,
   widerCapabilityData,
   type CapabilityDefinition
@@ -14,7 +14,7 @@ import { forgetKvOfUsers, KV_DEFAULT_MAX_KEYS, KV_DEFAULT_MAX_VALUE_BYTES, KV_MA
  * The `kv` capability's definition and its privacy entry (decision 0010 point 18; decision 0018; plugin platform design
  * §3.2, §3.6). Each provider registers the capability it gives from its own `manifest.ts`; this one is listed in
  * `exports/manifest-parts.ts`, so it is known wherever plugins load. The retention purge is kv's core schedule
- * (`purge.ts`, `KV_PURGE_JOB`).
+ * (`purge.ts`, `KV_PURGE_SCHEDULE`).
  */
 
 /** The `kv` capability's parameters (as in `PluginCapabilities.kv`, without `need`). */
@@ -31,9 +31,11 @@ export const KvParamsSchema = z.strictObject({
   data: CapabilityDataSchema
 })
 
-/** A number that grew, in words: `maxKeys 10000 → 20000`. */
-const grew = (label: string, prev: number | undefined, next: number | undefined, fallback: number): string[] =>
-  (next ?? fallback) > (prev ?? fallback) ? [`${label} ${prev ?? fallback} → ${next ?? fallback}`] : []
+/** The `kv` capability's limits in words, for the consent (a higher quota asks again through its `wider`). */
+const kvWords = (params: KvParams): string[] => [
+  `at most ${params.maxKeys ?? KV_DEFAULT_MAX_KEYS} keys`,
+  `values of at most ${Math.round((params.maxValueBytes ?? KV_DEFAULT_MAX_VALUE_BYTES) / 1024)} KB`
+]
 
 /**
  * How SHADE knows the `kv` capability (decision 0008 point 1): for both kinds of plugin, optional or required.
@@ -44,6 +46,7 @@ const grew = (label: string, prev: number | undefined, next: number | undefined,
 export function kvCapability(): CapabilityDefinition<KvParams> {
   return {
     name: 'kv',
+    sandboxName: 'kv',
     allowedFor: 'both',
     params: KvParamsSchema,
     lines: plugin => derivedLinesOf(plugin, 'kv'),
@@ -53,8 +56,8 @@ export function kvCapability(): CapabilityDefinition<KvParams> {
     canBeOptional: true,
     available: () => true,
     wider: (prev, next) => [
-      ...grew('maxKeys', prev.maxKeys, next.maxKeys, KV_DEFAULT_MAX_KEYS),
-      ...grew('maxValueBytes', prev.maxValueBytes, next.maxValueBytes, KV_DEFAULT_MAX_VALUE_BYTES),
+      ...grewBy('maxKeys', prev.maxKeys, next.maxKeys, KV_DEFAULT_MAX_KEYS),
+      ...grewBy('maxValueBytes', prev.maxValueBytes, next.maxValueBytes, KV_DEFAULT_MAX_VALUE_BYTES),
       ...widerCapabilityData(prev.data, next.data)
     ],
     data: params => params.data

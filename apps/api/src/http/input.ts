@@ -21,13 +21,29 @@ export async function body<T extends z.ZodType>(c: Context, schema: T): Promise<
  */
 export async function rawBody(c: Context): Promise<unknown> {
   const text = await c.req.text()
-  if (!text.trim()) return {}
+  return text.trim() ? jsonOf(text) : {}
+}
+
+/** A body's text as JSON (review API 13): every route reads JSON the same way, malformed JSON → VALIDATION. */
+export function jsonOf(text: string): unknown {
   try {
     return JSON.parse(text)
   } catch {
     throw validation('Request body is not valid JSON')
   }
 }
+
+/** A body's text as JSON when it is JSON, else undefined: for a body that never said it was JSON. */
+export function jsonOrNothing(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return undefined
+  }
+}
+
+/** Whether a request says its body is JSON (`application/json`, `application/…+json`). */
+export const sendsJson = (c: Context): boolean => /^application\/(?:[\w.-]+\+)?json\b/i.test(c.req.header('content-type') ?? '')
 
 /** Query string parsed with `schema`. Repeated keys arrive as arrays. */
 export function query<T extends z.ZodType>(c: Context, schema: T): z.output<T> {

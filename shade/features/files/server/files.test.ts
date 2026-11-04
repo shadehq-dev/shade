@@ -1,4 +1,5 @@
 // The capability check the API runs (a plugin without `files` is refused), as the plugin manager registers it.
+import { FilesParamsSchema } from '../shared/capability'
 import '../../plugin-manager/server/capabilities'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../exports/tables'
@@ -11,7 +12,9 @@ import { resetPermissions } from '../../../kernel/permissions'
 import { definePlugin } from '../../../kernel/plugins/define'
 import { setPluginSwitch } from '../../../kernel/plugins/switch'
 import { fileRowsOf, forgetFiles, pluginFiles, PLUGIN_FILE_MAX_BYTES } from './files'
-import { purgePluginFiles } from './purge'
+// The purge of files by retention kind, as the API loads it.
+import './purge'
+import { previewPurge, purgeExpired } from '../../retention/server/retention'
 
 /*
  * Private files (decision 0010 point 21; Dimitri, 31 October 2026: in Postgres, never served): a plugin keeps its own
@@ -22,7 +25,7 @@ const shop = definePlugin({
   name: 'shop',
   version: '1.0.0',
   description: 'Test only',
-  retention: [{ key: 'invoices', label: 'labels.invoices', defaultDays: 30, minDays: 1, purge: async () => 0 }],
+  retention: [{ key: 'invoices', label: 'labels.invoices', defaultDays: 30, minDays: 1 }],
   capabilities: { files: { maxBytes: 1000, data: { purpose: 'labels.invoices', personal: 'none', retention: 'invoices' } } }
 })
 /** Another plugin with files: it never sees the shop's. */
@@ -76,6 +79,8 @@ describe.skipIf(!TEST_DATABASE_URL)('private files of plugins (decision 0010 poi
     // Another plugin's keys are its own: the same key is another file, and the shop's are out of reach.
     expect(await files('other').get('invoices/2026-0001.pdf')).toBeNull()
     expect((await files('other').list()).files).toEqual([])
+    // A page is 1 to 1000 keys, as kv's: more is refused, not quietly cut (review foundation 11).
+    await expect(files('shop').list({ limit: 5000 })).rejects.toMatchObject({ code: 'VALIDATION' })
     await files('shop').delete('notes.txt')
     expect(await files('shop').get('notes.txt')).toBeNull()
   })
@@ -109,15 +114,26 @@ describe.skipIf(!TEST_DATABASE_URL)('private files of plugins (decision 0010 poi
   it('purges the files older than the plugin\'s retention kind, and is backed up and deleted when it is uninstalled', async () => {
     await files('shop').put('invoices/old.pdf', bytes('%PDF'), pdf)
     await files('other').put('notes.txt', bytes('kept'), { contentType: 'text/plain' })
-    expect(await purgePluginFiles(ctx(system))).toEqual({})
-    // 31 days later: past the shop's 30 days; the other plugin declares no retention, so keeps its own.
-    expect(await purgePluginFiles(ctx(system), new Date(Date.now() + 31 * 86_400_000))).toEqual({ 'shop.invoices': 1 })
+    expect(await purgeExpired(ctx(system))).not.toHaveProperty('shop.invoices')
+    // 31 days later: past the shop's 30 days, in retention's own purge and its preview; the other plugin declares no
+    // retention, so keeps its own.
+    const later = new Date(Date.now() + 31 * 86_400_000)
+    expect(await previewPurge(ctx(system), later)).toMatchObject({ 'shop.invoices': 1 })
+    expect(await purgeExpired(ctx(system), later)).toMatchObject({ 'shop.invoices': 1 })
     expect(await files('shop').get('invoices/old.pdf')).toBeNull()
     expect(await files('other').get('notes.txt')).not.toBeNull()
-    await expect(purgePluginFiles(ctx())).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
     // Its backup keeps each body as base64; then they go.
     expect(await fileRowsOf(test.db, 'other')).toMatchObject([{ key: 'notes.txt', body: Buffer.from('kept').toString('base64') }])
     expect(await forgetFiles(test.db, 'other')).toBe(1)
     expect((await files('other').list()).files).toEqual([])
+  })
+})
+
+describe('the files capability (review plugins 9)', () => {
+  it('refuses files kept per user, which nothing finds or erases yet', () => {
+    const data = (personal: string) => FilesParamsSchema.safeParse({ maxBytes: 1000, data: { purpose: 'x', personal } }).success
+    expect(data('user')).toBe(false)
+    expect(data('person')).toBe(true)
+    expect(data('none')).toBe(true)
   })
 })

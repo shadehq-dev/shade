@@ -13,7 +13,7 @@ import { listAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { setOptionalCapability } from '../../plugin-manager/server/capabilities'
 import { installSandboxPackage, listUntrustedPluginRows, removeUntrustedPlugin, sandboxCall, untrustedPluginOf, updateUntrustedPluginSettings } from '../../plugin-manager/server/untrusted'
 import { erasePersonalData, findPersonalData } from '../../privacy/server/privacy'
-import { updateRetention } from '../../retention/server/retention'
+import { purgeExpired, updateRetention } from '../../retention/server/retention'
 import { deleteUser } from '../../users/server/users'
 import { uninstallPlugin } from '../../plugin-manager/server/turn-off'
 import { pluginKv } from './kv'
@@ -70,7 +70,7 @@ describe.skipIf(!TEST_DATABASE_URL)('pluginKv (decision 0010)', () => {
   async function untrusted(name: string, capabilities: Record<string, unknown> = { kv: { data: keepsNothing } }) {
     await installSandboxPackage(as(), {
       file: { format: 1, name, version: '1.0.0', description: 'Keeps things', capabilities, routes: [], code: 'export default { fetch() { return new Response("{}") } }' },
-      confirmName: name
+      confirm: name
     })
     setUntrustedPlugins((await listUntrustedPluginRows(test.db)).map(row => untrustedPluginOf(row, noSandbox)))
   }
@@ -206,7 +206,7 @@ describe.skipIf(!TEST_DATABASE_URL)('pluginKv (decision 0010)', () => {
     expect(await sandboxCall(bridge(), 'alpha', 'kv.get', { key: 'secret' })).toBe('alpha')
     expect(await sandboxCall(bridge(), 'beta', 'kv.get', { key: 'secret' })).toBe('beta')
     // Each lists, counts, deletes only its own.
-    expect(await sandboxCall(bridge(), 'alpha', 'kv.list', {})).toEqual(['secret'])
+    expect(await sandboxCall(bridge(), 'alpha', 'kv.list', {})).toMatchObject({ keys: [{ key: 'secret' }], cursor: null })
     expect(await own('other').get('hits')).toBeNull()
     expect(await sandboxCall(bridge(), 'beta', 'kv.increment', { key: 'hits' })).toBe(1)
     await sandboxCall(bridge(), 'beta', 'kv.delete', { key: 'secret' })
@@ -233,7 +233,7 @@ describe.skipIf(!TEST_DATABASE_URL)('pluginKv (decision 0010)', () => {
     expect(() => own('counter').forUser('not-an-id')).toThrow(/A user is named by their account's id/)
 
     // Removing an untrusted plugin deletes only its keys.
-    await removeUntrustedPlugin(as(), 'alpha', { confirmName: 'alpha' })
+    await removeUntrustedPlugin(as(), 'alpha', { confirm: 'alpha' })
     expect((await test.db.select({ plugin: tables.pluginKvData.plugin }).from(tables.pluginKvData)).map(row => row.plugin).sort()).toEqual(['beta', 'counter', 'counter', 'counter', 'other'])
   })
 
@@ -242,7 +242,7 @@ describe.skipIf(!TEST_DATABASE_URL)('pluginKv (decision 0010)', () => {
       name: 'shop',
       version: '1.0.0',
       description: 'Keeps carts',
-      retention: [{ key: 'carts', label: 'labels.carts', defaultDays: 30, minDays: 1, purge: async () => 0 }],
+      retention: [{ key: 'carts', label: 'labels.carts', defaultDays: 30, minDays: 1 }],
       capabilities: { kv: { data: { purpose: 'labels.carts', personal: 'user', retention: 'carts' } } }
     } as never)
     await load(shop as never)
@@ -275,7 +275,7 @@ describe.skipIf(!TEST_DATABASE_URL)('pluginKv (decision 0010)', () => {
       name: 'shop',
       version: '1.0.0',
       description: 'Keeps carts',
-      retention: [{ key: 'carts', label: 'labels.carts', defaultDays: 30, minDays: 1, purge: async () => 0 }],
+      retention: [{ key: 'carts', label: 'labels.carts', defaultDays: 30, minDays: 1 }],
       capabilities: { kv: { data: { purpose: 'labels.carts', personal: 'user', retention: 'carts' } } }
     } as never)
     await load(shop as never, counter())
@@ -287,7 +287,7 @@ describe.skipIf(!TEST_DATABASE_URL)('pluginKv (decision 0010)', () => {
     await own('counter').set('stale', 1)
     const days = (n: number) => sql`now() - ${`${n} days`}::interval`
     await test.db.update(tables.pluginKvData).set({ updatedAt: days(31) }).where(sql`${tables.pluginKvData.key} in ('stale') or ${tables.pluginKvData.userId} is not null`)
-    expect(await purgeKvKeys(as())).toEqual({ 'shop.carts': 2 })
+    expect(await purgeExpired(as())).toMatchObject({ 'shop.carts': 2 })
     expect((await test.db.select().from(tables.pluginKvData)).map(row => `${row.plugin} ${row.key}`).sort()).toEqual(['counter stale', 'shop fresh'])
     const [entry] = (await listAudit(as(), { action: 'retention.purge' })).items
     expect(entry).toMatchObject({ targetId: 'shop.carts', meta: { count: 2, capability: 'kv' } })
@@ -295,8 +295,8 @@ describe.skipIf(!TEST_DATABASE_URL)('pluginKv (decision 0010)', () => {
     await updateRetention(as(), { days: { 'shop.carts': 60 } })
     await own('shop').set('stale', 1)
     await test.db.update(tables.pluginKvData).set({ updatedAt: days(31) }).where(eq(tables.pluginKvData.key, 'stale'))
-    expect(await purgeKvKeys(as())).toEqual({})
-    // Only the system or an admin runs it.
+    expect(await purgeExpired(as())).not.toHaveProperty('shop.carts')
+    // Only the system or an admin runs them.
     await expect(purgeKvKeys(as('editor'))).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 

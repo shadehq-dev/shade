@@ -17,6 +17,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./canvas": "./src/canvas.ts",
+    "./render": "./src/render.ts",
     "./user": "./src/user.ts"
   },
   "scripts": {
@@ -28,6 +29,7 @@
   "dependencies": {
     "@shadestack/core": "workspace:*",
     "@shadestack/interactions": "workspace:*",
+    "@shadestack/render": "workspace:*",
     "@shadestack/tree": "workspace:*"
   }
 }

@@ -6,7 +6,7 @@ import { setPluginSwitch } from '../../../../kernel/plugins/switch'
  * default layout; `reload()` after switching a plugin. The server enforces the same switch on every request.
  */
 export function usePluginSwitch() {
-  const enabled = useState<string[] | null>('plugin-switch', () => null)
+  const enabled = useState<string[] | null>(STATE_KEYS.pluginSwitch, () => null)
 
   async function load(force = false): Promise<void> {
     if (enabled.value && !force) return

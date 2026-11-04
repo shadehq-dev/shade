@@ -66,23 +66,10 @@ export const QueueParamsSchema = z.strictObject({
 /** `process` (decision 0010 point 16): each process with its mode and limits. */
 export const ProcessCapabilityParamsSchema = z.strictObject({ processes: z.record(ShortName, ProcessParamsSchema) })
 
-/** `files` (decision 0010 point 21): the most its private files may hold together (at most 10 GB: they are in Postgres), and what they keep. */
-export const FilesParamsSchema = z.strictObject({ maxBytes: z.number().int().min(1).max(10 * 1024 * 1024 * 1024), data: CapabilityDataSchema })
-
-/** A webhook event's name within its plugin, such as `order.paid`; it is sent as `<plugin>.order.paid`. */
-export const WebhookEventName = z.string().regex(/^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/, 'Use lowercase words joined by dots, such as order.paid').max(60)
-
-/**
- * `webhooks` (decision 0010 point 20): outgoing only, the events the plugin sends, each with what it means in English
- * (at least one). Where they go is the admins' to set up on the Webhooks screen (Dimitri, 31 October 2026); the
- * delivery log is core's, with its own retention.
- */
-export const WebhooksParamsSchema = z.strictObject({
-  events: z.record(WebhookEventName, z.string().min(1).max(200)).refine(events => Object.keys(events).length > 0 && Object.keys(events).length <= 50, 'List between 1 and 50 events')
-})
-
-/** `notify` (decision 0010 point 25): its channels, email first. */
-export const NotifyParamsSchema = z.strictObject({ channels: z.array(z.enum(['email'])).min(1).max(5) })
+// Their own features' (each gives the capability, review foundation 3); here too for the plugin manager's screens.
+export { FilesParamsSchema } from '../../files/shared'
+export { NotifyParamsSchema } from '../../notify/shared'
+export { WebhookEventName, WebhooksParamsSchema } from '../../webhooks/shared'
 
 /** `sideContainer` (decision 0002 point 9): each container pinned by digest, with its memory, CPUs and ports. */
 export const SideContainerParamsSchema = z.strictObject({
@@ -171,7 +158,7 @@ export interface CapabilityConsent {
 export const AcceptedCapabilities = z.partialRecord(CapabilityNameSchema, z.strictObject({ on: z.boolean() }))
 export type AcceptedCapabilities = z.infer<typeof AcceptedCapabilities>
 
-/** `PATCH /api/plugins/capabilities/:name/:capability`: an optional capability switched on or off. */
+/** `PUT /api/plugins/capabilities/:name/:capability`: an optional capability switched on or off. */
 export const SetOptionalCapabilityInput = z.strictObject({ on: z.boolean() })
 export type SetOptionalCapabilityInput = z.infer<typeof SetOptionalCapabilityInput>
 
@@ -188,6 +175,16 @@ export const PackageConsentInput = z.strictObject({
   uses: z.array(z.string().min(1).max(200)).max(500).default([])
 })
 export type PackageConsentInput = z.input<typeof PackageConsentInput>
+
+/**
+ * Installing a server package (decision 0007): the admin agrees to trust it (`acceptTrusted`), with what the consent
+ * screen listed (`accepted`). The service checks both, whoever calls it (review API 4).
+ */
+export const InstallPluginPackageConsent = z.strictObject({
+  acceptTrusted: z.literal(true, { message: 'Agree to trust this plugin' }),
+  accepted: PackageConsentInput.optional()
+})
+export type InstallPluginPackageConsent = z.input<typeof InstallPluginPackageConsent>
 
 /** True for a data declaration (decision 0018), as a capability's `data` parameter holds it. */
 export function isCapabilityData(value: unknown): value is CapabilityData {

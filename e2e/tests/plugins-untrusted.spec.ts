@@ -39,7 +39,7 @@ async function stopLikeTheWatchdog(name: string, reason: string): Promise<void> 
 test('uploads a plugin, consents, runs it in the sandbox and removes it', async ({ page }) => {
   // Start clean, whatever an earlier run left.
   await page.request.post('/api/plugins/catalog/greeter/turn-off', { data: { confirm: 'greeter' } })
-  await page.request.post('/api/plugins/uploads/greeter/remove', { data: { confirmName: 'greeter' } })
+  await page.request.post('/api/plugins/uploads/greeter/remove', { data: { confirm: 'greeter' } })
   await page.request.put('/api/plugins/uploads/settings', { data: { allowUntrusted: false } })
 
   await page.goto('/plugins')
@@ -53,7 +53,7 @@ test('uploads a plugin, consents, runs it in the sandbox and removes it', async 
   const consent = page.getByRole('dialog', { name: 'Install greeter?' })
   await expect(consent.getByText('Nobody has checked this plugin\'s code.')).toBeVisible()
   await expect(consent.getByText('Keep its own data')).toBeVisible()
-  // Generated from its capabilities (decision 0008): a package built before reads its list, its routes as http.
+  // Generated from its capabilities declaration (decision 0008): its route under http.
   await expect(consent.getByTestId('plugin-consent-capability-http')).toContainText('GET /greet (public)')
   await expect(consent.getByTestId('plugin-consent-trust')).toContainText('An untrusted plugin: it runs in the sandbox')
   await expect(consent.getByRole('button', { name: 'Install' })).toBeDisabled()
@@ -119,7 +119,7 @@ test('uploads a plugin, consents, runs it in the sandbox and removes it', async 
  * uploaded; the consent says who signed it, and so does its card.
  */
 test('installs a plugin signed with a trusted key while uploads are off', async ({ page }) => {
-  await page.request.post('/api/plugins/uploads/greeter-signed/remove', { data: { confirmName: 'greeter-signed' } })
+  await page.request.post('/api/plugins/uploads/greeter-signed/remove', { data: { confirm: 'greeter-signed' } })
   await page.request.put('/api/plugins/uploads/settings', { data: { allowUntrusted: false } })
 
   await page.goto('/plugins')
@@ -159,6 +159,7 @@ test('shows the admin page of an uploaded plugin and keeps what is saved for the
     name: 'stations',
     version: '1.0.0',
     description: 'Weather stations',
+    capabilities: { kv: { data: { personal: 'none', purpose: 'The station it shows' } }, adminPages: {} },
     adminPages: [{
       slug: 'settings',
       title: { en: 'Weather stations', nl: 'Weerstations' },
@@ -168,9 +169,9 @@ test('shows the admin page of an uploaded plugin and keeps what is saved for the
     code: 'export default { fetch() { return Response.json({}) } }'
   }
   await page.request.post('/api/plugins/catalog/stations/turn-off', { data: { confirm: 'stations' } })
-  await page.request.post('/api/plugins/uploads/stations/remove', { data: { confirmName: 'stations' } })
+  await page.request.post('/api/plugins/uploads/stations/remove', { data: { confirm: 'stations' } })
   await page.request.put('/api/plugins/uploads/settings', { data: { allowUntrusted: true } })
-  expect((await page.request.post('/api/plugins/uploads', { data: { file: plugin, confirmName: 'stations' } })).status()).toBe(201)
+  expect((await page.request.post('/api/plugins/uploads', { data: { file: plugin, confirm: 'stations' } })).status()).toBe(201)
   expect((await page.request.put('/api/plugins/catalog/stations/enabled', { data: { enabled: true } })).ok()).toBe(true)
 
   await page.goto('/plugins')
@@ -187,7 +188,7 @@ test('shows the admin page of an uploaded plugin and keeps what is saved for the
   expect(stored.data['admin:settings']).toEqual({ station: 'De Bilt' })
 
   await page.request.post('/api/plugins/catalog/stations/turn-off', { data: { confirm: 'stations' } })
-  await page.request.post('/api/plugins/uploads/stations/remove', { data: { confirmName: 'stations' } })
+  await page.request.post('/api/plugins/uploads/stations/remove', { data: { confirm: 'stations' } })
   await page.request.put('/api/plugins/uploads/settings', { data: { allowUntrusted: false } })
 })
 
@@ -220,12 +221,12 @@ test('serves an untrusted plugin\'s SVG with its declared cache and a policy tha
     code
   }
   await page.request.post('/api/plugins/catalog/cards/turn-off', { data: { confirm: 'cards' } })
-  await page.request.post('/api/plugins/uploads/cards/remove', { data: { confirmName: 'cards' } })
+  await page.request.post('/api/plugins/uploads/cards/remove', { data: { confirm: 'cards' } })
   await page.request.put('/api/plugins/uploads/settings', { data: { allowUntrusted: true } })
   // The consent shows the route's cache in its line.
   const checked = await (await page.request.post('/api/plugins/uploads/check', { data: { file: plugin } })).json() as { capabilityConsent?: { name: string, lines: string[] }[] }
   expect(JSON.stringify(checked)).toContain('GET /card (public, cached 300 s, stale 60 s)')
-  expect((await page.request.post('/api/plugins/uploads', { data: { file: plugin, confirmName: 'cards' } })).status()).toBe(201)
+  expect((await page.request.post('/api/plugins/uploads', { data: { file: plugin, confirm: 'cards' } })).status()).toBe(201)
   expect((await page.request.put('/api/plugins/catalog/cards/enabled', { data: { enabled: true } })).ok()).toBe(true)
 
   // The sandbox follows within seconds.
@@ -244,6 +245,6 @@ test('serves an untrusted plugin\'s SVG with its declared cache and a policy tha
   expect(count.headers()['cdn-cache-control']).toBeUndefined()
 
   await page.request.post('/api/plugins/catalog/cards/turn-off', { data: { confirm: 'cards' } })
-  await page.request.post('/api/plugins/uploads/cards/remove', { data: { confirmName: 'cards' } })
+  await page.request.post('/api/plugins/uploads/cards/remove', { data: { confirm: 'cards' } })
   await page.request.put('/api/plugins/uploads/settings', { data: { allowUntrusted: false } })
 })

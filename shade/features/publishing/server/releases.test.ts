@@ -5,7 +5,7 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../
 import { PAGES, POSTS, createPage, deletePage, getPage, loadEntryProbe, publishPage, resetEntryProbe } from '../../../kernel/plugins/fixtures/entry-probe/testing'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { createEntry, getEntry, saveEntry } from '../../entries/server/collections'
-import { localParts } from '../../calendars/server/time'
+import { localParts } from '../../../kernel/time'
 import { createCustomRole } from '../../team/server/roles'
 import { createTeamMember } from '../../team/server/team'
 import { addToRelease, createRelease, deleteRelease, getRelease, listReleases, publishRelease, releaseOfItem, removeFromRelease, updateRelease } from './releases'

@@ -24,7 +24,7 @@ const can = useCan()
 const toast = useToast()
 const { reload: reloadSwitch } = usePluginSwitch()
 
-useSeoMeta({ title: () => t('plugins.title') })
+useSeoMeta({ title: () => t('pluginManager.title') })
 
 const { data: plugins, error, refresh: refreshPlugins } = await useFetch<PluginInfo[]>('/api/plugins/catalog', { default: () => [] })
 const { data: trust, refresh: refreshTrust } = await useFetch<TrustInfo>('/api/plugins/trust')
@@ -71,9 +71,9 @@ async function toggle(plugin: PluginInfo, enabled: boolean) {
   try {
     await $fetch(`/api/plugins/catalog/${plugin.name}/enabled`, { method: 'PUT', body: { enabled } })
     await Promise.all([refresh(), reloadSwitch()])
-    toast.add({ title: enabled ? t('plugins.switchedOn', { name: titleOf(plugin) }) : t('plugins.switchedOff', { name: titleOf(plugin) }), color: 'success' })
+    toast.add({ title: enabled ? t('pluginManager.switchedOn', { name: titleOf(plugin) }) : t('pluginManager.switchedOff', { name: titleOf(plugin) }), color: 'success' })
   } catch (error) {
-    toast.add({ title: t('plugins.switchFailed'), description: apiErrorMessage(error), color: 'error' })
+    toast.add({ title: t('pluginManager.switchFailed'), description: apiErrorMessage(error), color: 'error' })
   } finally {
     busy.value = null
   }
@@ -86,6 +86,11 @@ async function onApprovalsChanged() {
   await Promise.all([refresh(), reloadSwitch()])
 }
 
+/** An untrusted plugin installed: the list, and the switch (its pages join the sidebar once it is on). */
+async function onInstalled() {
+  await Promise.all([refresh(), reloadSwitch()])
+}
+
 async function onSaved() {
   await refresh()
   settingsOf.value = null
@@ -94,7 +99,7 @@ async function onSaved() {
 async function onTurnedOff(plugin: PluginInfo) {
   turningOff.value = null
   await Promise.all([refresh(), reloadSwitch()])
-  toast.add({ title: t('plugins.switchedOff', { name: titleOf(plugin) }), color: 'success' })
+  toast.add({ title: t('pluginManager.switchedOff', { name: titleOf(plugin) }), color: 'success' })
 }
 
 async function onRemoved() {
@@ -110,8 +115,8 @@ async function onUninstalled() {
 const confirm = useConfirm()
 async function deleteBackup(backup: PluginBackupSummary) {
   const ok = await confirm({
-    title: t('plugins.backups.deleteTitle', { name: titleNamed(backup.plugin) }),
-    description: t('plugins.backups.deleteDescription'),
+    title: t('pluginManager.backups.deleteTitle', { name: titleNamed(backup.plugin) }),
+    description: t('pluginManager.backups.deleteDescription'),
     confirmLabel: t('common.actions.delete'),
     danger: true
   })
@@ -120,7 +125,7 @@ async function deleteBackup(backup: PluginBackupSummary) {
     await $fetch(`/api/plugins/catalog/backups/${backup.id}`, { method: 'DELETE' })
     await refreshBackups()
   } catch (error) {
-    toast.add({ title: t('plugins.backups.deleteFailed'), description: apiErrorMessage(error), color: 'error' })
+    toast.add({ title: t('pluginManager.backups.deleteFailed'), description: apiErrorMessage(error), color: 'error' })
   }
 }
 
@@ -131,7 +136,7 @@ const settingsPath = (capability: string) => (capability === 'user-accounts' ? '
 <template>
   <UDashboardPanel id="plugins">
     <template #header>
-      <UDashboardNavbar :title="t('plugins.title')">
+      <UDashboardNavbar :title="t('pluginManager.title')">
         <template #leading>
           <UDashboardSidebarCollapse />
         </template>
@@ -141,15 +146,15 @@ const settingsPath = (capability: string) => (capability === 'user-accounts' ? '
     <template #body>
       <div class="mx-auto flex w-full max-w-3xl flex-col gap-4">
         <p class="text-sm text-muted">
-          {{ t('plugins.intro') }}
+          {{ t('pluginManager.intro') }}
         </p>
         <InstanceTrustCard v-if="trust" :trust="trust" />
         <PluginPackagesPanel v-if="manage" :key="packagesKey" @changed="refresh" />
         <!-- Approvals (decision 0007 point 6): only while the operator switched them on. -->
         <PluginApprovalPanel v-if="manage && trust?.approvalsOn" :approved="trust.approved" @changed="onApprovalsChanged" />
-        <PluginUntrustedPanel v-if="manage" @installed="refresh" @changed="refreshTrust" />
+        <PluginUntrustedPanel v-if="manage" @installed="onInstalled" @changed="refreshTrust" />
         <ListError v-if="error" :error="error" @retry="refresh()" />
-        <ListEmpty v-else-if="!plugins.length" icon="i-lucide-puzzle" :title="t('plugins.none')" />
+        <ListEmpty v-else-if="!plugins.length" icon="i-lucide-puzzle" :title="t('pluginManager.none')" />
         <UCard v-for="plugin in plugins" :key="plugin.name" :data-testid="`plugin-${plugin.name}`">
           <div class="flex items-start gap-4">
             <div class="min-w-0 flex-1">
@@ -161,26 +166,26 @@ const settingsPath = (capability: string) => (capability === 'user-accounts' ? '
                   v-if="plugin.enabled"
                   color="success"
                   variant="subtle"
-                  :label="t('plugins.status.on')"
+                  :label="t('pluginManager.status.on')"
                 />
                 <UBadge
                   v-else-if="plugin.holdsData"
                   color="neutral"
                   variant="subtle"
-                  :label="t('plugins.status.offDataKept')"
+                  :label="t('pluginManager.status.offDataKept')"
                 />
                 <UBadge
                   v-else-if="!plugin.needsSetup"
                   color="neutral"
                   variant="subtle"
-                  :label="t('plugins.status.off')"
+                  :label="t('pluginManager.status.off')"
                 />
                 <!-- Also next to "Off, data kept": it says why the switch is disabled. -->
                 <UBadge
                   v-if="!plugin.enabled && plugin.needsSetup"
                   color="warning"
                   variant="subtle"
-                  :label="t('plugins.status.needsSetup')"
+                  :label="t('pluginManager.status.needsSetup')"
                 />
                 <PluginTrustBadge v-if="plugin.trust" :trust="plugin.trust" />
                 <span class="text-xs text-dimmed">{{ plugin.version }}</span>
@@ -189,17 +194,17 @@ const settingsPath = (capability: string) => (capability === 'user-accounts' ? '
                 {{ descriptionOf(plugin) }}
               </p>
               <p v-if="plugin.missingCapabilities.length" class="mt-1 text-xs text-warning">
-                {{ t('plugins.missingCapabilities') }}
+                {{ t('pluginManager.missingCapabilities') }}
                 <template v-for="(capability, index) in plugin.missingCapabilities" :key="capability">
                   <span v-if="index">, </span>
-                  <ULink :to="settingsPath(capability)" class="underline">{{ t(`plugins.capabilitySettings.${capability}`) }}</ULink>
+                  <ULink :to="settingsPath(capability)" class="underline">{{ t(`pluginManager.capabilitySettings.${capability}`) }}</ULink>
                 </template>
               </p>
               <!-- Who signed its sandbox package is on its trust badge. -->
               <p v-if="plugin.untrusted" class="mt-1 text-xs text-muted">
-                {{ plugin.untrusted.author ? t('plugins.untrusted.consent.author', { author: plugin.untrusted.author }) : t('plugins.untrusted.consent.noAuthor') }}
+                {{ plugin.untrusted.author ? t('pluginManager.untrusted.consent.author', { author: plugin.untrusted.author }) : t('pluginManager.untrusted.consent.noAuthor') }}
                 ·
-                {{ [t('plugins.untrusted.capabilities.kv'), ...plugin.untrusted.capabilities.map(capability => t(`plugins.untrusted.capabilities.${capability.replace(':', '_')}`))].join(' · ') }}
+                {{ plugin.untrusted.capabilities.map(capability => t(`pluginManager.untrusted.capabilities.${capability.replace(':', '_')}`)).join(' · ') }}
                 <template v-if="plugin.untrusted.hosts.length">
                   ({{ plugin.untrusted.hosts.join(', ') }})
                 </template>
@@ -211,13 +216,13 @@ const settingsPath = (capability: string) => (capability === 'user-accounts' ? '
                 :title="plugin.untrusted.stoppedReason"
                 data-testid="plugin-stopped"
               >
-                {{ t('plugins.untrusted.stopped') }}
+                {{ t('pluginManager.untrusted.stopped') }}
               </p>
               <p v-if="plugin.requires.length" class="mt-1 text-xs text-muted">
-                {{ t('plugins.requires', { names: plugin.requires.map(titleNamed).join(', ') }) }}
+                {{ t('pluginManager.requires', { names: plugin.requires.map(titleNamed).join(', ') }) }}
               </p>
               <p v-if="plugin.requiredBy.length" class="mt-1 text-xs text-muted">
-                {{ t('plugins.requiredBy', { names: plugin.requiredBy.map(titleNamed).join(', ') }) }}
+                {{ t('pluginManager.requiredBy', { names: plugin.requiredBy.map(titleNamed).join(', ') }) }}
               </p>
               <!-- Its capabilities (decision 0008): active or skipped, with a switch for each optional one. -->
               <PluginCapabilitiesList :plugin="plugin.name" class="mt-1" />
@@ -243,7 +248,7 @@ const settingsPath = (capability: string) => (capability === 'user-accounts' ? '
                 variant="ghost"
                 size="sm"
                 icon="i-lucide-trash"
-                :label="t('plugins.untrusted.remove')"
+                :label="t('pluginManager.untrusted.remove')"
                 @click="removing = plugin"
               />
               <template v-if="!plugin.untrusted && !plugin.enabled && plugin.holdsData && manage">
@@ -255,14 +260,14 @@ const settingsPath = (capability: string) => (capability === 'user-accounts' ? '
                   variant="ghost"
                   size="sm"
                   icon="i-lucide-download"
-                  :label="t('plugins.export')"
+                  :label="t('pluginManager.export')"
                 />
                 <UButton
                   color="error"
                   variant="ghost"
                   size="sm"
                   icon="i-lucide-trash"
-                  :label="t('plugins.uninstall.open')"
+                  :label="t('pluginManager.uninstall.open')"
                   @click="uninstalling = plugin"
                 />
               </template>
@@ -272,14 +277,14 @@ const settingsPath = (capability: string) => (capability === 'user-accounts' ? '
                 variant="outline"
                 size="sm"
                 icon="i-lucide-settings"
-                :label="t('plugins.settings.open')"
+                :label="t('pluginManager.settings.open')"
                 @click="settingsOf = plugin"
               />
               <USwitch
                 :model-value="plugin.enabled"
                 :loading="busy === plugin.name"
                 :disabled="!manage || busy !== null || (!plugin.enabled && plugin.needsSetup) || (plugin.enabled && plugin.requiredBy.length > 0)"
-                :aria-label="t('plugins.switchLabel', { name: titleOf(plugin) })"
+                :aria-label="t('pluginManager.switchLabel', { name: titleOf(plugin) })"
                 @update:model-value="toggle(plugin, $event)"
               />
             </div>
@@ -288,15 +293,15 @@ const settingsPath = (capability: string) => (capability === 'user-accounts' ? '
 
         <section v-if="backups.length" class="mt-4 flex flex-col gap-2">
           <h2 class="font-semibold text-highlighted">
-            {{ t('plugins.backups.title') }}
+            {{ t('pluginManager.backups.title') }}
           </h2>
           <p class="text-sm text-muted">
-            {{ t('plugins.backups.help') }}
+            {{ t('pluginManager.backups.help') }}
           </p>
           <ul class="divide-y divide-default rounded-md ring ring-default">
             <li v-for="backup in backups" :key="backup.id" class="flex items-center gap-2 px-3 py-2 text-sm">
               <span class="flex-1">
-                {{ t('plugins.backups.item', { name: titleNamed(backup.plugin), rows: backup.rows, date: formatDate(backup.createdAt) }) }}
+                {{ t('pluginManager.backups.item', { name: titleNamed(backup.plugin), rows: backup.rows, date: formatDate(backup.createdAt) }) }}
               </span>
               <UButton
                 :to="`/api/plugins/catalog/backups/${backup.id}`"
@@ -306,7 +311,7 @@ const settingsPath = (capability: string) => (capability === 'user-accounts' ? '
                 variant="ghost"
                 size="sm"
                 icon="i-lucide-download"
-                :aria-label="`${t('plugins.backups.download')}: ${titleNamed(backup.plugin)}`"
+                :aria-label="`${t('pluginManager.backups.download')}: ${titleNamed(backup.plugin)}`"
               />
               <UButton
                 color="neutral"

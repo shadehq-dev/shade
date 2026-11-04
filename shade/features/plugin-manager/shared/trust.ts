@@ -153,7 +153,7 @@ export type ReauthenticateForApprovalInput = z.infer<typeof ReauthenticateForApp
 export const ApprovePluginInput = z.strictObject({
   hash: z.string().regex(/^[0-9a-f]{64}$/),
   ticket: z.string().min(1).max(200),
-  typedName: z.string().max(40),
+  confirm: z.string().max(40),
   /** What the consent screen listed, as for installing: each capability, optional ones on or off, and the uses. */
   accepted: PackageConsentInput.default({ capabilities: {}, uses: [] }),
   /** Every finding's id (`ApprovalFinding.id`), each ticked. */

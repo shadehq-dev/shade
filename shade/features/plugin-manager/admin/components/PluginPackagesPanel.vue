@@ -44,7 +44,6 @@ const pending = ref<{ file: unknown, summary: PackageSummary } | null>(null)
 const accepted = ref(false)
 const installing = ref(false)
 const removing = ref<string | null>(null)
-const restarting = ref(false)
 
 /** The optional capabilities the admin switched on, by name; an update starts from what was on. */
 const optionalOn = ref<Record<string, boolean>>({})
@@ -62,7 +61,7 @@ function useWords(action: string): string {
   const words = t(key, params.collection ? { collection: collections.bySlug.get(params.collection)?.labels.plural ?? params.collection } : params)
   // Another plugin's shared collection (decision 0009): the consent names that plugin too.
   const shared = params.collection ? pending.value?.summary.sharedUses?.find(use => use.collection === params.collection) : undefined
-  return shared ? `${words} ${t('plugins.packages.consent.uses.sharedBy', { plugin: shared.plugin })}` : words
+  return shared ? `${words} ${t('pluginManager.packages.consent.uses.sharedBy', { plugin: shared.plugin })}` : words
 }
 /** The shared collections of a required plugin this package uses, by their names when known (decision 0009). */
 const sharedOf = (plugin: string) => (pending.value?.summary.sharedUses ?? []).filter(use => use.plugin === plugin).map(use => collections.bySlug.get(use.collection)?.labels.plural ?? use.collection)
@@ -72,14 +71,14 @@ async function chosen(event: Event) {
   if (input.value) input.value.value = ''
   if (!picked) return
   if (picked.size > MAX_PLUGIN_PACKAGE_BYTES) {
-    toast.add({ title: t('plugins.packages.tooLarge'), color: 'error' })
+    toast.add({ title: t('pluginManager.packages.tooLarge'), color: 'error' })
     return
   }
   let file: unknown
   try {
     file = JSON.parse(await picked.text())
   } catch {
-    toast.add({ title: t('plugins.packages.notAPackage'), color: 'error' })
+    toast.add({ title: t('pluginManager.packages.notAPackage'), color: 'error' })
     return
   }
   checking.value = true
@@ -89,7 +88,7 @@ async function chosen(event: Event) {
     optionalOn.value = Object.fromEntries(summary.consent.capabilities.filter(item => item.need === 'optional').map(item => [item.name, item.on]))
     pending.value = { file, summary }
   } catch (error) {
-    toast.add({ title: t('plugins.packages.notAPackage'), description: apiErrorMessage(error), color: 'error' })
+    toast.add({ title: t('pluginManager.packages.notAPackage'), description: apiErrorMessage(error), color: 'error' })
   } finally {
     checking.value = false
   }
@@ -102,12 +101,12 @@ async function install() {
     // What the admin agreed to: trusting it, each capability the consent listed (optional ones as switched), its uses.
     const capabilities = Object.fromEntries(pending.value.summary.consent.capabilities.map(item => [item.name, { on: item.need === 'required' || !!optionalOn.value[item.name] }]))
     await $fetch('/api/plugins/packages', { method: 'POST', body: { file: pending.value.file, acceptTrusted: true, accepted: { capabilities, uses: pending.value.summary.uses } } })
-    toast.add({ title: t('plugins.packages.installed', { name: pending.value.summary.name }), color: 'success' })
+    toast.add({ title: t('pluginManager.packages.installed', { name: pending.value.summary.name }), color: 'success' })
     pending.value = null
     await refresh()
     emit('changed')
   } catch (error) {
-    toast.add({ title: t('plugins.packages.installFailed'), description: apiErrorMessage(error), color: 'error' })
+    toast.add({ title: t('pluginManager.packages.installFailed'), description: apiErrorMessage(error), color: 'error' })
   } finally {
     installing.value = false
   }
@@ -117,28 +116,21 @@ async function remove(name: string) {
   removing.value = name
   try {
     await $fetch(`/api/plugins/packages/${encodeURIComponent(name)}`, { method: 'DELETE' })
-    toast.add({ title: t('plugins.packages.removed', { name }), color: 'success' })
+    toast.add({ title: t('pluginManager.packages.removed', { name }), color: 'success' })
     await refresh()
   } catch (error) {
-    toast.add({ title: t('plugins.packages.removeFailed'), description: apiErrorMessage(error), color: 'error' })
+    toast.add({ title: t('pluginManager.packages.removeFailed'), description: apiErrorMessage(error), color: 'error' })
   } finally {
     removing.value = null
   }
 }
 
-async function restart() {
-  restarting.value = true
-  try {
-    const { automatic } = await $fetch<{ automatic: boolean }>('/api/plugins/packages/restart', { method: 'POST' })
-    toast.add(automatic
-      ? { title: t('plugins.packages.restarting'), description: t('plugins.packages.restartingHelp'), color: 'success' }
-      : { title: t('plugins.packages.restartByHand'), description: t('plugins.packages.restartByHandHelp'), color: 'warning' })
-  } catch (error) {
-    toast.add({ title: t('plugins.packages.restartFailed'), description: apiErrorMessage(error), color: 'error' })
-  } finally {
-    restarting.value = false
-  }
-}
+const { busy: restarting, run: restart } = useApiAction(async () => {
+  const { automatic } = await $fetch<{ automatic: boolean }>('/api/plugins/packages/restart', { method: 'POST' })
+  toast.add(automatic
+    ? { title: t('pluginManager.packages.restarting'), description: t('pluginManager.packages.restartingHelp'), color: 'success' }
+    : { title: t('pluginManager.packages.restartByHand'), description: t('pluginManager.packages.restartByHandHelp'), color: 'warning' })
+}, { failed: 'pluginManager.packages.restartFailed' })
 </script>
 
 <template>
@@ -146,15 +138,15 @@ async function restart() {
     <div class="flex items-start gap-4">
       <div class="min-w-0 flex-1">
         <h2 class="font-semibold text-highlighted">
-          {{ t('plugins.packages.title') }}
+          {{ t('pluginManager.packages.title') }}
         </h2>
         <p class="mt-1 text-sm text-muted">
-          {{ t('plugins.packages.help') }}
+          {{ t('pluginManager.packages.help') }}
         </p>
       </div>
       <UButton
         icon="i-lucide-package-plus"
-        :label="t('plugins.packages.install')"
+        :label="t('pluginManager.packages.install')"
         :loading="checking"
         :disabled="!settings.trustedKeys.length"
         data-testid="plugin-packages-install"
@@ -171,7 +163,7 @@ async function restart() {
     </div>
 
     <p v-if="!settings.trustedKeys.length" class="text-sm text-muted">
-      {{ t('plugins.packages.noKeys') }}
+      {{ t('pluginManager.packages.noKeys') }}
     </p>
 
     <UAlert
@@ -179,10 +171,10 @@ async function restart() {
       color="warning"
       variant="subtle"
       icon="i-lucide-refresh-cw"
-      :title="t('plugins.packages.restartPending')"
-      :description="t('plugins.packages.restartPendingHelp')"
+      :title="t('pluginManager.packages.restartPending')"
+      :description="t('pluginManager.packages.restartPendingHelp')"
       data-testid="plugin-packages-restart"
-      :actions="[{ label: t('plugins.packages.restart'), loading: restarting, onClick: restart }]"
+      :actions="[{ label: t('pluginManager.packages.restart'), loading: restarting, onClick: restart }]"
     />
 
     <ul v-if="data.packages.length" class="flex flex-col divide-y divide-default text-sm">
@@ -197,22 +189,22 @@ async function restart() {
             {{ item.name }} <span class="font-normal text-muted">{{ item.version }}</span>
           </p>
           <p v-if="item.signedBy" class="text-muted">
-            {{ t('plugins.packages.signedBy', { key: item.signedBy }) }}
+            {{ t('pluginManager.packages.signedBy', { key: item.signedBy }) }}
           </p>
           <!-- An approved package (decision 0007 point 6): who approved it and when, and whether it was revoked since. -->
           <p v-else-if="item.approval" class="text-muted" data-testid="plugin-package-approval">
-            {{ item.approval.approvedBy ? t('plugins.packages.approvedBy', { name: item.approval.approvedBy, date: formatDate(item.approval.approvedAt) }) : t('plugins.packages.approvedByUnknown', { date: formatDate(item.approval.approvedAt) }) }}
+            {{ item.approval.approvedBy ? t('pluginManager.packages.approvedBy', { name: item.approval.approvedBy, date: formatDate(item.approval.approvedAt) }) : t('pluginManager.packages.approvedByUnknown', { date: formatDate(item.approval.approvedAt) }) }}
             <UBadge
               v-if="item.approval.revoked"
               color="error"
               variant="outline"
               size="sm"
-              :label="t('plugins.packages.revoked')"
+              :label="t('pluginManager.packages.revoked')"
             />
           </p>
           <!-- Left out at start: why in plain words, and the API's own details (English, as in its log). -->
           <p v-if="item.leftOut" class="mt-1 text-error" data-testid="plugin-package-left-out">
-            {{ t(`plugins.packages.leftOutReason.${item.leftOut.reason}`) }}
+            {{ t(`pluginManager.packages.leftOutReason.${item.leftOut.reason}`) }}
             <span class="block text-xs text-muted">{{ item.leftOut.detail }}</span>
           </p>
         </div>
@@ -220,13 +212,13 @@ async function restart() {
         <UBadge
           :color="item.active ? 'success' : item.leftOut ? 'error' : 'warning'"
           :variant="item.leftOut ? 'outline' : 'subtle'"
-          :label="item.active ? t('plugins.packages.active') : item.leftOut ? t('plugins.packages.leftOut') : t('plugins.packages.waiting')"
+          :label="item.active ? t('pluginManager.packages.active') : item.leftOut ? t('pluginManager.packages.leftOut') : t('pluginManager.packages.waiting')"
         />
         <UButton
           color="neutral"
           variant="ghost"
           icon="i-lucide-trash-2"
-          :aria-label="t('plugins.packages.remove', { name: item.name })"
+          :aria-label="t('pluginManager.packages.remove', { name: item.name })"
           :loading="removing === item.name"
           @click="remove(item.name)"
         />
@@ -235,28 +227,28 @@ async function restart() {
 
     <UModal
       :open="!!pending"
-      :title="pending?.summary.previousVersion ? t('plugins.packages.consent.updateTitle', { name: pending.summary.name }) : t('plugins.packages.consent.title', { name: pending?.summary.name ?? '' })"
+      :title="pending?.summary.previousVersion ? t('pluginManager.packages.consent.updateTitle', { name: pending.summary.name }) : t('pluginManager.packages.consent.title', { name: pending?.summary.name ?? '' })"
       @update:open="(open) => { if (!open) pending = null }"
     >
       <template #body>
         <div v-if="pending" class="flex flex-col gap-3 text-sm" data-testid="plugin-package-consent">
           <p>
             <span class="font-medium text-highlighted">{{ pending.summary.name }} {{ pending.summary.version }}</span>
-            <span v-if="pending.summary.previousVersion" class="text-muted"> {{ t('plugins.packages.consent.from', { version: pending.summary.previousVersion }) }}</span>
+            <span v-if="pending.summary.previousVersion" class="text-muted"> {{ t('pluginManager.packages.consent.from', { version: pending.summary.previousVersion }) }}</span>
           </p>
           <p v-if="pending.summary.description" class="text-muted">
             {{ pending.summary.description }}
           </p>
-          <p>{{ t('plugins.packages.consent.signedBy', { key: pending.summary.signedBy }) }}</p>
+          <p>{{ t('pluginManager.packages.consent.signedBy', { key: pending.summary.signedBy }) }}</p>
           <p v-if="pending.summary.replaces === 'development'" class="text-muted">
-            {{ t('plugins.packages.consent.replacesDevelopment') }}
+            {{ t('pluginManager.packages.consent.replacesDevelopment') }}
           </p>
           <UAlert
             color="error"
             variant="subtle"
             icon="i-lucide-shield-alert"
-            :title="t('plugins.packages.consent.trusted')"
-            :description="t('plugins.packages.consent.trustedHelp')"
+            :title="t('pluginManager.packages.consent.trusted')"
+            :description="t('pluginManager.packages.consent.trustedHelp')"
           />
           <!-- The consent generated from its capabilities declaration (decision 0008). -->
           <CapabilityConsentList
@@ -269,7 +261,7 @@ async function restart() {
           <!-- What its own actor may do with core's actions (decision 0008 point 4): not a capability, worded per action. -->
           <div v-if="pending.summary.uses.length" data-testid="plugin-package-uses">
             <p class="text-muted">
-              {{ t('plugins.packages.consent.abilities.uses') }}
+              {{ t('pluginManager.packages.consent.usesTitle') }}
             </p>
             <ul class="mt-1 flex list-disc flex-col gap-1 pl-5 text-muted">
               <li
@@ -285,34 +277,34 @@ async function restart() {
                   color="warning"
                   variant="subtle"
                   size="sm"
-                  :label="t('plugins.capabilities.new')"
+                  :label="t('pluginManager.capabilities.new')"
                 />
               </li>
             </ul>
           </div>
           <div v-if="pending.summary.requires?.length" data-testid="plugin-package-requires">
             <p class="font-medium text-highlighted">
-              {{ t('plugins.packages.consent.requires.title') }}
+              {{ t('pluginManager.packages.consent.requires.title') }}
             </p>
             <ul class="mt-1 flex list-disc flex-col gap-2 pl-5 text-muted">
               <li v-for="required in pending.summary.requires" :key="required.name" :data-testid="`plugin-package-requires-${required.name}`">
-                {{ t('plugins.packages.consent.requires.item', { name: required.name, range: required.range, installed: required.installed }) }}
+                {{ t('pluginManager.packages.consent.requires.item', { name: required.name, range: required.range, installed: required.installed }) }}
                 <span v-if="sharedOf(required.name).length" class="block">
-                  {{ t('plugins.packages.consent.requires.shared', { collections: sharedOf(required.name).join(', ') }) }}
+                  {{ t('pluginManager.packages.consent.requires.shared', { collections: sharedOf(required.name).join(', ') }) }}
                 </span>
               </li>
             </ul>
             <p class="mt-1 text-xs text-muted">
-              {{ t('plugins.packages.consent.requires.help') }}
+              {{ t('pluginManager.packages.consent.requires.help') }}
             </p>
           </div>
           <div data-testid="plugin-package-places">
             <p class="font-medium text-highlighted">
-              {{ t('plugins.packages.consent.places.title') }}
+              {{ t('pluginManager.packages.consent.places.title') }}
             </p>
             <ul v-if="placeKinds.length" class="mt-1 flex list-disc flex-col gap-2 pl-5 text-muted">
               <li v-for="kind in placeKinds" :key="kind" :data-testid="`plugin-package-place-${kind}`">
-                {{ t(`plugins.packages.consent.places.${kind}`) }}
+                {{ t(`pluginManager.packages.consent.places.${kind}`) }}
                 <span class="mt-1 flex flex-wrap gap-1">
                   <span v-for="name in pending.summary.adminPlaces[kind]" :key="name" class="inline-flex items-center gap-1">
                     <code class="rounded bg-elevated px-1 text-xs text-default">{{ placeName(kind, name) }}</code>
@@ -321,23 +313,23 @@ async function restart() {
                       color="neutral"
                       variant="subtle"
                       size="sm"
-                      :label="t('plugins.capabilities.new')"
+                      :label="t('pluginManager.capabilities.new')"
                     />
                   </span>
                 </span>
               </li>
             </ul>
             <p v-else class="mt-1 text-muted">
-              {{ t('plugins.packages.consent.places.none') }}
+              {{ t('pluginManager.packages.consent.places.none') }}
             </p>
             <p v-if="placeKinds.length" class="mt-1 text-xs text-muted">
-              {{ t('plugins.packages.consent.places.help') }}
+              {{ t('pluginManager.packages.consent.places.help') }}
             </p>
           </div>
           <p class="text-muted">
-            {{ t('plugins.packages.consent.afterRestart') }}
+            {{ t('pluginManager.packages.consent.afterRestart') }}
           </p>
-          <UCheckbox v-model="accepted" :label="t('plugins.packages.consent.accept')" data-testid="plugin-package-accept" />
+          <UCheckbox v-model="accepted" :label="t('pluginManager.packages.consent.accept')" data-testid="plugin-package-accept" />
         </div>
       </template>
       <template #footer>
@@ -345,11 +337,11 @@ async function restart() {
           <UButton
             color="neutral"
             variant="ghost"
-            :label="t('plugins.packages.consent.cancel')"
+            :label="t('pluginManager.packages.consent.cancel')"
             @click="pending = null"
           />
           <UButton
-            :label="pending?.summary.previousVersion ? t('plugins.packages.consent.update') : t('plugins.packages.consent.install')"
+            :label="pending?.summary.previousVersion ? t('pluginManager.packages.consent.update') : t('pluginManager.packages.consent.install')"
             :disabled="!accepted || !!pending?.summary.consent.refused.length"
             :loading="installing"
             data-testid="plugin-package-confirm"

@@ -1,4 +1,5 @@
 import { escapeAttribute, escapeText } from '../html'
+import { HTML_VOID_ELEMENTS } from '../names'
 import { tokenize } from '../tokenize'
 
 /*
@@ -10,7 +11,7 @@ import { tokenize } from '../tokenize'
  * still fails.
  */
 
-const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'])
+const VOID = HTML_VOID_ELEMENTS
 
 /** Attributes a framework adds of its own, not part of the page (Astro's scoping, Svelte's hydration). */
 const FRAMEWORK_ATTRIBUTE = /^(data-astro-|data-svelte-|data-v-|data-reactroot$)/

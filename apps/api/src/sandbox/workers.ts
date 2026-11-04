@@ -59,7 +59,7 @@ export function connect(env) {
       get: key => call('kv.get', { key }),
       set: (key, value, options = {}) => call('kv.set', { key, value, ttlMs: options.ttlMs }),
       delete: key => call('kv.delete', { key }),
-      list: (prefix = '') => call('kv.list', { prefix }),
+      list: (options = {}) => call('kv.list', { prefix: options.prefix ?? '', limit: options.limit, cursor: options.cursor }),
       increment: (key, by = 1) => call('kv.increment', { key, by })
     },
     settings: () => call('settings.get'),

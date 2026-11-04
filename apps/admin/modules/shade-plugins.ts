@@ -44,6 +44,12 @@ export interface ClientPluginParts {
   settings: { id: string, label: string }[]
 }
 
+/** A development plugin's collections, as plain data. */
+export interface ClientPluginCollections {
+  plugin: string
+  collections: unknown[]
+}
+
 export interface ClientPluginPermissions {
   plugin: string
   actions: string[]
@@ -188,7 +194,8 @@ export default defineNuxtModule({
     nuxt.options.runtimeConfig.public.pluginSidebar = sidebar
     nuxt.options.runtimeConfig.public.pluginParts = parts
     // Collection definitions are plain data, so plugin collections can reach the SPA like the content model.
-    nuxt.options.runtimeConfig.public.pluginCollections = JSON.parse(JSON.stringify(plugins.flatMap(plugin => plugin.collections ?? [])))
+    // By plugin: a server package of the same name replaces them (usePluginContributions).
+    nuxt.options.runtimeConfig.public.pluginCollections = JSON.parse(JSON.stringify(plugins.map(plugin => ({ plugin: plugin.name, collections: plugin.collections ?? [] }))))
     nuxt.options.runtimeConfig.public.pluginPermissions = permissions
     // Their translations of their definitions' texts and error messages: `labels.<language>.json` and
     // `errors.<language>.json` next to their admin texts (app/utils/plugin-texts.ts).

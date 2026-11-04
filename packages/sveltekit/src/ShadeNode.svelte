@@ -7,7 +7,7 @@
    * that name, from the context `ShadeTree` set; one it lacks renders nothing. In edit mode it stands in its
    * `shade-code` wrapper with its markers.
    */
-  import { isWritableTag, writableAttributes, type ResolvedNode } from '@shadestack/render/island'
+  import { isVoidTag, isWritableTag, writableAttributes, type ResolvedNode } from '@shadestack/render/island'
   import ShadeClientIsland from './ShadeClientIsland.svelte'
   import { getContext } from 'svelte'
   import ShadeNode from './ShadeNode.svelte'
@@ -18,10 +18,9 @@
   const code = getContext<CodeComponents | undefined>(CODE_CONTEXT)
   const Code = $derived(node.kind === 'code' && code && Object.hasOwn(code, node.name) ? code[node.name] : undefined)
 
-  const VOID = new Set(['area', 'br', 'col', 'hr', 'img', 'input', 'source', 'track', 'wbr'])
   const attributes = $derived(node.kind === 'text' || node.kind === 'client-island' ? {} : writableAttributes(node.attributes))
   /** Children by their loop key, and an island by its own: another island in the same place is a new component. */
   const keyOf = (child: ResolvedNode, index: number) => (child.kind === 'element' && child.key !== undefined ? `k:${child.key}` : child.kind === 'client-island' ? `c:${child.key}` : `i:${index}`)
 </script>
 
-{#if node.kind === 'text'}{node.text}{:else if node.kind === 'element'}{#if !isWritableTag(node.tag)}{:else if VOID.has(node.tag)}<svelte:element this={node.tag} {...attributes} />{:else}<svelte:element this={node.tag} {...attributes}>{#each node.children as child, index (keyOf(child, index))}<ShadeNode node={child} />{/each}</svelte:element>{/if}{:else if node.kind === 'server-island'}<shade-island {...attributes}>{#each node.children ?? [] as child, index (index)}<ShadeNode node={child} />{/each}</shade-island>{:else if node.kind === 'icon'}<shade-icon {...attributes}>{@html node.svg}</shade-icon>{:else if node.kind === 'code'}{#if Object.keys(node.attributes).length}<shade-code {...attributes}>{#if Code}<Code {node} />{/if}</shade-code>{:else if Code}<Code {node} />{/if}{:else}<ShadeClientIsland {node} />{/if}
+{#if node.kind === 'text'}{node.text}{:else if node.kind === 'element'}{#if !isWritableTag(node.tag)}{:else if isVoidTag(node.tag)}<svelte:element this={node.tag} {...attributes} />{:else}<svelte:element this={node.tag} {...attributes}>{#each node.children as child, index (keyOf(child, index))}<ShadeNode node={child} />{/each}</svelte:element>{/if}{:else if node.kind === 'server-island'}<shade-island {...attributes}>{#each node.children ?? [] as child, index (index)}<ShadeNode node={child} />{/each}</shade-island>{:else if node.kind === 'icon'}<shade-icon {...attributes}>{@html node.svg}</shade-icon>{:else if node.kind === 'code'}{#if Object.keys(node.attributes).length}<shade-code {...attributes}>{#if Code}<Code {node} />{/if}</shade-code>{:else if Code}<Code {node} />{/if}{:else}<ShadeClientIsland {node} />{/if}

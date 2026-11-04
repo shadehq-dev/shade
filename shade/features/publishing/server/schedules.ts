@@ -1,10 +1,12 @@
+import { registerCoreSchedule } from '../../../kernel/schedules/registry'
+import { teamMemberIdOf } from '../../../kernel/actor'
 import { and, asc, desc, eq, inArray, lte, or, sql } from 'drizzle-orm'
 import type * as z from 'zod'
-import type { ServiceContext } from '../../../kernel/context'
+import { withDb, type ServiceContext } from '../../../kernel/context'
 import { conflict, isShadeError, notFound, parseInput, validation } from '../../../kernel/errors'
-import { assertCan, assertSignedIn, can } from '../../../kernel/permissions'
+import { assertCan, assertSignedIn } from '../../../kernel/permissions'
 import type { Action } from '../../../kernel/actions'
-import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
+import { recordAudit } from '../../audit/server'
 import { getEntry, lockLatestVersion, publishEntry, unpublishEntry } from '../../entries/server'
 import { getCollection } from '../../entries/shared'
 import { zonedInstant } from '../../../kernel/time'
@@ -19,15 +21,13 @@ import type { BackgroundSchedule } from '../../../kernel/plugins/loader'
 
 /*
  * Scheduled publishing (decision 0012): publish or unpublish a page or entry at a time in the site's time zone. The
- * core job (`schedulesJob`) runs what is due every minute, as the editor who scheduled it.
+ * core job (`scheduledPublishSchedule`) runs what is due every minute, as the editor who scheduled it.
  */
 
 type Row = typeof scheduledPublications.$inferSelect
 
 const YEAR_MS = 366 * 24 * 60 * 60_000
 const NOTE = 'Scheduled'
-
-const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
 
 const actionFor = (target: ScheduleTarget, verb: 'publish' | 'read'): Action => {
   if (target.type === 'release') return verb === 'read' ? 'releases.read' : 'releases.manage'
@@ -123,7 +123,7 @@ export async function createSchedule(ctx: ServiceContext, input: z.input<typeof 
       action,
       versionId,
       runAt,
-      createdBy: userIdOf(ctx)
+      createdBy: teamMemberIdOf(ctx)
     }).returning()
     await recordAudit(tx, ctx, {
       action: 'publishing.schedule',
@@ -153,17 +153,6 @@ export async function listSchedules(ctx: ServiceContext, query: z.input<typeof S
   const names = await namesOf(ctx, rows)
   const latest = target.type === 'entry' ? await getEntry(ctx, target.collection, target.id).then(entry => entry.meta.latestVersionId, () => null) : undefined
   return rows.map(row => scheduleOf(row, timeZone, names, row.status === 'pending' ? latest : undefined))
-}
-
-/** Everything pending, soonest first, as far as the user may read it. Any signed-in user. */
-export async function listUpcomingSchedules(ctx: ServiceContext): Promise<Schedule[]> {
-  assertCan(ctx.actor, 'content.read')
-  const t = scheduledPublications
-  const rows = (await ctx.db.select().from(t).where(eq(t.status, 'pending')).orderBy(asc(t.runAt)).limit(200))
-    .filter(row => can(ctx.actor, actionFor(targetOf(row), 'read')))
-  const { timeZone } = await readSiteSettings(ctx.db)
-  const names = await namesOf(ctx, rows)
-  return rows.map(row => scheduleOf(row, timeZone, names))
 }
 
 /**
@@ -246,13 +235,15 @@ export async function runDueSchedules(ctx: ServiceContext, now = new Date()): Pr
  * later schedule's publish prechecks (the website's accessibility check, which may wait for a worker for up to 30
  * seconds) never run inside a transaction that still holds an earlier publish's row locks (decision 0013).
  */
-export function schedulesJob(db: Database): BackgroundSchedule {
+export function scheduledPublishSchedule(db: Database): BackgroundSchedule {
   return {
     name: 'publishing.schedules',
     intervalMs: 60_000,
     run: async (ctx: ServiceContext): Promise<void> => {
-      // Without spreading: the context's lazy parts (files, rebuild) stay lazy.
-      await runDueSchedules(Object.create(ctx, { db: { value: db } }) as ServiceContext)
+      await runDueSchedules(withDb(ctx, db))
     }
   }
 }
+
+// The worker runs it with core's other schedules, on the API's own pool (`coreSchedules`).
+registerCoreSchedule(({ db }) => scheduledPublishSchedule(db))

@@ -1,3 +1,4 @@
+import { registerCoreSchedule } from '../../../kernel/schedules/registry'
 import { and, desc, eq, isNotNull, lt, max, sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context'
 import { announce } from '../../../kernel/coordination/follow'
@@ -25,7 +26,7 @@ export const PROCESS_NOTE_MAX = 200
 /** A worker touches its rows this often while it runs; rows not touched for `PROCESS_SEEN_MS` are of a worker that is gone. */
 export const PROCESS_STATUS_TOUCH_MS = 60_000
 export const PROCESS_SEEN_MS = 3 * 60_000
-/** Rows of workers not seen for a day are deleted (`PROCESS_STATUS_PURGE_JOB`). */
+/** Rows of workers not seen for a day are deleted (`PROCESS_STATUS_PURGE_SCHEDULE`). */
 export const PROCESS_STATUS_KEEP_MS = 86_400_000
 
 const toIso = (value: Date | null) => value?.toISOString() ?? null
@@ -64,7 +65,7 @@ export async function purgeProcessStatus(db: DbOrTx, now = new Date()): Promise<
 }
 
 /** The purge of gone workers' rows, every hour on the worker container role, with core's other schedules. */
-export const PROCESS_STATUS_PURGE_JOB = {
+export const PROCESS_STATUS_PURGE_SCHEDULE = {
   name: 'processes.purge-status',
   intervalMs: 60 * 60 * 1000,
   run: async (ctx: ServiceContext): Promise<void> => {
@@ -145,3 +146,6 @@ export async function processHealthOf(db: DbOrTx, plugin: string, now = new Date
     .filter(row => now.getTime() - row.updatedAt.getTime() < PROCESS_SEEN_MS)
     .map(row => ({ process: row.process, status: row.status as ProcessStatus, restarts: row.restarts, healthy: row.status !== 'failed' && row.status !== 'backoff' }))
 }
+
+// The worker runs it with core's other schedules (`coreSchedules`).
+registerCoreSchedule(PROCESS_STATUS_PURGE_SCHEDULE)

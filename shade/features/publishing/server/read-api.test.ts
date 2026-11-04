@@ -5,7 +5,7 @@ import * as tables from '../../../exports/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../kernel/db/testing'
 import { noopHooks } from '../../../kernel/hooks'
 import { definePlugin } from '../../../kernel/plugins/define'
-import { pluginAbilities } from '../../../kernel/plugins/abilities'
+import { derivedCapabilities } from '../../../kernel/plugins/capabilities'
 import { validatePlugin } from '../../../kernel/plugins/loader'
 import { setPluginSwitch } from '../../../kernel/plugins/switch'
 import { loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../../kernel/plugins/fixtures/entry-probe/testing'
@@ -175,7 +175,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the read slot', () => {
     await expect(readPluginModel(token(), '/public')).rejects.toMatchObject({ code: 'NOT_FOUND' })
     await expect(readPluginModel(token(), '/twin/public')).rejects.toMatchObject({ code: 'NOT_FOUND' })
     // The consent screen names the address it is served at.
-    expect(pluginAbilities(twin).readRoutes).toEqual(['GET /api/v1/content/twin/posts'])
+    expect(derivedCapabilities(twin).content?.lines).toEqual(['GET /api/v1/content/twin/posts'])
   })
 
   it('refuses a second plugin on the same site key', async () => {

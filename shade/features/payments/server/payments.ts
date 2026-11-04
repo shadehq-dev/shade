@@ -3,9 +3,9 @@ import type * as z from 'zod'
 import type { Paginated } from '../../../kernel/common'
 import { asPlugin, type ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
-import { conflict, notFound, parseInput, validation } from '../../../kernel/errors'
+import { conflict, forbidden, notFound, parseInput, validation } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
-import { requireCapability } from '../../../kernel/plugins/capabilities'
+import { requirePluginCapability } from '../../../kernel/plugins/capabilities'
 import { isPluginOn } from '../../../kernel/plugins/switch'
 import { normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../kernel/service-helpers'
 import { recordAudit } from '../../audit/server'
@@ -128,19 +128,27 @@ async function providerFor(ctx: ServiceContext): Promise<PaymentProvider> {
 // ─── checkout ────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * Starts a hosted checkout for a plugin. No permission check: plugins call it for visitors after their own checks.
+ * The plugin whose context this is, with the `payments` capability (decision 0008). FORBIDDEN for any other context:
+ * a plugin starts, reads, cancels and refunds only its own payments.
+ */
+async function callingPlugin(ctx: ServiceContext): Promise<string> {
+  return (await requirePluginCapability(ctx, 'payments', () => forbidden('Payments are a plugin\'s own: use the context SHADE gave the plugin\'s code'))).plugin
+}
+
+/**
+ * Starts a hosted checkout for the calling plugin. No permission check: plugins call it for visitors after their own
+ * checks.
  * - CONFLICT when payments are not set up, or the provider refuses (the payment is then marked failed).
- * - The same `idempotencyKey` (per source) returns the payment already started instead of a second one.
+ * - The same `idempotencyKey` (per plugin) returns the payment already started instead of a second one.
  * - The provider's webhook is `<apiUrl>/api/v1/user/payments/webhook`.
  */
 export async function createCheckout(ctx: ServiceContext, input: z.input<typeof CheckoutInput>): Promise<{ paymentId: string, checkoutUrl: string }> {
-  // A plugin takes payments only with the payments capability (decision 0008).
-  await requireCapability(ctx, 'payments')
+  const source = await callingPlugin(ctx)
   const parsed = parseInput(CheckoutInput, input)
   const provider = await providerFor(ctx)
   if (!ctx.apiUrl) throw conflict('Payments need SHADE\'s address (SHADE_API_URL)')
   const [existing] = await ctx.db.select().from(paymentsTable)
-    .where(and(eq(paymentsTable.source, parsed.source), eq(paymentsTable.idempotencyKey, parsed.idempotencyKey)))
+    .where(and(eq(paymentsTable.source, source), eq(paymentsTable.idempotencyKey, parsed.idempotencyKey)))
   if (existing?.checkoutUrl) return { paymentId: existing.id, checkoutUrl: existing.checkoutUrl }
 
   // Two requests with the same key at once: one insert wins, the other takes its row. Both go on to Mollie with the
@@ -148,7 +156,7 @@ export async function createCheckout(ctx: ServiceContext, input: z.input<typeof 
   const [inserted] = existing
     ? [existing]
     : await ctx.db.insert(paymentsTable).values({
-        source: parsed.source,
+        source,
         reference: parsed.reference,
         amountCents: parsed.amountCents,
         description: parsed.description,
@@ -157,7 +165,7 @@ export async function createCheckout(ctx: ServiceContext, input: z.input<typeof 
         idempotencyKey: parsed.idempotencyKey
       }).onConflictDoNothing().returning()
   const row = inserted ?? (await ctx.db.select().from(paymentsTable)
-    .where(and(eq(paymentsTable.source, parsed.source), eq(paymentsTable.idempotencyKey, parsed.idempotencyKey))))[0]!
+    .where(and(eq(paymentsTable.source, source), eq(paymentsTable.idempotencyKey, parsed.idempotencyKey))))[0]!
   try {
     const created = await provider.createPayment({
       paymentId: row.id,
@@ -167,7 +175,7 @@ export async function createCheckout(ctx: ServiceContext, input: z.input<typeof 
       redirectUrl: parsed.redirectUrl,
       webhookUrl: `${ctx.apiUrl.replace(/\/+$/, '')}/api/v1/user/payments/webhook`,
       ...(parsed.locale ? { locale: parsed.locale } : {}),
-      idempotencyKey: `${parsed.source}:${parsed.idempotencyKey}`
+      idempotencyKey: `${source}:${parsed.idempotencyKey}`
     })
     await ctx.db.update(paymentsTable).set({ providerPaymentId: created.providerPaymentId, checkoutUrl: created.checkoutUrl, status: 'open' }).where(eq(paymentsTable.id, row.id))
     return { paymentId: row.id, checkoutUrl: created.checkoutUrl }
@@ -254,17 +262,18 @@ export async function listPayments(ctx: ServiceContext, query: z.input<typeof Pa
   return { items: rows.map(toPayment), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
 }
 
-/** One payment, for its plugin. No permission check (plugins check their own). NOT_FOUND. */
-export async function getPaymentById(ctx: { db: DbOrTx }, id: string): Promise<Payment> {
+/** One of the calling plugin's payments. No permission check (plugins check their own). NOT_FOUND, also for another plugin's. */
+export async function getPaymentById(ctx: ServiceContext, id: string): Promise<Payment> {
+  const source = await callingPlugin(ctx)
   const key = normalizeUuid(id)
-  const [row] = key ? await ctx.db.select().from(paymentsTable).where(eq(paymentsTable.id, key)) : []
+  const [row] = key ? await ctx.db.select().from(paymentsTable).where(and(eq(paymentsTable.id, key), eq(paymentsTable.source, source))) : []
   if (!row) throw notFound('Payment not found')
   return toPayment(row)
 }
 
 /**
- * Cancels a payment that is not paid yet, for its plugin (the shop cancelling an order), so it can no longer be paid.
- * No permission check: the plugin checks its own. Returns whether the provider cancelled it: many payment methods
+ * Cancels one of the calling plugin's payments that is not paid yet (the shop cancelling an order), so it can no longer
+ * be paid. No permission check: the plugin checks its own; NOT_FOUND for another plugin's payment. Returns whether the provider cancelled it: many payment methods
  * (cards, iDEAL) cannot be cancelled while open, and then the payment simply expires; if it is paid after all, the
  * plugin hears so as usual. A paid or already closed payment is left alone (false).
  */
@@ -285,21 +294,22 @@ export async function cancelPayment(ctx: ServiceContext, id: string): Promise<bo
 }
 
 /**
- * Refunds (part of) a paid payment, for its plugin (an order refund). No permission check: the plugin checks its
- * own. CONFLICT unless it is paid, or when the amount is more than what is left. Audited.
+ * Refunds (part of) one of the calling plugin's paid payments (an order refund). No permission check: the plugin
+ * checks its own. CONFLICT unless it is paid, or when the amount is more than what is left; NOT_FOUND for another
+ * plugin's payment. Audited.
  * The payment row stays locked from the check until the refund is recorded, so a second refund of the same payment
  * waits and then sees this one: refunds made at the same moment are all recorded, and never exceed what was paid.
  * What is left is checked against Mollie too: a refund Mollie made whose record was lost (the update after the call
  * failed) is taken over first, so it is never refunded twice.
  */
 export async function refundPayment(ctx: ServiceContext, id: string, input: z.input<typeof RefundInput>): Promise<Payment> {
-  await requireCapability(ctx, 'payments')
+  const source = await callingPlugin(ctx)
   const { amountCents, reason } = parseInput(RefundInput, input)
   const key = normalizeUuid(id)
   if (!key) throw notFound('Payment not found')
   // A refusal is thrown after the transaction, so a refund taken over from Mollie is kept even then.
   const refused = await ctx.db.transaction(async (tx) => {
-    const [payment] = await tx.select().from(paymentsTable).where(eq(paymentsTable.id, key)).for('update')
+    const [payment] = await tx.select().from(paymentsTable).where(and(eq(paymentsTable.id, key), eq(paymentsTable.source, source))).for('update')
     if (!payment) throw notFound('Payment not found')
     if (payment.status !== 'paid' || !payment.providerPaymentId) throw conflict('Only paid payments can be refunded')
     const provider = await providerFor(ctx)

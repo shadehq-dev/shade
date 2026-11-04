@@ -1,6 +1,6 @@
-import { SCHEMA_VERSION, validateTree, type JsonValue, type TreeNode } from '@shadestack/tree'
+import { isVoid, SCHEMA_VERSION, validateTree, type JsonValue, type TreeNode } from '@shadestack/tree'
+import contract from '@shadestack/render/renderer-contract.json' with { type: 'json' }
 import { describe, expect, it } from 'vitest'
-import contract from './fixtures/renderer-contract.json'
 import { renderPage, type Known, type RenderedNode } from './render'
 import { Reporter } from './report'
 import { interfaces } from './test-helpers'
@@ -8,8 +8,9 @@ import { textIn } from './text'
 
 /*
  * The renderers' contract (decision 0016, B4): what the checker assumes a renderer renders, pinned as fixtures in
- * `fixtures/renderer-contract.json`. This test renders each case with the checker's own expansion and compares the
- * HTML; B4's conformance suite runs the same file against every renderer.
+ * `@shadestack/render`'s `conformance/renderer-contract.json`. This test renders each case with the checker's own
+ * expansion and compares the HTML; render's conformance suite holds every renderer to the same cases (render is only
+ * the test's: the checker doesn't depend on it).
  */
 
 interface ContractCase {
@@ -25,7 +26,6 @@ interface ContractCase {
 const fixtures = contract as unknown as { cases: ContractCase[] }
 
 const ENGLISH = { code: 'en', fallback: 'en' }
-const VOID = new Set(['img', 'input', 'br', 'hr', 'source', 'track', 'wbr'])
 const escape = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
 
 /** An attribute as HTML: a text in English, a number, a boolean set or left out. */
@@ -45,7 +45,7 @@ function html(nodes: readonly RenderedNode[]): string {
         const classes = node.classes.length ? ` class="${node.classes.join(' ')}"` : ''
         const attributes = [...node.attributes].map(([name, value]) => attribute(name, value)).join('')
         const open = `<${node.tag}${attributes}${classes}>`
-        return VOID.has(node.tag) ? open : `${open}${html(node.children)}</${node.tag}>`
+        return isVoid(node.tag) ? open : `${open}${html(node.children)}</${node.tag}>`
       }
       default: throw new Error(`The fixture renders ${node.kind}, which isn't known when the page is checked`)
     }

@@ -1,11 +1,12 @@
 import { addComponent, createResolver, defineNuxtModule } from '@nuxt/kit'
+import { SHADE_ELEMENT_TAGS } from '@shadestack/render/island'
 
 /**
- * The custom elements SHADE's pages hold: the islands' wrapper and the widgets (decision 0017). Exactly these: any
- * other `shade-` tag stays a Vue component (`<shade-tree>` and a site's own `Shade…` components
+ * The custom elements SHADE's pages hold: the wrappers and the widgets (decision 0017), as `@shadestack/render` lists
+ * them. Exactly these: any other `shade-` tag stays a Vue component (`<shade-tree>` and a site's own `Shade…` components
  * written in kebab case).
  */
-export const SHADE_ELEMENTS: ReadonlySet<string> = new Set(['shade-island', 'shade-code', 'shade-dialog', 'shade-tabs', 'shade-menu'])
+export const SHADE_ELEMENTS: ReadonlySet<string> = new Set(SHADE_ELEMENT_TAGS)
 
 /** Vue's `isCustomElement` with SHADE's elements added to what the app already said. */
 export function shadeCustomElements(previous?: (tag: string) => unknown): (tag: string) => boolean {
@@ -26,6 +27,6 @@ export default defineNuxtModule({
     if (options.css) nuxt.options.css.push('@shadestack/render/render.css')
     // SHADE's widgets and islands' wrappers are custom elements, not Vue components.
     nuxt.options.vue.compilerOptions.isCustomElement = shadeCustomElements(nuxt.options.vue.compilerOptions.isCustomElement)
-    nuxt.options.build.transpile.push('@shadestack/client', '@shadestack/core', '@shadestack/nuxt', '@shadestack/render', '@shadestack/tree', '@shadestack/expressions', '@shadestack/styles')
+    nuxt.options.build.transpile.push('@shadestack/client', '@shadestack/core', '@shadestack/nuxt', '@shadestack/render', '@shadestack/tree', '@shadestack/expressions', '@shadestack/styles', '@shadestack/interactions')
   }
 })

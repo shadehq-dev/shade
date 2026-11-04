@@ -1,5 +1,4 @@
-import { asPlugin, type ServiceContext } from '../context'
-import type { Database } from '../db'
+import { asPlugin, inTransaction, type ServiceContext } from '../context'
 import type { Leases } from '../ports'
 import { systemClock, type CoordinationClock } from '../coordination/leases'
 import { nextRun, timeZoneProblem, type CronSchedule } from './cron'
@@ -255,8 +254,8 @@ export class Scheduler {
   /** One run: a transaction that commits only while the lease is still held. */
   async #run(schedule: ScheduledWork, signal: AbortSignal): Promise<void> {
     const ctx = this.#options.contextFactory(schedule.name)
-    await ctx.db.transaction(async (tx) => {
-      const run: ServiceContext = { ...ctx, db: tx as unknown as Database }
+    // In a transaction SHADE runs, so what the run tells others (`afterCommit`) waits for its commit.
+    await inTransaction(ctx, async (run) => {
       // A plugin's schedule: a context core made for the plugin, acting as itself (so `actAsPlugin` takes it too).
       await schedule.run(schedule.plugin ? asPlugin(run, schedule.plugin) : run, signal)
       // Lost meanwhile (another worker may run it now), or the worker stopped: nothing of this run is kept.

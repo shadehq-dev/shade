@@ -1,5 +1,7 @@
+import { createRegistry } from '../registry'
 import * as z from 'zod'
-import type { ServiceContext } from '../context'
+import type { OutboundRefusalReason } from '../outbound'
+import { pluginOfContext, type ServiceContext } from '../context'
 import { routeAuthKind, routeUserAbility, type ShadePlugin } from './define'
 import { manifestParts } from './manifest-parts'
 import type { PluginTrustLevel } from './trust'
@@ -17,8 +19,6 @@ import { isPlainObject, sharedUserRolesOf } from './user-roles'
  *   build refuses a manifest that needs more than it declares, and the API leaves out a package whose code does more
  *   than its signed declaration (`capabilitiesBeyond`).
  * - `validateCapabilities` checks a declaration against the plugin's trust and this SHADE: refused, skipped, active.
- * - Packages built before keep loading: `capabilitiesFromAbilities` reads a server package's signed `abilities`,
- *   `capabilitiesFromLegacyFile` a sandbox package's list (`content:read`, `email:send`, `network:request`).
  * Browser-safe: no server imports; the definitions' schemas come from the features that register them.
  */
 
@@ -119,6 +119,8 @@ export interface PluginCapabilities {
   /** Untrusted plugins: to the instance's admins only. */
   email?: CapabilityEntry
   payments?: CapabilityEntry
+  /** The plugin's own calendars and bookings (decision 0010 point 8). Trusted plugins only. */
+  calendars?: CapabilityEntry
   /** Lines from the `users` part and user routes: roles, scopes, can, canGive, default, profile, tables, shared roles. */
   users?: CapabilityEntry
   /** Untrusted plugins: reading only; trusted ones also read models and site data keys (lines from `read`). */
@@ -144,7 +146,7 @@ export type CapabilityName = keyof PluginCapabilities
 /** Every capability, in the order the consent screen lists them. */
 export const CAPABILITY_NAMES = [
   'http', 'schedule', 'kv', 'queue', 'process', 'network', 'files', 'webhooks', 'live', 'notify', 'email', 'payments',
-  'users', 'content', 'rebuild', 'forms', 'personalData', 'allowedSources', 'sharedCollections', 'adminPlaces',
+  'calendars', 'users', 'content', 'rebuild', 'forms', 'personalData', 'allowedSources', 'sharedCollections', 'adminPlaces',
   'sideContainer', 'adminPages'
 ] as const satisfies readonly CapabilityName[]
 
@@ -160,8 +162,11 @@ export interface ResolvedCapability {
 /** What `shade-plugin build` writes into a server package, and a sandbox package carries: covered by signature or hash. */
 export type ResolvedCapabilities = Partial<Record<CapabilityName, ResolvedCapability>>
 
-/** The orchestrator a side container would run on (`SHADE_ORCHESTRATOR`, to be built). */
-export type CapabilityOrchestrator = 'none' | 'compose' | 'coolify'
+/**
+ * The orchestrator a side container would run on (`SHADE_ORCHESTRATOR`, to be built): `none`, or the name of an
+ * adapter (`apps/api/src/orchestrators/`), which core never lists (review kernel 19).
+ */
+export type CapabilityOrchestrator = 'none' | (string & {})
 
 /** What this instance offers, for `CapabilityDefinition.available` and `validateCapabilities`. */
 export interface CapabilityEnvironment {
@@ -195,6 +200,13 @@ export interface CapabilityDefinition<P = unknown> {
   /** What is wider in `next` than `prev`: a new host, more memory, a higher quota. Non-empty → asks again. */
   wider?: (prev: P, next: P) => string[]
   data?: (params: P) => CapabilityData | undefined
+  /**
+   * The capability setting it needs set up before a plugin that has it is switched on, and that cannot stop while a
+   * plugin that is on needs it (capability settings, decision 0008 point 1): `email`, `payments`, `user-accounts`.
+   */
+  settings?: string
+  /** Its name in the sandbox's list, for an untrusted plugin that has it (`content:read`, `email:send`, `kv`). */
+  sandboxName?: string
 }
 
 /** Why an optional capability is skipped (stored in `plugin_capabilities.reason`). */
@@ -216,19 +228,38 @@ export type CapabilityLocale = 'en' | 'nl'
 
 // ── The registry ────────────────────────────────────────────────────────────────────────────────────────────────
 
-const definitions = new Map<string, CapabilityDefinition<never>>()
+const definitions = createRegistry<CapabilityDefinition<never>>('capability')
 
 /**
  * Adds a capability's definition to the registry. Each feature registers the capabilities it gives, from its
  * `manifest.ts`; registering a name again replaces it (a module evaluated again in development).
  */
 export function registerCapability<P>(definition: CapabilityDefinition<P>): void {
-  definitions.set(definition.name, definition as unknown as CapabilityDefinition<never>)
+  definitions.register(definition.name, definition as unknown as CapabilityDefinition<never>)
 }
+
+/**
+ * Every capability, in the consent's order: core's (`CAPABILITY_NAMES`), then any a feature registers beyond them
+ * (it adds its name to `PluginCapabilities` where it lives, as manifest parts extend `ShadePlugin`).
+ */
+export function capabilityNames(): CapabilityName[] {
+  return [...CAPABILITY_NAMES, ...definitions.names().filter(name => !(CAPABILITY_NAMES as readonly string[]).includes(name)) as CapabilityName[]]
+}
+
+/**
+ * A capability's lines: those the manifest's parts give `name` (`derivedLinesOf`), then its parameters' own. What
+ * most definitions' `lines` is.
+ */
+export const linesWith = <P>(name: CapabilityName, own: (params: P) => string[] = () => []) =>
+  (plugin: ShadePlugin, params: P): string[] => [...derivedLinesOf(plugin, name), ...own(params)]
+
+/** A number that grew, in words, for a definition's `wider`: `maxKeys 10000 → 20000`. */
+export const grewBy = (label: string, prev: number | undefined, next: number | undefined, fallback: number): string[] =>
+  (next ?? fallback) > (prev ?? fallback) ? [`${label} ${prev ?? fallback} → ${next ?? fallback}`] : []
 
 /** Every registered capability definition, in the order the features registered them. */
 export function capabilityDefinitions(): readonly CapabilityDefinition[] {
-  return [...definitions.values()] as unknown as readonly CapabilityDefinition[]
+  return definitions.values() as unknown as readonly CapabilityDefinition[]
 }
 
 /** One capability's definition, or undefined when this SHADE does not know it. */
@@ -236,7 +267,7 @@ export function capabilityDefinition(name: string): CapabilityDefinition | undef
   return definitions.get(name) as unknown as CapabilityDefinition | undefined
 }
 
-const isCapabilityName = (name: string): name is CapabilityName => (CAPABILITY_NAMES as readonly string[]).includes(name)
+const isCapabilityName = (name: string): name is CapabilityName => (CAPABILITY_NAMES as readonly string[]).includes(name) || definitions.has(name)
 
 // ── Lines ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -330,7 +361,7 @@ function derivedLines(plugin: ShadePlugin): Partial<Record<CapabilityName, strin
 export function derivedCapabilities(plugin: ShadePlugin): ResolvedCapabilities {
   const derived: ResolvedCapabilities = {}
   const found = derivedLines(plugin)
-  for (const name of CAPABILITY_NAMES) {
+  for (const name of capabilityNames()) {
     const lines = found[name]
     if (lines) derived[name] = { need: 'required', params: {}, lines: normalLines(lines) }
   }
@@ -384,7 +415,7 @@ export function resolveCapabilities(plugin: ShadePlugin, declaration: unknown = 
   if (problems.length) throw new Error(`Plugin "${plugin.name}" has an invalid capabilities declaration:\n- ${problems.join('\n- ')}`)
   const resolved: ResolvedCapabilities = {}
   const entries = (declaration ?? {}) as Record<string, Record<string, unknown> | undefined>
-  for (const name of CAPABILITY_NAMES) {
+  for (const name of capabilityNames()) {
     const entry = entries[name]
     if (!entry) continue
     const definition = capabilityDefinition(name)!
@@ -402,7 +433,7 @@ export function resolveCapabilities(plugin: ShadePlugin, declaration: unknown = 
 /** What `derived` has that `declared` leaves out: capabilities, and lines of capabilities both have. */
 export function capabilitiesBeyond(derived: ResolvedCapabilities, declared: ResolvedCapabilities | null | undefined): ResolvedCapabilities {
   const beyond: ResolvedCapabilities = {}
-  for (const name of CAPABILITY_NAMES) {
+  for (const name of capabilityNames()) {
     const needed = derived[name]
     if (!needed) continue
     const have = declared?.[name]
@@ -418,15 +449,15 @@ export function capabilitiesBeyond(derived: ResolvedCapabilities, declared: Reso
 }
 
 /** True when there is any capability in the list. */
-export const hasCapabilities = (capabilities: ResolvedCapabilities): boolean => CAPABILITY_NAMES.some(name => capabilities[name])
+export const hasCapabilities = (capabilities: ResolvedCapabilities): boolean => capabilityNames().some(name => capabilities[name])
 
 /** Capabilities in one line, for errors and logs: `http GET /hello (public); users route GET /mine`. */
 export const describeCapabilities = (capabilities: ResolvedCapabilities): string =>
-  CAPABILITY_NAMES.filter(name => capabilities[name]).map(name => capabilities[name]!.lines.length ? `${name} ${capabilities[name]!.lines.join(', ')}` : name).join('; ')
+  capabilityNames().filter(name => capabilities[name]).map(name => capabilities[name]!.lines.length ? `${name} ${capabilities[name]!.lines.join(', ')}` : name).join('; ')
 
 /** What a build needs added to the declaration, a sentence each: "its manifest needs the http capability for …: add capabilities.http". */
 export function missingCapabilityMessages(missing: ResolvedCapabilities): string[] {
-  return CAPABILITY_NAMES.filter(name => missing[name]).map((name) => {
+  return capabilityNames().filter(name => missing[name]).map((name) => {
     const lines = missing[name]!.lines
     return lines.length
       ? `its manifest needs the ${name} capability for ${lines.join(', ')}: add capabilities.${name}`
@@ -523,7 +554,7 @@ export function dataProblems(plugin: ShadePlugin, resolved: ResolvedCapabilities
   const kinds = keys(parts.retention)
   const sources = keys(parts.personalData)
   const problems: string[] = []
-  for (const name of CAPABILITY_NAMES) {
+  for (const name of capabilityNames()) {
     const entry = resolved[name]
     const data = entry ? capabilityDefinition(name)?.data?.(entry.params as never) : undefined
     if (!data) continue
@@ -544,7 +575,7 @@ export function dataProblems(plugin: ShadePlugin, resolved: ResolvedCapabilities
  */
 export function asksForMore(prev: ResolvedCapabilities, next: ResolvedCapabilities): string[] {
   const more: string[] = []
-  for (const name of CAPABILITY_NAMES) {
+  for (const name of capabilityNames()) {
     const after = next[name]
     if (!after || name === 'adminPlaces') continue
     const before = prev[name]
@@ -576,7 +607,7 @@ export function widerCapabilityData(prev: CapabilityData | undefined, next: Capa
 /** The capabilities an update asks again for (`asksForMore`), by name, in the consent's order. */
 export function capabilitiesAskingAgain(prev: ResolvedCapabilities, next: ResolvedCapabilities): CapabilityName[] {
   const names = new Set(asksForMore(prev, next).map(item => item.slice(0, item.indexOf(':'))))
-  return CAPABILITY_NAMES.filter(name => names.has(name))
+  return capabilityNames().filter(name => names.has(name))
 }
 
 /** The plain sentence that refuses (or explains skipping) a capability, in English or Dutch (§3.5). */
@@ -599,8 +630,8 @@ export function capabilityRefusal(plugin: string, capability: CapabilityName, wh
   }
 }
 
-/** Why the `network` capability doesn't cover a call (the kernel's `OutboundRefusalReason`). */
-export type NetworkRefusalReason = 'address' | 'scheme' | 'port' | 'host' | 'internal' | 'redirects'
+/** Why the `network` capability doesn't cover a call: the kernel's own refusal reasons (`kernel/outbound.ts`). */
+export type NetworkRefusalReason = OutboundRefusalReason
 
 const NETWORK_WHY: Record<NetworkRefusalReason, Record<CapabilityLocale, string>> = {
   address: { en: 'not an address it may call', nl: 'geen adres dat hij mag aanroepen' },
@@ -622,165 +653,17 @@ export function networkRefusal(plugin: string, target: string, why: NetworkRefus
     : `The ${plugin} plugin does not have the network capability for ${target} (${NETWORK_WHY[why].en})`
 }
 
-// ── Packages built before ───────────────────────────────────────────────────────────────────────────────────────
-
-/** The kinds of a server package's signed `abilities` (decision 0008, before the declaration), in their old order. */
-export const LEGACY_ABILITY_KINDS = ['visitorRoutes', 'visitorGroups', 'visitorTables', 'personalData', 'formSubmissions', 'publicRoutes', 'readRoutes', 'rebuilds', 'outsideSources', 'jobs', 'uses', 'sharedCollections', 'sharedVisitorGroups'] as const
-export type LegacyAbilityKind = (typeof LEGACY_ABILITY_KINDS)[number]
-
-/** How one name of an old kind becomes capability lines (§3.3). */
-const FROM_ABILITY: Record<Exclude<LegacyAbilityKind, 'uses'>, (name: string) => [CapabilityName, string][]> = {
-  publicRoutes: name => [['http', `${name} (public)`]],
-  visitorRoutes: (name) => {
-    const match = /^(\S+ \S+)(?: \((.+)\))?$/.exec(name)
-    const route = match?.[1] ?? name
-    const ability = match?.[2]
-    return [['http', `${route} (user${ability ? `: ${ability}` : ''})`], ['users', `route ${name}`]]
-  },
-  // Signed before the rename: a role's line `manager assigns staff` is today's `manager can give staff` (decision 0011).
-  visitorGroups: name => [['users', `role ${name.replace(/^([^ ]+) assigns ([^ ]+)$/, '$1 can give $2')}`]],
-  visitorTables: name => [['users', `table ${name}`]],
-  sharedVisitorGroups: name => [['users', `shared role ${name}`]],
-  personalData: name => [['personalData', name]],
-  formSubmissions: name => [['forms', name]],
-  readRoutes: name => [['content', name]],
-  rebuilds: name => [['rebuild', name]],
-  outsideSources: name => [['allowedSources', name]],
-  jobs: name => [['schedule', name]],
-  sharedCollections: name => [['sharedCollections', name]]
-}
-
 /**
- * An old server package's signed `abilities` (by kind) read as capabilities (§3.3), each required: `publicRoutes` →
- * `http`; `visitorRoutes`, `visitorGroups`, `visitorTables` and `sharedVisitorGroups` → `users` (user routes also as
- * `http` lines); `jobs` → `schedule`; `readRoutes` → `content`; `rebuilds` → `rebuild`; `formSubmissions` → `forms`;
- * `outsideSources` → `allowedSources`; `personalData` and `sharedCollections` keep their names. `uses` is no
- * capability: a package's uses are read beside it.
- */
-export function capabilitiesFromAbilities(abilities: Readonly<Record<string, readonly string[] | undefined>>): ResolvedCapabilities {
-  const lines: Partial<Record<CapabilityName, string[]>> = {}
-  for (const kind of LEGACY_ABILITY_KINDS) {
-    if (kind === 'uses') continue
-    for (const name of abilities[kind] ?? []) {
-      for (const [capability, line] of FROM_ABILITY[kind](name)) lines[capability] = [...(lines[capability] ?? []), line]
-    }
-  }
-  const resolved: ResolvedCapabilities = {}
-  for (const name of CAPABILITY_NAMES) {
-    const found = lines[name]
-    if (found) resolved[name] = { need: 'required', params: {}, lines: normalLines(found) }
-  }
-  return resolved
-}
-
-/**
- * The old kind and name a capability's line was in (`capabilitiesFromAbilities` backwards), or null for what the old
- * list never said (session and token routes, admin places, payments): a package built before the declaration is
- * compared in its own terms, so it loads while its manifest does nothing its list leaves out.
- */
-export function legacyAbilityOf(capability: CapabilityName, line: string): [LegacyAbilityKind, string] | null {
-  switch (capability) {
-    case 'http': {
-      const match = /^(\S+ \S+) \((public|user|user: .+)\)$/.exec(line)
-      if (!match) return null
-      if (match[2] === 'public') return ['publicRoutes', match[1]!]
-      return ['visitorRoutes', match[2] === 'user' ? match[1]! : `${match[1]} (${match[2]!.slice('user: '.length)})`]
-    }
-    case 'users': {
-      for (const [prefix, kind] of [['shared role ', 'sharedVisitorGroups'], ['route ', 'visitorRoutes'], ['role ', 'visitorGroups'], ['table ', 'visitorTables']] as const) {
-        if (line.startsWith(prefix)) return [kind, kind === 'visitorGroups' ? line.slice(prefix.length).replace(/^([^ ]+) can give ([^ ]+)$/, '$1 assigns $2') : line.slice(prefix.length)]
-      }
-      return null
-    }
-    case 'schedule': return ['jobs', line.replace(/ \((?:every|cron) [^)]+\)$/, '')]
-    case 'personalData': return ['personalData', line]
-    case 'forms': return ['formSubmissions', line]
-    case 'content': return ['readRoutes', line]
-    case 'rebuild': return ['rebuilds', line]
-    case 'allowedSources': return ['outsideSources', line]
-    case 'sharedCollections': return ['sharedCollections', line]
-    default: return null
-  }
-}
-
-/** Capabilities in the old kinds (`legacyAbilityOf` for each line), each list sorted and once, empty kinds left out. */
-export function abilitiesOfCapabilities(capabilities: ResolvedCapabilities): Partial<Record<LegacyAbilityKind, string[]>> {
-  const found: Partial<Record<LegacyAbilityKind, string[]>> = {}
-  for (const name of CAPABILITY_NAMES) {
-    for (const line of capabilities[name]?.lines ?? []) {
-      const legacy = legacyAbilityOf(name, line)
-      if (legacy) found[legacy[0]] = [...(found[legacy[0]] ?? []), legacy[1]]
-    }
-  }
-  const normal: Partial<Record<LegacyAbilityKind, string[]>> = {}
-  for (const kind of LEGACY_ABILITY_KINDS) {
-    const names = found[kind]
-    if (names?.length) normal[kind] = normalLines(names)
-  }
-  return normal
-}
-
-/** The sandbox's own kv before the declaration (§3.8): 10 000 keys of at most 256 KB each, nothing about a person. */
-export const LEGACY_KV_PARAMS = { data: { personal: 'none' as const, purpose: 'Its own data' }, maxKeys: 10_000, maxValueBytes: 256 * 1024 }
-
-/** The `kv` capability's limits in words, for the consent (a higher quota asks again through its `wider`). */
-export const kvWords = (params: { maxKeys?: number, maxValueBytes?: number }): string[] => [
-  `at most ${params.maxKeys ?? LEGACY_KV_PARAMS.maxKeys} keys`,
-  `values of at most ${Math.round((params.maxValueBytes ?? LEGACY_KV_PARAMS.maxValueBytes) / 1024)} KB`
-]
-
-/** What an old sandbox package carried beside its list: its routes and admin pages (on its consent before). */
-export interface LegacySandboxFile {
-  capabilities: readonly string[]
-  network?: { hosts: readonly string[] }
-  routes?: readonly { method: string, path: string, auth: string, cache?: unknown }[]
-  adminPages?: readonly { title: { en: string } }[]
-}
-
-/**
- * An old sandbox package's capabilities (`content:read`, `email:send`, `network:request`) read as capabilities (§3.8),
- * each required: `content:read` → `content`, `email:send` → `email`, `network:request` with `network.hosts` →
- * `network.hosts`, and `kv` always, with today's limits, so old packages keep their kv. Its routes and admin pages,
- * which its consent always listed, become `http` and `adminPages`.
- */
-export function capabilitiesFromLegacyFile(file: LegacySandboxFile): ResolvedCapabilities {
-  const found: ResolvedCapabilities = {}
-  const routes = file.routes ?? []
-  if (routes.length) found.http = { need: 'required', params: {}, lines: normalLines(routes.map(routeLine)) }
-  found.kv = { need: 'required', params: normalValue(LEGACY_KV_PARAMS) as Record<string, unknown>, lines: [] }
-  if (file.capabilities.includes('network:request')) {
-    const hosts = normalLines(file.network?.hosts ?? [])
-    found.network = { need: 'required', params: { hosts }, lines: hosts }
-  }
-  if (file.capabilities.includes('email:send')) found.email = { need: 'required', params: {}, lines: [] }
-  if (file.capabilities.includes('content:read')) found.content = { need: 'required', params: {}, lines: [] }
-  if (file.adminPages?.length) found.adminPages = { need: 'required', params: {}, lines: normalLines(file.adminPages.map(page => page.title.en)) }
-  const ordered: ResolvedCapabilities = {}
-  for (const name of CAPABILITY_NAMES) if (found[name]) ordered[name] = found[name]
-  return ordered
-}
-
-/** The sandbox bridge's names for the capabilities it checks, as old sandbox packages list them. */
-export const SANDBOX_CAPABILITY_OF: Partial<Record<CapabilityName, string>> = { content: 'content:read', email: 'email:send', network: 'network:request' }
-
-/**
- * The capability settings each capability needs set up before a plugin that has it is switched on, and that cannot stop
- * while a plugin that is on needs it (capability settings, decision 0008 point 1, plugin platform design §3.4): email,
- * payments, and user accounts (`user-accounts`) for `users`. A plugin that
- * declares `users` optional works without them, the capability skipped until they are on.
- */
-export const CAPABILITY_SETTINGS: Partial<Record<CapabilityName, string>> = { email: 'email', payments: 'payments', users: 'user-accounts' }
-
-/**
- * The capability settings a declaration needs (decision 0008 point 1): those of its required
- * capabilities, and of optional ones only while they are active.
+ * The capability settings a declaration needs (decision 0008 point 1): those of its required capabilities (each
+ * definition's `settings`), and of optional ones only while they are active.
  */
 export function settingsOfCapabilities(capabilities: PluginCapabilities | ResolvedCapabilities | undefined, active: readonly string[] = []): string[] {
   if (!capabilities) return []
-  return CAPABILITY_NAMES.filter((name) => {
+  return capabilityNames().flatMap((name) => {
     const entry = (capabilities as Readonly<Record<string, { need?: CapabilityNeed } | undefined>>)[name]
-    return !!entry && !!CAPABILITY_SETTINGS[name] && (entry.need !== 'optional' || active.includes(name))
-  }).map(name => CAPABILITY_SETTINGS[name]!)
+    const settings = definitions.get(name)?.settings
+    return entry && settings && (entry.need !== 'optional' || active.includes(name)) ? [settings] : []
+  })
 }
 
 // ── At run time ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -806,11 +689,31 @@ export function setCapabilityCheck(check: CapabilityCheck | null): void {
 /**
  * Refuses (FORBIDDEN) a plugin's context the capability it does not have (decision 0008): every provider behind a
  * capability starts with it (email, payments, kv). Resolves to the parameters the plugin declared for it, which a
- * provider with quotas reads them from (kv's `maxKeys`), or null for core's own contexts and before the plugin manager
- * set the check (scripts).
+ * provider with quotas reads them from (kv's `maxKeys`), or null for core's own contexts. Deny by default: without the
+ * plugin manager's check (`setCapabilityCheck`, at import of `features/plugin-manager/server/capabilities`), a plugin's
+ * context is refused, never let through; core's own contexts pass (scripts).
  */
 export async function requireCapability(ctx: ServiceContext, capability: CapabilityName): Promise<Record<string, unknown> | null> {
-  return capabilityCheck ? capabilityCheck(ctx, capability) : null
+  if (capabilityCheck) return capabilityCheck(ctx, capability)
+  if (pluginOfContext(ctx)) throw new Error(`No capability check is installed, so the ${capability} capability can't be checked: load the plugin manager's capabilities (shade/exports/core)`)
+  return null
+}
+
+/**
+ * The plugin core made `ctx` for (`pluginOfContext`), or `refusal`'s error for core's own contexts and any other: what
+ * every service that is a plugin's own starts with (kv, files, notify, live, webhooks, payments, calendars). The refusal
+ * is the caller's own words (a FORBIDDEN error saying whose the service is), which the admin translates.
+ */
+export function pluginOf(ctx: ServiceContext, refusal: () => Error): string {
+  const plugin = pluginOfContext(ctx)
+  if (!plugin) throw refusal()
+  return plugin
+}
+
+/** `pluginOf`, then `requireCapability`: the plugin, and the parameters it declared for `capability`. */
+export async function requirePluginCapability(ctx: ServiceContext, capability: CapabilityName, refusal: () => Error): Promise<{ plugin: string, params: Record<string, unknown> | null }> {
+  const plugin = pluginOf(ctx, refusal)
+  return { plugin, params: await requireCapability(ctx, capability) }
 }
 
 /** A capability's parameters in words (`CapabilityDefinition.words`), or none when they don't parse. */

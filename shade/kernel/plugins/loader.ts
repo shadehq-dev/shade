@@ -8,7 +8,7 @@ import type { ServiceContext } from '../context'
 import type { Database } from '../db'
 import { runMigrations } from '../db/migrate'
 import { createHookRunner, type HookRunner } from '../hooks'
-import { clearPluginGrants, listActions, pluginUseProblem, registerActions, setPluginGrants, unregisterActions } from '../permissions'
+import { clearPluginGrants, forgetPluginGrants, listActions, pluginUseProblem, registerActions, setPluginGrants, unregisterActions } from '../permissions'
 import { CORE_PARTS, PLUGIN_ROUTE_AUTHS, routeAuthKind, routeCacheProblems, routeLiveProblems, type AnyPlugin, type PluginRoute, type PluginRouteAuthKind, type ShadePlugin } from './define'
 import { namespaceProblem, pluginKey, repeatProblems, shortKeyProblem, snakeName } from './names'
 import { manifestParts } from './manifest-parts'
@@ -138,10 +138,11 @@ export function findVisitorRoute(plugin: string, method: string, path: string): 
 
 /**
  * What the installed plugins that are on contribute to `receiver` under `key` (decision 0009, `contributions.ts`), each
- * parsed by the receiver's schema; nothing while the receiver is off. What doesn't fit is `contributionIssues`'.
+ * parsed by the receiver's schema; nothing while the receiver is off. What doesn't fit is `contributionIssues`'. `T` is
+ * what that schema gives (`pluginContributions<ContributedStarter[]>('website', 'starters')`): only what fits it comes.
  */
-export function pluginContributions(receiver: string, key: string): PluginContribution[] {
-  return contributionsAmong(installedPlugins().filter(plugin => isPluginOn(plugin.name)), receiver, key).contributions
+export function pluginContributions<T = unknown>(receiver: string, key: string): PluginContribution<T>[] {
+  return contributionsAmong(installedPlugins().filter(plugin => isPluginOn(plugin.name)), receiver, key).contributions as PluginContribution<T>[]
 }
 
 /** The contributions to `receiver` under `key` left out because they don't fit its schema, with why. */
@@ -197,7 +198,9 @@ export function setUntrustedPlugins(plugins: readonly ShadePlugin[], onHookError
       for (const route of plugin.server?.routes ?? []) routeTable.set(`${route.method} /${plugin.name}${route.path}`, { plugin: plugin.name, route })
     }
   }
+  for (const plugin of untrusted) if (!plugins.some(other => other.name === plugin.name)) forgetPluginGrants(plugin.name)
   untrusted = plugins
+  for (const plugin of plugins) setPluginGrants(plugin.name, untrustedUses(plugin))
   setPluginCapabilityNeeds(installedPlugins().map(plugin => [plugin.name, settingsOfCapabilities(plugin.capabilities)] as const))
   untrustedHooks = createHookRunner(plugins, onHookError)
 }
@@ -220,16 +223,39 @@ function dirOf(plugin: ShadePlugin, options: Pick<LoadPluginsOptions, 'pluginsDi
   return dir
 }
 
-/** Names a plugin may not take: core action namespaces, core's parts, built-in collections and the API's URL prefixes. */
+/**
+ * Names a plugin may not take: core action namespaces, core's parts, built-in collections, the API's URL prefixes, and
+ * the first word of every core table (`reserved-names.test.ts` holds this list to `exports/tables.ts`), since a
+ * plugin's tables start with its own name.
+ */
 export const RESERVED_NAMES: ReadonlySet<string> = new Set([
   ...CORE_ACTIONS.map(action => action.split('.')[0]!),
   'collections', 'plugins', 'user', 'visitor', 'public', 'api', 'auth', 'account', 'mcp', 'core', 'shade', 'admin',
   // The areas for managing plugins under `/api/plugins` (cleanup step 7b; `capabilities`, decision 0008; `trust` and
-  // `approvals`, decision 0007; `processes`, decision 0010 point 16; `health`, decision 0010 point 23).
+  // `approvals`, decision 0007; `processes`, decision 0010 point 16; `health`, decision 0010 point 23). `uploads` keeps
+  // its old name in the admin API (decision 0004 point 18).
   'catalog', 'packages', 'uploads', 'capabilities', 'trust', 'approvals', 'processes', 'health',
-  'payments', 'email', 'forms', 'visitors', 'team', 'users', 'calendars', 'scheduling', 'consent', 'privacy', 'retention', 'data', 'ai',
-  'pages', 'navigation', 'footer', 'posts'
+  'payments', 'email', 'forms', 'team', 'users', 'calendars', 'consent', 'privacy', 'retention', 'data', 'ai',
+  // Core tables' first words.
+  'audit', 'calendar', 'capability', 'custom', 'error', 'form', 'frontends', 'idempotency', 'instance', 'media',
+  'notifications', 'permission', 'plugin', 'queue', 'release', 'releases', 'review', 'scheduled', 'security', 'settings',
+  'untrusted', 'webhook'
 ])
+
+/** Core's own table names (`registerCoreTables`, from `exports/plugins.ts`): a plugin's tables never reach into them. */
+const coreTables = new Set<string>()
+
+/** Tells the loader core's tables, so a plugin's table prefix (`<snake_name>_`) can't start one (`error-log` and `error_log_hours`). */
+export function registerCoreTables(names: Iterable<string>): void {
+  for (const name of names) coreTables.add(name)
+}
+
+/** A core table the plugin's table prefix would reach into, if any. */
+function coreTableUnder(name: string): string | undefined {
+  const prefix = `${snakeName(name)}_`
+  for (const table of coreTables) if (table.startsWith(prefix) || `${table}_` === prefix) return table
+  return undefined
+}
 
 /** The manifest keys a plugin sets. */
 const partsOf = (plugin: ShadePlugin) => Object.keys(plugin).filter(key => (plugin as unknown as Record<string, unknown>)[key] !== undefined)
@@ -238,7 +264,7 @@ const partsOf = (plugin: ShadePlugin) => Object.keys(plugin).filter(key => (plug
  * Checks a manifest before anything is registered. Throws an Error listing every problem:
  * - Every key is a core part (`CORE_PARTS`) or the key of a registered feature part (`manifest-parts.ts`): a part whose feature
  *   isn't loaded is refused, never ignored.
- * - `name` is kebab-case and not reserved (`RESERVED_NAMES`).
+ * - `name` is kebab-case, not reserved (`RESERVED_NAMES`), and its table prefix starts no core table (`registerCoreTables`).
  * - No `trust`, `trusted` or `approval` key (`trustClaimProblems`): SHADE works trust out itself (decision 0007).
  * - `capabilities` (decision 0008) names capabilities and parameters SHADE knows, and asks for no required one the
  *   plugin's trust doesn't allow or SHADE doesn't offer yet (`capabilityProblems`; `trust` is untrusted for the sandbox's
@@ -257,6 +283,10 @@ export function validatePlugin(plugin: ShadePlugin, trust: PluginTrustLevel = pl
   const problems: string[] = []
   if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(name)) problems.push(`name "${name}" must be kebab-case`)
   if (RESERVED_NAMES.has(name)) problems.push(`name "${name}" is reserved by core`)
+  else {
+    const table = coreTableUnder(name)
+    if (table) problems.push(`name "${name}" is reserved by core: its tables would start like core's ${table}`)
+  }
   if (plugin.shade !== undefined && !isVersionRange(plugin.shade)) problems.push(`shade "${plugin.shade}" must be a version range such as ^${SHADE_VERSION}`)
   const featureParts = manifestParts()
   const known = new Set([...CORE_PARTS, ...featureParts.map(part => part.key)])
@@ -505,6 +535,15 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
   return { plugins, routes, hooks, schedules }
 }
 
+/**
+ * What an untrusted plugin's own actor may do: it lists no `uses`, and acts only through the sandbox's calls, each of
+ * which checks its capability first (`sandboxCall`: `content.*` needs `content` active, at the time of the call). Its
+ * reader may read published content (`content.read`) behind that check, and nothing more.
+ */
+function untrustedUses(_plugin: ShadePlugin): string[] {
+  return ['content.read']
+}
+
 /** Forgets what the last load registered and registers `plugins`: actions, routes, schedules and every feature part. */
 function registerCatalog(plugins: readonly ShadePlugin[]): { routes: Map<string, { plugin: string, route: PluginRoute }>, schedules: BackgroundSchedule[] } {
   const routes = new Map<string, { plugin: string, route: PluginRoute }>()
@@ -526,6 +565,8 @@ function registerCatalog(plugins: readonly ShadePlugin[]): { routes: Map<string,
   for (const part of featureParts) part.finish?.(plugins)
   // Only now is every action registered, collections' included: an unknown one throws, and the load is undone.
   for (const plugin of plugins) setPluginGrants(plugin.name, (plugin.uses ?? []) as readonly string[])
+  // The untrusted plugins' too: clearing the grants above forgot theirs.
+  for (const plugin of untrusted) setPluginGrants(plugin.name, untrustedUses(plugin))
   return { routes, schedules }
 }
 

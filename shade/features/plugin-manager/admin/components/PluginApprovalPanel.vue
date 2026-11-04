@@ -26,23 +26,23 @@ async function chosen(event: Event) {
   if (input.value) input.value.value = ''
   if (!picked) return
   if (picked.size > MAX_PLUGIN_PACKAGE_BYTES) {
-    toast.add({ title: t('plugins.approval.tooLarge'), color: 'error' })
+    toast.add({ title: t('pluginManager.approval.tooLarge'), color: 'error' })
     return
   }
   let file: unknown
   try {
     file = JSON.parse(await picked.text())
   } catch {
-    toast.add({ title: t('plugins.approval.notAPackage'), color: 'error' })
+    toast.add({ title: t('pluginManager.approval.notAPackage'), color: 'error' })
     return
   }
   uploading.value = true
   try {
     const stored = await $fetch<PendingApproval>('/api/plugins/approvals', { method: 'POST', body: { file } })
-    toast.add({ title: t('plugins.approval.uploaded', { name: stored.name, version: stored.version }), color: 'success' })
+    toast.add({ title: t('pluginManager.approval.uploaded', { name: stored.name, version: stored.version }), color: 'success' })
     await refresh()
   } catch (error) {
-    toast.add({ title: t('plugins.approval.uploadFailed'), description: apiErrorMessage(error), color: 'error' })
+    toast.add({ title: t('pluginManager.approval.uploadFailed'), description: apiErrorMessage(error), color: 'error' })
   } finally {
     uploading.value = false
   }
@@ -52,10 +52,10 @@ async function discard(item: PendingApproval) {
   busy.value = item.name
   try {
     await $fetch(`/api/plugins/approvals/${encodeURIComponent(item.name)}/discard`, { method: 'POST' })
-    toast.add({ title: t('plugins.approval.discarded', { name: item.name }), color: 'success' })
+    toast.add({ title: t('pluginManager.approval.discarded', { name: item.name }), color: 'success' })
     await refresh()
   } catch (error) {
-    toast.add({ title: t('plugins.approval.discardFailed'), description: apiErrorMessage(error), color: 'error' })
+    toast.add({ title: t('pluginManager.approval.discardFailed'), description: apiErrorMessage(error), color: 'error' })
   } finally {
     busy.value = null
   }
@@ -63,19 +63,19 @@ async function discard(item: PendingApproval) {
 
 async function revoke(item: ApprovedPackageView) {
   const ok = await confirm({
-    title: t('plugins.approval.revokeTitle', { name: item.name }),
-    description: t('plugins.approval.revokeDescription', { name: item.name }),
-    confirmLabel: t('plugins.approval.revoke'),
+    title: t('pluginManager.approval.revokeTitle', { name: item.name }),
+    description: t('pluginManager.approval.revokeDescription', { name: item.name }),
+    confirmLabel: t('pluginManager.approval.revoke'),
     danger: true
   })
   if (!ok) return
   busy.value = item.id
   try {
     await $fetch(`/api/plugins/approvals/${item.id}`, { method: 'DELETE' })
-    toast.add({ title: t('plugins.approval.revoked', { name: item.name }), color: 'success' })
+    toast.add({ title: t('pluginManager.approval.revoked', { name: item.name }), color: 'success' })
     emit('changed')
   } catch (error) {
-    toast.add({ title: t('plugins.approval.revokeFailed'), description: apiErrorMessage(error), color: 'error' })
+    toast.add({ title: t('pluginManager.approval.revokeFailed'), description: apiErrorMessage(error), color: 'error' })
   } finally {
     busy.value = null
   }
@@ -88,8 +88,8 @@ async function onApproved() {
 }
 
 const approvedWords = (item: ApprovedPackageView) => item.approvedBy
-  ? t('plugins.approval.approvedItem', { name: item.name, version: item.version, by: item.approvedBy, date: formatDate(item.approvedAt) })
-  : t('plugins.approval.approvedItemUnknown', { name: item.name, version: item.version, date: formatDate(item.approvedAt) })
+  ? t('pluginManager.approval.approvedItem', { name: item.name, version: item.version, by: item.approvedBy, date: formatDate(item.approvedAt) })
+  : t('pluginManager.approval.approvedItemUnknown', { name: item.name, version: item.version, date: formatDate(item.approvedAt) })
 </script>
 
 <template>
@@ -97,17 +97,17 @@ const approvedWords = (item: ApprovedPackageView) => item.approvedBy
     <div class="flex items-start gap-4">
       <div class="min-w-0 flex-1">
         <h2 class="font-semibold text-highlighted">
-          {{ t('plugins.approval.title') }}
+          {{ t('pluginManager.approval.title') }}
         </h2>
         <p class="mt-1 text-sm text-muted">
-          {{ t('plugins.approval.description') }}
+          {{ t('pluginManager.approval.description') }}
         </p>
       </div>
       <UButton
         icon="i-lucide-upload"
         color="neutral"
         variant="outline"
-        :label="t('plugins.approval.upload')"
+        :label="t('pluginManager.approval.upload')"
         :loading="uploading"
         data-testid="plugin-approvals-upload"
         @click="input?.click()"
@@ -124,10 +124,10 @@ const approvedWords = (item: ApprovedPackageView) => item.approvedBy
 
     <div>
       <h3 class="text-sm font-medium text-highlighted">
-        {{ t('plugins.approval.pending') }}
+        {{ t('pluginManager.approval.pending') }}
       </h3>
       <p v-if="!pending.length" class="mt-1 text-sm text-muted">
-        {{ t('plugins.approval.none') }}
+        {{ t('pluginManager.approval.none') }}
       </p>
       <ul v-else class="flex flex-col divide-y divide-default text-sm">
         <li
@@ -138,26 +138,26 @@ const approvedWords = (item: ApprovedPackageView) => item.approvedBy
         >
           <div class="min-w-0 flex-1">
             <p class="font-medium text-highlighted">
-              {{ t('plugins.approval.item', { name: item.name, version: item.version }) }}
+              {{ t('pluginManager.approval.item', { name: item.name, version: item.version }) }}
             </p>
             <p class="text-muted">
-              {{ item.uploadedBy ? t('plugins.approval.uploadedBy', { name: item.uploadedBy, date: formatDate(item.uploadedAt) }) : t('plugins.approval.uploadedOn', { date: formatDate(item.uploadedAt) }) }}
-              · {{ t('plugins.approval.findings', item.findings) }}
+              {{ item.uploadedBy ? t('pluginManager.approval.uploadedBy', { name: item.uploadedBy, date: formatDate(item.uploadedAt) }) : t('pluginManager.approval.uploadedOn', { date: formatDate(item.uploadedAt) }) }}
+              · {{ t('pluginManager.approval.findings', item.findings) }}
             </p>
-            <code class="block break-all text-xs text-muted" :title="t('plugins.approval.hash')">{{ item.hash }}</code>
+            <code class="block break-all text-xs text-muted" :title="t('pluginManager.approval.hash')">{{ item.hash }}</code>
           </div>
           <UButton
             color="neutral"
             variant="ghost"
             icon="i-lucide-trash-2"
-            :aria-label="t('plugins.approval.discardLabel', { name: item.name })"
+            :aria-label="t('pluginManager.approval.discardLabel', { name: item.name })"
             :loading="busy === item.name"
             @click="discard(item)"
           />
           <UButton
             color="warning"
             variant="subtle"
-            :label="t('plugins.approval.review')"
+            :label="t('pluginManager.approval.review')"
             :data-testid="`plugin-approval-review-${item.name}`"
             @click="reviewing = item"
           />
@@ -167,10 +167,10 @@ const approvedWords = (item: ApprovedPackageView) => item.approvedBy
 
     <div>
       <h3 class="text-sm font-medium text-highlighted">
-        {{ t('plugins.approval.approved') }}
+        {{ t('pluginManager.approval.approved') }}
       </h3>
       <p v-if="!props.approved.length" class="mt-1 text-sm text-muted">
-        {{ t('plugins.approval.noneApproved') }}
+        {{ t('pluginManager.approval.noneApproved') }}
       </p>
       <ul v-else class="flex flex-col divide-y divide-default text-sm">
         <li
@@ -181,14 +181,14 @@ const approvedWords = (item: ApprovedPackageView) => item.approvedBy
         >
           <div class="min-w-0 flex-1">
             <p>{{ approvedWords(item) }}</p>
-            <code class="block break-all text-xs text-muted" :title="t('plugins.approval.hash')">{{ item.hash }}</code>
+            <code class="block break-all text-xs text-muted" :title="t('pluginManager.approval.hash')">{{ item.hash }}</code>
           </div>
           <UButton
             color="error"
             variant="outline"
             size="sm"
-            :label="t('plugins.approval.revoke')"
-            :aria-label="t('plugins.approval.revokeLabel', { name: item.name })"
+            :label="t('pluginManager.approval.revoke')"
+            :aria-label="t('pluginManager.approval.revokeLabel', { name: item.name })"
             :loading="busy === item.id"
             :data-testid="`plugin-approval-revoke-${item.name}`"
             @click="revoke(item)"

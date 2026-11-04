@@ -6,13 +6,19 @@
    * the visitor's own out of shared caches). Link `@shadestack/render/render.css` once. Code components (decision
    * 0021): pass the frontend's components by name as `code`.
    */
+  import { hasPageInteractions } from '@shadestack/interactions/present'
   import type { RenderResult } from '@shadestack/render'
-  import type { ResolvedNode } from '@shadestack/render/island'
+  import { reportRenderIssues, type ResolvedNode } from '@shadestack/render/island'
   import { onMount, setContext } from 'svelte'
   import ShadeNode from './ShadeNode.svelte'
   import { CODE_CONTEXT, type CodeComponents } from './types'
 
-  let { result, code }: { result: Pick<RenderResult, 'nodes'>, code?: CodeComponents } = $props()
+  let { result, code, interactions }: { result: Pick<RenderResult, 'nodes'> & Partial<Pick<RenderResult, 'issues'>>, code?: CodeComponents, interactions?: unknown } = $props()
+
+
+  // What the render left out and why, for whoever runs the site (on the server, once per issue).
+  // svelte-ignore state_referenced_locally
+  reportRenderIssues(result)
 
   // Set once: the code components a page renders with don't change while it shows.
   // svelte-ignore state_referenced_locally
@@ -22,6 +28,17 @@
 
   onMount(() => {
     void import('@shadestack/render/dom').then(dom => dom.defineWidgets())
+    // A page's interactions (decision 0015): the runtime loaded once mounted, given them as data, stopped when it goes.
+    if (!hasPageInteractions(interactions)) return
+    let stop = () => {}
+    let gone = false
+    void import('@shadestack/interactions/runtime').then((runtime) => {
+      if (!gone) stop = runtime.bootPageInteractions({ interactions })
+    })
+    return () => {
+      gone = true
+      stop()
+    }
   })
 </script>
 

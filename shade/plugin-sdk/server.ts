@@ -53,6 +53,9 @@ export type { PluginFormSubmission, PublishedForm, PublishedFormField } from '..
 
 // Services: context, permissions, errors, audit, hooks.
 export type { ServiceContext } from '../kernel/context'
+// A context on a transaction, still the plugin's own: what is written with it is kept exactly when the change is, and
+// what `afterCommit` is given runs once it is (waking the worker, live updates to pages).
+export { afterCommit, inTransaction, withDb } from '../kernel/context'
 /**
  * The context for the plugin's own work, acting as itself (decision 0008): `ctx` with the plugin's own actor, which
  * may do exactly what the manifest's `uses` lists, audited as `plugin:<name>`. Core already hands this to the
@@ -61,8 +64,8 @@ export type { ServiceContext } from '../kernel/context'
  * `listEntries(actAsPlugin(ctx), 'shop-products', …)`.
  * - Only ever the plugin core made `ctx` for when it called the plugin's code, never another one. It throws for a
  *   context core did not make (a copy such as `{ ...ctx }`, or one made up), and for one whose `ctx.plugin` the
- *   plugin's code changed: `ctx.plugin` is not what decides. A context derived with `Object.create(ctx, …)` (a
- *   transaction's) is fine.
+ *   plugin's code changed: `ctx.plugin` is not what decides. A context on a transaction (`withDb`, `inTransaction`)
+ *   is fine.
  * - Not for work an editor started (session routes, hooks an editor caused): keep their context there, so they do
  *   only what they may themselves.
  */
@@ -87,6 +90,8 @@ export { SHADE_VERSION } from '../kernel/version'
 export { assertCan, can } from '../kernel/permissions'
 export { ShadeError, conflict, forbidden, isShadeError, notFound, parseInput, unauthorized, validation } from '../kernel/errors'
 export { recordAudit, SYSTEM_ACTOR_ID } from '../features/audit/server/audit'
+// The team member behind a change (`createdBy`), or null for the system and for the plugin acting as itself.
+export { teamMemberIdOf } from '../kernel/actor'
 export type { HookHandler, HookName, HookPayloads } from '../kernel/hooks'
 export { likePattern, normalizeUuid, pageOf, toIso, toIsoOrNull } from '../kernel/service-helpers'
 
@@ -207,7 +212,8 @@ export { pluginFiles, PLUGIN_FILE_MAX_BYTES } from '../features/files/server/fil
 export { cancelNotification, notify, type NotificationMessage } from '../features/notify/server/notify'
 // Outgoing signed webhooks (decision 0010 point 20): `sendWebhookEvent(ctx, 'order.paid', data)`, in the change's transaction.
 export { sendWebhookEvent } from '../features/webhooks/server/webhooks'
-// Live updates (decision 0010 point 24): `sendLiveUpdate(ctx, 'order:<id>')` after the change committed, for routes with `live`.
+// Live updates (decision 0010 point 24): `sendLiveUpdate(ctx, 'order:<id>')` in the change's transaction (it goes once that
+// commits) or after it, for routes with `live`.
 export { sendLiveUpdate } from '../features/live/server/live'
 // The plugin's outgoing requests (decision 0008 point 3): `pluginFetch(ctx, url, init)`, only to what its `network`
 // capability names, over https, never into the server's own network; the one way a plugin should call out.
@@ -237,7 +243,7 @@ export type { PluginMediaUse, PluginMediaUsers } from '../features/media/server/
  * says when it answered with a redirect, which is never followed (where it points, scheme and host only, and that the
  * address needs updating; the admin shows it in Dutch too).
  */
-export { buildHookRedirectMessage, isMaskedWebhook, maskWebhook } from '../kernel/webhooks'
+export { buildHookRedirectMessage } from '../kernel/post-webhook'
 /**
  * Media as the read API gives it, by id, in a language (`undefined`: the default one) the caller checked is public.
  * Permission `media.read`. Items that don't exist are left out.
@@ -264,7 +270,7 @@ export { findEntryLinks, findMediaReferences } from '../fields/references'
 export { isAvailable } from '../kernel/plugins/switch'
 
 // Capabilities with a provider in foundation (decision 0010).
-export { languageGroups, sendEmail } from '../features/email/server/email'
+export { languageGroups, sendEmail, sendEmailInLanguages } from '../features/email/server/email'
 // A file sent with an email (an invoice): its bytes as an attachment's base64 `content`.
 export { attachmentContent, type EmailAttachment } from '../features/email/shared/email'
 export { cancelPayment, createCheckout, getPaymentById, refundPayment } from '../features/payments/server/payments'

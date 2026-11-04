@@ -1,5 +1,5 @@
 {
-  "plugins": {
+  "pluginManager": {
     "title": "Plugins",
     "intro": "Plugins add features to the site and the admin. Switching one off stops it everywhere; its data is kept.",
     "status": {
@@ -139,7 +139,7 @@
         "signature": "SHADE left it out when it started: it is not signed with a key this instance trusts, or it was changed after it was signed.",
         "shade": "SHADE left it out when it started: it is made for another version of SHADE.",
         "modules": "SHADE left it out when it started: it uses modules this SHADE doesn’t share. Ask its maker for a new build.",
-        "abilities": "SHADE left it out when it started: it can do more than its signed list says, which is what you agreed to. Ask its maker to build and sign it again.",
+        "capabilities": "SHADE left it out when it started: it can do more than its signed list says, which is what you agreed to. Ask its maker to build and sign it again.",
         "requires": "SHADE left it out when it started: a plugin it builds on is missing, of a version it doesn’t work with, left out itself or no longer shares what it uses; or its file names other plugins than its code.",
         "approval": "SHADE left it out when it started: an admin approved it, and that approval no longer holds. Approvals are switched off on this instance, the approval was revoked, or the stored file is not the one approved."
       },
@@ -172,25 +172,7 @@
           "settings": "Sections of the Settings screen, for admins only",
           "none": "Only on its own pages."
         },
-        "abilities": {
-          "title": "What it does beyond the admin",
-          "more": "This version can do more than {version}: what is new is marked.",
-          "none": "Nothing: no routes for users or for anyone on the internet, and no users’ data.",
-          "new": "New",
-          "visitorRoutes": "Routes for users: it sees which user is signed in (with the ability a route needs after it)",
-          "visitorGroups": "User roles: what their members may do on its routes for users, the place they are given for, and which roles their members may give others. You give them on a user's screen",
-          "visitorTables": "Keeps data that belongs to user accounts, in these tables (deleted with the account)",
-          "personalData": "Keeps personal data, which people can ask to see and have erased",
-          "formSubmissions": "Can receive the submissions of forms you connect to it",
-          "publicRoutes": "Routes anyone on the internet can call, without signing in",
-          "readRoutes": "Adds to what the site and other frontends read when they build (with their read token): these addresses and parts of the site’s data",
-          "rebuilds": "Takes part in every new build of the site and the other frontends",
-          "outsideSources": "Lets the site or the admin load from these outside addresses",
-          "jobs": "Does work in the background on its own",
-          "uses": "Acts on its own, in its background work, its data sources and its routes for users and for anyone, and may then",
-          "sharedCollections": "Shares these collections with plugins that build on it: those plugins may then be granted them, and their own consent says so",
-          "sharedVisitorGroups": "Shares these user roles with plugins that build on it: their routes for users may check what members of these roles may do, never give the roles"
-        },
+        "usesTitle": "Acts on its own, in its background work, its data sources and its routes for users and for anyone, and may then",
         "uses": {
           "core": {
             "content_read": "Read the published site: its entries and settings, data sources and what is scheduled to publish",
@@ -309,6 +291,7 @@
         "notify": "Sends notifications",
         "email": "Sends email through this site’s email provider; an untrusted plugin only to the admins of this site",
         "payments": "Takes payments through the payment provider’s checkout, and refunds them",
+        "calendars": "Keeps its own calendars with opening hours, and books times in them",
         "users": "Users: it sees which user is signed in on its routes for users, gives user roles, and keeps data that belongs to user accounts (deleted with the account)",
         "content": "Reads the published content of the site; with addresses listed, adds to what the site and other frontends read when they build",
         "rebuild": "Takes part in every new build of the site and the other frontends",

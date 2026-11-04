@@ -36,9 +36,15 @@ function importsOf(source: string): string[] {
   for (const match of script.matchAll(/(?:^|[\n;])\s*(import|export)\s+(type\s+)?(?:[^'";]*?\sfrom\s+)?['"]([^'"]+)['"]/g)) {
     if (!match[2]) out.push(match[3]!)
   }
-  for (const match of script.matchAll(/import\(\s*['"]([^'"]+)['"]\s*\)/g)) out.push(match[1]!)
+  for (const match of script.matchAll(/import\(\s*['"]([^'"]+)['"]\s*\)/g)) if (!OWN_CHUNKS.has(match[1]!)) out.push(match[1]!)
   return out
 }
+
+/**
+ * Loaded on their own, only on a page that needs them, as Astro loads them in a script of their own: a framework's
+ * `import()` of one starts a chunk that is checked as an entry of its own below, not counted in the islands' budget.
+ */
+const OWN_CHUNKS = new Set(['@shadestack/interactions/runtime'])
 
 /** Every module a browser loads from `entries`, and the packages outside SHADE they import. */
 function graph(entries: readonly string[]): { files: Map<string, number>, external: Set<string> } {
@@ -81,7 +87,9 @@ describe('the client islands\' browser bundle (decision 0017)', () => {
     'the DOM runtime and widgets (Astro)': ['render/src/dom/index.ts', 'astro/src/tree/ShadeClientIsland.astro', 'astro/src/tree/ShadeTree.astro'],
     'Next\'s client island': ['next/src/island.tsx'],
     'Nuxt\'s components': ['nuxt/src/tree.ts'],
-    'SvelteKit\'s components': ['sveltekit/src/ShadeTree.svelte', 'sveltekit/src/ShadeClientIsland.svelte']
+    'SvelteKit\'s components': ['sveltekit/src/ShadeTree.svelte', 'sveltekit/src/ShadeClientIsland.svelte'],
+    // Its own chunk, loaded only on a page with interactions (`OWN_CHUNKS`); Astro's script loads the same.
+    'the interactions\' runtime': ['interactions/src/runtime.ts', 'astro/src/tree/ShadeInteractions.astro']
   }
 
   for (const [name, from] of Object.entries(entries)) {

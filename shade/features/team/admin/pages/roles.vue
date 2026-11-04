@@ -53,7 +53,6 @@ const groups = computed<Group[]>(() => {
 
 const editing = ref<CustomRole | null>(null)
 const open = ref(false)
-const saving = ref(false)
 const state = reactive({ key: '', name: '', description: '', actions: [] as string[] })
 const keyTouched = ref(false)
 
@@ -85,21 +84,14 @@ function toggleGroup(group: Group, on: boolean) {
   for (const item of group.actions) toggle(item.action, on)
 }
 
-async function save() {
-  saving.value = true
-  try {
-    const body = { name: state.name, description: state.description, actions: state.actions }
-    if (editing.value) await $fetch(`/api/roles/${editing.value.key}`, { method: 'PUT', body })
-    else await $fetch('/api/roles', { method: 'POST', body: { ...body, key: state.key } })
-    toast.add({ title: t('team.customRoles.saved', { name: state.name }), color: 'success' })
-    open.value = false
-    await refresh()
-  } catch (error) {
-    toast.add({ title: t('team.customRoles.saveFailed'), description: apiErrorMessage(error), color: 'error' })
-  } finally {
-    saving.value = false
-  }
-}
+const { busy: saving, run: save } = useApiAction(async () => {
+  const body = { name: state.name, description: state.description, actions: state.actions }
+  if (editing.value) await $fetch(`/api/roles/${editing.value.key}`, { method: 'PUT', body })
+  else await $fetch('/api/roles', { method: 'POST', body: { ...body, key: state.key } })
+  toast.add({ title: t('team.customRoles.saved', { name: state.name }), color: 'success' })
+  open.value = false
+  await refresh()
+}, { failed: 'team.customRoles.saveFailed' })
 
 async function remove(role: CustomRole) {
   const ok = await confirm({ title: t('team.customRoles.deleteTitle', { name: role.name }), description: t('team.customRoles.deleteDescription'), confirmLabel: t('common.actions.delete'), danger: true })

@@ -1,4 +1,6 @@
-import { isDomPropertyName, LINK_SCHEMES, MEDIA_SCHEMES, placeInside, placementProblem, TOP, urlProblem, WEB_SCHEMES, type Place, type TreeNode } from '@shadestack/tree'
+import { CLASS_ID, isReserved, RESERVED_CLASS_PREFIXES } from '@shadestack/styles'
+import { isDomPropertyName, LINK_SCHEMES, MAX_EMBED, MEDIA_SCHEMES, placeInside, placementProblem, TOP, urlProblem, WEB_SCHEMES, type Place, type TreeNode } from '@shadestack/tree'
+import { HTML_VOID_ELEMENTS } from './names'
 import type { AttributeValues, ResolvedElement, ResolvedNode } from './resolved'
 import { tokenize } from './tokenize'
 
@@ -29,7 +31,6 @@ import { tokenize } from './tokenize'
 
 export const MAX_EMBED_NODES = 2000
 export const MAX_EMBED_DEPTH = 32
-const MAX_INPUT = 20_000
 
 type AttributeRule = 'text' | 'id' | 'classes' | 'link' | 'image' | 'cite' | 'int' | 'bool' | 'datetime' | readonly string[]
 
@@ -69,10 +70,9 @@ const DROP_WITH_CONTENT = new Set([
   'dialog', 'search', 'selectedcontent'
 ])
 
-const VOID = new Set(['br', 'hr', 'img', 'wbr', 'col', 'source', 'track', 'input', 'meta', 'link', 'base', 'area', 'param', 'embed', 'frame'])
+const VOID = HTML_VOID_ELEMENTS
 
 const ID = /^[A-Za-z][\w-]{0,63}$/
-const CLASS = /^[A-Za-z0-9_-]{1,64}$/
 const DATETIME = /^[0-9T:+\-.Z ]{1,40}$/
 const REL = new Set(['nofollow', 'noopener', 'noreferrer', 'sponsored', 'ugc', 'external'])
 
@@ -95,7 +95,7 @@ function attributeValue(rule: AttributeRule, value: string): string | true | nul
     case 'text': return value.length <= 2000 ? value : null
     case 'id': return ID.test(value) && !isDomPropertyName(value) ? value : null
     case 'classes': {
-      const kept = value.split(/[\t\n\f\r ]+/).filter(name => CLASS.test(name) && !/^(shade|site)-/i.test(name))
+      const kept = value.split(/[\t\n\f\r ]+/).filter(name => CLASS_ID.test(name) && !isReserved(name, RESERVED_CLASS_PREFIXES))
       return kept.length ? kept.join(' ') : null
     }
     case 'link': return urlProblem(value.trim(), LINK_SCHEMES) ? null : value.trim()
@@ -188,7 +188,7 @@ interface Open {
 export function sanitizeEmbed(html: string, options: SanitizeOptions = {}): SanitizeResult {
   const removed: string[] = []
   if (typeof html !== 'string') return { nodes: [], removed: ['not text'] }
-  const input = html.length > MAX_INPUT ? html.slice(0, MAX_INPUT) : html
+  const input = html.length > MAX_EMBED ? html.slice(0, MAX_EMBED) : html
   if (input.length < html.length) removed.push('the text past 20,000 characters')
   const root: ResolvedElement = { kind: 'element', tag: '#root', attributes: {}, children: [] }
   const open: Open[] = [{ tag: '#root', element: root, place: options.place ?? TOP }]

@@ -15,28 +15,28 @@ const view = computed((): { label: string, color: 'success' | 'warning' | 'neutr
   const trust = props.trust
   if (trust.level === 'untrusted') {
     return {
-      label: t('plugins.trust.badge.untrusted'),
+      label: t('pluginManager.trust.badge.untrusted'),
       color: 'neutral',
-      meaning: t('plugins.trust.badge.meaning.untrusted'),
-      detail: trust.signedBy ? t('plugins.trust.badge.signedBy', { name: trust.signedBy }) : null
+      meaning: t('pluginManager.trust.badge.meaning.untrusted'),
+      detail: trust.signedBy ? t('pluginManager.trust.badge.signedBy', { name: trust.signedBy }) : null
     }
   }
-  const label = t('plugins.trust.badge.trusted')
+  const label = t('pluginManager.trust.badge.trusted')
   if (trust.by === 'signature') {
-    return { label, color: 'success', meaning: t('plugins.trust.badge.meaning.signature'), detail: t('plugins.trust.badge.signedBy', { name: trust.signedBy }) }
+    return { label, color: 'success', meaning: t('pluginManager.trust.badge.meaning.signature'), detail: t('pluginManager.trust.badge.signedBy', { name: trust.signedBy }) }
   }
   if (trust.by === 'approval') {
     // Who approved it, by name, and when (decision 0007 point 6); the hash is in the trust card's technical details.
     return {
       label,
       color: 'warning',
-      meaning: t('plugins.trust.badge.meaning.approval'),
+      meaning: t('pluginManager.trust.badge.meaning.approval'),
       detail: trust.approvedBy
-        ? t('plugins.trust.badge.approvedBy', { name: trust.approvedBy, date: formatDate(trust.approvedAt) })
-        : t('plugins.trust.badge.approvedByUnknown', { date: formatDate(trust.approvedAt) })
+        ? t('pluginManager.trust.badge.approvedBy', { name: trust.approvedBy, date: formatDate(trust.approvedAt) })
+        : t('pluginManager.trust.badge.approvedByUnknown', { date: formatDate(trust.approvedAt) })
     }
   }
-  return { label, color: 'info', meaning: t('plugins.trust.badge.meaning.development'), detail: null }
+  return { label, color: 'info', meaning: t('pluginManager.trust.badge.meaning.development'), detail: null }
 })
 </script>
 

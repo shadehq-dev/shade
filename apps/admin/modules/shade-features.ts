@@ -1,7 +1,7 @@
 import type {} from '@nuxtjs/i18n'
 import { existsSync, readdirSync, statSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
-import { addComponentsDir, addImportsDir, defineNuxtModule, extendPages } from 'nuxt/kit'
+import { addComponentsDir, addImportsDir, addTemplate, addTypeTemplate, defineNuxtModule, extendPages } from 'nuxt/kit'
 import type { NuxtPage } from 'nuxt/schema'
 
 /**
@@ -10,7 +10,8 @@ import type { NuxtPage } from 'nuxt/schema'
  * - `pages/`       routes, with Nuxt's file naming (`[id].vue` → `:id`, `index.vue` → the folder's path),
  * - `components/`  auto-imported by file name (no folder prefix),
  * - `composables/` and `utils/` auto-imported,
- * - `locales/`     the feature's admin texts (`en.json`, `nl.json`), keys prefixed with the feature name.
+ * - `locales/`     the feature's admin texts (`en.json`, `nl.json`), keys prefixed with the feature name,
+ * - `nav.ts`       its sidebar entries (`AdminNavEntry`), gathered in `#build/shade-feature-nav.mjs` for the layout.
  * Field types' editor components (`shade/fields/<kind>/admin/`) are auto-imported the same way.
  * Plugins' admin parts are mounted by modules/shade-plugins.ts.
  */
@@ -38,6 +39,25 @@ export default defineNuxtModule({
       }
       if (existsSync(join(dir, 'pages'))) pages.push(...scanPages(join(dir, 'pages')))
     }
+    // Every feature's sidebar entries, in one list.
+    const navFiles = adminDirs.map(dir => join(dir, 'nav.ts')).filter(file => existsSync(file))
+    addTemplate({
+      filename: 'shade-feature-nav.mjs',
+      getContents: () => [
+        ...navFiles.map((file, index) => `import nav${index} from ${JSON.stringify(file.replaceAll('\\', '/'))}`),
+        `export const nav = [${navFiles.map((_, index) => `...nav${index}`).join(', ')}]`,
+        ''
+      ].join('\n')
+    })
+    addTypeTemplate({
+      filename: 'types/shade-feature-nav.d.ts',
+      getContents: () => [
+        'declare module \'#build/shade-feature-nav.mjs\' {',
+        '  export const nav: import(\'~/utils/admin-nav\').AdminNavEntry[]',
+        '}',
+        ''
+      ].join('\n')
+    })
     // @nuxtjs/i18n collects these when every module is set up (`modules:done`).
     nuxt.hook('i18n:registerModule', (register) => {
       for (const langDir of localeDirs) register({ langDir, locales: ADMIN_LOCALES.map(code => ({ code, file: `${code}.json` })) })

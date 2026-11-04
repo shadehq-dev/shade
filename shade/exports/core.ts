@@ -1,5 +1,9 @@
 // Every feature's manifest part, so plugins load with all their parts (decision 0004).
 import './manifest-parts'
+// The alert rules of the team and users (review foundation 9): registered with the errors part, from here so their
+// front doors don't import errors (settings leads back to the team).
+import '../features/team/server/alerts'
+import '../features/users/server/alerts'
 
 export * from '../kernel/context'
 // The actor a plugin acts as when no editor started its work (decision 0008).
@@ -67,7 +71,7 @@ export {
 export type { ProcessParams } from '../kernel/plugins/capabilities'
 export {
   listProcessStatus,
-  PROCESS_STATUS_PURGE_JOB,
+  PROCESS_STATUS_PURGE_SCHEDULE,
   PROCESS_STATUS_TOUCH_MS,
   processHealthOf,
   processRestartRequests,
@@ -82,7 +86,7 @@ export {
   HEALTH_CHECK_TIMEOUT_MS,
   listPluginHealth,
   pluginHealth,
-  pluginHealthJob,
+  pluginHealthSchedule,
   PLUGIN_ERRORS_UNHEALTHY,
   PLUGIN_UNHEALTHY_ALERT_MS,
   recordScheduleRun,
@@ -142,13 +146,13 @@ export { approvalPasskeyOptions, approvalReview, approvePluginPackage, discardPe
 export { approvalChecks, RISKY_NODE_MODULES, unscopedRules } from '../features/plugin-manager/server/approval-checks'
 export { SHIPPED_ADVISORIES } from '../features/plugin-manager/server/advisories'
 // Each plugin's capabilities on this instance (decision 0008): their states, the optional switch, and the refusals.
-export { assertCapability, capabilityActive, capabilityStates, declaredCapabilities, hasCapability, needCapability, setOptionalCapability } from '../features/plugin-manager/server/capabilities'
+export { capabilityActive, capabilityStates, declaredCapabilities, hasCapability, needCapability, setOptionalCapability } from '../features/plugin-manager/server/capabilities'
 // Every plugin's kv (decision 0010 point 18), and its purge on the worker container role.
-export { KV_PURGE_JOB, pluginKv } from '../features/kv/server'
+export { KV_PURGE_SCHEDULE, pluginKv } from '../features/kv/server'
 // Every trusted plugin's private files (decision 0010 point 21), and their purge on the worker container role.
-export { FILES_PURGE_JOB, pluginFiles, purgePluginFiles } from '../features/files/server'
+export { pluginFiles } from '../features/files/server'
 // Notifications (decision 0010 point 25): at once or at a set time; the worker sends what is due.
-export { cancelNotification, NOTIFY_JOB, notify, sendDueNotifications } from '../features/notify/server'
+export { cancelNotification, NOTIFY_SCHEDULE, notify, sendDueNotifications } from '../features/notify/server'
 export * from '../features/data/server/sources'
 export * from '../features/email/server/email'
 export * from '../features/payments/server/payments'
@@ -173,3 +177,5 @@ export * from '../features/errors/server/alerts'
 export * from '../features/errors/server/background'
 export type { PaymentProvider } from '../features/payments/server/providers/types'
 export { createMollieProvider } from '../features/payments/server/providers/mollie'
+// Core's own schedules, registered by each feature (review kernel 3), for the worker.
+export { coreSchedules, registerCoreSchedule, type CoreScheduleEnvironment } from '../kernel/schedules/registry'

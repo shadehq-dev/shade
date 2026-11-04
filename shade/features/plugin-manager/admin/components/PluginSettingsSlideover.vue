@@ -41,12 +41,12 @@ async function save() {
   try {
     const typed = Object.fromEntries(Object.entries(secrets.value).filter(([, value]) => value !== undefined && value !== ''))
     await $fetch(`/api/plugins/catalog/${props.plugin.name}/settings`, { method: 'PUT', body: { values: { ...values.value, ...typed } } })
-    toast.add({ title: t('plugins.settings.saved'), color: 'success' })
+    toast.add({ title: t('pluginManager.settings.saved'), color: 'success' })
     emit('saved')
   } catch (error) {
     const api = apiErrorOf(error)
     if (api?.issues?.length) issues.value = [...api.issues]
-    toast.add({ title: t('plugins.settings.saveFailed'), description: apiErrorMessage(error), color: 'error' })
+    toast.add({ title: t('pluginManager.settings.saveFailed'), description: apiErrorMessage(error), color: 'error' })
   } finally {
     saving.value = false
   }
@@ -54,7 +54,7 @@ async function save() {
 </script>
 
 <template>
-  <USlideover v-model:open="open" :title="t('plugins.settings.title', { name: title })" :ui="{ content: 'max-w-lg' }">
+  <USlideover v-model:open="open" :title="t('pluginManager.settings.title', { name: title })" :ui="{ content: 'max-w-lg' }">
     <template #body>
       <form class="flex flex-col gap-4" @submit.prevent="save">
         <FieldRenderer
@@ -70,7 +70,7 @@ async function save() {
           :name="field.name"
           :label="field.label"
           :required="field.required"
-          :help="secrets[field.name] === null ? t('plugins.settings.secretRemoved') : settings.secrets[field.name] ? t('plugins.settings.secretSaved') : field.help"
+          :help="secrets[field.name] === null ? t('pluginManager.settings.secretRemoved') : settings.secrets[field.name] ? t('pluginManager.settings.secretSaved') : field.help"
           :error="issues.find(issue => issue.path === field.name)?.message"
         >
           <div class="flex gap-2">

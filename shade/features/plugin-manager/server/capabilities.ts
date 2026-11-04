@@ -1,4 +1,6 @@
-import { and, eq, notInArray, sql } from 'drizzle-orm'
+import { advisoryLock } from '../../../kernel/db'
+import { teamMemberIdOf } from '../../../kernel/actor'
+import { and, eq, notInArray } from 'drizzle-orm'
 import { pluginOfContext, type ServiceContext } from '../../../kernel/context'
 import { announce } from '../../../kernel/coordination/follow'
 import type { DbOrTx } from '../../../kernel/db'
@@ -6,7 +8,7 @@ import { notFound, parseInput, permissionRefused, validation } from '../../../ke
 import { assertCan } from '../../../kernel/permissions'
 import {
   asksForMore,
-  CAPABILITY_NAMES,
+  capabilityNames,
   capabilityWords,
   DEFAULT_CAPABILITY_ENVIRONMENT,
   derivedCapabilities,
@@ -22,7 +24,7 @@ import {
 } from '../../../kernel/plugins/capabilities'
 import { installedPlugins } from '../../../kernel/plugins/loader'
 import type { PluginTrustLevel } from '../../../kernel/plugins/trust'
-import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
+import { recordAudit } from '../../audit/server'
 import { countPluginRefusal } from '../../errors/server'
 import { capabilityStatus } from '../../capabilities/server'
 import {
@@ -44,15 +46,13 @@ import { untrustedPlugins } from './untrusted.sql'
 /*
  * Each plugin's capabilities on this instance (decision 0008): the consent generated from the declaration, their
  * states (`plugin_capabilities`, recorded when an admin agrees), the optional switch on the Plugins page, and the
- * refusal of what a plugin doesn't have at run time (`assertCapability` for trusted plugins' providers,
+ * refusal of what a plugin doesn't have at run time (`requireCapability` for trusted plugins' providers,
  * `needCapability` on the sandbox's bridge).
  */
 
 type CapabilityRow = typeof pluginCapabilities.$inferSelect
 
 /** The signed-in user who did it; null for the system (the CLI, start-up), which is no row of `users`. */
-const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
-
 /** What a capability keeps (decision 0018), from its parameters, or null. */
 const dataOf = (entry: ResolvedCapability): CapabilityConsentItem['data'] => (isCapabilityData(entry.params.data) ? entry.params.data : null)
 
@@ -75,7 +75,7 @@ export function capabilityConsent(input: {
   const more = asksForMore(installed ?? {}, resolved)
   const refused: string[] = []
   const capabilities: CapabilityConsentItem[] = []
-  for (const name of CAPABILITY_NAMES) {
+  for (const name of capabilityNames()) {
     const entry = resolved[name]
     if (!entry) continue
     const verdict = judgeCapability(name, entry, trust, input.env ?? DEFAULT_CAPABILITY_ENVIRONMENT, plugin)
@@ -132,7 +132,7 @@ export async function recordCapabilityStates(tx: DbOrTx, ctx: ServiceContext, pl
   await tx.delete(pluginCapabilities).where(names.length ? and(eq(pluginCapabilities.plugin, plugin), notInArray(pluginCapabilities.capability, names)) : eq(pluginCapabilities.plugin, plugin))
   for (const item of consent.capabilities) {
     const skipped: CapabilitySkipReason | null = item.skipped ?? (item.need === 'optional' && !on.has(item.name) ? 'admin' : null)
-    const values = { state: skipped ? 'skipped' : 'active', reason: skipped, params: resolved[item.name]?.params ?? {}, agreedBy: userIdOf(ctx), agreedAt: new Date() }
+    const values = { state: skipped ? 'skipped' : 'active', reason: skipped, params: resolved[item.name]?.params ?? {}, agreedBy: teamMemberIdOf(ctx), agreedAt: new Date() }
     await tx.insert(pluginCapabilities).values({ plugin, capability: item.name, ...values })
       .onConflictDoUpdate({ target: [pluginCapabilities.plugin, pluginCapabilities.capability], set: values })
   }
@@ -153,7 +153,7 @@ interface Declared {
 /**
  * A plugin's declaration as this instance knows it, or null for a plugin it doesn't know:
  * - an untrusted plugin: its sandbox package's (`sandboxCapabilitiesOf`);
- * - a server package: its signed declaration, or its signed abilities read as capabilities (`packageCapabilities`);
+ * - a server package: its signed declaration (`packageCapabilities`);
  * - a development folder: its manifest's declaration, or what its parts need when it declares none.
  */
 async function declaredOf(db: DbOrTx, plugin: string): Promise<Declared | null> {
@@ -204,7 +204,7 @@ export async function capabilityStates(ctx: ServiceContext, plugin: string, give
   const env = given ?? await instanceCapabilityEnvironment(ctx.db)
   const rows = new Map((await ctx.db.select().from(pluginCapabilities).where(eq(pluginCapabilities.plugin, plugin))).map(row => [row.capability, row]))
   const capabilities: PluginCapabilityView[] = []
-  for (const name of CAPABILITY_NAMES) {
+  for (const name of capabilityNames()) {
     const entry = declared.resolved[name]
     if (!entry) continue
     const row = rows.get(name)
@@ -227,7 +227,7 @@ export async function setOptionalCapability(ctx: ServiceContext, plugin: string,
   if (!name.success) throw notFound('Capability not found')
   const view = await ctx.db.transaction(async (tx): Promise<PluginCapabilityView> => {
     // One change at a time, as installs and switches (`shade:plugins`).
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugins'))`)
+    await advisoryLock(tx, 'plugins')
     const declared = await declaredOf(tx, plugin)
     const entry = declared?.resolved[name.data]
     const env = given ?? await instanceCapabilityEnvironment(tx)
@@ -235,7 +235,7 @@ export async function setOptionalCapability(ctx: ServiceContext, plugin: string,
     if (entry.need !== 'optional') throw validation(`The ${name.data} capability is required: it is on while the plugin is installed`)
     const verdict = judgeCapability(name.data, entry, declared.trust, env, plugin)
     if (on && verdict.state !== 'active') throw validation(verdict.sentences.join('; '))
-    const values = { state: on ? 'active' : 'skipped', reason: on ? null : 'admin', params: entry.params, agreedBy: userIdOf(ctx), agreedAt: new Date() }
+    const values = { state: on ? 'active' : 'skipped', reason: on ? null : 'admin', params: entry.params, agreedBy: teamMemberIdOf(ctx), agreedAt: new Date() }
     await tx.insert(pluginCapabilities).values({ plugin, capability: name.data, ...values })
       .onConflictDoUpdate({ target: [pluginCapabilities.plugin, pluginCapabilities.capability], set: values })
     await recordAudit(tx, ctx, {
@@ -292,19 +292,9 @@ export async function hasCapability(ctx: ServiceContext, capability: CapabilityN
 
 /**
  * Refuses (FORBIDDEN) unless the plugin core made `ctx` for (`pluginOfContext`, never `ctx.plugin`) has `capability`
- * active: "The readme-cards plugin does not have the process capability (skipped: its trust does not allow it)". Every
- * provider behind a capability starts with it; core's own contexts pass. The refusal names the plugin, so the API's
- * error handler and `recordError` count it in `plugin_refusals` (decision 0008 point 8).
- */
-export async function assertCapability(ctx: ServiceContext, capability: CapabilityName): Promise<void> {
-  const plugin = pluginOfContext(ctx)
-  if (!plugin) return
-  const why = await missingReason(ctx.db, plugin, capability)
-  if (why) throw refusal(plugin, capability, why)
-}
-
-/**
- * `assertCapability`, giving the parameters the plugin declared for the capability (normalised, as resolved), or null
+ * active: "The readme-cards plugin does not have the process capability (skipped: its trust does not allow it)". The
+ * refusal names the plugin, so the API's error handler and `recordError` count it in `plugin_refusals` (decision 0008
+ * point 8). Giving the parameters the plugin declared for the capability (normalised, as resolved), or null
  * for core's own contexts: the kernel's run-time check (`requireCapability`), so a provider below the plugin manager
  * reads its quotas from what the admin agreed to (kv's `maxKeys` and `maxValueBytes`).
  */
@@ -344,7 +334,7 @@ export async function activeCapabilities(db: DbOrTx, plugin: string): Promise<Ca
   if (!declared) return []
   const rows = new Map((await db.select().from(pluginCapabilities).where(eq(pluginCapabilities.plugin, plugin))).map(row => [row.capability, row]))
   const env = await instanceCapabilityEnvironment(db)
-  return CAPABILITY_NAMES.filter(name => declared.resolved[name] && stateOf(name, declared.resolved[name], declared.trust, rows.get(name), env).state === 'active')
+  return capabilityNames().filter(name => declared.resolved[name] && stateOf(name, declared.resolved[name], declared.trust, rows.get(name), env).state === 'active')
 }
 
 /** What validation refuses of a declaration for its trust, for an install's error. */

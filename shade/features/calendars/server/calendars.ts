@@ -1,19 +1,23 @@
-import { and, count, eq, gt, lt, ne } from 'drizzle-orm'
+import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data'
+import { and, count, eq, getTableName, gt, inArray, lt, ne } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
-import { conflict, notFound, parseInput, validation } from '../../../kernel/errors'
+import { conflict, forbidden, notFound, parseInput, validation } from '../../../kernel/errors'
+import { requirePluginCapability } from '../../../kernel/plugins/capabilities'
 import { normalizeUuid, toIso } from '../../../kernel/service-helpers'
 import { recordAudit } from '../../audit/server'
 import { readSiteSettings } from '../../settings/server'
 import { CalendarSettings, TimeSlotQuery, StoredCalendarSettings, type Calendar, type CalendarBooking, type TimeSlot } from '../shared/calendars'
-import { addDays, localParts, minutesOf, timeOf, weekdayOf, zonedInstant } from './time'
+import { addDays, localParts, minutesOf, timeOf, weekdayOf, zonedInstant } from '../../../kernel/time'
 import { calendarBookings, calendars as calendarsTable } from './calendars.sql'
 
 /*
- * The scheduling service (decision 0010). Plugins own calendars (`ensureCalendar`), show free slots
+ * The scheduling service (decision 0010 point 8). Plugins own calendars (`ensureCalendar`), show free slots
  * (`availableSlots`) and reserve them (`reserveSlot`); what a booking is about stays in the plugin. No
  * permission checks here: plugins call these after their own (visitors book through the plugin's routes).
+ * - Each function works only with the context SHADE gave a plugin's code and the plugin's `calendars` capability, and
+ *   reaches only that plugin's own calendars and bookings: another plugin's are not found.
  * - Times are in the site's time zone (site setting `timeZone`).
  * - A plugin that keeps its own record of a booking calls `reserveSlot` and `cancelBooking` with a context whose `db`
  *   is its transaction, so the slot and the record are written together or not at all.
@@ -46,18 +50,25 @@ const toBooking = (row: BookingRow): CalendarBooking => ({
   createdAt: toIso(row.createdAt)
 })
 
+/** The plugin whose context this is, with the `calendars` capability. FORBIDDEN for any other context. */
+async function callingPlugin(ctx: ServiceContext): Promise<string> {
+  return (await requirePluginCapability(ctx, 'calendars', () => forbidden('Calendars are a plugin\'s own: use the context SHADE gave the plugin\'s code'))).plugin
+}
+
 /** A plugin's calendar by its key, created closed (no opening hours) the first time. */
-export async function ensureCalendar(ctx: ServiceContext, source: string, key: string, name: string): Promise<Calendar> {
+export async function ensureCalendar(ctx: ServiceContext, key: string, name: string): Promise<Calendar> {
+  const source = await callingPlugin(ctx)
   const [existing] = await ctx.db.select().from(calendarsTable).where(and(eq(calendarsTable.source, source), eq(calendarsTable.key, key)))
   if (existing) return toCalendar(existing, await zoneOf(ctx.db))
   const [created] = await ctx.db.insert(calendarsTable).values({ source, key, name, settings: CalendarSettings.parse({}) })
     .onConflictDoNothing().returning()
-  return created ? toCalendar(created, await zoneOf(ctx.db)) : ensureCalendar(ctx, source, key, name)
+  return created ? toCalendar(created, await zoneOf(ctx.db)) : ensureCalendar(ctx, key, name)
 }
 
-async function calendarRow(db: DbOrTx, id: string): Promise<CalendarRow> {
+/** One of the plugin's own calendars. NOT_FOUND for an unknown one, or another plugin's. */
+async function calendarRow(db: DbOrTx, id: string, source: string): Promise<CalendarRow> {
   const key = normalizeUuid(id)
-  const [row] = key ? await db.select().from(calendarsTable).where(eq(calendarsTable.id, key)) : []
+  const [row] = key ? await db.select().from(calendarsTable).where(and(eq(calendarsTable.id, key), eq(calendarsTable.source, source))) : []
   if (!row) throw notFound('Calendar not found')
   return row
 }
@@ -67,11 +78,12 @@ async function calendarRow(db: DbOrTx, id: string): Promise<CalendarRow> {
  * periods on one day among them). Closed days that have passed are dropped, so they don't count toward the 366.
  */
 export async function updateCalendar(ctx: ServiceContext, id: string, input: z.input<typeof CalendarSettings>, now = new Date()): Promise<Calendar> {
+  const source = await callingPlugin(ctx)
   const parsed = parseInput(CalendarSettings, input)
   const timeZone = await zoneOf(ctx.db)
   const today = localParts(now, timeZone).date
   const settings = { ...parsed, closed: parsed.closed.filter(day => day.date >= today) }
-  const row = await calendarRow(ctx.db, id)
+  const row = await calendarRow(ctx.db, id, source)
   const [saved] = await ctx.db.transaction(async (tx) => {
     const result = await tx.update(calendarsTable).set({ settings }).where(eq(calendarsTable.id, row.id)).returning()
     await recordAudit(tx, ctx, { action: 'calendars.hours.update', targetType: 'calendar', targetId: row.id, summary: `Changed the opening hours of "${row.name}"` })
@@ -103,8 +115,9 @@ const MAX_DAYS = 62
  * Leaves out slots that are full, too soon (`noticeMinutes`) or too far ahead (`daysAhead`).
  */
 export async function availableSlots(ctx: ServiceContext, calendarId: string, query: z.input<typeof TimeSlotQuery>, now = new Date()): Promise<TimeSlot[]> {
+  const source = await callingPlugin(ctx)
   const { from, to } = parseInput(TimeSlotQuery, query)
-  const calendar = toCalendar(await calendarRow(ctx.db, calendarId), await zoneOf(ctx.db))
+  const calendar = toCalendar(await calendarRow(ctx.db, calendarId, source), await zoneOf(ctx.db))
   const { settings, timeZone } = calendar
   const today = localParts(now, timeZone).date
   const last = [to, addDays(from, MAX_DAYS - 1), addDays(today, settings.daysAhead)].sort()[0]!
@@ -131,20 +144,20 @@ export async function availableSlots(ctx: ServiceContext, calendarId: string, qu
 }
 
 /**
- * Reserves one place in the slot starting at `start`, for a plugin's record. The calendar row is locked, so two
+ * Reserves one place in the slot starting at `start`, for the plugin's record. The calendar row is locked, so two
  * visitors can never take the last place both. CONFLICT when the slot is full, closed, too soon or too far ahead;
- * VALIDATION when `source` is not the plugin the calendar belongs to. Runs in `ctx.db`'s transaction when it is one.
+ * NOT_FOUND for another plugin's calendar. Runs in `ctx.db`'s transaction when it is one.
  */
 export async function reserveSlot(
   ctx: ServiceContext,
-  input: { calendarId: string, start: string, source: string, reference: string },
+  input: { calendarId: string, start: string, reference: string },
   now = new Date()
 ): Promise<CalendarBooking> {
+  const source = await callingPlugin(ctx)
   const start = new Date(input.start)
   if (Number.isNaN(start.getTime())) throw validation('Invalid input', [{ path: 'start', message: 'Not a time' }])
   return ctx.db.transaction(async (tx) => {
-    const [row] = await tx.select().from(calendarsTable).where(eq(calendarsTable.id, (await calendarRow(tx, input.calendarId)).id)).for('update')
-    if (row!.source !== input.source) throw validation('Invalid input', [{ path: 'source', message: 'This calendar belongs to another plugin' }])
+    const [row] = await tx.select().from(calendarsTable).where(eq(calendarsTable.id, (await calendarRow(tx, input.calendarId, source)).id)).for('update')
     const settings = StoredCalendarSettings.parse(row!.settings)
     const timeZone = await zoneOf(tx)
     const date = localParts(start, timeZone).date
@@ -162,17 +175,18 @@ export async function reserveSlot(
     ))
     if ((taken?.value ?? 0) >= settings.capacity) throw conflict('This time is fully booked')
     const [booking] = await tx.insert(calendarBookings)
-      .values({ calendarId: row!.id, startsAt: slot.start, endsAt: slot.end, source: input.source, reference: input.reference })
+      .values({ calendarId: row!.id, startsAt: slot.start, endsAt: slot.end, source, reference: input.reference })
       .returning()
     return toBooking(booking!)
   })
 }
 
 /**
- * Frees a booking's place. NOT_FOUND for an unknown booking, or one of another plugin (`source`); canceling twice is
- * fine. Runs in `ctx.db`'s transaction when it is one.
+ * Frees a booking's place. NOT_FOUND for an unknown booking, or another plugin's; canceling twice is fine. Runs in
+ * `ctx.db`'s transaction when it is one.
  */
-export async function cancelBooking(ctx: ServiceContext, id: string, source: string): Promise<CalendarBooking> {
+export async function cancelBooking(ctx: ServiceContext, id: string): Promise<CalendarBooking> {
+  const source = await callingPlugin(ctx)
   const key = normalizeUuid(id)
   const [row] = key
     ? await ctx.db.update(calendarBookings).set({ status: 'canceled' }).where(and(eq(calendarBookings.id, key), eq(calendarBookings.source, source))).returning()
@@ -180,3 +194,15 @@ export async function cancelBooking(ctx: ServiceContext, id: string, source: str
   if (!row) throw notFound('Booking not found')
   return toBooking(row)
 }
+
+// A plugin's calendars with their bookings, backed up and forgotten when it is uninstalled (review foundation 1): the
+// bookings go with their calendars (cascade), or a reinstall would find those times still taken.
+registerPluginOwnedData({
+  key: 'calendars',
+  backup: async (db, plugin): Promise<Record<string, unknown[]>> => {
+    const own = await db.select().from(calendarsTable).where(eq(calendarsTable.source, plugin))
+    const bookings = own.length ? await db.select().from(calendarBookings).where(inArray(calendarBookings.calendarId, own.map(calendar => calendar.id))) : []
+    return own.length ? { [getTableName(calendarsTable)]: own, [getTableName(calendarBookings)]: bookings } : {}
+  },
+  forget: async (tx, plugin) => ({ calendars: (await tx.delete(calendarsTable).where(eq(calendarsTable.source, plugin)).returning({ id: calendarsTable.id })).length })
+})

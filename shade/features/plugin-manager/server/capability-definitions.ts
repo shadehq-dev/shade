@@ -1,15 +1,12 @@
 import type * as z from 'zod'
-import { derivedLinesOf, registerCapability, widerCapabilityData, type CapabilityDefinition, type CapabilityName } from '../../../kernel/plugins/capabilities'
+import { grewBy, linesWith, registerCapability, widerCapabilityData } from '../../../kernel/plugins/capabilities'
 import { adminPlacesOf, ADMIN_PLACE_KINDS } from '../shared/admin-parts'
 import {
-  FilesParamsSchema,
   NetworkParamsSchema,
   NoCapabilityParams,
-  NotifyParamsSchema,
   ProcessCapabilityParamsSchema,
   QueueParamsSchema,
-  SideContainerParamsSchema,
-  WebhooksParamsSchema
+  SideContainerParamsSchema
 } from '../shared/capabilities'
 
 /*
@@ -17,7 +14,8 @@ import {
  * plugin manager: `http`, `schedule`, `process` and `network`, the entries carried from the manifest's core parts and the
  * admin (`allowedSources`, `sharedCollections`, `adminPlaces`) and the sandbox's (`adminPages`). The others
  * register with the feature that gives them: `users` (users), `personalData` (privacy), `forms` (forms), `content`
- * and `rebuild` (publishing), `email` (email), `payments` (payments) and `kv` (kv).
+ * and `rebuild` (publishing), `email` (email), `payments` (payments), `kv` (kv), `files` (files), `webhooks` (webhooks),
+ * `live` (live) and `notify` (notify).
  *
  * Capabilities that are decided but not built yet (`queue`, `sideContainer`) are known, with their parameters, so a declaration that asks for one is refused or skipped in plain
  * words ("this SHADE does not offer it yet") rather than as unknown. Each provider's own definition replaces its entry
@@ -27,17 +25,9 @@ import {
 
 type NoParams = z.infer<typeof NoCapabilityParams>
 
-/** The lines the manifest's parts give `name`, then the parameters' own lines. */
-const linesWith = <P>(name: CapabilityName, own: (params: P) => string[] = () => []) =>
-  (plugin: Parameters<CapabilityDefinition<P>['lines']>[0], params: P) => [...derivedLinesOf(plugin, name), ...own(params)]
-
 const always = () => true
 /** Not built yet: required → refused, optional → skipped (`unavailable`). */
 const notYet = () => false
-
-/** A number that grew, in words: `maxKeys 10000 → 20000`. */
-const grew = (label: string, prev: number | undefined, next: number | undefined, fallback: number): string[] =>
-  (next ?? fallback) > (prev ?? fallback) ? [`${label} ${prev ?? fallback} → ${next ?? fallback}`] : []
 
 /** Hosts and settings as lines: a new host or setting is a new line, so it asks again. */
 const hostLines = (params: { hosts?: readonly string[], fromSettings?: readonly string[] }) => [
@@ -83,8 +73,8 @@ registerCapability<ProcessCapabilityParams>({
     const before = prev.processes[name]
     if (!before) return []
     return [
-      ...grew(`${name} memoryMb`, before.memoryMb, process.memoryMb, 64),
-      ...grew(`${name} maxRestarts`, before.maxRestarts, process.maxRestarts, 10),
+      ...grewBy(`${name} memoryMb`, before.memoryMb, process.memoryMb, 64),
+      ...grewBy(`${name} maxRestarts`, before.maxRestarts, process.maxRestarts, 10),
       ...(before.mode === 'singleton' && process.mode === 'per-instance' ? [`${name} runs on every worker (per-instance)`] : [])
     ]
   })
@@ -93,6 +83,7 @@ registerCapability<ProcessCapabilityParams>({
 type NetworkParams = z.infer<typeof NetworkParamsSchema>
 registerCapability<NetworkParams>({
   name: 'network',
+  sandboxName: 'network:request',
   allowedFor: 'both',
   params: NetworkParamsSchema,
   lines: linesWith('network', hostLines),
@@ -121,57 +112,11 @@ registerCapability<QueueParams>({
   wider: (prev, next) => [
     ...Object.entries(next.queues).flatMap(([name, queue]) => {
       const before = prev.queues[name]
-      return before ? [...grew(`${name} retries`, before.retries, queue.retries, 0), ...grew(`${name} concurrency`, before.concurrency, queue.concurrency, 1)] : []
+      return before ? [...grewBy(`${name} retries`, before.retries, queue.retries, 0), ...grewBy(`${name} concurrency`, before.concurrency, queue.concurrency, 1)] : []
     }),
     ...widerCapabilityData(prev.data, next.data)
   ],
   data: params => params.data
-})
-
-type FilesParams = z.infer<typeof FilesParamsSchema>
-registerCapability<FilesParams>({
-  name: 'files',
-  allowedFor: 'trusted',
-  params: FilesParamsSchema,
-  lines: linesWith('files'),
-  words: params => [`at most ${Math.max(1, Math.round(params.maxBytes / (1024 * 1024)))} MB`],
-  canBeOptional: true,
-  available: always,
-  wider: (prev, next) => [...grew('maxBytes', prev.maxBytes, next.maxBytes, 0), ...widerCapabilityData(prev.data, next.data)],
-  data: params => params.data
-})
-
-type WebhooksParams = z.infer<typeof WebhooksParamsSchema>
-registerCapability<WebhooksParams>({
-  name: 'webhooks',
-  allowedFor: 'trusted',
-  params: WebhooksParamsSchema,
-  // Each event is a line: a new event asks again.
-  lines: linesWith('webhooks', params => Object.keys(params.events).map(event => `event ${event}`)),
-  words: params => Object.keys(params.events),
-  canBeOptional: true,
-  available: always,
-  wider: (prev, next) => Object.keys(next.events).filter(event => !(event in prev.events)).map(event => `sends ${event}`)
-})
-
-// Its lines are the routes with `live`: whoever may read such a route's answer hears when it changes.
-registerCapability<NoParams>({
-  name: 'live',
-  allowedFor: 'trusted',
-  params: NoCapabilityParams,
-  lines: linesWith('live'),
-  canBeOptional: true,
-  available: always
-})
-
-type NotifyParams = z.infer<typeof NotifyParamsSchema>
-registerCapability<NotifyParams>({
-  name: 'notify',
-  allowedFor: 'trusted',
-  params: NotifyParamsSchema,
-  lines: linesWith('notify', params => params.channels),
-  canBeOptional: true,
-  available: always
 })
 
 type SideContainerParams = z.infer<typeof SideContainerParamsSchema>
@@ -184,7 +129,7 @@ registerCapability<SideContainerParams>({
   available: notYet,
   wider: (prev, next) => Object.entries(next.containers).flatMap(([name, container]) => {
     const before = prev.containers[name]
-    return before ? [...grew(`${name} memoryMb`, before.memoryMb, container.memoryMb, 0), ...grew(`${name} cpus`, before.cpus, container.cpus, 0)] : []
+    return before ? [...grewBy(`${name} memoryMb`, before.memoryMb, container.memoryMb, 0), ...grewBy(`${name} cpus`, before.cpus, container.cpus, 0)] : []
   })
 })
 

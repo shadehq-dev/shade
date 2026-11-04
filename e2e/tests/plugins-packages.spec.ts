@@ -117,7 +117,7 @@ test('a package installed with full access runs on the instance, and an update w
   // A version that can do more (a route for users): the consent says so and marks what is new.
   await panel.getByTestId('plugin-packages-file').setInputFiles(fixture('dev-probe-0.0.3.shade-plugin.json'))
   const more = page.getByTestId('plugin-package-consent')
-  // Generated from its capabilities (decision 0008): a package built before has its signed abilities read as them.
+  // Generated from its signed capabilities declaration (decision 0008).
   await expect(more.getByTestId('plugin-package-asks-more')).toContainText('This version asks for more than 0.0.1')
   const users = more.getByTestId('plugin-package-capability-users')
   await expect(users).toContainText('Users: it sees which user is signed in on its routes for users')

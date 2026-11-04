@@ -1,0 +1,43 @@
+import type { Ref } from 'vue'
+
+export interface ApiActionOptions {
+  /** The failure's title: a translation key, or a function giving the text (for a key with parameters). */
+  failed: string | (() => string)
+  /** A form whose fields show the API's VALIDATION issues; without issues for its fields the failure is a toast. */
+  form?: Ref<{ setErrors: (errors: ReturnType<typeof apiFormErrors>) => void } | null | undefined>
+  /** The busy flag, when several actions share one (one Save button for two requests); a new one by default. */
+  busy?: Ref<boolean>
+}
+
+export interface ApiAction<A extends unknown[], R> {
+  /** True while the action runs: for a button's `loading`. */
+  busy: Ref<boolean>
+  /** Runs the action; its result, or undefined when it failed (the failure is already shown). */
+  run: (...args: A) => Promise<R | undefined>
+}
+
+/**
+ * One request from a screen (review API 1): busy while it runs, and a failure shown the same way everywhere, as a toast
+ * with the API's message (`apiErrorMessage`), or on the form's fields when the API named them. What happens on
+ * success (a toast, loading again, closing) is the action's own.
+ */
+export function useApiAction<A extends unknown[], R>(action: (...args: A) => Promise<R>, options: ApiActionOptions): ApiAction<A, R> {
+  const { t } = useI18n()
+  const toast = useToast()
+  const busy = options.busy ?? ref(false)
+
+  async function run(...args: A): Promise<R | undefined> {
+    busy.value = true
+    try {
+      return await action(...args)
+    } catch (error) {
+      const fieldErrors = options.form?.value ? apiFormErrors(error) : []
+      if (fieldErrors.length) options.form!.value!.setErrors(fieldErrors)
+      else toast.add({ title: typeof options.failed === 'string' ? t(options.failed) : options.failed(), description: apiErrorMessage(error), color: 'error' })
+      return undefined
+    } finally {
+      busy.value = false
+    }
+  }
+  return { busy, run }
+}

@@ -1,5 +1,6 @@
+import { PgTransaction } from 'drizzle-orm/pg-core'
 import { pluginActor, type Actor, type Via } from './actor'
-import type { Database } from './db'
+import type { Database, DbOrTx } from './db'
 import type { HookRunner } from './hooks'
 import type { Cache, Counters, RebuildTrigger, EmailDriver, Leases, Messages, PaymentProvider, PreviewTokens, FilesDriver, ThreadChecks, WorkQueue } from './ports'
 import type { Vault } from './vault'
@@ -90,9 +91,9 @@ function recorded<C extends ServiceContext>(ctx: C, plugin: string): C {
 
 /**
  * The plugin core made this context for (`forPlugin`, `asPlugin`), or null when it made none: core's own
- * contexts, and contexts copied or made up by a plugin's code. A context derived from one core made
- * (`Object.create(ctx, { db: { value: tx } })`, as a transaction does) is still that plugin's: the nearest context
- * core made along the prototypes decides, never `ctx.plugin`.
+ * contexts, and contexts copied or made up by a plugin's code. A context derived from one core made (`withDb`, as a
+ * transaction does) is still that plugin's: the nearest context core made along the prototypes decides, never
+ * `ctx.plugin`.
  */
 export function pluginOfContext(ctx: object): string | null {
   for (let current: object | null = ctx; current; current = Object.getPrototypeOf(current) as object | null) {
@@ -100,6 +101,75 @@ export function pluginOfContext(ctx: object): string | null {
     if (plugin !== undefined) return plugin
   }
   return null
+}
+
+/**
+ * `ctx` with another database handle, mostly a transaction: what a service does with it is kept exactly when the
+ * transaction is (an invoice's file with its order, a reminder with its booking). Without spreading, so the lazy parts
+ * (files, rebuild) stay lazy, and still the plugin's context it was (`pluginOfContext`).
+ */
+export function withDb<C extends ServiceContext>(ctx: C, db: DbOrTx): C {
+  // A transaction is not a `Database` in drizzle's types, but answers everything a service asks of one.
+  return Object.create(ctx, { db: { value: db, enumerable: true } }) as C
+}
+
+/** What `afterCommit` keeps for a transaction `inTransaction` runs: its steps, until it is over. */
+interface AfterCommit {
+  steps: (() => void | Promise<void>)[]
+  open: boolean
+}
+
+/** By transaction handle, not by context: any context on the transaction (`withDb`, a copy) finds its steps. */
+const pendingSteps = new WeakMap<object, AfterCommit>()
+
+/**
+ * Runs `work` in a transaction of `ctx`'s database, with `ctx` on that transaction (`withDb`), then, once it committed,
+ * the steps `afterCommit` was given in it, in order. A transaction that rolls back drops them. Inside another
+ * `inTransaction` it is a savepoint: its steps join the outer one's when the savepoint holds, and wait for the outer
+ * commit.
+ */
+export async function inTransaction<C extends ServiceContext, T>(ctx: C, work: (ctx: C) => Promise<T>): Promise<T> {
+  const outer = pendingSteps.get(ctx.db)
+  const mine: AfterCommit = { steps: [], open: true }
+  let result: T
+  try {
+    result = await ctx.db.transaction((tx) => {
+      pendingSteps.set(tx, mine)
+      return work(withDb(ctx, tx))
+    })
+  } finally {
+    mine.open = false
+  }
+  if (outer) {
+    outer.steps.push(...mine.steps)
+    return result
+  }
+  for (const step of mine.steps) {
+    // The change is kept whatever a step does: a step only tells others about it.
+    try {
+      await step()
+    } catch (error) {
+      console.warn(`[context] a step after a commit failed: ${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
+  return result
+}
+
+/**
+ * Runs `step` once the change on `ctx` is kept: after the commit of the `inTransaction` that `ctx.db` belongs to (none
+ * when it rolls back), or at once when `ctx` is on no transaction. For telling others about a change (waking the queue,
+ * live updates to pages), never for the change itself. Refused on a transaction opened by hand
+ * (`ctx.db.transaction(…)`): SHADE only knows when the transactions it runs commit, so open it with `inTransaction`.
+ */
+export async function afterCommit(ctx: ServiceContext, step: () => void | Promise<void>): Promise<void> {
+  const pending = pendingSteps.get(ctx.db)
+  if (pending) {
+    if (!pending.open) throw new Error('afterCommit: this transaction is over')
+    pending.steps.push(step)
+    return
+  }
+  if (ctx.db instanceof PgTransaction) throw new Error('afterCommit needs a transaction SHADE runs: open it with inTransaction')
+  await step()
 }
 
 /**

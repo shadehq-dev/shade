@@ -6,6 +6,22 @@
 import { asPlugin, type ServiceContext } from '../kernel/context'
 import type { ShadePlugin } from '../kernel/plugins/define'
 import { notFound } from '../kernel/errors'
+import { emptyStyleSheet, themeVariables } from '@shadestack/styles'
+import { treeTypes } from '../features/data/server'
+import { DEFAULT_THEME } from '../features/settings/shared/theme'
+import { findVisitorRoute, loadPlugins } from '../kernel/plugins/loader'
+import { SYSTEM_ACTOR_ID } from '../kernel/actor'
+import { forPlugin } from '../kernel/context'
+import type { Database } from '../kernel/db'
+import { createTestDatabase } from '../kernel/db/testing'
+import { noopHooks } from '../kernel/hooks'
+import { registerCollectionActions, resetPermissions } from '../kernel/permissions'
+import { setPluginSwitch } from '../kernel/plugins/switch'
+import { createVault } from '../kernel/vault'
+import { builtinCollections, clearCollections, registerCollections, type CollectionConfig } from '../features/entries/shared'
+import { settings as settingsTable } from '../features/settings/server/settings.sql'
+import { plugins as pluginsTable } from '../features/plugin-manager/server/plugins.sql'
+import { checkComponent as checkComponentInCode, type CheckComponentOptions, type ComponentInCode } from './tools/components'
 
 export { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../kernel/db/testing'
 // Core's tables, to seed and check an instance in tests; plugin code itself uses the services (decision 0009).
@@ -32,6 +48,7 @@ export { builtinCollections, clearCollections, registerCollections } from '../fe
 export { isPluginOn, loadPlugins, setPluginSwitch, validatePlugin } from '../exports/plugins'
 // A plugin's texts in both admin languages, as SHADE checks its own (tools/texts.ts).
 export { checkPluginTexts } from './tools/texts'
+export type { CheckComponentOptions, ComponentInCode } from './tools/components'
 export type { EmailDriver } from '../features/email/server/drivers/types'
 export type { PaymentProvider } from '../features/payments/server/providers/types'
 
@@ -120,4 +137,90 @@ export async function runProcessOnce(ctx: ServiceContext, plugin: ShadePlugin, n
   const ended = await Promise.race([result, timeout])
   clearTimeout(waited)
   return ended
+}
+
+/**
+ * What is wrong with a component written in code (a starter a plugin gives the website editor), as the editor would
+ * refuse it when an admin adds it (review rendering 3): `expect(checkComponent(starter, { uses: STARTERS })).toEqual([])`.
+ * It reads what the loaded plugins give, as the editor does: their data sources' items and their visitor routes'
+ * answers, with the page's and the site's fields, so load the plugin first (`loadPlugins([plugin])`); its styles read
+ * the default theme's variables, as a new site has them.
+ */
+export function checkComponent(component: ComponentInCode, options: CheckComponentOptions = {}): string[] {
+  const styles = { ...emptyStyleSheet(), variables: [themeVariables(DEFAULT_THEME)] }
+  return checkComponentInCode(component, { types: treeTypes([]), visitorRoutes: findVisitorRoute, styles, ...options })
+}
+
+export interface TestInstanceOptions {
+  /** Each plugin's own folder, by name, or one folder holding a folder per plugin (`loadPlugins`'). */
+  pluginDirs?: Readonly<Record<string, string>>
+  pluginsDir?: string
+  /** The site's settings, over the harness's (site name Voorbeeld, Dutch, at https://example.org). */
+  site?: Record<string, unknown>
+  /** Each plugin's stored settings, by name: every plugin given is installed and on. */
+  settings?: Readonly<Record<string, Record<string, unknown>>>
+  /** What every context carries besides the harness's (a mail driver, a payment provider, messages). */
+  context?: () => Partial<ServiceContext>
+}
+
+export interface TestInstance {
+  db: Database
+  /**
+   * A context as the plugin's code gets it, acting for `role` (`null`: nobody signed in): the plugin's own (`plugin`,
+   * default the first given), with files refused, a rebuild that does nothing and the harness's vault.
+   */
+  ctx: (role?: 'admin' | 'editor' | 'ai' | null, options?: { plugin?: string, extra?: Partial<ServiceContext> }) => ServiceContext
+  /** Switches the plugins off, forgets their collections and permissions, and drops the database. */
+  close: () => Promise<void>
+}
+
+/**
+ * An instance for a plugin's tests (review plugins 18): a fresh test database with core's and the plugins' tables
+ * (migrated), their collections and permissions registered, the plugins installed and on with `settings`, and the
+ * site's settings. `beforeAll(async () => { shop = await testInstance([commerce], { pluginsDir }) })`,
+ * `afterAll(() => shop.close())`, then `shop.ctx()` for an admin's context. What a test needs besides (entries, a
+ * payment provider) it adds itself.
+ */
+export async function testInstance(plugins: readonly ShadePlugin[], options: TestInstanceOptions = {}): Promise<TestInstance> {
+  const collections = [...builtinCollections, ...plugins.flatMap(plugin => (plugin.collections ?? []) as CollectionConfig[])]
+  registerCollections(collections)
+  registerCollectionActions(collections)
+  const test = await createTestDatabase()
+  const names = plugins.map(plugin => plugin.name)
+  try {
+    await loadPlugins(plugins, { db: test.db, migrate: true, ...(options.pluginDirs ? { pluginDirs: options.pluginDirs } : {}), ...(options.pluginsDir ? { pluginsDir: options.pluginsDir } : {}) })
+    setPluginSwitch(names, names)
+    await test.db.insert(settingsTable).values({
+      id: 1,
+      values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [] }, defaultSeo: { titleTemplate: '%s' }, ...options.site } as never
+    })
+    for (const name of names) await test.db.insert(pluginsTable).values({ name, enabled: true, settings: options.settings?.[name] ?? {} })
+  } catch (error) {
+    await test.drop()
+    throw error
+  }
+  const vault = createVault('a-test-secret-that-is-long-enough-to-use')
+  return {
+    db: test.db,
+    ctx: (role = 'admin', { plugin = names[0]!, extra = {} } = {}) => forPlugin({
+      db: test.db,
+      actor: role ? { id: SYSTEM_ACTOR_ID, role, name: 'Test' } : null,
+      via: role ? 'admin' : 'api',
+      get files(): never {
+        throw new Error('The test instance has no files driver: give one in extra')
+      },
+      rebuild: { request: () => {}, flush: async () => {} },
+      hooks: noopHooks,
+      vault,
+      apiUrl: 'https://admin.example.org',
+      ...options.context?.(),
+      ...extra
+    } as ServiceContext, plugin),
+    close: async () => {
+      setPluginSwitch([], [])
+      clearCollections()
+      resetPermissions()
+      await test.drop()
+    }
+  }
 }

@@ -157,7 +157,7 @@ function problemLine(problem: HealthProblem): string {
 }
 
 /**
- * One round on the worker (every 5 minutes, `pluginHealthJob`): calls every switched-on plugin's `health` check at
+ * One round on the worker (every 5 minutes, `pluginHealthSchedule`): calls every switched-on plugin's `health` check at
  * once, each within its limit, and stores each answer; then measures every switched-on plugin and raises the
  * `plugin-health` alert for those unhealthy for 10 minutes, once per stretch (how long is kept in Redis). Returns the
  * plugins the alert was raised for.
@@ -201,7 +201,7 @@ export async function runHealthChecks(host: HealthCheckHost, signal: AbortSignal
  * schedules, on one worker at a time. It works on the host's own pool, not on the scheduler's transaction for the run:
  * a check may take 10 seconds, and each answer is kept whatever the others do.
  */
-export function pluginHealthJob(host: HealthCheckHost): BackgroundSchedule {
+export function pluginHealthSchedule(host: HealthCheckHost): BackgroundSchedule {
   return {
     name: 'plugins.health',
     intervalMs: HEALTH_CHECK_INTERVAL_MS,

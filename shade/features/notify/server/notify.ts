@@ -1,12 +1,14 @@
-import { and, eq, inArray, lte, sql } from 'drizzle-orm'
+import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data'
+import { registerCoreSchedule } from '../../../kernel/schedules/registry'
+import { and, eq, getTableName, inArray, lte, sql } from 'drizzle-orm'
 import * as z from 'zod'
-import { asPlugin, pluginOfContext, type ServiceContext } from '../../../kernel/context'
+import { asPlugin, type ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
-import { forbidden, parseInput } from '../../../kernel/errors'
+import { forbidden, parseInput, validation } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
-import { requireCapability } from '../../../kernel/plugins/capabilities'
+import { requireCapability, requirePluginCapability } from '../../../kernel/plugins/capabilities'
 import { isPluginOn } from '../../../kernel/plugins/switch'
-import { sendEmail } from '../../email/server'
+import { EmailMessage, EmailSubject, sendEmail } from '../../email/server'
 import { notifications } from './notify.sql'
 import './kept-data'
 
@@ -14,11 +16,11 @@ import './kept-data'
  * Notify (decision 0010 point 25): one way for a plugin to tell a person something, through channels; email is the
  * only one so far (SMTP or Brevo, the email service's). A message goes at once, or at a set time (`at`): then it is
  * kept in Postgres under the plugin's own key, can be moved (the same key again) or called off (`cancelNotification`),
- * and the worker sends it when it is due (`NOTIFY_JOB`). The appointments plugin's booking reminders are the first
+ * and the worker sends it when it is due (`NOTIFY_SCHEDULE`). The appointments plugin's booking reminders are the first
  * (Dimitri, 31 October 2026).
  *
  * - Only from the plugin's own context, with the `notify` capability (`requireCapability`), as kv and files.
- * - Plan a message in the transaction of the change it is about (`Object.create(ctx, { db: { value: tx } })`): a
+ * - Plan a message in the transaction of the change it is about (`withDb(ctx, tx)`): a
  *   booking that rolls back plans nothing, and calling it off with the cancellation is kept exactly when that is.
  * - When it is due, it goes only while the plugin is on and still has the capability; otherwise it is `skipped`.
  */
@@ -26,9 +28,11 @@ import './kept-data'
 /** What a notification says, and to whom. */
 export const NotificationMessage = z.object({
   to: z.object({ email: z.email().max(254) }),
-  subject: z.string().trim().min(1).max(200),
+  subject: EmailSubject,
   text: z.string().min(1).max(100_000),
-  replyTo: z.email().max(254).optional()
+  replyTo: z.string().trim().pipe(z.email().max(254)).optional(),
+  /** Files sent with it (an invoice), as email's; only with a message sent at once, never kept for later. */
+  attachments: EmailMessage.shape.attachments
 })
 export type NotificationMessage = z.input<typeof NotificationMessage>
 
@@ -53,10 +57,7 @@ const channelContext = (ctx: ServiceContext): ServiceContext => ({
 
 /** The plugin whose context this is, with the `notify` capability. */
 async function checked(ctx: ServiceContext): Promise<string> {
-  const plugin = pluginOfContext(ctx)
-  if (!plugin) throw forbidden('Notifications are a plugin\'s own: use the context SHADE gave the plugin\'s code')
-  await requireCapability(ctx, 'notify')
-  return plugin
+  return (await requirePluginCapability(ctx, 'notify', () => forbidden('Notifications are a plugin\'s own: use the context SHADE gave the plugin\'s code'))).plugin
 }
 
 /**
@@ -68,9 +69,11 @@ export async function notify(ctx: ServiceContext, input: NotificationMessage, op
   const plugin = await checked(ctx)
   const message = parseInput(NotificationMessage, input)
   if (!options.at || options.at.getTime() <= Date.now()) {
-    await sendEmail(channelContext(ctx), { to: [message.to.email], subject: message.subject, text: message.text, ...(message.replyTo ? { replyTo: message.replyTo } : {}) }, plugin)
+    await sendEmail(channelContext(ctx), { to: [message.to.email], subject: message.subject, text: message.text, ...(message.replyTo ? { replyTo: message.replyTo } : {}), ...(message.attachments ? { attachments: message.attachments } : {}) }, { source: plugin })
     return
   }
+  // A file is never kept for later: a planned message is text only.
+  if (message.attachments?.length) throw validation('Attachments go only with a notification sent at once', [{ path: 'attachments', message: 'Not with a later time' }])
   const key = parseInput(NotificationKey, options.key)
   const values = { recipient: message.to.email, subject: message.subject, body: message.text, replyTo: message.replyTo ?? null, sendAt: options.at, status: 'scheduled' as const, sentAt: null, error: null }
   await ctx.db.insert(notifications).values({ plugin, key, channel: 'email', ...values })
@@ -106,7 +109,7 @@ export async function sendDueNotifications(ctx: ServiceContext, now = new Date()
         throw new Skipped('The plugin no longer has the notify capability')
       })
       // The email service: core's own send, as the plugin's message (the notify capability covers its channel).
-      await sendEmail(channelContext(ctx), { to: [row.recipient], subject: row.subject, text: row.body, ...(row.replyTo ? { replyTo: row.replyTo } : {}) }, row.plugin)
+      await sendEmail(channelContext(ctx), { to: [row.recipient], subject: row.subject, text: row.body, ...(row.replyTo ? { replyTo: row.replyTo } : {}) }, { source: row.plugin })
       result.sent++
     } catch (error) {
       const skipped = error instanceof Skipped
@@ -120,7 +123,7 @@ export async function sendDueNotifications(ctx: ServiceContext, now = new Date()
 class Skipped extends Error {}
 
 /** Every minute on the worker container role, with core's other schedules. */
-export const NOTIFY_JOB = {
+export const NOTIFY_SCHEDULE = {
   name: 'notify.send',
   intervalMs: 60 * 1000,
   run: async (ctx: ServiceContext): Promise<void> => {
@@ -139,3 +142,14 @@ export async function scheduledNotifications(db: DbOrTx, plugin: string, before?
     .where(and(eq(notifications.plugin, plugin), eq(notifications.status, 'scheduled'), before ? lte(notifications.sendAt, before) : undefined))
     .orderBy(notifications.sendAt)
 }
+
+// The worker runs it with core's other schedules (`coreSchedules`).
+registerCoreSchedule(NOTIFY_SCHEDULE)
+
+// A plugin's notifications, planned ones too, backed up and forgotten when it is uninstalled, so nothing more is sent
+// for it (review foundation 1).
+registerPluginOwnedData({
+  key: 'notifications',
+  backup: async (db, plugin) => ({ [getTableName(notifications)]: await db.select().from(notifications).where(eq(notifications.plugin, plugin)) }),
+  forget: async (tx, plugin) => ({ notifications: await forgetNotifications(tx, plugin) })
+})

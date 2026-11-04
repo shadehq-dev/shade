@@ -1,5 +1,7 @@
+import { advisoryLock } from '../../../kernel/db'
+import { teamMemberIdOf } from '../../../kernel/actor'
 import { createHash, randomBytes } from 'node:crypto'
-import { eq, sql } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context'
 import { announce } from '../../../kernel/coordination/follow'
 import type { DbOrTx } from '../../../kernel/db'
@@ -8,7 +10,7 @@ import { assertCan, assertSignedIn } from '../../../kernel/permissions'
 import { isUntrustedPlugin } from '../../../kernel/plugins/loader'
 import { packageHash } from '../../../kernel/plugins/signing'
 import { hitRateLimit } from '../../../kernel/protection/protection'
-import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
+import { recordAudit } from '../../audit/server'
 import { confirmIdentity, currentSessionId, passkeyConfirmationOptions, secondFactorsOf, teamMembers, type ConfirmedBy, type ConfirmIdentityInput, type TeamAuth } from '../../team/server'
 import type { PluginPackageFile } from '../shared/packages'
 import { ApprovePluginInput, ReauthenticateForApprovalInput, type AdvisoryList, type ApprovalChecks, type PendingApproval, type SecondFactors } from '../shared/trust'
@@ -95,9 +97,7 @@ function assertApprovals(ctx: ServiceContext, setting: ApprovalSetting): asserts
 }
 
 /** The signed-in team member's id, null for the system (the CLI), which is no row of `team_members`. */
-const memberIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
-
-const lockPackages = (tx: DbOrTx) => tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugin-packages'))`)
+const lockPackages = (tx: DbOrTx) => advisoryLock(tx, 'plugin-packages')
 
 /** A pending row's package, checked again as at upload (a stored row is never trusted to still be one). */
 function pendingPackage(row: typeof pluginPackagePending.$inferSelect): PluginPackageFile {
@@ -139,7 +139,7 @@ export async function submitForApproval(ctx: ServiceContext, setting: ApprovalSe
   const hash = packageHash(whole)
   const row = await ctx.db.transaction(async (tx) => {
     await lockPackages(tx)
-    const values = { version: pkg.version, package: whole, hash, uploadedBy: memberIdOf(ctx), uploadedAt: new Date() }
+    const values = { version: pkg.version, package: whole, hash, uploadedBy: teamMemberIdOf(ctx), uploadedAt: new Date() }
     const [stored] = await tx.insert(pluginPackagePending).values({ name: pkg.name, ...values })
       .onConflictDoUpdate({ target: pluginPackagePending.name, set: values }).returning()
     await recordAudit(tx, ctx, {
@@ -268,7 +268,7 @@ export async function reauthenticateForApproval(ctx: ServiceContext, setting: Ap
   const bound: Ticket = { memberId, sessionId: confirmed.sessionId, name, hash }
   await ctx.db.transaction(async (tx) => {
     // One confirmation at a time per team member.
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`shade:plugin-approval:${memberId}`}))`)
+    await advisoryLock(tx, `plugin-approval:${memberId}`)
     await recordAudit(tx, ctx, {
       action: 'plugins.approve-reauthenticated',
       targetType: 'plugin',
@@ -284,7 +284,7 @@ export async function reauthenticateForApproval(ctx: ServiceContext, setting: Ap
 /**
  * Approves a pending package (design §2.3 step 5): it becomes the installed package, trusted for exactly its hash, and
  * runs after the next restart (step 7).
- * - VALIDATION: `typedName` isn't the plugin's name, a check finding isn't acknowledged, or the consent misses what it
+ * - VALIDATION: `confirm` isn't the plugin's name, a check finding isn't acknowledged, or the consent misses what it
  *   asks (every capability that asks again, the new uses), or what it builds on doesn't hold.
  * - FORBIDDEN, audited `plugins.approve-failed`, unless the ticket is one from signing in again in the last five
  *   minutes, unused, for this team member, this session and this package's hash. Taking it uses it up.
@@ -295,8 +295,8 @@ export async function reauthenticateForApproval(ctx: ServiceContext, setting: Ap
  */
 export async function approvePluginPackage(ctx: ServiceContext, setting: ApprovalSetting, identity: ApprovalIdentity, name: string, input: ApprovePluginInput): Promise<{ approvalId: string }> {
   assertApprovals(ctx, setting)
-  const { hash, ticket, typedName, accepted, acknowledged } = parseInput(ApprovePluginInput, input)
-  if (typedName.trim() !== name) throw validation('Invalid input', [{ path: 'typedName', message: `Type ${name} to approve it` }])
+  const { hash, ticket, confirm, accepted, acknowledged } = parseInput(ApprovePluginInput, input)
+  if (confirm.trim() !== name) throw validation('Invalid input', [{ path: 'confirm', message: `Type ${name} to approve it` }])
   const [waiting] = await ctx.db.select().from(pluginPackagePending).where(eq(pluginPackagePending.name, name))
   if (!waiting) throw notFound('Nothing of that name is waiting for approval')
   if (waiting.hash !== hash) throw conflict('A newer upload of this package replaced the one you reviewed: review it again')
@@ -318,7 +318,7 @@ export async function approvePluginPackage(ctx: ServiceContext, setting: Approva
     if (row.hash !== hash) throw conflict('A newer upload of this package replaced the one you reviewed: review it again')
     const pkg = pendingPackage(row)
     const [approval] = await tx.insert(pluginApprovals)
-      .values({ name, version: pkg.version, hash, checks: checks as unknown as Record<string, unknown>, approvedBy: memberIdOf(ctx) })
+      .values({ name, version: pkg.version, hash, checks: checks as unknown as Record<string, unknown>, approvedBy: teamMemberIdOf(ctx) })
       .returning({ id: pluginApprovals.id })
     const { summary, on } = await storePackage(tx, ctx, { pkg, file: row.package, signedBy: null, approvalId: approval!.id, accepted })
     await tx.delete(pluginPackagePending).where(eq(pluginPackagePending.name, name))
@@ -366,7 +366,7 @@ export async function revokePluginApproval(ctx: ServiceContext, setting: Approva
   const switchedOff = await ctx.db.transaction(async (tx) => {
     await lockPackages(tx)
     // The switch's lock too: nobody switches it on meanwhile.
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugins'))`)
+    await advisoryLock(tx, 'plugins')
     const [approval] = await tx.select().from(pluginApprovals).where(eq(pluginApprovals.id, approvalId))
     if (!approval) throw notFound('Approval not found')
     if (approval.revokedAt) throw conflict('This approval was revoked already')

@@ -1,4 +1,5 @@
 import { systemClock, type CoordinationClock } from '../coordination/leases'
+import { BACKOFF_JITTER, backoffDelay } from '../backoff'
 import type { QueuedJob, WorkQueue } from '../ports'
 
 /*
@@ -25,16 +26,21 @@ export const QUEUE_VISIBILITY_MS = 60_000
 export const QUEUE_POLL_MS = 5_000
 
 /** A queue the consumer runs. */
-export interface ConsumedQueue {
+/** How a queue runs (review kernel 16): what its definition says and the consumer reads, kept in one place. */
+export interface QueueSettings {
+  /** `<part>.<queue>`, such as `forms.deliver`. */
   name: string
   /** Jobs at once, in this process. */
   concurrency: number
   /** Tries after the first, before `giveUp`. */
   retries: number
-  /** The first retry's wait; each next one waits twice as long. */
+  /** The first retry's wait; each next one waits twice as long, to an hour (`retryDelay`). */
   backoffMs: number
   /** How long one try may take. Below `QUEUE_VISIBILITY_MS`. */
   timeoutMs: number
+}
+
+export interface ConsumedQueue extends QueueSettings {
   /** Runs a job; throws for a failure worth trying again. */
   handle: (job: QueuedJob, signal: AbortSignal) => Promise<void>
   /** A job past its retries, with its last error: recorded where it belongs. */
@@ -46,6 +52,8 @@ export interface QueueConsumerOptions {
   /** This worker's id, the stream consumer's name. */
   consumer: string
   clock?: CoordinationClock
+  /** The jitter of a retry's wait (`retryDelay`): `Math.random` in production; injected in tests. */
+  random?: () => number
   pollMs?: number
   /** After a job is done (delivered, or given up): the outbox forgets it. */
   onSettled?: (job: QueuedJob) => Promise<void>
@@ -53,19 +61,25 @@ export interface QueueConsumerOptions {
   onError: (queue: string, error: unknown) => void
 }
 
-/** The wait before try `attempt + 1`. */
-export const retryDelay = (backoffMs: number, attempt: number): number => backoffMs * 2 ** Math.max(0, attempt - 1)
+/** The longest wait between a job's tries, before jitter: an hour. */
+export const QUEUE_BACKOFF_MAX_MS = 60 * 60_000
+
+/** The wait before try `attempt + 1`: the queue's `backoffMs` doubling to an hour, with up to 20 % jitter (`backoffDelay`). */
+export const retryDelay = (backoffMs: number, attempt: number, random: () => number = Math.random): number =>
+  backoffDelay(attempt, random, { firstMs: backoffMs, maxMs: QUEUE_BACKOFF_MAX_MS, jitter: BACKOFF_JITTER })
 
 /** Runs queued jobs (the plugin platform design §4.6). */
 export class QueueConsumer {
   readonly #options: QueueConsumerOptions
   readonly #clock: CoordinationClock
+  readonly #random: () => number
   readonly #queues = new Map<string, { queue: ConsumedQueue, running: Set<Promise<void>>, timer: unknown, retries: Set<unknown>, claiming: boolean, again: boolean }>()
   #stopped = false
 
   constructor(options: QueueConsumerOptions) {
     this.#options = options
     this.#clock = options.clock ?? systemClock
+    this.#random = options.random ?? Math.random
   }
 
   /** Starts claiming and running the jobs of `queues` until `stop`. */
@@ -139,7 +153,7 @@ export class QueueConsumer {
       if (failure === null) {
         await this.#options.queue.ack(queue.name, job.id)
       } else if (job.attempt <= queue.retries) {
-        const delay = retryDelay(queue.backoffMs, job.attempt)
+        const delay = retryDelay(queue.backoffMs, job.attempt, this.#random)
         await this.#options.queue.retry(queue.name, job, delay)
         // Claimed again when it comes due, not only at the next poll.
         const state = this.#queues.get(queue.name)!

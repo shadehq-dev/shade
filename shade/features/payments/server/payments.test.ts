@@ -1,8 +1,10 @@
 // Every feature's manifest part, as the API loads them (decision 0004).
 import * as tables from '../../../exports/tables'
 import '../../../exports/manifest-parts'
+// The capability check the API runs (a plugin without `payments` is refused), as the plugin manager registers it.
+import '../../plugin-manager/server/capabilities'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { ServiceContext } from '../../../kernel/context'
+import { asPlugin, type ServiceContext } from '../../../kernel/context'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../kernel/db/testing'
 import { noopHooks } from '../../../kernel/hooks'
 import { loadPlugins } from '../../../kernel/plugins/loader'
@@ -12,7 +14,7 @@ import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { pluginActor } from '../../../kernel/actor'
 import { createLocalFiles } from '../../media/server/files'
 import type { Payment, PaymentStatus } from '../shared/payments'
-import { clearPaymentHandlers, createCheckout, deliverMissedPaymentStatuses, getPaymentById, getPaymentSettings, handlePaymentWebhook, isPaymentsConfigured, listPayments, refundPayment, registerPaymentHandler, updatePaymentSettings } from './payments'
+import { cancelPayment, clearPaymentHandlers, createCheckout, deliverMissedPaymentStatuses, getPaymentById, getPaymentSettings, handlePaymentWebhook, isPaymentsConfigured, listPayments, refundPayment, registerPaymentHandler, updatePaymentSettings } from './payments'
 import type { PaymentProvider } from './providers/types'
 
 /** A provider in memory: payments are created open; tests set their status and amount at "the provider". */
@@ -46,6 +48,13 @@ function fakeProvider() {
   return { provider, remote, created, refunds }
 }
 
+/** The shop takes payments, so does another plugin; the third has no payments capability. */
+const PLUGINS = [
+  { name: 'shop', version: '1.0.0', description: 'Takes payments', capabilities: { payments: {} } },
+  { name: 'rentals', version: '1.0.0', description: 'Takes payments too', capabilities: { payments: {} } },
+  { name: 'quiet', version: '1.0.0', description: 'Takes none' }
+]
+
 describe.skipIf(!TEST_DATABASE_URL)('payments', () => {
   let test: TestDatabase
   let fake: ReturnType<typeof fakeProvider>
@@ -53,10 +62,12 @@ describe.skipIf(!TEST_DATABASE_URL)('payments', () => {
   beforeEach(async () => {
     test = await createTestDatabase()
     fake = fakeProvider()
-    setPluginSwitch(['shop'], ['shop'])
+    await loadPlugins(PLUGINS, { db: test.db, migrate: false, pluginsDir: '.' })
+    setPluginSwitch(['shop', 'rentals', 'quiet'], ['shop', 'rentals', 'quiet'])
   })
   afterEach(async () => {
     clearPaymentHandlers()
+    await loadPlugins([], { db: test.db, migrate: false, pluginsDir: '.' })
     setPluginSwitch([], [])
     await test.drop()
   })
@@ -72,9 +83,11 @@ describe.skipIf(!TEST_DATABASE_URL)('payments', () => {
     apiUrl: 'https://admin.example.org',
     ...(provider ? { payments: provider } : {})
   })
+  /** The context SHADE gives a plugin's code: the shop's by default. */
+  const plugin = (name = 'shop', provider: PaymentProvider | undefined = fake.provider) => asPlugin(context(null, provider), name)
 
-  const checkout = (key = 'checkout-1', amountCents = 2550) => createCheckout(context(null), {
-    source: 'shop', reference: 'order-1', amountCents, description: 'Bestelling 1001', redirectUrl: 'https://example.org/bedankt', locale: 'nl', idempotencyKey: key
+  const checkout = (key = 'checkout-1', amountCents = 2550) => createCheckout(plugin(), {
+    reference: 'order-1', amountCents, description: 'Bestelling 1001', redirectUrl: 'https://example.org/bedankt', locale: 'nl', idempotencyKey: key
   })
   const webhook = (id: string) => handlePaymentWebhook(context(null), { rawBody: `id=${id}`, headers: {} })
 
@@ -92,17 +105,12 @@ describe.skipIf(!TEST_DATABASE_URL)('payments', () => {
   })
 
   it('keeps the key while a plugin that takes payments is on (decision 0010; architecture review, bug 5)', async () => {
-    await loadPlugins([{ name: 'shop', version: '1.0.0', description: 'Takes payments', capabilities: { payments: {} } }], { db: test.db, migrate: false, pluginsDir: '.' })
-    try {
-      await updatePaymentSettings(context(), { provider: 'mollie', mollieApiKey: 'test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' })
-      await expect(updatePaymentSettings(context(), { provider: 'mollie', mollieApiKey: null }))
-        .rejects.toMatchObject({ code: 'CONFLICT', message: 'Payments are still needed by a plugin that takes payments: switch it off first' })
-      expect((await getPaymentSettings(context())).configured).toBe(true)
-      setPluginSwitch(['shop'], [])
-      expect((await updatePaymentSettings(context(), { provider: 'mollie', mollieApiKey: null })).configured).toBe(false)
-    } finally {
-      await loadPlugins([], { db: test.db, migrate: false, pluginsDir: '.' })
-    }
+    await updatePaymentSettings(context(), { provider: 'mollie', mollieApiKey: 'test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' })
+    await expect(updatePaymentSettings(context(), { provider: 'mollie', mollieApiKey: null }))
+      .rejects.toMatchObject({ code: 'CONFLICT', message: 'Payments are still needed by a plugin that takes payments: switch it off first' })
+    expect((await getPaymentSettings(context())).configured).toBe(true)
+    setPluginSwitch(['shop', 'rentals', 'quiet'], ['quiet'])
+    expect((await updatePaymentSettings(context(), { provider: 'mollie', mollieApiKey: null })).configured).toBe(false)
   })
 
   it('starts a checkout once per idempotency key, with the webhook address', async () => {
@@ -188,11 +196,11 @@ describe.skipIf(!TEST_DATABASE_URL)('payments', () => {
 
   it('refunds at most what was paid', async () => {
     const { paymentId } = await checkout()
-    await expect(refundPayment(context(), paymentId, { amountCents: 100 })).rejects.toMatchObject({ code: 'CONFLICT' })
+    await expect(refundPayment(plugin(), paymentId, { amountCents: 100 })).rejects.toMatchObject({ code: 'CONFLICT' })
     fake.remote.set('tr_1aaaa', { status: 'paid', amountCents: 2550, currency: 'EUR' })
     await webhook('tr_1aaaa')
-    expect((await refundPayment(context(), paymentId, { amountCents: 2000 })).refundedCents).toBe(2000)
-    await expect(refundPayment(context(), paymentId, { amountCents: 600 })).rejects.toMatchObject({ code: 'CONFLICT' })
+    expect((await refundPayment(plugin(), paymentId, { amountCents: 2000 })).refundedCents).toBe(2000)
+    await expect(refundPayment(plugin(), paymentId, { amountCents: 600 })).rejects.toMatchObject({ code: 'CONFLICT' })
     expect(fake.refunds).toEqual([{ id: 'tr_1aaaa', amountCents: 2000 }])
   })
 
@@ -202,18 +210,18 @@ describe.skipIf(!TEST_DATABASE_URL)('payments', () => {
     await webhook('tr_1aaaa')
     // Two partial refunds at once both reach Mollie, and both are recorded.
     await Promise.all([
-      refundPayment(context(), paymentId, { amountCents: 1000 }),
-      refundPayment(context(), paymentId, { amountCents: 500 })
+      refundPayment(plugin(), paymentId, { amountCents: 1000 }),
+      refundPayment(plugin(), paymentId, { amountCents: 500 })
     ])
-    expect((await getPaymentById(context(), paymentId)).refundedCents).toBe(1500)
+    expect((await getPaymentById(plugin(), paymentId)).refundedCents).toBe(1500)
     // Two that together exceed what is left: the second is refused before it reaches Mollie.
     const results = await Promise.allSettled([
-      refundPayment(context(), paymentId, { amountCents: 1000 }),
-      refundPayment(context(), paymentId, { amountCents: 1000 })
+      refundPayment(plugin(), paymentId, { amountCents: 1000 }),
+      refundPayment(plugin(), paymentId, { amountCents: 1000 })
     ])
     expect(results.map(result => result.status).sort()).toEqual(['fulfilled', 'rejected'])
     expect(fake.refunds).toHaveLength(3)
-    expect((await getPaymentById(context(), paymentId)).refundedCents).toBe(2500)
+    expect((await getPaymentById(plugin(), paymentId)).refundedCents).toBe(2500)
   })
 
   it('keeps a refund Mollie made even when recording it failed, and never refunds it twice', async () => {
@@ -222,12 +230,12 @@ describe.skipIf(!TEST_DATABASE_URL)('payments', () => {
     await webhook('tr_1aaaa')
     // Mollie refunded 1000, but the database update after it was lost.
     fake.remote.set('tr_1aaaa', { status: 'paid', amountCents: 2550, currency: 'EUR', refundedCents: 1000 })
-    await expect(refundPayment(context(), paymentId, { amountCents: 2000 })).rejects.toMatchObject({ code: 'CONFLICT', message: 'At most 1550 cents can still be refunded' })
-    expect((await getPaymentById(context(), paymentId)).refundedCents).toBe(1000)
+    await expect(refundPayment(plugin(), paymentId, { amountCents: 2000 })).rejects.toMatchObject({ code: 'CONFLICT', message: 'At most 1550 cents can still be refunded' })
+    expect((await getPaymentById(plugin(), paymentId)).refundedCents).toBe(1000)
     // The webhook catches up too.
     fake.remote.set('tr_1aaaa', { status: 'paid', amountCents: 2550, currency: 'EUR', refundedCents: 1500 })
     await webhook('tr_1aaaa')
-    expect((await getPaymentById(context(), paymentId)).refundedCents).toBe(1500)
+    expect((await getPaymentById(plugin(), paymentId)).refundedCents).toBe(1500)
   })
 
   it('gives two checkouts with the same key at the same moment one payment', async () => {
@@ -244,16 +252,34 @@ describe.skipIf(!TEST_DATABASE_URL)('payments', () => {
     await webhook('tr_2aaaa')
     expect((await getPaymentSettings(context())).needKey).toBe(2)
     // Fully refunded: nothing left to do with it at Mollie.
-    await refundPayment(context(), paid.paymentId, { amountCents: 2550 })
+    await refundPayment(plugin(), paid.paymentId, { amountCents: 2550 })
     fake.remote.set('tr_1aaaa', { status: 'expired', amountCents: 2550, currency: 'EUR' })
     await webhook('tr_1aaaa')
     expect(open.paymentId).toBeTruthy()
     expect((await getPaymentSettings(context())).needKey).toBe(0)
   })
 
+  it('keeps a plugin to its own payments: another plugin\'s are not found, and only plugins take payments', async () => {
+    const { paymentId } = await checkout()
+    fake.remote.set('tr_1aaaa', { status: 'paid', amountCents: 2550, currency: 'EUR' })
+    await webhook('tr_1aaaa')
+    await expect(getPaymentById(plugin('rentals'), paymentId)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    await expect(refundPayment(plugin('rentals'), paymentId, { amountCents: 100 })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    await expect(cancelPayment(plugin('rentals'), paymentId)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    expect(fake.refunds).toEqual([])
+    // The same idempotency key of another plugin is another payment.
+    const theirs = await createCheckout(plugin('rentals'), { reference: 'r-1', amountCents: 500, description: 'Huur', redirectUrl: 'https://example.org/', idempotencyKey: 'checkout-1' })
+    expect(theirs.paymentId).not.toBe(paymentId)
+    expect((await getPaymentById(plugin(), paymentId)).status).toBe('paid')
+    // Without the capability, or with core's own context: nothing at all.
+    await expect(getPaymentById(plugin('quiet'), paymentId)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(getPaymentById(context(), paymentId)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(createCheckout(context(null), { reference: 'x', amountCents: 100, description: 'x', redirectUrl: 'https://example.org/', idempotencyKey: 'abcdefgh' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+  })
+
   it('refuses checkouts until payments are set up', async () => {
-    await expect(createCheckout({ ...context(null), payments: undefined }, {
-      source: 'shop', reference: 'o', amountCents: 100, description: 'x', redirectUrl: 'https://example.org/', idempotencyKey: 'abcdefgh'
+    await expect(createCheckout(asPlugin({ ...context(null), payments: undefined }, 'shop'), {
+      reference: 'o', amountCents: 100, description: 'x', redirectUrl: 'https://example.org/', idempotencyKey: 'abcdefgh'
     })).rejects.toMatchObject({ code: 'CONFLICT' })
   })
 })

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
 import type { AiChange } from '../../../publishing/shared'
-import type { Paginated } from '../../../../kernel/common'
 import { diffEntryData, type FieldChange } from '../../../entries/shared'
 
 // The route refuses what the sidebar hides (the API refuses it anyway).
@@ -25,15 +24,7 @@ const UButton = resolveComponent('UButton')
 const UDropdownMenu = resolveComponent('UDropdownMenu')
 
 const pendingOnly = ref(true)
-const page = ref(1)
-watch(pendingOnly, () => {
-  page.value = 1
-})
-
-const { data, error, refresh } = await useFetch<Paginated<AiChange>>('/api/ai-changes', {
-  query: { pendingOnly, page, perPage: 20 },
-  default: () => ({ items: [], total: 0, page: 1, perPage: 20 })
-})
+const { list: data, page, error, refresh } = useApiList<AiChange>('/api/ai-changes', { query: () => ({ pendingOnly: pendingOnly.value }) })
 
 const diffOpen = ref(false)
 const diffChange = ref<AiChange | null>(null)

@@ -1,6 +1,6 @@
-import { ilike, lt, sql } from 'drizzle-orm'
-import { likePattern, toIso } from '../../../kernel/service-helpers'
-import { registerPersonalData } from '../../privacy/server'
+import { lt } from 'drizzle-orm'
+import { toIso } from '../../../kernel/service-helpers'
+import { mentionsAddress, registerPersonalData } from '../../privacy/server'
 import { registerRetention } from '../../retention/server'
 import { pluginBackups } from './plugins.sql'
 
@@ -16,7 +16,7 @@ registerPersonalData({
   label: 'privacy.kinds.pluginBackups',
   keepReason: 'privacy.kinds.pluginBackupsKept',
   find: async (ctx, email) => (await ctx.db.select({ plugin: pluginBackups.plugin, version: pluginBackups.version, createdAt: pluginBackups.createdAt })
-    .from(pluginBackups).where(ilike(sql`${pluginBackups.data}::text`, likePattern(email))))
+    .from(pluginBackups).where(mentionsAddress(pluginBackups.data, email)))
     .map(row => ({ ...row, createdAt: toIso(row.createdAt) }))
 })
 

@@ -25,6 +25,7 @@ const sandboxPackage = {
   name: 'weather',
   version: '1.0.0',
   description: 'Shows the forecast.',
+  capabilities: {},
   routes: [],
   hooks: [],
   code: 'export default { fetch() { return new Response("{}") } }'
@@ -55,7 +56,7 @@ describe.skipIf(!TEST_DATABASE_URL)('trust on the Plugins page (decision 0007)',
     await loadPlugins([shop], { db: test.db, migrate: false, pluginsDir: '.' })
     // A sandbox package signed by a key the instance trusts installs while untrusted plugins are off; it stays
     // untrusted (decision 0007 point 7).
-    await installSandboxPackage(as(), { file: signPluginFile(sandboxPackage, keys.privateKeyPem, 'rg-digital'), confirmName: 'weather' })
+    await installSandboxPackage(as(), { file: signPluginFile(sandboxPackage, keys.privateKeyPem, 'rg-digital'), confirm: 'weather' })
     setUntrustedPlugins((await listUntrustedPluginRows(test.db)).map(row => untrustedPluginOf(row, noSandbox)))
   })
   afterAll(async () => {

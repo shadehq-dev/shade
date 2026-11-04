@@ -4,6 +4,15 @@
   "version": "1.0.0",
   "description": "Greets visitors and counts the greetings.",
   "author": "SHADE tests",
+  "capabilities": {
+    "http": {},
+    "kv": {
+      "data": {
+        "personal": "none",
+        "purpose": "How many greetings it gave"
+      }
+    }
+  },
   "settings": {
     "fields": [
       {

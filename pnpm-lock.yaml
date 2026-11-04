@@ -13,6 +13,7 @@ overrides:
   '@intlify/message-compiler@>=11.1.10 <11.4.14': 11.4.16
   '@intlify/devtools-types@>=11.1.10 <11.4.14': 11.4.16
   '@intlify/vue-i18n-core@>=11.1.10 <11.4.14': 11.4.16
+  node-forge@<1.4.1: 1.4.2
 
 importers:
 
@@ -171,6 +172,10 @@ importers:
       '@shadestack/tree':
         specifier: workspace:*
         version: link:../tree
+    devDependencies:
+      '@shadestack/render':
+        specifier: workspace:*
+        version: link:../render
 
   packages/astro:
     dependencies:
@@ -205,6 +210,9 @@ importers:
       '@shadestack/interactions':
         specifier: workspace:*
         version: link:../interactions
+      '@shadestack/render':
+        specifier: workspace:*
+        version: link:../render
       '@shadestack/tree':
         specifier: workspace:*
         version: link:../tree
@@ -225,6 +233,9 @@ importers:
       '@shadestack/client':
         specifier: workspace:*
         version: link:../client
+      '@shadestack/interactions':
+        specifier: workspace:*
+        version: link:../interactions
       '@shadestack/render':
         specifier: workspace:*
         version: link:../render
@@ -250,6 +261,9 @@ importers:
       '@shadestack/client':
         specifier: workspace:*
         version: link:../client
+      '@shadestack/interactions':
+        specifier: workspace:*
+        version: link:../interactions
       '@shadestack/render':
         specifier: workspace:*
         version: link:../render
@@ -257,6 +271,9 @@ importers:
       '@nuxt/kit':
         specifier: ^4.6.2
         version: 4.6.2(@nuxt/schema@4.6.2)(confbox@0.3.1)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.3)(mlly@1.8.2)(oxc-parser@0.151.0)(rolldown@1.2.14)(unplugin@3.4.0(esbuild@0.28.2)(rolldown@1.2.14)(rollup@4.64.7)(vite@8.3.4(@types/node@26.6.3)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)))
+      '@shadestack/tree':
+        specifier: workspace:*
+        version: link:../tree
       '@vue/server-renderer':
         specifier: ^3.5.44
         version: 3.5.44
@@ -289,10 +306,16 @@ importers:
       '@shadestack/client':
         specifier: workspace:*
         version: link:../client
+      '@shadestack/interactions':
+        specifier: workspace:*
+        version: link:../interactions
       '@shadestack/render':
         specifier: workspace:*
         version: link:../render
     devDependencies:
+      '@shadestack/tree':
+        specifier: workspace:*
+        version: link:../tree
       '@sveltejs/vite-plugin-svelte':
         specifier: ^7.3.1
         version: 7.3.1(svelte@5.57.2(@typescript-eslint/types@8.71.0))(vite@8.3.4(@types/node@26.6.3)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
@@ -326,9 +349,15 @@ importers:
       '@shadestack/plugin-sdk':
         specifier: workspace:*
         version: link:plugin-sdk
+      '@shadestack/styles':
+        specifier: workspace:*
+        version: link:../packages/styles
       '@shadestack/tree':
         specifier: workspace:*
         version: link:../packages/tree
+      '@simplewebauthn/browser':
+        specifier: 13.3.0
+        version: 13.3.0
       better-auth:
         specifier: 1.7.10
         version: 1.7.10(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(better-sqlite3@12.11.1)(kysely@0.29.6)(postgres@3.4.9))(next@16.4.1(@playwright/test@1.64.1)(@types/node@22.20.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.0))(vitest@5.0.5(@types/node@22.20.4)(vite@8.3.4(@types/node@22.20.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)))(vue@3.5.44(typescript@6.0.3))
@@ -7012,8 +7041,8 @@ packages:
       encoding:
         optional: true
 
-  node-forge@1.4.0:
-    resolution: {integrity: sha512-LarFH0+6VfriEhqMMcLX2F7SwSXeWwnEAJEsYm5QKWchiVYVvJyV9v7UDvUv+w5HO23ZpQTXDv/GxdDdMyOuoQ==}
+  node-forge@1.4.2:
+    resolution: {integrity: sha512-rRtAR5XLJ8gCKd9du4qrKAsgCG1ObGP4gLeNJMa4vYSeq4bmBMOJk5IHkrviBV0q7uoAJlVd8HEQYQSVUb4FGQ==}
     engines: {node: '>= 6.13.0'}
 
   node-gyp-build@4.8.4:
@@ -17172,7 +17201,7 @@ snapshots:
       h3: 1.15.11
       http-shutdown: 1.2.2
       jiti: 2.7.0
-      node-forge: 1.4.0
+      node-forge: 1.4.2
       pathe: 2.0.3
       std-env: 4.3.0
       tinyclip: 0.1.15
@@ -18010,7 +18039,7 @@ snapshots:
     dependencies:
       whatwg-url: 5.0.0
 
-  node-forge@1.4.0: {}
+  node-forge@1.4.2: {}
 
   node-gyp-build@4.8.4: {}
 

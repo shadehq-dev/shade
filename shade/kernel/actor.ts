@@ -6,7 +6,7 @@ import { Id } from './common'
  * permissions check them. Browser-safe: the admin uses these too.
  */
 
-/** The roles a user account has (the `users` table, the Users screen): admins, editors and AI accounts. */
+/** The roles a team member has (the `team_members` table, the Team screen): admins, editors and AI team members. */
 export const TeamRole = z.enum(['admin', 'editor', 'ai'])
 export type TeamRole = z.infer<typeof TeamRole>
 
@@ -26,6 +26,14 @@ export type GrantableRole = Exclude<TeamRole, 'admin'>
  * themselves. Not a real row, so the audit log stores it as a null actorId with the actor's name.
  */
 export const SYSTEM_ACTOR_ID = '00000000-0000-0000-0000-000000000000'
+
+/**
+ * The team member behind a change, for the `createdBy` and `updatedBy` columns: the actor's id, or null for the
+ * system and for a plugin acting as itself (both `SYSTEM_ACTOR_ID`, never a row).
+ */
+export function teamMemberIdOf(ctx: { actor?: { id: string } | null }): string | null {
+  return ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null
+}
 
 /** Which surface a call came through. Stored on audit entries. */
 export const Via = z.enum(['admin', 'api', 'mcp', 'cli'])

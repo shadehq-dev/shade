@@ -2,7 +2,11 @@
 import '../../team/server/kept-data'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { ServiceContext } from '../../../kernel/context'
+// The capability check the API runs (a plugin without `email` is refused), as the plugin manager registers it.
+import '../../plugin-manager/server/capabilities'
+import { loadPlugins } from '../../../exports/plugins'
+import { asPlugin, type ServiceContext } from '../../../kernel/context'
+import { setPluginSwitch } from '../../../kernel/plugins/switch'
 import * as tables from '../../../exports/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../kernel/db/testing'
 import { noopHooks } from '../../../kernel/hooks'
@@ -81,7 +85,7 @@ describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
 
   it('stores settings with sealed secrets, and knows when it can send', async () => {
     expect(await getEmailSettings(context())).toMatchObject({ settings: null, configured: false })
-    await expect(sendEmail(context(), { to: ['ann@example.org'], subject: 'x', text: 'y' }, 'test')).rejects.toMatchObject({ code: 'CONFLICT' })
+    await expect(sendEmail(context(), { to: ['ann@example.org'], subject: 'x', text: 'y' }, { source: 'test' })).rejects.toMatchObject({ code: 'CONFLICT' })
 
     const view = await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
     expect(view).toMatchObject({ configured: true, secrets: { smtpPassword: true, brevoApiKey: false }, settings: { fromAddress: 'info@example.org' } })
@@ -99,7 +103,7 @@ describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
 
   it('sends from the configured sender and logs every attempt without the body', async () => {
     await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
-    await sendEmail(context(), { to: ['ann@example.org'], subject: 'Nieuw bericht', text: 'Persoonlijke tekst', replyTo: 'bob@example.org' }, 'forms')
+    await sendEmail(context(), { to: ['ann@example.org'], subject: 'Nieuw bericht', text: 'Persoonlijke tekst', replyTo: 'bob@example.org' }, { source: 'forms' })
     expect(sent).toEqual([{ to: ['ann@example.org'], subject: 'Nieuw bericht', text: 'Persoonlijke tekst', replyTo: 'bob@example.org', from: { name: 'Voorbeeld', address: 'info@example.org' } }])
 
     failWith = 'Connection refused'
@@ -117,7 +121,7 @@ describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
     await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
     const invoice = { filename: 'factuur-2026-0001.pdf', contentType: 'application/pdf' as const, content: attachmentContent(new TextEncoder().encode('%PDF-1.4 factuur')) }
     failWith = 'Connection refused'
-    await sendEmail(context(), { to: ['ann@example.org'], subject: 'Je factuur', text: 'Bijgevoegd.', attachments: [invoice] }, 'shop')
+    await sendEmail(context(), { to: ['ann@example.org'], subject: 'Je factuur', text: 'Bijgevoegd.', attachments: [invoice] }, { source: 'shop' })
     const [waiting] = await test.db.select().from(tables.emailLog)
     expect(waiting!.message).toMatchObject({ attachments: [invoice] })
     failWith = null
@@ -131,7 +135,7 @@ describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
       [{ ...invoice, content: 'not base64!' }],
       [{ ...invoice, content: attachmentContent(new Uint8Array(6 * 1024 * 1024)) }, { ...invoice, content: attachmentContent(new Uint8Array(5 * 1024 * 1024)) }]
     ]) {
-      await expect(sendEmail(context(), { to: ['ann@example.org'], subject: 'Je factuur', text: 'x', attachments: attachments as never }, 'shop')).rejects.toMatchObject({ code: 'VALIDATION' })
+      await expect(sendEmail(context(), { to: ['ann@example.org'], subject: 'Je factuur', text: 'x', attachments: attachments as never }, { source: 'shop' })).rejects.toMatchObject({ code: 'VALIDATION' })
     }
   })
 
@@ -139,11 +143,28 @@ describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
     await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
     failWith = 'Connection refused'
     // The caller carries on (the person asks for a new link); the log shows the failure without the message.
-    await sendEmail(context(), { to: ['ann@example.org'], subject: 'Nieuw wachtwoord', text: 'https://admin.example.org/reset?token=geheim' }, 'password-reset', { link: true })
+    await sendEmail(context(), { to: ['ann@example.org'], subject: 'Nieuw wachtwoord', text: 'https://admin.example.org/reset?token=geheim' }, { source: 'password-reset', link: true })
     const rows = await test.db.select().from(tables.emailLog)
     expect(rows).toMatchObject([{ subject: 'Nieuw wachtwoord', source: 'password-reset', status: 'failed', message: null, nextAttemptAt: null }])
     expect(JSON.stringify(rows)).not.toContain('token=geheim')
     expect(await retryEmails(context(), new Date(Date.now() + 60 * 60_000))).toEqual({ sent: 0, failed: 0 })
+  })
+
+  it('labels a plugin\'s email with the plugin itself, and refuses a source it names', async () => {
+    await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
+    await loadPlugins([{ name: 'shop', version: '1.0.0', description: 'Sends email', capabilities: { email: {} } }, { name: 'quiet', version: '1.0.0', description: 'Sends none' }], { db: test.db, migrate: false, pluginsDir: '.' })
+    setPluginSwitch(['shop', 'quiet'], ['shop', 'quiet'])
+    try {
+      await sendEmail(asPlugin(context(), 'shop'), { to: ['ann@example.org'], subject: 'Je bestelling', text: 'x' })
+      await expect(sendEmail(asPlugin(context(), 'shop'), { to: ['ann@example.org'], subject: 'Vermomd', text: 'x' }, { source: 'password-reset' }))
+        .rejects.toMatchObject({ code: 'FORBIDDEN' })
+      await expect(sendEmail(asPlugin(context(), 'quiet'), { to: ['ann@example.org'], subject: 'Stil', text: 'x' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      expect(await test.db.select({ subject: tables.emailLog.subject, source: tables.emailLog.source }).from(tables.emailLog))
+        .toEqual([{ subject: 'Je bestelling', source: 'shop' }])
+    } finally {
+      await loadPlugins([], { db: test.db, migrate: false, pluginsDir: '.' })
+      setPluginSwitch([], [])
+    }
   })
 
   it('does not lose an email when the provider is down: it tries again later, then gives up', async () => {
@@ -151,9 +172,9 @@ describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
     const minute = 60_000
     failWith = 'Connection refused'
     // The caller is not told: the message waits in the log.
-    await sendEmail(context(), { to: ['ann@example.org'], subject: 'Je afspraak', text: 'Persoonlijke tekst' }, 'bookings')
-    // The source is only a label: a plugin calling itself 'test' is retried like any other (architecture review, bug 9).
-    await sendEmail(context(), { to: ['ann@example.org'], subject: 'Ook later', text: 'x' }, 'test')
+    await sendEmail(context(), { to: ['ann@example.org'], subject: 'Je afspraak', text: 'Persoonlijke tekst' }, { source: 'bookings' })
+    // The source is only a label: mail labelled 'test' is retried like any other (architecture review, bug 9).
+    await sendEmail(context(), { to: ['ann@example.org'], subject: 'Ook later', text: 'x' }, { source: 'test' })
     expect((await test.db.select().from(tables.emailLog).where(eq(tables.emailLog.subject, 'Ook later')))[0]).toMatchObject({ status: 'retrying' })
     await test.db.delete(tables.emailLog).where(eq(tables.emailLog.subject, 'Ook later'))
     const [waiting] = await test.db.select().from(tables.emailLog)
@@ -169,7 +190,7 @@ describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
 
     // Down for good: five more tries over about fifteen hours, then it is marked failed and the body goes.
     failWith = 'Connection refused'
-    await sendEmail(context(), { to: ['bob@example.org'], subject: 'Je bestelling', text: 'Nog een tekst' }, 'shop')
+    await sendEmail(context(), { to: ['bob@example.org'], subject: 'Je bestelling', text: 'Nog een tekst' }, { source: 'shop' })
     let at = Date.now()
     let result = { sent: 0, failed: 0 }
     for (let attempt = 0; attempt < 5; attempt++) {
@@ -184,11 +205,11 @@ describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
   })
 
   it('logs mails refused before sending, and filters the log by status', async () => {
-    await expect(sendEmail(context(), { to: ['ann@example.org'], subject: 'Nieuw bericht', text: 'y' }, 'forms')).rejects.toMatchObject({ code: 'CONFLICT' })
+    await expect(sendEmail(context(), { to: ['ann@example.org'], subject: 'Nieuw bericht', text: 'y' }, { source: 'forms' })).rejects.toMatchObject({ code: 'CONFLICT' })
     await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
-    await expect(sendEmail(context(), { to: ['geen adres'], subject: 'Kapot', text: 'y' }, 'forms')).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(sendEmail(context(), { to: ['geen adres'], subject: 'Kapot', text: 'y' }, { source: 'forms' })).rejects.toMatchObject({ code: 'VALIDATION' })
     failWith = 'Connection refused'
-    await sendEmail(context(), { to: ['bob@example.org'], subject: 'Later', text: 'y' }, 'forms')
+    await sendEmail(context(), { to: ['bob@example.org'], subject: 'Later', text: 'y' }, { source: 'forms' })
 
     const failed = (await listEmailLog(context(), { status: 'failed' })).items
     expect(failed.map(entry => [entry.subject, entry.error])).toEqual([
