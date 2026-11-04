@@ -7,7 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import * as tables from '../../../exports/tables'
 import { loadPlugins } from '../../../exports/plugins'
 import type { Actor } from '../../../kernel/actor'
-import { asPlugin, type ServiceContext } from '../../../kernel/context'
+import { asPlugin, inTransaction, type ServiceContext } from '../../../kernel/context'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../kernel/db/testing'
 import { noopHooks } from '../../../kernel/hooks'
 import { resetPermissions } from '../../../kernel/permissions'
@@ -84,7 +84,7 @@ describe.skipIf(!TEST_DATABASE_URL)('outgoing webhooks (decision 0010 point 20)'
   const ctx = (actor: Actor | null = admin): ServiceContext => ({ db: test.db, actor, via: actor ? 'admin' : 'api', vault, hooks: noopHooks } as ServiceContext)
   const shopCtx = () => asPlugin(ctx(null), 'shop')
   /** Sends `event` as the shop would, in a change's transaction (a context on the plugin's, with the transaction). */
-  const send = (event: string, data: unknown) => test.db.transaction(tx => sendWebhookEvent(Object.create(shopCtx(), { db: { value: tx } }) as ServiceContext, event, data))
+  const send = (event: string, data: unknown) => inTransaction(shopCtx(), txCtx => sendWebhookEvent(txCtx, event, data))
 
   it('offers admins the events of the plugins that are on, and keeps addresses to admins', async () => {
     expect(await listWebhookEvents(ctx())).toEqual([
@@ -128,8 +128,8 @@ describe.skipIf(!TEST_DATABASE_URL)('outgoing webhooks (decision 0010 point 20)'
     await expect(sendWebhookEvent(asPlugin(ctx(null), 'quiet'), 'order.paid', {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(send('order.lost', {})).rejects.toMatchObject({ code: 'VALIDATION' })
     // A change that rolls back sends nothing.
-    await expect(test.db.transaction(async (tx) => {
-      await sendWebhookEvent(Object.create(shopCtx(), { db: { value: tx } }) as ServiceContext, 'order.paid', { id: 'gone' })
+    await expect(inTransaction(shopCtx(), async (txCtx) => {
+      await sendWebhookEvent(txCtx, 'order.paid', { id: 'gone' })
       throw new Error('The change failed')
     })).rejects.toThrow('The change failed')
     expect(await send('order.paid', { id: 'o1', email: 'ann@example.org' })).toBe(1)

@@ -1,3 +1,4 @@
+import { PgTransaction } from 'drizzle-orm/pg-core'
 import { pluginActor, type Actor, type Via } from './actor'
 import type { Database, DbOrTx } from './db'
 import type { HookRunner } from './hooks'
@@ -112,9 +113,63 @@ export function withDb<C extends ServiceContext>(ctx: C, db: DbOrTx): C {
   return Object.create(ctx, { db: { value: db, enumerable: true } }) as C
 }
 
-/** Runs `work` in a transaction of `ctx`'s database, with `ctx` on that transaction (`withDb`). */
-export function inTransaction<C extends ServiceContext, T>(ctx: C, work: (ctx: C) => Promise<T>): Promise<T> {
-  return ctx.db.transaction(tx => work(withDb(ctx, tx)))
+/** What `afterCommit` keeps for a transaction `inTransaction` runs: its steps, until it is over. */
+interface AfterCommit {
+  steps: (() => void | Promise<void>)[]
+  open: boolean
+}
+
+/** By transaction handle, not by context: any context on the transaction (`withDb`, a copy) finds its steps. */
+const pendingSteps = new WeakMap<object, AfterCommit>()
+
+/**
+ * Runs `work` in a transaction of `ctx`'s database, with `ctx` on that transaction (`withDb`), then, once it committed,
+ * the steps `afterCommit` was given in it, in order. A transaction that rolls back drops them. Inside another
+ * `inTransaction` it is a savepoint: its steps join the outer one's when the savepoint holds, and wait for the outer
+ * commit.
+ */
+export async function inTransaction<C extends ServiceContext, T>(ctx: C, work: (ctx: C) => Promise<T>): Promise<T> {
+  const outer = pendingSteps.get(ctx.db)
+  const mine: AfterCommit = { steps: [], open: true }
+  let result: T
+  try {
+    result = await ctx.db.transaction((tx) => {
+      pendingSteps.set(tx, mine)
+      return work(withDb(ctx, tx))
+    })
+  } finally {
+    mine.open = false
+  }
+  if (outer) {
+    outer.steps.push(...mine.steps)
+    return result
+  }
+  for (const step of mine.steps) {
+    // The change is kept whatever a step does: a step only tells others about it.
+    try {
+      await step()
+    } catch (error) {
+      console.warn(`[context] a step after a commit failed: ${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
+  return result
+}
+
+/**
+ * Runs `step` once the change on `ctx` is kept: after the commit of the `inTransaction` that `ctx.db` belongs to (none
+ * when it rolls back), or at once when `ctx` is on no transaction. For telling others about a change (waking the queue,
+ * live updates to pages), never for the change itself. Refused on a transaction opened by hand
+ * (`ctx.db.transaction(…)`): SHADE only knows when the transactions it runs commit, so open it with `inTransaction`.
+ */
+export async function afterCommit(ctx: ServiceContext, step: () => void | Promise<void>): Promise<void> {
+  const pending = pendingSteps.get(ctx.db)
+  if (pending) {
+    if (!pending.open) throw new Error('afterCommit: this transaction is over')
+    pending.steps.push(step)
+    return
+  }
+  if (ctx.db instanceof PgTransaction) throw new Error('afterCommit needs a transaction SHADE runs: open it with inTransaction')
+  await step()
 }
 
 /**

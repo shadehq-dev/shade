@@ -1,6 +1,6 @@
 import { and, count, desc, eq, getTableName, inArray, isNotNull, sql } from 'drizzle-orm'
 import type * as z from 'zod'
-import { withDb, type ServiceContext } from '../../../kernel/context'
+import { inTransaction, type ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
 import { conflict, notFound, parseInput, validation } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
@@ -267,7 +267,8 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
   if (confirm !== name) throw validation('Invalid input', [{ path: 'confirm', message: `Type "${name}" to confirm` }])
 
   const backup = await collectPluginData(ctx, plugin)
-  return ctx.db.transaction(async (tx) => {
+  return inTransaction(ctx, async (txCtx) => {
+    const tx = txCtx.db
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugins'))`)
     const rows = await tx.select().from(pluginsTable)
     const row = rows.find(candidate => candidate.name === name)
@@ -277,7 +278,7 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
     if (dependents.length) throw conflict(`${dependents.map(other => `"${other}"`).join(', ')} need "${name}": switch them off first`)
     const [saved] = await tx.insert(pluginBackups).values({ plugin: name, version: plugin.version, rows: backup.rows, data: backup.data, createdBy: userIdOf(ctx) }).returning()
     // The plugin's own clean-up (decision 0007), with the backup safe; if it fails, nothing is removed.
-    if (plugin.onUninstall) await plugin.onUninstall(withDb(ctx, tx))
+    if (plugin.onUninstall) await plugin.onUninstall(txCtx)
     const pluginTables = Object.values(plugin.db?.tables ?? {})
     // Together, so references between the plugin's own tables do not get in the way.
     if (pluginTables.length) await tx.execute(sql`truncate ${sql.join(pluginTables.map(table => sql.identifier(getTableName(table))), sql`, `)}`)

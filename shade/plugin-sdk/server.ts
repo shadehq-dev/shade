@@ -53,8 +53,9 @@ export type { PluginFormSubmission, PublishedForm, PublishedFormField } from '..
 
 // Services: context, permissions, errors, audit, hooks.
 export type { ServiceContext } from '../kernel/context'
-// A context on a transaction, still the plugin's own: what is written with it is kept exactly when the change is.
-export { inTransaction, withDb } from '../kernel/context'
+// A context on a transaction, still the plugin's own: what is written with it is kept exactly when the change is, and
+// what `afterCommit` is given runs once it is (waking the worker, live updates to pages).
+export { afterCommit, inTransaction, withDb } from '../kernel/context'
 /**
  * The context for the plugin's own work, acting as itself (decision 0008): `ctx` with the plugin's own actor, which
  * may do exactly what the manifest's `uses` lists, audited as `plugin:<name>`. Core already hands this to the
@@ -209,7 +210,8 @@ export { pluginFiles, PLUGIN_FILE_MAX_BYTES } from '../features/files/server/fil
 export { cancelNotification, notify, type NotificationMessage } from '../features/notify/server/notify'
 // Outgoing signed webhooks (decision 0010 point 20): `sendWebhookEvent(ctx, 'order.paid', data)`, in the change's transaction.
 export { sendWebhookEvent } from '../features/webhooks/server/webhooks'
-// Live updates (decision 0010 point 24): `sendLiveUpdate(ctx, 'order:<id>')` after the change committed, for routes with `live`.
+// Live updates (decision 0010 point 24): `sendLiveUpdate(ctx, 'order:<id>')` in the change's transaction (it goes once that
+// commits) or after it, for routes with `live`.
 export { sendLiveUpdate } from '../features/live/server/live'
 // The plugin's outgoing requests (decision 0008 point 3): `pluginFetch(ctx, url, init)`, only to what its `network`
 // capability names, over https, never into the server's own network; the one way a plugin should call out.

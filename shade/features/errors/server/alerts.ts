@@ -1,6 +1,6 @@
 import { and, count, countDistinct, desc, eq, gt, gte, inArray, like, lte, not, or, sql, type SQL } from 'drizzle-orm'
 import type * as z from 'zod'
-import type { ServiceContext } from '../../../kernel/context'
+import { withDb, type ServiceContext } from '../../../kernel/context'
 import type { Database, DbOrTx } from '../../../kernel/db'
 import { parseInput } from '../../../kernel/errors'
 import { teamMembers } from '../../../kernel/identity/identity.sql'
@@ -413,7 +413,7 @@ export function alertsJob(db: Database): BackgroundSchedule {
     name: 'errors.alerts',
     intervalMs: ALERTS_INTERVAL_MS,
     run: async (ctx: ServiceContext): Promise<void> => {
-      await checkAlerts({ ...ctx, db })
+      await checkAlerts(withDb(ctx, db))
     }
   }
 }

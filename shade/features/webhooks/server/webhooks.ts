@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { and, count, desc, eq, inArray, lt, ne, or, sql } from 'drizzle-orm'
 import type * as z from 'zod'
-import { pluginOfContext, type ServiceContext } from '../../../kernel/context'
+import { afterCommit, pluginOfContext, type ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
 import { conflict, forbidden, notFound, parseInput, validation } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
@@ -217,8 +217,8 @@ export async function resendWebhookDelivery(ctx: ServiceContext, endpointId: str
 
 /**
  * Sends an event of the plugin `ctx` was made for (`pluginOfContext`), with `data` as the message's `data`, to every
- * address that takes it: call it in the transaction of the change it is about (`ctx.db` that transaction), so it is
- * sent exactly when the change commits. FORBIDDEN for core's own contexts and a plugin without the `webhooks`
+ * address that takes it: call it in the transaction of the change it is about (`inTransaction`), so it is sent exactly
+ * when the change commits, and the worker is woken once it has (`afterCommit`), not left to find it later. FORBIDDEN for core's own contexts and a plugin without the `webhooks`
  * capability; VALIDATION for an event its capability doesn't list. How many addresses it goes to (none: nothing is kept).
  */
 export async function sendWebhookEvent(ctx: ServiceContext, event: string, data: unknown): Promise<number> {
@@ -234,7 +234,7 @@ export async function sendWebhookEvent(ctx: ServiceContext, event: string, data:
     const [delivery] = await ctx.db.insert(webhookDeliveries).values({ id: randomUUID(), endpointId: endpoint.id, plugin, event: key, payload: payload as object, status: 'queued' }).returning({ id: webhookDeliveries.id })
     await enqueue(ctx.db, webhookQueue, { deliveryId: delivery!.id })
   }
-  if (endpoints.length) announceJobs(ctx)
+  if (endpoints.length) await afterCommit(ctx, () => announceJobs(ctx))
   return endpoints.length
 }
 
