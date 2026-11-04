@@ -1,5 +1,5 @@
 import type { DbOrTx } from '../../../kernel/db'
-import { registerManifestPart } from '../../../kernel/plugins/manifest-parts'
+import { registerPluginValues } from '../../../kernel/plugins/manifest-parts'
 
 /**
  * Where a plugin uses a media item outside its collections' fields (decision 0013): the website plugin's theme, whose
@@ -25,20 +25,15 @@ declare module '../../../kernel/plugins/define' {
   }
 }
 
-const users = new Map<string, PluginMediaUsers>()
-
 /** The plugins' answers, by plugin, whether they are on or off: what they keep still refers to the item. */
 export function pluginMediaUsers(): [string, PluginMediaUsers][] {
-  return [...users]
+  return users.entries()
 }
 
-registerManifestPart({
+const users = registerPluginValues<PluginMediaUsers>({
   key: 'mediaUsers',
   validate: (plugin, problems) => {
     if (plugin.mediaUsers !== undefined && typeof plugin.mediaUsers !== 'function') problems.push('mediaUsers must be a function (db, mediaId)')
   },
-  reset: () => users.clear(),
-  register: (plugin) => {
-    if (plugin.mediaUsers) users.set(plugin.name, plugin.mediaUsers)
-  }
+  of: plugin => plugin.mediaUsers
 })

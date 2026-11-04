@@ -1,5 +1,6 @@
 import type { CapabilityName } from './capabilities'
 import type { ShadePlugin } from './define'
+import { createRegistry, type Registry } from '../registry'
 
 /*
  * The feature parts of the plugin manifest: the parts a feature owns (decision 0004), such as retention kinds, MCP
@@ -53,4 +54,23 @@ export function registerManifestPart(part: ManifestPart): void {
 /** Every registered feature part, in the order the features registered them. */
 export function manifestParts(): readonly ManifestPart[] {
   return [...parts.values()]
+}
+
+/**
+ * Registers a feature part that keeps one value per plugin (review foundation 6): its consent categories, its answer
+ * to "who uses this media item". `of` gives a plugin's value, or undefined for none; the values are forgotten when the
+ * catalog loads again. Gives the values back by plugin, in the catalog's order.
+ */
+export function registerPluginValues<T>(part: Omit<ManifestPart, 'reset' | 'register'> & { of: (plugin: ShadePlugin) => T | undefined }): Registry<T> {
+  const values = createRegistry<T>(`${part.key} of a plugin`)
+  const { of, ...rest } = part
+  registerManifestPart({
+    ...rest,
+    reset: () => values.clear(),
+    register: (plugin) => {
+      const value = of(plugin)
+      if (value !== undefined) values.register(plugin.name, value)
+    }
+  })
+  return values
 }
