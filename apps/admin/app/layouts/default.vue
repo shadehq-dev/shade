@@ -76,14 +76,8 @@ function visible(items: SidebarLink[]): NavigationMenuItem[] {
 
 // Plugin entries, declared in each plugin's manifest. Their labels are translation keys (plain text also works);
 // entries of plugins that are off disappear because their `requires` action is refused.
-// Server packages' entries (roadmap 15.3) come from the API, development plugins' from the build; a package that
-// replaces a development plugin replaces its entries too.
-const packages = usePluginPackages().packages
-const pluginSidebar = computed<ClientPluginSidebarEntry[]>(() => {
-  const installed = (packages.value ?? []).flatMap(pkg => pkg.sidebar.map(entry => ({ plugin: pkg.name, group: pkg.sidebarGroup, ...entry })))
-  const builtIn = (useRuntimeConfig().public.pluginSidebar as ClientPluginSidebarEntry[]).filter(entry => !packages.value?.some(pkg => pkg.name === entry.plugin))
-  return [...builtIn, ...installed]
-})
+// Server packages' and development plugins' (usePluginContributions).
+const { sidebar: pluginSidebar } = usePluginContributions()
 const badges = ref<Record<string, number>>({})
 /** Core screens with a count of new items (the forms inbox, decision 0010), next to the plugins' own. */
 const coreBadges: { to: string, badge: string, requires: Action }[] = [

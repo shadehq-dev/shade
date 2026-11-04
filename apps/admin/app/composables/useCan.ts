@@ -15,7 +15,7 @@ let registered = ''
 export function useCan() {
   const { user } = useSession()
   // Read so that checks re-run when plugins are switched on or off (usePluginSwitch).
-  const plugins = useState<string[] | null>('plugin-switch', () => null)
+  const plugins = useState<string[] | null>(STATE_KEYS.pluginSwitch, () => null)
   return (action: Action): boolean => {
     void plugins.value
     const current = user.value
