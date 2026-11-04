@@ -1,4 +1,5 @@
 import { forPlugin, bindRequestUser, capabilityActive, forbidden, isUserAccountsOn, liveChannel, readPluginSettings, notFound, pluginActor, resolveUserSession, unauthorized, userRolesFor, type ServiceContext } from '@shadestack/core/services'
+import { fromElsewhere, siteRule } from '../middleware/origin'
 import { DEFAULT_USER_RATE_LIMIT, installedPlugins, isPluginOn, LIVE_TOPIC, matchPluginRoute, routeAuthKind, routeUserAbility, abilityRef, USER_ROUTE_IP_LIMIT, type PluginRequest, type PluginRouteAuthKind, type PluginUser } from '@shadestack/core/plugins'
 import type { Context } from 'hono'
 import type * as z from 'zod'
@@ -9,9 +10,6 @@ import { baseContext } from '../context'
 import type { AppEnv } from '../env'
 
 export type PluginAuth = PluginRouteAuthKind
-
-/** Methods that change nothing: a user route's origin is only checked for the others. */
-const SAFE_METHODS = new Set(['GET', 'HEAD'])
 
 /**
  * Runs a plugin route. Two mounts with separate prefixes, so a proxy can send visitors' traffic to the
@@ -163,11 +161,7 @@ function checkedAnswer(schema: z.ZodType, answer: unknown, route: string): unkno
  */
 async function signedInUser(c: Context<AppEnv>): Promise<PluginUser> {
   const { runtime } = c.var
-  if (c.req.header('sec-fetch-site') === 'cross-site') throw forbidden('Requests from other sites are refused')
-  if (!SAFE_METHODS.has(c.req.method)) {
-    const origin = c.req.header('origin')
-    if (!origin || origin !== await runtime.siteOrigin().catch(() => null)) throw forbidden('Requests from other sites are refused')
-  }
+  if (fromElsewhere(c, await siteRule(c))) throw forbidden('Requests from other sites are refused')
   if (!await isUserAccountsOn(runtime.db)) throw unauthorized('Sign in first')
   const session = await resolveUserSession(runtime.userAuth, c.req.raw.headers)
   forwardAuthHeaders(c, session.headers)

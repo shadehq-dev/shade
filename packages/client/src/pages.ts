@@ -1,5 +1,6 @@
 import { createShadeClient, ShadeApiError, type ShadeClient } from '@shadestack/core/sdk'
 import type { PublishedPage } from '@shadestack/core/schema'
+import { childLists, type TreeNode } from '@shadestack/tree'
 
 /*
  * What a framework's catch-all route needs, once for every framework package (`@shadestack/next`, `@shadestack/nuxt`,
@@ -45,4 +46,20 @@ export async function findPage(client: ShadeClient, segments: readonly string[],
     if (error instanceof ShadeApiError && error.status === 404) return null
     throw error
   }
+}
+
+/**
+ * Whether a page's tree has its own `h1` anywhere it can show one: inside elements, both branches of an `if`, an
+ * `each` and its empty state, islands, slot fallbacks and the content given to a component's slots. A page without
+ * gets its title as a visually hidden `h1` (for screen readers); one with must not get a second.
+ */
+export function hasMainHeading(tree: unknown): boolean {
+  const stack: TreeNode[] = [...((tree as { nodes?: TreeNode[] } | null)?.nodes ?? [])]
+  while (stack.length) {
+    const node = stack.pop()
+    if (!node || typeof node !== 'object') continue
+    if (node.type === 'element' && node.tag === 'h1') return true
+    for (const [, children] of childLists(node)) stack.push(...children)
+  }
+  return false
 }
