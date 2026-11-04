@@ -1,7 +1,7 @@
 # 0025 — Events between plugins
 
-**Status: Proposed** (4 November 2026). Written for the refinement review's finding "plugin-to-plugin events"
-(kernel 15, plugins 14). It needs Dimitri's choice before anything is built.
+**Status: Accepted** (4 November 2026), **to be built**, trusted plugins first. Written for the refinement review's finding "plugin-to-plugin events"
+(kernel 15, plugins 14). Dimitri answered its questions the same day.
 
 ## Context
 A plugin tells other systems about its changes through outgoing webhooks ([0010](0010-services-shade-gives-plugins.md)
@@ -14,7 +14,7 @@ Core already has hooks, but only for core's events (an entry saved, a form submi
 each feature's `server/hooks.ts`. Plugins can contribute to each other (`contributes`, [0009](0009-the-sdk-contract-and-where-plugins-appear.md)),
 which is data, not events.
 
-## Decision (proposed)
+## Decision
 1. **A plugin's declared webhook events are its events for other plugins too.** The `webhooks` capability's `events`
    ([0010](0010-services-shade-gives-plugins.md) point 20) already names each event with what it means; a separate
    declaration would only repeat it. A plugin with events but no addresses on the Webhooks screen still has listeners.
@@ -30,13 +30,15 @@ which is data, not events.
 5. **Failures** count on the listener's health card ([0010](0010-services-shade-gives-plugins.md) point 23), and a job
    past its retries is in the error log as `plugin:<listener>`, scope `events`.
 
-## Open questions
-- Should untrusted plugins listen too (the sandbox called at `POST /__shade/events/<event>`, as for schedules in
-  [0023](0023-schedules-for-untrusted-plugins.md))?
-- Should a listener be able to require a sender (`requires`, [0009](0009-the-sdk-contract-and-where-plugins-appear.md)),
-  or always be optional, quiet while the sender is off?
+## Answered (4 November 2026)
+- **Untrusted plugins don't listen, for now.** Listening opens to them later, with the sandbox called at
+  `POST /__shade/events/<event>` as for schedules in [0023](0023-schedules-for-untrusted-plugins.md), when an
+  untrusted plugin needs it.
+- **A listener is always optional**: while the sender is off or not installed it hears nothing. A plugin that cannot
+  work without the sender says so with `requires` ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)), as it
+  can today; an event is never required on its own.
 
-## Rejected alternatives (so far)
+## Rejected alternatives
 - **Plugins calling each other's functions**: it ties their versions together and lets one run the other's code with
   its own rights.
 - **Listening to SHADE's own webhooks over the network**: it leaves the instance and comes back, and needs an address

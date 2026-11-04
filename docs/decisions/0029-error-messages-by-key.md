@@ -1,8 +1,8 @@
 # 0029 — Error messages by key
 
-**Status: Proposed** (4 November 2026). Written for the refinement review's finding "server errors translated by
+**Status: Accepted** (4 November 2026), **to be built**. Written for the refinement review's finding "server errors translated by
 English sentence" (API 8). It amends [0009](0009-the-sdk-contract-and-where-plugins-appear.md) and
-[0018](0018-privacy-and-the-european-market.md) once accepted.
+[0018](0018-privacy-and-the-european-market.md) in the pull request that builds it.
 
 ## Context
 Services refuse with a `ShadeError` that carries an English sentence (`validation('Choose a time in the future')`).
@@ -16,7 +16,7 @@ Changing a sentence's wording silently breaks its translation until the test run
 ones an editor most needs to understand ("At least 30 days", "Type "weather" to confirm"), and they are the ones left
 in English.
 
-## Decision (proposed)
+## Decision
 1. **A `ShadeError` may carry a key and parameters**: `validation({ key: 'retention.atLeastDays', params: { days: 30 } },
    'At least 30 days')`. The English sentence stays: the log, the API's other clients and the OpenAPI document keep
    reading it. The API sends `{ code, message, key?, params? }`, and each VALIDATION issue may carry the same.
@@ -29,7 +29,7 @@ in English.
    move and goes when it is empty. The texts test checks every key a service uses exists in both languages, as the
    admin's keys are checked today.
 
-## Rejected alternatives (so far)
+## Rejected alternatives
 - **Keeping sentences, with more patterns**: each pattern is a regular expression over English wording in the admin,
   far from the code that writes the sentence, and breaks unnoticed when the wording changes.
 - **Keys only, no sentence**: the API's other clients (scripts, the MCP server, frontends) would get a key they cannot

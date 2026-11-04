@@ -1,7 +1,7 @@
 # 0026 — Later work on one queue
 
-**Status: Proposed** (4 November 2026). Written for the refinement review's findings "later-work engines" and
-"backoff in four places" (plugins 5, kernel 4, foundation 8). It needs Dimitri's choice before anything is built.
+**Status: Accepted** (4 November 2026), **to be built**. Written for the refinement review's findings "later-work engines" and
+"backoff in four places" (plugins 5, kernel 4, foundation 8). Dimitri answered its questions the same day.
 
 ## Context
 SHADE does work later in five ways, each with its own loop:
@@ -16,7 +16,7 @@ SHADE does work later in five ways, each with its own loop:
 Four of them compute backoff their own way (the queue consumer without a cap or jitter, processes, email and webhooks),
 and each polls on its own timer. A new kind of later work would add a sixth.
 
-## Decision (proposed)
+## Decision
 1. **One queue for work that runs once, later or again**: a job gets `runAt` (not before) and an optional `key` (one
    job per key while it waits: a moved appointment replaces its reminder). Its retries use one backoff helper with a cap
    and jitter, shared with processes and webhooks (`backoffDelay`, kernel).
@@ -29,12 +29,14 @@ and each polls on its own timer. A new kind of later work would add a sixth.
 5. **Schedules stay schedules.** Timed work that repeats keeps the `Scheduler` and its leases; a schedule may enqueue
    jobs.
 
-## Open questions
-- Does the queue keep Redis for work in flight ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)),
-  with Postgres as the outbox, or move waiting jobs with a `runAt` far ahead to Postgres only?
-- How long are finished jobs kept, and where does an admin see a job that gave up?
+## Answered (4 November 2026)
+- **A waiting job stays in Postgres until it is due**, then moves to Redis to run
+  ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md): Redis holds only work in flight). A reminder days
+  ahead is a row, and a Redis restart loses nothing.
+- **Finished jobs are kept 7 days.** A job that gave up is in the error log, and counts on its owner's health card on
+  the Plugins page ([0010](0010-services-shade-gives-plugins.md) point 23); core's own show on the Errors screen.
 
-## Rejected alternatives (so far)
+## Rejected alternatives
 - **Keeping each loop and sharing only the backoff helper**: the smallest step, and part of this record's point 1, but
   every new kind of later work would still bring its own poller.
 - **An outside job runner** (a separate service): against [0002](0002-an-instance-anywhere-docker-runs.md)'s one image.
