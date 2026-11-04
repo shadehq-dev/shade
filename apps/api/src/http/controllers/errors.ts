@@ -1,4 +1,5 @@
 import { backgroundWorkStatus, getAlertRules, listAlerts, listErrors, pluginHasAdminPart, reportPluginPartError, reportSiteError, setErrorResolved, updateAlertRules, validation } from '@shadestack/core/services'
+import { LIMITS } from '../limits'
 import { ErrorListQuery, PluginPartErrorInput, ResolveErrorInput, SITE_ERROR_BODY_LIMIT, SiteErrorInput, UpdateAlertRulesInput } from '@shadestack/core/schema'
 import { bodyLimit } from 'hono/body-limit'
 import type { MiddlewareHandler } from 'hono'
@@ -51,7 +52,7 @@ export async function report(c: Ctx) {
 export const partLimit: MiddlewareHandler<AppEnv> = async (c, next) => {
   const account = c.var.ctx.actor?.id
   if (!account) return next()
-  return (await applyRateLimit(c, { limit: 30, windowMs: 10 * 60_000, key: { account }, name: 'errors.plugin-part' })) ?? next()
+  return (await applyRateLimit(c, { ...LIMITS.pluginPartErrors, key: { account } })) ?? next()
 }
 
 /**

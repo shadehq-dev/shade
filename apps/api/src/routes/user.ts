@@ -1,4 +1,5 @@
 import { ConfirmUserAddressInput, FormSubmitInput, SiteErrorInput } from '@shadestack/core/schema'
+import { LIMITS } from '../http/limits'
 import { matchPluginRoute, routeAuthKind } from '@shadestack/core/plugins'
 import type { Context, Hono } from 'hono'
 import { cors } from 'hono/cors'
@@ -71,16 +72,16 @@ export function userRoutes(app: Hono<AppEnv>, config: Config, document?: Describ
     // User accounts (decision 0006): Better Auth's endpoints, limited per action inside. Before the plugins' routes.
     .on(['GET', 'POST'], '/auth/*', users.auth)
     // The form builder's forms (decision 0010): five submissions per visitor per ten minutes.
-    .post('/forms/:id/submit', doc({ summary: 'Sends a form', body: FormSubmitInput }), rateLimit({ limit: 5, windowMs: 10 * 60_000, key: 'ip', name: 'forms.submit' }), forms.submit)
+    .post('/forms/:id/submit', doc({ summary: 'Sends a form', body: FormSubmitInput }), rateLimit(LIMITS.formSubmit), forms.submit)
     // Browser errors from the site's own pages (decision 0019): the site's origin only, 16 KB, 30 per IP per ten minutes.
-    .post('/errors', doc({ summary: 'Reports a browser error from the site (no body, cookie or address is kept)', body: SiteErrorInput }), errors.siteOrigin, errors.reportLimit, rateLimit({ limit: 30, windowMs: 10 * 60_000, key: 'ip', name: 'errors.report' }), errors.report)
+    .post('/errors', doc({ summary: 'Reports a browser error from the site (no body, cookie or address is kept)', body: SiteErrorInput }), errors.siteOrigin, errors.reportLimit, rateLimit(LIMITS.siteErrors), errors.report)
     // Confirming an address with the link's token and the account's password (decision 0006): 10 per IP a minute.
-    .post('/account/confirm', doc({ summary: 'Confirms a user\'s address with the token from the email and the account\'s password, and signs in', body: ConfirmUserAddressInput }), rateLimit({ limit: 10, windowMs: 60_000, key: 'ip', name: 'user.account.confirm', audit: 'api' }), users.confirm)
+    .post('/account/confirm', doc({ summary: 'Confirms a user\'s address with the token from the email and the account\'s password, and signs in', body: ConfirmUserAddressInput }), rateLimit(LIMITS.userConfirm), users.confirm)
     // A user's own data (GDPR articles 15 and 20).
-    .get('/account/data', doc({ summary: 'A user\'s own data, as JSON', auth: 'userSession' }), rateLimit({ limit: 10, windowMs: 60 * 60_000, key: 'ip', name: 'user.data' }), privacy.ownData)
+    .get('/account/data', doc({ summary: 'A user\'s own data, as JSON', auth: 'userSession' }), rateLimit(LIMITS.userData), privacy.ownData)
     // The payment provider's webhook: 300 a minute per IP, far above what a shop needs, so nobody can make the API
     // call Mollie endlessly.
-    .post('/payments/webhook', doc({ summary: 'The payment provider\'s webhook; it only names a payment, which is fetched again', bodyType: 'application/x-www-form-urlencoded' }), rateLimit({ limit: 300, windowMs: 60_000, key: 'ip', name: 'payments.webhook' }), payments.webhook)
+    .post('/payments/webhook', doc({ summary: 'The payment provider\'s webhook; it only names a payment, which is fetched again', bodyType: 'application/x-www-form-urlencoded' }), rateLimit(LIMITS.paymentsWebhook), payments.webhook)
     // The plugins' public and user routes (`auth: 'public'` and `'user'`); described from the plugins (http/openapi.ts).
     .on(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], '/:name/*', pluginDispatcher(['public', 'user'], PREFIX))
 }

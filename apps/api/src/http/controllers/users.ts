@@ -16,6 +16,7 @@ import {
   updateUserAccountSettings,
   USER_AUTH_PATH
 } from '@shadestack/core/services'
+import { LIMITS } from '../limits'
 import { ConfirmUserAddressInput, GiveUserRoleInput, UpdateUserInput, UserAccountSettings, UserListQuery } from '@shadestack/core/schema'
 import * as z from 'zod'
 import type { Ctx } from '../env'
@@ -84,8 +85,8 @@ export async function auth(c: Ctx) {
     return c.json({ error: { code: 'VALIDATION', message: 'The reset token belongs in the request body' } }, 400)
   }
   const limited = await applyRateLimit(c, c.req.method === 'GET'
-    ? { limit: 120, windowMs: 60_000, key: 'ip', name: 'user.auth.read' }
-    : { limit: 10, windowMs: 60_000, key: 'ip', name: `user.auth.${action}`, audit: 'api' })
+    ? LIMITS.userAuthRead
+    : { ...LIMITS.userAuthWrite, name: `user.auth.${action}` })
   if (limited) return limited
   const perAccount = c.req.method === 'POST' ? ACCOUNT_LIMITS[action] : undefined
   if (perAccount) {
@@ -105,10 +106,10 @@ export async function auth(c: Ctx) {
  * requests (which anyone can send for any address) never keep the owner from choosing a password.
  */
 const ACCOUNT_LIMITS: Record<string, { name: string, limit: number, windowMs: number }> = {
-  'sign-in': { name: 'user.auth.sign-in-account', limit: 20, windowMs: 15 * 60_000 },
-  'sign-up': { name: 'user.auth.email-account', limit: 3, windowMs: 60 * 60_000 },
-  'send-verification-email': { name: 'user.auth.email-account', limit: 3, windowMs: 60 * 60_000 },
-  'request-password-reset': { name: 'user.auth.reset-account', limit: 3, windowMs: 60 * 60_000 }
+  'sign-in': LIMITS.userSignInAccount,
+  'sign-up': LIMITS.userEmailAccount,
+  'send-verification-email': LIMITS.userEmailAccount,
+  'request-password-reset': LIMITS.userResetAccount
 }
 
 /** The address a sign-in, sign-up or email request is for, as Better Auth reads it (it lowercases it too). */
@@ -134,7 +135,7 @@ export async function confirm(c: Ctx) {
   }
   const input = await body(c, ConfirmUserAddressInput)
   // Per link too, however many addresses ask: guessing the password with one token stays slow.
-  const limited = await applyRateLimit(c, { key: { account: `confirm:${input.token}` }, name: 'user.account.confirm-link', limit: 10, windowMs: 15 * 60_000, audit: 'api' })
+  const limited = await applyRateLimit(c, { ...LIMITS.userConfirmLink, key: { account: `confirm:${input.token}` } })
   if (limited) return limited
   const result = await confirmUserAddress(runtime.userAuth, runtime.db, input, c.req.raw.headers)
   forwardAuthHeaders(c, result.headers)

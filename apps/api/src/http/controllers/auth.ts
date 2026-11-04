@@ -15,6 +15,7 @@ import {
   updateOwnProfile,
   verifyTwoFactor
 } from '@shadestack/core/services'
+import { LIMITS } from '../limits'
 import { ChangePasswordInput, ConfirmEmailChangeInput, ForgotPasswordInput, LoginInput, PasswordConfirmInput, RequestEmailChangeInput, ResetPasswordInput, SetOwnLocaleInput, TwoFactorCodeInput, UpdateOwnProfileInput } from '@shadestack/core/schema'
 import type { Next } from 'hono'
 import type { Ctx } from '../env'
@@ -23,15 +24,11 @@ import { forwardAuthHeaders, requestMeta } from '../middleware/auth'
 import { applyRateLimit } from '../middleware/protection'
 
 /** Ten attempts per IP per quarter hour: enough for typos, too few for guessing. */
-const signInLimit = (c: Ctx, name: string) => applyRateLimit(c, { name, key: 'ip', limit: 10, windowMs: 15 * 60_000, audit: 'admin' })
+const signInLimit = (c: Ctx, name: string) => applyRateLimit(c, { ...LIMITS.teamSignIn, name })
 
-/**
- * Per account, however many addresses ask: 20 sign-ins a quarter hour (guessing one editor's password from many
- * addresses) and 3 reset emails an hour (flooding one inbox). Higher than the per-IP budget, so one person's typos never
- * lock their colleague out.
- */
-const accountLimit = (c: Ctx, name: string, email: string, limit: number, windowMs: number) =>
-  applyRateLimit(c, { name, key: { account: email }, limit, windowMs, audit: 'admin' })
+/** Per account, however many addresses ask (`LIMITS.teamSignInAccount`, `LIMITS.teamResetAccount`). */
+const accountLimit = (c: Ctx, name: string, email: string, budget: { limit: number, windowMs: number }) =>
+  applyRateLimit(c, { ...budget, name, key: { account: email }, audit: 'admin' })
 
 /**
  * Better Auth's passkey endpoints that work without a session, i.e. signing in. Each gets the same budget as password
@@ -51,7 +48,7 @@ const PASSKEY_SIGN_IN_LIMITS: Record<string, string> = {
  */
 export async function login(c: Ctx) {
   const input = await body(c, LoginInput)
-  const limited = await signInLimit(c, 'auth.login') ?? await accountLimit(c, 'auth.login-account', input.email, 20, 15 * 60_000)
+  const limited = await signInLimit(c, 'auth.login') ?? await accountLimit(c, 'auth.login-account', input.email, LIMITS.teamSignInAccount)
   if (limited) return limited
   // A refusal is audited with the IP hashed (decision 0019).
   const result = await signIn(c.var.ctx, c.var.runtime.auth, input, c.req.raw.headers, { ip: requestMeta(c).ip })
@@ -71,7 +68,7 @@ export async function twoFactor(c: Ctx) {
 // Password links (known issue 3.5): public, rate limited like signing in. The answer never says whether an account exists.
 export async function forgotPassword(c: Ctx) {
   const input = await body(c, ForgotPasswordInput)
-  const limited = await signInLimit(c, 'auth.forgot-password') ?? await accountLimit(c, 'auth.forgot-password-account', input.email, 3, 60 * 60_000)
+  const limited = await signInLimit(c, 'auth.forgot-password') ?? await accountLimit(c, 'auth.forgot-password-account', input.email, LIMITS.teamResetAccount)
   if (limited) return limited
   // Answered at once and the link sent after: waiting for the mail server would make the answer slower for existing
   // accounts than for unknown addresses, and so tell which addresses have an account.
