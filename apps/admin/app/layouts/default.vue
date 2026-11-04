@@ -51,8 +51,10 @@ async function loadPluginPages() {
   pluginPages.value = await $fetch<UntrustedPluginPageLink[]>('/api/plugins/uploads/pages').catch(() => [])
 }
 onMounted(() => void loadPluginPages())
-// Switching a plugin on or off shows or hides its pages once the admin moves on.
-watch(() => useRoute().path, () => void loadPluginPages())
+// Read again when they can have changed (review API 7): a plugin switched on or off, installed or removed here (the
+// switch is read again then), or elsewhere while this window was in the background.
+watch(() => usePluginSwitch().enabled.value?.join(','), () => void loadPluginPages())
+useEventListener(window, 'focus', () => void loadPluginPages())
 const pluginPageLinks = (): SidebarLink[] => pluginPages.value.map(page => ({
   label: (locale.value === 'nl' ? page.title.nl : undefined) ?? page.title.en,
   icon: page.icon,
@@ -83,8 +85,14 @@ async function loadBadges() {
   badges.value = Object.fromEntries(entries.map((entry, index) => [entry.to, counts[index]!]))
 }
 onMounted(() => void loadBadges())
-// Counts follow the editor around the admin (reading messages lowers them).
-watch(() => useRoute().fullPath, () => void loadBadges())
+// Read again when they can have changed (review API 7): on entering or leaving a counted screen (reading there lowers
+// its count), when the window gets focus, and every minute for what arrives meanwhile; not on every navigation.
+const counted = (path: string | undefined) => !!path && [...coreNav, ...pluginSidebar.value].some(entry => entry.badge && path.startsWith(entry.to))
+watch(() => route.path, (to, from) => {
+  if (counted(to) || counted(from)) void loadBadges()
+})
+useEventListener(window, 'focus', () => void loadBadges())
+useIntervalFn(() => void loadBadges(), 60_000)
 const linkOf = (entry: ClientPluginSidebarEntry): SidebarLink => ({
   label: te(entry.label) ? t(entry.label) : entry.label,
   icon: entry.icon,

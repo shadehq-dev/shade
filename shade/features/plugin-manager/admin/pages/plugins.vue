@@ -86,6 +86,11 @@ async function onApprovalsChanged() {
   await Promise.all([refresh(), reloadSwitch()])
 }
 
+/** An untrusted plugin installed: the list, and the switch (its pages join the sidebar once it is on). */
+async function onInstalled() {
+  await Promise.all([refresh(), reloadSwitch()])
+}
+
 async function onSaved() {
   await refresh()
   settingsOf.value = null
@@ -147,7 +152,7 @@ const settingsPath = (capability: string) => (capability === 'user-accounts' ? '
         <PluginPackagesPanel v-if="manage" :key="packagesKey" @changed="refresh" />
         <!-- Approvals (decision 0007 point 6): only while the operator switched them on. -->
         <PluginApprovalPanel v-if="manage && trust?.approvalsOn" :approved="trust.approved" @changed="onApprovalsChanged" />
-        <PluginUntrustedPanel v-if="manage" @installed="refresh" @changed="refreshTrust" />
+        <PluginUntrustedPanel v-if="manage" @installed="onInstalled" @changed="refreshTrust" />
         <ListError v-if="error" :error="error" @retry="refresh()" />
         <ListEmpty v-else-if="!plugins.length" icon="i-lucide-puzzle" :title="t('plugins.none')" />
         <UCard v-for="plugin in plugins" :key="plugin.name" :data-testid="`plugin-${plugin.name}`">
