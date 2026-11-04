@@ -1,7 +1,7 @@
 # 0024 — A host for client code
 
-**Status: Proposed** (3 November 2026). Written from Dimitri's description of the same day; he answered its questions
-the same day (points 2, 3, 6 and 7). Only the name is still open.
+**Status: Accepted** (4 November 2026), **to be built**. Written from Dimitri's description of 3 November 2026; he
+answered its questions the same day (points 2, 3, 6 and 7) and chose its name on 4 November 2026.
 
 ## Context
 A client's software today is SHADE, the plugins it needs and one plugin of its own
@@ -69,9 +69,8 @@ Sandboxed TypeScript plugins stay the way to extend SHADE itself in small steps:
 components. Services are for code in other languages, long-running work and anything that needs its own ports. A
 client's project may use both.
 
-## Open question
-**Name.** A name that follows the wording rule (0001, 0020), chosen before the repository is created; until then the
-record says "the host".
+## Name
+The repository and its image are `shade-host` (Dimitri, 4 November 2026); in running text, "the host".
 
 ## Rejected alternatives (so far)
 - **Plugins in other languages inside SHADE's process or sandbox:** one runtime for every language is out of reach,
@@ -80,7 +79,7 @@ record says "the host".
   audit and no scoped API token per service. With Coolify's scoped tokens the adapter stays possible, so instances on
   Coolify keep working without the host.
 
-## Threat model (to complete when accepted)
+## Threat model (to complete when it is built)
 | Threat | Mitigation |
 | --- | --- |
 | A service calling SHADE beyond what it declared | A token per service, limited to its declared actions, audited |
@@ -90,5 +89,5 @@ record says "the host".
 
 ## Consequences
 - 0002 point 9 gains a fourth adapter; it is amended in the pull request that builds the adapter.
-- The memory of 27 October 2026 ("no shade-host") is superseded once this is accepted.
+- The choice of 27 October 2026 against a `shade-host` is superseded.
 - SHADE's OpenAPI document becomes the contract for other languages, so its stability matters more.

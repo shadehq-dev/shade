@@ -56,7 +56,7 @@ requests rename it ([0004](0004-the-code-and-the-api.md) point 18). File names k
 | [0021](0021-editing-over-the-real-frontend.md) | Editing over the real frontend | Accepted |
 | [0022](0022-what-each-editor-role-may-change.md) | What each editor role may change | Accepted |
 | [0023](0023-schedules-for-untrusted-plugins.md) | Schedules for untrusted plugins | Accepted (to be built) |
-| [0024](0024-a-host-for-client-code.md) | A host for client code | Proposed |
+| [0024](0024-a-host-for-client-code.md) | A host for client code | Accepted (to be built) |
 | [0025](0025-events-between-plugins.md) | Events between plugins | Proposed |
 | [0026](0026-later-work-on-one-queue.md) | Later work on one queue | Proposed |
 | [0027](0027-a-system-actor.md) | A system actor | Proposed |
