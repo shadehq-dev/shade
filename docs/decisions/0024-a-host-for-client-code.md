@@ -11,6 +11,22 @@ typing its name, and may revoke it (`services.read`, `services.manage`: admins o
 kind `service` (point 5), shown once, limited to the actions it declared and audited as `service:<name>`; revoking
 deletes it. Nothing runs a service yet: the adapter `host` (point 4) comes with step H3.
 
+*Amended* on 4 November 2026: the shade-host plan's step H5 is built; the record stays "to be built" until step H6.
+SHADE reaches the host through a port of its own, `ServiceHost` (`ctx.host`; the adapter `host` in
+`apps/api/src/orchestrators/host.ts`), set when `SHADE_HOST_URL` and `SHADE_HOST_TOKEN` are (both or neither; without
+them services are approved, never run or called). Approving registers the declaration with the host, as trusted (point
+6: approved for exactly that digest), without starting it: an admin starts and stops it on the Services screen
+(`services.manage`, audited `services.start` and `services.stop`), which shows the host's status; revoking takes it
+off the host. Point 5's sanctioned call is the host's `POST /v1/services/:name/call`: only to a running service, on a
+port it declared, at its container's address on its own network, a path only, a short list of headers, 1 MB of body,
+10 seconds by default and 60 at most, redirects returned, 5 MB of answer, each call in the service's log. Core calls it
+with `callService(ctx, name, request)`, and so do trusted plugins (the plugin SDK), only for the services their new
+`services` capability names ([0008](0008-one-capabilities-declaration.md)). Point 8: a service that declares
+`personalData` serves a port, and answers `POST /.well-known/shade/personal-data/find` (`{ records }`) and `…/erase`
+(`{ deleted }`) for `{ email }` (`kept: person`) or `{ userIds }` (`kept: user`), called only by the host; core's
+privacy source `services` asks every approved one ([0018](0018-privacy-and-the-european-market.md)), and deleting a
+user account erases what `kept: user` services keep through a job (`services.erase-accounts`).
+
 ## Context
 A client's software today is SHADE, the plugins it needs and one plugin of its own
 ([0001](0001-what-shade-is.md)). Plugins are TypeScript, run in SHADE's process (trusted) or in the `workerd` sandbox

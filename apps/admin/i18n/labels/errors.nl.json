@@ -260,6 +260,8 @@
   "A service acts as itself, not as a signed-in user": "Een dienst werkt als zichzelf, niet als een ingelogde gebruiker",
   "A service's token is revoked with its service, on the Services screen": "Het token van een dienst trek je in met de dienst zelf, op het scherm Diensten",
   "This is not a service declaration": "Dit is geen beschrijving van een dienst",
+  "A service that keeps personal data serves a port, where it answers find and erase": "Een dienst die persoonsgegevens bewaart, luistert op een poort, waar hij zoeken en wissen beantwoordt",
+  "SHADE_HOST_URL and SHADE_HOST_TOKEN go together: set both to run services, or neither": "SHADE_HOST_URL en SHADE_HOST_TOKEN horen bij elkaar: stel ze allebei in om diensten te draaien, of geen van beide",
   "Jobs are a plugin's own: use the context SHADE gave the plugin's code": "Taken horen bij een plugin: gebruik de context die SHADE de code van de plugin gaf",
   "\"at\" must be a date and time (ISO 8601)": "\"at\" moet een datum en tijd zijn (ISO 8601)",
   "A live route is never cached": "Een live route wordt nooit gecachet",

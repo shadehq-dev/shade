@@ -23,6 +23,8 @@ import { apiTokens } from '../../team/server/team.sql'
 import { confirmTwoFactor, createApiToken, createTeamMember, listApiTokens, resolveApiToken, revokeApiToken, signIn, startTwoFactor } from '../../team/server/team'
 import { approveService, listServices, NEEDS_SECOND_FACTOR_FOR_SERVICE, registerService, revokeService, serviceApprovalFactors, servicePasskeyOptions, type ServiceIdentity } from './services'
 import { services } from './services.sql'
+import { ServiceHostError } from '../../../kernel/ports'
+import { memoryServiceHost } from './memory-host'
 
 /*
  * The client's services (decision 0024; shade-host plan step H2): an admin registers a declaration, approves it after
@@ -254,6 +256,24 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s services (decision 0024)', ()
     const again = await approveAsAnn()
     expect(again.token).not.toBe(token)
     expect(await resolveApiToken(system(), again.token, 'read')).toEqual(serviceActor('model', ['content.read']))
+  })
+
+  it('hands an approved declaration to the host, as trusted; a host that is down does not undo the approval (step H5)', async () => {
+    const memory = memoryServiceHost()
+    const withHost = () => ({ ...as(ann), host: memory.host })
+    await registerService(as(ann), { declaration: declaration() })
+    const { hostError } = await approveService(withHost(), identity(annCookie), 'model', { confirm: 'model', password: PASSWORD, code: code() })
+    expect(hostError).toBeUndefined()
+    expect(memory.services.get('model')).toMatchObject({ status: 'stopped', trusted: true, declaration: { name: 'model', image: `ghcr.io/acme/model@sha256:${DIGEST}` } })
+    // Revoked: taken off the host.
+    await revokeService(withHost(), 'model')
+    expect(memory.services.has('model')).toBe(false)
+
+    await registerService(as(ann), { declaration: declaration() })
+    memory.failNext(new ServiceHostError('UNREACHABLE', 'shade-host:8090 did not answer'))
+    const again = await approveService(withHost(), identity(annCookie), 'model', { confirm: 'model', password: PASSWORD, code: code() })
+    expect(again).toMatchObject({ service: { status: 'approved' }, hostError: 'shade-host:8090 did not answer' })
+    expect(memory.services.has('model')).toBe(false)
   })
 
   it('ends the token when the admin who approved it is deactivated, as every token of theirs', async () => {

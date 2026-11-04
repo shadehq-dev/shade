@@ -51,8 +51,8 @@ registerManifestPart({
       registerPersonalData({
         ...source,
         key,
-        find: (ctx, email) => find(forPlugin(ctx, plugin.name), email),
-        ...(erase ? { erase: (ctx, email) => erase(forPlugin(ctx, plugin.name), email) } : {})
+        find: (ctx, email, accountIds) => find(forPlugin(ctx, plugin.name), email, accountIds),
+        ...(erase ? { erase: (ctx, email, accountIds) => erase(forPlugin(ctx, plugin.name), email, accountIds) } : {})
       })
       registered.push(key)
     }

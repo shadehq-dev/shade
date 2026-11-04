@@ -29,6 +29,8 @@ import '../features/publishing/server/manifest'
 import '../features/queue/server/manifest'
 import '../features/privacy/server/manifest'
 import '../features/retention/server/manifest'
+// The services capability (decision 0024): the client's services a trusted plugin calls through the host.
+import '../features/services/server/manifest'
 // The accounts a plugin's user columns refer to, which the personal data feature part checks (decision 0011).
 import '../features/users/server/account-table'
 // User roles (decision 0011).

@@ -46,6 +46,13 @@ hosts it calls, the actions it uses, the personal data it keeps); an admin appro
 signing in again, audited, and it gets a token of its own. Nothing runs one yet: the adapter `host`, a fourth beside
 `none`, `compose` and `coolify`, comes with step H3, and so does the `Orchestrator` port itself.
 
+*Amended* on 4 November 2026 (shade-host plan step H5, [0024](0024-a-host-for-client-code.md)): point 9's adapter
+`host` is built, for the client's services, behind a port of its own (`ServiceHost`, `ctx.host`) rather than the side
+containers' `Orchestrator`, which stays to be built with them. It is chosen by its address and token, `SHADE_HOST_URL`
+and `SHADE_HOST_TOKEN` (both or neither), not by `SHADE_ORCHESTRATOR`; it lives in `apps/api/src/orchestrators/host.ts`,
+so core names no host. Approving a service registers it with the host; an admin starts and stops it on the Services
+screen; revoking takes it off.
+
 ## Context
 Each client always had an instance of their own: their own server, database, uploads, secrets and backups (old 0005).
 Every client runs the same image at some version, pulled from a registry and updated in waves (old 0017). Plugins are

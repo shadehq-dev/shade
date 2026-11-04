@@ -217,14 +217,18 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   // Plugins' health (decision 0010 point 23): what SHADE measured beside each plugin's own check.
   api.get('/plugins/health', pluginHealth.index)
 
-  // The client's services (decision 0024): declarations, approving one after signing in again, and revoking.
+  // The client's services (decision 0024): declarations, approving one after signing in again, and revoking; with a
+  // host, starting and stopping them there.
   api.group({ prefix: '/services' }, group => group
     .get('', services.index)
+    .get('/host', services.host)
     .post('', services.store)
     .get('/approve/factors', services.factors)
     .post('/approve/options', services.passkeyOptions)
     .post('/:name/approve', services.approve)
-    .post('/:name/revoke', services.revoke))
+    .post('/:name/revoke', services.revoke)
+    .post('/:name/start', services.start)
+    .post('/:name/stop', services.stop))
 
   // The Plugins page: every plugin, its switch and settings, turning off and backups (decision 0007).
   api.group({ prefix: '/plugins/catalog' }, group => group

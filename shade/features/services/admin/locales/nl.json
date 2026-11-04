@@ -1,7 +1,7 @@
 {
   "services": {
     "title": "Diensten",
-    "info": "Diensten zijn de eigen programma's van de klant, in elke taal, die naast deze omgeving draaien. Elke dienst zegt in zijn beschrijving (service.json) wat hij nodig heeft: zijn image, zijn limieten, de hosts die hij aanroept en de acties die hij hier mag uitvoeren. Een dienst goedkeuren geeft hem een eigen token dat precies die acties kan. Er draait nog geen dienst: dat komt met de host.",
+    "info": "Diensten zijn de eigen programma's van de klant, in elke taal, die naast deze omgeving draaien op haar host (shade-host). Elke dienst zegt in zijn beschrijving (service.json) wat hij nodig heeft: zijn image, zijn limieten, de poorten waarop hij luistert, de hosts die hij aanroept, de acties die hij hier mag uitvoeren en de persoonsgegevens die hij bewaart. Een dienst goedkeuren geeft hem een eigen token dat precies die acties kan, en geeft zijn beschrijving aan de host, waar je hem start en stopt.",
     "add": "Dienst toevoegen",
     "addTitle": "Een dienst toevoegen",
     "declaration": "Beschrijving (service.json)",
@@ -32,6 +32,33 @@
     "revokeDescription": "Het token werkt direct niet meer. Om de dienst weer te gebruiken, voeg je zijn beschrijving opnieuw toe en keur je hem opnieuw goed.",
     "revoked": "{name} is ingetrokken, en zijn token ook.",
     "revokeFailed": "De dienst kon niet worden ingetrokken",
+    "host": {
+      "column": "Op de host",
+      "noHost": "Voor deze omgeving is geen host ingesteld: diensten kun je hier goedkeuren, maar ze draaien niet. Stel SHADE_HOST_URL en SHADE_HOST_TOKEN in om ze met shade-host te draaien.",
+      "unreachable": "De host was niet bereikbaar: {error}",
+      "notOnHost": "Niet op de host",
+      "status": {
+        "pulling": "Haalt zijn image op",
+        "scanning": "Scant zijn image",
+        "running": "Draait",
+        "restarting": "Start opnieuw",
+        "failed": "Mislukt",
+        "stopped": "Gestopt"
+      },
+      "restarts": "Keer achter elkaar opnieuw gestart: {count}",
+      "isolation": {
+        "gvisor": "onder gVisor",
+        "container": "in een eigen container"
+      },
+      "stillOnHost": "Ingetrokken, maar nog op de host: trek hem nog een keer in om hem eraf te halen.",
+      "start": "Starten",
+      "stop": "Stoppen",
+      "started": "{name} start: de host haalt en scant eerst zijn image.",
+      "stopped": "{name} is gestopt.",
+      "startFailed": "De dienst kon niet worden gestart",
+      "stopFailed": "De dienst kon niet worden gestopt",
+      "approvedNotOnHost": "{name} is goedgekeurd, maar de host nam hem niet aan: {error}. Start hem om het opnieuw te proberen."
+    },
     "approval": {
       "modalTitle": "{name} goedkeuren",
       "warning": "Goedkeuren geeft deze dienst een eigen token. Daarmee kan de dienst de acties hieronder uitvoeren op deze omgeving, als zichzelf.",
@@ -84,7 +111,16 @@
       "notFound": "Er is geen dienst {name}",
       "notPending": "{name} wacht niet op goedkeuring",
       "changed": "Intussen is een nieuwe beschrijving van {name} toegevoegd: beoordeel hem opnieuw",
-      "notApproved": "{name} is niet goedgekeurd"
+      "notApproved": "{name} is niet goedgekeurd",
+      "personalDataPort": "Een dienst die persoonsgegevens bewaart, luistert op een poort, waar hij zoeken en wissen beantwoordt",
+      "noHost": "Er is geen host ingesteld voor diensten: stel SHADE_HOST_URL en SHADE_HOST_TOKEN in",
+      "hostUnreachable": "De host van de diensten was niet bereikbaar: {message}",
+      "notOnHost": "{name} staat niet op de host: start hem vanaf het scherm Diensten",
+      "hostRefused": "De host weigerde dit voor {name}: {message}",
+      "serviceTimeout": "{name} antwoordde niet op tijd",
+      "serviceFailed": "{name} antwoordde niet: {message}",
+      "bodyTooLarge": "De inhoud van een aanroep is hoogstens 1 MB",
+      "personalDataNoHost": "De dienst {name} bewaart persoonsgegevens, en er is geen host ingesteld om hem te bereiken: stel SHADE_HOST_URL en SHADE_HOST_TOKEN in"
     }
   }
 }

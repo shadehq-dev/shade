@@ -1,4 +1,7 @@
 import * as z from 'zod'
+import type { HostedService } from '../../../kernel/ports'
+
+export type { HostedService }
 
 /*
  * The client's services (decision 0024): programs in any language that run beside the instance, approved here before
@@ -92,6 +95,8 @@ export type ApproveServiceInput = z.infer<typeof ApproveServiceInput>
 export interface ApprovedService {
   service: ServiceView
   token: string
+  /** Why the host did not take the declaration (step H5): starting the service registers it again. */
+  hostError?: string
 }
 
 /** The admin's own second factors: with neither, the screen says to set one up before it asks anything. */
@@ -99,3 +104,45 @@ export interface ServiceSecondFactors {
   twoFactor: boolean
   passkey: boolean
 }
+
+/**
+ * The host as the Services screen sees it (decision 0024; shade-host plan step H5): not set up (no `SHADE_HOST_URL`
+ * and `SHADE_HOST_TOKEN`), not reachable (with why), or the services it holds, by name.
+ */
+export type ServiceHostState
+  = | { configured: false }
+    | { configured: true, reachable: false, error: string }
+    | { configured: true, reachable: true, services: Record<string, HostedService> }
+
+/**
+ * The `services` capability (decision 0024 point 5; shade-host plan step H5): the services a trusted plugin may call
+ * with `callService`, by name. A new name is a new line, so an update that adds one asks again.
+ */
+export const ServicesParamsSchema = z.strictObject({ names: z.array(ServiceName).min(1).max(20) })
+export type ServicesParams = z.infer<typeof ServicesParamsSchema>
+
+/** The request headers a call may carry to a service (shade-host's list); any other is refused. */
+export const SERVICE_CALL_HEADERS = ['accept', 'accept-language', 'content-type', 'if-match', 'if-modified-since', 'if-none-match'] as const
+
+/** The most a call's body may be: 1 MB, as the host takes. */
+export const SERVICE_CALL_MAX_BODY_BYTES = 1024 * 1024
+/** How long a call waits by default, and at most (the host's). */
+export const SERVICE_CALL_TIMEOUT_MS = 10_000
+export const SERVICE_CALL_MAX_TIMEOUT_MS = 60_000
+
+/**
+ * One call to a service (`callService`): a path on it (`/predict?x=1`), never an address; `GET` by default, its first
+ * declared port unless another declared one is named; headers from `SERVICE_CALL_HEADERS` only; a body of at most 1 MB.
+ */
+export const ServiceRequest = z.strictObject({
+  method: z.enum(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE']).default('GET'),
+  path: z.string().min(1).max(2048)
+    .refine(path => path.startsWith('/') && !path.startsWith('//'), 'Give a path on the service, starting with one /'),
+  port: z.number().int().min(1024).max(65_535).optional(),
+  headers: z.record(z.string(), z.string().max(1000)).default({})
+    .transform(headers => Object.fromEntries(Object.entries(headers).map(([name, value]) => [name.toLowerCase(), value])))
+    .refine(headers => Object.keys(headers).every(name => (SERVICE_CALL_HEADERS as readonly string[]).includes(name)), `Only these headers go to a service: ${SERVICE_CALL_HEADERS.join(', ')}`),
+  body: z.union([z.string(), z.instanceof(Uint8Array)]).optional(),
+  timeoutMs: z.number().int().min(100).max(SERVICE_CALL_MAX_TIMEOUT_MS).default(SERVICE_CALL_TIMEOUT_MS)
+})
+export type ServiceRequest = z.input<typeof ServiceRequest>

@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url'
 import { createTeamMember, noopHooks, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
 import { createDb, runMigrations } from '@shadestack/core/db'
 import * as tables from '@shadestack/core/tables'
+import { startFakeHost } from './fake-host'
 import { PACKAGE_TEST_KEY, REQUIRES_TEST_KEY, UPLOAD_TEST_KEY } from './fixtures/trusted-keys'
 import { e2ePluginFolders, installE2ePlugins, packE2ePlugins, type E2ePlugin } from './plugins'
 import { ensureTestDatabase, testDatabaseUrl } from '../scripts/test-database.mjs'
@@ -116,6 +117,9 @@ async function main(): Promise<void> {
   rmSync(uploads, { recursive: true, force: true })
 
   const port = process.env.E2E_SERVER_PORT ?? String(e2ePort(index))
+  // A stand-in for shade-host (decision 0024): the Services screen starts and stops services on it.
+  const hostToken = randomBytes(32).toString('hex')
+  const host = await startFakeHost(hostToken)
   const api = spawn(process.execPath, [serverEntry], {
     cwd: `${root}apps/api`,
     stdio: 'inherit',
@@ -145,10 +149,15 @@ async function main(): Promise<void> {
       // The approval flow is on (decision 0007 point 6): plugins-approvals.spec.ts approves a package nobody signed.
       SHADE_PLUGIN_APPROVAL: 'true',
       // Packages unpack here, outside the source tree.
-      PLUGIN_PACKAGES_DIR: `${root}e2e/.data/plugin-packages${index ? `-${index}` : ''}`
+      PLUGIN_PACKAGES_DIR: `${root}e2e/.data/plugin-packages${index ? `-${index}` : ''}`,
+      SHADE_HOST_URL: host.url,
+      SHADE_HOST_TOKEN: hostToken
     }
   })
-  const stop = () => api.kill('SIGTERM')
+  const stop = () => {
+    api.kill('SIGTERM')
+    host.server.close()
+  }
   process.on('SIGTERM', stop)
   process.on('SIGINT', stop)
   api.on('exit', code => process.exit(code ?? 0))

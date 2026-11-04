@@ -1,4 +1,4 @@
-import { approveService, listServices, registerService, revokeService, serviceApprovalFactors, servicePasskeyOptions } from '@shadestack/core/services'
+import { approveService, listServices, registerService, revokeService, serviceApprovalFactors, serviceHostState, servicePasskeyOptions, startService, stopService } from '@shadestack/core/services'
 import { ApproveServiceInput, RegisterServiceInput } from '@shadestack/core/schema'
 import type { Ctx } from '../env'
 import { body, param } from '../input'
@@ -6,7 +6,8 @@ import { forwardAuthHeaders } from '../middleware/auth'
 
 /*
  * The client's services (routes/api.ts: /api/services; decision 0024): registering a declaration, approving it after
- * signing in again (which gives the service its token, shown once), and revoking it. Admins only.
+ * signing in again (which gives the service its token, shown once), and revoking it; with a host (step H5), its state
+ * there and starting and stopping it. Admins only.
  */
 
 const identity = (c: Ctx) => ({ auth: c.var.runtime.auth, headers: c.req.raw.headers })
@@ -32,3 +33,12 @@ export const approve = async (c: Ctx) => c.json(await approveService(c.var.ctx, 
 
 /** Revokes a service: its token stops working at once. */
 export const revoke = async (c: Ctx) => c.json(await revokeService(c.var.ctx, param(c, 'name')))
+
+/** The host: not set up, not reachable, or the services it holds and how they are. */
+export const host = async (c: Ctx) => c.json(await serviceHostState(c.var.ctx))
+
+/** Starts an approved service on the host (202: the pull, scan and run go on). */
+export const start = async (c: Ctx) => c.json(await startService(c.var.ctx, param(c, 'name')), 202)
+
+/** Stops a service on the host. */
+export const stop = async (c: Ctx) => c.json(await stopService(c.var.ctx, param(c, 'name')))
