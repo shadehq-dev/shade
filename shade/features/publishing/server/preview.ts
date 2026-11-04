@@ -85,8 +85,8 @@ export function createPreviewToken(ctx: ServiceContext, claims: Omit<PreviewToke
 }
 
 /**
- * Marks a reader that may see only what is published (an untrusted plugin's `content:read`): no preview token opens a
- * draft for it, whatever it passes.
+ * Marks a reader that may see only what is published (an untrusted plugin's `content` capability): no preview token
+ * opens a draft for it, whatever it passes.
  */
 export const PUBLISHED_ONLY = Symbol('shade.publishedOnly')
 

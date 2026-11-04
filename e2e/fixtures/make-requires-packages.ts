@@ -20,11 +20,11 @@ const keys = generatePluginKeys()
 
 const manifest = (fields: Record<string, unknown>) => `export default ${JSON.stringify({ description: 'For the e2e tests of decision 0009', shade: '*', ...fields })}\n`
 const packages = [
-  { name: 'shelf', version: '1.2.0', abilities: { sharedCollections: ['shelf-items'] } },
-  { name: 'reader', version: '0.1.0', requires: { shelf: '^1.0.0' }, abilities: { uses: ['collections.shelf-items.create', 'collections.shelf-items.read'] } },
-  { name: 'needs-probe', version: '0.1.0', requires: { 'absent-probe': '^1.0.0' }, abilities: {} }
+  { name: 'shelf', version: '1.2.0', capabilities: { sharedCollections: { need: 'required' as const, params: {}, lines: ['shelf-items'] } } },
+  { name: 'reader', version: '0.1.0', requires: { shelf: '^1.0.0' }, uses: ['collections.shelf-items.create', 'collections.shelf-items.read'] },
+  { name: 'needs-probe', version: '0.1.0', requires: { 'absent-probe': '^1.0.0' } }
 ]
-for (const { name, version, requires, abilities } of packages) {
+for (const { name, version, requires, capabilities = {}, uses = [] } of packages) {
   const pkg = PluginPackageFile.parse({
     format: 2,
     name,
@@ -32,7 +32,8 @@ for (const { name, version, requires, abilities } of packages) {
     shade: '*',
     description: 'For the e2e tests of decision 0009',
     ...(requires ? { requires } : {}),
-    abilities,
+    capabilities,
+    uses,
     adminPlaces: {},
     files: { 'plugin.mjs': manifest({ name, version, ...(requires ? { requires } : {}) }) }
   })

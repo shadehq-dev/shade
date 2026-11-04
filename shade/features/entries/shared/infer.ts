@@ -22,17 +22,26 @@ type ScalarValue<F>
                       : F extends { kind: 'group', fields: infer G extends readonly FieldDescriptor[] } ? InferFields<G>
                         : F extends { kind: 'repeater', fields: infer G extends readonly FieldDescriptor[] } ? InferFields<G>[]
                           : F extends { kind: 'tree' } ? NodeTree
-                            : unknown
+                            : F extends { kind: 'emails' } ? string[]
+                              : unknown
 
 /** Optional scalars are nullable; lists (repeater, many relation) are empty arrays instead; toggles default false. */
 type FieldValue<F>
-  = F extends { kind: 'repeater' | 'group' | 'toggle' | 'tree' } | { kind: 'relation', many: true } ? ScalarValue<F>
+  = F extends { kind: 'repeater' | 'group' | 'toggle' | 'tree' | 'emails' } | { kind: 'relation', many: true } ? ScalarValue<F>
     : F extends { required: true } ? ScalarValue<F>
       : ScalarValue<F> | null
 
 /** Data object for a list of fields. */
 export type InferFields<F extends readonly FieldDescriptor[]> = {
   [K in F[number] as K['name']]: FieldValue<K>
+}
+
+/**
+ * A plugin's settings (`getPluginSettings<InferSettings<typeof SETTINGS_FIELDS>>`): as `InferFields`, but a field with a
+ * `defaultValue` is never null, since a setting left empty or cleared reads as its default.
+ */
+export type InferSettings<F extends readonly FieldDescriptor[]> = {
+  [K in F[number] as K['name']]: K extends { defaultValue: NonNullable<unknown> } ? NonNullable<FieldValue<K>> : FieldValue<K>
 }
 
 /** Entry data of a collection: `EntryData<typeof pages>`. */

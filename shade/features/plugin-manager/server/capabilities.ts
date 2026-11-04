@@ -1,3 +1,4 @@
+import { teamMemberIdOf } from '../../../kernel/actor'
 import { and, eq, notInArray, sql } from 'drizzle-orm'
 import { pluginOfContext, type ServiceContext } from '../../../kernel/context'
 import { announce } from '../../../kernel/coordination/follow'
@@ -22,7 +23,7 @@ import {
 } from '../../../kernel/plugins/capabilities'
 import { installedPlugins } from '../../../kernel/plugins/loader'
 import type { PluginTrustLevel } from '../../../kernel/plugins/trust'
-import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
+import { recordAudit } from '../../audit/server'
 import { countPluginRefusal } from '../../errors/server'
 import { capabilityStatus } from '../../capabilities/server'
 import {
@@ -51,8 +52,6 @@ import { untrustedPlugins } from './untrusted.sql'
 type CapabilityRow = typeof pluginCapabilities.$inferSelect
 
 /** The signed-in user who did it; null for the system (the CLI, start-up), which is no row of `users`. */
-const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
-
 /** What a capability keeps (decision 0018), from its parameters, or null. */
 const dataOf = (entry: ResolvedCapability): CapabilityConsentItem['data'] => (isCapabilityData(entry.params.data) ? entry.params.data : null)
 
@@ -132,7 +131,7 @@ export async function recordCapabilityStates(tx: DbOrTx, ctx: ServiceContext, pl
   await tx.delete(pluginCapabilities).where(names.length ? and(eq(pluginCapabilities.plugin, plugin), notInArray(pluginCapabilities.capability, names)) : eq(pluginCapabilities.plugin, plugin))
   for (const item of consent.capabilities) {
     const skipped: CapabilitySkipReason | null = item.skipped ?? (item.need === 'optional' && !on.has(item.name) ? 'admin' : null)
-    const values = { state: skipped ? 'skipped' : 'active', reason: skipped, params: resolved[item.name]?.params ?? {}, agreedBy: userIdOf(ctx), agreedAt: new Date() }
+    const values = { state: skipped ? 'skipped' : 'active', reason: skipped, params: resolved[item.name]?.params ?? {}, agreedBy: teamMemberIdOf(ctx), agreedAt: new Date() }
     await tx.insert(pluginCapabilities).values({ plugin, capability: item.name, ...values })
       .onConflictDoUpdate({ target: [pluginCapabilities.plugin, pluginCapabilities.capability], set: values })
   }
@@ -153,7 +152,7 @@ interface Declared {
 /**
  * A plugin's declaration as this instance knows it, or null for a plugin it doesn't know:
  * - an untrusted plugin: its sandbox package's (`sandboxCapabilitiesOf`);
- * - a server package: its signed declaration, or its signed abilities read as capabilities (`packageCapabilities`);
+ * - a server package: its signed declaration (`packageCapabilities`);
  * - a development folder: its manifest's declaration, or what its parts need when it declares none.
  */
 async function declaredOf(db: DbOrTx, plugin: string): Promise<Declared | null> {
@@ -235,7 +234,7 @@ export async function setOptionalCapability(ctx: ServiceContext, plugin: string,
     if (entry.need !== 'optional') throw validation(`The ${name.data} capability is required: it is on while the plugin is installed`)
     const verdict = judgeCapability(name.data, entry, declared.trust, env, plugin)
     if (on && verdict.state !== 'active') throw validation(verdict.sentences.join('; '))
-    const values = { state: on ? 'active' : 'skipped', reason: on ? null : 'admin', params: entry.params, agreedBy: userIdOf(ctx), agreedAt: new Date() }
+    const values = { state: on ? 'active' : 'skipped', reason: on ? null : 'admin', params: entry.params, agreedBy: teamMemberIdOf(ctx), agreedAt: new Date() }
     await tx.insert(pluginCapabilities).values({ plugin, capability: name.data, ...values })
       .onConflictDoUpdate({ target: [pluginCapabilities.plugin, pluginCapabilities.capability], set: values })
     await recordAudit(tx, ctx, {

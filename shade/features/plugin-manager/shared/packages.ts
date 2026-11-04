@@ -1,12 +1,9 @@
 import * as z from 'zod'
 import { CORE_ACTIONS } from '../../../kernel/actions'
 import { isForbiddenToPlugins } from '../../../kernel/permissions'
-import { normalizeAbilities, PluginAbilities } from '../../../kernel/plugins/abilities'
-import { capabilitiesFromAbilities, type ResolvedCapabilities } from '../../../kernel/plugins/capabilities'
+import type { ResolvedCapabilities } from '../../../kernel/plugins/capabilities'
 import { PluginAdminPlaces } from './admin-parts'
 import { ResolvedCapabilitiesSchema } from './capabilities'
-
-export { PLUGIN_ABILITY_KINDS, type PluginAbilityKind } from '../../../kernel/plugins/abilities'
 
 /*
  * A server package (decision 0007): one file, `<name>-<version>.shade-plugin.json`, made by `shade-plugin build` and
@@ -67,29 +64,23 @@ export const PluginPackageFile = z.object({
    * capability with its need, parameters and lines, written by `shade-plugin build` and covered by the signature. The
    * consent screen is generated from it, and the API leaves the package out when its manifest needs more.
    */
-  capabilities: ResolvedCapabilitiesSchema.optional(),
+  capabilities: ResolvedCapabilitiesSchema,
   /**
    * The actions its own actor may perform (the manifest's `uses`, decision 0008 point 4), written by the build and
    * covered by the signature: worded on the consent, and the API leaves the package out when its manifest uses more.
    */
-  uses: z.array(z.string().min(1).max(300)).max(500).optional(),
+  uses: z.array(z.string().min(1).max(300)).max(500),
   /**
    * The packages bundled into its plugin.mjs, `name@version` (esbuild's inputs from node_modules), written by the
    * build: the approval flow compares them with the advisory list shipped with SHADE (decision 0007 point 6).
    */
   bundled: z.array(z.string().min(1).max(300)).max(5000).optional(),
   /**
-   * Packages built before the declaration: what the plugin could do beyond the admin, by kind (decision 0008), signed
-   * the same way. Read as capabilities (`packageCapabilities`, `capabilitiesFromAbilities`); a package with neither
-   * may do none of it.
-   */
-  abilities: PluginAbilities.optional(),
-  /**
    * Where it shows in the admin besides its pages (decision 0009: dashboard widgets, entry panels, settings sections),
    * written by `shade-plugin build` and covered by the signature: the consent screen lists it for information, and the
-   * API refuses the package when its manifest shows in more places. A package without it (built before) shows in none.
+   * API refuses the package when its manifest shows in more places.
    */
-  adminPlaces: PluginAdminPlaces.optional(),
+  adminPlaces: PluginAdminPlaces,
   /** Path inside the plugin's folder → contents (UTF-8 text). `plugin.mjs` is the manifest and server code. */
   files: z.record(PackagePath, z.string()).refine(files => 'plugin.mjs' in files, 'A package needs plugin.mjs'),
   signature: z.object({ key: z.string(), value: z.string() }).optional()
@@ -123,12 +114,11 @@ export interface InstalledPluginPackage {
  * - `modules`: it imports modules this SHADE doesn't share.
  * - `capabilities`: its code needs more than its signed capabilities or uses, what the admin agreed to (decision
  *   0008), or shows in more places of the admin than its signed list.
- * - `abilities`: the same for a package built before the declaration, compared with its signed list of abilities.
  * - `requires`: a plugin it builds on is missing, of a version outside its range, or left out itself; plugins
  *   require each other in a cycle; it is granted a collection another plugin does not share with it; or its manifest
  *   requires other plugins than its signed list (decision 0009).
  */
-export const PLUGIN_PACKAGE_LEFT_OUT_REASONS = ['invalid', 'signature', 'approval', 'shade', 'modules', 'capabilities', 'abilities', 'requires'] as const
+export const PLUGIN_PACKAGE_LEFT_OUT_REASONS = ['invalid', 'signature', 'approval', 'shade', 'modules', 'capabilities', 'requires'] as const
 export type PluginPackageLeftOutReason = typeof PLUGIN_PACKAGE_LEFT_OUT_REASONS[number]
 
 /** A package version the API left out at start, why, and the details in English (for the log, and shown as is). */
@@ -138,27 +128,13 @@ export interface PluginPackageLeftOut {
   detail: string
 }
 
-/** True for a package built before the capabilities declaration: it carries signed `abilities`, or nothing. */
-export const isLegacyPackage = (pkg: { capabilities?: unknown }): boolean => pkg.capabilities === undefined
-
-/** What a package built before lists it can do, by kind; nothing when it lists nothing (or nothing readable). */
-export function abilitiesOfPackage(pkg: { abilities?: unknown }): PluginAbilities {
-  const parsed = PluginAbilities.safeParse(pkg.abilities ?? {})
-  return parsed.success ? normalizeAbilities(parsed.data) : {}
-}
-
-/**
- * A package's capabilities: its signed declaration, or for a package built before, its signed `abilities` read as
- * capabilities (`capabilitiesFromAbilities`), so packages already stored keep loading and show the same consent.
- */
-export function packageCapabilities(pkg: { capabilities?: unknown, abilities?: unknown }): ResolvedCapabilities {
-  if (isLegacyPackage(pkg)) return capabilitiesFromAbilities(abilitiesOfPackage(pkg))
+/** A stored package's capabilities: its signed declaration (none when it doesn't parse). */
+export function packageCapabilities(pkg: { capabilities?: unknown }): ResolvedCapabilities {
   const parsed = ResolvedCapabilitiesSchema.safeParse(pkg.capabilities)
   return parsed.success ? parsed.data as ResolvedCapabilities : {}
 }
 
-/** The actions a package's own actor may perform: its signed `uses`, or a package built before's `abilities.uses`. */
-export function packageUses(pkg: { capabilities?: unknown, uses?: unknown, abilities?: unknown }): string[] {
-  const listed = isLegacyPackage(pkg) ? abilitiesOfPackage(pkg).uses : pkg.uses
-  return Array.isArray(listed) ? [...new Set(listed.filter((use): use is string => typeof use === 'string'))].sort() : []
+/** The actions a stored package's own actor may perform: its signed `uses`, sorted and once. */
+export function packageUses(pkg: { uses?: unknown }): string[] {
+  return Array.isArray(pkg.uses) ? [...new Set(pkg.uses.filter((use): use is string => typeof use === 'string'))].sort() : []
 }

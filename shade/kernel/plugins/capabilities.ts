@@ -18,8 +18,6 @@ import { isPlainObject, sharedUserRolesOf } from './user-roles'
  *   build refuses a manifest that needs more than it declares, and the API leaves out a package whose code does more
  *   than its signed declaration (`capabilitiesBeyond`).
  * - `validateCapabilities` checks a declaration against the plugin's trust and this SHADE: refused, skipped, active.
- * - Packages built before keep loading: `capabilitiesFromAbilities` reads a server package's signed `abilities`,
- *   `capabilitiesFromLegacyFile` a sandbox package's list (`content:read`, `email:send`, `network:request`).
  * Browser-safe: no server imports; the definitions' schemas come from the features that register them.
  */
 
@@ -625,146 +623,11 @@ export function networkRefusal(plugin: string, target: string, why: NetworkRefus
     : `The ${plugin} plugin does not have the network capability for ${target} (${NETWORK_WHY[why].en})`
 }
 
-// ── Packages built before ───────────────────────────────────────────────────────────────────────────────────────
-
-/** The kinds of a server package's signed `abilities` (decision 0008, before the declaration), in their old order. */
-export const LEGACY_ABILITY_KINDS = ['visitorRoutes', 'visitorGroups', 'visitorTables', 'personalData', 'formSubmissions', 'publicRoutes', 'readRoutes', 'rebuilds', 'outsideSources', 'jobs', 'uses', 'sharedCollections', 'sharedVisitorGroups'] as const
-export type LegacyAbilityKind = (typeof LEGACY_ABILITY_KINDS)[number]
-
-/** How one name of an old kind becomes capability lines (§3.3). */
-const FROM_ABILITY: Record<Exclude<LegacyAbilityKind, 'uses'>, (name: string) => [CapabilityName, string][]> = {
-  publicRoutes: name => [['http', `${name} (public)`]],
-  visitorRoutes: (name) => {
-    const match = /^(\S+ \S+)(?: \((.+)\))?$/.exec(name)
-    const route = match?.[1] ?? name
-    const ability = match?.[2]
-    return [['http', `${route} (user${ability ? `: ${ability}` : ''})`], ['users', `route ${name}`]]
-  },
-  // Signed before the rename: a role's line `manager assigns staff` is today's `manager can give staff` (decision 0011).
-  visitorGroups: name => [['users', `role ${name.replace(/^([^ ]+) assigns ([^ ]+)$/, '$1 can give $2')}`]],
-  visitorTables: name => [['users', `table ${name}`]],
-  sharedVisitorGroups: name => [['users', `shared role ${name}`]],
-  personalData: name => [['personalData', name]],
-  formSubmissions: name => [['forms', name]],
-  readRoutes: name => [['content', name]],
-  rebuilds: name => [['rebuild', name]],
-  outsideSources: name => [['allowedSources', name]],
-  jobs: name => [['schedule', name]],
-  sharedCollections: name => [['sharedCollections', name]]
-}
-
 /**
- * An old server package's signed `abilities` (by kind) read as capabilities (§3.3), each required: `publicRoutes` →
- * `http`; `visitorRoutes`, `visitorGroups`, `visitorTables` and `sharedVisitorGroups` → `users` (user routes also as
- * `http` lines); `jobs` → `schedule`; `readRoutes` → `content`; `rebuilds` → `rebuild`; `formSubmissions` → `forms`;
- * `outsideSources` → `allowedSources`; `personalData` and `sharedCollections` keep their names. `uses` is no
- * capability: a package's uses are read beside it.
+ * The sandbox's names for the capabilities an untrusted plugin's declaration gives it, as the Plugins screen, the
+ * consent and the audit list them (`content:read`, `email:send`, `kv`, `network:request`): kv only when declared.
  */
-export function capabilitiesFromAbilities(abilities: Readonly<Record<string, readonly string[] | undefined>>): ResolvedCapabilities {
-  const lines: Partial<Record<CapabilityName, string[]>> = {}
-  for (const kind of LEGACY_ABILITY_KINDS) {
-    if (kind === 'uses') continue
-    for (const name of abilities[kind] ?? []) {
-      for (const [capability, line] of FROM_ABILITY[kind](name)) lines[capability] = [...(lines[capability] ?? []), line]
-    }
-  }
-  const resolved: ResolvedCapabilities = {}
-  for (const name of CAPABILITY_NAMES) {
-    const found = lines[name]
-    if (found) resolved[name] = { need: 'required', params: {}, lines: normalLines(found) }
-  }
-  return resolved
-}
-
-/**
- * The old kind and name a capability's line was in (`capabilitiesFromAbilities` backwards), or null for what the old
- * list never said (session and token routes, admin places, payments): a package built before the declaration is
- * compared in its own terms, so it loads while its manifest does nothing its list leaves out.
- */
-export function legacyAbilityOf(capability: CapabilityName, line: string): [LegacyAbilityKind, string] | null {
-  switch (capability) {
-    case 'http': {
-      const match = /^(\S+ \S+) \((public|user|user: .+)\)$/.exec(line)
-      if (!match) return null
-      if (match[2] === 'public') return ['publicRoutes', match[1]!]
-      return ['visitorRoutes', match[2] === 'user' ? match[1]! : `${match[1]} (${match[2]!.slice('user: '.length)})`]
-    }
-    case 'users': {
-      for (const [prefix, kind] of [['shared role ', 'sharedVisitorGroups'], ['route ', 'visitorRoutes'], ['role ', 'visitorGroups'], ['table ', 'visitorTables']] as const) {
-        if (line.startsWith(prefix)) return [kind, kind === 'visitorGroups' ? line.slice(prefix.length).replace(/^([^ ]+) can give ([^ ]+)$/, '$1 assigns $2') : line.slice(prefix.length)]
-      }
-      return null
-    }
-    case 'schedule': return ['jobs', line.replace(/ \((?:every|cron) [^)]+\)$/, '')]
-    case 'personalData': return ['personalData', line]
-    case 'forms': return ['formSubmissions', line]
-    case 'content': return ['readRoutes', line]
-    case 'rebuild': return ['rebuilds', line]
-    case 'allowedSources': return ['outsideSources', line]
-    case 'sharedCollections': return ['sharedCollections', line]
-    default: return null
-  }
-}
-
-/** Capabilities in the old kinds (`legacyAbilityOf` for each line), each list sorted and once, empty kinds left out. */
-export function abilitiesOfCapabilities(capabilities: ResolvedCapabilities): Partial<Record<LegacyAbilityKind, string[]>> {
-  const found: Partial<Record<LegacyAbilityKind, string[]>> = {}
-  for (const name of CAPABILITY_NAMES) {
-    for (const line of capabilities[name]?.lines ?? []) {
-      const legacy = legacyAbilityOf(name, line)
-      if (legacy) found[legacy[0]] = [...(found[legacy[0]] ?? []), legacy[1]]
-    }
-  }
-  const normal: Partial<Record<LegacyAbilityKind, string[]>> = {}
-  for (const kind of LEGACY_ABILITY_KINDS) {
-    const names = found[kind]
-    if (names?.length) normal[kind] = normalLines(names)
-  }
-  return normal
-}
-
-/** The sandbox's own kv before the declaration (§3.8): 10 000 keys of at most 256 KB each, nothing about a person. */
-export const LEGACY_KV_PARAMS = { data: { personal: 'none' as const, purpose: 'Its own data' }, maxKeys: 10_000, maxValueBytes: 256 * 1024 }
-
-/** The `kv` capability's limits in words, for the consent (a higher quota asks again through its `wider`). */
-export const kvWords = (params: { maxKeys?: number, maxValueBytes?: number }): string[] => [
-  `at most ${params.maxKeys ?? LEGACY_KV_PARAMS.maxKeys} keys`,
-  `values of at most ${Math.round((params.maxValueBytes ?? LEGACY_KV_PARAMS.maxValueBytes) / 1024)} KB`
-]
-
-/** What an old sandbox package carried beside its list: its routes and admin pages (on its consent before). */
-export interface LegacySandboxFile {
-  capabilities: readonly string[]
-  network?: { hosts: readonly string[] }
-  routes?: readonly { method: string, path: string, auth: string, cache?: unknown }[]
-  adminPages?: readonly { title: { en: string } }[]
-}
-
-/**
- * An old sandbox package's capabilities (`content:read`, `email:send`, `network:request`) read as capabilities (§3.8),
- * each required: `content:read` → `content`, `email:send` → `email`, `network:request` with `network.hosts` →
- * `network.hosts`, and `kv` always, with today's limits, so old packages keep their kv. Its routes and admin pages,
- * which its consent always listed, become `http` and `adminPages`.
- */
-export function capabilitiesFromLegacyFile(file: LegacySandboxFile): ResolvedCapabilities {
-  const found: ResolvedCapabilities = {}
-  const routes = file.routes ?? []
-  if (routes.length) found.http = { need: 'required', params: {}, lines: normalLines(routes.map(routeLine)) }
-  found.kv = { need: 'required', params: normalValue(LEGACY_KV_PARAMS) as Record<string, unknown>, lines: [] }
-  if (file.capabilities.includes('network:request')) {
-    const hosts = normalLines(file.network?.hosts ?? [])
-    found.network = { need: 'required', params: { hosts }, lines: hosts }
-  }
-  if (file.capabilities.includes('email:send')) found.email = { need: 'required', params: {}, lines: [] }
-  if (file.capabilities.includes('content:read')) found.content = { need: 'required', params: {}, lines: [] }
-  if (file.adminPages?.length) found.adminPages = { need: 'required', params: {}, lines: normalLines(file.adminPages.map(page => page.title.en)) }
-  const ordered: ResolvedCapabilities = {}
-  for (const name of CAPABILITY_NAMES) if (found[name]) ordered[name] = found[name]
-  return ordered
-}
-
-/** The sandbox bridge's names for the capabilities it checks, as old sandbox packages list them. */
-export const SANDBOX_CAPABILITY_OF: Partial<Record<CapabilityName, string>> = { content: 'content:read', email: 'email:send', network: 'network:request' }
+export const SANDBOX_CAPABILITY_OF: Partial<Record<CapabilityName, string>> = { content: 'content:read', email: 'email:send', kv: 'kv', network: 'network:request' }
 
 /**
  * The capability settings each capability needs set up before a plugin that has it is switched on, and that cannot stop

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { PLUGIN_ABILITY_KINDS, PLUGIN_GRANTABLE_CORE_ACTIONS, pluginUseText } from '../shared/packages'
+import { PLUGIN_GRANTABLE_CORE_ACTIONS, PLUGIN_PACKAGE_LEFT_OUT_REASONS, pluginUseText } from '../shared/packages'
 
 describe('the consent’s words for what a plugin’s own actor may do (decision 0008)', () => {
   const texts = (language: 'en' | 'nl') => JSON.parse(readFileSync(new URL(`../admin/locales/${language}.json`, import.meta.url), 'utf8')) as Record<string, unknown>
@@ -11,7 +11,7 @@ describe('the consent’s words for what a plugin’s own actor may do (decision
     for (const language of ['en', 'nl'] as const) {
       const messages = texts(language)
       for (const action of actions) expect(typeof lookup(messages, pluginUseText(action).key), `${language}: ${action}`).toBe('string')
-      expect(typeof lookup(messages, 'plugins.packages.consent.abilities.uses'), language).toBe('string')
+      expect(typeof lookup(messages, 'plugins.packages.consent.usesTitle'), language).toBe('string')
     }
   })
 
@@ -35,12 +35,10 @@ describe('the consent’s words for what a plugin’s own actor may do (decision
     expect(words('nl', 'rebuild.request')).toBe('Na een eigen wijziging een nieuwe build van de site en de andere frontends vragen')
   })
 
-  it('words every kind of ability, receiving form submissions plainly (decision 0010)', () => {
+  it('says why the API left a package out, for every reason, in English and Dutch', () => {
     for (const language of ['en', 'nl'] as const) {
-      for (const kind of PLUGIN_ABILITY_KINDS) expect(typeof lookup(texts(language), `plugins.packages.consent.abilities.${kind}`), `${language}: ${kind}`).toBe('string')
+      for (const reason of PLUGIN_PACKAGE_LEFT_OUT_REASONS) expect(typeof lookup(texts(language), `plugins.packages.leftOutReason.${reason}`), `${language}: ${reason}`).toBe('string')
     }
-    expect(lookup(texts('en'), 'plugins.packages.consent.abilities.formSubmissions')).toBe('Can receive the submissions of forms you connect to it')
-    expect(lookup(texts('nl'), 'plugins.packages.consent.abilities.formSubmissions')).toBe('Kan de inzendingen ontvangen van formulieren die je eraan koppelt')
   })
 
   it('words uploading media, and publishing and deleting any collection’s entries, plainly (decided with Dimitri)', () => {

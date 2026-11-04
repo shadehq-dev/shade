@@ -115,7 +115,7 @@ of the shop's own (standard Helvetica, no dependency). Two threat-model rows nam
 reminder goes, that it can't be turned off apart from the booking, and what it says, 31 October 2026): point 25 is
 built, with the appointments plugin's booking reminders as its first user. `notify(ctx, message, { key, at })` tells a
 person something now, or keeps it in Postgres (`notifications`) under the plugin's own key to send at `at`; the same key
-again moves it, `cancelNotification` calls it off, and the worker sends what is due every minute (`NOTIFY_JOB`), each
+again moves it, `cancelNotification` calls it off, and the worker sends what is due every minute (`NOTIFY_SCHEDULE`), each
 claimed first so two workers never send one twice, and only while the plugin is on with the capability (otherwise
 `skipped`). Email is the only channel, through the email service; the `notify` capability covers it, so a plugin needs
 no `email` capability for it. Planned messages are found and erased with the person they are for, purged after 30 days
@@ -129,6 +129,12 @@ its own payments, and keeps only its own calendars and bookings: the services ta
 gave its code (another plugin's payment, calendar or booking is not found), instead of a `source` argument. Calendars
 need the new `calendars` capability ([0008](0008-one-capabilities-declaration.md)), trusted plugins only.
 Point 7 likewise: a plugin's email is labelled with the plugin from its context; it names no `source` of its own.
+
+*Amended* on 4 November 2026 (the refinement review, plugins 11): point 5 says which capabilities untrusted plugins
+may have per capability, and points 19 to 25 did not say it. As built: `queue`, `webhooks`, `files`, `live` and
+`notify` are for trusted plugins only (their definitions' `allowedFor`); cache headers (point 22) are part of a
+route's `http` line and hold for both; health (point 23) is no capability and covers both. Opening some of them to
+untrusted plugins is proposed in [0028](0028-more-capabilities-for-untrusted-plugins.md).
 
 ## Context
 Plugins cover many kinds of client systems, and several need the same building blocks: a shop, bookings, event tickets

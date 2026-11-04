@@ -4,4 +4,4 @@
  */
 export * from './files'
 export * from './files.sql'
-export { FILES_PURGE_JOB, purgePluginFiles } from './purge'
+export { FILES_PURGE_SCHEDULE, purgePluginFiles } from './purge'

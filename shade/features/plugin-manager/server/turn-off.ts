@@ -1,3 +1,4 @@
+import { teamMemberIdOf } from '../../../kernel/actor'
 import { and, count, desc, eq, getTableName, inArray, isNotNull, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import { inTransaction, type ServiceContext } from '../../../kernel/context'
@@ -29,8 +30,6 @@ import { untrustedPlugins } from './untrusted.sql'
  * Turning a plugin off is a guided flow (decision 0007): the impact report, the plugin's guards, an optional export, a typed confirmation when it holds data. Uninstall is the only destructive step:
  * it backs the data up (`plugin_backups`), then deletes it with the plugin's settings.
  */
-
-const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
 
 function pluginNamed(name: string): ShadePlugin {
   const plugin = installedPlugins().find(candidate => candidate.name === name)
@@ -276,7 +275,7 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
     // Plugins that build on it (decision 0009) would lose what they use: they go first.
     const dependents = enabledDependents(name, new Map(rows.map(candidate => [candidate.name, candidate])))
     if (dependents.length) throw conflict(`${dependents.map(other => `"${other}"`).join(', ')} need "${name}": switch them off first`)
-    const [saved] = await tx.insert(pluginBackups).values({ plugin: name, version: plugin.version, rows: backup.rows, data: backup.data, createdBy: userIdOf(ctx) }).returning()
+    const [saved] = await tx.insert(pluginBackups).values({ plugin: name, version: plugin.version, rows: backup.rows, data: backup.data, createdBy: teamMemberIdOf(ctx) }).returning()
     // The plugin's own clean-up (decision 0007), with the backup safe; if it fails, nothing is removed.
     if (plugin.onUninstall) await plugin.onUninstall(txCtx)
     const pluginTables = Object.values(plugin.db?.tables ?? {})

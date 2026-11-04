@@ -1,7 +1,7 @@
 import { pgTable, text, uuid } from 'drizzle-orm/pg-core'
 import { describe, expect, it } from 'vitest'
 import type { ShadePlugin } from '../../../kernel/plugins/define'
-import { abilitiesBeyond, pluginAbilities } from '../../../kernel/plugins/abilities'
+import { capabilitiesBeyond, derivedCapabilities } from '../../../kernel/plugins/capabilities'
 import { withRequirementsMet } from '../../../kernel/plugins/requires'
 import { loadPlugins, setUntrustedPlugins, validatePlugin } from '../../../exports/plugins'
 
@@ -129,22 +129,23 @@ describe('user roles in the manifest (decision 0011)', () => {
   })
 
   it('lists the roles on the consent, one line per scope, ability and canGive, so an update that widens them asks again', () => {
-    const before = pluginAbilities(shop())
-    expect(before.visitorGroups).toEqual([
-      'customer', 'customer everywhere', 'customer: bookings.own',
-      'manager', 'manager assigns staff', 'manager per locations', 'manager: bookings.manage', 'manager: bookings.own', 'manager: bookings.read', 'manager: staff.assign',
-      'staff', 'staff per locations', 'staff: bookings.manage', 'staff: bookings.own', 'staff: bookings.read'
+    const before = derivedCapabilities(shop())
+    expect(before.users?.lines).toEqual([
+      'role customer', 'role customer everywhere', 'role customer: bookings.own',
+      'role manager', 'role manager can give staff', 'role manager per locations', 'role manager: bookings.manage', 'role manager: bookings.own', 'role manager: bookings.read', 'role manager: staff.assign',
+      'role staff', 'role staff per locations', 'role staff: bookings.manage', 'role staff: bookings.own', 'role staff: bookings.read',
+      'route GET /bookings (bookings.read)'
     ])
-    expect(before.visitorRoutes).toEqual(['GET /bookings (bookings.read)'])
+    const users = (lines: string[]) => ({ users: { need: 'required', params: {}, lines } })
     // A new ability of a lower role reaches every role above it.
-    const widened = pluginAbilities(shop({ users: { roles: { customer: { can: ['bookings.own', 'bookings.delete'] }, staff: { includes: ['customer'], can: ['bookings.read', 'bookings.manage'], scope: 'locations' }, manager: { includes: ['staff'], can: ['staff.assign'], canGive: ['staff'], scope: 'locations' } } } }))
-    expect(abilitiesBeyond(widened, before)).toEqual({ visitorGroups: ['customer: bookings.delete', 'manager: bookings.delete', 'staff: bookings.delete'] })
+    const widened = derivedCapabilities(shop({ users: { roles: { customer: { can: ['bookings.own', 'bookings.delete'] }, staff: { includes: ['customer'], can: ['bookings.read', 'bookings.manage'], scope: 'locations' }, manager: { includes: ['staff'], can: ['staff.assign'], canGive: ['staff'], scope: 'locations' } } } }))
+    expect(capabilitiesBeyond(widened, before)).toEqual(users(['role customer: bookings.delete', 'role manager: bookings.delete', 'role staff: bookings.delete']))
     // Removing a scope makes a role apply everywhere: a new line, so the update asks again.
-    const unscoped = pluginAbilities(shop({ users: { roles: { customer: { can: ['bookings.own'] }, staff: { includes: ['customer'], can: ['bookings.read', 'bookings.manage'] }, manager: { includes: ['staff'], can: ['staff.assign'], canGive: ['staff'] } } } }))
-    expect(abilitiesBeyond(unscoped, before)).toEqual({ visitorGroups: ['manager everywhere', 'staff everywhere'] })
+    const unscoped = derivedCapabilities(shop({ users: { roles: { customer: { can: ['bookings.own'] }, staff: { includes: ['customer'], can: ['bookings.read', 'bookings.manage'] }, manager: { includes: ['staff'], can: ['staff.assign'], canGive: ['staff'] } } } }))
+    expect(capabilitiesBeyond(unscoped, before)).toEqual(users(['role manager everywhere', 'role staff everywhere']))
     // Widening can give (here with the manager's scope removed), or sharing a role, is new too; taking an ability away is not.
     const canGive = shop({ shares: { userRoles: ['staff'] }, users: { roles: { customer: {}, staff: { includes: ['customer'], can: ['bookings.read'], scope: 'locations' }, manager: { includes: ['staff'], canGive: ['staff', 'customer'], can: ['staff.assign'] } } } })
     expect(() => validatePlugin(canGive)).not.toThrow()
-    expect(abilitiesBeyond(pluginAbilities(canGive), before)).toEqual({ visitorGroups: ['manager assigns customer', 'manager everywhere'], sharedVisitorGroups: ['staff'] })
+    expect(capabilitiesBeyond(derivedCapabilities(canGive), before)).toEqual(users(['role manager can give customer', 'role manager everywhere', 'shared role staff']))
   })
 })

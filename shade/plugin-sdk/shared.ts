@@ -4,7 +4,7 @@
  */
 // What a plugin's entry panels and settings sections get (decision 0009).
 export type { PluginPanelProps, PluginSettingsProps } from '../features/plugin-manager/shared/admin-parts'
-// Whether a plugin is trusted or untrusted (decision 0007); a plugin reads its own only through `hasCapability` (to be built).
+// Whether a plugin is trusted or untrusted (decision 0007); a plugin asks about what it may do through `hasCapability`.
 export type { PluginTrustLevel } from '../kernel/plugins/trust'
 // A tree field's stored value (decision 0014).
 export type { NodeTree, TreeNode } from '@shadestack/tree'
@@ -24,6 +24,10 @@ export { bindableValues, fieldExpressionType, fieldsExpressionType, SITE_EXPRESS
 export { RedirectPath, RedirectTarget } from '../features/paths/shared'
 export { fontFacesCss, themeToCss, themeToCssVariables } from '../features/settings/shared/theme'
 export { getCollection, LinkValue, toTranslation, type CollectionConfig } from '../features/entries/shared'
+// A plugin's settings' values, by kind (`getPluginSettings<InferSettings<typeof SETTINGS_FIELDS>>(ctx, name)`), and
+// what a field is (`const SETTINGS_FIELDS = [...] as const satisfies readonly FieldDescriptor[]`).
+export type { InferSettings } from '../features/entries/shared/infer'
+export type { FieldDescriptor } from '../fields'
 export { Slug } from '../kernel/common'
 export { Payment, PaymentStatus } from '../features/payments/shared/payments'
 export { Calendar, CalendarSettings, type TimeSlot } from '../features/calendars/shared/calendars'

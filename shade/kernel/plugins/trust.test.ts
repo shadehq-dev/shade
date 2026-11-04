@@ -16,9 +16,9 @@ const stranger = generatePluginKeys()
 const trustedKeys = [{ name: 'rg-digital', publicKey: keys.publicKey }]
 
 /** A server package (format 2) as `shade-plugin build` writes it, before signing. */
-const serverPackage = { format: 2, name: 'readme-cards', version: '1.0.0', shade: '*', description: 'Cards', files: { 'plugin.mjs': 'export default {}' } }
+const serverPackage = { format: 2, name: 'readme-cards', version: '1.0.0', shade: '*', description: 'Cards', capabilities: {}, uses: [], adminPlaces: {}, files: { 'plugin.mjs': 'export default {}' } }
 /** A sandbox package (format 1). */
-const sandboxPackage = { format: 1, name: 'greeter', version: '1.0.0', description: 'Greets', routes: [], hooks: [], code: 'export default {}' }
+const sandboxPackage = { format: 1, name: 'greeter', version: '1.0.0', description: 'Greets', capabilities: {}, routes: [], hooks: [], code: 'export default {}' }
 
 const input = (changes: Partial<TrustInput>): TrustInput => ({
   format: 2,

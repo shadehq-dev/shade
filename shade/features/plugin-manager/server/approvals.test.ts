@@ -53,6 +53,7 @@ const serverPackage = (version = '1.0.0', changes: Record<string, unknown> = {})
   description: 'A plugin to approve',
   capabilities: {},
   uses: [],
+  adminPlaces: {},
   bundled: ['lodash@4.17.20', 'zod-extra@1.0.0'],
   files: { 'plugin.mjs': 'import { readFile } from "node:fs/promises"\nexport default { name: "approve-probe", version: "1.0.0", description: "x" }\nconst docs = "https://example.org/docs"\n' },
   ...changes
@@ -393,7 +394,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the approval flow (decision 0007)', () => {
 
   it('never approves a sandbox package or one that claims trust: they stay what they are', async () => {
     // A sandbox package (format 1) is always untrusted (decision 0007 point 7).
-    const sandbox = { format: 1, name: 'greeter', version: '1.0.0', description: 'Greets', routes: [], hooks: [], code: 'export default {}' }
+    const sandbox = { format: 1, name: 'greeter', version: '1.0.0', description: 'Greets', capabilities: {}, routes: [], hooks: [], code: 'export default {}' }
     await expect(submitForApproval(as(ann), ON, sandbox)).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'format', message: expect.stringContaining('always runs untrusted') }] })
     // A package claiming trust itself is refused, as at install.
     for (const key of ['trust', 'trusted', 'approval']) {

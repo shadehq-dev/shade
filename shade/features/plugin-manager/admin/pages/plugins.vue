@@ -199,7 +199,7 @@ const settingsPath = (capability: string) => (capability === 'user-accounts' ? '
               <p v-if="plugin.untrusted" class="mt-1 text-xs text-muted">
                 {{ plugin.untrusted.author ? t('plugins.untrusted.consent.author', { author: plugin.untrusted.author }) : t('plugins.untrusted.consent.noAuthor') }}
                 ·
-                {{ [t('plugins.untrusted.capabilities.kv'), ...plugin.untrusted.capabilities.map(capability => t(`plugins.untrusted.capabilities.${capability.replace(':', '_')}`))].join(' · ') }}
+                {{ plugin.untrusted.capabilities.map(capability => t(`plugins.untrusted.capabilities.${capability.replace(':', '_')}`)).join(' · ') }}
                 <template v-if="plugin.untrusted.hosts.length">
                   ({{ plugin.untrusted.hosts.join(', ') }})
                 </template>

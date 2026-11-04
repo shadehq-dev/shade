@@ -139,7 +139,7 @@
         "signature": "SHADE heeft het bij het starten overgeslagen: het is niet ondertekend met een sleutel die deze installatie vertrouwt, of het is gewijzigd nadat het werd ondertekend.",
         "shade": "SHADE heeft het bij het starten overgeslagen: het is gemaakt voor een andere versie van SHADE.",
         "modules": "SHADE heeft het bij het starten overgeslagen: het gebruikt modules die deze SHADE niet deelt. Vraag de maker om een nieuwe build.",
-        "abilities": "SHADE heeft het bij het starten overgeslagen: het kan meer dan op de ondertekende lijst staat, de lijst waarmee je hebt ingestemd. Vraag de maker het opnieuw te bouwen en te ondertekenen.",
+        "capabilities": "SHADE heeft het bij het starten overgeslagen: het kan meer dan op de ondertekende lijst staat, de lijst waarmee je hebt ingestemd. Vraag de maker het opnieuw te bouwen en te ondertekenen.",
         "requires": "SHADE heeft het bij het starten overgeslagen: een plugin waarop het voortbouwt ontbreekt, heeft een versie waarmee het niet werkt, is zelf overgeslagen of deelt niet meer wat het gebruikt; of het bestand noemt andere plugins dan de code.",
         "approval": "SHADE liet het weg bij het starten: een beheerder keurde het goed, en die goedkeuring geldt niet meer. Goedkeuringen staan uit op deze omgeving, de goedkeuring is ingetrokken, of het opgeslagen bestand is niet het goedgekeurde."
       },
@@ -172,25 +172,7 @@
           "settings": "Onderdelen van het scherm Instellingen, alleen voor beheerders",
           "none": "Alleen op zijn eigen pagina’s."
         },
-        "abilities": {
-          "title": "Wat hij buiten het beheer doet",
-          "more": "Deze versie kan meer dan {version}: wat nieuw is, is gemarkeerd.",
-          "none": "Niets: geen routes voor gebruikers of voor iedereen op internet, en geen gegevens van gebruikers.",
-          "new": "Nieuw",
-          "visitorRoutes": "Routes voor gebruikers: hij ziet welke gebruiker is ingelogd (met erachter wat een route vraagt)",
-          "visitorGroups": "Gebruikersrollen: wat hun leden mogen op zijn routes voor gebruikers, de plek waarvoor ze gegeven worden, en welke rollen hun leden aan anderen mogen geven. Je geeft ze op het scherm van een gebruiker",
-          "visitorTables": "Bewaart gegevens die bij gebruikersaccounts horen, in deze tabellen (verwijderd met het account)",
-          "personalData": "Bewaart persoonsgegevens, die mensen kunnen opvragen en laten wissen",
-          "formSubmissions": "Kan de inzendingen ontvangen van formulieren die je eraan koppelt",
-          "publicRoutes": "Routes die iedereen op internet kan aanroepen, zonder in te loggen",
-          "readRoutes": "Voegt toe aan wat de site en andere frontends lezen als ze bouwen (met hun leestoken): deze adressen en delen van de gegevens van de site",
-          "rebuilds": "Doet mee aan elke nieuwe build van de site en de andere frontends",
-          "outsideSources": "Laat de site of het beheer laden van deze adressen buiten SHADE",
-          "jobs": "Doet zelfstandig werk op de achtergrond",
-          "uses": "Werkt zelfstandig, in zijn achtergrondwerk, zijn gegevensbronnen en zijn routes voor gebruikers en voor iedereen, en mag dan",
-          "sharedCollections": "Deelt deze collecties met plugins die erop voortbouwen: die plugins kunnen er dan rechten op krijgen, en hun eigen toestemming zegt dat",
-          "sharedVisitorGroups": "Deelt deze gebruikersrollen met plugins die erop voortbouwen: hun routes voor gebruikers mogen nagaan wat leden van deze rollen mogen, nooit de rollen geven"
-        },
+        "usesTitle": "Werkt zelfstandig, in zijn achtergrondwerk, zijn gegevensbronnen en zijn routes voor gebruikers en voor iedereen, en mag dan",
         "uses": {
           "core": {
             "content_read": "De gepubliceerde site lezen: de items en instellingen, gegevensbronnen en wat gepland staat om te publiceren",

@@ -2,11 +2,11 @@ import { and, eq, inArray, lte, sql } from 'drizzle-orm'
 import * as z from 'zod'
 import { asPlugin, pluginOfContext, type ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
-import { forbidden, parseInput } from '../../../kernel/errors'
+import { forbidden, parseInput, validation } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
 import { requireCapability } from '../../../kernel/plugins/capabilities'
 import { isPluginOn } from '../../../kernel/plugins/switch'
-import { sendEmail } from '../../email/server'
+import { EmailMessage, EmailSubject, sendEmail } from '../../email/server'
 import { notifications } from './notify.sql'
 import './kept-data'
 
@@ -14,7 +14,7 @@ import './kept-data'
  * Notify (decision 0010 point 25): one way for a plugin to tell a person something, through channels; email is the
  * only one so far (SMTP or Brevo, the email service's). A message goes at once, or at a set time (`at`): then it is
  * kept in Postgres under the plugin's own key, can be moved (the same key again) or called off (`cancelNotification`),
- * and the worker sends it when it is due (`NOTIFY_JOB`). The appointments plugin's booking reminders are the first
+ * and the worker sends it when it is due (`NOTIFY_SCHEDULE`). The appointments plugin's booking reminders are the first
  * (Dimitri, 31 October 2026).
  *
  * - Only from the plugin's own context, with the `notify` capability (`requireCapability`), as kv and files.
@@ -26,9 +26,11 @@ import './kept-data'
 /** What a notification says, and to whom. */
 export const NotificationMessage = z.object({
   to: z.object({ email: z.email().max(254) }),
-  subject: z.string().trim().min(1).max(200),
+  subject: EmailSubject,
   text: z.string().min(1).max(100_000),
-  replyTo: z.email().max(254).optional()
+  replyTo: z.string().trim().pipe(z.email().max(254)).optional(),
+  /** Files sent with it (an invoice), as email's; only with a message sent at once, never kept for later. */
+  attachments: EmailMessage.shape.attachments
 })
 export type NotificationMessage = z.input<typeof NotificationMessage>
 
@@ -68,9 +70,11 @@ export async function notify(ctx: ServiceContext, input: NotificationMessage, op
   const plugin = await checked(ctx)
   const message = parseInput(NotificationMessage, input)
   if (!options.at || options.at.getTime() <= Date.now()) {
-    await sendEmail(channelContext(ctx), { to: [message.to.email], subject: message.subject, text: message.text, ...(message.replyTo ? { replyTo: message.replyTo } : {}) }, { source: plugin })
+    await sendEmail(channelContext(ctx), { to: [message.to.email], subject: message.subject, text: message.text, ...(message.replyTo ? { replyTo: message.replyTo } : {}), ...(message.attachments ? { attachments: message.attachments } : {}) }, { source: plugin })
     return
   }
+  // A file is never kept for later: a planned message is text only.
+  if (message.attachments?.length) throw validation('Attachments go only with a notification sent at once', [{ path: 'attachments', message: 'Not with a later time' }])
   const key = parseInput(NotificationKey, options.key)
   const values = { recipient: message.to.email, subject: message.subject, body: message.text, replyTo: message.replyTo ?? null, sendAt: options.at, status: 'scheduled' as const, sentAt: null, error: null }
   await ctx.db.insert(notifications).values({ plugin, key, channel: 'email', ...values })
@@ -120,7 +124,7 @@ export async function sendDueNotifications(ctx: ServiceContext, now = new Date()
 class Skipped extends Error {}
 
 /** Every minute on the worker container role, with core's other schedules. */
-export const NOTIFY_JOB = {
+export const NOTIFY_SCHEDULE = {
   name: 'notify.send',
   intervalMs: 60 * 1000,
   run: async (ctx: ServiceContext): Promise<void> => {

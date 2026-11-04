@@ -69,11 +69,18 @@ export const attachmentContent = (bytes: Uint8Array): string => {
   return btoa(binary)
 }
 
+/**
+ * A subject as it is sent: one line (line breaks become spaces, which also keeps a header from being split), trimmed,
+ * and cut at 200 characters, so a long site or customer name never makes the mail invalid. Callers pass it as they
+ * build it; none needs to clean it.
+ */
+export const EmailSubject = z.string().transform(subject => subject.replace(/[\r\n]+/g, ' ').trim().slice(0, 200)).pipe(z.string().min(1))
+
 export const EmailMessage = z.object({
   to: z.array(z.email().max(254)).min(1).max(50),
-  subject: z.string().trim().min(1).max(200),
+  subject: EmailSubject,
   text: z.string().max(100_000),
-  replyTo: z.email().max(254).optional(),
+  replyTo: z.string().trim().pipe(z.email().max(254)).optional(),
   attachments: z.array(EmailAttachment).max(5).refine(
     files => files.reduce((sum, file) => sum + Math.floor(file.content.length * 3 / 4), 0) <= EMAIL_ATTACHMENTS_MAX_BYTES,
     'At most 10 MB of attachments together'

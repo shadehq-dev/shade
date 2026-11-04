@@ -10,6 +10,11 @@ export interface ShadeClientOptions {
   token: string
   /** Custom fetch (tests, retries). Defaults to the global fetch. */
   fetch?: typeof fetch
+  /**
+   * The plugin whose read models give the pages, redirects, layout, preview and canvas (`/api/v1/content/<plugin>/…`,
+   * decision 0013): the official website plugin unless the site's pages come from another.
+   */
+  pagesPlugin?: string
 }
 
 /** Error thrown for every non-2xx response. `code` is set when SHADE returned an `ApiErrorBody`. */
@@ -80,16 +85,15 @@ export interface CollectionClient<T> {
   get(idOrSlug: string, locale?: string): Promise<PublishedEntry<T>>
 }
 
-/**
- * Where the site's pages, redirects and preview are read: the website plugin's read models, under its prefix
- * (`/api/v1/content/<plugin>/…`, decision 0013). Core's server knows no plugin's paths; this client is a site's.
- */
-const SITE_READS = '/website'
+/** The plugin whose read models give a site its pages when the client is not told another (`pagesPlugin`). */
+const DEFAULT_PAGES_PLUGIN = 'website'
 
 /** Thin typed client for SHADE's content API (`/api/v1/content`). */
 export function createShadeClient(options: ShadeClientOptions): ShadeClient {
   const baseUrl = options.baseUrl.replace(/\/+$/, '')
   const fetchImpl = options.fetch ?? globalThis.fetch
+  // Core's server knows no plugin's paths; this client is a site's, and asks the plugin that gives its pages.
+  const SITE_READS = `/${encodeURIComponent(options.pagesPlugin ?? DEFAULT_PAGES_PLUGIN)}`
 
   async function get<T>(path: string, query: Record<string, string> = {}): Promise<T> {
     const url = new URL(`${baseUrl}/api/v1/content${path}`)

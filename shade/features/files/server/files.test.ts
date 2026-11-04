@@ -1,4 +1,5 @@
 // The capability check the API runs (a plugin without `files` is refused), as the plugin manager registers it.
+import { FilesParamsSchema } from '../../plugin-manager/shared/capabilities'
 import '../../plugin-manager/server/capabilities'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../exports/tables'
@@ -119,5 +120,14 @@ describe.skipIf(!TEST_DATABASE_URL)('private files of plugins (decision 0010 poi
     expect(await fileRowsOf(test.db, 'other')).toMatchObject([{ key: 'notes.txt', body: Buffer.from('kept').toString('base64') }])
     expect(await forgetFiles(test.db, 'other')).toBe(1)
     expect((await files('other').list()).files).toEqual([])
+  })
+})
+
+describe('the files capability (review plugins 9)', () => {
+  it('refuses files kept per user, which nothing finds or erases yet', () => {
+    const data = (personal: string) => FilesParamsSchema.safeParse({ maxBytes: 1000, data: { purpose: 'x', personal } }).success
+    expect(data('user')).toBe(false)
+    expect(data('person')).toBe(true)
+    expect(data('none')).toBe(true)
   })
 })

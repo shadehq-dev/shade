@@ -269,7 +269,7 @@ async function restart() {
           <!-- What its own actor may do with core's actions (decision 0008 point 4): not a capability, worded per action. -->
           <div v-if="pending.summary.uses.length" data-testid="plugin-package-uses">
             <p class="text-muted">
-              {{ t('plugins.packages.consent.abilities.uses') }}
+              {{ t('plugins.packages.consent.usesTitle') }}
             </p>
             <ul class="mt-1 flex list-disc flex-col gap-1 pl-5 text-muted">
               <li

@@ -27,6 +27,14 @@ export type GrantableRole = Exclude<TeamRole, 'admin'>
  */
 export const SYSTEM_ACTOR_ID = '00000000-0000-0000-0000-000000000000'
 
+/**
+ * The team member behind a change, for the `createdBy` and `updatedBy` columns: the actor's id, or null for the
+ * system and for a plugin acting as itself (both `SYSTEM_ACTOR_ID`, never a row).
+ */
+export function teamMemberIdOf(ctx: { actor?: { id: string } | null }): string | null {
+  return ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null
+}
+
 /** Which surface a call came through. Stored on audit entries. */
 export const Via = z.enum(['admin', 'api', 'mcp', 'cli'])
 export type Via = z.infer<typeof Via>

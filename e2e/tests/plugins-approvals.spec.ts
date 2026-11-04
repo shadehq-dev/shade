@@ -13,9 +13,12 @@ import { toasts } from '../helpers'
 /** Contexts made with `browser.newContext` inherit the project's admin session; these start signed out. */
 const SIGNED_OUT = { cookies: [], origins: [] }
 
-/** A server package nobody signed: the signed fixture, renamed and without its signature. */
+/**
+ * A server package nobody signed: the signed fixture, renamed and without its signature, and without the list of what
+ * it bundles, so the review says that is unknown.
+ */
 function unsignedPackage(): Record<string, unknown> {
-  const { signature: _signature, ...file } = JSON.parse(readFileSync('fixtures/dev-probe-0.0.2.shade-plugin.json', 'utf8')) as Record<string, unknown>
+  const { signature: _signature, bundled: _bundled, ...file } = JSON.parse(readFileSync('fixtures/dev-probe-0.0.2.shade-plugin.json', 'utf8')) as Record<string, unknown>
   return { ...file, name: 'approve-probe', description: 'A package nobody signed' }
 }
 

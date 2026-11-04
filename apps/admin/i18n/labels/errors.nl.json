@@ -44,7 +44,6 @@
   "Expected true or false": "Verwacht waar of onwaar",
   "Form not found": "Formulier niet gevonden",
   "Frontend not found": "Frontend niet gevonden",
-  "Hosts are listed but network:request is not asked for": "Er staan adressen in, maar network:request wordt niet gevraagd",
   "Internal server error": "Er ging iets mis op de server",
   "Invalid code": "Ongeldige code",
   "Invalid content": "Ongeldige inhoud",
@@ -57,7 +56,6 @@
   "Invalid storage key": "Ongeldige opslagsleutel",
   "Invalid webhook": "Ongeldige webhook",
   "Letters, digits, spaces and dashes only": "Alleen letters, cijfers, spaties en streepjes",
-  "List the hosts in capabilities.network.hosts": "Zet de adressen in capabilities.network.hosts",
   "Listed twice": "Staat er twee keer in",
   "MCP is only available to AI accounts": "MCP is alleen beschikbaar voor AI-accounts",
   "MCP tokens must belong to an AI account": "MCP-tokens moeten bij een AI-account horen",
@@ -65,7 +63,6 @@
   "MCP tools can only be called over MCP": "MCP-tools kunnen alleen via MCP worden aangeroepen",
   "Media item not found": "Mediabestand niet gevonden",
   "Must be in the future": "Moet in de toekomst liggen",
-  "network:request needs the hosts it may call": "network:request heeft de adressen nodig die de plugin mag aanroepen",
   "No file received (expected multipart field \"file\")": "Geen bestand ontvangen (verwacht het multipart-veld \"file\")",
   "Not a time": "Geen geldige tijd",
   "Not a valid select": "Geen geldige keuze",
@@ -235,5 +232,8 @@
   "Notifications are a plugin's own: use the context SHADE gave the plugin's code": "Meldingen horen bij een plugin: gebruik de context die SHADE de code van de plugin gaf",
   "Payments are a plugin's own: use the context SHADE gave the plugin's code": "Betalingen horen bij een plugin: gebruik de context die SHADE de code van de plugin gaf",
   "Calendars are a plugin's own: use the context SHADE gave the plugin's code": "Agenda’s horen bij een plugin: gebruik de context die SHADE de code van de plugin gaf",
-  "A plugin's email is its own: leave out the source, SHADE names the plugin": "De e-mail van een plugin is van de plugin zelf: laat de bron weg, SHADE noemt de plugin"
+  "A plugin's email is its own: leave out the source, SHADE names the plugin": "De e-mail van een plugin is van de plugin zelf: laat de bron weg, SHADE noemt de plugin",
+  "Files are not kept per user: use personal \"person\", and find and erase them in the plugin's personalData part": "Bestanden worden niet per gebruiker bewaard: gebruik personal \"person\", en vind en wis ze in het personalData-deel van de plugin",
+  "Attachments go only with a notification sent at once": "Bijlagen gaan alleen mee met een melding die meteen verstuurd wordt",
+  "Not with a later time": "Niet met een later tijdstip"
 }

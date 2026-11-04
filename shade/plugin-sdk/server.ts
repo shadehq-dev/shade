@@ -90,6 +90,8 @@ export { SHADE_VERSION } from '../kernel/version'
 export { assertCan, can } from '../kernel/permissions'
 export { ShadeError, conflict, forbidden, isShadeError, notFound, parseInput, unauthorized, validation } from '../kernel/errors'
 export { recordAudit, SYSTEM_ACTOR_ID } from '../features/audit/server/audit'
+// The team member behind a change (`createdBy`), or null for the system and for the plugin acting as itself.
+export { teamMemberIdOf } from '../kernel/actor'
 export type { HookHandler, HookName, HookPayloads } from '../kernel/hooks'
 export { likePattern, normalizeUuid, pageOf, toIso, toIsoOrNull } from '../kernel/service-helpers'
 
@@ -241,7 +243,7 @@ export type { PluginMediaUse, PluginMediaUsers } from '../features/media/server/
  * says when it answered with a redirect, which is never followed (where it points, scheme and host only, and that the
  * address needs updating; the admin shows it in Dutch too).
  */
-export { buildHookRedirectMessage, isMaskedWebhook, maskWebhook } from '../kernel/post-webhook'
+export { buildHookRedirectMessage } from '../kernel/post-webhook'
 /**
  * Media as the read API gives it, by id, in a language (`undefined`: the default one) the caller checked is public.
  * Permission `media.read`. Items that don't exist are left out.
@@ -268,7 +270,7 @@ export { findEntryLinks, findMediaReferences } from '../fields/references'
 export { isAvailable } from '../kernel/plugins/switch'
 
 // Capabilities with a provider in foundation (decision 0010).
-export { languageGroups, sendEmail } from '../features/email/server/email'
+export { languageGroups, sendEmail, sendEmailInLanguages } from '../features/email/server/email'
 // A file sent with an email (an invoice): its bytes as an attachment's base64 `content`.
 export { attachmentContent, type EmailAttachment } from '../features/email/shared/email'
 export { cancelPayment, createCheckout, getPaymentById, refundPayment } from '../features/payments/server/payments'

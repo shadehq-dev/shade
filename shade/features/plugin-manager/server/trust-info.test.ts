@@ -25,6 +25,7 @@ const sandboxPackage = {
   name: 'weather',
   version: '1.0.0',
   description: 'Shows the forecast.',
+  capabilities: {},
   routes: [],
   hooks: [],
   code: 'export default { fetch() { return new Response("{}") } }'

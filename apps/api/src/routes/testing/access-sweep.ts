@@ -101,7 +101,7 @@ const sandboxProbe = untrustedPluginOf({
     name: 'sandbox-probe',
     version: '1.0.0',
     description: 'Test only',
-    capabilities: [],
+    capabilities: { http: {} },
     routes: [
       { method: 'GET', path: '/open', auth: 'public', rateLimit: { limit: 1000, windowMs: 60_000 } },
       { method: 'POST', path: '/editors', auth: 'session' }
