@@ -1,9 +1,10 @@
-import { backgroundWorkStatus, getAlertRules, listAlerts, listErrors, pluginHasAdminPart, reportPluginPartError, reportSiteError, setErrorResolved, updateAlertRules, validation } from '@shadestack/core/services'
+import { backgroundWorkStatus, forbidden, getAlertRules, listAlerts, listErrors, pluginHasAdminPart, reportPluginPartError, reportSiteError, setErrorResolved, updateAlertRules, validation } from '@shadestack/core/services'
 import { LIMITS } from '../limits'
 import { ErrorListQuery, PluginPartErrorInput, ResolveErrorInput, SITE_ERROR_BODY_LIMIT, SiteErrorInput, UpdateAlertRulesInput } from '@shadestack/core/schema'
 import { bodyLimit } from 'hono/body-limit'
 import type { MiddlewareHandler } from 'hono'
 import { baseContext } from '../context'
+import { originGuard, siteRule } from '../middleware/origin'
 import { applyRateLimit } from '../middleware/protection'
 import type { AppEnv, Ctx } from '../env'
 import { body, param, query } from '../input'
@@ -29,15 +30,10 @@ export const reportLimit: MiddlewareHandler<AppEnv> = bodyLimit({
 })
 
 /**
- * Only the site's own pages report errors: a request whose `Origin` is not the Site URL's origin (or that has none,
- * which browsers always send on a cross-origin POST) is refused before anything is read.
+ * Only the site's own pages report errors (`siteRule`): a request whose `Origin` is not the Site URL's origin, or that
+ * has none, is refused before anything is read.
  */
-export const siteOrigin: MiddlewareHandler<AppEnv> = async (c, next) => {
-  const origin = c.req.header('origin')
-  const site = await c.var.runtime.siteOrigin().catch(() => null)
-  if (!origin || !site || origin !== site) return c.json({ error: { code: 'FORBIDDEN', message: 'Error reports are taken from the site only' } }, 403)
-  return next()
-}
+export const siteOrigin: MiddlewareHandler<AppEnv> = originGuard(siteRule, () => forbidden('Error reports are taken from the site only'))
 
 /** A browser error from the site (routes/user.ts: POST /api/v1/user/errors; no session). Answers 204. */
 export async function report(c: Ctx) {
