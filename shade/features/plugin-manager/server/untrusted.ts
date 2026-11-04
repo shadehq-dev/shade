@@ -2,7 +2,7 @@ import { advisoryLock } from '../../../kernel/db'
 import { pluginReader, teamMemberIdOf } from '../../../kernel/actor'
 import { and, asc, eq, sql } from 'drizzle-orm'
 import type * as z from 'zod'
-import { asPlugin, forPlugin, type ServiceContext } from '../../../kernel/context'
+import { asPlugin, forPlugin, systemContext, type ServiceContext } from '../../../kernel/context'
 import { announce } from '../../../kernel/coordination/follow'
 import type { DbOrTx } from '../../../kernel/db'
 import { forbidden, fromZodError, notFound, parseInput, refusedPlugin, validation } from '../../../kernel/errors'
@@ -13,7 +13,7 @@ import { capabilityDefinition, capabilityNames, type PluginCapabilities, type Re
 import type { PluginRequest, PluginRoute, ShadePlugin } from '../../../kernel/plugins/define'
 import { installedPlugins, isUntrustedPlugin, validatePlugin } from '../../../kernel/plugins/loader'
 import { openSealed } from '../../../kernel/vault'
-import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
+import { recordAudit } from '../../audit/server'
 import { sendEmail } from '../../email/server'
 import { countPluginRefusal } from '../../errors/server'
 import { forgetKv, kvRowsOf, pluginKv, type KvValue } from '../../kv/server'
@@ -222,7 +222,7 @@ export function untrustedPluginOf(row: Pick<UntrustedRow, 'name' | 'version' | '
  * Audit `plugins.limit`, next to the switch's own `plugins.disable`.
  */
 export async function stopUntrustedPlugin(ctx: ServiceContext, name: string, reason: string): Promise<void> {
-  const system = Object.create(ctx, { actor: { value: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Sandbox' } }, via: { value: 'cli' } }) as ServiceContext
+  const system = systemContext(ctx, 'sandbox')
   const t = untrustedPlugins
   const [row] = await ctx.db.select({ name: t.name }).from(t).where(eq(t.name, name))
   if (!row) throw notFound('Plugin not found')

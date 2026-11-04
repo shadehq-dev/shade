@@ -1,8 +1,8 @@
 import { CreateTeamMemberInput, UpdateTeamMemberInput, type Actor } from '../features/team/shared/auth'
 import { CORE_ACTIONS, type Action } from './actions'
 import { afterEach, describe, expect, it } from 'vitest'
-import { assertCan, can, registerActions, registerCollectionActions, resetPermissions, ROLE_PERMISSIONS, setPluginGrants } from './permissions'
-import { pluginActor } from './actor'
+import { assertCan, assertSignedIn, can, registerActions, registerCollectionActions, resetPermissions, ROLE_PERMISSIONS, setPluginGrants, SYSTEM_ACTIONS } from './permissions'
+import { pluginActor, systemActor } from './actor'
 import { ShadeError } from './errors'
 // Collections with a site's pages (decision 0013: no longer built in): the entry-probe fixture's.
 import { probeCollections } from './plugins/fixtures/entry-probe/shared/collections'
@@ -196,6 +196,34 @@ describe('plugin actors (decision 0008)', () => {
     expect(() => registerActions('lavish', ['lavish.things.read' as never], { plugin: ['lavish.things.read'] } as never)).toThrow('Cannot grant actions to the plugin role')
     registerCollectionActions([{ slug: 'notes', access: { plugin: ['read'], editor: ['read'] } }] as never)
     expect(can(pluginActor('lavish'), 'collections.notes.read' as Action)).toBe(false)
+  })
+})
+
+describe('the system actor (decision 0027)', () => {
+  afterEach(() => resetPermissions())
+  const system = systemActor('retention')
+
+  it('is named for its work in the audit log', () => {
+    expect(system).toMatchObject({ role: 'system', name: 'system: retention' })
+  })
+
+  it('holds exactly SYSTEM_ACTIONS of core\'s actions', () => {
+    for (const action of CORE_ACTIONS) expect(can(system, action), action).toBe((SYSTEM_ACTIONS as readonly string[]).includes(action))
+    expect(() => assertCan(system, 'team.manage')).toThrow('Core\'s own work (system: retention) may not perform "team.manage": it is not in SYSTEM_ACTIONS')
+  })
+
+  it('reads every collection but never writes, publishes or deletes, and gets no plugin\'s actions', () => {
+    registerCollectionActions(probeCollections)
+    registerActions('probe', ['probe.read' as never], { editor: ['probe.read' as never] })
+    const slug = probeCollections[0]!.slug
+    expect(can(system, `collections.${slug}.read` as Action)).toBe(true)
+    for (const verb of ['create', 'update', 'publish', 'delete']) expect(can(system, `collections.${slug}.${verb}` as Action)).toBe(false)
+    expect(can(system, 'probe.read' as Action)).toBe(false)
+    expect(() => registerActions('other', ['other.read' as never], { system: ['other.read'] } as never)).toThrow('Cannot grant actions to the system role')
+  })
+
+  it('is nobody signed in', () => {
+    expect(() => assertSignedIn(system)).toThrow('Core\'s own work is not a signed-in user')
   })
 })
 

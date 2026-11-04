@@ -17,6 +17,7 @@ const read = ['content.read', 'media.read'] as const satisfies readonly CoreActi
  * - ai: reads plus drafts. Never publishes, deletes, uploads or touches site configuration.
  *   `media.update` is further limited to alt text inside the media service.
  * - plugin: nothing. A plugin actor holds only what its manifest lists in `uses` (decision 0008, `setPluginGrants`).
+ * - system: `SYSTEM_ACTIONS`, core's own work that no person started (decision 0027).
  */
 export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly CoreAction[]>> = {
   admin: CORE_ACTIONS,
@@ -35,8 +36,34 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly CoreAction[]>> = {
     ...read,
     'media.update'
   ],
-  plugin: []
+  plugin: [],
+  system: []
 }
+
+/**
+ * What core's own background work may do (decision 0027), and nothing more: the `system` actor's actions, each with
+ * the work that needs it. A new background job adds what it needs here, in the same pull request. Collections'
+ * actions are granted by `SYSTEM_COLLECTION_VERBS`.
+ * - `settings.read`, `settings.update`: retention's purge, kv's purge, notify's sending, email's retries.
+ * - `errors.read`: the alert rules' checks (`checkAlerts`, `raiseAlert`).
+ * - `plugins.read`: the plugins' health checks.
+ * - `plugins.manage`: switching off an untrusted plugin the sandbox's watchdog stopped.
+ * - `email.send`: core's own email.
+ * - `content.read`, `media.read`: reading the site's public addresses and their titles.
+ */
+export const SYSTEM_ACTIONS = [
+  'content.read',
+  'media.read',
+  'settings.read',
+  'settings.update',
+  'errors.read',
+  'plugins.read',
+  'plugins.manage',
+  'email.send'
+] as const satisfies readonly CoreAction[]
+
+/** The verbs the system holds on every collection (decision 0027): reading the site's public addresses. */
+const SYSTEM_COLLECTION_VERBS = new Set(['read'])
 
 /**
  * What a plugin can never be granted in `uses` (decision 0008), whatever its manifest says: what stays with admins
@@ -46,6 +73,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly CoreAction[]>> = {
  * list stays inside this one). Actions starting with one of `PLUGIN_FORBIDDEN_PREFIXES` are refused too.
  */
 export const PLUGIN_FORBIDDEN_ACTIONS: readonly CoreAction[] = [
+  'email.send',
   'settings.read',
   'settings.update',
   'private.read',
@@ -153,7 +181,7 @@ export function registerActions<N extends string>(
     if (registered.has(action)) throw new Error(`Action "${action}" is already registered`)
   }
   for (const role of Object.keys(roleGrants)) {
-    if (role !== 'admin' && (role === 'plugin' || !grants.has(role as Role))) throw new Error(`Cannot grant actions to the ${role} role`)
+    if (role !== 'admin' && (role === 'plugin' || role === 'system' || !grants.has(role as Role))) throw new Error(`Cannot grant actions to the ${role} role`)
   }
   for (const action of actions) {
     registered.add(action)
@@ -229,6 +257,12 @@ function grantAllows(grants: Readonly<Record<string, 'read' | 'write'>>, action:
  */
 export function can(actor: Pick<Actor, 'role' | 'readOnly' | 'build' | 'customRole' | 'grants' | 'plugin'> | null | undefined, action: Action): boolean {
   if (!actor || !isAvailable(action)) return false
+  // Core's own work (decision 0027): exactly SYSTEM_ACTIONS and reading collections.
+  if (actor.role === 'system') {
+    if (!registered.has(action)) return false
+    const collection = /^collections\.[^.]+\.([a-z]+)$/.exec(action)
+    return collection ? SYSTEM_COLLECTION_VERBS.has(collection[1]!) : (SYSTEM_ACTIONS as readonly string[]).includes(action)
+  }
   if (actor.role === 'plugin') {
     // A plugin's read models act as the plugin, reading only (decision 0013).
     if (actor.readOnly && !action.endsWith('.read')) return false
@@ -250,6 +284,7 @@ export function assertCan(actor: Actor | null | undefined, action: Action): asse
   if (!actor) throw unauthorized()
   if (!can(actor, action)) {
     if (actor.role === 'plugin') throw permissionRefused(action, `Plugin "${actor.plugin ?? ''}" may not perform "${action}": it is not in the manifest's uses`, actor.plugin)
+    if (actor.role === 'system') throw permissionRefused(action, `Core's own work (${actor.name}) may not perform "${action}": it is not in SYSTEM_ACTIONS`)
     throw permissionRefused(action, `Your role (${actor.customRole && actor.role === 'editor' ? actor.customRole : actor.role}) may not perform "${action}"`)
   }
 }
@@ -262,6 +297,7 @@ export function assertCan(actor: Actor | null | undefined, action: Action): asse
 export function assertSignedIn(actor: Actor | null | undefined): asserts actor is Actor {
   if (!actor) throw unauthorized()
   if (actor.role === 'plugin') throw forbidden(`Plugin "${actor.plugin ?? ''}" acts as itself, not as a signed-in user`)
+  if (actor.role === 'system') throw forbidden('Core\'s own work is not a signed-in user')
 }
 
 /** Test helper: restores the core-only permission state. */

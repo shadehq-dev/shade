@@ -6,7 +6,7 @@ import {
   createPreviewTokens,
   createVault,
   refreshPluginSwitch,
-  SYSTEM_ACTOR_ID,
+  systemActor,
   type RebuildTrigger,
   type ServiceContext
 } from '@shadestack/core/services'
@@ -109,7 +109,7 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
     let files: ServiceContext['files'] | undefined
     const system: ServiceContext = {
       db,
-      actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: `process ${data.plugin}:${data.process}` },
+      actor: systemActor(`process ${data.plugin}:${data.process}`),
       via: 'cli',
       get files() {
         files ??= createFilesFor(config)

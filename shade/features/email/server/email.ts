@@ -2,7 +2,7 @@ import { registerCoreSchedule } from '../../../kernel/schedules/registry'
 import { and, asc, count, desc, eq, lte } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Paginated } from '../../../kernel/common'
-import { pluginOfContext, type ServiceContext } from '../../../kernel/context'
+import { pluginOfContext, systemContext, type ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
 import { conflict, forbidden, parseInput } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
@@ -139,8 +139,9 @@ export interface SendEmailOptions {
 }
 
 /**
- * Sends one plain-text email. No permission check: callers are services that checked their own. CONFLICT when email
- * is not set up.
+ * Sends one plain-text email. A plugin's needs its `email` capability; core's own needs `email.send` (decision 0027),
+ * which the system holds: services send core's mail as the system (`systemContext`), after their own checks. CONFLICT
+ * when email is not set up.
  * - Who sent it is the email's `source` on the Email screen. A plugin's email is the plugin's own: SHADE takes its
  *   name from the context it gave the plugin's code, and refuses a `source` the plugin names itself (FORBIDDEN).
  *   Core's own mail names its label in `source`.
@@ -159,6 +160,7 @@ export async function sendEmail(ctx: ServiceContext, input: z.input<typeof Email
   // A plugin sends email only with the email capability (decision 0008); core's own mail passes.
   await requireCapability(ctx, 'email')
   const plugin = pluginOfContext(ctx)
+  if (!plugin) assertCan(ctx.actor, 'email.send')
   if (plugin && options.source !== undefined) throw forbidden('A plugin\'s email is its own: leave out the source, SHADE names the plugin')
   const source = plugin ?? options.source
   if (!source) throw new Error('Core\'s own email names its source')
@@ -256,7 +258,7 @@ export async function sendTestEmail(ctx: ServiceContext, input: z.input<typeof S
     ? { subject: 'SHADE-testmail', text: 'Dit is een testmail van je SHADE-site. E-mail werkt.' }
     : { subject: 'SHADE test email', text: 'This is a test email from your SHADE site. Email works.' }
   try {
-    await sendEmail(ctx, { to: [to], ...words }, { source: 'test', retry: false })
+    await sendEmail(systemContext(ctx, 'test', ctx.via), { to: [to], ...words }, { source: 'test', retry: false })
   } catch (error) {
     if (error instanceof Error && error.name !== 'ShadeError') throw conflict(`Sending failed: ${error.message}`)
     throw error

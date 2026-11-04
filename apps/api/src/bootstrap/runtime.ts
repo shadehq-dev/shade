@@ -34,7 +34,7 @@ import {
   type ThreadChecks,
   type LoadedPluginPackage,
   type FilesDriver,
-  SYSTEM_ACTOR_ID,
+  systemContext,
   type Vault,
   type UserAuth
 } from '@shadestack/core/services'
@@ -249,9 +249,9 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
   const site = keptRead(async () => new URL((await readSiteSettings(runtime.db)).siteUrl).origin)
   const timeZone = keptRead(async () => (await readSiteSettings(runtime.db)).timeZone)
   const frontends = keptRead(() => frontendOrigins(runtime.db))
-  const frames = keptRead(() => adminFrameOrigins(systemContext('admin frames')))
+  const frames = keptRead(() => adminFrameOrigins(system('admin frames')))
   /** The system's context for core's own work outside a request (rebuild targets, the admin's framed origins). */
-  const systemContext = (name: string): ServiceContext => ({ ...baseContext(runtime, 'cli'), actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name } })
+  const system = (name: string): ServiceContext => systemContext(baseContext(runtime, 'cli'), name)
   const previews = createPreviewTokens(config.APP_SECRET)
   const checks = options.accessibilityThread ? createThreadChecks({ threadUrl: options.accessibilityThread }) : undefined
   // What fails is recorded in the error log (decision 0019; capture.ts).
@@ -351,7 +351,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
     },
     vault,
     get rebuild() {
-      rebuild ??= rebuildTriggerOrLog(() => createRebuildTrigger({ db, debounceMs: config.REBUILD_DEBOUNCE_MS, maxWaitMs: config.REBUILD_MAX_WAIT_MS, context: () => systemContext('rebuild') }))
+      rebuild ??= rebuildTriggerOrLog(() => createRebuildTrigger({ db, debounceMs: config.REBUILD_DEBOUNCE_MS, maxWaitMs: config.REBUILD_MAX_WAIT_MS, context: () => system('rebuild') }))
       return rebuild
     },
     plugins() {

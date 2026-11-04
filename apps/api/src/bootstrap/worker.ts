@@ -14,8 +14,8 @@ import {
   reportMissingWorker,
   Scheduler,
   settleJob,
-  SYSTEM_ACTOR_ID,
   systemClock,
+  systemContext,
   WORKER_HEARTBEAT_EVERY_MS,
   writeWorkerHeartbeat,
   type CoordinationClock,
@@ -50,7 +50,7 @@ export function workerId(): string {
 }
 
 /**
- * Core's schedules and the plugins' loaded at start, as the scheduler runs them. Core's act as the system admin; a
+ * Core's schedules and the plugins' loaded at start, as the scheduler runs them. Core's act as the system; a
  * plugin's as the plugin's own actor (the scheduler makes it, decision 0008). A plugin's schedules are its schedule
  * capability: while an optional one is off, they skip their runs (decision 0008).
  */
@@ -75,21 +75,20 @@ export async function backgroundSchedules(runtime: Runtime): Promise<ScheduledWo
   }))
 }
 
-/** A context as the system, for core's own work outside a request. */
-const systemContext = (runtime: Runtime, name: string): ServiceContext => ({ ...baseContext(runtime, 'cli'), actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name } })
+/** A context as the system (decision 0027), for core's own work outside a request. */
+const system = (runtime: Runtime, name: string): ServiceContext => systemContext(baseContext(runtime, 'cli'), name)
 
 /**
  * The plugins' health checks (decision 0010 point 23): each plugin's own check as its own actor, on the API's pool, and
  * the `plugin-health` alert as the system.
  */
 function healthChecksSchedule(runtime: Runtime): BackgroundSchedule {
-  const system = systemContext(runtime, 'plugins.health')
   return pluginHealthSchedule({
     db: runtime.db,
     cache: runtime.redis.ports.cache,
     plugins: installedPlugins,
-    contextFor: plugin => asPlugin(systemContext(runtime, 'plugins.health'), plugin),
-    system
+    contextFor: plugin => asPlugin(system(runtime, 'plugins.health'), plugin),
+    system: system(runtime, 'plugins.health')
   })
 }
 
@@ -141,7 +140,7 @@ export async function startBackground(runtime: Runtime, options: BackgroundOptio
     leases,
     holder,
     clock,
-    contextFactory: (name): ServiceContext => systemContext(runtime, name),
+    contextFactory: (name): ServiceContext => system(runtime, name),
     isPluginOn,
     onError: report,
     // How each run ended, for its plugin's health: logged once per outage while Redis does not answer.
@@ -225,7 +224,7 @@ export async function startQueues(runtime: Runtime, options: { holder: string, c
     console.error('[worker] could not follow the queue channel; the outbox is read every 5 seconds', error)
     return null
   })
-  consumer.start(consumedQueues(name => systemContext(runtime, name), { backoffMs: runtime.config.QUEUE_RETRY_WAIT_MS }))
+  consumer.start(consumedQueues(name => system(runtime, `queue.${name}`), { backoffMs: runtime.config.QUEUE_RETRY_WAIT_MS }))
   tick()
   return async () => {
     stopped = true
@@ -251,7 +250,7 @@ export function watchForWorker(runtime: Runtime, options: { holder?: string, clo
     if (!stopped) timer = clock.setTimeout(() => void check(), 60_000)
     try {
       const { cache, leases } = runtime.redis.ports
-      const ctx = { ...baseContext(runtime, 'cli'), actor: { id: SYSTEM_ACTOR_ID, role: 'admin' as const, name: 'background work' }, cache, leases }
+      const ctx = systemContext({ ...baseContext(runtime, 'cli'), cache, leases }, 'background work')
       if (await reportMissingWorker(ctx, holder, clock.now())) console.error('[shade] background work is not running: no worker container answers (start one with SHADE_API_ROLE=worker)')
     } catch (error) {
       console.error('[shade] could not check the worker heartbeat', error)

@@ -59,7 +59,7 @@ requests rename it ([0004](0004-the-code-and-the-api.md) point 18). File names k
 | [0024](0024-a-host-for-client-code.md) | A host for client code | Accepted (to be built) |
 | [0025](0025-events-between-plugins.md) | Events between plugins | Accepted (to be built) |
 | [0026](0026-later-work-on-one-queue.md) | Later work on one queue | Accepted (to be built) |
-| [0027](0027-a-system-actor.md) | A system actor | Accepted (to be built) |
+| [0027](0027-a-system-actor.md) | A system actor | Accepted |
 | [0028](0028-more-capabilities-for-untrusted-plugins.md) | More capabilities for untrusted plugins | Accepted (to be built) |
 | [0029](0029-error-messages-by-key.md) | Error messages by key | Accepted (to be built) |
 

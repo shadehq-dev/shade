@@ -11,19 +11,22 @@ export const TeamRole = z.enum(['admin', 'editor', 'ai'])
 export type TeamRole = z.infer<typeof TeamRole>
 
 /**
- * Who an actor is: a user's role, or `plugin` for a plugin doing its own work, which no editor started (decision
- * 0008): its schedules and its public and user routes. A plugin actor may do exactly what its manifest's `uses` lists.
- * No user ever has the `plugin` role, and it never gets a custom role.
+ * Who an actor is: a team member's role; `plugin` for a plugin doing its own work, which no editor started (decision
+ * 0008): its schedules and its public and user routes, holding exactly what its manifest's `uses` lists; or `system` for
+ * core's own work that no person started (decision 0027): its schedules, the queue's deliveries, reading the site's
+ * addresses, holding exactly `SYSTEM_ACTIONS`. No team member ever has the `plugin` or `system` role, and neither
+ * gets a custom role.
  */
-export const Role = z.enum([...TeamRole.options, 'plugin'])
+export const Role = z.enum([...TeamRole.options, 'plugin', 'system'])
 export type Role = z.infer<typeof Role>
 
 /** The roles whose defaults a collection or a plugin may extend: neither admins (who have everything) nor plugins. */
 export type GrantableRole = Exclude<TeamRole, 'admin'>
 
 /**
- * Id of the synthetic actor for work no user did: CLI scripts before any user exists, core's jobs, plugins acting as
- * themselves. Not a real row, so the audit log stores it as a null actorId with the actor's name.
+ * Id of the synthetic actors for work no team member did: CLI scripts before any team member exists, core's own work
+ * (`systemActor`), plugins acting as themselves. Not a real row, so the audit log stores it as a null actorId with the
+ * actor's name.
  */
 export const SYSTEM_ACTOR_ID = '00000000-0000-0000-0000-000000000000'
 
@@ -90,4 +93,13 @@ export function pluginActor(plugin: string): Actor {
  */
 export function pluginReader(plugin: string): Actor {
   return { ...pluginActor(plugin), readOnly: true }
+}
+
+/**
+ * The actor of core's own work that no person started (decision 0027): `system: <name>` in the audit log
+ * (`system: publishing.schedules`, `system: retention`). It holds exactly `SYSTEM_ACTIONS` (`permissions.ts`): a
+ * background job that tries anything else is refused like any actor. Made through `systemContext` (`context.ts`).
+ */
+export function systemActor(name: string): Actor {
+  return { id: SYSTEM_ACTOR_ID, role: 'system', name: `system: ${name}` }
 }

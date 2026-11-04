@@ -2,7 +2,7 @@ import { advisoryLock } from '../../../kernel/db'
 import { teamMemberIdOf } from '../../../kernel/actor'
 import { and, count, desc, eq, getTableName, isNotNull, sql } from 'drizzle-orm'
 import type * as z from 'zod'
-import { inTransaction, type ServiceContext } from '../../../kernel/context'
+import { inTransaction, systemContext, type ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
 import { conflict, notFound, parseInput, validation } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
@@ -10,7 +10,7 @@ import { installedPlugins } from '../../../kernel/plugins/loader'
 import { pluginOwnedData } from '../../../kernel/plugins/owned-data'
 import type { PluginGuard, ShadePlugin } from '../../../kernel/plugins/define'
 import { normalizeUuid, toIso } from '../../../kernel/service-helpers'
-import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
+import { recordAudit } from '../../audit/server'
 import { getCollection } from '../../entries/shared'
 import { isEmailConfigured, languageGroups, sendEmail } from '../../email/server'
 import { uncheckedEntries, resolveModel } from '../../entries/server'
@@ -62,8 +62,7 @@ async function itemPagePaths(ctx: ServiceContext, plugin: ShadePlugin): Promise<
   }
   if (!ids.size) return []
   // Read as the system: the site's addresses are public, whoever asks.
-  const system = Object.create(ctx, { actor: { value: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'System' } } }) as ServiceContext
-  const addresses = await publicAddresses(system, languagesOf(await readSiteSettings(ctx.db)))
+  const addresses = await publicAddresses(systemContext(ctx, 'plugins.addresses', ctx.via), languagesOf(await readSiteSettings(ctx.db)))
   return addresses.filter(address => ids.has(address.id)).map(address => address.path)
 }
 
@@ -158,7 +157,7 @@ async function notifyAdmins(ctx: ServiceContext, name: string, done: { redirectI
     for (const { language, to } of await languageGroups(ctx.db, others)) {
       const words = language === 'nl' ? OFF_WORDS.nl : OFF_WORDS.en
       const choices = done.redirectItemsTo && done.redirected ? [words.redirected(done.redirected, done.redirectItemsTo)] : []
-      await sendEmail(ctx, { to, subject: words.subject(name), text: words.body(ctx.actor?.name ?? 'SHADE', name, choices).join('\n') }, { source: 'plugins' })
+      await sendEmail(systemContext(ctx, 'plugins', ctx.via), { to, subject: words.subject(name), text: words.body(ctx.actor?.name ?? 'SHADE', name, choices).join('\n') }, { source: 'plugins' })
     }
   } catch (error) {
     console.error(`[plugins] could not tell the other admins that ${name} was switched off`, error)

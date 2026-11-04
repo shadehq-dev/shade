@@ -1,7 +1,7 @@
 import { and, count, desc, eq, gt, ilike, inArray, or } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Paginated } from '../../../kernel/common'
-import type { ServiceContext } from '../../../kernel/context'
+import { systemContext, type ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
 import { conflict, notFound, parseInput, validation } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
@@ -222,7 +222,7 @@ export async function sendUserMail(ctx: ServiceContext, mail: UserMail): Promise
     const siteName = settingsIn(site, language).siteName
     const text = words[mail.kind]
     const name = mail.name.replace(/[\r\n]+/g, ' ').trim()
-    await sendEmail(ctx, { to: [mail.to], subject: text.subject(siteName).replace(/[\r\n]+/g, ' ').slice(0, 200), text: text.body(name, siteName, mail.url).join('\n') }, { source: 'user-accounts', link: true })
+    await sendEmail(systemContext(ctx, 'user-account', ctx.via), { to: [mail.to], subject: text.subject(siteName).replace(/[\r\n]+/g, ' ').slice(0, 200), text: text.body(name, siteName, mail.url).join('\n') }, { source: 'user-accounts', link: true })
   } catch (error) {
     console.error(`[users] the ${mail.kind} email could not be sent`, error)
   }

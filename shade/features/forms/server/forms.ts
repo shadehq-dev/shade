@@ -3,11 +3,11 @@ import type { FormInfo } from '@shadestack/tree'
 import type { DbOrTx } from '../../../kernel/db'
 import * as z from 'zod'
 import type { Paginated } from '../../../kernel/common'
-import type { ServiceContext } from '../../../kernel/context'
+import { systemContext, type ServiceContext } from '../../../kernel/context'
 import { notFound, parseInput, validation } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
 import { normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers'
-import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
+import { recordAudit } from '../../audit/server'
 import { sendEmailInLanguages } from '../../email/server'
 import { uncheckedEntries, applyTranslation, forms as formsTable, setTreeForms } from '../../entries/server'
 import { addressTitles, hasPublicAddress, languagesOf } from '../../paths/server'
@@ -209,7 +209,7 @@ export async function submitForm(ctx: ServiceContext, id: string, input: z.input
       const site = await readSiteSettings(ctx.db)
       const replyTo = form.fields.find(field => field.type === 'email' && answers.find(answer => answer.id === field.id)?.value)
       // In each recipient's own language (decision 0018): an editor's admin language, else the site's.
-      await sendEmailInLanguages(ctx, notify, language => ({
+      await sendEmailInLanguages(systemContext(ctx, 'forms', ctx.via), notify, language => ({
         subject: `${form.title} via ${site.siteName}`,
         text: [
           language === 'nl' ? `Een nieuwe inzending van "${form.title}":` : `A new submission of "${form.title}":`,
@@ -253,8 +253,7 @@ export async function listFormSubmissions(ctx: ServiceContext, formId: string, q
   ])
   // "Sent from": the titles of the pages, where they are still on the site (read as the system: addresses are public).
   const pageIds = [...new Set(rows.map(row => row.pageId).filter((id): id is string => !!id))]
-  const system = Object.create(ctx, { actor: { value: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'System' } } }) as ServiceContext
-  const titles = pageIds.length ? await addressTitles(system, languagesOf(await readSiteSettings(ctx.db)), pageIds) : new Map<string, string>()
+  const titles = pageIds.length ? await addressTitles(systemContext(ctx, 'forms.addresses', ctx.via), languagesOf(await readSiteSettings(ctx.db)), pageIds) : new Map<string, string>()
   // What the connected plugins were sent (decision 0010).
   const deliveries = await deliveriesOf(ctx, rows.map(row => row.id))
   return { items: rows.map(row => toSubmission(row, titles, deliveries)), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }

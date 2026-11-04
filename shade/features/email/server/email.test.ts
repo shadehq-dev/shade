@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 // The capability check the API runs (a plugin without `email` is refused), as the plugin manager registers it.
 import '../../plugin-manager/server/capabilities'
 import { loadPlugins } from '../../../exports/plugins'
-import { asPlugin, type ServiceContext } from '../../../kernel/context'
+import { asPlugin, systemContext, type ServiceContext } from '../../../kernel/context'
 import { setPluginSwitch } from '../../../kernel/plugins/switch'
 import * as tables from '../../../exports/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../kernel/db/testing'
@@ -115,6 +115,16 @@ describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
       { subject: 'Nieuw bericht', source: 'forms', status: 'sent', to: ['ann@example.org'] }
     ])
     expect(JSON.stringify(await test.db.select().from(tables.emailLog))).not.toContain('Persoonlijke tekst')
+  })
+
+  it('sends core\'s own email only as the system or an admin, never as an editor or nobody (decision 0027)', async () => {
+    await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
+    const message = { to: ['ann@example.org'], subject: 'Nieuw bericht', text: 'Tekst' }
+    await expect(sendEmail(context('editor'), message, { source: 'forms' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(sendEmail(Object.create(context(), { actor: { value: null } }) as ServiceContext, message, { source: 'forms' })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+    // The services that send mail for a person, an editor too, send it as the system.
+    await sendEmail(systemContext(context('editor'), 'forms'), message, { source: 'forms' })
+    expect(sent).toHaveLength(1)
   })
 
   it('sends files with an email, keeps them while it waits to be tried again, and refuses odd ones', async () => {

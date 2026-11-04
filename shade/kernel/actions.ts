@@ -52,6 +52,13 @@ export const CORE_ACTIONS = [
    */
   'rebuild.request',
 
+  /**
+   * Send core's own email (decision 0027): alerts, invitations, password links, form notifications. Held by the
+   * `system` actor and admins; services that send mail for a person send it as the system (`systemContext`). A
+   * plugin's mail needs its `email` capability instead, never this action.
+   */
+  'email.send',
+
   /** See the plugin catalog. */
   'plugins.read',
   /** Switch plugins on and off, change their settings (decision 0007). */
