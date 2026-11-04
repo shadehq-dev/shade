@@ -6,8 +6,9 @@
 //   templates, configuration), with their comments left out.
 // The names are the official plugins' (and every plugin in the workspace's plugins/ folder next to this repository).
 // Only this file names them; it is the rule, not a use.
+import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { extname, join, relative, sep } from 'node:path'
+import { basename, extname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
@@ -78,18 +79,24 @@ function withoutComments(text, extension) {
   return out
 }
 
-function files(dir) {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(dir, entry.name)
-    const rel = relative(root, path).split(sep).join('/')
-    if (SKIPPED.test(rel) || SKIPPED_FILES.has(rel)) return []
-    if (entry.isDirectory()) return files(path)
-    const extension = extname(entry.name)
-    if (LINTED.has(extension) || extension === '.md') return []
-    // Files without an extension: Dockerfiles, Caddyfiles and the like.
-    if (!TEXT.has(extension) && !/^(Dockerfile|Caddyfile)/.test(entry.name)) return []
-    return [rel]
-  })
+/** Whether core checks a file by this path (relative, with `/`): not skipped, and textual but not code ESLint checks. */
+export function checked(rel) {
+  if (SKIPPED.test(rel) || SKIPPED_FILES.has(rel)) return false
+  const name = basename(rel)
+  const extension = extname(name)
+  if (LINTED.has(extension) || extension === '.md') return false
+  // Files without an extension: Dockerfiles, Caddyfiles and the like.
+  return TEXT.has(extension) || /^(Dockerfile|Caddyfile)/.test(name)
+}
+
+/**
+ * Core's files as git sees them: tracked, and new ones not yet added, never what git ignores. Files the dev server
+ * writes (the admin's `dev-plugins.css`, which names the workspace's plugins on purpose) are ignored, so the check
+ * passes while `pnpm dev` runs. A file deleted but not yet committed is left out.
+ */
+export function files(dir = root) {
+  const listed = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: dir, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+  return [...new Set(listed.split('\0').filter(Boolean))].filter(rel => checked(rel) && existsSync(join(dir, rel))).sort()
 }
 
 /** Every place outside comments where a non-JS file names a plugin: `path:line: name`. */

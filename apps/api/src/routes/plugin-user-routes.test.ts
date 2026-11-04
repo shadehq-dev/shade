@@ -47,6 +47,7 @@ const echo = definePlugin({
       },
       { method: 'POST', path: '/order', auth: 'user', idempotent: true, handler: async (_ctx, request) => ({ for: request.user?.email }) },
       { method: 'GET', path: '/editors', handler: async () => ({ editors: true }) },
+      { method: 'GET', path: '/headers', auth: 'public', rateLimit: { limit: 100, windowMs: 60_000, key: 'ip' }, handler: async (_ctx, request) => ({ headers: request.headers, ip: request.ip }) },
       { method: 'GET', path: '/greedy', auth: 'user', handler: greedy },
       { method: 'GET', path: '/export', auth: 'token', handler: greedy }
     ]
@@ -258,6 +259,19 @@ describe.skipIf(!TEST_DATABASE_URL)('plugins’ routes for users (decision 0011)
     expect((await call(api, 'GET', '/user-probe/notes', { cookie })).status).toBe(200)
     // Public routes stay open to every site.
     expect((await call(api, 'GET', '/user-probe/ping', { origin: 'https://evil.example', headers: { 'sec-fetch-site': 'cross-site' } })).status).toBe(200)
+  })
+
+  it('never hands a plugin the static host’s proxy secret, and takes the visitor it names only with that secret', async () => {
+    const secret = 'test-proxy-secret-0123456789abcdef'
+    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1', SHADE_PROXY_SECRET: secret }), { redis })
+    Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE, plugins: async () => loaded })
+    const api = createApp(runtime)
+    const res = await call(api, 'GET', '/user-echo/headers', { headers: { 'x-forwarded-for': '198.51.100.50', 'x-shade-proxy-secret': secret, 'x-shade-client-ip': '203.0.113.7' } })
+    expect(res.status).toBe(200)
+    const body = await res.json() as { headers: Record<string, string>, ip: string }
+    expect(body.ip).toBe('203.0.113.7')
+    expect(body.headers['x-shade-proxy-secret']).toBeUndefined()
+    expect(body.headers['x-shade-client-ip']).toBe('203.0.113.7')
   })
 
   it('keeps idempotency keys apart per user, so one never replays another\'s answer', async () => {

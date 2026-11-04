@@ -1,6 +1,10 @@
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { RuleTester } from 'eslint'
 import { describe, expect, it } from 'vitest'
-import { EVERYDAY_WORDS, namedInFiles, pluginNames, pluginNamesPlugin } from './plugin-names.mjs'
+import { EVERYDAY_WORDS, files, namedInFiles, pluginNames, pluginNamesPlugin } from './plugin-names.mjs'
 
 /* Core never knows a plugin (decision 0007): the rule itself, and core as it is now. */
 describe('the plugin names rule', () => {
@@ -32,5 +36,23 @@ describe('the plugin names rule', () => {
 
   it('finds no plugin’s name in core’s other files', () => {
     expect(namedInFiles()).toEqual([])
+  })
+
+  it('reads the files git knows, never what it ignores, so a file the dev server writes never fails it', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'shade-plugin-names-'))
+    try {
+      execFileSync('git', ['init', '-q'], { cwd: dir })
+      mkdirSync(join(dir, 'css'))
+      writeFileSync(join(dir, '.gitignore'), 'css/generated.css\n')
+      writeFileSync(join(dir, 'css', 'generated.css'), `@source "../plugins/${name}";\n`)
+      writeFileSync(join(dir, 'css', 'main.css'), 'body {}\n')
+      writeFileSync(join(dir, 'tracked.yml'), 'a: 1\n')
+      execFileSync('git', ['add', 'tracked.yml'], { cwd: dir })
+      // Tracked and new files are checked; the ignored one and code ESLint checks are not.
+      writeFileSync(join(dir, 'code.ts'), 'export {}\n')
+      expect(files(dir)).toEqual(['.gitignore', 'css/main.css', 'tracked.yml'])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

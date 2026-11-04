@@ -62,6 +62,25 @@ describe('the Cloudflare Pages worker', () => {
     })
   })
 
+  it('sends SHADE_PROXY_SECRET and the visitor\'s address to the user API only, never what the visitor wrote', async () => {
+    const secret = 'test-proxy-secret-0123456789abcdef'
+    const spoofed = { 'cf-connecting-ip': '203.0.113.7', 'x-shade-proxy-secret': 'guess', 'x-shade-client-ip': '198.51.100.1' }
+    const { calls, fetch } = upstream()
+    await forward(new Request('https://site.example/api/v1/user/auth/sign-in/email', { method: 'POST', body: '{}', headers: spoofed }), targets, fetch, secret)
+    const toApi = new Headers(calls[0]!.init.headers)
+    expect(toApi.get('x-shade-proxy-secret')).toBe(secret)
+    expect(toApi.get('x-shade-client-ip')).toBe('203.0.113.7')
+
+    // The site's Node server never gets the secret; without one nothing of the visitor's own passes either.
+    await forward(new Request('https://site.example/_server-islands/Account', { headers: spoofed }), targets, fetch, secret)
+    await forward(new Request('https://site.example/api/v1/user/account', { headers: spoofed }), targets, fetch)
+    for (const call of calls.slice(1)) {
+      const sent = new Headers(call.init.headers)
+      expect(sent.get('x-shade-proxy-secret')).toBeNull()
+      expect(sent.get('x-shade-client-ip')).toBeNull()
+    }
+  })
+
   it('passes every Set-Cookie, the status and redirects back; the API\'s cache rule kept, else no-store', async () => {
     const answer = () => {
       const headers = new Headers({ 'location': '/account/', 'cache-control': 'no-store' })
@@ -139,5 +158,30 @@ describe('the generated _worker.js', () => {
     await writeFile(file.replace('_worker', '_worker2'), isolated)
     const closed = (await import(pathToFileURL(file.replace('_worker', '_worker2')).href)).default as typeof worker
     expect((await closed.fetch(new Request('https://site.example/api/v1/user/account'), { ASSETS: assets })).status).toBe(502)
+  })
+
+  it('reads SHADE_PROXY_SECRET from the Pages project\'s environment, never from the file', async () => {
+    const source = await readFile(new URL('./worker.js', import.meta.url), 'utf8')
+    const secret = 'test-proxy-secret-0123456789abcdef'
+    const text = workerFile(source, targets)
+    expect(text).not.toContain(secret)
+    expect(text).toContain('env.SHADE_PROXY_SECRET')
+    const file = join(await dir, '_worker3.js')
+    await writeFile(file, text)
+    const worker = (await import(pathToFileURL(file).href)).default as { fetch: (request: Request, env: Record<string, unknown>) => Promise<Response> }
+    const seen: Headers[] = []
+    const original = globalThis.fetch
+    globalThis.fetch = (async (_input: URL | RequestInfo, init: RequestInit = {}) => {
+      seen.push(new Headers(init.headers))
+      return new Response('ok')
+    }) as typeof fetch
+    try {
+      const request = () => new Request('https://site.example/api/v1/user/account', { headers: { 'cf-connecting-ip': '203.0.113.7' } })
+      await worker.fetch(request(), { ASSETS: { fetch }, SHADE_PROXY_SECRET: secret })
+      await worker.fetch(request(), { ASSETS: { fetch } })
+    } finally {
+      globalThis.fetch = original
+    }
+    expect(seen.map(headers => [headers.get('x-shade-proxy-secret'), headers.get('x-shade-client-ip')])).toEqual([[secret, '203.0.113.7'], [null, null]])
   })
 })

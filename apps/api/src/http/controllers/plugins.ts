@@ -9,6 +9,7 @@ import { applyRateLimit, applyWebhookSignature, withIdempotency } from '../middl
 import { liveStream, wantsLiveUpdates } from '../live'
 import { baseContext } from '../context'
 import type { AppEnv } from '../env'
+import { PROXY_SECRET_HEADER } from '../client-ip'
 
 export type PluginAuth = PluginRouteAuthKind
 
@@ -111,7 +112,8 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
       // JSON when the request says so (malformed: VALIDATION). Another body that holds JSON is read as JSON too: a
       // page view sent with sendBeacon is text/plain, so no CORS preflight; anything else (a form post) is `rawBody`'s.
       body: rawBody?.trim() ? (sendsJson(c) ? jsonOf(rawBody) : jsonOrNothing(rawBody)) : undefined,
-      headers: c.req.header(),
+      // Without the proxy's secret (SHADE_PROXY_SECRET): it is core's, never a plugin's to read.
+      headers: Object.fromEntries(Object.entries(c.req.header()).filter(([name]) => name !== PROXY_SECRET_HEADER)),
       ip: requestMeta(c).ip
     }
     if (user) request.user = user

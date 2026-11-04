@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto'
 import { isIP } from 'node:net'
 
 /** Addresses of our own network: the proxies in front of the API (a reverse proxy, the site's Caddy) live here. */
@@ -23,6 +24,36 @@ export function clientIp(forwardedFor: string | undefined, remote: string | unde
     if (!isInternal(chain[index]!)) return chain[index]!
   }
   return chain[0] ?? null
+}
+
+/**
+ * A static host's proxy (the site on Cloudflare Pages, shade-docs: Hosting the site on Cloudflare Pages or Netlify)
+ * reaches the API from the host's own addresses, so every visitor would share one per-IP budget. With
+ * `SHADE_PROXY_SECRET` set, a request that carries the same secret in `X-Shade-Proxy-Secret` may say who the visitor
+ * is in `X-Shade-Client-Ip`: one address, set by the proxy (the worker writes it from Cloudflare's `CF-Connecting-IP`
+ * and drops whatever the visitor sent under either name). Without the setting, or with a wrong or missing secret,
+ * the header is ignored and `clientIp` decides as before.
+ */
+export const PROXY_SECRET_HEADER = 'x-shade-proxy-secret'
+export const PROXY_CLIENT_HEADER = 'x-shade-client-ip'
+
+/** Whether `sent` is `secret`, compared in constant time (as digests, so the length is not compared either). */
+export function sameSecret(secret: string, sent: string): boolean {
+  const digest = (value: string) => createHash('sha256').update(value).digest()
+  return timingSafeEqual(digest(secret), digest(sent))
+}
+
+/**
+ * What a static host's proxy says about the visitor: `trusted` with the address when the secret matches and the
+ * address is one valid IP; `refused` when a secret was sent that does not match (or none is set here); `absent`
+ * when no secret was sent.
+ */
+export function proxiedClientIp(secret: string, sentSecret: string | undefined, sentClient: string | undefined):
+  { verdict: 'trusted', ip: string } | { verdict: 'refused' | 'absent', ip: null } {
+  if (sentSecret === undefined) return { verdict: 'absent', ip: null }
+  if (!secret || !sameSecret(secret, sentSecret)) return { verdict: 'refused', ip: null }
+  const ip = sentClient?.trim()
+  return ip && isAddress(ip) ? { verdict: 'trusted', ip } : { verdict: 'absent', ip: null }
 }
 
 /**

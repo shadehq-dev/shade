@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest'
-import { clientIp, rateLimitSubject } from './client-ip'
+import { Hono } from 'hono'
+import { describe, expect, it, vi } from 'vitest'
+import { clientIp, proxiedClientIp, rateLimitSubject, sameSecret } from './client-ip'
+import { requestMeta } from './middleware/auth'
+import type { AppEnv } from './env'
+import type { Runtime } from '../bootstrap/runtime'
 
 describe('clientIp', () => {
   it('takes the address our proxy appended, not what the visitor wrote', () => {
@@ -53,5 +57,56 @@ describe('rateLimitSubject', () => {
     }
     // Other addresses with an IPv4 tail are IPv6 networks (NAT64 here): counted by their /64.
     expect(rateLimitSubject('64:ff9b::203.0.113.7')).toBe('64:ff9b:0:0::/64')
+  })
+})
+
+describe('a static host\'s proxy (SHADE_PROXY_SECRET)', () => {
+  const secret = 'test-proxy-secret-0123456789abcdef'
+
+  it('compares the secret whole, whatever its length', () => {
+    expect(sameSecret(secret, secret)).toBe(true)
+    expect(sameSecret(secret, `${secret}x`)).toBe(false)
+    expect(sameSecret(secret, secret.slice(0, -1))).toBe(false)
+    expect(sameSecret(secret, '')).toBe(false)
+  })
+
+  it('takes the visitor the proxy names only with the right secret, and only one valid address', () => {
+    expect(proxiedClientIp(secret, secret, '203.0.113.7')).toEqual({ verdict: 'trusted', ip: '203.0.113.7' })
+    expect(proxiedClientIp(secret, secret, ' 2001:db8::1 ')).toEqual({ verdict: 'trusted', ip: '2001:db8::1' })
+    expect(proxiedClientIp(secret, 'wrong', '203.0.113.7')).toEqual({ verdict: 'refused', ip: null })
+    expect(proxiedClientIp(secret, undefined, '203.0.113.7')).toEqual({ verdict: 'absent', ip: null })
+    // Not set here: a sent secret never matches, not even an empty one.
+    expect(proxiedClientIp('', '', '203.0.113.7')).toEqual({ verdict: 'refused', ip: null })
+    expect(proxiedClientIp('', secret, '203.0.113.7')).toEqual({ verdict: 'refused', ip: null })
+    // A list or no address: as if nothing was said.
+    expect(proxiedClientIp(secret, secret, '203.0.113.7, 198.51.100.1')).toEqual({ verdict: 'absent', ip: null })
+    expect(proxiedClientIp(secret, secret, undefined)).toEqual({ verdict: 'absent', ip: null })
+  })
+
+  /** What `requestMeta` makes of a request on an API with `configured` as its secret. */
+  async function ipOf(configured: string, headers: Record<string, string>): Promise<string | null> {
+    const runtime = { config: { SHADE_PROXY_SECRET: configured } } as unknown as Runtime
+    const app = new Hono<AppEnv>()
+      .use(async (c, next) => {
+        c.set('runtime', runtime)
+        await next()
+      })
+      .get('/', c => c.json({ ip: requestMeta(c).ip }))
+    return ((await (await app.request('/', { headers })).json()) as { ip: string | null }).ip
+  }
+
+  it('counts the visitor the proxy names, and ignores the header without the secret', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const viaHost = { 'x-forwarded-for': '198.51.100.50' } // Cloudflare's address, as the API's own proxy appended it
+    expect(await ipOf(secret, { ...viaHost, 'x-shade-proxy-secret': secret, 'x-shade-client-ip': '203.0.113.7' })).toBe('203.0.113.7')
+    // A visitor who writes the headers without the secret, or with a wrong one: the connecting address, as before.
+    expect(await ipOf(secret, { ...viaHost, 'x-shade-client-ip': '203.0.113.7' })).toBe('198.51.100.50')
+    expect(await ipOf(secret, { ...viaHost, 'x-shade-proxy-secret': 'guess', 'x-shade-client-ip': '203.0.113.7' })).toBe('198.51.100.50')
+    // Without the setting nothing changes, whatever is sent.
+    expect(await ipOf('', { ...viaHost, 'x-shade-proxy-secret': secret, 'x-shade-client-ip': '203.0.113.7' })).toBe('198.51.100.50')
+    // The wrong secret is said once per process, not per request.
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(String(warn.mock.calls[0]![0])).toContain('SHADE_PROXY_SECRET')
+    warn.mockRestore()
   })
 })

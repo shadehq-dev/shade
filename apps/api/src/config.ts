@@ -123,6 +123,12 @@ const Env = z.object({
 
   /** JSON body limit for ordinary requests. Uploads have their own limit (MAX_UPLOAD_BYTES). */
   BODY_LIMIT_BYTES: z.coerce.number().int().min(1024).default(1024 * 1024),
+  /**
+   * Shared with a static host's proxy in front of the site (Cloudflare Pages' worker), at least 32 characters. A
+   * request that carries it in `X-Shade-Proxy-Secret` names its visitor in `X-Shade-Client-Ip`, so per-visitor limits
+   * (sign-in, forms) count each visitor, not the host's address (http/client-ip.ts). Empty: those headers are ignored.
+   */
+  SHADE_PROXY_SECRET: z.union([z.string().min(32, 'SHADE_PROXY_SECRET must be at least 32 characters'), z.literal('')]).default(''),
   /** Mollie's API. Only changed for tests (a local stand-in) or a proxy. */
   MOLLIE_API_URL: z.url().default('https://api.mollie.com/v2'),
   /**

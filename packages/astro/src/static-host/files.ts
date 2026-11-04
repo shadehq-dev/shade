@@ -73,7 +73,8 @@ export function routesFile(targets: ForwardTargets): string | null {
 
 /**
  * `_worker.js` for Cloudflare Pages (advanced mode): `worker.js` as it is, its exports made local, with the targets
- * and the module worker's `fetch`. A request the routes do not cover (none, with `_routes.json`) gets the static file.
+ * and the module worker's `fetch`. `SHADE_PROXY_SECRET` is read from the Pages project's environment when a request
+ * comes in (`env`), never written into the file. A request the routes do not cover (none, with `_routes.json`) gets the static file.
  */
 export function workerFile(source: string, targets: ForwardTargets): string {
   return [
@@ -82,9 +83,9 @@ export function workerFile(source: string, targets: ForwardTargets): string {
     `const TARGETS = ${JSON.stringify(targets)}`,
     '',
     'export default {',
-    '  /** @param {Request} request @param {{ ASSETS: { fetch: typeof fetch } }} env */',
+    '  /** @param {Request} request @param {{ ASSETS: { fetch: typeof fetch }, SHADE_PROXY_SECRET?: string }} env */',
     '  async fetch(request, env) {',
-    '    return (await forward(request, TARGETS)) ?? env.ASSETS.fetch(request)',
+    '    return (await forward(request, TARGETS, fetch, env.SHADE_PROXY_SECRET ?? \'\')) ?? env.ASSETS.fetch(request)',
     '  }',
     '}',
     ''
