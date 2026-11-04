@@ -3,7 +3,6 @@ import {
   getLanguages,
   getPublicSettings,
   getSettings,
-  listDataSources,
   updateSettings
 } from '@shadestack/core/services'
 import type { UpdateSiteSettingsInput } from '@shadestack/core/schema'
@@ -23,4 +22,3 @@ export const languages = async (c: Ctx) => c.json(await getLanguages(c.var.ctx))
 export const update = async (c: Ctx) => c.json(await updateSettings(c.var.ctx, await rawBody(c) as UpdateSiteSettingsInput))
 
 /** Data sources a tree's loops read: settings forms and item fields (decision 0005). */
-export const dataSources = async (c: Ctx) => c.json(await listDataSources(c.var.ctx))

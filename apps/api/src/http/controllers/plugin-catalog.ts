@@ -4,7 +4,6 @@ import {
   getPluginBackup,
   getPluginImpact,
   getSwitches,
-  listEnabledPlugins,
   listPluginBackups,
   listPlugins,
   setPluginEnabled,
@@ -31,7 +30,6 @@ const stamp = () => new Date().toISOString().slice(0, 10)
  */
 export const index = async (c: Ctx) => c.json(await listPlugins(c.var.ctx, c.var.runtime.pluginTrust()))
 /** Names of the plugins that are on: the admin hides what belongs to the others. Any signed-in user. */
-export const enabled = async (c: Ctx) => c.json(await listEnabledPlugins(c.var.ctx))
 /** The installed plugins and the ones that are on, for the admin's switch. */
 export const switches = async (c: Ctx) => c.json(await getSwitches(c.var.ctx))
 export const backups = async (c: Ctx) => c.json(await listPluginBackups(c.var.ctx))

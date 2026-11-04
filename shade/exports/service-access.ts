@@ -141,7 +141,6 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   listReviewRequests: checks({ collection: FORMS, id: ID }),
   listSchedules: checks({ type: 'entry', collection: FORMS, id: ID }),
   listSubmissionForms: checks(),
-  listUpcomingSchedules: checks(),
   listUntrustedPluginPages: checks(),
   listTeamMembers: checks(),
   listUserRoleOptions: checks(),

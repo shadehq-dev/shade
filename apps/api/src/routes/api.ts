@@ -87,11 +87,9 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/settings/public', settings.publicSettings)
     .patch('/settings', settings.update)
     .get('/languages', settings.languages)
-    .get('/data-sources', settings.dataSources)
 
   // Scheduled publishing (decision 0012).
   api.get('/schedules', schedules.index)
-    .get('/schedules/upcoming', schedules.upcoming)
     .post('/schedules', schedules.store)
     .post('/schedules/:id/cancel', schedules.cancel)
 
@@ -220,7 +218,6 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   // The Plugins page: every plugin, its switch and settings, turning off and backups (decision 0007).
   api.group({ prefix: '/plugins/catalog' }, group => group
     .get('', pluginCatalog.index)
-    .get('/enabled', pluginCatalog.enabled)
     .get('/switches', pluginCatalog.switches)
     .get('/backups', pluginCatalog.backups)
     .get('/backups/:id', pluginCatalog.backup)

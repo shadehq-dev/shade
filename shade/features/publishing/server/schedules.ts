@@ -4,7 +4,7 @@ import { and, asc, desc, eq, inArray, lte, or, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import { withDb, type ServiceContext } from '../../../kernel/context'
 import { conflict, isShadeError, notFound, parseInput, validation } from '../../../kernel/errors'
-import { assertCan, assertSignedIn, can } from '../../../kernel/permissions'
+import { assertCan, assertSignedIn } from '../../../kernel/permissions'
 import type { Action } from '../../../kernel/actions'
 import { recordAudit } from '../../audit/server'
 import { getEntry, lockLatestVersion, publishEntry, unpublishEntry } from '../../entries/server'
@@ -153,17 +153,6 @@ export async function listSchedules(ctx: ServiceContext, query: z.input<typeof S
   const names = await namesOf(ctx, rows)
   const latest = target.type === 'entry' ? await getEntry(ctx, target.collection, target.id).then(entry => entry.meta.latestVersionId, () => null) : undefined
   return rows.map(row => scheduleOf(row, timeZone, names, row.status === 'pending' ? latest : undefined))
-}
-
-/** Everything pending, soonest first, as far as the user may read it. Any signed-in user. */
-export async function listUpcomingSchedules(ctx: ServiceContext): Promise<Schedule[]> {
-  assertCan(ctx.actor, 'content.read')
-  const t = scheduledPublications
-  const rows = (await ctx.db.select().from(t).where(eq(t.status, 'pending')).orderBy(asc(t.runAt)).limit(200))
-    .filter(row => can(ctx.actor, actionFor(targetOf(row), 'read')))
-  const { timeZone } = await readSiteSettings(ctx.db)
-  const names = await namesOf(ctx, rows)
-  return rows.map(row => scheduleOf(row, timeZone, names))
 }
 
 /**

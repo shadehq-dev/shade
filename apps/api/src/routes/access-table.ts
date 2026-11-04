@@ -69,7 +69,6 @@ GET /api/collections/:slug/:id/versions/:versionId                 401       401
 GET /api/collections/:slug/:id/versions/:versionId#pages           401       401  404    403    401  401   401  401       401         401 401       404
 GET /api/collections/:slug/singleton                               401       401  422    422    401  401   401  401       401         401 401       422
 GET /api/collections/:slug/singleton#pages                         401       401  422    403    401  401   401  401       401         401 401       422
-GET /api/data-sources                                              401       401  200    403    401  401   401  401       401         401 401       200
 GET /api/email/log                                                 401       401  403    403    401  401   401  401       401         401 401       200
 GET /api/email/settings                                            401       401  403    403    401  401   401  401       401         401 401       200
 GET /api/errors                                                    401       401  403    403    401  401   401  401       401         401 401       200
@@ -99,7 +98,6 @@ GET /api/plugins/catalog/:name/export                              401       401
 GET /api/plugins/catalog/:name/impact                              401       401  403    403    401  401   401  401       401         401 401       404
 GET /api/plugins/catalog/backups                                   401       401  403    403    401  401   401  401       401         401 401       200
 GET /api/plugins/catalog/backups/:id                               401       401  403    403    401  401   401  401       401         401 401       404
-GET /api/plugins/catalog/enabled                                   401       401  200    200    401  401   401  401       401         401 401       200
 GET /api/plugins/catalog/switches                                  401       401  200    200    401  401   401  401       401         401 401       200
 GET /api/plugins/content-probe/mine                                404       404  404    404    404  404   404  404       404         404 404       404
 GET /api/plugins/content-probe/posts                               404       404  404    404    404  404   404  404       404         404 404       404
@@ -132,7 +130,6 @@ GET /api/roles                                                     401       401
 GET /api/roles/actions                                             401       401  403    403    401  401   401  401       401         401 401       200
 GET /api/schedules                                                 401       401  200    200    401  401   401  401       401         401 401       200
 GET /api/schedules#pages                                           401       401  200    403    401  401   401  401       401         401 401       200
-GET /api/schedules/upcoming                                        401       401  200    403    401  401   401  401       401         401 401       200
 GET /api/settings                                                  401       401  403    403    401  401   401  401       401         401 401       200
 GET /api/settings/public                                           401       401  200    403    401  401   401  401       401         401 401       200
 GET /api/team                                                      401       401  403    403    401  401   401  401       401         401 401       200
