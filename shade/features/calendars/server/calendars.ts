@@ -8,7 +8,7 @@ import { normalizeUuid, toIso } from '../../../kernel/service-helpers'
 import { recordAudit } from '../../audit/server'
 import { readSiteSettings } from '../../settings/server'
 import { CalendarSettings, TimeSlotQuery, StoredCalendarSettings, type Calendar, type CalendarBooking, type TimeSlot } from '../shared/calendars'
-import { addDays, localParts, minutesOf, timeOf, weekdayOf, zonedInstant } from './time'
+import { addDays, localParts, minutesOf, timeOf, weekdayOf, zonedInstant } from '../../../kernel/time'
 import { calendarBookings, calendars as calendarsTable } from './calendars.sql'
 
 /*

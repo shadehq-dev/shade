@@ -7,7 +7,7 @@ import { PAGES, POSTS, createPage, deletePage, getPage, loadEntryProbe, resetEnt
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { createEntry, getEntry, publishEntry, saveEntry } from '../../entries/server/collections'
 import { builtinCollections } from '../../entries/shared'
-import { localParts } from '../../calendars/server/time'
+import { localParts } from '../../../kernel/time'
 import { createCustomRole, updateCustomRole } from '../../team/server/roles'
 import { createTeamMember, updateTeamMember } from '../../team/server/team'
 import type { TeamMember } from '../../team/shared/auth'

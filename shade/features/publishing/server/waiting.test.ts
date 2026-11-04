@@ -7,7 +7,7 @@ import { PAGES, POSTS, loadEntryProbe, resetEntryProbe } from '../../../kernel/p
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { createEntry, getEntry, saveEntry } from '../../entries/server/collections'
 import type { SaveCheck } from '../../entries/server/save-checks'
-import { localParts } from '../../calendars/server/time'
+import { localParts } from '../../../kernel/time'
 import { addToRelease, createRelease, publishRelease } from './releases'
 import { approveReview, sendBackReview, submitForReview } from './reviews'
 import { cancelSchedule, createSchedule } from './schedules'
