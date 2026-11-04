@@ -36,6 +36,7 @@
   },
   "devDependencies": {
     "@nuxt/kit": "^4.6.2",
+    "@shadestack/tree": "workspace:*",
     "@vue/server-renderer": "^3.5.44",
     "nuxt": "^4.6.2",
     "vue": "^3.5.44"

@@ -6,6 +6,11 @@
 import { asPlugin, type ServiceContext } from '../kernel/context'
 import type { ShadePlugin } from '../kernel/plugins/define'
 import { notFound } from '../kernel/errors'
+import { emptyStyleSheet, themeVariables } from '@shadestack/styles'
+import { treeTypes } from '../features/data/server'
+import { DEFAULT_THEME } from '../features/settings/shared/theme'
+import { findVisitorRoute } from '../kernel/plugins/loader'
+import { checkComponent as checkComponentInCode, type CheckComponentOptions, type ComponentInCode } from './tools/components'
 
 export { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../kernel/db/testing'
 // Core's tables, to seed and check an instance in tests; plugin code itself uses the services (decision 0009).
@@ -32,6 +37,7 @@ export { builtinCollections, clearCollections, registerCollections } from '../fe
 export { isPluginOn, loadPlugins, setPluginSwitch, validatePlugin } from '../exports/plugins'
 // A plugin's texts in both admin languages, as SHADE checks its own (tools/texts.ts).
 export { checkPluginTexts } from './tools/texts'
+export type { CheckComponentOptions, ComponentInCode } from './tools/components'
 export type { EmailDriver } from '../features/email/server/drivers/types'
 export type { PaymentProvider } from '../features/payments/server/providers/types'
 
@@ -120,4 +126,16 @@ export async function runProcessOnce(ctx: ServiceContext, plugin: ShadePlugin, n
   const ended = await Promise.race([result, timeout])
   clearTimeout(waited)
   return ended
+}
+
+/**
+ * What is wrong with a component written in code (a starter a plugin gives the website editor), as the editor would
+ * refuse it when an admin adds it (review rendering 3): `expect(checkComponent(starter, { uses: STARTERS })).toEqual([])`.
+ * It reads what the loaded plugins give, as the editor does: their data sources' items and their visitor routes'
+ * answers, with the page's and the site's fields, so load the plugin first (`loadPlugins([plugin])`); its styles read
+ * the default theme's variables, as a new site has them.
+ */
+export function checkComponent(component: ComponentInCode, options: CheckComponentOptions = {}): string[] {
+  const styles = { ...emptyStyleSheet(), variables: [themeVariables(DEFAULT_THEME)] }
+  return checkComponentInCode(component, { types: treeTypes([]), visitorRoutes: findVisitorRoute, styles, ...options })
 }

@@ -69,6 +69,42 @@
       "themeToCssVariables": { "since": "0.1.0", "kind": "value" },
       "toTranslation": { "since": "0.1.0", "kind": "value" }
     },
+    "@shadestack/plugin-sdk/build": {
+      "Formula": { "since": "0.1.0", "kind": "type" },
+      "binary": { "since": "0.1.0", "kind": "value" },
+      "bound": { "since": "0.1.0", "kind": "value" },
+      "call": { "since": "0.1.0", "kind": "value" },
+      "ch": { "since": "0.1.0", "kind": "value" },
+      "columns": { "since": "0.1.0", "kind": "value" },
+      "each": { "since": "0.1.0", "kind": "value" },
+      "el": { "since": "0.1.0", "kind": "value" },
+      "em": { "since": "0.1.0", "kind": "value" },
+      "fit": { "since": "0.1.0", "kind": "value" },
+      "formula": { "since": "0.1.0", "kind": "value" },
+      "fr": { "since": "0.1.0", "kind": "value" },
+      "kw": { "since": "0.1.0", "kind": "value" },
+      "lit": { "since": "0.1.0", "kind": "value" },
+      "literal": { "since": "0.1.0", "kind": "value" },
+      "not": { "since": "0.1.0", "kind": "value" },
+      "num": { "since": "0.1.0", "kind": "value" },
+      "on": { "since": "0.1.0", "kind": "value" },
+      "path": { "since": "0.1.0", "kind": "value" },
+      "pct": { "since": "0.1.0", "kind": "value" },
+      "px": { "since": "0.1.0", "kind": "value" },
+      "radius": { "since": "0.1.0", "kind": "value" },
+      "rem": { "since": "0.1.0", "kind": "value" },
+      "row": { "since": "0.1.0", "kind": "value" },
+      "show": { "since": "0.1.0", "kind": "value" },
+      "sides": { "since": "0.1.0", "kind": "value" },
+      "slot": { "since": "0.1.0", "kind": "value" },
+      "stack": { "since": "0.1.0", "kind": "value" },
+      "style": { "since": "0.1.0", "kind": "value" },
+      "tree": { "since": "0.1.0", "kind": "value" },
+      "use": { "since": "0.1.0", "kind": "value" },
+      "v": { "since": "0.1.0", "kind": "value" },
+      "when": { "since": "0.1.0", "kind": "value" },
+      "words": { "since": "0.1.0", "kind": "value" }
+    },
     "@shadestack/plugin-sdk/server": {
       "ACCESSIBILITY_BUDGET_MS": { "since": "0.1.0", "kind": "value" },
       "ActionRegistry": { "since": "0.1.0", "kind": "type" },
@@ -399,6 +435,8 @@
       "toTranslation": { "since": "0.1.0", "kind": "value" }
     },
     "@shadestack/plugin-sdk/testing": {
+      "CheckComponentOptions": { "since": "0.1.0", "kind": "type" },
+      "ComponentInCode": { "since": "0.1.0", "kind": "type" },
       "EmailDriver": { "since": "0.1.0", "kind": "type" },
       "OutboundRequest": { "since": "0.1.0", "kind": "type" },
       "OutboundSeams": { "since": "0.1.0", "kind": "type" },
@@ -407,6 +445,7 @@
       "TEST_DATABASE_URL": { "since": "0.1.0", "kind": "value" },
       "TestDatabase": { "since": "0.1.0", "kind": "type" },
       "builtinCollections": { "since": "0.1.0", "kind": "value" },
+      "checkComponent": { "since": "0.1.0", "kind": "value" },
       "checkPluginTexts": { "since": "0.1.0", "kind": "value" },
       "clearCollections": { "since": "0.1.0", "kind": "value" },
       "createEntry": { "since": "0.1.0", "kind": "value" },
@@ -674,7 +713,8 @@
         "Removed before 0.1.0 is released (4 November 2026, the refinement review): `maskWebhook` and `isMaskedWebhook` from the server entry, which no plugin used: masking a build hook is core's, on the Frontends screen. `buildHookRedirectMessage` stays.",
         "Typed settings (4 November 2026, the refinement review): `getPluginSettings<V>(ctx, name)` gives every setting as its field defines it, a stored value that still fits or else the field's `defaultValue` (else its empty value); `InferSettings<typeof fields>` in the shared entry names the values (a field with a `defaultValue` is never null), so a plugin that keeps its settings fields in one constant reads them typed, without parsing by hand. A new field kind, `emails` (`{ kind: 'emails', name: 'notify', max: 10 }`): a list of addresses, each checked, trimmed, lowercased and kept once, edited as tags (`FieldEmails`).",
         "A settings form in the admin host (4 November 2026, the refinement review): `useSettingsForm(saved, { comparable?, alsoUnsaved? })` gives a page `{ state, dirty, reset }`, a draft copy of the loaded settings that is copied again when they are loaded again, whether it changed, and the question before leaving with unsaved changes (`useUnsavedGuard`).",
-        "Requests and lists in the admin host (4 November 2026, the refinement review): `useApiAction(action, { failed, form?, busy? })` gives `{ busy, run }`, the action run with a busy flag and its failure shown as a toast with the API's message (or on the form's fields); `useApiList<T>(url, { query?, perPage? })` gives `{ list, page, error, refresh, status }`, one page of a list, back on the first page when a filter changes."
+        "Requests and lists in the admin host (4 November 2026, the refinement review): `useApiAction(action, { failed, form?, busy? })` gives `{ busy, run }`, the action run with a busy flag and its failure shown as a toast with the API's message (or on the form's fields); `useApiList<T>(url, { query?, perPage? })` gives `{ list, page, error, refresh, status }`, one page of a list, back on the first page when a filter changes.",
+        "Building for the website editor in code (4 November 2026, the refinement review): the new entry `@shadestack/plugin-sdk/build` gives the node tree builders (`el`, `words`, `show`, `when`, `each`, `slot`, `use`, `on`, `tree`, `literal`, `bound`, `formula` and the expression builders `path`, `lit`, `call`, `binary`, `not`) and the style builders (`v`, `kw`, `num`, `px`, `rem`, `em`, `ch`, `pct`, `fr`, `fit`, `columns`, `style`, `sides`, `radius`, `stack`, `row`), so a plugin's starter components no longer bring their own; `checkComponent(component, { uses, languages, types })` in the testing entry checks one as the editor would."
       ]
     }
   }

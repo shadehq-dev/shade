@@ -2,7 +2,7 @@ import { render } from 'svelte/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { headData, resolvePage, type ResolvedNode } from '@shadestack/render'
 import { FIXTURES, normalizeHtml } from '@shadestack/render/conformance'
-import { bound, el, lit, text, tree } from '../../render/src/test-helpers'
+import { el, literal, show, tree } from '@shadestack/tree/build'
 import { cacheHeaders } from './index'
 import ShadeHead from './ShadeHead.svelte'
 import ShadeTree from './ShadeTree.svelte'
@@ -29,7 +29,7 @@ describe('ShadeTree for SvelteKit: what it is given', () => {
 
   it('renders a client island whose first view fails, on the server, without throwing now or later', async () => {
     const scheduled = vi.spyOn(globalThis, 'queueMicrotask')
-    const failing = { id: 'ci', type: 'island', render: 'client', state: { open: { type: 'boolean', initial: lit(true) } }, children: [el('p', 'p', {}, [text('t', bound('state.open ? upper(entry.title) : \'\''))])] }
+    const failing = { id: 'ci', type: 'island', render: 'client', state: { open: { type: 'boolean', initial: literal(true) } }, children: [el('p', 'p', [show('t', 'state.open ? upper(entry.title) : \'\'')])] }
     const result = resolvePage({ tree: tree(failing as never), locale: 'en', entry: { title: 42 } })
     expect(normalizeHtml(render(ShadeTree, { props: { result } }).body)).toBe('<shade-island data-shade-island="ci"><p></p></shade-island>')
     await Promise.resolve()
@@ -37,7 +37,7 @@ describe('ShadeTree for SvelteKit: what it is given', () => {
   })
 
   it('gives the load function the headers of a page that is the visitor\'s own (`setHeaders`)', () => {
-    const island = { id: 'si', type: 'island', render: 'server', children: [el('p', 'p', {}, [text('t', bound('visitor.name'))])] }
+    const island = { id: 'si', type: 'island', render: 'server', children: [el('p', 'p', [show('t', 'visitor.name')])] }
     expect(cacheHeaders(resolvePage({ tree: tree(island as never), locale: 'en', visitor: { name: 'Ada' } }))).toEqual({ 'cache-control': 'private, no-store' })
     expect(cacheHeaders(resolvePage({ tree: tree(island as never), locale: 'en' }))).toEqual({})
   })
