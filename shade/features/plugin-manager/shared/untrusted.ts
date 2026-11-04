@@ -9,7 +9,7 @@ import { AcceptedCapabilities, PluginCapabilitiesShape, type CapabilityConsent }
 
 /**
  * The sandbox's names for what an untrusted plugin's declaration gives it beyond kv (decision 0008), as the consent,
- * the Plugins screen and the audit list them (`SANDBOX_CAPABILITY_OF`). Its settings need no capability.
+ * the Plugins screen and the audit list them (each definition's `sandboxName`). Its settings need no capability.
  */
 export const SANDBOX_CAPABILITIES = ['content:read', 'email:send', 'kv', 'network:request'] as const
 export const SandboxCapability = z.enum(SANDBOX_CAPABILITIES)

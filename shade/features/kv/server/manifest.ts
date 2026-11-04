@@ -49,6 +49,7 @@ const grew = (label: string, prev: number | undefined, next: number | undefined,
 export function kvCapability(): CapabilityDefinition<KvParams> {
   return {
     name: 'kv',
+    sandboxName: 'kv',
     allowedFor: 'both',
     params: KvParamsSchema,
     lines: plugin => derivedLinesOf(plugin, 'kv'),

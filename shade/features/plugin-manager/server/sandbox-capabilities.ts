@@ -1,6 +1,6 @@
 import {
   capabilitiesBeyond,
-  CAPABILITY_NAMES,
+  capabilityNames,
   derivedCapabilities,
   missingCapabilityMessages,
   resolveCapabilities,
@@ -47,7 +47,7 @@ export function sandboxDerivedCapabilities(manifest: SandboxManifest): ResolvedC
   const derived = derivedCapabilities(linePlugin(manifest))
   for (const [name, lines] of Object.entries(sandboxLines(manifest)) as ['adminPages', string[]][]) derived[name] = { need: 'required', params: {}, lines }
   const ordered: ResolvedCapabilities = {}
-  for (const name of CAPABILITY_NAMES) if (derived[name]) ordered[name] = derived[name]
+  for (const name of capabilityNames()) if (derived[name]) ordered[name] = derived[name]
   return ordered
 }
 

@@ -160,8 +160,11 @@ export interface ResolvedCapability {
 /** What `shade-plugin build` writes into a server package, and a sandbox package carries: covered by signature or hash. */
 export type ResolvedCapabilities = Partial<Record<CapabilityName, ResolvedCapability>>
 
-/** The orchestrator a side container would run on (`SHADE_ORCHESTRATOR`, to be built). */
-export type CapabilityOrchestrator = 'none' | 'compose' | 'coolify'
+/**
+ * The orchestrator a side container would run on (`SHADE_ORCHESTRATOR`, to be built): `none`, or the name of an
+ * adapter (`apps/api/src/orchestrators/`), which core never lists (review kernel 19).
+ */
+export type CapabilityOrchestrator = 'none' | (string & {})
 
 /** What this instance offers, for `CapabilityDefinition.available` and `validateCapabilities`. */
 export interface CapabilityEnvironment {
@@ -195,6 +198,13 @@ export interface CapabilityDefinition<P = unknown> {
   /** What is wider in `next` than `prev`: a new host, more memory, a higher quota. Non-empty → asks again. */
   wider?: (prev: P, next: P) => string[]
   data?: (params: P) => CapabilityData | undefined
+  /**
+   * The capability setting it needs set up before a plugin that has it is switched on, and that cannot stop while a
+   * plugin that is on needs it (capability settings, decision 0008 point 1): `email`, `payments`, `user-accounts`.
+   */
+  settings?: string
+  /** Its name in the sandbox's list, for an untrusted plugin that has it (`content:read`, `email:send`, `kv`). */
+  sandboxName?: string
 }
 
 /** Why an optional capability is skipped (stored in `plugin_capabilities.reason`). */
@@ -226,6 +236,14 @@ export function registerCapability<P>(definition: CapabilityDefinition<P>): void
   definitions.set(definition.name, definition as unknown as CapabilityDefinition<never>)
 }
 
+/**
+ * Every capability, in the consent's order: core's (`CAPABILITY_NAMES`), then any a feature registers beyond them
+ * (it adds its name to `PluginCapabilities` where it lives, as manifest parts extend `ShadePlugin`).
+ */
+export function capabilityNames(): CapabilityName[] {
+  return [...CAPABILITY_NAMES, ...[...definitions.keys()].filter(name => !(CAPABILITY_NAMES as readonly string[]).includes(name)) as CapabilityName[]]
+}
+
 /** Every registered capability definition, in the order the features registered them. */
 export function capabilityDefinitions(): readonly CapabilityDefinition[] {
   return [...definitions.values()] as unknown as readonly CapabilityDefinition[]
@@ -236,7 +254,7 @@ export function capabilityDefinition(name: string): CapabilityDefinition | undef
   return definitions.get(name) as unknown as CapabilityDefinition | undefined
 }
 
-const isCapabilityName = (name: string): name is CapabilityName => (CAPABILITY_NAMES as readonly string[]).includes(name)
+const isCapabilityName = (name: string): name is CapabilityName => (CAPABILITY_NAMES as readonly string[]).includes(name) || definitions.has(name)
 
 // ── Lines ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -330,7 +348,7 @@ function derivedLines(plugin: ShadePlugin): Partial<Record<CapabilityName, strin
 export function derivedCapabilities(plugin: ShadePlugin): ResolvedCapabilities {
   const derived: ResolvedCapabilities = {}
   const found = derivedLines(plugin)
-  for (const name of CAPABILITY_NAMES) {
+  for (const name of capabilityNames()) {
     const lines = found[name]
     if (lines) derived[name] = { need: 'required', params: {}, lines: normalLines(lines) }
   }
@@ -384,7 +402,7 @@ export function resolveCapabilities(plugin: ShadePlugin, declaration: unknown = 
   if (problems.length) throw new Error(`Plugin "${plugin.name}" has an invalid capabilities declaration:\n- ${problems.join('\n- ')}`)
   const resolved: ResolvedCapabilities = {}
   const entries = (declaration ?? {}) as Record<string, Record<string, unknown> | undefined>
-  for (const name of CAPABILITY_NAMES) {
+  for (const name of capabilityNames()) {
     const entry = entries[name]
     if (!entry) continue
     const definition = capabilityDefinition(name)!
@@ -402,7 +420,7 @@ export function resolveCapabilities(plugin: ShadePlugin, declaration: unknown = 
 /** What `derived` has that `declared` leaves out: capabilities, and lines of capabilities both have. */
 export function capabilitiesBeyond(derived: ResolvedCapabilities, declared: ResolvedCapabilities | null | undefined): ResolvedCapabilities {
   const beyond: ResolvedCapabilities = {}
-  for (const name of CAPABILITY_NAMES) {
+  for (const name of capabilityNames()) {
     const needed = derived[name]
     if (!needed) continue
     const have = declared?.[name]
@@ -418,15 +436,15 @@ export function capabilitiesBeyond(derived: ResolvedCapabilities, declared: Reso
 }
 
 /** True when there is any capability in the list. */
-export const hasCapabilities = (capabilities: ResolvedCapabilities): boolean => CAPABILITY_NAMES.some(name => capabilities[name])
+export const hasCapabilities = (capabilities: ResolvedCapabilities): boolean => capabilityNames().some(name => capabilities[name])
 
 /** Capabilities in one line, for errors and logs: `http GET /hello (public); users route GET /mine`. */
 export const describeCapabilities = (capabilities: ResolvedCapabilities): string =>
-  CAPABILITY_NAMES.filter(name => capabilities[name]).map(name => capabilities[name]!.lines.length ? `${name} ${capabilities[name]!.lines.join(', ')}` : name).join('; ')
+  capabilityNames().filter(name => capabilities[name]).map(name => capabilities[name]!.lines.length ? `${name} ${capabilities[name]!.lines.join(', ')}` : name).join('; ')
 
 /** What a build needs added to the declaration, a sentence each: "its manifest needs the http capability for …: add capabilities.http". */
 export function missingCapabilityMessages(missing: ResolvedCapabilities): string[] {
-  return CAPABILITY_NAMES.filter(name => missing[name]).map((name) => {
+  return capabilityNames().filter(name => missing[name]).map((name) => {
     const lines = missing[name]!.lines
     return lines.length
       ? `its manifest needs the ${name} capability for ${lines.join(', ')}: add capabilities.${name}`
@@ -523,7 +541,7 @@ export function dataProblems(plugin: ShadePlugin, resolved: ResolvedCapabilities
   const kinds = keys(parts.retention)
   const sources = keys(parts.personalData)
   const problems: string[] = []
-  for (const name of CAPABILITY_NAMES) {
+  for (const name of capabilityNames()) {
     const entry = resolved[name]
     const data = entry ? capabilityDefinition(name)?.data?.(entry.params as never) : undefined
     if (!data) continue
@@ -544,7 +562,7 @@ export function dataProblems(plugin: ShadePlugin, resolved: ResolvedCapabilities
  */
 export function asksForMore(prev: ResolvedCapabilities, next: ResolvedCapabilities): string[] {
   const more: string[] = []
-  for (const name of CAPABILITY_NAMES) {
+  for (const name of capabilityNames()) {
     const after = next[name]
     if (!after || name === 'adminPlaces') continue
     const before = prev[name]
@@ -576,7 +594,7 @@ export function widerCapabilityData(prev: CapabilityData | undefined, next: Capa
 /** The capabilities an update asks again for (`asksForMore`), by name, in the consent's order. */
 export function capabilitiesAskingAgain(prev: ResolvedCapabilities, next: ResolvedCapabilities): CapabilityName[] {
   const names = new Set(asksForMore(prev, next).map(item => item.slice(0, item.indexOf(':'))))
-  return CAPABILITY_NAMES.filter(name => names.has(name))
+  return capabilityNames().filter(name => names.has(name))
 }
 
 /** The plain sentence that refuses (or explains skipping) a capability, in English or Dutch (§3.5). */
@@ -623,29 +641,16 @@ export function networkRefusal(plugin: string, target: string, why: NetworkRefus
 }
 
 /**
- * The sandbox's names for the capabilities an untrusted plugin's declaration gives it, as the Plugins screen, the
- * consent and the audit list them (`content:read`, `email:send`, `kv`, `network:request`): kv only when declared.
- */
-export const SANDBOX_CAPABILITY_OF: Partial<Record<CapabilityName, string>> = { content: 'content:read', email: 'email:send', kv: 'kv', network: 'network:request' }
-
-/**
- * The capability settings each capability needs set up before a plugin that has it is switched on, and that cannot stop
- * while a plugin that is on needs it (capability settings, decision 0008 point 1, plugin platform design §3.4): email,
- * payments, and user accounts (`user-accounts`) for `users`. A plugin that
- * declares `users` optional works without them, the capability skipped until they are on.
- */
-export const CAPABILITY_SETTINGS: Partial<Record<CapabilityName, string>> = { email: 'email', payments: 'payments', users: 'user-accounts' }
-
-/**
- * The capability settings a declaration needs (decision 0008 point 1): those of its required
- * capabilities, and of optional ones only while they are active.
+ * The capability settings a declaration needs (decision 0008 point 1): those of its required capabilities (each
+ * definition's `settings`), and of optional ones only while they are active.
  */
 export function settingsOfCapabilities(capabilities: PluginCapabilities | ResolvedCapabilities | undefined, active: readonly string[] = []): string[] {
   if (!capabilities) return []
-  return CAPABILITY_NAMES.filter((name) => {
+  return capabilityNames().flatMap((name) => {
     const entry = (capabilities as Readonly<Record<string, { need?: CapabilityNeed } | undefined>>)[name]
-    return !!entry && !!CAPABILITY_SETTINGS[name] && (entry.need !== 'optional' || active.includes(name))
-  }).map(name => CAPABILITY_SETTINGS[name]!)
+    const settings = definitions.get(name)?.settings
+    return entry && settings && (entry.need !== 'optional' || active.includes(name)) ? [settings] : []
+  })
 }
 
 // ── At run time ─────────────────────────────────────────────────────────────────────────────────────────────────

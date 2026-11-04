@@ -8,7 +8,7 @@ import { forbidden, fromZodError, notFound, parseInput, refusedPlugin, validatio
 import type { HookHandlers } from '../../../kernel/hooks'
 import { assertCan } from '../../../kernel/permissions'
 import { readCapped } from '../../../kernel/read-capped'
-import { CAPABILITY_NAMES, SANDBOX_CAPABILITY_OF, type PluginCapabilities, type ResolvedCapabilities } from '../../../kernel/plugins/capabilities'
+import { capabilityDefinition, capabilityNames, type PluginCapabilities, type ResolvedCapabilities } from '../../../kernel/plugins/capabilities'
 import type { PluginRequest, PluginRoute, ShadePlugin } from '../../../kernel/plugins/define'
 import { installedPlugins, isUntrustedPlugin, validatePlugin } from '../../../kernel/plugins/loader'
 import { openSealed } from '../../../kernel/vault'
@@ -138,7 +138,7 @@ function readCapabilities(manifest: SandboxManifest): ResolvedCapabilities {
 
 /** The sandbox's names (`content:read`, `email:send`, `network:request`) of what a declaration has, sorted. */
 function sandboxNames(resolved: ResolvedCapabilities): SandboxCapability[] {
-  return CAPABILITY_NAMES.filter(name => resolved[name] && SANDBOX_CAPABILITY_OF[name]).map(name => SandboxCapability.parse(SANDBOX_CAPABILITY_OF[name])).sort()
+  return capabilityNames().flatMap(name => (resolved[name] && capabilityDefinition(name)?.sandboxName ? [SandboxCapability.parse(capabilityDefinition(name)!.sandboxName)] : [])).sort()
 }
 
 /** The hosts a declaration's `network` names. */
@@ -146,7 +146,7 @@ const hostsOf = (resolved: ResolvedCapabilities): string[] => (Array.isArray(res
 
 /** A resolved declaration written back as a manifest's `capabilities` (each entry's need and parameters). */
 function declarationOf(resolved: ResolvedCapabilities): PluginCapabilities {
-  return Object.fromEntries(CAPABILITY_NAMES.filter(name => resolved[name]).map(name => [name, { ...(resolved[name]!.need === 'optional' ? { need: 'optional' } : {}), ...resolved[name]!.params }])) as PluginCapabilities
+  return Object.fromEntries(capabilityNames().filter(name => resolved[name]).map(name => [name, { ...(resolved[name]!.need === 'optional' ? { need: 'optional' } : {}), ...resolved[name]!.params }])) as PluginCapabilities
 }
 
 /** The catalog entry for an untrusted plugin: its settings, its routes passed to the sandbox, its hooks, its capabilities. */

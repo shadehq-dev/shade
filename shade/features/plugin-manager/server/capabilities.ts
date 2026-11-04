@@ -7,7 +7,7 @@ import { notFound, parseInput, permissionRefused, validation } from '../../../ke
 import { assertCan } from '../../../kernel/permissions'
 import {
   asksForMore,
-  CAPABILITY_NAMES,
+  capabilityNames,
   capabilityWords,
   DEFAULT_CAPABILITY_ENVIRONMENT,
   derivedCapabilities,
@@ -74,7 +74,7 @@ export function capabilityConsent(input: {
   const more = asksForMore(installed ?? {}, resolved)
   const refused: string[] = []
   const capabilities: CapabilityConsentItem[] = []
-  for (const name of CAPABILITY_NAMES) {
+  for (const name of capabilityNames()) {
     const entry = resolved[name]
     if (!entry) continue
     const verdict = judgeCapability(name, entry, trust, input.env ?? DEFAULT_CAPABILITY_ENVIRONMENT, plugin)
@@ -203,7 +203,7 @@ export async function capabilityStates(ctx: ServiceContext, plugin: string, give
   const env = given ?? await instanceCapabilityEnvironment(ctx.db)
   const rows = new Map((await ctx.db.select().from(pluginCapabilities).where(eq(pluginCapabilities.plugin, plugin))).map(row => [row.capability, row]))
   const capabilities: PluginCapabilityView[] = []
-  for (const name of CAPABILITY_NAMES) {
+  for (const name of capabilityNames()) {
     const entry = declared.resolved[name]
     if (!entry) continue
     const row = rows.get(name)
@@ -343,7 +343,7 @@ export async function activeCapabilities(db: DbOrTx, plugin: string): Promise<Ca
   if (!declared) return []
   const rows = new Map((await db.select().from(pluginCapabilities).where(eq(pluginCapabilities.plugin, plugin))).map(row => [row.capability, row]))
   const env = await instanceCapabilityEnvironment(db)
-  return CAPABILITY_NAMES.filter(name => declared.resolved[name] && stateOf(name, declared.resolved[name], declared.trust, rows.get(name), env).state === 'active')
+  return capabilityNames().filter(name => declared.resolved[name] && stateOf(name, declared.resolved[name], declared.trust, rows.get(name), env).state === 'active')
 }
 
 /** What validation refuses of a declaration for its trust, for an install's error. */

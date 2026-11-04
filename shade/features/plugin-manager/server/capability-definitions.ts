@@ -93,6 +93,7 @@ registerCapability<ProcessCapabilityParams>({
 type NetworkParams = z.infer<typeof NetworkParamsSchema>
 registerCapability<NetworkParams>({
   name: 'network',
+  sandboxName: 'network:request',
   allowedFor: 'both',
   params: NetworkParamsSchema,
   lines: linesWith('network', hostLines),

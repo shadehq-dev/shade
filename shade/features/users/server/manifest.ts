@@ -211,6 +211,7 @@ registerManifestPart({
 // booking does: the capability stays skipped while accounts are off, and its user routes answer 404 while skipped.
 registerCapability<Record<string, never>>({
   name: 'users',
+  settings: 'user-accounts',
   allowedFor: 'trusted',
   params: z.strictObject({}),
   lines: plugin => derivedLinesOf(plugin, 'users'),
