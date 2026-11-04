@@ -6,7 +6,7 @@ import type { DbOrTx } from '../../../kernel/db'
 import { conflict, notFound, parseInput, validation } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
 import type { OutboundSeams } from '../../../kernel/outbound'
-import { isMaskedWebhook, maskWebhook, postWebhook } from '../../../kernel/webhooks'
+import { buildHookRedirectMessage, isMaskedWebhook, maskWebhook, postWebhook } from '../../../kernel/post-webhook'
 import { recordAudit } from '../../audit/server'
 import { buildHookProblem, FrontendInput, type Frontend } from '../shared/frontends'
 import { frontends as frontendsTable } from './frontends.sql'
@@ -112,7 +112,7 @@ export async function rebuildFrontends(db: DbOrTx, network: OutboundSeams = {}, 
   const rows = await db.select().from(frontendsTable).where(isNotNull(frontendsTable.buildHookUrl)).catch(() => [])
   await Promise.all(rows.map(async (row) => {
     // Another site's build hook is somewhere on the internet, never inside the server's own network.
-    const { ok, error } = await postWebhook(row.buildHookUrl!, network)
+    const { ok, error } = await postWebhook(row.buildHookUrl!, { ...network, redirectMessage: buildHookRedirectMessage })
     await db.update(frontendsTable).set({ lastRebuildAt: new Date(), lastRebuildOk: ok, lastRebuildError: error }).where(eq(frontendsTable.id, row.id)).catch(() => {})
     if (!ok && onFailure) await onFailure(row.name, error ?? 'The build hook failed').catch(() => {})
   }))

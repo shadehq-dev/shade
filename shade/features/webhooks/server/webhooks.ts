@@ -9,7 +9,7 @@ import { requireCapability } from '../../../kernel/plugins/capabilities'
 import { installedPlugins } from '../../../kernel/plugins/loader'
 import { isPluginOn } from '../../../kernel/plugins/switch'
 import { normalizeUuid, toIso } from '../../../kernel/service-helpers'
-import { postWebhook, type WebhookOptions } from '../../../kernel/webhooks'
+import { postWebhook, webhookRedirectMessage, type WebhookOptions } from '../../../kernel/post-webhook'
 import { recordAudit } from '../../audit/server'
 import { recordError } from '../../errors/server'
 import { announceJobs, defineQueue, enqueue } from '../../queue/server'
@@ -271,7 +271,7 @@ export const webhookQueue = defineQueue<{ deliveryId: string }>({
     }
     if (!ctx.vault) throw new Error('Webhooks need the vault (APP_SECRET) to sign')
     const body = messageOf(row)
-    const result = await postWebhook(endpoint.url, { ...seams, body, headers: webhookHeaders(ctx.vault.open(endpoint.secretSealed), row.id, body) })
+    const result = await postWebhook(endpoint.url, { ...seams, redirectMessage: webhookRedirectMessage, body, headers: webhookHeaders(ctx.vault.open(endpoint.secretSealed), row.id, body) })
     await recordTry(ctx, row, result, last)
     if (!result.ok && !last) throw new Error(result.error ?? 'The webhook did not get through')
   },
