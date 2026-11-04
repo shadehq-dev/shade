@@ -130,6 +130,12 @@ gave its code (another plugin's payment, calendar or booking is not found), inst
 need the new `calendars` capability ([0008](0008-one-capabilities-declaration.md)), trusted plugins only.
 Point 7 likewise: a plugin's email is labelled with the plugin from its context; it names no `source` of its own.
 
+*Amended* on 4 November 2026 (the refinement review, plugins 11): point 5 says which capabilities untrusted plugins
+may have per capability, and points 19 to 25 did not say it. As built: `queue`, `webhooks`, `files`, `live` and
+`notify` are for trusted plugins only (their definitions' `allowedFor`); cache headers (point 22) are part of a
+route's `http` line and hold for both; health (point 23) is no capability and covers both. Opening some of them to
+untrusted plugins is proposed in [0028](0028-more-capabilities-for-untrusted-plugins.md).
+
 ## Context
 Plugins cover many kinds of client systems, and several need the same building blocks: a shop, bookings, event tickets
 and donations all take payments; forms, orders and bookings all send email. Built per plugin, each would be solved
