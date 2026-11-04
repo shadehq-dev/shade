@@ -6,8 +6,7 @@ import { announce } from '../../../kernel/coordination/follow'
 import type { DbOrTx } from '../../../kernel/db'
 import { conflict, forbidden, fromZodError, isShadeError, notFound, parseInput, validation, type ShadeError } from '../../../kernel/errors'
 import { assertCan, assertSignedIn, can } from '../../../kernel/permissions'
-import { abilitiesBeyond, describeAbilities, hasAbilities, normalizeAbilities, type PluginAbilities } from '../../../kernel/plugins/abilities'
-import { abilitiesOfCapabilities, capabilitiesBeyond, capabilitiesFromAbilities, derivedCapabilities, describeCapabilities, hasCapabilities, type CapabilityName, type ResolvedCapabilities } from '../../../kernel/plugins/capabilities'
+import { capabilitiesBeyond, derivedCapabilities, describeCapabilities, hasCapabilities, type CapabilityName, type ResolvedCapabilities } from '../../../kernel/plugins/capabilities'
 import { satisfiesVersion } from '../../../kernel/plugins/compat'
 import type { ShadePlugin } from '../../../kernel/plugins/define'
 import { installedPlugins, isUntrustedPlugin } from '../../../kernel/plugins/loader'
@@ -18,7 +17,7 @@ import { recordAudit } from '../../audit/server'
 import { ADMIN_STYLE_PATH, adminModulePath, type PluginPackageAdmin, type PluginPackageSite } from '../shared/admin-host'
 import { adminPartsView, adminPlacesBeyond, adminPlacesOf, PluginAdminPlaces, sidebarEntriesOf } from '../shared/admin-parts'
 import { PackageConsentInput, type CapabilityConsent } from '../shared/capabilities'
-import { isLegacyPackage, packageCapabilities, packageUses, PluginPackageFile, SHARED_MODULES, type InstalledPluginPackage, type PluginPackageLeftOut, type PluginPackageLeftOutReason } from '../shared/packages'
+import { packageCapabilities, packageUses, PluginPackageFile, SHARED_MODULES, type InstalledPluginPackage, type PluginPackageLeftOut, type PluginPackageLeftOutReason } from '../shared/packages'
 import { agreedOptional, capabilityConsent, optionalOn, recordCapabilityStates } from './capabilities'
 import { pluginCapabilities } from './capabilities.sql'
 import { enabledDependents, refreshPluginSwitch } from './plugins'
@@ -48,8 +47,7 @@ export interface PluginPackageSummary {
   replaces: 'development' | 'installed' | null
   previousVersion: string | null
   /**
-   * What it may do (decision 0008): its capabilities as signed in the package (`packageCapabilities`: a package built
-   * before has its abilities read as capabilities).
+   * What it may do (decision 0008): its capabilities as signed in the package (`packageCapabilities`).
    */
   capabilities: ResolvedCapabilities
   /** The consent generated from them: each capability, what is new, what asks again, what is refused or skipped. */
@@ -198,9 +196,9 @@ export function packageProblems(file: unknown): { pkg: PluginPackageFile } | { r
 /** An error in words, for the log and the Plugins screen: its issues when it has them ("Invalid input" says nothing). */
 const detailOf = (error: ShadeError) => error.issues?.length ? error.issues.map(issue => issue.message).join('; ') : error.message
 
-/** Where a package lists it shows in the admin (decision 0009); a package made before the list shows in none. */
+/** Where a stored package lists it shows in the admin (decision 0009); none when the list doesn't parse. */
 const adminPlacesOfPackage = (pkg: { adminPlaces?: unknown }): PluginAdminPlaces => {
-  const parsed = PluginAdminPlaces.safeParse(pkg.adminPlaces ?? {})
+  const parsed = PluginAdminPlaces.safeParse(pkg.adminPlaces)
   return parsed.success ? adminPlacesBeyond(parsed.data, {}) : {}
 }
 
@@ -249,7 +247,7 @@ export async function summaryOf(db: DbOrTx, pkg: PluginPackageFile, signedBy: st
 interface InstalledForRequirements {
   version: string
   requires: Record<string, string>
-  /** What its own actor may do (signed `uses`, a package built before's `abilities.uses`, or the running manifest's `uses`). */
+  /** What its own actor may do (signed `uses`, or the running manifest's `uses`). */
   uses: readonly string[]
   /** Its own collections, by slug, where known (the plugins running in this process). */
   collections: readonly string[]
@@ -317,9 +315,6 @@ function ownerOf(slug: string, plugins: ReadonlyMap<string, Pick<InstalledForReq
 async function requirementsOf(db: DbOrTx, pkg: PluginPackageFile): Promise<Pick<PluginPackageSummary, 'requires' | 'sharedUses'>> {
   const installed = await installedForRequirements(db)
   const uses = packageUses(pkg)
-  // Where a package built before said it: the issues name the field the admin would look in.
-  const usesPath = isLegacyPackage(pkg) ? 'abilities.uses' : 'uses'
-  const sharesPath = isLegacyPackage(pkg) ? 'abilities.sharedCollections' : 'capabilities.sharedCollections'
   const issues: { path: string, message: string }[] = []
   const requires = Object.entries(pkg.requires ?? {}).map(([name, range]) => {
     const other = installed.get(name)
@@ -341,7 +336,7 @@ async function requirementsOf(db: DbOrTx, pkg: PluginPackageFile): Promise<Pick<
     for (const action of other.uses) {
       const use = collectionAction(action)
       if (use && !shares.includes(use.slug) && ownerOf(use.slug, installed) === pkg.name) {
-        issues.push({ path: sharesPath, message: `${name} uses ${action}, which ${pkg.name} ${pkg.version} does not share` })
+        issues.push({ path: 'capabilities.sharedCollections', message: `${name} uses ${action}, which ${pkg.name} ${pkg.version} does not share` })
       }
     }
   }
@@ -353,11 +348,11 @@ async function requirementsOf(db: DbOrTx, pkg: PluginPackageFile): Promise<Pick<
     // Core's collections, its own, and a required plugin that is missing (reported once, above).
     if (!owner || owner === pkg.name || !installed.has(owner)) continue
     if (!Object.hasOwn(pkg.requires ?? {}, owner)) {
-      issues.push({ path: usesPath, message: `${pkg.name} uses ${action}, a collection of ${owner}, which ${pkg.name} does not require` })
+      issues.push({ path: 'uses', message: `${pkg.name} uses ${action}, a collection of ${owner}, which ${pkg.name} does not require` })
       continue
     }
     if (!installed.get(owner)!.shares.includes(use.slug)) {
-      issues.push({ path: usesPath, message: `${pkg.name} uses ${action}, a collection of ${owner} that ${owner} does not share` })
+      issues.push({ path: 'uses', message: `${pkg.name} uses ${action}, a collection of ${owner} that ${owner} does not share` })
       continue
     }
     const entry = shared.get(use.slug) ?? { plugin: owner, collection: use.slug, actions: [] }
@@ -556,46 +551,32 @@ export interface UnlistedCapabilities {
   capabilities: ResolvedCapabilities
   /** Actions its own actor may perform that its signed `uses` leave out. */
   uses: string[]
-  /**
-   * For a package built before the declaration: the same in its abilities' terms, what its admin agreed to (null for
-   * a package with a declaration).
-   */
-  abilities: PluginAbilities | null
 }
 
 /**
  * What a loaded package's manifest does beyond its signed declaration (decision 0008): its derived capabilities
- * (`derivedCapabilities`) against the declaration (`capabilitiesBeyond`), and its `uses` against the signed ones. A
- * package built before is read through `capabilitiesFromAbilities` (`packageCapabilities`) and compared in its
- * abilities' terms, so it keeps loading while its manifest does nothing its list leaves out. The API leaves a package
- * out for which this is not empty (`hasUnlistedCapabilities`): the consent the admin gave covered the declaration, not
- * the code.
+ * (`derivedCapabilities`) against the declaration (`capabilitiesBeyond`), and its `uses` against the signed ones. The
+ * API leaves a package out for which this is not empty (`hasUnlistedCapabilities`): the consent the admin gave covered
+ * the declaration, not the code.
  */
 export function unlistedCapabilities(plugin: ShadePlugin, pkg: PluginPackageFile): UnlistedCapabilities {
-  const derived = derivedCapabilities(plugin)
-  const declared = packageCapabilities(pkg)
-  const uses = newOf([...new Set(plugin.uses ?? [])].sort(), packageUses(pkg))
-  if (!isLegacyPackage(pkg)) return { capabilities: capabilitiesBeyond(derived, declared), uses, abilities: null }
-  const abilities = abilitiesBeyond(
-    normalizeAbilities({ ...abilitiesOfCapabilities(derived), uses: [...(plugin.uses ?? [])] }),
-    normalizeAbilities({ ...abilitiesOfCapabilities(declared), uses: packageUses(pkg) })
-  )
-  return { capabilities: capabilitiesFromAbilities(abilities), uses: abilities.uses ?? [], abilities }
+  return {
+    capabilities: capabilitiesBeyond(derivedCapabilities(plugin), packageCapabilities(pkg)),
+    uses: newOf([...new Set(plugin.uses ?? [])].sort(), packageUses(pkg))
+  }
 }
 
 /** True when a package's manifest does anything its signed declaration leaves out. */
-export const hasUnlistedCapabilities = (unlisted: UnlistedCapabilities): boolean =>
-  unlisted.abilities ? hasAbilities(unlisted.abilities) : hasCapabilities(unlisted.capabilities) || unlisted.uses.length > 0
+export const hasUnlistedCapabilities = (unlisted: UnlistedCapabilities): boolean => hasCapabilities(unlisted.capabilities) || unlisted.uses.length > 0
 
 /** What `unlistedCapabilities` found, in one line for the log and the Plugins screen. */
 export function describeUnlisted(unlisted: UnlistedCapabilities): string {
-  if (unlisted.abilities) return describeAbilities(unlisted.abilities)
   return [describeCapabilities(unlisted.capabilities), unlisted.uses.length ? `uses ${unlisted.uses.join(', ')}` : ''].filter(Boolean).join('; ')
 }
 
 /**
  * Where a loaded package's manifest shows in the admin that its signed list leaves out (decision 0009; nothing when
- * the list covers it). The API refuses to load a package for which this is not empty, as for its abilities: what the
+ * the list covers it). The API refuses to load a package for which this is not empty, as for its capabilities: what the
  * consent screen showed is what runs.
  */
 export function unlistedAdminPlaces(plugin: ShadePlugin, pkg: PluginPackageFile): PluginAdminPlaces {

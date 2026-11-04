@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { describeUnlisted, hasUnlistedCapabilities, unlistedAdminPlaces, unlistedCapabilities } from '@shadestack/core/services'
 import { requiredPlugins, type DevPlugin, type ShadePlugin } from '@shadestack/core/plugins'
-import { hasAdminPlaces, isLegacyPackage, type PluginPackageFile, type PluginPackageLeftOut } from '@shadestack/core/schema'
+import { hasAdminPlaces, type PluginPackageFile, type PluginPackageLeftOut } from '@shadestack/core/schema'
 import { deprecationWarningsOf, SDK_CONTRACT, type SdkContract } from '@shadestack/plugin-sdk/contract'
 
 /*
@@ -30,10 +30,9 @@ export function unpackPluginPackages(packages: readonly PluginPackageFile[], roo
 /**
  * Imports each unpacked package's plugin.mjs. Throws when its manifest isn't the package it came in (another name or
  * version). A package whose manifest needs more than its signed capabilities and uses say (decision 0008: what the
- * admin consented to; `unlistedCapabilities`, which compares a package built before with its signed abilities, read
- * through `capabilitiesFromAbilities`), or shows in more places of the admin than its signed list says (decision
- * 0009: what the consent screen showed), is refused: left out with the reason (`capabilities`, or `abilities` for a
- * package built before), like a package whose signature no longer checks out.
+ * admin consented to; `unlistedCapabilities`), or shows in more places of the admin than its signed list says (decision
+ * 0009: what the consent screen showed), is refused: left out with the reason `capabilities`, like a package whose
+ * signature no longer checks out.
  * So is one whose manifest requires other plugins than its signed `requires` says (decision 0009): the consent named
  * those, and installing checked them and the shared collections it uses against them.
  */
@@ -45,18 +44,15 @@ export async function importPluginPackages(unpacked: readonly { pkg: PluginPacka
     if (!plugin || plugin.name !== pkg.name || plugin.version !== pkg.version) {
       throw new Error(`The ${pkg.name} ${pkg.version} package's plugin.mjs is not that plugin`)
     }
-    const legacy = isLegacyPackage(pkg)
     const unlisted = unlistedCapabilities(plugin, pkg)
     if (hasUnlistedCapabilities(unlisted)) {
-      refused.push(legacy
-        ? { name: pkg.name, version: pkg.version, reason: 'abilities', detail: `its plugin.mjs can do what its signed abilities do not list (${describeUnlisted(unlisted)}); build and sign it again with shade-plugin build` }
-        : { name: pkg.name, version: pkg.version, reason: 'capabilities', detail: `its plugin.mjs needs what its signed capabilities do not declare (${describeUnlisted(unlisted)}); build and sign it again with shade-plugin build` })
+      refused.push({ name: pkg.name, version: pkg.version, reason: 'capabilities', detail: `its plugin.mjs needs what its signed capabilities do not declare (${describeUnlisted(unlisted)}); build and sign it again with shade-plugin build` })
       continue
     }
     const places = unlistedAdminPlaces(plugin, pkg)
     if (hasAdminPlaces(places)) {
       const listed = (Object.entries(places) as [string, string[]][]).map(([kind, names]) => `${kind}: ${names.join(', ')}`).join('; ')
-      refused.push({ name: pkg.name, version: pkg.version, reason: legacy ? 'abilities' : 'capabilities', detail: `its plugin.mjs shows in places of the admin its signed list does not name (${listed}); build and sign it again with shade-plugin build` })
+      refused.push({ name: pkg.name, version: pkg.version, reason: 'capabilities', detail: `its plugin.mjs shows in places of the admin its signed list does not name (${listed}); build and sign it again with shade-plugin build` })
       continue
     }
     const requires = requirementsText(requiredPlugins(plugin))

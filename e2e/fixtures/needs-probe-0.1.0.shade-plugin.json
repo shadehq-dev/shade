@@ -7,13 +7,14 @@
   "requires": {
     "absent-probe": "^1.0.0"
   },
-  "abilities": {},
+  "capabilities": {},
+  "uses": [],
   "adminPlaces": {},
   "files": {
     "plugin.mjs": "export default {\"description\":\"For the e2e tests of decision 0009\",\"shade\":\"*\",\"name\":\"needs-probe\",\"version\":\"0.1.0\",\"requires\":{\"absent-probe\":\"^1.0.0\"}}\n"
   },
   "signature": {
     "key": "shade-tests-requires",
-    "value": "4XJhrMRL18pVqt6EBScjjVxIFIMZapIBytihiEhXGEH9M+5b0RGaNdHUMNtP3cA3alT7N+Wgre5AZBAa5m0TDg=="
+    "value": "3RLQUYewzIWL4xqQ0AuAzQ1kp4SHXGVuCXhc4P0HFROtFo7VWMHaSfNPLltS4JlpkvGJ0treG2+89gIyyMC1Bw=="
   }
 }

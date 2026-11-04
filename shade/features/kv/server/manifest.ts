@@ -2,7 +2,6 @@ import * as z from 'zod'
 import {
   CapabilityDataSchema,
   derivedLinesOf,
-  kvWords,
   registerCapability,
   widerCapabilityData,
   type CapabilityDefinition
@@ -30,6 +29,12 @@ export const KvParamsSchema = z.strictObject({
   maxValueBytes: z.number().int().min(1).max(KV_MAX_MAX_VALUE_BYTES).optional(),
   data: CapabilityDataSchema
 })
+
+/** The `kv` capability's limits in words, for the consent (a higher quota asks again through its `wider`). */
+const kvWords = (params: KvParams): string[] => [
+  `at most ${params.maxKeys ?? KV_DEFAULT_MAX_KEYS} keys`,
+  `values of at most ${Math.round((params.maxValueBytes ?? KV_DEFAULT_MAX_VALUE_BYTES) / 1024)} KB`
+]
 
 /** A number that grew, in words: `maxKeys 10000 → 20000`. */
 const grew = (label: string, prev: number | undefined, next: number | undefined, fallback: number): string[] =>

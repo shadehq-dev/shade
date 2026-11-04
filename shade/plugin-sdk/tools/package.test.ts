@@ -55,9 +55,8 @@ describe('packaging a plugin (decision 0007)', () => {
       },
       personalData: { need: 'required', params: {}, lines: ['notes'] }
     })
-    // What its own actor may do, beside the declaration; and no abilities, which only packages built before carry.
+    // What its own actor may do, beside the declaration.
     expect(pkg.uses).toEqual([])
-    expect(pkg.abilities).toBeUndefined()
     // The package-probe: one public route, nothing of users.
     expect((await buildPluginPackage(probe)).capabilities).toEqual({ http: { need: 'required', params: {}, lines: ['GET /hello (public)', 'GET /notes (session)'] } })
 

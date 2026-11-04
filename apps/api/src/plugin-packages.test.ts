@@ -13,13 +13,18 @@ const code = [
   '  { method: \'GET\', path: \'/count\', auth: \'public\', rateLimit: { limit: 60, windowMs: 60000, key: \'ip\' }, handler }',
   '] } }'
 ].join('\n')
-const pkg = (version: string, abilities?: PluginPackageFile['abilities']): PluginPackageFile => ({
+const line = (lines: string[]) => ({ need: 'required' as const, params: {}, lines })
+/** What the plugin.mjs needs: its two routes, the user route also as `users`. */
+const declared: PluginPackageFile['capabilities'] = { http: line(['GET /count (public)', 'GET /mine (user)']), users: line(['route GET /mine']) }
+const pkg = (version: string, capabilities: PluginPackageFile['capabilities'] = declared): PluginPackageFile => ({
   format: 2,
   name: 'wish-list',
   version,
   shade: '*',
   description: 'Test only',
-  ...(abilities ? { abilities } : {}),
+  capabilities,
+  uses: [],
+  adminPlaces: {},
   files: { 'plugin.mjs': code.replace('\'1.0.0\'', `'${version}'`) }
 })
 
@@ -27,44 +32,44 @@ const root = mkdtempSync(join(tmpdir(), 'shade-plugin-packages-'))
 afterAll(() => rmSync(root, { recursive: true, force: true }))
 
 describe('loading installed packages (decisions 0007, 0011)', () => {
-  it('refuses a package whose manifest can do more than its signed list of abilities says', async () => {
-    const listed = await importPluginPackages(unpackPluginPackages([pkg('1.0.0', { visitorRoutes: ['GET /mine'], publicRoutes: ['GET /count'] })], join(root, 'listed')))
+  it('refuses a package whose manifest needs more than its signed capabilities declare', async () => {
+    const listed = await importPluginPackages(unpackPluginPackages([pkg('1.0.0')], join(root, 'listed')))
     expect(listed.refused).toEqual([])
     expect(listed.loaded.map(({ plugin }) => plugin.name)).toEqual(['wish-list'])
 
     // The admin consented to a public route only: the user route was never shown, so the package does not load.
-    const hiding = await importPluginPackages(unpackPluginPackages([pkg('1.0.1', { publicRoutes: ['GET /count'] })], join(root, 'hiding')))
+    const hiding = await importPluginPackages(unpackPluginPackages([pkg('1.0.1', { http: line(['GET /count (public)']) })], join(root, 'hiding')))
     expect(hiding.loaded).toEqual([])
-    expect(hiding.refused).toEqual([{ name: 'wish-list', version: '1.0.1', reason: 'abilities', detail: expect.stringContaining('visitorRoutes GET /mine') }])
+    expect(hiding.refused).toEqual([{ name: 'wish-list', version: '1.0.1', reason: 'capabilities', detail: expect.stringContaining('GET /mine (user)') }])
 
-    // A package built before the list existed may do none of it.
-    const old = await importPluginPackages(unpackPluginPackages([pkg('1.0.2')], join(root, 'old')))
-    expect(old.refused).toEqual([{ name: 'wish-list', version: '1.0.2', reason: 'abilities', detail: expect.stringContaining('visitorRoutes GET /mine; publicRoutes GET /count') }])
+    // A package that declares nothing may do none of it.
+    const none = await importPluginPackages(unpackPluginPackages([pkg('1.0.2', {})], join(root, 'none')))
+    expect(none.refused).toEqual([{ name: 'wish-list', version: '1.0.2', reason: 'capabilities', detail: expect.stringContaining('GET /count (public)') }])
   })
 
   it('refuses a package whose manifest shows in more places of the admin than its signed list says (decision 0009)', async () => {
     const admin = 'admin: { widgets: [{ id: "to-ship", label: "To ship", file: "admin/ToShip.vue", requires: "content.read" }], panels: [{ id: "facts", label: "Facts", file: "admin/Facts.vue", requires: "content.read", collections: ["posts"] }] }, '
-    const withAdmin = (version: string, adminPlaces?: PluginPackageFile['adminPlaces']): PluginPackageFile => {
-      const base = pkg(version, { visitorRoutes: ['GET /mine'], publicRoutes: ['GET /count'] })
-      return { ...base, ...(adminPlaces ? { adminPlaces } : {}), files: { 'plugin.mjs': base.files['plugin.mjs']!.replace('server: {', `${admin}server: {`) } }
+    const withAdmin = (version: string, adminPlaces: PluginPackageFile['adminPlaces'] = {}): PluginPackageFile => {
+      // Its declaration names the places too (for information); here only the signed list of places differs.
+      const base = pkg(version, { ...declared, adminPlaces: line(['panels posts', 'widgets to-ship']) })
+      return { ...base, adminPlaces, files: { 'plugin.mjs': base.files['plugin.mjs']!.replace('server: {', `${admin}server: {`) } }
     }
     const listed = await importPluginPackages(unpackPluginPackages([withAdmin('2.0.0', { widgets: ['to-ship'], panels: ['posts'] })], join(root, 'places-listed')))
     expect(listed.refused).toEqual([])
     // The consent screen showed the widget only: the panel beside the posts was never shown, so the package does not load.
     const hiding = await importPluginPackages(unpackPluginPackages([withAdmin('2.0.1', { widgets: ['to-ship'] })], join(root, 'places-hiding')))
     expect(hiding.loaded).toEqual([])
-    expect(hiding.refused).toEqual([{ name: 'wish-list', version: '2.0.1', reason: 'abilities', detail: expect.stringContaining('panels: posts') }])
-    // A package built before the list existed shows in none.
-    const old = await importPluginPackages(unpackPluginPackages([withAdmin('2.0.2')], join(root, 'places-old')))
-    expect(old.refused).toEqual([{ name: 'wish-list', version: '2.0.2', reason: 'abilities', detail: expect.stringContaining('widgets: to-ship; panels: posts') }])
+    expect(hiding.refused).toEqual([{ name: 'wish-list', version: '2.0.1', reason: 'capabilities', detail: expect.stringContaining('panels: posts') }])
+    // A package whose list is empty shows in none.
+    const none = await importPluginPackages(unpackPluginPackages([withAdmin('2.0.2')], join(root, 'places-none')))
+    expect(none.refused).toEqual([{ name: 'wish-list', version: '2.0.2', reason: 'capabilities', detail: expect.stringContaining('widgets: to-ship; panels: posts') }])
   })
 })
 
 describe('loading installed packages that build on other plugins (decision 0009)', () => {
   it('refuses a package whose manifest requires other plugins than its signed list says', async () => {
-    const abilities = { visitorRoutes: ['GET /mine'], publicRoutes: ['GET /count'] }
     const requiring = (version: string, signed?: Record<string, string>): PluginPackageFile => {
-      const base = pkg(version, abilities)
+      const base = pkg(version)
       return { ...base, ...(signed ? { requires: signed } : {}), files: { 'plugin.mjs': base.files['plugin.mjs']!.replace('server: {', 'requires: { shelf: \'^1.0.0\' }, server: {') } }
     }
     const listed = await importPluginPackages(unpackPluginPackages([requiring('3.0.0', { shelf: '^1.0.0' })], join(root, 'requires-listed')))

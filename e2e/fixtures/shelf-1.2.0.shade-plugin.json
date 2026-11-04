@@ -4,17 +4,22 @@
   "version": "1.2.0",
   "shade": "*",
   "description": "For the e2e tests of decision 0009",
-  "abilities": {
-    "sharedCollections": [
-      "shelf-items"
-    ]
+  "capabilities": {
+    "sharedCollections": {
+      "need": "required",
+      "params": {},
+      "lines": [
+        "shelf-items"
+      ]
+    }
   },
+  "uses": [],
   "adminPlaces": {},
   "files": {
     "plugin.mjs": "export default {\"description\":\"For the e2e tests of decision 0009\",\"shade\":\"*\",\"name\":\"shelf\",\"version\":\"1.2.0\"}\n"
   },
   "signature": {
     "key": "shade-tests-requires",
-    "value": "D3FGg9BviiPEsGWotcnAZjdwmVc5wVrCkAPTuzlsyo2gBNJjJmCuVlSs3GXar04NIz9Qq+7Ic2VFOpLDP4/XCg=="
+    "value": "Tp7Oi0ZepoEEY4ZGAKZVJJ+QTW7R1AH4IR0Hn9uQ3YEfTKE3TI/soX4d9wXWPOzrM/ouWjdCfH8+kTEpSZ+fCQ=="
   }
 }
