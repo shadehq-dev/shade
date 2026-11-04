@@ -1,4 +1,4 @@
-import { backgroundWorkStatus, getAlertRules, listAlerts, listErrors, pluginHasAdminPart, reportPluginPartError, reportSiteError, setErrorResolved, updateAlertRules, validation } from '@shadestack/core/services'
+import { backgroundWorkStatus, forbidden, getAlertRules, listAlerts, listErrors, pluginHasAdminPart, reportPluginPartError, reportSiteError, setErrorResolved, updateAlertRules, validation } from '@shadestack/core/services'
 import { ErrorListQuery, PluginPartErrorInput, ResolveErrorInput, SITE_ERROR_BODY_LIMIT, SiteErrorInput, UpdateAlertRulesInput } from '@shadestack/core/schema'
 import { bodyLimit } from 'hono/body-limit'
 import type { MiddlewareHandler } from 'hono'
@@ -32,7 +32,7 @@ export const reportLimit: MiddlewareHandler<AppEnv> = bodyLimit({
  * Only the site's own pages report errors (`siteRule`): a request whose `Origin` is not the Site URL's origin, or that
  * has none, is refused before anything is read.
  */
-export const siteOrigin: MiddlewareHandler<AppEnv> = originGuard(siteRule, 'Error reports are taken from the site only')
+export const siteOrigin: MiddlewareHandler<AppEnv> = originGuard(siteRule, () => forbidden('Error reports are taken from the site only'))
 
 /** A browser error from the site (routes/user.ts: POST /api/v1/user/errors; no session). Answers 204. */
 export async function report(c: Ctx) {
