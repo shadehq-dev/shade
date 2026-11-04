@@ -8,9 +8,9 @@ import { apiTokens, authSessions, authVerifications } from './team.sql'
 import { teamMembers } from '../../../kernel/identity/identity.sql'
 
 /*
- * What users keep about editors, and for how long (decision 0018): their accounts, what they did (the audit
- * log, found by their account), API tokens and sign-ins; and the admin language they chose, for email.
- * Registered by users itself (cleanup step 5), so privacy and retention never read its tables.
+ * What the team part keeps about team members, and for how long (decision 0018): their accounts, what they did (the
+ * audit log, found by their account), API tokens and sign-ins; and the admin language they chose, for email.
+ * Registered by the team part itself (cleanup step 5), so privacy and retention never read its tables.
  */
 
 // Editors' accounts: removed under Users (which keeps an admin), never from here.
