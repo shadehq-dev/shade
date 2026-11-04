@@ -1016,3 +1016,65 @@ export function startPageInteractions(given: Partial<InteractionHost> = {}): Int
   }
   return startInteractions(input, given)
 }
+
+export interface BootOptions {
+  /** The page's interactions as data; default: read from the page's JSON script (`startPageInteractions`). */
+  interactions?: unknown
+  /** Settles once the page's islands show their first views, so those are the elements animated; default: now. */
+  islandsReady?: Promise<unknown>
+}
+
+/**
+ * A page's interactions running in the browser, the same with every framework (review rendering 4): started once the
+ * islands are mounted, playing what an island's `playInteraction` asks for (the `shade:interaction` event, with its tree
+ * and the element whose action ran), and started again, once per frame, when an island replaces an element it
+ * animates. Returns what stops it all. Astro's `ShadeInteractions` and the other frameworks' `ShadeTree` call it.
+ */
+export function bootPageInteractions(options: BootOptions = {}): () => void {
+  if (typeof document === 'undefined') return () => undefined
+  let runtime: InteractionsRuntime | null = null
+  let restart = 0
+  let stopped = false
+  const start = () => {
+    runtime?.stop()
+    runtime = options.interactions === undefined ? startPageInteractions() : startInteractions(options.interactions)
+  }
+
+  // An island's `playInteraction`: its tree's interaction, from the element whose action ran. The runtime reports
+  // what it can't play.
+  const play = (event: Event) => {
+    const detail = (event as CustomEvent<{ interaction?: unknown, tree?: unknown, from?: unknown }>).detail
+    if (typeof detail?.interaction !== 'string') return
+    void runtime?.play(detail.interaction, {
+      ...(typeof detail.tree === 'string' ? { tree: detail.tree } : {}),
+      ...(detail.from instanceof Element ? { from: detail.from } : {})
+    }).catch(() => {})
+  }
+  document.addEventListener('shade:interaction', play)
+
+  // An island that replaced an animated element: the runtime starts again on the new one, once per frame.
+  const replacedAnimated = (records: MutationRecord[]) => records.some(record => [...record.removedNodes].some(node =>
+    node instanceof Element && (node.hasAttribute(INTERACTION_ATTRIBUTE) || node.querySelector(`[${INTERACTION_ATTRIBUTE}]`) !== null)))
+  const observer = new MutationObserver((records) => {
+    if (!replacedAnimated(records) || restart) return
+    restart = requestAnimationFrame(() => {
+      restart = 0
+      start()
+    })
+  })
+  observer.observe(document.body, { childList: true, subtree: true })
+
+  void (options.islandsReady ?? Promise.resolve()).then(() => requestAnimationFrame(() => {
+    if (!stopped) start()
+  }))
+  return () => {
+    stopped = true
+    document.removeEventListener('shade:interaction', play)
+    observer.disconnect()
+    if (restart) cancelAnimationFrame(restart)
+    runtime?.stop()
+    runtime = null
+  }
+}
+
+export { hasPageInteractions } from './present'

@@ -1,4 +1,5 @@
 import { callUserRoute } from '@shadestack/client/user'
+import { hasPageInteractions } from '@shadestack/interactions/present'
 import type { HeadData, RenderResult } from '@shadestack/render'
 import { connectIsland, createIsland, isScriptJson, reportRenderIssues, isWritableTag, writableAttributes, type Island, type ResolvedClientIsland, type ResolvedCode, type ResolvedNode } from '@shadestack/render/island'
 import { defineComponent, h, onBeforeUnmount, onMounted, ref, shallowRef, useSSRContext, watch, type Component, type PropType, type VNodeChild } from 'vue'
@@ -112,11 +113,37 @@ function noStore(): void {
  * The page: `<ShadeTree :result="resolvePage(…)" />`. Link `@shadestack/render/render.css` once. Code components
  * (decision 0021): pass the frontend's components by name as `code`.
  */
+/**
+ * A page's interactions (decision 0015) running in the browser: the runtime is loaded once the page is mounted, given
+ * the interactions as data and started as with every framework (`bootPageInteractions`); it stops when the page goes.
+ * Renders nothing.
+ */
+const ShadeInteractions = defineComponent({
+  name: 'ShadeInteractions',
+  props: { interactions: { type: Object as PropType<object>, required: true } },
+  setup(props) {
+    let stop = () => {}
+    let gone = false
+    onMounted(() => {
+      void import('@shadestack/interactions/runtime').then((runtime) => {
+        if (!gone) stop = runtime.bootPageInteractions({ interactions: props.interactions })
+      })
+    })
+    onBeforeUnmount(() => {
+      gone = true
+      stop()
+    })
+    return () => null
+  }
+})
+
 export const ShadeTree = defineComponent({
   name: 'ShadeTree',
   props: {
     result: { type: Object as PropType<Pick<RenderResult, 'nodes'> & Partial<Pick<RenderResult, 'personal' | 'issues'>>>, required: true },
-    code: { type: Object as PropType<CodeComponents>, default: undefined }
+    code: { type: Object as PropType<CodeComponents>, default: undefined },
+    /** The page's interactions, as the content API gives them: they run in the browser. */
+    interactions: { type: null as unknown as PropType<unknown>, default: undefined }
   },
   setup(props) {
     // Rendered for a user: never for a shared cache.
@@ -126,7 +153,7 @@ export const ShadeTree = defineComponent({
     onMounted(() => {
       void import('@shadestack/render/dom').then(dom => dom.defineWidgets())
     })
-    return () => props.result.nodes.map((node, index) => renderNode(node, index, props.code))
+    return () => [...props.result.nodes.map((node, index) => renderNode(node, index, props.code)), ...(hasPageInteractions(props.interactions) ? [h(ShadeInteractions, { interactions: props.interactions as unknown as object })] : [])]
   }
 })
 

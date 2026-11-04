@@ -19,7 +19,7 @@
  * again here) as `interactions`, and give `resolvePage` their nodes (`interactionNodes`); the page then gets them and
  * the runtime (`ShadeInteractions`), and a page without any loads nothing.
  */
-import { readPageInteractions, serializePageInteractions } from '@shadestack/interactions'
+import { pageInteractionsJson } from '@shadestack/interactions'
 import { reportRenderIssues, serverIslandPayload, type RenderResult } from '@shadestack/render'
 import ShadeInteractions from './ShadeInteractions.astro'
 import ShadeNodes from './ShadeNodes.astro'
@@ -37,15 +37,7 @@ interface Props {
 
 const { result, userApi, code, context, interactions } = Astro.props
 /** The interactions as JSON for the page, or null: none, or a copy that doesn't read as interactions. */
-const interactionsJson = (() => {
-  if (!interactions) return null
-  try {
-    const page = readPageInteractions(interactions)
-    return page.interactions.length ? serializePageInteractions(page) : null
-  } catch {
-    return null
-  }
-})()
+const interactionsJson = pageInteractionsJson(interactions)
 if (result.personal) Astro.response.headers.set('cache-control', 'private, no-store')
 // What the render left out and why, for whoever runs the site (once per issue).
 reportRenderIssues(result)

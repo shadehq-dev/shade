@@ -1,7 +1,8 @@
 import { createElement, Fragment, type ReactNode } from 'react'
+import { hasPageInteractions } from '@shadestack/interactions/present'
 import type { HeadData, RenderResult } from '@shadestack/render'
 import { isScriptJson, reportRenderIssues } from '@shadestack/render/island'
-import { ShadeClientIsland, ShadeWidgets } from './island'
+import { ShadeClientIsland, ShadeInteractions, ShadeWidgets } from './island'
 import { renderNodes, type CodeComponents } from './nodes'
 
 /**
@@ -10,12 +11,12 @@ import { renderNodes, type CodeComponents } from './nodes'
  * the visitor the page passed to `resolvePage` (resolve on a dynamic route, with the visitor's projection, for pages
  * that have them). Link `@shadestack/render/render.css` and the site's compiled styles once in the root layout. Code
  * components (decision 0021): pass the frontend's components by name as `code`, the names the page gave `resolvePage`
- * as `codeComponents`.
+ * as `codeComponents`. A page's interactions (`interactions`, as the content API gives them) run in the browser.
  */
-export function ShadeTree({ result, code }: { result: Pick<RenderResult, 'nodes'> & Partial<Pick<RenderResult, 'issues'>>, code?: CodeComponents }): ReactNode {
+export function ShadeTree({ result, code, interactions }: { result: Pick<RenderResult, 'nodes'> & Partial<Pick<RenderResult, 'issues'>>, code?: CodeComponents, interactions?: unknown }): ReactNode {
   // What the render left out and why, for whoever runs the site (on the server, once per issue).
   reportRenderIssues(result)
-  return createElement(Fragment, null, renderNodes(result.nodes, ShadeClientIsland, code), createElement(ShadeWidgets))
+  return createElement(Fragment, null, renderNodes(result.nodes, ShadeClientIsland, code), createElement(ShadeWidgets), hasPageInteractions(interactions) ? createElement(ShadeInteractions, { interactions }) : null)
 }
 
 /**

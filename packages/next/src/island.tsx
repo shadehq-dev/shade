@@ -29,3 +29,23 @@ export function ShadeWidgets(): ReactNode {
   }, [])
   return null
 }
+
+/**
+ * A page's interactions (decision 0015) running in the browser: the runtime is loaded once the page is mounted, given
+ * the interactions as data (it reads them itself) and started as with every framework (`bootPageInteractions`); it stops
+ * when the page goes. `ShadeTree` renders it only for a page that has interactions. Renders nothing.
+ */
+export function ShadeInteractions({ interactions }: { interactions: unknown }): ReactNode {
+  useEffect(() => {
+    let stop = () => {}
+    let gone = false
+    void import('@shadestack/interactions/runtime').then((runtime) => {
+      if (!gone) stop = runtime.bootPageInteractions({ interactions })
+    })
+    return () => {
+      gone = true
+      stop()
+    }
+  }, [interactions])
+  return null
+}

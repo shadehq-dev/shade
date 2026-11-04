@@ -25,6 +25,7 @@
   },
   "dependencies": {
     "@shadestack/client": "workspace:*",
+    "@shadestack/interactions": "workspace:*",
     "@shadestack/render": "workspace:*"
   },
   "devDependencies": {

@@ -226,6 +226,9 @@ importers:
       '@shadestack/client':
         specifier: workspace:*
         version: link:../client
+      '@shadestack/interactions':
+        specifier: workspace:*
+        version: link:../interactions
       '@shadestack/render':
         specifier: workspace:*
         version: link:../render
@@ -251,6 +254,9 @@ importers:
       '@shadestack/client':
         specifier: workspace:*
         version: link:../client
+      '@shadestack/interactions':
+        specifier: workspace:*
+        version: link:../interactions
       '@shadestack/render':
         specifier: workspace:*
         version: link:../render
@@ -290,6 +296,9 @@ importers:
       '@shadestack/client':
         specifier: workspace:*
         version: link:../client
+      '@shadestack/interactions':
+        specifier: workspace:*
+        version: link:../interactions
       '@shadestack/render':
         specifier: workspace:*
         version: link:../render
