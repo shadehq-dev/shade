@@ -124,7 +124,8 @@ const Env = z.object({
   /** JSON body limit for ordinary requests. Uploads have their own limit (MAX_UPLOAD_BYTES). */
   BODY_LIMIT_BYTES: z.coerce.number().int().min(1024).default(1024 * 1024),
   /**
-   * Shared with a static host's proxy in front of the site (Cloudflare Pages' worker), at least 32 characters. A
+   * Shared with a static host's proxy in front of the site (Cloudflare Pages' worker, Netlify's Edge Function), at
+   * least 32 characters. A
    * request that carries it in `X-Shade-Proxy-Secret` names its visitor in `X-Shade-Client-Ip`, so per-visitor limits
    * (sign-in, forms) count each visitor, not the host's address (http/client-ip.ts). Empty: those headers are ignored.
    */
