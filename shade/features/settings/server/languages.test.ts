@@ -46,11 +46,6 @@ describe.skipIf(!TEST_DATABASE_URL)('site languages', () => {
     await expect(updateSettings(admin, { languages: { default: 'nl', others: [{ code: 'english', visible: true }] } })).rejects.toMatchObject({ code: 'VALIDATION' })
   })
 
-  it('reads an older single `locale` as the default language', async () => {
-    await test.db.insert(tables.settings).values({ id: 1, values: { siteName: 'Old', siteUrl: 'https://old.example', locale: 'en-GB', defaultSeo: { titleTemplate: '%s' } } as never })
-    expect((await getSettings(context('admin'))).languages).toEqual({ default: 'en', others: [] })
-  })
-
   it('fixes the default language once there is content', async () => {
     const admin = context('admin')
     await updateSettings(admin, { languages: { default: 'en', others: [] } })

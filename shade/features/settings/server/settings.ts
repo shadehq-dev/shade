@@ -25,12 +25,10 @@ function changedPaths(before: unknown, after: unknown, base = ''): string[] {
   return JSON.stringify(before) === JSON.stringify(after) ? [] : [base]
 }
 
-/** Stored settings merged onto the defaults (older rows may lack newer keys; a single `locale` became `languages`). */
+/** Stored settings merged onto the defaults (a row may lack keys added since it was saved). */
 function readSettings(stored: unknown): SiteSettings {
-  const value = (stored ?? {}) as Partial<SiteSettings> & { locale?: string }
-  const languages = value.languages ?? (value.locale ? { default: value.locale.split('-')[0]!, others: [] } : DEFAULT_SETTINGS.languages)
-  const { locale: _legacy, ...rest } = value
-  const merged = { ...DEFAULT_SETTINGS, ...rest, languages, defaultSeo: { ...DEFAULT_SETTINGS.defaultSeo, ...(value.defaultSeo ?? {}) } }
+  const value = (stored ?? {}) as Partial<SiteSettings>
+  const merged = { ...DEFAULT_SETTINGS, ...value, defaultSeo: { ...DEFAULT_SETTINGS.defaultSeo, ...(value.defaultSeo ?? {}) } }
   const parsed = SiteSettings.safeParse(merged)
   return parsed.success ? parsed.data : DEFAULT_SETTINGS
 }
