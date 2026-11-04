@@ -1,0 +1,626 @@
+{
+  "description": "What the accessibility checker (decision 0016) assumes the renderers (B4) render, as fixtures: a page tree with its components (and their property defaults), and the HTML it renders in English, class attributes as the checker reads them. The checker's own test renders each case with its expansion; B4's conformance suite runs the same cases against every renderer, comparing the HTML (attribute order and whitespace between tags aside), so the checker and the renderers can't drift apart.",
+  "cases": [
+    {
+      "name": "an instance's classes go on every top element of its component, after the element's own",
+      "page": [
+        {
+          "id": "i1",
+          "type": "component",
+          "component": "pair",
+          "classes": [
+            "card"
+          ]
+        }
+      ],
+      "components": {
+        "pair": [
+          {
+            "id": "a",
+            "type": "element",
+            "tag": "p",
+            "classes": [
+              "lead"
+            ],
+            "children": [
+              {
+                "id": "a-t",
+                "type": "text",
+                "value": {
+                  "kind": "literal",
+                  "value": {
+                    "en": "One"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": "b",
+            "type": "element",
+            "tag": "p",
+            "children": [
+              {
+                "id": "b-t",
+                "type": "text",
+                "value": {
+                  "kind": "literal",
+                  "value": {
+                    "en": "Two"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "html": "<p class=\"lead card\">One</p><p class=\"card\">Two</p>",
+      "interfaces": {
+        "pair": {
+          "props": {},
+          "root": "p",
+          "phrasing": false,
+          "interactive": false,
+          "tags": [
+            "p"
+          ],
+          "islands": false,
+          "embeds": false,
+          "slots": {}
+        }
+      }
+    },
+    {
+      "name": "slot content at the top of a component doesn't get the instance's classes; a slot's fallback, the component's own content, does",
+      "page": [
+        {
+          "id": "i1",
+          "type": "component",
+          "component": "wrap",
+          "classes": [
+            "card"
+          ],
+          "slots": {
+            "body": [
+              {
+                "id": "own",
+                "type": "element",
+                "tag": "p",
+                "classes": [
+                  "own"
+                ],
+                "children": [
+                  {
+                    "id": "own-t",
+                    "type": "text",
+                    "value": {
+                      "kind": "literal",
+                      "value": {
+                        "en": "Page text"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "i2",
+          "type": "component",
+          "component": "wrap",
+          "classes": [
+            "card"
+          ]
+        }
+      ],
+      "components": {
+        "wrap": [
+          {
+            "id": "s",
+            "type": "slot",
+            "name": "body",
+            "fallback": [
+              {
+                "id": "f",
+                "type": "element",
+                "tag": "p",
+                "children": [
+                  {
+                    "id": "f-t",
+                    "type": "text",
+                    "value": {
+                      "kind": "literal",
+                      "value": {
+                        "en": "Fallback"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "html": "<p class=\"own\">Page text</p><p class=\"card\">Fallback</p>",
+      "interfaces": {
+        "wrap": {
+          "props": {},
+          "phrasing": true,
+          "interactive": false,
+          "tags": [
+            "p"
+          ],
+          "islands": false,
+          "embeds": false,
+          "slots": {
+            "body": {}
+          }
+        }
+      }
+    },
+    {
+      "name": "an island renders a wrapper element without classes; the instance's classes go on the island's top elements",
+      "page": [
+        {
+          "id": "i1",
+          "type": "component",
+          "component": "live",
+          "classes": [
+            "card"
+          ]
+        }
+      ],
+      "components": {
+        "live": [
+          {
+            "id": "isl",
+            "type": "island",
+            "render": "server",
+            "children": [
+              {
+                "id": "p",
+                "type": "element",
+                "tag": "p",
+                "children": [
+                  {
+                    "id": "p-t",
+                    "type": "text",
+                    "value": {
+                      "kind": "literal",
+                      "value": {
+                        "en": "Hello"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "html": "<div><p class=\"card\">Hello</p></div>",
+      "interfaces": {
+        "live": {
+          "props": {},
+          "phrasing": false,
+          "interactive": false,
+          "tags": [
+            "p"
+          ],
+          "islands": true,
+          "embeds": false,
+          "slots": {}
+        }
+      },
+      "rendererHtml": "<shade-island data-shade-island=\"i1/isl\"><p class=\"card\">Hello</p></shade-island>",
+      "rendererNote": "The checker stands for any wrapper element; a renderer writes SHADE's, <shade-island> with the island's key (display: contents)."
+    },
+    {
+      "name": "an instance at the top of a component: the inner instance's classes, then the outer one's",
+      "page": [
+        {
+          "id": "i1",
+          "type": "component",
+          "component": "outer",
+          "classes": [
+            "outer-class"
+          ]
+        }
+      ],
+      "components": {
+        "outer": [
+          {
+            "id": "in",
+            "type": "component",
+            "component": "inner",
+            "classes": [
+              "inner-class"
+            ]
+          }
+        ],
+        "inner": [
+          {
+            "id": "d",
+            "type": "element",
+            "tag": "div",
+            "classes": [
+              "own"
+            ],
+            "children": [
+              {
+                "id": "d-t",
+                "type": "text",
+                "value": {
+                  "kind": "literal",
+                  "value": {
+                    "en": "Box"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "html": "<div class=\"own inner-class outer-class\">Box</div>",
+      "interfaces": {
+        "outer": {
+          "props": {},
+          "root": "div",
+          "phrasing": false,
+          "interactive": false,
+          "tags": [
+            "div"
+          ],
+          "islands": false,
+          "embeds": false,
+          "slots": {}
+        },
+        "inner": {
+          "props": {},
+          "root": "div",
+          "phrasing": false,
+          "interactive": false,
+          "tags": [
+            "div"
+          ],
+          "islands": false,
+          "embeds": false,
+          "slots": {}
+        }
+      }
+    },
+    {
+      "name": "an attribute bound to a property the instance leaves unset (no default) is left out, so an alt bound to it is no alt; an empty one stays",
+      "page": [
+        {
+          "id": "i1",
+          "type": "component",
+          "component": "figure"
+        },
+        {
+          "id": "i2",
+          "type": "component",
+          "component": "figure",
+          "props": {
+            "alt": {
+              "kind": "literal",
+              "value": {
+                "en": ""
+              }
+            }
+          }
+        },
+        {
+          "id": "i3",
+          "type": "component",
+          "component": "figure",
+          "props": {
+            "alt": {
+              "kind": "literal",
+              "value": {
+                "en": "A dog"
+              }
+            }
+          }
+        }
+      ],
+      "components": {
+        "figure": [
+          {
+            "id": "img",
+            "type": "element",
+            "tag": "img",
+            "attributes": {
+              "src": {
+                "kind": "literal",
+                "value": "/media/dog.jpg"
+              },
+              "alt": {
+                "kind": "binding",
+                "expression": {
+                  "type": "path",
+                  "root": "props",
+                  "keys": [
+                    "alt"
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      },
+      "html": "<img src=\"/media/dog.jpg\"><img src=\"/media/dog.jpg\" alt=\"\"><img src=\"/media/dog.jpg\" alt=\"A dog\">",
+      "interfaces": {
+        "figure": {
+          "props": {
+            "alt": {
+              "type": "text"
+            }
+          },
+          "root": "img",
+          "phrasing": true,
+          "interactive": false,
+          "tags": [
+            "img"
+          ],
+          "islands": false,
+          "embeds": false,
+          "slots": {}
+        }
+      },
+      "rendererHtml": "<img src=\"/media/dog.jpg\" alt=\"\"><img src=\"/media/dog.jpg\" alt=\"\"><img src=\"/media/dog.jpg\" alt=\"A dog\">",
+      "rendererNote": "The checker reports the image without alt (an error); a renderer then writes it with alt=\"\" and reports it too (decision 0016 point 9)."
+    },
+    {
+      "name": "a text bound to an unset property renders nothing, and an If on a property the instance sets shows only its branch",
+      "page": [
+        {
+          "id": "i1",
+          "type": "component",
+          "component": "label",
+          "props": {
+            "strong": {
+              "kind": "literal",
+              "value": true
+            }
+          }
+        }
+      ],
+      "components": {
+        "label": [
+          {
+            "id": "w",
+            "type": "element",
+            "tag": "span",
+            "children": [
+              {
+                "id": "t",
+                "type": "text",
+                "value": {
+                  "kind": "binding",
+                  "expression": {
+                    "type": "path",
+                    "root": "props",
+                    "keys": [
+                      "text"
+                    ]
+                  }
+                }
+              },
+              {
+                "id": "c",
+                "type": "if",
+                "condition": {
+                  "kind": "binding",
+                  "expression": {
+                    "type": "path",
+                    "root": "props",
+                    "keys": [
+                      "strong"
+                    ]
+                  }
+                },
+                "then": [
+                  {
+                    "id": "s",
+                    "type": "element",
+                    "tag": "strong",
+                    "children": [
+                      {
+                        "id": "s-t",
+                        "type": "text",
+                        "value": {
+                          "kind": "literal",
+                          "value": {
+                            "en": "Yes"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "else": [
+                  {
+                    "id": "e-t",
+                    "type": "text",
+                    "value": {
+                      "kind": "literal",
+                      "value": {
+                        "en": "No"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "html": "<span><strong>Yes</strong></span>",
+      "interfaces": {
+        "label": {
+          "props": {
+            "text": {
+              "type": "text"
+            },
+            "strong": {
+              "type": "toggle"
+            }
+          },
+          "root": "span",
+          "phrasing": true,
+          "interactive": false,
+          "tags": [
+            "span",
+            "strong"
+          ],
+          "islands": false,
+          "embeds": false,
+          "slots": {}
+        }
+      }
+    },
+    {
+      "name": "a property set to one the instance around leaves unset (with no default there) takes the component's own default; one set there is passed on",
+      "page": [
+        {
+          "id": "i1",
+          "type": "component",
+          "component": "card"
+        },
+        {
+          "id": "i2",
+          "type": "component",
+          "component": "card",
+          "props": {
+            "cta": {
+              "kind": "literal",
+              "value": {
+                "en": "Buy"
+              }
+            }
+          }
+        }
+      ],
+      "components": {
+        "card": [
+          {
+            "id": "in",
+            "type": "component",
+            "component": "button",
+            "props": {
+              "label": {
+                "kind": "binding",
+                "expression": {
+                  "type": "path",
+                  "root": "props",
+                  "keys": [
+                    "cta"
+                  ]
+                }
+              }
+            }
+          }
+        ],
+        "button": [
+          {
+            "id": "b",
+            "type": "element",
+            "tag": "button",
+            "attributes": {
+              "type": {
+                "kind": "literal",
+                "value": "button"
+              }
+            },
+            "children": [
+              {
+                "id": "b-t",
+                "type": "text",
+                "value": {
+                  "kind": "binding",
+                  "expression": {
+                    "type": "path",
+                    "root": "props",
+                    "keys": [
+                      "label"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "defaults": {
+        "button": {
+          "label": {
+            "en": "Go"
+          }
+        }
+      },
+      "html": "<button type=\"button\">Go</button><button type=\"button\">Buy</button>",
+      "interfaces": {
+        "card": {
+          "props": {
+            "cta": {
+              "type": "text"
+            }
+          },
+          "root": "button",
+          "phrasing": true,
+          "interactive": true,
+          "tags": [
+            "button"
+          ],
+          "islands": false,
+          "embeds": false,
+          "slots": {}
+        },
+        "button": {
+          "props": {
+            "label": {
+              "type": "text"
+            }
+          },
+          "root": "button",
+          "phrasing": true,
+          "interactive": true,
+          "tags": [
+            "button"
+          ],
+          "islands": false,
+          "embeds": false,
+          "slots": {}
+        }
+      }
+    },
+    {
+      "name": "the layout's main wraps the page when the layout says so",
+      "page": [
+        {
+          "id": "h",
+          "type": "element",
+          "tag": "h1",
+          "children": [
+            {
+              "id": "h-t",
+              "type": "text",
+              "value": {
+                "kind": "literal",
+                "value": {
+                  "en": "Title"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "main": true,
+      "components": {},
+      "html": "<main><h1>Title</h1></main>",
+      "interfaces": {}
+    }
+  ]
+}

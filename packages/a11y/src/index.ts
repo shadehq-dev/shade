@@ -14,8 +14,8 @@
  *   page, first children, ids, references and landmarks (`structure.ts`), alt texts, names, labels, controls a
  *   keyboard can reach and hidden focus (`content.ts`), the language of parts (`language.ts`), contrast in every mode
  *   (gradients and the colour below images too) and focus styles that show (`styling.ts`).
- * - **The renderers' contract** (`fixtures/renderer-contract.json`, exported as `@shadestack/a11y/renderer-contract.json`):
- *   what the checker assumes B4 renders, for B4's conformance suite to run against every renderer.
+ * - **The renderers' contract** (`@shadestack/render/renderer-contract.json`, in render's conformance suite): what the
+ *   checker assumes a renderer renders; the suite holds every renderer to it, `contract.test.ts` the checker.
  * - **The issues** (`model.ts`): each with its rule, severity and message, the node it concerns in the tree that holds
  *   it, and the component instances the page reaches it through.
  */

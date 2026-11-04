@@ -172,6 +172,10 @@ importers:
       '@shadestack/tree':
         specifier: workspace:*
         version: link:../tree
+    devDependencies:
+      '@shadestack/render':
+        specifier: workspace:*
+        version: link:../render
 
   packages/astro:
     dependencies:

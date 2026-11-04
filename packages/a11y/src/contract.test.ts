@@ -1,6 +1,6 @@
 import { isVoid, SCHEMA_VERSION, validateTree, type JsonValue, type TreeNode } from '@shadestack/tree'
+import contract from '@shadestack/render/renderer-contract.json'
 import { describe, expect, it } from 'vitest'
-import contract from './fixtures/renderer-contract.json'
 import { renderPage, type Known, type RenderedNode } from './render'
 import { Reporter } from './report'
 import { interfaces } from './test-helpers'
@@ -8,8 +8,9 @@ import { textIn } from './text'
 
 /*
  * The renderers' contract (decision 0016, B4): what the checker assumes a renderer renders, pinned as fixtures in
- * `fixtures/renderer-contract.json`. This test renders each case with the checker's own expansion and compares the
- * HTML; B4's conformance suite runs the same file against every renderer.
+ * `@shadestack/render`'s `conformance/renderer-contract.json`. This test renders each case with the checker's own
+ * expansion and compares the HTML; render's conformance suite holds every renderer to the same cases (render is only
+ * the test's: the checker doesn't depend on it).
  */
 
 interface ContractCase {

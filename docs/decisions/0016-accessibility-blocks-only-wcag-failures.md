@@ -179,14 +179,16 @@ What changed from the old records:
    The check's worst cases within the limits take under a second in the package's tests (a library built to multiply,
    20,000 references to one id, 45,000 texts under 8 breakpoints, 32 container queries and 2,000 classes); the worker
    and budget are there regardless.
-8. **The renderers' contract** is pinned as fixtures, `packages/a11y/src/fixtures/renderer-contract.json` (exported as
-   `@shadestack/a11y/renderer-contract.json`): an instance's classes on every top element of its component (after the
+8. **The renderers' contract** is pinned as fixtures, `packages/render/src/conformance/renderer-contract.json` (exported
+   as `@shadestack/render/renderer-contract.json`; until 4 November 2026 in `@shadestack/a11y`): an instance's classes on every top element of its component (after the
    element's own, an inner instance's before an outer one's), slot content without them and a slot's fallback with them,
    the island's wrapper without classes, an attribute bound to an unset property left out (so such an `alt` is no alt;
    an empty one stays), a text bound to one rendering nothing, a property set to an unset one taking the component's
    default, a known If showing one branch, and the layout's `<main>` around the page. A component's tree id defaults to
-   its name (dots as dashes). The checker's `contract.test.ts` renders them with its own expansion. Running the same
-   file in the renderers' conformance suite ([0017](0017-frontends-and-the-rendering-core.md)) is to be built.
+   its name (dots as dashes). The checker's `contract.test.ts` renders them with its own expansion, and since 4
+   November 2026 the renderers' conformance suite ([0017](0017-frontends-and-the-rendering-core.md)) holds every renderer
+   to the same file (but the layout's `<main>`, the site's): a case whose HTML rightly differs in a renderer gives
+   `rendererHtml` (SHADE's `<shade-island>` wrapper, and point 9's `alt=""`).
 9. **Images without alt text.** The rendering core writes an image without alt text with `alt=""` and reports it, rather
    than leaving the image out: a page keeps its image and a screen reader never reads out a file name. The checker's
    `image-alt` error stops such a page before it is published.

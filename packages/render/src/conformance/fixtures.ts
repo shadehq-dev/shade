@@ -2,6 +2,7 @@ import type { PlainValue } from '@shadestack/expressions'
 import type { TreeNode } from '@shadestack/tree'
 import type { LibraryComponent, RenderInput } from '../resolve'
 import { bound, el, ex, lit, text, tree } from '../test-helpers'
+import contract from './renderer-contract.json'
 
 /*
  * The conformance suite's fixtures (decision 0017): trees with the HTML every renderer must give for them, the core's
@@ -312,5 +313,35 @@ export const FIXTURES: readonly Fixture[] = [
       })
     ]),
     html: '<div class="shade-accordion"><details class="shade-disclosure" name="shade:page:1" open><summary class="shade-disclosure__summary">Opening hours</summary><div class="shade-disclosure__content"><p>9 to 5</p></div></details><details class="shade-disclosure" name="shade:page:1"><summary class="shade-disclosure__summary">Prices</summary><div class="shade-disclosure__content"><p>Ask us</p></div></details></div><shade-tabs class="shade-tabs"><div role="tablist" class="shade-tabs__list" aria-label="Seasons"><button type="button" role="tab" id="shade:page:2-tab-1" class="shade-tabs__tab" aria-controls="shade:page:2-panel-1" aria-selected="true" tabindex="0">Summer</button><button type="button" role="tab" id="shade:page:2-tab-2" class="shade-tabs__tab" aria-controls="shade:page:2-panel-2" aria-selected="false" tabindex="-1">Winter</button></div><div role="tabpanel" id="shade:page:2-panel-1" class="shade-tabs__panel" aria-labelledby="shade:page:2-tab-1" tabindex="0">Sun</div><div role="tabpanel" id="shade:page:2-panel-2" class="shade-tabs__panel" aria-labelledby="shade:page:2-tab-2" tabindex="0" hidden>Snow</div></shade-tabs><shade-dialog class="shade-dialog"><button type="button" class="shade-dialog__open" aria-haspopup="dialog" aria-controls="shade:page:3">Terms</button><dialog id="shade:page:3" class="shade-dialog__dialog" aria-labelledby="shade:page:3-title"><div class="shade-dialog__header"><h3 id="shade:page:3-title" class="shade-dialog__title">Our terms</h3><button type="button" class="shade-dialog__close">Close</button></div><div class="shade-dialog__body"><p>Be kind.</p></div></dialog></shade-dialog><shade-menu class="shade-menu"><button type="button" id="shade:page:4-button" class="shade-menu__button" aria-haspopup="menu" aria-expanded="false" aria-controls="shade:page:4-menu">Account</button><ul role="menu" id="shade:page:4-menu" class="shade-menu__list" aria-labelledby="shade:page:4-button" hidden><li role="none"><a role="menuitem" class="shade-menu__item" href="/account/orders" tabindex="-1">Orders</a></li><li role="none"><a role="menuitem" class="shade-menu__item" href="https://help.example" tabindex="-1" target="_blank" rel="noopener noreferrer">Help</a></li></ul></shade-menu>'
-  }
+  },
+  // What the accessibility checker assumes a renderer renders (decision 0016, its B4 contract; review rendering 10): each
+  // renderer is held to it here. Not the layout's `main`, which wraps a page in the site's layout, not in a renderer.
+  ...contractFixtures()
 ]
+
+interface ContractCase {
+  name: string
+  page: TreeNode[]
+  components: Record<string, TreeNode[]>
+  interfaces: Record<string, unknown>
+  defaults?: Record<string, Record<string, unknown>>
+  main?: boolean
+  html: string
+  /** Where a renderer's HTML rightly differs from what the checker builds (`rendererNote` says why). */
+  rendererHtml?: string
+}
+
+function contractFixtures(): Fixture[] {
+  return (contract.cases as unknown as ContractCase[]).filter(item => !item.main).map(item => ({
+    name: `accessibility contract: ${item.name}`,
+    checks: 'What the accessibility checker assumes a renderer renders of components, slots and their classes (decision 0016).',
+    input: page(item.page, {
+      components: Object.fromEntries(Object.entries(item.components).map(([name, nodes]) => [name, {
+        tree: tree(...nodes),
+        interface: item.interfaces[name] as LibraryComponent['interface'],
+        defaults: (item.defaults?.[name] ?? {}) as LibraryComponent['defaults']
+      }]))
+    }),
+    html: item.rendererHtml ?? item.html
+  }))
+}
