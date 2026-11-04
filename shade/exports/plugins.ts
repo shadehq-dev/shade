@@ -3,6 +3,13 @@
  * loaded first (manifest-parts.ts), and the parts of features the API reads per plugin.
  */
 import './manifest-parts'
+import { getTableName, is } from 'drizzle-orm'
+import { PgTable } from 'drizzle-orm/pg-core'
+import { registerCoreTables } from '../kernel/plugins/loader'
+import * as tables from './tables'
+
+// A plugin's tables never reach into core's (`validatePlugin`).
+registerCoreTables(Object.values(tables).filter(table => is(table, PgTable)).map(table => getTableName(table as PgTable)))
 
 export * from '../kernel/plugins'
 export { activeMcpTools, type PluginMcpTool } from '../features/ai/server/mcp/manifest'
