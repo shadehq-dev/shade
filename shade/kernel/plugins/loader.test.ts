@@ -57,12 +57,12 @@ const retentionKind = { key: 'items', label: 'x', defaultDays: 30, minDays: 7, p
 afterEach(() => resetPermissions())
 
 describe('validatePlugin', () => {
-  it('rejects a name that is not kebab-case or collides with a core namespace (pages, media, …)', () => {
+  it('rejects a name that is not kebab-case or collides with a core namespace (media, collections, …)', () => {
     expect(() => validatePlugin(testPlugin('Bad_Name'))).toThrow(/kebab-case/)
     expect(() => validatePlugin(testPlugin('media'))).toThrow(/reserved/)
     expect(() => validatePlugin(testPlugin('collections'))).toThrow(/reserved/)
-    // Core's parts and built-in collections too (architecture review, bug 4).
-    for (const name of ['visitors', 'scheduling', 'consent', 'privacy', 'retention', 'data', 'ai', 'navigation', 'footer', 'posts']) {
+    // Core's parts and built-in collections too (architecture review, bug 4); the website's parts are its plugin's.
+    for (const name of ['users', 'calendars', 'consent', 'privacy', 'retention', 'data', 'ai', 'forms', 'queue', 'webhook']) {
       expect(() => validatePlugin(testPlugin(name)), name).toThrow(/reserved/)
     }
     // The areas for managing plugins under /api/plugins, next to the plugins' own routes (cleanup step 7b).

@@ -18,7 +18,9 @@
     "errors": {
       "generic": "Something went wrong. Please try again.",
       "buildHookRedirect": "The build hook answered with a redirect to {target}. Update the build hook address to the new one.",
-      "buildHookRedirectNowhere": "The build hook answered with a redirect. Update the build hook address to the new one."
+      "buildHookRedirectNowhere": "The build hook answered with a redirect. Update the build hook address to the new one.",
+      "webhookRedirect": "The webhook answered with a redirect to {target}. Update the webhook address to the new one.",
+      "webhookRedirectNowhere": "The webhook answered with a redirect. Update the webhook address to the new one."
     },
     "time": {
       "justNow": "just now"

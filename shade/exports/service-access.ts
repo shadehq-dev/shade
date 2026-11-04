@@ -245,7 +245,6 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   // No actor, on purpose.
   addressTitles: open('the titles of published addresses only, which the site shows anyway'),
   adminFrameOrigins: open(CORE_WORK),
-  assertCapability: open('refuses the context of a plugin what its capabilities leave out (decision 0008); core contexts pass'),
   assignUserRole: open(PLUGIN_CONTEXT),
   assignUserRoleAs: open(`${PLUGIN_CONTEXT}, for the user of its request (decision 0011)`),
   availableSlots: open(`${PLUGIN_CONTEXT}; it checks the plugin's calendars capability first, and reaches only its own calendars and bookings (decision 0010 point 8)`),

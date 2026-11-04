@@ -2,6 +2,7 @@ import {
   assertUserAuthRequest,
   confirmUserAddress,
   deleteUser,
+  forbidden,
   notFound,
   validation,
   getUserAccountSettings,
@@ -22,6 +23,7 @@ import {
 import { LIMITS } from '../limits'
 import { ConfirmUserAddressInput, GiveUserRoleInput, UpdateUserInput, UserAccountSettings, UserListQuery } from '@shadestack/core/schema'
 import * as z from 'zod'
+import { fromElsewhere, siteRule } from '../middleware/origin'
 import type { Ctx } from '../env'
 import { body, param, query } from '../input'
 import { forwardAuthHeaders } from '../middleware/auth'
@@ -123,10 +125,8 @@ export function userAuthAction(path: string): string {
 export async function confirm(c: Ctx) {
   const { runtime } = c.var
   if (!await isUserAccountsOn(runtime.db)) throw notFound()
-  const origin = c.req.header('origin')
-  if ((origin && origin !== await runtime.siteOrigin().catch(() => null)) || c.req.header('sec-fetch-site') === 'cross-site') {
-    return c.json({ error: { code: 'FORBIDDEN', message: 'Requests from other sites are refused' } }, 403)
-  }
+  // The site's rule, as the user routes: from the site's own page, never another site's (`siteRule`).
+  if (fromElsewhere(c, await siteRule(c))) throw forbidden('Requests from other sites are refused')
   const input = await body(c, ConfirmUserAddressInput)
   // Per link too, however many addresses ask: guessing the password with one token stays slow.
   await applyRateLimit(c, { ...LIMITS.userConfirmLink, key: { account: `confirm:${input.token}` } })
