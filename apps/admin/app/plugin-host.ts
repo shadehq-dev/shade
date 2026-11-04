@@ -87,6 +87,7 @@ export function installPluginHost(): void {
       useMedia,
       usePluginSwitch,
       useSession,
+      useSettingsForm,
       useUnsavedGuard
     }
   }

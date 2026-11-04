@@ -18,22 +18,25 @@ const toast = useToast()
 const form = useTemplateRef('form')
 
 const { data: saved, refresh } = await useFetch<SiteSettings>('/api/settings', { default: () => structuredClone(DEFAULT_SETTINGS) })
-const state = reactive<SiteSettings>(structuredClone(toRaw(saved.value)))
-watch(saved, value => Object.assign(state, structuredClone(toRaw(value))))
+// The draft, and the question before leaving with changes that are not saved (frontend plan step 5). Keys compare as
+// `changes()` compares them, and an empty one (an empty translation) counts as absent.
+const { state } = useSettingsForm(saved, {
+  comparable: value => Object.fromEntries((Object.keys(value) as (keyof SiteSettings)[]).map(key => [key, comparable(key, value[key])]).filter(([, text]) => text !== 'null'))
+})
 
 const saving = ref(false)
 
 /** Every time zone the browser knows, the stored one first if it is not among them. */
 const timeZones = computed(() => {
   const known = Intl.supportedValuesOf('timeZone')
-  return known.includes(state.timeZone) ? known : [state.timeZone, ...known]
+  return known.includes(state.value.timeZone) ? known : [state.value.timeZone, ...known]
 })
 
 /** One other language's own site name and SEO defaults (known issue 3.7); empty fields use the default language's. */
 function translation(code: string) {
-  state.translations ??= {}
-  state.translations[code] ??= {}
-  return state.translations[code]
+  state.value.translations ??= {}
+  state.value.translations[code] ??= {}
+  return state.value.translations[code]
 }
 
 /**
@@ -56,9 +59,6 @@ function changes(next: SiteSettings): Partial<SiteSettings> {
   }
   return out
 }
-
-// Asks before leaving with changes that are not saved (frontend plan step 5).
-useUnsavedGuard(computed(() => Object.keys(changes(state)).length > 0))
 
 /**
  * The plugins' sections (decision 0009), a tab each after the site's own: plugin configuration, so admins only

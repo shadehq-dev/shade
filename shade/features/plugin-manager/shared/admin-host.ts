@@ -32,7 +32,7 @@ export const ADMIN_HOST_IMPORTS = [
   'useHead', 'useI18n', 'useNuxtApp', 'useOverlay', 'useRoute', 'useRouter', 'useSeoMeta', 'useState', 'useToast',
   // SHADE
   'apiErrorMessage', 'apiErrorOf', 'apiFormErrors', 'formatDate', 'serverMessage', 'slugify', 'timeAgo', 'useCan', 'useConfirm',
-  'useLabel', 'useLanguages', 'useMedia', 'usePluginSwitch', 'useSession', 'useUnsavedGuard'
+  'useLabel', 'useLanguages', 'useMedia', 'usePluginSwitch', 'useSession', 'useSettingsForm', 'useUnsavedGuard'
 ] as const
 
 /**

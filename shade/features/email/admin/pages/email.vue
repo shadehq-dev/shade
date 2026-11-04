@@ -33,11 +33,11 @@ const { data: log, error: logError, refresh: refreshLog } = await useFetch<Pagin
 })
 
 const blank = () => ({ driver: 'smtp' as 'smtp' | 'brevo', fromName: '', fromAddress: '', smtp: { host: '', port: 587, secure: false, username: '' } })
-const state = reactive(structuredClone(toRaw(view.value?.settings) ?? blank()))
 const secrets = reactive<{ smtpPassword: string, brevoApiKey: string }>({ smtpPassword: '', brevoApiKey: '' })
+// The draft, and the question before leaving with changes that are not saved (frontend plan step 5): the settings, or
+// a secret typed in.
+const { state } = useSettingsForm(() => view.value?.settings ?? blank(), { alsoUnsaved: () => !!secrets.smtpPassword || !!secrets.brevoApiKey })
 const saving = ref(false)
-// Asks before leaving with changes that are not saved (frontend plan step 5): the settings, or a secret typed in.
-useUnsavedGuard(computed(() => JSON.stringify(toRaw(state)) !== JSON.stringify(view.value?.settings ?? blank()) || !!secrets.smtpPassword || !!secrets.brevoApiKey))
 const testTo = ref('')
 const testing = ref(false)
 const readonly = computed(() => !can('settings.update'))
@@ -52,7 +52,7 @@ async function save() {
   try {
     await $fetch('/api/email/settings', {
       method: 'PUT',
-      body: { ...toRaw(state), ...(secrets.smtpPassword ? { smtpPassword: secrets.smtpPassword } : {}), ...(secrets.brevoApiKey ? { brevoApiKey: secrets.brevoApiKey } : {}) }
+      body: { ...state.value, ...(secrets.smtpPassword ? { smtpPassword: secrets.smtpPassword } : {}), ...(secrets.brevoApiKey ? { brevoApiKey: secrets.brevoApiKey } : {}) }
     })
     Object.assign(secrets, { smtpPassword: '', brevoApiKey: '' })
     await refresh()

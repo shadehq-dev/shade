@@ -559,6 +559,7 @@
       "useRouter": { "since": "0.1.0", "kind": "import" },
       "useSeoMeta": { "since": "0.1.0", "kind": "import" },
       "useSession": { "since": "0.1.0", "kind": "import" },
+      "useSettingsForm": { "since": "0.1.0", "kind": "import" },
       "useState": { "since": "0.1.0", "kind": "import" },
       "useToast": { "since": "0.1.0", "kind": "import" },
       "useUnsavedGuard": { "since": "0.1.0", "kind": "import" }
@@ -669,7 +670,8 @@
         "Removed before 0.1.0 is released (31 October 2026): the testing entry's deprecated `getPublicPage`, `listPublicPages`, `listPublicRedirects` and `createRedirect`. The site's pages and redirects are the website plugin's read models (decision 0013): `readPluginModel(ctx, '/website/pages')`, `'/website/pages/by-slug'` with `{ slug, locale }`, and `'/website/redirects'`; add a redirect through the website plugin's own service or route.",
         "Payments and calendars reach only the calling plugin's own, from the context SHADE gave its code (decision 0010 points 6 and 8): `createCheckout` takes no `source`; `getPaymentById`, `cancelPayment` and `refundPayment` find only the plugin's payments; `ensureCalendar(ctx, key, name)`, `reserveSlot` without `source` and `cancelBooking(ctx, id)` likewise for calendars and bookings. Calendars need the new `calendars` capability (trusted plugins only). `sendEmail(ctx, message, options?)` takes no `source` from a plugin: the Email screen shows the plugin's name from its context, and a `source` it names is refused.",
         "Removed before 0.1.0 is released (4 November 2026, the refinement review): `maskWebhook` and `isMaskedWebhook` from the server entry, which no plugin used: masking a build hook is core's, on the Frontends screen. `buildHookRedirectMessage` stays.",
-        "Typed settings (4 November 2026, the refinement review): `getPluginSettings<V>(ctx, name)` gives every setting as its field defines it, a stored value that still fits or else the field's `defaultValue` (else its empty value); `InferSettings<typeof fields>` in the shared entry names the values (a field with a `defaultValue` is never null), so a plugin that keeps its settings fields in one constant reads them typed, without parsing by hand. A new field kind, `emails` (`{ kind: 'emails', name: 'notify', max: 10 }`): a list of addresses, each checked, trimmed, lowercased and kept once, edited as tags (`FieldEmails`)."
+        "Typed settings (4 November 2026, the refinement review): `getPluginSettings<V>(ctx, name)` gives every setting as its field defines it, a stored value that still fits or else the field's `defaultValue` (else its empty value); `InferSettings<typeof fields>` in the shared entry names the values (a field with a `defaultValue` is never null), so a plugin that keeps its settings fields in one constant reads them typed, without parsing by hand. A new field kind, `emails` (`{ kind: 'emails', name: 'notify', max: 10 }`): a list of addresses, each checked, trimmed, lowercased and kept once, edited as tags (`FieldEmails`).",
+        "A settings form in the admin host (4 November 2026, the refinement review): `useSettingsForm(saved, { comparable?, alsoUnsaved? })` gives a page `{ state, dirty, reset }`, a draft copy of the loaded settings that is copied again when they are loaded again, whether it changed, and the question before leaving with unsaved changes (`useUnsavedGuard`)."
       ]
     }
   }
