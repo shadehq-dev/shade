@@ -68,10 +68,11 @@ export type IdempotencyStart
 
 /**
  * Claims `key` for `route`. The insert decides: whoever inserts first runs the handler; everyone else sees the stored
- * outcome. Keys older than IDEMPOTENCY_TTL_MS are expired here first (they count as new).
+ * outcome. This key, when older than IDEMPOTENCY_TTL_MS, is expired here first (it counts as new); the others are
+ * purged by retention (`request-protection`, daily), not on every request.
  */
 export async function startIdempotent(db: DbOrTx, key: string, route: string, requestHash: string, now = new Date()): Promise<IdempotencyStart> {
-  await db.delete(idempotencyKeys).where(lt(idempotencyKeys.createdAt, new Date(now.getTime() - IDEMPOTENCY_TTL_MS)))
+  await db.delete(idempotencyKeys).where(and(eq(idempotencyKeys.key, key), eq(idempotencyKeys.route, route), lt(idempotencyKeys.createdAt, new Date(now.getTime() - IDEMPOTENCY_TTL_MS))))
   const inserted = await db.insert(idempotencyKeys)
     .values({ key, route, requestHash, status: 'processing' })
     .onConflictDoNothing()
