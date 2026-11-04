@@ -33,6 +33,15 @@ export function jsonOf(text: string): unknown {
   }
 }
 
+/** A body's text as JSON when it is JSON, else undefined: for a body that never said it was JSON. */
+export function jsonOrNothing(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return undefined
+  }
+}
+
 /** Whether a request says its body is JSON (`application/json`, `application/…+json`). */
 export const sendsJson = (c: Context): boolean => /^application\/(?:[\w.-]+\+)?json\b/i.test(c.req.header('content-type') ?? '')
 

@@ -1,5 +1,5 @@
 import { forPlugin, bindRequestUser, capabilityActive, forbidden, isUserAccountsOn, liveChannel, readPluginSettings, notFound, pluginActor, resolveUserSession, unauthorized, userRolesFor, type ServiceContext } from '@shadestack/core/services'
-import { jsonOf, sendsJson } from '../input'
+import { jsonOf, jsonOrNothing, sendsJson } from '../input'
 import { DEFAULT_USER_RATE_LIMIT, installedPlugins, isPluginOn, LIVE_TOPIC, matchPluginRoute, routeAuthKind, routeUserAbility, abilityRef, USER_ROUTE_IP_LIMIT, type PluginRequest, type PluginRouteAuthKind, type PluginUser } from '@shadestack/core/plugins'
 import type { Context } from 'hono'
 import type * as z from 'zod'
@@ -110,8 +110,9 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
       params: match.params,
       // One value per key as a string (what query schemas expect); repeated keys stay a list.
       query: Object.fromEntries(Object.entries(c.req.queries()).map(([key, values]) => [key, values.length === 1 ? values[0]! : values])),
-      // JSON when the request says so (malformed: VALIDATION); a form post or other body is only `rawBody`'s.
-      body: rawBody?.trim() && sendsJson(c) ? jsonOf(rawBody) : undefined,
+      // JSON when the request says so (malformed: VALIDATION). Another body that holds JSON is read as JSON too: a
+      // page view sent with sendBeacon is text/plain, so no CORS preflight; anything else (a form post) is `rawBody`'s.
+      body: rawBody?.trim() ? (sendsJson(c) ? jsonOf(rawBody) : jsonOrNothing(rawBody)) : undefined,
       headers: c.req.header(),
       ip: requestMeta(c).ip
     }

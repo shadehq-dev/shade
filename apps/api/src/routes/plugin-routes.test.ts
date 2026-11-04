@@ -119,6 +119,22 @@ describe('plugin routes\' cache headers (plugin platform, decision 0010 point 22
     expect(form.headers.get('cache-control')).toBe('no-store')
   })
 
+  it('reads a body as JSON when it says so, and a text body that holds JSON too (sendBeacon)', async () => {
+    const seen: unknown[] = []
+    const api = app({
+      'POST /probe/hit': { method: 'POST', path: '/hit', auth: 'public', handler: async (_ctx, request) => {
+        seen.push(request.body)
+        return new Response(null, { status: 204 })
+      } }
+    })
+    const send = (body: string, type: string) => api.request('/api/v1/user/probe/hit', { method: 'POST', headers: { 'content-type': type }, body })
+    expect((await send('{"path":"/a"}', 'text/plain')).status).toBe(204)
+    expect((await send('not json', 'text/plain')).status).toBe(204)
+    expect((await send('{"path":"/b"}', 'application/json')).status).toBe(204)
+    expect((await send('{broken', 'application/json')).status).toBe(422)
+    expect(seen).toEqual([{ path: '/a' }, undefined, { path: '/b' }])
+  })
+
   it('serves a plugin\'s SVG with a CSP that runs no script', async () => {
     const svg = '<svg xmlns="http://www.w3.org/2000/svg"><style>text{fill:red}</style><script>alert(document.cookie)</script><text>hi</text></svg>'
     const api = app({
