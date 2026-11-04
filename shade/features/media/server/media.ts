@@ -234,13 +234,13 @@ export async function uploadMedia(ctx: ServiceContext, file: UploadedFile): Prom
   const createdBy = ctx.actor.id === SYSTEM_ACTOR_ID ? null : ctx.actor.id
   const filename = sanitizeFilename(file.filename)
   if (file.data.byteLength > MAX_UPLOAD_BYTES) {
-    throw validation(`"${filename}" is larger than ${MAX_UPLOAD_BYTES / 1024 / 1024} MB`)
+    throw validation({ key: 'media.errors.tooLarge', params: { file: filename, mb: MAX_UPLOAD_BYTES / 1024 / 1024 } }, `"${filename}" is larger than ${MAX_UPLOAD_BYTES / 1024 / 1024} MB`)
   }
   const sniffed = await readImageInfo(file.data)
   if (!sniffed && isPdf(file.data)) return uploadDocument(ctx as never, file, filename)
   if (!sniffed && isWoff2(file.data)) return uploadDocument(ctx as never, file, filename, 'font/woff2')
   if (!sniffed || !(ALLOWED_IMAGE_MIME as readonly string[]).includes(sniffed.mime)) {
-    throw validation(`Unsupported file type for "${filename}": use JPEG, PNG, WebP, AVIF, GIF, PDF or WOFF2`)
+    throw validation({ key: 'media.errors.unsupportedType', params: { file: filename, types: 'JPEG, PNG, WebP, AVIF, GIF, PDF, WOFF2' } }, `Unsupported file type for "${filename}": use JPEG, PNG, WebP, AVIF, GIF, PDF or WOFF2`)
   }
 
   const data = await stripMetadata(file.data, sniffed.mime)
@@ -398,7 +398,7 @@ export async function replaceMedia(ctx: ServiceContext, id: string, file: Upload
   if (ctx.actor.role === 'ai') throw forbidden('AI clients may only change alt text')
   const row = await findRow(ctx.db, id)
   const filename = sanitizeFilename(file.filename)
-  if (file.data.byteLength > MAX_UPLOAD_BYTES) throw validation(`"${filename}" is larger than ${MAX_UPLOAD_BYTES / 1024 / 1024} MB`)
+  if (file.data.byteLength > MAX_UPLOAD_BYTES) throw validation({ key: 'media.errors.tooLarge', params: { file: filename, mb: MAX_UPLOAD_BYTES / 1024 / 1024 } }, `"${filename}" is larger than ${MAX_UPLOAD_BYTES / 1024 / 1024} MB`)
   const sniffed = await readImageInfo(file.data)
   const document = !sniffed && isPdf(file.data)
   const font = !sniffed && !document && isWoff2(file.data)
@@ -408,7 +408,7 @@ export async function replaceMedia(ctx: ServiceContext, id: string, file: Upload
   if (wasFont && !font) throw validation('Replace a font with a WOFF2 font')
   if (!wasDocument && !wasFont && (document || font)) throw validation('Replace an image with an image')
   if (!document && !font && (!sniffed || !(ALLOWED_IMAGE_MIME as readonly string[]).includes(sniffed.mime))) {
-    throw validation(`Unsupported file type for "${filename}": use JPEG, PNG, WebP, AVIF, GIF or PDF`)
+    throw validation({ key: 'media.errors.unsupportedType', params: { file: filename, types: 'JPEG, PNG, WebP, AVIF, GIF, PDF' } }, `Unsupported file type for "${filename}": use JPEG, PNG, WebP, AVIF, GIF or PDF`)
   }
 
   return swapFile(ctx, row, { filename, data: file.data, image: document || font ? null : sniffed!, fileMime: font ? 'font/woff2' : 'application/pdf', summary: `Replaced the file of "${row.filename}"`, rebuild: `Media "${filename}" replaced` })
@@ -530,7 +530,7 @@ export async function deleteMedia(ctx: ServiceContext, id: string): Promise<void
     const current = await findRow(tx, id, true)
     const usage = await usageOf(tx, current.id)
     if (usage.length) {
-      throw conflict(`"${current.filename}" is still used in ${usage.map(use => use.title).join(', ')}. Remove it there first.`)
+      throw conflict({ key: 'media.errors.stillUsed', params: { file: current.filename, pages: usage.map(use => use.title).join(', ') } }, `"${current.filename}" is still used in ${usage.map(use => use.title).join(', ')}. Remove it there first.`)
     }
     await tx.delete(mediaTable).where(eq(mediaTable.id, current.id))
     await recordAudit(tx, ctx, {

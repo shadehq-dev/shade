@@ -449,6 +449,18 @@
       "approve": "Approve",
       "approvedToast": "{name} is approved. It runs after a restart.",
       "approveFailed": "The package could not be approved"
+    },
+    "errors": {
+      "needsSetUp": "\"{plugin}\" needs {services} to be set up first",
+      "needsSettings": "\"{plugin}\" needs setup first: fill in its required settings",
+      "needsPlugins": "\"{plugin}\" needs {plugins} to be on first",
+      "approvalRevoked": "\"{plugin}\" can't be switched on: its approval was revoked. An admin approves it again first",
+      "neededBy": "{plugins} need \"{plugin}\": switch them off first",
+      "noSettings": "\"{plugin}\" has no settings",
+      "untrustedRemove": "\"{plugin}\" is an untrusted plugin: remove it instead",
+      "switchOffFirst": "Switch the {plugin} plugin off before uninstalling it",
+      "capabilityRequired": "The {capability} capability is required: it is on while the plugin is installed",
+      "trustedName": "\"{plugin}\" is the name of a trusted plugin"
     }
   }
 }

@@ -237,7 +237,7 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
   assertCan(ctx.actor, 'plugins.manage')
   const { confirm } = parseInput(UninstallPluginInput, input)
   const plugin = pluginNamed(name)
-  if (plugin.sandbox) throw conflict(`"${name}" is an untrusted plugin: remove it instead`)
+  if (plugin.sandbox) throw conflict({ key: 'pluginManager.errors.untrustedRemove', params: { plugin: name } }, `"${name}" is an untrusted plugin: remove it instead`)
   if (confirm !== name) throw validation('Invalid input', [{ path: 'confirm', message: `Type "${name}" to confirm` }])
 
   const backup = await collectPluginData(ctx, plugin)
@@ -246,10 +246,10 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
     await advisoryLock(tx, 'plugins')
     const rows = await tx.select().from(pluginsTable)
     const row = rows.find(candidate => candidate.name === name)
-    if (row?.enabled) throw conflict(`Switch the ${name} plugin off before uninstalling it`)
+    if (row?.enabled) throw conflict({ key: 'pluginManager.errors.switchOffFirst', params: { plugin: name } }, `Switch the ${name} plugin off before uninstalling it`)
     // Plugins that build on it (decision 0009) would lose what they use: they go first.
     const dependents = enabledDependents(name, new Map(rows.map(candidate => [candidate.name, candidate])))
-    if (dependents.length) throw conflict(`${dependents.map(other => `"${other}"`).join(', ')} need "${name}": switch them off first`)
+    if (dependents.length) throw conflict({ key: 'pluginManager.errors.neededBy', params: { plugins: dependents.map(other => `"${other}"`).join(', '), plugin: name } }, `${dependents.map(other => `"${other}"`).join(', ')} need "${name}": switch them off first`)
     const [saved] = await tx.insert(pluginBackups).values({ plugin: name, version: plugin.version, rows: backup.rows, data: backup.data, createdBy: teamMemberIdOf(ctx) }).returning()
     // The plugin's own clean-up (decision 0007), with the backup safe; if it fails, nothing is removed.
     if (plugin.onUninstall) await plugin.onUninstall(txCtx)

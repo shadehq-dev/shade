@@ -88,7 +88,8 @@ export function assertPluginAdmin(ctx: Pick<ServiceContext, 'actor'>): void {
 }
 export { SHADE_VERSION } from '../kernel/version'
 export { assertCan, can } from '../kernel/permissions'
-export { ShadeError, conflict, forbidden, isShadeError, notFound, parseInput, unauthorized, validation } from '../kernel/errors'
+// Each helper also takes a message by key first (decision 0029): `{ key, params }`, the key under `<plugin>.errors.`.
+export { ShadeError, conflict, forbidden, isShadeError, notFound, parseInput, unauthorized, validation, type MessageKey } from '../kernel/errors'
 export { recordAudit, SYSTEM_ACTOR_ID } from '../features/audit/server/audit'
 // The team member behind a change (`createdBy`), or null for the system and for the plugin acting as itself.
 export { teamMemberIdOf } from '../kernel/actor'

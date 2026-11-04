@@ -57,6 +57,9 @@
         "user-accounts": "User accounts"
       }
     },
-    "secretUnreadable": "Enter the secret again"
+    "secretUnreadable": "Enter the secret again",
+    "errors": {
+      "sendingFailed": "Sending failed: {reason}"
+    }
   }
 }

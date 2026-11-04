@@ -140,7 +140,7 @@ export async function publicLanguage(db: DbOrTx, locale: string | undefined): Pr
   if (!locale) return undefined
   const { languages } = await readSiteSettings(db)
   if (locale === languages.default) return undefined
-  if (!languages.others.some(other => other.visible && other.code === locale)) throw notFound(`The site has no language "${locale}"`)
+  if (!languages.others.some(other => other.visible && other.code === locale)) throw notFound({ key: 'settings.errors.noLanguage', params: { locale } }, `The site has no language "${locale}"`)
   return locale
 }
 

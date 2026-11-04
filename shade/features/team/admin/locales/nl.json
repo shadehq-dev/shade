@@ -276,6 +276,10 @@
         "manage": "Beheren"
       },
       "deleted": "{name} verwijderd"
+    },
+    "errors": {
+      "roleTaken": "Er bestaat al een rol \"{key}\"",
+      "roleInUse": "Teamleden hebben deze rol nog ({count}): geef ze eerst een andere rol"
     }
   }
 }

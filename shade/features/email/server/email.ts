@@ -248,7 +248,7 @@ export async function sendTestEmail(ctx: ServiceContext, input: z.input<typeof S
   try {
     await sendEmail(systemContext(ctx, 'test', ctx.via), { to: [to], ...words }, { source: 'test', retry: false })
   } catch (error) {
-    if (error instanceof Error && error.name !== 'ShadeError') throw conflict(`Sending failed: ${error.message}`)
+    if (error instanceof Error && error.name !== 'ShadeError') throw conflict({ key: 'email.errors.sendingFailed', params: { reason: error.message } }, `Sending failed: ${error.message}`)
     throw error
   }
   return { ok: true }

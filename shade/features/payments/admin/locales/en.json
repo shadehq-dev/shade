@@ -46,6 +46,10 @@
     "filters": {
       "allStatuses": "Every status",
       "plugin": "Plugin name"
+    },
+    "errors": {
+      "refundAtMost": "At most {cents} cents can still be refunded",
+      "startFailed": "The payment could not be started: {reason}"
     }
   }
 }

@@ -221,7 +221,7 @@ export async function addToRelease(ctx: ServiceContext, releaseId: string, input
   assertOpen(release)
   const state = await stateOf(ctx, collection, id)
   const existing = await releaseOfItem(ctx, { collection, id })
-  if (existing) throw conflict(`Already in the release "${existing.release.name}"`)
+  if (existing) throw conflict({ key: 'publishing.errors.alreadyInRelease', params: { release: existing.release.name } }, `Already in the release "${existing.release.name}"`)
   if (action === 'publish' && !state.latestVersionId) throw validation('Nothing to publish yet: save first')
   const versionId = action === 'publish' ? state.latestVersionId : null
   await ctx.db.transaction(async (tx) => {

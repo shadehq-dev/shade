@@ -1,4 +1,4 @@
-import { assertCan, pluginActor, type ServiceContext } from '@shadestack/core/services'
+import { assertCan, conflict, pluginActor, type ServiceContext } from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import * as tables from '@shadestack/core/tables'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -52,6 +52,9 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log over HTTP (decision 0019)', (
       throw new Error('The shipping provider answered 502')
     })
     // As a plugin's public route does: its context is its own, not the request's.
+    app.post('/test/keyed', () => {
+      throw conflict({ key: 'team.errors.roleTaken', params: { key: 'blog' } }, 'A role "blog" already exists')
+    })
     app.post('/test/refuse-plugin-bare', () => {
       assertCan(pluginActor('shop'), 'collections.posts.publish' as never)
       return new Response('never')
@@ -85,6 +88,12 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log over HTTP (decision 0019)', (
   it('records the error of a plugin route as the plugin\'s, so it counts in its health (decision 0010 point 23)', async () => {
     expect((await app().request('/test/plugin-boom', { method: 'POST' })).status).toBe(500)
     await vi.waitFor(async () => expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ source: 'api', plugin: 'shop', message: 'The shipping provider answered 502', path: '/test/plugin-boom' }]))
+  })
+
+  it('sends an error\'s key and values beside its message (decision 0029)', async () => {
+    const res = await app().request('/test/keyed', { method: 'POST' })
+    expect(res.status).toBe(409)
+    expect(await res.json()).toEqual({ error: { code: 'CONFLICT', message: 'A role "blog" already exists', key: 'team.errors.roleTaken', params: { key: 'blog' } } })
   })
 
   it('counts a permission refusal for the actor, and records no error for it', async () => {

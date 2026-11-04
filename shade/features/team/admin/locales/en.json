@@ -276,6 +276,10 @@
         "manage": "Manage"
       },
       "deleted": "{name} deleted"
+    },
+    "errors": {
+      "roleTaken": "A role \"{key}\" already exists",
+      "roleInUse": "Team members still have this role ({count}): give them another role first"
     }
   }
 }

@@ -72,11 +72,11 @@ const SINGLETON_ID = 1
 /** The main-table key for a route id: `"1"` for singletons, a uuid otherwise. NOT_FOUND for anything else. */
 function keyOf(model: Model, id: string): Key {
   if (model.singleton) {
-    if (id !== String(SINGLETON_ID)) throw notFound(`${model.config.labels.singular} not found`)
+    if (id !== String(SINGLETON_ID)) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
     return SINGLETON_ID
   }
   const uuid = normalizeUuid(id)
-  if (!uuid) throw notFound(`${model.config.labels.singular} not found`)
+  if (!uuid) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
   return uuid
 }
 
@@ -467,7 +467,7 @@ export async function listEntries(ctx: ServiceContext, slug: string, query: Entr
 
 async function list(ctx: ServiceContext, model: Model, query: EntryListOptions): Promise<Paginated<Entry>> {
   const parsed = parseInput(ParsedEntryListQuery, query)
-  if (model.singleton) throw validation(`${model.config.labels.singular} is a single entry: use getSingleton`)
+  if (model.singleton) throw validation({ key: 'entries.errors.singletonGet', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} is a single entry: use getSingleton`)
   const table = model.main.table
   const conditions: (SQL | undefined)[] = [whereSql(model, table, parsed.where), searchSql(model, table, parsed.search)]
   if (parsed.status !== 'any') {
@@ -498,7 +498,7 @@ export async function getEntry(ctx: ServiceContext, slug: string, id: string, op
 
 async function readOne(ctx: ServiceContext, model: Model, id: string, options: { depth?: number, locale?: string } = {}): Promise<Entry> {
   const entry = await readEntry(ctx.db, model, keyOf(model, id), await languageOf(ctx.db, options.locale))
-  if (!entry) throw notFound(`${model.config.labels.singular} not found`)
+  if (!entry) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
   await populate(ctx, model.fields, [entry.data], Math.min(Math.max(options.depth ?? 0, 0), 2), false)
   return withLanguageMeta(entry)
 }
@@ -514,7 +514,7 @@ export async function getSingleton(ctx: ServiceContext, slug: string, options: {
 }
 
 async function readSingleton(ctx: ServiceContext, model: Model, options: { locale?: string } = {}): Promise<Entry> {
-  if (!model.singleton) throw validation(`${model.config.labels.plural} is not a single entry`)
+  if (!model.singleton) throw validation({ key: 'entries.errors.notSingleton', params: { items: model.config.labels.plural } }, `${model.config.labels.plural} is not a single entry`)
   const entry = await readEntry(ctx.db, model, SINGLETON_ID, await languageOf(ctx.db, options.locale))
   if (entry) return withLanguageMeta(entry)
   const now = new Date()
@@ -537,7 +537,7 @@ export async function createEntry(ctx: ServiceContext, slug: string, input: z.in
 async function create(ctx: ServiceContext, model: Model, input: z.input<typeof CreateEntryInput>, hooks: boolean): Promise<Entry> {
   const slug = model.slug
   const { data: raw, note } = parseInput(CreateEntryInput, input)
-  if (model.singleton) throw validation(`${model.config.labels.singular} is a single entry: save it instead`)
+  if (model.singleton) throw validation({ key: 'entries.errors.singletonSave', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} is a single entry: save it instead`)
   const data = await validateData(ctx.db, model, raw, model.drafts ? 'draft' : 'publish', await treeRights(ctx, model, async () => null))
 
   const entry = await ctx.db.transaction(async (tx) => {
@@ -599,10 +599,10 @@ async function saveLanguage(ctx: ServiceContext, model: Model, key: Key, locale:
   let changed = false
   const entry = await ctx.db.transaction(async (tx) => {
     const row = await lockRow(tx, model, key)
-    if (!row) throw notFound(`${model.config.labels.singular} not found`)
+    if (!row) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
     const latest = (row.latestVersionId as string | null | undefined) ?? null
     if (model.drafts && latest !== (baseVersionId?.toLowerCase() ?? null)) {
-      throw conflict(`This ${model.config.labels.singular.toLowerCase()} was changed by someone else. Reload to see their changes.`)
+      throw conflict({ key: 'entries.errors.changedElsewhere', params: { item: model.config.labels.singular.toLowerCase() } }, `This ${model.config.labels.singular.toLowerCase()} was changed by someone else. Reload to see their changes.`)
     }
     const [data] = await loadData(tx, model.main, model.fields, [row])
     const [translations] = await loadTranslations(tx, model.main, model.fields, [row])
@@ -651,10 +651,10 @@ async function saveData(
   let changed = false
   const entry = await ctx.db.transaction(async (tx) => {
     const row = await lockRow(tx, model, key)
-    if (!row && !model.singleton) throw notFound(`${model.config.labels.singular} not found`)
+    if (!row && !model.singleton) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
     const latest = (row?.latestVersionId as string | null | undefined) ?? null
     if (model.drafts && latest !== (baseVersionId?.toLowerCase() ?? null)) {
-      throw conflict(`This ${model.config.labels.singular.toLowerCase()} was changed by someone else. Reload to see their changes.`)
+      throw conflict({ key: 'entries.errors.changedElsewhere', params: { item: model.config.labels.singular.toLowerCase() } }, `This ${model.config.labels.singular.toLowerCase()} was changed by someone else. Reload to see their changes.`)
     }
     if (row) {
       // Nothing to save when the data, and on a restore every language's text, are as they are now.
@@ -724,7 +724,7 @@ async function publishedSlugIssues(tx: DbOrTx, model: Model, key: Key, data: Rec
 async function versionToPublish(db: DbOrTx, model: Model, key: Key, requested: string | undefined, lock: boolean): Promise<{ versionId: string, data: Data }> {
   const versions = model.versions!
   const row = lock ? await lockRow(db, model, key) : (await db.select().from(model.main.table).where(eq(idColumn(model), key)) as Row[])[0]
-  if (!row) throw notFound(`${model.config.labels.singular} not found`)
+  if (!row) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
   const versionId = requested?.toLowerCase() ?? (row.latestVersionId as string | null)
   if (!versionId) throw validation('Nothing to publish yet: save first')
   const versionRows = await db.select().from(versions.table)
@@ -773,7 +773,7 @@ async function publish(ctx: ServiceContext, model: Model, id: string, input: z.i
   const slug = model.slug
   const key = keyOf(model, id)
   const { versionId: requested, note } = parseInput(PublishEntryInput, input)
-  if (!model.versions) throw validation(`${model.config.labels.plural} are live as soon as they are saved`)
+  if (!model.versions) throw validation({ key: 'entries.errors.liveWhenSaved', params: { items: model.config.labels.plural } }, `${model.config.labels.plural} are live as soon as they are saved`)
   const prechecked = given !== undefined ? given : await precheck(ctx, model, id, input)
 
   let title = ''
@@ -821,12 +821,12 @@ export async function unpublishEntry(ctx: ServiceContext, slug: string, id: stri
 async function unpublish(ctx: ServiceContext, model: Model, id: string, hooks: boolean): Promise<Entry> {
   const slug = model.slug
   const key = keyOf(model, id)
-  if (!model.versions) throw validation(`${model.config.labels.plural} cannot be unpublished`)
+  if (!model.versions) throw validation({ key: 'entries.errors.cannotUnpublish', params: { items: model.config.labels.plural } }, `${model.config.labels.plural} cannot be unpublished`)
 
   let changed = false
   const entry = await ctx.db.transaction(async (tx) => {
     const row = await lockRow(tx, model, key)
-    if (!row) throw notFound(`${model.config.labels.singular} not found`)
+    if (!row) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
     if (row.publishedVersionId) {
       await tx.update(model.main.table)
         .set({ publishedVersionId: null, publishedAt: null, status: 'draft', updatedBy: userIdOf(ctx) } as never)
@@ -866,7 +866,7 @@ export async function deleteEntry(ctx: ServiceContext, slug: string, id: string)
 
 async function remove(ctx: ServiceContext, model: Model, id: string, hooks: boolean): Promise<void> {
   const slug = model.slug
-  if (model.singleton) throw validation(`${model.config.labels.singular} cannot be deleted`)
+  if (model.singleton) throw validation({ key: 'entries.errors.cannotDelete', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} cannot be deleted`)
   const key = keyOf(model, id)
 
   let wasLive = false
@@ -874,10 +874,10 @@ async function remove(ctx: ServiceContext, model: Model, id: string, hooks: bool
   let last: Data = {}
   await ctx.db.transaction(async (tx) => {
     const row = await lockRow(tx, model, key)
-    if (!row) throw notFound(`${model.config.labels.singular} not found`)
+    if (!row) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
     const referrers = await findReferrers(tx, slug, String(key))
     if (referrers.length) {
-      throw conflict(`This ${model.config.labels.singular.toLowerCase()} is still used by ${referrers.join(', ')}. Remove those references first.`)
+      throw conflict({ key: 'entries.errors.stillUsed', params: { item: model.config.labels.singular.toLowerCase(), referrers: referrers.join(', ') } }, `This ${model.config.labels.singular.toLowerCase()} is still used by ${referrers.join(', ')}. Remove those references first.`)
     }
     const [data] = await loadData(tx, model.main, model.fields, [row])
     last = data!
@@ -913,7 +913,7 @@ async function listVersions(ctx: ServiceContext, model: Model, id: string, query
   const key = keyOf(model, id)
   const parsed = parseInput(ListQuery, query)
   const [row] = await ctx.db.select().from(model.main.table).where(eq(idColumn(model), key)) as Row[]
-  if (!row) throw notFound(`${model.config.labels.singular} not found`)
+  if (!row) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
   if (!model.versions) return { items: [], total: 0, page: parsed.page, perPage: parsed.perPage }
 
   const versions = model.versions.table

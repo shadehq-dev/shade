@@ -9,7 +9,17 @@
       "published": "published"
     },
     "errors": {
-      "unknownCollection": "Unknown collection"
+      "unknownCollection": "Unknown collection",
+      "notFound": "{item} not found",
+      "singletonGet": "{item} is a single entry: use getSingleton",
+      "notSingleton": "{items} is not a single entry",
+      "singletonSave": "{item} is a single entry: save it instead",
+      "changedElsewhere": "This {item} was changed by someone else. Reload to see their changes.",
+      "liveWhenSaved": "{items} are live as soon as they are saved",
+      "cannotUnpublish": "{items} cannot be unpublished",
+      "cannotDelete": "{item} cannot be deleted",
+      "stillUsed": "This {item} is still used by {referrers}. Remove those references first.",
+      "unknownCollectionNamed": "Unknown collection \"{slug}\""
     },
     "values": {
       "yes": "Yes",

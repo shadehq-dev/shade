@@ -80,7 +80,7 @@ export function collectionMainTables(): Record<string, PgTable> {
  */
 export function resolveModel(slug: string): Model {
   const config = getCollection(slug)
-  if (!config) throw notFound(`Unknown collection "${slug}"`)
+  if (!config) throw notFound({ key: 'entries.errors.unknownCollectionNamed', params: { slug } }, `Unknown collection "${slug}"`)
   const generated = generatedTables()[slug]
   if (!generated) {
     throw new Error(`Collection "${slug}" has no tables. Run \`pnpm db:collections && pnpm db:generate\` (a plugin's: \`shade-plugin collections\`, then its db:generate) and migrate.`)

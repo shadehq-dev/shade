@@ -181,7 +181,7 @@ export async function createCheckout(ctx: ServiceContext, input: z.input<typeof 
     return { paymentId: row.id, checkoutUrl: created.checkoutUrl }
   } catch (error) {
     await ctx.db.update(paymentsTable).set({ status: 'failed' }).where(eq(paymentsTable.id, row.id))
-    throw conflict(`The payment could not be started: ${error instanceof Error ? error.message : String(error)}`)
+    throw conflict({ key: 'payments.errors.startFailed', params: { reason: error instanceof Error ? error.message : String(error) } }, `The payment could not be started: ${error instanceof Error ? error.message : String(error)}`)
   }
 }
 
@@ -323,6 +323,6 @@ export async function refundPayment(ctx: ServiceContext, id: string, input: z.in
     await recordAudit(tx, ctx, { action: 'payments.refund', targetType: 'payment', targetId: key, summary: `Refunded ${amountCents} cents of "${payment.description}"` })
     return null
   })
-  if (refused !== null) throw conflict(`At most ${refused} cents can still be refunded`)
+  if (refused !== null) throw conflict({ key: 'payments.errors.refundAtMost', params: { cents: refused } }, `At most ${refused} cents can still be refunded`)
   return getPaymentById(ctx, key)
 }

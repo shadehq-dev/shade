@@ -227,7 +227,7 @@ export async function assignUserRoleAs(ctx: ServiceContext, plugin: string, byUs
   if (normalizeUuid(requestUserOf(ctx) ?? '') !== by) throw forbidden('Only the signed-in user of this request gives roles')
   if (change.role.includes(':') && !change.role.startsWith(`${plugin}:`)) throw forbidden('A plugin gives only its own user roles')
   const role = roles.get(change.role.includes(':') ? change.role : storedUserRole(plugin, change.role))
-  if (!role || role.plugin !== plugin) throw notFound(`The ${plugin} plugin has no user role "${change.role}"`)
+  if (!role || role.plugin !== plugin) throw notFound({ key: 'users.errors.noUserRole', params: { plugin, role: change.role } }, `The ${plugin} plugin has no user role "${change.role}"`)
   return ctx.db.transaction(async (tx) => {
     const target = await accountOf(tx, change.user)
     if (!target || !target.emailVerified) throw notFound('No user account with a confirmed address')
@@ -242,7 +242,7 @@ export async function assignUserRoleAs(ctx: ServiceContext, plugin: string, byUs
       : []
     const scope = await checkedScope(tx, role, change.scope)
     const allowed = held.some(row => row.scope === null || row.scope === scope)
-    if (!allowed) throw forbidden(`You may not ${change.take ? 'take' : 'give'} the role ${role.name}${scope ? ' here' : ''}`)
+    if (!allowed) throw forbidden({ key: `users.errors.mayNot${change.take ? 'Take' : 'Give'}${scope ? 'Here' : ''}`, params: { role: role.name } }, `You may not ${change.take ? 'take' : 'give'} the role ${role.name}${scope ? ' here' : ''}`)
     return { changed: await writeChange(tx, ctx, { userId: target.id, role, scope, take: !!change.take, by: { user: by } }) }
   })
 }

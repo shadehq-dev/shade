@@ -449,6 +449,18 @@
       "approve": "Goedkeuren",
       "approvedToast": "{name} is goedgekeurd. Het draait na een herstart.",
       "approveFailed": "Het pakket kon niet worden goedgekeurd"
+    },
+    "errors": {
+      "needsSetUp": "\"{plugin}\" heeft eerst {services} nodig, ingesteld",
+      "needsSettings": "\"{plugin}\" moet eerst ingesteld worden: vul de verplichte instellingen in",
+      "needsPlugins": "\"{plugin}\" heeft {plugins} nodig: zet die eerst aan",
+      "approvalRevoked": "\"{plugin}\" kan niet aan: de goedkeuring is ingetrokken. Een beheerder keurt hem eerst opnieuw goed",
+      "neededBy": "{plugins} hebben \"{plugin}\" nodig: zet die eerst uit",
+      "noSettings": "\"{plugin}\" heeft geen instellingen",
+      "untrustedRemove": "\"{plugin}\" is een niet-vertrouwde plugin: verwijder hem in plaats daarvan",
+      "switchOffFirst": "Zet de plugin {plugin} uit voordat je hem verwijdert",
+      "capabilityRequired": "De mogelijkheid {capability} is verplicht: die staat aan zolang de plugin geïnstalleerd is",
+      "trustedName": "\"{plugin}\" is de naam van een vertrouwde plugin"
     }
   }
 }
