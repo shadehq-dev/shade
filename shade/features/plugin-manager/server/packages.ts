@@ -446,7 +446,7 @@ export async function removePluginPackage(ctx: ServiceContext, name: string): Pr
     // One switch at a time (switchPlugin's lock): a plugin that builds on it (decision 0009) is not switched on meanwhile.
     await advisoryLock(tx, 'plugins')
     const dependents = enabledDependents(name, new Map((await tx.select().from(pluginsTable)).map(row => [row.name, row])))
-    if (dependents.length) throw conflict(`${dependents.map(other => `"${other}"`).join(', ')} need "${name}": switch them off first`)
+    if (dependents.length) throw conflict({ key: 'pluginManager.errors.neededBy', params: { plugins: dependents.map(other => `"${other}"`).join(', '), plugin: name } }, `${dependents.map(other => `"${other}"`).join(', ')} need "${name}": switch them off first`)
     const [removed] = await tx.delete(pluginPackages).where(eq(pluginPackages.name, name)).returning()
     if (!removed) throw notFound('Package not found')
     await tx.update(pluginsTable).set({ enabled: false }).where(eq(pluginsTable.name, name))

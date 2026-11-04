@@ -65,6 +65,13 @@
       "taken": "Role taken away",
       "failed": "Could not change the roles",
       "noPlugins": "No installed plugin has user roles."
+    },
+    "errors": {
+      "noUserRole": "The {plugin} plugin has no user role \"{role}\"",
+      "mayNotGive": "You may not give the role {role}",
+      "mayNotTake": "You may not take the role {role}",
+      "mayNotGiveHere": "You may not give the role {role} here",
+      "mayNotTakeHere": "You may not take the role {role} here"
     }
   }
 }

@@ -53,6 +53,9 @@
       "filter": "Find a package or licence",
       "noMatch": "No package matches.",
       "noList": "The list of third-party licences comes with a built SHADE image; this development server has none."
+    },
+    "errors": {
+      "noLanguage": "The site has no language \"{locale}\""
     }
   }
 }

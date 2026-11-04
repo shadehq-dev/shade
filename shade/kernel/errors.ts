@@ -1,5 +1,16 @@
-import type { ErrorCode, ValidationIssue } from './common'
+import type { ErrorCode, MessageParams, ValidationIssue } from './common'
 import type * as z from 'zod'
+
+/**
+ * A message by key (decision 0029): `{ key: 'retention.errors.atLeastDays', params: { days: 30 } }`. The key is one of
+ * the admin's texts (a feature's `admin/locales`, a plugin's under its own name: `<plugin>.errors.…`), which the admin
+ * shows in the editor's language with the values filled in; the English sentence beside it stays for the log and the
+ * API's other clients.
+ */
+export interface MessageKey {
+  key: string
+  params?: MessageParams
+}
 
 /**
  * The only error type core services throw on purpose.
@@ -8,31 +19,48 @@ import type * as z from 'zod'
  */
 export class ShadeError extends Error {
   override readonly name = 'ShadeError'
+  /** The admin's translation key for the message, and its values (decision 0029); none for a sentence only. */
+  readonly key: string | undefined
+  readonly params: MessageParams | undefined
 
   constructor(
     readonly code: ErrorCode,
     message: string,
-    readonly issues?: ValidationIssue[]
+    readonly issues?: ValidationIssue[],
+    keyed?: MessageKey
   ) {
     super(message)
+    this.key = keyed?.key
+    this.params = keyed?.params
   }
 }
+
+/** An error helper: `notFound('Not found')`, or by key, `notFound({ key, params }, 'English sentence')` (decision 0029). */
+export interface ErrorHelper {
+  (message?: string): ShadeError
+  (keyed: MessageKey, message: string): ShadeError
+}
+
+const helper = (code: ErrorCode, fallback: string): ErrorHelper =>
+  ((first?: string | MessageKey, message?: string) => (typeof first === 'object'
+    ? new ShadeError(code, message ?? fallback, undefined, first)
+    : new ShadeError(code, first ?? fallback))) as ErrorHelper
 
 export function isShadeError(error: unknown): error is ShadeError {
   return error instanceof ShadeError
 }
 
-export const notFound = (message = 'Not found') => new ShadeError('NOT_FOUND', message)
-export const forbidden = (message = 'Forbidden') => new ShadeError('FORBIDDEN', message)
-export const unauthorized = (message = 'Unauthorized') => new ShadeError('UNAUTHORIZED', message)
-export const conflict = (message = 'Conflict') => new ShadeError('CONFLICT', message)
+export const notFound = helper('NOT_FOUND', 'Not found')
+export const forbidden = helper('FORBIDDEN', 'Forbidden')
+export const unauthorized = helper('UNAUTHORIZED', 'Unauthorized')
+export const conflict = helper('CONFLICT', 'Conflict')
 /** RATE_LIMITED (429): too many requests from this caller; the API sets when to try again (`Retry-After`). */
-export const rateLimited = (message = 'Too many requests. Try again later.') => new ShadeError('RATE_LIMITED', message)
+export const rateLimited = helper('RATE_LIMITED', 'Too many requests. Try again later.')
 /**
  * UNAVAILABLE (503): too busy for this request just now, try again shortly. Unlike the other codes it is the server's
  * doing, not the caller's, so the API records it in the error log (decision 0019).
  */
-export const serviceUnavailable = (message = 'Service unavailable') => new ShadeError('UNAVAILABLE', message)
+export const serviceUnavailable = helper('UNAVAILABLE', 'Service unavailable')
 
 const REFUSED = Symbol('refused action')
 const REFUSED_PLUGIN = Symbol('refused plugin')
@@ -55,8 +83,13 @@ export function refusedAction(error: unknown): string | null {
 export function refusedPlugin(error: unknown): string | null {
   return isShadeError(error) ? (error as ShadeError & { [REFUSED_PLUGIN]?: string })[REFUSED_PLUGIN] ?? null : null
 }
-export const validation = (message = 'Invalid input', issues?: ValidationIssue[]) =>
-  new ShadeError('VALIDATION', message, issues)
+/** VALIDATION with a sentence and its issues, or by key: `validation({ key, params }, sentence, issues?)` (decision 0029). */
+export function validation(message?: string, issues?: ValidationIssue[]): ShadeError
+export function validation(keyed: MessageKey, message: string, issues?: ValidationIssue[]): ShadeError
+export function validation(first?: string | MessageKey, second?: string | ValidationIssue[], third?: ValidationIssue[]): ShadeError {
+  if (typeof first === 'object') return new ShadeError('VALIDATION', typeof second === 'string' ? second : 'Invalid input', third, first)
+  return new ShadeError('VALIDATION', first ?? 'Invalid input', Array.isArray(second) ? second : undefined)
+}
 
 /** Converts a ZodError into a VALIDATION ShadeError with flattened `path`/`message` issues. */
 export function fromZodError(error: z.ZodError, message = 'Invalid input'): ShadeError {

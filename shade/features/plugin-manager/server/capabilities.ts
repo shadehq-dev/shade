@@ -232,7 +232,7 @@ export async function setOptionalCapability(ctx: ServiceContext, plugin: string,
     const entry = declared?.resolved[name.data]
     const env = given ?? await instanceCapabilityEnvironment(tx)
     if (!declared || !entry) throw notFound('Capability not found')
-    if (entry.need !== 'optional') throw validation(`The ${name.data} capability is required: it is on while the plugin is installed`)
+    if (entry.need !== 'optional') throw validation({ key: 'pluginManager.errors.capabilityRequired', params: { capability: name.data } }, `The ${name.data} capability is required: it is on while the plugin is installed`)
     const verdict = judgeCapability(name.data, entry, declared.trust, env, plugin)
     if (on && verdict.state !== 'active') throw validation(verdict.sentences.join('; '))
     const values = { state: on ? 'active' : 'skipped', reason: on ? null : 'admin', params: entry.params, agreedBy: teamMemberIdOf(ctx), agreedAt: new Date() }

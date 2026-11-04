@@ -11,8 +11,8 @@ export function apiErrorOf(error: unknown): ApiError | undefined {
 
 /** A message to show the user: the API's message, else `fallback` (default: the generic "something went wrong"). */
 export function apiErrorMessage(error: unknown, fallback?: string): string {
-  const message = apiErrorOf(error)?.message
-  return message ? serverMessage(message) : fallback ?? useNuxtApp().$i18n.t('common.errors.generic')
+  const body = apiErrorOf(error)
+  return body?.message ? keyedServerMessage(body.message, body) : fallback ?? useNuxtApp().$i18n.t('common.errors.generic')
 }
 
 /**
@@ -30,10 +30,17 @@ const MESSAGE_PATTERNS: { pattern: RegExp, key: (target: string | undefined) => 
 }]
 
 /**
- * A message from the API in the admin's language (known issue 3.3): the server writes them in English, and the fixed
- * ones have a Dutch translation in `i18n/labels/errors.nl.json`, plugins' in their own files (utils/plugin-texts.ts).
- * A few with a value filled in have a pattern (`MESSAGE_PATTERNS`); other such messages stay as they are.
+ * A message from the API in the admin's language (known issue 3.3, decision 0029). One with a key (`keyed`) is said by
+ * that admin text with its values filled in, when the admin has it. Otherwise by its English sentence: the fixed ones
+ * have a Dutch translation in `i18n/labels/errors.nl.json`, plugins' in their own files (utils/plugin-texts.ts); the
+ * stored outcomes with a value filled in (a build hook's or a webhook's redirect) have a pattern (`MESSAGE_PATTERNS`).
  */
+export function keyedServerMessage(message: string, keyed: { key?: string, params?: Record<string, string | number> }): string {
+  const { t, te } = useNuxtApp().$i18n
+  return keyed.key && te(keyed.key) ? t(keyed.key, keyed.params ?? {}) : serverMessage(message)
+}
+
+/** A message from the API by its English sentence alone (see `keyedServerMessage`): one argument, so `.map` takes it. */
 export function serverMessage(message: string): string {
   const { locale, t } = useNuxtApp().$i18n
   for (const { pattern, key } of MESSAGE_PATTERNS) {
@@ -45,7 +52,7 @@ export function serverMessage(message: string): string {
 
 /** VALIDATION issues as UForm errors (`form.setErrors(...)`), so they appear under the matching fields. */
 export function apiFormErrors(error: unknown): { name: string, message: string }[] {
-  return (apiErrorOf(error)?.issues ?? []).filter(issue => issue.path).map(issue => ({ name: issue.path, message: serverMessage(issue.message) }))
+  return (apiErrorOf(error)?.issues ?? []).filter(issue => issue.path).map(issue => ({ name: issue.path, message: keyedServerMessage(issue.message, issue) }))
 }
 
 const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [

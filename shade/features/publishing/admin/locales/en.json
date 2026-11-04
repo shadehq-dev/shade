@@ -131,6 +131,9 @@
       "noWebhook": "No build hook",
       "webhookHttps": "A build hook must start with https://",
       "webhookAddress": "Use an address such as https://www.example.com"
+    },
+    "errors": {
+      "alreadyInRelease": "Already in the release \"{release}\""
     }
   }
 }

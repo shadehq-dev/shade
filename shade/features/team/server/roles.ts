@@ -64,7 +64,7 @@ export async function createCustomRole(ctx: ServiceContext, input: z.input<typeo
   const actions = checkActions(chosen)
   const created = await ctx.db.transaction(async (tx) => {
     const [taken] = await tx.select({ key: customRoles.key }).from(customRoles).where(eq(customRoles.key, key))
-    if (taken) throw conflict(`A role "${key}" already exists`)
+    if (taken) throw conflict({ key: 'team.errors.roleTaken', params: { key } }, `A role "${key}" already exists`)
     const [row] = await tx.insert(customRoles).values({ key, name, description, actions }).returning()
     await recordAudit(tx, ctx, { action: 'roles.create', targetType: 'role', targetId: key, summary: `Created the role ${name}`, meta: { actions } })
     return row!
@@ -104,7 +104,7 @@ export async function deleteCustomRole(ctx: ServiceContext, key: string): Promis
     const [role] = await tx.select().from(customRoles).where(eq(customRoles.key, key)).for('update')
     if (!role) throw notFound('Role not found')
     const [used] = await tx.select({ users: count() }).from(teamMembers).where(eq(teamMembers.customRole, key))
-    if (used!.users > 0) throw conflict(`${used!.users} team member(s) have this role: give them another role first`)
+    if (used!.users > 0) throw conflict({ key: 'team.errors.roleInUse', params: { count: used!.users } }, `${used!.users} team member(s) have this role: give them another role first`)
     await tx.delete(customRoles).where(eq(customRoles.key, key))
     await recordAudit(tx, ctx, { action: 'roles.delete', targetType: 'role', targetId: key, summary: `Deleted the role ${role.name}` })
   })

@@ -62,7 +62,13 @@ export const onError: ErrorHandler<AppEnv> = (error, c) => {
     if (action && plugin && runtime) void countPluginRefusal(runtime.db, plugin, action)
     else if (action && actor && actor.role !== 'plugin' && runtime) void countPermissionRefusal(runtime.db, actor, action)
     const body: ApiErrorBody = {
-      error: { code: error.code, message: error.message, ...(error.issues ? { issues: error.issues } : {}) }
+      error: {
+        code: error.code,
+        message: error.message,
+        // By key too (decision 0029): the admin shows it in the editor's language, other clients read the message.
+        ...(error.key ? { key: error.key, ...(error.params ? { params: error.params } : {}) } : {}),
+        ...(error.issues ? { issues: error.issues } : {})
+      }
     }
     return c.json(body, ERROR_STATUS[error.code])
   }

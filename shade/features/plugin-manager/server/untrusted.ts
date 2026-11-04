@@ -325,7 +325,7 @@ function parseSandboxPackage(file: unknown): SandboxPackageFile {
   const refused = capabilityConsent({ plugin: plugin.name, version: plugin.version, trust: 'untrusted', resolved, installed: null }).refused
   if (refused.length) throw validation(refused.join('; '), refused.map(message => ({ path: 'capabilities', message })))
   if (installedPlugins().some(other => other.name === plugin.name && !isUntrustedPlugin(other.name))) {
-    throw validation(`"${plugin.name}" is the name of a trusted plugin`, [{ path: 'name', message: 'Taken by a trusted plugin' }])
+    throw validation({ key: 'pluginManager.errors.trustedName', params: { plugin: plugin.name } }, `"${plugin.name}" is the name of a trusted plugin`, [{ path: 'name', message: 'Taken by a trusted plugin' }])
   }
   try {
     validatePlugin(untrustedPluginOf({ name: plugin.name, version: plugin.version, manifest: plugin, createdAt: new Date() }, { route: async () => new Response(), hook: async () => {}, health: async () => ({ ok: true }) }))

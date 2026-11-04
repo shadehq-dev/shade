@@ -228,6 +228,7 @@
       "ServerAccessibilityResult": { "since": "0.1.0", "kind": "type" },
       "ServiceContext": { "since": "0.1.0", "kind": "type" },
       "ShadeError": { "since": "0.1.0", "kind": "value" },
+      "MessageKey": { "since": "0.1.0", "kind": "type" },
       "ShadePlugin": { "since": "0.1.0", "kind": "type" },
       "SiteSettings": { "since": "0.1.0", "kind": "type" },
       "Slug": { "since": "0.1.0", "kind": "value" },

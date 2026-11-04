@@ -1,6 +1,6 @@
 # 0029 — Error messages by key
 
-**Status: Accepted** (4 November 2026), **to be built**. Written for the refinement review's finding "server errors translated by
+**Status: Accepted** (4 November 2026), **built** the same day (points 1 to 3; point 4 started). Written for the refinement review's finding "server errors translated by
 English sentence" (API 8). It amends [0009](0009-the-sdk-contract-and-where-plugins-appear.md) and
 [0018](0018-privacy-and-the-european-market.md) in the pull request that builds it.
 
@@ -28,6 +28,29 @@ in English.
 4. Core moves its messages to keys feature by feature, those with a value first; `errors.nl.json` shrinks as they
    move and goes when it is empty. The texts test checks every key a service uses exists in both languages, as the
    admin's keys are checked today.
+
+## As built (4 November 2026)
+- `ShadeError` has `key` and `params`; each helper takes `{ key, params }` first (`MessageKey`, kernel `errors.ts`),
+  `validation` with its issues after the sentence; `ValidationIssue` and `ApiErrorBody` gained optional `key` and
+  `params`, and the API sends them.
+- The admin (`apiErrorMessage`, `apiFormErrors`) says a keyed message by its key when it has the text
+  (`t(key, params)`), else by its sentence as before. The two stored outcomes with a value (a build hook's and a
+  webhook's redirect) keep their patterns: they are stored sentences, not errors thrown.
+- Point 4, first step: the messages with a value that admins and editors meet moved to keys, in their features'
+  `admin/locales` under `<feature>.errors`: entries (not found, changed by someone else, still used…), media (too
+  large, unsupported type, still used), the team's roles, switching and removing plugins, releases, refunds and
+  starting a payment, the test email, the site's languages and users' roles. The messages for developers (kv, files,
+  the sandbox bridge, MCP, a plugin's manifest) stay sentences; moving the fixed sentences of `errors.nl.json` follows,
+  feature by feature (roadmap).
+- `apps/admin/scripts/messages.test.ts` checks that every key a service uses is in English and Dutch; for a plugin,
+  `checkPluginTexts` checks its keys are its own (`<plugin>.`, camel-cased) and in its admin texts.
+
+## Threat model
+| Threat | Mitigation | Test |
+| --- | --- | --- |
+| A key the admin has no text for | The admin falls back to the sentence; the test fails on a missing key | `apps/admin/scripts/messages.test.ts`: "has every error key the API sends in English and Dutch (decision 0029)" |
+| A plugin's key landing in another's or core's texts | `checkPluginTexts` refuses a key not under the plugin's name | `shade/plugin-sdk/tools/texts.test.ts`: "says what is missing or left over" |
+| Clients that read only the message losing it | The English sentence stays beside the key | `apps/api/src/http/errors.test.ts`: "sends an error's key and values beside its message (decision 0029)" |
 
 ## Rejected alternatives
 - **Keeping sentences, with more patterns**: each pattern is a regular expression over English wording in the admin,

@@ -114,6 +114,11 @@
       "apply": "Crop image",
       "done": "Image cropped",
       "failed": "Could not crop the image"
+    },
+    "errors": {
+      "tooLarge": "\"{file}\" is larger than {mb} MB",
+      "unsupportedType": "Unsupported file type for \"{file}\": use {types}",
+      "stillUsed": "\"{file}\" is still used in {pages}. Remove it there first."
     }
   }
 }

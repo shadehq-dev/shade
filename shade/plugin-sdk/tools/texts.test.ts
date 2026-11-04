@@ -40,7 +40,12 @@ describe('a plugin’s texts in both admin languages', () => {
     cpSync(probe, copy, { recursive: true })
     writeFileSync(join(copy, 'admin', 'locales', 'labels.nl.json'), JSON.stringify({ 'Probe': 'Proef', 'Probe item': 'Proefitem', 'Probe items': 'Proefitems', 'Title': 'Titel', 'Gone': 'Weg' }))
     writeFileSync(join(copy, 'admin', 'locales', 'nl.json'), JSON.stringify({ devProbe: { sidebar: 'Proef <naam>' } }))
-    writeFileSync(join(copy, 'server', 'refuse.ts'), 'export const refuse = () => notFound(\'Note not found\')\n')
+    writeFileSync(join(copy, 'server', 'refuse.ts'), [
+      'export const refuse = () => notFound(\'Note not found\')',
+      // By key (decision 0029): the plugin's own key, in its admin texts; another's is refused.
+      'export const gone = (id: string) => notFound({ key: \'devProbe.errors.gone\', params: { id } }, `Note ${id} is gone`)',
+      'export const borrowed = () => conflict({ key: \'otherProbe.errors.full\' }, \'Full\')'
+    ].join('\n'))
     const problems = await check(copy)
     expect(problems).toEqual(expect.arrayContaining([
       'nl.json lacks devProbe.title',
@@ -48,7 +53,9 @@ describe('a plugin’s texts in both admin languages', () => {
       'nl.json\'s devProbe.sidebar looks like HTML (<n…): the admin refuses the whole file, so write it without angle brackets',
       'labels.nl.json lacks "Body"',
       'labels.nl.json has "Gone", which no definition shows',
-      'errors.nl.json lacks "Note not found"'
+      'errors.nl.json lacks "Note not found"',
+      'en.json lacks devProbe.errors.gone (an error\'s key)',
+      'the error key otherProbe.errors.full is not the plugin\'s own: start it with devProbe.'
     ]))
   })
 })

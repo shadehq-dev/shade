@@ -46,6 +46,10 @@
     "filters": {
       "allStatuses": "Elke status",
       "plugin": "Naam van de plugin"
+    },
+    "errors": {
+      "refundAtMost": "Er kan nog hoogstens {cents} cent terugbetaald worden",
+      "startFailed": "De betaling kon niet starten: {reason}"
     }
   }
 }

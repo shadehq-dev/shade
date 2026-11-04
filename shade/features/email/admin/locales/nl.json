@@ -57,6 +57,9 @@
         "user-accounts": "Gebruikersaccounts"
       }
     },
-    "secretUnreadable": "Vul het geheim opnieuw in"
+    "secretUnreadable": "Vul het geheim opnieuw in",
+    "errors": {
+      "sendingFailed": "Versturen mislukt: {reason}"
+    }
   }
 }

@@ -65,6 +65,13 @@
       "taken": "Rol afgenomen",
       "failed": "De rollen konden niet worden gewijzigd",
       "noPlugins": "Geen geïnstalleerde plugin heeft gebruikersrollen."
+    },
+    "errors": {
+      "noUserRole": "De plugin {plugin} heeft geen gebruikersrol \"{role}\"",
+      "mayNotGive": "Je mag de rol {role} niet geven",
+      "mayNotTake": "Je mag de rol {role} niet afnemen",
+      "mayNotGiveHere": "Je mag de rol {role} hier niet geven",
+      "mayNotTakeHere": "Je mag de rol {role} hier niet afnemen"
     }
   }
 }

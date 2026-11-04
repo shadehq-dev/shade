@@ -21,6 +21,10 @@ It stays the plugin's own markup, where its package's stylesheet applies.
 
 *Amended* on 29 October 2026 (editor plan C9, Dimitri, 28 October 2026: "remove now, rebuild next" and the theme on the canvas): the manifest part `blocks`, `defineBlock` and the block types, the block tree helpers, the preview bridge v1 and the admin host's `useBlockOperations`, `BlockPicker` and `FieldBlocks` are removed from the SDK, directly in `contract.json` with a release note (before 0.1.0, as point 4 allows). A plugin's site part (`site/index.ts`) exports only `head`.
 
+*Amended* on 4 November 2026 by [0029](0029-error-messages-by-key.md) (error messages by key): the SDK's error helpers
+(`notFound`, `forbidden`, `unauthorized`, `conflict`, `validation`) also take a message by key first,
+`{ key, params }` (type `MessageKey`), the key under the plugin's own name; additive, with a release note.
+
 *Amended* on 29 October 2026 (the plugins' starter components, Dimitri, 29 October 2026: keep core out): point 21,
 plugins hand each other data with `contributes` and `accepts`, never a requirement; untrusted plugins may contribute
 (point 20). The website editor takes components from other plugins this way ([0013](0013-website-editing-is-an-official-plugin.md)).

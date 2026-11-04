@@ -9,7 +9,17 @@
       "published": "gepubliceerd"
     },
     "errors": {
-      "unknownCollection": "Onbekende collectie"
+      "unknownCollection": "Onbekende collectie",
+      "notFound": "{item} niet gevonden",
+      "singletonGet": "{item} is één item: gebruik getSingleton",
+      "notSingleton": "{items} is geen los item",
+      "singletonSave": "{item} is één item: sla het in plaats daarvan op",
+      "changedElsewhere": "Iemand anders heeft deze {item} gewijzigd. Laad opnieuw om die wijzigingen te zien.",
+      "liveWhenSaved": "{items} staan live zodra ze zijn opgeslagen",
+      "cannotUnpublish": "{items} kunnen niet offline gehaald worden",
+      "cannotDelete": "{item} kan niet verwijderd worden",
+      "stillUsed": "Deze {item} wordt nog gebruikt door {referrers}. Haal die verwijzingen eerst weg.",
+      "unknownCollectionNamed": "Onbekende collectie \"{slug}\""
     },
     "values": {
       "yes": "Ja",

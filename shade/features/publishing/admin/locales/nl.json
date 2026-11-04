@@ -131,6 +131,9 @@
       "noWebhook": "Geen build-hook",
       "webhookHttps": "Een build-hook begint met https://",
       "webhookAddress": "Gebruik een adres zoals https://www.example.com"
+    },
+    "errors": {
+      "alreadyInRelease": "Staat al in de release \"{release}\""
     }
   }
 }

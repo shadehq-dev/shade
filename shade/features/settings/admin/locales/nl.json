@@ -53,6 +53,9 @@
       "filter": "Zoek een pakket of licentie",
       "noMatch": "Geen pakket gevonden.",
       "noList": "De lijst met licenties van derden komt mee met een gebouwde SHADE-image; deze ontwikkelserver heeft hem niet."
+    },
+    "errors": {
+      "noLanguage": "De site heeft geen taal \"{locale}\""
     }
   }
 }

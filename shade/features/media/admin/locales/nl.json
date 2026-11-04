@@ -114,6 +114,11 @@
       "apply": "Afbeelding bijsnijden",
       "done": "Afbeelding bijgesneden",
       "failed": "Kon de afbeelding niet bijsnijden"
+    },
+    "errors": {
+      "tooLarge": "\"{file}\" is groter dan {mb} MB",
+      "unsupportedType": "Het bestandstype van \"{file}\" wordt niet ondersteund: gebruik {types}",
+      "stillUsed": "\"{file}\" wordt nog gebruikt in {pages}. Haal het daar eerst weg."
     }
   }
 }

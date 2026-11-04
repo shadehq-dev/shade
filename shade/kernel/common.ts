@@ -46,10 +46,20 @@ export interface Paginated<T> {
 export const ErrorCode = z.enum(['NOT_FOUND', 'FORBIDDEN', 'UNAUTHORIZED', 'VALIDATION', 'CONFLICT', 'RATE_LIMITED', 'UNAVAILABLE'])
 export type ErrorCode = z.infer<typeof ErrorCode>
 
+/**
+ * A message by key (decision 0029): the admin's translation key (`retention.errors.atLeastDays`, a plugin's under its
+ * own name) and the values it fills in. The English sentence beside it stays for the log and the API's other clients.
+ */
+export const MessageParams = z.record(z.string(), z.union([z.string(), z.number()]))
+export type MessageParams = z.infer<typeof MessageParams>
+
 export const ValidationIssue = z.object({
   /** Dotted path to the offending field, e.g. `content.0.props.title`. Empty for the root. */
   path: z.string(),
-  message: z.string()
+  message: z.string(),
+  /** The admin's translation key for `message`, and its values (decision 0029). */
+  key: z.string().optional(),
+  params: MessageParams.optional()
 })
 export type ValidationIssue = z.infer<typeof ValidationIssue>
 
@@ -58,6 +68,9 @@ export const ApiErrorBody = z.object({
   error: z.object({
     code: ErrorCode,
     message: z.string(),
+    /** The admin's translation key for `message`, and its values (decision 0029); the admin falls back to `message`. */
+    key: z.string().optional(),
+    params: MessageParams.optional(),
     issues: z.array(ValidationIssue).optional()
   })
 })

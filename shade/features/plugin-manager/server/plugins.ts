@@ -178,18 +178,18 @@ export async function switchPlugin(
       const notSetUp = missingCapabilities(plugin, ready)
       // Users' accounts are the users capability's setting (plugin platform design §3.4): said in its own sentence.
       if (notSetUp.includes('user-accounts')) throw conflict(capabilityRefusal(name, 'users', 'not-set-up', 'en'))
-      if (notSetUp.length) throw conflict(`"${name}" needs ${notSetUp.join(', ')} to be set up first`)
-      if (needsSetup(plugin, row, ready)) throw conflict(`"${name}" needs setup first: fill in its required settings`)
+      if (notSetUp.length) throw conflict({ key: 'pluginManager.errors.needsSetUp', params: { plugin: name, services: notSetUp.join(', ') } }, `"${name}" needs ${notSetUp.join(', ')} to be set up first`)
+      if (needsSetup(plugin, row, ready)) throw conflict({ key: 'pluginManager.errors.needsSettings', params: { plugin: name } }, `"${name}" needs setup first: fill in its required settings`)
       const missing = Object.keys(requiredPlugins(plugin)).filter(required => !all.get(required)?.enabled)
-      if (missing.length) throw conflict(`"${name}" needs ${missing.map(required => `"${required}"`).join(', ')} to be on first`)
+      if (missing.length) throw conflict({ key: 'pluginManager.errors.needsPlugins', params: { plugin: name, plugins: missing.map(required => `"${required}"`).join(', ') } }, `"${name}" needs ${missing.map(required => `"${required}"`).join(', ')} to be on first`)
       // A package whose approval was revoked (decision 0007 point 6) stays off: its code is loaded until the restart.
       const [revoked] = await tx.select({ at: pluginApprovals.revokedAt }).from(pluginPackages)
         .innerJoin(pluginApprovals, eq(pluginApprovals.id, pluginPackages.approvalId))
         .where(and(eq(pluginPackages.name, name), isNotNull(pluginApprovals.revokedAt)))
-      if (revoked) throw conflict(`"${name}" can't be switched on: its approval was revoked. An admin approves it again first`)
+      if (revoked) throw conflict({ key: 'pluginManager.errors.approvalRevoked', params: { plugin: name } }, `"${name}" can't be switched on: its approval was revoked. An admin approves it again first`)
     } else {
       const dependents = enabledDependents(name, all)
-      if (dependents.length) throw conflict(`${dependents.map(other => `"${other}"`).join(', ')} need "${name}": switch them off first`)
+      if (dependents.length) throw conflict({ key: 'pluginManager.errors.neededBy', params: { plugins: dependents.map(other => `"${other}"`).join(', '), plugin: name } }, `${dependents.map(other => `"${other}"`).join(', ')} need "${name}": switch them off first`)
     }
     await tx.insert(pluginsTable).values({ name, enabled, updatedBy: teamMemberIdOf(ctx) })
       .onConflictDoUpdate({ target: pluginsTable.name, set: { enabled, updatedBy: teamMemberIdOf(ctx), updatedAt: new Date() } })
@@ -255,7 +255,7 @@ export async function updatePluginSettings(ctx: ServiceContext, name: string, in
   assertCan(ctx.actor, 'plugins.manage')
   const { values } = parseInput(UpdatePluginSettingsInput, input)
   const plugin = pluginNamed(name)
-  if (!plugin.settings) throw conflict(`"${name}" has no settings`)
+  if (!plugin.settings) throw conflict({ key: 'pluginManager.errors.noSettings', params: { plugin: name } }, `"${name}" has no settings`)
   const secrets = secretNames(plugin)
   const fields = plugin.settings.fields
 
