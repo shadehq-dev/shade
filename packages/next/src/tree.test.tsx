@@ -65,8 +65,16 @@ describe('shadeMetadata, ShadeJsonLd and shadeNoStore', () => {
       alternates: { canonical: 'https://example.org/over', languages: { nl: 'https://example.org/over', en: 'https://example.org/en/about' } },
       openGraph: { title: 'Over ons', type: 'website', description: 'Wie', url: 'https://example.org/over', locale: 'nl', images: [{ url: 'https://admin.example.org/a.jpg', alt: 'Voorbeeld', width: 1200 }] },
       twitter: { card: 'summary_large_image' },
-      robots: { index: false }
+      robots: { index: false, follow: true }
     })
+  })
+
+  it('reads robots as it says, and keeps every other meta tag', () => {
+    const head = headData({ title: 'x' })
+    const metadata = shadeMetadata({ ...head, meta: [...head.meta, { name: 'robots', content: 'index, nofollow' }, { name: 'theme-color', content: '#000000' }, { property: 'article:author', content: 'Voorbeeld' }] })
+    expect(metadata.robots).toEqual({ index: true, follow: false })
+    expect(metadata.other).toEqual({ 'theme-color': '#000000', 'article:author': 'Voorbeeld' })
+    expect(shadeMetadata(head).other).toBeUndefined()
   })
 
   it('writes structured data that nothing in it can end', () => {

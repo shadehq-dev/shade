@@ -44,9 +44,14 @@ export interface ShadeMetadata {
   description?: string
   alternates?: { canonical?: string, languages?: Record<string, string> }
   openGraph: { title: string, type?: string, description?: string, url?: string, siteName?: string, locale?: string, images?: { url: string, alt?: string, width?: number, height?: number }[] }
-  twitter?: { card: 'summary_large_image' }
-  robots?: { index: false }
+  twitter?: { card: 'summary' | 'summary_large_image' }
+  robots?: { index: boolean, follow: boolean }
+  /** Every other meta tag of the head data, by its name or property, so none is lost. */
+  other?: Record<string, string>
 }
+
+/** The meta tags `shadeMetadata` maps to Next's own fields; the rest go in `other`. */
+const MAPPED_META = new Set(['description', 'robots', 'twitter:card', 'og:title', 'og:type', 'og:description', 'og:url', 'og:site_name', 'og:locale', 'og:image', 'og:image:alt', 'og:image:width', 'og:image:height'])
 
 /** The head data (`headData` of `@shadestack/render`) as Next's `Metadata`, for `generateMetadata`. */
 export function shadeMetadata(head: HeadData): ShadeMetadata {
@@ -56,6 +61,12 @@ export function shadeMetadata(head: HeadData): ShadeMetadata {
   const image = meta('og:image')
   const description = meta('description')
   const number = (key: string) => (meta(key) ? Number(meta(key)) : undefined)
+  const robots = meta('robots')?.toLowerCase().split(',').map(part => part.trim())
+  const card = meta('twitter:card')
+  const other = Object.fromEntries(head.meta.flatMap((entry) => {
+    const key = entry.name ?? entry.property
+    return key && !MAPPED_META.has(key) ? [[key, entry.content]] : []
+  }))
   return {
     title: head.title,
     ...(description ? { description } : {}),
@@ -69,7 +80,8 @@ export function shadeMetadata(head: HeadData): ShadeMetadata {
       ...(meta('og:locale') ? { locale: meta('og:locale')! } : {}),
       ...(image ? { images: [{ url: image, ...(meta('og:image:alt') ? { alt: meta('og:image:alt')! } : {}), ...(number('og:image:width') ? { width: number('og:image:width')! } : {}), ...(number('og:image:height') ? { height: number('og:image:height')! } : {}) }] } : {})
     },
-    ...(meta('twitter:card') ? { twitter: { card: 'summary_large_image' as const } } : {}),
-    ...(meta('robots') ? { robots: { index: false as const } } : {})
+    ...(card === 'summary' || card === 'summary_large_image' ? { twitter: { card } } : {}),
+    ...(robots ? { robots: { index: !robots.includes('noindex') && !robots.includes('none'), follow: !robots.includes('nofollow') && !robots.includes('none') } } : {}),
+    ...(Object.keys(other).length ? { other } : {})
   }
 }
