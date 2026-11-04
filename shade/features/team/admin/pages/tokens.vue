@@ -125,6 +125,8 @@ const columns = computed<TableColumn<ApiToken>[]>(() => [
     accessorKey: 'userId',
     header: t('team.tokens.actsAs'),
     cell: ({ row }) => {
+      // A service's token acts as the service (decision 0024), whoever approved it.
+      if (row.original.kind === 'service') return h('span', t('team.tokens.actsAsService', { name: row.original.name }))
       const owner = ownerOf(row.original.userId)
       // A deactivated user's tokens are refused: say so where the token is listed.
       return h('div', { class: 'flex items-center gap-2' }, [
@@ -148,9 +150,12 @@ const columns = computed<TableColumn<ApiToken>[]>(() => [
   },
   {
     id: 'actions',
-    cell: ({ row }) => can('tokens.manage')
-      ? h('div', { class: 'text-right' }, h(UButton, { 'label': t('team.tokens.revoke'), 'color': 'error', 'variant': 'ghost', 'size': 'sm', 'onClick': () => revoke(row.original), 'aria-label': `${t('team.tokens.revoke')}: ${row.original.name}` }))
-      : null
+    cell: ({ row }) => row.original.kind === 'service'
+      // Revoked with its service, on the Services screen (decision 0024).
+      ? h('div', { class: 'text-right' }, h(UButton, { label: t('team.tokens.revokeOnServices'), color: 'neutral', variant: 'ghost', size: 'sm', to: '/services' }))
+      : can('tokens.manage')
+        ? h('div', { class: 'text-right' }, h(UButton, { 'label': t('team.tokens.revoke'), 'color': 'error', 'variant': 'ghost', 'size': 'sm', 'onClick': () => revoke(row.original), 'aria-label': `${t('team.tokens.revoke')}: ${row.original.name}` }))
+        : null
   }
 ])
 </script>

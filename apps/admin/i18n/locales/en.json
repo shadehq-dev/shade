@@ -58,6 +58,7 @@
       "content": "Content",
       "admin": "Admin",
       "plugins": "Plugins",
+      "services": "Services",
       "email": "Email",
       "payments": "Payments",
       "webhooks": "Webhooks",

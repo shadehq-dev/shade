@@ -197,6 +197,13 @@
       "when": 1793809394194,
       "tag": "0027_email_on_the_queue",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1793814740478,
+      "tag": "0028_services",
+      "breakpoints": true
     }
   ]
 }

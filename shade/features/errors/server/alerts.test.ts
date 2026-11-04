@@ -4,6 +4,7 @@ import '../../team/server/kept-data'
 import '../../team/server/alerts'
 import '../../users/server/alerts'
 import '../../plugin-manager/server/alerts'
+import '../../services/server/alerts'
 import { eq, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { pluginActor, type Actor } from '../../../kernel/actor'
@@ -233,6 +234,7 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
     },
     'new-token': minute => audit('tokens.manage', `Created read token Feed ${minute}`, at(minute)),
     'plugins': minute => audit('plugins.install', `Installed the plugin shop ${minute}`, at(minute)),
+    'services': minute => audit('services.approve', `Approved the service model ${minute}`, at(minute)),
     'admins': minute => audit('roles.create', `Created the role Reviewer ${minute}`, at(minute)),
     'user-roles': minute => audit('users.roles', `Gave the user role shop:manager ${minute}`, at(minute), { change: 'give', role: 'shop:manager', scope: null, canGive: true }),
     'permission-refusals': async (minute) => {

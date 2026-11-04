@@ -23,6 +23,7 @@ export type ResetPasswordInput = z.infer<typeof ResetPasswordInput>
  */
 export const TeamMemberName = z.string().trim().min(1).max(120)
   .refine(name => !/^plugin\s*:/i.test(name), 'A name cannot start with "plugin:"')
+  .refine(name => !/^service\s*:/i.test(name), 'A name cannot start with "service:"')
 
 /** Changing one's own name (decision 17). */
 export const UpdateOwnProfileInput = z.object({ name: TeamMemberName })
@@ -113,8 +114,10 @@ export type ChangePasswordInput = z.infer<typeof ChangePasswordInput>
 /**
  * `read`: public read API. `build`: the site builder, the read API plus reporting builds (`build.report`).
  * `mcp`: MCP endpoint (ai-role users only). `data`: the data API for its collections (decision 0017).
+ * `service`: one of the client's services (decision 0024): made only when an admin approves the service, on the content
+ * and data APIs, acting as the service with exactly the actions its declaration uses.
  */
-export const ApiTokenKind = z.enum(['read', 'mcp', 'data', 'build'])
+export const ApiTokenKind = z.enum(['read', 'mcp', 'data', 'build', 'service'])
 export type ApiTokenKind = z.infer<typeof ApiTokenKind>
 
 export const ApiToken = z.object({
@@ -134,7 +137,8 @@ export type ApiToken = z.infer<typeof ApiToken>
 
 export const CreateApiTokenInput = z.object({
   name: z.string().trim().min(1).max(80),
-  kind: ApiTokenKind,
+  /** Never `service`: a service's token is made when an admin approves the service (decision 0024). */
+  kind: ApiTokenKind.exclude(['service']),
   /** User the token acts as. Defaults to the caller. `mcp` tokens must belong to an ai-role user. */
   userId: Id.optional(),
   /** `null` = never expires. */

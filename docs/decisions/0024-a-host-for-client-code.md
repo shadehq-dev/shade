@@ -3,6 +3,14 @@
 **Status: Accepted** (4 November 2026), **to be built**. Written from Dimitri's description of 3 November 2026; he
 answered its questions the same day (points 2, 3, 6 and 7) and chose its name on 4 November 2026.
 
+*Amended* on 4 November 2026: the shade-host plan's step H2, SHADE's side, is built. `features/services` keeps each
+service's declaration (`service.json`, mirroring shade-host's schema) in `services`; an admin registers it, approves it
+on the Services screen (Dutch: Diensten) after signing in again with the password and two-factor or a passkey and
+typing its name, and may revoke it (`services.read`, `services.manage`: admins only; audited `services.register`,
+`services.approve`, `services.revoke`, with the `services` security alert). Approving gives the service a token of
+kind `service` (point 5), shown once, limited to the actions it declared and audited as `service:<name>`; revoking
+deletes it. Nothing runs a service yet: the adapter `host` (point 4) comes with step H3.
+
 ## Context
 A client's software today is SHADE, the plugins it needs and one plugin of its own
 ([0001](0001-what-shade-is.md)). Plugins are TypeScript, run in SHADE's process (trusted) or in the `workerd` sandbox

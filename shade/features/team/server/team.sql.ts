@@ -99,6 +99,8 @@ export const apiTokens = pgTable('api_tokens', {
   kind: apiTokenKindEnum('kind').notNull(),
   /** A data token's collections and access (decision 0006); `{}` for other kinds. */
   grants: jsonb('grants').$type<Record<string, 'read' | 'write'>>().notNull().default({}),
+  /** A service token's actions: what its approved declaration uses (decision 0024); `[]` for other kinds. */
+  actions: jsonb('actions').$type<string[]>().notNull().default([]),
   lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
   expiresAt: timestamp('expires_at', { withTimezone: true }),
   createdAt: createdAt()

@@ -15,6 +15,15 @@ roles), as [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) poi
 *Amended* on 4 November 2026 by [0027](0027-a-system-actor.md) (a system actor): point 10's `Role` gains `system`,
 the actor of core's own work, holding only `SYSTEM_ACTIONS`; core's own email needs `email.send`.
 
+*Amended* on 4 November 2026 (the services pull request, shade-host plan step H2,
+[0024](0024-a-host-for-client-code.md)): point 12 gains the token kind **`service`**, made only when an admin approves
+one of the client's services, never on the API tokens screen. It is accepted where a read or data token is (never on
+MCP) and acts as the service (`Role` `service`, `serviceActor`, `service:<name>` in the audit log) with exactly the
+actions its declaration uses, never one a plugin may not hold. It belongs to the admin who approved it, so it ends
+with that admin's account like their other tokens; it is revoked with its service on the Services screen, not on the
+tokens screen. Point 10's `Role` gains `service`; point 11's admin-only actions gain `services.*`; a person's name may
+not start with `service:`.
+
 *Amended* on 22 October 2026 (naming pull requests 6 and 7, [0004](0004-the-code-and-the-api.md) point 18; settled with
 Dimitri): the team and users rename is built. The team's table is `team_members` (was `users`; the `auth_*` tables keep
 their `user_id` columns, Better Auth's `userId`), its part `features/team` (was `features/users`), its actions `team.*`

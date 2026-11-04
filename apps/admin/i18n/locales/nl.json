@@ -58,6 +58,7 @@
       "content": "Inhoud",
       "admin": "Beheer",
       "plugins": "Plugins",
+      "services": "Diensten",
       "email": "E-mail",
       "payments": "Betalingen",
       "webhooks": "Webhooks",

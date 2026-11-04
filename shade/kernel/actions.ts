@@ -64,6 +64,14 @@ export const CORE_ACTIONS = [
   /** Switch plugins on and off, change their settings (decision 0007). */
   'plugins.manage',
 
+  /** See the client's services and their declarations (decision 0024). Admins only, never a custom role's. */
+  'services.read',
+  /**
+   * Register, approve and revoke the client's services, which gives each one a token of its own (decision 0024).
+   * Admins only: never a custom role's, a plugin's, a service's, MCP's or the system's.
+   */
+  'services.manage',
+
   'releases.read',
   /** Create releases, change what is in them, publish or schedule them (decision 0012). Publishing also needs each item's publish permission. */
   'releases.manage'
