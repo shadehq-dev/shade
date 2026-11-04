@@ -1,4 +1,4 @@
-import { pluginOfContext, type ServiceContext } from '../../../kernel/context'
+import { afterCommit, pluginOfContext, type ServiceContext } from '../../../kernel/context'
 import { announce } from '../../../kernel/coordination/follow'
 import { forbidden, validation } from '../../../kernel/errors'
 import { requireCapability } from '../../../kernel/plugins/capabilities'
@@ -18,8 +18,9 @@ export function liveChannel(plugin: string, topic: string): ShadeChannel {
 }
 
 /**
- * Tells the pages listening to `topic` (`PluginRoute.live`) that it changed, so they ask again. Call it after the change
- * committed: a page that asks before then sees the old answer. Only from the plugin's own context, with the `live`
+ * Tells the pages listening to `topic` (`PluginRoute.live`) that it changed, so they ask again: in the change's
+ * transaction (`inTransaction`) it goes once that commits (`afterCommit`), so no page asks before and sees the old
+ * answer; outside one, at once. Only from the plugin's own context, with the `live`
  * capability; a topic is 1 to 200 letters, digits and `:._-`. Fire and forget, like `announce`: Redis being away never
  * fails the change, and the pages' own repeat asks again a little later.
  */
@@ -28,5 +29,5 @@ export async function sendLiveUpdate(ctx: ServiceContext, topic: string): Promis
   if (!plugin) throw forbidden('Live updates are a plugin\'s own: use the context SHADE gave the plugin\'s code')
   if (!LIVE_TOPIC.test(topic)) throw validation('A live topic is 1 to 200 letters, digits and :._-', [{ path: 'topic', message: 'Not a live topic' }])
   await requireCapability(ctx, 'live')
-  announce(ctx, liveChannel(plugin, topic), 'changed')
+  await afterCommit(ctx, () => announce(ctx, liveChannel(plugin, topic), 'changed'))
 }

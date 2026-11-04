@@ -300,6 +300,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   asPlugin: open('not a service: marks the context as the plugin acting as itself; reads nothing'),
   forPlugin: open('not a service: marks the context as a plugin\'s, for whoever caused the event; reads nothing'),
   inTransaction: open('not a service: runs work in a transaction of the context\'s own database, as the same caller; reads nothing'),
+  afterCommit: open('not a service: runs a step of the caller\'s own once its transaction committed; reads nothing'),
   withDb: open('not a service: puts the same context on another database handle (a transaction); reads nothing'),
   userRouteContext: open('not a service: binds the user of a user route to the context; reads nothing'),
 

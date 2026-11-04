@@ -203,6 +203,7 @@
       "VisitorRoute": { "since": "0.1.0", "kind": "type" },
       "WebFont": { "since": "0.1.0", "kind": "value" },
       "actAsPlugin": { "since": "0.1.0", "kind": "value" },
+      "afterCommit": { "since": "0.1.0", "kind": "value" },
       "addDays": { "since": "0.1.0", "kind": "value" },
       "asNodeTree": { "since": "0.1.0", "kind": "value" },
       "assertCan": { "since": "0.1.0", "kind": "value" },

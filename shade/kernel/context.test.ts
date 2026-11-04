@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { asPlugin, inTransaction, pluginOfContext, withDb, type ServiceContext } from './context'
+import { afterCommit, asPlugin, inTransaction, pluginOfContext, withDb, type ServiceContext } from './context'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from './db/testing'
 import { noopHooks } from './hooks'
 
@@ -51,5 +51,43 @@ describe.skipIf(!TEST_DATABASE_URL)('a context on a transaction', () => {
       throw new Error('the change failed')
     })).rejects.toThrow('the change failed')
     expect(await notes()).toEqual(['kept'])
+  })
+
+  it('runs what afterCommit was given once the change is kept, and drops it when it is not', async () => {
+    const { ctx } = plugin()
+    const seen: string[][] = []
+    const told = () => notes().then(rows => void seen.push(rows))
+    await inTransaction(ctx, async (txCtx) => {
+      await txCtx.db.execute(sql`insert into notes values ('order')`)
+      await afterCommit(txCtx, told)
+      // A copy of the context on the same transaction finds the same steps.
+      await afterCommit(withDb(ctx, txCtx.db), told)
+      expect(seen).toEqual([])
+    })
+    // From outside the transaction: run after the commit, so the order is there.
+    expect(seen).toEqual([['order'], ['order']])
+
+    await expect(inTransaction(ctx, async (txCtx) => {
+      await afterCommit(txCtx, () => void seen.push(['rolled back']))
+      throw new Error('the change failed')
+    })).rejects.toThrow()
+    expect(seen).toHaveLength(2)
+
+    // A savepoint's steps wait for the outer commit, and go with the savepoint when it rolls back.
+    const order: string[] = []
+    await inTransaction(ctx, async (txCtx) => {
+      await inTransaction(txCtx, async inner => afterCommit(inner, () => void order.push('kept savepoint')))
+      await inTransaction(txCtx, async (inner) => {
+        await afterCommit(inner, () => void order.push('failed savepoint'))
+        throw new Error('no')
+      }).catch(() => null)
+      expect(order).toEqual([])
+    })
+    expect(order).toEqual(['kept savepoint'])
+
+    // On no transaction: at once. On one opened by hand: refused, as SHADE can't know when it commits.
+    await afterCommit(ctx, () => void order.push('now'))
+    expect(order).toEqual(['kept savepoint', 'now'])
+    await expect(test.db.transaction(tx => afterCommit(withDb(ctx, tx), () => undefined))).rejects.toThrow('open it with inTransaction')
   })
 })
