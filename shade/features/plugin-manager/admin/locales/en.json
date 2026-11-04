@@ -287,6 +287,7 @@
         "network": "Connects to these internet addresses, over https",
         "files": "Keeps private files",
         "webhooks": "Sends these events as signed messages (webhooks) to the addresses an admin sets up on the Webhooks screen",
+        "events": "Hears these events of other plugins, and acts on them",
         "live": "Tells pages that show these answers when they change, so they ask again at once (live updates)",
         "notify": "Sends notifications",
         "email": "Sends email through this site’s email provider; an untrusted plugin only to the admins of this site",

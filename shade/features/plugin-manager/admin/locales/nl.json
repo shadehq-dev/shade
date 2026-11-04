@@ -287,6 +287,7 @@
         "network": "Maakt verbinding met deze internetadressen, via https",
         "files": "Bewaart eigen, niet-openbare bestanden",
         "webhooks": "Stuurt deze gebeurtenissen als ondertekende berichten (webhooks) naar de adressen die een beheerder instelt op het scherm Webhooks",
+        "events": "Hoort deze gebeurtenissen van andere plugins, en doet er iets mee",
         "live": "Laat pagina’s die deze antwoorden tonen weten wanneer ze veranderen, zodat ze meteen opnieuw vragen (live updates)",
         "notify": "Stuurt meldingen",
         "email": "Mailt via de e-mailprovider van deze site; een niet-vertrouwde plugin alleen de beheerders van deze site",

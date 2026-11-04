@@ -115,6 +115,8 @@ export interface PluginCapabilities {
    * they go is the admins' (the Webhooks screen); the delivery log is core's.
    */
   webhooks?: CapabilityEntry & { events: Record<string, string> }
+  /** Hears other plugins' webhook events (decision 0025): lines from the manifest part `on`. Trusted plugins only. */
+  events?: CapabilityEntry
   /** Its lines are the routes with `live` (decision 0010 point 24). */
   live?: CapabilityEntry
   notify?: CapabilityEntry & { channels: string[] }
@@ -147,7 +149,7 @@ export type CapabilityName = keyof PluginCapabilities
 
 /** Every capability, in the order the consent screen lists them. */
 export const CAPABILITY_NAMES = [
-  'http', 'schedule', 'kv', 'queue', 'process', 'network', 'files', 'webhooks', 'live', 'notify', 'email', 'payments',
+  'http', 'schedule', 'kv', 'queue', 'process', 'network', 'files', 'webhooks', 'events', 'live', 'notify', 'email', 'payments',
   'calendars', 'users', 'content', 'rebuild', 'forms', 'personalData', 'allowedSources', 'sharedCollections', 'adminPlaces',
   'sideContainer', 'adminPages'
 ] as const satisfies readonly CapabilityName[]
