@@ -4,7 +4,7 @@ import type { ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
 import { conflict, forbidden, notFound, validation } from '../../../kernel/errors'
 import { pluginOf, requireCapability } from '../../../kernel/plugins/capabilities'
-import { normalizeUuid } from '../../../kernel/service-helpers'
+import { keyPage, normalizeUuid, startsWithPattern } from '../../../kernel/service-helpers'
 import { isAccount } from '../../privacy/server'
 import { pluginKvData } from './kv.sql'
 
@@ -141,8 +141,6 @@ const live = (): SQL => or(isNull(t.expiresAt), gt(t.expiresAt, sql`now()`))!
 const sameUser = (scope: Scope): SQL => (scope.userId ? sql`${t.userId} = ${scope.userId}` : sql`${t.userId} is null`)
 
 /** Escapes `%`, `_` and `\` for a LIKE that matches the start of a key. */
-const startsWith = (prefix: string) => `${prefix.replace(/[\\%_]/g, '\\$&')}%`
-
 /**
  * Makes room for one new key of `scope.plugin` in `tx`, under the plugin's lock: CONFLICT when its kv holds `maxKeys`
  * keys already (keys of all its users count). Expired keys are deleted first when it is full, so they never hold a
@@ -199,15 +197,11 @@ function scopedKv(ctx: ServiceContext, scope: Scope, check: () => Promise<KvLimi
     },
 
     async list(options = {}) {
-      const prefix = options.prefix ?? ''
-      if (typeof prefix !== 'string' || prefix.length > KV_MAX_KEY_LENGTH) throw validation(`A prefix is a text of at most ${KV_MAX_KEY_LENGTH} characters`)
-      const limit = options.limit ?? 100
-      if (!Number.isInteger(limit) || limit < 1 || limit > KV_MAX_LIST) throw validation(`A list gives 1 to ${KV_MAX_LIST} keys at a time`)
-      if (options.cursor !== undefined && typeof options.cursor !== 'string') throw validation('A cursor is the text a list gave')
+      const { prefix, limit, cursor } = keyPage(options, KV_MAX_KEY_LENGTH)
       await check()
-      const after = options.cursor ? [sql`${t.key} collate "C" > ${storedKey(scope, options.cursor)}`] : []
+      const after = cursor ? [sql`${t.key} collate "C" > ${storedKey(scope, cursor)}`] : []
       const rows = await ctx.db.select({ key: t.key, updatedAt: t.updatedAt }).from(t)
-        .where(and(inScope(scope), like(t.key, startsWith(storedKey(scope, prefix))), live(), ...after))
+        .where(and(inScope(scope), like(t.key, startsWithPattern(storedKey(scope, prefix))), live(), ...after))
         .orderBy(asc(sql`${t.key} collate "C"`)).limit(limit + 1)
       const page = rows.slice(0, limit).map(row => ({ key: ownKey(scope, row.key), updatedAt: row.updatedAt.toISOString() }))
       return { keys: page, cursor: rows.length > limit ? page[page.length - 1]!.key : null }
