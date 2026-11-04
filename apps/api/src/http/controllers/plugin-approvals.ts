@@ -9,9 +9,10 @@ import {
   submitForApproval,
   teamIdentity
 } from '@shadestack/core/services'
+import { ApprovePluginInput, ReauthenticateForApprovalInput } from '@shadestack/core/schema'
 import * as z from 'zod'
 import type { Ctx } from '../env'
-import { body, param, rawBody } from '../input'
+import { body, param } from '../input'
 import { forwardAuthHeaders } from '../middleware/auth'
 
 /*
@@ -42,10 +43,10 @@ export async function passkeyOptions(c: Ctx) {
 }
 
 /** Signs in again (the password and a code or a passkey): a single-use ticket for five minutes. */
-export const reauthenticate = async (c: Ctx) => c.json(await reauthenticateForApproval(c.var.ctx, setting(c), identity(c), await rawBody(c) as never))
+export const reauthenticate = async (c: Ctx) => c.json(await reauthenticateForApproval(c.var.ctx, setting(c), identity(c), await body(c, ReauthenticateForApprovalInput)))
 
 /** Approves a waiting package with the ticket: it is installed and runs after a restart. */
-export const approve = async (c: Ctx) => c.json(await approvePluginPackage(c.var.ctx, setting(c), identity(c), param(c, 'name'), await rawBody(c) as never), 201)
+export const approve = async (c: Ctx) => c.json(await approvePluginPackage(c.var.ctx, setting(c), identity(c), param(c, 'name'), await body(c, ApprovePluginInput)), 201)
 
 /** Discards a waiting package. */
 export async function discard(c: Ctx) {
