@@ -127,7 +127,8 @@ const ATTRIBUTE = /^[a-z][a-z0-9-]{0,63}$/
 
 /**
  * Attributes that hold a URL, with the schemes they allow unless the place says otherwise: links the links' schemes,
- * a quotation's source the web's, everything the browser fetches or submits to https only (besides the site).
+ * a quotation's source the web's, everything the browser fetches or submits to https only (besides the site). Every URL
+ * attribute the tree allows asks for the same schemes (`@shadestack/tree`'s `urls.test.ts` holds them in step).
  */
 export const URL_ATTRIBUTES: Readonly<Record<string, readonly string[]>> = {
   href: LINK_SCHEMES,
