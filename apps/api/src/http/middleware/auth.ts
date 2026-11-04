@@ -3,7 +3,7 @@ import type { ApiTokenKind, Via } from '@shadestack/core/schema'
 import type { Context, MiddlewareHandler } from 'hono'
 import { getConnInfo } from '@hono/node-server/conninfo'
 import { baseContext } from '../context'
-import { clientIp } from '../client-ip'
+import { clientIp, PROXY_CLIENT_HEADER, PROXY_SECRET_HEADER, proxiedClientIp } from '../client-ip'
 import type { AppEnv } from '../env'
 
 /**
@@ -23,10 +23,22 @@ function remoteAddress(c: Context<AppEnv>): string | undefined {
   }
 }
 
-/** Client IP (see `clientIp`: read from the right of `X-Forwarded-For`, past our own proxies) and user agent. */
+/** Said once per process: a request carried a proxy secret this instance does not accept. */
+let warnedProxySecret = false
+
+/**
+ * Client IP and user agent. The IP is the one a static host's proxy vouches for with `SHADE_PROXY_SECRET`
+ * (`proxiedClientIp`), else `clientIp`'s: read from the right of `X-Forwarded-For`, past our own proxies. A wrong
+ * secret does not refuse the request; it only falls back, with one warning per process.
+ */
 export function requestMeta(c: Context<AppEnv>): { ip: string | null, userAgent: string | null } {
+  const proxied = proxiedClientIp(c.var.runtime.config.SHADE_PROXY_SECRET, c.req.header(PROXY_SECRET_HEADER), c.req.header(PROXY_CLIENT_HEADER))
+  if (proxied.verdict === 'refused' && !warnedProxySecret) {
+    warnedProxySecret = true
+    console.warn('[proxy] a request carried X-Shade-Proxy-Secret that does not match SHADE_PROXY_SECRET (or SHADE_PROXY_SECRET is not set): its visitor is counted by the connecting address. Set the same secret on SHADE and on the static host.')
+  }
   return {
-    ip: clientIp(c.req.header('x-forwarded-for'), remoteAddress(c)),
+    ip: proxied.ip ?? clientIp(c.req.header('x-forwarded-for'), remoteAddress(c)),
     userAgent: c.req.header('user-agent') ?? null
   }
 }

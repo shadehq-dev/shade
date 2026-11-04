@@ -69,6 +69,13 @@ describe('the plugin platform\'s settings (decisions 0003, 0007)', () => {
     expect(refusal({ ...BASE, ...redis, SHADE_HOST_URL: 'http://shade-host:8090', SHADE_HOST_TOKEN: 'short' })[0]).toContain('at least 32 characters')
     expect(refusal({ ...BASE, ...redis, SHADE_HOST_URL: 'ftp://shade-host', SHADE_HOST_TOKEN: token })[0]).toContain('SHADE_HOST_URL')
   })
+
+  it('reads SHADE_PROXY_SECRET as off by default, and refuses one shorter than 32 characters', () => {
+    const redis = { REDIS_URL: 'redis://:secret@redis:6379' }
+    expect(loadConfig({ ...BASE, ...redis }).SHADE_PROXY_SECRET).toBe('')
+    expect(loadConfig({ ...BASE, ...redis, SHADE_PROXY_SECRET: 'p'.repeat(32) }).SHADE_PROXY_SECRET).toBe('p'.repeat(32))
+    expect(refusal({ ...BASE, ...redis, SHADE_PROXY_SECRET: 'short' })[0]).toContain('SHADE_PROXY_SECRET must be at least 32 characters')
+  })
 })
 
 describe('KEEP_ALIVE_TIMEOUT_MS', () => {
