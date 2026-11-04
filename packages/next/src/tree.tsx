@@ -1,6 +1,6 @@
 import { createElement, Fragment, type ReactNode } from 'react'
 import type { HeadData, RenderResult } from '@shadestack/render'
-import { isScriptJson } from '@shadestack/render/island'
+import { isScriptJson, reportRenderIssues } from '@shadestack/render/island'
 import { ShadeClientIsland, ShadeWidgets } from './island'
 import { renderNodes, type CodeComponents } from './nodes'
 
@@ -12,7 +12,9 @@ import { renderNodes, type CodeComponents } from './nodes'
  * components (decision 0021): pass the frontend's components by name as `code`, the names the page gave `resolvePage`
  * as `codeComponents`.
  */
-export function ShadeTree({ result, code }: { result: Pick<RenderResult, 'nodes'>, code?: CodeComponents }): ReactNode {
+export function ShadeTree({ result, code }: { result: Pick<RenderResult, 'nodes'> & Partial<Pick<RenderResult, 'issues'>>, code?: CodeComponents }): ReactNode {
+  // What the render left out and why, for whoever runs the site (on the server, once per issue).
+  reportRenderIssues(result)
   return createElement(Fragment, null, renderNodes(result.nodes, ShadeClientIsland, code), createElement(ShadeWidgets))
 }
 

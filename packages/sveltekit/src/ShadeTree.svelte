@@ -7,12 +7,16 @@
    * 0021): pass the frontend's components by name as `code`.
    */
   import type { RenderResult } from '@shadestack/render'
-  import type { ResolvedNode } from '@shadestack/render/island'
+  import { reportRenderIssues, type ResolvedNode } from '@shadestack/render/island'
   import { onMount, setContext } from 'svelte'
   import ShadeNode from './ShadeNode.svelte'
   import { CODE_CONTEXT, type CodeComponents } from './types'
 
-  let { result, code }: { result: Pick<RenderResult, 'nodes'>, code?: CodeComponents } = $props()
+  let { result, code }: { result: Pick<RenderResult, 'nodes'> & Partial<Pick<RenderResult, 'issues'>>, code?: CodeComponents } = $props()
+
+  // What the render left out and why, for whoever runs the site (on the server, once per issue).
+  // svelte-ignore state_referenced_locally
+  reportRenderIssues(result)
 
   // Set once: the code components a page renders with don't change while it shows.
   // svelte-ignore state_referenced_locally

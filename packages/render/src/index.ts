@@ -25,6 +25,7 @@ export { accountLink, accountStep, forgetAccountLink, type AccountAnswer, type A
 export * from './limits'
 export * from './attributes'
 export * from './html'
+export * from './issues'
 export * from './richtext'
 export * from './properties'
 export * from './tokenize'

@@ -20,7 +20,7 @@
  * the runtime (`ShadeInteractions`), and a page without any loads nothing.
  */
 import { readPageInteractions, serializePageInteractions } from '@shadestack/interactions'
-import { serverIslandPayload, type RenderResult } from '@shadestack/render'
+import { reportRenderIssues, serverIslandPayload, type RenderResult } from '@shadestack/render'
 import ShadeInteractions from './ShadeInteractions.astro'
 import ShadeNodes from './ShadeNodes.astro'
 import type { CodeComponents } from './code'
@@ -28,7 +28,7 @@ import type { UserApi } from './visitor'
 import '@shadestack/render/render.css'
 
 interface Props {
-  result: Pick<RenderResult, 'nodes'> & Partial<Pick<RenderResult, 'personal'>>
+  result: Pick<RenderResult, 'nodes'> & Partial<Pick<RenderResult, 'personal' | 'issues'>>
   userApi?: UserApi | undefined
   code?: CodeComponents | undefined
   context?: unknown
@@ -47,6 +47,8 @@ const interactionsJson = (() => {
   }
 })()
 if (result.personal) Astro.response.headers.set('cache-control', 'private, no-store')
+// What the render left out and why, for whoever runs the site (once per issue).
+reportRenderIssues(result)
 const payloadOf = (key: string) => serverIslandPayload(result as RenderResult, key)
 ---
 

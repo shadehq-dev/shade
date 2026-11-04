@@ -1,6 +1,6 @@
 import { callUserRoute } from '@shadestack/client/user'
 import type { HeadData, RenderResult } from '@shadestack/render'
-import { createIsland, isScriptJson, isWritableTag, listenIsland, writableAttributes, type Island, type ResolvedClientIsland, type ResolvedCode, type ResolvedNode } from '@shadestack/render/island'
+import { createIsland, isScriptJson, reportRenderIssues, isWritableTag, listenIsland, writableAttributes, type Island, type ResolvedClientIsland, type ResolvedCode, type ResolvedNode } from '@shadestack/render/island'
 import { defineComponent, h, onBeforeUnmount, onMounted, ref, shallowRef, useSSRContext, watch, type Component, type PropType, type VNodeChild } from 'vue'
 
 /*
@@ -125,12 +125,14 @@ function noStore(): void {
 export const ShadeTree = defineComponent({
   name: 'ShadeTree',
   props: {
-    result: { type: Object as PropType<Pick<RenderResult, 'nodes'> & Partial<Pick<RenderResult, 'personal'>>>, required: true },
+    result: { type: Object as PropType<Pick<RenderResult, 'nodes'> & Partial<Pick<RenderResult, 'personal' | 'issues'>>>, required: true },
     code: { type: Object as PropType<CodeComponents>, default: undefined }
   },
   setup(props) {
     // Rendered for a user: never for a shared cache.
     if (typeof window === 'undefined' && props.result.personal) noStore()
+    // What the render left out and why, for whoever runs the site (on the server, once per issue).
+    reportRenderIssues(props.result)
     onMounted(() => {
       void import('@shadestack/render/dom').then(dom => dom.defineWidgets())
     })
