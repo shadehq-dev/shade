@@ -28,6 +28,7 @@ import * as schedules from '../http/controllers/schedules'
 import * as settings from '../http/controllers/settings'
 import * as team from '../http/controllers/team'
 import * as users from '../http/controllers/users'
+import { reloadsSandbox } from '../http/middleware/sandbox'
 import type { AppEnv } from '../http/env'
 import { withSession } from '../http/middleware/auth'
 import { defaultBodyLimit } from '../http/middleware/body-limit'
@@ -134,7 +135,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   // Sandbox packages (up to 1 MB) to check and install: the same checks, with their own size limit.
   routes(app, { prefix: '/api/plugins/uploads', middleware: [browser, withSession()] })
     .post('/check', untrustedPlugins.fileLimit, untrustedPlugins.check)
-    .post('', untrustedPlugins.fileLimit, untrustedPlugins.install)
+    .post('', untrustedPlugins.fileLimit, reloadsSandbox(() => 'installing an untrusted plugin'), untrustedPlugins.install)
 
   // Server packages (up to 10 MB; decision 0007): the same checks, with their own size limit.
   routes(app, { prefix: '/api/plugins/packages', middleware: [browser, withSession()] })
@@ -173,7 +174,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/settings', untrustedPlugins.settings)
     .put('/settings', untrustedPlugins.updateSettings)
     .get('/pages', untrustedPlugins.pages)
-    .post('/:name/remove', untrustedPlugins.remove)
+    .post('/:name/remove', reloadsSandbox(c => `removing ${c.req.param('name')}`), untrustedPlugins.remove)
     .get('/:name/export', untrustedPlugins.exportData)
     .get('/:name/pages/:slug', untrustedPlugins.page)
     .put('/:name/pages/:slug', untrustedPlugins.savePage))
@@ -222,10 +223,10 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/backups', pluginCatalog.backups)
     .get('/backups/:id', pluginCatalog.backup)
     .delete('/backups/:id', pluginCatalog.destroyBackup)
-    .put('/:name/enabled', pluginCatalog.setEnabled)
+    .put('/:name/enabled', reloadsSandbox(c => `switching ${c.req.param('name')}`), pluginCatalog.setEnabled)
     .put('/:name/settings', pluginCatalog.updateSettings)
     .get('/:name/impact', pluginCatalog.impact)
-    .post('/:name/turn-off', pluginCatalog.turnOff)
+    .post('/:name/turn-off', reloadsSandbox(c => `turning ${c.req.param('name')} off`), pluginCatalog.turnOff)
     .get('/:name/export', pluginCatalog.exportData)
     .post('/:name/uninstall', pluginCatalog.uninstall))
 

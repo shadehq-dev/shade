@@ -20,6 +20,10 @@ import { installPluginPackage, listPluginPackages, pluginPackagesForStart } from
 import { pluginPackages } from './packages.sql'
 import { plugins as pluginsTable } from './plugins.sql'
 import { generatePluginKeys, signPluginFile } from './signatures'
+import type { InstallPluginPackageConsent, PackageConsentInput } from '../shared/capabilities'
+
+/** The admin's consent to trust a package, with what its consent screen listed. */
+const trusting = (accepted?: PackageConsentInput): InstallPluginPackageConsent => ({ acceptTrusted: true, ...(accepted ? { accepted } : {}) })
 
 /*
  * The approval flow (decision 0007 point 6; plugin platform design §2.3, §8): a server package no trusted key signed is
@@ -360,7 +364,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the approval flow (decision 0007)', () => {
     await expect(reauthenticateForApproval(plugin, ON, identity, { name: 'approve-probe', hash: packageHash(file), password: PASSWORD, code: code() })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(approvePluginPackage(plugin, ON, identity, 'approve-probe', { hash: packageHash(file), ticket: 'x', confirm: 'approve-probe', acknowledged: [] })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(discardPendingApproval(plugin, ON, 'approve-probe')).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    await expect(installPluginPackage(plugin, file)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(installPluginPackage(plugin, file, trusting())).rejects.toMatchObject({ code: 'FORBIDDEN' })
     const approvalId = await approveAsAnn(file)
     await expect(revokePluginApproval(plugin, ON, approvalId)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     // Nor an editor, nor anyone signed out.
@@ -408,7 +412,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the approval flow (decision 0007)', () => {
     await expect(submitForApproval(Object.assign(as(ann), { trustedPluginKeys: [{ name: 'rg-digital', publicKey: keys.publicKey }] }), ON, signed))
       .rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'signature' }] })
     // And an unsigned package can't be installed around the approval.
-    await expect(installPluginPackage(as(ann), serverPackage())).rejects.toMatchObject({ code: 'FORBIDDEN', message: expect.stringContaining('approve') })
+    await expect(installPluginPackage(as(ann), serverPackage(), trusting())).rejects.toMatchObject({ code: 'FORBIDDEN', message: expect.stringContaining('approve') })
     expect(await test.db.select().from(pluginPackagePending)).toEqual([])
   })
 })

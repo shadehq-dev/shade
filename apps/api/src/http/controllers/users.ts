@@ -1,4 +1,5 @@
 import {
+  assertUserAuthRequest,
   confirmUserAddress,
   deleteUser,
   notFound,
@@ -66,24 +67,19 @@ export async function destroy(c: Ctx) {
 }
 
 /**
- * User accounts (routes/user.ts; decision 0006): Better Auth's own endpoints, while an admin has switched them
- * on. Rate-limited here, in Redis for every container, before Better Auth sees the request (decision 0006): each
+ * User accounts (routes/user.ts; decision 0006): Better Auth's own endpoints, those the users feature serves
+ * (`assertUserAuthRequest`: while an admin has switched accounts on, never `verify-email` or a reset by link or with
+ * its token in the query string). Rate-limited here, in Redis for every container, before Better Auth sees the request (decision 0006): each
  * action (sign-in, sign-up, reset …) 10 times a minute per IP (an IPv6 address by its /64), reading the session 120
  * times. On top, per account however many addresses ask (`ACCOUNT_LIMITS`): 20 sign-ins a quarter hour, 3 sign-up and
  * confirmation emails an hour, and 3 reset links an hour of their own. The action is read from the path as a router
  * would match it (repeated slashes as one, any case), so another spelling of `sign-in` never gets a budget of its own.
- * Better Auth's `verify-email` is never reached: confirming an address takes the password too (`confirm` below). Nor
- * is its `GET /reset-password/:token`: the reset email's link is the site's account page with the token in the
- * fragment (`resetLink`), and that redirect would put the token in the site's query string (decision 0006). For the
- * same reason a reset that carries its token in the query string, which Better Auth would accept, is refused.
  */
 export async function auth(c: Ctx) {
   const { runtime } = c.var
-  if (!await isUserAccountsOn(runtime.db)) throw notFound()
   const segment = userAuthAction(c.req.path)
   const action = /^[a-z-]{1,40}$/.test(segment) ? segment : 'other'
-  if (action === 'verify-email' || (action === 'reset-password' && c.req.method !== 'POST')) throw notFound()
-  if (action === 'reset-password' && new URL(c.req.url).searchParams.has('token')) throw validation('The reset token belongs in the request body')
+  await assertUserAuthRequest(runtime.db, { action, method: c.req.method, url: c.req.url })
   await applyRateLimit(c, c.req.method === 'GET'
     ? LIMITS.userAuthRead
     : { ...LIMITS.userAuthWrite, name: `user.auth.${action}` })
@@ -126,7 +122,7 @@ export function userAuthAction(path: string): string {
  */
 export async function confirm(c: Ctx) {
   const { runtime } = c.var
-  if (!await isUserAccountsOn(runtime.db)) return c.json({ error: { code: 'NOT_FOUND', message: 'Not found' } }, 404)
+  if (!await isUserAccountsOn(runtime.db)) throw notFound()
   const origin = c.req.header('origin')
   if ((origin && origin !== await runtime.siteOrigin().catch(() => null)) || c.req.header('sec-fetch-site') === 'cross-site') {
     return c.json({ error: { code: 'FORBIDDEN', message: 'Requests from other sites are refused' } }, 403)

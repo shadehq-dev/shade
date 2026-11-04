@@ -329,6 +329,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   isPaymentsConfigured: internal('whether payments are set up: a yes or no, no data'),
   isSitePath: internal(SETTLED),
   isUserAccountsOn: internal('whether user accounts are on: a yes or no, no data'),
+  assertUserAuthRequest: internal('which user auth endpoints are served: refuses, reads nothing else'),
   itemPathsOf: internal(SETTLED),
   languageGroups: internal(SETTLED),
   latestRestartRequest: internal(PLUGIN_LOADER),

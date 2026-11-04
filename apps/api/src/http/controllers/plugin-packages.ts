@@ -1,5 +1,5 @@
 import { inspectPluginPackage, installPluginPackage, listPluginPackages, pluginPackageFile, pluginPackagesAdmin, pluginPackagesSite, removePluginPackage, requestRestart, validation } from '@shadestack/core/services'
-import { MAX_PLUGIN_PACKAGE_BYTES, PackageConsentInput } from '@shadestack/core/schema'
+import { MAX_PLUGIN_PACKAGE_BYTES, type InstallPluginPackageConsent } from '@shadestack/core/schema'
 import { bodyLimit } from 'hono/body-limit'
 import * as z from 'zod'
 import type { Ctx } from '../env'
@@ -20,17 +20,16 @@ export const fileLimit = bodyLimit({
 
 const CheckBody = z.object({ file: z.unknown() })
 /**
- * Installing makes the plugin trusted: the admin's consent is part of the request, with what the consent screen
- * listed (`accepted`, decision 0008): every capability that asks again, optional ones on or off, and the actions its
- * own actor newly may perform.
+ * Installing makes the plugin trusted: the admin's consent is part of the request (`acceptTrusted`), with what the
+ * consent screen listed (`accepted`, decision 0008); the service checks it.
  */
-const InstallBody = z.object({ file: z.unknown(), acceptTrusted: z.literal(true, { message: 'Agree to trust this plugin' }), accepted: PackageConsentInput.optional() })
+const InstallBody = z.object({ file: z.unknown() }).loose()
 
 /** What installing would do, for the consent screen; nothing is stored. */
 export const check = async (c: Ctx) => c.json(await inspectPluginPackage(c.var.ctx, (await body(c, CheckBody)).file))
 export async function install(c: Ctx) {
-  const { file, accepted } = await body(c, InstallBody)
-  return c.json(await installPluginPackage(c.var.ctx, file, accepted), 201)
+  const { file, ...consent } = await body(c, InstallBody)
+  return c.json(await installPluginPackage(c.var.ctx, file, consent as InstallPluginPackageConsent), 201)
 }
 export const index = async (c: Ctx) => c.json(await listPluginPackages(c.var.ctx, c.var.runtime.loadedPackages(), c.var.runtime.leftOutPackages()))
 

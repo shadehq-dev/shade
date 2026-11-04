@@ -3,7 +3,7 @@ import type * as z from 'zod'
 import type { Paginated } from '../../../kernel/common'
 import type { ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
-import { conflict, notFound, parseInput } from '../../../kernel/errors'
+import { conflict, notFound, parseInput, validation } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
 import { likePattern, normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers'
 import { recordAudit } from '../../audit/server'
@@ -28,6 +28,21 @@ const CAPABILITY = 'user-accounts'
 /** True when users can sign up and sign in. */
 export async function isUserAccountsOn(db: DbOrTx): Promise<boolean> {
   return UserAccountSettings.safeParse((await readCapabilitySettings(db, CAPABILITY)).settings).data?.enabled ?? false
+}
+
+/**
+ * Which of Better Auth's user endpoints are served (decision 0006, review API 4), whatever serves them: none while
+ * accounts are off (NOT_FOUND). `verify-email` never: confirming an address takes the password too (the API's own
+ * confirm route). Nor the reset link's `GET /reset-password/:token`: the reset email links to the site's account page
+ * with the token in the fragment, and Better Auth's redirect would put it in the site's query string; for the same
+ * reason a reset that carries its token in the query string, which Better Auth would accept, is refused (VALIDATION).
+ * `action` is the first segment after the auth path, in lower case.
+ */
+export async function assertUserAuthRequest(db: DbOrTx, request: { action: string, method: string, url: string }): Promise<void> {
+  if (!await isUserAccountsOn(db)) throw notFound()
+  const { action, method } = request
+  if (action === 'verify-email' || (action === 'reset-password' && method !== 'POST')) throw notFound()
+  if (action === 'reset-password' && new URL(request.url).searchParams.has('token')) throw validation('The reset token belongs in the request body')
 }
 
 // Users confirm their address by email: accounts need email, and email stays while they are on.

@@ -17,7 +17,7 @@ import { SHADE_VERSION } from '../../../kernel/version'
 import { recordAudit } from '../../audit/server'
 import { ADMIN_STYLE_PATH, adminModulePath, type PluginPackageAdmin, type PluginPackageSite } from '../shared/admin-host'
 import { adminPartsView, adminPlacesBeyond, adminPlacesOf, PluginAdminPlaces, sidebarEntriesOf } from '../shared/admin-parts'
-import { PackageConsentInput, type CapabilityConsent } from '../shared/capabilities'
+import { InstallPluginPackageConsent, PackageConsentInput, type CapabilityConsent } from '../shared/capabilities'
 import { packageCapabilities, packageUses, PluginPackageFile, SHARED_MODULES, type InstalledPluginPackage, type PluginPackageLeftOut, type PluginPackageLeftOutReason } from '../shared/packages'
 import { agreedOptional, capabilityConsent, optionalOn, recordCapabilityStates } from './capabilities'
 import { pluginCapabilities } from './capabilities.sql'
@@ -384,9 +384,9 @@ export async function inspectPluginPackage(ctx: ServiceContext, file: unknown): 
  * - Audit `plugins.install`, with the capabilities and uses, the plugins it requires and the shared collections it
  *   uses (0009).
  */
-export async function installPluginPackage(ctx: ServiceContext, file: unknown, input: PackageConsentInput = {}): Promise<PluginPackageSummary> {
+export async function installPluginPackage(ctx: ServiceContext, file: unknown, consent: InstallPluginPackageConsent): Promise<PluginPackageSummary> {
   assertCan(ctx.actor, 'plugins.manage')
-  const accepted = parseInput(PackageConsentInput, input)
+  const accepted = parseInput(PackageConsentInput, parseInput(InstallPluginPackageConsent, consent).accepted ?? {})
   const { pkg, signedBy } = checkPackage(file, ctx.trustedPluginKeys ?? [])
   return ctx.db.transaction(async (tx) => {
     // One install at a time, so the version consented against is the one replaced.

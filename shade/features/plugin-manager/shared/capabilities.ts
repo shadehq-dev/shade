@@ -176,6 +176,16 @@ export const PackageConsentInput = z.strictObject({
 })
 export type PackageConsentInput = z.input<typeof PackageConsentInput>
 
+/**
+ * Installing a server package (decision 0007): the admin agrees to trust it (`acceptTrusted`), with what the consent
+ * screen listed (`accepted`). The service checks both, whoever calls it (review API 4).
+ */
+export const InstallPluginPackageConsent = z.strictObject({
+  acceptTrusted: z.literal(true, { message: 'Agree to trust this plugin' }),
+  accepted: PackageConsentInput.optional()
+})
+export type InstallPluginPackageConsent = z.input<typeof InstallPluginPackageConsent>
+
 /** True for a data declaration (decision 0018), as a capability's `data` parameter holds it. */
 export function isCapabilityData(value: unknown): value is CapabilityData {
   return CapabilityDataSchema.safeParse(value).success

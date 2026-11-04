@@ -27,15 +27,11 @@ export const updateSettings = async (c: Ctx) => c.json(await updateUntrustedPlug
 /** What a sandbox package asks for, for the consent screen; nothing is stored. */
 export const check = async (c: Ctx) => c.json(await checkSandboxPackage(c.var.ctx, (await body(c, CheckBody)).file))
 
-export async function install(c: Ctx) {
-  const consent = await installSandboxPackage(c.var.ctx, await body(c, InstallPluginInput))
-  await c.var.runtime.reloadUntrustedPlugins({ action: 'installing an untrusted plugin' })
-  return c.json(consent, 201)
-}
+/** Installing and removing reload this container's sandbox before answering (routes/api.ts: `reloadsSandbox`). */
+export const install = async (c: Ctx) => c.json(await installSandboxPackage(c.var.ctx, await body(c, InstallPluginInput)), 201)
 
 export async function remove(c: Ctx) {
   await removeUntrustedPlugin(c.var.ctx, param(c, 'name'), await body(c, RemoveUntrustedPluginInput))
-  await c.var.runtime.reloadUntrustedPlugins({ action: `removing ${param(c, 'name')}` })
   return c.body(null, 204)
 }
 

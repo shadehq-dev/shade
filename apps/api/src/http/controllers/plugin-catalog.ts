@@ -35,25 +35,13 @@ export async function destroyBackup(c: Ctx) {
   return c.body(null, 204)
 }
 
-/** Switching also starts or stops an untrusted plugin's sandbox at once (decision 0007). */
-export async function setEnabled(c: Ctx) {
-  const input = await body(c, SetPluginEnabledInput)
-  const at = Date.now()
-  const info = await setPluginEnabled(c.var.ctx, param(c, 'name'), input)
-  await c.var.runtime.reloadUntrustedPlugins({ action: `switching ${param(c, 'name')} ${input.enabled ? 'on' : 'off'}`, steps: { 'saving the switch': Date.now() - at } })
-  return c.json(info)
-}
+/** Switching, and turning off, start or stop an untrusted plugin's sandbox at once (routes/api.ts: `reloadsSandbox`). */
+export const setEnabled = async (c: Ctx) => c.json(await setPluginEnabled(c.var.ctx, param(c, 'name'), await body(c, SetPluginEnabledInput)))
 export const updateSettings = async (c: Ctx) =>
   c.json(await updatePluginSettings(c.var.ctx, param(c, 'name'), await body(c, UpdatePluginSettingsInput)))
 /** The impact report shown before turning a plugin off. */
 export const impact = async (c: Ctx) => c.json(await getPluginImpact(c.var.ctx, param(c, 'name')))
-export async function turnOff(c: Ctx) {
-  const input = await body(c, TurnOffPluginInput)
-  const at = Date.now()
-  const impact = await turnOffPlugin(c.var.ctx, param(c, 'name'), input)
-  await c.var.runtime.reloadUntrustedPlugins({ action: `turning ${param(c, 'name')} off`, steps: { 'saving the switch': Date.now() - at } })
-  return c.json(impact)
-}
+export const turnOff = async (c: Ctx) => c.json(await turnOffPlugin(c.var.ctx, param(c, 'name'), await body(c, TurnOffPluginInput)))
 
 export async function exportData(c: Ctx) {
   const name = param(c, 'name')
