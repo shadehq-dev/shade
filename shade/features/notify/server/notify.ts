@@ -14,7 +14,7 @@ import './kept-data'
  * Notify (decision 0010 point 25): one way for a plugin to tell a person something, through channels; email is the
  * only one so far (SMTP or Brevo, the email service's). A message goes at once, or at a set time (`at`): then it is
  * kept in Postgres under the plugin's own key, can be moved (the same key again) or called off (`cancelNotification`),
- * and the worker sends it when it is due (`NOTIFY_JOB`). The appointments plugin's booking reminders are the first
+ * and the worker sends it when it is due (`NOTIFY_SCHEDULE`). The appointments plugin's booking reminders are the first
  * (Dimitri, 31 October 2026).
  *
  * - Only from the plugin's own context, with the `notify` capability (`requireCapability`), as kv and files.
@@ -120,7 +120,7 @@ export async function sendDueNotifications(ctx: ServiceContext, now = new Date()
 class Skipped extends Error {}
 
 /** Every minute on the worker container role, with core's other schedules. */
-export const NOTIFY_JOB = {
+export const NOTIFY_SCHEDULE = {
   name: 'notify.send',
   intervalMs: 60 * 1000,
   run: async (ctx: ServiceContext): Promise<void> => {

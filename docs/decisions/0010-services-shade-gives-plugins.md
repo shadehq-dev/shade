@@ -115,7 +115,7 @@ of the shop's own (standard Helvetica, no dependency). Two threat-model rows nam
 reminder goes, that it can't be turned off apart from the booking, and what it says, 31 October 2026): point 25 is
 built, with the appointments plugin's booking reminders as its first user. `notify(ctx, message, { key, at })` tells a
 person something now, or keeps it in Postgres (`notifications`) under the plugin's own key to send at `at`; the same key
-again moves it, `cancelNotification` calls it off, and the worker sends what is due every minute (`NOTIFY_JOB`), each
+again moves it, `cancelNotification` calls it off, and the worker sends what is due every minute (`NOTIFY_SCHEDULE`), each
 claimed first so two workers never send one twice, and only while the plugin is on with the capability (otherwise
 `skipped`). Email is the only channel, through the email service; the `notify` capability covers it, so a plugin needs
 no `email` capability for it. Planned messages are found and erased with the person they are for, purged after 30 days

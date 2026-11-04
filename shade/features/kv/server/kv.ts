@@ -21,7 +21,7 @@ import { pluginKvData } from './kv.sql'
  * - `increment` is one atomic statement: concurrent increments all count.
  * - `forUser(id)` scopes keys to a user account (`user_id`): they are found, exported and erased with the account
  *   (privacy's account data, decision 0018), and deleted when the account is.
- * - A key set with `ttlMs` expires: it reads as missing at once, and the purge (`KV_PURGE_JOB`) deletes it.
+ * - A key set with `ttlMs` expires: it reads as missing at once, and the purge (`KV_PURGE_SCHEDULE`) deletes it.
  * Postgres is the record. Redis holds nothing of kv: the design allows it to speed up counters and expiry later,
  * rebuildable from this table (decision 0003 point 4), and nothing needs that yet.
  */

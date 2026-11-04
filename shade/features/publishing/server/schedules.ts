@@ -20,7 +20,7 @@ import type { BackgroundSchedule } from '../../../kernel/plugins/loader'
 
 /*
  * Scheduled publishing (decision 0012): publish or unpublish a page or entry at a time in the site's time zone. The
- * core job (`schedulesJob`) runs what is due every minute, as the editor who scheduled it.
+ * core job (`scheduledPublishSchedule`) runs what is due every minute, as the editor who scheduled it.
  */
 
 type Row = typeof scheduledPublications.$inferSelect
@@ -245,7 +245,7 @@ export async function runDueSchedules(ctx: ServiceContext, now = new Date()): Pr
  * later schedule's publish prechecks (the website's accessibility check, which may wait for a worker for up to 30
  * seconds) never run inside a transaction that still holds an earlier publish's row locks (decision 0013).
  */
-export function schedulesJob(db: Database): BackgroundSchedule {
+export function scheduledPublishSchedule(db: Database): BackgroundSchedule {
   return {
     name: 'publishing.schedules',
     intervalMs: 60_000,

@@ -408,7 +408,7 @@ export const ALERTS_INTERVAL_MS = 60_000
  * on `db` (the API's own pool), not on the scheduler's transaction for the run: the check commits by itself before its
  * emails go out.
  */
-export function alertsJob(db: Database): BackgroundSchedule {
+export function alertsSchedule(db: Database): BackgroundSchedule {
   return {
     name: 'errors.alerts',
     intervalMs: ALERTS_INTERVAL_MS,

@@ -6,7 +6,7 @@ import { updatedAt } from '../../../kernel/db/columns'
  * Plugins' processes as each worker runs them (decision 0003 point 1, decision 0010 point 16), shown on the Plugins
  * page. One row per plugin, process and worker (`holder`), written by the worker's supervisor at every change and
  * touched every minute while the worker runs; rows of workers not seen for 24 hours are deleted by a core schedule
- * (`PROCESS_STATUS_PURGE_JOB`). An admin's Restart is asked for here (`restart_requested_at`), and the workers follow it
+ * (`PROCESS_STATUS_PURGE_SCHEDULE`). An admin's Restart is asked for here (`restart_requested_at`), and the workers follow it
  * at the `plugins` message or their next re-read: the row is the truth, the message only says "re-read".
  */
 export const pluginProcessStatus = pgTable('plugin_process_status', {

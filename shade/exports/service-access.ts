@@ -307,7 +307,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   // A database and no actor: they cannot check one, so every caller has checked before (or is SHADE itself).
   abandonIdempotent: internal(PROTECTION),
   accountIdsOf: internal('privacy\'s own read of the accounts with an address, inside a privacy service that checked already (decision 0018)'),
-  alertsJob: internal(CORE_WORK),
+  alertsSchedule: internal(CORE_WORK),
   allowedHostsOf: internal('the sandbox\'s egress check reads which hosts an untrusted plugin may call'),
   approvalsForTrust: internal(PLUGIN_LOADER),
   capabilityActive: internal('whether a plugin has a capability now, read by the dispatcher before a route of the plugin; a yes or no'),
@@ -352,7 +352,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   retentionCutoff: internal(`${CORE_WORK}: kv's purge reads a retention kind's cut-off (decision 0018)`),
   runHealthChecks: internal(`${CORE_WORK}: calls each plugin's own health check as the plugin's own actor, and raises the alert as the system (decision 0010 point 23)`),
   sandboxCall: internal('the sandbox bridge, authenticated by its per-start secret; each method checks the plugin\'s consented capabilities, and content is read as the most limited role'),
-  schedulesJob: internal(CORE_WORK),
+  scheduledPublishSchedule: internal(CORE_WORK),
   settleJob: internal(`${CORE_WORK}: the worker's consumer removes a done job from the outbox (decision 0010 point 19)`),
   startIdempotent: internal(PROTECTION),
   storePackage: internal('stores a checked server package inside the transaction of a service that checked already (installing or approving, decision 0007)'),
