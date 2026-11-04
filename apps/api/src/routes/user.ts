@@ -1,6 +1,6 @@
 import { ConfirmUserAddressInput, FormSubmitInput, SiteErrorInput } from '@shadestack/core/schema'
 import { LIMITS } from '../http/limits'
-import { matchPluginRoute, routeAuthKind } from '@shadestack/core/plugins'
+import { matchPluginRoute, RESERVED_NAMES, routeAuthKind } from '@shadestack/core/plugins'
 import type { Context, Hono } from 'hono'
 import { cors } from 'hono/cors'
 import type { Config } from '../config'
@@ -41,8 +41,8 @@ export function userRoutes(app: Hono<AppEnv>, config: Config, document?: Describ
     requested === await c.var.runtime.siteOrigin().catch(() => null) ? requested : null
   const visitor = cors({ origin, allowMethods: ['GET', 'POST'], maxAge: 600 })
   const account = cors({ origin, allowMethods: ['GET', 'POST'], allowHeaders: ['content-type'], credentials: true, maxAge: 600 })
-  const pluginUser = cors({ origin: siteOnly, allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], allowHeaders: ['content-type', 'idempotency-key'], credentials: true, maxAge: 600 })
-  const pluginPublic = cors({ origin: siteOnly, allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], allowHeaders: ['content-type', 'idempotency-key'], credentials: true, maxAge: 600 })
+  // A plugin's user routes, and its public routes from the site's own origin: with credentials, every method.
+  const pluginRoutes = cors({ origin: siteOnly, allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], allowHeaders: ['content-type', 'idempotency-key'], credentials: true, maxAge: 600 })
 
   /**
    * Whose a plugin's route is (`user` or `public`), else null; for a preflight, the route the browser asks to call.
@@ -50,7 +50,8 @@ export function userRoutes(app: Hono<AppEnv>, config: Config, document?: Describ
    */
   const pluginRouteKind = async (c: Context<AppEnv>): Promise<'user' | 'public' | null> => {
     const [name, ...rest] = c.req.path.slice(PREFIX.length + 1).split('/')
-    if (!name || CORE_SEGMENTS.has(name)) return null
+    // Core's own segments (auth, account, forms, errors, payments) are reserved names no plugin can take.
+    if (!name || RESERVED_NAMES.has(name)) return null
     const method = c.req.method === 'OPTIONS' ? (c.req.header('access-control-request-method') ?? '') : c.req.method
     const loaded = await c.var.runtime.plugins().catch(() => null)
     const match = loaded ? matchPluginRoute(loaded.routes, method, name, `/${rest.join('/')}`) : null
@@ -62,9 +63,9 @@ export function userRoutes(app: Hono<AppEnv>, config: Config, document?: Describ
   app.use(`${PREFIX}/*`, async (c, next) => {
     if (c.req.path.startsWith(`${PREFIX}/auth/`) || c.req.path.startsWith(`${PREFIX}/account/`)) return account(c, next)
     const kind = await pluginRouteKind(c)
-    if (kind === 'user') return pluginUser(c, next)
+    if (kind === 'user') return pluginRoutes(c, next)
     // A public route: with credentials for the site's own origin, without for the other frontends.
-    if (kind === 'public' && await siteOnly(c.req.header('origin') ?? '', c)) return pluginPublic(c, next)
+    if (kind === 'public' && await siteOnly(c.req.header('origin') ?? '', c)) return pluginRoutes(c, next)
     return visitor(c, next)
   })
 
@@ -86,5 +87,3 @@ export function userRoutes(app: Hono<AppEnv>, config: Config, document?: Describ
     .on(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], '/:name/*', pluginDispatcher(['public', 'user'], PREFIX))
 }
 
-/** The first path segments of core's own user routes; plugins cannot take them (`RESERVED_NAMES`). */
-const CORE_SEGMENTS = new Set(['auth', 'account', 'forms', 'payments'])
