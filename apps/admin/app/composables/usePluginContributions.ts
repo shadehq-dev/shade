@@ -1,0 +1,69 @@
+import type { Component } from 'vue'
+import type { CollectionConfig } from '@shadestack/core/collections'
+import type { AdminPartKind, PluginPackageAdmin, PluginWidgetSize } from '@shadestack/core/schema'
+import { parts as devParts } from '#build/shade-dev-plugin-parts.mjs'
+import type { ClientPluginCollections, ClientPluginParts, ClientPluginSidebarEntry } from '~~/modules/shade-plugins'
+
+/** One plugin's dashboard widget, entry panel or settings section, ready to mount inside its error boundary (PluginPart). */
+export interface PluginPartItem {
+  plugin: string
+  kind: AdminPartKind
+  id: string
+  /** A translation key from the plugin's texts, or plain text. */
+  label: string
+  /** The action an editor needs to see it; settings sections need `plugins.manage`. */
+  requires: string
+  size: PluginWidgetSize
+  collections: string[]
+  /** Loads its component: a server package's compiled module, or a development plugin's file. */
+  load: () => Promise<Component>
+}
+
+/** A server package's compiled module (the admin's host is installed before, usePluginPackages). */
+const importModule = (url: string) => () => import(/* @vite-ignore */ url).then((module: { default: Component }) => module.default)
+
+/** A development plugin's part, from the build. */
+const devPart = (plugin: string, kind: AdminPartKind, id: string) =>
+  devParts[`${plugin}/${kind}/${id}`] ?? (() => Promise.reject(new Error(`No component for ${plugin}/${kind}/${id}`)))
+
+/**
+ * What the plugins bring to the admin, from both places it comes from (review API 5): server packages, read from the
+ * API once signed in (usePluginPackages), and development plugins, built into the admin (modules/shade-plugins.ts). A
+ * package replaces the development plugin of the same name, everything it brings at once: this is the one place that
+ * rule is kept. All of it, whether the plugin is on or not; who sees what is the caller's (`useCan`, the plugin switch).
+ * Untrusted plugins' pages are not here: they are read from the API by the layout.
+ */
+export function usePluginContributions() {
+  const packages = useState<PluginPackageAdmin[] | null>(STATE_KEYS.pluginPackages, () => null)
+  const config = useRuntimeConfig().public
+  /** The development plugins' items that no package replaces. */
+  const fromDevelopment = <T extends { plugin: string }>(items: T[]) => items.filter(item => !packages.value?.some(pkg => pkg.name === item.plugin))
+
+  /** Sidebar entries, each with its plugin's group (if it names one). */
+  const sidebar = computed<ClientPluginSidebarEntry[]>(() => [
+    ...fromDevelopment(config.pluginSidebar as ClientPluginSidebarEntry[]),
+    ...(packages.value ?? []).flatMap(pkg => pkg.sidebar.map(entry => ({ plugin: pkg.name, group: pkg.sidebarGroup, ...entry })))
+  ])
+
+  /** Collections, as their plugins define them (labels not yet translated). */
+  const collections = computed<CollectionConfig[]>(() => [
+    ...fromDevelopment(config.pluginCollections as ClientPluginCollections[]).flatMap(plugin => plugin.collections as CollectionConfig[]),
+    ...(packages.value ?? []).flatMap(pkg => pkg.collections as CollectionConfig[])
+  ])
+
+  /** Dashboard widgets, entry panels and settings sections. */
+  const parts = computed<PluginPartItem[]>(() => [
+    ...fromDevelopment(config.pluginParts as ClientPluginParts[]).flatMap(plugin => [
+      ...plugin.widgets.map(widget => ({ plugin: plugin.plugin, kind: 'widget' as const, ...widget, collections: [], load: devPart(plugin.plugin, 'widget', widget.id) })),
+      ...plugin.panels.map(panel => ({ plugin: plugin.plugin, kind: 'panel' as const, ...panel, size: 'small' as const, load: devPart(plugin.plugin, 'panel', panel.id) })),
+      ...plugin.settings.map(section => ({ plugin: plugin.plugin, kind: 'settings' as const, ...section, requires: 'plugins.manage', size: 'large' as const, collections: [], load: devPart(plugin.plugin, 'settings', section.id) }))
+    ]),
+    ...(packages.value ?? []).flatMap(pkg => [
+      ...pkg.widgets.map(widget => ({ plugin: pkg.name, kind: 'widget' as const, id: widget.id, label: widget.label, requires: widget.requires, size: widget.size, collections: [], load: importModule(widget.module) })),
+      ...pkg.panels.map(panel => ({ plugin: pkg.name, kind: 'panel' as const, id: panel.id, label: panel.label, requires: panel.requires, size: 'small' as const, collections: panel.collections, load: importModule(panel.module) })),
+      ...pkg.settings.map(section => ({ plugin: pkg.name, kind: 'settings' as const, id: section.id, label: section.label, requires: 'plugins.manage', size: 'large' as const, collections: [], load: importModule(section.module) }))
+    ])
+  ])
+
+  return { packages, sidebar, collections, parts }
+}

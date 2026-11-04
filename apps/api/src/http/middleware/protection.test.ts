@@ -47,7 +47,8 @@ describe.skipIf(!TEST_DATABASE_URL)('request protection', () => {
       })
       .post('/hook', async (c) => {
         const raw = await c.req.text()
-        return applyWebhookSignature(c, raw, 'x-signature', 'hook-secret') ?? c.json({ ok: true })
+        applyWebhookSignature(c, raw, 'x-signature', 'hook-secret')
+        return c.json({ ok: true })
       })
   }
 
@@ -82,6 +83,7 @@ describe.skipIf(!TEST_DATABASE_URL)('request protection', () => {
         await next()
       })
       .post('/login', rateLimit({ name: 'login', key: { account: 'Ann@Example.org' }, limit: 1, windowMs: 60_000 }), c => c.json({ ok: true }))
+      .onError(onError)
     const from = (ip: string) => limited.request('/login', { method: 'POST', headers: { 'x-forwarded-for': ip } })
     expect((await from('203.0.113.7')).status).toBe(200)
     expect((await from('198.51.100.1')).status).toBe(429)

@@ -17,11 +17,11 @@ test('an admin sets how long data is kept, never below the minimum', async ({ pa
   await expect(page.getByRole('spinbutton', { name: 'Email log' })).toHaveValue('30')
 
   // The server holds the line even when the browser does not.
-  const refused = await page.request.put('/api/retention', { data: { days: { 'email-log': 3 } } })
+  const refused = await page.request.patch('/api/retention', { data: { days: { 'email-log': 3 } } })
   expect(refused.status()).toBe(422)
 
   // Back to the default for the other tests.
-  expect((await page.request.put('/api/retention', { data: { days: { 'email-log': 90 } } })).ok()).toBe(true)
+  expect((await page.request.patch('/api/retention', { data: { days: { 'email-log': 90 } } })).ok()).toBe(true)
 })
 
 test('an admin checks what the next clean-up deletes, and cleans up now', async ({ page }) => {

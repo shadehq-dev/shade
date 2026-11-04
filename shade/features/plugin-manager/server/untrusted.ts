@@ -380,7 +380,7 @@ export async function checkSandboxPackage(ctx: ServiceContext, file: unknown): P
  * Installs a sandbox package, or updates the untrusted plugin of that name (decision 0007).
  * - Permission: `plugins.manage`. FORBIDDEN while untrusted plugins are not allowed, unless it is signed with a trusted key
  *   (decision 0007; the consent is asked all the same). Who signed it is kept with it.
- * - The consent: `confirmName` must be the plugin's name (VALIDATION otherwise). Typing it agrees to its required
+ * - The consent: `confirm` must be the plugin's name (VALIDATION otherwise). Typing it agrees to its required
  *   capabilities; its optional ones are on only when `accepted` says so (an update keeps what was switched on), and the
  *   states are recorded (`plugin_capabilities`, decision 0008).
  * - A new plugin is installed switched off; an update keeps its switch and settings.
@@ -388,11 +388,11 @@ export async function checkSandboxPackage(ctx: ServiceContext, file: unknown): P
  */
 export async function installSandboxPackage(ctx: ServiceContext, input: z.input<typeof InstallPluginInput>): Promise<PluginConsent> {
   assertCan(ctx.actor, 'plugins.manage')
-  const { file, confirmName, accepted } = parseInput(InstallPluginInput, input)
+  const { file, confirm, accepted } = parseInput(InstallPluginInput, input)
   const plugin = parseSandboxPackage(file)
   const signature = await signatureAllowing(ctx, file)
   const signedBy = signature.status === 'trusted' ? signature.key : null
-  if (confirmName.trim() !== plugin.name) throw validation('Type the plugin\'s name to confirm', [{ path: 'confirmName', message: `Type "${plugin.name}"` }])
+  if (confirm.trim() !== plugin.name) throw validation('Type the plugin\'s name to confirm', [{ path: 'confirm', message: `Type "${plugin.name}"` }])
   const { code, ...manifest } = plugin
   const asked = await ctx.db.transaction(async (tx) => {
     await advisoryLock(tx, 'plugins')
@@ -429,16 +429,16 @@ export async function installSandboxPackage(ctx: ServiceContext, input: z.input<
 /**
  * Removes an untrusted plugin: its code, its kv and its settings.
  * - Permission: `plugins.manage`. NOT_FOUND for names that are not untrusted plugins.
- * - `confirmName` must be the plugin's name (VALIDATION). Audit `plugins.remove`.
+ * - `confirm` must be the plugin's name (VALIDATION). Audit `plugins.remove`.
  */
 export async function removeUntrustedPlugin(ctx: ServiceContext, name: string, input: z.input<typeof RemoveUntrustedPluginInput>): Promise<void> {
   assertCan(ctx.actor, 'plugins.manage')
-  const { confirmName } = parseInput(RemoveUntrustedPluginInput, input)
+  const { confirm } = parseInput(RemoveUntrustedPluginInput, input)
   await ctx.db.transaction(async (tx) => {
     await advisoryLock(tx, 'plugins')
     const [row] = await tx.select().from(untrustedPlugins).where(eq(untrustedPlugins.name, name))
     if (!row) throw notFound('Plugin not found')
-    if (confirmName.trim() !== name) throw validation('Type the plugin\'s name to confirm', [{ path: 'confirmName', message: `Type "${name}"` }])
+    if (confirm.trim() !== name) throw validation('Type the plugin\'s name to confirm', [{ path: 'confirm', message: `Type "${name}"` }])
     // Its kv goes with it (`exportUntrustedPluginData` saves it first, when the admin wants it).
     const stored = await forgetKv(tx, name)
     await tx.delete(untrustedPlugins).where(eq(untrustedPlugins.name, name))

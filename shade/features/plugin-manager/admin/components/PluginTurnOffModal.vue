@@ -12,7 +12,6 @@ const props = defineProps<{ name: string, title: string }>()
 const emit = defineEmits<{ close: [], done: [] }>()
 
 const { t, te } = useI18n()
-const toast = useToast()
 const open = ref(true)
 watch(open, (value) => {
   if (!value) emit('close')
@@ -23,7 +22,6 @@ const confirmText = ref('')
 const exported = ref(false)
 /** Where its item pages send visitors while it is off; empty for no redirects. */
 const redirectTo = ref('/')
-const busy = ref(false)
 
 const blocked = computed(() => !!impact.value && (impact.value.guards.some(guard => guard.level === 'block') || impact.value.requiredBy.length > 0))
 const confirmed = computed(() => !impact.value?.holdsData || confirmText.value.trim() === props.name)
@@ -35,21 +33,14 @@ const titleNamed = (name: string) => {
   return te(key) ? t(key) : name
 }
 
-async function turnOff() {
-  busy.value = true
-  try {
-    await $fetch(`/api/plugins/catalog/${props.name}/turn-off`, { method: 'POST', body: { confirm: confirmText.value.trim() || undefined, exported: exported.value, ...(impact.value?.itemPages && redirectTo.value.trim() ? { redirectItemsTo: redirectTo.value.trim() } : {}) } })
-    emit('done')
-  } catch (cause) {
-    toast.add({ title: t('plugins.switchFailed'), description: apiErrorMessage(cause), color: 'error' })
-  } finally {
-    busy.value = false
-  }
-}
+const { busy: busy, run: turnOff } = useApiAction(async () => {
+  await $fetch(`/api/plugins/catalog/${props.name}/turn-off`, { method: 'POST', body: { confirm: confirmText.value.trim() || undefined, exported: exported.value, ...(impact.value?.itemPages && redirectTo.value.trim() ? { redirectItemsTo: redirectTo.value.trim() } : {}) } })
+  emit('done')
+}, { failed: 'pluginManager.switchFailed' })
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="t('plugins.off.title', { name: title })" :ui="{ content: 'max-w-xl' }">
+  <UModal v-model:open="open" :title="t('pluginManager.off.title', { name: title })" :ui="{ content: 'max-w-xl' }">
     <template #body>
       <UAlert
         v-if="error"
@@ -59,7 +50,7 @@ async function turnOff() {
       />
       <div v-else-if="impact" class="flex flex-col gap-4 text-sm" data-testid="plugin-impact">
         <p class="text-muted">
-          {{ t('plugins.off.description') }}
+          {{ t('pluginManager.off.description') }}
         </p>
 
         <UAlert
@@ -73,20 +64,20 @@ async function turnOff() {
           v-if="impact.requiredBy.length"
           color="error"
           variant="subtle"
-          :title="t('plugins.turnOff.requiredBy', { names: impact.requiredBy.map(titleNamed).join(', ') })"
+          :title="t('pluginManager.turnOff.requiredBy', { names: impact.requiredBy.map(titleNamed).join(', ') })"
         />
 
         <section v-if="impact.items.some(item => item.count > 0)" class="flex flex-col gap-1">
           <h3 class="font-medium text-highlighted">
-            {{ t('plugins.turnOff.items') }}
+            {{ t('pluginManager.turnOff.items') }}
           </h3>
           <p v-for="item in impact.items" :key="item.collection" class="text-muted">
-            {{ t('plugins.turnOff.itemCount', { label: item.label }, item.count) }}
+            {{ t('pluginManager.turnOff.itemCount', { label: item.label }, item.count) }}
           </p>
           <UFormField
             v-if="impact.itemPages"
-            :label="t('plugins.turnOff.redirect', impact.itemPages)"
-            :help="t('plugins.turnOff.redirectHelp')"
+            :label="t('pluginManager.turnOff.redirect', impact.itemPages)"
+            :help="t('pluginManager.turnOff.redirectHelp')"
             name="redirectItemsTo"
           >
             <UInput v-model="redirectTo" placeholder="/" class="w-full font-mono" />
@@ -95,10 +86,10 @@ async function turnOff() {
 
         <section v-if="impact.holdsData" class="flex flex-col gap-2">
           <h3 class="font-medium text-highlighted">
-            {{ t('plugins.turnOff.dataKept') }}
+            {{ t('pluginManager.turnOff.dataKept') }}
           </h3>
           <p class="text-muted">
-            {{ t('plugins.turnOff.dataKeptHelp', rowCount) }}
+            {{ t('pluginManager.turnOff.dataKeptHelp', rowCount) }}
           </p>
           <UButton
             :to="`/api/plugins/catalog/${name}/export`"
@@ -109,10 +100,10 @@ async function turnOff() {
             variant="outline"
             icon="i-lucide-download"
             class="w-fit"
-            :label="t('plugins.export')"
+            :label="t('pluginManager.export')"
             @click="exported = true"
           />
-          <UFormField :label="t('plugins.turnOff.confirm', { name, title })" name="confirm">
+          <UFormField :label="t('pluginManager.turnOff.confirm', { name, title })" name="confirm">
             <UInput v-model="confirmText" autocomplete="off" class="w-full" />
           </UFormField>
         </section>
@@ -128,7 +119,7 @@ async function turnOff() {
         />
         <UButton
           color="error"
-          :label="t('plugins.off.confirm')"
+          :label="t('pluginManager.off.confirm')"
           :loading="busy"
           :disabled="!impact || blocked || !confirmed"
           @click="turnOff"

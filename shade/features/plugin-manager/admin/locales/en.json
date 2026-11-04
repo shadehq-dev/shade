@@ -1,5 +1,5 @@
 {
-  "plugins": {
+  "pluginManager": {
     "title": "Plugins",
     "intro": "Plugins add features to the site and the admin. Switching one off stops it everywhere; its data is kept.",
     "status": {

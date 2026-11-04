@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui'
-import type { Paginated } from '../../../../kernel/common'
 import type { User, UserAccountSettingsView } from '../../shared/users'
 
 // The route refuses what the sidebar hides (the API refuses it anyway).
@@ -22,14 +21,7 @@ useSeoMeta({ title: () => t('users.title') })
 
 const { data: settings, refresh: refreshSettings } = await useFetch<UserAccountSettingsView>('/api/users/settings')
 const search = ref('')
-const page = ref(1)
-watch(search, () => {
-  page.value = 1
-})
-const { data: list, error, refresh } = await useFetch<Paginated<User>>('/api/users', {
-  query: { search, page, perPage: 20 },
-  default: () => ({ items: [], total: 0, page: 1, perPage: 20 })
-})
+const { list, page, error, refresh } = useApiList<User>('/api/users', { query: () => ({ search: search.value }) })
 
 async function setEnabled(enabled: boolean) {
   try {

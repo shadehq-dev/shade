@@ -17,39 +17,31 @@ watch(open, (value) => {
 })
 
 const confirmText = ref('')
-const busy = ref(false)
 /** The optional capabilities switched on; an update starts from what was on. */
 const optionalOn = ref<Record<string, boolean>>(Object.fromEntries(props.consent.consent.capabilities.filter(item => item.need === 'optional').map(item => [item.name, item.on])))
 
-async function install() {
-  busy.value = true
-  try {
-    const accepted = Object.fromEntries(Object.entries(optionalOn.value).map(([name, on]) => [name, { on }]))
-    await $fetch('/api/plugins/uploads', { method: 'POST', body: { file: props.file, confirmName: confirmText.value.trim(), accepted } })
-    toast.add({ title: t('plugins.untrusted.installed', { name: props.consent.name }), color: 'success' })
-    emit('installed')
-  } catch (error) {
-    toast.add({ title: t('plugins.untrusted.installFailed'), description: apiErrorMessage(error), color: 'error' })
-  } finally {
-    busy.value = false
-  }
-}
+const { busy: busy, run: install } = useApiAction(async () => {
+  const accepted = Object.fromEntries(Object.entries(optionalOn.value).map(([name, on]) => [name, { on }]))
+  await $fetch('/api/plugins/uploads', { method: 'POST', body: { file: props.file, confirm: confirmText.value.trim(), accepted } })
+  toast.add({ title: t('pluginManager.untrusted.installed', { name: props.consent.name }), color: 'success' })
+  emit('installed')
+}, { failed: 'pluginManager.untrusted.installFailed' })
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="t(consent.installed ? 'plugins.untrusted.consent.updateTitle' : 'plugins.untrusted.consent.title', { name: consent.name })">
+  <UModal v-model:open="open" :title="t(consent.installed ? 'pluginManager.untrusted.consent.updateTitle' : 'pluginManager.untrusted.consent.title', { name: consent.name })">
     <template #body>
       <div class="flex flex-col gap-4 text-sm" data-testid="plugin-consent">
         <div>
           <p class="font-medium text-highlighted">
             {{ consent.name }} {{ consent.version }}
-            <span v-if="consent.installed" class="font-normal text-muted">{{ t('plugins.untrusted.consent.from', { version: consent.installed.version }) }}</span>
+            <span v-if="consent.installed" class="font-normal text-muted">{{ t('pluginManager.untrusted.consent.from', { version: consent.installed.version }) }}</span>
           </p>
           <p class="text-muted">
             {{ consent.description }}
           </p>
           <p class="text-xs text-dimmed">
-            {{ consent.author ? t('plugins.untrusted.consent.author', { author: consent.author }) : t('plugins.untrusted.consent.noAuthor') }}
+            {{ consent.author ? t('pluginManager.untrusted.consent.author', { author: consent.author }) : t('pluginManager.untrusted.consent.noAuthor') }}
           </p>
         </div>
         <!-- Who signed it (decision 0007): a signature says who made it, not what it may do. -->
@@ -58,7 +50,7 @@ async function install() {
           color="success"
           variant="subtle"
           icon="i-lucide-badge-check"
-          :description="t('plugins.untrusted.consent.signed', { key: consent.signature.key ?? '' })"
+          :description="t('pluginManager.untrusted.consent.signed', { key: consent.signature.key ?? '' })"
           data-testid="plugin-consent-signature"
         />
         <UAlert
@@ -66,7 +58,7 @@ async function install() {
           color="warning"
           variant="subtle"
           icon="i-lucide-shield-alert"
-          :description="consent.signature.status === 'unknown' ? t('plugins.untrusted.consent.unknownKey', { key: consent.signature.key ?? '' }) : t('plugins.untrusted.consent.unchecked')"
+          :description="consent.signature.status === 'unknown' ? t('pluginManager.untrusted.consent.unknownKey', { key: consent.signature.key ?? '' }) : t('pluginManager.untrusted.consent.unchecked')"
           data-testid="plugin-consent-signature"
         />
         <UAlert
@@ -74,7 +66,7 @@ async function install() {
           color="error"
           variant="subtle"
           icon="i-lucide-badge-alert"
-          :description="t('plugins.untrusted.consent.losesSignature')"
+          :description="t('pluginManager.untrusted.consent.losesSignature')"
         />
         <!-- Generated from its capabilities declaration (decision 0008): kv, routes, content, email, hosts, pages. -->
         <CapabilityConsentList
@@ -85,12 +77,12 @@ async function install() {
           test-prefix="plugin-consent"
         />
         <p v-if="consent.hooks.length" class="text-muted">
-          {{ t('plugins.untrusted.consent.hooks') }}
+          {{ t('pluginManager.untrusted.consent.hooks') }}
         </p>
         <p class="text-muted">
-          {{ t('plugins.untrusted.consent.never') }}
+          {{ t('pluginManager.untrusted.consent.never') }}
         </p>
-        <UFormField :label="t('plugins.untrusted.confirmName', { name: consent.name })" name="confirmName">
+        <UFormField :label="t('pluginManager.untrusted.confirmName', { name: consent.name })" name="confirm">
           <UInput
             v-model="confirmText"
             autocomplete="off"
@@ -109,7 +101,7 @@ async function install() {
           @click="open = false"
         />
         <UButton
-          :label="t(consent.installed ? 'plugins.untrusted.consent.update' : 'plugins.untrusted.consent.install')"
+          :label="t(consent.installed ? 'pluginManager.untrusted.consent.update' : 'pluginManager.untrusted.consent.install')"
           :loading="busy"
           :disabled="confirmText.trim() !== consent.name || !!consent.consent.refused.length"
           @click="install"

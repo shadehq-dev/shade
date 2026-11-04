@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { CommandPaletteGroup, NavigationMenuItem } from '@nuxt/ui'
 import type { Action, UntrustedPluginPageLink } from '@shadestack/core/schema'
+import { nav } from '#build/shade-feature-nav.mjs'
+import type { AdminNavEntry } from '~/utils/admin-nav'
 import type { ClientPluginSidebarEntry } from '~~/modules/shade-plugins'
 
 const open = ref(false)
@@ -8,8 +10,6 @@ const can = useCan()
 const { t, te, locale } = useI18n()
 // Which plugins are on decides which plugin entries and collections appear.
 await usePluginSwitch().load().catch(() => null)
-
-useDashboard()
 
 const route = useRoute()
 /** The plugin whose page this is (`meta.plugin`, set for every plugin page), or null on the admin's own screens. */
@@ -20,30 +20,29 @@ interface SidebarLink extends NavigationMenuItem {
   requires?: Action
 }
 
-/** Content work: what editors use every day. */
-const content = (): SidebarLink[] => [
-  { label: t('app.nav.dashboard'), icon: 'i-lucide-house', to: '/', exact: true },
-  { label: t('app.nav.media'), icon: 'i-lucide-image', to: '/media', requires: 'media.read' },
-  { label: t('app.nav.formSubmissions'), icon: 'i-lucide-inbox', to: '/form-submissions', requires: 'collections.forms.read' },
-  { label: t('app.nav.reviews'), icon: 'i-lucide-list-checks', to: '/reviews', requires: 'content.read' },
-  { label: t('app.nav.releases'), icon: 'i-lucide-package', to: '/releases', requires: 'releases.read' }
-]
+/**
+ * Core's screens, from each feature's `admin/nav.ts` (review API 6), in their section's order. Content work is what
+ * editors use every day; the admin screens run the instance, shown only to roles that may (admins by default).
+ */
+const coreNav = [...nav].sort((a, b) => a.order - b.order)
+const coreLink = (entry: AdminNavEntry): SidebarLink => ({
+  label: t(entry.label),
+  icon: entry.icon,
+  to: entry.to,
+  requires: entry.requires as Action | undefined,
+  ...(badges.value[entry.to] ? { badge: String(badges.value[entry.to]) } : {})
+})
+const dashboard = (): SidebarLink => ({ label: t('app.nav.dashboard'), icon: 'i-lucide-house', to: '/', exact: true })
+/** Content entries before the collections (order below 50) or after them. */
+const content = (after: boolean): SidebarLink[] => coreNav.filter(entry => entry.section === 'content' && (entry.order > 50) === after).map(coreLink)
+const admin = (): SidebarLink[] => coreNav.filter(entry => entry.section === 'admin').map(coreLink)
 
-/** Running the instance: only shown to roles that may manage it (admins by default). */
-const admin = (): SidebarLink[] => [
-  { label: t('app.nav.team'), icon: 'i-lucide-users', to: '/team', requires: 'team.read' },
-  { label: t('app.nav.roles'), icon: 'i-lucide-user-cog', to: '/roles', requires: 'team.manage' },
-  { label: t('app.nav.tokens'), icon: 'i-lucide-key-round', to: '/tokens', requires: 'tokens.read' },
-  { label: t('app.nav.plugins'), icon: 'i-lucide-puzzle', to: '/plugins', requires: 'plugins.read' },
-  { label: t('app.nav.email'), icon: 'i-lucide-mail', to: '/email', requires: 'settings.update' },
-  { label: t('app.nav.payments'), icon: 'i-lucide-credit-card', to: '/payments', requires: 'settings.update' },
-  { label: t('app.nav.webhooks'), icon: 'i-lucide-webhook', to: '/webhooks', requires: 'plugins.manage' },
-  { label: t('app.nav.users'), icon: 'i-lucide-user-round', to: '/users', requires: 'private.read' },
-  { label: t('app.nav.privacy'), icon: 'i-lucide-shield-check', to: '/privacy', requires: 'settings.update' },
-  { label: t('app.nav.audit'), icon: 'i-lucide-scroll-text', to: '/audit', requires: 'audit.read' },
-  { label: t('app.nav.errors'), icon: 'i-lucide-bug', to: '/errors', requires: 'errors.read' },
-  { label: t('app.nav.settings'), icon: 'i-lucide-settings', to: '/settings', requires: 'settings.read' }
-]
+// Keyboard shortcuts: `g` then a letter jumps to a screen (the dashboard, and the entries that name one).
+const router = useRouter()
+defineShortcuts(Object.fromEntries([
+  ['g-h', () => router.push('/')],
+  ...coreNav.filter(entry => entry.shortcut).map(entry => [entry.shortcut!, () => router.push(entry.to)])
+]))
 
 /** Admin pages of untrusted plugins that are on (decision 0007), after the Plugins link; admins only. */
 const pluginPages = ref<UntrustedPluginPageLink[]>([])
@@ -52,16 +51,16 @@ async function loadPluginPages() {
   pluginPages.value = await $fetch<UntrustedPluginPageLink[]>('/api/plugins/uploads/pages').catch(() => [])
 }
 onMounted(() => void loadPluginPages())
-// Switching a plugin on or off shows or hides its pages once the admin moves on.
-watch(() => useRoute().path, () => void loadPluginPages())
+// Read again when they can have changed (review API 7): a plugin switched on or off, installed or removed here (the
+// switch is read again then), or elsewhere while this window was in the background.
+watch(() => usePluginSwitch().enabled.value?.join(','), () => void loadPluginPages())
+useEventListener(window, 'focus', () => void loadPluginPages())
 const pluginPageLinks = (): SidebarLink[] => pluginPages.value.map(page => ({
   label: (locale.value === 'nl' ? page.title.nl : undefined) ?? page.title.en,
   icon: page.icon,
   to: `/plugin-pages/${page.plugin}/${page.slug}`,
   requires: 'plugins.manage'
 }))
-
-const aiChanges = (): SidebarLink => ({ label: t('app.nav.aiChanges'), icon: 'i-lucide-sparkles', to: '/ai-changes', requires: 'content.read' })
 
 function visible(items: SidebarLink[]): NavigationMenuItem[] {
   return items
@@ -76,30 +75,24 @@ function visible(items: SidebarLink[]): NavigationMenuItem[] {
 
 // Plugin entries, declared in each plugin's manifest. Their labels are translation keys (plain text also works);
 // entries of plugins that are off disappear because their `requires` action is refused.
-// Server packages' entries (roadmap 15.3) come from the API, development plugins' from the build; a package that
-// replaces a development plugin replaces its entries too.
-const packages = usePluginPackages().packages
-const pluginSidebar = computed<ClientPluginSidebarEntry[]>(() => {
-  const installed = (packages.value ?? []).flatMap(pkg => pkg.sidebar.map(entry => ({ plugin: pkg.name, group: pkg.sidebarGroup, ...entry })))
-  const builtIn = (useRuntimeConfig().public.pluginSidebar as ClientPluginSidebarEntry[]).filter(entry => !packages.value?.some(pkg => pkg.name === entry.plugin))
-  return [...builtIn, ...installed]
-})
+// Server packages' and development plugins' (usePluginContributions).
+const { sidebar: pluginSidebar } = usePluginContributions()
+/** Counts of new items next to core's entries (the forms inbox, what waits for the reviewer) and the plugins' own. */
 const badges = ref<Record<string, number>>({})
-/** Core screens with a count of new items (the forms inbox, decision 0010), next to the plugins' own. */
-const coreBadges: { to: string, badge: string, requires: Action }[] = [
-  { to: '/form-submissions', badge: '/api/forms/submissions/unread-count', requires: 'collections.forms.read' as Action },
-  // What waits for the reviewer (decision 0012).
-  { to: '/reviews', badge: '/api/reviews/count', requires: 'content.read' as Action }
-]
 async function loadBadges() {
-  const entries = [...coreBadges, ...pluginSidebar.value.filter(entry => entry.badge).map(entry => ({ to: entry.to, badge: entry.badge!, requires: entry.requires as Action }))]
-    .filter(entry => can(entry.requires))
-  const counts = await Promise.all(entries.map(entry => $fetch<{ count: number }>(entry.badge).then(body => body.count, () => 0)))
+  const entries = [...coreNav, ...pluginSidebar.value].filter(entry => entry.badge && (!entry.requires || can(entry.requires as Action)))
+  const counts = await Promise.all(entries.map(entry => $fetch<{ count: number }>(entry.badge!).then(body => body.count, () => 0)))
   badges.value = Object.fromEntries(entries.map((entry, index) => [entry.to, counts[index]!]))
 }
 onMounted(() => void loadBadges())
-// Counts follow the editor around the admin (reading messages lowers them).
-watch(() => useRoute().fullPath, () => void loadBadges())
+// Read again when they can have changed (review API 7): on entering or leaving a counted screen (reading there lowers
+// its count), when the window gets focus, and every minute for what arrives meanwhile; not on every navigation.
+const counted = (path: string | undefined) => !!path && [...coreNav, ...pluginSidebar.value].some(entry => entry.badge && path.startsWith(entry.to))
+watch(() => route.path, (to, from) => {
+  if (counted(to) || counted(from)) void loadBadges()
+})
+useEventListener(window, 'focus', () => void loadBadges())
+useIntervalFn(() => void loadBadges(), 60_000)
 const linkOf = (entry: ClientPluginSidebarEntry): SidebarLink => ({
   label: te(entry.label) ? t(entry.label) : entry.label,
   icon: entry.icon,
@@ -141,11 +134,7 @@ const pluginGroup = computed<SidebarLink[]>(() => {
   return [...extensions, ...named]
 })
 const contentLinks = computed(() => [
-  ...visible([
-    ...content().map(link => (badges.value[String(link.to)] ? { ...link, badge: String(badges.value[String(link.to)]) } : link)),
-    ...collectionLinks.value,
-    aiChanges()
-  ]),
+  ...visible([dashboard(), ...content(false), ...collectionLinks.value, ...content(true)]),
   ...pluginGroup.value
 ])
 const adminLinks = computed(() => {

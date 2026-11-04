@@ -158,7 +158,7 @@ export interface CapabilityConsent {
 export const AcceptedCapabilities = z.partialRecord(CapabilityNameSchema, z.strictObject({ on: z.boolean() }))
 export type AcceptedCapabilities = z.infer<typeof AcceptedCapabilities>
 
-/** `PATCH /api/plugins/capabilities/:name/:capability`: an optional capability switched on or off. */
+/** `PUT /api/plugins/capabilities/:name/:capability`: an optional capability switched on or off. */
 export const SetOptionalCapabilityInput = z.strictObject({ on: z.boolean() })
 export type SetOptionalCapabilityInput = z.infer<typeof SetOptionalCapabilityInput>
 
@@ -175,6 +175,16 @@ export const PackageConsentInput = z.strictObject({
   uses: z.array(z.string().min(1).max(200)).max(500).default([])
 })
 export type PackageConsentInput = z.input<typeof PackageConsentInput>
+
+/**
+ * Installing a server package (decision 0007): the admin agrees to trust it (`acceptTrusted`), with what the consent
+ * screen listed (`accepted`). The service checks both, whoever calls it (review API 4).
+ */
+export const InstallPluginPackageConsent = z.strictObject({
+  acceptTrusted: z.literal(true, { message: 'Agree to trust this plugin' }),
+  accepted: PackageConsentInput.optional()
+})
+export type InstallPluginPackageConsent = z.input<typeof InstallPluginPackageConsent>
 
 /** True for a data declaration (decision 0018), as a capability's `data` parameter holds it. */
 export function isCapabilityData(value: unknown): value is CapabilityData {

@@ -1,5 +1,6 @@
 import { forPlugin, bindRequestUser, capabilityActive, forbidden, isUserAccountsOn, liveChannel, readPluginSettings, notFound, pluginActor, resolveUserSession, unauthorized, userRolesFor, type ServiceContext } from '@shadestack/core/services'
 import { fromElsewhere, siteRule } from '../middleware/origin'
+import { jsonOf, jsonOrNothing, sendsJson } from '../input'
 import { DEFAULT_USER_RATE_LIMIT, installedPlugins, isPluginOn, LIVE_TOPIC, matchPluginRoute, routeAuthKind, routeUserAbility, abilityRef, USER_ROUTE_IP_LIMIT, type PluginRequest, type PluginRouteAuthKind, type PluginUser } from '@shadestack/core/plugins'
 import type { Context } from 'hono'
 import type * as z from 'zod'
@@ -60,12 +61,10 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
     // requests without a session (or with a new forged cookie each time) cannot make the API read sessions endlessly.
     const limit = route.rateLimit ?? (auth === 'user' ? DEFAULT_USER_RATE_LIMIT : undefined)
     if (auth === 'user') {
-      const limited = await applyRateLimit(c, { ...USER_ROUTE_IP_LIMIT, name: `${limitName}:ip` })
-      if (limited) return limited
+      await applyRateLimit(c, { ...USER_ROUTE_IP_LIMIT, name: `${limitName}:ip` })
     }
     if (limit && limit.key !== 'user') {
-      const limited = await applyRateLimit(c, { limit: limit.limit, windowMs: limit.windowMs, key: limit.key, name: limitName })
-      if (limited) return limited
+      await applyRateLimit(c, { limit: limit.limit, windowMs: limit.windowMs, key: limit.key, name: limitName })
     }
 
     let ctx: ServiceContext
@@ -83,8 +82,7 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
       // Whom this request's context acts for: `assignUserRole` gives roles only as this user (decision 0011).
       bindRequestUser(ctx, user.id, match.plugin)
       if (limit?.key === 'user') {
-        const limited = await applyRateLimit(c, { limit: limit.limit, windowMs: limit.windowMs, key: { user: user.id }, name: limitName })
-        if (limited) return limited
+        await applyRateLimit(c, { limit: limit.limit, windowMs: limit.windowMs, key: { user: user.id }, name: limitName })
       }
       // Their roles now, never from the session: a role taken away counts at once (decision 0011).
       user = { ...user, roles: await userRolesFor(ctx.db, user.id, match.plugin) }
@@ -104,14 +102,15 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
     if (route.webhook) {
       // The signing secret is one of the plugin's secret settings; while it is empty every call is refused.
       const secret = (await readPluginSettings(ctx, match.plugin))[route.webhook.secret]
-      const refused = applyWebhookSignature(c, rawBody ?? '', route.webhook.header, typeof secret === 'string' ? secret : undefined)
-      if (refused) return refused
+      applyWebhookSignature(c, rawBody ?? '', route.webhook.header, typeof secret === 'string' ? secret : undefined)
     }
     const request: PluginRequest = {
       params: match.params,
       // One value per key as a string (what query schemas expect); repeated keys stay a list.
       query: Object.fromEntries(Object.entries(c.req.queries()).map(([key, values]) => [key, values.length === 1 ? values[0]! : values])),
-      body: rawBody ? parseJson(rawBody) : undefined,
+      // JSON when the request says so (malformed: VALIDATION). Another body that holds JSON is read as JSON too: a
+      // page view sent with sendBeacon is text/plain, so no CORS preflight; anything else (a form post) is `rawBody`'s.
+      body: rawBody?.trim() ? (sendsJson(c) ? jsonOf(rawBody) : jsonOrNothing(rawBody)) : undefined,
       headers: c.req.header(),
       ip: requestMeta(c).ip
     }
@@ -167,12 +166,4 @@ async function signedInUser(c: Context<AppEnv>): Promise<PluginUser> {
   forwardAuthHeaders(c, session.headers)
   if (!session.user) throw unauthorized('Sign in first')
   return { ...session.user, roles: [] }
-}
-
-function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text)
-  } catch {
-    return undefined
-  }
 }

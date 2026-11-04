@@ -5,11 +5,11 @@ import type { Action, PluginPackageAdmin } from '@shadestack/core/schema'
 /**
  * The server packages' admin screens (decision 0007, roadmap 15.3), read from the API once signed in:
  * their pages join the router (compiled modules, imported when opened), their actions `useCan()`, their texts the
- * admin's, their stylesheets the page. Their sidebar entries are read by the layout. SHADE's own plugins are built into
- * the admin instead (modules/shade-plugins.ts).
+ * admin's, their stylesheets the page. What else they bring (sidebar entries, collections, widgets…) is read through
+ * usePluginContributions, with the development plugins built into the admin (modules/shade-plugins.ts).
  */
 export function usePluginPackages() {
-  const packages = useState<PluginPackageAdmin[] | null>('plugin-packages', () => null)
+  const packages = useState<PluginPackageAdmin[] | null>(STATE_KEYS.pluginPackages, () => null)
   const nuxtApp = useNuxtApp()
   const router = useRouter()
 

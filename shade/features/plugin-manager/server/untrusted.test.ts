@@ -134,9 +134,9 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
 
   it('installs after the typed consent, switched off, in the catalog', async () => {
     await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
-    await expect(installSandboxPackage(as(), { file: file(), confirmName: 'wether' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(installSandboxPackage(as(), { file: file(), confirm: 'wether' })).rejects.toMatchObject({ code: 'VALIDATION' })
     const before = await untrustedPluginsVersion(test.db)
-    await installSandboxPackage(as(), { file: file(), confirmName: 'weather' })
+    await installSandboxPackage(as(), { file: file(), confirm: 'weather' })
     expect(await untrustedPluginsVersion(test.db)).not.toBe(before)
     await reload()
 
@@ -169,7 +169,7 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
       }]
     })
     expect(await checkSandboxPackage(as(), withPage)).toMatchObject({ adminPages: ['Weather stations'], asksForMore: true })
-    await installSandboxPackage(as(), { file: withPage, confirmName: 'weather' })
+    await installSandboxPackage(as(), { file: withPage, confirm: 'weather' })
     await reload()
 
     // Listed only while the plugin is on.
@@ -204,7 +204,7 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     const stranger = signPluginFile(file(), generatePluginKeys().privateKeyPem, 'someone')
     await expect(checkSandboxPackage(as(), stranger)).rejects.toMatchObject({ code: 'FORBIDDEN' })
 
-    await installSandboxPackage(as(), { file: signed, confirmName: 'weather' })
+    await installSandboxPackage(as(), { file: signed, confirm: 'weather' })
     await reload()
     expect((await listPlugins(as())).find(plugin => plugin.name === 'weather')?.untrusted).toMatchObject({ signedBy: 'rg-digital' })
     const audit = await test.db.select().from(tables.auditLog)
@@ -214,14 +214,14 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
     expect(await checkSandboxPackage(as(), stranger)).toMatchObject({ signature: { status: 'unknown', key: 'someone' }, losesSignature: true })
     expect(await checkSandboxPackage(as(), file({ version: '1.1.0' }))).toMatchObject({ signature: { status: 'unsigned', key: null }, losesSignature: true })
-    await installSandboxPackage(as(), { file: file({ version: '1.1.0' }), confirmName: 'weather' })
+    await installSandboxPackage(as(), { file: file({ version: '1.1.0' }), confirm: 'weather' })
     await reload()
     expect((await listPlugins(as())).find(plugin => plugin.name === 'weather')?.untrusted).toMatchObject({ signedBy: null })
   })
 
   it('is switched off with the reason when the sandbox stops it, and switching it on clears that (decision 0007)', async () => {
     await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
-    await installSandboxPackage(as(), { file: file(), confirmName: 'weather' })
+    await installSandboxPackage(as(), { file: file(), confirm: 'weather' })
     await reload()
     await updatePluginSettings(as(), 'weather', { values: { apiKey: 'k-123', city: 'Utrecht' } })
     await setPluginEnabled(as(), 'weather', { enabled: true })
@@ -247,7 +247,7 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
 
   it('asks again when an update asks for more, and keeps the switch and settings', async () => {
     await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
-    await installSandboxPackage(as(), { file: file(), confirmName: 'weather' })
+    await installSandboxPackage(as(), { file: file(), confirm: 'weather' })
     const same = await checkSandboxPackage(as(), file({ version: '1.0.1' }))
     expect(same).toMatchObject({ installed: { version: '1.0.0' }, asksForMore: false })
     // A new route, a route made public or a new hook is more the plugin can do (second architecture review).
@@ -258,7 +258,7 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     expect(await checkSandboxPackage(as(), file({ routes, hooks: [] }))).toMatchObject({ asksForMore: false })
     const more = await checkSandboxPackage(as(), file({ version: '2.0.0', capabilities: declared({ content: {} }) }))
     expect(more).toMatchObject({ asksForMore: true, capabilities: ['content:read', 'kv', 'network:request'] })
-    await installSandboxPackage(as(), { file: file({ version: '2.0.0', capabilities: declared({ content: {} }) }), confirmName: 'weather' })
+    await installSandboxPackage(as(), { file: file({ version: '2.0.0', capabilities: declared({ content: {} }) }), confirm: 'weather' })
     const [row] = await listUntrustedPluginRows(test.db)
     expect(row).toMatchObject({ version: '2.0.0' })
   })
@@ -277,7 +277,7 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
 
   it('lets the plugin call only what it was given', async () => {
     await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
-    await installSandboxPackage(as(), { file: file(), confirmName: 'weather' })
+    await installSandboxPackage(as(), { file: file(), confirm: 'weather' })
     await reload()
     await updatePluginSettings(as(), 'weather', { values: { apiKey: 'k-123', city: 'Utrecht' } })
     const bridge = { db: test.db, vault, hooks: noopHooks } as never
@@ -305,7 +305,7 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
 
   it('reads a plugin\'s read models by their path under that plugin\'s prefix, with content:read, JSON only', async () => {
     await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
-    await installSandboxPackage(as(), { file: file({ capabilities: declared({ content: {} }) }), confirmName: 'weather' })
+    await installSandboxPackage(as(), { file: file({ capabilities: declared({ content: {} }) }), confirm: 'weather' })
     await test.db.insert(tables.plugins).values({ name: 'billing', enabled: true })
     await reload()
     const bridge = { db: test.db, vault, hooks: noopHooks } as never
@@ -320,13 +320,13 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
 
   it('is removed with its storage and settings, after the typed name; never uninstalled like a built-in one', async () => {
     await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
-    await installSandboxPackage(as(), { file: file(), confirmName: 'weather' })
+    await installSandboxPackage(as(), { file: file(), confirm: 'weather' })
     await reload()
     await sandboxCall({ db: test.db } as never, 'weather', 'kv.set', { key: 'k', value: 1 })
     await updatePluginSettings(as(), 'weather', { values: { apiKey: 'k-123' } })
     await expect(uninstallPlugin(as(), 'weather', { confirm: 'weather' })).rejects.toMatchObject({ code: 'CONFLICT' })
-    await expect(removeUntrustedPlugin(as(), 'weather', { confirmName: 'nope' })).rejects.toMatchObject({ code: 'VALIDATION' })
-    await removeUntrustedPlugin(as(), 'weather', { confirmName: 'weather' })
+    await expect(removeUntrustedPlugin(as(), 'weather', { confirm: 'nope' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await removeUntrustedPlugin(as(), 'weather', { confirm: 'weather' })
     expect(await test.db.select().from(tables.pluginKvData)).toEqual([])
     expect(await test.db.select().from(tables.plugins)).toEqual([])
     await reload()

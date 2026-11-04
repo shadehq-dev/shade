@@ -1,5 +1,5 @@
 {
-  "plugins": {
+  "pluginManager": {
     "title": "Plugins",
     "intro": "Plugins voegen functies toe aan de site en de beheeromgeving. Zet je er een uit, dan stopt die overal; de gegevens blijven bewaard.",
     "status": {

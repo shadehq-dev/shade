@@ -16,24 +16,16 @@ const { t } = useI18n()
 const toast = useToast()
 const open = ref(false)
 const note = ref('')
-const busy = ref(false)
 
-async function submit() {
-  busy.value = true
-  try {
-    if (props.save && !(await props.save())) return
-    await $fetch('/api/reviews', { method: 'POST', body: { collection: props.collection, id: props.id, ...(note.value.trim() ? { note: note.value.trim() } : {}) } })
-    toast.add({ title: t('publishing.reviews.submitted'), color: 'success' })
-    open.value = false
-    note.value = ''
-    await refreshNuxtData(`reviews:${props.collection}:${props.id}`)
-    emit('submitted')
-  } catch (error) {
-    toast.add({ title: t('publishing.reviews.submitFailed'), description: apiErrorMessage(error), color: 'error' })
-  } finally {
-    busy.value = false
-  }
-}
+const { busy: busy, run: submit } = useApiAction(async () => {
+  if (props.save && !(await props.save())) return
+  await $fetch('/api/reviews', { method: 'POST', body: { collection: props.collection, id: props.id, ...(note.value.trim() ? { note: note.value.trim() } : {}) } })
+  toast.add({ title: t('publishing.reviews.submitted'), color: 'success' })
+  open.value = false
+  note.value = ''
+  await refreshNuxtData(`reviews:${props.collection}:${props.id}`)
+  emit('submitted')
+}, { failed: 'publishing.reviews.submitFailed' })
 </script>
 
 <template>

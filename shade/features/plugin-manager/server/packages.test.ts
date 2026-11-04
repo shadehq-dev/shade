@@ -11,6 +11,10 @@ import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { loadDevPlugins } from '../../../kernel/plugins/dev'
 import { importedModules, inspectPluginPackage, installPluginPackage, latestRestartRequest, listPluginPackages, pluginPackageFile, pluginPackagesAdmin, pluginPackagesForStart, pluginPackagesSite, removePluginPackage, requestRestart, hasUnlistedCapabilities, unlistedAdminPlaces, unlistedCapabilities, type LoadedPluginPackage } from './packages'
 import { generatePluginKeys } from './signatures'
+import type { InstallPluginPackageConsent, PackageConsentInput } from '../shared/capabilities'
+
+/** The admin's consent to trust a package, with what its consent screen listed. */
+const trusting = (accepted?: PackageConsentInput): InstallPluginPackageConsent => ({ acceptTrusted: true, ...(accepted ? { accepted } : {}) })
 
 const probe = fileURLToPath(new URL('../../../kernel/plugins/fixtures/dev-probe', import.meta.url))
 
@@ -231,15 +235,17 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
 
   it('installs only with consent to what it can do, and asks again when an update can do more (decision 0008)', async () => {
     // Without the admin agreeing to its public route, nothing is installed.
-    await expect(installPluginPackage(ctx(), signed())).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'accepted', message: 'Not agreed to: http (new)' }] })
-    await expect(installPluginPackage(ctx(), signed(), { capabilities: { users: { on: true } } })).rejects.toMatchObject({ code: 'VALIDATION' })
+    // Trusting it is agreed in the call, whoever calls (review API 4).
+    await expect(installPluginPackage(ctx(), signed(), { accepted: { capabilities: { http: { on: true } } } } as never)).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'acceptTrusted', message: 'Agree to trust this plugin' }] })
+    await expect(installPluginPackage(ctx(), signed(), trusting())).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'accepted', message: 'Not agreed to: http (new)' }] })
+    await expect(installPluginPackage(ctx(), signed(), trusting({ capabilities: { users: { on: true } } }))).rejects.toMatchObject({ code: 'VALIDATION' })
     // A required capability cannot be left off.
-    await expect(installPluginPackage(ctx(), signed(), { capabilities: { http: { on: false } } })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(installPluginPackage(ctx(), signed(), trusting({ capabilities: { http: { on: false } } }))).rejects.toMatchObject({ code: 'VALIDATION' })
     expect(await test.db.$count(tables.pluginPackages)).toBe(0)
   })
 
   it('takes effect after a restart: listed as waiting until this process runs that version', async () => {
-    await installPluginPackage(ctx(), signed(), { capabilities: { http: { on: true } } })
+    await installPluginPackage(ctx(), signed(), trusting({ capabilities: { http: { on: true } } }))
     expect(await listPluginPackages(ctx(), {})).toMatchObject({ restartPending: true, packages: [{ name: 'dev-probe', version: '0.0.1', signedBy: 'rg-digital', active: false }] })
     expect(await listPluginPackages(ctx(), { 'dev-probe': '0.0.1' })).toMatchObject({ restartPending: false, packages: [{ active: true }] })
     // What was agreed to is the plugin's capabilities' state (decision 0008).
@@ -248,7 +254,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
     // The same capabilities as the installed version: nothing new to agree to.
     const update = signed({ version: '0.0.2' })
     expect(await inspectPluginPackage(ctx(), update)).toMatchObject({ newUses: [], asksForMore: false, consent: { asksForMore: false } })
-    expect(await installPluginPackage(ctx(), update)).toMatchObject({ replaces: 'installed', previousVersion: '0.0.1' })
+    expect(await installPluginPackage(ctx(), update, trusting())).toMatchObject({ replaces: 'installed', previousVersion: '0.0.1' })
     expect(await listPluginPackages(ctx(), { 'dev-probe': '0.0.1' })).toMatchObject({ restartPending: true, packages: [{ version: '0.0.2', active: false }] })
 
     const audit = await test.db.select().from(tables.auditLog)
@@ -267,27 +273,27 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
     const asked = await inspectPluginPackage(ctx(), more)
     expect(asked).toMatchObject({ previousVersion: '0.0.2', asksForMore: true })
     expect(asked.consent.capabilities.map(item => [item.name, item.asksAgain, item.newLines])).toEqual([['http', true, ['GET /mine (user)']], ['users', true, ['route GET /mine']], ['personalData', true, ['wishes']]])
-    await expect(installPluginPackage(ctx(), more)).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ message: 'Not agreed to: http (GET /mine (user)); users (new); personalData (new)' }] })
+    await expect(installPluginPackage(ctx(), more, trusting())).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ message: 'Not agreed to: http (GET /mine (user)); users (new); personalData (new)' }] })
     // The consent for the version before does not cover it.
-    await expect(installPluginPackage(ctx(), more, { capabilities: { http: { on: true } } })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(installPluginPackage(ctx(), more, trusting({ capabilities: { http: { on: true } } }))).rejects.toMatchObject({ code: 'VALIDATION' })
     expect((await listPluginPackages(ctx(), {})).packages[0]?.version).toBe('0.0.2')
-    expect(await installPluginPackage(ctx(), more, { capabilities: { http: { on: true }, users: { on: true }, personalData: { on: true } } })).toMatchObject({ version: '0.0.3' })
+    expect(await installPluginPackage(ctx(), more, trusting({ capabilities: { http: { on: true }, users: { on: true }, personalData: { on: true } } }))).toMatchObject({ version: '0.0.3' })
     // Back to a version that can do less: nothing to agree to, and what it no longer declares is forgotten.
-    expect(await installPluginPackage(ctx(), update)).toMatchObject({ version: '0.0.2', asksForMore: false })
+    expect(await installPluginPackage(ctx(), update, trusting())).toMatchObject({ version: '0.0.2', asksForMore: false })
     expect((await test.db.select({ capability: tables.pluginCapabilities.capability }).from(tables.pluginCapabilities)).map(row => row.capability)).toEqual(['http'])
   })
 
   it('asks again when an update’s own actor may do more (decision 0008)', async () => {
     const grants = signed({ version: '0.0.4', uses: ['collections.posts.read', 'media.read'] })
     expect(await inspectPluginPackage(ctx(), grants)).toMatchObject({ asksForMore: true, newUses: ['collections.posts.read', 'media.read'] })
-    await expect(installPluginPackage(ctx(), grants)).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ message: 'Not agreed to: uses collections.posts.read, media.read' }] })
-    expect(await installPluginPackage(ctx(), grants, { uses: ['collections.posts.read', 'media.read'] })).toMatchObject({ version: '0.0.4' })
+    await expect(installPluginPackage(ctx(), grants, trusting())).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ message: 'Not agreed to: uses collections.posts.read, media.read' }] })
+    expect(await installPluginPackage(ctx(), grants, trusting({ uses: ['collections.posts.read', 'media.read'] }))).toMatchObject({ version: '0.0.4' })
     // One more grant: only it is new, and only it needs agreeing to again.
     const publish = signed({ version: '0.0.5', uses: ['collections.posts.publish', 'collections.posts.read', 'media.read'] })
     expect(await inspectPluginPackage(ctx(), publish)).toMatchObject({ newUses: ['collections.posts.publish'] })
-    await expect(installPluginPackage(ctx(), publish, { uses: ['collections.posts.read', 'media.read'] })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(installPluginPackage(ctx(), publish, trusting({ uses: ['collections.posts.read', 'media.read'] }))).rejects.toMatchObject({ code: 'VALIDATION' })
     // Back to the version the next tests expect.
-    expect(await installPluginPackage(ctx(), signed({ version: '0.0.2' }))).toMatchObject({ version: '0.0.2', asksForMore: false })
+    expect(await installPluginPackage(ctx(), signed({ version: '0.0.2' }), trusting())).toMatchObject({ version: '0.0.2', asksForMore: false })
   })
 
   it('asks again when an update adds a user role, an ability of one, or widens what a role can give (decision 0011)', async () => {
@@ -296,17 +302,17 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
     const staff = ['role staff', 'role staff per locations', 'role staff: bookings.read']
     const groups = signed({ version: '0.0.9', capabilities: { http, users: users(staff) } })
     expect((await inspectPluginPackage(ctx(), groups)).consent.capabilities.find(item => item.name === 'users')).toMatchObject({ asksAgain: true, newLines: staff })
-    await expect(installPluginPackage(ctx(), groups, { capabilities: { http: { on: true } } })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ message: 'Not agreed to: users (new)' }] })
-    expect(await installPluginPackage(ctx(), groups, { capabilities: { http: { on: true }, users: { on: true } } })).toMatchObject({ version: '0.0.9' })
+    await expect(installPluginPackage(ctx(), groups, trusting({ capabilities: { http: { on: true } } }))).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ message: 'Not agreed to: users (new)' }] })
+    expect(await installPluginPackage(ctx(), groups, trusting({ capabilities: { http: { on: true }, users: { on: true } } }))).toMatchObject({ version: '0.0.9' })
     // A new ability of the role, then a manager who can give staff: only that is new, and needs agreeing to again.
     const ability = signed({ version: '0.0.10', capabilities: { http, users: users([...staff, 'role staff: bookings.cancel']) } })
     expect((await inspectPluginPackage(ctx(), ability)).consent.capabilities.find(item => item.name === 'users')).toMatchObject({ asksAgain: true, newLines: ['role staff: bookings.cancel'] })
-    await expect(installPluginPackage(ctx(), ability, { capabilities: { http: { on: true } } })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ message: 'Not agreed to: users (role staff: bookings.cancel)' }] })
+    await expect(installPluginPackage(ctx(), ability, trusting({ capabilities: { http: { on: true } } }))).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ message: 'Not agreed to: users (role staff: bookings.cancel)' }] })
     const assigns = signed({ version: '0.0.11', capabilities: { http, users: users([...staff, 'role manager', 'role manager can give staff', 'shared role staff']) } })
     expect((await inspectPluginPackage(ctx(), assigns)).consent.capabilities.find(item => item.name === 'users')).toMatchObject({ newLines: ['role manager', 'role manager can give staff', 'shared role staff'] })
-    await expect(installPluginPackage(ctx(), assigns, { capabilities: { http: { on: true } } })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(installPluginPackage(ctx(), assigns, trusting({ capabilities: { http: { on: true } } }))).rejects.toMatchObject({ code: 'VALIDATION' })
     // An update with fewer: nothing to agree to. Back to the version the next tests expect.
-    expect(await installPluginPackage(ctx(), signed({ version: '0.0.2' }))).toMatchObject({ version: '0.0.2', asksForMore: false })
+    expect(await installPluginPackage(ctx(), signed({ version: '0.0.2' }), trusting())).toMatchObject({ version: '0.0.2', asksForMore: false })
   })
 
   it('lists where an update shows in the admin for information, and asks nothing again for it (decision 0009)', async () => {
@@ -319,7 +325,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
       asksForMore: false
     })
     // Run with the editor's own rights, they reach no new data: nothing more to agree to.
-    expect(await installPluginPackage(ctx(), places)).toMatchObject({ version: '0.0.7' })
+    expect(await installPluginPackage(ctx(), places, trusting())).toMatchObject({ version: '0.0.7' })
     expect(await inspectPluginPackage(ctx(), signed({ version: '0.0.8', adminPlaces: { widgets: ['to-ship', 'today'], panels: ['forms'], settings: ['general'] } }))).toMatchObject({ newAdminPlaces: { widgets: ['today'] } })
     // The adminPlaces entry of the declaration is for information too: new places ask nothing (decision 0008).
     const declared = signed({ version: '0.0.8', capabilities: { ...pkg.capabilities, adminPlaces: { need: 'required', params: {}, lines: ['widgets to-ship', 'widgets today'] } } })
@@ -327,7 +333,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
     // A list of a kind this SHADE doesn't know could not be shown: refused.
     await expect(inspectPluginPackage(ctx(), signed({ adminPlaces: { toolbar: ['x'] } as never }))).rejects.toMatchObject({ code: 'VALIDATION' })
     // Back to the version the next tests expect.
-    expect(await installPluginPackage(ctx(), signed({ version: '0.0.2' }))).toMatchObject({ version: '0.0.2', asksForMore: false })
+    expect(await installPluginPackage(ctx(), signed({ version: '0.0.2' }), trusting())).toMatchObject({ version: '0.0.2', asksForMore: false })
   })
 
   it('lists receiving form submissions on the consent, and asks again when an update starts to (decision 0010)', async () => {
@@ -339,10 +345,10 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
       asksForMore: true
     })
     expect(summary.consent.capabilities.filter(item => item.asksAgain).map(item => item.name)).toEqual(['forms'])
-    await expect(installPluginPackage(ctx(), leads, { capabilities: { http: { on: true } } })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ message: 'Not agreed to: forms (new)' }] })
-    expect(await installPluginPackage(ctx(), leads, { capabilities: { http: { on: true }, forms: { on: true } } })).toMatchObject({ version: '0.0.6' })
+    await expect(installPluginPackage(ctx(), leads, trusting({ capabilities: { http: { on: true } } }))).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ message: 'Not agreed to: forms (new)' }] })
+    expect(await installPluginPackage(ctx(), leads, trusting({ capabilities: { http: { on: true }, forms: { on: true } } }))).toMatchObject({ version: '0.0.6' })
     // Back to the version the next tests expect.
-    expect(await installPluginPackage(ctx(), signed({ version: '0.0.2' }))).toMatchObject({ version: '0.0.2', asksForMore: false })
+    expect(await installPluginPackage(ctx(), signed({ version: '0.0.2' }), trusting())).toMatchObject({ version: '0.0.2', asksForMore: false })
   })
 
   it('installs a plugin that builds on another only next to a version it works with, naming both and the shared collections it uses (decision 0009)', async () => {
@@ -357,7 +363,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
 
     // Sharing a collection is on the provider's consent, and asks again when an update shares more.
     expect(await inspectPluginPackage(ctx(), shelf('1.2.0', ['shelf-items']))).toMatchObject({ capabilities: { sharedCollections: { lines: ['shelf-items'] } }, asksForMore: true })
-    await installPluginPackage(ctx(), shelf('1.2.0', ['shelf-items']), { capabilities: { sharedCollections: { on: true } } })
+    await installPluginPackage(ctx(), shelf('1.2.0', ['shelf-items']), trusting({ capabilities: { sharedCollections: { on: true } } }))
     expect((await inspectPluginPackage(ctx(), shelf('1.3.0', ['shelf-items', 'shelf-notes']))).consent.capabilities).toMatchObject([{ name: 'sharedCollections', asksAgain: true, newLines: ['shelf-notes'] }])
 
     // The consent names the plugin it builds on, and which of its shared collections its own actor uses.
@@ -374,11 +380,11 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
       await expect(inspectPluginPackage(ctx(), reader('0.1.0', [], range)), range).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'requires', message: expect.stringContaining(`Plugin "reader" requires "shelf" "${range}": a plugin requires another with a range within one major version of it`) }] })
     }
 
-    await installPluginPackage(ctx(), reader('0.1.0', ['collections.shelf-items.read']), { uses: ['collections.shelf-items.read'] })
+    await installPluginPackage(ctx(), reader('0.1.0', ['collections.shelf-items.read']), trusting({ uses: ['collections.shelf-items.read'] }))
     // An update that starts using more of a shared collection asks again, like any new grant.
     const more = reader('0.2.0', ['collections.shelf-items.create', 'collections.shelf-items.read'])
     expect(await inspectPluginPackage(ctx(), more)).toMatchObject({ asksForMore: true, newUses: ['collections.shelf-items.create'], sharedUses: [{ plugin: 'shelf', collection: 'shelf-items', actions: ['create', 'read'] }] })
-    await expect(installPluginPackage(ctx(), more, { uses: ['collections.shelf-items.read'] })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'accepted', message: 'Not agreed to: uses collections.shelf-items.create' }] })
+    await expect(installPluginPackage(ctx(), more, trusting({ uses: ['collections.shelf-items.read'] }))).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'accepted', message: 'Not agreed to: uses collections.shelf-items.create' }] })
 
     // An update of the plugin built on that the installed one does not work with: refused, naming the one that needs it.
     await expect(inspectPluginPackage(ctx(), shelf('2.0.0', ['shelf-items']))).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'version', message: 'reader requires shelf ^1.0.0; this is 2.0.0' }] })
@@ -393,8 +399,8 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
 
     // Whose collection it is comes from what the plugins share, not only from the slug: shelf may name one
     // shelf-extra-books, and a plugin requiring both shelf and shelf-extra uses it as shelf's.
-    await installPluginPackage(ctx(), shelf('1.2.1', ['shelf-extra-books', 'shelf-items']), { capabilities: { sharedCollections: { on: true } } })
-    await installPluginPackage(ctx(), declaring({ name: 'shelf-extra', version: '1.0.0' }))
+    await installPluginPackage(ctx(), shelf('1.2.1', ['shelf-extra-books', 'shelf-items']), trusting({ capabilities: { sharedCollections: { on: true } } }))
+    await installPluginPackage(ctx(), declaring({ name: 'shelf-extra', version: '1.0.0' }), trusting())
     expect(await inspectPluginPackage(ctx(), declaring({ name: 'both', version: '0.1.0', requires: { 'shelf': '^1.0.0', 'shelf-extra': '^1.0.0' }, uses: ['collections.shelf-extra-books.read'] }))).toMatchObject({
       sharedUses: [{ plugin: 'shelf', collection: 'shelf-extra-books', actions: ['read'] }]
     })
@@ -427,7 +433,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
         issues: [{ path: key, message: `"${key}" is not allowed: SHADE decides whether a plugin is trusted, never the plugin` }]
       })
       await expect(inspectPluginPackage(ctx(), { ...pkg, ...claim })).rejects.toMatchObject({ code: 'VALIDATION' })
-      await expect(installPluginPackage(ctx(), signed(claim))).rejects.toMatchObject({ code: 'VALIDATION' })
+      await expect(installPluginPackage(ctx(), signed(claim), trusting())).rejects.toMatchObject({ code: 'VALIDATION' })
     }
     // And one stored with a claim is left out at start as not a package SHADE reads.
     await test.db.insert(tables.pluginPackages).values({ name: 'claims-trust', version: '0.0.1', package: signed({ name: 'claims-trust', trusted: true } as Partial<PluginPackage>) as unknown as Record<string, unknown>, signedBy: 'rg-digital' })

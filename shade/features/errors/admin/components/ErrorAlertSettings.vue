@@ -3,7 +3,7 @@ import type { AlertRule, AlertRulesView } from '../../shared/errors'
 
 /**
  * Settings card: which security alert rules are on (decision 0019). Every rule is on until an admin switches it off;
- * each switch saves at once (PUT /api/errors/alert-rules, audited). Shown to admins only (`errors.read`); switching
+ * each switch saves at once (PATCH /api/errors/alert-rules, audited). Shown to admins only (`errors.read`); switching
  * needs `errors.manage`, and a rule switched off is emailed to every active admin.
  */
 const { t } = useI18n()
@@ -17,7 +17,7 @@ const saving = ref<AlertRule | null>(null)
 async function toggle(rule: AlertRule, on: boolean) {
   saving.value = rule
   try {
-    data.value = await $fetch<AlertRulesView>('/api/errors/alert-rules', { method: 'PUT', body: { rules: { [rule]: on } } })
+    data.value = await $fetch<AlertRulesView>('/api/errors/alert-rules', { method: 'PATCH', body: { rules: { [rule]: on } } })
     toast.add({ title: t('errors.alerts.settings.saved'), color: 'success' })
   } catch (error) {
     toast.add({ title: t('errors.alerts.settings.saveFailed'), description: apiErrorMessage(error), color: 'error' })

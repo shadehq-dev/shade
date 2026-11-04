@@ -284,7 +284,7 @@ export async function reauthenticateForApproval(ctx: ServiceContext, setting: Ap
 /**
  * Approves a pending package (design §2.3 step 5): it becomes the installed package, trusted for exactly its hash, and
  * runs after the next restart (step 7).
- * - VALIDATION: `typedName` isn't the plugin's name, a check finding isn't acknowledged, or the consent misses what it
+ * - VALIDATION: `confirm` isn't the plugin's name, a check finding isn't acknowledged, or the consent misses what it
  *   asks (every capability that asks again, the new uses), or what it builds on doesn't hold.
  * - FORBIDDEN, audited `plugins.approve-failed`, unless the ticket is one from signing in again in the last five
  *   minutes, unused, for this team member, this session and this package's hash. Taking it uses it up.
@@ -295,8 +295,8 @@ export async function reauthenticateForApproval(ctx: ServiceContext, setting: Ap
  */
 export async function approvePluginPackage(ctx: ServiceContext, setting: ApprovalSetting, identity: ApprovalIdentity, name: string, input: ApprovePluginInput): Promise<{ approvalId: string }> {
   assertApprovals(ctx, setting)
-  const { hash, ticket, typedName, accepted, acknowledged } = parseInput(ApprovePluginInput, input)
-  if (typedName.trim() !== name) throw validation('Invalid input', [{ path: 'typedName', message: `Type ${name} to approve it` }])
+  const { hash, ticket, confirm, accepted, acknowledged } = parseInput(ApprovePluginInput, input)
+  if (confirm.trim() !== name) throw validation('Invalid input', [{ path: 'confirm', message: `Type ${name} to approve it` }])
   const [waiting] = await ctx.db.select().from(pluginPackagePending).where(eq(pluginPackagePending.name, name))
   if (!waiting) throw notFound('Nothing of that name is waiting for approval')
   if (waiting.hash !== hash) throw conflict('A newer upload of this package replaced the one you reviewed: review it again')

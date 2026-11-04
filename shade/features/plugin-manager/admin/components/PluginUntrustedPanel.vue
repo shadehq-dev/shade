@@ -14,38 +14,30 @@ const toast = useToast()
 const { data: settings, refresh } = await useFetch<UntrustedPluginSettingsInfo>('/api/plugins/uploads/settings', { default: () => ({ allowUntrusted: false, trustedKeys: [] }) })
 const canUpload = computed(() => settings.value.allowUntrusted || settings.value.trustedKeys.length > 0)
 
-const saving = ref(false)
 const checking = ref(false)
 const input = ref<HTMLInputElement | null>(null)
 const pending = ref<{ file: unknown, consent: PluginConsent } | null>(null)
 
-async function allow(allowUntrusted: boolean) {
-  saving.value = true
-  try {
-    await $fetch('/api/plugins/uploads/settings', { method: 'PUT', body: { allowUntrusted } })
-    await refresh()
-    // The instance's trust card says whether untrusted plugins are allowed.
-    emit('changed')
-  } catch (error) {
-    toast.add({ title: t('plugins.untrusted.saveFailed'), description: apiErrorMessage(error), color: 'error' })
-  } finally {
-    saving.value = false
-  }
-}
+const { busy: saving, run: allow } = useApiAction(async (allowUntrusted: boolean) => {
+  await $fetch('/api/plugins/uploads/settings', { method: 'PUT', body: { allowUntrusted } })
+  await refresh()
+  // The instance's trust card says whether untrusted plugins are allowed.
+  emit('changed')
+}, { failed: 'pluginManager.untrusted.saveFailed' })
 
 async function chosen(event: Event) {
   const picked = (event.target as HTMLInputElement).files?.[0]
   if (input.value) input.value.value = ''
   if (!picked) return
   if (picked.size > MAX_SANDBOX_PACKAGE_BYTES) {
-    toast.add({ title: t('plugins.untrusted.tooLarge'), color: 'error' })
+    toast.add({ title: t('pluginManager.untrusted.tooLarge'), color: 'error' })
     return
   }
   let file: unknown
   try {
     file = JSON.parse(await picked.text())
   } catch {
-    toast.add({ title: t('plugins.untrusted.notAPlugin'), color: 'error' })
+    toast.add({ title: t('pluginManager.untrusted.notAPlugin'), color: 'error' })
     return
   }
   checking.value = true
@@ -53,7 +45,7 @@ async function chosen(event: Event) {
     const consent = await $fetch<PluginConsent>('/api/plugins/uploads/check', { method: 'POST', body: { file } })
     pending.value = { file, consent }
   } catch (error) {
-    toast.add({ title: t('plugins.untrusted.notAPlugin'), description: apiErrorMessage(error), color: 'error' })
+    toast.add({ title: t('pluginManager.untrusted.notAPlugin'), description: apiErrorMessage(error), color: 'error' })
   } finally {
     checking.value = false
   }
@@ -70,17 +62,17 @@ function onInstalled() {
     <div class="flex items-start gap-4">
       <div class="min-w-0 flex-1">
         <h2 class="font-semibold text-highlighted">
-          {{ t('plugins.untrusted.title') }}
+          {{ t('pluginManager.untrusted.title') }}
         </h2>
         <p class="mt-1 text-sm text-muted">
-          {{ t('plugins.untrusted.help') }}
+          {{ t('pluginManager.untrusted.help') }}
         </p>
       </div>
       <USwitch
         :model-value="settings.allowUntrusted"
         :loading="saving"
         :disabled="saving"
-        :aria-label="t('plugins.untrusted.allow')"
+        :aria-label="t('pluginManager.untrusted.allow')"
         @update:model-value="allow"
       />
     </div>
@@ -89,11 +81,11 @@ function onInstalled() {
       color="warning"
       variant="subtle"
       icon="i-lucide-shield-alert"
-      :title="t('plugins.untrusted.warningTitle')"
-      :description="t('plugins.untrusted.warning')"
+      :title="t('pluginManager.untrusted.warningTitle')"
+      :description="t('pluginManager.untrusted.warning')"
     />
     <p v-if="!settings.allowUntrusted && settings.trustedKeys.length" class="text-sm text-muted" data-testid="plugin-uploads-signed">
-      {{ t('plugins.untrusted.signedOnly', { keys: settings.trustedKeys.join(', ') }) }}
+      {{ t('pluginManager.untrusted.signedOnly', { keys: settings.trustedKeys.join(', ') }) }}
     </p>
     <div v-if="canUpload">
       <input
@@ -106,7 +98,7 @@ function onInstalled() {
       >
       <UButton
         icon="i-lucide-upload"
-        :label="settings.allowUntrusted ? t('plugins.untrusted.upload') : t('plugins.untrusted.uploadSigned')"
+        :label="settings.allowUntrusted ? t('pluginManager.untrusted.upload') : t('pluginManager.untrusted.uploadSigned')"
         :loading="checking"
         @click="input?.click()"
       />

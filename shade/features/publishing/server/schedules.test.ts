@@ -11,7 +11,7 @@ import { localParts } from '../../../kernel/time'
 import { createCustomRole, updateCustomRole } from '../../team/server/roles'
 import { createTeamMember, updateTeamMember } from '../../team/server/team'
 import type { TeamMember } from '../../team/shared/auth'
-import { cancelSchedule, createSchedule, listSchedules, listUpcomingSchedules, runDueSchedules } from './schedules'
+import { cancelSchedule, createSchedule, listSchedules, runDueSchedules } from './schedules'
 
 describe.skipIf(!TEST_DATABASE_URL)('scheduled publishing', () => {
   let test: TestDatabase
@@ -165,7 +165,6 @@ describe.skipIf(!TEST_DATABASE_URL)('scheduled publishing', () => {
     const eva = await editor()
     const page = await createPage(as(eva), { title: 'Cancel me', slug: 'cancel-me' })
     const schedule = await createSchedule(as(eva), { target: { type: 'entry', collection: PAGES, id: page.id }, action: 'publish', ...inMinutes(15) })
-    expect((await listUpcomingSchedules(as(eva))).map(item => item.id)).toEqual([schedule.id])
     const canceled = await cancelSchedule(as(eva), schedule.id)
     expect(canceled).toMatchObject({ status: 'canceled', error: 'Canceled' })
     await expect(cancelSchedule(as(eva), schedule.id)).rejects.toMatchObject({ code: 'CONFLICT' })

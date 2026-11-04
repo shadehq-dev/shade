@@ -1,7 +1,10 @@
 import {
+  assertUserAuthRequest,
   confirmUserAddress,
   deleteUser,
   forbidden,
+  notFound,
+  validation,
   getUserAccountSettings,
   giveUserRole,
   handleUserAuth,
@@ -17,6 +20,7 @@ import {
   updateUserAccountSettings,
   USER_AUTH_PATH
 } from '@shadestack/core/services'
+import { LIMITS } from '../limits'
 import { ConfirmUserAddressInput, GiveUserRoleInput, UpdateUserInput, UserAccountSettings, UserListQuery } from '@shadestack/core/schema'
 import * as z from 'zod'
 import { fromElsewhere, siteRule } from '../middleware/origin'
@@ -65,37 +69,28 @@ export async function destroy(c: Ctx) {
 }
 
 /**
- * User accounts (routes/user.ts; decision 0006): Better Auth's own endpoints, while an admin has switched them
- * on. Rate-limited here, in Redis for every container, before Better Auth sees the request (decision 0006): each
+ * User accounts (routes/user.ts; decision 0006): Better Auth's own endpoints, those the users feature serves
+ * (`assertUserAuthRequest`: while an admin has switched accounts on, never `verify-email` or a reset by link or with
+ * its token in the query string). Rate-limited here, in Redis for every container, before Better Auth sees the request (decision 0006): each
  * action (sign-in, sign-up, reset …) 10 times a minute per IP (an IPv6 address by its /64), reading the session 120
  * times. On top, per account however many addresses ask (`ACCOUNT_LIMITS`): 20 sign-ins a quarter hour, 3 sign-up and
  * confirmation emails an hour, and 3 reset links an hour of their own. The action is read from the path as a router
  * would match it (repeated slashes as one, any case), so another spelling of `sign-in` never gets a budget of its own.
- * Better Auth's `verify-email` is never reached: confirming an address takes the password too (`confirm` below). Nor
- * is its `GET /reset-password/:token`: the reset email's link is the site's account page with the token in the
- * fragment (`resetLink`), and that redirect would put the token in the site's query string (decision 0006). For the
- * same reason a reset that carries its token in the query string, which Better Auth would accept, is refused.
  */
 export async function auth(c: Ctx) {
   const { runtime } = c.var
-  if (!await isUserAccountsOn(runtime.db)) return c.json({ error: { code: 'NOT_FOUND', message: 'Not found' } }, 404)
   const segment = userAuthAction(c.req.path)
   const action = /^[a-z-]{1,40}$/.test(segment) ? segment : 'other'
-  if (action === 'verify-email' || (action === 'reset-password' && c.req.method !== 'POST')) return c.json({ error: { code: 'NOT_FOUND', message: 'Not found' } }, 404)
-  if (action === 'reset-password' && new URL(c.req.url).searchParams.has('token')) {
-    return c.json({ error: { code: 'VALIDATION', message: 'The reset token belongs in the request body' } }, 400)
-  }
-  const limited = await applyRateLimit(c, c.req.method === 'GET'
-    ? { limit: 120, windowMs: 60_000, key: 'ip', name: 'user.auth.read' }
-    : { limit: 10, windowMs: 60_000, key: 'ip', name: `user.auth.${action}`, audit: 'api' })
-  if (limited) return limited
+  await assertUserAuthRequest(runtime.db, { action, method: c.req.method, url: c.req.url })
+  await applyRateLimit(c, c.req.method === 'GET'
+    ? LIMITS.userAuthRead
+    : { ...LIMITS.userAuthWrite, name: `user.auth.${action}` })
   const perAccount = c.req.method === 'POST' ? ACCOUNT_LIMITS[action] : undefined
   if (perAccount) {
     // Read from a copy: Better Auth reads the request itself.
     const email = AccountEmail.safeParse(await c.req.raw.clone().json().catch(() => null)).data?.email
-    if (!email) return c.json({ error: { code: 'VALIDATION', message: 'Send an email address' } }, 422)
-    const refused = await applyRateLimit(c, { key: { account: email }, audit: 'api', ...perAccount })
-    if (refused) return refused
+    if (!email) throw validation('Send an email address')
+    await applyRateLimit(c, { key: { account: email }, audit: 'api', ...perAccount })
   }
   return handleUserAuth(runtime.userAuth, c.req.raw)
 }
@@ -107,10 +102,10 @@ export async function auth(c: Ctx) {
  * requests (which anyone can send for any address) never keep the owner from choosing a password.
  */
 const ACCOUNT_LIMITS: Record<string, { name: string, limit: number, windowMs: number }> = {
-  'sign-in': { name: 'user.auth.sign-in-account', limit: 20, windowMs: 15 * 60_000 },
-  'sign-up': { name: 'user.auth.email-account', limit: 3, windowMs: 60 * 60_000 },
-  'send-verification-email': { name: 'user.auth.email-account', limit: 3, windowMs: 60 * 60_000 },
-  'request-password-reset': { name: 'user.auth.reset-account', limit: 3, windowMs: 60 * 60_000 }
+  'sign-in': LIMITS.userSignInAccount,
+  'sign-up': LIMITS.userEmailAccount,
+  'send-verification-email': LIMITS.userEmailAccount,
+  'request-password-reset': LIMITS.userResetAccount
 }
 
 /** The address a sign-in, sign-up or email request is for, as Better Auth reads it (it lowercases it too). */
@@ -129,13 +124,12 @@ export function userAuthAction(path: string): string {
  */
 export async function confirm(c: Ctx) {
   const { runtime } = c.var
-  if (!await isUserAccountsOn(runtime.db)) return c.json({ error: { code: 'NOT_FOUND', message: 'Not found' } }, 404)
+  if (!await isUserAccountsOn(runtime.db)) throw notFound()
   // The site's rule, as the user routes: from the site's own page, never another site's (`siteRule`).
   if (fromElsewhere(c, await siteRule(c))) throw forbidden('Requests from other sites are refused')
   const input = await body(c, ConfirmUserAddressInput)
   // Per link too, however many addresses ask: guessing the password with one token stays slow.
-  const limited = await applyRateLimit(c, { key: { account: `confirm:${input.token}` }, name: 'user.account.confirm-link', limit: 10, windowMs: 15 * 60_000, audit: 'api' })
-  if (limited) return limited
+  await applyRateLimit(c, { ...LIMITS.userConfirmLink, key: { account: `confirm:${input.token}` } })
   const result = await confirmUserAddress(runtime.userAuth, runtime.db, input, c.req.raw.headers)
   forwardAuthHeaders(c, result.headers)
   c.header('cache-control', 'no-store')

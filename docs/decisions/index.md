@@ -61,6 +61,7 @@ requests rename it ([0004](0004-the-code-and-the-api.md) point 18). File names k
 | [0026](0026-later-work-on-one-queue.md) | Later work on one queue | Proposed |
 | [0027](0027-a-system-actor.md) | A system actor | Proposed |
 | [0028](0028-more-capabilities-for-untrusted-plugins.md) | More capabilities for untrusted plugins | Proposed |
+| [0029](0029-error-messages-by-key.md) | Error messages by key | Proposed |
 
 Each record starts as Proposed. Dimitri accepts each one; its Status line then reads `**Status: Accepted**` with the
 date.

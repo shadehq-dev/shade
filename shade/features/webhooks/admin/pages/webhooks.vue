@@ -27,7 +27,6 @@ const formOpen = ref(false)
 /** The address being changed, or null for a new one. */
 const editing = ref<WebhookEndpoint | null>(null)
 const state = reactive({ url: '', events: [] as string[], description: '', enabled: true })
-const saving = ref(false)
 /** A new address's secret, shown once. */
 const created = ref<WebhookEndpointCreated | null>(null)
 
@@ -44,24 +43,17 @@ function toggleEvent(key: string, on: boolean) {
   state.events = on ? [...new Set([...state.events, key])].sort() : state.events.filter(event => event !== key)
 }
 
-async function save() {
-  saving.value = true
-  try {
-    const body = { url: state.url.trim(), events: state.events, description: state.description.trim() || undefined, enabled: state.enabled }
-    if (editing.value) {
-      await $fetch(`/api/webhooks/${editing.value.id}`, { method: 'PUT', body })
-      toast.add({ title: t('webhooks.saved'), color: 'success' })
-      formOpen.value = false
-    } else {
-      created.value = await $fetch<WebhookEndpointCreated>('/api/webhooks', { method: 'POST', body })
-    }
-    await refresh()
-  } catch (error) {
-    toast.add({ title: t('webhooks.saveFailed'), description: apiErrorMessage(error), color: 'error' })
-  } finally {
-    saving.value = false
+const { busy: saving, run: save } = useApiAction(async () => {
+  const body = { url: state.url.trim(), events: state.events, description: state.description.trim() || undefined, enabled: state.enabled }
+  if (editing.value) {
+    await $fetch(`/api/webhooks/${editing.value.id}`, { method: 'PUT', body })
+    toast.add({ title: t('webhooks.saved'), color: 'success' })
+    formOpen.value = false
+  } else {
+    created.value = await $fetch<WebhookEndpointCreated>('/api/webhooks', { method: 'POST', body })
   }
-}
+  await refresh()
+}, { failed: 'webhooks.saveFailed' })
 
 async function copySecret() {
   try {

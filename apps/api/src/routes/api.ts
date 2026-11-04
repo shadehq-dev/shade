@@ -28,6 +28,7 @@ import * as schedules from '../http/controllers/schedules'
 import * as settings from '../http/controllers/settings'
 import * as team from '../http/controllers/team'
 import * as users from '../http/controllers/users'
+import { reloadsSandbox } from '../http/middleware/sandbox'
 import type { AppEnv } from '../http/env'
 import { withSession } from '../http/middleware/auth'
 import { defaultBodyLimit } from '../http/middleware/body-limit'
@@ -54,7 +55,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/auth/me', auth.me)
     .on(['GET', 'POST'], '/auth/*', auth.betterAuth)
     .put('/account/locale', auth.setLocale)
-    .patch('/account/profile', auth.updateProfile)
+    .put('/account/profile', auth.updateProfile)
     .post('/account/email', auth.changeEmail)
     .post('/account/password', auth.updatePassword)
     .post('/account/two-factor/start', auth.startTwoFactorSetup)
@@ -87,11 +88,9 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/settings/public', settings.publicSettings)
     .patch('/settings', settings.update)
     .get('/languages', settings.languages)
-    .get('/data-sources', settings.dataSources)
 
   // Scheduled publishing (decision 0012).
   api.get('/schedules', schedules.index)
-    .get('/schedules/upcoming', schedules.upcoming)
     .post('/schedules', schedules.store)
     .post('/schedules/:id/cancel', schedules.cancel)
 
@@ -136,7 +135,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   // Sandbox packages (up to 1 MB) to check and install: the same checks, with their own size limit.
   routes(app, { prefix: '/api/plugins/uploads', middleware: [browser, withSession()] })
     .post('/check', untrustedPlugins.fileLimit, untrustedPlugins.check)
-    .post('', untrustedPlugins.fileLimit, untrustedPlugins.install)
+    .post('', untrustedPlugins.fileLimit, reloadsSandbox(() => 'installing an untrusted plugin'), untrustedPlugins.install)
 
   // Server packages (up to 10 MB; decision 0007): the same checks, with their own size limit.
   routes(app, { prefix: '/api/plugins/packages', middleware: [browser, withSession()] })
@@ -175,7 +174,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/settings', untrustedPlugins.settings)
     .put('/settings', untrustedPlugins.updateSettings)
     .get('/pages', untrustedPlugins.pages)
-    .post('/:name/remove', untrustedPlugins.remove)
+    .post('/:name/remove', reloadsSandbox(c => `removing ${c.req.param('name')}`), untrustedPlugins.remove)
     .get('/:name/export', untrustedPlugins.exportData)
     .get('/:name/pages/:slug', untrustedPlugins.page)
     .put('/:name/pages/:slug', untrustedPlugins.savePage))
@@ -191,7 +190,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   // Each plugin's capabilities (decision 0008): their states, and an admin's switch of an optional one.
   api.group({ prefix: '/plugins/capabilities' }, group => group
     .get('/:name', pluginCapabilities.show)
-    .patch('/:name/:capability', pluginCapabilities.update))
+    .put('/:name/:capability', pluginCapabilities.update))
 
   // The approval flow (decision 0007 point 6): pending packages and their checks, signing in again, approving,
   // discarding and revoking. Only while the operator switched approvals on.
@@ -220,15 +219,14 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   // The Plugins page: every plugin, its switch and settings, turning off and backups (decision 0007).
   api.group({ prefix: '/plugins/catalog' }, group => group
     .get('', pluginCatalog.index)
-    .get('/enabled', pluginCatalog.enabled)
     .get('/switches', pluginCatalog.switches)
     .get('/backups', pluginCatalog.backups)
     .get('/backups/:id', pluginCatalog.backup)
     .delete('/backups/:id', pluginCatalog.destroyBackup)
-    .put('/:name/enabled', pluginCatalog.setEnabled)
+    .put('/:name/enabled', reloadsSandbox(c => `switching ${c.req.param('name')}`), pluginCatalog.setEnabled)
     .put('/:name/settings', pluginCatalog.updateSettings)
     .get('/:name/impact', pluginCatalog.impact)
-    .post('/:name/turn-off', pluginCatalog.turnOff)
+    .post('/:name/turn-off', reloadsSandbox(c => `turning ${c.req.param('name')} off`), pluginCatalog.turnOff)
     .get('/:name/export', pluginCatalog.exportData)
     .post('/:name/uninstall', pluginCatalog.uninstall))
 
@@ -280,7 +278,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/:id/deliveries/:delivery/resend', webhooks.resend))
 
   api.get('/retention', retention.show)
-    .put('/retention', retention.update)
+    .patch('/retention', retention.update)
     .get('/retention/preview', retention.preview)
     .post('/retention/run', retention.run)
 
@@ -294,7 +292,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .put('/errors/:id/resolved', errors.resolve)
     .get('/errors/alerts', errors.alerts)
     .get('/errors/alert-rules', errors.alertRules)
-    .put('/errors/alert-rules', errors.updateRules)
+    .patch('/errors/alert-rules', errors.updateRules)
   // Whether a worker container answers (decision 0002 point 3): every admin screen asks.
   api.get('/health/worker', errors.backgroundWork)
   // The About screen: SHADE's version, licence and NOTICE (decision 0020).
