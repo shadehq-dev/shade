@@ -4,5 +4,5 @@
  */
 export * from './kv'
 export * from './kv.sql'
-export { KV_PURGE_JOB, purgeExpiredKv, purgeKv, purgeKvKeys } from './purge'
+export { KV_PURGE_SCHEDULE, purgeExpiredKv, purgeKv, purgeKvKeys } from './purge'
 export { KvParamsSchema, kvCapability, type KvParams } from './manifest'

@@ -14,7 +14,7 @@ import { forgetKvOfUsers, KV_DEFAULT_MAX_KEYS, KV_DEFAULT_MAX_VALUE_BYTES, KV_MA
  * The `kv` capability's definition and its privacy entry (decision 0010 point 18; decision 0018; plugin platform design
  * §3.2, §3.6). Each provider registers the capability it gives from its own `manifest.ts`; this one is listed in
  * `exports/manifest-parts.ts`, so it is known wherever plugins load. The retention purge is kv's core schedule
- * (`purge.ts`, `KV_PURGE_JOB`).
+ * (`purge.ts`, `KV_PURGE_SCHEDULE`).
  */
 
 /** The `kv` capability's parameters (as in `PluginCapabilities.kv`, without `need`). */

@@ -68,7 +68,7 @@ export async function purgeKvKeys(ctx: ServiceContext, now = new Date()): Promis
 }
 
 /** kv's purge, every 15 minutes on the worker container role, with core's other schedules. */
-export const KV_PURGE_JOB = {
+export const KV_PURGE_SCHEDULE = {
   name: 'kv.purge',
   intervalMs: 15 * 60 * 1000,
   run: async (ctx: ServiceContext): Promise<void> => {

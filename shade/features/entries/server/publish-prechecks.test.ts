@@ -10,7 +10,7 @@ import { entryProbePages } from '../../../kernel/plugins/fixtures/entry-probe/se
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { addToRelease, createRelease, publishRelease } from '../../publishing/server/releases'
 import { releases } from '../../publishing/server/releases.sql'
-import { schedulesJob } from '../../publishing/server/schedules'
+import { scheduledPublishSchedule } from '../../publishing/server/schedules'
 import { scheduledPublications } from '../../publishing/server/schedules.sql'
 import { createTeamMember } from '../../team/server/team'
 import { createEntry, getEntry, publishEntry, saveEntry } from './collections'
@@ -173,7 +173,7 @@ describe.skipIf(!TEST_DATABASE_URL)('publish prechecks', () => {
     const { begun, release } = hold('Zomer')
     // As the `Scheduler` runs a schedule: in a transaction of its own, with its lease's signal.
     const running = test.db.transaction(async (tx) => {
-      await schedulesJob(test.db).run(Object.create(context('job'), { db: { value: tx } }) as ServiceContext, new AbortController().signal)
+      await scheduledPublishSchedule(test.db).run(Object.create(context('job'), { db: { value: tx } }) as ServiceContext, new AbortController().signal)
     })
     await begun
     // While the second page's check runs (or waits for a worker), the first page's publish holds no row lock.

@@ -182,7 +182,7 @@ export async function previewPurge(ctx: ServiceContext, now = new Date()): Promi
 }
 
 /** The job that applies retention: started with the plugins' schedules, on the worker container role only. */
-export const RETENTION_JOB = {
+export const RETENTION_SCHEDULE = {
   name: 'retention.purge',
   intervalMs: 60 * 60 * 1000,
   run: async (ctx: ServiceContext): Promise<void> => {

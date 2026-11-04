@@ -229,7 +229,7 @@ export async function retryEmails(ctx: ServiceContext, now = new Date()): Promis
 }
 
 /** The job that retries failed emails: started with the other jobs, on the worker container role only. */
-export const EMAIL_RETRY_JOB = {
+export const EMAIL_RETRY_SCHEDULE = {
   name: 'email.retry',
   intervalMs: 60_000,
   run: async (ctx: ServiceContext): Promise<void> => {

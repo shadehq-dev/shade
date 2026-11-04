@@ -1,26 +1,26 @@
 import { hostname } from 'node:os'
 import { randomBytes } from 'node:crypto'
 import {
-  alertsJob,
+  alertsSchedule,
   asPlugin,
   capabilityActive,
   consumedQueues,
-  EMAIL_RETRY_JOB,
-  KV_PURGE_JOB,
-  FILES_PURGE_JOB,
-  NOTIFY_JOB,
-  MEDIA_ORPHANS_JOB,
+  EMAIL_RETRY_SCHEDULE,
+  KV_PURGE_SCHEDULE,
+  FILES_PURGE_SCHEDULE,
+  NOTIFY_SCHEDULE,
+  MEDIA_ORPHANS_SCHEDULE,
   OUTBOX_RELAY_EVERY_MS,
-  PROCESS_STATUS_PURGE_JOB,
+  PROCESS_STATUS_PURGE_SCHEDULE,
   parseCron,
   pluginHealthJob,
   QueueConsumer,
   recordScheduleRun,
   relayOutbox,
-  RETENTION_JOB,
+  RETENTION_SCHEDULE,
   reportMissingWorker,
   Scheduler,
-  schedulesJob,
+  scheduledPublishSchedule,
   settleJob,
   SYSTEM_ACTOR_ID,
   systemClock,
@@ -75,7 +75,7 @@ export async function backgroundSchedules(runtime: Runtime): Promise<ScheduledWo
   // left-behind media files, the status rows of workers gone for a day (decision 0010 point 16), scheduled publishing
   // (decision 0012), the security alerts (decision 0019) and the plugins' health checks (decision 0010 point 23), then
   // the plugins'.
-  const all: BackgroundSchedule[] = [RETENTION_JOB, KV_PURGE_JOB, FILES_PURGE_JOB, NOTIFY_JOB, EMAIL_RETRY_JOB, MEDIA_ORPHANS_JOB, PROCESS_STATUS_PURGE_JOB, schedulesJob(runtime.db), alertsJob(runtime.db), healthChecksJob(runtime), ...gated]
+  const all: BackgroundSchedule[] = [RETENTION_SCHEDULE, KV_PURGE_SCHEDULE, FILES_PURGE_SCHEDULE, NOTIFY_SCHEDULE, EMAIL_RETRY_SCHEDULE, MEDIA_ORPHANS_SCHEDULE, PROCESS_STATUS_PURGE_SCHEDULE, scheduledPublishSchedule(runtime.db), alertsSchedule(runtime.db), healthChecksJob(runtime), ...gated]
   return all.map(schedule => ({
     name: schedule.name,
     plugin: schedule.plugin,

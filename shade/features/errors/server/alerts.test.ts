@@ -14,7 +14,7 @@ import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import type { EmailDriver } from '../../email/server/drivers/types'
 import { personalDataSources } from '../../privacy/server/privacy'
 import { ALERT_RULES, type AlertRule } from '../shared/errors'
-import { ALERT_THROTTLE_MS, alertsJob, checkAlerts, FAILED_SIGN_IN_BURST, getAlertRules, listAlerts, raiseAlert, PLUGIN_REFUSAL_SURGE, RATE_LIMITED_REPEAT, REFUSAL_SURGE, updateAlertRules } from './alerts'
+import { ALERT_THROTTLE_MS, alertsSchedule, checkAlerts, FAILED_SIGN_IN_BURST, getAlertRules, listAlerts, raiseAlert, PLUGIN_REFUSAL_SURGE, RATE_LIMITED_REPEAT, REFUSAL_SURGE, updateAlertRules } from './alerts'
 import { countPermissionRefusal, countPluginRefusal, recordError, reportPluginPartError, reportSiteError } from './errors'
 
 const MINUTE = 60_000
@@ -395,7 +395,7 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
 
   it('the job checks on its own pool, so it commits before it emails whatever the job runner\'s transaction does', async () => {
     await audit('tokens.manage', 'Created read token Feed', at(0.5))
-    const job = alertsJob(test.db)
+    const job = alertsSchedule(test.db)
     expect(job).toMatchObject({ name: 'errors.alerts', intervalMs: 60_000 })
     let visible = -1
     const ctx: ServiceContext = { ...context(), mail: { send: async (message) => {
@@ -415,7 +415,7 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
 
   it('the job checks up to the current time, so an event after it waits for a later check', async () => {
     await audit('tokens.manage', 'Created read token Feed', at(0.5))
-    const job = alertsJob(test.db)
+    const job = alertsSchedule(test.db)
     // Before the event (as the real clock is in the first minutes of an hour): nothing yet, whatever the hour.
     vi.setSystemTime(at(0.25))
     await job.run(context(), new AbortController().signal)

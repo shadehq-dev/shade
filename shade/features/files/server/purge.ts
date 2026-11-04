@@ -50,7 +50,7 @@ export async function purgePluginFiles(ctx: ServiceContext, now = new Date()): P
 }
 
 /** The purge, every hour on the worker container role, with core's other schedules. */
-export const FILES_PURGE_JOB = {
+export const FILES_PURGE_SCHEDULE = {
   name: 'files.purge',
   intervalMs: 60 * 60 * 1000,
   run: async (ctx: ServiceContext): Promise<void> => {

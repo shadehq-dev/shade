@@ -67,7 +67,7 @@ export {
 export type { ProcessParams } from '../kernel/plugins/capabilities'
 export {
   listProcessStatus,
-  PROCESS_STATUS_PURGE_JOB,
+  PROCESS_STATUS_PURGE_SCHEDULE,
   PROCESS_STATUS_TOUCH_MS,
   processHealthOf,
   processRestartRequests,
@@ -144,11 +144,11 @@ export { SHIPPED_ADVISORIES } from '../features/plugin-manager/server/advisories
 // Each plugin's capabilities on this instance (decision 0008): their states, the optional switch, and the refusals.
 export { assertCapability, capabilityActive, capabilityStates, declaredCapabilities, hasCapability, needCapability, setOptionalCapability } from '../features/plugin-manager/server/capabilities'
 // Every plugin's kv (decision 0010 point 18), and its purge on the worker container role.
-export { KV_PURGE_JOB, pluginKv } from '../features/kv/server'
+export { KV_PURGE_SCHEDULE, pluginKv } from '../features/kv/server'
 // Every trusted plugin's private files (decision 0010 point 21), and their purge on the worker container role.
-export { FILES_PURGE_JOB, pluginFiles, purgePluginFiles } from '../features/files/server'
+export { FILES_PURGE_SCHEDULE, pluginFiles, purgePluginFiles } from '../features/files/server'
 // Notifications (decision 0010 point 25): at once or at a set time; the worker sends what is due.
-export { cancelNotification, NOTIFY_JOB, notify, sendDueNotifications } from '../features/notify/server'
+export { cancelNotification, NOTIFY_SCHEDULE, notify, sendDueNotifications } from '../features/notify/server'
 export * from '../features/data/server/sources'
 export * from '../features/email/server/email'
 export * from '../features/payments/server/payments'
