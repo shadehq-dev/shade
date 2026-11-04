@@ -116,6 +116,9 @@ const columns = computed<TableColumn<ServiceView>[]>(() => [
           ? h('span', { class: 'text-xs text-muted' }, service.approvedBy
               ? t('services.approvedBy', { name: service.approvedBy, date: formatDate(service.approvedAt) })
               : t('services.approvedOn', { date: formatDate(service.approvedAt) }))
+          : null,
+        service.tokenStopped
+          ? h('span', { 'class': 'text-xs text-warning', 'data-testid': 'service-token-stopped' }, t('services.tokenStopped'))
           : null
       ])
     }

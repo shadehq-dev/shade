@@ -24,6 +24,7 @@
     },
     "approvedBy": "Goedgekeurd door {name} op {date}",
     "approvedOn": "Goedgekeurd op {date}",
+    "tokenStopped": "Het token werkt niet meer: de beheerder die het goedkeurde is niet meer actief. Trek de dienst in en keur hem opnieuw goed.",
     "noUses": "Geen",
     "review": "Beoordelen",
     "revoke": "Intrekken",

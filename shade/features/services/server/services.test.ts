@@ -198,7 +198,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s services (decision 0024)', ()
   it('gives an approved service a token, shown once, that does exactly what it declared, as service:<name>', async () => {
     await registerService(as(ann), { declaration: declaration() })
     const { service, token } = await approveAsAnn()
-    expect(service).toMatchObject({ status: 'approved', approvedBy: 'Ann', tokenPrefix: token.slice(0, 10) })
+    expect(service).toMatchObject({ status: 'approved', approvedBy: 'Ann', tokenPrefix: token.slice(0, 10), tokenStopped: false })
     expect(token).toMatch(/^shd_/)
     const [audit] = (await listAudit(system(), { action: 'services.approve' })).items
     expect(audit).toMatchObject({ targetId: 'model', actorName: 'Ann', meta: { imageDigest: `sha256:${DIGEST}`, uses: ['content.read', 'media.read', 'media.update'], tokenPrefix: token.slice(0, 10), by: 'two-factor' } })
@@ -261,5 +261,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s services (decision 0024)', ()
     const { token } = await approveAsAnn()
     await test.db.update(teamMembers).set({ active: false }).where(eq(teamMembers.id, ann.id))
     expect(await resolveApiToken(system(), token, 'data')).toBeNull()
+    // The screen says so: approved, with a token that stopped.
+    expect((await listServices(system())).find(service => service.name === 'model')).toMatchObject({ status: 'approved', tokenStopped: true })
   })
 })

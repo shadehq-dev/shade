@@ -61,6 +61,11 @@ export interface ServiceView {
   approvedAt: string | null
   /** The first characters of its token while approved, to recognise it; null otherwise. */
   tokenPrefix: string | null
+  /**
+   * Approved, but its token no longer works: it belongs to the admin who approved it, who was deactivated or removed.
+   * Revoke the service and approve it again for a new token.
+   */
+  tokenStopped: boolean
   createdAt: string
   updatedAt: string
 }

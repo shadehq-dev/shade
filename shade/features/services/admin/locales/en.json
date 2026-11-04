@@ -24,6 +24,7 @@
     },
     "approvedBy": "Approved by {name} on {date}",
     "approvedOn": "Approved on {date}",
+    "tokenStopped": "Its token stopped working: the admin who approved it is no longer active. Revoke it and approve it again.",
     "noUses": "None",
     "review": "Review",
     "revoke": "Revoke",

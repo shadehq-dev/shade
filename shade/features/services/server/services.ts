@@ -43,13 +43,13 @@ const lockServices = (tx: DbOrTx) => advisoryLock(tx, 'services')
 
 /** Services as the screen shows them, A-Z, with the approver's name and the token's prefix: all, or the one named. */
 async function viewsOf(db: DbOrTx, name?: string): Promise<ServiceView[]> {
-  const rows = await db.select({ service: services, approver: teamMembers.name, tokenPrefix: apiTokens.prefix })
+  const rows = await db.select({ service: services, approver: teamMembers.name, approverActive: teamMembers.active, tokenPrefix: apiTokens.prefix })
     .from(services)
     .leftJoin(teamMembers, eq(teamMembers.id, services.approvedBy))
     .leftJoin(apiTokens, eq(apiTokens.id, services.tokenId))
     .where(name === undefined ? undefined : eq(services.name, name))
     .orderBy(asc(services.name))
-  return rows.map(({ service: row, approver, tokenPrefix }) => ({
+  return rows.map(({ service: row, approver, approverActive, tokenPrefix }) => ({
     name: row.name,
     description: row.description,
     declaration: row.declaration,
@@ -58,6 +58,8 @@ async function viewsOf(db: DbOrTx, name?: string): Promise<ServiceView[]> {
     approvedBy: approver ?? null,
     approvedAt: toIsoOrNull(row.approvedAt),
     tokenPrefix: tokenPrefix ?? null,
+    // The token belongs to the admin who approved it: with them deactivated or removed, it no longer works.
+    tokenStopped: row.status === 'approved' && (!tokenPrefix || approverActive !== true),
     createdAt: toIso(row.createdAt),
     updatedAt: toIso(row.updatedAt)
   }))
