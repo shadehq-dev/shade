@@ -72,7 +72,8 @@
         "permission-refusals": "Many refused actions by one account",
         "plugin-refusals": "Many refused actions by one plugin",
         "new-error": "A new error",
-        "plugin-health": "A plugin needs attention"
+        "plugin-health": "A plugin needs attention",
+        "services": "A service approved or revoked"
       },
       "help": {
         "failed-sign-ins": "Ten or more failed sign-ins within 15 minutes, for any accounts.",
@@ -84,7 +85,8 @@
         "permission-refusals": "One account was refused 20 or more actions within an hour.",
         "plugin-refusals": "A plugin acting on its own was refused 10 or more actions within an hour: actions its consent did not give it.",
         "new-error": "An error that was not in the log before.",
-        "plugin-health": "A plugin has needed attention for 10 minutes: a process that stopped, a schedule whose last run failed, many errors, or its own check. See the plugin on the Plugins page."
+        "plugin-health": "A plugin has needed attention for 10 minutes: a process that stopped, a schedule whose last run failed, many errors, or its own check. See the plugin on the Plugins page.",
+        "services": "A service was approved, which gives it a token of its own, or revoked."
       },
       "settings": {
         "title": "Security alerts",

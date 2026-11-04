@@ -72,7 +72,8 @@
         "permission-refusals": "Veel geweigerde acties door één account",
         "plugin-refusals": "Veel geweigerde acties door één plugin",
         "new-error": "Een nieuwe fout",
-        "plugin-health": "Een plugin vraagt aandacht"
+        "plugin-health": "Een plugin vraagt aandacht",
+        "services": "Een dienst goedgekeurd of ingetrokken"
       },
       "help": {
         "failed-sign-ins": "Tien of meer mislukte aanmeldingen binnen 15 minuten, voor welke accounts ook.",
@@ -84,7 +85,8 @@
         "permission-refusals": "Eén account kreeg binnen een uur 20 of meer acties geweigerd.",
         "plugin-refusals": "Een plugin die zelfstandig werkt kreeg binnen een uur 10 of meer acties geweigerd: acties die zijn toestemming hem niet gaf.",
         "new-error": "Een fout die nog niet in de log stond.",
-        "plugin-health": "Een plugin vraagt al 10 minuten aandacht: een proces dat stopte, een planning waarvan de laatste keer mislukte, veel fouten, of zijn eigen controle. Bekijk de plugin op de pagina Plugins."
+        "plugin-health": "Een plugin vraagt al 10 minuten aandacht: een proces dat stopte, een planning waarvan de laatste keer mislukte, veel fouten, of zijn eigen controle. Bekijk de plugin op de pagina Plugins.",
+        "services": "Een dienst is goedgekeurd, waarmee hij een eigen token krijgt, of ingetrokken."
       },
       "settings": {
         "title": "Beveiligingsmeldingen",

@@ -39,6 +39,13 @@ container role now listens with a keep-alive timeout of 125 seconds and a header
 (`apps/api/src/bootstrap/listen.ts`), changed by `KEEP_ALIVE_TIMEOUT_MS` (5 to 280 seconds). An operator keeps their
 proxy's idle timeout below it.
 
+*Amended* on 4 November 2026 (the services pull request, shade-host plan step H2,
+[0024](0024-a-host-for-client-code.md)): point 9's port runs the client's services too, beside plugins' side
+containers. A service declares what it needs in its own `service.json` (image pinned by digest, limits, ports, the
+hosts it calls, the actions it uses, the personal data it keeps); an admin approves it on the Services screen after
+signing in again, audited, and it gets a token of its own. Nothing runs one yet: the adapter `host`, a fourth beside
+`none`, `compose` and `coolify`, comes with step H3, and so does the `Orchestrator` port itself.
+
 ## Context
 Each client always had an instance of their own: their own server, database, uploads, secrets and backups (old 0005).
 Every client runs the same image at some version, pulled from a registry and updated in waves (old 0017). Plugins are
@@ -162,7 +169,9 @@ What changed against the old records (Dimitri's direction, 20 and 21 October 202
      hand;
    - **`compose`**: generate the service block for `compose.yml`, for the operator to add and start;
    - **`coolify`**: create and start the service through Coolify's API.
-   A plugin never starts a container itself, and the approval is audited.
+   A plugin never starts a container itself, and the approval is audited. The client's services join them under the
+   same port ([0024](0024-a-host-for-client-code.md), amended 4 November 2026): approved on the Services screen, run
+   by a fourth adapter, **`host`** (shade-host), to be built with the shade-host plan's step H3.
 10. **SHADE's own site has its own images**, in the shade-site repository
     ([0017](0017-frontends-and-the-rendering-core.md)). Its runner image builds the client's site on start and on every
     `POST :8081/rebuild` (the site's build hook, with a token) into a new folder, switches the `current` link in one

@@ -14,10 +14,11 @@ export type TeamRole = z.infer<typeof TeamRole>
  * Who an actor is: a team member's role; `plugin` for a plugin doing its own work, which no editor started (decision
  * 0008): its schedules and its public and user routes, holding exactly what its manifest's `uses` lists; or `system` for
  * core's own work that no person started (decision 0027): its schedules, the queue's deliveries, reading the site's
- * addresses, holding exactly `SYSTEM_ACTIONS`. No team member ever has the `plugin` or `system` role, and neither
- * gets a custom role.
+ * addresses, holding exactly `SYSTEM_ACTIONS`; or `service` for one of the client's services calling the API with its own
+token (decision 0024), holding exactly the actions its approved declaration `uses`. No team member ever has the
+`plugin`, `system` or `service` role, and none of them gets a custom role.
  */
-export const Role = z.enum([...TeamRole.options, 'plugin', 'system'])
+export const Role = z.enum([...TeamRole.options, 'plugin', 'system', 'service'])
 export type Role = z.infer<typeof Role>
 
 /** The roles whose defaults a collection or a plugin may extend: neither admins (who have everything) nor plugins. */
@@ -73,7 +74,11 @@ export const Actor = z.object({
   /** Set for a data token (decision 0006): only these collections, with this access, within the owner's role. */
   grants: TokenGrants.optional(),
   /** Set for a plugin actor (`role: 'plugin'`, decision 0008): the plugin whose declared `uses` it holds. */
-  plugin: z.string().optional()
+  plugin: z.string().optional(),
+  /** Set for a service's actor (`role: 'service'`, decision 0024): the service whose token it is. */
+  service: z.string().optional(),
+  /** Set for a service's actor: the actions its approved declaration `uses`, and nothing else (`can`). */
+  uses: z.array(z.string()).optional()
 })
 export type Actor = z.infer<typeof Actor>
 
@@ -102,4 +107,13 @@ export function pluginReader(plugin: string): Actor {
  */
 export function systemActor(name: string): Actor {
   return { id: SYSTEM_ACTOR_ID, role: 'system', name: `system: ${name}` }
+}
+
+/**
+ * The actor of one of the client's services, calling the API with its own token (decision 0024): `service:<name>` in
+ * the audit log. It holds exactly the actions its approved declaration lists in `uses`, never one that stays with
+ * admins (`can`). No team member stands behind it, so it is `SYSTEM_ACTOR_ID`, never a row.
+ */
+export function serviceActor(service: string, uses: readonly string[]): Actor {
+  return { id: SYSTEM_ACTOR_ID, role: 'service', name: `service:${service}`, service, uses: [...uses] }
 }

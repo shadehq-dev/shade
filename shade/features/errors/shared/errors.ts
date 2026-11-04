@@ -112,7 +112,7 @@ export const SITE_ERROR_BODY_LIMIT = 16 * 1024
  * - `plugin-health`: a plugin unhealthy for 10 minutes (decision 0010 point 23), raised by the plugins' health checks
  *   (`raiseAlert`), not by a rule of its own over the log.
  */
-export const ALERT_RULES = ['failed-sign-ins', 'rate-limited', 'new-token', 'plugins', 'admins', 'user-roles', 'permission-refusals', 'plugin-refusals', 'new-error', 'plugin-health'] as const
+export const ALERT_RULES = ['failed-sign-ins', 'rate-limited', 'new-token', 'plugins', 'admins', 'user-roles', 'permission-refusals', 'plugin-refusals', 'new-error', 'plugin-health', 'services'] as const
 export const AlertRule = z.enum(ALERT_RULES)
 export type AlertRule = z.infer<typeof AlertRule>
 

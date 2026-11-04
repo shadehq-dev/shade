@@ -160,6 +160,8 @@
         "year": "In a year"
       },
       "userInactive": "Team member deactivated",
+      "actsAsService": "The service {name}",
+      "revokeOnServices": "Revoke under Services",
       "expired": "Expired",
       "collections": "Collections",
       "collectionsHelp": "What the other system may do, through /api/v1/data. Within the rights of the team member it acts as.",
@@ -173,7 +175,8 @@
         "build": "Build",
         "read": "Read",
         "mcp": "MCP",
-        "data": "Data"
+        "data": "Data",
+        "service": "Service"
       }
     },
     "security": {

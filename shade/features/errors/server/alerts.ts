@@ -248,7 +248,8 @@ const WORDS = {
       'permission-refusals': 'Many refused actions by one account',
       'plugin-refusals': 'Many refused actions by one plugin',
       'new-error': 'A new error',
-      'plugin-health': 'A plugin needs attention'
+      'plugin-health': 'A plugin needs attention',
+      'services': 'A service was approved or revoked'
     } satisfies Record<AlertRule, string>,
     switchedOff: 'Security alerts were switched off',
     switchedOffBy: (rule: string, by: string) => `${rule}: switched off by ${by}`,
@@ -266,7 +267,8 @@ const WORDS = {
       'permission-refusals': 'Veel geweigerde acties door één account',
       'plugin-refusals': 'Veel geweigerde acties door één plugin',
       'new-error': 'Een nieuwe fout',
-      'plugin-health': 'Een plugin vraagt aandacht'
+      'plugin-health': 'Een plugin vraagt aandacht',
+      'services': 'Een dienst is goedgekeurd of ingetrokken'
     } satisfies Record<AlertRule, string>,
     switchedOff: 'Beveiligingsmeldingen zijn uitgezet',
     switchedOffBy: (rule: string, by: string) => `${rule}: uitgezet door ${by}`,

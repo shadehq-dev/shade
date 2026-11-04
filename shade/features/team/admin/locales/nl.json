@@ -160,6 +160,8 @@
         "year": "Over een jaar"
       },
       "userInactive": "Teamlid gedeactiveerd",
+      "actsAsService": "De dienst {name}",
+      "revokeOnServices": "Intrekken onder Diensten",
       "expired": "Verlopen",
       "collections": "Collecties",
       "collectionsHelp": "Wat het andere systeem mag, via /api/v1/data. Binnen de rechten van het teamlid namens wie het werkt.",
@@ -173,7 +175,8 @@
         "build": "Bouwen",
         "read": "Lezen",
         "mcp": "MCP",
-        "data": "Data"
+        "data": "Data",
+        "service": "Dienst"
       }
     },
     "security": {

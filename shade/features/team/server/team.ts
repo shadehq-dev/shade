@@ -1,3 +1,4 @@
+import { serviceActor } from '../../../kernel/actor'
 import type { DbOrTx } from '../../../kernel/db'
 import { AdminLocale, ChangePasswordInput, UpdateOwnProfileInput, CreateApiTokenInput, SetOwnLocaleInput, CreateTeamMemberInput, LoginInput, PasswordConfirmInput, TwoFactorCodeInput, UpdateTeamMemberInput, TeamListQuery, type Actor, type ApiToken, type ApiTokenKind, type CreatedApiToken, type LoginResponse, type TwoFactorSetup, type TeamMember } from '../shared/auth'
 import type { Paginated } from '../../../kernel/common'
@@ -6,7 +7,7 @@ import type * as z from 'zod'
 import type { ServiceContext } from '../../../kernel/context'
 import { isAuthRefusal, type AuthRefusal, type TeamAuth } from './auth'
 import { generateToken, hashPassword, hashToken } from './crypto'
-import { conflict, notFound, parseInput, unauthorized, validation } from '../../../kernel/errors'
+import { conflict, forbidden, notFound, parseInput, unauthorized, validation } from '../../../kernel/errors'
 import { assertCan, customRoleOf, isDataTokenCollection, listActions, assertSignedIn } from '../../../kernel/permissions'
 import { isUniqueViolation, likePattern, normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../kernel/service-helpers'
 import { recordAudit } from '../../audit/server'
@@ -78,7 +79,7 @@ function toTeamMember(row: Pick<TeamMemberRow, keyof typeof publicTeamMemberColu
   }
 }
 
-function toApiToken(row: Omit<typeof apiTokens.$inferSelect, 'tokenHash'>): ApiToken {
+function toApiToken(row: Omit<typeof apiTokens.$inferSelect, 'tokenHash' | 'actions'>): ApiToken {
   return {
     id: row.id,
     userId: row.userId,
@@ -287,6 +288,9 @@ export async function resolveSession(ctx: ServiceContext, auth: TeamAuth, header
  * - Returns `null` when the token is unknown, expired, its user is inactive, or its kind ≠ `requiredKind`. A build
  *   token also passes where a read token is required: it reads like one, and may report builds besides.
  * - `mcp` tokens only resolve when the owning user has role `ai` (defence in depth; `createApiToken` enforces it too).
+ * - A `service` token (decision 0024) passes where a read or data token is required, never on MCP, and acts as its
+ *   service (`serviceActor`, named by the token), with exactly its actions; its owner, the admin who approved it,
+ *   must still be active.
  * - Updates `last_used_at` at most once per minute per token, to avoid write amplification.
  * - No audit entry.
  */
@@ -300,7 +304,9 @@ export async function resolveApiToken(
     .select({
       id: apiTokens.id,
       kind: apiTokens.kind,
+      name: apiTokens.name,
       grants: apiTokens.grants,
+      actions: apiTokens.actions,
       expiresAt: apiTokens.expiresAt,
       user: { id: teamMembers.id, role: teamMembers.role, name: teamMembers.name, active: teamMembers.active, customRole: teamMembers.customRole }
     })
@@ -310,6 +316,7 @@ export async function resolveApiToken(
   if (!row) return null
   if (row.expiresAt && row.expiresAt.getTime() <= Date.now()) return null
   const kindFits = row.kind === requiredKind || (requiredKind === 'read' && row.kind === 'build')
+    || (row.kind === 'service' && (requiredKind === 'read' || requiredKind === 'data'))
   if (!row.user.active || !kindFits) return null
   if (row.kind === 'mcp' && row.user.role !== 'ai') return null
 
@@ -325,6 +332,8 @@ export async function resolveApiToken(
   if (row.kind === 'build') return { ...actorOf(row.user), readOnly: true, build: true }
   // A data token only reaches its collections (decision 0006).
   if (row.kind === 'data') return { ...actorOf(row.user), grants: row.grants ?? {} }
+  // A service's token acts as the service, with what its declaration uses (decision 0024).
+  if (row.kind === 'service') return serviceActor(row.name, row.actions ?? [])
   return actorOf(row.user)
 }
 
@@ -680,6 +689,7 @@ export async function createApiToken(ctx: ServiceContext, input: z.input<typeof 
 /**
  * Revokes (deletes) an API token.
  * - Permission: `tokens.manage`. NOT_FOUND for unknown id.
+ * - FORBIDDEN for a service's token: revoking the service on the Services screen revokes it (decision 0024).
  * - Audits `tokens.manage` "Revoked token <name>".
  */
 export async function revokeApiToken(ctx: ServiceContext, id: string): Promise<void> {
@@ -687,6 +697,8 @@ export async function revokeApiToken(ctx: ServiceContext, id: string): Promise<v
   const tokenId = normalizeUuid(id)
   if (!tokenId) throw notFound('Token not found')
   await ctx.db.transaction(async (tx) => {
+    const [found] = await tx.select({ kind: apiTokens.kind }).from(apiTokens).where(eq(apiTokens.id, tokenId))
+    if (found?.kind === 'service') throw forbidden('A service\'s token is revoked with its service, on the Services screen')
     const [deleted] = await tx.delete(apiTokens).where(eq(apiTokens.id, tokenId)).returning(publicTokenColumns)
     if (!deleted) throw notFound('Token not found')
     await recordAudit(tx, ctx, {

@@ -207,6 +207,8 @@ const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown), quer
   'POST /api/reviews/:id/send-back': { body: { comment: 'Not yet' } },
   'POST /api/roles': { body: { key: 'swept-role', name: 'Swept', actions: [] } },
   'PUT /api/roles/:key': { body: { name: 'Swept', actions: [] } },
+  'POST /api/services': { body: { declaration: 'not a declaration' } },
+  'POST /api/services/:name/approve': { body: { confirm: 'another-name', password: WRONG_PASSWORD, code: '123456' } },
   'GET /api/schedules': { query: { type: 'entry', collection: POSTS, id: ID } },
   'POST /api/schedules': { body: { target: { type: 'entry', collection: POSTS, id: ID }, action: 'publish', date: '2030-01-01', time: '12:00' } },
   'POST /api/tokens': { body: { name: 'Swept', kind: 'read' } },

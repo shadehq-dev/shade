@@ -31,6 +31,7 @@ Applied in order by `pnpm db:migrate` (or at start with `MIGRATE_ON_START=true`)
 | `0023_webhooks` | Adds `webhook_endpoints` (an address, its events, its sealed signing secret, whether it is on) and `webhook_deliveries` (each event sent to an address: what it carried, its tries and how the last went) | Outgoing signed webhooks: plugins send events, admins choose where on the Webhooks screen (decision 0010 point 20) |
 | `0024_plugin_files` | Adds `plugin_files` (each trusted plugin's private files: key, content type, size and bytes) | Private files of plugins, in Postgres and never served; the shop's invoices first (decision 0010 point 21) |
 | `0025_notifications` | Adds `notifications` (a plugin's message planned for a set time: whom it is for, what it says, when, and how it went) | Notifications plugins send at a set time, the appointments plugin's booking reminders first (decision 0010 point 25) |
+| `0028_services` | Adds `services` (a service's declaration, its image's digest, its status `pending`, `approved` or `revoked`, who approved it and when, and its token), the token kind `service` and `api_tokens.actions` (a service token's actions, `[]` for the other kinds) | The client's services: an admin approves each one, which gives it a token of its own limited to the actions it declared (decision 0024, shade-host plan step H2) |
 
 ## Adding one
 - Change a table (`*.sql.ts`), then `pnpm --filter @shadestack/core db:generate --name <part>_<what_changes>`, so the
