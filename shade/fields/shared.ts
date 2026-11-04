@@ -1,6 +1,7 @@
 import type { FieldDescriptor, FieldKind, FieldOf } from './descriptor'
 import { dateField } from './date/shared'
 import { emailField } from './email/shared'
+import { emailsField } from './emails/shared'
 import { fileField } from './file/shared'
 import { groupField } from './group/shared'
 import { imageField } from './image/shared'
@@ -23,6 +24,7 @@ export const FIELD_TYPES: { readonly [K in FieldKind]: SharedFieldType<FieldOf<K
   text: textField,
   textarea: textareaField,
   email: emailField,
+  emails: emailsField,
   url: urlField,
   slug: slugField,
   number: numberField,

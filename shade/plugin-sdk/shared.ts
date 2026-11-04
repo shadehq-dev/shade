@@ -24,6 +24,10 @@ export { bindableValues, fieldExpressionType, fieldsExpressionType, SITE_EXPRESS
 export { RedirectPath, RedirectTarget } from '../features/paths/shared'
 export { fontFacesCss, themeToCss, themeToCssVariables } from '../features/settings/shared/theme'
 export { getCollection, LinkValue, toTranslation, type CollectionConfig } from '../features/entries/shared'
+// A plugin's settings' values, by kind (`getPluginSettings<InferSettings<typeof SETTINGS_FIELDS>>(ctx, name)`), and
+// what a field is (`const SETTINGS_FIELDS = [...] as const satisfies readonly FieldDescriptor[]`).
+export type { InferSettings } from '../features/entries/shared/infer'
+export type { FieldDescriptor } from '../fields'
 export { Slug } from '../kernel/common'
 export { Payment, PaymentStatus } from '../features/payments/shared/payments'
 export { Calendar, CalendarSettings, type TimeSlot } from '../features/calendars/shared/calendars'

@@ -16,7 +16,7 @@ declare module '../../../kernel/plugins/define' {
      * `getPluginSettings`.
      */
     settings?: {
-      fields: FieldDescriptor[]
+      fields: readonly FieldDescriptor[]
       /**
        * Names of top-level text fields that hold secrets (API keys, webhook signing secrets): encrypted in the
        * database and never sent back to the browser.
