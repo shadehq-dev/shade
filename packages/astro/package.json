@@ -18,6 +18,7 @@
     ".": "./src/index.ts",
     "./integration": "./src/integration.ts",
     "./content-security": "./src/integrations/content-security.ts",
+    "./redirects": "./src/static-host/redirects.ts",
     "./site": "./src/site/index.ts",
     "./site/*": "./src/site/*",
     "./tree": "./src/tree/index.ts",
