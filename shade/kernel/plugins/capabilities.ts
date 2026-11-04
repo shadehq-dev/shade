@@ -244,6 +244,17 @@ export function capabilityNames(): CapabilityName[] {
   return [...CAPABILITY_NAMES, ...[...definitions.keys()].filter(name => !(CAPABILITY_NAMES as readonly string[]).includes(name)) as CapabilityName[]]
 }
 
+/**
+ * A capability's lines: those the manifest's parts give `name` (`derivedLinesOf`), then its parameters' own. What
+ * most definitions' `lines` is.
+ */
+export const linesWith = <P>(name: CapabilityName, own: (params: P) => string[] = () => []) =>
+  (plugin: ShadePlugin, params: P): string[] => [...derivedLinesOf(plugin, name), ...own(params)]
+
+/** A number that grew, in words, for a definition's `wider`: `maxKeys 10000 → 20000`. */
+export const grewBy = (label: string, prev: number | undefined, next: number | undefined, fallback: number): string[] =>
+  (next ?? fallback) > (prev ?? fallback) ? [`${label} ${prev ?? fallback} → ${next ?? fallback}`] : []
+
 /** Every registered capability definition, in the order the features registered them. */
 export function capabilityDefinitions(): readonly CapabilityDefinition[] {
   return [...definitions.values()] as unknown as readonly CapabilityDefinition[]

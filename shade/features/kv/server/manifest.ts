@@ -2,6 +2,7 @@ import * as z from 'zod'
 import {
   CapabilityDataSchema,
   derivedLinesOf,
+  grewBy,
   registerCapability,
   widerCapabilityData,
   type CapabilityDefinition
@@ -36,10 +37,6 @@ const kvWords = (params: KvParams): string[] => [
   `values of at most ${Math.round((params.maxValueBytes ?? KV_DEFAULT_MAX_VALUE_BYTES) / 1024)} KB`
 ]
 
-/** A number that grew, in words: `maxKeys 10000 → 20000`. */
-const grew = (label: string, prev: number | undefined, next: number | undefined, fallback: number): string[] =>
-  (next ?? fallback) > (prev ?? fallback) ? [`${label} ${prev ?? fallback} → ${next ?? fallback}`] : []
-
 /**
  * How SHADE knows the `kv` capability (decision 0008 point 1): for both kinds of plugin, optional or required.
  * - A higher quota, or keeping more about people, asks again (`wider`).
@@ -59,8 +56,8 @@ export function kvCapability(): CapabilityDefinition<KvParams> {
     canBeOptional: true,
     available: () => true,
     wider: (prev, next) => [
-      ...grew('maxKeys', prev.maxKeys, next.maxKeys, KV_DEFAULT_MAX_KEYS),
-      ...grew('maxValueBytes', prev.maxValueBytes, next.maxValueBytes, KV_DEFAULT_MAX_VALUE_BYTES),
+      ...grewBy('maxKeys', prev.maxKeys, next.maxKeys, KV_DEFAULT_MAX_KEYS),
+      ...grewBy('maxValueBytes', prev.maxValueBytes, next.maxValueBytes, KV_DEFAULT_MAX_VALUE_BYTES),
       ...widerCapabilityData(prev.data, next.data)
     ],
     data: params => params.data

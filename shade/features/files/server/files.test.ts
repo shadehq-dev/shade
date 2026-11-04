@@ -1,5 +1,5 @@
 // The capability check the API runs (a plugin without `files` is refused), as the plugin manager registers it.
-import { FilesParamsSchema } from '../../plugin-manager/shared/capabilities'
+import { FilesParamsSchema } from '../shared/capability'
 import '../../plugin-manager/server/capabilities'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../exports/tables'

@@ -13,10 +13,14 @@ import '../features/data/server/manifest'
 // The email capability (decision 0008): email registers the capability it gives.
 import '../features/email/server/manifest'
 import '../features/entries/server/manifest'
+// The capabilities of files, live updates, notify and webhooks (decision 0010 points 20, 21, 24, 25).
+import '../features/files/server/manifest'
 import '../features/forms/server/manifest'
 // The kv capability and its privacy entry (decisions 0010, 0018): kv registers the capability it gives.
 import '../features/kv/server/manifest'
+import '../features/live/server/manifest'
 import '../features/media/server/manifest'
+import '../features/notify/server/manifest'
 import '../features/paths/server/manifest'
 import '../features/payments/server/manifest'
 import '../features/plugin-manager/server/manifest'
@@ -27,6 +31,7 @@ import '../features/retention/server/manifest'
 import '../features/users/server/account-table'
 // User roles (decision 0011).
 import '../features/users/server/manifest'
+import '../features/webhooks/server/manifest'
 import '../features/entries/server/hooks'
 import '../features/media/server/hooks'
 import '../features/paths/server/hooks'
