@@ -275,7 +275,11 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     await sandboxCall(bridge, 'weather', 'kv.set', { key: 'last', value: { temp: 12 } })
     await sandboxCall(bridge, 'weather', 'kv.set', { key: 'lastCity', value: 'Utrecht' })
     expect(await sandboxCall(bridge, 'weather', 'kv.get', { key: 'last' })).toEqual({ temp: 12 })
-    expect(await sandboxCall(bridge, 'weather', 'kv.list', { prefix: 'last' })).toEqual(['last', 'lastCity'])
+    expect(await sandboxCall(bridge, 'weather', 'kv.list', { prefix: 'last' })).toMatchObject({ keys: [{ key: 'last' }, { key: 'lastCity' }], cursor: null })
+    // Page by page, past the first thousand too: the cursor of one page starts the next.
+    const first = await sandboxCall(bridge, 'weather', 'kv.list', { prefix: 'last', limit: 1 }) as { keys: { key: string }[], cursor: string }
+    expect(first).toMatchObject({ keys: [{ key: 'last' }], cursor: 'last' })
+    expect(await sandboxCall(bridge, 'weather', 'kv.list', { prefix: 'last', cursor: first.cursor })).toMatchObject({ keys: [{ key: 'lastCity' }], cursor: null })
     expect(await sandboxCall(bridge, 'weather', 'settings.get')).toEqual({ apiKey: 'k-123', city: 'Utrecht' })
 
     await expect(sandboxCall(bridge, 'weather', 'content.read', { path: '/billing/invoices' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
