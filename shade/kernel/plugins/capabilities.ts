@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import type { ServiceContext } from '../context'
+import { pluginOfContext, type ServiceContext } from '../context'
 import { routeAuthKind, routeUserAbility, type ShadePlugin } from './define'
 import { manifestParts } from './manifest-parts'
 import type { PluginTrustLevel } from './trust'
@@ -692,6 +692,23 @@ export function setCapabilityCheck(check: CapabilityCheck | null): void {
  */
 export async function requireCapability(ctx: ServiceContext, capability: CapabilityName): Promise<Record<string, unknown> | null> {
   return capabilityCheck ? capabilityCheck(ctx, capability) : null
+}
+
+/**
+ * The plugin core made `ctx` for (`pluginOfContext`), or `refusal`'s error for core's own contexts and any other: what
+ * every service that is a plugin's own starts with (kv, files, notify, live, webhooks, payments, calendars). The refusal
+ * is the caller's own words (`forbidden('Private files are a plugin\'s own: …')`), which the admin translates.
+ */
+export function pluginOf(ctx: ServiceContext, refusal: () => Error): string {
+  const plugin = pluginOfContext(ctx)
+  if (!plugin) throw refusal()
+  return plugin
+}
+
+/** `pluginOf`, then `requireCapability`: the plugin, and the parameters it declared for `capability`. */
+export async function requirePluginCapability(ctx: ServiceContext, capability: CapabilityName, refusal: () => Error): Promise<{ plugin: string, params: Record<string, unknown> | null }> {
+  const plugin = pluginOf(ctx, refusal)
+  return { plugin, params: await requireCapability(ctx, capability) }
 }
 
 /** A capability's parameters in words (`CapabilityDefinition.words`), or none when they don't parse. */

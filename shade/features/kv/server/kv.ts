@@ -1,8 +1,9 @@
+import { advisoryLock } from '../../../kernel/db'
 import { and, asc, eq, gt, inArray, isNull, like, lte, or, sql, type SQL } from 'drizzle-orm'
-import { pluginOfContext, type ServiceContext } from '../../../kernel/context'
+import type { ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
 import { conflict, forbidden, notFound, validation } from '../../../kernel/errors'
-import { requireCapability } from '../../../kernel/plugins/capabilities'
+import { pluginOf, requireCapability } from '../../../kernel/plugins/capabilities'
 import { normalizeUuid } from '../../../kernel/service-helpers'
 import { isAccount } from '../../privacy/server'
 import { pluginKvData } from './kv.sql'
@@ -149,7 +150,7 @@ const startsWith = (prefix: string) => `${prefix.replace(/[\\%_]/g, '\\$&')}%`
  */
 async function roomForOneMore(tx: DbOrTx, scope: Scope, limits: KvLimits): Promise<void> {
   // One writer of new keys per plugin at a time: two can't both take the last place.
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`shade:kv:${scope.plugin}`}))`)
+  await advisoryLock(tx, `kv:${scope.plugin}`)
   const count = async () => (await tx.select({ count: sql<number>`count(*)::int` }).from(t).where(eq(t.plugin, scope.plugin)))[0]?.count ?? 0
   if (await count() < limits.maxKeys) return
   await tx.delete(t).where(and(eq(t.plugin, scope.plugin), lte(t.expiresAt, sql`now()`)))
@@ -264,8 +265,7 @@ function scopedKv(ctx: ServiceContext, scope: Scope, check: () => Promise<KvLimi
  * to its quotas: `maxKeys` keys (CONFLICT when full) of at most `maxValueBytes` each (VALIDATION).
  */
 export function pluginKv(ctx: ServiceContext): PluginKv {
-  const plugin = pluginOfContext(ctx)
-  if (!plugin) throw forbidden('kv is a plugin\'s own: use the context SHADE gave the plugin\'s code')
+  const plugin = pluginOf(ctx, () => forbidden('kv is a plugin\'s own: use the context SHADE gave the plugin\'s code'))
   return scopedKv(ctx, { plugin, userId: null }, async () => limitsOf(await requireCapability(ctx, 'kv')))
 }
 

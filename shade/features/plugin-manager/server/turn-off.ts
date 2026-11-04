@@ -1,3 +1,4 @@
+import { advisoryLock } from '../../../kernel/db'
 import { teamMemberIdOf } from '../../../kernel/actor'
 import { and, count, desc, eq, getTableName, inArray, isNotNull, sql } from 'drizzle-orm'
 import type * as z from 'zod'
@@ -268,7 +269,7 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
   const backup = await collectPluginData(ctx, plugin)
   return inTransaction(ctx, async (txCtx) => {
     const tx = txCtx.db
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugins'))`)
+    await advisoryLock(tx, 'plugins')
     const rows = await tx.select().from(pluginsTable)
     const row = rows.find(candidate => candidate.name === name)
     if (row?.enabled) throw conflict(`Switch the ${name} plugin off before uninstalling it`)

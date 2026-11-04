@@ -1,8 +1,9 @@
+import { advisoryLock } from '../../../kernel/db'
 import { and, asc, eq, gt, like, lt, sql } from 'drizzle-orm'
-import { pluginOfContext, type ServiceContext } from '../../../kernel/context'
+import type { ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
 import { conflict, forbidden, validation } from '../../../kernel/errors'
-import { requireCapability } from '../../../kernel/plugins/capabilities'
+import { requirePluginCapability } from '../../../kernel/plugins/capabilities'
 import { pluginFileData } from './files.sql'
 
 /*
@@ -67,9 +68,7 @@ const isoOf = <R extends { createdAt: Date }>(row: R) => ({ ...row, createdAt: r
 
 /** The plugin whose context this is, with the `files` capability: its total quota. */
 async function checked(ctx: ServiceContext): Promise<{ plugin: string, maxBytes: number }> {
-  const plugin = pluginOfContext(ctx)
-  if (!plugin) throw forbidden('Private files are a plugin\'s own: use the context SHADE gave the plugin\'s code')
-  const params = await requireCapability(ctx, 'files')
+  const { plugin, params } = await requirePluginCapability(ctx, 'files', () => forbidden('Private files are a plugin\'s own: use the context SHADE gave the plugin\'s code'))
   return { plugin, maxBytes: typeof params?.maxBytes === 'number' ? params.maxBytes : PLUGIN_FILE_MAX_BYTES }
 }
 
@@ -85,7 +84,7 @@ export function pluginFiles(ctx: ServiceContext): PluginFiles {
       // A savepoint inside the change's own transaction when it gave one.
       await ctx.db.transaction(async (tx) => {
         // One writer per plugin at a time: two can't both take the last bytes.
-        await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`shade:files:${plugin}`}))`)
+        await advisoryLock(tx, `files:${plugin}`)
         const [used] = await tx.select({ bytes: sql<number>`coalesce(sum(${t.size}), 0)::bigint` }).from(t)
           .where(and(eq(t.plugin, plugin), sql`${t.key} <> ${name}`))
         if (Number(used?.bytes ?? 0) + body.byteLength > maxBytes) throw conflict(`The plugin's private files are full (${maxBytes} bytes)`)

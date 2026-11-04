@@ -1,3 +1,4 @@
+import { advisoryLock } from '../../../kernel/db'
 import { teamMemberIdOf } from '../../../kernel/actor'
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm'
 import type * as z from 'zod'
@@ -168,7 +169,7 @@ export async function switchPlugin(
   const plugin = pluginNamed(name)
   const changed = await ctx.db.transaction(async (tx) => {
     // One switch at a time, so two admins cannot switch a plugin and its requirement off together.
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugins'))`)
+    await advisoryLock(tx, 'plugins')
     const all = await rows(tx)
     const row = all.get(name)
     if ((row?.enabled ?? false) === enabled) return false
@@ -269,7 +270,7 @@ export async function updatePluginSettings(ctx: ServiceContext, name: string, in
   if (!checkedSecrets.success) throw fromZodError(checkedSecrets.error)
 
   const saved = await ctx.db.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugins'))`)
+    await advisoryLock(tx, 'plugins')
     const [row] = await tx.select().from(pluginsTable).where(eq(pluginsTable.name, name))
     const sealed = new Map(Object.entries(row?.secrets ?? {}))
     const changedSecrets: string[] = []

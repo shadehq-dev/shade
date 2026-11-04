@@ -1,3 +1,4 @@
+import { advisoryLock } from '../../../kernel/db'
 import { pluginReader, teamMemberIdOf } from '../../../kernel/actor'
 import { and, asc, eq, sql } from 'drizzle-orm'
 import type * as z from 'zod'
@@ -394,7 +395,7 @@ export async function installSandboxPackage(ctx: ServiceContext, input: z.input<
   if (confirmName.trim() !== plugin.name) throw validation('Type the plugin\'s name to confirm', [{ path: 'confirmName', message: `Type "${plugin.name}"` }])
   const { code, ...manifest } = plugin
   const asked = await ctx.db.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugins'))`)
+    await advisoryLock(tx, 'plugins')
     const [installed] = await tx.select().from(untrustedPlugins).where(eq(untrustedPlugins.name, plugin.name))
     const consent = consentOf(plugin, installed, signature, installed ? await optionalOn(tx, plugin.name) : new Set())
     // The typed name agrees to every required capability; optional ones as the admin switched them, else as they were
@@ -434,7 +435,7 @@ export async function removeUntrustedPlugin(ctx: ServiceContext, name: string, i
   assertCan(ctx.actor, 'plugins.manage')
   const { confirmName } = parseInput(RemoveUntrustedPluginInput, input)
   await ctx.db.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugins'))`)
+    await advisoryLock(tx, 'plugins')
     const [row] = await tx.select().from(untrustedPlugins).where(eq(untrustedPlugins.name, name))
     if (!row) throw notFound('Plugin not found')
     if (confirmName.trim() !== name) throw validation('Type the plugin\'s name to confirm', [{ path: 'confirmName', message: `Type "${name}"` }])

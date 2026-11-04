@@ -1,7 +1,7 @@
-import { afterCommit, pluginOfContext, type ServiceContext } from '../../../kernel/context'
+import { afterCommit, type ServiceContext } from '../../../kernel/context'
 import { announce } from '../../../kernel/coordination/follow'
 import { forbidden, validation } from '../../../kernel/errors'
-import { requireCapability } from '../../../kernel/plugins/capabilities'
+import { pluginOf, requireCapability } from '../../../kernel/plugins/capabilities'
 import { LIVE_TOPIC } from '../../../kernel/plugins/define'
 import type { ShadeChannel } from '../../../kernel/ports'
 
@@ -25,8 +25,7 @@ export function liveChannel(plugin: string, topic: string): ShadeChannel {
  * fails the change, and the pages' own repeat asks again a little later.
  */
 export async function sendLiveUpdate(ctx: ServiceContext, topic: string): Promise<void> {
-  const plugin = pluginOfContext(ctx)
-  if (!plugin) throw forbidden('Live updates are a plugin\'s own: use the context SHADE gave the plugin\'s code')
+  const plugin = pluginOf(ctx, () => forbidden('Live updates are a plugin\'s own: use the context SHADE gave the plugin\'s code'))
   if (!LIVE_TOPIC.test(topic)) throw validation('A live topic is 1 to 200 letters, digits and :._-', [{ path: 'topic', message: 'Not a live topic' }])
   await requireCapability(ctx, 'live')
   await afterCommit(ctx, () => announce(ctx, liveChannel(plugin, topic), 'changed'))

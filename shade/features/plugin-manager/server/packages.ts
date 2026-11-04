@@ -1,5 +1,6 @@
+import { advisoryLock } from '../../../kernel/db'
 import { teamMemberIdOf } from '../../../kernel/actor'
-import { desc, eq, inArray, sql } from 'drizzle-orm'
+import { desc, eq, inArray } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../kernel/context'
 import { announce } from '../../../kernel/coordination/follow'
@@ -389,7 +390,7 @@ export async function installPluginPackage(ctx: ServiceContext, file: unknown, i
   const { pkg, signedBy } = checkPackage(file, ctx.trustedPluginKeys ?? [])
   return ctx.db.transaction(async (tx) => {
     // One install at a time, so the version consented against is the one replaced.
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugin-packages'))`)
+    await advisoryLock(tx, 'plugin-packages')
     const { summary, on } = await storePackage(tx, ctx, { pkg, file: file as Record<string, unknown>, signedBy, approvalId: null, accepted })
     await recordAudit(tx, ctx, {
       action: 'plugins.install',
@@ -443,7 +444,7 @@ export async function removePluginPackage(ctx: ServiceContext, name: string): Pr
   assertCan(ctx.actor, 'plugins.manage')
   await ctx.db.transaction(async (tx) => {
     // One switch at a time (switchPlugin's lock): a plugin that builds on it (decision 0009) is not switched on meanwhile.
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugins'))`)
+    await advisoryLock(tx, 'plugins')
     const dependents = enabledDependents(name, new Map((await tx.select().from(pluginsTable)).map(row => [row.name, row])))
     if (dependents.length) throw conflict(`${dependents.map(other => `"${other}"`).join(', ')} need "${name}": switch them off first`)
     const [removed] = await tx.delete(pluginPackages).where(eq(pluginPackages.name, name)).returning()

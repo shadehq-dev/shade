@@ -1,6 +1,7 @@
+import { advisoryLock } from '../../../kernel/db'
 import { teamMemberIdOf } from '../../../kernel/actor'
 import { createHash, randomBytes } from 'node:crypto'
-import { eq, sql } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context'
 import { announce } from '../../../kernel/coordination/follow'
 import type { DbOrTx } from '../../../kernel/db'
@@ -96,7 +97,7 @@ function assertApprovals(ctx: ServiceContext, setting: ApprovalSetting): asserts
 }
 
 /** The signed-in team member's id, null for the system (the CLI), which is no row of `team_members`. */
-const lockPackages = (tx: DbOrTx) => tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugin-packages'))`)
+const lockPackages = (tx: DbOrTx) => advisoryLock(tx, 'plugin-packages')
 
 /** A pending row's package, checked again as at upload (a stored row is never trusted to still be one). */
 function pendingPackage(row: typeof pluginPackagePending.$inferSelect): PluginPackageFile {
@@ -267,7 +268,7 @@ export async function reauthenticateForApproval(ctx: ServiceContext, setting: Ap
   const bound: Ticket = { memberId, sessionId: confirmed.sessionId, name, hash }
   await ctx.db.transaction(async (tx) => {
     // One confirmation at a time per team member.
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`shade:plugin-approval:${memberId}`}))`)
+    await advisoryLock(tx, `plugin-approval:${memberId}`)
     await recordAudit(tx, ctx, {
       action: 'plugins.approve-reauthenticated',
       targetType: 'plugin',
@@ -365,7 +366,7 @@ export async function revokePluginApproval(ctx: ServiceContext, setting: Approva
   const switchedOff = await ctx.db.transaction(async (tx) => {
     await lockPackages(tx)
     // The switch's lock too: nobody switches it on meanwhile.
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugins'))`)
+    await advisoryLock(tx, 'plugins')
     const [approval] = await tx.select().from(pluginApprovals).where(eq(pluginApprovals.id, approvalId))
     if (!approval) throw notFound('Approval not found')
     if (approval.revokedAt) throw conflict('This approval was revoked already')

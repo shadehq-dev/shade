@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import { and, count, desc, eq, inArray, lt, ne, or, sql } from 'drizzle-orm'
 import type * as z from 'zod'
-import { afterCommit, pluginOfContext, type ServiceContext } from '../../../kernel/context'
+import { afterCommit, type ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
 import { conflict, forbidden, isShadeError, notFound, parseInput, validation } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
-import { requireCapability } from '../../../kernel/plugins/capabilities'
+import { pluginOf, requireCapability } from '../../../kernel/plugins/capabilities'
 import { installedPlugins } from '../../../kernel/plugins/loader'
 import { isPluginOn } from '../../../kernel/plugins/switch'
 import { normalizeUuid, toIso } from '../../../kernel/service-helpers'
@@ -226,8 +226,7 @@ export async function resendWebhookDelivery(ctx: ServiceContext, endpointId: str
  *   capability doesn't list.
  */
 export async function sendWebhookEvent(ctx: ServiceContext, event: string, data: unknown): Promise<number> {
-  const plugin = pluginOfContext(ctx)
-  if (!plugin) throw forbidden('Webhook events are a plugin\'s own: use the context SHADE gave the plugin\'s code')
+  const plugin = pluginOf(ctx, () => forbidden('Webhook events are a plugin\'s own: use the context SHADE gave the plugin\'s code'))
   const optional = installedPlugins().find(candidate => candidate.name === plugin)?.capabilities?.webhooks?.need === 'optional'
   let params: { events?: Record<string, string> } | null
   try {
