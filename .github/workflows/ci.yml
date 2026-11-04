@@ -65,7 +65,10 @@ jobs:
 
       - run: pnpm --filter @shadestack/e2e exec playwright install --with-deps chromium
 
+      # Two servers with their browsers at once: three overload the runner's four cores, and tests time out.
       - run: pnpm test:e2e
+        env:
+          E2E_WORKERS: '2'
 
       - uses: actions/upload-artifact@v4
         if: failure()

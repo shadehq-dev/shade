@@ -67,7 +67,10 @@ test('connects a plugin to a form, shows what it was sent, sends a failed one ag
     successMessage: 'Dank je!'
   } } })).json() as { id: string }
   expect((await page.request.post(`/api/collections/forms/${created.id}/publish`, { data: {} })).ok()).toBe(true)
-  const submit = (name: string) => page.request.post(`/api/v1/user/forms/${created.id}/submit`, { data: { values: { f0: name, f1: `${name}@example.test` }, elapsedMs: 9000 } })
+  // From an address of its own, a new one on a retry: the route allows five submissions per address in ten minutes, and
+  // this test's four (and a retry's) must not share them with the other tests on this server.
+  const address = `203.0.113.${60 + test.info().retry}`
+  const submit = (name: string) => page.request.post(`/api/v1/user/forms/${created.id}/submit`, { data: { values: { f0: name, f1: `${name}@example.test` }, elapsedMs: 9000 }, headers: { 'x-forwarded-for': address } })
 
   await page.goto(`/form-submissions?form=${created.id}`)
   const plugins = page.getByTestId('form-plugins')

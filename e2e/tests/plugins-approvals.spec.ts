@@ -23,6 +23,8 @@ function unsignedPackage(): Record<string, unknown> {
 }
 
 test('approves a server package nobody signed after signing in again with a passkey, and revokes it (decision 0007)', async ({ page, browser }) => {
+  // A whole approval, from a new account's passkey to the revocation: longer than 30 seconds on a CI runner.
+  test.slow()
   // A fresh admin, signed in in a browser of their own with a passkey authenticator.
   const email = `approver-${randomUUID().slice(0, 8)}@shade.test`
   const password = `pw-${randomUUID()}`
