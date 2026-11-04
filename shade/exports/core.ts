@@ -142,7 +142,7 @@ export { approvalPasskeyOptions, approvalReview, approvePluginPackage, discardPe
 export { approvalChecks, RISKY_NODE_MODULES, unscopedRules } from '../features/plugin-manager/server/approval-checks'
 export { SHIPPED_ADVISORIES } from '../features/plugin-manager/server/advisories'
 // Each plugin's capabilities on this instance (decision 0008): their states, the optional switch, and the refusals.
-export { assertCapability, capabilityActive, capabilityStates, declaredCapabilities, hasCapability, needCapability, setOptionalCapability } from '../features/plugin-manager/server/capabilities'
+export { capabilityActive, capabilityStates, declaredCapabilities, hasCapability, needCapability, setOptionalCapability } from '../features/plugin-manager/server/capabilities'
 // Every plugin's kv (decision 0010 point 18), and its purge on the worker container role.
 export { KV_PURGE_JOB, pluginKv } from '../features/kv/server'
 // Every trusted plugin's private files (decision 0010 point 21), and their purge on the worker container role.

@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import type { OutboundRefusalReason } from '../outbound'
-import type { ServiceContext } from '../context'
+import { pluginOfContext, type ServiceContext } from '../context'
 import { routeAuthKind, routeUserAbility, type ShadePlugin } from './define'
 import { manifestParts } from './manifest-parts'
 import type { PluginTrustLevel } from './trust'
@@ -809,11 +809,14 @@ export function setCapabilityCheck(check: CapabilityCheck | null): void {
 /**
  * Refuses (FORBIDDEN) a plugin's context the capability it does not have (decision 0008): every provider behind a
  * capability starts with it (email, payments, kv). Resolves to the parameters the plugin declared for it, which a
- * provider with quotas reads them from (kv's `maxKeys`), or null for core's own contexts and before the plugin manager
- * set the check (scripts).
+ * provider with quotas reads them from (kv's `maxKeys`), or null for core's own contexts. Deny by default: without the
+ * plugin manager's check (`setCapabilityCheck`, at import of `features/plugin-manager/server/capabilities`), a plugin's
+ * context is refused, never let through; core's own contexts pass (scripts).
  */
 export async function requireCapability(ctx: ServiceContext, capability: CapabilityName): Promise<Record<string, unknown> | null> {
-  return capabilityCheck ? capabilityCheck(ctx, capability) : null
+  if (capabilityCheck) return capabilityCheck(ctx, capability)
+  if (pluginOfContext(ctx)) throw new Error(`No capability check is installed, so the ${capability} capability can't be checked: load the plugin manager's capabilities (shade/exports/core)`)
+  return null
 }
 
 /** A capability's parameters in words (`CapabilityDefinition.words`), or none when they don't parse. */
