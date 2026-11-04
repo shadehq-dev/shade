@@ -1,3 +1,4 @@
+import { registerCoreSchedule } from '../../../kernel/schedules/registry'
 import { randomUUID } from 'node:crypto'
 import type { DbOrTx } from '../../../kernel/db'
 import { ALLOWED_IMAGE_MIME, CropMediaInput, IMAGE_VARIANT_WIDTHS, MAX_UPLOAD_BYTES, MediaListQuery, UpdateMediaInput, type Media, type MediaUsage, type MediaVariant, type VariantFormat } from '../shared/media'
@@ -582,3 +583,6 @@ export const MEDIA_ORPHANS_SCHEDULE = {
     await deleteOrphanedFiles(ctx)
   }
 }
+
+// The worker runs it with core's other schedules (`coreSchedules`).
+registerCoreSchedule(MEDIA_ORPHANS_SCHEDULE)

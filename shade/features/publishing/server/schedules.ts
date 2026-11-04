@@ -1,3 +1,4 @@
+import { registerCoreSchedule } from '../../../kernel/schedules/registry'
 import { teamMemberIdOf } from '../../../kernel/actor'
 import { and, asc, desc, eq, inArray, lte, or, sql } from 'drizzle-orm'
 import type * as z from 'zod'
@@ -254,3 +255,6 @@ export function scheduledPublishSchedule(db: Database): BackgroundSchedule {
     }
   }
 }
+
+// The worker runs it with core's other schedules, on the API's own pool (`coreSchedules`).
+registerCoreSchedule(({ db }) => scheduledPublishSchedule(db))

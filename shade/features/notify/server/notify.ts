@@ -1,3 +1,4 @@
+import { registerCoreSchedule } from '../../../kernel/schedules/registry'
 import { and, eq, inArray, lte, sql } from 'drizzle-orm'
 import * as z from 'zod'
 import { asPlugin, pluginOfContext, type ServiceContext } from '../../../kernel/context'
@@ -143,3 +144,6 @@ export async function scheduledNotifications(db: DbOrTx, plugin: string, before?
     .where(and(eq(notifications.plugin, plugin), eq(notifications.status, 'scheduled'), before ? lte(notifications.sendAt, before) : undefined))
     .orderBy(notifications.sendAt)
 }
+
+// The worker runs it with core's other schedules (`coreSchedules`).
+registerCoreSchedule(NOTIFY_SCHEDULE)

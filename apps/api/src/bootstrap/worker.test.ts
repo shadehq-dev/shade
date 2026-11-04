@@ -80,7 +80,7 @@ describe('startBackground', () => {
     const clock = manualClock(Date.parse('2026-07-01T00:00:00Z'))
     const schedules = await backgroundSchedules(container('worker', instance(clock), clock))
     expect(schedules.find(schedule => schedule.name === 'kv.purge')).toMatchObject({ plugin: undefined, timing: { intervalMs: 15 * 60_000 } })
-    expect(schedules.map(schedule => schedule.name).slice(0, 2)).toEqual(['retention.purge', 'kv.purge'])
+    expect(schedules.map(schedule => schedule.name)).toEqual(expect.arrayContaining(['retention.purge', 'kv.purge']))
   })
 
   it('runs a plugin\'s cron schedule on the worker, in its own time zone or else the site\'s (decision 0010 point 17)', async () => {

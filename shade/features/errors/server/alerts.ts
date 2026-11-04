@@ -1,3 +1,4 @@
+import { registerCoreSchedule } from '../../../kernel/schedules/registry'
 import { and, count, countDistinct, desc, eq, gt, gte, inArray, like, lte, not, or, sql, type SQL } from 'drizzle-orm'
 import type * as z from 'zod'
 import { withDb, type ServiceContext } from '../../../kernel/context'
@@ -417,3 +418,6 @@ export function alertsSchedule(db: Database): BackgroundSchedule {
     }
   }
 }
+
+// The worker runs it with core's other schedules, on the API's own pool (`coreSchedules`).
+registerCoreSchedule(({ db }) => alertsSchedule(db))
