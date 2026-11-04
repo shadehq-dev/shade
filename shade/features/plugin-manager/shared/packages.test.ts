@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { PluginPackageFile } from './packages'
 
-const pkg = (files: Record<string, string>) => ({ format: 2, name: 'notes', version: '1.0.0', shade: '^0.1.0', description: 'Notes', files })
+const pkg = (files: Record<string, string>) => ({ format: 2, name: 'notes', version: '1.0.0', shade: '^0.1.0', description: 'Notes', capabilities: {}, uses: [], adminPlaces: {}, files })
 
 describe('a plugin package (decision 0007)', () => {
   it('accepts files inside the plugin folder', () => {
@@ -13,5 +13,12 @@ describe('a plugin package (decision 0007)', () => {
       expect(PluginPackageFile.safeParse(pkg({ 'plugin.mjs': '', [path]: '' })).success, path).toBe(false)
     }
     expect(PluginPackageFile.safeParse(pkg({ 'other.mjs': '' })).success).toBe(false)
+  })
+
+  it('needs what `shade-plugin build` always writes: its capabilities, uses and admin places', () => {
+    const { capabilities: _capabilities, uses: _uses, adminPlaces: _adminPlaces, ...bare } = pkg({ 'plugin.mjs': '' })
+    for (const missing of [{ ...bare, uses: [], adminPlaces: {} }, { ...bare, capabilities: {}, adminPlaces: {} }, { ...bare, capabilities: {}, uses: [] }]) {
+      expect(PluginPackageFile.safeParse(missing).success).toBe(false)
+    }
   })
 })

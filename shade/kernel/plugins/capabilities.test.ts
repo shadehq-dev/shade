@@ -1,13 +1,13 @@
 // Every feature's manifest part, and with them the capabilities' definitions (decision 0008).
 import '../../exports/manifest-parts'
 import { afterAll, describe, expect, it } from 'vitest'
-import { abilitiesOfCapabilities, asksForMore, capabilityWords, capabilitiesFromAbilities, capabilitiesFromLegacyFile, capabilityDeclarationProblems, capabilityDefinition, capabilityRefusal, dataProblems, derivedCapabilities, LEGACY_KV_PARAMS, registerCapability, resolveCapabilities, validateCapabilities, type CapabilityDefinition, type CapabilityName, type ResolvedCapabilities } from './capabilities'
+import { asksForMore, capabilityWords, capabilityDeclarationProblems, capabilityDefinition, capabilityRefusal, dataProblems, derivedCapabilities, registerCapability, resolveCapabilities, validateCapabilities, type CapabilityDefinition, type CapabilityName, type ResolvedCapabilities } from './capabilities'
 import type { ShadePlugin } from './define'
 import { validatePlugin } from './loader'
 
 /*
  * The capabilities declaration (decision 0008; plugin platform design §3, §8): what each capability is allowed for,
- * optional and skipped, what an update asks again, the data declarations, and packages built before.
+ * optional and skipped, what an update asks again, the data declarations, and old manifests.
  */
 
 const required = (params: Record<string, unknown> = {}, lines: string[] = []) => ({ need: 'required' as const, params, lines })
@@ -192,8 +192,6 @@ describe('schedule lines (decision 0010 point 17)', () => {
     // A new expression or time zone is a new line: the update asks again.
     const moved = manifest([{ name: 'tidy', intervalMs: 60_000, run }, { name: 'nightly', cron: '0 4 * * *', timeZone: 'Europe/Amsterdam', run }, { name: 'weekdays', cron: '30 8 * * mon-fri', run }])
     expect(asksForMore(resolveCapabilities(first), resolveCapabilities(moved))).toEqual(['schedule: nightly (cron 0 4 * * * in Europe/Amsterdam)'])
-    // A cron schedule's line reads back as the old `jobs` kind's name.
-    expect(abilitiesOfCapabilities(resolveCapabilities(first))).toEqual({ jobs: ['nightly', 'tidy', 'weekdays'] })
   })
 })
 
@@ -241,58 +239,7 @@ describe('data declarations (decision 0018)', () => {
   })
 })
 
-describe('old packages and manifests', () => {
-  it('reads an old package\'s abilities and an old sandbox package\'s capabilities as the same capabilities', () => {
-    const abilities = {
-      publicRoutes: ['GET /count'],
-      visitorRoutes: ['GET /mine', 'GET /tasks (tasks.read)'],
-      visitorGroups: ['staff', 'staff: tasks.read'],
-      visitorTables: ['wish_list_items'],
-      sharedVisitorGroups: ['staff'],
-      personalData: ['wishes'],
-      formSubmissions: ['onSubmission'],
-      readRoutes: ['GET /api/v1/content/wish-list/top'],
-      rebuilds: ['rebuild'],
-      outsideSources: ['site img https://img.example.com'],
-      jobs: ['tidy'],
-      sharedCollections: ['wish-list-items']
-    }
-    const read = capabilitiesFromAbilities({ ...abilities, uses: ['media.read'] })
-    expect(read).toEqual({
-      http: required({}, ['GET /count (public)', 'GET /mine (user)', 'GET /tasks (user: tasks.read)']),
-      schedule: required({}, ['tidy']),
-      users: required({}, ['role staff', 'role staff: tasks.read', 'route GET /mine', 'route GET /tasks (tasks.read)', 'shared role staff', 'table wish_list_items']),
-      content: required({}, ['GET /api/v1/content/wish-list/top']),
-      rebuild: required({}, ['rebuild']),
-      forms: required({}, ['onSubmission']),
-      personalData: required({}, ['wishes']),
-      allowedSources: required({}, ['site img https://img.example.com']),
-      sharedCollections: required({}, ['wish-list-items'])
-    })
-    // Read back into the old kinds, nothing is lost: a package built before is compared in the terms it was agreed to.
-    expect(abilitiesOfCapabilities(read)).toEqual(abilities)
-
-    // A manifest's parts give the same lines: the routes of a plugin built before are what its abilities listed.
-    const handler = async () => null
-    const limit = { limit: 60, windowMs: 60_000, key: 'ip' as const }
-    const manifest = plugin({ server: { routes: [{ method: 'GET', path: '/count', auth: 'public', rateLimit: limit, handler }, { method: 'GET', path: '/mine', auth: 'user', handler }] } })
-    expect(derivedCapabilities(manifest)).toEqual(capabilitiesFromAbilities({ publicRoutes: ['GET /count'], visitorRoutes: ['GET /mine'] }))
-
-    // An old sandbox package's list, and the same declared: the same capabilities, kv always with today's limits.
-    const routes = [{ method: 'GET' as const, path: '/forecast', auth: 'public' as const, rateLimit: { limit: 60, windowMs: 60_000 } }]
-    const legacy = capabilitiesFromLegacyFile({ capabilities: ['content:read', 'email:send', 'network:request'], network: { hosts: ['api.open-meteo.com'] }, routes })
-    const declared = resolveCapabilities(
-      plugin({ server: { routes: routes.map(route => ({ ...route, rateLimit: { ...route.rateLimit, key: 'ip' as const }, handler })) } }),
-      { http: {}, kv: LEGACY_KV_PARAMS, network: { hosts: ['api.open-meteo.com'] }, email: {}, content: {} }
-    )
-    expect(legacy).toEqual(declared)
-    expect(Object.keys(legacy)).toEqual(['http', 'kv', 'network', 'email', 'content'])
-    expect(legacy.kv).toEqual(required({ data: { personal: 'none', purpose: 'Its own data' }, maxKeys: 10_000, maxValueBytes: 262_144 }))
-    expect(capabilityWords('kv', legacy.kv!.params)).toEqual(['at most 10000 keys', 'values of at most 256 KB'])
-    // A package that asked for nothing still keeps its kv.
-    expect(capabilitiesFromLegacyFile({ capabilities: [] })).toEqual({ kv: legacy.kv })
-  })
-
+describe('old manifests', () => {
   it('refuses a manifest with services, naming the email, payments or users capability instead', () => {
     for (const services of [['email'], ['payments'], ['user-accounts']]) {
       expect(() => validatePlugin(plugin({ services } as never))).toThrow(/services is gone: declare the email, payments or users capability instead/)

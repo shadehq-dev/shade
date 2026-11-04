@@ -53,7 +53,7 @@ describe('preview tokens', () => {
     const publishedOnly = Object.create(pages, { [PUBLISHED_ONLY]: { value: true } }) as ServiceContext
     expect(readPreviewToken(pages, token)).not.toBeNull()
     expect(readPreviewToken(publishedOnly, token)).toBeNull()
-    // The read API marks the reader it hands a read model when asked to (an untrusted plugin's content:read).
+    // The read API marks the reader it hands a read model when asked to (an untrusted plugin's content capability).
     const tx = { execute: async () => {} }
     const db = { transaction: async (run: (t: unknown) => Promise<unknown>) => run(tx) }
     const ctx = { ...base, db, actor: { id: 'ai', role: 'ai', name: 'AI' } } as unknown as ServiceContext

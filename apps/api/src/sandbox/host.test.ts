@@ -75,7 +75,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox', () => {
       name: 'counter',
       version: '1.0.0',
       code: CODE,
-      manifest: { format: 1, name: 'counter', version: '1.0.0', description: 'Counts', capabilities: ['network:request'], network: { hosts: ['api.example.test'] }, routes: [], hooks: [], adminPages: [], settings: { fields: [{ kind: 'text', name: 'greeting', label: 'Greeting' }], secrets: [] } }
+      manifest: { format: 1, name: 'counter', version: '1.0.0', description: 'Counts', capabilities: { kv: { data: { personal: 'none', purpose: 'Its counts' } }, network: { hosts: ['api.example.test'] } }, routes: [], hooks: [], adminPages: [], settings: { fields: [{ kind: 'text', name: 'greeting', label: 'Greeting' }], secrets: [] } }
     })
     await test.db.insert(tables.plugins).values({ name: 'counter', enabled: true, settings: { greeting: 'Hallo' } })
     // The call limit counts on the instance's counters (Redis), here in memory.
@@ -158,7 +158,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox', () => {
   })
 
   it('gives an untrusted plugin kv.increment only with the kv capability, atomically', async () => {
-    // counter's package was built before the declaration: it always has kv (§3.8).
+    // counter's package declares kv.
     expect(await (await call('/hits')).json()).toEqual({ counts: Array.from({ length: 20 }, (_, i) => i + 1), error: null, total: 20 })
     const [stored] = await test.db.select().from(tables.pluginKvData).where(and(eq(tables.pluginKvData.plugin, 'counter'), eq(tables.pluginKvData.key, 'hits')))
     expect(stored).toMatchObject({ counter: 20, value: null, userId: null })

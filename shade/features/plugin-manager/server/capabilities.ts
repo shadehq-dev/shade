@@ -152,7 +152,7 @@ interface Declared {
 /**
  * A plugin's declaration as this instance knows it, or null for a plugin it doesn't know:
  * - an untrusted plugin: its sandbox package's (`sandboxCapabilitiesOf`);
- * - a server package: its signed declaration, or its signed abilities read as capabilities (`packageCapabilities`);
+ * - a server package: its signed declaration (`packageCapabilities`);
  * - a development folder: its manifest's declaration, or what its parts need when it declares none.
  */
 async function declaredOf(db: DbOrTx, plugin: string): Promise<Declared | null> {

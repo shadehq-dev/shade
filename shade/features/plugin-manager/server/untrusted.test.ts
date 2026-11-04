@@ -43,13 +43,15 @@ const builtIn = definePlugin({
   }
 })
 
+/** Its declaration: a public route, its kv and one host; `extra` adds more (`content: {}`). */
+const declared = (extra: Record<string, unknown> = {}) => ({ http: {}, kv: { data: { personal: 'none', purpose: 'The last forecast' } }, network: { hosts: ['api.open-meteo.com'] }, ...extra })
+
 const file = (changes: Record<string, unknown> = {}) => ({
   format: 1,
   name: 'weather',
   version: '1.0.0',
   description: 'Shows the forecast.',
-  capabilities: ['network:request'],
-  network: { hosts: ['api.open-meteo.com'] },
+  capabilities: declared(),
   settings: { fields: [{ kind: 'text', name: 'apiKey', label: 'API key', required: true }, { kind: 'text', name: 'city', label: 'City' }], secrets: ['apiKey'] },
   routes: [{ method: 'GET', path: '/forecast', auth: 'public', rateLimit: { limit: 60, windowMs: 60_000 } }],
   hooks: ['onPublish'],
@@ -67,9 +69,10 @@ describe('the plugin file', () => {
   it('refuses what a sandboxed plugin may not have', () => {
     const issues = (changes: Record<string, unknown>) => SandboxPackageFile.safeParse(file(changes)).error?.issues.map(issue => issue.message) ?? []
     expect(issues({ routes: [{ method: 'GET', path: '/x', auth: 'public' }] })).toContain('A public route needs a rate limit')
-    expect(issues({ network: undefined })).toContain('network:request needs the hosts it may call')
-    expect(issues({ capabilities: [] })).toContain('Hosts are listed but network:request is not asked for')
-    expect(issues({ capabilities: ['network:request', 'users:read'] }).length).toBeGreaterThan(0)
+    // Its declaration is required, names only capabilities this SHADE knows, and lists its hosts itself.
+    expect(issues({ capabilities: undefined }).length).toBeGreaterThan(0)
+    expect(issues({ capabilities: declared({ mindReading: {} }) }).length).toBeGreaterThan(0)
+    expect(issues({ network: { hosts: ['api.open-meteo.com'] } }).length).toBeGreaterThan(0)
     expect(issues({ hooks: ['onEntrySave'] }).length).toBeGreaterThan(0)
     expect(issues({ settings: { fields: [{ kind: 'image', name: 'logo', label: 'Logo' }], secrets: [] } }).length).toBeGreaterThan(0)
     expect(issues({ name: 'Weather App' })).toContain('Use lowercase letters, digits and dashes')
@@ -124,7 +127,7 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     await expect(checkSandboxPackage(as(), file())).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(updateUntrustedPluginSettings(as('editor'), { allowUntrusted: true })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
-    expect(await checkSandboxPackage(as(), file())).toMatchObject({ name: 'weather', capabilities: ['network:request'], hosts: ['api.open-meteo.com'], installed: null, asksForMore: true })
+    expect(await checkSandboxPackage(as(), file())).toMatchObject({ name: 'weather', capabilities: ['kv', 'network:request'], hosts: ['api.open-meteo.com'], installed: null, asksForMore: true })
     const audit = await test.db.select().from(tables.auditLog)
     expect(audit.map(entry => entry.action)).toContain('plugins.uploads')
   })
@@ -139,7 +142,7 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
 
     expect(isUntrustedPlugin('weather')).toBe(true)
     const listed = (await listPlugins(as())).find(plugin => plugin.name === 'weather')
-    expect(listed).toMatchObject({ enabled: false, needsSetup: true, untrusted: { capabilities: ['network:request'], hosts: ['api.open-meteo.com'] } })
+    expect(listed).toMatchObject({ enabled: false, needsSetup: true, untrusted: { capabilities: ['kv', 'network:request'], hosts: ['api.open-meteo.com'] } })
     // The admin's switch knows it, off (cleanup step 6: one switch for every kind of plugin).
     expect(await getSwitches(as())).toMatchObject({ known: expect.arrayContaining(['weather']), plugins: expect.not.arrayContaining(['weather']) })
     // It is switched and set up like any other plugin.
@@ -148,12 +151,13 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     expect((await listPlugins(as())).find(plugin => plugin.name === 'weather')?.enabled).toBe(true)
     expect((await getSwitches(as())).plugins).toContain('weather')
     const audit = await test.db.select().from(tables.auditLog)
-    expect(audit.find(entry => entry.action === 'plugins.install')?.meta).toMatchObject({ version: '1.0.0', capabilities: ['network:request'], hosts: ['api.open-meteo.com'] })
+    expect(audit.find(entry => entry.action === 'plugins.install')?.meta).toMatchObject({ version: '1.0.0', capabilities: ['kv', 'network:request'], hosts: ['api.open-meteo.com'] })
   })
 
   it('adds admin pages described with fields, saved into its own storage (decision 0007)', async () => {
     await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
     const withPage = file({
+      capabilities: declared({ adminPages: {} }),
       adminPages: [{
         slug: 'stations',
         title: { en: 'Weather stations', nl: 'Weerstations' },
@@ -252,9 +256,9 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     expect(await checkSandboxPackage(as(), file({ routes: [...routes, { method: 'POST', path: '/reset', auth: 'public', rateLimit: limit }] }))).toMatchObject({ asksForMore: true })
     expect(await checkSandboxPackage(as(), file({ hooks: ['onPublish', 'onUnpublish'] }))).toMatchObject({ asksForMore: true })
     expect(await checkSandboxPackage(as(), file({ routes, hooks: [] }))).toMatchObject({ asksForMore: false })
-    const more = await checkSandboxPackage(as(), file({ version: '2.0.0', capabilities: ['network:request', 'content:read'] }))
-    expect(more).toMatchObject({ asksForMore: true, capabilities: ['content:read', 'network:request'] })
-    await installSandboxPackage(as(), { file: file({ version: '2.0.0', capabilities: ['network:request', 'content:read'] }), confirmName: 'weather' })
+    const more = await checkSandboxPackage(as(), file({ version: '2.0.0', capabilities: declared({ content: {} }) }))
+    expect(more).toMatchObject({ asksForMore: true, capabilities: ['content:read', 'kv', 'network:request'] })
+    await installSandboxPackage(as(), { file: file({ version: '2.0.0', capabilities: declared({ content: {} }) }), confirmName: 'weather' })
     const [row] = await listUntrustedPluginRows(test.db)
     expect(row).toMatchObject({ version: '2.0.0' })
   })
@@ -262,6 +266,13 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
   it('refuses the name of a built-in plugin', async () => {
     await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
     await expect(checkSandboxPackage(as(), file({ name: 'billing' }))).rejects.toMatchObject({ code: 'VALIDATION' })
+  })
+
+  it('refuses hosts that are IP addresses or names of the local network', async () => {
+    await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
+    for (const host of ['169.254.169.254', '10.0.0.5', 'printer.local', 'db.internal', 'router.home.arpa']) {
+      await expect(checkSandboxPackage(as(), file({ capabilities: declared({ network: { hosts: [host] } }) })), host).rejects.toMatchObject({ code: 'VALIDATION' })
+    }
   })
 
   it('lets the plugin call only what it was given', async () => {
@@ -294,7 +305,7 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
 
   it('reads a plugin\'s read models by their path under that plugin\'s prefix, with content:read, JSON only', async () => {
     await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
-    await installSandboxPackage(as(), { file: file({ capabilities: ['network:request', 'content:read'] }), confirmName: 'weather' })
+    await installSandboxPackage(as(), { file: file({ capabilities: declared({ content: {} }) }), confirmName: 'weather' })
     await test.db.insert(tables.plugins).values({ name: 'billing', enabled: true })
     await reload()
     const bridge = { db: test.db, vault, hooks: noopHooks } as never

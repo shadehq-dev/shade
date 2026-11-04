@@ -44,7 +44,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin health (decision 0010)', () => {
     name: 'weather',
     version: '1.0.0',
     createdAt: new Date(),
-    manifest: SandboxPackageFile.parse({ format: 1, name: 'weather', version: '1.0.0', description: 'The forecast.', health: true, code: 'export default {}' })
+    manifest: SandboxPackageFile.parse({ format: 1, name: 'weather', version: '1.0.0', description: 'The forecast.', capabilities: {}, health: true, code: 'export default {}' })
   }, { route: async () => new Response('{}'), hook: async () => {}, health: async () => sandboxAnswer() })
 
   beforeEach(async () => {

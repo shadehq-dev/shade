@@ -124,7 +124,7 @@ const readQueryOf = (query: unknown): Record<string, string> => {
   return Object.fromEntries(entries) as Record<string, string>
 }
 
-/** Only entries of collections with a public API, the same ones `content:read` may read. */
+/** Only entries of collections with a public API, the same ones the `content` capability may read. */
 const publicCollection = (collection: string | undefined) => !!collection && !!getCollection(collection)?.publicApi
 
 /** A sandbox package's capabilities, or none when this SHADE cannot read its declaration (it gets nothing then). */
@@ -474,8 +474,8 @@ async function assertUntrusted(db: DbOrTx, plugin: string): Promise<void> {
 }
 
 /**
- * The hosts an untrusted plugin may call: those its `network` capability names, while it has it (decision 0008; a
- * package built before, its `network.hosts` with `network:request`). None otherwise.
+ * The hosts an untrusted plugin may call: those its `network` capability names, while it has it (decision 0008). None
+ * otherwise.
  */
 export async function allowedHostsOf(db: DbOrTx, plugin: string): Promise<string[]> {
   const declared = await declaredCapabilities(db, plugin)
@@ -545,11 +545,11 @@ const textOf = (params: Record<string, unknown>, name: string, max: number) => {
  * what is public.
  * - `kv.get|set|delete|list|increment` (`kv`): its own kv, through the same service as a trusted plugin's (`pluginKv`,
  *   as the plugin itself): the quotas it declared (by default 10,000 keys of at most 256 KB), keys of its own only,
- *   `ttlMs` on `kv.set`, atomic counters. A package built before always has it.
+ *   `ttlMs` on `kv.set`, atomic counters.
  * - `settings.get`: its own settings, secrets included.
- * - `content.read|entries|entry` (`content`, was `content:read`): a plugin's read model as the read API serves it, by
- *   its path under `/api/v1/content` (`/<plugin>/…`, JSON only), and published entries of collections with a public API.
- * - `email.admins` (`email`, was `email:send`): a notification to the instance's admins, never to other addresses.
+ * - `content.read|entries|entry` (`content`): a plugin's read model as the read API serves it, by its path under
+ *   `/api/v1/content` (`/<plugin>/…`, JSON only), and published entries of collections with a public API.
+ * - `email.admins` (`email`): a notification to the instance's admins, never to other addresses.
  * NOT_FOUND for an unknown plugin or method, FORBIDDEN for a capability it does not have (counted for the plugin),
  * VALIDATION for bad parameters.
  */
@@ -572,7 +572,7 @@ export async function sandboxCall(ctx: BridgeContext, plugin: string, method: st
     // plugin's. Core names no plugin's paths: the caller does.
     case 'content.read':
       await need('content')
-      // Published content only: a preview token it passes opens no draft (`content:read` reads what is published).
+      // Published content only: a preview token it passes opens no draft (the `content` capability reads what is published).
       return jsonOnly(await readPluginModel(reader, textOf(params, 'path', 500), readQueryOf(params.query), { publishedOnly: true }))
     case 'content.entries':
       await need('content')

@@ -4,6 +4,15 @@
   "version": "1.0.0",
   "description": "Greets visitors; signed by the test key.",
   "author": "SHADE tests",
+  "capabilities": {
+    "http": {},
+    "kv": {
+      "data": {
+        "personal": "none",
+        "purpose": "How many greetings it gave"
+      }
+    }
+  },
   "settings": {
     "fields": [
       {
@@ -29,6 +38,6 @@
   "code": "import { connect } from 'shade'\nexport default {\n  async fetch(request, env) {\n    const shade = connect(env)\n    const url = new URL(request.url)\n    if (url.pathname === '/greet') {\n      const count = ((await shade.kv.get('count')) ?? 0) + 1\n      await shade.kv.set('count', count)\n      const { greeting } = await shade.settings()\n      return Response.json({ message: (greeting || 'Hello') + ', ' + (url.searchParams.get('name') || 'visitor'), count })\n    }\n    return Response.json({ error: 'not found' }, { status: 404 })\n  }\n}",
   "signature": {
     "key": "shade-tests",
-    "value": "quCJpQJmPTvIaNLN53OWY5Tp4acAvEzOwwBZj784xB1ocJ4EujnvdQ1XcWJbtDsH+U5LmHuP+ZvzxDyCIBdlAg=="
+    "value": "YbqExWlWp7mio5HVGkZQOvLAf9yO0AUwRGM11UAvQweMYCRnqkIDR294Sny12Wf9XLMyKQAP0FXqXR1UfATrDw=="
   }
 }

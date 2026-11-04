@@ -4,7 +4,7 @@ import type { Actor } from '../../../kernel/actor'
 import { pluginOfContext, type ServiceContext } from '../../../kernel/context'
 import { resetPermissions } from '../../../kernel/permissions'
 import type { ShadePlugin } from '../../../kernel/plugins/define'
-import { pluginAbilities } from '../../../kernel/plugins/abilities'
+import { asksForMore, derivedCapabilities } from '../../../kernel/plugins/capabilities'
 import { setPluginSwitch } from '../../../kernel/plugins/switch'
 import { loadPlugins, setUntrustedPlugins, validatePlugin } from '../../../exports/plugins'
 import { adminFilesOf, adminPartsView, type PluginAdmin } from '../shared/admin-parts'
@@ -149,9 +149,9 @@ describe('the admin slot (decision 0009)', () => {
     setUntrustedPlugins([])
   })
 
-  it('asks no new consent: its parts run in the admin with the editor’s own rights, so they are no ability', () => {
-    const plain = pluginAbilities(withAdmin({}))
-    expect(pluginAbilities(withAdmin({ widgets: [widget], panels: [panel], settings: [section] }))).toEqual(plain)
+  it('asks no new consent: its parts run in the admin with the editor’s own rights, so they are listed for information only', () => {
+    const plain = derivedCapabilities(withAdmin({}))
+    expect(asksForMore(plain, derivedCapabilities(withAdmin({ widgets: [widget], panels: [panel], settings: [section] })))).toEqual([])
   })
 })
 
@@ -240,7 +240,7 @@ describe('frames in the admin (the adminFrames slot, decision 0013)', () => {
     setPluginSwitch(['framer', 'broken-framer', 'off-framer'], ['framer', 'broken-framer'])
     expect(await adminFrameOrigins(ctx)).toEqual(['http://localhost:4321', 'https://preview.example.org'])
     expect(asked).toEqual(['framer'])
-    expect(pluginAbilities(plugin('framer', async () => []))).toMatchObject({ outsideSources: ['admin frame (from its settings)'] })
+    expect(derivedCapabilities(plugin('framer', async () => [])).allowedSources?.lines).toEqual(['admin frame (from its settings)'])
     expect(() => validatePlugin(plugin('framer', ['https://preview.example.org']))).toThrow('adminFrames must be a function (ctx) giving origins')
   })
 })

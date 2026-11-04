@@ -1,6 +1,5 @@
 import {
   capabilitiesBeyond,
-  capabilitiesFromLegacyFile,
   CAPABILITY_NAMES,
   derivedCapabilities,
   missingCapabilityMessages,
@@ -12,13 +11,12 @@ import type { SandboxPackageFile } from '../shared/untrusted'
 
 /*
  * A sandbox package's capabilities (decision 0008; plugin platform design §3.8): its declaration resolved, with the
- * lines its own parts give (routes, admin pages), or for a package built before, its list read as
- * capabilities (`capabilitiesFromLegacyFile`). What the install checks against untrusted trust, what the consent shows
- * and what the bridge checks each call against.
+ * lines its own parts give (routes, admin pages). What the install checks against untrusted trust, what the consent
+ * shows and what the bridge checks each call against.
  */
 
 /** What a sandbox package carries that its capabilities are read from: the stored manifest is the file without its code. */
-export type SandboxManifest = Pick<SandboxPackageFile, 'name' | 'version' | 'description' | 'capabilities' | 'network' | 'routes' | 'adminPages'>
+export type SandboxManifest = Pick<SandboxPackageFile, 'name' | 'version' | 'description' | 'capabilities' | 'routes' | 'adminPages'>
 
 /** The manifest as a plugin, as far as lines go: its routes, with their cache (part of their `http` lines). */
 function linePlugin(manifest: SandboxManifest): ShadePlugin {
@@ -36,18 +34,8 @@ function sandboxLines(manifest: SandboxManifest): Partial<Record<'adminPages', s
   return manifest.adminPages.length ? { adminPages: manifest.adminPages.map(page => page.title.en).sort() } : {}
 }
 
-/** True for a sandbox package built before the declaration: its capabilities are a list. */
-export const isLegacySandboxPackage = (manifest: Pick<SandboxPackageFile, 'capabilities'>): boolean => Array.isArray(manifest.capabilities)
-
-/**
- * A sandbox package's capabilities, resolved. A package built before reads its list (`capabilitiesFromLegacyFile`: kv
- * always, `content:read` → content, `email:send` → email, `network:request` → network with its hosts, and its routes
- * and admin pages). Throws an Error naming every problem of a declaration this SHADE cannot read.
- */
+/** A sandbox package's capabilities, resolved. Throws an Error naming every problem of a declaration this SHADE cannot read. */
 export function sandboxCapabilitiesOf(manifest: SandboxManifest): ResolvedCapabilities {
-  if (Array.isArray(manifest.capabilities)) {
-    return capabilitiesFromLegacyFile({ capabilities: manifest.capabilities, network: manifest.network, routes: manifest.routes, adminPages: manifest.adminPages })
-  }
   const resolved = resolveCapabilities(linePlugin(manifest), manifest.capabilities)
   const lines = sandboxLines(manifest)
   if (resolved.adminPages) resolved.adminPages = { ...resolved.adminPages, lines: lines.adminPages ?? [] }
@@ -65,10 +53,8 @@ export function sandboxDerivedCapabilities(manifest: SandboxManifest): ResolvedC
 
 /**
  * What a sandbox package's parts need that its declaration leaves out, a sentence each ("its manifest needs the http
- * capability for GET /forecast (public): add capabilities.http"). Nothing for a package built before: its list covers
- * its parts by construction.
+ * capability for GET /forecast (public): add capabilities.http").
  */
 export function undeclaredSandboxCapabilities(manifest: SandboxManifest, resolved: ResolvedCapabilities): string[] {
-  if (isLegacySandboxPackage(manifest)) return []
   return missingCapabilityMessages(capabilitiesBeyond(sandboxDerivedCapabilities(manifest), resolved))
 }
