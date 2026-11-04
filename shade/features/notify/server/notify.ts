@@ -1,10 +1,11 @@
+import { registerCoreSchedule } from '../../../kernel/schedules/registry'
 import { and, eq, inArray, lte, sql } from 'drizzle-orm'
 import * as z from 'zod'
-import { asPlugin, pluginOfContext, type ServiceContext } from '../../../kernel/context'
+import { asPlugin, type ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
 import { forbidden, parseInput, validation } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
-import { requireCapability } from '../../../kernel/plugins/capabilities'
+import { requireCapability, requirePluginCapability } from '../../../kernel/plugins/capabilities'
 import { isPluginOn } from '../../../kernel/plugins/switch'
 import { EmailMessage, EmailSubject, sendEmail } from '../../email/server'
 import { notifications } from './notify.sql'
@@ -55,10 +56,7 @@ const channelContext = (ctx: ServiceContext): ServiceContext => ({
 
 /** The plugin whose context this is, with the `notify` capability. */
 async function checked(ctx: ServiceContext): Promise<string> {
-  const plugin = pluginOfContext(ctx)
-  if (!plugin) throw forbidden('Notifications are a plugin\'s own: use the context SHADE gave the plugin\'s code')
-  await requireCapability(ctx, 'notify')
-  return plugin
+  return (await requirePluginCapability(ctx, 'notify', () => forbidden('Notifications are a plugin\'s own: use the context SHADE gave the plugin\'s code'))).plugin
 }
 
 /**
@@ -143,3 +141,6 @@ export async function scheduledNotifications(db: DbOrTx, plugin: string, before?
     .where(and(eq(notifications.plugin, plugin), eq(notifications.status, 'scheduled'), before ? lte(notifications.sendAt, before) : undefined))
     .orderBy(notifications.sendAt)
 }
+
+// The worker runs it with core's other schedules (`coreSchedules`).
+registerCoreSchedule(NOTIFY_SCHEDULE)

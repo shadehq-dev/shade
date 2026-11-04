@@ -1,3 +1,4 @@
+import { advisoryLock } from '../../../kernel/db'
 import { pluginReader, teamMemberIdOf } from '../../../kernel/actor'
 import { and, asc, eq, sql } from 'drizzle-orm'
 import type * as z from 'zod'
@@ -8,7 +9,7 @@ import { forbidden, fromZodError, notFound, parseInput, refusedPlugin, validatio
 import type { HookHandlers } from '../../../kernel/hooks'
 import { assertCan } from '../../../kernel/permissions'
 import { readCapped } from '../../../kernel/read-capped'
-import { CAPABILITY_NAMES, SANDBOX_CAPABILITY_OF, type PluginCapabilities, type ResolvedCapabilities } from '../../../kernel/plugins/capabilities'
+import { capabilityDefinition, capabilityNames, type PluginCapabilities, type ResolvedCapabilities } from '../../../kernel/plugins/capabilities'
 import type { PluginRequest, PluginRoute, ShadePlugin } from '../../../kernel/plugins/define'
 import { installedPlugins, isUntrustedPlugin, validatePlugin } from '../../../kernel/plugins/loader'
 import { openSealed } from '../../../kernel/vault'
@@ -138,7 +139,7 @@ function readCapabilities(manifest: SandboxManifest): ResolvedCapabilities {
 
 /** The sandbox's names (`content:read`, `email:send`, `network:request`) of what a declaration has, sorted. */
 function sandboxNames(resolved: ResolvedCapabilities): SandboxCapability[] {
-  return CAPABILITY_NAMES.filter(name => resolved[name] && SANDBOX_CAPABILITY_OF[name]).map(name => SandboxCapability.parse(SANDBOX_CAPABILITY_OF[name])).sort()
+  return capabilityNames().flatMap(name => (resolved[name] && capabilityDefinition(name)?.sandboxName ? [SandboxCapability.parse(capabilityDefinition(name)!.sandboxName)] : [])).sort()
 }
 
 /** The hosts a declaration's `network` names. */
@@ -146,7 +147,7 @@ const hostsOf = (resolved: ResolvedCapabilities): string[] => (Array.isArray(res
 
 /** A resolved declaration written back as a manifest's `capabilities` (each entry's need and parameters). */
 function declarationOf(resolved: ResolvedCapabilities): PluginCapabilities {
-  return Object.fromEntries(CAPABILITY_NAMES.filter(name => resolved[name]).map(name => [name, { ...(resolved[name]!.need === 'optional' ? { need: 'optional' } : {}), ...resolved[name]!.params }])) as PluginCapabilities
+  return Object.fromEntries(capabilityNames().filter(name => resolved[name]).map(name => [name, { ...(resolved[name]!.need === 'optional' ? { need: 'optional' } : {}), ...resolved[name]!.params }])) as PluginCapabilities
 }
 
 /** The catalog entry for an untrusted plugin: its settings, its routes passed to the sandbox, its hooks, its capabilities. */
@@ -394,7 +395,7 @@ export async function installSandboxPackage(ctx: ServiceContext, input: z.input<
   if (confirmName.trim() !== plugin.name) throw validation('Type the plugin\'s name to confirm', [{ path: 'confirmName', message: `Type "${plugin.name}"` }])
   const { code, ...manifest } = plugin
   const asked = await ctx.db.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugins'))`)
+    await advisoryLock(tx, 'plugins')
     const [installed] = await tx.select().from(untrustedPlugins).where(eq(untrustedPlugins.name, plugin.name))
     const consent = consentOf(plugin, installed, signature, installed ? await optionalOn(tx, plugin.name) : new Set())
     // The typed name agrees to every required capability; optional ones as the admin switched them, else as they were
@@ -434,7 +435,7 @@ export async function removeUntrustedPlugin(ctx: ServiceContext, name: string, i
   assertCan(ctx.actor, 'plugins.manage')
   const { confirmName } = parseInput(RemoveUntrustedPluginInput, input)
   await ctx.db.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugins'))`)
+    await advisoryLock(tx, 'plugins')
     const [row] = await tx.select().from(untrustedPlugins).where(eq(untrustedPlugins.name, name))
     if (!row) throw notFound('Plugin not found')
     if (confirmName.trim() !== name) throw validation('Type the plugin\'s name to confirm', [{ path: 'confirmName', message: `Type "${name}"` }])

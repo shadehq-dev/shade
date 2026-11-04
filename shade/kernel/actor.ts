@@ -6,7 +6,7 @@ import { Id } from './common'
  * permissions check them. Browser-safe: the admin uses these too.
  */
 
-/** The roles a user account has (the `users` table, the Users screen): admins, editors and AI accounts. */
+/** The roles a team member has (the `team_members` table, the Team screen): admins, editors and AI team members. */
 export const TeamRole = z.enum(['admin', 'editor', 'ai'])
 export type TeamRole = z.infer<typeof TeamRole>
 

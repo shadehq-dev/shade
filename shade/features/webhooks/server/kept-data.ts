@@ -1,6 +1,6 @@
-import { lt, sql } from 'drizzle-orm'
+import { lt } from 'drizzle-orm'
 import { toIso } from '../../../kernel/service-helpers'
-import { registerPersonalData } from '../../privacy/server'
+import { mentionsAddress, registerPersonalData } from '../../privacy/server'
 import { registerRetention } from '../../retention/server'
 import { webhookDeliveries } from './webhooks.sql'
 
@@ -11,7 +11,7 @@ import { webhookDeliveries } from './webhooks.sql'
  */
 
 /** Deliveries whose message names this address anywhere. */
-const naming = (email: string) => sql`lower(${webhookDeliveries.payload}::text) like ${`%${JSON.stringify(email).slice(1, -1).replace(/[\\%_]/g, '\\$&')}%`}`
+const naming = (email: string) => mentionsAddress(webhookDeliveries.payload, email)
 
 registerPersonalData({
   key: 'webhook-deliveries',

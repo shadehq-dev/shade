@@ -1,14 +1,14 @@
 import { and, count, eq, gt, lt, ne } from 'drizzle-orm'
 import type * as z from 'zod'
-import { pluginOfContext, type ServiceContext } from '../../../kernel/context'
+import type { ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
 import { conflict, forbidden, notFound, parseInput, validation } from '../../../kernel/errors'
-import { requireCapability } from '../../../kernel/plugins/capabilities'
+import { requirePluginCapability } from '../../../kernel/plugins/capabilities'
 import { normalizeUuid, toIso } from '../../../kernel/service-helpers'
 import { recordAudit } from '../../audit/server'
 import { readSiteSettings } from '../../settings/server'
 import { CalendarSettings, TimeSlotQuery, StoredCalendarSettings, type Calendar, type CalendarBooking, type TimeSlot } from '../shared/calendars'
-import { addDays, localParts, minutesOf, timeOf, weekdayOf, zonedInstant } from './time'
+import { addDays, localParts, minutesOf, timeOf, weekdayOf, zonedInstant } from '../../../kernel/time'
 import { calendarBookings, calendars as calendarsTable } from './calendars.sql'
 
 /*
@@ -51,10 +51,7 @@ const toBooking = (row: BookingRow): CalendarBooking => ({
 
 /** The plugin whose context this is, with the `calendars` capability. FORBIDDEN for any other context. */
 async function callingPlugin(ctx: ServiceContext): Promise<string> {
-  const plugin = pluginOfContext(ctx)
-  if (!plugin) throw forbidden('Calendars are a plugin\'s own: use the context SHADE gave the plugin\'s code')
-  await requireCapability(ctx, 'calendars')
-  return plugin
+  return (await requirePluginCapability(ctx, 'calendars', () => forbidden('Calendars are a plugin\'s own: use the context SHADE gave the plugin\'s code'))).plugin
 }
 
 /** A plugin's calendar by its key, created closed (no opening hours) the first time. */

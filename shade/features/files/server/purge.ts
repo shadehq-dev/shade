@@ -1,3 +1,4 @@
+import { registerCoreSchedule } from '../../../kernel/schedules/registry'
 import type { ServiceContext } from '../../../kernel/context'
 import { assertCan } from '../../../kernel/permissions'
 import { installedPlugins } from '../../../kernel/plugins/loader'
@@ -57,3 +58,6 @@ export const FILES_PURGE_SCHEDULE = {
     await purgePluginFiles(ctx)
   }
 }
+
+// The worker runs it with core's other schedules (`coreSchedules`).
+registerCoreSchedule(FILES_PURGE_SCHEDULE)

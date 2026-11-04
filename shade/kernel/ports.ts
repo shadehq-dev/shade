@@ -182,7 +182,7 @@ export interface QueuedJob {
   enqueuedAt: number
 }
 
-/** The queue's jobs in flight (a Redis stream); dead letters and the outbox are in Postgres. */
+/** The queue's jobs in flight (a Redis stream); the outbox, and where a job that gave up shows, are in Postgres. */
 export interface WorkQueue {
   /** Adds to the queue now (Redis stream). Inside a transaction, use the outbox (features/queue) instead. */
   add(queue: string, payload: unknown, options?: { delayMs?: number, dedupeKey?: string }): Promise<string>
@@ -194,8 +194,22 @@ export interface WorkQueue {
   depth(queue: string): Promise<{ ready: number, delayed: number, claimed: number }>
 }
 
-/** The channels of messages between containers. */
-export type ShadeChannel = 'plugins' | 'roles' | 'site' | 'sandbox' | 'restart' | 'queue' | `live:${string}`
+/**
+ * The named channels of messages between containers, as keys. A feature that needs one of its own adds it where it
+ * lives (`declare module '<path>/kernel/ports' { interface ShadeChannels { mine: true } }`), as manifest parts extend
+ * `ShadePlugin`, instead of the kernel listing every feature's.
+ */
+export interface ShadeChannels {
+  plugins: true
+  roles: true
+  site: true
+  sandbox: true
+  restart: true
+  queue: true
+}
+
+/** The channels of messages between containers: a named one, or a plugin's live topic. */
+export type ShadeChannel = keyof ShadeChannels | `live:${string}`
 
 /** A message between containers: it says "re-read", never the truth. */
 export interface ShadeMessage {

@@ -1,3 +1,4 @@
+import { registerCoreSchedule } from '../../../kernel/schedules/registry'
 import { lt } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
@@ -213,3 +214,6 @@ registerRetention({
   fixed: true,
   purge: async (db, before) => (await db.delete(idempotencyKeys).where(lt(idempotencyKeys.createdAt, before)).returning({ key: idempotencyKeys.key })).length
 })
+
+// The worker runs it with core's other schedules (`coreSchedules`).
+registerCoreSchedule(RETENTION_SCHEDULE)

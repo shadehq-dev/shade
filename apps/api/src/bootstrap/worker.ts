@@ -1,26 +1,18 @@
 import { hostname } from 'node:os'
 import { randomBytes } from 'node:crypto'
 import {
-  alertsSchedule,
   asPlugin,
   capabilityActive,
   consumedQueues,
-  EMAIL_RETRY_SCHEDULE,
-  KV_PURGE_SCHEDULE,
-  FILES_PURGE_SCHEDULE,
-  NOTIFY_SCHEDULE,
-  MEDIA_ORPHANS_SCHEDULE,
+  coreSchedules,
   OUTBOX_RELAY_EVERY_MS,
-  PROCESS_STATUS_PURGE_SCHEDULE,
   parseCron,
-  pluginHealthJob,
+  pluginHealthSchedule,
   QueueConsumer,
   recordScheduleRun,
   relayOutbox,
-  RETENTION_SCHEDULE,
   reportMissingWorker,
   Scheduler,
-  scheduledPublishSchedule,
   settleJob,
   SYSTEM_ACTOR_ID,
   systemClock,
@@ -71,11 +63,9 @@ export async function backgroundSchedules(runtime: Runtime): Promise<ScheduledWo
       if (await capabilityActive(ctx.db, plugin, 'schedule')) await schedule.run(ctx, signal)
     } }
   })
-  // Retention (decision 0018), plugins' expired and retention-limited kv keys (decision 0010 point 18), email retries,
-  // left-behind media files, the status rows of workers gone for a day (decision 0010 point 16), scheduled publishing
-  // (decision 0012), the security alerts (decision 0019) and the plugins' health checks (decision 0010 point 23), then
-  // the plugins'.
-  const all: BackgroundSchedule[] = [RETENTION_SCHEDULE, KV_PURGE_SCHEDULE, FILES_PURGE_SCHEDULE, NOTIFY_SCHEDULE, EMAIL_RETRY_SCHEDULE, MEDIA_ORPHANS_SCHEDULE, PROCESS_STATUS_PURGE_SCHEDULE, scheduledPublishSchedule(runtime.db), alertsSchedule(runtime.db), healthChecksJob(runtime), ...gated]
+  // Core's own (each feature registers its schedule where it lives, `registerCoreSchedule`), the plugins' health
+  // checks (decision 0010 point 23, the API's), then the plugins'.
+  const all: BackgroundSchedule[] = [...coreSchedules({ db: runtime.db }), healthChecksSchedule(runtime), ...gated]
   return all.map(schedule => ({
     name: schedule.name,
     plugin: schedule.plugin,
@@ -92,9 +82,9 @@ const systemContext = (runtime: Runtime, name: string): ServiceContext => ({ ...
  * The plugins' health checks (decision 0010 point 23): each plugin's own check as its own actor, on the API's pool, and
  * the `plugin-health` alert as the system.
  */
-function healthChecksJob(runtime: Runtime): BackgroundSchedule {
+function healthChecksSchedule(runtime: Runtime): BackgroundSchedule {
   const system = systemContext(runtime, 'plugins.health')
-  return pluginHealthJob({
+  return pluginHealthSchedule({
     db: runtime.db,
     cache: runtime.redis.ports.cache,
     plugins: installedPlugins,

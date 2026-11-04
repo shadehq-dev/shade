@@ -1,3 +1,5 @@
+import { advisoryLock } from '../../../kernel/db'
+import { registerCoreSchedule } from '../../../kernel/schedules/registry'
 import { and, count, countDistinct, desc, eq, gt, gte, inArray, like, lte, not, or, sql, type SQL } from 'drizzle-orm'
 import type * as z from 'zod'
 import { withDb, type ServiceContext } from '../../../kernel/context'
@@ -309,7 +311,7 @@ async function emailAdmins(ctx: ServiceContext, what: string, compose: (words: W
  */
 async function raise(tx: DbOrTx, ctx: ServiceContext, rule: AlertRule, finding: AlertFinding, now: Date): Promise<{ id: string, raised: boolean }> {
   // One check of a rule at a time, so two processes never raise the same alert twice.
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`shade:alert:${rule}`}))`)
+  await advisoryLock(tx, `alert:${rule}`)
   const [open] = await tx.select().from(securityAlerts)
     .where(and(eq(securityAlerts.rule, rule), gt(securityAlerts.firstAt, new Date(now.getTime() - ALERT_THROTTLE_MS))))
     .orderBy(desc(securityAlerts.firstAt)).limit(1)
@@ -417,3 +419,6 @@ export function alertsSchedule(db: Database): BackgroundSchedule {
     }
   }
 }
+
+// The worker runs it with core's other schedules, on the API's own pool (`coreSchedules`).
+registerCoreSchedule(({ db }) => alertsSchedule(db))

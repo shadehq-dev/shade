@@ -103,6 +103,7 @@ registerManifestPart({
 // also serve read models and site data keys (lines). Optional only while it serves nothing.
 registerCapability<Record<string, never>>({
   name: 'content',
+  sandboxName: 'content:read',
   allowedFor: 'both',
   params: z.strictObject({}),
   lines: plugin => derivedLinesOf(plugin, 'content'),

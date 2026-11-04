@@ -1,3 +1,4 @@
+import { registerCoreSchedule } from '../../../kernel/schedules/registry'
 import { and, desc, eq, isNotNull, lt, max, sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context'
 import { announce } from '../../../kernel/coordination/follow'
@@ -145,3 +146,6 @@ export async function processHealthOf(db: DbOrTx, plugin: string, now = new Date
     .filter(row => now.getTime() - row.updatedAt.getTime() < PROCESS_SEEN_MS)
     .map(row => ({ process: row.process, status: row.status as ProcessStatus, restarts: row.restarts, healthy: row.status !== 'failed' && row.status !== 'backoff' }))
 }
+
+// The worker runs it with core's other schedules (`coreSchedules`).
+registerCoreSchedule(PROCESS_STATUS_PURGE_SCHEDULE)

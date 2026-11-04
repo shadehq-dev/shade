@@ -27,7 +27,7 @@ function setup(overrides: Partial<ConsumedQueue> = {}) {
     giveUp: async () => {},
     ...overrides
   }
-  const consumer = new QueueConsumer({ queue: ports.queue, consumer: 'w1', clock, onSettled: async job => void settled.push(job), onError: (_name, error) => void errors.push(error) })
+  const consumer = new QueueConsumer({ queue: ports.queue, consumer: 'w1', clock, random: () => 0, onSettled: async job => void settled.push(job), onError: (_name, error) => void errors.push(error) })
   return { clock, ports, handled, settled, errors, queue, consumer }
 }
 
@@ -82,8 +82,11 @@ describe('the queue consumer (decision 0010 point 19)', () => {
     await clock.advance(QUEUE_POLL_MS * 4)
     expect(tries).toBe(3)
     expect(await ports.queue.depth('test.jobs')).toEqual({ ready: 0, delayed: 0, claimed: 0 })
-    expect(retryDelay(60_000, 1)).toBe(60_000)
-    expect(retryDelay(60_000, 4)).toBe(480_000)
+    expect(retryDelay(60_000, 1, () => 0)).toBe(60_000)
+    expect(retryDelay(60_000, 4, () => 0)).toBe(480_000)
+    // Capped at an hour, with up to 20 % jitter on top.
+    expect(retryDelay(60_000, 20, () => 0)).toBe(3_600_000)
+    expect(retryDelay(60_000, 1, () => 0.5)).toBe(66_000)
     await consumer.stop()
   })
 

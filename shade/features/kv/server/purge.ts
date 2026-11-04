@@ -1,3 +1,4 @@
+import { registerCoreSchedule } from '../../../kernel/schedules/registry'
 import { and, eq, lt, lte } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
@@ -75,3 +76,6 @@ export const KV_PURGE_SCHEDULE = {
     await purgeKvKeys(ctx)
   }
 }
+
+// The worker runs it with core's other schedules (`coreSchedules`).
+registerCoreSchedule(KV_PURGE_SCHEDULE)

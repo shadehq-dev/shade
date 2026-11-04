@@ -1,3 +1,4 @@
+import { registerCoreSchedule } from '../../../kernel/schedules/registry'
 import { randomUUID } from 'node:crypto'
 import type { DbOrTx } from '../../../kernel/db'
 import { ALLOWED_IMAGE_MIME, CropMediaInput, IMAGE_VARIANT_WIDTHS, MAX_UPLOAD_BYTES, MediaListQuery, UpdateMediaInput, type Media, type MediaUsage, type MediaVariant, type VariantFormat } from '../shared/media'
@@ -12,7 +13,7 @@ import type { FilesDriver } from './files'
 import { likePattern, normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
 import { findMediaUsers } from '../../references/server'
-import { readLanguages, settings as settingsTable } from '../../settings/server'
+import { readLanguages } from '../../settings/server'
 import './hooks'
 import { pluginMediaUsers } from './manifest'
 import { media as mediaTable, mediaLocales, mediaOrphans } from './media.sql'
@@ -105,18 +106,13 @@ function sanitizeFilename(filename: string): string {
 /** Every place a media item is used: entries (working copy or published), the default social image, and plugins' own uses (a theme's fonts). */
 async function usageOf(db: DbOrTx, id: string): Promise<MediaUsage[]> {
   const usage: MediaUsage[] = (await findMediaUsers(db, id)).map(user => ({
-    kind: 'entry',
+    kind: user.kind ?? 'entry',
     collection: user.collection,
     id: user.id,
     title: user.title,
     in: user.in,
     locations: user.locations
-  }))
-  const [settings] = await db.select({ values: settingsTable.values }).from(settingsTable)
-  const seoImage = (settings?.values as { defaultSeo?: { image?: { mediaId?: string } | null } } | undefined)?.defaultSeo?.image
-  if (seoImage?.mediaId === id) {
-    usage.push({ kind: 'settings', collection: null, id: 'settings', title: 'Site settings', in: ['latest', 'published'], locations: ['defaultSeo.image'] })
-  }
+  })).sort((a, b) => Number(a.kind !== 'entry') - Number(b.kind !== 'entry'))
   // Where plugins use it beyond their collections' fields (decision 0013): the website plugin's theme fonts.
   for (const [plugin, find] of pluginMediaUsers()) {
     for (const use of await find(db, id)) {
@@ -582,3 +578,6 @@ export const MEDIA_ORPHANS_SCHEDULE = {
     await deleteOrphanedFiles(ctx)
   }
 }
+
+// The worker runs it with core's other schedules (`coreSchedules`).
+registerCoreSchedule(MEDIA_ORPHANS_SCHEDULE)

@@ -82,7 +82,7 @@ export {
   HEALTH_CHECK_TIMEOUT_MS,
   listPluginHealth,
   pluginHealth,
-  pluginHealthJob,
+  pluginHealthSchedule,
   PLUGIN_ERRORS_UNHEALTHY,
   PLUGIN_UNHEALTHY_ALERT_MS,
   recordScheduleRun,
@@ -173,3 +173,5 @@ export * from '../features/errors/server/alerts'
 export * from '../features/errors/server/background'
 export type { PaymentProvider } from '../features/payments/server/providers/types'
 export { createMollieProvider } from '../features/payments/server/providers/mollie'
+// Core's own schedules, registered by each feature (review kernel 3), for the worker.
+export { coreSchedules, registerCoreSchedule, type CoreScheduleEnvironment } from '../kernel/schedules/registry'

@@ -13,8 +13,8 @@ export const pluginKvData = pgTable('plugin_kv', {
   key: text('key').notNull(),
   /**
    * The user account the key belongs to (`forUser`, `personal: 'user'`), or null; its key is then
-   * `\u001f<user id>\u001f<key>`. No foreign key yet: user accounts are the `users` table, in a higher layer than
-   * kv, until the users pull request; privacy's account data erases them with the account meanwhile.
+   * `\u001f<user id>\u001f<key>`. No foreign key: kv's keys go with the account through privacy's account data
+   * (`registerAccountData`, kv's manifest), as files and notifications do.
    */
   userId: uuid('user_id'),
   value: jsonb('value'),

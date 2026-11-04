@@ -1,11 +1,11 @@
 import { and, count, desc, eq, inArray, lt, or, sql, type SQL } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Paginated } from '../../../kernel/common'
-import { asPlugin, pluginOfContext, type ServiceContext } from '../../../kernel/context'
+import { asPlugin, type ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
 import { conflict, forbidden, notFound, parseInput, validation } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
-import { requireCapability } from '../../../kernel/plugins/capabilities'
+import { requirePluginCapability } from '../../../kernel/plugins/capabilities'
 import { isPluginOn } from '../../../kernel/plugins/switch'
 import { normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../kernel/service-helpers'
 import { recordAudit } from '../../audit/server'
@@ -132,10 +132,7 @@ async function providerFor(ctx: ServiceContext): Promise<PaymentProvider> {
  * a plugin starts, reads, cancels and refunds only its own payments.
  */
 async function callingPlugin(ctx: ServiceContext): Promise<string> {
-  const plugin = pluginOfContext(ctx)
-  if (!plugin) throw forbidden('Payments are a plugin\'s own: use the context SHADE gave the plugin\'s code')
-  await requireCapability(ctx, 'payments')
-  return plugin
+  return (await requirePluginCapability(ctx, 'payments', () => forbidden('Payments are a plugin\'s own: use the context SHADE gave the plugin\'s code'))).plugin
 }
 
 /**

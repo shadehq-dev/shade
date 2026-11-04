@@ -1,6 +1,6 @@
 import { teamMemberIdOf } from '../../../kernel/actor'
+import { registerMediaUsers, hasContent } from '../../references/server'
 import type { DbOrTx } from '../../../kernel/db'
-import { hasContent } from '../../references/server'
 import { DEFAULT_SETTINGS, PublishedSettings, SiteSettings, UpdateSiteSettingsInput, type Languages } from '../shared/settings'
 import { eq } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context'
@@ -25,12 +25,10 @@ function changedPaths(before: unknown, after: unknown, base = ''): string[] {
   return JSON.stringify(before) === JSON.stringify(after) ? [] : [base]
 }
 
-/** Stored settings merged onto the defaults (older rows may lack newer keys; a single `locale` became `languages`). */
+/** Stored settings merged onto the defaults (a row may lack keys added since it was saved). */
 function readSettings(stored: unknown): SiteSettings {
-  const value = (stored ?? {}) as Partial<SiteSettings> & { locale?: string }
-  const languages = value.languages ?? (value.locale ? { default: value.locale.split('-')[0]!, others: [] } : DEFAULT_SETTINGS.languages)
-  const { locale: _legacy, ...rest } = value
-  const merged = { ...DEFAULT_SETTINGS, ...rest, languages, defaultSeo: { ...DEFAULT_SETTINGS.defaultSeo, ...(value.defaultSeo ?? {}) } }
+  const value = (stored ?? {}) as Partial<SiteSettings>
+  const merged = { ...DEFAULT_SETTINGS, ...value, defaultSeo: { ...DEFAULT_SETTINGS.defaultSeo, ...(value.defaultSeo ?? {}) } }
   const parsed = SiteSettings.safeParse(merged)
   return parsed.success ? parsed.data : DEFAULT_SETTINGS
 }
@@ -145,3 +143,12 @@ export async function publicLanguage(db: DbOrTx, locale: string | undefined): Pr
   if (!languages.others.some(other => other.visible && other.code === locale)) throw notFound(`The site has no language "${locale}"`)
   return locale
 }
+
+// The default social image is the settings' own use of a media item (review foundation 7): answered here, as entries
+// answer for theirs, so media never reads the settings' row.
+registerMediaUsers('settings', async (db, mediaId) => {
+  const [row] = await db.select({ values: settingsTable.values }).from(settingsTable)
+  return readSettings(row?.values).defaultSeo.image?.mediaId === mediaId
+    ? [{ kind: 'settings', collection: null, id: 'settings', title: 'Site settings', in: ['latest', 'published'], locations: ['defaultSeo.image'] }]
+    : []
+})

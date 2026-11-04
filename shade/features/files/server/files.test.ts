@@ -1,5 +1,5 @@
 // The capability check the API runs (a plugin without `files` is refused), as the plugin manager registers it.
-import { FilesParamsSchema } from '../../plugin-manager/shared/capabilities'
+import { FilesParamsSchema } from '../shared/capability'
 import '../../plugin-manager/server/capabilities'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../exports/tables'
@@ -77,6 +77,8 @@ describe.skipIf(!TEST_DATABASE_URL)('private files of plugins (decision 0010 poi
     // Another plugin's keys are its own: the same key is another file, and the shop's are out of reach.
     expect(await files('other').get('invoices/2026-0001.pdf')).toBeNull()
     expect((await files('other').list()).files).toEqual([])
+    // A page is 1 to 1000 keys, as kv's: more is refused, not quietly cut (review foundation 11).
+    await expect(files('shop').list({ limit: 5000 })).rejects.toMatchObject({ code: 'VALIDATION' })
     await files('shop').delete('notes.txt')
     expect(await files('shop').get('notes.txt')).toBeNull()
   })

@@ -1,3 +1,4 @@
+import { registerCoreSchedule } from '../../../kernel/schedules/registry'
 import { and, asc, count, desc, eq, lte } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Paginated } from '../../../kernel/common'
@@ -290,3 +291,6 @@ export async function listEmailLog(ctx: ServiceContext, query: z.input<typeof Em
     perPage: parsed.perPage
   }
 }
+
+// The worker runs it with core's other schedules (`coreSchedules`).
+registerCoreSchedule(EMAIL_RETRY_SCHEDULE)
