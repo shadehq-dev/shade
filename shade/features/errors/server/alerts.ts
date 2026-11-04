@@ -2,7 +2,7 @@ import { advisoryLock } from '../../../kernel/db'
 import { createRegistry } from '../../../kernel/registry'
 import { registerCoreSchedule } from '../../../kernel/schedules/registry'
 import { and, count, countDistinct, desc, eq, gt, gte, lte, not, or, sql, type SQL } from 'drizzle-orm'
-import type * as z from 'zod'
+import * as z from 'zod'
 import { withDb, type ServiceContext } from '../../../kernel/context'
 import type { Database, DbOrTx } from '../../../kernel/db'
 import { parseInput } from '../../../kernel/errors'
@@ -12,7 +12,7 @@ import type { BackgroundSchedule } from '../../../kernel/plugins/loader'
 import { normalizeUuid, toIso } from '../../../kernel/service-helpers'
 import { auditLog, recordAudit } from '../../audit/server'
 import { isEmailConfigured, languageGroups, sendEmail } from '../../email/server'
-import { readCapabilitySettings, writeCapabilitySettings } from '../../capabilities/server'
+import { readCoreSettings, writeCoreSettings } from '../../capabilities/server'
 import { readSiteSettings } from '../../settings/server'
 import { ALERT_RULES, UpdateAlertRulesInput, type AlertRule, type AlertRulesView, type SecurityAlert } from '../shared/errors'
 import { errorLog, permissionRefusals, pluginRefusals, securityAlerts } from './errors.sql'
@@ -43,6 +43,10 @@ export const PLUGIN_REFUSAL_SURGE = 10
 export const ALERT_THROTTLE_MS = HOUR_MS
 
 const SETTINGS_ROW = 'alerts'
+/** The rules' switches as stored: a rule switched off is `false`; any other is on. */
+const AlertSwitches = z.object({ rules: z.record(z.string(), z.boolean()).default({}) })
+/** When the alerts last looked (an ISO time), or none yet. */
+const AlertsChecked = z.object({ at: z.iso.datetime({ offset: true }).nullable().default(null) })
 /** Where the job keeps when it last looked, so every event is seen once. */
 const CHECKED = 'alerts-checked'
 const MAX_ITEMS = 10
@@ -172,8 +176,7 @@ function quote(message: string): string {
 
 /** Which rules are on: every rule, unless an admin switched it off. */
 async function switches(db: DbOrTx): Promise<Record<AlertRule, boolean>> {
-  const stored = (await readCapabilitySettings(db, SETTINGS_ROW)).settings.rules
-  const rules = stored && typeof stored === 'object' ? stored as Partial<Record<AlertRule, unknown>> : {}
+  const { rules } = await readCoreSettings(db, SETTINGS_ROW, AlertSwitches, { rules: {} })
   return Object.fromEntries(ALERT_RULES.map(rule => [rule, rules[rule] !== false])) as Record<AlertRule, boolean>
 }
 
@@ -196,7 +199,7 @@ export async function updateAlertRules(ctx: ServiceContext, input: z.input<typeo
     const before = await switches(tx)
     const changes = (Object.entries(rules) as [AlertRule, boolean][]).filter(([rule, on]) => before[rule] !== on)
     if (!changes.length) return changes
-    await writeCapabilitySettings(tx, ctx, SETTINGS_ROW, { rules: { ...before, ...rules } }, {})
+    await writeCoreSettings(tx, ctx, SETTINGS_ROW, { rules: { ...before, ...rules } })
     await recordAudit(tx, ctx, {
       action: 'settings.update',
       targetType: 'service',
@@ -346,8 +349,8 @@ export async function checkAlerts(ctx: ServiceContext, now = new Date(), options
   assertCan(ctx.actor, 'errors.read')
   const rules: Partial<Record<AlertRule, AlertCheck>> = { ...Object.fromEntries(RULES.entries()), ...options.rules }
   const raised = await ctx.db.transaction(async (tx) => {
-    const checked = (await readCapabilitySettings(tx, CHECKED)).settings.at
-    const since = typeof checked === 'string' && !Number.isNaN(Date.parse(checked)) ? new Date(checked) : new Date(now.getTime() - ALERTS_INTERVAL_MS)
+    const { at } = await readCoreSettings(tx, CHECKED, AlertsChecked, { at: null })
+    const since = at ? new Date(at) : new Date(now.getTime() - ALERTS_INTERVAL_MS)
     const on = await switches(tx)
     const found: { rule: AlertRule, finding: AlertFinding, id: string }[] = []
     for (const rule of ALERT_RULES) {
@@ -364,7 +367,7 @@ export async function checkAlerts(ctx: ServiceContext, now = new Date(), options
         console.error(`[alerts] the ${rule} rule failed`, error)
       }
     }
-    await writeCapabilitySettings(tx, ctx, CHECKED, { at: now.toISOString() }, {})
+    await writeCoreSettings(tx, ctx, CHECKED, { at: now.toISOString() })
     return found
   })
   for (const { rule, finding, id } of raised) {

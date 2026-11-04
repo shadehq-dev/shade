@@ -8,7 +8,8 @@ import type { DbOrTx } from '../../../kernel/db'
 import { parseInput, validation } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
 import { recordAudit, auditLog } from '../../audit/server'
-import { readCapabilitySettings, writeCapabilitySettings } from '../../capabilities/server'
+import * as z from 'zod'
+import { readCoreSettings, writeCoreSettings } from '../../capabilities/server'
 import { UpdateRetentionInput, type RetentionOverview } from '../shared/retention'
 import { idempotencyKeys } from '../../../kernel/protection/protection.sql'
 
@@ -39,6 +40,8 @@ export interface RetentionTarget {
 }
 
 const SETTINGS_ROW = 'retention'
+/** The periods as stored, in whole days by kind; a kind without one uses its default. */
+const StoredDays = z.object({ days: z.record(z.string(), z.number().int().min(1)).default({}) })
 const DAY_MS = 24 * 60 * 60 * 1000
 
 const targets = new Map<string, RetentionTarget>()
@@ -92,8 +95,7 @@ export function retentionTargets(): RetentionTarget[] {
 
 /** Stored periods, by key; kinds without one use their default. */
 async function storedDays(db: DbOrTx): Promise<Record<string, number>> {
-  const days = (await readCapabilitySettings(db, SETTINGS_ROW)).settings.days
-  return days && typeof days === 'object' ? days as Record<string, number> : {}
+  return (await readCoreSettings(db, SETTINGS_ROW, StoredDays, { days: {} })).days
 }
 
 function daysOf(target: RetentionTarget, stored: Record<string, number>): number {
@@ -139,7 +141,7 @@ export async function updateRetention(ctx: ServiceContext, input: UpdateRetentio
     const stored = await storedDays(tx)
     const changed = Object.entries(days).filter(([key, value]) => daysOf(targets.get(key)!, stored) !== value)
     if (!changed.length) return
-    await writeCapabilitySettings(tx, ctx, SETTINGS_ROW, { days: { ...stored, ...days } }, {})
+    await writeCoreSettings(tx, ctx, SETTINGS_ROW, { days: { ...stored, ...days } })
     await recordAudit(tx, ctx, {
       action: 'settings.update',
       targetType: 'service',
