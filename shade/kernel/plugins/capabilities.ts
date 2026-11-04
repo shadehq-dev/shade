@@ -73,13 +73,15 @@ export interface ProcessParams {
   maxRestarts?: number
 }
 
-/** A queue's parameters (the `queue` capability, decision 0010 point 19). */
+/** A queue's parameters (the `queue` capability, decision 0010 point 19, decision 0026). */
 export interface QueueParams {
   /** At most 20. */
   retries: number
   backoffMs: number
   /** At most 10. */
   concurrency: number
+  /** 1000..55000, default 30000: how long one try may take. */
+  timeoutMs?: number
 }
 
 /** A side container's parameters (the `sideContainer` entry, decision 0002 point 9). */

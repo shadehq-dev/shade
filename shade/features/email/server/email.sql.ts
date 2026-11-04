@@ -1,23 +1,21 @@
-import { index, integer, jsonb, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
-import type { EmailMessage } from '../shared/email'
+import { index, integer, jsonb, pgTable, text } from 'drizzle-orm/pg-core'
 import { createdAt, id } from '../../../kernel/db/columns'
 
-/** Every email sent or attempted (decision 0010), without its body: who, what, by whom, and whether it went out. */
+/**
+ * Every email sent or attempted (decision 0010), without its body: who, what, by whom, and whether it went out. An email
+ * that waits to be tried again waits on the queue (`email.send`, decision 0026), never here.
+ */
 export const emailLog = pgTable('email_log', {
   id: id(),
   to: jsonb('to').$type<string[]>().notNull(),
   subject: text('subject').notNull(),
   /** What sent it: `forms`, `test`. */
   source: text('source').notNull(),
-  /** `sent`, `failed` (given up), or `retrying` (known issue 3.8). */
+  /** `sent`, `failed` (given up), or `retrying` (on the queue, known issue 3.8). */
   status: text('status').notNull(),
   error: text('error'),
-  /** The message while it waits for another attempt; cleared once it is sent or given up (it holds personal data). */
-  message: jsonb('message').$type<EmailMessage>(),
   attempts: integer('attempts').notNull().default(1),
-  nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }),
   createdAt: createdAt()
 }, t => [
-  index('email_log_created_at_idx').on(t.createdAt),
-  index('email_log_retry_idx').on(t.status, t.nextAttemptAt)
+  index('email_log_created_at_idx').on(t.createdAt)
 ])

@@ -154,7 +154,7 @@ export { KV_PURGE_SCHEDULE, pluginKv } from '../features/kv/server'
 // Every trusted plugin's private files (decision 0010 point 21), and their purge on the worker container role.
 export { pluginFiles } from '../features/files/server'
 // Notifications (decision 0010 point 25): at once or at a set time; the worker sends what is due.
-export { cancelNotification, NOTIFY_SCHEDULE, notify, sendDueNotifications } from '../features/notify/server'
+export { cancelNotification, notify, notifyQueue, sendDueNotifications } from '../features/notify/server'
 export * from '../features/data/server/sources'
 export * from '../features/email/server/email'
 export * from '../features/payments/server/payments'
@@ -165,7 +165,7 @@ export { assignUserRoleAs, giveUserRole, listUserRoleOptions, listUserMembership
 export * from '../features/forms/server/forms'
 export { connectFormPlugin, disconnectFormPlugin, listFormPlugins, resendFormSubmission } from '../features/forms/server/deliveries'
 // Core's queues (decision 0010 point 19): the worker's relay and consumer run them.
-export { consumedQueues, OUTBOX_RELAY_EVERY_MS, relayOutbox, settleJob } from '../features/queue/server'
+export { consumedQueues, OUTBOX_RELAY_EVERY_MS, pluginOfJobQueue, relayOutbox, settleJob } from '../features/queue/server'
 // Outgoing signed webhooks (decision 0010 point 20): the Webhooks screen's services, and a plugin's events.
 export { createWebhookEndpoint, deleteWebhookEndpoint, failedWebhooksOf, listWebhookDeliveries, listWebhookEndpoints, listWebhookEvents, resendWebhookDelivery, sendWebhookEvent, setWebhookSeams, updateWebhookEndpoint } from '../features/webhooks/server'
 // Live updates (decision 0010 point 24): a plugin says a route's answer changed; the API streams it to the pages.

@@ -47,7 +47,6 @@
       "failed": "Failed",
       "retrying": "Retrying",
       "allStatuses": "All statuses",
-      "nextAttempt": "Next try {time}",
       "sources": {
         "forms": "Form",
         "test": "Test email",

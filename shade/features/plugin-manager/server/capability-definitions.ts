@@ -1,11 +1,10 @@
 import type * as z from 'zod'
-import { grewBy, linesWith, registerCapability, widerCapabilityData } from '../../../kernel/plugins/capabilities'
+import { grewBy, linesWith, registerCapability } from '../../../kernel/plugins/capabilities'
 import { adminPlacesOf, ADMIN_PLACE_KINDS } from '../shared/admin-parts'
 import {
   NetworkParamsSchema,
   NoCapabilityParams,
   ProcessCapabilityParamsSchema,
-  QueueParamsSchema,
   SideContainerParamsSchema
 } from '../shared/capabilities'
 
@@ -15,9 +14,9 @@ import {
  * admin (`allowedSources`, `sharedCollections`, `adminPlaces`) and the sandbox's (`adminPages`). The others
  * register with the feature that gives them: `users` (users), `personalData` (privacy), `forms` (forms), `content`
  * and `rebuild` (publishing), `email` (email), `payments` (payments), `kv` (kv), `files` (files), `webhooks` (webhooks),
- * `live` (live) and `notify` (notify).
+ * `live` (live), `notify` (notify) and `queue` (queue).
  *
- * Capabilities that are decided but not built yet (`queue`, `sideContainer`) are known, with their parameters, so a declaration that asks for one is refused or skipped in plain
+ * Capabilities that are decided but not built yet (`sideContainer`) are known, with their parameters, so a declaration that asks for one is refused or skipped in plain
  * words ("this SHADE does not offer it yet") rather than as unknown. Each provider's own definition replaces its entry
  * here when it is built (`registerCapability` replaces on re-register), as `kv`'s did: it registers from
  * `features/kv/server/manifest.ts`, for both kinds of plugin.
@@ -98,25 +97,6 @@ registerCapability<NetworkParams>({
   },
   canBeOptional: true,
   available: always
-})
-
-type QueueParams = z.infer<typeof QueueParamsSchema>
-registerCapability<QueueParams>({
-  name: 'queue',
-  allowedFor: 'trusted',
-  params: QueueParamsSchema,
-  lines: linesWith('queue', params => Object.keys(params.queues)),
-  words: params => Object.entries(params.queues).map(([name, queue]) => `${name}: ${queue.retries} retries, ${queue.concurrency} at a time`),
-  canBeOptional: true,
-  available: notYet,
-  wider: (prev, next) => [
-    ...Object.entries(next.queues).flatMap(([name, queue]) => {
-      const before = prev.queues[name]
-      return before ? [...grewBy(`${name} retries`, before.retries, queue.retries, 0), ...grewBy(`${name} concurrency`, before.concurrency, queue.concurrency, 1)] : []
-    }),
-    ...widerCapabilityData(prev.data, next.data)
-  ],
-  data: params => params.data
 })
 
 type SideContainerParams = z.infer<typeof SideContainerParamsSchema>

@@ -316,6 +316,7 @@
         "schedule": "Een taak die deze plugin op vaste tijden doet ({schedule}) is de laatste keer mislukt. Op de volgende vaste tijd probeert hij het opnieuw. Bekijk Fouten voor wat er misging.",
         "errors": "Deze plugin liep in de afgelopen twee uur tegen {count} fouten aan. Bekijk Fouten voor wat er misging, of neem contact op met de maker van de plugin.",
         "webhooks": "Een webhookgebeurtenis van deze plugin kwam na zes pogingen niet aan. Bekijk waarom en verstuur hem opnieuw onder Webhooks. | {count} webhookgebeurtenissen van deze plugin kwamen na elk zes pogingen niet aan. Bekijk waarom en verstuur ze opnieuw onder Webhooks.",
+        "jobs": "Een taak van deze plugin gaf het deze week na al zijn pogingen op. | {count} taken van deze plugin gaven het deze week na al hun pogingen op.",
         "deliveries": "Deze plugin heeft een formulierinzending na vijf pogingen niet ontvangen. Verstuur hem opnieuw onder Formulierinzendingen. | Deze plugin heeft {count} formulierinzendingen na elk vijf pogingen niet ontvangen. Verstuur ze opnieuw onder Formulierinzendingen.",
         "own": {
           "answered": "De plugin meldt zelf een probleem. Zijn melding staat hieronder.",

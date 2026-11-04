@@ -25,6 +25,8 @@ import '../features/paths/server/manifest'
 import '../features/payments/server/manifest'
 import '../features/plugin-manager/server/manifest'
 import '../features/publishing/server/manifest'
+// Plugins' jobs and the queue capability (decision 0026).
+import '../features/queue/server/manifest'
 import '../features/privacy/server/manifest'
 import '../features/retention/server/manifest'
 // The accounts a plugin's user columns refer to, which the personal data feature part checks (decision 0011).

@@ -136,6 +136,11 @@ may have per capability, and points 19 to 25 did not say it. As built: `queue`, 
 route's `http` line and hold for both; health (point 23) is no capability and covers both. Opening some of them to
 untrusted plugins is proposed in [0028](0028-more-capabilities-for-untrusted-plugins.md).
 
+*Amended* on 4 November 2026 by [0026](0026-later-work-on-one-queue.md) (later work on one queue): point 19's jobs get a
+time (`runAt`, waiting in Postgres until due) and a key (one waiting job per key), are kept finished for 7 days, and
+trusted plugins get their own (`jobs`, `enqueueJob`, the `queue` capability); email's retries and point 25's planned
+notifications are jobs, without pollers of their own.
+
 ## Context
 Plugins cover many kinds of client systems, and several need the same building blocks: a shop, bookings, event tickets
 and donations all take payments; forms, orders and bookings all send email. Built per plugin, each would be solved
@@ -406,7 +411,10 @@ parameters in [0008](0008-one-capabilities-declaration.md).
     `QueueConsumer` runs the jobs on the worker container role (point 16), retried with backoff. A job past its retries
     shows where it belongs (Dimitri, 31 October 2026: no list of its own): a form delivery (point 10, the first user) as
     failed on the Form submissions screen, sent again from there, and counted on its plugin's health card (point 23).
-    Plugins get queues of their own with the first plugin that needs one.
+    A job may wait until a time, in Postgres, and carry a key: one waiting job per key, replaced by the next (decision
+    [0026](0026-later-work-on-one-queue.md)). Email's retries and planned notifications (point 25) are jobs. Trusted
+    plugins declare their own kinds of job (manifest part `jobs`, parameters in the `queue` capability) and ask for one
+    with `enqueueJob`; each runs as the plugin, and one that gave up is in the error log and on its health card.
 20. **Outgoing signed webhooks** (`webhooks`, outgoing only; built 31 October 2026): a plugin sends events to other
     systems, to the addresses an admin sets up on the Webhooks screen; each request is signed with the Standard
     Webhooks spec (a secret per address) so the receiver can check it came from this instance, retried on the queue
@@ -528,7 +536,7 @@ parameters in [0008](0008-one-capabilities-declaration.md).
 | Open streams used to tie up the API | Each stream counts against its route's rate limit, ends after five minutes, and one address keeps at most ten open per container | `plugin-live.test.ts`: "answers as usual while the optional live capability is off, and keeps how many streams one address opens in check" |
 | A plugin's private file (an invoice) reached by someone who should not see it | Kept in Postgres, never served by SHADE; a plugin reaches only its own files, from the context SHADE gave its code, and serves them through its own routes after its own check | `shade/features/files/server/files.test.ts`: "keeps a plugin's files, replaces one by its key, lists them by prefix, and gives each plugin only its own", "refuses a plugin without the capability, core's own contexts, odd keys, and files past the plugin's total"; `shade-plugin-commerce` `server/service.test.ts`: "makes an invoice when an order is paid…" (the download needs `commerce.orders.read`) |
 | A plugin filling the database with files | At most 25 MB a file and the declared `maxBytes` together, checked under a lock per plugin so writes at the same moment can't pass it | `files.test.ts`: "refuses a plugin without the capability, core's own contexts, odd keys, and files past the plugin's total" |
-| A reminder sent twice, or after it was called off or its plugin switched off | Each due notification is claimed before it is sent (skipping rows another worker holds); a call-off and a plugin that is off are checked when it is due | `shade/features/notify/server/notify.test.ts`: "sends at once, or keeps it for its time, moves it by its key, and sends it once when due", "calls one off by its key, plans nothing when its change rolls back, and skips one whose plugin is off when due" |
+| A reminder sent twice, or after it was called off or its plugin switched off | Each notification is claimed before it is sent, by its job or a test's run; calling it off takes its job back, and a call-off and a plugin that is off are checked when it is due | `shade/features/notify/server/notify.test.ts`: "sends at once, or keeps it for its time, moves it by its key, and sends it once when due", "calls one off by its key, plans nothing when its change rolls back, and skips one whose plugin is off when due" |
 | A plugin sending messages it may not, or another plugin's | Only from the plugin's own context with the `notify` capability; keys are the plugin's own | `notify.test.ts`: "refuses a plugin without the capability, core's own contexts, a planned one without a key, and odd messages" |
 | A job that ran out of tries lost when Redis restarts | Recorded in Postgres where it belongs (a failed form delivery), before the job leaves the queue | `deliveries.test.ts`: "tries a failing delivery again by itself, and calls it failed only after its last try" |
 

@@ -1,0 +1,120 @@
+import { and, count, eq, gte, like } from 'drizzle-orm'
+import { afterCommit, asPlugin, pluginOfContext, type ServiceContext } from '../../../kernel/context'
+import type { DbOrTx } from '../../../kernel/db'
+import { forbidden, notFound } from '../../../kernel/errors'
+import { requireCapability } from '../../../kernel/plugins/capabilities'
+import type { ShadePlugin } from '../../../kernel/plugins/define'
+import { isPluginOn } from '../../../kernel/plugins/switch'
+import { announceJobs, cancelJob, defineQueue, enqueue, unregisterQueue, type EnqueueOptions } from './queue'
+import { queueOutbox } from './queue.sql'
+
+/*
+ * Plugins' jobs (decision 0026 point 4): a trusted plugin declares its kinds of job in its manifest (`jobs`, each
+ * `{ name, run, giveUp? }`) with their tries and limits in the `queue` capability, and asks for one with `enqueueJob`,
+ * in the transaction of its change. Each runs on the worker, on core's queue, as the plugin's own actor; a job that
+ * gave up counts on the plugin's health card. Its queue is `plugin:<plugin>:<job>`, never one of core's (`<part>.<queue>`).
+ */
+
+/** One try of a plugin's job: its data, the try (from 1), whether it is the last, and a signal for its time limit. */
+export type PluginJobRun<T = unknown> = (ctx: ServiceContext, data: T, job: { attempt: number, last: boolean, signal: AbortSignal }) => Promise<void>
+
+/** A kind of job of a plugin (manifest part `jobs`). */
+export interface PluginJob<T = unknown> {
+  /** A short name, unique in the plugin; its parameters are under it in `capabilities.queue.queues`. */
+  name: string
+  /** One try, as the plugin's own actor; throws to be tried again. */
+  run: PluginJobRun<T>
+  /** Past its tries, with the last error, as the plugin's own actor: say where it failed (optional). */
+  giveUp?: (ctx: ServiceContext, data: T, error: unknown) => Promise<void>
+}
+
+/** A queue's parameters in the `queue` capability. */
+export interface PluginQueueParams {
+  retries: number
+  backoffMs: number
+  concurrency: number
+  timeoutMs?: number
+}
+
+/** A try's time limit when the capability names none. */
+export const PLUGIN_JOB_TIMEOUT_MS = 30_000
+
+/** A plugin's job's queue name. */
+export const pluginJobQueue = (plugin: string, job: string) => `plugin:${plugin}:${job}`
+
+/** The plugin whose job's queue this is, or null for one of core's queues. */
+export function pluginOfJobQueue(queue: string): string | null {
+  const match = /^plugin:([^:]+):/.exec(queue)
+  return match ? match[1]! : null
+}
+
+const declaredQueues = (plugin: ShadePlugin): Record<string, PluginQueueParams> =>
+  (plugin.capabilities?.queue as { queues?: Record<string, PluginQueueParams> } | undefined)?.queues ?? {}
+
+/** The queues registered for plugins' jobs, so a new load forgets them. */
+let registered: string[] = []
+
+/** Forgets the plugins' job queues (the catalog loading again). */
+export function forgetPluginJobs(): void {
+  for (const name of registered) unregisterQueue(name)
+  registered = []
+}
+
+/** Registers a trusted plugin's jobs as queues, each run as the plugin's own actor while it is on. */
+export function registerPluginJobs(plugin: ShadePlugin): void {
+  const params = declaredQueues(plugin)
+  for (const job of plugin.jobs ?? []) {
+    const settings = params[job.name]
+    if (!settings) continue
+    const name = pluginJobQueue(plugin.name, job.name)
+    defineQueue<unknown>({
+      name,
+      concurrency: settings.concurrency,
+      retries: settings.retries,
+      backoffMs: settings.backoffMs,
+      timeoutMs: settings.timeoutMs ?? PLUGIN_JOB_TIMEOUT_MS,
+      handle: async (ctx, data, try_) => {
+        // While it is off, a job waits its tries out: switched on again in time, it runs.
+        if (!isPluginOn(plugin.name)) throw new Error('The plugin is off')
+        await job.run(asPlugin(ctx, plugin.name), data, try_)
+      },
+      giveUp: async (ctx, data, error) => {
+        await job.giveUp?.(asPlugin(ctx, plugin.name), data, error)
+      }
+    })
+    registered.push(name)
+  }
+}
+
+/** The declared job of the plugin whose context this is, with the `queue` capability; refused otherwise. */
+async function ownJob(ctx: ServiceContext, name: string): Promise<{ name: string }> {
+  const plugin = pluginOfContext(ctx)
+  if (!plugin) throw forbidden('Jobs are a plugin\'s own: use the context SHADE gave the plugin\'s code')
+  await requireCapability(ctx, 'queue')
+  const queue = pluginJobQueue(plugin, name)
+  if (!registered.includes(queue)) throw notFound(`The plugin has no job named "${name}" in its manifest's jobs`)
+  return { name: queue }
+}
+
+/**
+ * Asks for one of the plugin's jobs (decision 0026 point 4), with `data`, in the transaction of its change
+ * (`withDb(ctx, tx)`): it exists exactly when the change commits. `runAt` waits until then; `key` keeps one waiting job
+ * per key (a moved reminder replaces its job). Needs the `queue` capability; trusted plugins only.
+ */
+export async function enqueueJob<T>(ctx: ServiceContext, name: string, data: T, options: EnqueueOptions = {}): Promise<void> {
+  const queue = await ownJob(ctx, name)
+  await enqueue(ctx.db, queue as never, data, options)
+  await afterCommit(ctx, () => announceJobs(ctx))
+}
+
+/** Takes back the plugin's job waiting under `key`; whether there was one. */
+export async function cancelPluginJob(ctx: ServiceContext, name: string, key: string): Promise<boolean> {
+  return cancelJob(ctx.db, await ownJob(ctx, name), key)
+}
+
+/** How many of a plugin's jobs gave up since `since`: its health card (decision 0010 point 23). */
+export async function failedJobsOf(db: DbOrTx, plugin: string, since: Date): Promise<number> {
+  const [row] = await db.select({ value: count() }).from(queueOutbox)
+    .where(and(like(queueOutbox.queue, `plugin:${plugin}:%`), eq(queueOutbox.outcome, 'gave-up'), gte(queueOutbox.finishedAt, since)))
+  return row?.value ?? 0
+}

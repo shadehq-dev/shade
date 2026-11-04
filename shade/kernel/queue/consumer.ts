@@ -55,8 +55,8 @@ export interface QueueConsumerOptions {
   /** The jitter of a retry's wait (`retryDelay`): `Math.random` in production; injected in tests. */
   random?: () => number
   pollMs?: number
-  /** After a job is done (delivered, or given up): the outbox forgets it. */
-  onSettled?: (job: QueuedJob) => Promise<void>
+  /** After a job is done (delivered, or given up), with how it ended: the outbox marks it finished. */
+  onSettled?: (job: QueuedJob, outcome: { gaveUp: boolean, attempts: number, error?: unknown }) => Promise<void>
   /** What went wrong outside a handler (claiming, acking, `giveUp`), for the error log. */
   onError: (queue: string, error: unknown) => void
 }
@@ -150,6 +150,7 @@ export class QueueConsumer {
   async #run(queue: ConsumedQueue, job: QueuedJob): Promise<void> {
     const failure = await this.#try(queue, job)
     try {
+      let gaveUp = false
       if (failure === null) {
         await this.#options.queue.ack(queue.name, job.id)
       } else if (job.attempt <= queue.retries) {
@@ -172,8 +173,9 @@ export class QueueConsumer {
           this.#options.onError(queue.name, error)
         }
         await this.#options.queue.ack(queue.name, job.id)
+        gaveUp = true
       }
-      await this.#options.onSettled?.(job)
+      await this.#options.onSettled?.(job, gaveUp ? { gaveUp, attempts: job.attempt, error: failure!.error } : { gaveUp, attempts: job.attempt })
     } catch (error) {
       // Not acked: the job comes back after its claim runs out, and is tried again then.
       this.#options.onError(queue.name, error)

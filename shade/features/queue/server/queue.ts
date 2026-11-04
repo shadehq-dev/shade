@@ -1,5 +1,5 @@
 import { createRegistry } from '../../../kernel/registry'
-import { and, eq, isNull, lt, or } from 'drizzle-orm'
+import { and, eq, isNull, lt, lte, or, sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context'
 import { announce } from '../../../kernel/coordination/follow'
 import type { DbOrTx } from '../../../kernel/db'
@@ -14,10 +14,15 @@ import { queueOutbox } from './queue.sql'
  * - A part defines its queue once (`defineQueue`): its name, how many jobs at once, its tries and its handler, which
  *   runs as the system. A job is written with the change that asks for it (`enqueue`, in its transaction, into
  *   `queue_outbox`); after the commit, `announceJobs` wakes the worker's relay.
- * - The relay (`relayOutbox`, on the worker, woken by the `queue` channel and every 5 seconds) adds each new job to the
- *   queue (Redis) under its outbox id, so a job added twice runs once while the first is in flight, and marks it sent.
- *   A job sent but not done after `OUTBOX_RESEND_MS` is added again: Redis lost it (it keeps no data, decision 0003).
- * - The kernel's `QueueConsumer` runs them; a job done (delivered, or given up) leaves the outbox (`settleJob`).
+ * - Later work (decision 0026): a job may wait until `runAt`, in Postgres, and Redis only ever holds what is due. A job
+ *   with a `key` is the only one waiting with that key in its queue: the same key again replaces it (a moved reminder),
+ *   and `cancelJob` takes it back.
+ * - The relay (`relayOutbox`, on the worker, woken by the `queue` channel and every 5 seconds) adds each job that is due
+ *   to the queue (Redis) under its outbox id, so a job added twice runs once while the first is in flight, and marks it
+ *   sent. A job sent but not done after `OUTBOX_RESEND_MS` is added again: Redis lost it (it keeps no data, decision
+ *   0003).
+ * - The kernel's `QueueConsumer` runs them; a job done or given up is marked finished with its data cleared
+ *   (`settleJob`), and kept for its retention period, 7 days by default (`kept-data.ts`).
  * - Losing Redis loses no job, and a job may run twice: handlers are idempotent.
  * - Core's queues only: plugins get theirs with the first plugin that needs one (Dimitri, 31 October 2026).
  */
@@ -39,10 +44,15 @@ export interface QueueDefinition<T> extends QueueSettings {
 
 const queues = createRegistry<QueueDefinition<never>>('queue', 'refuse')
 
-/** Defines one of core's queues (at import, by the part that owns it). */
+/** Defines one of core's queues (at import, by the part that owns it), or a plugin's job (`plugin-jobs.ts`). */
 export function defineQueue<T>(definition: QueueDefinition<T>): QueueDefinition<T> {
   queues.register(definition.name, definition as QueueDefinition<never>)
   return definition
+}
+
+/** Forgets a queue: a plugin's job, when the catalog loads again. */
+export function unregisterQueue(name: string): void {
+  queues.unregister(name)
 }
 
 /** How a job travels: its outbox row's id and its data. */
@@ -69,13 +79,39 @@ export function consumedQueues(contextFor: (queue: string) => ServiceContext, op
   }))
 }
 
+/** When a job runs and what it replaces (decision 0026). */
+export interface EnqueueOptions {
+  /** Not before then; now when left out or past. */
+  runAt?: Date
+  /** One waiting job per key in its queue: a job with the same key, not finished, is replaced (its data and time). */
+  key?: string
+}
+
+/** The waiting jobs with a key: the partial unique index `enqueue` replaces on. */
+const waitingWithKey = sql`${queueOutbox.finishedAt} is null and ${queueOutbox.key} is not null`
+
 /**
  * Writes a job of `queue` with `data`, in the transaction of the change that asks for it (`tx`): it exists exactly
- * when the change commits. Call `announceJobs` after the commit, so the worker sends it at once.
+ * when the change commits. With `runAt` it waits until then; with `key` it replaces the job waiting under that key,
+ * which runs again from the start (a job already in flight for it may still run once: handlers check their record).
+ * Call `announceJobs` after the commit, so the worker sends a job that is due at once. Its outbox id.
  */
-export async function enqueue<T>(tx: DbOrTx, queue: QueueDefinition<T>, data: T): Promise<string> {
-  const [row] = await tx.insert(queueOutbox).values({ queue: queue.name, payload: data as object }).returning({ id: queueOutbox.id })
+export async function enqueue<T>(tx: DbOrTx, queue: QueueDefinition<T>, data: T, options: EnqueueOptions = {}): Promise<string> {
+  const values = { queue: queue.name, payload: data as object, runAt: options.runAt ?? new Date(), key: options.key ?? null }
+  const insert = tx.insert(queueOutbox).values(values)
+  const [row] = await (options.key === undefined
+    ? insert
+    : insert.onConflictDoUpdate({ target: [queueOutbox.queue, queueOutbox.key], targetWhere: waitingWithKey, set: { payload: values.payload, runAt: values.runAt, sentAt: null } })
+  ).returning({ id: queueOutbox.id })
   return row!.id
+}
+
+/** Takes back the job waiting under `key` in `queue` (decision 0026); whether there was one. One that ran stays finished. */
+export async function cancelJob(tx: DbOrTx, queue: { name: string }, key: string): Promise<boolean> {
+  const removed = await tx.delete(queueOutbox)
+    .where(and(eq(queueOutbox.queue, queue.name), eq(queueOutbox.key, key), isNull(queueOutbox.finishedAt)))
+    .returning({ id: queueOutbox.id })
+  return removed.length > 0
 }
 
 /** Wakes the worker's relay after a commit that wrote jobs; without Redis, its 5-second look finds them. */
@@ -84,12 +120,14 @@ export function announceJobs(ctx: Pick<ServiceContext, 'messages'>): void {
 }
 
 /**
- * Sends the outbox's new jobs to the queue, and the sent ones not done after `OUTBOX_RESEND_MS` again, each under its
- * outbox id (one job while it is in flight), then marks them sent. How many it sent.
+ * Sends the outbox's jobs that are due (`runAt` passed) to the queue, and the sent ones not done after
+ * `OUTBOX_RESEND_MS` again, each under its outbox id (one job while it is in flight), then marks them sent. How many it
+ * sent.
  */
 export async function relayOutbox(db: DbOrTx, queue: WorkQueue, now = new Date()): Promise<number> {
-  const due = or(isNull(queueOutbox.sentAt), lt(queueOutbox.sentAt, new Date(now.getTime() - OUTBOX_RESEND_MS)))
-  const rows = await db.select().from(queueOutbox).where(due).orderBy(queueOutbox.createdAt).limit(RELAY_BATCH)
+  const unsent = or(isNull(queueOutbox.sentAt), lt(queueOutbox.sentAt, new Date(now.getTime() - OUTBOX_RESEND_MS)))
+  const due = and(isNull(queueOutbox.finishedAt), lte(queueOutbox.runAt, now), unsent)
+  const rows = await db.select().from(queueOutbox).where(due).orderBy(queueOutbox.runAt, queueOutbox.createdAt).limit(RELAY_BATCH)
   for (const row of rows) {
     await queue.add(row.queue, { outbox: row.id, data: row.payload } satisfies JobPayload, { dedupeKey: row.id })
     // Only if no other relay marked it meanwhile; added twice, the dedupe key ran it once anyway.
@@ -98,21 +136,42 @@ export async function relayOutbox(db: DbOrTx, queue: WorkQueue, now = new Date()
   return rows.length
 }
 
-/** A job done (delivered, or given up): it leaves the outbox. */
-export async function settleJob(db: DbOrTx, job: QueuedJob): Promise<void> {
+/** How a job ended: done, or given up with its last error. */
+export interface JobOutcome {
+  gaveUp: boolean
+  attempts: number
+  error?: unknown
+}
+
+const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error)).slice(0, 500)
+
+/** Marks a job's row finished: how it ended, its data cleared (it may hold a person's); kept for its retention period. */
+async function finish(db: DbOrTx, id: string, outcome: JobOutcome): Promise<void> {
+  await db.update(queueOutbox).set({
+    finishedAt: new Date(),
+    outcome: outcome.gaveUp ? 'gave-up' : 'done',
+    attempts: outcome.attempts,
+    error: outcome.gaveUp && outcome.error !== undefined ? errorText(outcome.error) : null,
+    payload: {}
+  }).where(and(eq(queueOutbox.id, id), isNull(queueOutbox.finishedAt)))
+}
+
+/** A job done (delivered, or given up): its row is marked finished (`finish`). */
+export async function settleJob(db: DbOrTx, job: QueuedJob, outcome: JobOutcome = { gaveUp: false, attempts: job.attempt }): Promise<void> {
   const { outbox } = payloadOf(job)
-  if (typeof outbox === 'string') await db.delete(queueOutbox).where(eq(queueOutbox.id, outbox))
+  if (typeof outbox === 'string') await finish(db, outbox, outcome)
 }
 
 /**
- * Runs the outbox's jobs now, in this process, one try each as try `attempt` (tests; the worker runs them for real): a
- * job done, or failed on its last try (given up), leaves the outbox; one that failed with tries left stays. What it
- * ran, by queue, in order. A test steps through the tries itself (`attempt`); the waits between them, the claims and
- * the time limits are the consumer's alone (`QueueConsumer`), tested there.
+ * Runs the outbox's jobs that are due by `now` in this process, one try each as try `attempt` (tests; the worker runs
+ * them for real): a job done, or failed on its last try (given up), is finished; one that failed with tries left
+ * waits. What it ran, by queue, in order. A test steps through the tries itself (`attempt`); the waits between them,
+ * the claims and the time limits are the consumer's alone (`QueueConsumer`), tested there.
  */
-export async function runQueuedJobs(ctx: ServiceContext, attempt = 1): Promise<string[]> {
+export async function runQueuedJobs(ctx: ServiceContext, attempt = 1, now = new Date()): Promise<string[]> {
   const ran: string[] = []
-  for (const row of await ctx.db.select().from(queueOutbox).orderBy(queueOutbox.createdAt)) {
+  const due = and(isNull(queueOutbox.finishedAt), lte(queueOutbox.runAt, now))
+  for (const row of await ctx.db.select().from(queueOutbox).where(due).orderBy(queueOutbox.runAt, queueOutbox.createdAt)) {
     const definition = queues.get(row.queue)
     if (!definition) continue
     ran.push(row.queue)
@@ -122,8 +181,10 @@ export async function runQueuedJobs(ctx: ServiceContext, attempt = 1): Promise<s
     } catch (error) {
       if (!last) continue
       await definition.giveUp(ctx, row.payload as never, error)
+      await finish(ctx.db, row.id, { gaveUp: true, attempts: attempt, error })
+      continue
     }
-    await ctx.db.delete(queueOutbox).where(eq(queueOutbox.id, row.id))
+    await finish(ctx.db, row.id, { gaveUp: false, attempts: attempt })
   }
   return ran
 }

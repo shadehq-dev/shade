@@ -210,6 +210,9 @@ export { pluginKv } from '../features/kv/server/kv'
 export { pluginFiles, PLUGIN_FILE_MAX_BYTES } from '../features/files/server/files'
 // Notifications (decision 0010 point 25): `notify(ctx, message, { key, at })` now or at a set time; `cancelNotification`.
 export { cancelNotification, notify, type NotificationMessage } from '../features/notify/server/notify'
+// The plugin's jobs (decision 0026): `enqueueJob(ctx, name, data, { runAt, key })` in the change's transaction, run later on
+// the worker as the plugin (manifest part `jobs`, capability `queue`); `cancelPluginJob(ctx, name, key)` takes one back.
+export { cancelPluginJob, enqueueJob, type PluginJob } from '../features/queue/server/plugin-jobs'
 // Outgoing signed webhooks (decision 0010 point 20): `sendWebhookEvent(ctx, 'order.paid', data)`, in the change's transaction.
 export { sendWebhookEvent } from '../features/webhooks/server/webhooks'
 // Live updates (decision 0010 point 24): `sendLiveUpdate(ctx, 'order:<id>')` in the change's transaction (it goes once that

@@ -47,7 +47,6 @@
       "failed": "Mislukt",
       "retrying": "Wordt opnieuw geprobeerd",
       "allStatuses": "Alle statussen",
-      "nextAttempt": "Volgende poging {time}",
       "sources": {
         "forms": "Formulier",
         "test": "Testmail",

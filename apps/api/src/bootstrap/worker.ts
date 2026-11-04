@@ -7,6 +7,7 @@ import {
   coreSchedules,
   OUTBOX_RELAY_EVERY_MS,
   parseCron,
+  pluginOfJobQueue,
   pluginHealthSchedule,
   QueueConsumer,
   recordScheduleRun,
@@ -188,7 +189,12 @@ export async function startQueues(runtime: Runtime, options: { holder: string, c
     queue,
     consumer: options.holder,
     clock,
-    onSettled: job => settleJob(runtime.db, job),
+    onSettled: async (job, outcome) => {
+      await settleJob(runtime.db, job, outcome)
+      // A plugin's job that gave up goes to the error log as the plugin's (decision 0026), beside its health card's count.
+      const plugin = outcome.gaveUp ? pluginOfJobQueue(job.queue) : null
+      if (plugin) void runtime.reportError({ source: `plugin:${plugin}`, scope: `queue: ${job.queue}`, error: outcome.error })
+    },
     onError: (name, error) => {
       console.error(`[worker] the queue ${name}:`, error)
       report(error)

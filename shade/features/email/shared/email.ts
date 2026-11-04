@@ -97,13 +97,11 @@ export const EmailLogEntry = z.object({
   subject: z.string(),
   /** What sent it: `forms`, `test`. */
   source: z.string(),
-  /** `retrying`: it failed and is tried again later; `failed`: every attempt failed. */
+  /** `retrying`: it failed and is tried again later, on the queue; `failed`: every attempt failed. */
   status: z.enum(['sent', 'failed', 'retrying']),
   error: z.string().nullable(),
   /** How often it was tried. */
   attempts: z.number().int(),
-  /** When a `retrying` email is tried next; null otherwise. */
-  nextAttemptAt: Timestamp.nullable(),
   createdAt: Timestamp
 })
 export type EmailLogEntry = z.infer<typeof EmailLogEntry>

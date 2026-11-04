@@ -16,7 +16,8 @@ import { setPluginSwitch } from '../../../kernel/plugins/switch'
 import { createVault } from '../../../kernel/vault'
 import { updateEmailSettings } from '../../email/server/email'
 import { erasePersonalData, findPersonalData } from '../../privacy/server/privacy'
-import { cancelNotification, forgetNotifications, notify, scheduledNotifications, sendDueNotifications } from './notify'
+import { runQueuedJobs } from '../../queue/server/queue'
+import { cancelNotification, forgetNotifications, notify, notifyQueue, scheduledNotifications, sendDueNotifications } from './notify'
 
 /*
  * Notify (decision 0010 point 25; Dimitri, 31 October 2026): a plugin tells a person something now or at a set time,
@@ -46,7 +47,7 @@ describe.skipIf(!TEST_DATABASE_URL)('notifications of plugins (decision 0010 poi
   beforeEach(async () => {
     sent.length = 0
     setPluginSwitch(['salon', 'quiet'], ['salon', 'quiet'])
-    for (const table of [tables.notifications, tables.emailLog]) await test.db.delete(table)
+    for (const table of [tables.notifications, tables.emailLog, tables.queueOutbox]) await test.db.delete(table)
   })
 
   const system: Actor = { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'System' }
@@ -91,6 +92,26 @@ describe.skipIf(!TEST_DATABASE_URL)('notifications of plugins (decision 0010 poi
     expect(await sendDueNotifications(ctx(system), new Date(at.getTime() + 1000))).toEqual({ sent: 0, skipped: 1, failed: 0 })
     expect(sent).toEqual([])
     expect((await test.db.select().from(tables.notifications).where(eq(tables.notifications.key, 'reminder:e5')))[0]).toMatchObject({ status: 'skipped', error: 'The plugin is off' })
+  })
+
+  it('waits on the queue with its time and key, moved and called off with it, and is sent by its job when due (decision 0026)', async () => {
+    const jobs = async () => (await test.db.select().from(tables.queueOutbox)).filter(row => !row.finishedAt).map(row => ({ queue: row.queue, key: row.key, runAt: row.runAt }))
+    const at = new Date(Date.now() + 24 * hour)
+    await notify(salonCtx(), reminder(), { key: 'reminder:f6', at })
+    await notify(salonCtx(), reminder(), { key: 'reminder:f6', at: new Date(at.getTime() + hour) })
+    await notify(salonCtx(), reminder('bob@example.org'), { key: 'reminder:g7', at })
+    expect(await jobs()).toEqual([
+      { queue: notifyQueue.name, key: 'salon:reminder:f6', runAt: new Date(at.getTime() + hour) },
+      { queue: notifyQueue.name, key: 'salon:reminder:g7', runAt: at }
+    ])
+    await cancelNotification(salonCtx(), 'reminder:g7')
+    expect((await jobs()).map(job => job.key)).toEqual(['salon:reminder:f6'])
+    // Not due: its job waits. Due: the job sends it, once.
+    expect(await runQueuedJobs(ctx(system), 1, at)).toEqual([])
+    expect(await runQueuedJobs(ctx(system), 1, new Date(at.getTime() + 2 * hour))).toEqual([notifyQueue.name])
+    expect(sent.map(message => message.to)).toEqual([['ann@example.org']])
+    expect((await test.db.select().from(tables.notifications).where(eq(tables.notifications.key, 'reminder:f6')))[0]).toMatchObject({ status: 'sent' })
+    expect(await jobs()).toEqual([])
   })
 
   it('refuses a plugin without the capability, core\'s own contexts, a planned one without a key, and odd messages', async () => {

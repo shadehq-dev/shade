@@ -57,18 +57,13 @@ export const NetworkParamsSchema = z.strictObject({
   fromSettings: z.array(SettingName).max(20).optional()
 })
 
-/** `queue` (decision 0010 point 19): each queue's retries (at most 20), backoff and concurrency (at most 10). */
-export const QueueParamsSchema = z.strictObject({
-  queues: z.record(ShortName, z.strictObject({ retries: z.number().int().min(0).max(20), backoffMs: z.number().int().min(0).max(3_600_000), concurrency: z.number().int().min(1).max(10) })),
-  data: CapabilityDataSchema
-})
-
 /** `process` (decision 0010 point 16): each process with its mode and limits. */
 export const ProcessCapabilityParamsSchema = z.strictObject({ processes: z.record(ShortName, ProcessParamsSchema) })
 
 // Their own features' (each gives the capability, review foundation 3); here too for the plugin manager's screens.
 export { FilesParamsSchema } from '../../files/shared'
 export { NotifyParamsSchema } from '../../notify/shared'
+export { QueueParamsSchema } from '../../queue/shared'
 export { WebhookEventName, WebhooksParamsSchema } from '../../webhooks/shared'
 
 /** `sideContainer` (decision 0002 point 9): each container pinned by digest, with its memory, CPUs and ports. */
