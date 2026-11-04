@@ -81,9 +81,18 @@ export const SandboxRoute = z.object({
   cache: z.object({
     maxAgeSeconds: z.number().int().min(1).max(MAX_ROUTE_CACHE_SECONDS),
     staleWhileRevalidateSeconds: z.number().int().min(1).max(MAX_ROUTE_CACHE_SECONDS).optional()
-  }).strict().optional()
+  }).strict().optional(),
+  /**
+   * `GET` routes only, with the `live` capability (decision 0028): the live topic of its answer, with the route's
+   * `:params` as `{name}` (`order:{id}`). A page reading it asks again when the plugin says the topic changed
+   * (`live.send` on the bridge).
+   */
+  live: z.string().regex(/^(?:[A-Za-z0-9:._-]|\{[a-zA-Z][a-zA-Z0-9]*\})+$/, 'A live topic is letters, digits, :._- and {param}').max(200).optional()
 }).strict()
 export type SandboxRoute = z.infer<typeof SandboxRoute>
+
+/** The `{name}` placeholders of a sandbox route's live topic. */
+export const liveTopicParams = (topic: string): string[] => [...topic.matchAll(/\{([a-zA-Z][a-zA-Z0-9]*)\}/g)].map(match => match[1]!)
 
 /** The sandbox package (format 1), `<name>.shade-plugin.json`. */
 export const SandboxPackageFile = z.object({
@@ -139,6 +148,14 @@ export const SandboxPackageFile = z.object({
     if (route.auth === 'public' && !route.rateLimit) issue.addIssue({ code: 'custom', path: ['routes', index, 'rateLimit'], message: 'A public route needs a rate limit' })
     // The same rule as a trusted plugin's routes: only public GET routes may be cached (decision 0010 point 22).
     for (const message of routeCacheProblems(route, route.cache)) issue.addIssue({ code: 'custom', path: ['routes', index, 'cache'], message })
+    if (route.live !== undefined) {
+      if (route.method !== 'GET' || route.auth !== 'public') issue.addIssue({ code: 'custom', path: ['routes', index, 'live'], message: 'Only a public GET route has live updates' })
+      if (route.cache) issue.addIssue({ code: 'custom', path: ['routes', index, 'live'], message: 'A live route is never cached' })
+      const params = route.path.split('/').filter(part => part.startsWith(':')).map(part => part.slice(1))
+      for (const name of liveTopicParams(route.live)) {
+        if (!params.includes(name)) issue.addIssue({ code: 'custom', path: ['routes', index, 'live'], message: `{${name}} is not one of the route's :params` })
+      }
+    }
   })
 })
 export type SandboxPackageFile = z.infer<typeof SandboxPackageFile>

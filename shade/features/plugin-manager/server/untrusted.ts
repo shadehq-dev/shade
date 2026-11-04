@@ -1,7 +1,7 @@
 import { advisoryLock } from '../../../kernel/db'
 import { pluginReader, teamMemberIdOf } from '../../../kernel/actor'
 import { and, asc, eq, sql } from 'drizzle-orm'
-import type * as z from 'zod'
+import * as z from 'zod'
 import { asPlugin, forPlugin, systemContext, type ServiceContext } from '../../../kernel/context'
 import { announce } from '../../../kernel/coordination/follow'
 import type { DbOrTx } from '../../../kernel/db'
@@ -10,11 +10,13 @@ import type { HookHandlers } from '../../../kernel/hooks'
 import { assertCan } from '../../../kernel/permissions'
 import { readCapped } from '../../../kernel/read-capped'
 import { capabilityDefinition, capabilityNames, type PluginCapabilities, type ResolvedCapabilities } from '../../../kernel/plugins/capabilities'
-import type { PluginRequest, PluginRoute, ShadePlugin } from '../../../kernel/plugins/define'
+import { LIVE_TOPIC, type PluginRequest, type PluginRoute, type ShadePlugin } from '../../../kernel/plugins/define'
 import { installedPlugins, isUntrustedPlugin, validatePlugin } from '../../../kernel/plugins/loader'
 import { openSealed } from '../../../kernel/vault'
 import { recordAudit } from '../../audit/server'
 import { sendEmail } from '../../email/server'
+import { sendLiveUpdate } from '../../live/server'
+import { cancelNotificationsUnder, notify } from '../../notify/server'
 import { countPluginRefusal } from '../../errors/server'
 import { forgetKv, kvRowsOf, pluginKv, type KvValue } from '../../kv/server'
 import { getPublicEntry, listPublicEntries } from '../../entries/server'
@@ -84,6 +86,12 @@ const MAX_ROUTE_ANSWER_BYTES = 5 * 1024 * 1024
 /** Fills a route pattern's `:params` back in: the worker routes on the real path (`matchPluginRoute` refuses `.` and `..`). */
 function pathOf(pattern: string, params: Record<string, string>): string {
   return pattern.split('/').map(part => (part.startsWith(':') ? encodeURIComponent(params[part.slice(1)] ?? '') : part)).join('/') || '/'
+}
+
+/** A sandbox route's live topic with its params filled in (decision 0028); null when a value doesn't make a topic. */
+function liveTopicOf(template: string, params: Record<string, string>): string | null {
+  const topic = template.replace(/\{([a-zA-Z][a-zA-Z0-9]*)\}/g, (_, name: string) => params[name] ?? '')
+  return LIVE_TOPIC.test(topic) ? topic : null
 }
 
 /** What the hooks an untrusted plugin hears carry: names and ids of public content, nothing more. */
@@ -162,6 +170,10 @@ export function untrustedPluginOf(row: Pick<UntrustedRow, 'name' | 'version' | '
     // The API sets Cache-Control from it (public GET routes only, checked by the package's schema and again by the
     // loader); the plugin's own headers never reach the visitor.
     ...(route.cache ? { cache: route.cache } : {}),
+    // A page asking for live updates listens for the topic instead of the answer (decision 0028).
+    // A live route answers an object (decision 0028): the sandbox's JSON, passed on as it is (an answer that is a whole
+    // Response is never parsed), with no fields a page may bind to.
+    ...(route.live ? { live: (request: PluginRequest) => liveTopicOf(route.live!, request.params), answer: z.object({}) } : {}),
     handler: async (ctx: ServiceContext, request: PluginRequest) => {
       const answer = await sandbox.route(row.name, {
         method: route.method,
@@ -466,7 +478,7 @@ export async function exportUntrustedPluginData(ctx: ServiceContext, name: strin
  * What the bridge needs from the API: no actor (it acts as the plugin), the database, the vault, rebuilds, and the
  * counters its call limit counts on (decision 0003 point 3).
  */
-export type BridgeContext = Pick<ServiceContext, 'db' | 'vault' | 'rebuild' | 'hooks' | 'files' | 'apiUrl' | 'counters'>
+export type BridgeContext = Pick<ServiceContext, 'db' | 'vault' | 'rebuild' | 'hooks' | 'files' | 'apiUrl' | 'counters' | 'messages' | 'mail'>
 
 /** That the untrusted plugin is installed: NOT_FOUND otherwise, before anything else is looked at. */
 async function assertUntrusted(db: DbOrTx, plugin: string): Promise<void> {
@@ -551,12 +563,17 @@ const textOf = (params: Record<string, unknown>, name: string, max: number) => {
  * - `content.read|entries|entry` (`content`): a plugin's read model as the read API serves it, by its path under
  *   `/api/v1/content` (`/<plugin>/…`, JSON only), and published entries of collections with a public API.
  * - `email.admins` (`email`): a notification to the instance's admins, never to other addresses.
+ * - `live.send` (`live`, decision 0028): tells the pages reading its live routes that `topic` changed.
+ * - `notify.admins` and `notify.cancel` (`notify`, decision 0028): a message to each of the instance's admins, now or at
+ *   `at` under `key` (each admin's copy under `<key>:<admin id>`), and calling a planned one off. Never to other
+ *   addresses.
+ * Each call counts against the bridge's rate limit per plugin (`sandbox.calls`).
  * NOT_FOUND for an unknown plugin or method, FORBIDDEN for a capability it does not have (counted for the plugin),
  * VALIDATION for bad parameters.
  */
 export async function sandboxCall(ctx: BridgeContext, plugin: string, method: string, params: Record<string, unknown> = {}): Promise<unknown> {
   await assertUntrusted(ctx.db, plugin)
-  const need = (capability: 'kv' | 'content' | 'email') => needCapability(ctx.db, plugin, capability)
+  const need = (capability: 'kv' | 'content' | 'email' | 'live' | 'notify') => needCapability(ctx.db, plugin, capability)
   // The plugin's own reader (as its read models read): the plugin's actor, reading only, recorded as its context.
   const reader = forPlugin(Object.create(ctx, { actor: { value: pluginReader(plugin), enumerable: true }, via: { value: 'api', enumerable: true } }) as ServiceContext, plugin)
 
@@ -589,6 +606,29 @@ export async function sandboxCall(ctx: BridgeContext, plugin: string, method: st
       if (!admins.length) return null
       await sendEmail(reader, { to: admins.map(admin => admin.email).slice(0, 50), subject: `[${plugin}] ${subject}`, text })
       return null
+    }
+    case 'live.send': {
+      await need('live')
+      await sendLiveUpdate(asPlugin(ctx as ServiceContext, plugin), textOf(params, 'topic', 200))
+      return null
+    }
+    case 'notify.admins': {
+      await need('notify')
+      const subject = textOf(params, 'subject', 200)
+      const text = textOf(params, 'text', 20_000)
+      const at = params.at === undefined || params.at === null ? undefined : new Date(textOf(params, 'at', 40))
+      if (at && Number.isNaN(at.getTime())) throw validation('"at" must be a date and time (ISO 8601)')
+      const key = at ? textOf(params, 'key', 150) : undefined
+      const own = asPlugin(ctx as ServiceContext, plugin)
+      const admins = await ctx.db.select({ id: teamMembers.id, email: teamMembers.email }).from(teamMembers).where(and(eq(teamMembers.role, 'admin'), eq(teamMembers.active, true))).limit(50)
+      for (const admin of admins) {
+        await notify(own, { to: { email: admin.email }, subject: `[${plugin}] ${subject}`, text }, at ? { at, key: `${key}:${admin.id}` } : {})
+      }
+      return null
+    }
+    case 'notify.cancel': {
+      await need('notify')
+      return cancelNotificationsUnder(asPlugin(ctx as ServiceContext, plugin), textOf(params, 'key', 150))
     }
     default:
       throw notFound(`Unknown call "${method}"`)

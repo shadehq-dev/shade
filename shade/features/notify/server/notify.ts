@@ -1,5 +1,5 @@
 import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data'
-import { and, eq, getTableName, isNull, lte } from 'drizzle-orm'
+import { and, eq, getTableName, isNull, like, lte, or } from 'drizzle-orm'
 import * as z from 'zod'
 import { systemActor } from '../../../kernel/actor'
 import { asPlugin, type ServiceContext } from '../../../kernel/context'
@@ -97,6 +97,20 @@ export async function cancelNotification(ctx: ServiceContext, key: string): Prom
     .where(and(eq(notifications.plugin, plugin), eq(notifications.key, name), eq(notifications.status, 'scheduled'))).returning({ id: notifications.id })
   await cancelJob(ctx.db, notifyQueue, jobKey(plugin, name))
   return cancelled.length > 0
+}
+
+/**
+ * Calls off the plugin's planned notifications under `key`: the one with that key and those under `<key>:` (the
+ * admins' copies an untrusted plugin plans, decision 0028). How many were waiting.
+ */
+export async function cancelNotificationsUnder(ctx: ServiceContext, key: string): Promise<number> {
+  const plugin = await checked(ctx)
+  const name = parseInput(NotificationKey, key)
+  const cancelled = await ctx.db.update(notifications).set({ status: 'cancelled' })
+    .where(and(eq(notifications.plugin, plugin), eq(notifications.status, 'scheduled'), or(eq(notifications.key, name), like(notifications.key, `${name.replace(/[\\%_]/g, '\\$&')}:%`))))
+    .returning({ key: notifications.key })
+  for (const row of cancelled) await cancelJob(ctx.db, notifyQueue, jobKey(plugin, row.key))
+  return cancelled.length
 }
 
 /**

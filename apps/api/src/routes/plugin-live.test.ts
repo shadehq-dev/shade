@@ -36,7 +36,17 @@ const live = definePlugin({
           return { status }
         }
       },
-      { method: 'GET', path: '/mine', auth: 'user', answer: z.object({ status: z.string() }), live: () => 'mine', handler: async () => ({ status: 'mine' }) }
+      { method: 'GET', path: '/mine', auth: 'user', answer: z.object({ status: z.string() }), live: () => 'mine', handler: async () => ({ status: 'mine' }) },
+      // As an untrusted plugin's route answers (decision 0028): a whole Response of its own.
+      {
+        method: 'GET',
+        path: '/raw',
+        auth: 'public',
+        rateLimit: { limit: 100, windowMs: 60_000, key: 'ip' },
+        answer: z.object({}),
+        live: () => 'raw',
+        handler: async () => new Response(JSON.stringify({ status: 'raw' }), { headers: { 'content-type': 'application/json' } })
+      }
     ]
   }
 })
@@ -98,6 +108,19 @@ describe.skipIf(!TEST_DATABASE_URL)('live updates of plugins’ route answers (d
     // The same address without asking for a stream gets the answer, as before.
     const plain = await api.request('/api/v1/user/live-echo/note?id=n1', { headers: { 'x-forwarded-for': '203.0.113.80' } })
     expect(await plain.json()).toEqual({ status: 'draft' })
+  })
+
+  it('streams a route that answers a whole Response, as an untrusted plugin\'s do, and passes the Response on otherwise (decision 0028)', async () => {
+    const { api, ctx } = app()
+    const response = await stream(api, '/raw')
+    expect(response.headers.get('content-type')).toContain('text/event-stream')
+    const reader = response.body!.getReader()
+    await until(reader, 'ready')
+    await sendLiveUpdate(ctx, 'raw')
+    expect(await until(reader, 'changed')).toContain('event: changed')
+    await reader.cancel()
+    const plain = await api.request('/api/v1/user/live-echo/raw', { headers: { 'x-forwarded-for': '203.0.113.80' } })
+    expect(await plain.json()).toEqual({ status: 'raw' })
   })
 
   it('opens no stream for a call the route refuses, nor for one a user route doesn\'t let in', async () => {

@@ -91,7 +91,7 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
     }
   })
 
-  it('refuses schedule, process, queue, files, webhooks, live, notify, payments, users, rebuild and forms in a sandbox package', () => {
+  it('refuses schedule, process, queue, files, webhooks, payments, users, rebuild and forms in a sandbox package, and allows live and notify (decision 0028)', () => {
     const data = { purpose: 'labels.cache', personal: 'none' }
     const params: Partial<Record<CapabilityName, Record<string, unknown>>> = {
       process: presence,
@@ -100,8 +100,11 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
       webhooks: { events: { 'card.made': 'A card was made' } },
       notify: { channels: ['email'] }
     }
-    for (const name of ['schedule', 'process', 'queue', 'files', 'webhooks', 'live', 'notify', 'payments', 'users', 'rebuild', 'forms'] as const) {
+    for (const name of ['schedule', 'process', 'queue', 'files', 'webhooks', 'payments', 'users', 'rebuild', 'forms'] as const) {
       expect(validateCapabilities({ [name]: required(params[name] ?? {}) }, 'untrusted', { orchestrator: 'none' }, 'readme-cards').refused, name).toEqual([`readme-cards requires the ${name} capability, which needs a trusted plugin`])
+    }
+    for (const name of ['live', 'notify'] as const) {
+      expect(validateCapabilities({ [name]: required(params[name] ?? {}) }, 'untrusted').active, name).toEqual([name])
     }
     // So are the entries carried from the trusted plugins' manifest parts.
     for (const name of ['personalData', 'allowedSources', 'sharedCollections', 'adminPlaces'] as const) {

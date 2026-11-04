@@ -240,7 +240,8 @@ redirect, on its calls' time and size, and on trusted code calling past `pluginF
      orders or any personal data, schedules, user routes, user roles, `uses`, `requires` and `shares`, admin parts in
      Vue, and the hook `onErrorReported`. A later decision may open one of these as a capability of its own (old 0034's
      "later" list named writing content and jobs); never what a trusted plugin can do. Its page hooks hear only
-     public content, by id, for entries of collections with an address.
+     public content, by id, for entries of collections with an address. Opened since: live updates of its public GET
+     routes and notifications to the instance's admins ([0028](0028-more-capabilities-for-untrusted-plugins.md)).
    - **Its routes**: public ones under `/api/v1/user/<name>/…`, each with a rate limit; session ones under
      `/api/plugins/<name>/…`, which get the team member's id and role.
    - **Limits**: 10 seconds per call into the plugin, 1 MB per bridge call, a rate limit per plugin on the bridge. Each
