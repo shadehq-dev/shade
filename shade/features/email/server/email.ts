@@ -115,6 +115,15 @@ export async function languageGroups(db: DbOrTx, recipients: readonly string[]):
   return [...groups].map(([language, to]) => ({ language, to }))
 }
 
+/**
+ * Sends one email per language to `recipients` (`languageGroups`: an editor's own admin language, else the site's
+ * default), each composed by `compose` for its language: the business's side of a form, an order or a booking. Sends
+ * nothing without recipients. As `sendEmail` otherwise (`options`).
+ */
+export async function sendEmailInLanguages(ctx: ServiceContext, recipients: readonly string[], compose: (language: EmailLanguage) => Omit<z.input<typeof EmailMessage>, 'to'>, options: SendEmailOptions = {}): Promise<void> {
+  for (const { language, to } of await languageGroups(ctx.db, recipients)) await sendEmail(ctx, { ...compose(language), to }, options)
+}
+
 /** Waits before each next attempt of a failed email (known issue 3.8): 1 and 5 minutes, half an hour, 2 and 12 hours. */
 export const EMAIL_RETRY_DELAYS_MS = [60_000, 5 * 60_000, 30 * 60_000, 2 * 60 * 60_000, 12 * 60 * 60_000] as const
 

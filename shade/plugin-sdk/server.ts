@@ -270,7 +270,7 @@ export { findEntryLinks, findMediaReferences } from '../fields/references'
 export { isAvailable } from '../kernel/plugins/switch'
 
 // Capabilities with a provider in foundation (decision 0010).
-export { languageGroups, sendEmail } from '../features/email/server/email'
+export { languageGroups, sendEmail, sendEmailInLanguages } from '../features/email/server/email'
 // A file sent with an email (an invoice): its bytes as an attachment's base64 `content`.
 export { attachmentContent, type EmailAttachment } from '../features/email/shared/email'
 export { cancelPayment, createCheckout, getPaymentById, refundPayment } from '../features/payments/server/payments'

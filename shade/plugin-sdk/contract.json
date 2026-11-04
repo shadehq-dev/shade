@@ -297,6 +297,7 @@
       "resolveDataSource": { "since": "0.1.0", "kind": "value" },
       "saveEntry": { "since": "0.1.0", "kind": "value" },
       "sendEmail": { "since": "0.1.0", "kind": "value" },
+      "sendEmailInLanguages": { "since": "0.1.0", "kind": "value" },
       "sendLiveUpdate": { "since": "0.1.0", "kind": "value" },
       "sendWebhookEvent": { "since": "0.1.0", "kind": "value" },
       "settingsIn": { "since": "0.1.0", "kind": "value" },
