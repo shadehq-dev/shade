@@ -8,6 +8,8 @@ import '../features/users/server/alerts'
 export * from '../kernel/context'
 // The actor a plugin acts as when no editor started its work (decision 0008).
 export { pluginActor, pluginReader } from '../kernel/actor'
+// The actor of core's own work that no person started (decision 0027); contexts come from `systemContext`.
+export { systemActor } from '../kernel/actor'
 export * from '../features/team/server/auth'
 // Not `setPasswordHashCostForTests`: that one is for SHADE's own test setup only.
 export {

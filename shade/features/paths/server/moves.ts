@@ -1,8 +1,7 @@
 import { count, inArray, like, sql } from 'drizzle-orm'
-import type { ServiceContext } from '../../../kernel/context'
+import { systemContext, type ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
 import { onCoreEvent } from '../../../kernel/events'
-import { SYSTEM_ACTOR_ID } from '../../audit/server'
 import { readSiteSettings } from '../../settings/server'
 import { hasAddresses, languagesOf, publicAddresses } from './addresses'
 import { publicPaths } from './paths.sql'
@@ -32,8 +31,7 @@ export interface AddressMove {
  */
 export async function followPublicPaths(ctx: ServiceContext): Promise<AddressMove[]> {
   // The caller's context with the system as actor; the rest is read through, only when used.
-  const system = Object.create(ctx, { actor: { value: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'System' } } }) as ServiceContext
-  const current = await publicAddresses(system, languagesOf(await readSiteSettings(ctx.db)))
+  const current = await publicAddresses(systemContext(ctx, 'paths.moves', ctx.via), languagesOf(await readSiteSettings(ctx.db)))
   const moves: AddressMove[] = []
   await ctx.db.transaction(async (tx) => {
     const stored = new Map((await tx.select().from(publicPaths)).map(row => [row.key, row.path]))

@@ -1,6 +1,7 @@
 import { rebuildFrontends } from './frontends'
 import type { RebuildTrigger } from '../../../kernel/ports'
 import type { OutboundSeams } from '../../../kernel/outbound'
+import { systemActor } from '../../../kernel/actor'
 import { forPlugin, type ServiceContext } from '../../../kernel/context'
 import type { Database } from '../../../kernel/db'
 import { noopHooks } from '../../../kernel/hooks'
@@ -62,8 +63,8 @@ export function createRebuildTrigger(options: RebuildTriggerOptions): RebuildTri
   /** The rebuild in flight; the next burst waits for it. */
   let running: Promise<void> = Promise.resolve()
 
-  /** The system's context, or `{ db }` with no hooks when there is none. */
-  const systemContext = () => options.context?.() ?? ({ db, actor: null, via: 'cli', hooks: noopHooks } as unknown as ServiceContext)
+  /** The system's context, or `{ db }` as the system with no hooks when there is none (decision 0027). */
+  const systemContext = () => options.context?.() ?? ({ db, actor: systemActor('rebuild'), via: 'cli', hooks: noopHooks } as unknown as ServiceContext)
 
   async function call(burst: string[], requestedById: string | null): Promise<void> {
     // Other frontends rebuild too (decision 0017); their outcome is kept on each frontend, and a failure goes to the

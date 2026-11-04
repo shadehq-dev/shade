@@ -1,5 +1,5 @@
 import { PgTransaction } from 'drizzle-orm/pg-core'
-import { pluginActor, type Actor, type Via } from './actor'
+import { pluginActor, systemActor, type Actor, type Via } from './actor'
 import type { Database, DbOrTx } from './db'
 import type { HookRunner } from './hooks'
 import type { Cache, Counters, RebuildTrigger, EmailDriver, Leases, Messages, PaymentProvider, PreviewTokens, FilesDriver, ThreadChecks, WorkQueue } from './ports'
@@ -240,4 +240,17 @@ export function userRouteContext<C extends ServiceContext>(ctx: C, user: { id: s
   const plugin = pluginOfContext(ctx)
   if (!plugin) throw new Error('userRouteContext needs a context made for a plugin: userRouteContext(pluginContext(ctx, name), user)')
   return bindRequestUser(Object.create(ctx) as C, user.id, plugin)
+}
+
+/**
+ * The context for core's own work that no person started (decision 0027): `ctx` acting as the system actor
+ * (`systemActor`), audited as `system: <name>`, holding exactly `SYSTEM_ACTIONS`. Without spreading, so lazy parts
+ * (files, rebuild) stay lazy. The schedules' and queue's contexts on the worker, sending core's email for a person,
+ * reading the site's public addresses.
+ */
+export function systemContext<C extends ServiceContext>(ctx: C, name: string, via: Via = 'cli'): C {
+  return Object.create(ctx, {
+    actor: { value: systemActor(name), enumerable: true },
+    via: { value: via, enumerable: true }
+  }) as C
 }

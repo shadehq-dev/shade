@@ -2,6 +2,7 @@ import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data'
 import { registerCoreSchedule } from '../../../kernel/schedules/registry'
 import { and, eq, getTableName, inArray, lte, sql } from 'drizzle-orm'
 import * as z from 'zod'
+import { systemActor } from '../../../kernel/actor'
 import { asPlugin, type ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
 import { forbidden, parseInput, validation } from '../../../kernel/errors'
@@ -43,12 +44,13 @@ const NotificationKey = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9:._-]{0,199}$/, 
 const BATCH = 50
 
 /**
- * The context a channel sends in: core's own (no plugin), with the database, the vault for the email service's
- * secrets and the test driver. The notify capability covers its channels, so the plugin needs no `email` of its own.
+ * The context a channel sends in: core's own (no plugin), as the system (decision 0027), with the database, the vault
+ * for the email service's secrets and the test driver. The notify capability covers its channels, so the plugin needs
+ * no `email` of its own.
  */
 const channelContext = (ctx: ServiceContext): ServiceContext => ({
   db: ctx.db,
-  actor: null,
+  actor: systemActor('notify'),
   via: ctx.via,
   hooks: ctx.hooks,
   ...(ctx.vault ? { vault: ctx.vault } : {}),

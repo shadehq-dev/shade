@@ -301,6 +301,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   inTransaction: open('not a service: runs work in a transaction of the context\'s own database, as the same caller; reads nothing'),
   afterCommit: open('not a service: runs a step of the caller\'s own once its transaction committed; reads nothing'),
   withDb: open('not a service: puts the same context on another database handle (a transaction); reads nothing'),
+  systemContext: open('not a service: the same context acting as the system (decision 0027), which holds only SYSTEM_ACTIONS; reads nothing'),
   userRouteContext: open('not a service: binds the user of a user route to the context; reads nothing'),
 
   // A database and no actor: they cannot check one, so every caller has checked before (or is SHADE itself).

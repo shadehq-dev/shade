@@ -12,6 +12,9 @@ plugin role) and old 0070 point 5 (`visitors.groups`).
 announced between containers through Redis instead of re-read every few seconds (*What changed*; point 10's custom
 roles), as [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 3 says.
 
+*Amended* on 4 November 2026 by [0027](0027-a-system-actor.md) (a system actor): point 10's `Role` gains `system`,
+the actor of core's own work, holding only `SYSTEM_ACTIONS`; core's own email needs `email.send`.
+
 *Amended* on 22 October 2026 (naming pull requests 6 and 7, [0004](0004-the-code-and-the-api.md) point 18; settled with
 Dimitri): the team and users rename is built. The team's table is `team_members` (was `users`; the `auth_*` tables keep
 their `user_id` columns, Better Auth's `userId`), its part `features/team` (was `features/users`), its actions `team.*`
@@ -255,9 +258,10 @@ What changed against the old records:
 10. **Roles of the team.** `TeamRole` (the team's role type, `UserRole` before the team PR) is what a team account can have:
     `admin` (everything), `editor` (content, publishing, media and rebuilds; no team, tokens, settings or audit log) and
     `ai` (reads and drafts; never publishes, deletes, uploads or touches the site's configuration; `media.update`
-    limited to alt text). `Role` is `TeamRole` plus `plugin`, the role of a plugin acting as itself, which no account
-    can have (the team's schemas and the database enum refuse it): its rights come only from what its plugin declares
-    ([0008](0008-one-capabilities-declaration.md)). A person's name may not start with `plugin:`. These roles, and
+    limited to alt text). `Role` is `TeamRole` plus `plugin`, the role of a plugin acting as itself, and `system`,
+    the role of core's own work that no person started ([0027](0027-a-system-actor.md)), which no account can have
+    (the team's schemas and the database enum refuse both): a plugin's rights come only from what its plugin declares
+    ([0008](0008-one-capabilities-declaration.md)), the system's only from `SYSTEM_ACTIONS`. A person's name may not start with `plugin:`. These roles, and
     custom roles, are the team's only; users have the roles plugins declare
     ([0011](0011-visitors-routes-and-groups.md)).
 11. **Custom roles**: a named set of actions, stored in `custom_roles` (a key such as `blog-editor`, a name, a

@@ -114,6 +114,7 @@ export const MCP_COLLECTION_VERBS = ['read', 'create', 'update'] as const
  * collection's entries (`isMcpForbidden`), uploads, users, roles, tokens, settings, webhooks/rebuilds, audit log.
  */
 export const MCP_FORBIDDEN_ACTIONS: readonly Action[] = [
+  'email.send',
   'plugins.read',
   'plugins.manage',
   'releases.read',

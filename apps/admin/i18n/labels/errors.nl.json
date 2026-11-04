@@ -255,5 +255,6 @@
   "Only a list says what its items are": "Alleen een lijst zegt wat de items zijn",
   "Only text, a number or on/off is kept in the browser": "Alleen tekst, een getal of aan/uit wordt in de browser bewaard",
   "Styles are plain JSON data": "Stijlen zijn gewone JSON-gegevens",
-  "Text cannot stand here": "Tekst kan hier niet staan"
+  "Text cannot stand here": "Tekst kan hier niet staan",
+  "Core's own work is not a signed-in user": "Het eigen werk van SHADE is geen ingelogde gebruiker"
 }
