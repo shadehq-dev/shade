@@ -1,4 +1,5 @@
 import { isDomPropertyName, LINK_SCHEMES, MEDIA_SCHEMES, placeInside, placementProblem, TOP, urlProblem, WEB_SCHEMES, type Place, type TreeNode } from '@shadestack/tree'
+import { HTML_VOID_ELEMENTS } from './names'
 import type { AttributeValues, ResolvedElement, ResolvedNode } from './resolved'
 import { tokenize } from './tokenize'
 
@@ -69,7 +70,7 @@ const DROP_WITH_CONTENT = new Set([
   'dialog', 'search', 'selectedcontent'
 ])
 
-const VOID = new Set(['br', 'hr', 'img', 'wbr', 'col', 'source', 'track', 'input', 'meta', 'link', 'base', 'area', 'param', 'embed', 'frame'])
+const VOID = HTML_VOID_ELEMENTS
 
 const ID = /^[A-Za-z][\w-]{0,63}$/
 const CLASS = /^[A-Za-z0-9_-]{1,64}$/

@@ -10,7 +10,7 @@
  * properties and slots' content, which it renders with this component), `code` and `context` (what the page passes
  * along); one `code` lacks renders nothing. In edit mode it stands in its `shade-code` wrapper with its markers.
  */
-import { isWritableTag, writableAttributes, type ResolvedNode, type ServerIslandPayload } from '@shadestack/render'
+import { isVoidTag, isWritableTag, writableAttributes, type ResolvedNode, type ServerIslandPayload } from '@shadestack/render'
 import type { CodeComponents } from './code'
 import ShadeClientIsland from './ShadeClientIsland.astro'
 import ShadeServerIsland from './ShadeServerIsland.astro'
@@ -28,7 +28,6 @@ interface Props {
 }
 
 const { nodes, userApi, payloadOf, code, context } = Astro.props
-const VOID = new Set(['area', 'br', 'col', 'hr', 'img', 'input', 'source', 'track', 'wbr'])
 ---
 
 {nodes.map((node) => {
@@ -36,7 +35,7 @@ const VOID = new Set(['area', 'br', 'col', 'hr', 'img', 'input', 'source', 'trac
   if (node.kind === 'element') {
     if (!isWritableTag(node.tag)) return null
     const Tag = node.tag
-    return VOID.has(node.tag) ? <Tag {...writableAttributes(node.attributes)} /> : <Tag {...writableAttributes(node.attributes)}><Astro.self nodes={node.children} userApi={userApi} payloadOf={payloadOf} code={code} context={context} /></Tag>
+    return isVoidTag(node.tag) ? <Tag {...writableAttributes(node.attributes)} /> : <Tag {...writableAttributes(node.attributes)}><Astro.self nodes={node.children} userApi={userApi} payloadOf={payloadOf} code={code} context={context} /></Tag>
   }
   if (node.kind === 'client-island') return <ShadeClientIsland node={node} />
   // The icon set's own SVG (`@shadestack/render`'s icons.ts), written as it is.

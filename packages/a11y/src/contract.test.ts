@@ -1,4 +1,4 @@
-import { SCHEMA_VERSION, validateTree, type JsonValue, type TreeNode } from '@shadestack/tree'
+import { isVoid, SCHEMA_VERSION, validateTree, type JsonValue, type TreeNode } from '@shadestack/tree'
 import { describe, expect, it } from 'vitest'
 import contract from './fixtures/renderer-contract.json'
 import { renderPage, type Known, type RenderedNode } from './render'
@@ -25,7 +25,6 @@ interface ContractCase {
 const fixtures = contract as unknown as { cases: ContractCase[] }
 
 const ENGLISH = { code: 'en', fallback: 'en' }
-const VOID = new Set(['img', 'input', 'br', 'hr', 'source', 'track', 'wbr'])
 const escape = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
 
 /** An attribute as HTML: a text in English, a number, a boolean set or left out. */
@@ -45,7 +44,7 @@ function html(nodes: readonly RenderedNode[]): string {
         const classes = node.classes.length ? ` class="${node.classes.join(' ')}"` : ''
         const attributes = [...node.attributes].map(([name, value]) => attribute(name, value)).join('')
         const open = `<${node.tag}${attributes}${classes}>`
-        return VOID.has(node.tag) ? open : `${open}${html(node.children)}</${node.tag}>`
+        return isVoid(node.tag) ? open : `${open}${html(node.children)}</${node.tag}>`
       }
       default: throw new Error(`The fixture renders ${node.kind}, which isn't known when the page is checked`)
     }
