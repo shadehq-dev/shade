@@ -1,4 +1,4 @@
-import { ServiceHostError, type HostedService, type PersonalDataSubject, type ServiceHost, type ServiceHostCall, type ServiceHostErrorCode } from '@shadestack/core/services'
+import { ServiceHostError, type HostedService, type PersonalDataSubject, type ServiceHost, type ServiceHostCall, type ServiceHostErrorCode, type ServiceMetricSample } from '@shadestack/core/services'
 
 /*
  * The adapter `host` (decisions 0002 point 9 and 0024; shade-host plan step H5): SHADE's side of shade-host's API, on
@@ -59,11 +59,14 @@ export function createHostAdapter(options: HostAdapterOptions): ServiceHost {
   return {
     list: async () => (await request<{ services: HostedService[] }>('GET', '/v1/services')).services,
     register: async (declaration, trusted) => (await request<{ service: HostedService }>('POST', '/v1/services', { declaration, trusted })).service,
-    start: async name => (await request<{ service: HostedService }>('POST', path(name, '/start'))).service,
+    // The service's token on SHADE's API goes in the body, never in the address (the host keeps it, 0600).
+    start: async (name, token) => (await request<{ service: HostedService }>('POST', path(name, '/start'), { token })).service,
     stop: async name => (await request<{ service: HostedService }>('POST', path(name, '/stop'))).service,
     remove: async (name) => {
       await request<undefined>('DELETE', path(name))
     },
+    logs: async (name, lines) => (await request<{ lines: string[] }>('GET', path(name, `/logs?lines=${lines}`))).lines,
+    metrics: async (name, since) => (await request<{ samples: ServiceMetricSample[] }>('GET', path(name, `/metrics${since ? `?since=${encodeURIComponent(since)}` : ''}`))).samples,
     call: async (name: string, call: ServiceHostCall) => {
       const answer = await request<{ status: number, headers: Record<string, string>, body: string }>('POST', path(name, '/call'), {
         method: call.method,

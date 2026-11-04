@@ -131,6 +131,8 @@ GET /api/roles/actions                                             401       401
 GET /api/schedules                                                 401       401  200    200    401  401   401  401       401         401 401       200
 GET /api/schedules#pages                                           401       401  200    403    401  401   401  401       401         401 401       200
 GET /api/services                                                  401       401  403    403    401  401   401  401       401         401 401       200
+GET /api/services/:name/logs                                       401       401  403    403    401  401   401  401       401         401 401       404
+GET /api/services/:name/metrics                                    401       401  403    403    401  401   401  401       401         401 401       404
 GET /api/services/approve/factors                                  401       401  403    403    401  401   401  401       401         401 401       200
 GET /api/services/host                                            401       401  403    403    401  401   401  401       401         401 401       200
 GET /api/settings                                                  401       401  403    403    401  401   401  401       401         401 401       200

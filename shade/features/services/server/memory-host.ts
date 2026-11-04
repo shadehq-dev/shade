@@ -1,15 +1,21 @@
-import { ServiceHostError, type HostedService, type PersonalDataSubject, type ServiceHost, type ServiceHostAnswer, type ServiceHostCall } from '../../../kernel/ports'
+import { ServiceHostError, type HostedService, type PersonalDataSubject, type ServiceHost, type ServiceHostAnswer, type ServiceHostCall, type ServiceMetricSample } from '../../../kernel/ports'
 
 /*
  * A host in memory for tests (decision 0024): what shade-host keeps and answers, without Docker. A started service
  * runs at once; a call answers what `answer` says (an echo by default); personal data is what `kept` holds, by email
- * address or user id. `failNext` makes the next request fail with the host's error, as a host that is down or refuses.
+ * address or user id; the token each start brought is in `tokens`, its log lines in `logs` and its samples in
+ * `samples`. `failNext` makes the next request fail with the host's error, as a host that is down or refuses.
  */
 
 export interface MemoryServiceHost {
   host: ServiceHost
   /** The services it holds, by name, with whether each was registered as trusted. */
   services: Map<string, HostedService & { trusted: boolean, declaration: unknown }>
+  /** The token on SHADE's API the last start of each service brought (step H6), by name. */
+  tokens: Map<string, string>
+  /** Each service's log lines and samples, by name: what `logs` and `metrics` answer. */
+  logs: Map<string, string[]>
+  samples: Map<string, ServiceMetricSample[]>
   /** Every call it forwarded, with the service's name. */
   calls: (ServiceHostCall & { name: string })[]
   /** Every personal data request, in order. */
@@ -27,6 +33,9 @@ export function memoryServiceHost(): MemoryServiceHost {
   const calls: MemoryServiceHost['calls'] = []
   const personal: MemoryServiceHost['personal'] = []
   const kept: MemoryServiceHost['kept'] = new Map()
+  const tokens: MemoryServiceHost['tokens'] = new Map()
+  const logs: MemoryServiceHost['logs'] = new Map()
+  const samples: MemoryServiceHost['samples'] = new Map()
   let failure: ServiceHostError | undefined
   const state: MemoryServiceHost = {
     host: undefined as unknown as ServiceHost,
@@ -34,6 +43,9 @@ export function memoryServiceHost(): MemoryServiceHost {
     calls,
     personal,
     kept,
+    tokens,
+    logs,
+    samples,
     answer: (_name, call) => ({ status: 200, headers: { 'content-type': 'text/plain' }, body: new TextEncoder().encode(`${call.method} ${call.path}`) }),
     failNext: (error) => {
       failure = error
@@ -72,10 +84,11 @@ export function memoryServiceHost(): MemoryServiceHost {
       services.set(name, service)
       return view(service)
     },
-    start: async (name) => {
+    start: async (name, token) => {
       check()
       const service = found(name)
       if (service.status === 'running') throw new ServiceHostError('CONFLICT', `${name} is already running`)
+      tokens.set(name, token)
       Object.assign(service, { status: 'running', desired: 'running', startedAt: new Date().toISOString() })
       return view(service)
     },
@@ -89,6 +102,17 @@ export function memoryServiceHost(): MemoryServiceHost {
       check()
       found(name)
       services.delete(name)
+      tokens.delete(name)
+    },
+    logs: async (name, lines) => {
+      check()
+      found(name)
+      return (logs.get(name) ?? []).slice(-lines)
+    },
+    metrics: async (name, since) => {
+      check()
+      found(name)
+      return (samples.get(name) ?? []).filter(sample => !since || sample.at >= since)
     },
     call: async (name, call) => {
       check()

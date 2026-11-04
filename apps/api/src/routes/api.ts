@@ -218,7 +218,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   api.get('/plugins/health', pluginHealth.index)
 
   // The client's services (decision 0024): declarations, approving one after signing in again, and revoking; with a
-  // host, starting and stopping them there.
+  // host, starting and stopping them there, and their logs and metrics.
   api.group({ prefix: '/services' }, group => group
     .get('', services.index)
     .get('/host', services.host)
@@ -228,7 +228,9 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/:name/approve', services.approve)
     .post('/:name/revoke', services.revoke)
     .post('/:name/start', services.start)
-    .post('/:name/stop', services.stop))
+    .post('/:name/stop', services.stop)
+    .get('/:name/logs', services.logs)
+    .get('/:name/metrics', services.metrics))
 
   // The Plugins page: every plugin, its switch and settings, turning off and backups (decision 0007).
   api.group({ prefix: '/plugins/catalog' }, group => group

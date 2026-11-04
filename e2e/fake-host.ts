@@ -4,9 +4,13 @@ import { createServer, type Server } from 'node:http'
  * A stand-in for shade-host (decision 0024), for the browser tests: the API is pointed at it with SHADE_HOST_URL and
  * SHADE_HOST_TOKEN. It keeps the registered services in memory; a started one runs at once, a call answers its method
  * and path, and a service keeps no personal data. Only the routes SHADE uses, with the token on each.
+ * A start brings the service's token on SHADE's API (step H6): the host keeps it, never answers it, and the service's
+ * log says what SHADE's content API (at `apiUrl`) answered that token, as a running service calling it would see.
  */
-export function startFakeHost(token: string): Promise<{ server: Server, url: string }> {
+export function startFakeHost(token: string, apiUrl: string): Promise<{ server: Server, url: string }> {
   const services = new Map<string, { name: string, status: string, desired: string, isolation: string, restarts: number }>()
+  /** Each started service's token on SHADE's API, by name: kept here, never in an answer. */
+  const tokens = new Map<string, string>()
   const server = createServer(async (request, response) => {
     const chunks: Buffer[] = []
     for await (const chunk of request) chunks.push(chunk as Buffer)
@@ -31,16 +35,31 @@ export function startFakeHost(token: string): Promise<{ server: Server, url: str
     const action = match[2] ?? ''
     if (action === '' && request.method === 'DELETE') {
       services.delete(service.name)
+      tokens.delete(service.name)
       return json(204)
     }
     if (action === '/start') {
       if (service.status === 'running') return json(409, { error: { code: 'CONFLICT', message: `${service.name} is already running` } })
+      if (typeof body.token !== 'string' || !/^[!-~]{20,512}$/.test(body.token)) return json(422, { error: { code: 'VALIDATION', message: 'Send the token of the service: { token }' } })
+      tokens.set(service.name, body.token)
       Object.assign(service, { status: 'running', desired: 'running' })
       return json(202, { service })
     }
     if (action === '/stop') {
       Object.assign(service, { status: 'stopped', desired: 'stopped' })
       return json(200, { service })
+    }
+    if (action === '/logs') {
+      const kept = tokens.get(service.name)
+      const lines = [`${new Date().toISOString()} host started ${service.name}`]
+      if (kept) {
+        const answer = await fetch(`${apiUrl}/api/v1/content/site`, { headers: { authorization: `Bearer ${kept}` } }).then(response => response.status, () => 0)
+        lines.push(`${new Date().toISOString()} stdout SHADE's content API answered ${answer} to the service's token`)
+      }
+      return json(200, { lines })
+    }
+    if (action === '/metrics') {
+      return json(200, { samples: service.status === 'running' ? [{ at: new Date().toISOString(), cpuPercent: 1.5, memoryBytes: 64 * 1024 * 1024, memoryLimitBytes: 512 * 1024 * 1024, pids: 3, netRxBytes: 0, netTxBytes: 0, blockReadBytes: 0, blockWriteBytes: 0 }] : [] })
     }
     if (service.status !== 'running') return json(409, { error: { code: 'CONFLICT', message: `${service.name} is ${service.status}, not running` } })
     if (action === '/call') return json(200, { status: 200, headers: { 'content-type': 'text/plain' }, body: Buffer.from(`${String(body.method)} ${String(body.path)}`).toString('base64') })

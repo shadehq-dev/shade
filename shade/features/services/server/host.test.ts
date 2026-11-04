@@ -14,11 +14,12 @@ import { createLocalFiles } from '../../media/server/files'
 import { erasePersonalData, exportOwnPersonalData, findPersonalData } from '../../privacy/server/privacy'
 import { queueOutbox } from '../../queue/server/queue.sql'
 import type { TeamMember } from '../../team/shared/auth'
-import { createTeamMember } from '../../team/server/team'
+import { createTeamMember, resolveApiToken } from '../../team/server/team'
+import { apiTokens } from '../../team/server'
 import { deleteUser } from '../../users/server/users'
 import { users } from '../../users/server/users.sql'
 import { callService } from './calls'
-import { serviceHostState, startService, stopService } from './host'
+import { serviceHostState, serviceLogs, serviceMetrics, startService, stopService } from './host'
 import { serviceAccountErasures } from './kept-data'
 import { memoryServiceHost, type MemoryServiceHost } from './memory-host'
 import { registerService, revokeService } from './services'
@@ -28,7 +29,8 @@ import { services } from './services.sql'
  * The client's services on the host (decision 0024; shade-host plan step H5): an approved service is registered with
  * the host, started and stopped from the Services screen and taken off when revoked; plugins and core call it through
  * the host only, a plugin only what its services capability names; and what it keeps about people takes part in the
- * privacy tools (decision 0018). The host is the memory one; approval itself is services.test.ts's.
+ * privacy tools (decision 0018). Every start gives the service a new token through the host, and the screen reads its
+ * logs and metrics there (step H6). The host is the memory one; approval itself is services.test.ts's.
  */
 
 const DIGEST = 'a'.repeat(64)
@@ -116,6 +118,91 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s services on the host (decisio
       await expect(stopService(ctx, 'model')).rejects.toMatchObject({ code: 'FORBIDDEN' })
       await expect(serviceHostState(ctx)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     }
+  })
+
+  it('gives the service a new token at every start, through the host; the old one goes once the host has it (step H6)', async () => {
+    await approved()
+    const serviceTokens = () => test.db.select({ id: apiTokens.id }).from(apiTokens).where(eq(apiTokens.kind, 'service'))
+    await startService(asAnn(), 'model')
+    const first = memory.tokens.get('model')!
+    expect(first).toMatch(/^shd_/)
+    expect(await resolveApiToken(system(), first, 'read')).toEqual(serviceActor('model', ['content.read']))
+    const [row] = await test.db.select().from(services)
+    expect(row!.tokenId).toBe((await serviceTokens())[0]!.id)
+    // Audited with the token's prefix, never the token.
+    const [audit] = (await listAudit(system(), { action: 'services.start' })).items
+    expect(audit!.meta).toMatchObject({ tokenPrefix: first.slice(0, 10) })
+    expect(JSON.stringify(audit)).not.toContain(first)
+
+    // Started again: a new token, and the old one stops working.
+    await stopService(asAnn(), 'model')
+    await startService(asAnn(), 'model')
+    const second = memory.tokens.get('model')!
+    expect(second).not.toBe(first)
+    expect(await resolveApiToken(system(), first, 'read')).toBeNull()
+    expect(await resolveApiToken(system(), second, 'read')).toEqual(serviceActor('model', ['content.read']))
+
+    // A start the host refuses (it runs already) or that cannot reach it: the new token goes, the service's stays.
+    await expect(startService(asAnn(), 'model')).rejects.toMatchObject({ code: 'CONFLICT', key: 'services.errors.hostRefused' })
+    memory.failNext(new ServiceHostError('UNREACHABLE', 'shade-host:8090 did not answer'))
+    await expect(startService(asAnn(), 'model')).rejects.toMatchObject({ code: 'UNAVAILABLE' })
+    expect(await resolveApiToken(system(), second, 'read')).not.toBeNull()
+    expect(await serviceTokens()).toHaveLength(1)
+
+    // Revoked: its token goes with it.
+    await revokeService(asAnn(), 'model')
+    expect(await resolveApiToken(system(), second, 'read')).toBeNull()
+    expect(await serviceTokens()).toHaveLength(0)
+  })
+
+  it('refuses a start whose token would not work, and keeps no token when the service is revoked while it starts (step H6)', async () => {
+    await approved()
+    // The admin who approved it is gone: a token of theirs would not work.
+    await test.db.update(services).set({ approvedBy: null })
+    await expect(startService(asAnn(), 'model')).rejects.toMatchObject({ code: 'CONFLICT', key: 'services.errors.tokenStopped', params: { name: 'model' } })
+    expect(memory.services.has('model')).toBe(false)
+
+    // Revoked while the host starts it: the new token is deleted and the host is asked to stop it.
+    await test.db.update(services).set({ approvedBy: ann.id })
+    const start = memory.host.start
+    memory.host.start = async (name, token) => {
+      const started = await start(name, token)
+      await test.db.update(services).set({ status: 'revoked' }).where(eq(services.name, name))
+      return started
+    }
+    await expect(startService(asAnn(), 'model')).rejects.toMatchObject({ code: 'CONFLICT', key: 'services.errors.notApproved' })
+    expect(await resolveApiToken(system(), memory.tokens.get('model')!, 'read')).toBeNull()
+    expect(memory.services.get('model')).toMatchObject({ status: 'stopped' })
+  })
+
+  it('reads a service\'s logs and metrics on the host, for admins (step H6)', async () => {
+    await approved()
+    await startService(asAnn(), 'model')
+    const sample = (at: string) => ({ at, cpuPercent: 2.5, memoryBytes: 64 * 1024 * 1024, memoryLimitBytes: 512 * 1024 * 1024, pids: 4, netRxBytes: 1000, netTxBytes: 2000, blockReadBytes: 0, blockWriteBytes: 0 })
+    const lines = ['2026-11-04T10:00:00Z host started', '2026-11-04T10:00:01Z stdout listening on 8080', '2026-11-04T10:00:02Z host egress allowed api.example.com:443']
+    memory.logs.set('model', lines)
+    memory.samples.set('model', [sample('2026-11-04T09:00:00.000Z'), sample('2026-11-04T10:00:00.000Z')])
+    expect(await serviceLogs(asAnn(), 'model')).toEqual({ lines })
+    expect(await serviceLogs(asAnn(), 'model', { lines: '2' })).toEqual({ lines: lines.slice(1) })
+    expect(await serviceMetrics(asAnn(), 'model', { since: '2026-11-04T09:30:00Z' })).toEqual({ samples: [sample('2026-11-04T10:00:00.000Z')] })
+    expect((await serviceMetrics(asAnn(), 'model')).samples).toHaveLength(2)
+    await expect(serviceLogs(asAnn(), 'model', { lines: '0' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(serviceLogs(asAnn(), 'model', { lines: '5000' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(serviceMetrics(asAnn(), 'model', { since: 'yesterday' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(serviceLogs(asAnn(), 'nothing')).rejects.toMatchObject({ code: 'NOT_FOUND' })
+
+    // A host that is down, or that does not have it.
+    memory.failNext(new ServiceHostError('UNREACHABLE', 'shade-host:8090 did not answer'))
+    await expect(serviceLogs(asAnn(), 'model')).rejects.toMatchObject({ code: 'UNAVAILABLE', key: 'services.errors.hostUnreachable' })
+    memory.failNext(new ServiceHostError('NOT_FOUND', 'No service is registered as model'))
+    await expect(serviceMetrics(asAnn(), 'model')).rejects.toMatchObject({ code: 'CONFLICT', key: 'services.errors.notOnHost' })
+    // Admins only.
+    for (const ctx of [context({ id: ann.id, role: 'editor', name: 'Ed' }), context(pluginActor('shop')), context(serviceActor('model', ['services.read']))]) {
+      await expect(serviceLogs(ctx, 'model')).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      await expect(serviceMetrics(ctx, 'model')).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    }
+    withHost = false
+    await expect(serviceLogs(asAnn(), 'model')).rejects.toMatchObject({ code: 'CONFLICT', key: 'services.errors.noHost' })
   })
 
   it('takes a revoked service off the host, and takes it off later when the host could not then', async () => {
@@ -225,6 +312,35 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s services on the host (decisio
       memory.personal.length = 0
       await findPersonalData(asAnn(), { email: 'nobody@example.org' })
       expect(memory.personal).toEqual([])
+    })
+
+    it('erases the services first, outside a transaction: one that fails stops the erase before SHADE deletes anything', async () => {
+      await approved({ capabilities: { personalData: { purpose: 'Saved quotes', kept: 'user' } } })
+      await startService(asAnn(), 'model')
+      const [user] = await test.db.insert(users).values({ email: 'ann@example.org', name: 'Ann', emailVerified: true }).returning()
+      memory.kept.set('model', new Map([[user!.id, [{ quote: 12 }]]]))
+      // When the service is asked to erase, nothing of SHADE's went yet.
+      const accountsWhenAsked: number[] = []
+      const personalData = memory.host.personalData
+      memory.host.personalData = (async (name: string, operation: 'find' | 'erase', subject: { email: string }) => {
+        if (operation === 'erase') {
+          accountsWhenAsked.push((await test.db.select({ id: users.id }).from(users)).length)
+        }
+        return (personalData as (n: string, o: 'find' | 'erase', s: { email: string }) => Promise<unknown>)(name, operation, subject)
+      }) as typeof memory.host.personalData
+
+      // The service fails: the erase stops, and the account and its data stay.
+      memory.failNext(new ServiceHostError('BAD_GATEWAY', 'model answered 500'))
+      await expect(erasePersonalData(asAnn(), { email: 'ann@example.org' })).rejects.toMatchObject({ code: 'UNAVAILABLE', key: 'services.errors.serviceFailed' })
+      expect(await test.db.select({ id: users.id }).from(users)).toHaveLength(1)
+      expect(memory.kept.get('model')!.has(user!.id)).toBe(true)
+      expect((await listAudit(system(), { action: 'privacy.erase' })).items).toHaveLength(0)
+
+      // Asked again: the service first, then SHADE's own.
+      const erased = await erasePersonalData(asAnn(), { email: 'ann@example.org' })
+      expect(erased.deleted).toMatchObject({ 'services': 1, 'user-account': 1 })
+      expect(accountsWhenAsked).toEqual([1, 1])
+      expect(await test.db.select({ id: users.id }).from(users)).toHaveLength(0)
     })
 
     it('fails the lookup rather than leaving a service\'s data out unseen', async () => {

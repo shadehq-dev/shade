@@ -5,7 +5,8 @@ import type { ApprovedService, ServiceSecondFactors, ServiceView } from '../../s
  * Approving one service (decision 0024): the plain warning; what its declaration asks for (image and digest, limits,
  * ports, the hosts it calls, the actions its token may perform, the personal data it keeps); signing in again with the
  * password and a two-factor code or a passkey; the service's name typed. An admin with neither two-factor nor a passkey
- * is sent to their account page before anything is asked. Approved, it shows the service's token once.
+ * is sent to their account page before anything is asked. Approved on an instance without a host, it shows the
+ * service's token once; with a host there is none to show, since every start gives the service a new one (step H6).
  */
 const props = defineProps<{ service: ServiceView }>()
 const emit = defineEmits<{ close: [], done: [] }>()
@@ -68,8 +69,14 @@ async function approve() {
       method: 'POST',
       body: { confirm: typedName.value.trim(), password: password.value, ...factor }
     })
-    token.value = approved.token
-    toast.add({ title: t('services.approval.approved', { name: props.service.name }), color: 'success' })
+    if (approved.token) {
+      token.value = approved.token
+      toast.add({ title: t('services.approval.approved', { name: props.service.name }), color: 'success' })
+    } else {
+      // With a host: no token to copy, the host gives the service a new one at every start.
+      toast.add({ title: t('services.approval.approvedOnHost', { name: props.service.name }), color: 'success' })
+      emit('done')
+    }
     // Approved all the same: starting it from the list registers it with the host again.
     if (approved.hostError) toast.add({ title: t('services.host.approvedNotOnHost', { name: props.service.name, error: approved.hostError }), color: 'warning' })
   } catch (error) {

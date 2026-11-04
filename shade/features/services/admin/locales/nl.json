@@ -1,7 +1,7 @@
 {
   "services": {
     "title": "Diensten",
-    "info": "Diensten zijn de eigen programma's van de klant, in elke taal, die naast deze omgeving draaien op haar host (shade-host). Elke dienst zegt in zijn beschrijving (service.json) wat hij nodig heeft: zijn image, zijn limieten, de poorten waarop hij luistert, de hosts die hij aanroept, de acties die hij hier mag uitvoeren en de persoonsgegevens die hij bewaart. Een dienst goedkeuren geeft hem een eigen token dat precies die acties kan, en geeft zijn beschrijving aan de host, waar je hem start en stopt.",
+    "info": "Diensten zijn de eigen programma's van de klant, in elke taal, die naast deze omgeving draaien op haar host (shade-host). Elke dienst zegt in zijn beschrijving (service.json) wat hij nodig heeft: zijn image, zijn limieten, de poorten waarop hij luistert, de hosts die hij aanroept, de acties die hij hier mag uitvoeren en de persoonsgegevens die hij bewaart. Een dienst goedkeuren geeft zijn beschrijving aan de host, waar je hem start en stopt. Elke start geeft hem een nieuw eigen token dat precies die acties kan.",
     "add": "Dienst toevoegen",
     "addTitle": "Een dienst toevoegen",
     "declaration": "Beschrijving (service.json)",
@@ -53,7 +53,7 @@
       "stillOnHost": "Ingetrokken, maar nog op de host: trek hem nog een keer in om hem eraf te halen.",
       "start": "Starten",
       "stop": "Stoppen",
-      "started": "{name} start: de host haalt en scant eerst zijn image.",
+      "started": "{name} start met een nieuw token: de host haalt en scant eerst zijn image.",
       "stopped": "{name} is gestopt.",
       "startFailed": "De dienst kon niet worden gestart",
       "stopFailed": "De dienst kon niet worden gestopt",
@@ -95,12 +95,30 @@
       "approveFailed": "De dienst kon niet worden goedgekeurd",
       "approved": "{name} is goedgekeurd.",
       "copyNow": "Kopieer het token nu",
-      "notShownAgain": "Het wordt niet opnieuw getoond. Geef het aan de dienst: die stuurt het als bearer-token mee naar de content- en data-API.",
+      "notShownAgain": "Het wordt niet opnieuw getoond. Zonder host geef je het zelf aan de dienst: die stuurt het als bearer-token mee naar de content- en data-API.",
       "token": "Token",
       "copy": "Kopiëren",
       "copied": "Token gekopieerd",
       "copyFailed": "Kopiëren lukte niet: selecteer het token en kopieer het zelf",
-      "done": "Klaar"
+      "done": "Klaar",
+      "approvedOnHost": "{name} is goedgekeurd. Start de dienst: de host geeft hem zijn token."
+    },
+    "logs": {
+      "open": "Logs",
+      "title": "{name} op de host",
+      "use": "Gebruik (laatste dag)",
+      "noSamples": "Nog geen metingen: de host meet elke halve minuut zolang de dienst draait.",
+      "cpu": "CPU",
+      "cpuValue": "nu {now}%, hoogstens {peak}%",
+      "memory": "Geheugen",
+      "memoryValue": "nu {now} van {limit} MB, hoogstens {peak} MB",
+      "pids": "Processen",
+      "network": "Netwerk",
+      "networkValue": "{received} MB in, {sent} MB uit",
+      "sampled": "Laatste meting",
+      "lines": "Laatste regels van zijn log",
+      "noLines": "Nog niets in zijn log.",
+      "refresh": "Vernieuwen"
     },
     "errors": {
       "useForbidden": "\"{action}\" blijft bij beheerders: een dienst kan die nooit krijgen",
@@ -120,7 +138,8 @@
       "serviceTimeout": "{name} antwoordde niet op tijd",
       "serviceFailed": "{name} antwoordde niet: {message}",
       "bodyTooLarge": "De inhoud van een aanroep is hoogstens 1 MB",
-      "personalDataNoHost": "De dienst {name} bewaart persoonsgegevens, en er is geen host ingesteld om hem te bereiken: stel SHADE_HOST_URL en SHADE_HOST_TOKEN in"
+      "personalDataNoHost": "De dienst {name} bewaart persoonsgegevens, en er is geen host ingesteld om hem te bereiken: stel SHADE_HOST_URL en SHADE_HOST_TOKEN in",
+      "tokenStopped": "De beheerder die {name} goedkeurde is niet meer actief, dus zijn token zou niet werken: trek de dienst in en keur hem opnieuw goed"
     }
   }
 }

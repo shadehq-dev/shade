@@ -5,5 +5,5 @@
  */
 export * from './services'
 export { callService } from './calls'
-export { serviceHostState, startService, stopService } from './host'
+export { serviceHostState, serviceLogs, serviceMetrics, startService, stopService } from './host'
 export * from './services.sql'

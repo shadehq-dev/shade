@@ -1,7 +1,7 @@
 {
   "services": {
     "title": "Services",
-    "info": "Services are the client's own programs, in any language, that run beside this instance on its host (shade-host). Each one says in its declaration (service.json) what it needs: its image, its limits, the ports it serves, the hosts it calls, the actions it may perform here and the personal data it keeps. Approving a service gives it a token of its own that can do exactly those actions, and hands its declaration to the host, where you start and stop it.",
+    "info": "Services are the client's own programs, in any language, that run beside this instance on its host (shade-host). Each one says in its declaration (service.json) what it needs: its image, its limits, the ports it serves, the hosts it calls, the actions it may perform here and the personal data it keeps. Approving a service hands its declaration to the host, where you start and stop it. Every start gives it a new token of its own that can do exactly those actions.",
     "add": "Add a service",
     "addTitle": "Add a service",
     "declaration": "Declaration (service.json)",
@@ -53,7 +53,7 @@
       "stillOnHost": "Revoked, but still on the host: revoke it again to take it off.",
       "start": "Start",
       "stop": "Stop",
-      "started": "{name} is starting: the host gets and scans its image first.",
+      "started": "{name} is starting with a new token: the host gets and scans its image first.",
       "stopped": "{name} was stopped.",
       "startFailed": "The service could not be started",
       "stopFailed": "The service could not be stopped",
@@ -95,12 +95,30 @@
       "approveFailed": "The service could not be approved",
       "approved": "{name} is approved.",
       "copyNow": "Copy the token now",
-      "notShownAgain": "It is not shown again. Give it to the service: it sends it as a bearer token to the content and data APIs.",
+      "notShownAgain": "It is not shown again. Without a host, give it to the service yourself: it sends it as a bearer token to the content and data APIs.",
       "token": "Token",
       "copy": "Copy",
       "copied": "Token copied",
       "copyFailed": "Could not copy: select the token and copy it yourself",
-      "done": "Done"
+      "done": "Done",
+      "approvedOnHost": "{name} is approved. Start it: the host gives it its token."
+    },
+    "logs": {
+      "open": "Logs",
+      "title": "{name} on the host",
+      "use": "Use (last day)",
+      "noSamples": "No samples yet: the host takes one every half minute while it runs.",
+      "cpu": "CPU",
+      "cpuValue": "{now}% now, at most {peak}%",
+      "memory": "Memory",
+      "memoryValue": "{now} of {limit} MB now, at most {peak} MB",
+      "pids": "Processes",
+      "network": "Network",
+      "networkValue": "{received} MB in, {sent} MB out",
+      "sampled": "Last sample",
+      "lines": "Last lines of its log",
+      "noLines": "Nothing in its log yet.",
+      "refresh": "Refresh"
     },
     "errors": {
       "useForbidden": "\"{action}\" stays with admins: a service can never be given it",
@@ -120,7 +138,8 @@
       "serviceTimeout": "{name} did not answer in time",
       "serviceFailed": "{name} did not answer: {message}",
       "bodyTooLarge": "A call's body is at most 1 MB",
-      "personalDataNoHost": "The service {name} keeps personal data, and no host is set up to reach it: set SHADE_HOST_URL and SHADE_HOST_TOKEN"
+      "personalDataNoHost": "The service {name} keeps personal data, and no host is set up to reach it: set SHADE_HOST_URL and SHADE_HOST_TOKEN",
+      "tokenStopped": "The admin who approved {name} is no longer active, so its token would not work: revoke it and approve it again"
     }
   }
 }
