@@ -2,7 +2,7 @@
 
 import { createElement, useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react'
 import { callUserRoute } from '@shadestack/client/user'
-import { createIsland, listenIsland, type ResolvedClientIsland } from '@shadestack/render/island'
+import { connectIsland, createIsland, type ResolvedClientIsland } from '@shadestack/render/island'
 import { reactProps, renderNode } from './nodes'
 
 /*
@@ -18,12 +18,7 @@ export function ShadeClientIsland({ node }: { node: ResolvedClientIsland }): Rea
   const island = useMemo(() => createIsland(node.island, { callRoute: (plugin, route, options) => callUserRoute(plugin, route, options) }), [node.island])
   useSyncExternalStore(island.subscribe, island.version, island.version)
   const root = useRef<HTMLElement>(null)
-  useEffect(() => {
-    if (!root.current) return
-    const stop = listenIsland(root.current, island)
-    void island.start(root.current)
-    return stop
-  }, [island])
+  useEffect(() => (root.current ? connectIsland(island, root.current) : undefined), [island])
   return createElement('shade-island', { ...reactProps('shade-island', node.attributes), ref: root }, ...island.view().map((child, index) => renderNode(child, index)))
 }
 

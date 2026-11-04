@@ -1,6 +1,6 @@
 import { callUserRoute } from '@shadestack/client/user'
 import type { HeadData, RenderResult } from '@shadestack/render'
-import { createIsland, isScriptJson, reportRenderIssues, isWritableTag, listenIsland, writableAttributes, type Island, type ResolvedClientIsland, type ResolvedCode, type ResolvedNode } from '@shadestack/render/island'
+import { connectIsland, createIsland, isScriptJson, reportRenderIssues, isWritableTag, writableAttributes, type Island, type ResolvedClientIsland, type ResolvedCode, type ResolvedNode } from '@shadestack/render/island'
 import { defineComponent, h, onBeforeUnmount, onMounted, ref, shallowRef, useSSRContext, watch, type Component, type PropType, type VNodeChild } from 'vue'
 
 /*
@@ -74,37 +74,27 @@ export const ShadeClientIsland = defineComponent({
     const island = shallowRef<Island>(make(props.node.island))
     const version = shallowRef(island.value.version())
     const root = ref<HTMLElement | null>(null)
-    let mounted = false
+    // Runs in the browser once mounted (connectIsland), and again on the new island when its data changes.
     let stop = () => {}
-    let unsubscribe = () => {}
-    const attach = (current: Island) => {
-      unsubscribe = current.subscribe(() => {
-        version.value = current.version()
-      })
-      if (!mounted || !root.value) return
-      stop = listenIsland(root.value, current)
-      void current.start(root.value)
-    }
-    const detach = () => {
+    const connect = () => {
       stop()
-      unsubscribe()
-      stop = () => {}
-      unsubscribe = () => {}
+      const current = island.value
+      stop = root.value
+        ? connectIsland(current, root.value, () => {
+            version.value = current.version()
+          })
+        : () => {}
     }
-    attach(island.value)
     watch(() => props.node.island, (data) => {
-      detach()
       island.value = make(data)
       version.value = island.value.version()
-      attach(island.value)
+      if (root.value) connect()
     })
     onMounted(() => {
-      mounted = true
-      detach()
-      attach(island.value)
+      connect()
       void import('@shadestack/render/dom').then(dom => dom.defineWidgets())
     })
-    onBeforeUnmount(detach)
+    onBeforeUnmount(() => stop())
     return () => {
       void version.value
       return h('shade-island', { ...writableAttributes(props.node.attributes), ref: root }, island.value.view().map((child, index) => renderNode(child, index)))
