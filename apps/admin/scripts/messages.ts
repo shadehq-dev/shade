@@ -13,5 +13,8 @@ const root = fileURLToPath(new URL('../../../', import.meta.url))
 
 /** Every fixed error message in the server code of core and the API. */
 export function serverMessages(): string[] {
-  return messagesIn([join(root, 'shade'), join(root, 'apps/api/src')], ['node_modules', 'admin', 'site', 'locales', 'fixtures', 'testing', '.output', '.nuxt', '.data'])
+  // The packages whose checks plugins pass on to the admin (a component's tree, styles, interactions): the website
+  // plugin's refusals carry them.
+  const packages = ['tree', 'styles', 'expressions', 'interactions'].map(name => join(root, 'packages', name, 'src'))
+  return messagesIn([join(root, 'shade'), join(root, 'apps/api/src'), ...packages], ['node_modules', 'admin', 'site', 'locales', 'fixtures', 'conformance', 'testing', '.output', '.nuxt', '.data'])
 }

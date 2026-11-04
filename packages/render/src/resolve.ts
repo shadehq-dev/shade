@@ -35,6 +35,7 @@ import {
   textIn,
   TOP,
   type Action,
+  type ComponentDefinition,
   type ComponentInterface,
   type ComponentNode,
   type ElementNode,
@@ -99,19 +100,15 @@ export const INTERACTION_ATTRIBUTE = 'data-shade-interaction'
  * its place and is reported in `issues`, without the data's values (decision 0019).
  */
 
-/** A component of the website plugin's library, as the caller gives it: its tree (as stored), interface and settings. */
-export interface LibraryComponent {
-  /** The component's own node tree, as stored (any schema version: it is migrated). */
-  tree: unknown
+/**
+ * A component of a library, as the caller gives it: of its definition (`@shadestack/tree`'s `ComponentDefinition`, any
+ * schema version of its tree: it is migrated) the tree, defaults (the property's empty value without one), variants and
+ * default variant; with its interface, as `describeComponent` and its properties make it.
+ */
+export interface LibraryComponent extends Pick<ComponentDefinition, 'tree'>, Partial<Pick<ComponentDefinition, 'defaults' | 'variants' | 'defaultVariant'>> {
   interface: ComponentInterface
   /** The id its tree's local styles are keyed by (decision 0015). Default `component:<name>`. */
   treeId?: string
-  /** The value of each property an instance leaves unset (the property's empty value without one). */
-  defaults?: Readonly<Record<string, JsonValue>>
-  /** Each variant's classes for the component's top elements, and the defaults it changes. */
-  variants?: Readonly<Record<string, { classes?: readonly string[], props?: Readonly<Record<string, JsonValue>> }>>
-  /** The variant an instance without one gets. */
-  defaultVariant?: string
 }
 
 export type { LinkResolver } from './attributes'
