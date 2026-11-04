@@ -18,11 +18,15 @@ export function apiErrorMessage(error: unknown, fallback?: string): string {
 /**
  * Messages with a value filled in that the admin still shows in its own language: the English sentence's pattern, and
  * the shell's key that says it, given the pattern's groups as `target`. A build hook that answered with a redirect
- * (`buildHookRedirectMessage`, core's frontends and the website plugin alike) says where it points, scheme and host.
+ * (`buildHookRedirectMessage`, core's frontends and the website plugin alike) says where it points, scheme and host; so
+ * does a webhook address's delivery (`webhookRedirectMessage`).
  */
 const MESSAGE_PATTERNS: { pattern: RegExp, key: (target: string | undefined) => string }[] = [{
   pattern: /^The build hook answered with a redirect(?: to (\S+))?\. Update the build hook address to the new one\.$/,
   key: target => (target ? 'common.errors.buildHookRedirect' : 'common.errors.buildHookRedirectNowhere')
+}, {
+  pattern: /^The webhook answered with a redirect(?: to (\S+))?\. Update the webhook address to the new one\.$/,
+  key: target => (target ? 'common.errors.webhookRedirect' : 'common.errors.webhookRedirectNowhere')
 }]
 
 /**
