@@ -23,7 +23,7 @@ async function load() {
   try {
     view.value = await $fetch<PluginCapabilitiesView>(`/api/plugins/capabilities/${encodeURIComponent(props.plugin)}`)
   } catch (error) {
-    toast.add({ title: t('plugins.capabilities.loadFailed'), description: apiErrorMessage(error), color: 'error' })
+    toast.add({ title: t('pluginManager.capabilities.loadFailed'), description: apiErrorMessage(error), color: 'error' })
   }
 }
 watch(open, (value) => {
@@ -33,9 +33,9 @@ watch(open, (value) => {
 /** What a capability keeps, in words (decision 0018). */
 function dataWords(capability: PluginCapabilityView): string | null {
   if (!capability.data) return null
-  const personal = t(`plugins.capabilities.personal.${capability.data.personal}`)
-  const kept = capability.data.retention ? `${personal}, ${t('plugins.capabilities.retention', { kind: capability.data.retention })}` : personal
-  return t('plugins.capabilities.keepsData', { purpose: capability.data.purpose, personal: kept })
+  const personal = t(`pluginManager.capabilities.personal.${capability.data.personal}`)
+  const kept = capability.data.retention ? `${personal}, ${t('pluginManager.capabilities.retention', { kind: capability.data.retention })}` : personal
+  return t('pluginManager.capabilities.keepsData', { purpose: capability.data.purpose, personal: kept })
 }
 
 async function toggle(capability: PluginCapabilityView, on: boolean) {
@@ -43,9 +43,9 @@ async function toggle(capability: PluginCapabilityView, on: boolean) {
   try {
     const changed = await $fetch<PluginCapabilityView>(`/api/plugins/capabilities/${encodeURIComponent(props.plugin)}/${capability.name}`, { method: 'PATCH', body: { on } })
     if (view.value) view.value = { ...view.value, capabilities: view.value.capabilities.map(item => (item.name === changed.name ? changed : item)) }
-    toast.add({ title: t(on ? 'plugins.capabilities.switchedOn' : 'plugins.capabilities.switchedOff', { name: capability.name }), color: 'success' })
+    toast.add({ title: t(on ? 'pluginManager.capabilities.switchedOn' : 'pluginManager.capabilities.switchedOff', { name: capability.name }), color: 'success' })
   } catch (error) {
-    toast.add({ title: t('plugins.capabilities.switchFailed'), description: apiErrorMessage(error), color: 'error' })
+    toast.add({ title: t('pluginManager.capabilities.switchFailed'), description: apiErrorMessage(error), color: 'error' })
   } finally {
     busy.value = null
   }
@@ -59,11 +59,11 @@ async function toggle(capability: PluginCapabilityView, on: boolean) {
       variant="ghost"
       size="sm"
       trailing-icon="i-lucide-chevron-down"
-      :label="t('plugins.capabilities.title')"
+      :label="t('pluginManager.capabilities.title')"
     />
     <template #content>
       <p v-if="view && !capabilities.length" class="text-sm text-muted">
-        {{ t('plugins.capabilities.none') }}
+        {{ t('pluginManager.capabilities.none') }}
       </p>
       <ul v-else class="flex flex-col gap-3 text-sm">
         <li
@@ -73,16 +73,16 @@ async function toggle(capability: PluginCapabilityView, on: boolean) {
           :data-testid="`plugin-capability-${plugin}-${capability.name}`"
         >
           <div class="flex flex-wrap items-center gap-2">
-            <span class="text-highlighted">{{ t(`plugins.capabilities.describe.${capability.name}`) }}</span>
+            <span class="text-highlighted">{{ t(`pluginManager.capabilities.describe.${capability.name}`) }}</span>
             <code class="rounded bg-elevated px-1 text-xs text-default">{{ capability.name }}</code>
             <UBadge
-              :label="capability.need === 'required' ? t('plugins.capabilities.required') : t('plugins.capabilities.optional')"
+              :label="capability.need === 'required' ? t('pluginManager.capabilities.required') : t('pluginManager.capabilities.optional')"
               color="neutral"
               variant="outline"
               size="sm"
             />
             <UBadge
-              :label="capability.state === 'active' ? t('plugins.capabilities.active') : t('plugins.capabilities.skipped')"
+              :label="capability.state === 'active' ? t('pluginManager.capabilities.active') : t('pluginManager.capabilities.skipped')"
               :color="capability.state === 'active' ? 'success' : 'neutral'"
               variant="subtle"
               size="sm"
@@ -91,13 +91,13 @@ async function toggle(capability: PluginCapabilityView, on: boolean) {
               v-if="capability.need === 'optional' && manage && (capability.state === 'active' || capability.reason === 'admin')"
               :model-value="capability.state === 'active'"
               :loading="busy === capability.name"
-              :aria-label="t('plugins.capabilities.switchLabel', { name: capability.name })"
+              :aria-label="t('pluginManager.capabilities.switchLabel', { name: capability.name })"
               :data-testid="`plugin-capability-switch-${plugin}-${capability.name}`"
               @update:model-value="(on: boolean) => toggle(capability, on)"
             />
           </div>
           <p v-if="capability.reason" class="text-muted">
-            {{ capability.needsSetup ? t('plugins.capabilities.reason.needsSetup') : t(`plugins.capabilities.reason.${capability.reason}`) }}
+            {{ capability.needsSetup ? t('pluginManager.capabilities.reason.needsSetup') : t(`pluginManager.capabilities.reason.${capability.reason}`) }}
           </p>
           <ul v-if="capability.lines.length" class="list-disc ps-5 text-muted">
             <li v-for="line in capability.lines" :key="line">

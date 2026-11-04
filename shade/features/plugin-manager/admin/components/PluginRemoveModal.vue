@@ -11,18 +11,18 @@ const toast = useToast()
 
 async function remove(typed: string) {
   await $fetch(`/api/plugins/uploads/${props.name}/remove`, { method: 'POST', body: { confirmName: typed } })
-  toast.add({ title: t('plugins.untrusted.removed', { name: props.title }), color: 'success' })
+  toast.add({ title: t('pluginManager.untrusted.removed', { name: props.title }), color: 'success' })
 }
 </script>
 
 <template>
   <TypedConfirmModal
     :expected="name"
-    :title="t('plugins.untrusted.removeTitle', { name: title })"
-    :description="t('plugins.untrusted.removeDescription')"
-    :field-label="t('plugins.untrusted.confirmName', { name })"
-    :confirm-label="t('plugins.untrusted.remove')"
-    :failed="t('plugins.untrusted.removeFailed')"
+    :title="t('pluginManager.untrusted.removeTitle', { name: title })"
+    :description="t('pluginManager.untrusted.removeDescription')"
+    :field-label="t('pluginManager.untrusted.confirmName', { name })"
+    :confirm-label="t('pluginManager.untrusted.remove')"
+    :failed="t('pluginManager.untrusted.removeFailed')"
     :run="remove"
     @close="$emit('close')"
     @done="$emit('done')"
@@ -36,7 +36,7 @@ async function remove(typed: string) {
       size="sm"
       icon="i-lucide-download"
       class="self-start"
-      :label="t('plugins.untrusted.exportData')"
+      :label="t('pluginManager.untrusted.exportData')"
     />
   </TypedConfirmModal>
 </template>

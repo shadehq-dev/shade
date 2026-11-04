@@ -30,12 +30,12 @@ const firsts = computed(() => new Set(shown.value.filter((row, index) => shown.v
 const STATUS_COLORS = { running: 'success', starting: 'warning', backoff: 'warning', failed: 'error', stopped: 'neutral' } as const
 
 const columns: TableColumn<ProcessStatusView>[] = [
-  { accessorKey: 'process', header: () => t('plugins.processes.columns.process') },
-  { accessorKey: 'mode', header: () => t('plugins.processes.columns.mode') },
-  { accessorKey: 'holder', header: () => t('plugins.processes.columns.holder') },
-  { accessorKey: 'status', header: () => t('plugins.processes.columns.status') },
-  { accessorKey: 'restarts', header: () => t('plugins.processes.columns.restarts') },
-  { accessorKey: 'lastError', header: () => t('plugins.processes.columns.lastError') },
+  { accessorKey: 'process', header: () => t('pluginManager.processes.columns.process') },
+  { accessorKey: 'mode', header: () => t('pluginManager.processes.columns.mode') },
+  { accessorKey: 'holder', header: () => t('pluginManager.processes.columns.holder') },
+  { accessorKey: 'status', header: () => t('pluginManager.processes.columns.status') },
+  { accessorKey: 'restarts', header: () => t('pluginManager.processes.columns.restarts') },
+  { accessorKey: 'lastError', header: () => t('pluginManager.processes.columns.lastError') },
   { id: 'actions' }
 ]
 
@@ -43,9 +43,9 @@ const columns: TableColumn<ProcessStatusView>[] = [
 function noteOf(row: ProcessStatusView): string | null {
   if (!row.note) return null
   const standby = /^standby on (.+)$/.exec(row.note)
-  if (standby) return t('plugins.processes.standby', { holder: standby[1] })
-  if (row.note === 'standby') return t('plugins.processes.standbyAlone')
-  if (row.note.startsWith('lease lost')) return t('plugins.processes.leaseLost')
+  if (standby) return t('pluginManager.processes.standby', { holder: standby[1] })
+  if (row.note === 'standby') return t('pluginManager.processes.standbyAlone')
+  if (row.note.startsWith('lease lost')) return t('pluginManager.processes.leaseLost')
   return row.note
 }
 
@@ -53,10 +53,10 @@ async function restart(row: ProcessStatusView) {
   busy.value = row.process
   try {
     await $fetch(`/api/plugins/processes/${encodeURIComponent(row.plugin)}/${encodeURIComponent(row.process)}/restart`, { method: 'POST' })
-    toast.add({ title: t('plugins.processes.restarted', { process: row.process }), color: 'success' })
+    toast.add({ title: t('pluginManager.processes.restarted', { process: row.process }), color: 'success' })
     emit('restarted')
   } catch (error) {
-    toast.add({ title: t('plugins.processes.restartFailed'), description: apiErrorMessage(error), color: 'error' })
+    toast.add({ title: t('pluginManager.processes.restartFailed'), description: apiErrorMessage(error), color: 'error' })
   } finally {
     busy.value = null
   }
@@ -66,30 +66,30 @@ async function restart(row: ProcessStatusView) {
 <template>
   <div class="flex flex-col gap-1" :data-testid="`plugin-processes-${plugin}`">
     <h3 class="text-sm font-medium text-highlighted">
-      {{ t('plugins.processes.title') }}
+      {{ t('pluginManager.processes.title') }}
     </h3>
     <UTable
       :data="shown"
       :columns="columns"
-      :empty="t('plugins.processes.none')"
+      :empty="t('pluginManager.processes.none')"
       class="text-sm"
     >
       <template #process-cell="{ row }">
         <code class="text-xs">{{ row.original.process }}</code>
       </template>
       <template #mode-cell="{ row }">
-        {{ row.original.mode === 'singleton' ? t('plugins.processes.mode.singleton') : t('plugins.processes.mode.perInstance') }}
+        {{ row.original.mode === 'singleton' ? t('pluginManager.processes.mode.singleton') : t('pluginManager.processes.mode.perInstance') }}
       </template>
       <template #holder-cell="{ row }">
         <span class="text-xs text-muted">{{ row.original.holder }}</span>
         <span v-if="!row.original.seen" class="block text-xs text-warning">
-          {{ t('plugins.processes.notSeen', { date: formatDate(row.original.updatedAt) }) }}
+          {{ t('pluginManager.processes.notSeen', { date: formatDate(row.original.updatedAt) }) }}
         </span>
       </template>
       <template #status-cell="{ row }">
         <div class="flex flex-col items-start gap-0.5">
           <UBadge
-            :label="t(`plugins.processes.status.${row.original.status}`)"
+            :label="t(`pluginManager.processes.status.${row.original.status}`)"
             :color="STATUS_COLORS[row.original.status]"
             variant="subtle"
             :data-testid="`plugin-process-status-${plugin}-${row.original.process}`"
@@ -109,9 +109,9 @@ async function restart(row: ProcessStatusView) {
           variant="outline"
           size="sm"
           icon="i-lucide-rotate-ccw"
-          :label="t('plugins.processes.restart')"
+          :label="t('pluginManager.processes.restart')"
           :loading="busy === row.original.process"
-          :aria-label="t('plugins.processes.restartLabel', { process: row.original.process })"
+          :aria-label="t('pluginManager.processes.restartLabel', { process: row.original.process })"
           :data-testid="`plugin-process-restart-${plugin}-${row.original.process}`"
           @click="restart(row.original)"
         />

@@ -56,7 +56,7 @@ onMounted(async () => {
 })
 
 const hasSecondFactor = computed(() => !!review.value && (review.value.factors.twoFactor || review.value.factors.passkey))
-const findingWords = (finding: ApprovalFinding) => t(`plugins.approval.finding.${finding.kind}`, { subject: finding.subject, detail: finding.detail ?? '' })
+const findingWords = (finding: ApprovalFinding) => t(`pluginManager.approval.finding.${finding.kind}`, { subject: finding.subject, detail: finding.detail ?? '' })
 const findingItems = computed(() => (review.value?.checks.findings ?? []).map(finding => ({ label: findingWords(finding), value: finding.id })))
 const allAcknowledged = computed(() => (review.value?.checks.findings ?? []).every(finding => acknowledged.value.includes(finding.id)))
 const canApprove = computed(() => !!review.value?.summary && !review.value.problems.length && !review.value.summary.consent.refused.length
@@ -69,7 +69,7 @@ async function secondFactor(): Promise<{ code: string } | { passkey: Record<stri
   const options = await $fetch<Parameters<typeof passkeys.assert>[0]>('/api/plugins/approvals/reauthenticate/options', { method: 'POST' })
   const assertion = await passkeys.assert(options)
   if (!assertion) {
-    toast.add({ title: t('plugins.approval.passkeyFailed'), color: 'error' })
+    toast.add({ title: t('pluginManager.approval.passkeyFailed'), color: 'error' })
     return null
   }
   return { passkey: assertion }
@@ -88,10 +88,10 @@ async function approve() {
       method: 'POST',
       body: { hash, ticket, typedName: typedName.value.trim(), accepted: { capabilities, uses: review.value.summary.uses }, acknowledged: acknowledged.value }
     })
-    toast.add({ title: t('plugins.approval.approvedToast', { name }), color: 'success' })
+    toast.add({ title: t('pluginManager.approval.approvedToast', { name }), color: 'success' })
     emit('done')
   } catch (error) {
-    toast.add({ title: t('plugins.approval.approveFailed'), description: apiErrorMessage(error), color: 'error' })
+    toast.add({ title: t('pluginManager.approval.approveFailed'), description: apiErrorMessage(error), color: 'error' })
   } finally {
     password.value = ''
     code.value = ''
@@ -101,33 +101,33 @@ async function approve() {
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="t('plugins.approval.modalTitle', { name: pending.name })" :ui="{ content: 'sm:max-w-2xl' }">
+  <UModal v-model:open="open" :title="t('pluginManager.approval.modalTitle', { name: pending.name })" :ui="{ content: 'sm:max-w-2xl' }">
     <template #body>
       <div class="flex flex-col gap-4 text-sm" data-testid="plugin-approval">
         <UAlert
           color="error"
           variant="subtle"
           icon="i-lucide-shield-alert"
-          :description="t('plugins.approval.warning')"
+          :description="t('pluginManager.approval.warning')"
         />
         <div>
           <p class="font-medium text-highlighted">
-            {{ t('plugins.approval.package', { name: pending.name, version: pending.version }) }}
+            {{ t('pluginManager.approval.package', { name: pending.name, version: pending.version }) }}
           </p>
           <p v-if="pending.description" class="text-muted">
             {{ pending.description }}
           </p>
-          <code class="block break-all text-xs text-muted" :title="t('plugins.approval.hash')">{{ pending.hash }}</code>
+          <code class="block break-all text-xs text-muted" :title="t('pluginManager.approval.hash')">{{ pending.hash }}</code>
         </div>
 
         <p v-if="!review && !loadError" class="text-muted">
-          {{ t('plugins.approval.loading') }}
+          {{ t('pluginManager.approval.loading') }}
         </p>
         <UAlert
           v-if="loadError"
           color="error"
           variant="subtle"
-          :title="t('plugins.approval.loadFailed')"
+          :title="t('pluginManager.approval.loadFailed')"
           :description="loadError"
         />
 
@@ -138,7 +138,7 @@ async function approve() {
             color="error"
             variant="subtle"
             icon="i-lucide-key-round"
-            :description="t('plugins.approval.needsSecondFactor')"
+            :description="t('pluginManager.approval.needsSecondFactor')"
             data-testid="plugin-approval-needs-second-factor"
           >
             <template #actions>
@@ -147,7 +147,7 @@ async function approve() {
                 color="neutral"
                 variant="outline"
                 size="sm"
-                :label="t('plugins.approval.accountPage')"
+                :label="t('pluginManager.approval.accountPage')"
               />
             </template>
           </UAlert>
@@ -157,22 +157,22 @@ async function approve() {
               v-if="review.problems.length"
               color="error"
               variant="subtle"
-              :title="t('plugins.approval.cannotApprove')"
+              :title="t('pluginManager.approval.cannotApprove')"
               :description="review.problems.join(' ')"
               data-testid="plugin-approval-problems"
             />
 
             <section class="flex flex-col gap-2" data-testid="plugin-approval-checks">
               <h3 class="font-medium text-highlighted">
-                {{ t('plugins.approval.checks') }}
+                {{ t('pluginManager.approval.checks') }}
               </h3>
               <p class="text-xs text-muted">
-                {{ t('plugins.approval.checksHelp') }}
+                {{ t('pluginManager.approval.checksHelp') }}
               </p>
               <dl class="flex flex-col gap-2">
                 <div>
                   <dt class="text-muted">
-                    {{ t('plugins.approval.imports') }}
+                    {{ t('pluginManager.approval.imports') }}
                   </dt>
                   <dd v-if="review.checks.imports.length" class="flex flex-wrap gap-1">
                     <span v-for="item in review.checks.imports" :key="item.module" class="inline-flex items-center gap-1">
@@ -182,37 +182,37 @@ async function approve() {
                         color="warning"
                         variant="subtle"
                         size="sm"
-                        :label="t('plugins.approval.risky')"
+                        :label="t('pluginManager.approval.risky')"
                       />
                     </span>
                   </dd>
                   <dd v-else>
-                    {{ t('plugins.approval.noImports') }}
+                    {{ t('pluginManager.approval.noImports') }}
                   </dd>
                 </div>
                 <div>
                   <dt class="text-muted">
-                    {{ t('plugins.approval.declared') }}
+                    {{ t('pluginManager.approval.declared') }}
                   </dt>
                   <dd class="text-xs text-muted">
-                    {{ t('plugins.approval.declaredHelp') }}
+                    {{ t('pluginManager.approval.declaredHelp') }}
                   </dd>
                   <dd v-if="review.checks.declared.uses.length">
-                    {{ t('plugins.approval.uses') }}: <code class="text-xs">{{ review.checks.declared.uses.join(', ') }}</code>
+                    {{ t('pluginManager.approval.uses') }}: <code class="text-xs">{{ review.checks.declared.uses.join(', ') }}</code>
                   </dd>
                   <dd v-if="review.checks.declared.adminPlaces.length">
-                    {{ t('plugins.approval.adminPlaces') }}: <code class="text-xs">{{ review.checks.declared.adminPlaces.join(', ') }}</code>
+                    {{ t('pluginManager.approval.adminPlaces') }}: <code class="text-xs">{{ review.checks.declared.adminPlaces.join(', ') }}</code>
                   </dd>
                 </div>
                 <div data-testid="plugin-approval-vulnerable">
                   <dt class="text-muted">
-                    {{ t('plugins.approval.vulnerable', { date: formatDate(review.advisoriesAsOf) }) }}
+                    {{ t('pluginManager.approval.vulnerable', { date: formatDate(review.advisoriesAsOf) }) }}
                   </dt>
                   <dd v-if="!review.checks.vulnerable">
-                    {{ t('plugins.approval.vulnerableUnknown') }}
+                    {{ t('pluginManager.approval.vulnerableUnknown') }}
                   </dd>
                   <dd v-else-if="!review.checks.vulnerable.advisories.length">
-                    {{ t('plugins.approval.vulnerableNone', { count: review.checks.vulnerable.bundled }) }}
+                    {{ t('pluginManager.approval.vulnerableNone', { count: review.checks.vulnerable.bundled }) }}
                   </dd>
                   <template v-else>
                     <dd v-for="item in review.checks.vulnerable.advisories" :key="`${item.bundled}:${item.id}`">
@@ -222,36 +222,36 @@ async function approve() {
                 </div>
                 <div>
                   <dt class="text-muted">
-                    {{ t('plugins.approval.hosts') }}
+                    {{ t('pluginManager.approval.hosts') }}
                   </dt>
-                  <dd>{{ review.checks.hosts.declared.length ? t('plugins.approval.hostsDeclared', { hosts: review.checks.hosts.declared.join(', ') }) : t('plugins.approval.hostsNone') }}</dd>
+                  <dd>{{ review.checks.hosts.declared.length ? t('pluginManager.approval.hostsDeclared', { hosts: review.checks.hosts.declared.join(', ') }) : t('pluginManager.approval.hostsNone') }}</dd>
                   <dd v-if="review.checks.hosts.undeclared.length">
-                    {{ t('plugins.approval.hostsUndeclared', { hosts: review.checks.hosts.undeclared.join(', ') }) }}
+                    {{ t('pluginManager.approval.hostsUndeclared', { hosts: review.checks.hosts.undeclared.join(', ') }) }}
                   </dd>
                 </div>
                 <div>
                   <dd v-if="review.checks.testEntries.length">
-                    {{ t('plugins.approval.testEntries', { entries: review.checks.testEntries.join(', ') }) }}
+                    {{ t('pluginManager.approval.testEntries', { entries: review.checks.testEntries.join(', ') }) }}
                   </dd>
-                  <dd>{{ review.checks.environmentReads ? t('plugins.approval.environment', { count: review.checks.environmentReads }) : t('plugins.approval.noEnvironment') }}</dd>
+                  <dd>{{ review.checks.environmentReads ? t('pluginManager.approval.environment', { count: review.checks.environmentReads }) : t('pluginManager.approval.noEnvironment') }}</dd>
                 </div>
                 <div>
                   <dt class="text-muted">
-                    {{ t('plugins.approval.stylesheet') }}
+                    {{ t('pluginManager.approval.stylesheet') }}
                   </dt>
-                  <dd>{{ review.checks.stylesheetScoped === null ? t('plugins.approval.stylesheetNone') : review.checks.stylesheetScoped ? t('plugins.approval.stylesheetScoped') : t('plugins.approval.stylesheetUnscoped') }}</dd>
+                  <dd>{{ review.checks.stylesheetScoped === null ? t('pluginManager.approval.stylesheetNone') : review.checks.stylesheetScoped ? t('pluginManager.approval.stylesheetScoped') : t('pluginManager.approval.stylesheetUnscoped') }}</dd>
                 </div>
               </dl>
               <UCheckboxGroup
                 v-if="findingItems.length"
                 v-model="acknowledged"
                 :items="findingItems"
-                :legend="t('plugins.approval.acknowledgeTitle')"
-                :description="t('plugins.approval.acknowledgeHelp')"
+                :legend="t('pluginManager.approval.acknowledgeTitle')"
+                :description="t('pluginManager.approval.acknowledgeHelp')"
                 data-testid="plugin-approval-findings"
               />
               <p v-else class="text-muted">
-                {{ t('plugins.approval.noFindings') }}
+                {{ t('pluginManager.approval.noFindings') }}
               </p>
             </section>
 
@@ -266,12 +266,12 @@ async function approve() {
 
             <section class="flex flex-col gap-2">
               <h3 class="font-medium text-highlighted">
-                {{ t('plugins.approval.reauthenticate') }}
+                {{ t('pluginManager.approval.reauthenticate') }}
               </h3>
               <p class="text-xs text-muted">
-                {{ t('plugins.approval.reauthenticateHelp') }}
+                {{ t('pluginManager.approval.reauthenticateHelp') }}
               </p>
-              <UFormField :label="t('plugins.approval.password')" name="password">
+              <UFormField :label="t('pluginManager.approval.password')" name="password">
                 <UInput
                   v-model="password"
                   type="password"
@@ -280,7 +280,7 @@ async function approve() {
                   data-testid="plugin-approval-password"
                 />
               </UFormField>
-              <UFormField v-if="method === 'code'" :label="t('plugins.approval.code')" name="code">
+              <UFormField v-if="method === 'code'" :label="t('pluginManager.approval.code')" name="code">
                 <UInput
                   v-model="code"
                   autocomplete="one-time-code"
@@ -289,19 +289,19 @@ async function approve() {
                 />
               </UFormField>
               <p v-else class="text-muted">
-                {{ t('plugins.approval.passkey') }}
+                {{ t('pluginManager.approval.passkey') }}
               </p>
               <UButton
                 v-if="review.factors.twoFactor && review.factors.passkey"
                 color="neutral"
                 variant="link"
                 class="self-start px-0"
-                :label="method === 'code' ? t('plugins.approval.usePasskey') : t('plugins.approval.useCode')"
+                :label="method === 'code' ? t('pluginManager.approval.usePasskey') : t('pluginManager.approval.useCode')"
                 @click="method = method === 'code' ? 'passkey' : 'code'"
               />
             </section>
 
-            <UFormField :label="t('plugins.approval.typeName', { name: pending.name })" name="typedName">
+            <UFormField :label="t('pluginManager.approval.typeName', { name: pending.name })" name="typedName">
               <UInput
                 v-model="typedName"
                 autocomplete="off"
@@ -324,7 +324,7 @@ async function approve() {
         <UButton
           color="warning"
           :icon="method === 'passkey' ? 'i-lucide-key-round' : undefined"
-          :label="t('plugins.approval.approve')"
+          :label="t('pluginManager.approval.approve')"
           :loading="busy"
           :disabled="!canApprove"
           data-testid="plugin-approval-confirm"

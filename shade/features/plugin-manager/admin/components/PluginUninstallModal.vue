@@ -13,18 +13,18 @@ const toast = useToast()
 
 async function uninstall(typed: string) {
   await $fetch(`/api/plugins/catalog/${props.name}/uninstall`, { method: 'POST', body: { confirm: typed } })
-  toast.add({ title: t('plugins.uninstall.done', { name: props.title }), color: 'success' })
+  toast.add({ title: t('pluginManager.uninstall.done', { name: props.title }), color: 'success' })
 }
 </script>
 
 <template>
   <TypedConfirmModal
     :expected="name"
-    :title="t('plugins.uninstall.title', { name: title })"
-    :description="t('plugins.uninstall.description')"
-    :field-label="t('plugins.turnOff.confirm', { name })"
-    :confirm-label="t('plugins.uninstall.confirm')"
-    :failed="t('plugins.uninstall.failed')"
+    :title="t('pluginManager.uninstall.title', { name: title })"
+    :description="t('pluginManager.uninstall.description')"
+    :field-label="t('pluginManager.turnOff.confirm', { name })"
+    :confirm-label="t('pluginManager.uninstall.confirm')"
+    :failed="t('pluginManager.uninstall.failed')"
     :run="uninstall"
     @close="$emit('close')"
     @done="$emit('done')"
@@ -35,7 +35,7 @@ async function uninstall(typed: string) {
       color="warning"
       variant="subtle"
       icon="i-lucide-triangle-alert"
-      :title="t('plugins.uninstall.builtOnBy', { names: builtOnBy.join(', ') }, builtOnBy.length)"
+      :title="t('pluginManager.uninstall.builtOnBy', { names: builtOnBy.join(', ') }, builtOnBy.length)"
     />
   </TypedConfirmModal>
 </template>

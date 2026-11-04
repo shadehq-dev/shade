@@ -25,15 +25,15 @@ export const PLUGIN_GRANTABLE_CORE_ACTIONS: readonly string[] = CORE_ACTIONS.fil
 
 /**
  * An action a plugin's actor is granted, as the install consent words it (decision 0008): the translation key under
- * `plugins.packages.consent.uses` and the values its text needs. A core action has its own text, a collection's action
+ * `pluginManager.packages.consent.uses` and the values its text needs. A core action has its own text, a collection's action
  * names the collection (by slug: the screen shows its name when it knows it), its publish and delete saying what they
  * change, and anything else is one of the plugin's own actions, shown by name.
  */
 export function pluginUseText(action: string): { key: string, params: Record<string, string> } {
   const collection = /^collections\.([^.]+)\.(read|create|update|publish|delete)$/.exec(action)
-  if (collection) return { key: `plugins.packages.consent.uses.collection.${collection[2]}`, params: { collection: collection[1]! } }
-  if (PLUGIN_GRANTABLE_CORE_ACTIONS.includes(action)) return { key: `plugins.packages.consent.uses.core.${action.replace('.', '_')}`, params: {} }
-  return { key: 'plugins.packages.consent.uses.own', params: { action } }
+  if (collection) return { key: `pluginManager.packages.consent.uses.collection.${collection[2]}`, params: { collection: collection[1]! } }
+  if (PLUGIN_GRANTABLE_CORE_ACTIONS.includes(action)) return { key: `pluginManager.packages.consent.uses.core.${action.replace('.', '_')}`, params: {} }
+  return { key: 'pluginManager.packages.consent.uses.own', params: { action } }
 }
 
 /** The largest server package SHADE accepts. */

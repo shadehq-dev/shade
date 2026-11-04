@@ -11,15 +11,15 @@ describe('the consent’s words for what a plugin’s own actor may do (decision
     for (const language of ['en', 'nl'] as const) {
       const messages = texts(language)
       for (const action of actions) expect(typeof lookup(messages, pluginUseText(action).key), `${language}: ${action}`).toBe('string')
-      expect(typeof lookup(messages, 'plugins.packages.consent.usesTitle'), language).toBe('string')
+      expect(typeof lookup(messages, 'pluginManager.packages.consent.usesTitle'), language).toBe('string')
     }
   })
 
   it('names the collection and the plugin’s own action in the words', () => {
-    expect(pluginUseText('collections.posts.publish')).toEqual({ key: 'plugins.packages.consent.uses.collection.publish', params: { collection: 'posts' } })
-    expect(pluginUseText('media.update')).toEqual({ key: 'plugins.packages.consent.uses.core.media_update', params: {} })
-    expect(pluginUseText('notes.items.read')).toEqual({ key: 'plugins.packages.consent.uses.own', params: { action: 'notes.items.read' } })
-    expect(pluginUseText('collections.notes-pages.delete')).toEqual({ key: 'plugins.packages.consent.uses.collection.delete', params: { collection: 'notes-pages' } })
+    expect(pluginUseText('collections.posts.publish')).toEqual({ key: 'pluginManager.packages.consent.uses.collection.publish', params: { collection: 'posts' } })
+    expect(pluginUseText('media.update')).toEqual({ key: 'pluginManager.packages.consent.uses.core.media_update', params: {} })
+    expect(pluginUseText('notes.items.read')).toEqual({ key: 'pluginManager.packages.consent.uses.own', params: { action: 'notes.items.read' } })
+    expect(pluginUseText('collections.notes-pages.delete')).toEqual({ key: 'pluginManager.packages.consent.uses.collection.delete', params: { collection: 'notes-pages' } })
   })
 
   it('says all a grant allows: media.update replaces and crops files, content.read reaches data sources and schedules', () => {
@@ -37,7 +37,7 @@ describe('the consent’s words for what a plugin’s own actor may do (decision
 
   it('says why the API left a package out, for every reason, in English and Dutch', () => {
     for (const language of ['en', 'nl'] as const) {
-      for (const reason of PLUGIN_PACKAGE_LEFT_OUT_REASONS) expect(typeof lookup(texts(language), `plugins.packages.leftOutReason.${reason}`), `${language}: ${reason}`).toBe('string')
+      for (const reason of PLUGIN_PACKAGE_LEFT_OUT_REASONS) expect(typeof lookup(texts(language), `pluginManager.packages.leftOutReason.${reason}`), `${language}: ${reason}`).toBe('string')
     }
   })
 

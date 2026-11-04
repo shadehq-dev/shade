@@ -31,11 +31,11 @@ async function save() {
   issues.value = []
   try {
     page.value = await $fetch<UntrustedPluginPage>(path.value, { method: 'PUT', body: { values: values.value } })
-    toast.add({ title: t('plugins.untrusted.page.saved'), color: 'success' })
+    toast.add({ title: t('pluginManager.untrusted.page.saved'), color: 'success' })
   } catch (error) {
     const api = apiErrorOf(error)
     if (api?.issues?.length) issues.value = [...api.issues]
-    toast.add({ title: t('plugins.untrusted.page.saveFailed'), description: apiErrorMessage(error), color: 'error' })
+    toast.add({ title: t('pluginManager.untrusted.page.saveFailed'), description: apiErrorMessage(error), color: 'error' })
   } finally {
     saving.value = false
   }
@@ -65,7 +65,7 @@ async function save() {
           {{ text(page.description) }}
         </p>
         <p class="text-xs text-muted">
-          {{ t('plugins.untrusted.page.note', { plugin: page.plugin }) }}
+          {{ t('pluginManager.untrusted.page.note', { plugin: page.plugin }) }}
         </p>
         <FieldRenderer
           v-for="field in fields"
@@ -77,7 +77,7 @@ async function save() {
         <UButton
           type="submit"
           class="self-start"
-          :label="t('plugins.untrusted.page.save')"
+          :label="t('pluginManager.untrusted.page.save')"
           :loading="saving"
         />
       </form>

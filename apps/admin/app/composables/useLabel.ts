@@ -1,13 +1,16 @@
-import dutch from '../../i18n/labels/nl.json'
-
-const DUTCH: Record<string, string> = dutch
+/**
+ * Every feature's Dutch for the texts of its definitions (review API 9): `admin/locales/labels.nl.json` beside its admin
+ * texts, as a plugin keeps its own `labels.nl.json`.
+ */
+const DUTCH: Record<string, string> = Object.assign({}, ...Object.values(import.meta.glob<Record<string, string>>(
+  '../../../../shade/features/*/admin/locales/labels.nl.json', { eager: true, import: 'default' })))
 
 /**
  * Shows a text from a content definition (a collection or field label, help, choice or variant) in the admin's
  * language (known issue 3.3). Definitions are written in English; a translation key (`commerce.settings.…`) goes
- * through i18n, and plain English text is looked up in `i18n/labels/nl.json` on a Dutch admin, then in the plugins'
- * own translations (utils/plugin-texts.ts). Unknown texts stay as they are. Uses the app's i18n instance, so it also works inside computed values
- * outside a component's setup, and follows a language switch there.
+ * through i18n, and plain English text is looked up in the features' `labels.nl.json` on a Dutch admin, then in the
+ * plugins' own translations (utils/plugin-texts.ts). Unknown texts stay as they are. Uses the app's i18n instance, so it
+ * also works inside computed values outside a component's setup, and follows a language switch there.
  */
 export function useLabel() {
   const i18n = useNuxtApp().$i18n
