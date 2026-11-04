@@ -321,6 +321,19 @@ export interface ServiceHostAnswer {
   body: Uint8Array
 }
 
+/** One sample of a service's use on the host (`docker stats`, every half minute). */
+export interface ServiceMetricSample {
+  at: string
+  cpuPercent: number
+  memoryBytes: number
+  memoryLimitBytes: number
+  pids: number
+  netRxBytes: number
+  netTxBytes: number
+  blockReadBytes: number
+  blockWriteBytes: number
+}
+
 /** A person, as a service that keeps personal data knows them (decision 0018): by address, or by user account ids. */
 export type PersonalDataSubject = { email: string } | { userIds: string[] }
 
@@ -345,11 +358,19 @@ export interface ServiceHost {
   list(): Promise<HostedService[]>
   /** Registers an approved declaration; a stopped or failed service takes it, a running one is a CONFLICT. */
   register(declaration: unknown, trusted: boolean): Promise<HostedService>
-  /** Starts it: the answer comes at once, the pull, scan and run go on (follow them with `list`). */
-  start(name: string): Promise<HostedService>
+  /**
+   * Starts it with its token on SHADE's API (step H6: a new one at every start), which the host keeps and gives the
+   * container as `SHADE_TOKEN`, beside `SHADE_API_URL`. The answer comes at once; the pull, scan and run go on (follow
+   * them with `list`).
+   */
+  start(name: string, token: string): Promise<HostedService>
   stop(name: string): Promise<HostedService>
   /** Takes it off the host: stopped, its container and network removed. */
   remove(name: string): Promise<void>
+  /** The last `lines` lines of its log, oldest first: its output and the host's own lines about it (step H6). */
+  logs(name: string, lines: number): Promise<string[]>
+  /** Its use, sampled every half minute, from `since` on (the host's default: the last day), oldest first (step H6). */
+  metrics(name: string, since?: string): Promise<ServiceMetricSample[]>
   /** Calls a running service on a port it declared. */
   call(name: string, call: ServiceHostCall): Promise<ServiceHostAnswer>
   /** Finds or erases what a service keeps about one person, on the convention's fixed paths. */

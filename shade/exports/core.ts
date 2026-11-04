@@ -169,9 +169,9 @@ export { consumedQueues, OUTBOX_RELAY_EVERY_MS, pluginOfJobQueue, relayOutbox, s
 // Outgoing signed webhooks (decision 0010 point 20): the Webhooks screen's services, and a plugin's events.
 export { createWebhookEndpoint, deleteWebhookEndpoint, failedWebhooksOf, listWebhookDeliveries, listWebhookEndpoints, listWebhookEvents, resendWebhookDelivery, sendWebhookEvent, setWebhookSeams, updateWebhookEndpoint } from '../features/webhooks/server'
 // The client's services (decision 0024): the Services screen's services, and their tokens.
-export { approveService, callService, listServices, registerService, revokeService, serviceApprovalFactors, serviceHostState, servicePasskeyOptions, startService, stopService, NEEDS_SECOND_FACTOR_FOR_SERVICE, SERVICE_APPROVAL_ATTEMPTS, type ServiceIdentity } from '../features/services/server'
+export { approveService, callService, listServices, registerService, revokeService, serviceApprovalFactors, serviceHostState, serviceLogs, serviceMetrics, servicePasskeyOptions, startService, stopService, NEEDS_SECOND_FACTOR_FOR_SERVICE, SERVICE_APPROVAL_ATTEMPTS, type ServiceIdentity } from '../features/services/server'
 // The host of the client's services (decision 0024): the port the API's adapter implements (apps/api/src/orchestrators/host.ts).
-export { ServiceHostError, type HostedService, type HostedServiceStatus, type PersonalDataSubject, type ServiceHost, type ServiceHostAnswer, type ServiceHostCall, type ServiceHostErrorCode } from '../kernel/ports'
+export { ServiceHostError, type HostedService, type HostedServiceStatus, type PersonalDataSubject, type ServiceHost, type ServiceHostAnswer, type ServiceHostCall, type ServiceHostErrorCode, type ServiceMetricSample } from '../kernel/ports'
 // Live updates (decision 0010 point 24): a plugin says a route's answer changed; the API streams it to the pages.
 export { liveChannel, sendLiveUpdate } from '../features/live/server'
 export { QUEUE_POLL_MS, QUEUE_VISIBILITY_MS, QueueConsumer, retryDelay, type ConsumedQueue, type QueueConsumerOptions } from '../kernel/queue/consumer'

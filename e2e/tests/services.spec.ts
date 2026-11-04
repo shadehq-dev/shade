@@ -5,14 +5,15 @@ import { toasts } from '../helpers'
 /*
  * The Services screen (decision 0024; shade-host plan step H2): an admin pastes a service's declaration, reviews what
  * it asks for, signs in again with the password and a passkey (Chromium's virtual authenticator), types its name and
- * approves it; the token, shown once, reads the content API as the service; on the host (a stand-in for shade-host,
- * fake-host.ts) it is started and stopped; revoking takes the token away and the service off the host.
+ * approves it; on the host (a stand-in for shade-host, fake-host.ts) it is started, which hands the host a token of
+ * the service's own that reads the content API (step H6: never shown, since this instance has a host), its log and use
+ * are read, and it is stopped; revoking takes the token away and the service off the host.
  */
 
 /** Contexts made with `browser.newContext` inherit the project's admin session; these start signed out. */
 const SIGNED_OUT = { cookies: [], origins: [] }
 
-test('approves a service after signing in again with a passkey, shows its token once, and revokes it (decision 0024)', async ({ page, browser }) => {
+test('approves a service after signing in again with a passkey, starts it with its token through the host, and revokes it (decision 0024)', async ({ page, browser }) => {
   // A whole approval, from a new account's passkey to the revocation: longer than 30 seconds on a CI runner.
   test.slow()
   const name = `model-${randomUUID().slice(0, 8)}`
@@ -91,13 +92,10 @@ test('approves a service after signing in again with a passkey, shows its token 
     await expect(confirm).toBeEnabled()
     await confirm.click()
 
-    // The token, once (the dialog stays open over the toast): it reads the content API as the service.
-    await expect(admin.getByTestId('service-token')).toContainText('Copy the token now')
-    const token = await admin.getByTestId('service-token-value').inputValue()
-    expect(token).toMatch(/^shd_/)
-    expect((await admin.request.get('/api/v1/content/site', { headers: { authorization: `Bearer ${token}` } })).status()).toBe(200)
-    await admin.getByTestId('service-token-done').click()
+    // With a host there is no token to copy: the dialog closes, and the host gets one at every start.
+    await expect(toasts(admin).getByText(`${name} is approved. Start it: the host gives it its token.`, { exact: true })).toBeVisible()
     await expect(admin.getByTestId('service-token')).toHaveCount(0)
+    await expect(admin.getByTestId('service-approval')).toHaveCount(0)
     await expect(row).toContainText('Approved by Services Admin on')
 
     // On the host: handed over when approved, stopped until started.
@@ -105,21 +103,29 @@ test('approves a service after signing in again with a passkey, shows its token 
     await expect(onHost).toContainText('Stopped')
     await expect(onHost).toContainText('in its own container')
     await admin.getByTestId(`service-start-${name}`).click()
-    await expect(toasts(admin).getByText(`${name} is starting: the host gets and scans its image first.`, { exact: true })).toBeVisible()
+    await expect(toasts(admin).getByText(`${name} is starting with a new token: the host gets and scans its image first.`, { exact: true })).toBeVisible()
     await expect(onHost).toContainText('Running')
+
+    // Its log and use on the host: the token the start brought reads the content API as the service.
+    await admin.getByTestId(`service-logs-${name}`).click()
+    const logs = admin.getByTestId('service-logs')
+    await expect(logs.getByTestId('service-log-lines')).toContainText(`host started ${name}`)
+    await expect(logs.getByTestId('service-log-lines')).toContainText('SHADE\'s content API answered 200 to the service\'s token')
+    await expect(logs.getByTestId('service-metrics')).toContainText('64 of 512 MB now')
+    await admin.getByRole('dialog').getByRole('button', { name: 'Close' }).last().click()
+    await expect(logs).toHaveCount(0)
     await admin.getByTestId(`service-stop-${name}`).click()
     await expect(toasts(admin).getByText(`${name} was stopped.`, { exact: true })).toBeVisible()
     await expect(onHost).toContainText('Stopped')
     await expect(admin.getByTestId(`service-start-${name}`)).toBeVisible()
 
-    // Revoke: asked first, then the token is refused.
+    // Revoke: asked first; its token goes with it (services.test.ts and host.test.ts check it is refused).
     await admin.getByTestId(`service-revoke-${name}`).click()
     await admin.getByRole('dialog').getByRole('button', { name: 'Revoke' }).click()
     await expect(toasts(admin).getByText(`${name} was revoked, and its token with it.`, { exact: true })).toBeVisible()
     await expect(row).toContainText('Revoked')
     // Off the host too.
     await expect(onHost).toHaveCount(0)
-    expect((await admin.request.get('/api/v1/content/site', { headers: { authorization: `Bearer ${token}` } })).status()).toBe(401)
   } finally {
     await context.close()
   }

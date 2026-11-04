@@ -4,9 +4,10 @@ import type { HostedService, ServiceHostState, ServiceView } from '../../shared/
 
 /**
  * The client's services (decision 0024; shade-host plan step H2): an admin pastes a service's declaration
- * (`service.json`), reviews what it asks for, approves it after signing in again, and copies its token, shown once.
- * Revoking takes the token away at once and takes the service off the host. With a host (shade-host plan step H5), each
- * service's state there, and Start and Stop. Admins only (`services.read`, `services.manage`).
+ * (`service.json`), reviews what it asks for, approves it after signing in again, and, without a host, copies its token,
+ * shown once. Revoking takes the token away at once and takes the service off the host. With a host (shade-host plan
+ * steps H5 and H6), each service's state there, Start (which gives it a new token through the host) and Stop, and its
+ * log and use (**Logs**, `services.read`). Admins only (`services.read`, `services.manage`).
  */
 
 definePageMeta({ can: 'services.read' })
@@ -112,6 +113,9 @@ async function revoke(service: ServiceView) {
   }
 }
 
+/** The service whose log and use are open. */
+const watching = ref<string | null>(null)
+
 // ─── starting and stopping on the host ───────────────────────────────────────────────────────────────────────
 
 async function startOrStop(service: ServiceView, action: 'start' | 'stop') {
@@ -188,8 +192,10 @@ const columns = computed<TableColumn<ServiceView>[]>(() => [
     id: 'actions',
     cell: ({ row }) => {
       const service = row.original
-      if (!can('services.manage')) return null
       const hosted = onHost(service.name)
+      // Its log and use, for whoever may see the services, while the host has it.
+      const logsButton = hosted ? h(UButton, { 'label': t('services.logs.open'), 'icon': 'i-lucide-scroll-text', 'color': 'neutral', 'variant': 'ghost', 'size': 'sm', 'aria-label': `${t('services.logs.open')}: ${service.name}`, 'data-testid': `service-logs-${service.name}`, 'onClick': () => (watching.value = service.name) }) : null
+      if (!can('services.manage')) return logsButton ? h('div', { class: 'text-right' }, logsButton) : null
       if (service.status === 'pending') {
         return h('div', { class: 'text-right' }, h(UButton, { 'label': t('services.review'), 'size': 'sm', 'aria-label': `${t('services.review')}: ${service.name}`, 'data-testid': `service-review-${service.name}`, 'onClick': () => (reviewing.value = service) }))
       }
@@ -201,10 +207,10 @@ const columns = computed<TableColumn<ServiceView>[]>(() => [
           : running
             ? h(UButton, { 'label': t('services.host.stop'), 'color': 'neutral', 'variant': 'outline', 'size': 'sm', 'aria-label': `${t('services.host.stop')}: ${service.name}`, 'data-testid': `service-stop-${service.name}`, 'onClick': () => startOrStop(service, 'stop') })
             : h(UButton, { 'label': t('services.host.start'), 'size': 'sm', 'aria-label': `${t('services.host.start')}: ${service.name}`, 'data-testid': `service-start-${service.name}`, 'onClick': () => startOrStop(service, 'start') })
-        return h('div', { class: 'flex justify-end gap-2' }, [hostButton, revokeButton])
+        return h('div', { class: 'flex justify-end gap-2' }, [logsButton, hostButton, revokeButton])
       }
       // Revoked, but the host could not take it off then: revoking again does.
-      if (service.status === 'revoked' && hosted) return h('div', { class: 'text-right' }, revokeButton)
+      if (service.status === 'revoked' && hosted) return h('div', { class: 'flex justify-end gap-2' }, [logsButton, revokeButton])
       return null
     }
   }
@@ -321,6 +327,12 @@ const columns = computed<TableColumn<ServiceView>[]>(() => [
         :service="reviewing"
         @close="reviewing = null"
         @done="approved"
+      />
+
+      <ServiceLogsModal
+        v-if="watching"
+        :name="watching"
+        @close="watching = null"
       />
     </template>
   </UDashboardPanel>

@@ -92,7 +92,12 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s services (decision 0024)', ()
   const signInAs = async (email: string) => cookiesOf((await signIn(context(null), auth, { email, password: PASSWORD }, new Headers())).headers)
 
   /** Ann approves `name` as she would on the screen: its name typed, her password and a code. */
-  const approveAsAnn = (name = 'model') => approveService(as(ann), identity(annCookie), name, { confirm: name, password: PASSWORD, code: code() })
+  /** Approved without a host, so the token is in the answer (with a host it comes with every start: host.test.ts). */
+  const approveAsAnn = async (name = 'model') => {
+    const approved = await approveService(as(ann), identity(annCookie), name, { confirm: name, password: PASSWORD, code: code() })
+    if (!approved.token) throw new Error('No token without a host')
+    return { ...approved, token: approved.token }
+  }
 
   beforeEach(async () => {
     test = await createTestDatabase()
@@ -262,8 +267,10 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s services (decision 0024)', ()
     const memory = memoryServiceHost()
     const withHost = () => ({ ...as(ann), host: memory.host })
     await registerService(as(ann), { declaration: declaration() })
-    const { hostError } = await approveService(withHost(), identity(annCookie), 'model', { confirm: 'model', password: PASSWORD, code: code() })
+    const { hostError, token } = await approveService(withHost(), identity(annCookie), 'model', { confirm: 'model', password: PASSWORD, code: code() })
     expect(hostError).toBeUndefined()
+    // No token to copy: every start gives the service a new one through the host (step H6).
+    expect(token).toBeUndefined()
     expect(memory.services.get('model')).toMatchObject({ status: 'stopped', trusted: true, declaration: { name: 'model', image: `ghcr.io/acme/model@sha256:${DIGEST}` } })
     // Revoked: taken off the host.
     await revokeService(withHost(), 'model')

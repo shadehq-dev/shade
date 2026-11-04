@@ -1,4 +1,4 @@
-import { approveService, listServices, registerService, revokeService, serviceApprovalFactors, serviceHostState, servicePasskeyOptions, startService, stopService } from '@shadestack/core/services'
+import { approveService, listServices, registerService, revokeService, serviceApprovalFactors, serviceHostState, serviceLogs, serviceMetrics, servicePasskeyOptions, startService, stopService } from '@shadestack/core/services'
 import { ApproveServiceInput, RegisterServiceInput } from '@shadestack/core/schema'
 import type { Ctx } from '../env'
 import { body, param } from '../input'
@@ -6,8 +6,9 @@ import { forwardAuthHeaders } from '../middleware/auth'
 
 /*
  * The client's services (routes/api.ts: /api/services; decision 0024): registering a declaration, approving it after
- * signing in again (which gives the service its token, shown once), and revoking it; with a host (step H5), its state
- * there and starting and stopping it. Admins only.
+ * signing in again (which gives the service its token, shown once when there is no host), and revoking it; with a host
+ * (steps H5 and H6), its state there, starting it (with a new token each time) and stopping it, and its logs and
+ * metrics. Admins only.
  */
 
 const identity = (c: Ctx) => ({ auth: c.var.runtime.auth, headers: c.req.raw.headers })
@@ -28,7 +29,7 @@ export async function passkeyOptions(c: Ctx) {
   return c.json(result.value)
 }
 
-/** Approves a waiting service after signing in again: its token, shown once. */
+/** Approves a waiting service after signing in again: without a host, its token, shown once. */
 export const approve = async (c: Ctx) => c.json(await approveService(c.var.ctx, identity(c), param(c, 'name'), await body(c, ApproveServiceInput)), 201)
 
 /** Revokes a service: its token stops working at once. */
@@ -37,8 +38,14 @@ export const revoke = async (c: Ctx) => c.json(await revokeService(c.var.ctx, pa
 /** The host: not set up, not reachable, or the services it holds and how they are. */
 export const host = async (c: Ctx) => c.json(await serviceHostState(c.var.ctx))
 
-/** Starts an approved service on the host (202: the pull, scan and run go on). */
+/** Starts an approved service on the host with a new token (202: the pull, scan and run go on). */
 export const start = async (c: Ctx) => c.json(await startService(c.var.ctx, param(c, 'name')), 202)
 
 /** Stops a service on the host. */
 export const stop = async (c: Ctx) => c.json(await stopService(c.var.ctx, param(c, 'name')))
+
+/** The last lines of a service's log on the host (`?lines=N`, 200 by default). */
+export const logs = async (c: Ctx) => c.json(await serviceLogs(c.var.ctx, param(c, 'name'), c.req.query()))
+
+/** A service's samples on the host (`?since=…`, the last day by default). */
+export const metrics = async (c: Ctx) => c.json(await serviceMetrics(c.var.ctx, param(c, 'name'), c.req.query()))

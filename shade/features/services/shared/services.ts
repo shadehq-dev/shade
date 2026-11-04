@@ -1,7 +1,7 @@
 import * as z from 'zod'
-import type { HostedService } from '../../../kernel/ports'
+import type { HostedService, ServiceMetricSample } from '../../../kernel/ports'
 
-export type { HostedService }
+export type { HostedService, ServiceMetricSample }
 
 /*
  * The client's services (decision 0024): programs in any language that run beside the instance, approved here before
@@ -91,10 +91,13 @@ export const ApproveServiceInput = z.strictObject({
 }).refine(input => (input.code === undefined) !== (input.passkey === undefined), { message: 'Give a two-factor code or a passkey, not both and never neither', path: ['code'] })
 export type ApproveServiceInput = z.infer<typeof ApproveServiceInput>
 
-/** What approving answers: the service, and its token, shown once. */
+/**
+ * What approving answers: the service, and, on an instance without a host, its token, shown once. With a host there is
+ * none to show: every start gives the service a new one through the host (step H6).
+ */
 export interface ApprovedService {
   service: ServiceView
-  token: string
+  token?: string
   /** Why the host did not take the declaration (step H5): starting the service registers it again. */
   hostError?: string
 }
@@ -146,3 +149,21 @@ export const ServiceRequest = z.strictObject({
   timeoutMs: z.number().int().min(100).max(SERVICE_CALL_MAX_TIMEOUT_MS).default(SERVICE_CALL_TIMEOUT_MS)
 })
 export type ServiceRequest = z.input<typeof ServiceRequest>
+
+/** `GET /api/services/:name/logs?lines=N`: how many of the last lines, 1 to 1000 (200 by default). */
+export const ServiceLogsQuery = z.strictObject({ lines: z.coerce.number().int().min(1).max(1000).default(200) })
+export type ServiceLogsQuery = z.input<typeof ServiceLogsQuery>
+
+/** `GET /api/services/:name/metrics?since=…`: the samples from that time on; the host's last day by default. */
+export const ServiceMetricsQuery = z.strictObject({ since: z.iso.datetime({ offset: true }).optional() })
+export type ServiceMetricsQuery = z.input<typeof ServiceMetricsQuery>
+
+/** A service's last log lines on the host, oldest first (step H6). */
+export interface ServiceLogs {
+  lines: string[]
+}
+
+/** A service's samples on the host, oldest first (step H6). */
+export interface ServiceMetrics {
+  samples: ServiceMetricSample[]
+}

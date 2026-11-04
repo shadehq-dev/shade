@@ -29,6 +29,13 @@ export interface PersonalDataSource {
   /** Admin translation key: why the records are kept (e.g. bookkeeping law). */
   keepReason?: string
   /**
+   * The records are kept outside SHADE's database (the client's services, decision 0024): `erase` is called first,
+   * before anything in the database is erased, and never inside a transaction, so a slow or failing program never holds
+   * one open. One that fails stops the whole erase before SHADE deletes anything; asked again, what was erased already
+   * is found no more.
+   */
+  outsideDatabase?: boolean
+  /**
    * The plugin's tables this source finds and erases. A plugin table with a column referring to an account
    * (`userReference`) must be listed in a source that erases, or the plugin does not load (decision 0011).
    */
@@ -188,20 +195,33 @@ export async function exportOwnPersonalData(ctx: ServiceContext, user: { email: 
 
 /**
  * Deletes everything about one email address that may be deleted (the person's request, GDPR article 17).
- * Permission `settings.update`. Each kind is erased in its own transaction; what the law makes SHADE keep is counted,
- * not deleted. One audit entry with the counts, without the address.
+ * Permission `settings.update`. In this order, so a failure leaves SHADE's own data in place to be erased again:
+ * 1. the sources kept outside the database (`outsideDatabase`, the client's services), outside any transaction: one
+ *    that fails stops the erase here, with its reason;
+ * 2. what is kept by account id, while the accounts with the address can still be found;
+ * 3. the other sources.
+ * Each kind in the database is erased in its own transaction; what the law makes SHADE keep is counted, not deleted. One
+ * audit entry with the counts, without the address.
  */
 export async function erasePersonalData(ctx: ServiceContext, input: PersonQuery): Promise<ErasedPersonalData> {
   assertCan(ctx.actor, 'settings.update')
   const { email } = parseInput(PersonQuery, input)
   const result: ErasedPersonalData = { deleted: {}, kept: {} }
-  // What is kept by account id goes first, while the accounts with the address can still be found.
   const ids = await accountIdsOf(ctx.db, email)
+  // What is kept outside the database goes first, outside any transaction: a failure stops the erase before anything
+  // here is deleted.
+  for (const source of personalDataSources()) {
+    if (!source.outsideDatabase || !source.erase) continue
+    const count = await source.erase(ctx, email, ids)
+    if (count) result.deleted[source.key] = count
+  }
+  // What is kept by account id next, while the accounts with the address can still be found.
   for (const source of accountSources.values()) {
     const count = ids.length ? await ctx.db.transaction(tx => source.erase(tx, ids)) : 0
     if (count) result.deleted[source.key] = count
   }
   for (const source of personalDataSources()) {
+    if (source.outsideDatabase && source.erase) continue
     if (source.erase) {
       const erase = source.erase
       const count = await inTransaction(ctx, txCtx => erase(txCtx, email, ids))

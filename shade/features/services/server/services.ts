@@ -5,7 +5,7 @@ import './kept-data'
 import { asc, eq } from 'drizzle-orm'
 import { teamMemberIdOf } from '../../../kernel/actor'
 import type { ServiceContext } from '../../../kernel/context'
-import { advisoryLock, type DbOrTx } from '../../../kernel/db'
+import type { DbOrTx } from '../../../kernel/db'
 import { conflict, forbidden, notFound, parseInput, ShadeError, validation } from '../../../kernel/errors'
 import type { ValidationIssue } from '../../../kernel/common'
 import { assertCan, assertSignedIn, isForbiddenToPlugins, listActions } from '../../../kernel/permissions'
@@ -14,7 +14,7 @@ import { toIso, toIsoOrNull } from '../../../kernel/service-helpers'
 import { recordAudit } from '../../audit/server'
 import { apiTokens, confirmIdentity, deleteServiceToken, issueServiceToken, passkeyConfirmationOptions, secondFactorsOf, teamMembers, type TeamAuth } from '../../team/server'
 import { ApproveServiceInput, RegisterServiceInput, ServiceDeclaration, ServiceName, type ApprovedService, type ServiceSecondFactors, type ServiceView } from '../shared/services'
-import { hostRefusal, notOnHost, registerOnHost } from './host'
+import { hostRefusal, lockServices, notOnHost, registerOnHost } from './host'
 import { services } from './services.sql'
 
 /*
@@ -23,7 +23,8 @@ import { services } from './services.sql'
  * own (`api_tokens`, kind `service`), which acts as the service with exactly the actions its declaration uses
  * (`serviceActor`, `can`), never one a plugin may not hold (`isForbiddenToPlugins`). Revoking deletes the token. With
  * a host (`ctx.host`, step H5: host.ts), approving also registers the declaration there, to be started from the
- * Services screen, and revoking takes it off the host.
+ * Services screen, and revoking takes it off the host; every start gives the service a new token through the host
+ * (step H6), so the approval shows a token only on an instance without a host.
  *
  * Admins only: `services.read` and `services.manage` are never a custom role's, a plugin's, a service's, MCP's or the
  * system's. Every change takes the `services` lock, writes in one transaction and is audited: `services.register`,
@@ -42,8 +43,6 @@ export interface ServiceIdentity {
   auth: TeamAuth
   headers: Headers
 }
-
-const lockServices = (tx: DbOrTx) => advisoryLock(tx, 'services')
 
 /** Services as the screen shows them, A-Z, with the approver's name and the token's prefix: all, or the one named. */
 async function viewsOf(db: DbOrTx, name?: string): Promise<ServiceView[]> {
@@ -191,10 +190,12 @@ async function approveFailed(ctx: ServiceContext, name: string, reason: string):
  * - VALIDATION when the password or the second factor is wrong (never saying which), audited `services.approve-failed`.
  * - Otherwise, under the `services` lock in one transaction: a token of kind `service` made (owned by the admin, named
  *   after the service, with exactly its uses), the service approved, and the audit `services.approve` with its image,
- *   uses and token prefix, which raises the `services` alert. The token is returned once and never shown again.
+ *   uses and token prefix, which raises the `services` alert.
  * - Then, with a host, its declaration is registered there (stopped, to be started from the Services screen). A host
  *   that cannot be reached or refuses doesn't undo the approval: the answer's `hostError` says why, and starting the
- *   service registers it.
+ *   service registers it. The token is not returned: every start replaces it with a new one the host gives the
+ *   service (step H6), so nobody copies a token by hand.
+ * - Without a host, the token is returned once and never shown again, for whoever runs the service elsewhere.
  */
 export async function approveService(ctx: ServiceContext, identity: ServiceIdentity, name: string, input: ApproveServiceInput): Promise<ApprovedService> {
   assertCan(ctx.actor, 'services.manage')
@@ -242,15 +243,14 @@ export async function approveService(ctx: ServiceContext, identity: ServiceIdent
     })
     return token.raw
   })
+  if (!ctx.host) return { service: await viewOf(ctx.db, name), token: raw }
   let hostError: string | undefined
-  if (ctx.host) {
-    try {
-      await registerOnHost(ctx.host, row.declaration)
-    } catch (error) {
-      hostError = error instanceof Error ? error.message : String(error)
-    }
+  try {
+    await registerOnHost(ctx.host, row.declaration)
+  } catch (error) {
+    hostError = error instanceof Error ? error.message : String(error)
   }
-  return { service: await viewOf(ctx.db, name), token: raw, ...(hostError !== undefined ? { hostError } : {}) }
+  return { service: await viewOf(ctx.db, name), ...(hostError !== undefined ? { hostError } : {}) }
 }
 
 /**

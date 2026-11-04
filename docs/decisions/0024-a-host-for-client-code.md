@@ -27,6 +27,33 @@ with `callService(ctx, name, request)`, and so do trusted plugins (the plugin SD
 privacy source `services` asks every approved one ([0018](0018-privacy-and-the-european-market.md)), and deleting a
 user account erases what `kept: user` services keep through a job (`services.erase-accounts`).
 
+*Amended* on 4 November 2026: step H6's build is done, before its rehearsal; the record stays "to be built" until the
+rehearsal and the host's first release. Point 5: a running service now gets its token and reaches SHADE (Dimitri
+chose: the host injects it).
+- **The token travels with every start.** SHADE keeps only a token's hash, so it can hand the raw token over only when
+  it makes one. Every **Start** issues a new token (owned by the approving admin, with exactly the declaration's uses)
+  and sends it in the body of the host's start request; the host keeps it in its state (`$SHADE_HOST_DATA/state.json`,
+  mode 0600, in a folder of mode 0700), so restarts of the service and of the host keep using it, never logs it and no
+  route answers it. The container gets `SHADE_TOKEN` and `SHADE_API_URL` as environment variables, passed to `docker
+  run` by name only, never on a command line. The old token is deleted once the host took the new one, in a second
+  transaction, so the call to the host never runs inside one: a start the host refuses deletes the new token and leaves
+  the old one working; a service revoked meanwhile keeps no token and is stopped. A start whose approving admin is no
+  longer active is refused (`services.errors.tokenStopped`), as that token would not work.
+- **The approval shows no token on an instance with a host**: nobody copies one by hand, and the host gets a new one
+  at every start. Without a host the token is still shown once, for whoever runs the service elsewhere.
+- **The egress lets a service reach its own instance's API.** The host's `SHADE_API_URL` (required) is the instance's
+  address as the services reach it, on Coolify usually an internal plain-http one. Its origin is the one exception to
+  the egress rules: a `CONNECT` to exactly that host and port, and plain-HTTP requests to exactly that origin through
+  the proxy, are allowed even when the address is private or the port isn't 443. Everything else is refused as before.
+- Follow-ups of step H5: the Services screen shows a service's last log lines and its use (the latest sample and the
+  day's highest CPU and memory) through the port (`ServiceHost.logs`, `.metrics`; `GET /api/services/:name/logs` and
+  `/metrics`, `services.read`); the plugin SDK's testing entry gains `fakeServiceHost`, so plugins test their
+  `callService` calls; and erasing a person's data asks the services first, outside any transaction (a personal data
+  source's `outsideDatabase`), before SHADE deletes anything of its own: a service that fails stops the erase there, and
+  asking again erases the rest. The threat model below is completed for what is built.
+- shade-host's `examples/echo-service` is a test service for the rehearsal, whose guide is in the docs (Project →
+  Plans).
+
 ## Context
 A client's software today is SHADE, the plugins it needs and one plugin of its own
 ([0001](0001-what-shade-is.md)). Plugins are TypeScript, run in SHADE's process (trusted) or in the `workerd` sandbox
@@ -69,7 +96,8 @@ its own servers, with no outside platform to depend on.
      and errors show on the Plugins page ([0010](0010-services-shade-gives-plugins.md) point 23).
 5. **How it reaches SHADE.**
    - Each service gets a token of its own on the instance's API, limited to the actions it declared, and audited as
-     that service.
+     that service. *(Amended 4 November 2026, step H6: a new one at every start, which the host gives the container
+     as `SHADE_TOKEN` with `SHADE_API_URL`; see the amendments above.)*
    - It calls SHADE's versioned API ([0004](0004-the-code-and-the-api.md)). Clients for other languages are
      generated from the OpenAPI document.
    - SHADE reaches a service through a sanctioned call, never by plain address: `pluginFetch` refuses private
@@ -103,13 +131,20 @@ The repository and its image are `shade-host` (Dimitri, 4 November 2026); in run
   audit and no scoped API token per service. With Coolify's scoped tokens the adapter stays possible, so instances on
   Coolify keep working without the host.
 
-## Threat model (to complete when it is built)
+## Threat model (completed 4 November 2026 for what is built, step H6)
 | Threat | Mitigation |
 | --- | --- |
-| A service calling SHADE beyond what it declared | A token per service, limited to its declared actions, audited |
-| A service reaching the host or other services | No Docker socket in services; a network per service; egress through a proxy |
-| A service leaking data to an outside host | Declared hosts only, through the egress, public addresses only |
-| A compromised host | It holds no SHADE secrets beyond each service's own token; SHADE can revoke them all at once |
+| A service calling SHADE beyond what it declared | A token per service (kind `service`), limited to its declared actions and never one that stays with admins, on the content and data APIs only (never MCP), audited as `service:<name>`; it stops with its approving admin's account and goes when the service is revoked |
+| A service's token leaking | Only its hash is kept in SHADE; a new one at every start replaces the last; on the host it is in the 0600 state file, never logged, never answered by a route, never on a `docker` command line (`--env NAME` without its value); audit entries hold its prefix only |
+| A service reaching the Docker socket or the machine | The host alone holds the socket; a service's container drops every capability, has `no-new-privileges`, a read-only root, its limits, no mount, no published port, never privileged (checked flag by flag before every `docker run`); an untrusted one runs under gVisor |
+| A service reaching other services | A network of its own per service, internal (no way out); only the host joins it |
+| A service reaching the host's API | The host joins each service's network for the egress, so its API port is reachable there: every `/v1` route needs `SHADE_HOST_TOKEN`, compared in constant time, which no service is given |
+| A service reaching SHADE other than through its token | Only the API origin the operator set (`SHADE_API_URL` on the host) is let through the egress besides the declared hosts; the API still checks the token on every request |
+| A service leaking data to an outside host | Declared hosts only, over port 443 through `CONNECT`, every resolved address public, the tunnel pinned to the address checked (no DNS rebinding), redirects checked hop by hop; each decision in its log |
+| SHADE reaching a service by a plain address | Never: calls go through the host, only to a running approved service, on a declared port, at its container's address on its own network; a path only (never `/.well-known/shade/`), a short list of headers, size and time limits |
+| A service keeping personal data out of reach | It declares it and answers find and erase; a lookup or erase that cannot reach it fails with the reason; the erase asks services before SHADE deletes its own, outside any transaction |
+| An image other than the approved one | Pinned by digest, the pulled digest checked, scanned by Trivy (high or critical with a fix refuses it) |
+| A compromised host | It holds no SHADE secret beyond each running service's current token and its own `SHADE_HOST_TOKEN`; revoking a service deletes its token at once, and a new `SHADE_HOST_TOKEN` cuts the host off |
 
 ## Consequences
 - 0002 point 9 gains a fourth adapter; it is amended in the pull request that builds the adapter.

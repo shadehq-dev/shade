@@ -189,6 +189,8 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   sendUserPasswordLink: checks(),
   serviceApprovalFactors: checks(),
   serviceHostState: checks(),
+  serviceLogs: checks('x'),
+  serviceMetrics: checks('x'),
   servicePasskeyOptions: checks({}),
   setErrorResolved: checks(),
   setOptionalCapability: checks('weather', 'kv', { on: true }),

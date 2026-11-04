@@ -119,7 +119,7 @@ async function main(): Promise<void> {
   const port = process.env.E2E_SERVER_PORT ?? String(e2ePort(index))
   // A stand-in for shade-host (decision 0024): the Services screen starts and stops services on it.
   const hostToken = randomBytes(32).toString('hex')
-  const host = await startFakeHost(hostToken)
+  const host = await startFakeHost(hostToken, `http://localhost:${port}`)
   const api = spawn(process.execPath, [serverEntry], {
     cwd: `${root}apps/api`,
     stdio: 'inherit',

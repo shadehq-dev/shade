@@ -1,0 +1,125 @@
+<script setup lang="ts">
+import type { ServiceLogs, ServiceMetrics, ServiceMetricSample } from '../../shared/services'
+
+/**
+ * A service's log and use on the host (decision 0024; shade-host plan step H6), for whoever may see the services
+ * (`services.read`): the last lines it and the host wrote about it (starts, failures, egress decisions, calls), and its
+ * use from the samples of the last day: the latest, and the highest CPU and memory. Read again with **Refresh**.
+ */
+const props = defineProps<{ name: string }>()
+const emit = defineEmits<{ close: [] }>()
+
+const { t } = useI18n()
+const open = ref(true)
+watch(open, (value) => {
+  if (!value) emit('close')
+})
+
+const path = computed(() => `/api/services/${encodeURIComponent(props.name)}`)
+const { data: logs, error: logsError, pending: logsPending, refresh: refreshLogs } = await useFetch<ServiceLogs>(() => `${path.value}/logs`, { query: { lines: 200 }, default: () => ({ lines: [] }) })
+const { data: metrics, error: metricsError, refresh: refreshMetrics } = await useFetch<ServiceMetrics>(() => `${path.value}/metrics`, { default: () => ({ samples: [] }) })
+
+async function refresh() {
+  await Promise.all([refreshLogs(), refreshMetrics()])
+}
+
+const megabytes = (bytes: number) => Math.round(bytes / (1024 * 1024))
+const latest = computed<ServiceMetricSample | undefined>(() => metrics.value.samples.at(-1))
+const peaks = computed(() => {
+  const samples = metrics.value.samples
+  if (!samples.length) return null
+  return {
+    cpu: Math.max(...samples.map(sample => sample.cpuPercent)),
+    memory: Math.max(...samples.map(sample => sample.memoryBytes))
+  }
+})
+</script>
+
+<template>
+  <UModal v-model:open="open" :title="t('services.logs.title', { name })" :ui="{ content: 'sm:max-w-4xl' }">
+    <template #body>
+      <div class="flex flex-col gap-4 text-sm" data-testid="service-logs">
+        <section class="flex flex-col gap-2" data-testid="service-metrics">
+          <h3 class="font-medium text-highlighted">
+            {{ t('services.logs.use') }}
+          </h3>
+          <UAlert
+            v-if="metricsError"
+            color="error"
+            variant="subtle"
+            :description="apiErrorMessage(metricsError)"
+          />
+          <p v-else-if="!latest" class="text-muted">
+            {{ t('services.logs.noSamples') }}
+          </p>
+          <dl v-else class="grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-3">
+            <div>
+              <dt class="text-muted">
+                {{ t('services.logs.cpu') }}
+              </dt>
+              <dd>{{ t('services.logs.cpuValue', { now: latest.cpuPercent.toFixed(1), peak: peaks!.cpu.toFixed(1) }) }}</dd>
+            </div>
+            <div>
+              <dt class="text-muted">
+                {{ t('services.logs.memory') }}
+              </dt>
+              <dd>{{ t('services.logs.memoryValue', { now: megabytes(latest.memoryBytes), limit: megabytes(latest.memoryLimitBytes), peak: megabytes(peaks!.memory) }) }}</dd>
+            </div>
+            <div>
+              <dt class="text-muted">
+                {{ t('services.logs.pids') }}
+              </dt>
+              <dd>{{ latest.pids }}</dd>
+            </div>
+            <div>
+              <dt class="text-muted">
+                {{ t('services.logs.network') }}
+              </dt>
+              <dd>{{ t('services.logs.networkValue', { received: megabytes(latest.netRxBytes), sent: megabytes(latest.netTxBytes) }) }}</dd>
+            </div>
+            <div>
+              <dt class="text-muted">
+                {{ t('services.logs.sampled') }}
+              </dt>
+              <dd>{{ formatDate(latest.at) }}</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section class="flex flex-col gap-2">
+          <h3 class="font-medium text-highlighted">
+            {{ t('services.logs.lines') }}
+          </h3>
+          <UAlert
+            v-if="logsError"
+            color="error"
+            variant="subtle"
+            :description="apiErrorMessage(logsError)"
+          />
+          <p v-else-if="!logs.lines.length && !logsPending" class="text-muted">
+            {{ t('services.logs.noLines') }}
+          </p>
+          <pre
+            v-else
+            class="max-h-96 overflow-auto rounded bg-elevated p-3 text-xs whitespace-pre-wrap break-all"
+            data-testid="service-log-lines"
+          >{{ logs.lines.join('\n') }}</pre>
+        </section>
+      </div>
+    </template>
+    <template #footer>
+      <div class="flex w-full justify-end gap-2">
+        <UButton
+          color="neutral"
+          variant="outline"
+          icon="i-lucide-refresh-cw"
+          :label="t('services.logs.refresh')"
+          :loading="logsPending"
+          data-testid="service-logs-refresh"
+          @click="refresh"
+        />
+        <UButton :label="t('common.actions.close')" @click="open = false" />
+      </div>
+    </template>
+  </UModal>
+</template>

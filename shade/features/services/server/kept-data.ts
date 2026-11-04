@@ -16,7 +16,9 @@ import { services } from './services.sql'
  * - `kept: 'person'`: by the person's email address;
  * - `kept: 'user'`: by the ids of the person's user accounts, read before anything is erased.
  * Only approved services with personal data are asked. One that cannot answer (no host, not running, failing) fails the
- * lookup or the erase with its reason, rather than leaving its data out unseen. Deleting a user account, by an admin
+ * lookup or the erase with its reason, rather than leaving its data out unseen. An erase asks the services first,
+ * outside any transaction (`outsideDatabase`), before SHADE deletes anything of its own: one that fails stops it there,
+ * and asking again erases the rest (a service erases nothing the second time). Deleting a user account, by an admin
  * or by the user, erases what `kept: 'user'` services keep for it through a job in the same transaction
  * (`serviceAccountErasures`), so it happens once the host can be reached.
  */
@@ -45,6 +47,8 @@ function hostFor(ctx: ServiceContext, name: string): ServiceHost {
 registerPersonalData({
   key: 'services',
   label: 'privacy.kinds.services',
+  // Erased first, outside any transaction (privacy.ts): a service that fails stops the erase before SHADE deletes anything.
+  outsideDatabase: true,
   find: async (ctx, email, accountIds) => {
     const found: { service: string, records: unknown[] }[] = []
     for (const { name, kept } of await keepingServices(ctx.db)) {
