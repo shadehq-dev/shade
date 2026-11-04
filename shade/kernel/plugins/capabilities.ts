@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import type { OutboundRefusalReason } from '../outbound'
 import type { ServiceContext } from '../context'
 import { routeAuthKind, routeUserAbility, type ShadePlugin } from './define'
 import { manifestParts } from './manifest-parts'
@@ -601,8 +602,8 @@ export function capabilityRefusal(plugin: string, capability: CapabilityName, wh
   }
 }
 
-/** Why the `network` capability doesn't cover a call (the kernel's `OutboundRefusalReason`). */
-export type NetworkRefusalReason = 'address' | 'scheme' | 'port' | 'host' | 'internal' | 'redirects'
+/** Why the `network` capability doesn't cover a call: the kernel's own refusal reasons (`kernel/outbound.ts`). */
+export type NetworkRefusalReason = OutboundRefusalReason
 
 const NETWORK_WHY: Record<NetworkRefusalReason, Record<CapabilityLocale, string>> = {
   address: { en: 'not an address it may call', nl: 'geen adres dat hij mag aanroepen' },

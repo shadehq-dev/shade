@@ -1,4 +1,3 @@
-import { buildHookRedirectMessage } from './build-hooks'
 import { isInternalAddress } from './internal-networks'
 import { guardedFetch, OUTBOUND_TIMEOUT_MS, OutboundFailure, OutboundRefusal, type OutboundSeams, type OutboundVerdict } from './outbound'
 
@@ -16,7 +15,7 @@ import { guardedFetch, OUTBOUND_TIMEOUT_MS, OutboundFailure, OutboundRefusal, ty
 export { isInternalAddress }
 
 /** The build hook's mask in the admin and its redirect message (`kernel/build-hooks.ts`, browser-safe). */
-export { buildHookRedirectMessage, isMaskedWebhook, maskWebhook } from './build-hooks'
+export { buildHookRedirectMessage, isMaskedWebhook, maskWebhook, webhookRedirectMessage } from './build-hooks'
 
 export interface WebhookResult {
   ok: boolean
@@ -49,13 +48,16 @@ function webhookError(error: unknown): string {
   return 'The webhook could not be reached'
 }
 
-/** POSTs to `url` (10 seconds); never throws. */
-export async function postWebhook(url: string, options: WebhookOptions & { body?: string, headers?: Record<string, string> } = {}): Promise<WebhookResult> {
-  const { body, headers, ...seams } = options
+/**
+ * POSTs to `url` (10 seconds); never throws. `redirectMessage` says what a redirect means for this kind of address (a
+ * build hook's, `buildHookRedirectMessage`; a webhook's, `webhookRedirectMessage`).
+ */
+export async function postWebhook(url: string, options: WebhookOptions & { body?: string, headers?: Record<string, string>, redirectMessage: (location: string | null, url: string) => string }): Promise<WebhookResult> {
+  const { body, headers, redirectMessage, ...seams } = options
   try {
     const response = await guardedFetch(url, { method: 'POST', ...(body === undefined ? {} : { body }), ...(headers ? { headers } : {}) }, { check: webhookVerdict }, { ...seams, redirect: 'manual' })
     // Never followed: the failure says where it points (scheme and host only) and that the address needs updating.
-    if (response.status >= 300 && response.status < 400) return { ok: false, status: response.status, error: buildHookRedirectMessage(response.headers.get('location'), url) }
+    if (response.status >= 300 && response.status < 400) return { ok: false, status: response.status, error: redirectMessage(response.headers.get('location'), url) }
     return response.ok ? { ok: true, status: response.status, error: null } : { ok: false, status: response.status, error: `The webhook answered ${response.status}` }
   } catch (error) {
     return { ok: false, status: null, error: webhookError(error) }

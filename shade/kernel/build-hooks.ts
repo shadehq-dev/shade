@@ -1,6 +1,6 @@
 /*
  * The one rule for a frontend's build hook (decision 0017), browser-safe: the admin's form, the input schema that saves
- * it and `postWebhook` (`kernel/webhooks.ts`) that calls it all go by it, so they never disagree. A build hook is an
+ * it and `postWebhook` (`kernel/post-webhook.ts`) that calls it all go by it, so they never disagree. A build hook is an
  * https address, strictly: no plain http, not even the site runner's `/rebuild` (the runner is the website plugin's
  * build hook, a setting of the plugin called through `pluginFetch`, never a frontend). Whether an address is inside
  * the server's own network is only known when it is called: `postWebhook` refuses every such address.
@@ -63,4 +63,15 @@ export function buildHookRedirectMessage(location: string | null | undefined, ho
   return target
     ? `The build hook answered with a redirect to ${target}. Update the build hook address to the new one.`
     : 'The build hook answered with a redirect. Update the build hook address to the new one.'
+}
+
+/**
+ * The same for an address on the Webhooks screen (decision 0010 point 20): its delivery failed with a redirect, never
+ * followed. The admin shows it in Dutch too (`serverMessage`).
+ */
+export function webhookRedirectMessage(location: string | null | undefined, address: string | URL): string {
+  const target = redirectTarget(location, address)
+  return target
+    ? `The webhook answered with a redirect to ${target}. Update the webhook address to the new one.`
+    : 'The webhook answered with a redirect. Update the webhook address to the new one.'
 }
