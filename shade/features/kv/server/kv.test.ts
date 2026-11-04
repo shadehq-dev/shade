@@ -206,7 +206,7 @@ describe.skipIf(!TEST_DATABASE_URL)('pluginKv (decision 0010)', () => {
     expect(await sandboxCall(bridge(), 'alpha', 'kv.get', { key: 'secret' })).toBe('alpha')
     expect(await sandboxCall(bridge(), 'beta', 'kv.get', { key: 'secret' })).toBe('beta')
     // Each lists, counts, deletes only its own.
-    expect(await sandboxCall(bridge(), 'alpha', 'kv.list', {})).toEqual(['secret'])
+    expect(await sandboxCall(bridge(), 'alpha', 'kv.list', {})).toMatchObject({ keys: [{ key: 'secret' }], cursor: null })
     expect(await own('other').get('hits')).toBeNull()
     expect(await sandboxCall(bridge(), 'beta', 'kv.increment', { key: 'hits' })).toBe(1)
     await sandboxCall(bridge(), 'beta', 'kv.delete', { key: 'secret' })

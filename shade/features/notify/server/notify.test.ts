@@ -100,6 +100,15 @@ describe.skipIf(!TEST_DATABASE_URL)('notifications of plugins (decision 0010 poi
     await expect(notify(salonCtx(), reminder(), { at })).rejects.toMatchObject({ code: 'VALIDATION' })
     await expect(notify(salonCtx(), reminder(), { key: 'reminder one', at })).rejects.toMatchObject({ code: 'VALIDATION' })
     await expect(notify(salonCtx(), { ...reminder(), to: { email: 'not an address' } }, { key: 'x', at })).rejects.toMatchObject({ code: 'VALIDATION' })
+    // A file goes only with a message sent at once: a planned one is never kept with it.
+    const invoice = { filename: 'factuur.pdf', contentType: 'application/pdf' as const, content: 'JVBERi0=' }
+    await expect(notify(salonCtx(), { ...reminder(), attachments: [invoice] }, { key: 'x', at })).rejects.toMatchObject({ code: 'VALIDATION' })
+    sent.length = 0
+    await notify(salonCtx(), { ...reminder(), subject: 'Je afspraak\nmorgen ' + 'x'.repeat(300), attachments: [invoice] })
+    expect(sent).toMatchObject([{ attachments: [{ filename: 'factuur.pdf' }] }])
+    // A subject is one line of at most 200 characters, whatever the caller built.
+    expect(sent[0]!.subject).toMatch(/^Je afspraak morgen x+$/)
+    expect(sent[0]!.subject).toHaveLength(200)
     await expect(cancelNotification(asPlugin(ctx(), 'quiet'), 'x')).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 

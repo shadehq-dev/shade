@@ -283,6 +283,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   resolveApiToken: open('finds who is calling: the token is the proof'),
   resolveSession: open('finds who is calling: the session cookie is the proof'),
   runDueSchedules: open(`${CORE_WORK}; each schedule runs as the editor who made it, checked again`),
+  sendEmailInLanguages: open('a shared service plugins and core call after their own checks: sendEmail once per language of the recipients (decision 0018)'),
   sendEmail: open('a shared service plugins and core call after their own checks; it checks a plugin\'s email capability first, and labels its mail with the plugin from its context (decision 0010 point 7)'),
   sendUserMail: open('Better Auth\'s emails to users (confirm, reset), sent by SHADE itself'),
   sendWebhookEvent: open(`${PLUGIN_CONTEXT}; it checks the webhooks capability of the plugin first, and sends only events it declares (decision 0010 point 20)`),
