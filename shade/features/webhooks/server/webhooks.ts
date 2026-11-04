@@ -3,7 +3,7 @@ import { and, count, desc, eq, inArray, lt, ne, or, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import { afterCommit, pluginOfContext, type ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
-import { conflict, forbidden, notFound, parseInput, validation } from '../../../kernel/errors'
+import { conflict, forbidden, isShadeError, notFound, parseInput, validation } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
 import { requireCapability } from '../../../kernel/plugins/capabilities'
 import { installedPlugins } from '../../../kernel/plugins/loader'
@@ -218,13 +218,24 @@ export async function resendWebhookDelivery(ctx: ServiceContext, endpointId: str
 /**
  * Sends an event of the plugin `ctx` was made for (`pluginOfContext`), with `data` as the message's `data`, to every
  * address that takes it: call it in the transaction of the change it is about (`inTransaction`), so it is sent exactly
- * when the change commits, and the worker is woken once it has (`afterCommit`), not left to find it later. FORBIDDEN for core's own contexts and a plugin without the `webhooks`
- * capability; VALIDATION for an event its capability doesn't list. How many addresses it goes to (none: nothing is kept).
+ * when the change commits, and the worker is woken once it has (`afterCommit`), not left to find it later. How many
+ * addresses it goes to (none: nothing is kept).
+ * - A plugin that declared `webhooks` optional sends nothing while it is skipped: 0, not an error, so its code needs
+ *   no check of its own (review plugins 15).
+ * - FORBIDDEN for core's own contexts and a plugin that doesn't declare `webhooks`; VALIDATION for an event its
+ *   capability doesn't list.
  */
 export async function sendWebhookEvent(ctx: ServiceContext, event: string, data: unknown): Promise<number> {
   const plugin = pluginOfContext(ctx)
   if (!plugin) throw forbidden('Webhook events are a plugin\'s own: use the context SHADE gave the plugin\'s code')
-  const params = await requireCapability(ctx, 'webhooks') as { events?: Record<string, string> } | null
+  const optional = installedPlugins().find(candidate => candidate.name === plugin)?.capabilities?.webhooks?.need === 'optional'
+  let params: { events?: Record<string, string> } | null
+  try {
+    params = await requireCapability(ctx, 'webhooks') as { events?: Record<string, string> } | null
+  } catch (error) {
+    if (optional && isShadeError(error) && error.code === 'FORBIDDEN') return 0
+    throw error
+  }
   if (!params?.events || !(event in params.events)) throw validation(`The ${plugin} plugin does not declare the webhook event ${event}`, [{ path: 'event', message: 'Not in the plugin\'s webhooks capability' }])
   const key = `${plugin}.${event}`
   const payload = JSON.parse(JSON.stringify(data ?? null)) as unknown

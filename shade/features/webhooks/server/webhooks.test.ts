@@ -46,6 +46,8 @@ const shop = definePlugin({
 })
 /** Without the capability: it sends nothing. */
 const quiet = definePlugin({ name: 'quiet', version: '1.0.0', description: 'Test only' })
+/** With webhooks optional, which nobody switched on: its events go nowhere, and its code is not told off for it. */
+const maybe = definePlugin({ name: 'maybe', version: '1.0.0', description: 'Test only', capabilities: { webhooks: { need: 'optional', events: { 'order.paid': 'An order was paid' } } } })
 
 /** What the stand-in receiver got, and how it answers (200 unless told otherwise). */
 const received: { url: string, headers: Record<string, string>, body: string, address: string }[] = []
@@ -75,7 +77,7 @@ describe.skipIf(!TEST_DATABASE_URL)('outgoing webhooks (decision 0010 point 20)'
   beforeEach(async () => {
     received.length = 0
     answer = 200
-    setPluginSwitch(['shop', 'quiet'], ['shop', 'quiet'])
+    setPluginSwitch(['shop', 'quiet', 'maybe'], ['shop', 'quiet', 'maybe'])
     for (const table of [tables.webhookEndpoints, tables.queueOutbox, tables.auditLog, tables.errorLog]) await test.db.delete(table)
   })
 
@@ -127,6 +129,12 @@ describe.skipIf(!TEST_DATABASE_URL)('outgoing webhooks (decision 0010 point 20)'
     await expect(sendWebhookEvent(ctx(), 'order.paid', {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(sendWebhookEvent(asPlugin(ctx(null), 'quiet'), 'order.paid', {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(send('order.lost', {})).rejects.toMatchObject({ code: 'VALIDATION' })
+    // Optional and skipped: nothing is sent, and the plugin's code goes on.
+    await loadPlugins([shop, quiet, maybe], { db: undefined as never, migrate: false })
+    setPluginSwitch(['shop', 'quiet', 'maybe'], ['shop', 'quiet', 'maybe'])
+    expect(await inTransaction(asPlugin(ctx(null), 'maybe'), txCtx => sendWebhookEvent(txCtx, 'order.paid', {}))).toBe(0)
+    await loadPlugins([shop, quiet], { db: undefined as never, migrate: false })
+    setPluginSwitch(['shop', 'quiet'], ['shop', 'quiet'])
     // A change that rolls back sends nothing.
     await expect(inTransaction(shopCtx(), async (txCtx) => {
       await sendWebhookEvent(txCtx, 'order.paid', { id: 'gone' })
