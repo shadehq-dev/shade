@@ -23,21 +23,12 @@ watch(open, (value) => {
 })
 
 const { t } = useI18n()
-const toast = useToast()
 const typed = ref('')
-const busy = ref(false)
 
-async function confirm() {
-  busy.value = true
-  try {
-    await props.run(typed.value.trim())
-    emit('done')
-  } catch (cause) {
-    toast.add({ title: props.failed, description: apiErrorMessage(cause), color: 'error' })
-  } finally {
-    busy.value = false
-  }
-}
+const { busy: busy, run: confirm } = useApiAction(async () => {
+  await props.run(typed.value.trim())
+  emit('done')
+}, { failed: () => props.failed })
 </script>
 
 <template>

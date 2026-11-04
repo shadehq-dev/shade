@@ -12,7 +12,6 @@ const props = defineProps<{ name: string, title: string }>()
 const emit = defineEmits<{ close: [], done: [] }>()
 
 const { t, te } = useI18n()
-const toast = useToast()
 const open = ref(true)
 watch(open, (value) => {
   if (!value) emit('close')
@@ -23,7 +22,6 @@ const confirmText = ref('')
 const exported = ref(false)
 /** Where its item pages send visitors while it is off; empty for no redirects. */
 const redirectTo = ref('/')
-const busy = ref(false)
 
 const blocked = computed(() => !!impact.value && (impact.value.guards.some(guard => guard.level === 'block') || impact.value.requiredBy.length > 0))
 const confirmed = computed(() => !impact.value?.holdsData || confirmText.value.trim() === props.name)
@@ -35,17 +33,10 @@ const titleNamed = (name: string) => {
   return te(key) ? t(key) : name
 }
 
-async function turnOff() {
-  busy.value = true
-  try {
-    await $fetch(`/api/plugins/catalog/${props.name}/turn-off`, { method: 'POST', body: { confirm: confirmText.value.trim() || undefined, exported: exported.value, ...(impact.value?.itemPages && redirectTo.value.trim() ? { redirectItemsTo: redirectTo.value.trim() } : {}) } })
-    emit('done')
-  } catch (cause) {
-    toast.add({ title: t('plugins.switchFailed'), description: apiErrorMessage(cause), color: 'error' })
-  } finally {
-    busy.value = false
-  }
-}
+const { busy: busy, run: turnOff } = useApiAction(async () => {
+  await $fetch(`/api/plugins/catalog/${props.name}/turn-off`, { method: 'POST', body: { confirm: confirmText.value.trim() || undefined, exported: exported.value, ...(impact.value?.itemPages && redirectTo.value.trim() ? { redirectItemsTo: redirectTo.value.trim() } : {}) } })
+  emit('done')
+}, { failed: 'plugins.switchFailed' })
 </script>
 
 <template>

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui'
-import type { Paginated } from '../../../../kernel/common'
 import type { ErrorGroup, ErrorStatus, SecurityAlert } from '../../shared/errors'
 
 // The route refuses what the sidebar hides (the API refuses it anyway).
@@ -20,20 +19,9 @@ useSeoMeta({ title: () => t('errors.title') })
 const status = ref<ErrorStatus>('open')
 const source = ref('all')
 const search = ref('')
-const page = ref(1)
-watch([status, source, search], () => {
-  page.value = 1
-})
-const query = computed(() => ({
-  status: status.value,
-  source: source.value === 'all' ? undefined : source.value,
-  search: search.value || undefined,
-  page: page.value,
+const { list, page, error, refresh } = useApiList<ErrorGroup>('/api/errors', {
+  query: () => ({ status: status.value, source: source.value === 'all' ? undefined : source.value, search: search.value }),
   perPage: 50
-}))
-const { data: list, error, refresh } = await useFetch<Paginated<ErrorGroup>>('/api/errors', {
-  query,
-  default: () => ({ items: [], total: 0, page: 1, perPage: 50 })
 })
 const { data: alerts, refresh: refreshAlerts } = await useFetch<SecurityAlert[]>('/api/errors/alerts', { default: () => [] })
 

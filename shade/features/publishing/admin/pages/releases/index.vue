@@ -9,7 +9,6 @@ definePageMeta({ can: 'releases.read' })
  * published before. *New release* starts one; pages and entries are added from their editor.
  */
 const { t, locale } = useI18n()
-const toast = useToast()
 const can = useCan()
 useSeoMeta({ title: () => t('publishing.releases.title') })
 
@@ -21,20 +20,12 @@ const when = (iso: string) => new Intl.DateTimeFormat(locale.value, { dateStyle:
 const creating = ref(false)
 const name = ref('')
 const description = ref('')
-const busy = ref(false)
 
-async function create() {
-  busy.value = true
-  try {
-    const release = await $fetch<Release>('/api/releases', { method: 'POST', body: { name: name.value, description: description.value } })
-    creating.value = false
-    await navigateTo(`/releases/${release.id}`)
-  } catch (error) {
-    toast.add({ title: t('publishing.releases.createFailed'), description: apiErrorMessage(error), color: 'error' })
-  } finally {
-    busy.value = false
-  }
-}
+const { busy: busy, run: create } = useApiAction(async () => {
+  const release = await $fetch<Release>('/api/releases', { method: 'POST', body: { name: name.value, description: description.value } })
+  creating.value = false
+  await navigateTo(`/releases/${release.id}`)
+}, { failed: 'publishing.releases.createFailed' })
 </script>
 
 <template>

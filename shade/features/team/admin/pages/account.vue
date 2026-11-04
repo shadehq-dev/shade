@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { FormSubmitEvent } from '@nuxt/ui'
+import type { Form, FormSubmitEvent } from '@nuxt/ui'
 import { ChangePasswordInput, RequestEmailChangeInput, UpdateOwnProfileInput } from '../../shared/auth'
 
 const { t } = useI18n()
@@ -14,19 +14,11 @@ const profile = reactive<Partial<UpdateOwnProfileInput>>({ name: user.value?.nam
 watch(() => user.value?.name, (name) => {
   profile.name = name
 })
-const savingName = ref(false)
-async function onSaveName(event: FormSubmitEvent<UpdateOwnProfileInput>) {
-  savingName.value = true
-  try {
-    await $fetch('/api/account/profile', { method: 'PATCH', body: event.data })
-    await session.fetch()
-    toast.add({ title: t('team.account.nameSaved'), color: 'success' })
-  } catch (error) {
-    toast.add({ title: t('team.account.saveFailed'), description: apiErrorMessage(error), color: 'error' })
-  } finally {
-    savingName.value = false
-  }
-}
+const { busy: savingName, run: onSaveName } = useApiAction(async (event: FormSubmitEvent<UpdateOwnProfileInput>) => {
+  await $fetch('/api/account/profile', { method: 'PATCH', body: event.data })
+  await session.fetch()
+  toast.add({ title: t('team.account.nameSaved'), color: 'success' })
+}, { failed: 'team.account.saveFailed' })
 
 /** Own email (decision 17): the new address confirms it with an emailed link; until then nothing changes. */
 const emailChange = reactive<Partial<RequestEmailChangeInput>>({ email: undefined, currentPassword: undefined })
@@ -54,26 +46,17 @@ const password = reactive<Partial<ChangePasswordInput>>({
   newPassword: undefined
 })
 
-const form = useTemplateRef('form')
-const saving = ref(false)
+// Typed here: the template's form uses the action below, which uses this.
+const form = useTemplateRef<Form<typeof ChangePasswordInput>>('form')
 
-async function onChangePassword(event: FormSubmitEvent<ChangePasswordInput>) {
-  saving.value = true
-  try {
-    // The API signs out every other session and re-issues this browser's cookie.
-    await $fetch('/api/account/password', { method: 'POST', body: event.data })
-    password.currentPassword = undefined
-    password.newPassword = undefined
-    form.value?.clear()
-    toast.add({ title: t('team.account.passwordChanged'), description: t('team.account.passwordChangedDescription'), color: 'success' })
-  } catch (error) {
-    const fieldErrors = apiFormErrors(error)
-    if (fieldErrors.length) form.value?.setErrors(fieldErrors)
-    else toast.add({ title: t('team.account.passwordChangeFailed'), description: apiErrorMessage(error), color: 'error' })
-  } finally {
-    saving.value = false
-  }
-}
+const { busy: saving, run: onChangePassword } = useApiAction(async (event: FormSubmitEvent<ChangePasswordInput>) => {
+  // The API signs out every other session and re-issues this browser's cookie.
+  await $fetch('/api/account/password', { method: 'POST', body: event.data })
+  password.currentPassword = undefined
+  password.newPassword = undefined
+  form.value?.clear()
+  toast.add({ title: t('team.account.passwordChanged'), description: t('team.account.passwordChangedDescription'), color: 'success' })
+}, { failed: 'team.account.passwordChangeFailed', form })
 </script>
 
 <template>

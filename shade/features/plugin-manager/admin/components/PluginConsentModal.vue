@@ -17,23 +17,15 @@ watch(open, (value) => {
 })
 
 const confirmText = ref('')
-const busy = ref(false)
 /** The optional capabilities switched on; an update starts from what was on. */
 const optionalOn = ref<Record<string, boolean>>(Object.fromEntries(props.consent.consent.capabilities.filter(item => item.need === 'optional').map(item => [item.name, item.on])))
 
-async function install() {
-  busy.value = true
-  try {
-    const accepted = Object.fromEntries(Object.entries(optionalOn.value).map(([name, on]) => [name, { on }]))
-    await $fetch('/api/plugins/uploads', { method: 'POST', body: { file: props.file, confirmName: confirmText.value.trim(), accepted } })
-    toast.add({ title: t('plugins.untrusted.installed', { name: props.consent.name }), color: 'success' })
-    emit('installed')
-  } catch (error) {
-    toast.add({ title: t('plugins.untrusted.installFailed'), description: apiErrorMessage(error), color: 'error' })
-  } finally {
-    busy.value = false
-  }
-}
+const { busy: busy, run: install } = useApiAction(async () => {
+  const accepted = Object.fromEntries(Object.entries(optionalOn.value).map(([name, on]) => [name, { on }]))
+  await $fetch('/api/plugins/uploads', { method: 'POST', body: { file: props.file, confirmName: confirmText.value.trim(), accepted } })
+  toast.add({ title: t('plugins.untrusted.installed', { name: props.consent.name }), color: 'success' })
+  emit('installed')
+}, { failed: 'plugins.untrusted.installFailed' })
 </script>
 
 <template>

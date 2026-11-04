@@ -32,21 +32,13 @@ watch(debouncedSearch, () => {
 })
 
 const data = ref<Paginated<Media>>({ items: [], total: 0, page: 1, perPage: 24 })
-const loading = ref(false)
 
-async function load() {
-  loading.value = true
-  try {
-    data.value = await $fetch<Paginated<Media>>('/api/media', {
-      query: { page: page.value, perPage: 24, mime: props.fonts ? 'font/woff2' : props.documents ? 'application/pdf' : 'image/*', ...(debouncedSearch.value ? { search: debouncedSearch.value } : {}) }
-    })
-    remember(data.value.items)
-  } catch (error) {
-    toast.add({ title: t('media.picker.loadFailed'), description: apiErrorMessage(error), color: 'error' })
-  } finally {
-    loading.value = false
-  }
-}
+const { busy: loading, run: load } = useApiAction(async () => {
+  data.value = await $fetch<Paginated<Media>>('/api/media', {
+    query: { page: page.value, perPage: 24, mime: props.fonts ? 'font/woff2' : props.documents ? 'application/pdf' : 'image/*', ...(debouncedSearch.value ? { search: debouncedSearch.value } : {}) }
+  })
+  remember(data.value.items)
+}, { failed: 'media.picker.loadFailed' })
 
 watch([open, debouncedSearch, page], () => {
   if (open.value) void load()

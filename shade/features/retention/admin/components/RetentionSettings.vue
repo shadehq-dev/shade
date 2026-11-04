@@ -26,18 +26,10 @@ const label = (key: string) => (te(key) ? t(key) : key)
 
 // The next clean-up, per kind: null until checked.
 const due = ref<Record<string, number> | null>(null)
-const checking = ref(false)
 const running = ref(false)
-async function check() {
-  checking.value = true
-  try {
-    due.value = await $fetch<Record<string, number>>('/api/retention/preview')
-  } catch (error) {
-    toast.add({ title: t('retention.checkFailed'), description: apiErrorMessage(error), color: 'error' })
-  } finally {
-    checking.value = false
-  }
-}
+const { busy: checking, run: check } = useApiAction(async () => {
+  due.value = await $fetch<Record<string, number>>('/api/retention/preview')
+}, { failed: 'retention.checkFailed' })
 async function runNow() {
   if (!(await confirm({ title: t('retention.run.title'), description: t('retention.run.description'), confirmLabel: t('retention.run.confirm'), danger: true }))) return
   running.value = true

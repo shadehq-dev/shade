@@ -80,6 +80,8 @@ export function installPluginHost(): void {
       serverMessage,
       slugify,
       timeAgo,
+      useApiAction,
+      useApiList,
       useCan,
       useConfirm,
       useLabel,

@@ -60,19 +60,11 @@ const confirm = useConfirm()
 
 const perPage = 20
 const versions = ref<Paginated<VersionSummary>>({ items: [], total: 0, page: 1, perPage })
-const loading = ref(false)
 
-async function load(page = 1) {
-  loading.value = true
-  try {
-    const result = await $fetch<Paginated<VersionSummary>>(`${base.value}/versions`, { query: { page, perPage } })
-    versions.value = page === 1 ? result : { ...result, items: [...versions.value.items, ...result.items] }
-  } catch (error) {
-    toast.add({ title: t('entries.history.loadFailed'), description: apiErrorMessage(error), color: 'error' })
-  } finally {
-    loading.value = false
-  }
-}
+const { busy: loading, run: load } = useApiAction(async (page = 1) => {
+  const result = await $fetch<Paginated<VersionSummary>>(`${base.value}/versions`, { query: { page, perPage } })
+  versions.value = page === 1 ? result : { ...result, items: [...versions.value.items, ...result.items] }
+}, { failed: 'entries.history.loadFailed' })
 
 watch(open, (isOpen) => {
   if (!isOpen) return

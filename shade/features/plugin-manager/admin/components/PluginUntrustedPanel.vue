@@ -14,24 +14,16 @@ const toast = useToast()
 const { data: settings, refresh } = await useFetch<UntrustedPluginSettingsInfo>('/api/plugins/uploads/settings', { default: () => ({ allowUntrusted: false, trustedKeys: [] }) })
 const canUpload = computed(() => settings.value.allowUntrusted || settings.value.trustedKeys.length > 0)
 
-const saving = ref(false)
 const checking = ref(false)
 const input = ref<HTMLInputElement | null>(null)
 const pending = ref<{ file: unknown, consent: PluginConsent } | null>(null)
 
-async function allow(allowUntrusted: boolean) {
-  saving.value = true
-  try {
-    await $fetch('/api/plugins/uploads/settings', { method: 'PUT', body: { allowUntrusted } })
-    await refresh()
-    // The instance's trust card says whether untrusted plugins are allowed.
-    emit('changed')
-  } catch (error) {
-    toast.add({ title: t('plugins.untrusted.saveFailed'), description: apiErrorMessage(error), color: 'error' })
-  } finally {
-    saving.value = false
-  }
-}
+const { busy: saving, run: allow } = useApiAction(async (allowUntrusted: boolean) => {
+  await $fetch('/api/plugins/uploads/settings', { method: 'PUT', body: { allowUntrusted } })
+  await refresh()
+  // The instance's trust card says whether untrusted plugins are allowed.
+  emit('changed')
+}, { failed: 'plugins.untrusted.saveFailed' })
 
 async function chosen(event: Event) {
   const picked = (event.target as HTMLInputElement).files?.[0]

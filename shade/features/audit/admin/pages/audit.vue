@@ -21,10 +21,6 @@ const actorId = ref('all')
 const action = ref('all')
 const from = ref('')
 const to = ref('')
-const page = ref(1)
-watch([search, via, actorId, action, from, to], () => {
-  page.value = 1
-})
 const filtered = computed(() => !!(search.value || via.value !== 'all' || actorId.value !== 'all' || action.value !== 'all' || from.value || to.value))
 function clearFilters() {
   search.value = ''
@@ -34,19 +30,16 @@ function clearFilters() {
   from.value = ''
   to.value = ''
 }
-const query = computed(() => ({
-  search: search.value || undefined,
-  via: via.value === 'all' ? undefined : via.value,
-  actorId: actorId.value === 'all' ? undefined : actorId.value,
-  action: action.value === 'all' ? undefined : action.value,
-  from: from.value || undefined,
-  to: to.value || undefined,
-  page: page.value,
+const { list, page, error, refresh } = useApiList<AuditEntry>('/api/audit', {
+  query: () => ({
+    search: search.value,
+    via: via.value === 'all' ? undefined : via.value,
+    actorId: actorId.value === 'all' ? undefined : actorId.value,
+    action: action.value === 'all' ? undefined : action.value,
+    from: from.value,
+    to: to.value
+  }),
   perPage: 50
-}))
-const { data: list, error, refresh } = await useFetch<Paginated<AuditEntry>>('/api/audit', {
-  query,
-  default: () => ({ items: [], total: 0, page: 1, perPage: 50 })
 })
 
 // The people (editors, admins, AI users) and the actions recorded so far, for the filters.

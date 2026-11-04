@@ -44,7 +44,6 @@ const pending = ref<{ file: unknown, summary: PackageSummary } | null>(null)
 const accepted = ref(false)
 const installing = ref(false)
 const removing = ref<string | null>(null)
-const restarting = ref(false)
 
 /** The optional capabilities the admin switched on, by name; an update starts from what was on. */
 const optionalOn = ref<Record<string, boolean>>({})
@@ -126,19 +125,12 @@ async function remove(name: string) {
   }
 }
 
-async function restart() {
-  restarting.value = true
-  try {
-    const { automatic } = await $fetch<{ automatic: boolean }>('/api/plugins/packages/restart', { method: 'POST' })
-    toast.add(automatic
-      ? { title: t('plugins.packages.restarting'), description: t('plugins.packages.restartingHelp'), color: 'success' }
-      : { title: t('plugins.packages.restartByHand'), description: t('plugins.packages.restartByHandHelp'), color: 'warning' })
-  } catch (error) {
-    toast.add({ title: t('plugins.packages.restartFailed'), description: apiErrorMessage(error), color: 'error' })
-  } finally {
-    restarting.value = false
-  }
-}
+const { busy: restarting, run: restart } = useApiAction(async () => {
+  const { automatic } = await $fetch<{ automatic: boolean }>('/api/plugins/packages/restart', { method: 'POST' })
+  toast.add(automatic
+    ? { title: t('plugins.packages.restarting'), description: t('plugins.packages.restartingHelp'), color: 'success' }
+    : { title: t('plugins.packages.restartByHand'), description: t('plugins.packages.restartByHandHelp'), color: 'warning' })
+}, { failed: 'plugins.packages.restartFailed' })
 </script>
 
 <template>

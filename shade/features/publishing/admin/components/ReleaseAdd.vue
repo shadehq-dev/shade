@@ -23,7 +23,6 @@ const NEW = '__new__'
 const choice = ref<string>(NEW)
 const newName = ref('')
 const action = ref<ReleaseItemAction>('publish')
-const busy = ref(false)
 const choices = computed(() => [
   ...releases.value.map(release => ({ label: release.name, value: release.id })),
   { label: t('publishing.releases.newOne'), value: NEW }
@@ -42,22 +41,15 @@ watch(open, async (value) => {
   action.value = 'publish'
 })
 
-async function add() {
-  busy.value = true
-  try {
-    const releaseId = choice.value === NEW
-      ? (await $fetch<Release>('/api/releases', { method: 'POST', body: { name: newName.value } })).id
-      : choice.value
-    const release = await $fetch<ReleaseWithItems>(`/api/releases/${releaseId}/items`, { method: 'POST', body: { collection: props.collection, id: props.id, action: action.value } })
-    toast.add({ title: t('publishing.releases.added', { name: release.name }), color: 'success' })
-    open.value = false
-    await refresh()
-  } catch (error) {
-    toast.add({ title: t('publishing.releases.addFailed'), description: apiErrorMessage(error), color: 'error' })
-  } finally {
-    busy.value = false
-  }
-}
+const { busy: busy, run: add } = useApiAction(async () => {
+  const releaseId = choice.value === NEW
+    ? (await $fetch<Release>('/api/releases', { method: 'POST', body: { name: newName.value } })).id
+    : choice.value
+  const release = await $fetch<ReleaseWithItems>(`/api/releases/${releaseId}/items`, { method: 'POST', body: { collection: props.collection, id: props.id, action: action.value } })
+  toast.add({ title: t('publishing.releases.added', { name: release.name }), color: 'success' })
+  open.value = false
+  await refresh()
+}, { failed: 'publishing.releases.addFailed' })
 
 async function removeFromRelease() {
   if (!membership.value) return
