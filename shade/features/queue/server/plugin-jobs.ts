@@ -63,7 +63,8 @@ export function forgetPluginJobs(): void {
 /** Registers a trusted plugin's jobs as queues, each run as the plugin's own actor while it is on. */
 export function registerPluginJobs(plugin: ShadePlugin): void {
   const params = declaredQueues(plugin)
-  for (const job of plugin.jobs ?? []) {
+  // A plugin's own data type is its job's; the queue carries it as it was written.
+  for (const job of (plugin.jobs ?? []) as readonly PluginJob[]) {
     const settings = params[job.name]
     if (!settings) continue
     const name = pluginJobQueue(plugin.name, job.name)

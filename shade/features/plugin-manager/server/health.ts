@@ -156,6 +156,7 @@ function problemLine(problem: HealthProblem): string {
     case 'schedule': return `its task ${problem.schedule}, which runs at set times, failed the last time`
     case 'errors': return `${problem.count} errors in the last two hours (see Errors)`
     case 'webhooks': return `${problem.count} webhook event${problem.count === 1 ? '' : 's'} that did not get through after six tries (send ${problem.count === 1 ? 'it' : 'them'} again under Webhooks)`
+    case 'jobs': return `${problem.count} job${problem.count === 1 ? '' : 's'} that gave up after all ${problem.count === 1 ? 'its' : 'their'} tries this week (see Errors)`
     case 'deliveries': return `${problem.count} form submission${problem.count === 1 ? '' : 's'} it did not receive after five tries (send ${problem.count === 1 ? 'it' : 'them'} again under Form submissions)`
     case 'own-check': return problem.outcome === 'timeout' ? 'it did not answer when SHADE asked whether it works' : problem.outcome === 'failed' ? 'SHADE could not ask it whether it works' : 'the plugin itself reports a problem (its message is on the Plugins page)'
   }
