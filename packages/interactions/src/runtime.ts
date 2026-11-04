@@ -1076,5 +1076,3 @@ export function bootPageInteractions(options: BootOptions = {}): () => void {
     runtime = null
   }
 }
-
-export { hasPageInteractions } from './present'
