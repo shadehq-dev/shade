@@ -26,7 +26,7 @@ export interface PluginInfo {
    */
   builtOnBy: string[]
   settings: {
-    fields: FieldDescriptor[]
+    fields: readonly FieldDescriptor[]
     /** Current values, except secrets. */
     values: Record<string, unknown>
     /** Secret setting name → whether it holds a value (the value itself never leaves the server). */

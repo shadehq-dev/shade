@@ -138,10 +138,11 @@ export function findVisitorRoute(plugin: string, method: string, path: string): 
 
 /**
  * What the installed plugins that are on contribute to `receiver` under `key` (decision 0009, `contributions.ts`), each
- * parsed by the receiver's schema; nothing while the receiver is off. What doesn't fit is `contributionIssues`'.
+ * parsed by the receiver's schema; nothing while the receiver is off. What doesn't fit is `contributionIssues`'. `T` is
+ * what that schema gives (`pluginContributions<ContributedStarter[]>('website', 'starters')`): only what fits it comes.
  */
-export function pluginContributions(receiver: string, key: string): PluginContribution[] {
-  return contributionsAmong(installedPlugins().filter(plugin => isPluginOn(plugin.name)), receiver, key).contributions
+export function pluginContributions<T = unknown>(receiver: string, key: string): PluginContribution<T>[] {
+  return contributionsAmong(installedPlugins().filter(plugin => isPluginOn(plugin.name)), receiver, key).contributions as PluginContribution<T>[]
 }
 
 /** The contributions to `receiver` under `key` left out because they don't fit its schema, with why. */

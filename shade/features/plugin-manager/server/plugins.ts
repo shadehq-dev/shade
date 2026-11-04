@@ -320,10 +320,27 @@ export async function updatePluginSettings(ctx: ServiceContext, name: string, in
  *   (`{ ...ctx, plugin }`), leave the name out (`{ ...ctx, plugin: undefined }`) or build one (`{ db, vault }`).
  *   Plugin tests make such a context with `pluginContext` from `@shadestack/plugin-sdk/testing`.
  */
-export async function getPluginSettings(ctx: Pick<ServiceContext, 'db' | 'vault' | 'plugin'>, name: string): Promise<Record<string, unknown>> {
+export async function getPluginSettings<V extends Record<string, unknown> = Record<string, unknown>>(ctx: Pick<ServiceContext, 'db' | 'vault' | 'plugin'>, name: string): Promise<V> {
   const caller = pluginOfContext(ctx)
   if (caller !== name) throw forbidden(caller ? `The ${caller} plugin may read only its own settings` : 'Only the plugin itself may read its settings')
-  return readPluginSettings(ctx, name)
+  return withDefaults(pluginNamed(name), await readPluginSettings(ctx, name)) as V
+}
+
+/**
+ * The settings as the plugin's fields define them (the review's plugins 4): a stored value that still fits its field
+ * as it is, checked and normalised (an address list trimmed and lowercased); a missing one, or one that no longer fits
+ * (a field whose kind changed), the field's `defaultValue`, else its empty value. Secrets stay as stored.
+ */
+function withDefaults(plugin: ShadePlugin, values: Record<string, unknown>): Record<string, unknown> {
+  const secrets = secretNames(plugin)
+  const out: Record<string, unknown> = { ...values }
+  for (const field of plugin.settings?.fields ?? []) {
+    if (secrets.has(field.name)) continue
+    const schema = settingsSchema([field], 'draft')
+    const stored = schema.safeParse(field.name in values && values[field.name] !== null ? { [field.name]: values[field.name] } : {})
+    out[field.name] = (stored.success ? stored.data : schema.parse({}))[field.name as never]
+  }
+  return out
 }
 
 /**
