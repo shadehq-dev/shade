@@ -1,3 +1,5 @@
+import { FORBIDDEN_NAMES } from '@shadestack/expressions'
+import { OBJECT_MEMBERS } from '@shadestack/styles'
 import { TAGS, textIn } from '@shadestack/tree'
 import { describe, expect, it } from 'vitest'
 import { translatedText } from './attributes'
@@ -25,5 +27,12 @@ describe('text per language', () => {
     for (const [language, fallback] of [['nl', 'en'], ['de', 'en'], ['de', 'fr'], ['de', undefined], ['constructor', undefined]] as const) {
       expect(translatedText(text, language, fallback), `${language}/${fallback}`).toBe(textIn(text, language, fallback))
     }
+  })
+})
+
+describe('reserved object members', () => {
+  // Styles imports nothing, so it keeps its own list of the names that would reach an object's prototype.
+  it('are the same in styles as in the expressions (and the tree, which takes theirs)', () => {
+    expect([...OBJECT_MEMBERS].sort()).toEqual([...FORBIDDEN_NAMES].sort())
   })
 })

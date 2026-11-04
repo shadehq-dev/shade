@@ -1,3 +1,4 @@
+import { FORBIDDEN_NAMES } from '@shadestack/expressions'
 import * as z from 'zod'
 
 /*
@@ -13,7 +14,7 @@ import * as z from 'zod'
  * there should be nothing. Every name and reference below refuses them, and code reading a record by a name from the
  * tree uses `Object.hasOwn` all the same.
  */
-export const OBJECT_MEMBERS: ReadonlySet<string> = new Set([...Object.getOwnPropertyNames(Object.prototype), 'prototype'])
+export const OBJECT_MEMBERS: ReadonlySet<string> = FORBIDDEN_NAMES
 
 /** Whether `name` is one of `OBJECT_MEMBERS`. */
 export const isObjectMember = (name: string): boolean => OBJECT_MEMBERS.has(name)
