@@ -40,8 +40,21 @@ Applied in order by `pnpm db:migrate` (or at start with `MIGRATE_ON_START=true`)
   name says which part changes and how (`settings_preview_address_replaces_own_site`). A migration that only moves
   data: `drizzle-kit generate --custom --name …`, then write its SQL.
 - Start the file with a comment: what it does and why (the decision or roadmap step).
-- A migration that changes stored data gets a test that runs it on rows as they were (see `roles.test.ts`,
-  `links.test.ts`, `schedules.test.ts`, `settings.test.ts`).
+- A migration that changes stored data gets a test that runs it on rows as they were.
+- A rename (a table, a column, a type, an enum value, or a name stored in rows: actions, audit actions, settings keys)
+  is written by hand (`--custom`): `db:generate` asks whether a column was renamed or dropped and added, and a wrong
+  answer drops the data. Its test runs it on a database holding data:
+  1. `databaseBefore('<tag>')` (`kernel/db/migration-testing.ts`) makes a database with every migration before it;
+  2. the test inserts rows as SHADE wrote them under the old names, with plain SQL (the tables in code already have
+     the new names), including rows the rename must leave alone (another kind of row, a name that only starts the
+     same);
+  3. `migrate()` runs the migration, and the test checks every row is still there with its values under the new
+     names, the old names are gone (`pg_type`, `information_schema`), and the rows to leave alone are unchanged.
+
+  Examples: `kernel/db/rename-migration.test.ts` (tables and columns, with stored actions), the token kind's
+  (`features/team/server/token-kind-migration.test.ts`: a column and its type), `features/capabilities/server/
+  settings-migration.test.ts` (a table) and `features/publishing/server/rebuild-migration.test.ts` (stored actions).
+  Name the test in the migration's row of the table above.
 - List it in the table above.
 - One that converts stored data keeps the tables readable while it runs: change rows first, and put statements that
   lock a table (`ALTER TABLE`) last.
