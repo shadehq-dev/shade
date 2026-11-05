@@ -38,20 +38,25 @@ describe.skipIf(!TEST_DATABASE_URL)('SHADE’s limits in front of Better Auth', 
   /** The real app on the test database, with both Better Auth instances letting every attempt through. */
   function app() {
     const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }), { redis: redis.connect() })
-    const auth = createTeamAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000' })
-    const userAuth = createUserAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000', siteOrigin: async () => SITE, sendMail: async () => {} })
-    // A password that always needs a code next: a success as far as the limit is concerned.
-    vi.spyOn(auth.api, 'signInEmail').mockImplementation((async ({ body }: { body: { email: string } }) => {
-      reached.push(`login ${body.email}`)
-      return { response: { twoFactorRedirect: true }, headers: new Headers() }
-    }) as never)
-    vi.spyOn(auth, 'handler').mockImplementation(async (request: Request) => {
-      reached.push(new URL(request.url).pathname)
-      return Response.json({ ok: true })
+    // Made on first use, as the runtime's are (core's auth-loader.ts).
+    const auth = createTeamAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000' }).then((auth) => {
+      // A password that always needs a code next: a success as far as the limit is concerned.
+      vi.spyOn(auth.api, 'signInEmail').mockImplementation((async ({ body }: { body: { email: string } }) => {
+        reached.push(`login ${body.email}`)
+        return { response: { twoFactorRedirect: true }, headers: new Headers() }
+      }) as never)
+      vi.spyOn(auth, 'handler').mockImplementation(async (request: Request) => {
+        reached.push(new URL(request.url).pathname)
+        return Response.json({ ok: true })
+      })
+      return auth
     })
-    vi.spyOn(userAuth, 'handler').mockImplementation(async (request: Request) => {
-      reached.push(new URL(request.url).pathname)
-      return Response.json({ ok: true })
+    const userAuth = createUserAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000', siteOrigin: async () => SITE, sendMail: async () => {} }).then((userAuth) => {
+      vi.spyOn(userAuth, 'handler').mockImplementation(async (request: Request) => {
+        reached.push(new URL(request.url).pathname)
+        return Response.json({ ok: true })
+      })
+      return userAuth
     })
     Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE })
     Object.defineProperty(runtime, 'auth', { value: auth })

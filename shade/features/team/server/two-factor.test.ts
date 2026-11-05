@@ -5,7 +5,7 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../
 import { noopHooks } from '../../../kernel/hooks'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import type { TeamMember } from '../shared/auth'
-import { createTeamAuth, type TeamAuth } from './auth'
+import { createTeamAuth, type TeamAuth } from './auth-loader'
 import { confirmTwoFactor, createTeamMember, disableTwoFactor, resetTwoFactor, resolveSession, signIn, startTwoFactor, verifyTwoFactor } from './team'
 
 const PASSWORD = 'a long enough password'
@@ -31,7 +31,7 @@ describe.skipIf(!TEST_DATABASE_URL)('two-factor', () => {
 
   beforeEach(async () => {
     test = await createTestDatabase()
-    auth = createTeamAuth({ db: test.db, secret: 'test-secret-'.repeat(4), baseURL: 'http://localhost:3000' })
+    auth = await createTeamAuth({ db: test.db, secret: 'test-secret-'.repeat(4), baseURL: 'http://localhost:3000' })
   })
   afterEach(async () => {
     await test.drop()

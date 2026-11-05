@@ -15,7 +15,7 @@ export const erase = async (c: Ctx) => c.json(await erasePersonalData(c.var.ctx,
 export async function ownData(c: Ctx) {
   const { runtime } = c.var
   if (!await isUserAccountsOn(runtime.db)) throw notFound()
-  const session = await runtime.userAuth.api.getSession({ headers: c.req.raw.headers })
+  const session = await (await runtime.userAuth).api.getSession({ headers: c.req.raw.headers })
   const data = await exportOwnPersonalData(baseContext(runtime, 'api'), session?.user ?? null)
   c.header('cache-control', 'no-store')
   return c.json(data)

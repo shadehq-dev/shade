@@ -12,7 +12,7 @@ import { packageHash } from '../../../kernel/plugins/signing'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { checkAlerts, listAlerts } from '../../errors/server/alerts'
 import type { TeamMember } from '../../team/shared/auth'
-import { createTeamAuth, type TeamAuth } from '../../team/server/auth'
+import { createTeamAuth, type TeamAuth } from '../../team/server/auth-loader'
 import { confirmTwoFactor, createTeamMember, signIn, startTwoFactor, verifyTwoFactor } from '../../team/server/team'
 import { approvalReview, approvePluginPackage, discardPendingApproval, listPendingApprovals, NEEDS_SECOND_FACTOR, reauthenticateForApproval, revokePluginApproval, submitForApproval, teamIdentity, type ApprovalSetting } from './approvals'
 import { pluginApprovals, pluginPackagePending } from './approvals.sql'
@@ -121,7 +121,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the approval flow (decision 0007)', () => {
 
   beforeEach(async () => {
     test = await createTestDatabase()
-    auth = createTeamAuth({ db: test.db, secret: 'test-secret-'.repeat(4), baseURL: 'http://localhost:3000' })
+    auth = await createTeamAuth({ db: test.db, secret: 'test-secret-'.repeat(4), baseURL: 'http://localhost:3000' })
     clock = manualClock(Date.now())
     ports = memoryCoordination(clock)
     ann = await createTeamMember(system(), { email: 'ann@example.com', name: 'Ann', role: 'admin', password: PASSWORD })

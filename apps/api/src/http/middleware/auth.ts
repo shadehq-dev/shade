@@ -69,7 +69,7 @@ export async function contextFromSession(c: Context<AppEnv>, options: SessionOpt
     return contextFromToken(c, 'automation', 'api')
   }
   const ctx = baseContext(c.var.runtime, 'admin')
-  const session = await resolveSession(ctx, c.var.runtime.auth, c.req.raw.headers)
+  const session = await resolveSession(ctx, await c.var.runtime.auth, c.req.raw.headers)
   ctx.actor = session.value
   forwardAuthHeaders(c, session.headers)
   return ctx

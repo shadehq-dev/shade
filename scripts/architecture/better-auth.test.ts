@@ -4,8 +4,8 @@ import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { Database } from '../../shade/kernel/db'
-import { createTeamAuth } from '../../shade/features/team/server/auth'
-import { createUserAuth } from '../../shade/features/users/server/auth'
+import { teamBetterAuth } from '../../shade/features/team/server/auth'
+import { userBetterAuth } from '../../shade/features/users/server/auth'
 
 /*
  * Better Auth kept within bounds (decision 0006). Better Auth signs editors and visitors in; it never decides what
@@ -190,8 +190,8 @@ describe('Better Auth kept within bounds (decision 0006)', () => {
 
   // Creating an instance reads no database; the tables are only touched by a request.
   const db = {} as Database
-  const editors = createTeamAuth({ db, secret: 'x'.repeat(32), baseURL: 'https://admin.example.test' })
-  const visitors = createUserAuth({ db, secret: 'x'.repeat(32), baseURL: 'https://admin.example.test', siteOrigin: async () => 'https://www.example.test', sendMail: async () => {} })
+  const editors = teamBetterAuth({ db, secret: 'x'.repeat(32), baseURL: 'https://admin.example.test' })
+  const visitors = userBetterAuth({ db, secret: 'x'.repeat(32), baseURL: 'https://admin.example.test', siteOrigin: async () => 'https://www.example.test', sendMail: async () => {} })
 
   it('loads exactly the reviewed plugins for editors and for visitors', () => {
     const update = 'A Better Auth plugin was added or removed. Review it, then update this list and decision 0006 (docs/decisions/0006-accounts-roles-and-permissions.md) in the same change.'

@@ -105,7 +105,6 @@ test('keeps an SVG that passes the check as an image, served with its sandbox po
   expect(served.headers()['content-type']).toMatch(/^image\/svg\+xml/)
   expect(served.headers()['content-security-policy']).toBe('default-src \'none\'; style-src \'unsafe-inline\'; img-src data:; sandbox')
   expect(served.headers()['x-content-type-options']).toBe('nosniff')
-
 })
 
 test('sorts and lists the library, and replaces a file in place', async ({ page }) => {

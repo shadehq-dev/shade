@@ -168,7 +168,7 @@ async function signedInUser(c: Context<AppEnv>): Promise<PluginUser> {
   const { runtime } = c.var
   if (fromElsewhere(c, await siteRule(c))) throw forbidden('Requests from other sites are refused')
   if (!await isUserAccountsOn(runtime.db)) throw unauthorized('Sign in first')
-  const session = await resolveUserSession(runtime.userAuth, c.req.raw.headers)
+  const session = await resolveUserSession(await runtime.userAuth, c.req.raw.headers)
   forwardAuthHeaders(c, session.headers)
   if (!session.user) throw unauthorized('Sign in first')
   return { ...session.user, roles: [] }
