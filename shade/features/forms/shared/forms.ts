@@ -7,7 +7,8 @@ import { ConsentText, GivenConsent } from '../../consent/shared/consent'
  * visitors send is kept as submissions.
  */
 
-export const FormFieldType = z.enum(['text', 'textarea', 'email', 'phone', 'number', 'date', 'select', 'checkbox'])
+/** A field's type. A choice is a `select` (a list) or a `radio` (radio buttons in a fieldset), with the same `options`. */
+export const FormFieldType = z.enum(['text', 'textarea', 'email', 'phone', 'number', 'date', 'select', 'radio', 'checkbox'])
 export type FormFieldType = z.infer<typeof FormFieldType>
 
 /** One field of a published form, as the site renders it. */
@@ -16,7 +17,7 @@ export interface PublishedFormField {
   label: string
   type: FormFieldType
   required: boolean
-  /** Choices of a `select`, one per line in the editor. */
+  /** Choices of a `select` or `radio`, one per line in the editor. */
   options: string[]
   help: string
 }

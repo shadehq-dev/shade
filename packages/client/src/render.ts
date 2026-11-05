@@ -162,17 +162,28 @@ export interface PageRenderContext {
 }
 
 /**
+ * The address of the page being rendered, as its links are: its own path, or for a header or footer rendered for a
+ * site's own page (`Layout`, which may carry none) its address in its language. Undefined when neither is known.
+ */
+export function pageAddress(page: Pick<PublishedPage, 'locale' | 'alternates'> & { path?: string | undefined }): string | undefined {
+  return page.path || (Object.hasOwn(page.alternates, page.locale) ? page.alternates[page.locale] : undefined)
+}
+
+/**
  * `page` resolved in its language: the site and the items of the data sources its tree (and the components it uses)
- * loops over are fetched first, since rendering is synchronous; a source that fails or is gone gives none.
+ * loops over are fetched first, since rendering is synchronous; a source that fails or is gone gives none. Each source
+ * is asked with the page's address too (`pageAddress`), so a menu marks the current page on every page of a static
+ * build.
  */
 export async function renderPublishedPage(page: PublishedPage, context: PageRenderContext, options: PageRenderOptions = {}): Promise<{ site: PublishedSiteData, result: RenderResult }> {
   const tree = options.tree ?? page.tree
+  const address = pageAddress(page)
   const sources = new Map<string, DataItem[]>()
   const [site] = await Promise.all([
     (context.site ?? (locale => context.client.site(locale)))(page.locale),
     Promise.all(pageSources(tree, pageComponents(page)).map(async (source) => {
       try {
-        sources.set(sourceKey(source), (await context.client.data(source.source, source.parameters ?? {}, page.locale)).items)
+        sources.set(sourceKey(source), (await context.client.data(source.source, source.parameters ?? {}, page.locale, address)).items)
       } catch {
         sources.set(sourceKey(source), [])
       }
@@ -187,6 +198,8 @@ export async function renderPublishedPage(page: PublishedPage, context: PageRend
  * too; `alternates` gives the language switcher its addresses.
  */
 export type Layout = Pick<PublishedPage, 'id' | 'locale' | 'components' | 'media' | 'links' | 'entry' | 'alternates'> & {
+  /** The page's own address, when the layout is a page's (`PublishedPage` carries it). */
+  path?: string | undefined
   header?: PublishedPart | null | undefined
   footer?: PublishedPart | null | undefined
 }

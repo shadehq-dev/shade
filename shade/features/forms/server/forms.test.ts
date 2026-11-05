@@ -143,6 +143,32 @@ describe.skipIf(!TEST_DATABASE_URL)('form builder', () => {
     return (await getEntry(ctx(), 'forms', id)).meta.latestVersionId!
   }
 
+  it('takes a radio field: its choices, required, kept, emailed and exported as the chosen label', async () => {
+    await updateEmailSettings(ctx(), { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'site@voorbeeld.test', smtp: { host: 'smtp.voorbeeld.test', port: 587, secure: false, username: '' } })
+    const entry = await createEntry(ctx(), 'forms', { data: {
+      title: 'Contact',
+      fields: [{ label: 'Onderwerp', type: 'radio', required: true, options: 'Een vraag\nEen demo' }],
+      submitLabel: 'Verstuur',
+      successMessage: 'Dank je!',
+      notify: 'info@voorbeeld.test'
+    } })
+    await publishEntry(ctx(), 'forms', entry.id, {})
+    const read = await readPublishedForm(ctx(), entry.id)
+    expect(read.form.fields).toEqual([expect.objectContaining({ id: 'f0', type: 'radio', required: true, options: ['Een vraag', 'Een demo'] })])
+
+    const submit = (values: Record<string, string>) => submitForm(ctx(null), entry.id, { values, elapsedMs: 9000 }, { ip: null })
+    await expect(submit({})).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'values.f0', message: 'Required' }] })
+    await expect(submit({ f0: 'Iets anders' })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'values.f0', message: 'Not a valid choice' }] })
+    expect(await submit({ f0: 'Een demo' })).toEqual({ ok: true })
+
+    const [row] = await test.db.select().from(tables.formSubmissions)
+    expect(row!.answers).toEqual([{ id: 'f0', label: 'Onderwerp', value: 'Een demo' }])
+    expect(sent).toHaveLength(1)
+    expect(JSON.stringify(sent[0])).toContain('Een demo')
+    const csv = await exportFormSubmissions(ctx('editor'), entry.id)
+    expect(csv.replace('﻿', '').trim().split('\r\n')[1]).toMatch(/,Een demo$/)
+  })
+
   it('refuses missing and wrong values, and unpublished forms; drops bots quietly', async () => {
     const { id, ids } = await form()
     const issues = await submitForm(ctx(null), id, { values: { [ids['E-mail']!]: 'geen adres', [ids.Dag!]: 'Maandag' }, elapsedMs: 9000 }, { ip: null }).catch((error: { issues: { path: string }[] }) => error.issues.map(issue => issue.path))

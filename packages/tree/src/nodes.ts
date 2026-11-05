@@ -4,7 +4,7 @@ import { EventHandlers, PluginName, ROUTE_METHODS, RoutePath, type EventHandler,
 import { Expression } from './expression'
 import { ClassId, ComponentName, Name, NodeId } from './names'
 import { isVoid } from './html'
-import { ImageLiteral, SourceLiteral, Translated, valueOf, type JsonValue, type Value } from './values'
+import { EntryLink, ImageLiteral, SourceLiteral, Translated, valueOf, type JsonValue, type Value } from './values'
 
 /*
  * The node tree (decision 0014): a page, a layout part or a component's own tree is a list of nodes, each with an id
@@ -42,10 +42,10 @@ export const SCHEMA_VERSION = 2
 export const MAX_CHILDREN = 1000
 
 /**
- * An attribute's literal: a string, number or boolean, text per language for translatable attributes, or a media
- * library image for an image's `src`.
+ * An attribute's literal: a string, number or boolean, text per language for translatable attributes, a media
+ * library image for an image's `src`, or a page (an entry with an address) for a link's `href`.
  */
-export type AttributeLiteral = string | number | boolean | ImageLiteral | Translated
+export type AttributeLiteral = string | number | boolean | ImageLiteral | EntryLink | Translated
 
 /**
  * What an editor without the right to change them may not change on a node (editor plan rule 4 and C6). Stored with
@@ -222,7 +222,7 @@ export type ListName = 'children' | 'then' | 'else' | 'empty' | 'fallback' | `sl
 
 // Schemas. `lazy` lets the node schema refer to itself; the limits keep one request from holding a huge tree.
 
-const AttributeLiteral: z.ZodType<AttributeLiteral> = z.union([z.string().max(2000), z.number().finite(), z.boolean(), ImageLiteral, Translated])
+const AttributeLiteral: z.ZodType<AttributeLiteral> = z.union([z.string().max(2000), z.number().finite(), z.boolean(), ImageLiteral, EntryLink, Translated])
 /** Attribute names as written: lowercase letters, digits and dashes (`aria-label`). Which ones a tag takes: `html.ts`. */
 const AttributeName = z.string().min(1).max(64).regex(/^[a-z][a-z0-9-]*$/i, 'An attribute name such as href or aria-label')
 const Classes = z.array(ClassId).max(32)

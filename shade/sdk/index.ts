@@ -55,8 +55,11 @@ export interface ShadeClient {
    * renders `tree` with `@shadestack/render`. Throws 401 when the token is invalid or expired.
    */
   canvas(token: string): Promise<PublishedPage & { tree: unknown }>
-  /** Items of a data source with its settings, in a language, and how to show their fields (0005). */
-  data(source: string, parameters?: Record<string, unknown>, locale?: string): Promise<DataResult>
+  /**
+   * Items of a data source with its settings, in a language, and how to show their fields (0005). `page`: the address
+   * of the page they are shown on (`/en/about`), so a menu can mark its current item.
+   */
+  data(source: string, parameters?: Record<string, unknown>, locale?: string, page?: string): Promise<DataResult>
   /**
    * Published entries of a collection with `publicApi`. Type the data with the collection definition:
    * `shade.collection<EntryData<typeof teamMembers>>('team-members')`.
@@ -128,7 +131,7 @@ export function createShadeClient(options: ShadeClientOptions): ShadeClient {
     media: (ids, locale) => ids.length ? get<PublishedMedia[]>('/media', { ids: ids.join(','), ...(locale ? { locale } : {}) }) : Promise.resolve([]),
     preview: token => get<PublishedPage>(`${SITE_READS}/preview`, { token }),
     canvas: token => get<PublishedPage & { tree: unknown }>(`${SITE_READS}/canvas`, { token }),
-    data: (source, parameters = {}, locale) => get<DataResult>(`/data/${encodeURIComponent(source)}`, { parameters: JSON.stringify(parameters), ...(locale ? { locale } : {}) }),
+    data: (source, parameters = {}, locale, page) => get<DataResult>(`/data/${encodeURIComponent(source)}`, { parameters: JSON.stringify(parameters), ...(locale ? { locale } : {}), ...(page ? { page } : {}) }),
     collection<T>(slug: string): CollectionClient<T> {
       const base = `/collections/${encodeURIComponent(slug)}`
       const list = (options: CollectionListOptions = {}) => get<Paginated<PublishedEntry<T>>>(base, toQuery(options))

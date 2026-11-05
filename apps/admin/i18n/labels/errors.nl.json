@@ -65,7 +65,7 @@
   "Must be in the future": "Moet in de toekomst liggen",
   "No file received (expected multipart field \"file\")": "Geen bestand ontvangen (verwacht het multipart-veld \"file\")",
   "Not a time": "Geen geldige tijd",
-  "Not a valid select": "Geen geldige keuze",
+  "Not a valid choice": "Geen geldige keuze",
   "Not found": "Niet gevonden",
   "Nothing new to review: the latest version is already live": "Niets nieuws te beoordelen: de nieuwste versie staat al live",
   "Nothing to publish yet: save first": "Nog niets om te publiceren: sla eerst op",

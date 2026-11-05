@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PublishedPage, PublishedSiteData } from '@shadestack/core/schema'
-import { mergeInteractions, nodesWithInteractions, pageLanguages, renderInputFor, renderPublishedPage } from './render'
+import { mergeInteractions, nodesWithInteractions, pageAddress, pageLanguages, renderInputFor, renderPublishedPage } from './render'
 
 const FADE = { tree: 'page-1', id: 'fade', trigger: { on: 'load' }, targets: ['h'], steps: [{ targets: ['h'], keyframes: [{ offset: 0, opacity: 0 }, { offset: 1, opacity: 1 }], duration: 300, delay: 0, at: 0, easing: 'ease', iterations: 1, direction: 'normal' }], reducedMotion: 'opacity' }
 
@@ -42,6 +42,17 @@ describe('rendering a published page (review rendering 1)', () => {
     expect(result.issues).toEqual([])
     expect(JSON.stringify(result.nodes)).toContain('Over ons')
     expect(result.interactions).toEqual(['page-1:h'])
+  })
+
+  it('asks each data source with the page\'s address, so a menu marks the page shown, per page and language', async () => {
+    const asked: unknown[][] = []
+    const client = { site: async () => site, data: async (...args: unknown[]) => (asked.push(args), { items: [] }) } as never
+    const menu = { version: 2, nodes: [{ id: 'm', type: 'each', source: { kind: 'literal', value: { source: 'events.upcoming' } }, item: 'item', children: [] }] }
+    await renderPublishedPage({ ...page, path: '/over', tree: menu } as never, { client })
+    expect(asked).toEqual([['events.upcoming', {}, 'nl', '/over']])
+    // A header for a site's own page (a layout without a path): its address in its language.
+    expect(pageAddress({ locale: 'en', alternates: { nl: '/account', en: '/en/account' } })).toBe('/en/account')
+    expect(pageAddress({ locale: 'en', alternates: {} })).toBeUndefined()
   })
 
   it('names each language in itself, the default first, and marks the one the page is in (editor plan C5c)', () => {

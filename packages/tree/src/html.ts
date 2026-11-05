@@ -1,4 +1,5 @@
 import { LINK_SCHEMES, MEDIA_SCHEMES, WEB_SCHEMES } from './urls'
+import type { ValueType } from './values'
 
 /*
  * The HTML an element node may be: an allow-list of tags, each with what it may contain, where it may stand and which
@@ -25,7 +26,8 @@ export type ContentModel = 'flow' | 'phrasing' | 'transparent' | 'text' | 'none'
  * - `text`: translatable text (`Translated`), bindable: `title`, `alt`, `aria-label`, `placeholder`;
  * - `string`: one string in every language, bindable: an input's `value`;
  * - `url`: a string passing the scheme allow-list `schemes` (relative URLs always pass), bindable (checked again
- *   when rendered);
+ *   when rendered); with `entries`, also a link to an entry with an address (`EntryLink`: a page by id), which the
+ *   renderer resolves to its address in the page's language, as navigation links are (a link's `href`);
  * - `image`: a media library image (`{ mediaId }`, its address resolved by the renderer) or an address on the site,
  *   bindable (an image field): an `img`'s `src`;
  * - `number`: within `min`/`max`, a whole number when `integer`, bindable; `boolean`: present or not, bindable;
@@ -33,24 +35,34 @@ export type ContentModel = 'flow' | 'phrasing' | 'transparent' | 'text' | 'none'
  *   `lang` and `hreflang` from `page.languages` (editor plan C5c);
  * - `id` (one id), `ids` (space-separated ids), `name` (a form control's or form's name), `enum` (one of `values`),
  *   `tokens` (space-separated, each from `values`): literal only, so a binding can never set `target`,
- *   `rel`, `type`, an id or a name. Ids and names are never a DOM property's name (`isDomPropertyName`).
+ *   `rel`, `type`, an id or a name. Ids and names are never a DOM property's name (`isDomPropertyName`). An `enum`
+ *   marked `bindable` may come from a binding as text, held to its `values` when rendered (`aria-current`, which a
+ *   menu sets from its items' `current`).
  */
 export type AttributeSpec
   = | { kind: 'text' }
     | { kind: 'string', max?: number }
-    | { kind: 'url', schemes: readonly string[] }
+    | { kind: 'url', schemes: readonly string[], entries?: boolean }
     | { kind: 'image' }
     | { kind: 'number', min?: number, max?: number, integer?: boolean }
     | { kind: 'boolean' }
     | { kind: 'id' }
     | { kind: 'ids' }
     | { kind: 'name' }
-    | { kind: 'enum', values: readonly string[] }
+    | { kind: 'enum', values: readonly string[], bindable?: boolean }
     | { kind: 'tokens', values: readonly string[] }
     | { kind: 'language' }
 
-/** The attribute kinds a binding may give. */
+/** The attribute kinds a binding may give; an `enum` only when it is marked `bindable` (`isBindable`). */
 export const BINDABLE_ATTRIBUTES: ReadonlySet<AttributeSpec['kind']> = new Set(['text', 'string', 'url', 'image', 'number', 'boolean', 'language'])
+
+/** Whether a binding may give an attribute of this spec. */
+export const isBindable = (spec: AttributeSpec): boolean => BINDABLE_ATTRIBUTES.has(spec.kind) || (spec.kind === 'enum' && spec.bindable === true)
+
+const BINDING_TYPES = { text: 'text', string: 'text', url: 'url', image: 'image', number: 'number', boolean: 'boolean', language: 'text', enum: 'text' } as const satisfies Partial<Record<AttributeSpec['kind'], ValueType>>
+
+/** The type a binding of an attribute of this spec must give, or null when it is literal only. */
+export const bindingType = (spec: AttributeSpec): ValueType | null => isBindable(spec) ? BINDING_TYPES[spec.kind as keyof typeof BINDING_TYPES] : null
 
 /** One allowed tag. */
 export interface TagSpec {
@@ -88,7 +100,11 @@ const num = { kind: 'number' } as const
 const oneOf = (...values: string[]) => ({ kind: 'enum', values }) as const
 const webUrl = { kind: 'url', schemes: WEB_SCHEMES } as const
 const mediaUrl = { kind: 'url', schemes: MEDIA_SCHEMES } as const
-const linkUrl = { kind: 'url', schemes: LINK_SCHEMES } as const
+// A link's address: a URL, or a page (or another entry with an address) by id, resolved per language.
+const linkUrl = { kind: 'url', schemes: LINK_SCHEMES, entries: true } as const
+// A live region's role (WCAG 4.1.3): what changes inside it is read out, politely (`status`) or at once (`alert`). The
+// only roles a tree may set: every other element's role is its tag's, so it can't pose as a control it isn't.
+const liveRole = { role: oneOf('status', 'alert') } as const
 
 /** Attributes every allowed tag takes. `data-*` attributes are allowed too (see `attributeSpec`), except `data-shade-*`. */
 export const GLOBAL_ATTRIBUTES: Readonly<Record<string, AttributeSpec>> = {
@@ -102,7 +118,9 @@ export const GLOBAL_ATTRIBUTES: Readonly<Record<string, AttributeSpec>> = {
   'aria-label': text,
   'aria-labelledby': ids,
   'aria-describedby': ids,
-  'aria-hidden': oneOf('true')
+  'aria-hidden': oneOf('true'),
+  // Which item of a set is the current one: the menu's link to the page shown (`page`), bound to its `current`.
+  'aria-current': { kind: 'enum', values: ['page', 'step', 'location', 'date', 'time', 'true'], bindable: true }
 }
 
 const HEADINGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6']
@@ -131,7 +149,7 @@ export const TAGS: Readonly<Record<string, TagSpec>> = {
   footer: flow({ notInside: ['header', 'footer', 'main'] }),
   main: flow(),
   nav: flow({ notInside: ['main'] }),
-  section: flow(),
+  section: flow({ attributes: liveRole }),
   article: flow({ notInside: ['main'] }),
   aside: flow({ notInside: ['main'] }),
   search: flow(),
@@ -140,8 +158,8 @@ export const TAGS: Readonly<Record<string, TagSpec>> = {
   ...Object.fromEntries(HEADINGS.map(tag => [tag, block()])),
 
   // Grouping.
-  div: flow(),
-  p: block(),
+  div: flow({ attributes: liveRole }),
+  p: block({ attributes: liveRole }),
   pre: block(),
   blockquote: flow({ attributes: { cite: webUrl } }),
   figure: flow(),
@@ -170,7 +188,7 @@ export const TAGS: Readonly<Record<string, TagSpec>> = {
       download: bool
     }
   },
-  span: phrasing(),
+  span: phrasing({ attributes: liveRole }),
   strong: phrasing(),
   em: phrasing(),
   b: phrasing(),

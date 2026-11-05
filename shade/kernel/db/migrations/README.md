@@ -33,6 +33,7 @@ Applied in order by `pnpm db:migrate` (or at start with `MIGRATE_ON_START=true`)
 | `0025_notifications` | Adds `notifications` (a plugin's message planned for a set time: whom it is for, what it says, when, and how it went) | Notifications plugins send at a set time, the appointments plugin's booking reminders first (decision 0010 point 25) |
 | `0028_services` | Adds `services` (a service's declaration, its image's digest, its status `pending`, `approved` or `revoked`, who approved it and when, and its token), the token kind `service` and `api_tokens.actions` (a service token's actions, `[]` for the other kinds) | The client's services: an admin approves each one, which gives it a token of its own limited to the actions it declared (decision 0024, shade-host plan step H2) |
 | `0029_team_automation_tokens` | Adds the token kind `automation` (its actions in `api_tokens.actions`, as a service token's) | An admin's trusted scripts, such as the workspace's `pnpm site:content`, use the admin API with a token that acts as the admin, limited to the actions chosen for it and always expiring (decision 0006 point 12, roadmap item 9) |
+| `0030_forms_radio_field` | Lets a form field's `type` be `radio` (`forms_fields_type_check`) | A choice shown as radio buttons in a fieldset, beside the list (`select`), for SHADE's own site (roadmap step 9) |
 
 ## Adding one
 - Change a table (`*.sql.ts`), then `pnpm --filter @shadestack/core db:generate --name <part>_<what_changes>`, so the
