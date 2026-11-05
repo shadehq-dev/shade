@@ -70,7 +70,7 @@ async function open(page: Page, input: RenderInput): Promise<void> {
     const file = base ? moduleFile(base, rest) : null
     if (!file || (base === ROOT && !file.startsWith(join(ROOT, 'packages')))) return route.fulfill({ status: 404, body: 'Not found' })
     const source = readFileSync(file, 'utf8')
-    return route.fulfill({ contentType: 'text/javascript', body: file.endsWith('.ts') ? stripTypeScriptTypes(source, { mode: 'transform' }) : source })
+    return route.fulfill({ contentType: 'text/javascript', body: file.endsWith('.ts') ? stripTypeScriptTypes(source) : source })
   })
   await page.goto(`${ORIGIN}/`)
   await page.waitForFunction('window.ready === true')

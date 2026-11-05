@@ -9,13 +9,13 @@
 #
 # Debian slim, not Alpine: workerd, the sandbox for untrusted plugins (decision 0007), needs glibc.
 # The base is pinned to a digest, so every build of a version is the same image (decision 0002); to take Node's
-# patches, look up the tag's digest (`docker buildx imagetools inspect node:22-bookworm-slim`) and update both lines.
+# patches, look up the tag's digest (`docker buildx imagetools inspect node:26-bookworm-slim`) and update both lines.
 
-FROM node:22-bookworm-slim@sha256:c3de60bf2f9dd0ac6370e6117950ff62d6e339527e7472301c9c78a017978392 AS build
+FROM node:26-bookworm-slim@sha256:bc0a2afd3b74ce12222fc8bab99271e66257f021078f5f4a5d687a77d280c1d9 AS build
 WORKDIR /repo
-RUN corepack enable
 COPY . .
-RUN pnpm install --frozen-lockfile
+# Node 26's image has no corepack: pnpm comes from npm, at the version in package.json's `packageManager`.
+RUN npm install -g --no-audit --no-fund "$(node -p "require('./package.json').packageManager")"  && pnpm install --frozen-lockfile
 # The admin screens → apps/admin/.output/public (static files); the API → apps/api/dist (one bundle, plus the
 # console commands). sharp and workerd are native: they stay outside the bundle and are installed for this platform
 # in /out/app, at the versions the repository uses.
@@ -29,11 +29,11 @@ RUN pnpm --filter @shadestack/admin build \
  && printf '{"private":true,"type":"module","dependencies":{"sharp":"%s","workerd":"%s"}}\n' "$SHARP" "$WORKERD" > /out/app/package.json \
  && (cd /out/app && npm install --omit=dev --no-audit --no-fund)
 
-FROM node:22-bookworm-slim@sha256:c3de60bf2f9dd0ac6370e6117950ff62d6e339527e7472301c9c78a017978392 AS runtime
+FROM node:26-bookworm-slim@sha256:bc0a2afd3b74ce12222fc8bab99271e66257f021078f5f4a5d687a77d280c1d9 AS runtime
 # workerd will not start without the system's CA certificates, which slim leaves out. The base's own packages get
 # Debian's security fixes released since the digest above (decision 0019: Trivy fails the image on fixable ones).
-# npm, corepack and yarn come with the Node image but nothing runs them here (the build stage installed every package),
-# so they go, with the advisories of the packages they bundle.
+# npm and yarn come with the Node image (corepack too before Node 25) but nothing runs them here (the build stage
+# installed every package), so they go, with the advisories of the packages they bundle.
 RUN apt-get update \
  && apt-get upgrade -y --no-install-recommends \
  && apt-get install -y --no-install-recommends ca-certificates \

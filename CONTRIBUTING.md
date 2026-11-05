@@ -44,7 +44,7 @@ Use your real name. Forgot it on earlier commits? `git rebase --signoff main` ad
 
 ### Run the checks
 
-Run them before you open the pull request (Node 22.12 or later, pnpm and Docker; see the
+Run them before you open the pull request (Node 26 or later, pnpm and Docker; see the
 [README](README.md#developing) to set up):
 
 ```sh
