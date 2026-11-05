@@ -33,7 +33,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 26
           cache: pnpm
 
       # Also runs `nuxt prepare` (apps/admin postinstall), which generates the types typecheck needs.
@@ -58,7 +58,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 26
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
@@ -97,7 +97,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 26
 
       # The runner's own user, so git inside the container trusts the checkout.
       - name: gitleaks
@@ -121,7 +121,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 26
 
       - run: docker build -f apps/api/Dockerfile -t shade:ci .
 
@@ -160,7 +160,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 26
 
       # Reads pnpm-lock.yaml and asks GitHub; nothing to install. The token raises GitHub's limit of 60 requests an hour.
       - run: pnpm advisories:better-auth

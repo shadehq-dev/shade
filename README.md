@@ -36,7 +36,7 @@ SHADE's own website is a frontend in its own repository (decision 0017), and the
 
 ## Developing
 
-Node 22.12 or later, pnpm (the version in `package.json`'s `packageManager`; `corepack enable` picks it) and Docker
+Node 26 or later, pnpm (the version in `package.json`'s `packageManager`; `npm install -g pnpm@<version>`) and Docker
 (for Postgres).
 
 ```sh
