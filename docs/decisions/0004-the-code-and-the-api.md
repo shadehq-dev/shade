@@ -39,6 +39,8 @@ and why; the threat model's row on renames is proven by the migration's test.
 
 *Amended* on 24 October 2026 (naming pull request 11, the ports): point 5's `storage` port is `files` (`ctx.files`, `FilesDriver`), and the checks in a worker thread are `ThreadChecks`; point 18 marks it done and adds its names to the table.
 
+*Amended* on 5 November 2026: point 18 no longer says packages are read as built before the capabilities declaration. The refinement review of the plugin system (4 November 2026) removed the signed `abilities`, their kinds and the reading of them (`capabilitiesFromAbilities`, `capabilitiesFromLegacyFile`): a package carries its signed `capabilities` declaration, `uses` and `adminPlaces`, or is refused.
+
 ## Context
 The code went through several shapes:
 - **The backend's language.** Go or Rust would use less memory per request on small servers (old 0001). In phase 11 the
@@ -303,7 +305,8 @@ What changed against the old records:
     packages' `capabilities`, a server package's signed `uses` and `bundled`, and removed the manifest's `services` key;
     it reads what is stored as it is: a server package's signed `abilities` and their kinds, and a sandbox package's
     `capabilities` values, each as the capabilities they became (`capabilitiesFromAbilities`,
-    `capabilitiesFromLegacyFile`). (`greeter-signed.shade-plugin.json` was re-signed with a new test
+    `capabilitiesFromLegacyFile`); the refinement review of the plugin system (4 November 2026) removed that reading, and
+    a package without its signed `capabilities`, `uses` and `adminPlaces` is refused. (`greeter-signed.shade-plugin.json` was re-signed with a new test
     key on 21 October 2026, so its code calls `shade.kv`.) Left for naming pull request 5 (the plugin host tables): `uploaded_plugins`,
     `uploaded_plugin_data` and `plugin_uploads`, with their Drizzle names (`uploadedPlugins`, `uploadedPluginData`,
     `pluginUploads`) and `uploads.sql.ts`; `uploaded_plugin_data` moved into `plugin_kv` with the kv pull request (22
@@ -319,7 +322,7 @@ What changed against the old records:
     derived with (renaming it would change the key); the rate limits' names `visitor.auth.*` and `visitor.account.*`; the
     content API's `visitorAccounts` in the site's data and the render context's `visitor` (both read by frontends,
     [0017](0017-frontends-and-the-rendering-core.md)); the signed abilities kinds `visitorRoutes`, `visitorTables`,
-    `visitorGroups` and `sharedVisitorGroups`, read through `capabilitiesFromAbilities`; the migration
+    `visitorGroups` and `sharedVisitorGroups`, read through `capabilitiesFromAbilities` (both gone since 4 November 2026); the migration
     `0007_visitors_memberships` (applied migrations keep their tags); the summaries of audit entries written before the
     rename; and the admin's `UserMenu.vue` (the signed-in account's menu). The
     e2e's `dev-probe` server packages were made again with a new key (`PACKAGE_TEST_KEY`, approved by Dimitri) since
@@ -330,7 +333,8 @@ What changed against the old records:
     the cookie `shade_user.*` and its key's label `shade:user-auth:`, and the rate limits `user.auth.*` and
     `user.account.*`. The e2e's `dev-probe` packages were made again with a new key (`PACKAGE_TEST_KEY`, approved by
     Dimitri), since their admin page calls the probe's route by its path. What means anyone on the site keeps
-    "visitor": the content API's `visitorAccounts`, the render context's `visitor` and the signed abilities kinds.
+    "visitor": the content API's `visitorAccounts` and the render context's `visitor` (the signed abilities kinds kept it
+    too, until they went on 4 November 2026).
 
     The two `asPlugin` names swapped in one pull request (12). New kernel parts get their names from the start: `Scheduler`
     (`kernel/schedules/scheduler.ts`), `ProcessSupervisor` (`kernel/processes/supervisor.ts`) and `QueueConsumer`

@@ -30,6 +30,8 @@ names, and the signed abilities kinds (`visitorRoutes`, `visitorTables`, `visito
 
 *Amended* on 27 October 2026 (roadmap platform step 9 closed): the profile table and default roles wait for their first user, refused at load until then; the threat row on a burst after a Redis restart names its tests, the counters being in Redis since roadmap platform step 10's thirteenth pull request.
 
+*Amended* on 5 November 2026: packages built before the declaration are no longer read; the refinement review of the plugin system (4 November 2026) removed the signed `abilities` and `capabilitiesFromAbilities`, and a package without its signed `capabilities`, `uses` and `adminPlaces` is refused.
+
 ## Context
 A **visitor** is anyone on a client's frontend. A **user** is a visitor who signed in: a customer who books, the staff
 of one location, a manager. Users are never team members. The team runs SHADE in the admin, with roles and permissions
@@ -50,7 +52,7 @@ What changed with this rewrite:
 - "Uploaded plugins" are untrusted plugins ([0007](0007-trusted-and-untrusted-plugins.md)); the signed abilities kinds
   (`visitorRoutes`, `publicRoutes`, `visitorTables`, `visitorGroups`, `sharedVisitorGroups`) are entries of the one
   capabilities declaration ([0008](0008-one-capabilities-declaration.md)): the capability `users` (and `http` for the
-  routes), as built; a package built before is read through its signed `abilities`.
+  routes), as built; a package built before the declaration is refused.
 - Path routing for `/api/v1/user/*` on a frontend's own domain was "planned for Coolify"; it is any reverse proxy's
   job, host-neutral ([0002](0002-an-instance-anywhere-docker-runs.md)).
 - Rate-limit counters move behind an interface to Redis
