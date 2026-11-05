@@ -29,8 +29,9 @@
   },
   "devDependencies": {
     "@types/node": "^22.20.4",
+    "@typescript/native": "npm:typescript@^7.0.2",
     "esbuild": "^0.28.2",
     "tsx": "^4.23.15",
-    "typescript": "^6.0.3"
+    "typescript": "npm:@typescript/typescript6@^6.0.2"
   }
 }
