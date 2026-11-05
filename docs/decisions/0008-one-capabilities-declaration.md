@@ -63,6 +63,8 @@ files and notify do, instead of a `source` argument a plugin could set to anothe
 ['price-model'] }`), each name a line, so a new one asks again. A call to a service it doesn't name is refused and
 counted for the plugin, as every capability refusal.
 
+*Amended* on 5 November 2026: packages built before the declaration are no longer read; the refinement review of the plugin system (4 November 2026) removed the signed `abilities` and `capabilitiesFromAbilities`, and a package without its signed `capabilities`, `uses` and `adminPlaces` is refused.
+
 ## Context
 A plugin's consent screen is where an admin learns what a plugin will do on their instance. Until now SHADE said it in
 three lists, each grown in its own step:
@@ -160,9 +162,8 @@ admins only, which can be relaxed later.
    `shade/kernel/plugins/capabilities.ts`, each feature registering the definitions of the capabilities it gives
    (`registerCapability`). The capabilities not built yet (`queue`,
    `sideContainer`) are known with their parameters, so one is refused when required and skipped when optional, as "not
-   offered yet", until its provider is built. Packages built before keep loading: a server package's signed `abilities`
-   are read as capabilities (`capabilitiesFromAbilities`), and a sandbox package's three capabilities too
-   (`capabilitiesFromLegacyFile`, its kv always kept).
+   offered yet", until its provider is built. A package carries its signed declaration, `uses` and `adminPlaces`; one
+   built before the declaration is refused (its signed `abilities` were read as capabilities until 4 November 2026).
 2. **How the declaration is agreed to.**
    - `shade-plugin build` checks the manifest against the declaration and writes it into the package, where the
      signature or the approval hash covers it ([0007](0007-trusted-and-untrusted-plugins.md)).
