@@ -16,7 +16,7 @@ import { media } from '../../media/server/media.sql'
 import { updateMedia } from '../../media/server/media'
 import { isAssignable } from '../../team/shared/roles'
 import type { TeamMember } from '../../team/shared/auth'
-import { createTeamAuth, type TeamAuth } from '../../team/server/auth'
+import { createTeamAuth, type TeamAuth } from '../../team/server/auth-loader'
 import { createCustomRole } from '../../team/server/roles'
 import { teamMembers } from '../../team/server'
 import { apiTokens } from '../../team/server/team.sql'
@@ -101,7 +101,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s services (decision 0024)', ()
 
   beforeEach(async () => {
     test = await createTestDatabase()
-    auth = createTeamAuth({ db: test.db, secret: 'test-secret-'.repeat(4), baseURL: 'http://localhost:3000' })
+    auth = await createTeamAuth({ db: test.db, secret: 'test-secret-'.repeat(4), baseURL: 'http://localhost:3000' })
     ports = memoryCoordination(manualClock(Date.now()))
     ann = await createTeamMember(system(), { email: 'ann@example.com', name: 'Ann', role: 'admin', password: PASSWORD })
     const cookie = await signInAs('ann@example.com')

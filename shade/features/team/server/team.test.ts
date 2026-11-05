@@ -5,7 +5,7 @@ import type { ErrorCode } from '../../../kernel/common'
 import { and, eq, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../kernel/context'
-import { createTeamAuth, SESSION_TTL_SECONDS, type TeamAuth } from './auth'
+import { createTeamAuth, SESSION_TTL_SECONDS, type TeamAuth } from './auth-loader'
 import { verifyPassword } from './crypto'
 import { noopHooks } from '../../../kernel/hooks'
 import { can } from '../../../kernel/permissions'
@@ -45,7 +45,7 @@ describe.skipIf(!TEST_DATABASE_URL)('team service', () => {
 
   beforeEach(async () => {
     test = await createTestDatabase()
-    auth = createTeamAuth({ db: test.db, secret: 'test-secret-'.repeat(4), baseURL: 'http://localhost:3000' })
+    auth = await createTeamAuth({ db: test.db, secret: 'test-secret-'.repeat(4), baseURL: 'http://localhost:3000' })
   })
   afterEach(async () => {
     await test.drop()

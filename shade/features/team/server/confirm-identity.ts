@@ -4,7 +4,7 @@ import type { DbOrTx } from '../../../kernel/db'
 import { unauthorized } from '../../../kernel/errors'
 import { assertSignedIn } from '../../../kernel/permissions'
 import { teamMembers } from '../../../kernel/identity/identity.sql'
-import { confirmWithPasskey, isAuthRefusal, type TeamAuth } from './auth'
+import { confirmWithPasskey, isAuthRefusal, type TeamAuth } from './auth-loader'
 import { authPasskeys, authTwoFactors } from './team.sql'
 
 /*

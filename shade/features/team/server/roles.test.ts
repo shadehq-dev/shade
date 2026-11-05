@@ -10,7 +10,7 @@ import { builtinCollections, clearCollections, registerCollections } from '../..
 // Collections with a site's pages and posts (decision 0013: no longer built in): the entry-probe fixture's.
 import { probeCollections } from '../../../kernel/plugins/fixtures/entry-probe/shared/collections'
 import { isAssignable } from '../shared/roles'
-import { createTeamAuth, type TeamAuth } from './auth'
+import { createTeamAuth, type TeamAuth } from './auth-loader'
 import { createCustomRole, deleteCustomRole, listAssignableActions, listCustomRoles, loadCustomRoles, updateCustomRole } from './roles'
 import { createTeamMember, getCurrentTeamMember, resolveSession, signIn, updateTeamMember } from './team'
 
@@ -37,7 +37,7 @@ describe.skipIf(!TEST_DATABASE_URL)('custom roles', () => {
   })
   beforeEach(async () => {
     test = await createTestDatabase()
-    auth = createTeamAuth({ db: test.db, secret: 'test-secret-'.repeat(4), baseURL: 'http://localhost:3000' })
+    auth = await createTeamAuth({ db: test.db, secret: 'test-secret-'.repeat(4), baseURL: 'http://localhost:3000' })
     await loadCustomRoles(test.db)
   })
   afterEach(async () => {

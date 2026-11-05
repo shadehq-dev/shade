@@ -6,10 +6,10 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../
 import { noopHooks } from '../../../kernel/hooks'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { updateEmailSettings } from '../../email/server/email'
-import { createTeamAuth } from '../../team/server/auth'
+import { createTeamAuth } from '../../team/server/auth-loader'
 // kv's privacy entry: what plugins keep for a user goes with their account (decision 0018).
 import '../../kv/server/manifest'
-import { accountPage, confirmationLink, confirmUserAddress, createUserAuth, resetLink, type UserMail } from './auth'
+import { accountPage, confirmationLink, confirmUserAddress, createUserAuth, resetLink, type UserMail } from './auth-loader'
 import { deleteUser, getUserAccountSettings, isUserAccountsOn, linkLanguage, listUsers, resendUserConfirmation, sendUserPasswordLink, signOutUser, updateUser, updateUserAccountSettings } from './users'
 
 const SECRET = 'a-test-secret-that-is-long-enough-to-use'
@@ -43,17 +43,17 @@ describe.skipIf(!TEST_DATABASE_URL)('user accounts', () => {
   })
 
   const auth = () => createUserAuth({ db: test.db, secret: SECRET, baseURL: API, siteOrigin: async () => SITE, sendMail: async mail => void mails.push(mail) })
-  const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
-    auth().handler(new Request(`${API}/api/v1/user/auth${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'origin': SITE, ...headers }, body: JSON.stringify(body) }))
-  const get = (path: string, headers: Record<string, string> = {}) =>
-    auth().handler(new Request(`${API}/api/v1/user/auth${path}`, { headers: { origin: SITE, ...headers } }))
+  const post = async (path: string, body: unknown, headers: Record<string, string> = {}) =>
+    (await auth()).handler(new Request(`${API}/api/v1/user/auth${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'origin': SITE, ...headers }, body: JSON.stringify(body) }))
+  const get = async (path: string, headers: Record<string, string> = {}) =>
+    (await auth()).handler(new Request(`${API}/api/v1/user/auth${path}`, { headers: { origin: SITE, ...headers } }))
   /** The cookies a response sets, as a request `cookie` header. */
   const cookiesOf = (response: Response) => response.headers.getSetCookie().map(cookie => cookie.split(';')[0]).join('; ')
 
   /** The token in a confirmation email: the link leads to the site's account page with it in the fragment (decision 0006). */
   const tokenOf = (mail: UserMail) => new URLSearchParams(new URL(mail.url).hash.slice(1)).get('confirm')!
   /** Confirms an address as the account page does: the token from the email, with the password. */
-  const confirm = (token: string, password: string) => confirmUserAddress(auth(), test.db, { token, password }, new Headers())
+  const confirm = async (token: string, password: string) => confirmUserAddress(await auth(), test.db, { token, password }, new Headers())
   /** The token in a reset email: the site's account page with it in the fragment, `#reset=` (decision 0006). */
   const resetTokenOf = (mail: UserMail) => new URLSearchParams(new URL(mail.url).hash.slice(1)).get('reset')!
   /** Better Auth's own confirmation link, as a mail scanner or a stranger would try it. */
@@ -106,7 +106,7 @@ describe.skipIf(!TEST_DATABASE_URL)('user accounts', () => {
       expect(opened.headers.getSetCookie(), path).toEqual([])
     }
     // Even reaching Better Auth's endpoint with a request (were the path switched back on) is refused.
-    const reached = await auth().api.verifyEmail({ query: { token }, request: new Request(`${API}/api/v1/user/auth${verifyLink(token)}`), asResponse: true })
+    const reached = await (await auth()).api.verifyEmail({ query: { token }, request: new Request(`${API}/api/v1/user/auth${verifyLink(token)}`), asResponse: true })
     expect(reached.status).toBe(403)
     expect(await verified('ann@example.org')).toBe(false)
     expect(await test.db.$count(tables.userSessions)).toBe(0)
@@ -115,7 +115,7 @@ describe.skipIf(!TEST_DATABASE_URL)('user accounts', () => {
 
   it('refuses a token it did not sign, or no token at all', async () => {
     await post('/sign-up/email', { name: 'Ann', email: 'ann@example.org', password: 'een-lang-wachtwoord' })
-    const other = createUserAuth({ db: test.db, secret: 'another-secret-that-is-long-enough-too', baseURL: API, siteOrigin: async () => SITE, sendMail: async mail => void mails.push(mail) })
+    const other = await createUserAuth({ db: test.db, secret: 'another-secret-that-is-long-enough-too', baseURL: API, siteOrigin: async () => SITE, sendMail: async mail => void mails.push(mail) })
     await other.api.sendVerificationEmail({ body: { email: 'ann@example.org', callbackURL: `${SITE}/account` } })
     await expect(confirm(tokenOf(mails.at(-1)!), 'een-lang-wachtwoord')).rejects.toMatchObject({ code: 'VALIDATION' })
     await expect(confirm('not.a.token', 'een-lang-wachtwoord')).rejects.toMatchObject({ code: 'VALIDATION' })
@@ -227,7 +227,7 @@ describe.skipIf(!TEST_DATABASE_URL)('user accounts', () => {
     await post('/sign-up/email', { name: 'Ann', email: 'ann@example.org', password: 'een-lang-wachtwoord' })
     await test.db.update(tables.users).set({ emailVerified: true })
     const visitor = cookiesOf(await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' }))
-    const editors = createTeamAuth({ db: test.db, secret: SECRET, baseURL: API })
+    const editors = await createTeamAuth({ db: test.db, secret: SECRET, baseURL: API })
     expect(await editors.api.getSession({ headers: new Headers({ cookie: visitor }) })).toBeNull()
     // Even a user token under the editors' cookie name does not verify (other key, other table).
     const forged = visitor.replace('shade_user.session_token', 'shade.session_token')
@@ -296,7 +296,7 @@ describe.skipIf(!TEST_DATABASE_URL)('user accounts', () => {
     const ann = (await listUsers(ctx(), {})).items[0]!
     mails = []
     // As the route sends it: Better Auth's reset link, back to the site's account page.
-    await sendUserPasswordLink(ctx(), ann.id, async email => void await auth().api.requestPasswordReset({ body: { email, redirectTo: `${SITE}/account` } }))
+    await sendUserPasswordLink(ctx(), ann.id, async email => void await (await auth()).api.requestPasswordReset({ body: { email, redirectTo: `${SITE}/account` } }))
     expect(mails).toMatchObject([{ kind: 'reset', to: 'ann@example.org' }])
     // The site's account page, the token only in the fragment.
     const token = resetTokenOf(mails[0]!)

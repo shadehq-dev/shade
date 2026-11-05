@@ -52,11 +52,11 @@ describe('api app', () => {
     }
   })
 
-  it('sends visitors email links on the address they use, the site in a real deployment', () => {
+  it('sends visitors email links on the address they use, the site in a real deployment', async () => {
     const runtime = (env: Record<string, string>) => createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1', SHADE_API_URL: 'https://admin.example.test', ...env }))
-    expect(runtime({ SHADE_USER_URL: 'https://www.example.test/' }).userAuth.options.baseURL).toBe('https://www.example.test')
+    expect((await runtime({ SHADE_USER_URL: 'https://www.example.test/' }).userAuth).options.baseURL).toBe('https://www.example.test')
     // Without it, visitors call the API directly (local development), as the site's build does.
-    expect(runtime({}).userAuth.options.baseURL).toBe('https://admin.example.test')
+    expect((await runtime({}).userAuth).options.baseURL).toBe('https://admin.example.test')
   })
 
   it('answers the health check with its role, and whether Redis answers', async () => {

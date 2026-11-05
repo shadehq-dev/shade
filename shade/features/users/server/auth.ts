@@ -13,43 +13,7 @@ import { INTERNAL_NETWORKS } from '../../../kernel/internal-networks'
 import { recordAudit } from '../../audit/server'
 import { eraseAccountData } from '../../privacy/server'
 import { ConfirmUserAddressInput } from '../shared/users'
-
-/** How long a user stays signed in without activity. */
-export const USER_SESSION_TTL_SECONDS = 60 * 60 * 24 * 30
-
-/** Where the user auth endpoints live (public role). */
-export const USER_AUTH_PATH = '/api/v1/user/auth'
-
-export interface UserMail {
-  /**
-   * `verify`: confirm the address (the link leads to the site's account page, which asks for the password); `reset`:
-   * choose a new password; `exists`: someone signed up with an address that has an account already, so its owner gets
-   * a link to choose a password instead (decision 0006).
-   */
-  kind: 'verify' | 'reset' | 'exists'
-  to: string
-  name: string
-  /**
-   * The link to follow: the site's account page with the token in the fragment, `#confirm=` or `#reset=`
-   * (`confirmationLink`, `resetLink`), so it reaches no server's log.
-   */
-  url: string
-}
-
-export interface UserAuthOptions {
-  db: Database
-  /** APP_SECRET; the user instance derives its own key from it, so its cookies never verify as an editor's. */
-  secret: string
-  /** Where users reach the user routes (SHADE_USER_URL): email links point here, and the cookie belongs to it. */
-  baseURL: string
-  /** The site's origin (the Site URL setting): only it may call these endpoints. */
-  siteOrigin: () => Promise<string>
-  /** Sends a confirmation or reset email. Failures are the sender's to log. */
-  sendMail: (mail: UserMail) => Promise<void>
-}
-
-/** How recent a user's sign-in must be to delete their account without the password. */
-export const USER_FRESH_SECONDS = 60 * 60
+import { accountPage, confirmationLink, RESET_REDIRECT_PATH, resetLink, USER_AUTH_PATH, USER_FRESH_SECONDS, USER_SESSION_TTL_SECONDS, type UserAuthOptions } from './auth-common'
 
 /**
  * Better Auth for users (decision 0006): sign-up with a confirmed email address, password sign-in, password
@@ -75,10 +39,12 @@ export const USER_FRESH_SECONDS = 60 * 60
  * - Errors that are not Better Auth's own refusals reach the API's error handler and the error log.
  * - Deleting one's own account needs a session younger than an hour (`freshAge`), or the password; it is audited
  *   like an admin's delete, without the address.
+ * - Made through `createUserAuth` (auth-loader.ts), which imports this file on first use: Better Auth takes most of a
+ *   second to load, and most of what imports core never signs a user in.
  * - Only Better Auth's core, no plugins (decision 0006; `scripts/architecture/better-auth.test.ts` checks the list and
  *   the options above).
  */
-export function createUserAuth(options: UserAuthOptions) {
+export function userBetterAuth(options: UserAuthOptions) {
   const url = new URL(options.baseURL)
   const audit = (userId: string, action: string, summary: string) =>
     recordAudit(options.db, { actor: null, via: 'api' }, { action, targetType: 'user', targetId: userId, summary })
@@ -200,20 +166,13 @@ export function createUserAuth(options: UserAuthOptions) {
 /** A user auth request's failure on the server's side, kept by `onAPIError` for `handleUserAuth`. */
 const failedRequest = new AsyncLocalStorage<{ failure?: unknown }>()
 
-/**
- * Answers a request to the user auth endpoints (`/api/v1/user/auth/*`) with Better Auth, except a failure on the
- * server's side (anything but Better Auth's own refusals), which is thrown to the API's error handler instead: it
- * answers 500 or 503 and records it in the error log (decision 0019), not Better Auth's bare 500.
- */
+/** `handleUserAuth` (auth-loader.ts): Better Auth's answer, or the failure `onAPIError` kept, thrown on. */
 export async function handleUserAuth(auth: UserAuth, request: Request): Promise<Response> {
   const state: { failure?: unknown } = {}
   const response = await failedRequest.run(state, () => auth.handler(request))
   if (state.failure !== undefined) throw state.failure
   return response
 }
-
-/** Better Auth's redirect from a reset link to the site, with the token in the query string: refused (`hooks.before`). */
-export const RESET_REDIRECT_PATH = '/reset-password/:token'
 
 /** The user instance's signing key, derived from APP_SECRET so its cookies and links never verify as an editor's. */
 function userAuthSecret(secret: string): string {
@@ -227,59 +186,6 @@ const existingSignUp = new AsyncLocalStorage<true>()
 async function callbackOf(request: Request | undefined): Promise<string | null> {
   const body = await request?.json().catch(() => null) as { callbackURL?: unknown } | null | undefined
   return typeof body?.callbackURL === 'string' ? body.callbackURL : null
-}
-
-/**
- * The site's account page a user link leads to: the page they came from (`callbackURL`, `/en/account`) when it is
- * on the site's origin and not its home page, else the site's `/account`. Never another origin, without query or hash.
- */
-export function accountPage(back: string | null, siteOrigin: string): string {
-  const site = new URL(siteOrigin)
-  let page = urlOrNull(back, site)
-  if (!page || page.origin !== site.origin || page.pathname === '/') page = new URL('/account', site)
-  page.search = ''
-  page.hash = ''
-  return page.toString()
-}
-
-/** A URL, or null when there is none or it can't be read. */
-function urlOrNull(link: string | null, base?: URL): URL | null {
-  if (!link) return null
-  try {
-    return new URL(link, base)
-  } catch {
-    return null
-  }
-}
-
-/**
- * The link in the confirmation email (decision 0006): the site's account page (`accountPage`, from the `callbackURL`
- * in Better Auth's own link) with the token in the fragment, `#confirm=<token>`: a browser never sends a fragment, so
- * the token stays out of the site's and proxies' logs and out of analytics. The page reads it, takes it off the
- * address bar, asks for the account's password and posts both to `POST /api/v1/user/account/confirm`
- * (`confirmUserAddress`); opening the link changes nothing.
- */
-export function confirmationLink(betterAuthLink: string, token: string, siteOrigin: string): string {
-  return accountPageWith(betterAuthLink, 'confirm', token, siteOrigin)
-}
-
-/**
- * The link in a reset email, also the one an admin sends and the one for a sign-up with an address that has an account
- * (decision 0006): the site's account page (`accountPage`, from the `callbackURL` in Better Auth's own link) with the
- * token in the fragment, `#reset=<token>`, like the confirmation link. Never Better Auth's `GET /reset-password/:token`,
- * whose redirect puts the token in the site's query string, where proxies' logs and analytics keep it: a reset token
- * takes over the account. The page reads it, takes it off the address bar, and posts it with the new password to
- * `POST /api/v1/user/auth/reset-password` (the token in the body).
- */
-export function resetLink(betterAuthLink: string, token: string, siteOrigin: string): string {
-  return accountPageWith(betterAuthLink, 'reset', token, siteOrigin)
-}
-
-/** The account page a Better Auth link would send back to (`callbackURL`), with `#<key>=<token>`. */
-function accountPageWith(betterAuthLink: string, key: 'confirm' | 'reset', token: string, siteOrigin: string): string {
-  const page = new URL(accountPage(urlOrNull(betterAuthLink)?.searchParams.get('callbackURL') ?? null, siteOrigin))
-  page.hash = new URLSearchParams({ [key]: token }).toString()
-  return page.toString()
 }
 
 /**
@@ -319,22 +225,4 @@ export async function confirmUserAddress(auth: UserAuth, db: Database, raw: Conf
   }
 }
 
-export type UserAuth = ReturnType<typeof createUserAuth>
-
-/** A user as plugins' user routes get them (decision 0011). */
-export interface SignedInUser {
-  id: string
-  /** Confirmed, lowercase. */
-  email: string
-}
-
-/**
- * The user a request is signed in as (decision 0011): their account's id and address, only once the address is
- * confirmed; null without a session or with an unconfirmed address. `headers` are Better Auth's answer headers (a
- * renewed session cookie), to pass on.
- */
-export async function resolveUserSession(auth: UserAuth, headers: Headers): Promise<{ user: SignedInUser | null, headers: Headers }> {
-  const result = await auth.api.getSession({ headers, returnHeaders: true })
-  const user = result.response?.user
-  return { user: user?.emailVerified ? { id: user.id, email: user.email.toLowerCase() } : null, headers: result.headers }
-}
+export type UserAuth = ReturnType<typeof userBetterAuth>

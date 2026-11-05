@@ -13,7 +13,7 @@ import { readCapabilitySettings, writeCapabilitySettings, missingDependencies, n
 import { readSiteSettings } from '../../settings/server'
 import { settingsIn } from '../../settings/shared'
 import { UpdateUserInput, UserAccountSettings, UserListQuery, type User, type UserAccountSettingsView } from '../shared/users'
-import type { UserMail } from './auth'
+import type { UserMail } from './auth-loader'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data'
 import { userSessions, users } from './users.sql'
