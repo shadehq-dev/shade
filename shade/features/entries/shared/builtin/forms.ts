@@ -33,12 +33,13 @@ export const formsCollection = defineCollection({
             { label: 'Phone number', value: 'phone' },
             { label: 'Number', value: 'number' },
             { label: 'Date', value: 'date' },
-            { label: 'Choice', value: 'select' },
+            { label: 'Choice from a list', value: 'select' },
+            { label: 'Choice of buttons', value: 'radio' },
             { label: 'Checkbox', value: 'checkbox' }
           ]
         },
         { kind: 'toggle', name: 'required', label: 'Required' },
-        { kind: 'textarea', name: 'options', label: 'Choices', maxLength: 2000, help: 'One per line.', lines: true, showIf: { field: 'type', equals: 'select' } },
+        { kind: 'textarea', name: 'options', label: 'Choices', maxLength: 2000, help: 'One per line.', lines: true, showIf: { field: 'type', in: ['select', 'radio'] } },
         { kind: 'text', name: 'help', label: 'Help text', maxLength: 200 }
       ]
     },

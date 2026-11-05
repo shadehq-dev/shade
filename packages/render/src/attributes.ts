@@ -125,8 +125,12 @@ export function attributeValue(spec: AttributeSpec, value: unknown, context: Att
       // The tree's `LanguageCode` (its schemas stay out of the browser).
       if (typeof value !== 'string' || !/^[a-z]{2,3}(-[A-Z]{2})?$/.test(value)) throw new ExpressionError('type', 'The attribute takes a language code')
       return value
+    case 'enum':
+      // Literal only, unless the spec is `bindable` (`aria-current`): then a binding's text must be one of its values.
+      if (typeof value !== 'string' || (!literal && (!spec.bindable || !spec.values.includes(value)))) throw new ExpressionError('type', `The attribute takes one of ${spec.values.join(', ')}`)
+      return value
     default:
-      // Ids, names, enums and tokens are literal only (the tree refuses a binding there).
+      // Ids, names and tokens are literal only (the tree refuses a binding there).
       if (!literal || typeof value !== 'string') throw new ExpressionError('type', 'The attribute takes a literal value only')
       return value
   }

@@ -16,9 +16,19 @@ import { fieldsExpressionType, SITE_EXPRESSION_TYPE, sourceItemType, VISITOR_EXP
  * parameters; sources of a switched-off plugin disappear (0007).
  */
 
+/**
+ * Where a source is shown: the page's language (`locale`, undefined: the default language) and the page's own address
+ * (`page`: `/en/about`, as its links are; undefined when the frontend doesn't say), so a menu can mark its current
+ * item. Both come from the frontend, per page: a static build asks for each page's items.
+ */
+export interface DataSourceOptions {
+  locale?: string
+  page?: string
+}
+
 export interface DataSource extends DataSourceInfo {
-  /** Published items for validated parameters, in `locale` (undefined: the default language). At most MAX_ITEMS. */
-  resolve: (ctx: ServiceContext, parameters: Record<string, unknown>, options: { locale?: string }) => Promise<DataItem[]>
+  /** Published items for validated parameters, where `options` says they are shown. At most MAX_ITEMS. */
+  resolve: (ctx: ServiceContext, parameters: Record<string, unknown>, options: DataSourceOptions) => Promise<DataItem[]>
 }
 
 const registry = new Map<string, DataSource>()
@@ -205,7 +215,7 @@ export async function listDataSources(ctx: ServiceContext): Promise<DataSourceIn
  * - Parameters are validated against the source's settings (defaults fill missing ones; VALIDATION otherwise)
  *   and the result is capped at MAX_ITEMS.
  */
-export async function resolveDataSource(ctx: ServiceContext, name: string, parameters: unknown, options: { locale?: string } = {}): Promise<DataItem[]> {
+export async function resolveDataSource(ctx: ServiceContext, name: string, parameters: unknown, options: DataSourceOptions = {}): Promise<DataItem[]> {
   assertCan(ctx.actor, 'content.read')
   const source = sourceNamed(name)
   const parsed = settingsSchema(source.parameters).safeParse(parameters ?? {})
