@@ -200,7 +200,7 @@ defineShortcuts({
             {{ t('media.detail.focalHelp') }}
           </p>
           <UButton
-            v-if="can('media.update') && !altOnly && media.mime !== 'image/gif'"
+            v-if="can('media.update') && !altOnly && media.mime !== 'image/gif' && media.mime !== 'image/svg+xml'"
             :label="t('media.crop.open')"
             icon="i-lucide-crop"
             color="neutral"

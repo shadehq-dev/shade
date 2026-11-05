@@ -43,13 +43,33 @@ export function requestMeta(c: Context<AppEnv>): { ip: string | null, userAgent:
   }
 }
 
+/** Which credentials an admin route takes: the session cookie only, or an automation token too. */
+export interface SessionOptions {
+  /**
+   * Also take an automation token (`Authorization: Bearer`, decision 0006 point 12) instead of the session: the admin
+   * API's routes. Never the routes of a person's own account, signing in, the team and tokens, users' accounts,
+   * services, or plugin packages and approvals (routes/api.ts), which refuse any `Authorization` header.
+   */
+  tokens?: boolean
+}
+
 /**
  * ServiceContext with the actor from the session cookie (may be null — services decide; login accepts it,
  * everything else throws UNAUTHORIZED). Forwards the renewed cookie when Better Auth extended the session.
+ *
+ * A request with an `Authorization` header is a token's, never a session's (decision 0006 point 12): its cookie is
+ * never read. Where `tokens` allows it, the header must be an automation token's (`via: api`), and a request that also
+ * sends a cookie is refused, so one request is never both; elsewhere any `Authorization` header is refused (401).
+ * The same-origin check (`sameOrigin`) runs before either.
  */
-export async function contextFromSession(c: Context<AppEnv>): Promise<ServiceContext> {
+export async function contextFromSession(c: Context<AppEnv>, options: SessionOptions = {}): Promise<ServiceContext> {
+  if (c.req.header('authorization') !== undefined) {
+    if (!options.tokens) throw unauthorized('This route takes a signed-in session, never a token')
+    if (c.req.header('cookie') !== undefined) throw unauthorized('Send an automation token or a session cookie, not both')
+    return contextFromToken(c, 'automation', 'api')
+  }
   const ctx = baseContext(c.var.runtime, 'admin')
-  const session = await resolveSession(ctx, c.var.runtime.auth, c.req.raw.headers)
+  const session = await resolveSession(ctx, await c.var.runtime.auth, c.req.raw.headers)
   ctx.actor = session.value
   forwardAuthHeaders(c, session.headers)
   return ctx
@@ -68,10 +88,13 @@ export async function contextFromToken(
   return ctx
 }
 
-/** Editors' routes (routes/api.ts): sets `ctx` from the session cookie; the actor may be null (services decide). */
-export function withSession(): MiddlewareHandler<AppEnv> {
+/**
+ * Editors' routes (routes/api.ts): sets `ctx` from the session cookie; the actor may be null (services decide). With
+ * `tokens`, an automation token instead (`contextFromSession`).
+ */
+export function withSession(options: SessionOptions = {}): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
-    c.set('ctx', await contextFromSession(c))
+    c.set('ctx', await contextFromSession(c, options))
     await next()
   }
 }

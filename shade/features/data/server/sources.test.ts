@@ -255,13 +255,15 @@ describe.skipIf(!TEST_DATABASE_URL)('data sources', () => {
       label: 'Upcoming events',
       parameters: [{ kind: 'number', name: 'limit', label: 'Limit', required: true, min: 1, max: 5, defaultValue: 3 }],
       item: [{ kind: 'text', name: 'name', label: 'Name' }],
-      resolve: async (_ctx, parameters) => Array.from({ length: 200 }, (_, index) => ({ id: String(index), data: { name: `Event ${index}`, limit: parameters.limit }, media: {}, links: {} }))
+      resolve: async (_ctx, parameters, options) => Array.from({ length: 200 }, (_, index) => ({ id: String(index), data: { name: `Event ${index}`, limit: parameters.limit, ...options }, media: {}, links: {} }))
     })
     expect(() => registerDataSource({ name: 'nameless', label: 'x', parameters: [], item: [], resolve: async () => [] })).toThrow()
 
     const items = await resolveDataSource(admin(), 'events.upcoming', {})
     expect(items).toHaveLength(100)
     expect(items[0]!.data).toMatchObject({ limit: 3 })
+    // Where it is shown: the page's language and address, as the frontend asks for each page.
+    expect((await resolveDataSource(admin(), 'events.upcoming', {}, { locale: 'en', page: '/en/agenda' }))[0]!.data).toMatchObject({ locale: 'en', page: '/en/agenda' })
 
     setPluginSwitch(['events'], [])
     expect((await listDataSources(admin())).some(source => source.name === 'events.upcoming')).toBe(false)

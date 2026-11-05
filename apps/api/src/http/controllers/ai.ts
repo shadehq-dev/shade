@@ -1,5 +1,4 @@
 import { forbidden, listAiChanges, revertAiChange } from '@shadestack/core/services'
-import { handleMcpHttpRequest } from '@shadestack/core/mcp'
 import { activeMcpTools } from '@shadestack/core/plugins'
 import { AiChangeQuery, RevertAiChangeQuery } from '@shadestack/core/schema'
 import { RESPONSE_ALREADY_SENT } from '@hono/node-server/utils/response'
@@ -13,7 +12,7 @@ export const revert = async (c: Ctx) =>
 
 /**
  * MCP Streamable HTTP, stateless (routes/mcp.ts: /api/mcp). The group's middleware accepts only an `mcp` token;
- * the user must also be an active ai-role user.
+ * the user must also be an active ai-role user. The MCP SDK is imported on the first call, not when the API starts.
  */
 export async function mcp(c: Ctx) {
   const ctx = c.var.ctx
@@ -21,6 +20,7 @@ export async function mcp(c: Ctx) {
   const sent = c.req.method === 'POST' ? await c.req.json().catch(() => undefined) : undefined
   // Only the tools of plugins that are on (decision 0007).
   const tools = activeMcpTools()
+  const { handleMcpHttpRequest } = await import('@shadestack/core/mcp')
   await handleMcpHttpRequest(c.env.incoming, c.env.outgoing, sent, () => ctx, { tools })
   return RESPONSE_ALREADY_SENT
 }

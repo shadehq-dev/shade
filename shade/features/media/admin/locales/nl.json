@@ -10,13 +10,14 @@
         "all": "Alle typen",
         "images": "Afbeeldingen",
         "gifs": "GIF's",
+        "svgs": "SVG-afbeeldingen",
         "documents": "Documenten (pdf)",
         "fonts": "Weblettertypen (WOFF2)"
       },
       "missingAlt": "Zonder alt-tekst",
       "uploading": "Bezig met uploaden…",
       "dropzone": "Sleep bestanden hierheen of klik om te kiezen",
-      "dropzoneDescription": "Afbeeldingen (JPEG, PNG, WebP, AVIF of GIF), pdf of weblettertypen (WOFF2) · max. 20 MB per bestand · locatiegegevens worden uit afbeeldingen verwijderd",
+      "dropzoneDescription": "Afbeeldingen (JPEG, PNG, WebP, AVIF, GIF of SVG), pdf of weblettertypen (WOFF2) · max. 20 MB per bestand · locatiegegevens worden uit afbeeldingen verwijderd; SVG's met scripts of links naar buiten worden geweigerd",
       "itemLabelNoAlt": "{name}, geen alt-tekst",
       "empty": {
         "filteredTitle": "Niets gevonden",
@@ -118,7 +119,27 @@
     "errors": {
       "tooLarge": "\"{file}\" is groter dan {mb} MB",
       "unsupportedType": "Het bestandstype van \"{file}\" wordt niet ondersteund: gebruik {types}",
-      "stillUsed": "\"{file}\" wordt nog gebruikt in {pages}. Haal het daar eerst weg."
+      "stillUsed": "\"{file}\" wordt nog gebruikt in {pages}. Haal het daar eerst weg.",
+      "svg": {
+        "tooLarge": "\"{file}\" is geweigerd: een SVG mag hoogstens {mb} MB zijn.",
+        "encoding": "\"{file}\" is geweigerd: een SVG moet als UTF-8-tekst opgeslagen zijn.",
+        "malformed": "\"{file}\" is geweigerd: het is geen geldig SVG-bestand (regel {line}). Exporteer het opnieuw uit je ontwerpprogramma.",
+        "doctype": "\"{file}\" is geweigerd: het heeft een DOCTYPE- of ENTITY-declaratie (regel {line}), waarmee de server andere bestanden kan lezen. Exporteer het opnieuw zonder.",
+        "instruction": "\"{file}\" is geweigerd: het heeft een verwerkingsinstructie ({name}, regel {line}). Alleen de XML-declaratie is toegestaan.",
+        "script": "\"{file}\" is geweigerd: het bevat een script ({name}, regel {line}). SVG-afbeeldingen mogen geen code uitvoeren.",
+        "event": "\"{file}\" is geweigerd: het heeft een event-attribuut ({name}, regel {line}), dat code uitvoert. SVG-afbeeldingen mogen geen code uitvoeren.",
+        "foreignObject": "\"{file}\" is geweigerd: het bevat een foreignObject (regel {line}), waarin een webpagina in de afbeelding kan staan.",
+        "embedded": "\"{file}\" is geweigerd: het sluit een ander document in ({name}, regel {line}).",
+        "external": "\"{file}\" is geweigerd: het laadt iets van buiten het bestand ({name}, regel {line}). Neem alles wat de afbeelding gebruikt in het bestand zelf op.",
+        "scriptUrl": "\"{file}\" is geweigerd: het heeft een javascript:- of data:-adres ({name}, regel {line}). Alleen PNG-, JPEG- of WebP-afbeeldingen mogen erin staan.",
+        "animation": "\"{file}\" is geweigerd: het animeert een link, een event of een attribuut dat niet is toegestaan ({name}, regel {line}).",
+        "element": "\"{file}\" is geweigerd: het element {name} (regel {line}) is niet toegestaan in SVG-afbeeldingen.",
+        "attribute": "\"{file}\" is geweigerd: het attribuut {name} (regel {line}) is niet toegestaan in SVG-afbeeldingen.",
+        "namespace": "\"{file}\" is geweigerd: het gebruikt een andere namespace ({name}, regel {line}). Sla het op als gewone SVG (Inkscape: \"Gewone SVG\").",
+        "style": "\"{file}\" is geweigerd: de CSS gebruikt iets wat niet is toegestaan ({name}, regel {line}): escapes, of at-rules anders dan {'@'}media en {'@'}keyframes.",
+        "notSvg": "\"{file}\" is geweigerd: het is geen SVG-afbeelding.",
+        "size": "\"{file}\" is geweigerd: een SVG heeft een breedte en hoogte in pixels of een viewBox nodig."
+      }
     }
   }
 }

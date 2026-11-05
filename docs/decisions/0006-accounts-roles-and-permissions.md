@@ -83,6 +83,25 @@ process's memory, a second line behind SHADE's, and its `secondaryStorage` stays
 1.7.16, is younger than the week the lockfile waits (`minimumReleaseAge`). The core options test also holds the
 address change off and the passkey origin to the admin's own (point 4).
 
+*Amended* on 5 November 2026 (Better Auth 1.7.17, approved by Dimitri before it was a week old): `better-auth` and
+`@better-auth/passkey` are pinned to 1.7.17 (point 6, *What changed*, the limits table), after the advisory check
+against it (*The advisory check*, 5 November 2026: 1.7.17): 1.7.16 fixes the ten advisories of 3 November 2026, and
+none covers 1.7.17. `confirmUserAddress` refuses a link that was sent to another account with the same address (the
+`userId` Better Auth binds its links to since 1.7.16).
+
+*Amended* on 5 November 2026 (automation tokens, roadmap item 9, Dimitri, 5 November 2026: a token kind for trusted
+scripts that write content, such as the workspace's `pnpm site:content`, which signed in with an admin's password and met
+the sign-in limit on repeated runs): point 12 gains the token kind **`automation`** (migration 0029). An admin makes one
+on the API tokens screen for themselves, never for another team member, always with an expiry date and with an
+explicit list of actions chosen from their own. It is accepted only on the admin API, with `Authorization: Bearer`,
+and acts as its owner: what the owner's role allows now **and** what its list allows, so a right the owner loses, an
+owner deactivated or removed, ends it too. What stays with people is enforced twice: an action list no automation token
+can hold (`isForbiddenToAutomation`: `team.*`, `tokens.*`, `services.*`, `users.roles`, `errors.manage`), and route
+groups that take a session only and refuse any `Authorization` header (signing in and a person's own account, the
+team, roles and tokens, users' accounts, the client's services, plugin packages and approvals), whose own-account
+services refuse a token as well (`assertInPerson`), as signing in again does. A request is a token's or a session's,
+never both: one with an `Authorization` header never has its cookie read, and one sending both is refused.
+
 ## Context
 The team (was editors) had a hand-written sign-in (sessions, passwords, API tokens, the last-admin guard). User accounts
 were needed for bookings, orders and memberships, with confirmation, password reset and more. Better Auth provides
@@ -101,7 +120,8 @@ What changed against the old records:
   Custom roles and the plugin switch are announced between containers instead of re-read by polling (built on 22
   October 2026); the roles themselves stay in Postgres. Better
   Auth's own `secondaryStorage` and database rate limits stay off: Redis being there changes nothing for them.
-- Better Auth is pinned to 1.7.14 (5 November 2026; 1.7.10 from 19 October 2026, approved by Dimitri, 1.7.6 before).
+- Better Auth is pinned to 1.7.17 (5 November 2026, approved by Dimitri before it was a week old; 1.7.14 earlier that
+  day, 1.7.10 from 19 October 2026, approved by Dimitri, 1.7.6 before).
 - The theme and redirect actions went to the website plugin as its own actions
   ([0013](0013-website-editing-is-an-official-plugin.md)); the header and footer are its collections, which the AI may
   read and not draft.
@@ -215,7 +235,7 @@ What changed against the old records:
    the user from `resolveUserSession`, the user routes confirm an address with `confirmUserAddress`. Errors
    that are not Better Auth's own refusals (a password that cannot be checked, a database that is down) go to the API's
    error handler (`onAPIError`) and into the error log ([0019](0019-errors-alerts-and-security-testing.md)).
-6. **Pinned and watched.** `better-auth` and `@better-auth/passkey` are pinned to exactly 1.7.14 (`shade/package.json`),
+6. **Pinned and watched.** `better-auth` and `@better-auth/passkey` are pinned to exactly 1.7.17 (`shade/package.json`),
    the other Better Auth packages with them. The test checks every `package.json`, that the lockfile resolves every
    Better Auth package to that version, and that `REVIEWED_VERSION` is the version of this record's advisory check:
    changing the version fails it until the check is done again and recorded here and in the release notes.
@@ -335,6 +355,9 @@ What changed against the old records:
       settings), never a collection whose entries have an address
       ([0005](0005-collections-fields-languages-and-media.md)). The same services, checks and audit as the team, with
       `via: api`.
+    - **automation** (5 November 2026, amendment above): an admin's own trusted script on the admin API, as that admin,
+      within the actions chosen for it, never one that stays with people, and always expiring. Shown on the tokens
+      screen with its actions, expiry and last use; made and revoked under `tokens.manage`, audited like the others.
     - Better Auth's API keys plugin is not used: it would add a plugin without adding anything needed.
 13. **The AI drafts, a person decides.** MCP is a route group of the API with its own token, actor and rate limit
     ([0004](0004-the-code-and-the-api.md)). Its safety comes from these permission checks, not from a process: deny by
@@ -359,7 +382,7 @@ What changed against the old records:
 | What an address is | IPv4 as it is, IPv6 by its /64, IPv4-mapped IPv6 as its IPv4 | `rateLimitSubject` |
 | Emails a user's inbox gets from requests | at most 6 an hour (3 sign-up and confirmation, 3 reset) | `ACCOUNT_LIMITS` |
 | Password hashes at once, and waiting | 2 places; 50 per line, 10 seconds each, then 503 | `PASSWORD_HASH_CONCURRENCY`, `PASSWORD_HASH_LINE` (`crypto.ts`) |
-| The pinned and reviewed version | `better-auth` and `@better-auth/passkey` 1.7.14 | `shade/package.json`, `REVIEWED_VERSION` |
+| The pinned and reviewed version | `better-auth` and `@better-auth/passkey` 1.7.17 | `shade/package.json`, `REVIEWED_VERSION` |
 
 ## The advisory check (19 October and 5 November 2026)
 Against `1.7.10`, on the repository's advisory list (37 advisories) and the GitHub Advisory Database (24 for the Better
@@ -416,6 +439,34 @@ type-only exports are no longer declared as values (1.7.13), `getSession` keeps 
 (1.7.12); the rest is in providers and plugins SHADE doesn't use. 1.7.16 changes what the reviewed parts do around
 email verification and change links (bound to the account they were issued for), which `confirmUserAddress` reads:
 check it again with that upgrade.
+
+### 5 November 2026: 1.7.17
+Against `1.7.17`, on the repository's advisory list (49 advisories) and the GitHub Advisory Database (28 for the Better
+Auth packages in the lockfile), done with `pnpm advisories:better-auth` and by hand: none covers it. Each of the ten
+advisories of 3 November 2026 above was checked again against its vulnerable ranges: every range for `better-auth`,
+`@better-auth/passkey`, `@better-auth/expo` and the Kysely and Drizzle adapters ends before 1.7.16 (and the 1.8 betas
+before 1.8.0-beta.5). The repository's list now also gives GHSA-fmh4-wcc4-5jm3 a fixed version, 1.7.16. 1.7.16 and
+1.7.17 (4 November 2026) were younger than the week the lockfile waits (`minimumReleaseAge`); Dimitri approved taking
+1.7.17 before it, for that version only (`minimumReleaseAgeExclude` in `pnpm-workspace.yaml`, with the Better Auth
+packages and `better-call` 1.4.5, which 1.7.17 pins exactly, until 11 November), after checking that each was published
+by Better Auth's usual maintainers from its own repository's release workflow (npm provenance).
+
+What changed in the reviewed parts between 1.7.14 and 1.7.17:
+- Email verification links carry the account they were sent to (`userId`, 1.7.16), and Better Auth's `verifyEmail`
+  refuses one for another account, even with the same address. `confirmUserAddress` reads these links: it checks the
+  `userId` itself, before the password, so a link for an earlier account with the same address is refused as a link
+  that no longer works rather than as a wrong password (Better Auth's own refusal is a 401); the users test holds it. A
+  change link, which `confirmUserAddress` refuses anyway, no longer makes a session without one.
+- A `hooks.before` hook that returns nothing now passes on the headers and cookies it set (1.7.15); the users' hook
+  only refuses Better Auth's reset redirect, by throwing.
+- Passkeys take the expected origin from the server's configuration, never the request, and enforce
+  `userVerification: "required"` (1.7.16); the team's passkeys already set `origin` to the admin's own and keep
+  `preferred`. A `passkey()` plugin shared between auth instances (1.7.17): SHADE makes one per team instance.
+- A remembered sign-in refreshes its session after an earlier one with `rememberMe: false` (1.7.17); the team signs
+  in with `rememberMe: true`.
+- The rest is in plugins, providers and adapters SHADE doesn't use (phone number, email OTP, organisation, admin,
+  Expo, Electron, Stripe, API keys, MySQL with serial ids), or in `secondaryStorage` and the cookie cache, which stay
+  off.
 
 ## Rejected alternatives
 - **Keeping the hand-written sign-in.** Users need confirmation, reset and later more; Better Auth gives them

@@ -1,4 +1,4 @@
-import { createApiToken, createTeamMember, listApiTokens, listAudit, listAuditActions, listTeamMembers, revokeApiToken, updateTeamMember, resetTwoFactor, deleteTeamMember, sendInvitation } from '@shadestack/core/services'
+import { createApiToken, createTeamMember, listApiTokens, listAudit, listAuditActions, listAutomationActions, listTeamMembers, revokeApiToken, updateTeamMember, resetTwoFactor, deleteTeamMember, sendInvitation } from '@shadestack/core/services'
 import { AuditQuery, CreateApiTokenInput, CreateTeamMemberInput, UpdateTeamMemberInput, TeamListQuery } from '@shadestack/core/schema'
 import type { Ctx } from '../env'
 import { body, param, query } from '../input'
@@ -17,6 +17,8 @@ export const invite = async (c: Ctx) => c.json(await sendInvitation(c.var.ctx, p
 export const resetTwoFactorFor = async (c: Ctx) => c.json(await resetTwoFactor(c.var.ctx, param(c, 'id')))
 
 export const tokens = async (c: Ctx) => c.json(await listApiTokens(c.var.ctx))
+/** The actions the caller may give an automation token (decision 0006 point 12). */
+export const automationActions = async (c: Ctx) => c.json(await listAutomationActions(c.var.ctx))
 /** Responds with `{ token, raw }`. The raw token is shown once and never retrievable again. */
 export const storeToken = async (c: Ctx) => c.json(await createApiToken(c.var.ctx, await body(c, CreateApiTokenInput)), 201)
 

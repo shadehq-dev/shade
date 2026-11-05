@@ -48,8 +48,15 @@ test('shows a field only when it applies, and lets a draft have fewer items than
   // Choices only matter for a choice (showIf in an entry form's repeater item).
   await expect(page.getByLabel('Choices')).toHaveCount(0)
   await page.getByRole('combobox', { name: 'Type' }).click()
-  await page.getByRole('option', { name: 'Choice', exact: true }).click()
+  await page.getByRole('option', { name: 'Choice from a list', exact: true }).click()
   await expect(page.getByLabel('Choices')).toBeVisible()
+  // Radio buttons take the same choices.
+  await page.getByRole('combobox', { name: 'Type' }).click()
+  await page.getByRole('option', { name: 'Choice of buttons', exact: true }).click()
+  await expect(page.getByLabel('Choices')).toBeVisible()
+  await page.getByRole('combobox', { name: 'Type' }).click()
+  await page.getByRole('option', { name: 'Checkbox', exact: true }).click()
+  await expect(page.getByLabel('Choices')).toHaveCount(0)
 
   // The repeater needs one field to publish, but a draft may have none for a moment.
   await page.getByRole('button', { name: 'Remove', exact: true }).click()

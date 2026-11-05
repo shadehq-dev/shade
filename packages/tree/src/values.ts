@@ -109,14 +109,29 @@ export interface ImageLiteral {
   mediaId: string
 }
 
+/**
+ * A link to an entry with an address, by collection and id (a page: the website's `pages`), with an optional anchor:
+ * what a link's `href` holds when it points to a page (`html.ts`, a `url` attribute with `entries`). The renderer
+ * resolves it to the entry's address in the page's language; one without an address there (deleted, unpublished) is
+ * left out and reported, as navigation leaves such a link out.
+ */
+export interface EntryLink {
+  kind: 'entry'
+  collection: string
+  id: string
+  anchor?: string | undefined
+}
+
+const EntryLinkObject = z.strictObject({
+  kind: z.literal('entry'),
+  collection: z.string().max(64).regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/),
+  id: z.uuid(),
+  anchor: z.string().max(64).regex(/^[A-Za-z][\w-]*$/).optional()
+})
+export const EntryLink: z.ZodType<EntryLink> = EntryLinkObject
+
 export const LinkLiteral: z.ZodType<LinkLiteral> = z.discriminatedUnion('kind', [
-  z.strictObject({
-    kind: z.literal('entry'),
-    collection: z.string().max(64).regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/),
-    id: z.uuid(),
-    anchor: z.string().max(64).regex(/^[A-Za-z][\w-]*$/).optional(),
-    newTab: z.boolean().optional()
-  }),
+  EntryLinkObject.extend({ newTab: z.boolean().optional() }),
   z.strictObject({
     kind: z.literal('url'),
     url: z.string().superRefine((url, context) => {

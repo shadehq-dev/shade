@@ -53,7 +53,7 @@ export const formsFields = pgTable('forms_fields', {
 }, t => [
   foreignKey({ name: 'forms_fields_parent_fk', columns: [t.parentId], foreignColumns: [forms.id] }).onDelete('cascade'),
   index('forms_fields_parent_idx').on(t.parentId, t.position),
-  check('forms_fields_type_check', sql`${t.type} in ('text', 'textarea', 'email', 'phone', 'number', 'date', 'select', 'checkbox')`)
+  check('forms_fields_type_check', sql`${t.type} in ('text', 'textarea', 'email', 'phone', 'number', 'date', 'select', 'radio', 'checkbox')`)
 ])
 
 export const formsFieldsLocales = pgTable('forms_fields_locales', {

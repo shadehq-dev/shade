@@ -127,7 +127,9 @@ describe('validateTree: tags and attributes', () => {
     expect(codes([el('div', { class: 'x' })])).toEqual(['attribute'])
     expect(codes([el('form', { action: 'https://evil.example' })])).toEqual(['attribute'])
     expect(codes([el('button', { formaction: 'https://evil.example' })])).toEqual(['attribute'])
-    expect(codes([el('div', { role: 'button' })])).toEqual(['attribute'])
+    // A role only as a live region (below), never a control's.
+    expect(codes([el('div', { role: 'button' })])).toEqual(['attribute-value'])
+    expect(codes([el('h2', { role: 'button' }, [text('x')])])).toEqual(['attribute'])
     expect(codes([el('div', { 'data-shade-node': 'x' })])).toEqual(['attribute'])
     expect(codes([el('div', { 'data-track': 'hero' })])).toEqual([])
   })
@@ -154,6 +156,36 @@ describe('validateTree: tags and attributes', () => {
     // A password field only in a form of a client island, for the account action (events.test.ts).
     expect(codes([el('input', { type: 'password' })])).toEqual(['password'])
     expect(codes([el('input', { type: 'file' })])).toEqual(['attribute-value'])
+  })
+
+  it('takes a live region\'s role, status or alert, only where it can\'t hide a control\'s own', () => {
+    for (const tag of ['div', 'p', 'span', 'section']) {
+      expect(codes([el(tag, { role: 'status' })])).toEqual([])
+      expect(codes([el(tag, { role: 'alert' })])).toEqual([])
+    }
+    expect(codes([el('div', { role: 'button' })])).toEqual(['attribute-value'])
+    expect(codes([el('div', { role: 'presentation' })])).toEqual(['attribute-value'])
+    expect(codes([el('a', { href: '/', role: 'status' }, [text('x')])])).toEqual(['attribute'])
+    expect(codes([el('button', { role: 'alert' }, [text('x')])])).toEqual(['attribute'])
+    expect(codes([el('div', { role: bound('entry.role') })], { expressions: pathChecker() })).toEqual(['binding-not-allowed'])
+  })
+
+  it('takes aria-current as one of its values, written or bound as text', () => {
+    expect(codes([el('a', { 'href': '/', 'aria-current': 'page' }, [text('x')])])).toEqual([])
+    expect(codes([el('a', { 'href': '/', 'aria-current': 'yes' }, [text('x')])])).toEqual(['attribute-value'])
+    const checker = pathChecker()
+    expect(codes([el('a', { 'href': '/', 'aria-current': bound('entry.current ? \'page\' : null') }, [text('x')])], { expressions: checker })).toEqual([])
+    expect(checker.calls).toEqual([{ expr: 'entry.current ? \'page\' : null', expected: 'text' }])
+  })
+
+  it('takes a page by id as a link\'s href, never as another URL attribute', () => {
+    const page = { kind: 'entry' as const, collection: 'pages', id: '0b8f6a1e-2c4d-4e5f-8a9b-1c2d3e4f5a6b' }
+    expect(codes([el('a', { href: page }, [text('x')])])).toEqual([])
+    expect(codes([el('a', { href: { ...page, anchor: 'pricing' } }, [text('x')])])).toEqual([])
+    expect(codes([el('a', { href: { ...page, id: 'not-an-id' } }, [text('x')])])).toEqual(['structure'])
+    expect(codes([el('a', { href: { ...page, newTab: true } as never }, [text('x')])])).toEqual(['structure'])
+    expect(codes([el('blockquote', { cite: page })])).toEqual(['attribute-value'])
+    expect(codes([el('img', { src: page, alt: { en: 'x' } })])).toEqual(['attribute-value'])
   })
 
   it('refuses bindings on attributes that only take a literal', () => {

@@ -40,14 +40,20 @@ import { routes } from '../http/router'
  * The editors' API (admin role): the admin screens call these with the session cookie. Changes sent from another
  * site are refused first (CSRF, login CSRF), then `ctx` is set from the session; services decide what a missing
  * actor may do (sign-in accepts it, everything else answers 401). Every group starts with the body size limit.
+ *
+ * Two kinds of group (decision 0006 point 12): `api` also takes an automation token (`Authorization: Bearer`), which
+ * acts as its owner within its actions; `personal` takes the session only and refuses any `Authorization` header:
+ * signing in and a person's own account, the team, roles and tokens, users' accounts, the client's services, and
+ * plugin packages and approvals (code that runs trusted). A new route joins the group it belongs to.
  */
 export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   const limit = defaultBodyLimit(config)
   const browser = sameOrigin({ origin: config.adminUrl })
-  const api = routes(app, { prefix: '/api', middleware: [limit, browser, withSession()] })
+  const api = routes(app, { prefix: '/api', middleware: [limit, browser, withSession({ tokens: true })] })
+  const personal = routes(app, { prefix: '/api', middleware: [limit, browser, withSession()] })
 
   // Signing in and the editor's own account.
-  api.post('/auth/login', auth.login)
+  personal.post('/auth/login', auth.login)
     .post('/auth/two-factor', auth.twoFactor)
     .post('/auth/forgot-password', auth.forgotPassword)
     .post('/auth/reset-password', auth.resetPassword)
@@ -63,21 +69,24 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/account/two-factor/confirm', auth.confirmTwoFactorSetup)
     .post('/account/two-factor/disable', auth.disableTwoFactorSetup)
 
-  // The team, API tokens and the audit log.
-  api.get('/team', team.index)
+  // The team and API tokens.
+  personal.get('/team', team.index)
     .post('/team', team.store)
     .patch('/team/:id', team.update)
     .delete('/team/:id', team.destroy)
     .post('/team/:id/invite', team.invite)
     .post('/team/:id/reset-two-factor', team.resetTwoFactorFor)
     .get('/tokens', team.tokens)
+    .get('/tokens/actions', team.automationActions)
     .post('/tokens', team.storeToken)
     .delete('/tokens/:id', team.revokeToken)
-    .get('/audit', team.audit)
+
+  // The audit log.
+  api.get('/audit', team.audit)
     .get('/audit/actions', team.auditActions)
 
   // Custom roles (decision 0006).
-  api.get('/roles', roles.index)
+  personal.get('/roles', roles.index)
     .get('/roles/actions', roles.actions)
     .post('/roles', roles.store)
     .put('/roles/:key', roles.update)
@@ -151,7 +160,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   }
 
   // The uploads: the same checks, with their own larger size limits instead of the default one.
-  routes(app, { prefix: '/api/media', middleware: [browser, withSession()] })
+  routes(app, { prefix: '/api/media', middleware: [browser, withSession({ tokens: true })] })
     .post('', media.uploadLimit, media.store)
     .post('/:id/replace', media.replaceLimit, media.replace)
 
@@ -181,7 +190,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .put('/:name/pages/:slug', untrustedPlugins.savePage))
 
   // Server packages (decision 0007), the restart they need and their compiled admin files (roadmap 15.3).
-  api.group({ prefix: '/plugins/packages' }, group => group
+  personal.group({ prefix: '/plugins/packages' }, group => group
     .get('', pluginPackages.index)
     .get('/admin', pluginPackages.admin)
     .post('/restart', pluginPackages.restart)
@@ -196,7 +205,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   // The approval flow (decision 0007 point 6): pending packages and their checks, signing in again, approving,
   // discarding and revoking. Only while the operator switched approvals on.
   if (config.pluginApprovals) {
-    api.group({ prefix: '/plugins/approvals' }, group => group
+    personal.group({ prefix: '/plugins/approvals' }, group => group
       .get('', pluginApprovals.index)
       .post('/reauthenticate/options', pluginApprovals.passkeyOptions)
       .post('/reauthenticate', pluginApprovals.reauthenticate)
@@ -219,7 +228,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
 
   // The client's services (decision 0024): declarations, approving one after signing in again, and revoking; with a
   // host, starting and stopping them there, and their logs and metrics.
-  api.group({ prefix: '/services' }, group => group
+  personal.group({ prefix: '/services' }, group => group
     .get('', services.index)
     .get('/host', services.host)
     .post('', services.store)
@@ -255,7 +264,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .put('/payments/settings', payments.updateSettings)
     .get('/payments', payments.index)
 
-  api.group({ prefix: '/users' }, group => group
+  personal.group({ prefix: '/users' }, group => group
     .get('/settings', users.settings)
     .put('/settings', users.updateSettings)
     .get('', users.index)
