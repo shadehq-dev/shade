@@ -45,10 +45,11 @@ export function definitionTexts(collections: readonly unknown[]): string[] {
   return [...out].filter(text => text.trim() && !KEY.test(text)).sort()
 }
 
-// Written so that they never match themselves: this file is server code too.
+// Written so that they never match themselves: this file is server code too. An issue's message followed by its key
+// (`message: '…', key: '…'`, or a refinement's `message: '…', params: { key: '…' }`) is said by that key, not collected.
 const MESSAGE_PATTERNS = [
   /\b(?:conflict|validation|notFound|forbidden|unauthorized|serviceUnavailable|rateLimited)\('((?:[^'\\]|\\.)*)'/g,
-  /\bmessage:[ ]'((?:[^'\\]|\\.)*)'/g
+  /\bmessage:[ ]'((?:[^'\\]|\\.)*)'(?!,[ ](?:key:|params:[ ]\{[ ]key:))/g
 ]
 
 /** Server code under `dir`: `.ts` files outside admin, site, locales and dependencies, tests left out. */
@@ -60,14 +61,21 @@ function serverFiles(dir: string, skip: readonly string[]): string[] {
   })
 }
 
-/** An error by key (decision 0029), the helper called with `{ key, params }` first: the key of the admin text that says it. */
-const MESSAGE_KEY_PATTERN = /\b(?:conflict|validation|notFound|forbidden|unauthorized|serviceUnavailable|rateLimited)\(\{[ ]?key:[ ]'([^']+)'/g
+/**
+ * An error by key (decision 0029): the helper called with `{ key, params }` first, and any other message's key under
+ * `<name>.errors.` (an issue's `key`, a refinement's `params: { key }`, a `MessageKey` kept in a constant).
+ */
+const MESSAGE_KEY_PATTERNS = [
+  /\b(?:conflict|validation|notFound|forbidden|unauthorized|serviceUnavailable|rateLimited)\(\{[ ]?key:[ ]'([^']+)'/g,
+  /\bkey:[ ]'([a-z][A-Za-z0-9]*\.errors\.[A-Za-z0-9.]+)'/g
+]
 
 /** The keys of the errors by key in the server code under each of `dirs` (decision 0029), sorted. */
 export function serverMessageKeys(dirs: readonly string[], skip: readonly string[] = ['node_modules', 'admin', 'site', 'locales', 'dist', 'e2e', '.output', '.nuxt', '.data']): string[] {
   const out = new Set<string>()
   for (const file of dirs.flatMap(dir => serverFiles(dir, skip))) {
-    for (const match of readFileSync(file, 'utf8').matchAll(MESSAGE_KEY_PATTERN)) out.add(match[1]!)
+    const text = readFileSync(file, 'utf8')
+    for (const pattern of MESSAGE_KEY_PATTERNS) for (const match of text.matchAll(pattern)) out.add(match[1]!)
   }
   return [...out].sort()
 }

@@ -11,7 +11,7 @@ const Time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'A time like 09:30')
 const LocalDate = z.iso.date()
 
 /** One opening period on a day: `09:00`–`12:30`. */
-export const OpeningPeriod = z.object({ from: Time, to: Time }).refine(period => period.from < period.to, { message: 'Ends before it starts', path: ['to'] })
+export const OpeningPeriod = z.object({ from: Time, to: Time }).refine(period => period.from < period.to, { message: 'Ends before it starts', params: { key: 'calendars.errors.endsBeforeStart' }, path: ['to'] })
 export type OpeningPeriod = z.infer<typeof OpeningPeriod>
 
 /** Periods of one day that overlap (sorted by start): they would offer the same times twice. */
@@ -41,7 +41,7 @@ export const StoredCalendarSettings = z.object({
 
 /** How a calendar is open, as saved: the periods of one day may not overlap. */
 export const CalendarSettings = StoredCalendarSettings.extend({
-  week: z.array(z.array(OpeningPeriod).max(4).refine(periods => !overlaps(periods), { message: 'Periods on one day may not overlap' })).length(7).default([[], [], [], [], [], [], []])
+  week: z.array(z.array(OpeningPeriod).max(4).refine(periods => !overlaps(periods), { message: 'Periods on one day may not overlap', params: { key: 'calendars.errors.periodsOverlap' } })).length(7).default([[], [], [], [], [], [], []])
 })
 export type CalendarSettings = z.infer<typeof CalendarSettings>
 
@@ -72,7 +72,7 @@ export const TimeSlotQuery = z.object({
   from: LocalDate,
   /** Last local date. Slots are given for at most 62 days from `from`: a longer range is cut, not refused. */
   to: LocalDate
-}).refine(query => query.from <= query.to, { message: 'Ends before it starts', path: ['to'] })
+}).refine(query => query.from <= query.to, { message: 'Ends before it starts', params: { key: 'calendars.errors.endsBeforeStart' }, path: ['to'] })
 export type TimeSlotQuery = z.infer<typeof TimeSlotQuery>
 
 export const CalendarBooking = z.object({

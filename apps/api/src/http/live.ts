@@ -33,7 +33,7 @@ export async function liveStream(c: Context<AppEnv>, channel: ShadeChannel, ip: 
   let changed: () => void = () => {}
   // Subscribed before the stream answers: a Redis that is away answers 503, and the page's repeat asks instead.
   const unsubscribe = await messages.subscribe(channel, () => changed(), () => changed()).catch(() => {
-    throw serviceUnavailable('Live updates are not available just now')
+    throw serviceUnavailable({ key: 'api.errors.liveUnavailable' }, 'Live updates are not available just now')
   })
   openStreams.set(ip, open + 1)
   c.header('X-Accel-Buffering', 'no')

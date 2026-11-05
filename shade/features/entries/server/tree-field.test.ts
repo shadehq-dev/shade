@@ -134,7 +134,7 @@ describe.skipIf(!TEST_DATABASE_URL)('tree fields', () => {
       } catch (error) {
         issues = (error as ShadeError).issues ?? []
       }
-      expect(issues).toEqual([{ path: 'data.body', message: 'Only someone who may embed HTML adds or changes an embed' }])
+      expect(issues).toEqual([{ path: 'data.body', message: 'Only someone who may embed HTML adds or changes an embed', key: 'entries.errors.embedRight' }])
       // Publishing what was saved is no change.
       await publishEntry(admin(), SECTIONS, created.id, {})
       expect((await getPublicEntry(admin(), SECTIONS, created.id)).data.body).toEqual(page('<b>Hier</b>', 'Plattegrond'))

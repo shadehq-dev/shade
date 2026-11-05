@@ -23,7 +23,7 @@ export const repeaterField: SharedFieldType<RepeaterField> = {
     let items = z.array(item(field.fields))
     if (field.max !== undefined) items = items.max(field.max)
     if (mode === 'publish' && field.min !== undefined) items = items.min(field.min)
-    if (required) items = items.min(Math.max(1, field.min ?? 1), REQUIRED)
+    if (required) items = items.refine(values => values.length >= Math.max(1, field.min ?? 1), REQUIRED)
     return { value: items, list: true }
   },
   plan: (field, { child, fields }) => fields(child('repeater'), field.fields, []),

@@ -11,7 +11,7 @@ export const FontStack = z.string().min(1).max(200).regex(/^[\w\s,'"-]+$/, 'Font
  * weight. The client checks the font's licence allows web use.
  */
 export const WebFont = z.object({
-  family: z.string().trim().min(1).max(60).regex(/^[\w -]+$/, { message: 'Letters, digits, spaces and dashes only' }),
+  family: z.string().trim().min(1).max(60).refine(value => /^[\w -]+$/.test(value), { message: 'Letters, digits, spaces and dashes only', params: { key: 'settings.errors.fontFamily' } }),
   mediaId: z.uuid(),
   weight: z.enum(['variable', 'normal', 'bold']).default('variable'),
   style: z.enum(['normal', 'italic']).default('normal')

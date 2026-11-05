@@ -8,7 +8,7 @@ import type * as z from 'zod'
 import type { ServiceContext } from '../../../kernel/context'
 import { isAuthRefusal, type AuthRefusal, type TeamAuth } from './auth-loader'
 import { generateToken, hashPassword, hashToken } from './crypto'
-import { conflict, forbidden, notFound, parseInput, unauthorized, validation } from '../../../kernel/errors'
+import { conflict, forbidden, INVALID_INPUT, notFound, parseInput, unauthorized, validation } from '../../../kernel/errors'
 import { assertCan, assertInPerson, assertSignedIn, can, customRoleOf, isDataTokenCollection, isForbiddenToAutomation, listActions } from '../../../kernel/permissions'
 import { isUniqueViolation, likePattern, normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../kernel/service-helpers'
 import { recordAudit } from '../../audit/server'
@@ -30,8 +30,8 @@ export interface AuthResult<T> {
   headers: Headers
 }
 
-const invalidLogin = () => unauthorized('Invalid email or password')
-const duplicateEmail = () => conflict('A team member with this email already exists')
+const invalidLogin = () => unauthorized({ key: 'team.errors.invalidLogin' }, 'Invalid email or password')
+const duplicateEmail = () => conflict({ key: 'team.errors.emailTaken' }, 'A team member with this email already exists')
 
 type TeamMemberRow = typeof teamMembers.$inferSelect
 
@@ -102,9 +102,9 @@ export const actorOf = (user: Pick<TeamMemberRow, 'id' | 'role' | 'name'> & { cu
 
 /** A custom role may be given to editors only, and must exist (decision 0006). */
 async function checkCustomRole(db: DbOrTx, role: string, key: string): Promise<void> {
-  if (role !== 'editor') throw validation('Invalid input', [{ path: 'customRole', message: 'Only editors can have a custom role' }])
+  if (role !== 'editor') throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'customRole', message: 'Only editors can have a custom role', key: 'team.errors.customRoleEditorsOnly' }])
   const [found] = await db.select({ key: customRoles.key }).from(customRoles).where(eq(customRoles.key, key))
-  if (!found) throw validation('Invalid input', [{ path: 'customRole', message: 'This role does not exist' }])
+  if (!found) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'customRole', message: 'This role does not exist', key: 'team.errors.roleMissing' }])
 }
 
 /** The password sign-in account of a user (Better Auth's `credential` provider). */
@@ -112,7 +112,7 @@ async function checkCustomRole(db: DbOrTx, role: string, key: string): Promise<v
 /** The API shape of a user, read again after Better Auth changed it. */
 async function loadTeamMember(ctx: ServiceContext, userId: string): Promise<TeamMember> {
   const [row] = await ctx.db.select(publicTeamMemberColumns).from(teamMembers).where(eq(teamMembers.id, userId))
-  if (!row) throw notFound('Team member not found')
+  if (!row) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
   return toTeamMember(row)
 }
 
@@ -161,12 +161,12 @@ export async function verifyTwoFactor(ctx: ServiceContext, auth: TeamAuth, input
   } catch (error) {
     if (isAuthRefusal(error)) {
       await signInFailed(ctx, { email: null, method: backup ? 'backup-code' : 'two-factor', ip: request.ip })
-      throw unauthorized('Invalid code')
+      throw unauthorized({ key: 'team.errors.invalidCode' }, 'Invalid code')
     }
     throw error
   }
   const userId = (result.response as { user?: { id: string } }).user?.id
-  if (!userId) throw unauthorized('Invalid code')
+  if (!userId) throw unauthorized({ key: 'team.errors.invalidCode' }, 'Invalid code')
   return { value: await loadTeamMember(ctx, userId), headers: result.headers }
 }
 
@@ -185,7 +185,7 @@ async function signInFailed(ctx: ServiceContext, attempt: { email: string | null
 
 /** A wrong password is a field error; anything else (no or stale session) means signing in again. */
 const passwordError = (error: AuthRefusal) => (error.body as { code?: string } | undefined)?.code === 'INVALID_PASSWORD'
-  ? validation('Invalid input', [{ path: 'password', message: 'Password is incorrect' }])
+  ? validation(INVALID_INPUT, 'Invalid input', [{ path: 'password', message: 'Password is incorrect', key: 'team.errors.passwordWrong' }])
   : unauthorized()
 
 /**
@@ -214,7 +214,7 @@ export async function confirmTwoFactor(ctx: ServiceContext, auth: TeamAuth, inpu
   try {
     result = await auth.api.verifyTOTP({ body: { code }, headers, returnHeaders: true })
   } catch (error) {
-    if (isAuthRefusal(error)) throw validation('Invalid input', [{ path: 'code', message: 'Invalid code' }])
+    if (isAuthRefusal(error)) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'code', message: 'Invalid code', key: 'team.errors.invalidCode' }])
     throw error
   }
   await recordAudit(ctx.db, ctx, { action: 'team.security', targetType: 'team-member', targetId: actor.id, summary: 'Turned on two-factor' })
@@ -244,11 +244,11 @@ export async function disableTwoFactor(ctx: ServiceContext, auth: TeamAuth, inpu
 export async function resetTwoFactor(ctx: ServiceContext, id: string): Promise<TeamMember> {
   assertCan(ctx.actor, 'team.manage')
   const userId = normalizeUuid(id)
-  if (!userId) throw notFound('Team member not found')
-  if (userId === ctx.actor!.id.toLowerCase()) throw conflict('Turn off your own two-factor on your Account page')
+  if (!userId) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
+  if (userId === ctx.actor!.id.toLowerCase()) throw conflict({ key: 'team.errors.ownTwoFactor' }, 'Turn off your own two-factor on your Account page')
   return ctx.db.transaction(async (tx) => {
     const [updated] = await tx.update(teamMembers).set({ twoFactorEnabled: false }).where(eq(teamMembers.id, userId)).returning(publicTeamMemberColumns)
-    if (!updated) throw notFound('Team member not found')
+    if (!updated) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
     await tx.delete(authTwoFactors).where(eq(authTwoFactors.userId, userId))
     await recordAudit(tx, ctx, { action: 'team.security', targetType: 'team-member', targetId: userId, summary: `Reset two-factor of ${updated.email}` })
     return toTeamMember(updated)
@@ -354,7 +354,7 @@ export async function getCurrentTeamMember(ctx: ServiceContext): Promise<TeamMem
   assertSignedIn(ctx.actor)
   const id = normalizeUuid(ctx.actor.id)
   const [user] = id ? await ctx.db.select(publicTeamMemberColumns).from(teamMembers).where(eq(teamMembers.id, id)) : []
-  if (!user) throw notFound('Team member not found')
+  if (!user) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
   return toTeamMember(user)
 }
 
@@ -367,10 +367,10 @@ export async function setOwnLocale(ctx: ServiceContext, input: SetOwnLocaleInput
   assertInPerson(ctx.actor)
   const { locale } = parseInput(SetOwnLocaleInput, input)
   const id = normalizeUuid(ctx.actor.id)
-  if (!id) throw notFound('Team member not found')
+  if (!id) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
   await ctx.db.transaction(async (tx) => {
     const [row] = await tx.select({ locale: teamMembers.locale }).from(teamMembers).where(eq(teamMembers.id, id))
-    if (!row) throw notFound('Team member not found')
+    if (!row) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
     if (row.locale === locale) return
     await tx.update(teamMembers).set({ locale }).where(eq(teamMembers.id, id))
     await recordAudit(tx, ctx, { action: 'team.update', targetType: 'team-member', targetId: id, summary: `Set their admin language to ${locale === 'nl' ? 'Dutch' : 'English'}`, meta: { locale } })
@@ -386,10 +386,10 @@ export async function updateOwnProfile(ctx: ServiceContext, input: UpdateOwnProf
   assertInPerson(ctx.actor)
   const { name } = parseInput(UpdateOwnProfileInput, input)
   const id = normalizeUuid(ctx.actor.id)
-  if (!id) throw notFound('Team member not found')
+  if (!id) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
   await ctx.db.transaction(async (tx) => {
     const [row] = await tx.select({ name: teamMembers.name }).from(teamMembers).where(eq(teamMembers.id, id))
-    if (!row) throw notFound('Team member not found')
+    if (!row) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
     if (row.name === name) return
     await tx.update(teamMembers).set({ name }).where(eq(teamMembers.id, id))
     await recordAudit(tx, ctx, { action: 'team.update', targetType: 'team-member', targetId: id, summary: `Changed their name to ${name}`, meta: { from: row.name, to: name } })
@@ -436,12 +436,12 @@ export async function createTeamMember(ctx: ServiceContext, input: CreateTeamMem
   const { email, name, role, password, invite, customRole } = parseInput(CreateTeamMemberInput, input)
   if (customRole) await checkCustomRole(ctx.db, role, customRole)
   if (role === 'ai' && password !== undefined) {
-    throw validation('Invalid input', [{ path: 'password', message: 'AI accounts cannot have a password' }])
+    throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'password', message: 'AI accounts cannot have a password', key: 'team.errors.aiNoPassword' }])
   }
   if (invite && (role === 'ai' || password !== undefined)) {
-    throw validation('Invalid input', [{ path: 'invite', message: 'Only a team member without a password can be invited' }])
+    throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'invite', message: 'Only a team member without a password can be invited', key: 'team.errors.inviteHasPassword' }])
   }
-  if (invite && !await isEmailConfigured(ctx.db)) throw conflict('Set up email first')
+  if (invite && !await isEmailConfigured(ctx.db)) throw conflict({ key: 'team.errors.setUpEmail' }, 'Set up email first')
   const passwordHash = password === undefined ? null : await hashPassword(password)
 
   let user: TeamMember
@@ -484,7 +484,7 @@ export async function updateTeamMember(ctx: ServiceContext, id: string, input: U
   const actor = ctx.actor
   const changes = parseInput(UpdateTeamMemberInput, input)
   const userId = normalizeUuid(id)
-  if (!userId) throw notFound('Team member not found')
+  if (!userId) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
 
   try {
     return await ctx.db.transaction(async (tx) => {
@@ -496,7 +496,7 @@ export async function updateTeamMember(ctx: ServiceContext, id: string, input: U
             .for('update')
         : []
       const [before] = await tx.select().from(teamMembers).where(eq(teamMembers.id, userId)).for('update')
-      if (!before) throw notFound('Team member not found')
+      if (!before) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
 
       const role = changes.role ?? before.role
       const after = {
@@ -516,12 +516,12 @@ export async function updateTeamMember(ctx: ServiceContext, id: string, input: U
 
       const deactivated = before.active && !after.active
       if (actor.id === userId && (deactivated || after.role !== before.role || after.customRole !== before.customRole)) {
-        throw conflict('You cannot deactivate or change the role of your own account')
+        throw conflict({ key: 'team.errors.ownAccountChange' }, 'You cannot deactivate or change the role of your own account')
       }
       const wasActiveAdmin = before.role === 'admin' && before.active
       const isActiveAdmin = after.role === 'admin' && after.active
       if (wasActiveAdmin && !isActiveAdmin && !activeAdmins.some(admin => admin.id !== userId)) {
-        throw conflict('At least one active admin is required')
+        throw conflict({ key: 'team.errors.lastAdmin' }, 'At least one active admin is required')
       }
 
       const becameAi = after.role === 'ai' && before.role !== 'ai'
@@ -563,17 +563,17 @@ export async function updateTeamMember(ctx: ServiceContext, id: string, input: U
 export async function deleteTeamMember(ctx: ServiceContext, id: string): Promise<void> {
   assertCan(ctx.actor, 'team.manage')
   const userId = normalizeUuid(id)
-  if (!userId) throw notFound('Team member not found')
-  if (ctx.actor.id === userId) throw conflict('You cannot delete your own account')
+  if (!userId) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
+  if (ctx.actor.id === userId) throw conflict({ key: 'team.errors.ownAccountDelete' }, 'You cannot delete your own account')
   await ctx.db.transaction(async (tx) => {
     const activeAdmins = await tx.select({ id: teamMembers.id }).from(teamMembers)
       .where(and(eq(teamMembers.role, 'admin'), eq(teamMembers.active, true)))
       .orderBy(asc(teamMembers.id))
       .for('update')
     const [before] = await tx.select({ role: teamMembers.role, active: teamMembers.active }).from(teamMembers).where(eq(teamMembers.id, userId)).for('update')
-    if (!before) throw notFound('Team member not found')
+    if (!before) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
     if (before.role === 'admin' && before.active && !activeAdmins.some(admin => admin.id !== userId)) {
-      throw conflict('At least one active admin is required')
+      throw conflict({ key: 'team.errors.lastAdmin' }, 'At least one active admin is required')
     }
     await tx.delete(teamMembers).where(eq(teamMembers.id, userId))
     await recordAudit(tx, ctx, { action: 'team.manage', targetType: 'team-member', targetId: userId, summary: `Deleted a user account (${before.role})` })
@@ -604,10 +604,10 @@ export async function changePassword(
   if (!self) assertCan(actor, 'team.manage')
 
   const [user] = await ctx.db.select().from(teamMembers).where(eq(teamMembers.id, targetId))
-  if (!user) throw notFound('Team member not found')
-  if (user.role === 'ai') throw validation('AI accounts cannot have a password')
+  if (!user) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
+  if (user.role === 'ai') throw validation({ key: 'team.errors.aiNoPassword' }, 'AI accounts cannot have a password')
 
-  const wrongCurrent = () => validation('Invalid input', [{ path: 'currentPassword', message: 'Current password is incorrect' }])
+  const wrongCurrent = () => validation(INVALID_INPUT, 'Invalid input', [{ path: 'currentPassword', message: 'Current password is incorrect', key: 'team.errors.currentPasswordWrong' }])
   let issued: Headers | null = null
   if (self) {
     if (!currentPassword) throw wrongCurrent()
@@ -660,40 +660,40 @@ export async function createApiToken(ctx: ServiceContext, input: z.input<typeof 
   // A data token names its collections (decision 0006); the other kinds have none.
   if (kind === 'data') {
     const slugs = Object.keys(grants)
-    if (!slugs.length) throw validation('Invalid input', [{ path: 'grants', message: 'Choose at least one collection' }])
+    if (!slugs.length) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'grants', message: 'Choose at least one collection', key: 'team.errors.chooseCollection' }])
     // A collection is known by its actions (registered with it), which the token's grants are checked against.
     const actions = new Set(listActions())
     const unknown = slugs.filter(slug => !actions.has(`collections.${slug}.read`) || !isDataTokenCollection(slug))
-    if (unknown.length) throw validation('Invalid input', [{ path: 'grants', message: `Not a collection: ${unknown.join(', ')}` }])
+    if (unknown.length) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'grants', message: `Not a collection: ${unknown.join(', ')}` }])
   } else if (Object.keys(grants).length) {
-    throw validation('Invalid input', [{ path: 'grants', message: 'Only data tokens have collections' }])
+    throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'grants', message: 'Only data tokens have collections', key: 'team.errors.grantsOnlyData' }])
   }
   const actions = [...new Set(requested)].sort()
   if (kind === 'automation') {
     // Its owner's own actions, chosen one by one (decision 0006 point 12).
-    if (userId && userId.toLowerCase() !== ctx.actor.id.toLowerCase()) throw validation('Invalid input', [{ path: 'userId', message: 'An automation token acts as the team member who makes it' }])
-    if (expiresAt === null) throw validation('Invalid input', [{ path: 'expiresAt', message: 'An automation token needs an expiry date' }])
-    if (!actions.length) throw validation('Invalid input', [{ path: 'actions', message: 'Choose at least one action' }])
+    if (userId && userId.toLowerCase() !== ctx.actor.id.toLowerCase()) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'userId', message: 'An automation token acts as the team member who makes it', key: 'team.errors.automationOwnerOnly' }])
+    if (expiresAt === null) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'expiresAt', message: 'An automation token needs an expiry date', key: 'team.errors.automationNeedsExpiry' }])
+    if (!actions.length) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'actions', message: 'Choose at least one action', key: 'team.errors.chooseAction' }])
     const allowed = new Set(automationActionsOf(ctx.actor))
     const refused = actions.filter(action => !allowed.has(action))
-    if (refused.length) throw validation('Invalid input', [{ path: 'actions', message: `Not allowed for an automation token: ${refused.join(', ')}` }])
+    if (refused.length) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'actions', message: `Not allowed for an automation token: ${refused.join(', ')}` }])
   } else if (actions.length) {
-    throw validation('Invalid input', [{ path: 'actions', message: 'Only automation tokens have actions' }])
+    throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'actions', message: 'Only automation tokens have actions', key: 'team.errors.actionsOnlyAutomation' }])
   }
   // The CLI's system actor has no row: its id is a valid uuid that finds nothing (NOT_FOUND).
   const ownerId = userId ? userId.toLowerCase() : normalizeUuid(ctx.actor.id)
   const expires = expiresAt === null ? null : new Date(expiresAt)
   if (expires && expires.getTime() <= Date.now()) {
-    throw validation('Invalid input', [{ path: 'expiresAt', message: 'Must be in the future' }])
+    throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'expiresAt', message: 'Must be in the future', key: 'team.errors.mustBeFuture' }])
   }
   const raw = generateToken('shd')
 
   return ctx.db.transaction(async (tx) => {
     const [owner] = ownerId ? await tx.select().from(teamMembers).where(eq(teamMembers.id, ownerId)) : []
-    if (!owner) throw notFound('Team member not found')
-    if (!owner.active) throw validation('Invalid input', [{ path: 'userId', message: 'Team member is inactive' }])
+    if (!owner) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
+    if (!owner.active) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'userId', message: 'Team member is inactive', key: 'team.errors.memberInactive' }])
     if (kind === 'mcp' && owner.role !== 'ai') {
-      throw validation('Invalid input', [{ path: 'kind', message: 'MCP tokens must belong to an AI account' }])
+      throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'kind', message: 'MCP tokens must belong to an AI account', key: 'team.errors.mcpNeedsAi' }])
     }
     const [created] = await tx.insert(apiTokens)
       .values({ userId: owner.id, name, kind, grants, actions, tokenHash: hashToken(raw), prefix: raw.slice(0, 10), expiresAt: expires })
@@ -735,12 +735,12 @@ export async function listAutomationActions(ctx: ServiceContext): Promise<string
 export async function revokeApiToken(ctx: ServiceContext, id: string): Promise<void> {
   assertCan(ctx.actor, 'tokens.manage')
   const tokenId = normalizeUuid(id)
-  if (!tokenId) throw notFound('Token not found')
+  if (!tokenId) throw notFound({ key: 'team.errors.tokenNotFound' }, 'Token not found')
   await ctx.db.transaction(async (tx) => {
     const [found] = await tx.select({ kind: apiTokens.kind }).from(apiTokens).where(eq(apiTokens.id, tokenId))
-    if (found?.kind === 'service') throw forbidden('A service\'s token is revoked with its service, on the Services screen')
+    if (found?.kind === 'service') throw forbidden({ key: 'team.errors.serviceToken' }, 'A service\'s token is revoked with its service, on the Services screen')
     const [deleted] = await tx.delete(apiTokens).where(eq(apiTokens.id, tokenId)).returning(publicTokenColumns)
-    if (!deleted) throw notFound('Token not found')
+    if (!deleted) throw notFound({ key: 'team.errors.tokenNotFound' }, 'Token not found')
     await recordAudit(tx, ctx, {
       action: 'tokens.manage',
       targetType: 'api_token',

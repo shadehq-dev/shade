@@ -49,7 +49,14 @@
     },
     "errors": {
       "refundAtMost": "Er kan nog hoogstens {cents} cent terugbetaald worden",
-      "startFailed": "De betaling kon niet starten: {reason}"
+      "startFailed": "De betaling kon niet starten: {reason}",
+      "invalidWebhook": "Ongeldige webhook",
+      "refundPaidOnly": "Alleen betaalde betalingen kunnen worden terugbetaald",
+      "notFound": "Betaling niet gevonden",
+      "pluginsOwn": "Betalingen horen bij een plugin: gebruik de context die SHADE de code van de plugin gaf",
+      "notSetUp": "Betalingen zijn niet ingesteld",
+      "neededByPlugin": "Betalingen zijn nog nodig voor een plug-in die betalingen ontvangt: zet die eerst uit",
+      "needsApiUrl": "Betalingen hebben het adres van SHADE nodig (SHADE_API_URL)"
     }
   }
 }

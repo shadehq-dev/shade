@@ -63,6 +63,8 @@ export const TOP: Place = { content: 'flow', parentTag: null, grandparentTag: nu
 export interface Problem {
   code: 'tag' | 'nesting' | 'interactive' | 'slot' | 'island' | 'component' | 'embed' | 'event'
   message: string
+  /** The message's translation key (decision 0029), for the admin; absent for a message with a value in it. */
+  key?: string
 }
 
 const show = (tag: string) => `<${tag}>`
@@ -148,7 +150,7 @@ export function placementProblem(place: Place, node: TreeNode, rules: TreeRules 
   switch (node.type) {
     case 'text': {
       if (place.allow) return onlyComponents(place)
-      if (place.content === 'none' || typeof place.content === 'object') return { code: 'nesting', message: 'Text cannot stand here' }
+      if (place.content === 'none' || typeof place.content === 'object') return { code: 'nesting', message: 'Text cannot stand here', key: 'tree.errors.textNotHere' }
       return null
     }
     case 'element': {
@@ -196,25 +198,25 @@ export function placementProblem(place: Place, node: TreeNode, rules: TreeRules 
       return null
     }
     case 'slot':
-      if (rules.kind !== 'component') return { code: 'slot', message: 'A slot can only stand in a component\'s own tree' }
-      if (place.content === 'none') return { code: 'nesting', message: 'A slot cannot stand here: its parent holds nothing' }
+      if (rules.kind !== 'component') return { code: 'slot', message: 'A slot can only stand in a component\'s own tree', key: 'tree.errors.slotOutsideComponent' }
+      if (place.content === 'none') return { code: 'nesting', message: 'A slot cannot stand here: its parent holds nothing', key: 'tree.errors.slotNotHere' }
       return null
     case 'island':
-      if (place.island) return { code: 'island', message: 'An island cannot be inside another island' }
+      if (place.island) return { code: 'island', message: 'An island cannot be inside another island', key: 'tree.errors.islandInIsland' }
       // An island renders a wrapper element around its content: it can't stand where only some tags or only text may.
       if (place.content === 'none' || place.content === 'text' || typeof place.content === 'object') {
-        return { code: 'nesting', message: 'An island cannot stand here: its parent only holds certain elements or text (such as a list, a table row or a select)' }
+        return { code: 'nesting', message: 'An island cannot stand here: its parent only holds certain elements or text (such as a list, a table row or a select)', key: 'tree.errors.islandNotHere' }
       }
       return null
     case 'embed':
       if (place.allow) return onlyComponents(place)
-      if (place.content !== 'flow') return { code: 'nesting', message: 'An embed can only stand where blocks may (not in a paragraph, a heading, a list or a table row)' }
+      if (place.content !== 'flow') return { code: 'nesting', message: 'An embed can only stand where blocks may (not in a paragraph, a heading, a list or a table row)', key: 'tree.errors.embedNotHere' }
       if (place.noInteractive) return { code: 'interactive', message: `An embed may hold interactive content and cannot be inside ${place.noInteractive}` }
       if (place.forbidden.has('form')) return { code: 'nesting', message: `An embed cannot be inside ${show(place.forbidden.get('form')!)}` }
       return null
     case 'if':
     case 'each':
-      if (place.content === 'none') return { code: 'nesting', message: 'A condition or loop cannot stand here: its parent holds nothing' }
+      if (place.content === 'none') return { code: 'nesting', message: 'A condition or loop cannot stand here: its parent holds nothing', key: 'tree.errors.logicNotHere' }
       return null
   }
 }

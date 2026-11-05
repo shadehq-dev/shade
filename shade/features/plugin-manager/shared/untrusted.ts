@@ -132,7 +132,7 @@ export const SandboxPackageFile = z.object({
   }).strict().optional()
 }).strict().superRefine((file, issue) => {
   const unique = (values: readonly string[], path: string) => {
-    if (new Set(values).size !== values.length) issue.addIssue({ code: 'custom', path: [path], message: 'Listed twice' })
+    if (new Set(values).size !== values.length) issue.addIssue({ code: 'custom', path: [path], message: 'Listed twice', params: { key: 'pluginManager.errors.listedTwice' } })
   }
   unique(file.hooks, 'hooks')
   const fields = file.settings?.fields ?? []
@@ -145,12 +145,12 @@ export const SandboxPackageFile = z.object({
   const routes = file.routes.map(route => `${route.method} ${route.auth} ${route.path}`)
   unique(routes, 'routes')
   file.routes.forEach((route, index) => {
-    if (route.auth === 'public' && !route.rateLimit) issue.addIssue({ code: 'custom', path: ['routes', index, 'rateLimit'], message: 'A public route needs a rate limit' })
+    if (route.auth === 'public' && !route.rateLimit) issue.addIssue({ code: 'custom', path: ['routes', index, 'rateLimit'], message: 'A public route needs a rate limit', params: { key: 'pluginManager.errors.publicRateLimit' } })
     // The same rule as a trusted plugin's routes: only public GET routes may be cached (decision 0010 point 22).
     for (const message of routeCacheProblems(route, route.cache)) issue.addIssue({ code: 'custom', path: ['routes', index, 'cache'], message })
     if (route.live !== undefined) {
-      if (route.method !== 'GET' || route.auth !== 'public') issue.addIssue({ code: 'custom', path: ['routes', index, 'live'], message: 'Only a public GET route has live updates' })
-      if (route.cache) issue.addIssue({ code: 'custom', path: ['routes', index, 'live'], message: 'A live route is never cached' })
+      if (route.method !== 'GET' || route.auth !== 'public') issue.addIssue({ code: 'custom', path: ['routes', index, 'live'], message: 'Only a public GET route has live updates', params: { key: 'pluginManager.errors.livePublicGet' } })
+      if (route.cache) issue.addIssue({ code: 'custom', path: ['routes', index, 'live'], message: 'A live route is never cached', params: { key: 'pluginManager.errors.liveNotCached' } })
       const params = route.path.split('/').filter(part => part.startsWith(':')).map(part => part.slice(1))
       for (const name of liveTopicParams(route.live)) {
         if (!params.includes(name)) issue.addIssue({ code: 'custom', path: ['routes', index, 'live'], message: `{${name}} is not one of the route's :params` })

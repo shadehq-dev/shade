@@ -2,9 +2,9 @@ import { and, count, desc, eq, inArray, sql } from 'drizzle-orm'
 import type { FormInfo } from '@shadestack/tree'
 import type { DbOrTx } from '../../../kernel/db'
 import * as z from 'zod'
-import type { Paginated } from '../../../kernel/common'
+import type { Paginated, ValidationIssue } from '../../../kernel/common'
 import { systemContext, type ServiceContext } from '../../../kernel/context'
-import { notFound, parseInput, validation } from '../../../kernel/errors'
+import { INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
 import { normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers'
 import { recordAudit } from '../../audit/server'
@@ -13,7 +13,7 @@ import { uncheckedEntries, applyTranslation, forms as formsTable, setTreeForms }
 import { addressTitles, hasPublicAddress, languagesOf } from '../../paths/server'
 import { getCollection } from '../../entries/shared'
 import { readSiteSettings } from '../../settings/server'
-import { FormSubmissionQuery, FormSubmitInput, MarkSubmissionInput, toPublicForm, type FormData, type FormSubmission, type PublishedForm, type PublishedFormField, type SubmissionForm } from '../shared/forms'
+import { FormSubmissionQuery, FormSubmitInput, MarkSubmissionInput, toPublicForm, type FormData, type FormFieldType, type FormSubmission, type PublishedForm, type PublishedFormField, type SubmissionForm } from '../shared/forms'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data'
 import { announceJobs } from '../../queue/server'
@@ -36,7 +36,7 @@ const MIN_FILL_MS = 3000
 async function publishedForm(ctx: ServiceContext, id: string): Promise<{ form: PublishedForm, translated: PublishedForm[], notify: string[] }> {
   const key = normalizeUuid(id)
   const entry = key ? await uncheckedEntries.get(ctx, 'forms', key).catch(() => null) : null
-  if (!entry?.meta.publishedVersionId) throw notFound('Form not found')
+  if (!entry?.meta.publishedVersionId) throw notFound({ key: 'forms.errors.notFound' }, 'Form not found')
   const version = await uncheckedEntries.getVersion(ctx, 'forms', entry.id, entry.meta.publishedVersionId)
   const data = version.data as FormData
   const fields = getCollection('forms')?.fields ?? []
@@ -55,7 +55,7 @@ export async function readPublishedForm(ctx: ServiceContext, id: string): Promis
   assertCan(ctx.actor, 'collections.forms.read')
   const key = normalizeUuid(id)
   const [row] = key ? await ctx.db.select({ id: formsTable.id, versionId: formsTable.publishedVersionId }).from(formsTable).where(eq(formsTable.id, key)) : []
-  if (!row?.versionId) throw notFound('Form not found')
+  if (!row?.versionId) throw notFound({ key: 'forms.errors.notFound' }, 'Form not found')
   const version = await uncheckedEntries.readVersion(ctx.db, 'forms', row.id, row.versionId)
   const fields = getCollection('forms')?.fields ?? []
   const translations = Object.fromEntries(Object.entries(version.translations).map(([code, translation]) => [code, toPublicForm(row.id, applyTranslation(fields, version.data, translation).data as FormData)]))
@@ -122,19 +122,32 @@ function defaultChoice(field: PublishedFormField, value: string, translated: Pub
   return null
 }
 
+/** The message for a value its field's kind refuses (a choice's options are checked separately). */
+const INVALID_VALUE: Record<FormFieldType, { message: string, key: string }> = {
+  text: { message: 'Too long', key: 'forms.errors.tooLong' },
+  textarea: { message: 'Too long', key: 'forms.errors.tooLong' },
+  email: { message: 'Not a valid email address', key: 'forms.errors.invalidEmail' },
+  phone: { message: 'Not a valid phone number', key: 'forms.errors.invalidPhone' },
+  number: { message: 'Not a valid number', key: 'forms.errors.invalidNumber' },
+  date: { message: 'Not a valid date', key: 'forms.errors.invalidDate' },
+  checkbox: { message: 'Not a valid choice', key: 'forms.errors.invalidChoice' },
+  select: { message: 'Not a valid choice', key: 'forms.errors.invalidChoice' },
+  radio: { message: 'Not a valid choice', key: 'forms.errors.invalidChoice' }
+}
+
 /**
  * The value of one field, checked against its type; `null` when it is empty. VALIDATION issues are collected.
  * `translated`: the same field in the form's other languages, whose choices are accepted too.
  */
-function checkValue(field: PublishedFormField, raw: unknown, issues: { path: string, message: string }[], translated: PublishedFormField[] = []): string | null {
+function checkValue(field: PublishedFormField, raw: unknown, issues: ValidationIssue[], translated: PublishedFormField[] = []): string | null {
   const path = `values.${field.id}`
   if (field.type === 'checkbox') {
-    if (field.required && raw !== true) issues.push({ path, message: 'Required' })
+    if (field.required && raw !== true) issues.push({ path, message: 'Required', key: 'common.errors.required' })
     return raw === true ? 'yes' : null
   }
   const value = typeof raw === 'string' ? raw.trim() : ''
   if (!value) {
-    if (field.required) issues.push({ path, message: 'Required' })
+    if (field.required) issues.push({ path, message: 'Required', key: 'common.errors.required' })
     return null
   }
   const ok = {
@@ -147,10 +160,10 @@ function checkValue(field: PublishedFormField, raw: unknown, issues: { path: str
     select: true,
     radio: true
   }[field.type]
-  if (!ok) issues.push({ path, message: 'Not a valid choice' })
+  if (!ok) issues.push({ path, ...INVALID_VALUE[field.type] })
   if (field.type === 'select' || field.type === 'radio') {
     const choice = defaultChoice(field, value, translated)
-    if (choice === null) issues.push({ path, message: 'Not a valid choice' })
+    if (choice === null) issues.push({ path, message: 'Not a valid choice', key: 'forms.errors.invalidChoice' })
     return choice ?? value
   }
   return value
@@ -173,17 +186,17 @@ export async function submitForm(ctx: ServiceContext, id: string, input: z.input
   // A bot fills the hidden field, is too fast, or leaves out the time the form was open (the site always sends it).
   if (parsed.website || parsed.elapsedMs === undefined || parsed.elapsedMs < MIN_FILL_MS) return { ok: true }
 
-  const issues: { path: string, message: string }[] = []
+  const issues: ValidationIssue[] = []
   // A form with a consent checkbox needs it ticked (decision 9): the text sent must be the form's, in one of its
   // languages, and that text is what is kept.
   const consentTexts = [form.consent, ...translated.map(other => other.consent)].filter((text): text is string => !!text)
   const consent = form.consent ? consentTexts.find(text => text === parsed.consent?.trim()) ?? null : null
-  if (form.consent && !consent) issues.push({ path: 'consent', message: 'Required' })
+  if (form.consent && !consent) issues.push({ path: 'consent', message: 'Required', key: 'common.errors.required' })
   const answers = form.fields.map((field) => {
     const others = translated.flatMap(other => other.fields.filter(candidate => candidate.id === field.id))
     return { id: field.id, label: field.label, value: checkValue(field, parsed.values[field.id], issues, others) ?? '' }
   })
-  if (issues.length) throw validation('Invalid input', issues)
+  if (issues.length) throw validation(INVALID_INPUT, 'Invalid input', issues)
 
   // The page it came from counts only when it has an address on the site (the id comes from the visitor).
   const page = parsed.pageId && await hasPublicAddress(ctx.db, parsed.pageId) ? { id: parsed.pageId.toLowerCase() } : undefined
@@ -245,7 +258,7 @@ export async function listFormSubmissions(ctx: ServiceContext, formId: string, q
   assertCan(ctx.actor, 'collections.forms.read')
   const parsed = parseInput(FormSubmissionQuery, query)
   const key = normalizeUuid(formId)
-  if (!key) throw notFound('Form not found')
+  if (!key) throw notFound({ key: 'forms.errors.notFound' }, 'Form not found')
   const { limit, offset } = pageOf(parsed)
   const where = parsed.unreadOnly ? and(eq(formSubmissions.formId, key), eq(formSubmissions.read, false)) : eq(formSubmissions.formId, key)
   const [rows, [total]] = await Promise.all([
@@ -291,7 +304,7 @@ export async function listSubmissionForms(ctx: ServiceContext): Promise<Submissi
 export async function deleteFormSubmissions(ctx: ServiceContext, formId: string): Promise<{ deleted: number }> {
   assertCan(ctx.actor, 'collections.forms.delete')
   const key = normalizeUuid(formId)
-  if (!key) throw notFound('Form not found')
+  if (!key) throw notFound({ key: 'forms.errors.notFound' }, 'Form not found')
   return ctx.db.transaction(async (tx) => {
     const rows = await tx.delete(formSubmissions).where(eq(formSubmissions.formId, key)).returning({ id: formSubmissions.id })
     await recordAudit(tx, ctx, { action: 'forms.submissions.delete', targetType: 'form', targetId: key, summary: `Deleted all ${rows.length} submission(s) of a form`, meta: { count: rows.length } })
@@ -303,7 +316,7 @@ export async function deleteFormSubmissions(ctx: ServiceContext, formId: string)
 export async function exportFormSubmissions(ctx: ServiceContext, formId: string): Promise<string> {
   assertCan(ctx.actor, 'collections.forms.read')
   const key = normalizeUuid(formId)
-  if (!key) throw notFound('Form not found')
+  if (!key) throw notFound({ key: 'forms.errors.notFound' }, 'Form not found')
   const rows = await ctx.db.select().from(formSubmissions).where(eq(formSubmissions.formId, key)).orderBy(formSubmissions.createdAt)
   // Columns: every label that ever appeared, in order (fields are matched by label, so reordering keeps columns).
   const columns = new Set<string>()
@@ -330,7 +343,7 @@ export async function markFormSubmission(ctx: ServiceContext, formId: string, id
   const form = normalizeUuid(formId)
   const key = normalizeUuid(id)
   const [row] = form && key ? await ctx.db.update(formSubmissions).set({ read }).where(and(eq(formSubmissions.id, key), eq(formSubmissions.formId, form))).returning() : []
-  if (!row) throw notFound('Submission not found')
+  if (!row) throw notFound({ key: 'forms.errors.submissionNotFound' }, 'Submission not found')
   return toSubmission(row, new Map(), await deliveriesOf(ctx, [row.id]))
 }
 
@@ -348,7 +361,7 @@ export async function deleteFormSubmission(ctx: ServiceContext, formId: string, 
   const key = normalizeUuid(id)
   await ctx.db.transaction(async (tx) => {
     const [deleted] = form && key ? await tx.delete(formSubmissions).where(and(eq(formSubmissions.id, key), eq(formSubmissions.formId, form))).returning() : []
-    if (!deleted) throw notFound('Submission not found')
+    if (!deleted) throw notFound({ key: 'forms.errors.submissionNotFound' }, 'Submission not found')
     await recordAudit(tx, ctx, { action: 'forms.submissions.delete', targetType: 'form-submission', targetId: deleted.id, summary: 'Deleted a form submission' })
   })
 }

@@ -49,7 +49,14 @@
     },
     "errors": {
       "refundAtMost": "At most {cents} cents can still be refunded",
-      "startFailed": "The payment could not be started: {reason}"
+      "startFailed": "The payment could not be started: {reason}",
+      "invalidWebhook": "Invalid webhook",
+      "refundPaidOnly": "Only paid payments can be refunded",
+      "notFound": "Payment not found",
+      "pluginsOwn": "Payments are a plugin's own: use the context SHADE gave the plugin's code",
+      "notSetUp": "Payments are not set up",
+      "neededByPlugin": "Payments are still needed by a plugin that takes payments: switch it off first",
+      "needsApiUrl": "Payments need SHADE's address (SHADE_API_URL)"
     }
   }
 }

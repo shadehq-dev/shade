@@ -33,6 +33,8 @@ export interface CompileOptions {
 export interface CompileWarning {
   path: string
   message: string
+  /** The message's translation key (decision 0029), for the admin; absent for a message with a value in it. */
+  key?: string
 }
 
 export type CompileResult
@@ -178,7 +180,7 @@ function rulesCss(styles: StyleSheet, options: CompileOptions, warnings: Compile
     for (const property of properties) {
       const value = valueCss(rule.declarations[property]!, property, context)
       if (value === null) {
-        warnings.push({ path: `${source.kind === 'class' ? `class ${source.id}` : `node ${source.treeId}:${source.nodeId}`} ${property}`, message: 'An image that is no longer in the media library was left out' })
+        warnings.push({ path: `${source.kind === 'class' ? `class ${source.id}` : `node ${source.treeId}:${source.nodeId}`} ${property}`, message: 'An image that is no longer in the media library was left out', key: 'styles.errors.imageLeftOut' })
         continue
       }
       declarations.push(`${property}:${value}`)

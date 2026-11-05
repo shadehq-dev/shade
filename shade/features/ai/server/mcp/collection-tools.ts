@@ -28,8 +28,8 @@ const collectionAction = (verb: CollectionVerb) => (input: { collection: string 
 function aiCollection(slug: string, need: 'read' | 'write'): CollectionConfig {
   const config = getCollection(slug)
   if (!config) throw notFound(`Unknown collection "${slug}". Call list_collections for the available ones.`)
-  if (!config.ai || !config.ai[need]) throw forbidden('This collection is not available to AI')
-  if (need === 'write' && config.drafts === false) throw forbidden('This collection is not available to AI')
+  if (!config.ai || !config.ai[need]) throw forbidden({ key: 'ai.errors.collectionNotForAi' }, 'This collection is not available to AI')
+  if (need === 'write' && config.drafts === false) throw forbidden({ key: 'ai.errors.collectionNotForAi' }, 'This collection is not available to AI')
   return config
 }
 

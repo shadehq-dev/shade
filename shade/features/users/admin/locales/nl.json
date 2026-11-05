@@ -71,7 +71,24 @@
       "mayNotGive": "Je mag de rol {role} niet geven",
       "mayNotTake": "Je mag de rol {role} niet afnemen",
       "mayNotGiveHere": "Je mag de rol {role} hier niet geven",
-      "mayNotTakeHere": "Je mag de rol {role} hier niet afnemen"
+      "mayNotTakeHere": "Je mag de rol {role} hier niet afnemen",
+      "ownRolesOnly": "Een plugin geeft alleen zijn eigen gebruikersrollen",
+      "ownRoles": "Een gebruiker kan zijn eigen rollen niet wijzigen",
+      "confirmOnAccount": "Bevestig je adres op de accountpagina, met je wachtwoord",
+      "membershipNotFound": "Rol van de gebruiker niet gevonden",
+      "noPluginRole": "Geen plugin heeft deze gebruikersrol",
+      "noConfirmedUser": "Geen gebruikersaccount met een bevestigd adres",
+      "requestUserOnly": "Alleen de ingelogde gebruiker van dit verzoek geeft rollen",
+      "confirmedOnly": "Rollen worden alleen gegeven aan accounts met een bevestigd adres",
+      "setUpEmail": "Stel eerst e-mail in: gebruikers bevestigen hun adres per e-mail",
+      "passwordWrong": "Dat wachtwoord klopt niet",
+      "resetTokenInBody": "Het resettoken hoort in de body van het verzoek",
+      "hasRole": "De gebruiker heeft deze rol al",
+      "alreadyConfirmed": "Dit adres is al bevestigd",
+      "linkExpired": "Deze link werkt niet meer",
+      "stillNeeded": "Gebruikersaccounts zijn nog nodig voor een plugin met gebruikersrollen of -routes: zet die eerst uit",
+      "userNotFound": "Gebruiker niet gevonden",
+      "signedInOnly": "Alleen een ingelogde gebruiker geeft rollen"
     }
   }
 }

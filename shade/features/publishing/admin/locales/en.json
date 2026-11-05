@@ -133,7 +133,33 @@
       "webhookAddress": "Use an address such as https://www.example.com"
     },
     "errors": {
-      "alreadyInRelease": "Already in the release \"{release}\""
+      "alreadyInRelease": "Already in the release \"{release}\"",
+      "frontendListed": "This frontend is listed already",
+      "frontendNotFound": "Frontend not found",
+      "buildHookHttps": "A build hook must start with https://",
+      "addressExample": "Use an address such as https://www.example.com",
+      "collectionNotFound": "Collection not found",
+      "liveNoRelease": "Entries of this collection are live when saved: they cannot be in a release",
+      "liveNoReview": "Entries of this collection are live when saved: there is nothing to review",
+      "liveNoSchedule": "Entries of this collection are live when saved: there is nothing to schedule",
+      "releaseNotFound": "Release not found",
+      "releasePublished": "This release is already published",
+      "savedAgain": "This was saved again just now: try again",
+      "notInRelease": "This page or entry is not in the release",
+      "releaseEmpty": "Add a page or entry to the release first",
+      "releaseChanged": "The release changed while its items were being checked: publish it again",
+      "nothingPublished": "Nothing was published: some pages or entries cannot go live yet",
+      "saveFirst": "Save the page or entry first",
+      "nothingNewToReview": "Nothing new to review: the latest version is already live",
+      "reviewNotFound": "Review request not found",
+      "reviewDecided": "This review request was already decided",
+      "releaseOnlyPublish": "A release can only be scheduled to publish",
+      "timeInFuture": "Choose a time in the future",
+      "timePassed": "This time has passed",
+      "timeWithinYear": "Choose a time within a year",
+      "atMostAYear": "At most a year ahead",
+      "scheduleNotFound": "Schedule not found",
+      "scheduleDone": "This schedule already ran or was canceled"
     }
   }
 }

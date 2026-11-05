@@ -43,16 +43,16 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
     const prefix = `${mountPrefix}/${c.req.param('name') ?? ''}`
     const match = matchPluginRoute(loaded.routes, c.req.method, c.req.param('name') ?? '', c.req.path.slice(prefix.length) || '/')
     const auth = match ? routeAuthKind(match.route) : 'session'
-    if (!match || !allowed.includes(auth) || !isPluginOn(match.plugin)) throw notFound('Unknown plugin route')
+    if (!match || !allowed.includes(auth) || !isPluginOn(match.plugin)) throw notFound({ key: 'api.errors.unknownPluginRoute' }, 'Unknown plugin route')
     // Routes are the http capability: while an optional one is off, they are not there (decision 0008).
     const declared = installedPlugins().find(plugin => plugin.name === match.plugin)?.capabilities
     if (declared?.http?.need === 'optional' && !await capabilityActive(c.var.runtime.db, match.plugin, 'http')) {
-      throw notFound('Unknown plugin route')
+      throw notFound({ key: 'api.errors.unknownPluginRoute' }, 'Unknown plugin route')
     }
     // User routes are the users capability: while an optional one is skipped (off, or users' accounts off), they are
     // not there either; a required one needs accounts on before the plugin is switched on (decision 0008).
     if (auth === 'user' && declared?.users?.need === 'optional' && !await capabilityActive(c.var.runtime.db, match.plugin, 'users')) {
-      throw notFound('Unknown plugin route')
+      throw notFound({ key: 'api.errors.unknownPluginRoute' }, 'Unknown plugin route')
     }
     const { route } = match
     c.set('pluginAnswer', { auth, method: route.method, cache: route.cache, plugin: match.plugin })
@@ -91,8 +91,8 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
       const ability = routeUserAbility(route)
       // A route that needs an ability SHADE cannot read (`{ user: 123 }`) is closed, never a plain user route; the
       // loader refuses one, this holds however a route got here.
-      if (typeof route.auth === 'object' && !abilityRef(ability)) throw forbidden('Your user roles do not allow this')
-      if (ability && !user.roles.some(role => role.abilities.includes(ability))) throw forbidden('Your user roles do not allow this')
+      if (typeof route.auth === 'object' && !abilityRef(ability)) throw forbidden({ key: 'api.errors.userRolesRefuse' }, 'Your user roles do not allow this')
+      if (ability && !user.roles.some(role => role.abilities.includes(ability))) throw forbidden({ key: 'api.errors.userRolesRefuse' }, 'Your user roles do not allow this')
     } else {
       // Nobody signed in: the plugin acts as itself, with what its `uses` lists (decision 0008).
       ctx = baseContext(c.var.runtime, 'api')
@@ -166,10 +166,10 @@ function checkedAnswer(schema: z.ZodType, answer: unknown, route: string): unkno
  */
 async function signedInUser(c: Context<AppEnv>): Promise<PluginUser> {
   const { runtime } = c.var
-  if (fromElsewhere(c, await siteRule(c))) throw forbidden('Requests from other sites are refused')
-  if (!await isUserAccountsOn(runtime.db)) throw unauthorized('Sign in first')
+  if (fromElsewhere(c, await siteRule(c))) throw forbidden({ key: 'api.errors.otherSitesRefused' }, 'Requests from other sites are refused')
+  if (!await isUserAccountsOn(runtime.db)) throw unauthorized({ key: 'common.errors.signInFirst' }, 'Sign in first')
   const session = await resolveUserSession(await runtime.userAuth, c.req.raw.headers)
   forwardAuthHeaders(c, session.headers)
-  if (!session.user) throw unauthorized('Sign in first')
+  if (!session.user) throw unauthorized({ key: 'common.errors.signInFirst' }, 'Sign in first')
   return { ...session.user, roles: [] }
 }

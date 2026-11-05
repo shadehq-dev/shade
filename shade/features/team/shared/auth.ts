@@ -98,7 +98,7 @@ export type TeamListQuery = z.infer<typeof TeamListQuery>
 
 export const LoginInput = z.object({
   email: Email,
-  password: z.string().min(1, 'Required').max(256)
+  password: z.string().refine(value => value.length >= 1, { message: 'Required', params: { key: 'common.errors.required' } }).max(256)
 })
 export type LoginInput = z.infer<typeof LoginInput>
 
@@ -185,7 +185,7 @@ export const TwoFactorCodeInput = z.object({
 export type TwoFactorCodeInput = z.input<typeof TwoFactorCodeInput>
 
 /** Confirms a sensitive change (turning two-factor on or off) with the current password. */
-export const PasswordConfirmInput = z.object({ password: z.string().min(1, 'Required').max(256) })
+export const PasswordConfirmInput = z.object({ password: z.string().refine(value => value.length >= 1, { message: 'Required', params: { key: 'common.errors.required' } }).max(256) })
 export type PasswordConfirmInput = z.infer<typeof PasswordConfirmInput>
 
 /** First step of setting up two-factor: the `otpauth://` link for the app (shown as a QR code) and backup codes. */

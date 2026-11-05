@@ -139,7 +139,8 @@
       "serviceFailed": "{name} did not answer: {message}",
       "bodyTooLarge": "A call's body is at most 1 MB",
       "personalDataNoHost": "The service {name} keeps personal data, and no host is set up to reach it: set SHADE_HOST_URL and SHADE_HOST_TOKEN",
-      "tokenStopped": "The admin who approved {name} is no longer active, so its token would not work: revoke it and approve it again"
+      "tokenStopped": "The admin who approved {name} is no longer active, so its token would not work: revoke it and approve it again",
+      "notDeclaration": "This is not a service declaration"
     }
   }
 }

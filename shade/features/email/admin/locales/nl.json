@@ -59,7 +59,13 @@
     },
     "secretUnreadable": "Vul het geheim opnieuw in",
     "errors": {
-      "sendingFailed": "Versturen mislukt: {reason}"
+      "sendingFailed": "Versturen mislukt: {reason}",
+      "sourceNotAllowed": "De e-mail van een plugin is van de plugin zelf: laat de bron weg, SHADE noemt de plugin",
+      "notSetUp": "E-mail is niet ingesteld",
+      "noBrevoKey": "E-mail is niet ingesteld: de Brevo-API-sleutel ontbreekt",
+      "neededByPlugin": "E-mail is nog nodig voor een plug-in die e-mail stuurt: zet die eerst uit",
+      "neededByAccountsAndPlugin": "E-mail is nog nodig voor gebruikersaccounts en een plug-in die e-mail stuurt: zet die eerst uit",
+      "neededByAccounts": "E-mail is nog nodig voor gebruikersaccounts: zet die eerst uit"
     }
   }
 }

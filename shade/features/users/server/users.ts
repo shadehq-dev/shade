@@ -42,7 +42,7 @@ export async function assertUserAuthRequest(db: DbOrTx, request: { action: strin
   if (!await isUserAccountsOn(db)) throw notFound()
   const { action, method } = request
   if (action === 'verify-email' || (action === 'reset-password' && method !== 'POST')) throw notFound()
-  if (action === 'reset-password' && new URL(request.url).searchParams.has('token')) throw validation('The reset token belongs in the request body')
+  if (action === 'reset-password' && new URL(request.url).searchParams.has('token')) throw validation({ key: 'users.errors.resetTokenInBody' }, 'The reset token belongs in the request body')
 }
 
 // Users confirm their address by email: accounts need email, and email stays while they are on.
@@ -61,9 +61,9 @@ export async function getUserAccountSettings(ctx: ServiceContext): Promise<UserA
 export async function updateUserAccountSettings(ctx: ServiceContext, input: z.input<typeof UserAccountSettings>): Promise<UserAccountSettingsView> {
   assertCan(ctx.actor, 'settings.update')
   const settings = parseInput(UserAccountSettings, input)
-  if (settings.enabled && (await missingDependencies(ctx.db, CAPABILITY)).includes('email')) throw conflict('Set up email first: users confirm their address by email')
+  if (settings.enabled && (await missingDependencies(ctx.db, CAPABILITY)).includes('email')) throw conflict({ key: 'users.errors.setUpEmail' }, 'Set up email first: users confirm their address by email')
   // A plugin that is on and requires the users capability needs accounts (capability settings, decision 0008 point 1).
-  if (!settings.enabled && (await neededBy(ctx.db, CAPABILITY)).plugins) throw conflict('User accounts are still needed by a plugin with user roles or routes: switch it off first')
+  if (!settings.enabled && (await neededBy(ctx.db, CAPABILITY)).plugins) throw conflict({ key: 'users.errors.stillNeeded' }, 'User accounts are still needed by a plugin with user roles or routes: switch it off first')
   await ctx.db.transaction(async (tx) => {
     await writeCapabilitySettings(tx, ctx, CAPABILITY, settings, {})
     await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'service', targetId: CAPABILITY, summary: `Switched user accounts ${settings.enabled ? 'on' : 'off'}` })
@@ -92,7 +92,7 @@ async function sessionCounts(db: DbOrTx, ids: string[], now = new Date()): Promi
 async function userRow(db: DbOrTx, id: string) {
   const key = normalizeUuid(id)
   const [row] = key ? await db.select().from(users).where(eq(users.id, key)) : []
-  if (!row) throw notFound('User not found')
+  if (!row) throw notFound({ key: 'users.errors.userNotFound' }, 'User not found')
   return row
 }
 
@@ -134,7 +134,7 @@ export async function updateUser(ctx: ServiceContext, id: string, input: z.input
 export async function resendUserConfirmation(ctx: ServiceContext, id: string, send: (email: string) => Promise<void>): Promise<void> {
   assertCan(ctx.actor, 'settings.update')
   const row = await userRow(ctx.db, id)
-  if (row.emailVerified) throw conflict('This address is confirmed already')
+  if (row.emailVerified) throw conflict({ key: 'users.errors.alreadyConfirmed' }, 'This address is confirmed already')
   await send(row.email)
   await recordAudit(ctx.db, ctx, { action: 'users.confirmation', targetType: 'user', targetId: row.id, summary: 'Sent a user the confirmation email again' })
 }
@@ -170,7 +170,7 @@ export async function deleteUser(ctx: ServiceContext, id: string): Promise<void>
   const key = normalizeUuid(id)
   await ctx.db.transaction(async (tx) => {
     const [deleted] = key ? await tx.delete(users).where(eq(users.id, key)).returning({ id: users.id }) : []
-    if (!deleted) throw notFound('User not found')
+    if (!deleted) throw notFound({ key: 'users.errors.userNotFound' }, 'User not found')
     // What is kept by the account's id goes with it: plugins' kv for the user (decision 0018).
     await eraseAccountData(tx, [deleted.id])
     // No name or address in the audit log: the account is gone, its personal data should be too.

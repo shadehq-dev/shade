@@ -5,7 +5,7 @@ import * as z from 'zod'
 import { SYSTEM_ACTOR_ID } from '../../../kernel/actor'
 import { requestUserOf, type ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
-import { forbidden, notFound, parseInput, validation } from '../../../kernel/errors'
+import { forbidden, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors'
 import { teamMembers } from '../../../kernel/identity/identity.sql'
 import { assertCan } from '../../../kernel/permissions'
 import { requiredPlugins } from '../../../kernel/plugins/requires'
@@ -138,12 +138,12 @@ async function accountOf(db: DbOrTx, who: { id: string } | { email: string }) {
 /** The scope a change names, checked against the role: a row of its scope table for a scoped role, none otherwise. */
 async function checkedScope(db: DbOrTx, role: RegisteredRole, scope: string | null | undefined): Promise<string | null> {
   if (!role.scope) {
-    if (scope) throw validation('Invalid input', [{ path: 'scope', message: `The role ${role.stored} has no scope` }])
+    if (scope) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'scope', message: `The role ${role.stored} has no scope` }])
     return null
   }
-  if (typeof scope !== 'string' || !scope.trim() || scope.length > 200) throw validation('Invalid input', [{ path: 'scope', message: `The role ${role.stored} is given for one of ${role.plugin}'s ${role.scope.name}: choose one` }])
+  if (typeof scope !== 'string' || !scope.trim() || scope.length > 200) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'scope', message: `The role ${role.stored} is given for one of ${role.plugin}'s ${role.scope.name}: choose one` }])
   const [row] = await db.select({ id: role.scope.id }).from(role.scope.table).where(sql`${role.scope.id}::text = ${scope}`).limit(1)
-  if (!row) throw validation('Invalid input', [{ path: 'scope', message: `No such ${role.scope.name} in ${role.plugin}` }])
+  if (!row) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'scope', message: `No such ${role.scope.name} in ${role.plugin}` }])
   return String(row.id)
 }
 
@@ -221,17 +221,17 @@ export const AssignUserRoleInput = z.strictObject({
 export async function assignUserRoleAs(ctx: ServiceContext, plugin: string, byUserId: string, input: z.input<typeof AssignUserRoleInput>): Promise<{ changed: boolean }> {
   const change = parseInput(AssignUserRoleInput, input)
   const by = normalizeUuid(byUserId)
-  if (!by) throw forbidden('Only a signed-in user gives roles')
+  if (!by) throw forbidden({ key: 'users.errors.signedInOnly' }, 'Only a signed-in user gives roles')
   // Only the user of the request this context was made for: never a schedule, a public or session route, or an id a
   // plugin took from a request body (decision 0011).
-  if (normalizeUuid(requestUserOf(ctx) ?? '') !== by) throw forbidden('Only the signed-in user of this request gives roles')
-  if (change.role.includes(':') && !change.role.startsWith(`${plugin}:`)) throw forbidden('A plugin gives only its own user roles')
+  if (normalizeUuid(requestUserOf(ctx) ?? '') !== by) throw forbidden({ key: 'users.errors.requestUserOnly' }, 'Only the signed-in user of this request gives roles')
+  if (change.role.includes(':') && !change.role.startsWith(`${plugin}:`)) throw forbidden({ key: 'users.errors.ownRolesOnly' }, 'A plugin gives only its own user roles')
   const role = roles.get(change.role.includes(':') ? change.role : storedUserRole(plugin, change.role))
   if (!role || role.plugin !== plugin) throw notFound({ key: 'users.errors.noUserRole', params: { plugin, role: change.role } }, `The ${plugin} plugin has no user role "${change.role}"`)
   return ctx.db.transaction(async (tx) => {
     const target = await accountOf(tx, change.user)
-    if (!target || !target.emailVerified) throw notFound('No user account with a confirmed address')
-    if (target.id === by) throw forbidden('A user cannot change their own roles')
+    if (!target || !target.emailVerified) throw notFound({ key: 'users.errors.noConfirmedUser' }, 'No user account with a confirmed address')
+    if (target.id === by) throw forbidden({ key: 'users.errors.ownRoles' }, 'A user cannot change their own roles')
     // The giver's roles of this plugin, now: those whose `canGive` has the role.
     const givers = new Map([...roles.values()].filter(candidate => candidate.plugin === plugin && candidate.canGive.includes(role.name)).map(giver => [giver.stored, giver]))
     // Locked until this change is written, so an admin taking the giver's role meanwhile waits for it, or wins.
@@ -300,7 +300,7 @@ async function scopeLabels(db: DbOrTx, rows: { role: string, scope: string | nul
 export async function listUserMemberships(ctx: ServiceContext, userId: string): Promise<UserMembership[]> {
   assertCan(ctx.actor, 'users.roles')
   const user = await accountOf(ctx.db, { id: userId })
-  if (!user) throw notFound('User not found')
+  if (!user) throw notFound({ key: 'users.errors.userNotFound' }, 'User not found')
   const giver = sql`${users.id} = ${userMemberships.givenByUser}`
   const rows = await ctx.db.select({
     id: userMemberships.id,
@@ -339,14 +339,14 @@ export async function giveUserRole(ctx: ServiceContext, userId: string, input: z
   assertCan(ctx.actor, 'users.roles')
   const { role: name, scope } = parseInput(GiveUserRoleInput, input)
   const role = roles.get(name)
-  if (!role) throw validation('Invalid input', [{ path: 'role', message: 'No plugin has this user role' }])
+  if (!role) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'role', message: 'No plugin has this user role', key: 'users.errors.noPluginRole' }])
   await ctx.db.transaction(async (tx) => {
     const user = await accountOf(tx, { id: userId })
-    if (!user) throw notFound('User not found')
-    if (!user.emailVerified) throw validation('Invalid input', [{ path: 'role', message: 'Roles are given only to accounts with a confirmed address' }])
+    if (!user) throw notFound({ key: 'users.errors.userNotFound' }, 'User not found')
+    if (!user.emailVerified) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'role', message: 'Roles are given only to accounts with a confirmed address', key: 'users.errors.confirmedOnly' }])
     const checked = await checkedScope(tx, role, scope)
     const changed = await writeChange(tx, ctx, { userId: user.id, role, scope: checked, take: false, by: { teamMember: ctx.actor!.id } })
-    if (!changed) throw validation('Invalid input', [{ path: 'role', message: 'The user has this role already' }])
+    if (!changed) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'role', message: 'The user has this role already', key: 'users.errors.hasRole' }])
   })
   return listUserMemberships(ctx, userId)
 }
@@ -358,7 +358,7 @@ export async function takeUserRole(ctx: ServiceContext, userId: string, membersh
   const key = normalizeUuid(membershipId)
   await ctx.db.transaction(async (tx) => {
     const [row] = userKey && key ? await tx.delete(userMemberships).where(and(eq(userMemberships.id, key), eq(userMemberships.userId, userKey))).returning() : []
-    if (!row) throw notFound('Membership not found')
+    if (!row) throw notFound({ key: 'users.errors.membershipNotFound' }, 'Membership not found')
     const role = roles.get(row.role)
     await recordAudit(tx, ctx, {
       action: 'users.roles',

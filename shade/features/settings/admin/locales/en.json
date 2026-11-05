@@ -55,7 +55,11 @@
       "noList": "The list of third-party licences comes with a built SHADE image; this development server has none."
     },
     "errors": {
-      "noLanguage": "The site has no language \"{locale}\""
+      "noLanguage": "The site has no language \"{locale}\"",
+      "languageTwice": "Each language only once",
+      "fontFamily": "Letters, digits, spaces and dashes only",
+      "defaultLanguageLocked": "The default language cannot change once there is content: every stored text is in it",
+      "unknownTimeZone": "Unknown time zone"
     }
   }
 }

@@ -9,7 +9,7 @@ import { ListQuery, type Paginated, type ValidationIssue } from '../../../kernel
 import { and, asc, count, desc, eq, getTableColumns, inArray, ne, type SQL } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../kernel/context'
-import { conflict, notFound, parseInput, validation } from '../../../kernel/errors'
+import { conflict, fromZodError, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors'
 import { assertCan, can as checkCan } from '../../../kernel/permissions'
 import { normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../kernel/service-helpers'
 import { recordAudit } from '../../audit/server'
@@ -140,7 +140,7 @@ async function languageOf(db: DbOrTx, locale: string | undefined): Promise<strin
   if (!locale) return undefined
   const languages = await readLanguages(db)
   if (locale === languages.default) return undefined
-  if (!languages.others.some(other => other.code === locale)) throw validation('Invalid input', [{ path: 'locale', message: `"${locale}" is not one of the site's languages` }])
+  if (!languages.others.some(other => other.code === locale)) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'locale', message: `"${locale}" is not one of the site's languages` }])
   return locale
 }
 
@@ -169,9 +169,15 @@ export async function lockLatestVersion(tx: DbOrTx, slug: string, id: string): P
   return (rows[0]?.latestVersionId as string | null | undefined) ?? null
 }
 
-/** Prefixes issue paths with `data.`, as they appear in the request body. */
-const underData = (issues: readonly { path: PropertyKey[], message: string }[]): ValidationIssue[] =>
-  issues.map(issue => ({ path: ['data', ...issue.path.map(String)].join('.'), message: issue.message }))
+/** A Zod error's issues with their paths under `data.`, as they appear in the request body; keys carried (decision 0029). */
+const underData = (error: z.ZodError): ValidationIssue[] =>
+  (fromZodError(error).issues ?? []).map(issue => ({ ...issue, path: issue.path ? `data.${issue.path}` : 'data' }))
+
+/** An issue's key and values (decision 0029), when it has them: kept when the issue moves under another path. */
+const keyedIssue = (issue: object): Pick<ValidationIssue, 'key' | 'params'> => {
+  const { key, params } = issue as Pick<ValidationIssue, 'key' | 'params'>
+  return { ...(typeof key === 'string' ? { key } : {}), ...(params ? { params } : {}) }
+}
 
 /**
  * Which raw HTML embeds a save's tree fields may hold (editor plan rule 1: a separate permission): `'any'`, only the
@@ -235,7 +241,7 @@ function embedsIn(value: unknown): Map<string, string> {
 async function validateData(db: DbOrTx, model: Model, data: unknown, mode: 'draft' | 'publish', rights: TreeRights = {}): Promise<Data> {
   const { embeds } = rights
   const parsed = buildEntrySchema(model.config, mode).safeParse(data)
-  if (!parsed.success) throw validation('Invalid input', underData(parsed.error.issues))
+  if (!parsed.success) throw validation(INVALID_INPUT, 'Invalid input', underData(parsed.error))
   const value = parsed.data as Data
   // An item template (decision 0013) binds its content to the items of the collection it is the template for.
   const templateFor = model.config.templates ? value[model.config.templates.collection] : undefined
@@ -262,7 +268,7 @@ async function validateData(db: DbOrTx, model: Model, data: unknown, mode: 'draf
       }
     : {}
   const issues = validateTrees(model.fields, value, 'data', trees)
-  if (issues.length) throw validation('Invalid content', issues)
+  if (issues.length) throw validation({ key: 'entries.errors.invalidContent' }, 'Invalid content', issues)
   return value
 }
 
@@ -302,12 +308,12 @@ function validateTrees(fields: readonly FieldDescriptor[], data: Data, base: str
         issues.push(...treeDataChecks().eachIssues(result.tree, at))
         if (kept) {
           walkNodes(result.tree, (node) => {
-            if (node.type === 'embed' && kept.get(node.id) !== node.html) issues.push({ path: at, message: 'Only someone who may embed HTML adds or changes an embed' })
+            if (node.type === 'embed' && kept.get(node.id) !== node.html) issues.push({ path: at, message: 'Only someone who may embed HTML adds or changes an embed', key: 'entries.errors.embedRight' })
           })
         }
         // A builder or a content editor changes only what their role may, and nothing a lock keeps (C6).
-        if (role) issues.push(...editProblems(storedTree(storedField(stored, field.name)), result.tree, role).map(problem => ({ path: at, message: problem.message })))
-      } else issues.push(...result.issues.map(issue => ({ path: issue.path ? `${at}.${issue.path}` : at, message: issue.message })))
+        if (role) issues.push(...editProblems(storedTree(storedField(stored, field.name)), result.tree, role).map(problem => ({ path: at, message: problem.message, ...keyedIssue(problem) })))
+      } else issues.push(...result.issues.map(issue => ({ path: issue.path ? `${at}.${issue.path}` : at, message: issue.message, ...keyedIssue(issue) })))
     } else if (field.kind === 'group' && value) {
       issues.push(...validateTrees(field.fields, value as Data, at, { ...trees, stored: storedField(trees.stored, field.name) }))
     } else if (field.kind === 'repeater' && Array.isArray(value)) {
@@ -325,7 +331,7 @@ function holdsTree(fields: readonly FieldDescriptor[]): boolean {
 
 async function assertReferencesExist(db: DbOrTx, model: Model, data: Data): Promise<void> {
   const issues = await missingReferenceIssues(db, collectReferences(model.fields, data))
-  if (issues.length) throw validation('Some referenced items no longer exist', issues)
+  if (issues.length) throw validation({ key: 'entries.errors.referencesGone' }, 'Some referenced items no longer exist', issues)
 }
 
 /** CONFLICT for a unique violation, naming the field when the constraint is known. */
@@ -562,7 +568,7 @@ async function create(ctx: ServiceContext, model: Model, input: z.input<typeof C
 /** The collection owner's save checks (`save-checks.ts`): VALIDATION with their issues under `data.`. */
 async function assertSaveChecks(ctx: ServiceContext, tx: DbOrTx, model: Model, key: Key | null, data: Data): Promise<void> {
   const issues = await saveCheckIssues(tx, model.slug, { id: key === null ? null : String(key), data }, ctx)
-  if (issues.length) throw validation('Invalid input', issues.map(issue => ({ path: issue.path ? `data.${issue.path}` : 'data', message: issue.message })))
+  if (issues.length) throw validation(INVALID_INPUT, 'Invalid input', issues.map(issue => ({ ...issue, path: issue.path ? `data.${issue.path}` : 'data' })))
 }
 
 /**
@@ -595,7 +601,7 @@ async function save(ctx: ServiceContext, model: Model, id: string, input: z.inpu
  */
 async function saveLanguage(ctx: ServiceContext, model: Model, key: Key, locale: string, raw: unknown, baseVersionId: string | null, note: string | null, hooks: boolean): Promise<Entry> {
   const parsed = translationSchema(model.fields, 'draft').safeParse(raw)
-  if (!parsed.success) throw validation('Invalid input', underData(parsed.error.issues))
+  if (!parsed.success) throw validation(INVALID_INPUT, 'Invalid input', underData(parsed.error))
   let changed = false
   const entry = await ctx.db.transaction(async (tx) => {
     const row = await lockRow(tx, model, key)
@@ -608,7 +614,7 @@ async function saveLanguage(ctx: ServiceContext, model: Model, key: Key, locale:
     const [translations] = await loadTranslations(tx, model.main, model.fields, [row])
     const translation = cleanTranslation(model.fields, data!, parsed.data as Data)
     const lineIssues = lineCountIssues(model.fields, data!, translation)
-    if (lineIssues.length) throw validation('Invalid input', lineIssues.map(issue => ({ path: `data.${issue.path}`, message: issue.message })))
+    if (lineIssues.length) throw validation(INVALID_INPUT, 'Invalid input', lineIssues.map(issue => ({ ...issue, path: `data.${issue.path}` })))
     if (stable(translation) !== stable(translations![locale] ?? {})) {
       const next: Translations = Object.fromEntries(Object.entries(translations!).filter(([code]) => code !== locale))
       if (Object.keys(translation).length) next[locale] = translation
@@ -726,10 +732,10 @@ async function versionToPublish(db: DbOrTx, model: Model, key: Key, requested: s
   const row = lock ? await lockRow(db, model, key) : (await db.select().from(model.main.table).where(eq(idColumn(model), key)) as Row[])[0]
   if (!row) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
   const versionId = requested?.toLowerCase() ?? (row.latestVersionId as string | null)
-  if (!versionId) throw validation('Nothing to publish yet: save first')
+  if (!versionId) throw validation({ key: 'common.errors.nothingToPublish' }, 'Nothing to publish yet: save first')
   const versionRows = await db.select().from(versions.table)
     .where(and(eq(column(versions.table, 'id'), versionId), eq(column(versions.table, 'parent_id'), key))) as Row[]
-  if (!versionRows[0]) throw notFound('Version not found')
+  if (!versionRows[0]) throw notFound({ key: 'common.errors.versionNotFound' }, 'Version not found')
   const [snapshot] = await loadData(db, versions, model.fields, versionRows)
   // Its embeds were allowed when it was saved.
   return { versionId, data: await validateData(db, model, snapshot, 'publish', { ...(treeEmbedsActionOf(model.slug) ? { embeds: 'any' as const } : {}), entryId: String(key) }) }
@@ -780,7 +786,7 @@ async function publish(ctx: ServiceContext, model: Model, id: string, input: z.i
   const entry = await ctx.db.transaction(async (tx) => {
     const { versionId, data } = await versionToPublish(tx, model, key, requested, true)
     if (prechecked && prechecked.versionId !== versionId) {
-      throw conflict('This was saved again while it was being checked: publish it again')
+      throw conflict({ key: 'entries.errors.savedWhileChecked' }, 'This was saved again while it was being checked: publish it again')
     }
     const refs = collectReferences(model.fields, data)
     const issues = [
@@ -789,7 +795,7 @@ async function publish(ctx: ServiceContext, model: Model, id: string, input: z.i
       ...await publishedSlugIssues(tx, model, key, data),
       ...await publishCheckIssues(tx, slug, { id: String(key), data }, ctx, prechecked ?? undefined)
     ]
-    if (issues.length) throw validation('This version cannot be published yet', issues)
+    if (issues.length) throw validation({ key: 'entries.errors.cannotPublishYet' }, 'This version cannot be published yet', issues)
 
     await tx.update(model.main.table)
       .set({ publishedVersionId: versionId, publishedAt: new Date(), status: 'published', updatedBy: userIdOf(ctx) } as never)
@@ -970,12 +976,12 @@ async function readVersionIn(db: DbOrTx, model: Model, id: string, versionId: st
 
 async function readVersion(db: DbOrTx, model: Model, key: Key, versionId: string): Promise<EntryVersion & { translations: Translations }> {
   const versionKey = normalizeUuid(versionId)
-  if (!model.versions || !versionKey) throw notFound('Version not found')
+  if (!model.versions || !versionKey) throw notFound({ key: 'common.errors.versionNotFound' }, 'Version not found')
   const versions = model.versions.table
   const rows = await db.select().from(versions)
     .where(and(eq(column(versions, 'id'), versionKey), eq(column(versions, 'parent_id'), key))) as Row[]
   const version = rows[0]
-  if (!version) throw notFound('Version not found')
+  if (!version) throw notFound({ key: 'common.errors.versionNotFound' }, 'Version not found')
   const [[data], [translations], [main], author] = await Promise.all([
     loadData(db, model.versions, model.fields, rows),
     loadTranslations(db, model.versions, model.fields, rows),
@@ -1127,9 +1133,9 @@ function publicModel(ctx: ServiceContext, slug: string): Model {
   try {
     model = resolveModel(slug)
   } catch {
-    throw notFound('Not found')
+    throw notFound()
   }
-  if (!model.config.publicApi) throw notFound('Not found')
+  if (!model.config.publicApi) throw notFound()
   // A plugin's own actor that may read the published site (`content.read` in its `uses`) reads any public collection's
   // published entries, as the read API serves them to a read token (decision 0013: the website plugin's item pages of
   // another plugin's collection); never their drafts, which need the collection's own read action.
@@ -1239,8 +1245,8 @@ export async function getPublicEntry(ctx: ServiceContext, slug: string, idOrSlug
         .where(and(eq(column(locales, 'locale'), locale), eq(column(locales, slugColumn), idOrSlug))) as { parentId: string | number }[]
       if (translated.length) condition = inArray(column(fieldsTable, 'id'), translated.map(row => row.parentId))
     }
-  } else throw notFound('Not found')
+  } else throw notFound()
   const [row] = await readPublished(ctx.db, model, condition, [asc(idColumn(model))], { limit: 1, offset: 0 }, locale)
-  if (!row) throw notFound('Not found')
+  if (!row) throw notFound()
   return (await toPublicEntries(ctx, model, [row], locale))[0]!
 }

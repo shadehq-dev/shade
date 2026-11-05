@@ -237,7 +237,7 @@ export const EventHandler: z.ZodType<EventHandler> = z.strictObject({
   on: z.enum(EVENT_NAMES),
   key: z.enum(EVENT_KEYS).optional(),
   actions: z.array(Action).min(1).max(MAX_ACTIONS)
-}).refine(handler => handler.key === undefined || handler.on === 'keydown', { message: 'Only a keydown is narrowed to a key', path: ['key'] })
+}).refine(handler => handler.key === undefined || handler.on === 'keydown', { message: 'Only a keydown is narrowed to a key', params: { key: 'tree.errors.keyOnlyOnKeydown' }, path: ['key'] })
 
 export const EventHandlers = z.array(EventHandler).min(1).max(MAX_EVENTS)
 

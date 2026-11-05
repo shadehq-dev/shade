@@ -59,6 +59,13 @@
       "resend": "Opnieuw versturen",
       "resent": "Het wordt opnieuw verstuurd",
       "resendFailed": "Het kon niet opnieuw worden verstuurd"
+    },
+    "errors": {
+      "deliveryNotFound": "Aflevering niet gevonden",
+      "noPluginSends": "Geen plugin die aan staat stuurt deze gebeurtenissen",
+      "notInCapability": "Niet in de webhooks-mogelijkheid van de plugin",
+      "addressNotFound": "Webhookadres niet gevonden",
+      "pluginsOwn": "Webhookgebeurtenissen horen bij een plugin: gebruik de context die SHADE de code van de plugin gaf"
     }
   }
 }

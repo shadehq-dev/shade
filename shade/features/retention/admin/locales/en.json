@@ -46,6 +46,10 @@
       "confirm": "Clean up",
       "done": "Nothing was deleted | Deleted 1 record | Deleted {count} records",
       "failed": "Could not clean up"
+    },
+    "errors": {
+      "fixedPeriod": "This period cannot be changed",
+      "unknownKind": "Unknown kind of data"
     }
   }
 }

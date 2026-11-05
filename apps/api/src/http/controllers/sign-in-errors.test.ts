@@ -92,7 +92,7 @@ describe.skipIf(!TEST_DATABASE_URL)('signing in when the password cannot be chec
     scryptControl.failing = true
     const res = await login(api, PASSWORD)
     expect(res.status).toBe(500)
-    expect(await res.json()).toEqual({ error: { code: 'INTERNAL', message: 'Internal server error' } })
+    expect(await res.json()).toEqual({ error: { code: 'INTERNAL', message: 'Internal server error', key: 'common.errors.internal' } })
     await vi.waitFor(async () => expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ source: 'api', message: 'Deriving bits failed', method: 'POST', path: '/api/auth/login' }]))
     expect(await failedSignIns()).toEqual([])
 
@@ -110,7 +110,7 @@ describe.skipIf(!TEST_DATABASE_URL)('signing in when the password cannot be chec
     scryptControl.failing = true
     const res = await userLogin(api, PASSWORD)
     expect(res.status).toBe(500)
-    expect(await res.json()).toEqual({ error: { code: 'INTERNAL', message: 'Internal server error' } })
+    expect(await res.json()).toEqual({ error: { code: 'INTERNAL', message: 'Internal server error', key: 'common.errors.internal' } })
     await vi.waitFor(async () => expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ source: 'api', message: 'Deriving bits failed', method: 'POST', path: '/api/v1/user/auth/sign-in/email' }]))
 
     // Once hashing works again the right password signs in, and a wrong one is Better Auth's own refusal, not logged.
@@ -131,7 +131,7 @@ describe.skipIf(!TEST_DATABASE_URL)('signing in when the password cannot be chec
 
     const res = await userLogin(api, PASSWORD)
     expect(res.status).toBe(503)
-    expect(await res.json()).toEqual({ error: { code: 'UNAVAILABLE', message: 'Too many passwords are being checked at once. Try again in a moment.' } })
+    expect(await res.json()).toEqual({ error: { code: 'UNAVAILABLE', message: 'Too many passwords are being checked at once. Try again in a moment.', key: 'team.errors.passwordsBusy' } })
     await vi.waitFor(async () => expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ source: 'api', message: 'Too many passwords are being checked at once. Try again in a moment.', path: '/api/v1/user/auth/sign-in/email' }]))
 
     // The team's line is not full: an editor waits their turn (ahead of the users) and signs in.

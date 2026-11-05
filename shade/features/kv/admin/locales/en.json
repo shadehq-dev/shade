@@ -1,0 +1,14 @@
+{
+  "kv": {
+    "errors": {
+      "counterWhole": "A counter grows by a whole number",
+      "userById": "A user is named by their account's id",
+      "valueRequired": "A value is required (use kv.delete to remove a key)",
+      "valueJson": "A value is something JSON can hold",
+      "noAccount": "No user account has this id",
+      "userAlready": "This kv is a user's already",
+      "pluginsOwn": "kv is a plugin's own: use the context SHADE gave the plugin's code",
+      "ttl": "ttlMs is a whole number of milliseconds, from 1000 (a second) to 366 days"
+    }
+  }
+}

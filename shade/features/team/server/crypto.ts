@@ -59,7 +59,7 @@ export type PasswordHashLine = 'team' | 'users'
 export const PASSWORD_HASH_LINE = { maxWaiting: 50, waitMs: 10_000 } as const
 
 /** A hash that could not wait its turn. */
-const busy = () => serviceUnavailable('Too many passwords are being checked at once. Try again in a moment.')
+const busy = () => serviceUnavailable({ key: 'team.errors.passwordsBusy' }, 'Too many passwords are being checked at once. Try again in a moment.')
 
 interface Waiting {
   start: () => void

@@ -12,7 +12,7 @@ export interface TextField<N extends string = string> extends BaseField<N> {
 export function textSchema(field: { maxLength?: number }, required: boolean): z.ZodType {
   let schema = z.string().trim()
   if (field.maxLength !== undefined) schema = schema.max(field.maxLength)
-  if (required) schema = schema.min(1, REQUIRED)
+  if (required) schema = schema.refine(value => value.length >= 1, REQUIRED)
   return schema
 }
 

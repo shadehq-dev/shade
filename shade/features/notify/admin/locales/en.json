@@ -1,0 +1,9 @@
+{
+  "notify": {
+    "errors": {
+      "attachmentsAtOnce": "Attachments go only with a notification sent at once",
+      "notLater": "Not with a later time",
+      "pluginsOwn": "Notifications are a plugin's own: use the context SHADE gave the plugin's code"
+    }
+  }
+}

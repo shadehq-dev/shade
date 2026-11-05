@@ -60,7 +60,7 @@ const channelContext = (ctx: ServiceContext): ServiceContext => ({
 
 /** The plugin whose context this is, with the `notify` capability. */
 async function checked(ctx: ServiceContext): Promise<string> {
-  return (await requirePluginCapability(ctx, 'notify', () => forbidden('Notifications are a plugin\'s own: use the context SHADE gave the plugin\'s code'))).plugin
+  return (await requirePluginCapability(ctx, 'notify', () => forbidden({ key: 'notify.errors.pluginsOwn' }, 'Notifications are a plugin\'s own: use the context SHADE gave the plugin\'s code'))).plugin
 }
 
 /**
@@ -76,7 +76,7 @@ export async function notify(ctx: ServiceContext, input: NotificationMessage, op
     return
   }
   // A file is never kept for later: a planned message is text only.
-  if (message.attachments?.length) throw validation('Attachments go only with a notification sent at once', [{ path: 'attachments', message: 'Not with a later time' }])
+  if (message.attachments?.length) throw validation({ key: 'notify.errors.attachmentsAtOnce' }, 'Attachments go only with a notification sent at once', [{ path: 'attachments', message: 'Not with a later time', key: 'notify.errors.notLater' }])
   const key = parseInput(NotificationKey, options.key)
   const values = { recipient: message.to.email, subject: message.subject, body: message.text, replyTo: message.replyTo ?? null, sendAt: options.at, status: 'scheduled' as const, sentAt: null, error: null }
   const [row] = await ctx.db.insert(notifications).values({ plugin, key, channel: 'email', ...values })

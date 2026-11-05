@@ -176,7 +176,7 @@ export type PackageConsentInput = z.input<typeof PackageConsentInput>
  * screen listed (`accepted`). The service checks both, whoever calls it (review API 4).
  */
 export const InstallPluginPackageConsent = z.strictObject({
-  acceptTrusted: z.literal(true, { message: 'Agree to trust this plugin' }),
+  acceptTrusted: z.custom<true>(value => value === true, { message: 'Agree to trust this plugin', params: { key: 'pluginManager.errors.agreeTrust' } }),
   accepted: PackageConsentInput.optional()
 })
 export type InstallPluginPackageConsent = z.input<typeof InstallPluginPackageConsent>

@@ -180,7 +180,7 @@ const Env = z.object({
   SHADE_HOST_TOKEN: z.union([z.string().min(32, 'SHADE_HOST_TOKEN must be at least 32 characters'), z.literal('')]).default('')
 }).superRefine((value, context) => {
   if (!value.SHADE_HOST_URL !== !value.SHADE_HOST_TOKEN) {
-    context.addIssue({ code: 'custom', path: [value.SHADE_HOST_URL ? 'SHADE_HOST_TOKEN' : 'SHADE_HOST_URL'], message: 'SHADE_HOST_URL and SHADE_HOST_TOKEN go together: set both to run services, or neither' })
+    context.addIssue({ code: 'custom', path: [value.SHADE_HOST_URL ? 'SHADE_HOST_TOKEN' : 'SHADE_HOST_URL'], message: 'SHADE_HOST_URL and SHADE_HOST_TOKEN go together: set both to run services, or neither', params: { key: 'api.errors.hostUrlAndToken' } })
   }
   try {
     securityContacts(value.SHADE_SECURITY_CONTACT)

@@ -181,7 +181,7 @@ async function collect(ctx: ServiceContext, email: string) {
  * nobody gets someone else's data by signing up with their address. Audited without the address.
  */
 export async function exportOwnPersonalData(ctx: ServiceContext, user: { email: string, emailVerified: boolean } | null): Promise<PersonalData> {
-  if (!user?.emailVerified) throw unauthorized('Sign in to download your data')
+  if (!user?.emailVerified) throw unauthorized({ key: 'privacy.errors.signInToDownload' }, 'Sign in to download your data')
   const { email } = parseInput(PersonQuery, { email: user.email })
   const kinds = await collect(ctx, email)
   await recordAudit(ctx.db, ctx, {

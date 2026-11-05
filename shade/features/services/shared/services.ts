@@ -88,7 +88,7 @@ export const ApproveServiceInput = z.strictObject({
   code: z.string().trim().min(1).max(40).optional(),
   /** A passkey assertion (WebAuthn), as the browser gives it. */
   passkey: z.record(z.string(), z.unknown()).optional()
-}).refine(input => (input.code === undefined) !== (input.passkey === undefined), { message: 'Give a two-factor code or a passkey, not both and never neither', path: ['code'] })
+}).refine(input => (input.code === undefined) !== (input.passkey === undefined), { message: 'Give a two-factor code or a passkey, not both and never neither', params: { key: 'common.errors.codeOrPasskey' }, path: ['code'] })
 export type ApproveServiceInput = z.infer<typeof ApproveServiceInput>
 
 /**

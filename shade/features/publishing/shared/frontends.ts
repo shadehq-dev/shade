@@ -24,17 +24,26 @@ export interface Frontend {
   createdAt: string
 }
 
+/**
+ * An http(s) address, checked by a refinement so its message carries a key (decision 0029). The same sentence, without
+ * a key, for a value that is not a string or is too long.
+ */
+const ADDRESS_EXAMPLE = 'Use an address such as https://www.example.com'
+const httpUrl = z.url({ protocol: /^https?$/ })
+
 export const FrontendInput = z.object({
-  name: z.string().trim().min(1, 'Required').max(80),
+  name: z.string().trim().refine(value => value.length >= 1, { message: 'Required', params: { key: 'common.errors.required' } }).max(80),
   /** The frontend's address; only its origin is kept. */
-  address: z.url({ protocol: /^https?$/, message: 'Use an address such as https://www.example.com' }).max(500),
+  address: z.string({ message: ADDRESS_EXAMPLE })
+    .refine(value => httpUrl.safeParse(value).success, { message: 'Use an address such as https://www.example.com', params: { key: 'publishing.errors.addressExample' } }).max(500),
   /**
    * The build hook: strictly https (`buildHookProblem`, the rule `postWebhook` calls by). The mask sent back keeps the
    * stored address, which the service checks by the same rule.
    */
-  buildHookUrl: z.url({ protocol: /^https?$/, message: 'Use an address such as https://www.example.com' }).max(2000)
-    .refine(value => isMaskedWebhook(value) || buildHookProblem(value) !== 'address', { message: 'Use an address such as https://www.example.com' })
-    .refine(value => isMaskedWebhook(value) || buildHookProblem(value) !== 'https', { message: 'A build hook must start with https://' })
+  buildHookUrl: z.string({ message: ADDRESS_EXAMPLE })
+    .refine(value => httpUrl.safeParse(value).success, { message: 'Use an address such as https://www.example.com', params: { key: 'publishing.errors.addressExample' } }).max(2000)
+    .refine(value => isMaskedWebhook(value) || buildHookProblem(value) !== 'address', { message: 'Use an address such as https://www.example.com', params: { key: 'publishing.errors.addressExample' } })
+    .refine(value => isMaskedWebhook(value) || buildHookProblem(value) !== 'https', { message: 'A build hook must start with https://', params: { key: 'publishing.errors.buildHookHttps' } })
     .nullable().default(null)
 })
 export type FrontendInput = z.infer<typeof FrontendInput>

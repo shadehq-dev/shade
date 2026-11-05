@@ -61,28 +61,28 @@ function resolvePath(fields: readonly FieldDescriptor[], table: PgTable, path: s
   return null
 }
 
-/** Checks and converts one comparison value; returns an issue message when it does not fit. */
-function convert(target: Target, value: unknown): { ok: true, value: unknown } | { ok: false, message: string } {
+/** Checks and converts one comparison value; returns an issue message (and its key) when it does not fit. */
+function convert(target: Target, value: unknown): { ok: true, value: unknown } | { ok: false, message: string, key: string } {
   switch (target.type) {
     case 'text':
-      return typeof value === 'string' && value.length <= 500 ? { ok: true, value } : { ok: false, message: 'Expected a string' }
+      return typeof value === 'string' && value.length <= 500 ? { ok: true, value } : { ok: false, message: 'Expected a string', key: 'entries.errors.expectedString' }
     case 'number':
       return typeof value === 'number' && Number.isFinite(value)
         ? { ok: true, value: target.numeric ? String(value) : value }
-        : { ok: false, message: 'Expected a number' }
+        : { ok: false, message: 'Expected a number', key: 'common.errors.expectedNumber' }
     case 'boolean':
-      return typeof value === 'boolean' ? { ok: true, value } : { ok: false, message: 'Expected true or false' }
+      return typeof value === 'boolean' ? { ok: true, value } : { ok: false, message: 'Expected true or false', key: 'common.errors.expectedBoolean' }
     case 'date':
       return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value))
         ? { ok: true, value }
-        : { ok: false, message: 'Expected a date (YYYY-MM-DD)' }
+        : { ok: false, message: 'Expected a date (YYYY-MM-DD)', key: 'entries.errors.expectedDate' }
     case 'datetime': {
       const date = typeof value === 'string' ? new Date(value) : null
-      return date && !Number.isNaN(date.getTime()) ? { ok: true, value: date } : { ok: false, message: 'Expected an ISO date-time' }
+      return date && !Number.isNaN(date.getTime()) ? { ok: true, value: date } : { ok: false, message: 'Expected an ISO date-time', key: 'entries.errors.expectedDateTime' }
     }
     case 'uuid': {
       const id = typeof value === 'string' ? normalizeUuid(value) : null
-      return id ? { ok: true, value: id } : { ok: false, message: 'Expected an id' }
+      return id ? { ok: true, value: id } : { ok: false, message: 'Expected an id', key: 'entries.errors.expectedId' }
     }
   }
 }
@@ -108,7 +108,7 @@ export function whereSql(model: Model, table: PgTable, where: EntryFilter | unde
         continue
       }
       if (op === 'exists') {
-        if (typeof raw !== 'boolean') issues.push({ path: at, message: 'Expected true or false' })
+        if (typeof raw !== 'boolean') issues.push({ path: at, message: 'Expected true or false', key: 'common.errors.expectedBoolean' })
         else conditions.push(raw ? isNotNull(target.column) : isNull(target.column))
         continue
       }
@@ -121,7 +121,7 @@ export function whereSql(model: Model, table: PgTable, where: EntryFilter | unde
         for (const item of raw) {
           const converted = convert(target, item)
           if (converted.ok) values.push(converted.value)
-          else issues.push({ path: at, message: converted.message })
+          else issues.push({ path: at, message: converted.message, key: converted.key })
         }
         // `nin` keeps rows where the column is null, like `ne`.
         conditions.push(op === 'in' ? inArray(target.column, values) : or(isNull(target.column), notInArray(target.column, values))!)
@@ -129,7 +129,7 @@ export function whereSql(model: Model, table: PgTable, where: EntryFilter | unde
       }
       const converted = convert(target, raw)
       if (!converted.ok) {
-        issues.push({ path: at, message: converted.message })
+        issues.push({ path: at, message: converted.message, key: converted.key })
         continue
       }
       const value = converted.value
@@ -158,7 +158,7 @@ export function whereSql(model: Model, table: PgTable, where: EntryFilter | unde
       }
     }
   }
-  if (issues.length) throw validation('Invalid filter', issues)
+  if (issues.length) throw validation({ key: 'entries.errors.invalidFilter' }, 'Invalid filter', issues)
   return conditions.length ? and(...conditions) : undefined
 }
 
@@ -181,7 +181,7 @@ export function orderSql(model: Model, table: PgTable, systemTable: PgTable, sor
   const system = SYSTEM_SORT[key]
   if (system && (system !== 'status' || model.drafts)) return [direction(column(systemTable, system)), direction(tieBreaker)]
   const target = resolvePath(model.fields, table, key)
-  if (!target) throw validation('Invalid sort', [{ path: 'sort', message: `Cannot sort by "${key}"` }])
+  if (!target) throw validation({ key: 'entries.errors.invalidSort' }, 'Invalid sort', [{ path: 'sort', message: `Cannot sort by "${key}"` }])
   return [direction(target.column), direction(tieBreaker)]
 }
 

@@ -48,7 +48,7 @@ export function keyPage(options: { prefix?: unknown, limit?: unknown, cursor?: u
   if (typeof prefix !== 'string' || prefix.length > maxKeyLength) throw validation(`A prefix is a text of at most ${maxKeyLength} characters`)
   const limit = options.limit ?? 100
   if (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 1 || limit > KEY_PAGE_MAX) throw validation(`A list gives 1 to ${KEY_PAGE_MAX} keys at a time`)
-  if (options.cursor !== undefined && options.cursor !== null && typeof options.cursor !== 'string') throw validation('A cursor is the text a list gave')
+  if (options.cursor !== undefined && options.cursor !== null && typeof options.cursor !== 'string') throw validation({ key: 'common.errors.cursorText' }, 'A cursor is the text a list gave')
   return { prefix, limit, cursor: (options.cursor as string | null | undefined) || null }
 }
 

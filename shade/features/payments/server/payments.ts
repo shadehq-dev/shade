@@ -108,7 +108,7 @@ export async function updatePaymentSettings(ctx: ServiceContext, input: z.input<
     const previous = (await readCapabilitySettings(tx, CAPABILITY)).settings
     if (mollieApiKey === null && (await neededBy(tx, CAPABILITY)).plugins && (await stored(tx)).configured) {
       // A fixed message, so the admin can show it in Dutch too (decision 0010: a needed service stays on).
-      throw conflict('Payments are still needed by a plugin that takes payments: switch it off first')
+      throw conflict({ key: 'payments.errors.neededByPlugin' }, 'Payments are still needed by a plugin that takes payments: switch it off first')
     }
     const mode = typeof mollieApiKey === 'string' ? (mollieApiKey.startsWith('live_') ? 'live' : 'test') : previous.mode
     const changed = await writeCapabilitySettings(tx, ctx, CAPABILITY, { ...settings, ...(mode ? { mode } : {}) }, { mollieApiKey })
@@ -121,7 +121,7 @@ async function providerFor(ctx: ServiceContext): Promise<PaymentProvider> {
   if (ctx.payments) return ctx.payments
   const { configured } = await stored(ctx.db)
   const { mollieApiKey } = await readCapabilitySecrets(ctx, CAPABILITY, ['mollieApiKey'])
-  if (!configured || !mollieApiKey) throw conflict('Payments are not set up')
+  if (!configured || !mollieApiKey) throw conflict({ key: 'payments.errors.notSetUp' }, 'Payments are not set up')
   return createMollieProvider({ apiKey: mollieApiKey, ...(ctx.providerUrls?.mollie ? { baseUrl: ctx.providerUrls.mollie } : {}) })
 }
 
@@ -132,7 +132,7 @@ async function providerFor(ctx: ServiceContext): Promise<PaymentProvider> {
  * a plugin starts, reads, cancels and refunds only its own payments.
  */
 async function callingPlugin(ctx: ServiceContext): Promise<string> {
-  return (await requirePluginCapability(ctx, 'payments', () => forbidden('Payments are a plugin\'s own: use the context SHADE gave the plugin\'s code'))).plugin
+  return (await requirePluginCapability(ctx, 'payments', () => forbidden({ key: 'payments.errors.pluginsOwn' }, 'Payments are a plugin\'s own: use the context SHADE gave the plugin\'s code'))).plugin
 }
 
 /**
@@ -146,7 +146,7 @@ export async function createCheckout(ctx: ServiceContext, input: z.input<typeof 
   const source = await callingPlugin(ctx)
   const parsed = parseInput(CheckoutInput, input)
   const provider = await providerFor(ctx)
-  if (!ctx.apiUrl) throw conflict('Payments need SHADE\'s address (SHADE_API_URL)')
+  if (!ctx.apiUrl) throw conflict({ key: 'payments.errors.needsApiUrl' }, 'Payments need SHADE\'s address (SHADE_API_URL)')
   const [existing] = await ctx.db.select().from(paymentsTable)
     .where(and(eq(paymentsTable.source, source), eq(paymentsTable.idempotencyKey, parsed.idempotencyKey)))
   if (existing?.checkoutUrl) return { paymentId: existing.id, checkoutUrl: existing.checkoutUrl }
@@ -199,7 +199,7 @@ export async function createCheckout(ctx: ServiceContext, input: z.input<typeof 
 export async function handlePaymentWebhook(ctx: ServiceContext, request: { rawBody: string, headers: Record<string, string | undefined> }): Promise<void> {
   const provider = await providerFor(ctx)
   const parsed = provider.parseWebhook(request)
-  if (!parsed) throw validation('Invalid webhook', [])
+  if (!parsed) throw validation({ key: 'payments.errors.invalidWebhook' }, 'Invalid webhook', [])
   const [row] = await ctx.db.select().from(paymentsTable).where(eq(paymentsTable.providerPaymentId, parsed.providerPaymentId))
   if (!row) return
 
@@ -267,7 +267,7 @@ export async function getPaymentById(ctx: ServiceContext, id: string): Promise<P
   const source = await callingPlugin(ctx)
   const key = normalizeUuid(id)
   const [row] = key ? await ctx.db.select().from(paymentsTable).where(and(eq(paymentsTable.id, key), eq(paymentsTable.source, source))) : []
-  if (!row) throw notFound('Payment not found')
+  if (!row) throw notFound({ key: 'payments.errors.notFound' }, 'Payment not found')
   return toPayment(row)
 }
 
@@ -306,12 +306,12 @@ export async function refundPayment(ctx: ServiceContext, id: string, input: z.in
   const source = await callingPlugin(ctx)
   const { amountCents, reason } = parseInput(RefundInput, input)
   const key = normalizeUuid(id)
-  if (!key) throw notFound('Payment not found')
+  if (!key) throw notFound({ key: 'payments.errors.notFound' }, 'Payment not found')
   // A refusal is thrown after the transaction, so a refund taken over from Mollie is kept even then.
   const refused = await ctx.db.transaction(async (tx) => {
     const [payment] = await tx.select().from(paymentsTable).where(and(eq(paymentsTable.id, key), eq(paymentsTable.source, source))).for('update')
-    if (!payment) throw notFound('Payment not found')
-    if (payment.status !== 'paid' || !payment.providerPaymentId) throw conflict('Only paid payments can be refunded')
+    if (!payment) throw notFound({ key: 'payments.errors.notFound' }, 'Payment not found')
+    if (payment.status !== 'paid' || !payment.providerPaymentId) throw conflict({ key: 'payments.errors.refundPaidOnly' }, 'Only paid payments can be refunded')
     const provider = await providerFor(ctx)
     const remote = await provider.getPayment(payment.providerPaymentId)
     const refunded = Math.max(payment.refundedCents, Math.min(remote.refundedCents ?? 0, payment.amountCents))

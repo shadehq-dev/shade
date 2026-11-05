@@ -75,13 +75,13 @@ export async function missingReferenceIssues(db: DbOrTx, refs: References): Prom
     : [])
   for (const ref of refs.media) {
     const mime = media.get(ref.id)
-    if (mime === undefined) issues.push({ path: `data.${ref.path}`, message: 'This file no longer exists in the media library' })
+    if (mime === undefined) issues.push({ path: `data.${ref.path}`, message: 'This file no longer exists in the media library', key: 'entries.errors.fileGone' })
     // The field decides the kind: the picker filters too, but the server does not trust it.
     else if (ref.accept && !mimeAccepted(mime, ref.accept)) {
       const path = `data.${ref.path}`
       issues.push(ref.accept.every(entry => entry.startsWith('image/'))
-        ? { path, message: 'This file is not an image' }
-        : { path, message: 'This type of file is not allowed here' })
+        ? { path, message: 'This file is not an image', key: 'entries.errors.notAnImage' }
+        : { path, message: 'This type of file is not allowed here', key: 'entries.errors.fileTypeNotAllowed' })
     }
   }
 
@@ -100,7 +100,7 @@ export async function missingReferenceIssues(db: DbOrTx, refs: References): Prom
       continue
     }
     const found = await existing(db, resolveModel(slug).main.table, unique(wanted.map(ref => ref.id)))
-    for (const ref of wanted) if (!found.has(ref.id)) issues.push({ path: `data.${ref.path}`, message: 'The linked page no longer exists' })
+    for (const ref of wanted) if (!found.has(ref.id)) issues.push({ path: `data.${ref.path}`, message: 'The linked page no longer exists', key: 'entries.errors.linkGone' })
   }
   return issues
 }
@@ -117,7 +117,7 @@ export async function altTextIssues(db: DbOrTx, refs: References): Promise<Valid
   const issues: ValidationIssue[] = []
   for (const ref of images) {
     const media = byId.get(ref.id)
-    if (!media) issues.push({ path: `data.${ref.path}`, message: 'This image no longer exists in the media library' })
+    if (!media) issues.push({ path: `data.${ref.path}`, message: 'This image no longer exists in the media library', key: 'entries.errors.imageGone' })
     else if (media.mime.startsWith('image/') && !media.alt.trim()) {
       issues.push({ path: `data.${ref.path}`, message: `Image "${media.filename}" needs alt text before publishing` })
     }

@@ -14,7 +14,7 @@ import { body, param } from '../input'
 export const fileLimit = bodyLimit({
   maxSize: MAX_PLUGIN_PACKAGE_BYTES * 2,
   onError: () => {
-    throw validation('The server package is larger than 10 MB')
+    throw validation({ key: 'api.errors.serverPackageTooLarge' }, 'The server package is larger than 10 MB')
   }
 })
 

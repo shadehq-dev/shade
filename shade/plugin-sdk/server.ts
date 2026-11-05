@@ -122,7 +122,7 @@ export function ownedBy(column: PgColumn, user: Pick<PluginUser, 'id'> | Pick<Pl
     // Addresses are stored lowercase.
     return sql`${column} in (select ${users.id} from ${users} where ${users.email} = ${user.email.trim().toLowerCase()})`
   }
-  throw unauthorized('Sign in first')
+  throw unauthorized({ key: 'common.errors.signInFirst' }, 'Sign in first')
 }
 /**
  * The where-clause for "rows in a scope where this user has this ability" (decision 0011), on a column holding a
@@ -135,7 +135,7 @@ export function ownedBy(column: PgColumn, user: Pick<PluginUser, 'id'> | Pick<Pl
  * Without a user (a public route, a missing session) it throws UNAUTHORIZED instead of matching every row.
  */
 export function inScope(column: PgColumn, user: Pick<PluginUser, 'id' | 'roles'> | null | undefined, ability: string): SQL {
-  if (!user || typeof user.id !== 'string' || !user.id) throw unauthorized('Sign in first')
+  if (!user || typeof user.id !== 'string' || !user.id) throw unauthorized({ key: 'common.errors.signInFirst' }, 'Sign in first')
   const roles: readonly PluginUserRole[] = Array.isArray(user.roles) ? user.roles : []
   const given = roles.filter(role => Array.isArray(role.abilities) && role.abilities.includes(ability) && typeof role.scope === 'string').map(role => role.scope!)
   // A scope that is no id of a uuid column (a table whose ids changed type) matches no row, instead of failing the query.
@@ -158,7 +158,7 @@ export function inScope(column: PgColumn, user: Pick<PluginUser, 'id' | 'roles'>
 export async function assignUserRole(ctx: ServiceContext, by: Pick<PluginUser, 'id'> | null | undefined, change: { user: { id: string } | { email: string }, role: string, scope?: string | null, take?: boolean }): Promise<{ changed: boolean }> {
   const plugin = pluginOfContext(ctx)
   if (!plugin || ctx.plugin !== plugin) throw new Error('assignUserRole needs the context SHADE gave the plugin’s code, unchanged: not a copy, and not another ctx.plugin')
-  if (!by || typeof by.id !== 'string' || !by.id) throw forbidden('Only a signed-in user gives roles')
+  if (!by || typeof by.id !== 'string' || !by.id) throw forbidden({ key: 'users.errors.signedInOnly' }, 'Only a signed-in user gives roles')
   return assignUserRoleAs(ctx, plugin, by.id, change)
 }
 // The columns of collections' tables, for the file `shade-plugin collections` generates from a plugin's collections.

@@ -3,7 +3,7 @@ import type * as z from 'zod'
 import type { ServiceContext } from '../../../kernel/context'
 import { announce } from '../../../kernel/coordination/follow'
 import type { DbOrTx } from '../../../kernel/db'
-import { conflict, notFound, parseInput, validation } from '../../../kernel/errors'
+import { conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
 import type { OutboundSeams } from '../../../kernel/outbound'
 import { buildHookRedirectMessage, isMaskedWebhook, maskWebhook, postWebhook } from '../../../kernel/post-webhook'
@@ -44,7 +44,7 @@ export async function frontendOrigins(db: DbOrTx): Promise<string[]> {
 
 async function checkOrigin(ctx: ServiceContext, origin: string, except?: string): Promise<void> {
   const [taken] = await ctx.db.select({ id: frontendsTable.id }).from(frontendsTable).where(eq(frontendsTable.origin, origin))
-  if (taken && taken.id !== except) throw conflict('This frontend is listed already')
+  if (taken && taken.id !== except) throw conflict({ key: 'publishing.errors.frontendListed' }, 'This frontend is listed already')
 }
 
 /** Adds a frontend. Permission `settings.update`. CONFLICT for an address listed already. Audit `settings.update`. */
@@ -75,14 +75,14 @@ export async function updateFrontend(ctx: ServiceContext, id: string, input: z.i
     if (isMaskedWebhook(input.buildHookUrl)) {
       const [stored] = await tx.select({ url: frontendsTable.buildHookUrl }).from(frontendsTable).where(eq(frontendsTable.id, id))
       if (stored?.url && buildHookProblem(stored.url)) {
-        throw validation('Invalid input', [{ path: 'buildHookUrl', message: 'A build hook must start with https://' }])
+        throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'buildHookUrl', message: 'A build hook must start with https://', key: 'publishing.errors.buildHookHttps' }])
       }
     }
     const [updated] = await tx.update(frontendsTable)
       .set({ name, origin, ...(isMaskedWebhook(input.buildHookUrl) ? {} : { buildHookUrl }) })
       .where(eq(frontendsTable.id, id))
       .returning()
-    if (!updated) throw notFound('Frontend not found')
+    if (!updated) throw notFound({ key: 'publishing.errors.frontendNotFound' }, 'Frontend not found')
     await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'frontend', targetId: id, summary: `Changed the frontend ${name} (${origin})` })
     return updated
   })
@@ -95,7 +95,7 @@ export async function deleteFrontend(ctx: ServiceContext, id: string): Promise<v
   assertCan(ctx.actor, 'settings.update')
   await ctx.db.transaction(async (tx) => {
     const [deleted] = await tx.delete(frontendsTable).where(eq(frontendsTable.id, id)).returning()
-    if (!deleted) throw notFound('Frontend not found')
+    if (!deleted) throw notFound({ key: 'publishing.errors.frontendNotFound' }, 'Frontend not found')
     await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'frontend', targetId: id, summary: `Removed the frontend ${deleted.name}` })
   })
   announce(ctx, 'site', 'frontends')

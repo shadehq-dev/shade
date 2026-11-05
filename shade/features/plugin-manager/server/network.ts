@@ -98,7 +98,7 @@ export function networkVerdict(url: URL, hop: number, rules: { hosts: readonly s
  */
 export async function pluginFetch(ctx: ServiceContext, url: string | URL, init: PluginFetchInit = {}): Promise<Response> {
   const plugin = pluginOfContext(ctx)
-  if (!plugin) throw forbidden('pluginFetch calls out for a plugin: give it the context SHADE gave the plugin')
+  if (!plugin) throw forbidden({ key: 'pluginManager.errors.fetchNeedsContext' }, 'pluginFetch calls out for a plugin: give it the context SHADE gave the plugin')
   let params: NetworkParams
   try {
     params = (await activeCapabilityParams(ctx, 'network') ?? {}) as NetworkParams

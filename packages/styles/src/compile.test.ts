@@ -187,7 +187,7 @@ describe('compileStyles', () => {
     expect(css(styles, { resolveMedia: (id: string) => id === mediaId ? `/uploads/${id}.webp` : null })).toContain(`.probe{color:#000;background-image:url("/uploads/${mediaId}.webp")}`)
     const result = compileStyles(styles, { resolveMedia: () => null })
     expect(result.ok && result.css).toContain('.probe{color:#000}')
-    expect(result.ok && result.warnings).toEqual([{ path: 'class probe background-image', message: expect.stringContaining('media library') }])
+    expect(result.ok && result.warnings).toEqual([{ path: 'class probe background-image', message: expect.stringContaining('media library'), key: 'styles.errors.imageLeftOut' }])
     const unsafe = compileStyles(styles, { resolveMedia: () => 'javascript:alert(1)' })
     expect(unsafe.ok && unsafe.css).not.toContain('javascript')
     // An address may hold characters the last check looks for elsewhere: an @, a colon, a semicolon.

@@ -308,9 +308,9 @@ const StateDeclaration: z.ZodType<StateDeclaration> = z.strictObject({
   kept: z.literal(true).optional(),
   initial: valueOf(Json)
 })
-  .refine(state => state.items === undefined || state.type === 'list', { message: 'Only a list says what its items are', path: ['items'] })
-  .refine(state => (state.route !== undefined) === (state.type === 'answer'), { message: 'A route\'s answer names its route, and only it does', path: ['route'] })
-  .refine(state => !state.kept || state.type === 'text' || state.type === 'number' || state.type === 'boolean', { message: 'Only text, a number or on/off is kept in the browser', path: ['kept'] })
+  .refine(state => state.items === undefined || state.type === 'list', { message: 'Only a list says what its items are', params: { key: 'tree.errors.itemsOnlyOnList' }, path: ['items'] })
+  .refine(state => (state.route !== undefined) === (state.type === 'answer'), { message: 'A route\'s answer names its route, and only it does', params: { key: 'tree.errors.answerNamesRoute' }, path: ['route'] })
+  .refine(state => !state.kept || state.type === 'text' || state.type === 'number' || state.type === 'boolean', { message: 'Only text, a number or on/off is kept in the browser', params: { key: 'tree.errors.keptTypes' }, path: ['kept'] })
 
 export const IslandNodeSchema = z.strictObject({
   id: NodeId,

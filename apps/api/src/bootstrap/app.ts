@@ -52,7 +52,7 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
     await next()
   })
   app.onError(onError)
-  app.notFound(c => c.json({ error: { code: 'NOT_FOUND', message: 'Not found' } }, 404))
+  app.notFound(c => c.json({ error: { code: 'NOT_FOUND', message: 'Not found', key: 'common.errors.notFound' } }, 404))
 
   // The worker container role (decision 0002 point 3): its health check and nothing else.
   if (config.healthOnly) {

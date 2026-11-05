@@ -323,8 +323,8 @@ export function assertCan(actor: Actor | null | undefined, action: Action): asse
 export function assertSignedIn(actor: Actor | null | undefined): asserts actor is Actor {
   if (!actor) throw unauthorized()
   if (actor.role === 'plugin') throw forbidden(`Plugin "${actor.plugin ?? ''}" acts as itself, not as a signed-in user`)
-  if (actor.role === 'system') throw forbidden('Core\'s own work is not a signed-in user')
-  if (actor.role === 'service') throw forbidden('A service acts as itself, not as a signed-in user')
+  if (actor.role === 'system') throw forbidden({ key: 'common.errors.systemNotUser' }, 'Core\'s own work is not a signed-in user')
+  if (actor.role === 'service') throw forbidden({ key: 'common.errors.serviceNotUser' }, 'A service acts as itself, not as a signed-in user')
 }
 
 /**
@@ -334,7 +334,7 @@ export function assertSignedIn(actor: Actor | null | undefined): asserts actor i
  */
 export function assertInPerson(actor: Actor | null | undefined): asserts actor is Actor {
   assertSignedIn(actor)
-  if (actor.automation) throw forbidden('An automation token never acts on its owner\'s own account')
+  if (actor.automation) throw forbidden({ key: 'common.errors.automationNotOwnAccount' }, 'An automation token never acts on its owner\'s own account')
 }
 
 /** Test helper: restores the core-only permission state. */

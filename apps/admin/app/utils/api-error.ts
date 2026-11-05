@@ -1,4 +1,3 @@
-import DUTCH_MESSAGES from '../../i18n/labels/errors.nl.json'
 import type { ApiErrorBody } from '@shadestack/core/schema'
 
 type ApiError = ApiErrorBody['error']
@@ -31,9 +30,10 @@ const MESSAGE_PATTERNS: { pattern: RegExp, key: (target: string | undefined) => 
 
 /**
  * A message from the API in the admin's language (known issue 3.3, decision 0029). One with a key (`keyed`) is said by
- * that admin text with its values filled in, when the admin has it. Otherwise by its English sentence: the fixed ones
- * have a Dutch translation in `i18n/labels/errors.nl.json`, plugins' in their own files (utils/plugin-texts.ts); the
- * stored outcomes with a value filled in (a build hook's or a webhook's redirect) have a pattern (`MESSAGE_PATTERNS`).
+ * that admin text with its values filled in, when the admin has it: every message of core has one. Otherwise by its
+ * English sentence: a plugin's fixed ones have a Dutch translation in its own `errors.nl.json` (utils/plugin-texts.ts);
+ * the stored outcomes with a value filled in (a build hook's or a webhook's redirect) have a pattern
+ * (`MESSAGE_PATTERNS`).
  */
 export function keyedServerMessage(message: string, keyed: { key?: string, params?: Record<string, string | number> }): string {
   const { t, te } = useNuxtApp().$i18n
@@ -47,7 +47,7 @@ export function serverMessage(message: string): string {
     const match = pattern.exec(message)
     if (match) return t(key(match[1]), { target: match[1] ?? '' })
   }
-  return (locale.value === 'nl' ? (DUTCH_MESSAGES as Record<string, string>)[message] : undefined) ?? pluginText('errors', locale.value, message) ?? message
+  return pluginText('errors', locale.value, message) ?? message
 }
 
 /** VALIDATION issues as UForm errors (`form.setErrors(...)`), so they appear under the matching fields. */

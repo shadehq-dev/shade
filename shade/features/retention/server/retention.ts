@@ -5,7 +5,8 @@ import { createRegistry } from '../../../kernel/registry'
 import { lt } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
-import { parseInput, validation } from '../../../kernel/errors'
+import type { ValidationIssue } from '../../../kernel/common'
+import { INVALID_INPUT, parseInput, validation } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
 import { recordAudit, auditLog } from '../../audit/server'
 import * as z from 'zod'
@@ -128,14 +129,14 @@ export async function getRetention(ctx: ServiceContext): Promise<RetentionOvervi
 export async function updateRetention(ctx: ServiceContext, input: UpdateRetentionInput): Promise<RetentionOverview> {
   assertCan(ctx.actor, 'settings.update')
   const { days } = parseInput(UpdateRetentionInput, input)
-  const issues: { path: string, message: string }[] = []
+  const issues: ValidationIssue[] = []
   for (const [key, value] of Object.entries(days)) {
     const target = targets.get(key)
-    if (!target) issues.push({ path: `days.${key}`, message: 'Unknown kind of data' })
-    else if (target.fixed) issues.push({ path: `days.${key}`, message: 'This period cannot be changed' })
+    if (!target) issues.push({ path: `days.${key}`, message: 'Unknown kind of data', key: 'retention.errors.unknownKind' })
+    else if (target.fixed) issues.push({ path: `days.${key}`, message: 'This period cannot be changed', key: 'retention.errors.fixedPeriod' })
     else if (value < target.minDays) issues.push({ path: `days.${key}`, message: `At least ${target.minDays} days` })
   }
-  if (issues.length) throw validation('Invalid input', issues)
+  if (issues.length) throw validation(INVALID_INPUT, 'Invalid input', issues)
 
   await ctx.db.transaction(async (tx) => {
     const stored = await storedDays(tx)

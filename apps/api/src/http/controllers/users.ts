@@ -89,7 +89,7 @@ export async function auth(c: Ctx) {
   if (perAccount) {
     // Read from a copy: Better Auth reads the request itself.
     const email = AccountEmail.safeParse(await c.req.raw.clone().json().catch(() => null)).data?.email
-    if (!email) throw validation('Send an email address')
+    if (!email) throw validation({ key: 'api.errors.sendEmailAddress' }, 'Send an email address')
     await applyRateLimit(c, { key: { account: email }, audit: 'api', ...perAccount })
   }
   return handleUserAuth(await runtime.userAuth, c.req.raw)
@@ -126,7 +126,7 @@ export async function confirm(c: Ctx) {
   const { runtime } = c.var
   if (!await isUserAccountsOn(runtime.db)) throw notFound()
   // The site's rule, as the user routes: from the site's own page, never another site's (`siteRule`).
-  if (fromElsewhere(c, await siteRule(c))) throw forbidden('Requests from other sites are refused')
+  if (fromElsewhere(c, await siteRule(c))) throw forbidden({ key: 'api.errors.otherSitesRefused' }, 'Requests from other sites are refused')
   const input = await body(c, ConfirmUserAddressInput)
   // Per link too, however many addresses ask: guessing the password with one token stays slow.
   await applyRateLimit(c, { ...LIMITS.userConfirmLink, key: { account: `confirm:${input.token}` } })

@@ -34,6 +34,13 @@
       "diff": {
         "none": "Nothing changed compared with the version before."
       }
+    },
+    "errors": {
+      "aiCannotRevert": "AI accounts cannot revert AI changes",
+      "createdByAi": "This was created by the AI: delete it to undo it",
+      "mcpOnly": "MCP tools can only be called over MCP",
+      "mcpAiOnly": "MCP tools are only available to AI accounts",
+      "collectionNotForAi": "This collection is not available to AI"
     }
   }
 }

@@ -119,7 +119,7 @@ function hears(hook: SandboxHook, collection: string | undefined): boolean {
 
 /** A read model's JSON answer; anything else (a file of its own) is no content an untrusted plugin reads. */
 const jsonOnly = (answer: unknown) => {
-  if (answer instanceof Response) throw notFound('Not content')
+  if (answer instanceof Response) throw notFound({ key: 'pluginManager.errors.notContent' }, 'Not content')
   return answer
 }
 
@@ -128,7 +128,7 @@ const readQueryOf = (query: unknown): Record<string, string> => {
   if (query === undefined) return {}
   const entries = query && typeof query === 'object' && !Array.isArray(query) ? Object.entries(query) : null
   if (!entries || entries.length > 20 || entries.some(([key, value]) => key.length > 50 || typeof value !== 'string' || value.length > 500)) {
-    throw validation('"query" must hold at most 20 texts of at most 500 characters')
+    throw validation({ key: 'pluginManager.errors.queryTooLong' }, '"query" must hold at most 20 texts of at most 500 characters')
   }
   return Object.fromEntries(entries) as Record<string, string>
 }
@@ -184,10 +184,10 @@ export function untrustedPluginOf(row: Pick<UntrustedRow, 'name' | 'version' | '
         actor: route.auth === 'session' && ctx.actor ? { id: ctx.actor.id, role: ctx.actor.role } : null
       })
       const type = (answer.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase()
-      if (!ANSWER_TYPES.includes(type)) return new Response(JSON.stringify({ error: { code: 'BAD_GATEWAY', message: 'The plugin sent an answer SHADE does not pass on' } }), { status: 502, headers: { 'content-type': 'application/json' } })
+      if (!ANSWER_TYPES.includes(type)) return new Response(JSON.stringify({ error: { code: 'BAD_GATEWAY', message: 'The plugin sent an answer SHADE does not pass on', key: 'pluginManager.errors.answerNotPassed' } }), { status: 502, headers: { 'content-type': 'application/json' } })
       // Up to 5 MB, read as it comes: a plugin's endless stream must not fill the API's memory.
       const body = await readCapped(answer, MAX_ROUTE_ANSWER_BYTES)
-      if (!body) return new Response(JSON.stringify({ error: { code: 'BAD_GATEWAY', message: 'The plugin answered with more than 5 MB' } }), { status: 502, headers: { 'content-type': 'application/json' } })
+      if (!body) return new Response(JSON.stringify({ error: { code: 'BAD_GATEWAY', message: 'The plugin answered with more than 5 MB', key: 'pluginManager.errors.answerTooLarge' } }), { status: 502, headers: { 'content-type': 'application/json' } })
       return new Response(body, {
         status: answer.status >= 200 && answer.status < 600 ? answer.status : 502,
         // The API's answers already carry a policy that loads and runs nothing, an SVG's one that runs no script, and
@@ -237,7 +237,7 @@ export async function stopUntrustedPlugin(ctx: ServiceContext, name: string, rea
   const system = systemContext(ctx, 'sandbox')
   const t = untrustedPlugins
   const [row] = await ctx.db.select({ name: t.name }).from(t).where(eq(t.name, name))
-  if (!row) throw notFound('Plugin not found')
+  if (!row) throw notFound({ key: 'pluginManager.errors.pluginNotFound' }, 'Plugin not found')
   await switchPlugin(system, name, false, { reason }, async (tx) => {
     await tx.update(t).set({ stoppedReason: reason, updatedAt: new Date() }).where(eq(t.name, name))
     await recordAudit(tx, system, { action: 'plugins.limit', targetType: 'plugin', targetId: name, summary: `Stopped the untrusted plugin ${name}: ${reason}`, meta: { reason } })
@@ -291,7 +291,7 @@ async function signatureAllowing(ctx: ServiceContext, file: unknown): Promise<Pl
   const signature = file && typeof file === 'object' && !Array.isArray(file)
     ? signatureOf(file as Record<string, unknown>, ctx.trustedPluginKeys ?? [])
     : { status: 'unsigned' as const, key: null }
-  if (signature.status !== 'trusted' && !await untrustedAllowed(ctx.db)) throw forbidden('Untrusted plugins are not allowed on this instance')
+  if (signature.status !== 'trusted' && !await untrustedAllowed(ctx.db)) throw forbidden({ key: 'pluginManager.errors.untrustedNotAllowed' }, 'Untrusted plugins are not allowed on this instance')
   return signature
 }
 
@@ -310,7 +310,7 @@ export async function updateUntrustedPluginSettings(ctx: ServiceContext, input: 
 /** Parses a sandbox package; VALIDATION with every problem, including the catalog's own rules. */
 function parseSandboxPackage(file: unknown): SandboxPackageFile {
   const parsed = SandboxPackageFile.safeParse(file)
-  if (!parsed.success) throw fromZodError(parsed.error, 'This is not a valid SHADE sandbox package')
+  if (!parsed.success) throw fromZodError(parsed.error, 'This is not a valid SHADE sandbox package', { key: 'pluginManager.errors.notSandboxPackage' })
   const plugin = parsed.data
   // Its capabilities (decision 0008): a declaration this SHADE reads, covering its routes and admin pages, and
   // nothing an untrusted plugin may not have (a required one is refused in one sentence; an optional one is skipped).
@@ -318,19 +318,19 @@ function parseSandboxPackage(file: unknown): SandboxPackageFile {
   try {
     resolved = sandboxCapabilitiesOf(plugin)
   } catch (error) {
-    throw validation('This is not a valid SHADE sandbox package', [{ path: 'capabilities', message: error instanceof Error ? error.message : String(error) }])
+    throw validation({ key: 'pluginManager.errors.notSandboxPackage' }, 'This is not a valid SHADE sandbox package', [{ path: 'capabilities', message: error instanceof Error ? error.message : String(error) }])
   }
   const undeclared = undeclaredSandboxCapabilities(plugin, resolved)
-  if (undeclared.length) throw validation('This is not a valid SHADE sandbox package', undeclared.map(message => ({ path: 'capabilities', message })))
+  if (undeclared.length) throw validation({ key: 'pluginManager.errors.notSandboxPackage' }, 'This is not a valid SHADE sandbox package', undeclared.map(message => ({ path: 'capabilities', message })))
   const refused = capabilityConsent({ plugin: plugin.name, version: plugin.version, trust: 'untrusted', resolved, installed: null }).refused
   if (refused.length) throw validation(refused.join('; '), refused.map(message => ({ path: 'capabilities', message })))
   if (installedPlugins().some(other => other.name === plugin.name && !isUntrustedPlugin(other.name))) {
-    throw validation({ key: 'pluginManager.errors.trustedName', params: { plugin: plugin.name } }, `"${plugin.name}" is the name of a trusted plugin`, [{ path: 'name', message: 'Taken by a trusted plugin' }])
+    throw validation({ key: 'pluginManager.errors.trustedName', params: { plugin: plugin.name } }, `"${plugin.name}" is the name of a trusted plugin`, [{ path: 'name', message: 'Taken by a trusted plugin', key: 'pluginManager.errors.takenByTrusted' }])
   }
   try {
     validatePlugin(untrustedPluginOf({ name: plugin.name, version: plugin.version, manifest: plugin, createdAt: new Date() }, { route: async () => new Response(), hook: async () => {}, health: async () => ({ ok: true }) }))
   } catch (error) {
-    throw validation('This is not a valid SHADE sandbox package', [{ path: 'name', message: error instanceof Error ? error.message : String(error) }])
+    throw validation({ key: 'pluginManager.errors.notSandboxPackage' }, 'This is not a valid SHADE sandbox package', [{ path: 'name', message: error instanceof Error ? error.message : String(error) }])
   }
   return plugin
 }
@@ -404,7 +404,7 @@ export async function installSandboxPackage(ctx: ServiceContext, input: z.input<
   const plugin = parseSandboxPackage(file)
   const signature = await signatureAllowing(ctx, file)
   const signedBy = signature.status === 'trusted' ? signature.key : null
-  if (confirm.trim() !== plugin.name) throw validation('Type the plugin\'s name to confirm', [{ path: 'confirm', message: `Type "${plugin.name}"` }])
+  if (confirm.trim() !== plugin.name) throw validation({ key: 'pluginManager.errors.typeNameToConfirm' }, 'Type the plugin\'s name to confirm', [{ path: 'confirm', message: `Type "${plugin.name}"` }])
   const { code, ...manifest } = plugin
   const asked = await ctx.db.transaction(async (tx) => {
     await advisoryLock(tx, 'plugins')
@@ -449,8 +449,8 @@ export async function removeUntrustedPlugin(ctx: ServiceContext, name: string, i
   await ctx.db.transaction(async (tx) => {
     await advisoryLock(tx, 'plugins')
     const [row] = await tx.select().from(untrustedPlugins).where(eq(untrustedPlugins.name, name))
-    if (!row) throw notFound('Plugin not found')
-    if (confirm.trim() !== name) throw validation('Type the plugin\'s name to confirm', [{ path: 'confirm', message: `Type "${name}"` }])
+    if (!row) throw notFound({ key: 'pluginManager.errors.pluginNotFound' }, 'Plugin not found')
+    if (confirm.trim() !== name) throw validation({ key: 'pluginManager.errors.typeNameToConfirm' }, 'Type the plugin\'s name to confirm', [{ path: 'confirm', message: `Type "${name}"` }])
     // Its kv goes with it (`exportUntrustedPluginData` saves it first, when the admin wants it).
     const stored = await forgetKv(tx, name)
     await tx.delete(untrustedPlugins).where(eq(untrustedPlugins.name, name))
@@ -466,7 +466,7 @@ export async function removeUntrustedPlugin(ctx: ServiceContext, name: string, i
 export async function exportUntrustedPluginData(ctx: ServiceContext, name: string): Promise<{ plugin: string, version: string, data: Record<string, unknown> }> {
   assertCan(ctx.actor, 'plugins.manage')
   const [row] = await ctx.db.select().from(untrustedPlugins).where(eq(untrustedPlugins.name, name))
-  if (!row) throw notFound('Plugin not found')
+  if (!row) throw notFound({ key: 'pluginManager.errors.pluginNotFound' }, 'Plugin not found')
   const items = await kvRowsOf(ctx.db, name)
   await recordAudit(ctx.db, ctx, { action: 'plugins.export', targetType: 'plugin', targetId: name, summary: `Exported the stored data of the untrusted ${name} plugin`, meta: { items: items.length } })
   return { plugin: name, version: row.version, data: Object.fromEntries(items.map(item => [item.key, item.counter ?? item.value])) }
@@ -483,7 +483,7 @@ export type BridgeContext = Pick<ServiceContext, 'db' | 'vault' | 'rebuild' | 'h
 /** That the untrusted plugin is installed: NOT_FOUND otherwise, before anything else is looked at. */
 async function assertUntrusted(db: DbOrTx, plugin: string): Promise<void> {
   const [row] = await db.select({ name: untrustedPlugins.name }).from(untrustedPlugins).where(eq(untrustedPlugins.name, plugin))
-  if (!row) throw notFound('Plugin not found')
+  if (!row) throw notFound({ key: 'pluginManager.errors.pluginNotFound' }, 'Plugin not found')
 }
 
 /**
@@ -536,7 +536,7 @@ async function kvCall(ctx: BridgeContext, plugin: string, method: string, params
 /** The plugin's own settings, secrets opened, from its manifest (the catalog need not be loaded). */
 async function settingsOf(ctx: BridgeContext, plugin: string): Promise<Record<string, unknown>> {
   const [untrusted] = await ctx.db.select({ manifest: untrustedPlugins.manifest }).from(untrustedPlugins).where(eq(untrustedPlugins.name, plugin))
-  if (!untrusted) throw notFound('Plugin not found')
+  if (!untrusted) throw notFound({ key: 'pluginManager.errors.pluginNotFound' }, 'Plugin not found')
   const [row] = await ctx.db.select().from(pluginsTable).where(eq(pluginsTable.name, plugin))
   const values: Record<string, unknown> = { ...row?.settings }
   for (const key of untrusted.manifest.settings?.secrets ?? []) {
@@ -617,7 +617,7 @@ export async function sandboxCall(ctx: BridgeContext, plugin: string, method: st
       const subject = textOf(params, 'subject', 200)
       const text = textOf(params, 'text', 20_000)
       const at = params.at === undefined || params.at === null ? undefined : new Date(textOf(params, 'at', 40))
-      if (at && Number.isNaN(at.getTime())) throw validation('"at" must be a date and time (ISO 8601)')
+      if (at && Number.isNaN(at.getTime())) throw validation({ key: 'pluginManager.errors.atNotDate' }, '"at" must be a date and time (ISO 8601)')
       const key = at ? textOf(params, 'key', 150) : undefined
       const own = asPlugin(ctx as ServiceContext, plugin)
       const admins = await ctx.db.select({ id: teamMembers.id, email: teamMembers.email }).from(teamMembers).where(and(eq(teamMembers.role, 'admin'), eq(teamMembers.active, true))).limit(50)

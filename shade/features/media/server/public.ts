@@ -1,6 +1,6 @@
 import { and, eq, inArray } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context'
-import { validation } from '../../../kernel/errors'
+import { INVALID_INPUT, validation } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
 import { normalizeUuid } from '../../../kernel/service-helpers'
 import { publicLanguage } from '../../settings/server'
@@ -37,7 +37,7 @@ async function mediaById(ctx: ServiceContext, ids: string[], locale: string | un
 /** Media by ids (max 100; unknown ids omitted), alt text in `locale`. Permission: `media.read`. */
 export async function getPublicMedia(ctx: ServiceContext, ids: string[], locale?: string): Promise<PublishedMedia[]> {
   assertCan(ctx.actor, 'media.read')
-  if (ids.length > 100) throw validation('Invalid input', [{ path: 'ids', message: 'At most 100 ids' }])
+  if (ids.length > 100) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'ids', message: 'At most 100 ids', key: 'media.errors.atMostIds' }])
   const byId = await mediaById(ctx, ids, await publicLanguage(ctx.db, locale))
   return ids.flatMap(id => byId[id] ? [byId[id]] : [])
 }

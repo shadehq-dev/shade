@@ -3,7 +3,7 @@ import type * as z from 'zod'
 import type { ServiceContext } from '../../../kernel/context'
 import { announce } from '../../../kernel/coordination/follow'
 import type { DbOrTx } from '../../../kernel/db'
-import { conflict, notFound, parseInput, validation } from '../../../kernel/errors'
+import { conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors'
 import { assertCan, listActions, setCustomRoles } from '../../../kernel/permissions'
 import { recordAudit } from '../../audit/server'
 import { CreateCustomRoleInput, isAssignable, UpdateCustomRoleInput, type CustomRole } from '../shared/roles'
@@ -35,7 +35,7 @@ function assignable(): string[] {
 function checkActions(actions: readonly string[]): string[] {
   const allowed = new Set(assignable())
   const refused = [...new Set(actions)].filter(action => !allowed.has(action))
-  if (refused.length) throw validation('Invalid input', [{ path: 'actions', message: `Not allowed in a custom role: ${refused.join(', ')}` }])
+  if (refused.length) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'actions', message: `Not allowed in a custom role: ${refused.join(', ')}` }])
   return [...new Set(actions)].sort()
 }
 
@@ -83,7 +83,7 @@ export async function updateCustomRole(ctx: ServiceContext, key: string, input: 
   const actions = checkActions(chosen)
   await ctx.db.transaction(async (tx) => {
     const [before] = await tx.select().from(customRoles).where(eq(customRoles.key, key)).for('update')
-    if (!before) throw notFound('Role not found')
+    if (!before) throw notFound({ key: 'team.errors.roleNotFound' }, 'Role not found')
     await tx.update(customRoles).set({ name, description, actions, updatedAt: new Date() }).where(eq(customRoles.key, key))
     await recordAudit(tx, ctx, {
       action: 'roles.update',
@@ -102,7 +102,7 @@ export async function deleteCustomRole(ctx: ServiceContext, key: string): Promis
   assertCan(ctx.actor, 'team.manage')
   await ctx.db.transaction(async (tx) => {
     const [role] = await tx.select().from(customRoles).where(eq(customRoles.key, key)).for('update')
-    if (!role) throw notFound('Role not found')
+    if (!role) throw notFound({ key: 'team.errors.roleNotFound' }, 'Role not found')
     const [used] = await tx.select({ users: count() }).from(teamMembers).where(eq(teamMembers.customRole, key))
     if (used!.users > 0) throw conflict({ key: 'team.errors.roleInUse', params: { count: used!.users } }, `${used!.users} team member(s) have this role: give them another role first`)
     await tx.delete(customRoles).where(eq(customRoles.key, key))

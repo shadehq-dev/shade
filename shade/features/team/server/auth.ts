@@ -130,7 +130,7 @@ export function teamBetterAuth(options: TeamAuthOptions) {
               await db.update(authPasskeys).set({ counter: verification.authenticationInfo.newCounter }).where(eq(authPasskeys.id, row.id))
               check.confirmed = true
             }
-            throw new APIError('FORBIDDEN', { message: 'Confirmed without signing in', code: 'SHADE_CONFIRMATION_ONLY' })
+            throw new APIError('FORBIDDEN', { message: 'Confirmed without signing in', key: 'team.errors.confirmationOnly', code: 'SHADE_CONFIRMATION_ONLY' })
           }
         }
       }),
@@ -161,7 +161,7 @@ export function teamBetterAuth(options: TeamAuthOptions) {
         create: {
           before: async (session) => {
             const [user] = await db.select({ active: teamMembers.active, role: teamMembers.role }).from(teamMembers).where(eq(teamMembers.id, session.userId))
-            if (!user?.active || user.role === 'ai') throw new APIError('UNAUTHORIZED', { message: 'Invalid email or password' })
+            if (!user?.active || user.role === 'ai') throw new APIError('UNAUTHORIZED', { message: 'Invalid email or password', key: 'team.errors.invalidLogin' })
           },
           after: async (session, context) => {
             // A password change re-issues the session, and so does confirming two-factor while signed in: neither is a

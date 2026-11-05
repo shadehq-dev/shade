@@ -90,7 +90,7 @@ export function registerPluginJobs(plugin: ShadePlugin): void {
 /** The declared job of the plugin whose context this is, with the `queue` capability; refused otherwise. */
 async function ownJob(ctx: ServiceContext, name: string): Promise<{ name: string }> {
   const plugin = pluginOfContext(ctx)
-  if (!plugin) throw forbidden('Jobs are a plugin\'s own: use the context SHADE gave the plugin\'s code')
+  if (!plugin) throw forbidden({ key: 'queue.errors.pluginsOwn' }, 'Jobs are a plugin\'s own: use the context SHADE gave the plugin\'s code')
   await requireCapability(ctx, 'queue')
   const queue = pluginJobQueue(plugin, name)
   if (!registered.includes(queue)) throw notFound(`The plugin has no job named "${name}" in its manifest's jobs`)

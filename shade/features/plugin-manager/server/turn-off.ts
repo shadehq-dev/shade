@@ -4,7 +4,7 @@ import { and, count, desc, eq, getTableName, isNotNull, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import { inTransaction, systemContext, type ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
-import { conflict, notFound, parseInput, validation } from '../../../kernel/errors'
+import { conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
 import { installedPlugins } from '../../../kernel/plugins/loader'
 import { pluginOwnedData } from '../../../kernel/plugins/owned-data'
@@ -29,7 +29,7 @@ import { untrustedPlugins } from './untrusted.sql'
 
 function pluginNamed(name: string): ShadePlugin {
   const plugin = installedPlugins().find(candidate => candidate.name === name)
-  if (!plugin) throw notFound('Plugin not found')
+  if (!plugin) throw notFound({ key: 'pluginManager.errors.pluginNotFound' }, 'Plugin not found')
   return plugin
 }
 
@@ -124,7 +124,7 @@ export async function turnOffPlugin(ctx: ServiceContext, name: string, input: z.
   const blocking = impact.guards.filter(guard => guard.level === 'block')
   if (blocking.length) throw conflict(blocking.map(guard => guard.message).join(' '))
   if (impact.holdsData && choices.confirm !== name) {
-    throw validation('Invalid input', [{ path: 'confirm', message: `Type "${name}" to confirm` }])
+    throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'confirm', message: `Type "${name}" to confirm` }])
   }
 
   // The item pages' paths, while they still exist: the switch's hook carries them to the plugin that redirects.
@@ -238,7 +238,7 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
   const { confirm } = parseInput(UninstallPluginInput, input)
   const plugin = pluginNamed(name)
   if (plugin.sandbox) throw conflict({ key: 'pluginManager.errors.untrustedRemove', params: { plugin: name } }, `"${name}" is an untrusted plugin: remove it instead`)
-  if (confirm !== name) throw validation('Invalid input', [{ path: 'confirm', message: `Type "${name}" to confirm` }])
+  if (confirm !== name) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'confirm', message: `Type "${name}" to confirm` }])
 
   const backup = await collectPluginData(ctx, plugin)
   return inTransaction(ctx, async (txCtx) => {
@@ -291,7 +291,7 @@ export async function getPluginBackup(ctx: ServiceContext, id: string): Promise<
   assertCan(ctx.actor, 'plugins.manage')
   const key = normalizeUuid(id)
   const [row] = key ? await ctx.db.select().from(pluginBackups).where(eq(pluginBackups.id, key)) : []
-  if (!row) throw notFound('Backup not found')
+  if (!row) throw notFound({ key: 'pluginManager.errors.backupNotFound' }, 'Backup not found')
   await recordAudit(ctx.db, ctx, { action: 'plugins.backup.download', targetType: 'plugin', targetId: row.plugin, summary: `Downloaded a backup of the ${row.plugin} plugin` })
   return row.data
 }
@@ -302,7 +302,7 @@ export async function deletePluginBackup(ctx: ServiceContext, id: string): Promi
   const key = normalizeUuid(id)
   await ctx.db.transaction(async (tx) => {
     const [row] = key ? await tx.delete(pluginBackups).where(eq(pluginBackups.id, key)).returning() : []
-    if (!row) throw notFound('Backup not found')
+    if (!row) throw notFound({ key: 'pluginManager.errors.backupNotFound' }, 'Backup not found')
     await recordAudit(tx, ctx, { action: 'plugins.backup.delete', targetType: 'plugin', targetId: row.plugin, summary: `Deleted a backup of the ${row.plugin} plugin` })
   })
 }

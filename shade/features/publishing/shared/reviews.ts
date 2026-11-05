@@ -21,7 +21,7 @@ export type ReviewTargetQuery = z.infer<typeof ReviewTargetQuery>
 export const ApproveReviewInput = z.object({ comment: z.string().trim().max(1000).optional() })
 export type ApproveReviewInput = z.infer<typeof ApproveReviewInput>
 
-export const SendBackReviewInput = z.object({ comment: z.string().trim().min(1, 'Required').max(1000) })
+export const SendBackReviewInput = z.object({ comment: z.string().trim().refine(value => value.length >= 1, { message: 'Required', params: { key: 'common.errors.required' } }).max(1000) })
 export type SendBackReviewInput = z.infer<typeof SendBackReviewInput>
 
 export interface ReviewRequest {

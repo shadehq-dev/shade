@@ -5,6 +5,7 @@ import {
   conflict,
   finishIdempotent,
   hitRateLimit,
+  INVALID_INPUT,
   rateLimited,
   recordAudit,
   startIdempotent,
@@ -75,7 +76,7 @@ export async function applyRateLimit(c: Context<AppEnv>, options: RateLimitOptio
     }
   }
   c.header('Retry-After', String(resetSeconds))
-  throw rateLimited('Too many requests. Try again later.')
+  throw rateLimited()
 }
 
 function subjectOf(c: Context<AppEnv>, key: RateLimitOptions['key']): string {
@@ -107,13 +108,13 @@ const IDEMPOTENCY_KEY = /^[\x21-\x7e]{8,128}$/
  */
 export async function withIdempotency(c: Context<AppEnv>, rawBody: string, run: () => Promise<Response>, owner?: string): Promise<Response> {
   const key = c.req.header('idempotency-key') ?? ''
-  if (!IDEMPOTENCY_KEY.test(key)) throw validation('Invalid input', [{ path: 'Idempotency-Key', message: 'Send an Idempotency-Key header of 8–128 printable characters' }])
+  if (!IDEMPOTENCY_KEY.test(key)) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'Idempotency-Key', message: 'Send an Idempotency-Key header of 8–128 printable characters', key: 'api.errors.idempotencyKeyFormat' }])
   const route = `${c.req.method} ${c.req.path}${owner ? ` ${owner}` : ''}`
   const { db } = c.var.runtime
   const start = await startIdempotent(db, key, route, createHash('sha256').update(rawBody).digest('hex'))
   if (start.kind === 'replay') return c.body(start.body, start.status as 200, { 'content-type': 'application/json', 'idempotent-replayed': 'true' })
-  if (start.kind === 'processing') throw conflict('A request with this Idempotency-Key is still running')
-  if (start.kind === 'mismatch') throw validation('This Idempotency-Key was used for a different request')
+  if (start.kind === 'processing') throw conflict({ key: 'api.errors.idempotencyKeyRunning' }, 'A request with this Idempotency-Key is still running')
+  if (start.kind === 'mismatch') throw validation({ key: 'api.errors.idempotencyKeyReused' }, 'This Idempotency-Key was used for a different request')
   let response: Response
   try {
     response = await run()
@@ -133,5 +134,5 @@ export async function withIdempotency(c: Context<AppEnv>, rawBody: string, run: 
  */
 export function applyWebhookSignature(c: Context<AppEnv>, rawBody: string, header: string, secret: string | undefined): void {
   if (secret && verifyHmacSignature(secret, rawBody, c.req.header(header) ?? '')) return
-  throw unauthorized('Invalid signature')
+  throw unauthorized({ key: 'api.errors.invalidSignature' }, 'Invalid signature')
 }

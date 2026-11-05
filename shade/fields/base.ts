@@ -34,5 +34,8 @@ export function fieldShown(field: Pick<BaseField, 'showIf'>, siblings: Record<st
   return 'in' in field.showIf ? field.showIf.in.includes(current) : current === field.showIf.equals
 }
 
-/** Message of a required value that is missing when publishing. */
-export const REQUIRED = 'Required'
+/**
+ * A required value that is missing when publishing: a refinement's message with its key (decision 0029), for
+ * `.refine(isPresent, REQUIRED)`.
+ */
+export const REQUIRED = { message: 'Required', params: { key: 'common.errors.required' } }

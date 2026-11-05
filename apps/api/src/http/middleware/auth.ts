@@ -64,8 +64,8 @@ export interface SessionOptions {
  */
 export async function contextFromSession(c: Context<AppEnv>, options: SessionOptions = {}): Promise<ServiceContext> {
   if (c.req.header('authorization') !== undefined) {
-    if (!options.tokens) throw unauthorized('This route takes a signed-in session, never a token')
-    if (c.req.header('cookie') !== undefined) throw unauthorized('Send an automation token or a session cookie, not both')
+    if (!options.tokens) throw unauthorized({ key: 'api.errors.sessionOnly' }, 'This route takes a signed-in session, never a token')
+    if (c.req.header('cookie') !== undefined) throw unauthorized({ key: 'api.errors.tokenOrCookie' }, 'Send an automation token or a session cookie, not both')
     return contextFromToken(c, 'automation', 'api')
   }
   const ctx = baseContext(c.var.runtime, 'admin')
@@ -84,7 +84,7 @@ export async function contextFromToken(
   const ctx = baseContext(c.var.runtime, via)
   const match = c.req.header('authorization')?.match(/^Bearer\s+(\S+)$/i)
   if (match?.[1]) ctx.actor = await resolveApiToken(ctx, match[1], kind)
-  if (!ctx.actor) throw unauthorized('A valid API token is required')
+  if (!ctx.actor) throw unauthorized({ key: 'api.errors.apiTokenRequired' }, 'A valid API token is required')
   return ctx
 }
 

@@ -33,6 +33,8 @@ export interface StyleIssue {
   /** `classes.3.rules.0.declarations.color`. */
   path: string
   message: string
+  /** The message's translation key (decision 0029), for the admin; absent for a message with a value in it. */
+  key?: string
 }
 
 export type ValidateStylesResult
@@ -228,7 +230,7 @@ const join = (path: string, key: string | number) => path ? `${path}.${key}` : S
  * At most `MAX_ISSUES` issues are listed, the last saying how many more there were.
  */
 export function validateStyles(untrusted: unknown): ValidateStylesResult {
-  const notJson: ValidateStylesResult = { ok: false, issues: [{ code: 'structure', path: '', message: 'Styles are plain JSON data' }] }
+  const notJson: ValidateStylesResult = { ok: false, issues: [{ code: 'structure', path: '', message: 'Styles are plain JSON data', key: 'styles.errors.notJson' }] }
   let tooLarge: string | null
   try {
     tooLarge = inputProblem(untrusted)

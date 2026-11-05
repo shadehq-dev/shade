@@ -5,7 +5,7 @@ import { DEFAULT_SETTINGS, PublishedSettings, SiteSettings, UpdateSiteSettingsIn
 import { eq } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context'
 import { announce } from '../../../kernel/coordination/follow'
-import { conflict, notFound, parseInput, validation } from '../../../kernel/errors'
+import { conflict, fromZodError, notFound, parseInput } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
 import { recordAudit } from '../../audit/server'
 import { settings as settingsTable } from './settings.sql'
@@ -83,13 +83,13 @@ export async function updateSettings(ctx: ServiceContext, input: UpdateSiteSetti
     const merged = { ...current, ...patch, defaultSeo: { ...current.defaultSeo, ...(patch.defaultSeo ?? {}) } }
     const parsed = SiteSettings.safeParse(merged)
     if (!parsed.success) {
-      throw validation('Invalid input', parsed.error.issues.map(issue => ({ path: issue.path.map(String).join('.'), message: issue.message })))
+      throw fromZodError(parsed.error)
     }
     next = parsed.data
     changed = changedPaths(current, next)
     if (!changed.length) return
     if (next.languages.default !== current.languages.default && await hasContent(tx)) {
-      throw conflict('The default language cannot change once there is content: every stored text is in it')
+      throw conflict({ key: 'settings.errors.defaultLanguageLocked' }, 'The default language cannot change once there is content: every stored text is in it')
     }
     await tx.insert(settingsTable)
       .values({ id: ROW_ID, values: next, updatedBy: teamMemberIdOf(ctx) })

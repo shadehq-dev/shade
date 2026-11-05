@@ -56,6 +56,22 @@
         "resent": "Sent to {plugin}",
         "resendFailed": "{plugin} could not receive it: see Errors"
       }
+    },
+    "errors": {
+      "cannotReceive": "Cannot receive form submissions",
+      "notFound": "Form not found",
+      "invalidChoice": "Not a valid choice",
+      "tooLong": "Too long",
+      "invalidEmail": "Not a valid email address",
+      "invalidPhone": "Not a valid phone number",
+      "invalidNumber": "Not a valid number",
+      "invalidDate": "Not a valid date",
+      "submissionNotFound": "Submission not found",
+      "alreadyReceived": "The plugin already received this submission",
+      "notConnected": "The plugin is not connected to this form",
+      "beingSent": "The submission is being sent to the plugin",
+      "waitsForRetry": "The submission waits for its next try",
+      "neverSent": "This submission was never sent to the plugin: there is nothing to send again"
     }
   }
 }

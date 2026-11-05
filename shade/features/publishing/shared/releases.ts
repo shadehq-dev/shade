@@ -9,7 +9,7 @@ export const ReleaseItemAction = z.enum(['publish', 'unpublish'])
 export type ReleaseItemAction = z.infer<typeof ReleaseItemAction>
 
 export const CreateReleaseInput = z.object({
-  name: z.string().trim().min(1, 'Required').max(120),
+  name: z.string().trim().refine(value => value.length >= 1, { message: 'Required', params: { key: 'common.errors.required' } }).max(120),
   description: z.string().trim().max(1000).default('')
 })
 export type CreateReleaseInput = z.infer<typeof CreateReleaseInput>

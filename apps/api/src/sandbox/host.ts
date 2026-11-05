@@ -354,7 +354,7 @@ export class SandboxHost implements SandboxCaller {
 
   async route(plugin: string, request: SandboxRouteRequest): Promise<Response> {
     const address = this.addressOf(plugin)
-    if (!address) return Response.json({ error: { code: 'NOT_FOUND', message: 'The plugin is not running' } }, { status: 503 })
+    if (!address) return Response.json({ error: { code: 'NOT_FOUND', message: 'The plugin is not running', key: 'api.errors.pluginNotRunning' } }, { status: 503 })
     const query = new URLSearchParams()
     for (const [key, value] of Object.entries(request.query)) for (const one of [value].flat()) query.append(key, one)
     const headers = new Headers()

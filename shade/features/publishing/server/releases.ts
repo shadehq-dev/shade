@@ -44,8 +44,8 @@ interface ItemState { title: string, status: ReleaseItem['status'], hasUnpublish
 /** The item now. NOT_FOUND when it is gone; VALIDATION for a collection without drafts. */
 async function stateOf(ctx: ServiceContext, collection: string, id: string): Promise<ItemState> {
   const config = getCollection(collection)
-  if (!config) throw notFound('Collection not found')
-  if (config.drafts === false) throw validation('Entries of this collection are live when saved: they cannot be in a release')
+  if (!config) throw notFound({ key: 'publishing.errors.collectionNotFound' }, 'Collection not found')
+  if (config.drafts === false) throw validation({ key: 'publishing.errors.liveNoRelease' }, 'Entries of this collection are live when saved: they cannot be in a release')
   const entry = await getEntry(ctx, collection, id)
   return {
     title: titleOf(resolveModel(collection), entry.data),
@@ -100,12 +100,12 @@ async function releasesOf(ctx: ServiceContext, rows: readonly Row[]): Promise<Re
 
 async function rowOf(ctx: ServiceContext, id: string): Promise<Row> {
   const [row] = await ctx.db.select().from(releasesTable).where(eq(releasesTable.id, id))
-  if (!row) throw notFound('Release not found')
+  if (!row) throw notFound({ key: 'publishing.errors.releaseNotFound' }, 'Release not found')
   return row
 }
 
 function assertOpen(row: Row): void {
-  if (row.status !== 'open') throw conflict('This release is already published')
+  if (row.status !== 'open') throw conflict({ key: 'publishing.errors.releasePublished' }, 'This release is already published')
 }
 
 /** Open releases first (newest first), then the last 20 published. Permission: `releases.read`. */
@@ -166,7 +166,7 @@ export async function updateRelease(ctx: ServiceContext, id: string, input: z.in
   assertOpen(await rowOf(ctx, id))
   const row = await ctx.db.transaction(async (tx) => {
     const [updated] = await tx.update(releasesTable).set({ name, description }).where(and(eq(releasesTable.id, id), eq(releasesTable.status, 'open'))).returning()
-    if (!updated) throw conflict('This release is already published')
+    if (!updated) throw conflict({ key: 'publishing.errors.releasePublished' }, 'This release is already published')
     await recordAudit(tx, ctx, { action: 'releases.update', targetType: 'release', targetId: id, summary: `Changed the release "${name}"` })
     return updated
   })
@@ -222,11 +222,11 @@ export async function addToRelease(ctx: ServiceContext, releaseId: string, input
   const state = await stateOf(ctx, collection, id)
   const existing = await releaseOfItem(ctx, { collection, id })
   if (existing) throw conflict({ key: 'publishing.errors.alreadyInRelease', params: { release: existing.release.name } }, `Already in the release "${existing.release.name}"`)
-  if (action === 'publish' && !state.latestVersionId) throw validation('Nothing to publish yet: save first')
+  if (action === 'publish' && !state.latestVersionId) throw validation({ key: 'common.errors.nothingToPublish' }, 'Nothing to publish yet: save first')
   const versionId = action === 'publish' ? state.latestVersionId : null
   await ctx.db.transaction(async (tx) => {
     // Kept only while it is still the latest, the entry's row held until the item is in (`lockLatestVersion`).
-    if (versionId && await lockLatestVersion(tx, collection, id) !== versionId) throw conflict('This was saved again just now: try again')
+    if (versionId && await lockLatestVersion(tx, collection, id) !== versionId) throw conflict({ key: 'publishing.errors.savedAgain' }, 'This was saved again just now: try again')
     await tx.insert(releaseItems).values({ releaseId, collection, entryId: id, action, versionId, addedBy: teamMemberIdOf(ctx) })
     await recordAudit(tx, ctx, { action: 'releases.add', targetType: collection, targetId: id, summary: `Added "${state.title}" to the release "${release.name}" (${action})`, meta: { releaseId, action } })
   })
@@ -241,7 +241,7 @@ export async function removeFromRelease(ctx: ServiceContext, releaseId: string, 
   const i = releaseItems
   await ctx.db.transaction(async (tx) => {
     const [removed] = await tx.delete(i).where(and(eq(i.id, itemId), eq(i.releaseId, releaseId))).returning()
-    if (!removed) throw notFound('This page or entry is not in the release')
+    if (!removed) throw notFound({ key: 'publishing.errors.notInRelease' }, 'This page or entry is not in the release')
     await recordAudit(tx, ctx, { action: 'releases.remove', targetType: removed.collection, targetId: removed.entryId, summary: `Removed an item from the release "${release.name}"`, meta: { releaseId } })
   })
   return getRelease(ctx, releaseId)
@@ -318,12 +318,12 @@ export async function publishRelease(ctx: ServiceContext, id: string, input: z.i
   try {
     await ctx.db.transaction(async (tx) => {
       const [locked] = await tx.select().from(releasesTable).where(eq(releasesTable.id, id)).for('update')
-      if (!locked) throw notFound('Release not found')
+      if (!locked) throw notFound({ key: 'publishing.errors.releaseNotFound' }, 'Release not found')
       assertOpen(locked)
       const items = await itemsOf(tx)
-      if (!items.length) throw validation('Add a page or entry to the release first')
+      if (!items.length) throw validation({ key: 'publishing.errors.releaseEmpty' }, 'Add a page or entry to the release first')
       // Its items as they were checked, or none of them goes live.
-      if (fingerprint(items) !== fingerprint(before)) throw conflict('The release changed while its items were being checked: publish it again')
+      if (fingerprint(items) !== fingerprint(before)) throw conflict({ key: 'publishing.errors.releaseChanged' }, 'The release changed while its items were being checked: publish it again')
 
       // The publish services run on this transaction (theirs become savepoints); rebuilds and hooks wait for the commit.
       // Without spreading: the context's lazy parts stay lazy.
@@ -340,7 +340,7 @@ export async function publishRelease(ctx: ServiceContext, id: string, input: z.i
           failures.push({ path: item.id, message: `${title || item.entryId}: ${reasonOf(cause)}` })
         }
       }
-      if (failures.length) throw validation('Nothing was published: some pages or entries cannot go live yet', failures)
+      if (failures.length) throw validation({ key: 'publishing.errors.nothingPublished' }, 'Nothing was published: some pages or entries cannot go live yet', failures)
 
       await tx.update(releasesTable).set({ status: 'published', error: null, publishedBy: teamMemberIdOf(ctx), publishedAt: new Date() }).where(eq(releasesTable.id, id))
       const s = scheduledPublications

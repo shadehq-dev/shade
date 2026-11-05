@@ -20,7 +20,28 @@
       "buildHookRedirect": "De build-hook antwoordde met een doorverwijzing naar {target}. Werk het adres van de build-hook bij naar het nieuwe.",
       "buildHookRedirectNowhere": "De build-hook antwoordde met een doorverwijzing. Werk het adres van de build-hook bij naar het nieuwe.",
       "webhookRedirect": "De webhook antwoordde met een doorverwijzing naar {target}. Werk het adres van de webhook bij naar het nieuwe.",
-      "webhookRedirectNowhere": "De webhook antwoordde met een doorverwijzing. Werk het adres van de webhook bij naar het nieuwe."
+      "webhookRedirectNowhere": "De webhook antwoordde met een doorverwijzing. Werk het adres van de webhook bij naar het nieuwe.",
+      "invalidInput": "Controleer de invoer",
+      "notFound": "Niet gevonden",
+      "forbidden": "Dat mag je niet",
+      "unauthorized": "Log eerst in",
+      "conflict": "Dit botst met een andere wijziging",
+      "rateLimited": "Te veel verzoeken. Probeer het later opnieuw.",
+      "serviceUnavailable": "Even niet beschikbaar. Probeer het zo opnieuw.",
+      "internal": "Er ging iets mis op de server",
+      "required": "Verplicht",
+      "expectedNumber": "Verwacht een getal",
+      "expectedBoolean": "Verwacht waar of onwaar",
+      "signInFirst": "Log eerst in",
+      "versionNotFound": "Versie niet gevonden",
+      "nothingToPublish": "Nog niets om te publiceren: sla eerst op",
+      "codeOrPasskey": "Geef een tweestapscode of een passkey, niet allebei en nooit geen van beide",
+      "signInAgain": "Meld je opnieuw aan: het wachtwoord of de tweede factor klopt niet",
+      "passwordOrFactor": "Het wachtwoord of de tweede factor klopt niet",
+      "serviceNotUser": "Een dienst werkt als zichzelf, niet als een ingelogde gebruiker",
+      "systemNotUser": "Het eigen werk van SHADE is geen ingelogde gebruiker",
+      "automationNotOwnAccount": "Een automatiseringstoken komt nooit aan het eigen account van zijn eigenaar",
+      "cursorText": "Een cursor is de tekst die een lijst gaf"
     },
     "time": {
       "justNow": "zojuist"
@@ -176,6 +197,71 @@
       "title": "Achtergrondwerk draait niet: geen container met de containerrol worker antwoordt",
       "description": "Gepland publiceren, bewaartermijnen, nieuwe e-mailpogingen en de planningen van plugins wachten tot er een container met de containerrol worker (SHADE_API_ROLE=worker) draait. Vraag wie deze omgeving beheert er een te starten.",
       "lastSeen": "De laatste hartslag kwam binnen op {at}, van {worker}."
+    }
+  },
+  "api": {
+    "errors": {
+      "idempotencyKeyRunning": "Een verzoek met deze Idempotency-Key loopt nog",
+      "apiTokenRequired": "Een geldig API-token is nodig",
+      "errorReportTooLarge": "Een foutmelding is hooguit 16 KB",
+      "errorReportsFromSiteOnly": "Foutmeldingen worden alleen van de site aangenomen",
+      "invalidJson": "Ongeldige JSON",
+      "invalidSignature": "Ongeldige handtekening",
+      "liveUnavailable": "Live updates zijn op dit moment niet beschikbaar",
+      "mcpOnlyForAi": "MCP is alleen beschikbaar voor AI-accounts",
+      "noFileReceived": "Geen bestand ontvangen (verwacht het multipart-veld \"file\")",
+      "bodyNotJson": "De inhoud van het verzoek is geen geldige JSON",
+      "otherSitesRefused": "Verzoeken van andere sites worden geweigerd",
+      "hostUrlAndToken": "SHADE_HOST_URL en SHADE_HOST_TOKEN horen bij elkaar: stel ze allebei in om diensten te draaien, of geen van beide",
+      "idempotencyKeyFormat": "Stuur een Idempotency-Key-header van 8–128 leesbare tekens",
+      "sendEmailAddress": "Stuur een e-mailadres mee",
+      "pluginNotRunning": "De plugin draait niet",
+      "sandboxPackageTooLarge": "Het sandboxpakket is groter dan 1 MB",
+      "serverPackageTooLarge": "Het serverpakket is groter dan 10 MB",
+      "idempotencyKeyReused": "Deze Idempotency-Key is al gebruikt voor een ander verzoek",
+      "unknownPluginRoute": "Onbekende plug-inroute",
+      "unknownReadRoute": "Onbekend leesadres",
+      "uploadTooLarge": "Het bestand is te groot",
+      "userRolesRefuse": "Je gebruikersrollen staan dit niet toe",
+      "tokenOrCookie": "Stuur een automatiseringstoken of een sessiecookie, niet allebei",
+      "sessionOnly": "Deze route vraagt een aangemelde sessie, nooit een token"
+    }
+  },
+  "tree": {
+    "errors": {
+      "choiceNeedsChoices": "Een keuze heeft keuzes nodig",
+      "classId": "Een klasse-id: letters, cijfers, - en _",
+      "componentHoldsItself": "Een component kan zichzelf niet bevatten",
+      "logicNotHere": "Een voorwaarde of herhaling kan hier niet staan: het element erboven bevat niets",
+      "answerNamesRoute": "Het antwoord van een route noemt die route, en alleen die",
+      "slotOutsideComponent": "Een slot kan alleen in de eigen boom van een component staan",
+      "slotNotHere": "Een slot kan hier niet staan: het element erboven bevat niets",
+      "protoKey": "Een boom kan de sleutel __proto__ niet bevatten",
+      "embedNotHere": "Ingesloten HTML kan alleen staan waar blokken mogen (niet in een alinea, een kop, een lijst of een tabelrij)",
+      "islandInIsland": "Een eiland kan niet in een ander eiland staan",
+      "islandNotHere": "Een eiland kan hier niet staan: het element erboven bevat alleen bepaalde elementen of tekst (zoals een lijst, een tabelrij of een keuzelijst)",
+      "sourceOnlyOnSource": "Alleen een eigenschap met een gegevensbron noemt een bron",
+      "keyOnlyOnKeydown": "Alleen een toetsaanslag (keydown) wordt beperkt tot één toets",
+      "itemsOnlyOnList": "Alleen een lijst zegt wat de items zijn",
+      "keptTypes": "Alleen tekst, een getal of aan/uit wordt in de browser bewaard",
+      "textNotHere": "Tekst kan hier niet staan"
+    }
+  },
+  "styles": {
+    "errors": {
+      "imageLeftOut": "Een afbeelding die niet meer in de mediabibliotheek staat, is weggelaten",
+      "notJson": "Stijlen zijn gewone JSON-gegevens"
+    }
+  },
+  "interactions": {
+    "errors": {
+      "notJson": "Interacties zijn gewone JSON-gegevens",
+      "treeId": "Geen geldige boom-id"
+    }
+  },
+  "expressions": {
+    "errors": {
+      "formulaIsText": "Een formule is tekst"
     }
   }
 }

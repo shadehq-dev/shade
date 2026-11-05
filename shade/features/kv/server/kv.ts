@@ -98,14 +98,14 @@ function checkedKey(key: unknown): string {
 
 /** The value as it is stored: what JSON keeps of it, at most `maxValueBytes` (VALIDATION otherwise). */
 function checkedValue(value: unknown, limits: KvLimits): KvValue {
-  if (value === undefined) throw validation('A value is required (use kv.delete to remove a key)')
+  if (value === undefined) throw validation({ key: 'kv.errors.valueRequired' }, 'A value is required (use kv.delete to remove a key)')
   let json: string | undefined
   try {
     json = JSON.stringify(value)
   } catch {
     json = undefined
   }
-  if (json === undefined) throw validation('A value is something JSON can hold')
+  if (json === undefined) throw validation({ key: 'kv.errors.valueJson' }, 'A value is something JSON can hold')
   if (Buffer.byteLength(json) > limits.maxValueBytes) throw validation(`The value is larger than ${formatBytes(limits.maxValueBytes)}`)
   return JSON.parse(json) as KvValue
 }
@@ -114,12 +114,12 @@ const formatBytes = (bytes: number) => (bytes % 1024 === 0 ? `${bytes / 1024} KB
 
 function checkedTtl(ttlMs: unknown): number | undefined {
   if (ttlMs === undefined) return undefined
-  if (typeof ttlMs !== 'number' || !Number.isInteger(ttlMs) || ttlMs < MIN_TTL_MS || ttlMs > MAX_TTL_MS) throw validation('ttlMs is a whole number of milliseconds, from 1000 (a second) to 366 days')
+  if (typeof ttlMs !== 'number' || !Number.isInteger(ttlMs) || ttlMs < MIN_TTL_MS || ttlMs > MAX_TTL_MS) throw validation({ key: 'kv.errors.ttl' }, 'ttlMs is a whole number of milliseconds, from 1000 (a second) to 366 days')
   return ttlMs
 }
 
 function checkedBy(by: unknown): number {
-  if (typeof by !== 'number' || !Number.isSafeInteger(by)) throw validation('A counter grows by a whole number')
+  if (typeof by !== 'number' || !Number.isSafeInteger(by)) throw validation({ key: 'kv.errors.counterWhole' }, 'A counter grows by a whole number')
   return by
 }
 
@@ -241,13 +241,13 @@ function scopedKv(ctx: ServiceContext, scope: Scope, check: () => Promise<KvLimi
     },
 
     forUser(userId) {
-      if (scope.userId) throw validation('This kv is a user\'s already')
+      if (scope.userId) throw validation({ key: 'kv.errors.userAlready' }, 'This kv is a user\'s already')
       const id = typeof userId === 'string' ? normalizeUuid(userId) : null
-      if (!id) throw validation('A user is named by their account\'s id')
+      if (!id) throw validation({ key: 'kv.errors.userById' }, 'A user is named by their account\'s id')
       return scopedKv(ctx, { plugin: scope.plugin, userId: id }, async () => {
         const limits = await check()
         // Nothing is kept for an account that does not exist: it would never be found or erased with anyone.
-        if (!await isAccount(ctx.db, id)) throw notFound('No user account has this id')
+        if (!await isAccount(ctx.db, id)) throw notFound({ key: 'kv.errors.noAccount' }, 'No user account has this id')
         return limits
       })
     }
@@ -260,7 +260,7 @@ function scopedKv(ctx: ServiceContext, scope: Scope, check: () => Promise<KvLimi
  * to its quotas: `maxKeys` keys (CONFLICT when full) of at most `maxValueBytes` each (VALIDATION).
  */
 export function pluginKv(ctx: ServiceContext): PluginKv {
-  const plugin = pluginOf(ctx, () => forbidden('kv is a plugin\'s own: use the context SHADE gave the plugin\'s code'))
+  const plugin = pluginOf(ctx, () => forbidden({ key: 'kv.errors.pluginsOwn' }, 'kv is a plugin\'s own: use the context SHADE gave the plugin\'s code'))
   return scopedKv(ctx, { plugin, userId: null }, async () => limitsOf(await requireCapability(ctx, 'kv')))
 }
 

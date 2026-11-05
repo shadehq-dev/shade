@@ -95,6 +95,10 @@
         "saved": "Meldingen bijgewerkt",
         "saveFailed": "Kon de meldingen niet wijzigen"
       }
+    },
+    "errors": {
+      "notFound": "Fout niet gevonden",
+      "noSuchPart": "Een geïnstalleerde plugin heeft zo'n onderdeel niet"
     }
   }
 }

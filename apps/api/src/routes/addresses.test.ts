@@ -84,7 +84,7 @@ describe('SHADE_API_URL and SHADE_ADMIN_URL', () => {
     for (const origin of [API, 'https://evil.example']) {
       const refused = await login(origin)
       expect(refused.status, origin).toBe(403)
-      expect(await refused.json()).toEqual({ error: { code: 'FORBIDDEN', message: 'Requests from other sites are refused' } })
+      expect(await refused.json()).toEqual({ error: { code: 'FORBIDDEN', message: 'Requests from other sites are refused', key: 'api.errors.otherSitesRefused' } })
     }
     // From the admin's: past the check (the empty body is invalid input).
     expect((await login(ADMIN)).status).toBe(422)

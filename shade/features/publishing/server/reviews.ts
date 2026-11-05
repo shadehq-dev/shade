@@ -27,8 +27,8 @@ const actionOn = (collection: string, verb: 'read' | 'update' | 'publish') =>
 /** The item's title and versions now. NOT_FOUND when it is gone; VALIDATION for a collection without drafts. */
 async function stateOf(ctx: ServiceContext, collection: string, id: string): Promise<{ title: string, latest: string | null, published: string | null }> {
   const config = getCollection(collection)
-  if (!config) throw notFound('Collection not found')
-  if (config.drafts === false) throw validation('Entries of this collection are live when saved: there is nothing to review')
+  if (!config) throw notFound({ key: 'publishing.errors.collectionNotFound' }, 'Collection not found')
+  if (config.drafts === false) throw validation({ key: 'publishing.errors.liveNoReview' }, 'Entries of this collection are live when saved: there is nothing to review')
   const entry = await getEntry(ctx, collection, id)
   return { title: titleOf(resolveModel(collection), entry.data), latest: entry.meta.latestVersionId, published: entry.meta.publishedVersionId }
 }
@@ -72,12 +72,12 @@ export async function submitForReview(ctx: ServiceContext, input: z.input<typeof
   const { collection, id, note } = parseInput(SubmitReviewInput, input)
   assertCan(ctx.actor, actionOn(collection, 'update'))
   const state = await stateOf(ctx, collection, id)
-  if (!state.latest) throw validation('Save the page or entry first')
-  if (state.latest === state.published) throw conflict('Nothing new to review: the latest version is already live')
+  if (!state.latest) throw validation({ key: 'publishing.errors.saveFirst' }, 'Save the page or entry first')
+  if (state.latest === state.published) throw conflict({ key: 'publishing.errors.nothingNewToReview' }, 'Nothing new to review: the latest version is already live')
   const t = reviewRequests
   const row = await ctx.db.transaction(async (tx) => {
     // Kept only while it is still the latest, the entry's row held until the request is in (`lockLatestVersion`).
-    if (await lockLatestVersion(tx, collection, id) !== state.latest) throw conflict('This was saved again just now: try again')
+    if (await lockLatestVersion(tx, collection, id) !== state.latest) throw conflict({ key: 'publishing.errors.savedAgain' }, 'This was saved again just now: try again')
     await tx.update(t).set({ status: 'superseded', decidedAt: new Date() })
       .where(and(eq(t.collection, collection), eq(t.entryId, id), eq(t.status, 'pending')))
     const [created] = await tx.insert(t).values({ collection, entryId: id, versionId: state.latest!, note: note || null, submittedBy: teamMemberIdOf(ctx) }).returning()
@@ -131,8 +131,8 @@ export async function countReviewQueue(ctx: ServiceContext): Promise<{ count: nu
 
 async function pendingRow(ctx: ServiceContext, id: string): Promise<Row> {
   const [row] = await ctx.db.select().from(reviewRequests).where(eq(reviewRequests.id, id))
-  if (!row) throw notFound('Review request not found')
-  if (row.status !== 'pending') throw conflict('This review request was already decided')
+  if (!row) throw notFound({ key: 'publishing.errors.reviewNotFound' }, 'Review request not found')
+  if (row.status !== 'pending') throw conflict({ key: 'publishing.errors.reviewDecided' }, 'This review request was already decided')
   return row
 }
 
@@ -169,7 +169,7 @@ export async function sendBackReview(ctx: ServiceContext, id: string, input: z.i
   const [updated] = await ctx.db.transaction(async (tx) => {
     const changed = await tx.update(reviewRequests).set({ status: 'sent-back', comment, reviewedBy: teamMemberIdOf(ctx), decidedAt: new Date() })
       .where(and(eq(reviewRequests.id, id), eq(reviewRequests.status, 'pending'))).returning()
-    if (!changed.length) throw conflict('This review request was already decided')
+    if (!changed.length) throw conflict({ key: 'publishing.errors.reviewDecided' }, 'This review request was already decided')
     await recordAudit(tx, ctx, { action: 'reviews.send-back', targetType: row.collection, targetId: row.entryId, summary: 'Sent a review request back', meta: { reviewId: id, comment } })
     return changed
   })

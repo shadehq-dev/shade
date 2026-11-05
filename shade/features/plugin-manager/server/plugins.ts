@@ -39,7 +39,7 @@ type PluginRow = typeof pluginsTable.$inferSelect
 
 function pluginNamed(name: string): ShadePlugin {
   const plugin = installedPlugins().find(candidate => candidate.name === name)
-  if (!plugin) throw notFound('Plugin not found')
+  if (!plugin) throw notFound({ key: 'pluginManager.errors.pluginNotFound' }, 'Plugin not found')
   return plugin
 }
 
