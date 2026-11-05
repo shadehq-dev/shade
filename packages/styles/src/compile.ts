@@ -1,5 +1,5 @@
 import { cascadeOrder, type PlacedRule } from './cascade'
-import { DEFAULT_FLUID_RANGE, MODES, PSEUDO_ELEMENTS, STATES, type Mode, type StyleSheet, type Variable } from './model'
+import { DEFAULT_FLUID_RANGE, MODES, PSEUDO_ELEMENTS, STATE_SELECTORS, type Mode, type StyleSheet, type Variable } from './model'
 import { isReserved, RESERVED_CLASS_PREFIXES, RESERVED_VARIABLE_PREFIXES } from './names'
 import { PROPERTY_ORDER, propertySpec } from './properties'
 import {
@@ -137,7 +137,8 @@ function referencedVariables(value: StyleValue): string[] {
     case 'var': return [value.name]
     case 'list': return value.items.flatMap(referencedVariables)
     case 'shadow': return value.layers.flatMap(layer => layer.color.kind === 'var' ? [layer.color.name] : [])
-    case 'gradient': return value.stops.flatMap(stop => stop.color.kind === 'var' ? [stop.color.name] : [])
+    case 'gradient':
+    case 'radial-gradient': return value.stops.flatMap(stop => stop.color.kind === 'var' ? [stop.color.name] : [])
     default: return []
   }
 }
@@ -201,7 +202,7 @@ function rulesCss(styles: StyleSheet, options: CompileOptions, warnings: Compile
 
 /*
  * The grammar of what the compiler writes, for the last check. Block heads: the variables' (`:root`, the
- * `prefers-color-scheme` one, a mode's), a rule's (a class or a node's local styles, a state in `:where()`, a
+ * `prefers-color-scheme` one, a mode's), a rule's (a class or a node's local styles, a state's `STATE_SELECTORS` in `:where()`, a
  * pseudo-element), and the `@media` and `@container` queries rules stand under, one level deep. Declarations: custom
  * properties on the variables' heads; on a rule's, a property from the allow-list or a container class's `container`.
  * A class is its id as it is, with a leading digit escaped (`\32 col`, `-\31 x`), or, for the id `-`, `\2d `. No class
@@ -210,7 +211,9 @@ function rulesCss(styles: StyleSheet, options: CompileOptions, warnings: Compile
 const IDENT_CHARS = '[A-Za-z0-9_-]'
 const CLASS_HEAD = String.raw`\.(?:-?\\3[0-9] ${IDENT_CHARS}*|\\2d |-[A-Za-z_-]${IDENT_CHARS}*|[A-Za-z_]${IDENT_CHARS}*)`
 const LOCAL_HEAD = String.raw`\[data-shade-style="${IDENT_CHARS}{1,64}:${IDENT_CHARS}{1,64}"\]`
-const RULE_HEAD = new RegExp(String.raw`^(?:${CLASS_HEAD}|${LOCAL_HEAD})(?::where\(:(?:${STATES.join('|')})\))?(?:::(?:${PSEUDO_ELEMENTS.join('|')}))?$`)
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const STATE_HEAD = Object.values(STATE_SELECTORS).map(escaped).join('|')
+const RULE_HEAD = new RegExp(String.raw`^(?:${CLASS_HEAD}|${LOCAL_HEAD})(?::where\((?:${STATE_HEAD})\))?(?:::(?:${PSEUDO_ELEMENTS.join('|')}))?$`)
 const VARIABLE_HEADS: ReadonlySet<string> = new Set([':root', `:root:not([${MODE_ATTRIBUTE}])`, ...MODES.map(mode => `[${MODE_ATTRIBUTE}=${mode}]`)])
 const WIDTH = String.raw`\((?:min|max)-width:\d{1,5}px\)`
 const AT_HEAD = new RegExp(String.raw`^(?:@media (?:${WIDTH}|\(prefers-color-scheme:(?:${MODES.join('|')})\))|@container c-${IDENT_CHARS}{1,64} ${WIDTH}(?: and ${WIDTH})?)$`)

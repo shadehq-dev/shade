@@ -30,6 +30,31 @@ describe('the page as data (editor plan C5c)', () => {
     expect(odd.issues.map(issue => issue.place)).toEqual(['attributes.hreflang'])
   })
 
+  it('resolves a link to a page by id to its address in the page\'s language, and leaves out one without an address', () => {
+    const id = '0b8f6a1e-2c4d-4e5f-8a9b-1c2d3e4f5a6b'
+    const addresses: Record<string, Record<string, string>> = { nl: { [id]: '/over' }, en: { [id]: '/en/about' } }
+    const link = el('a', 'a', { href: { kind: 'entry', collection: 'pages', id } }, [text('t', 'About')])
+    const linked = (locale: string) => render([link], { locale, defaultLocale: 'en', links: to => addresses[locale]![to.id] })
+    expect(pageHtml(linked('nl'))).toBe('<a href="/over">About</a>')
+    expect(pageHtml(linked('en'))).toBe('<a href="/en/about">About</a>')
+    expect(html([el('a', 'a', { href: { kind: 'entry', collection: 'pages', id, anchor: 'team' } }, [text('t', 'Team')])], { links: to => `/over${to.anchor ? `#${to.anchor}` : ''}` })).toBe('<a href="/over#team">Team</a>')
+    // Deleted or not published in this language: the link is left without its address, and reported.
+    const gone = render([link], { locale: 'de', defaultLocale: 'en', links: () => undefined })
+    expect(pageHtml(gone)).toBe('<a>About</a>')
+    expect(gone.issues).toEqual([{ code: 'expression', nodeId: 'a', place: 'attributes.href', error: 'data' }])
+  })
+
+  it('binds aria-current to one of its values, and leaves out any other', () => {
+    const item = (current: boolean) => el(`a-${current}`, 'a', { 'href': '/x', 'aria-current': bound('entry.current ? \'page\' : null') }, [text(`t-${current}`, 'X')])
+    expect(html([item(true)], { entry: { current: true } })).toBe('<a href="/x" aria-current="page">X</a>')
+    expect(html([item(false)], { entry: { current: false } })).toBe('<a href="/x">X</a>')
+    const odd = render([el('a', 'a', { 'href': '/x', 'aria-current': bound('entry.title') }, [text('t', 'X')])], { entry })
+    expect(pageHtml(odd)).toBe('<a href="/x">X</a>')
+    expect(odd.issues.map(issue => issue.place)).toEqual(['attributes.aria-current'])
+    // A live region's role is written as it is.
+    expect(html([el('o', 'p', { role: 'status' }, [text('s', 'Sent')])])).toBe('<p role="status">Sent</p>')
+  })
+
   it('gives page.language, the locale the page is rendered in, whatever the frontend passes', () => {
     expect(html([text('t', bound('page.language'))], { locale: 'nl' })).toBe('nl')
     expect(html([text('t', bound('page.language'))], { locale: 'en', page: { language: 'de', languages: [] } })).toBe('en')

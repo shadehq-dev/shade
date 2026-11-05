@@ -14,12 +14,12 @@ import {
   ACCOUNT_STEPS,
   attributeProblem,
   attributeSpec,
-  BINDABLE_ATTRIBUTES,
   ClassId,
   embedProblem,
   eventTagProblem,
   holdsPassword,
   InteractionId,
+  isBindable,
   isEventAttribute,
   isVoid,
   LinkLiteral,
@@ -661,7 +661,7 @@ export function resolvePage(input: RenderInput): RenderResult {
         report(ctx, node.id, { code: 'attribute', place: `attributes.${name}`, reason: `<${node.tag}> does not take ${name}` })
         continue
       }
-      if (value.kind === 'binding' && !BINDABLE_ATTRIBUTES.has(spec.kind)) {
+      if (value.kind === 'binding' && !isBindable(spec)) {
         report(ctx, node.id, { code: 'attribute', place: `attributes.${name}`, reason: `${name} takes a literal only` })
         continue
       }

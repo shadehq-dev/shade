@@ -48,15 +48,20 @@ describe.skipIf(!TEST_DATABASE_URL)('rate limits on Valkey, shared by the contai
   /** A container: the real app on the test database, with the given Redis; Better Auth lets every attempt through. */
   function container(ports: RedisPorts = redis.connect()) {
     const runtime = createRuntime(loadConfig(CONFIG), { redis: ports })
-    const auth = createTeamAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000' })
-    const userAuth = createUserAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000', siteOrigin: async () => SITE, sendMail: async () => {} })
-    vi.spyOn(auth.api, 'signInEmail').mockImplementation((async () => {
-      reached.push('login')
-      return { response: { twoFactorRedirect: true }, headers: new Headers() }
-    }) as never)
-    vi.spyOn(userAuth, 'handler').mockImplementation(async (request: Request) => {
-      reached.push(new URL(request.url).pathname)
-      return Response.json({ ok: true })
+    // Made on first use, as the runtime's are (core's auth-loader.ts).
+    const auth = createTeamAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000' }).then((auth) => {
+      vi.spyOn(auth.api, 'signInEmail').mockImplementation((async () => {
+        reached.push('login')
+        return { response: { twoFactorRedirect: true }, headers: new Headers() }
+      }) as never)
+      return auth
+    })
+    const userAuth = createUserAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000', siteOrigin: async () => SITE, sendMail: async () => {} }).then((userAuth) => {
+      vi.spyOn(userAuth, 'handler').mockImplementation(async (request: Request) => {
+        reached.push(new URL(request.url).pathname)
+        return Response.json({ ok: true })
+      })
+      return userAuth
     })
     Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE })
     Object.defineProperty(runtime, 'auth', { value: auth })

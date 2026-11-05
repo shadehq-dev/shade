@@ -9,7 +9,7 @@ definePageMeta({ can: 'team.manage' })
  * one has exactly its actions instead of the editor defaults. Admins only (`team.manage`). What stays with admins
  * (users, tokens, the audit log, settings, plugins) is never offered.
  */
-const { t, te } = useI18n()
+const { t } = useI18n()
 const toast = useToast()
 const confirm = useConfirm()
 
@@ -17,39 +17,6 @@ useSeoMeta({ title: () => t('team.customRoles.pageTitle') })
 
 const { data: roles, error, refresh } = await useFetch<CustomRole[]>('/api/roles', { default: () => [] })
 const { data: assignable } = await useFetch<string[]>('/api/roles/actions', { default: () => [] })
-
-const collections = computed(() => useCollections().bySlug)
-
-interface Group {
-  key: string
-  label: string
-  actions: { action: string, label: string }[]
-}
-
-const verbLabel = (verb: string) => (te(`team.customRoles.verbs.${verb}`) ? t(`team.customRoles.verbs.${verb}`) : verb)
-
-/** The actions grouped as an admin thinks of them: an area (Pages, Media), each collection, each plugin. */
-const groups = computed<Group[]>(() => {
-  const map = new Map<string, Group>()
-  for (const action of assignable.value) {
-    const parts = action.split('.')
-    let key: string
-    let label: string
-    let verb: string
-    if (parts[0] === 'collections' && parts.length === 3) {
-      key = `collections.${parts[1]}`
-      label = collections.value.get(parts[1]!)?.labels.plural ?? parts[1]!
-      verb = parts[2]!
-    } else {
-      key = parts[0]!
-      label = te(`team.customRoles.areas.${key}`) ? t(`team.customRoles.areas.${key}`) : key
-      verb = parts.slice(1).join('.')
-    }
-    if (!map.has(key)) map.set(key, { key, label, actions: [] })
-    map.get(key)!.actions.push({ action, label: verbLabel(verb) })
-  }
-  return [...map.values()]
-})
 
 const editing = ref<CustomRole | null>(null)
 const open = ref(false)
@@ -74,15 +41,6 @@ watch(() => state.name, (name) => {
   if (editing.value || keyTouched.value) return
   state.key = name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40)
 })
-
-const has = (action: string) => state.actions.includes(action)
-function toggle(action: string, on: boolean) {
-  state.actions = on ? [...new Set([...state.actions, action])] : state.actions.filter(item => item !== action)
-}
-const allIn = (group: Group) => group.actions.every(item => has(item.action))
-function toggleGroup(group: Group, on: boolean) {
-  for (const item of group.actions) toggle(item.action, on)
-}
 
 const { busy: saving, run: save } = useApiAction(async () => {
   const body = { name: state.name, description: state.description, actions: state.actions }
@@ -180,26 +138,7 @@ async function remove(role: CustomRole) {
               <p class="font-medium text-highlighted">
                 {{ t('team.customRoles.actions') }}
               </p>
-              <fieldset v-for="group in groups" :key="group.key" class="rounded-md p-3 ring ring-default">
-                <legend class="px-1">
-                  <UCheckbox
-                    :model-value="allIn(group)"
-                    :label="group.label"
-                    :ui="{ label: 'font-medium' }"
-                    @update:model-value="toggleGroup(group, !!$event)"
-                  />
-                </legend>
-                <div class="mt-1 flex flex-wrap gap-x-4 gap-y-2">
-                  <UCheckbox
-                    v-for="item in group.actions"
-                    :key="item.action"
-                    :model-value="has(item.action)"
-                    :label="item.label"
-                    :aria-label="`${group.label}: ${item.label}`"
-                    @update:model-value="toggle(item.action, !!$event)"
-                  />
-                </div>
-              </fieldset>
+              <ActionPicker v-model="state.actions" :actions="assignable" />
               <p class="text-xs text-dimmed">
                 {{ t('team.customRoles.adminOnly') }}
               </p>

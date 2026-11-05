@@ -60,7 +60,7 @@
     "errors": {
       "cannotReceive": "Cannot receive form submissions",
       "notFound": "Form not found",
-      "invalidSelect": "Not a valid select",
+      "invalidChoice": "Not a valid choice",
       "submissionNotFound": "Submission not found",
       "alreadyReceived": "The plugin already received this submission",
       "notConnected": "The plugin is not connected to this form",

@@ -109,6 +109,22 @@ describe('compileStyles', () => {
     for (const selector of selectors) expect(selector).toMatch(/^(\.[A-Za-z_-][\w-]*|\[data-shade-style="[\w-]+:[\w-]+"\])(:where\(:[a-z-]+\))?(::[a-z]+)?$/)
   })
 
+  it('writes the checked state for a checked input and for what holds one, under breakpoints too', () => {
+    const styles = siteStyles()
+    styles.classes.push({ id: 'choice', name: 'Choice', rules: [
+      { declarations: { 'background-color': hex('#fff') } },
+      { state: 'checked', declarations: { 'background-color': hex('#000') } },
+      { state: 'checked', breakpoint: 'mobile', declarations: { color: hex('#fff') } }
+    ] })
+    const output = css(styles)
+    expect(output).toContain('.choice:where(:checked,:has(:checked)){background-color:#000}')
+    expect(output).toContain('@media (max-width:767px){.choice:where(:checked,:has(:checked)){color:#fff}}')
+    // After hover and focus (a checked choice keeps its look under the pointer), before disabled.
+    expect(output.indexOf('.choice:where(:checked')).toBeGreaterThan(output.indexOf('.button:where(:focus-visible)'))
+    expect(output.indexOf('.choice:where(:checked')).toBeLessThan(output.indexOf('.button:where(:disabled)'))
+    expect(cssProblem(output)).toBeNull()
+  })
+
   it('escapes a class id that starts with a digit', () => {
     expect(cssIdentifier('2col')).toBe('\\32 col')
     expect(cssIdentifier('-1x')).toBe('-\\31 x')
@@ -232,6 +248,8 @@ describe('cssProblem: the last check on the output', () => {
       'a compound class': '.a.b{color:red}',
       ':has()': '.a:has(.b){color:red}',
       'a state off the list': '.a:where(:visited){color:red}',
+      'a :has() off the list': '.a:where(:checked,:has(.b)){color:red}',
+      'half the checked state': '.a:where(:has(:checked)){color:red}',
       'a state outside :where()': '.a:hover{color:red}',
       'a pseudo-element off the list': '.a::selection{color:red}',
       'a local style key without its tree': '[data-shade-style="hero01"]{color:red}',

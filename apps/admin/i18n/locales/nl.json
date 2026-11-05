@@ -40,6 +40,7 @@
       "passwordOrFactor": "Het wachtwoord of de tweede factor klopt niet",
       "serviceNotUser": "Een dienst werkt als zichzelf, niet als een ingelogde gebruiker",
       "systemNotUser": "Het eigen werk van SHADE is geen ingelogde gebruiker",
+      "automationNotOwnAccount": "Een automatiseringstoken komt nooit aan het eigen account van zijn eigenaar",
       "cursorText": "Een cursor is de tekst die een lijst gaf"
     },
     "time": {
@@ -221,7 +222,9 @@
       "unknownPluginRoute": "Onbekende plug-inroute",
       "unknownReadRoute": "Onbekend leesadres",
       "uploadTooLarge": "Het bestand is te groot",
-      "userRolesRefuse": "Je gebruikersrollen staan dit niet toe"
+      "userRolesRefuse": "Je gebruikersrollen staan dit niet toe",
+      "tokenOrCookie": "Stuur een automatiseringstoken of een sessiecookie, niet allebei",
+      "sessionOnly": "Deze route vraagt een aangemelde sessie, nooit een token"
     }
   },
   "tree": {

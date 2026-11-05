@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { expect, test, type Page } from '../test'
 import { expectAccessible } from '../a11y'
 import { initialView, resolvePage, scriptJson, toHtml, type RenderInput, type ResolvedNode } from '../../packages/render/src/index'
+import { compileStyles, emptyStyleSheet, hex, keyword, px, type StyleSheet } from '../../packages/styles/src/index'
 import { FIXTURES } from '../../packages/render/src/conformance/index'
 import { bound, el, ex, lit, text, tree } from '../../packages/render/src/test-helpers'
 
@@ -48,11 +49,19 @@ function pageWithIslands(nodes: readonly ResolvedNode[]): string {
     : toHtml([node])).join('')
 }
 
-async function open(page: Page, input: RenderInput): Promise<void> {
+/** `styles` compiled as a publish compiles them, or a failed test. */
+function compiled(styles: StyleSheet): string {
+  const result = compileStyles(styles)
+  if (!result.ok) throw new Error(JSON.stringify(result.issues))
+  return result.css
+}
+
+async function open(page: Page, input: RenderInput, css = ''): Promise<void> {
   const result = resolvePage(input)
   expect(result.issues).toEqual([])
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Render test</title>
     <style>${readFileSync(join(ROOT, 'packages/render/src/render.css'), 'utf8')}</style>
+    <style>${css}</style>
     <script type="importmap">${JSON.stringify({ imports: IMPORTS })}</script></head>
     <body><main>${pageWithIslands(result.nodes)}</main>
     <script type="module">
@@ -197,5 +206,66 @@ test.describe('a client island in the browser (decision 0017)', () => {
     await page.getByRole('button', { name: 'Go' }).click()
     expect(await page.evaluate('window.navigated')).toEqual(['/sky'])
     expect(await page.evaluate('window.islandErrors.map(error => error.code)')).toEqual(['url', 'url', 'url'])
+  })
+})
+
+test.describe('the compiled styles in the browser (decision 0015)', () => {
+  // Every value the browser can't parse is dropped without a word, so each is read back as the browser computed it.
+  const styles: StyleSheet = {
+    ...emptyStyleSheet(),
+    classes: [
+      { id: 'frame', name: 'Frame', rules: [{ declarations: { width: px(496) } }] },
+      { id: 'dots', name: 'Dots', rules: [{ declarations: {
+        'background-image': { kind: 'radial-gradient', shape: 'circle', stops: [{ color: hex('#e5e5e5'), at: px(1) }, { color: hex('#0000'), at: px(1) }] },
+        'background-size': px(32),
+        'width': { kind: 'calc', left: { kind: 'length', value: 100, unit: '%' }, operator: '-', right: px(96) }
+      } }] },
+      { id: 'stripes', name: 'Stripes', rules: [{ declarations: {
+        'background-image': { kind: 'gradient', angle: 45, repeating: true, stops: [{ color: hex('#000'), at: px(0) }, { color: hex('#fff'), at: px(8) }] }
+      } }] },
+      { id: 'rings', name: 'Rings', rules: [{ declarations: {
+        'background-image': { kind: 'radial-gradient', repeating: true, size: 'closest-side', position: { x: 25, y: 75 }, stops: [{ color: hex('#000') }, { color: hex('#fff'), at: 20 }] }
+      } }] },
+      { id: 'choice', name: 'Choice', rules: [
+        { declarations: { 'background-color': hex('#ffffff'), 'accent-color': hex('#171717') } },
+        { state: 'checked', declarations: { 'background-color': hex('#171717') } }
+      ] },
+      { id: 'mark', name: 'Mark', rules: [{ state: 'checked', declarations: { opacity: { kind: 'number', value: 0.5 } } }] },
+      { id: 'note', name: 'Note', rules: [{ declarations: { resize: keyword('vertical') } }] }
+    ]
+  }
+  const input = (): RenderInput => ({
+    locale: 'en',
+    tree: tree(
+      el('frame', 'div', {}, [el('dots', 'div', {}, [text('dt', 'Dots')], { classes: ['dots'] })], { classes: ['frame'] }),
+      el('stripes', 'div', {}, [text('st', 'Stripes')], { classes: ['stripes'] }),
+      el('rings', 'div', {}, [text('rt', 'Rings')], { classes: ['rings'] }),
+      el('business', 'label', {}, [el('rb', 'input', { type: 'radio', name: 'asking', value: 'business' }, undefined, { classes: ['mark'] }), text('bt', 'A business')], { classes: ['choice'] }),
+      el('developer', 'label', {}, [el('rd', 'input', { type: 'radio', name: 'asking', value: 'developer' }, undefined, { classes: ['mark'] }), text('dvt', 'A developer')], { classes: ['choice'] }),
+      el('nl', 'label', { for: 'message' }, [text('nlt', 'Message')]),
+      el('message', 'textarea', { id: 'message', name: 'message' }, undefined, { classes: ['note'] })
+    )
+  })
+  const computed = (page: Page, selector: string, property: string) => page.locator(selector).evaluate((element, name) => getComputedStyle(element).getPropertyValue(name), property)
+
+  test('draws radial and repeating gradients and calc() lengths', async ({ page }) => {
+    await open(page, input(), compiled(styles))
+    expect(await computed(page, '.dots', 'background-image')).toBe('radial-gradient(circle, rgb(229, 229, 229) 1px, rgba(0, 0, 0, 0) 1px)')
+    expect(await computed(page, '.dots', 'width')).toBe('400px')
+    expect(await computed(page, '.stripes', 'background-image')).toBe('repeating-linear-gradient(45deg, rgb(0, 0, 0) 0px, rgb(255, 255, 255) 8px)')
+    expect(await computed(page, '.rings', 'background-image')).toBe('repeating-radial-gradient(closest-side at 25% 75%, rgb(0, 0, 0), rgb(255, 255, 255) 20%)')
+  })
+
+  test('styles a checked choice and the label around it, and takes accent-color and resize', async ({ page }) => {
+    await open(page, input(), compiled(styles))
+    expect(await computed(page, 'label.choice >> nth=0', 'background-color')).toBe('rgb(255, 255, 255)')
+    await page.getByLabel('A business').check()
+    expect(await computed(page, 'label.choice >> nth=0', 'background-color')).toBe('rgb(23, 23, 23)')
+    // The checked input itself, and not the other.
+    expect(await computed(page, 'input[value=business]', 'opacity')).toBe('0.5')
+    expect(await computed(page, 'input[value=developer]', 'opacity')).toBe('1')
+    expect(await computed(page, 'label.choice >> nth=1', 'background-color')).toBe('rgb(255, 255, 255)')
+    expect(await computed(page, 'label.choice >> nth=0', 'accent-color')).toBe('rgb(23, 23, 23)')
+    expect(await computed(page, 'textarea', 'resize')).toBe('vertical')
   })
 })

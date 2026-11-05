@@ -15,7 +15,7 @@ interface SdkRequest {
 
 /** S3 in memory, answering the SDK's HTTP requests: checks each is signed for its key and region, stores objects by path. */
 function fakeS3() {
-  const objects = new Map<string, { body: Uint8Array, type: string | null, cache: string | null }>()
+  const objects = new Map<string, { body: Uint8Array, type: string | null, cache: string | null, disposition: string | null }>()
   const requests: { method: string, url: string }[] = []
   const answer = (statusCode: number, body = '', headers: Record<string, string> = {}) => ({
     response: { statusCode, headers: { ...headers, 'content-length': String(Buffer.byteLength(body)) }, body: Readable.from([Buffer.from(body)]) }
@@ -32,7 +32,7 @@ function fakeS3() {
       const body = typeof request.body === 'string' ? Buffer.from(request.body) : request.body ?? new Uint8Array()
       const signed = request.headers['x-amz-content-sha256']
       if (signed !== 'UNSIGNED-PAYLOAD' && signed !== createHash('sha256').update(body).digest('hex')) return answer(400, '<Error><Code>XAmzContentSHA256Mismatch</Code></Error>')
-      objects.set(path, { body, type: request.headers['content-type'] ?? null, cache: request.headers['cache-control'] ?? null })
+      objects.set(path, { body, type: request.headers['content-type'] ?? null, cache: request.headers['cache-control'] ?? null, disposition: request.headers['content-disposition'] ?? null })
       return answer(200)
     }
     const object = objects.get(path)
@@ -56,7 +56,10 @@ describe('S3 storage', () => {
     const body = new TextEncoder().encode('hallo')
     await storage.put('media/2026/10/a b.webp', body, { contentType: 'image/webp' })
     expect(s3.requests[0]).toMatchObject({ method: 'PUT', url: expect.stringMatching(/^https:\/\/s3\.nl-ams\.scw\.cloud\/voorbeeld-media\/shade\/media\/2026\/10\/a%20b\.webp/) })
-    expect(s3.objects.get('/voorbeeld-media/shade/media/2026/10/a%20b.webp')).toMatchObject({ type: 'image/webp', cache: 'public, max-age=31536000, immutable' })
+    expect(s3.objects.get('/voorbeeld-media/shade/media/2026/10/a%20b.webp')).toMatchObject({ type: 'image/webp', cache: 'public, max-age=31536000, immutable', disposition: null })
+    // An SVG is downloaded when opened at the bucket's own address: a bucket sends no Content-Security-Policy.
+    await storage.put('media/2026/10/logo.svg', new TextEncoder().encode('<svg/>'), { contentType: 'image/svg+xml' })
+    expect(s3.objects.get('/voorbeeld-media/shade/media/2026/10/logo.svg')).toMatchObject({ type: 'image/svg+xml', disposition: 'attachment' })
 
     expect(new TextDecoder().decode((await storage.get('media/2026/10/a b.webp'))!)).toBe('hallo')
     expect(await storage.exists('media/2026/10/a b.webp')).toBe(true)

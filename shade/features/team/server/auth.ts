@@ -5,25 +5,13 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { twoFactor } from 'better-auth/plugins'
 import { eq } from 'drizzle-orm'
-import type { Database } from '../../../kernel/db'
 import { recordAudit } from '../../audit/server'
 import { createVault } from '../../../kernel/vault'
 import { hashPassword, verifyPassword } from './crypto'
 import { authAccounts, authPasskeys, authSessions, authTwoFactors, authVerifications } from './team.sql'
 import { teamMembers } from '../../../kernel/identity/identity.sql'
 import { INTERNAL_NETWORKS } from '../../../kernel/internal-networks'
-
-/** How long an editor's session lasts without activity. */
-export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 14
-/** Sessions are extended at most once a day while used (sliding expiry). */
-export const SESSION_UPDATE_AGE_SECONDS = 60 * 60 * 24
-/** How long the code step may take after the password (the pending two-factor cookie). */
-export const TWO_FACTOR_PENDING_SECONDS = 10 * 60
-/** "Trust this browser for 30 days" on the code step. */
-export const TRUST_BROWSER_SECONDS = 30 * 24 * 60 * 60
-
-/** Better Auth endpoints the API exposes over HTTP (the passkey ceremonies run in the browser). */
-export const PUBLIC_AUTH_PATHS = ['/passkey/']
+import { SESSION_TTL_SECONDS, SESSION_UPDATE_AGE_SECONDS, TRUST_BROWSER_SECONDS, TWO_FACTOR_PENDING_SECONDS, type TeamAuthOptions } from './auth-common'
 
 /**
  * A passkey assertion checked to confirm who is already signed in (`confirmIdentity`, the plugin approval flow of
@@ -47,14 +35,6 @@ export async function confirmWithPasskey(userId: string, verify: () => Promise<u
   return check.confirmed
 }
 
-export interface TeamAuthOptions {
-  db: Database
-  /** APP_SECRET: signs the session cookie and encrypts two-factor secrets. */
-  secret: string
-  /** Where the team opens the admin (`SHADE_ADMIN_URL`): its sign-in is answered there, and passkeys are bound to its host name. */
-  baseURL: string
-}
-
 /**
  * Better Auth for editors (decision 0006): sessions, password sign-in and password changes, two-factor (TOTP with
  * backup codes) and passkeys, on SHADE's own tables (`users`, `auth_*`). Better Auth answers "who is this"; SHADE
@@ -73,10 +53,12 @@ export interface TeamAuthOptions {
  * - No telemetry: nothing leaves the client's server.
  * - Only the passkey endpoints are reachable over HTTP (PUBLIC_AUTH_PATHS); everything else goes through the API's
  *   own routes, which call `auth.api` and add SHADE's rules.
+ * - Made through `createTeamAuth` (auth-loader.ts), which imports this file on first use: Better Auth takes a second to
+ *   load, and most of what imports core never signs anyone in.
  * - Only reviewed parts of Better Auth (decision 0006): its core, two-factor and passkeys. `scripts/better-auth.test.ts`
  *   lists the plugins loaded here and fails when one is added without updating it and 0006.
  */
-export function createTeamAuth(options: TeamAuthOptions) {
+export function teamBetterAuth(options: TeamAuthOptions) {
   const { db } = options
   const url = new URL(options.baseURL)
 
@@ -217,7 +199,7 @@ function signInMethod(path: string | undefined): string {
   return 'password'
 }
 
-export type TeamAuth = ReturnType<typeof createTeamAuth>
+export type TeamAuth = ReturnType<typeof teamBetterAuth>
 
 /**
  * Better Auth's own refusal (a wrong password or code, a stale session), as opposed to a failure. Only the users and

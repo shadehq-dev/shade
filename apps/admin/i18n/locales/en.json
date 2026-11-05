@@ -40,6 +40,7 @@
       "passwordOrFactor": "The password or the second factor is not right",
       "serviceNotUser": "A service acts as itself, not as a signed-in user",
       "systemNotUser": "Core's own work is not a signed-in user",
+      "automationNotOwnAccount": "An automation token never acts on its owner's own account",
       "cursorText": "A cursor is the text a list gave"
     },
     "time": {
@@ -221,7 +222,9 @@
       "unknownPluginRoute": "Unknown plugin route",
       "unknownReadRoute": "Unknown read route",
       "uploadTooLarge": "Upload too large",
-      "userRolesRefuse": "Your user roles do not allow this"
+      "userRolesRefuse": "Your user roles do not allow this",
+      "tokenOrCookie": "Send an automation token or a session cookie, not both",
+      "sessionOnly": "This route takes a signed-in session, never a token"
     }
   },
   "tree": {

@@ -9,8 +9,12 @@ export const Locale = z.object({ locale: z.string().max(10).optional() })
 export const MediaIds = Locale.extend({
   ids: z.string().transform(value => value.split(',').filter(Boolean)).pipe(z.array(Id).max(100))
 })
-/** `parameters` is the source's settings as JSON. */
+/**
+ * `parameters` is the source's settings as JSON; `page` the address of the page the items are shown on (a path on the
+ * site, as the page's links are), so a menu can mark its current item.
+ */
 export const DataQuery = Locale.extend({
+  page: z.string().max(2000).regex(/^\/(?![/\\])/, 'A path on the site').optional(),
   parameters: z.string().max(4000).default('{}').transform((text, issue) => {
     try {
       return JSON.parse(text) as unknown
@@ -33,11 +37,11 @@ export async function media(c: Ctx) {
   return c.json(await getPublicMedia(c.var.ctx, ids, locale))
 }
 
-/** Items of a data source, and how to show their fields: `?parameters=<json>&locale=en` (0005). */
+/** Items of a data source, and how to show their fields: `?parameters=<json>&locale=en&page=/en/about` (0005). */
 export async function data(c: Ctx) {
-  const { parameters, locale } = query(c, DataQuery)
+  const { parameters, locale, page } = query(c, DataQuery)
   const name = param(c, 'name')
-  return c.json({ items: await resolveDataSource(c.var.ctx, name, parameters, { locale }), fields: await dataSourceShape(c.var.ctx, name) })
+  return c.json({ items: await resolveDataSource(c.var.ctx, name, parameters, { locale, page }), fields: await dataSourceShape(c.var.ctx, name) })
 }
 
 /** Published entries of a collection with `publicApi` (404 otherwise). `where`, `sort`, pagination like the admin API. */

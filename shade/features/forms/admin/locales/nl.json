@@ -60,7 +60,7 @@
     "errors": {
       "cannotReceive": "Kan geen formulierinzendingen ontvangen",
       "notFound": "Formulier niet gevonden",
-      "invalidSelect": "Geen geldige keuze",
+      "invalidChoice": "Geen geldige keuze",
       "submissionNotFound": "Inzending niet gevonden",
       "alreadyReceived": "De plugin heeft deze inzending al ontvangen",
       "notConnected": "De plugin is niet aan dit formulier gekoppeld",

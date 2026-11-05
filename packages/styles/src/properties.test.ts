@@ -18,13 +18,21 @@ function samples(spec: PropertySpec): SingleValue[] {
   if (spec.length) out.push({ kind: 'length', value: Math.max(spec.length.min ?? 1, 1), unit: spec.length.units[0]! })
   if (spec.number) out.push(num(spec.number.integer ? 2 : Math.min(spec.number.max ?? 1, Math.max(spec.number.min ?? 0.5, 0.5))))
   if (spec.fluid) out.push({ kind: 'fluid', min: rem(1), max: rem(2) })
+  if (spec.calc) out.push({ kind: 'calc', left: { kind: 'length', value: 100, unit: spec.length!.units.at(-1)! }, operator: '-', right: px(96) })
   if (spec.color) out.push(hex('#123456'))
   if (spec.angle) out.push({ kind: 'angle', value: 45, unit: 'deg' })
   if (spec.time) out.push({ kind: 'time', value: 200, unit: 'ms' })
   if (spec.font) out.push({ kind: 'font', families: ['Inter', 'sans-serif'] })
   if (spec.shadow) out.push({ kind: 'shadow', layers: [{ x: px(0), y: px(2), blur: px(4), color: hex('#00000033') }] })
   if (spec.image) out.push({ kind: 'image', path: '/images/hero.webp' }, { kind: 'image', mediaId: '0b0e4f6a-1c2d-4e5f-8a9b-0c1d2e3f4a5b' })
-  if (spec.gradient) out.push({ kind: 'gradient', angle: 90, stops: [{ color: hex('#fff') }, { color: ref('brand'), at: 100 }] })
+  if (spec.gradient) {
+    out.push(
+      { kind: 'gradient', angle: 90, stops: [{ color: hex('#fff') }, { color: ref('brand'), at: 100 }] },
+      { kind: 'gradient', angle: 45, repeating: true, stops: [{ color: hex('#fff'), at: px(0) }, { color: hex('#eee'), at: px(8) }] },
+      { kind: 'radial-gradient', shape: 'circle', stops: [{ color: hex('#e5e5e5'), at: px(1) }, { color: hex('#0000'), at: px(1) }] },
+      { kind: 'radial-gradient', repeating: true, size: 'closest-side', position: { x: 25, y: 75 }, stops: [{ color: ref('brand') }, { color: hex('#fff'), at: 20 }] }
+    )
+  }
   if (spec.tracks) out.push({ kind: 'tracks', repeat: 'auto-fit', tracks: [{ kind: 'minmax', min: rem(16), max: { kind: 'length', value: 1, unit: 'fr' } }] })
   if (spec.placement) out.push({ kind: 'placement', start: 1, span: 2 })
   if (spec.ratio) out.push({ kind: 'ratio', width: 16, height: 9 })
@@ -116,6 +124,14 @@ describe('values as CSS', () => {
     expect(css({ kind: 'image', path: '/images/hero.webp' })).toBe('url("/images/hero.webp")')
     expect(css({ kind: 'image', mediaId: 'abc' })).toBe('url("/uploads/abc.webp")')
     expect(css({ kind: 'gradient', angle: 180, stops: [{ color: hex('#fff'), at: 0 }, { color: ref('brand'), at: 100 }] })).toBe('linear-gradient(180deg,#fff 0%,var(--brand) 100%)')
+    expect(css({ kind: 'gradient', angle: 45, repeating: true, stops: [{ color: hex('#fff') }, { color: hex('#eee'), at: rem(0.5) }] })).toBe('repeating-linear-gradient(45deg,#fff,#eee .5rem)')
+    expect(css({ kind: 'radial-gradient', stops: [{ color: hex('#fff') }, { color: hex('#000') }] })).toBe('radial-gradient(#fff,#000)')
+    expect(css({ kind: 'radial-gradient', shape: 'circle', stops: [{ color: hex('#E5E5E5'), at: px(1) }, { color: hex('#0000'), at: px(1) }] })).toBe('radial-gradient(circle,#e5e5e5 1px,#0000 1px)')
+    expect(css({ kind: 'radial-gradient', size: 'closest-side', position: { x: 0, y: 100 }, stops: [{ color: hex('#fff') }, { color: hex('#000'), at: 50 }] })).toBe('radial-gradient(closest-side at 0% 100%,#fff,#000 50%)')
+    expect(css({ kind: 'radial-gradient', repeating: true, shape: 'ellipse', size: 'farthest-corner', position: { x: 50, y: 50 }, stops: [{ color: hex('#fff') }, { color: hex('#000'), at: px(10) }] }))
+      .toBe('repeating-radial-gradient(ellipse farthest-corner at 50% 50%,#fff,#000 10px)')
+    expect(css({ kind: 'calc', left: { kind: 'length', value: 100, unit: '%' }, operator: '-', right: px(96) })).toBe('calc(100% - 96px)')
+    expect(css({ kind: 'calc', left: rem(1), operator: '+', right: { kind: 'length', value: 2, unit: 'vw' } })).toBe('calc(1rem + 2vw)')
     expect(css({ kind: 'tracks', tracks: [{ kind: 'length', value: 1, unit: 'fr' }, { kind: 'length', value: 2, unit: 'fr' }, keyword('auto')] })).toBe('1fr 2fr auto')
     expect(css({ kind: 'tracks', repeat: 3, tracks: [{ kind: 'minmax', min: keyword('min-content'), max: { kind: 'length', value: 1, unit: 'fr' } }] })).toBe('repeat(3,minmax(min-content,1fr))')
     expect(css({ kind: 'placement', start: 1, end: -1 })).toBe('1/-1')

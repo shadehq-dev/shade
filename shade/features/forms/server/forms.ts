@@ -144,12 +144,13 @@ function checkValue(field: PublishedFormField, raw: unknown, issues: ValidationI
     phone: /^[+\d][\d\s()./-]{4,29}$/.test(value),
     number: value.length <= 30 && Number.isFinite(Number(value.replace(',', '.'))),
     date: z.iso.date().safeParse(value).success,
-    select: true
+    select: true,
+    radio: true
   }[field.type]
-  if (!ok) issues.push({ path, message: `Not a valid ${field.type}` })
-  if (field.type === 'select') {
+  if (!ok) issues.push({ path, message: 'Not a valid choice', key: 'forms.errors.invalidChoice' })
+  if (field.type === 'select' || field.type === 'radio') {
     const choice = defaultChoice(field, value, translated)
-    if (choice === null) issues.push({ path, message: 'Not a valid select', key: 'forms.errors.invalidSelect' })
+    if (choice === null) issues.push({ path, message: 'Not a valid choice', key: 'forms.errors.invalidChoice' })
     return choice ?? value
   }
   return value

@@ -1,13 +1,14 @@
 import { registerCoreSchedule } from '../../../kernel/schedules/registry'
 import { randomUUID } from 'node:crypto'
 import type { DbOrTx } from '../../../kernel/db'
-import { ALLOWED_IMAGE_MIME, CropMediaInput, IMAGE_VARIANT_WIDTHS, MAX_UPLOAD_BYTES, MediaListQuery, UpdateMediaInput, type Media, type MediaUsage, type MediaVariant, type VariantFormat } from '../shared/media'
+import { ALLOWED_IMAGE_MIME, CropMediaInput, MAX_SVG_BYTES, SVG_MIME, type SvgRefusal, IMAGE_VARIANT_WIDTHS, MAX_UPLOAD_BYTES, MediaListQuery, UpdateMediaInput, type Media, type MediaUsage, type MediaVariant, type VariantFormat } from '../shared/media'
 import type { Paginated } from '../../../kernel/common'
 import { and, asc, count, desc, eq, ilike, inArray, like, or, sql, type SQL } from 'drizzle-orm'
 import * as z from 'zod'
 import type { ServiceContext } from '../../../kernel/context'
 import { conflict, forbidden, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors'
 import { createVariants, cropImage, readImageInfo, stripMetadata, type ImageInfo } from './images'
+import { checkSvg, looksLikeXml, type SvgCheck } from './svg'
 import { assertCan } from '../../../kernel/permissions'
 import type { FilesDriver } from './files'
 import { likePattern, normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers'
@@ -183,14 +184,53 @@ function isWoff2(data: Uint8Array): boolean {
   return data.byteLength > 48 && data[0] === 0x77 && data[1] === 0x4F && data[2] === 0x46 && data[3] === 0x32
 }
 
-/** The stored kinds without dimensions: their type and file extension. */
-const FILE_KINDS = { 'application/pdf': 'pdf', 'font/woff2': 'woff2' } as const
+/** The kinds stored as they are (no variants): their type and file extension. */
+const FILE_KINDS = { 'application/pdf': 'pdf', 'font/woff2': 'woff2', 'image/svg+xml': 'svg' } as const
+
+const UPLOAD_TYPES = 'JPEG, PNG, WebP, AVIF, GIF, SVG, PDF, WOFF2'
+
+/** Why an SVG was refused, in the API's own message (the admin shows `media.errors.svg.<reason>`). */
+const SVG_REFUSAL_TEXT: Record<SvgRefusal, string> = {
+  tooLarge: `an SVG may be at most ${MAX_SVG_BYTES / 1024 / 1024} MB`,
+  encoding: 'an SVG must be UTF-8 text',
+  malformed: 'it is not a well-formed SVG file',
+  doctype: 'an SVG may not have a DOCTYPE or ENTITY declaration',
+  instruction: 'an SVG may not have processing instructions',
+  script: 'an SVG may not contain scripts',
+  event: 'an SVG may not have event attributes (on…)',
+  foreignObject: 'an SVG may not contain foreignObject',
+  embedded: 'an SVG may not embed other documents',
+  external: 'an SVG may not load anything from outside the file',
+  scriptUrl: 'an SVG may not contain javascript: or data: addresses (only PNG, JPEG or WebP pictures in an image)',
+  animation: 'an SVG may not animate links, events or attributes off the list',
+  element: 'this element is not allowed in an SVG',
+  attribute: 'this attribute is not allowed in an SVG',
+  namespace: 'an SVG may only use the SVG and XLink namespaces',
+  style: 'this CSS is not allowed in an SVG',
+  notSvg: 'the file is not an SVG image',
+  size: 'an SVG needs a width and height or a viewBox'
+}
+
+/** The refusal of an SVG that failed the check (`checkSvg`), with its reason's admin text. */
+function svgRefused(filename: string, check: Extract<SvgCheck, { ok: false }>) {
+  const params = { file: filename, name: check.name, line: check.line, mb: MAX_SVG_BYTES / 1024 / 1024 }
+  const what = check.name ? ` (${check.name})` : ''
+  return validation({ key: `media.errors.svg.${check.reason}`, params }, `"${filename}" is refused: ${SVG_REFUSAL_TEXT[check.reason]}${what}, line ${check.line}`)
+}
+
+/** An SVG that passed the check: its size. Throws the refusal otherwise. */
+function checkedSvg(filename: string, data: Uint8Array): { width: number, height: number } {
+  const check = checkSvg(data)
+  if (!check.ok) throw svgRefused(filename, check)
+  return { width: check.width, height: check.height }
+}
 
 /**
- * Stores an uploaded document (a PDF) or web font (WOFF2): as it is, recognised by its content; no variants, no
- * dimensions, no alt text (documents are linked, fonts used by the theme). Same storage keys, audit and hook as images.
+ * Stores an uploaded document (a PDF), web font (WOFF2) or SVG image (checked first): as it is, recognised by its
+ * content; no variants (documents are linked, fonts used by the theme, SVGs drawn by the browser at any size), and
+ * dimensions and alt text for SVGs only. Same storage keys, audit and hook as images.
  */
-async function uploadDocument(ctx: ServiceContext & { actor: NonNullable<ServiceContext['actor']> }, file: UploadedFile, filename: string, mime: keyof typeof FILE_KINDS = 'application/pdf'): Promise<Media> {
+async function uploadDocument(ctx: ServiceContext & { actor: NonNullable<ServiceContext['actor']> }, file: UploadedFile, filename: string, mime: keyof typeof FILE_KINDS = 'application/pdf', size = { width: 0, height: 0 }): Promise<Media> {
   const createdBy = ctx.actor.id === SYSTEM_ACTOR_ID ? null : ctx.actor.id
   const id = randomUUID()
   const now = new Date()
@@ -200,9 +240,9 @@ async function uploadDocument(ctx: ServiceContext & { actor: NonNullable<Service
   try {
     row = await ctx.db.transaction(async (tx) => {
       const [inserted] = await tx.insert(mediaTable).values({
-        id, filename, storageKey, mime, size: file.data.byteLength, width: 0, height: 0, alt: '', focal: null, variants: [], createdBy, createdAt: now
+        id, filename, storageKey, mime, size: file.data.byteLength, width: size.width, height: size.height, alt: '', focal: null, variants: [], createdBy, createdAt: now
       }).returning()
-      await recordAudit(tx, ctx, { action: 'media.upload', targetType: 'media', targetId: id, summary: `Uploaded "${filename}"`, meta: { mime, size: file.data.byteLength } })
+      await recordAudit(tx, ctx, { action: 'media.upload', targetType: 'media', targetId: id, summary: `Uploaded "${filename}"`, meta: { mime, size: file.data.byteLength, ...(mime === SVG_MIME ? size : {}) } })
       return inserted!
     })
   } catch (error) {
@@ -236,11 +276,13 @@ export async function uploadMedia(ctx: ServiceContext, file: UploadedFile): Prom
   if (file.data.byteLength > MAX_UPLOAD_BYTES) {
     throw validation({ key: 'media.errors.tooLarge', params: { file: filename, mb: MAX_UPLOAD_BYTES / 1024 / 1024 } }, `"${filename}" is larger than ${MAX_UPLOAD_BYTES / 1024 / 1024} MB`)
   }
+  // An SVG (any XML) never reaches the image library: it is checked, then kept as it is.
+  if (looksLikeXml(file.data)) return uploadDocument(ctx as never, file, filename, SVG_MIME, checkedSvg(filename, file.data))
   const sniffed = await readImageInfo(file.data)
   if (!sniffed && isPdf(file.data)) return uploadDocument(ctx as never, file, filename)
   if (!sniffed && isWoff2(file.data)) return uploadDocument(ctx as never, file, filename, 'font/woff2')
   if (!sniffed || !(ALLOWED_IMAGE_MIME as readonly string[]).includes(sniffed.mime)) {
-    throw validation({ key: 'media.errors.unsupportedType', params: { file: filename, types: 'JPEG, PNG, WebP, AVIF, GIF, PDF, WOFF2' } }, `Unsupported file type for "${filename}": use JPEG, PNG, WebP, AVIF, GIF, PDF or WOFF2`)
+    throw validation({ key: 'media.errors.unsupportedType', params: { file: filename, types: UPLOAD_TYPES } }, `Unsupported file type for "${filename}": use ${UPLOAD_TYPES}`)
   }
 
   const data = await stripMetadata(file.data, sniffed.mime)
@@ -399,19 +441,20 @@ export async function replaceMedia(ctx: ServiceContext, id: string, file: Upload
   const row = await findRow(ctx.db, id)
   const filename = sanitizeFilename(file.filename)
   if (file.data.byteLength > MAX_UPLOAD_BYTES) throw validation({ key: 'media.errors.tooLarge', params: { file: filename, mb: MAX_UPLOAD_BYTES / 1024 / 1024 } }, `"${filename}" is larger than ${MAX_UPLOAD_BYTES / 1024 / 1024} MB`)
-  const sniffed = await readImageInfo(file.data)
-  const document = !sniffed && isPdf(file.data)
-  const font = !sniffed && !document && isWoff2(file.data)
+  const svg = looksLikeXml(file.data) ? checkedSvg(filename, file.data) : null
+  const sniffed = svg ? null : await readImageInfo(file.data)
+  const document = !svg && !sniffed && isPdf(file.data)
+  const font = !svg && !sniffed && !document && isWoff2(file.data)
   const wasDocument = row.mime === 'application/pdf'
   const wasFont = row.mime === 'font/woff2'
   if (wasDocument && !document) throw validation({ key: 'media.errors.replacePdf' }, 'Replace a PDF with a PDF')
   if (wasFont && !font) throw validation({ key: 'media.errors.replaceFont' }, 'Replace a font with a WOFF2 font')
   if (!wasDocument && !wasFont && (document || font)) throw validation({ key: 'media.errors.replaceImage' }, 'Replace an image with an image')
-  if (!document && !font && (!sniffed || !(ALLOWED_IMAGE_MIME as readonly string[]).includes(sniffed.mime))) {
-    throw validation({ key: 'media.errors.unsupportedType', params: { file: filename, types: 'JPEG, PNG, WebP, AVIF, GIF, PDF' } }, `Unsupported file type for "${filename}": use JPEG, PNG, WebP, AVIF, GIF or PDF`)
+  if (!svg && !document && !font && (!sniffed || !(ALLOWED_IMAGE_MIME as readonly string[]).includes(sniffed.mime))) {
+    throw validation({ key: 'media.errors.unsupportedType', params: { file: filename, types: UPLOAD_TYPES } }, `Unsupported file type for "${filename}": use ${UPLOAD_TYPES}`)
   }
 
-  return swapFile(ctx, row, { filename, data: file.data, image: document || font ? null : sniffed!, fileMime: font ? 'font/woff2' : 'application/pdf', summary: `Replaced the file of "${row.filename}"`, rebuild: `Media "${filename}" replaced` })
+  return swapFile(ctx, row, { filename, data: file.data, image: svg || document || font ? null : sniffed!, fileMime: svg ? SVG_MIME : font ? 'font/woff2' : 'application/pdf', ...(svg ? { size: svg } : {}), summary: `Replaced the file of "${row.filename}"`, rebuild: `Media "${filename}" replaced` })
 }
 
 /**
@@ -425,7 +468,7 @@ export async function cropMedia(ctx: ServiceContext, id: string, input: z.input<
   if (ctx.actor.role === 'ai') throw forbidden({ key: 'media.errors.aiClientsAltOnly' }, 'AI clients may only change alt text')
   const crop = parseInput(CropMediaInput, input)
   const row = await findRow(ctx.db, id)
-  if (!row.mime.startsWith('image/') || row.mime === 'image/gif') throw validation({ key: 'media.errors.cropImagesOnly' }, 'Only photos and pictures can be cropped (not PDFs or GIFs)')
+  if (!row.mime.startsWith('image/') || row.mime === 'image/gif' || row.mime === SVG_MIME) throw validation({ key: 'media.errors.cropImagesOnly' }, 'Only photos and pictures can be cropped (not PDFs, GIFs or SVGs)')
   const rect = {
     left: Math.round(crop.x * row.width),
     top: Math.round(crop.y * row.height),
@@ -451,7 +494,7 @@ export async function cropMedia(ctx: ServiceContext, id: string, input: z.input<
 async function swapFile(
   ctx: ServiceContext,
   row: MediaRow,
-  file: { filename: string, data: Uint8Array, image: ImageInfo | null, fileMime?: keyof typeof FILE_KINDS, summary: string, rebuild: string, resetFocal?: boolean }
+  file: { filename: string, data: Uint8Array, image: ImageInfo | null, fileMime?: keyof typeof FILE_KINDS, size?: { width: number, height: number }, summary: string, rebuild: string, resetFocal?: boolean }
 ): Promise<Media> {
   const now = new Date()
   const base = `media/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}/${row.id}-${now.getTime().toString(36)}`
@@ -464,7 +507,7 @@ async function swapFile(
       const key = `${base}.${FILE_KINDS[mime]}`
       await storage.put(key, file.data, { contentType: mime })
       stored.push(key)
-      set = { storageKey: key, mime, size: file.data.byteLength, width: 0, height: 0, variants: [] }
+      set = { storageKey: key, mime, size: file.data.byteLength, width: file.size?.width ?? 0, height: file.size?.height ?? 0, variants: [] }
     } else {
       const data = await stripMetadata(file.data, file.image.mime)
       const info = (await readImageInfo(data)) ?? file.image

@@ -41,7 +41,7 @@ export async function resendConfirmation(c: Ctx) {
   const { runtime } = c.var
   // Better Auth signs the link; it leads back to the site's account page.
   await resendUserConfirmation(c.var.ctx, param(c, 'id'), async (email) => {
-    await runtime.userAuth.api.sendVerificationEmail({ body: { email, callbackURL: `${await runtime.siteOrigin()}/account` } })
+    await (await runtime.userAuth).api.sendVerificationEmail({ body: { email, callbackURL: `${await runtime.siteOrigin()}/account` } })
   })
   return c.body(null, 204)
 }
@@ -50,7 +50,7 @@ export async function sendPasswordLink(c: Ctx) {
   const { runtime } = c.var
   // Better Auth's reset email; its link leads to the site's account page, and once used confirms the address.
   await sendUserPasswordLink(c.var.ctx, param(c, 'id'), async (email) => {
-    await runtime.userAuth.api.requestPasswordReset({ body: { email, redirectTo: `${await runtime.siteOrigin()}/account` } })
+    await (await runtime.userAuth).api.requestPasswordReset({ body: { email, redirectTo: `${await runtime.siteOrigin()}/account` } })
   })
   return c.body(null, 204)
 }
@@ -92,7 +92,7 @@ export async function auth(c: Ctx) {
     if (!email) throw validation({ key: 'api.errors.sendEmailAddress' }, 'Send an email address')
     await applyRateLimit(c, { key: { account: email }, audit: 'api', ...perAccount })
   }
-  return handleUserAuth(runtime.userAuth, c.req.raw)
+  return handleUserAuth(await runtime.userAuth, c.req.raw)
 }
 
 /**
@@ -130,7 +130,7 @@ export async function confirm(c: Ctx) {
   const input = await body(c, ConfirmUserAddressInput)
   // Per link too, however many addresses ask: guessing the password with one token stays slow.
   await applyRateLimit(c, { ...LIMITS.userConfirmLink, key: { account: `confirm:${input.token}` } })
-  const result = await confirmUserAddress(runtime.userAuth, runtime.db, input, c.req.raw.headers)
+  const result = await confirmUserAddress(await runtime.userAuth, runtime.db, input, c.req.raw.headers)
   forwardAuthHeaders(c, result.headers)
   c.header('cache-control', 'no-store')
   return c.json({ ok: true as const })

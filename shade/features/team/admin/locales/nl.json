@@ -142,7 +142,8 @@
         "build": "Build (websitebuild)",
         "read": "Lezen (gepubliceerde content)",
         "mcp": "MCP (AI-assistent)",
-        "data": "Data (andere systemen)"
+        "data": "Data (andere systemen)",
+        "automation": "Automatisering (vertrouwd script)"
       },
       "actsAs": "Werkt als teamlid",
       "actsAsHelp": "MCP-tokens moeten bij een AI-account horen.",
@@ -176,8 +177,15 @@
         "read": "Lezen",
         "mcp": "MCP",
         "data": "Data",
-        "service": "Dienst"
-      }
+        "service": "Dienst",
+        "automation": "Automatisering"
+      },
+      "actions": "Acties",
+      "actionsHelp": "Wat het script mag, gekozen uit wat je zelf mag. Het werkt namens jou, via de admin-API, en verliest een actie zodra jij die verliest. Het team, tokens en diensten beheren en je eigen account worden nooit aangeboden.",
+      "automationActsAs": "Altijd jij: een automatiseringstoken werkt namens het teamlid dat het maakt.",
+      "automationExpiry": "Een automatiseringstoken verloopt altijd.",
+      "actionCount": "{count} actie | {count} acties",
+      "automationInfo": "Met automatiseringstokens gebruiken je eigen vertrouwde scripts, zoals een contentimport, de admin-API namens jou, met alleen de acties die je kiest."
     },
     "security": {
       "title": "Beveiliging",
@@ -265,7 +273,12 @@
         "rebuild": "Opnieuw bouwen",
         "build": "Builds",
         "redirects": "Doorverwijzingen",
-        "releases": "Releases"
+        "releases": "Releases",
+        "plugins": "Plugins",
+        "audit": "Auditlog",
+        "errors": "Foutenlog",
+        "private": "Persoonsgegevens",
+        "email": "E-mail"
       },
       "verbs": {
         "read": "Bekijken",
@@ -310,7 +323,11 @@
       "passwordsBusy": "Er worden te veel wachtwoorden tegelijk gecontroleerd. Probeer het zo opnieuw.",
       "ownTwoFactor": "Zet je eigen tweestapsverificatie uit op je Account-pagina",
       "ownAccountChange": "Je kunt je eigen account niet deactiveren of de rol ervan wijzigen",
-      "ownAccountDelete": "Je kunt je eigen account niet verwijderen"
+      "ownAccountDelete": "Je kunt je eigen account niet verwijderen",
+      "automationOwnerOnly": "Een automatiseringstoken werkt namens het teamlid dat het maakt",
+      "automationNeedsExpiry": "Een automatiseringstoken heeft een vervaldatum nodig",
+      "chooseAction": "Kies minstens één actie",
+      "actionsOnlyAutomation": "Alleen automatiseringstokens hebben acties"
     }
   }
 }

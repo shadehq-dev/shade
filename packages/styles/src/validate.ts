@@ -8,7 +8,7 @@ import { propertySpec, type ValueSpec } from './properties'
 import { DOT_SEGMENT, ESCAPED_SEPARATOR } from './serialize'
 import {
   ABSOLUTE_UNITS, ANGLE_UNITS, FLUID_UNITS, FONT_FAMILY, GENERIC_FONTS, GLOBAL_KEYWORDS, HEX_COLOR, LENGTH_UNITS,
-  MAX_NUMBER, TIME_UNITS
+  MAX_NUMBER, RADIAL_SHAPES, RADIAL_SIZES, STOP_UNITS, TIME_UNITS
 } from './values'
 
 /** What kind of problem an issue is, for the editor to translate and group. Its `message` says it in English. */
@@ -526,7 +526,7 @@ function checkValue(check: Checker, value: unknown, spec: ValueSpec, path: strin
   checkSingle(check, value, spec, path, globals)
 }
 
-const KINDS: readonly string[] = ['keyword', 'length', 'number', 'angle', 'time', 'color', 'var', 'fluid', 'font', 'shadow', 'image', 'gradient', 'tracks', 'placement', 'ratio', 'string']
+const KINDS: readonly string[] = ['keyword', 'length', 'number', 'angle', 'time', 'color', 'var', 'fluid', 'calc', 'font', 'shadow', 'image', 'gradient', 'radial-gradient', 'tracks', 'placement', 'ratio', 'string']
 
 function checkSingle(check: Checker, value: unknown, spec: ValueSpec, path: string, globals: boolean): void {
   if (!isRecord(value) || !includes(KINDS, value.kind)) {
@@ -572,6 +572,9 @@ function checkSingle(check: Checker, value: unknown, spec: ValueSpec, path: stri
     case 'fluid':
       if (!spec.fluid) return refuse()
       return checkFluid(check, value, path, spec.length?.min)
+    case 'calc':
+      if (!spec.calc || !spec.length) return refuse()
+      return checkCalc(check, value, path, spec.length.units)
     case 'font':
       if (!spec.font) return refuse()
       return checkFont(check, value, path)
@@ -584,6 +587,9 @@ function checkSingle(check: Checker, value: unknown, spec: ValueSpec, path: stri
     case 'gradient':
       if (!spec.gradient) return refuse()
       return checkGradient(check, value, path)
+    case 'radial-gradient':
+      if (!spec.gradient) return refuse()
+      return checkRadialGradient(check, value, path)
     case 'tracks':
       if (!spec.tracks) return refuse()
       return checkTracks(check, value, path)
@@ -707,17 +713,59 @@ function checkImage(check: Checker, value: Json, path: string): void {
   if (problem) check.add('url', `${path}.path`, problem)
 }
 
-function checkGradient(check: Checker, value: Json, path: string): void {
-  if (!check.shape(value, path, ['kind', 'angle', 'stops'], ['angle', 'stops'])) return
-  checkNumber(check, value.angle, `${path}.angle`, -360, 360)
-  if (!Array.isArray(value.stops) || value.stops.length < 2 || value.stops.length > LIMITS.gradientStops) {
-    return check.add('value', `${path}.stops`, `2–${LIMITS.gradientStops} colour stops`)
+/**
+ * A length that adds or subtracts two lengths (`calc()`): each in the property's units, mixed. Their range is not the
+ * property's: the browser keeps the result in it.
+ */
+function checkCalc(check: Checker, value: Json, path: string, units: readonly string[]): void {
+  if (!check.shape(value, path, ['kind', 'left', 'operator', 'right'], ['left', 'operator', 'right'])) return
+  if (value.operator !== '+' && value.operator !== '-') check.add('value', `${path}.operator`, 'Lengths are added (+) or subtracted (-)')
+  for (const side of ['left', 'right'] as const) {
+    const length = value[side]
+    if (!isRecord(length) || length.kind !== 'length') check.add('value', `${path}.${side}`, 'A length')
+    else checkLength(check, length, `${path}.${side}`, units)
   }
-  value.stops.forEach((stop, index) => {
-    const at = `${path}.stops.${index}`
+}
+
+function checkGradient(check: Checker, value: Json, path: string): void {
+  if (!check.shape(value, path, ['kind', 'angle', 'stops', 'repeating'], ['angle', 'stops'])) return
+  checkNumber(check, value.angle, `${path}.angle`, -360, 360)
+  checkRepeating(check, value.repeating, path)
+  checkStops(check, value.stops, `${path}.stops`)
+}
+
+/** A radial gradient: a shape and a size from their keywords, a centre in percentages of the box, its stops. */
+function checkRadialGradient(check: Checker, value: Json, path: string): void {
+  if (!check.shape(value, path, ['kind', 'shape', 'size', 'position', 'stops', 'repeating'], ['stops'])) return
+  if (value.shape !== undefined && !includes(RADIAL_SHAPES, value.shape)) check.add('keyword', `${path}.shape`, `A shape is ${RADIAL_SHAPES.join(' or ')}`)
+  if (value.size !== undefined && !includes(RADIAL_SIZES, value.size)) check.add('keyword', `${path}.size`, `A size is one of ${RADIAL_SIZES.join(', ')}`)
+  if (value.position !== undefined && check.shape(value.position, `${path}.position`, ['x', 'y'], ['x', 'y'])) {
+    checkNumber(check, value.position.x, `${path}.position.x`, 0, 100)
+    checkNumber(check, value.position.y, `${path}.position.y`, 0, 100)
+  }
+  checkRepeating(check, value.repeating, path)
+  checkStops(check, value.stops, `${path}.stops`)
+}
+
+function checkRepeating(check: Checker, value: unknown, path: string): void {
+  if (value !== undefined && typeof value !== 'boolean') check.add('structure', `${path}.repeating`, 'Expected true or false')
+}
+
+/** A gradient's colour stops: 2 or more, each a colour at an optional percentage or length (`STOP_UNITS`). */
+function checkStops(check: Checker, value: unknown, path: string): void {
+  if (!Array.isArray(value) || value.length < 2 || value.length > LIMITS.gradientStops) {
+    return check.add('value', path, `2–${LIMITS.gradientStops} colour stops`)
+  }
+  value.forEach((stop, index) => {
+    const at = `${path}.${index}`
     if (!check.shape(stop, at, ['color', 'at'], ['color'])) return
     checkColorLike(check, stop.color, `${at}.color`)
-    if (stop.at !== undefined) checkNumber(check, stop.at, `${at}.at`, 0, 100)
+    if (isRecord(stop.at)) {
+      if (stop.at.kind !== 'length') check.add('value', `${at}.at`, 'A percentage or a length')
+      else checkLength(check, stop.at, `${at}.at`, STOP_UNITS, 0, 10_000)
+    } else if (stop.at !== undefined) {
+      checkNumber(check, stop.at, `${at}.at`, 0, 100)
+    }
   })
 }
 

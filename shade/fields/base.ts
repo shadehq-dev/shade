@@ -6,8 +6,11 @@ export interface BaseField<Name extends string = string> {
   /** Help text under the input. */
   help?: string
   required?: boolean
-  /** Hidden unless another field equals a value, e.g. `{ field: 'variant', equals: 'split' }`. */
-  showIf?: { field: string, equals: unknown }
+  /**
+   * Hidden unless another field equals a value, e.g. `{ field: 'variant', equals: 'split' }`, or one of several
+   * (`{ field: 'type', in: ['select', 'radio'] }`).
+   */
+  showIf?: { field: string, equals: unknown } | { field: string, in: readonly unknown[] }
   /** Collections: value for new entries (must pass the field's validation). */
   defaultValue?: unknown
   /** Collections: create a database index on this column (filtering/sorting). Scalars only. */
@@ -28,7 +31,7 @@ export interface BaseField<Name extends string = string> {
 export function fieldShown(field: Pick<BaseField, 'showIf'>, siblings: Record<string, unknown> | null | undefined, variant?: string): boolean {
   if (!field.showIf) return true
   const current = field.showIf.field === 'variant' && variant !== undefined ? variant : siblings?.[field.showIf.field]
-  return current === field.showIf.equals
+  return 'in' in field.showIf ? field.showIf.in.includes(current) : current === field.showIf.equals
 }
 
 /**
