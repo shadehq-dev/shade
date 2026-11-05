@@ -27,12 +27,12 @@ export function clientIp(forwardedFor: string | undefined, remote: string | unde
 }
 
 /**
- * A static host's proxy (the site on Cloudflare Pages, shade-docs: Hosting the site on Cloudflare Pages or Netlify)
- * reaches the API from the host's own addresses, so every visitor would share one per-IP budget. With
+ * A static host's proxy (the site on Cloudflare Pages or Netlify, shade-docs: Hosting the site on Cloudflare Pages
+ * or Netlify) reaches the API from the host's own addresses, so every visitor would share one per-IP budget. With
  * `SHADE_PROXY_SECRET` set, a request that carries the same secret in `X-Shade-Proxy-Secret` may say who the visitor
- * is in `X-Shade-Client-Ip`: one address, set by the proxy (the worker writes it from Cloudflare's `CF-Connecting-IP`
- * and drops whatever the visitor sent under either name). Without the setting, or with a wrong or missing secret,
- * the header is ignored and `clientIp` decides as before.
+ * is in `X-Shade-Client-Ip`: one address, set by the proxy (from Cloudflare's `CF-Connecting-IP` or Netlify's
+ * `context.ip`; it drops whatever the visitor sent under either name). Without the setting, or with a wrong or
+ * missing secret, the header is ignored and `clientIp` decides as before.
  */
 export const PROXY_SECRET_HEADER = 'x-shade-proxy-secret'
 export const PROXY_CLIENT_HEADER = 'x-shade-client-ip'

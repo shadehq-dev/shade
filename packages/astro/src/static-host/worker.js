@@ -1,14 +1,16 @@
 // @ts-check
 /*
- * The forwarding a static site on Cloudflare Pages needs, where `_redirects` cannot proxy to another origin: the
- * build writes this file, with its targets, as `_worker.js` (advanced mode), and `_routes.json` sends only these
- * paths to it, so every other request is a static file served without it. What it does, as the site's Caddyfile:
+ * The forwarding a static site needs on a host whose `_redirects` cannot do it safely: one plain Web-API fetch
+ * handler that the build copies, with its targets, into the host's own wrapper. On Cloudflare Pages it is `_worker.js`
+ * (advanced mode), and `_routes.json` sends only these paths to it; on Netlify it is an Edge Function in
+ * `.netlify/v1/edge-functions/` declared for only these paths. Every other request is a static file served without
+ * it. What it does, as the site's Caddyfile:
  * - `/api/v1/user/*` to SHADE's user API, so the user's session cookie belongs to the site's domain;
  * - `/_server-islands/*` to the site's Node server (personal blocks), answered `private, no-store`.
- * With `SHADE_PROXY_SECRET` set in the Pages project (its runtime environment, never in this file or the build), the
- * user API's requests carry it in `X-Shade-Proxy-Secret` with the visitor's address (Cloudflare's `CF-Connecting-IP`)
- * in `X-Shade-Client-Ip`, so SHADE counts per-visitor limits per visitor, not per Cloudflare address. Only the user
- * API gets it; the site's Node server never does.
+ * With `SHADE_PROXY_SECRET` set on the host (its runtime environment, never in this file or the build), the user
+ * API's requests carry it in `X-Shade-Proxy-Secret` with the visitor's address as the host saw it (Cloudflare's
+ * `CF-Connecting-IP`, Netlify's `context.ip`) in `X-Shade-Client-Ip`, so SHADE counts per-visitor limits per visitor,
+ * not per host address. Only the user API gets it; the site's Node server never does.
  * Plain Web APIs only, no imports: the file is copied into the build as it is (`staticHost`, `files.ts`).
  */
 
@@ -36,7 +38,7 @@ export const FORWARD_ROUTES = [
   { prefix: '/_server-islands/', target: 'siteServerUrl', methods: ['GET', 'HEAD', 'POST'], maxBody: 1024 * 1024, cacheControl: 'private, no-store' }
 ]
 
-/** The site's security headers, as the Caddyfile's (`_headers` does not reach answers of a Function). */
+/** The site's security headers, as the Caddyfile's (neither host's `_headers` reaches a worker's or Edge Function's answers). */
 export const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
@@ -51,9 +53,11 @@ export const PROXY_CLIENT_HEADER = 'x-shade-client-ip'
 /**
  * Request headers never passed on: hop-by-hop headers, the site's Host (the upstream's own is used, as Caddy's
  * `header_up Host {upstream_hostport}`), the length (the body is streamed and counted), and whatever a visitor could
- * write to pose as a proxy (the forwarded headers and SHADE's proxy headers are set here from what Cloudflare saw).
+ * write to pose as a proxy (the forwarded headers and SHADE's proxy headers are set here from what the host saw).
+ * The hosts' own headers (`cf-*`, `x-nf-*`) are dropped by prefix.
  */
 const DROPPED = new Set(['connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization', 'proxy-connection', 'te', 'trailer', 'transfer-encoding', 'upgrade', 'host', 'content-length', 'forwarded', 'x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'x-real-ip', PROXY_SECRET_HEADER, PROXY_CLIENT_HEADER])
+const HOST_HEADER = /^(cf-|x-nf-)/
 
 /**
  * @param {number} status
@@ -81,14 +85,22 @@ function limited(body, limit) {
 }
 
 /**
+ * @typedef {object} ForwardOptions
+ * @property {typeof fetch} [fetch] For tests; the runtime's own by default.
+ * @property {string} [proxySecret] `SHADE_PROXY_SECRET` from the host's runtime environment; empty: not sent.
+ * @property {string | null} [clientIp] The visitor's address as the host saw it (Cloudflare's `CF-Connecting-IP`,
+ *   Netlify's `context.ip`), never a header the visitor could write.
+ */
+
+/**
  * Forwards a request on one of the routes to its target, or returns null when it is not one of them.
  * @param {Request} request
  * @param {ForwardTargets} targets
- * @param {typeof fetch} [fetchImpl]
- * @param {string} [proxySecret] `SHADE_PROXY_SECRET` from the Pages project's environment; empty: not sent.
+ * @param {ForwardOptions} [options]
  * @returns {Promise<Response | null>}
  */
-export async function forward(request, targets, fetchImpl = fetch, proxySecret = '') {
+export async function forward(request, targets, options = {}) {
+  const { fetch: fetchImpl = fetch, proxySecret = '', clientIp = null } = options
   const url = new URL(request.url)
   const route = FORWARD_ROUTES.find(item => url.pathname.startsWith(item.prefix))
   if (!route) return null
@@ -100,13 +112,12 @@ export async function forward(request, targets, fetchImpl = fetch, proxySecret =
 
   const headers = new Headers()
   for (const [name, value] of request.headers) {
-    if (!DROPPED.has(name) && !name.startsWith('cf-')) headers.append(name, value)
+    if (!DROPPED.has(name) && !HOST_HEADER.test(name)) headers.append(name, value)
   }
-  const visitor = request.headers.get('cf-connecting-ip')
-  if (visitor) headers.set('x-forwarded-for', visitor)
+  if (clientIp) headers.set('x-forwarded-for', clientIp)
   if (proxySecret && route.target === 'userApiUrl') {
     headers.set(PROXY_SECRET_HEADER, proxySecret)
-    if (visitor) headers.set(PROXY_CLIENT_HEADER, visitor)
+    if (clientIp) headers.set(PROXY_CLIENT_HEADER, clientIp)
   }
   headers.set('x-forwarded-host', url.host)
   headers.set('x-forwarded-proto', url.protocol.replace(':', ''))
