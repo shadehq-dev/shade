@@ -11,7 +11,10 @@ import {
   sheetModes,
   WCAG_MINIMUMS,
   type ColorInput,
+  type GradientValue,
+  type LengthValue,
   type Mode,
+  type RadialGradientValue,
   type Rgba,
   type State,
   type StyleContext,
@@ -39,13 +42,16 @@ import { literal, textIn } from './text'
  *   helpers;
  * - at the base, at **every breakpoint** and under every container query that can hold there (a container of its
  *   class around the element);
- * - **on hover** (of the text and everything around it) and **on keyboard focus** of each focusable element around it,
- *   where their styles change something.
- * A **gradient** is read as its colours: its stops and points between them (`GRADIENT_STEPS` per pair, fewer where a
- * stop is see-through), each composited over what is below, and the worst counts; when that would come to more than
- * `MAX_BACKGROUNDS` colours, the background is unresolved before any is composited. Text over a **background image** is checked against the
- * colour below the image (what shows while it loads, or when it doesn't), which must pass like any other, and a
- * warning says to check the image itself by hand. A colour the checker can't resolve is a warning (decision 0016): its
+ * - **on hover** (of the text and everything around it), **when checked** (a checkbox or radio and what holds one,
+ *   such as a choice styled as a button) and **on keyboard focus** of each focusable element around it, where their
+ *   styles change something.
+ * A **gradient** (linear or radial, repeating or not) is read as its colours: its stops and points between them
+ * (`GRADIENT_STEPS` per pair, fewer where a stop is see-through), each composited over what is below, and the worst
+ * counts. Where the stops' places on the box can't be known (a stop at a length, a repeating gradient), every stretch
+ * between two stops counts; a radial gradient's last colour, which fills the box beyond its ending shape, counts too.
+ * When that would come to more than `MAX_BACKGROUNDS` colours, the background is unresolved before any is
+ * composited. Text over a **background image** is checked against the colour below the image (what shows while it
+ * loads, or when it doesn't), which must pass like any other, and a warning says to check the image itself by hand. A colour the checker can't resolve is a warning (decision 0016): its
  * contrast is checked by hand, and it never passes silently.
  * Large text (24px, or 18.66px bold; WCAG's definition) needs 3:1, other text 4.5:1. A font size the checker can't
  * turn into pixels (a viewport unit) counts as normal text, the stricter case, and a fluid size counts as its smallest.
@@ -190,6 +196,11 @@ export class StyleIndex {
       && (at === null || this.applies(rule, at, HOVERED)))
   }
 
+  /** Whether an element has a checked rule that sets something, under any condition. */
+  checks(element: RenderedElement): boolean {
+    return this.rulesOf(element).some(({ rule }) => rule.state === 'checked' && Object.keys(rule.declarations).length > 0)
+  }
+
   /** The first condition (that can hold for `element`) and mode for which `test` is true, or null. */
   find(element: RenderedElement, test: (condition: number, modeAt: number, mode: Mode) => boolean): { condition: Condition, mode: Mode } | null {
     for (let condition = 0; condition < this.conditions.length; condition++) {
@@ -322,6 +333,38 @@ function gradientColors(stops: readonly Rgba[], at: readonly (number | undefined
   return out
 }
 
+/** A stop's place in pixels (a root em and an em as 16), to tell when a stretch between two stops has no width. */
+const stopPixels = (at: LengthValue) => at.unit === 'px' ? at.value : at.value * ROOT_PX
+
+/**
+ * The colours of a gradient whose stops' places on the box can't be known (a stop at a length, a repeating
+ * gradient): every stop, and the points along each stretch between two of them that has a width. A stretch has none
+ * when its second stop is at or before the first, both as percentages or both as lengths.
+ */
+function everyStretch(stops: readonly Rgba[], at: readonly (number | LengthValue | undefined)[]): Rgba[] {
+  const out: Rgba[] = [...stops]
+  for (let index = 1; index < stops.length; index++) {
+    const from = at[index - 1]
+    const to = at[index]
+    const flat = typeof from === 'number' && typeof to === 'number'
+      ? to <= from
+      : typeof from === 'object' && typeof to === 'object' && stopPixels(to) <= stopPixels(from)
+    if (flat) continue
+    const steps = stops[index - 1]!.a < 1 || stops[index]!.a < 1 ? SEE_THROUGH_STEPS : GRADIENT_STEPS
+    for (let step = 1; step < steps; step++) out.push(mix(stops[index - 1]!, stops[index]!, step / steps))
+  }
+  return out
+}
+
+/** The colours a linear or radial gradient shows on its box, its stops resolved to `stops`. */
+function gradientValueColors(value: GradientValue | RadialGradientValue, stops: readonly Rgba[]): Rgba[] {
+  const at = value.stops.map(stop => stop.at)
+  if (value.repeating || at.some(place => typeof place === 'object')) return everyStretch(stops, at)
+  const colors = gradientColors(stops, at as (number | undefined)[])
+  // A radial gradient's last colour fills the box beyond its ending shape (the corners, for a closest-side circle).
+  return value.kind === 'radial-gradient' ? [...colors, stops.at(-1)!] : colors
+}
+
 const colorKey = (color: Rgba) => `${Math.round(color.r)},${Math.round(color.g)},${Math.round(color.b)},${Math.round(color.a * 255)}`
 
 /**
@@ -368,7 +411,7 @@ interface Computed {
 interface Variant {
   /** For the cache: none, hover, or focus on one element (by its place in document order). */
   key: string
-  state?: 'hover' | 'focus-visible'
+  state?: 'hover' | 'checked' | 'focus-visible'
   /** For focus: the focused element. Only it and what is inside it can differ from no focus. */
   target?: RenderedElement
   states: (element: RenderedElement) => readonly State[]
@@ -376,6 +419,8 @@ interface Variant {
 
 const NONE: Variant = { key: '', states: () => [] }
 const HOVER: Variant = { key: 'hover', state: 'hover', states: () => ['hover'] }
+/** Checked: every element at once, as hover is, so a label around a checked radio and the radio both are. */
+const CHECKED: Variant = { key: 'checked', state: 'checked', states: () => ['checked'] }
 const FOCUS: readonly State[] = ['focus', 'focus-visible']
 const focusOn = (target: RenderedElement): Variant => ({ key: `focus:${target.order}`, state: 'focus-visible', target, states: other => other === target ? FOCUS : [] })
 
@@ -486,12 +531,12 @@ class Inheritance {
         }
         if (image && !isKeyword(image, 'none', ...GLOBAL)) {
           const value = resolved(styles, image, mode)
-          if (value?.kind === 'gradient') {
+          if (value?.kind === 'gradient' || value?.kind === 'radial-gradient') {
             const stops = value.stops.map(stop => colorIn(styles, stop.color, mode, ink))
             if (stops.some(stop => stop === null) || !behind) {
               behind = null
             } else {
-              behind = paintOver(gradientColors(stops as Rgba[], value.stops.map(stop => stop.at)), behind)
+              behind = paintOver(gradientValueColors(value, stops as Rgba[]), behind)
               if ((stops as Rgba[]).every(stop => stop.a >= 1)) covered = false
             }
           } else if (value?.kind === 'image') {
@@ -573,6 +618,13 @@ function checkContrast(context: RuleContext, index: StyleIndex, inheritance: Inh
     if (known === undefined) hoverAround.set(element, known = index.hovers(element, null) || hovered(element.parent))
     return known
   }
+  const checkedAround = new WeakMap<RenderedElement, boolean>()
+  const checked = (element: RenderedElement | null): boolean => {
+    if (!element) return false
+    let known = checkedAround.get(element)
+    if (known === undefined) checkedAround.set(element, known = index.checks(element) || checked(element.parent))
+    return known
+  }
   const focusAround = new WeakMap<RenderedElement, readonly Variant[]>()
   const focuses = (element: RenderedElement | null): readonly Variant[] => {
     if (!element) return []
@@ -592,7 +644,7 @@ function checkContrast(context: RuleContext, index: StyleIndex, inheritance: Inh
     let verdict: Verdict | null = null
     if (!inheritance.of(element, 0, NONE).exempt) {
       verdict = { worst: new Map(), image: false, unresolved: false }
-      const variants: Variant[] = [NONE, ...hovered(element) ? [HOVER] : [], ...focuses(element)]
+      const variants: Variant[] = [NONE, ...hovered(element) ? [HOVER] : [], ...checked(element) ? [CHECKED] : [], ...focuses(element)]
       index.conditions.forEach((condition, conditionAt) => {
         // A container query that can't hold here is the base, already read; at the page's top only the base is.
         if (conditionAt > 0 && (!element || !index.holds(element, conditionAt))) return
@@ -635,7 +687,7 @@ function checkContrast(context: RuleContext, index: StyleIndex, inheritance: Inh
     for (const [mode, found] of verdict.worst) {
       const ratio = Math.floor(found.ratio * 100) / 100
       const inMode = modes.length > 1 ? ` in ${mode} mode` : ''
-      const state = found.variant.state === 'hover' ? ' on hover' : found.variant.state === 'focus-visible' ? ' on keyboard focus' : ''
+      const state = found.variant.state === 'hover' ? ' on hover' : found.variant.state === 'checked' ? ' when checked' : found.variant.state === 'focus-visible' ? ' on keyboard focus' : ''
       const below = found.image ? ' (the colour below its background image, which shows while the image loads or when it doesn\'t)' : ''
       reporter.add('contrast', holder, `${what} has a contrast of ${ratio}:1 with its background${below}${inMode}${found.condition.where}${state}, below the ${found.required}:1 ${found.large ? 'large text' : 'text'} needs: make the text or its background darker or lighter`, {
         mode,

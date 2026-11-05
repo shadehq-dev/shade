@@ -153,6 +153,15 @@ describe('contrast', () => {
     expect(failing(report)).toEqual([expect.any(String), 'else-text', 'item-text'])
   })
 
+  it('checks a choice\'s text when it is checked: the label around a checked radio', () => {
+    const choice = (declarations: Declarations) => site([style('choice', [{ declarations: { 'background-color': hex('#ffffff'), 'color': hex('#171717') } }, { state: 'checked', declarations }])])
+    const page = inMain(el('label', {}, [el('input', { type: 'radio', name: 'a' }, []), el('span', {}, [txt('A business', 'business')])], { classes: ['choice'] }))
+    const report = checkPage({ page, styles: choice({ 'background-color': hex('#171717') }) })
+    expect(issuesOf(report, 'contrast')).toMatchObject([{ nodeId: 'business', state: 'checked' }, { mode: 'dark' }])
+    expect(issuesOf(report, 'contrast')[0]!.message).toContain('when checked')
+    expect(issuesOf(checkPage({ page, styles: choice({ 'background-color': hex('#171717'), 'color': hex('#ffffff') }) }), 'contrast')).toEqual([])
+  })
+
   it('skips disabled controls and hidden text', () => {
     const styles = site([style('pale', [{ declarations: { color: hex('#eeeeee') } }]), style('gone', [{ declarations: { display: keyword('none') } }])])
     const report = checkPage({ page: inMain(el('button', { type: 'button', disabled: true }, [txt('Off')], { classes: ['pale'] }), el('div', {}, [p('Gone', ['pale'])], { classes: ['gone'] })), styles })
@@ -230,6 +239,27 @@ describe('backgrounds the old check could be gamed with', () => {
     // A gradient stop that is a variable is resolved per mode: fine in light mode, unreadable in dark mode.
     const styles = site([style('modal', [{ declarations: { 'background-image': { kind: 'gradient', angle: 0, stops: [{ color: ref('surface') }, { color: ref('surface') }] }, 'color': hex('#111111') } }])])
     expect(issuesOf(checkPage({ page: on(['modal']), styles }), 'contrast')).toMatchObject([{ mode: 'dark' }])
+  })
+
+  it('reads a radial gradient\'s colours, its last one filling the box beyond its ending shape', () => {
+    const radial = (stops: { color: ReturnType<typeof hex>, at?: number | ReturnType<typeof px> }[], extra = {}) => ({ kind: 'radial-gradient' as const, ...extra, stops })
+    // Dark at the centre and dark at its edge, but with a closest-side circle the corners show the last colour: white.
+    const ring = radial([{ color: hex('#000000') }, { color: hex('#000000'), at: 60 }, { color: hex('#ffffff'), at: 100 }], { shape: 'circle', size: 'closest-side' })
+    expect(failing(checkPage({ page: on(['ring']), styles: site([style('ring', [{ declarations: { 'background-image': ring, 'color': hex('#ffffff') } }])]) }))).toEqual(['text'])
+    // The dot grid: grey dots one pixel wide on see-through, over the page's white; dark text reads on both.
+    const dots = radial([{ color: hex('#e5e5e5'), at: px(1) }, { color: hex('#ffffff00'), at: px(1) }], { shape: 'circle' })
+    expect(issuesOf(checkPage({ page: on(['dots']), styles: site([style('dots', [{ declarations: { 'background-image': dots, 'color': hex('#171717') } }])]) }), 'contrast')).toEqual([])
+    // Grey text that passes on white but not on the dots: each colour counts.
+    expect(failing(checkPage({ page: on(['dots']), styles: site([style('dots', [{ declarations: { 'background-image': dots, 'color': hex('#767676') } }])]) }))).toEqual(['text'])
+  })
+
+  it('reads every stretch of a repeating gradient, wherever its stops are', () => {
+    // Stripes of black and white: the first stretch alone (0 to 10%) would be all black.
+    const stripes = { kind: 'gradient' as const, angle: 45, repeating: true, stops: [{ color: hex('#000000'), at: 0 }, { color: hex('#000000'), at: 10 }, { color: hex('#ffffff'), at: 10 }, { color: hex('#ffffff'), at: 20 }] }
+    expect(failing(checkPage({ page: on(['stripes']), styles: site([style('stripes', [{ declarations: { 'background-image': stripes, 'color': hex('#ffffff') } }])]) }))).toEqual(['text'])
+    // Hard edges show no colour between their stops: navy and blue stripes keep white text readable.
+    const hard = { ...stripes, stops: [{ color: hex('#1e3a8a'), at: px(0) }, { color: hex('#1e3a8a'), at: px(8) }, { color: hex('#1d4ed8'), at: px(8) }, { color: hex('#1d4ed8'), at: px(16) }] }
+    expect(issuesOf(checkPage({ page: on(['hard']), styles: site([style('hard', [{ declarations: { 'background-image': hard, 'color': hex('#ffffff') } }])]) }), 'contrast')).toEqual([])
   })
 
   it('reads a see-through gradient over what is below it, and warns about what it can\'t compute', () => {
