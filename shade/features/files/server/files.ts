@@ -69,7 +69,7 @@ const isoOf = <R extends { createdAt: Date }>(row: R) => ({ ...row, createdAt: r
 
 /** The plugin whose context this is, with the `files` capability: its total quota. */
 async function checked(ctx: ServiceContext): Promise<{ plugin: string, maxBytes: number }> {
-  const { plugin, params } = await requirePluginCapability(ctx, 'files', () => forbidden('Private files are a plugin\'s own: use the context SHADE gave the plugin\'s code'))
+  const { plugin, params } = await requirePluginCapability(ctx, 'files', () => forbidden({ key: 'files.errors.pluginsOwn' }, 'Private files are a plugin\'s own: use the context SHADE gave the plugin\'s code'))
   return { plugin, maxBytes: typeof params?.maxBytes === 'number' ? params.maxBytes : PLUGIN_FILE_MAX_BYTES }
 }
 
@@ -78,9 +78,9 @@ export function pluginFiles(ctx: ServiceContext): PluginFiles {
   return {
     async put(key, body, options) {
       const name = checkedKey(key)
-      if (!(body instanceof Uint8Array)) throw validation('A file is bytes (a Uint8Array)')
-      if (typeof options?.contentType !== 'string' || !CONTENT_TYPE.test(options.contentType)) throw validation('A file needs its content type, such as application/pdf')
-      if (body.byteLength > PLUGIN_FILE_MAX_BYTES) throw validation('A file is at most 25 MB')
+      if (!(body instanceof Uint8Array)) throw validation({ key: 'files.errors.notBytes' }, 'A file is bytes (a Uint8Array)')
+      if (typeof options?.contentType !== 'string' || !CONTENT_TYPE.test(options.contentType)) throw validation({ key: 'files.errors.contentType' }, 'A file needs its content type, such as application/pdf')
+      if (body.byteLength > PLUGIN_FILE_MAX_BYTES) throw validation({ key: 'files.errors.tooLarge' }, 'A file is at most 25 MB')
       const { plugin, maxBytes } = await checked(ctx)
       // A savepoint inside the change's own transaction when it gave one.
       await ctx.db.transaction(async (tx) => {

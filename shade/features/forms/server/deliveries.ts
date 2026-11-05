@@ -60,7 +60,7 @@ export function unregisterSubmissionHandler(plugin: string): void {
 async function formKey(ctx: ServiceContext, formId: string): Promise<string> {
   const key = normalizeUuid(formId)
   const [form] = key ? await ctx.db.select({ id: formsTable.id }).from(formsTable).where(eq(formsTable.id, key)) : []
-  if (!form) throw notFound('Form not found')
+  if (!form) throw notFound({ key: 'forms.errors.notFound' }, 'Form not found')
   return form.id
 }
 
@@ -90,7 +90,7 @@ export async function connectFormPlugin(ctx: ServiceContext, formId: string, inp
   assertCan(ctx.actor, 'plugins.manage')
   const { plugin } = parseInput(FormPluginInput, input)
   const key = await formKey(ctx, formId)
-  if (!handlers.has(plugin)) throw validation(`The plugin "${plugin}" cannot receive form submissions`, [{ path: 'plugin', message: 'Cannot receive form submissions' }])
+  if (!handlers.has(plugin)) throw validation(`The plugin "${plugin}" cannot receive form submissions`, [{ path: 'plugin', message: 'Cannot receive form submissions', key: 'forms.errors.cannotReceive' }])
   await ctx.db.transaction(async (tx) => {
     const [added] = await tx.insert(formPluginConnections).values({ formId: key, plugin }).onConflictDoNothing().returning()
     if (added) await recordAudit(tx, ctx, { action: 'forms.connect', targetType: 'form', targetId: key, summary: `Connected the plugin ${plugin} to a form: it receives its submissions`, meta: { plugin } })
@@ -107,7 +107,7 @@ export async function disconnectFormPlugin(ctx: ServiceContext, formId: string, 
   const key = await formKey(ctx, formId)
   await ctx.db.transaction(async (tx) => {
     const [removed] = await tx.delete(formPluginConnections).where(and(eq(formPluginConnections.formId, key), eq(formPluginConnections.plugin, plugin))).returning()
-    if (!removed) throw notFound('The plugin is not connected to this form')
+    if (!removed) throw notFound({ key: 'forms.errors.notConnected' }, 'The plugin is not connected to this form')
     await recordAudit(tx, ctx, { action: 'forms.disconnect', targetType: 'form', targetId: key, summary: `Disconnected the plugin ${plugin} from a form`, meta: { plugin } })
   })
   return listFormPlugins(ctx, key)
@@ -255,17 +255,17 @@ export async function resendFormSubmission(ctx: ServiceContext, formId: string, 
   const form = normalizeUuid(formId)
   const key = normalizeUuid(submissionId)
   const [row] = form && key ? await ctx.db.select().from(formSubmissions).where(and(eq(formSubmissions.id, key), eq(formSubmissions.formId, form))) : []
-  if (!row) throw notFound('Submission not found')
+  if (!row) throw notFound({ key: 'forms.errors.submissionNotFound' }, 'Submission not found')
   const [connection] = await ctx.db.select().from(formPluginConnections).where(and(eq(formPluginConnections.formId, row.formId), eq(formPluginConnections.plugin, plugin)))
-  if (!connection) throw notFound('The plugin is not connected to this form')
+  if (!connection) throw notFound({ key: 'forms.errors.notConnected' }, 'The plugin is not connected to this form')
   const delivery = and(eq(formSubmissionDeliveries.submissionId, row.id), eq(formSubmissionDeliveries.plugin, plugin))
   const claimed = await claimDelivery(ctx.db, row.id, plugin, ['failed'])
   if (!claimed) {
     const [earlier] = await ctx.db.select({ status: formSubmissionDeliveries.status }).from(formSubmissionDeliveries).where(delivery)
-    if (!earlier) throw notFound('This submission was never sent to the plugin: there is nothing to send again')
-    if (earlier.status === 'delivered') throw conflict('The plugin already received this submission')
-    if (earlier.status === 'queued') throw conflict('The submission waits for its next try')
-    throw conflict('The submission is being sent to the plugin')
+    if (!earlier) throw notFound({ key: 'forms.errors.neverSent' }, 'This submission was never sent to the plugin: there is nothing to send again')
+    if (earlier.status === 'delivered') throw conflict({ key: 'forms.errors.alreadyReceived' }, 'The plugin already received this submission')
+    if (earlier.status === 'queued') throw conflict({ key: 'forms.errors.waitsForRetry' }, 'The submission waits for its next try')
+    throw conflict({ key: 'forms.errors.beingSent' }, 'The submission is being sent to the plugin')
   }
   const [title] = await ctx.db.select({ title: formsTable.title }).from(formsTable).where(eq(formsTable.id, row.formId))
   const delivered = await deliver(ctx, plugin, toPluginSubmission(row, title?.title ?? ''), true)

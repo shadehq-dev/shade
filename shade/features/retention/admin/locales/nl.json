@@ -46,6 +46,10 @@
       "confirm": "Opschonen",
       "done": "Er is niets verwijderd | 1 record verwijderd | {count} records verwijderd",
       "failed": "Kon niet opschonen"
+    },
+    "errors": {
+      "fixedPeriod": "Deze termijn kan niet worden gewijzigd",
+      "unknownKind": "Onbekend soort gegevens"
     }
   }
 }

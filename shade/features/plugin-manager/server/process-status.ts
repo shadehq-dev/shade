@@ -110,7 +110,7 @@ export async function requestProcessRestart(ctx: ServiceContext, plugin: string,
     const asked = await tx.update(pluginProcessStatus).set({ restartRequestedAt: sql`now()` })
       .where(and(eq(pluginProcessStatus.plugin, plugin), eq(pluginProcessStatus.process, process)))
       .returning({ holder: pluginProcessStatus.holder })
-    if (!asked.length) throw notFound('Process not found')
+    if (!asked.length) throw notFound({ key: 'pluginManager.errors.processNotFound' }, 'Process not found')
     await recordAudit(tx, ctx, {
       action: 'plugins.process-restart',
       targetType: 'plugin',

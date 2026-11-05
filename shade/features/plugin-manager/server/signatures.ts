@@ -39,7 +39,7 @@ export function signatureOf(file: Record<string, unknown>, trusted: readonly Tru
   const known = trusted.find(candidate => candidate.name === key)
   if (!known) return { status: 'unknown', key: key || null }
   if (!signatureMatches(file, known, signature.value)) {
-    throw validation('The signature does not match: the file was changed after it was signed', [{ path: 'signature', message: `Not signed by ${known.name} as it is now` }])
+    throw validation({ key: 'pluginManager.errors.signatureMismatch' }, 'The signature does not match: the file was changed after it was signed', [{ path: 'signature', message: `Not signed by ${known.name} as it is now` }])
   }
   return { status: 'trusted', key: known.name }
 }

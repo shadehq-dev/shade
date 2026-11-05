@@ -1,0 +1,9 @@
+{
+  "notify": {
+    "errors": {
+      "attachmentsAtOnce": "Bijlagen gaan alleen mee met een melding die meteen verstuurd wordt",
+      "notLater": "Niet met een later tijdstip",
+      "pluginsOwn": "Meldingen horen bij een plugin: gebruik de context die SHADE de code van de plugin gaf"
+    }
+  }
+}

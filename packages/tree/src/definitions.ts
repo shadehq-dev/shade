@@ -38,6 +38,8 @@ export interface ComponentIssue {
   /** Where: `props.<name>`, `defaults.<name>`, `variants.<name>.classes`, `slots.<name>`, `tree.<path>`. */
   path: string
   message: string
+  /** The message's translation key (decision 0029), for the admin; absent for a message with a value in it. */
+  key?: string
 }
 
 export type ValidateComponentResult = { ok: true, tree: NodeTree } | { ok: false, issues: ComponentIssue[] }
@@ -78,8 +80,8 @@ export function validateComponent(definition: ComponentDefinition, rules: Compon
   const { name, types = {}, ...treeRules } = rules
   const items: Record<string, NonNullable<ReturnType<NonNullable<TypeEnvironment['sources']>>>> = {}
   for (const [prop, property] of Object.entries(definition.props)) {
-    if (property.type === 'choice' && !property.choices?.length) issues.push({ path: `props.${prop}.choices`, message: 'A choice needs its choices' })
-    if (property.source !== undefined && property.type !== 'source') issues.push({ path: `props.${prop}.source`, message: 'Only a data source property names a source' })
+    if (property.type === 'choice' && !property.choices?.length) issues.push({ path: `props.${prop}.choices`, message: 'A choice needs its choices', key: 'tree.errors.choiceNeedsChoices' })
+    if (property.source !== undefined && property.type !== 'source') issues.push({ path: `props.${prop}.source`, message: 'Only a data source property names a source', key: 'tree.errors.sourceOnlyOnSource' })
     if (property.type === 'source' && property.source) {
       const item = types.sources?.({ source: property.source })
       if (item) items[prop] = item
@@ -96,7 +98,7 @@ export function validateComponent(definition: ComponentDefinition, rules: Compon
   }
   for (const [variant, { classes = [] }] of Object.entries(definition.variants)) {
     for (const [at, id] of classes.entries()) {
-      if (!ClassId.safeParse(id).success) issues.push({ path: `variants.${variant}.classes.${at}`, message: 'A class id: letters, digits, - and _' })
+      if (!ClassId.safeParse(id).success) issues.push({ path: `variants.${variant}.classes.${at}`, message: 'A class id: letters, digits, - and _', key: 'tree.errors.classId' })
     }
   }
   if (definition.defaultVariant !== undefined && !Object.hasOwn(definition.variants, definition.defaultVariant)) {
@@ -109,12 +111,12 @@ export function validateComponent(definition: ComponentDefinition, rules: Compon
     components: other => (other === name ? undefined : treeRules.components?.(other)),
     expressions: createExpressionChecker({ ...types, props: propertyTypes(definition.props, items) })
   })
-  if (!checked.ok) issues.push(...checked.issues.map(issue => ({ path: issue.path ? `tree.${issue.path}` : 'tree', message: issue.message })))
+  if (!checked.ok) issues.push(...checked.issues.map(issue => ({ path: issue.path ? `tree.${issue.path}` : 'tree', message: issue.message, ...(issue.key ? { key: issue.key } : {}) })))
   else {
     const placed = placedSlots(checked.tree.nodes)
     for (const slot of Object.keys(definition.slots)) if (!placed.has(slot)) issues.push({ path: `slots.${slot}`, message: `The slot ${slot} is not placed in the component` })
     for (const slot of placed) if (!Object.hasOwn(definition.slots, slot)) issues.push({ path: 'tree', message: `The tree places a slot ${slot} the component doesn't declare` })
-    if (instancesIn(checked.tree.nodes).has(name)) issues.push({ path: 'tree', message: 'A component can\'t hold itself' })
+    if (instancesIn(checked.tree.nodes).has(name)) issues.push({ path: 'tree', message: 'A component can\'t hold itself', key: 'tree.errors.componentHoldsItself' })
   }
   return issues.length || !checked.ok ? { ok: false, issues } : { ok: true, tree: checked.tree }
 }

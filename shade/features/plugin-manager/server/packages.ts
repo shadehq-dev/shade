@@ -5,7 +5,7 @@ import type * as z from 'zod'
 import type { ServiceContext } from '../../../kernel/context'
 import { announce } from '../../../kernel/coordination/follow'
 import type { DbOrTx } from '../../../kernel/db'
-import { conflict, forbidden, fromZodError, isShadeError, notFound, parseInput, validation, type ShadeError } from '../../../kernel/errors'
+import { conflict, forbidden, fromZodError, INVALID_INPUT, isShadeError, notFound, parseInput, validation, type ShadeError } from '../../../kernel/errors'
 import { assertCan, assertSignedIn, can } from '../../../kernel/permissions'
 import { capabilitiesBeyond, derivedCapabilities, describeCapabilities, hasCapabilities, type CapabilityName, type ResolvedCapabilities } from '../../../kernel/plugins/capabilities'
 import { satisfiesVersion } from '../../../kernel/plugins/compat'
@@ -112,7 +112,7 @@ function checkPackage(file: unknown, trusted: readonly TrustedPluginKey[]): { pk
     }
     throw checked.error
   }
-  if (checked.trust.by !== 'signature') throw forbidden('Only server packages signed with a trusted key can be installed as trusted plugins')
+  if (checked.trust.by !== 'signature') throw forbidden({ key: 'pluginManager.errors.signedOnly' }, 'Only server packages signed with a trusted key can be installed as trusted plugins')
   return { pkg: checked.pkg, signedBy: checked.trust.key }
 }
 
@@ -182,14 +182,14 @@ export function packageProblems(file: unknown): { pkg: PluginPackageFile } | { r
   const claimed = TRUST_CLAIM_KEYS.filter(key => Object.hasOwn(whole, key))
   if (claimed.length) {
     const claims = trustClaimProblems(whole)
-    return { reason: 'invalid', error: validation('Invalid input', claimed.map((key, at) => ({ path: key, message: claims[at]! }))) }
+    return { reason: 'invalid', error: validation(INVALID_INPUT, 'Invalid input', claimed.map((key, at) => ({ path: key, message: claims[at]! }))) }
   }
   if (!satisfiesVersion(SHADE_VERSION, pkg.shade)) {
-    return { reason: 'shade', error: validation('Invalid input', [{ path: 'shade', message: `This package works with SHADE ${pkg.shade}; this is SHADE ${SHADE_VERSION}` }]) }
+    return { reason: 'shade', error: validation(INVALID_INPUT, 'Invalid input', [{ path: 'shade', message: `This package works with SHADE ${pkg.shade}; this is SHADE ${SHADE_VERSION}` }]) }
   }
   const foreign = importedModules(pkg.files['plugin.mjs']!).filter(name => !name.startsWith('node:') && !(SHARED_MODULES as readonly string[]).includes(name))
   if (foreign.length) {
-    return { reason: 'modules', error: validation('Invalid input', [{ path: 'files.plugin.mjs', message: `This package imports modules this SHADE doesn't share: ${foreign.join(', ')}` }]) }
+    return { reason: 'modules', error: validation(INVALID_INPUT, 'Invalid input', [{ path: 'files.plugin.mjs', message: `This package imports modules this SHADE doesn't share: ${foreign.join(', ')}` }]) }
   }
   return { pkg }
 }
@@ -212,7 +212,7 @@ const newOf = (uses: readonly string[], before: readonly string[]) => uses.filte
  */
 export async function summaryOf(db: DbOrTx, pkg: PluginPackageFile, signedBy: string | null): Promise<PluginPackageSummary> {
   if (isUntrustedPlugin(pkg.name)) {
-    throw validation('Invalid input', [{ path: 'name', message: `An untrusted ${pkg.name} plugin is installed; remove it first` }])
+    throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'name', message: `An untrusted ${pkg.name} plugin is installed; remove it first` }])
   }
   const [installed] = await db.select({ version: pluginPackages.version, package: pluginPackages.package }).from(pluginPackages).where(eq(pluginPackages.name, pkg.name))
   const inDevelopment = installedPlugins().some(plugin => plugin.name === pkg.name)
@@ -426,7 +426,7 @@ export async function storePackage(tx: DbOrTx, ctx: ServiceContext, input: { pkg
   const on = agreedOptional(summary.consent, accepted.capabilities)
   const unaccepted = summary.newUses.filter(use => !accepted.uses.includes(use))
   if (unaccepted.length) {
-    throw validation('Agree to what this plugin can do', [{ path: 'accepted', message: `Not agreed to: uses ${unaccepted.join(', ')}` }])
+    throw validation({ key: 'pluginManager.errors.agreeCan' }, 'Agree to what this plugin can do', [{ path: 'accepted', message: `Not agreed to: uses ${unaccepted.join(', ')}` }])
   }
   const values = { version: pkg.version, package: file, signedBy, approvalId, installedBy: teamMemberIdOf(ctx) }
   await tx.insert(pluginPackages).values({ name: pkg.name, ...values })
@@ -448,7 +448,7 @@ export async function removePluginPackage(ctx: ServiceContext, name: string): Pr
     const dependents = enabledDependents(name, new Map((await tx.select().from(pluginsTable)).map(row => [row.name, row])))
     if (dependents.length) throw conflict({ key: 'pluginManager.errors.neededBy', params: { plugins: dependents.map(other => `"${other}"`).join(', '), plugin: name } }, `${dependents.map(other => `"${other}"`).join(', ')} need "${name}": switch them off first`)
     const [removed] = await tx.delete(pluginPackages).where(eq(pluginPackages.name, name)).returning()
-    if (!removed) throw notFound('Package not found')
+    if (!removed) throw notFound({ key: 'pluginManager.errors.packageNotFound' }, 'Package not found')
     await tx.update(pluginsTable).set({ enabled: false }).where(eq(pluginsTable.name, name))
     // What was agreed to goes with the package: installed again, it is asked again.
     await tx.delete(pluginCapabilities).where(eq(pluginCapabilities.plugin, name))
@@ -658,7 +658,7 @@ export function pluginPackageFile(ctx: ServiceContext, loaded: readonly LoadedPl
   assertSignedIn(ctx.actor)
   const pkg = loaded.find(({ pkg }) => pkg.name === name && pkg.version === version)?.pkg
   const contents = path.startsWith('admin-dist/') ? pkg?.files[path] : undefined
-  if (contents === undefined) throw notFound('File not found')
+  if (contents === undefined) throw notFound({ key: 'pluginManager.errors.fileNotFound' }, 'File not found')
   return { contents, type: path.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8' }
 }
 

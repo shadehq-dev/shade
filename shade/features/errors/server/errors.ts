@@ -170,7 +170,7 @@ export async function reportPluginPartError(
 ): Promise<void> {
   assertSignedIn(ctx.actor)
   const report = parseInput(PluginPartErrorInput, input)
-  if (!knownPart(report.plugin, report.part, report.id)) throw notFound('No such part of an installed plugin')
+  if (!knownPart(report.plugin, report.part, report.id)) throw notFound({ key: 'errors.errors.noSuchPart' }, 'No such part of an installed plugin')
   const source = `plugin:${report.plugin}` as const
   const scope = `${report.part} ${report.id}`
   const part: ErrorReport = {
@@ -319,7 +319,7 @@ export async function setErrorResolved(ctx: ServiceContext, id: string, input: z
     const [updated] = key
       ? await tx.update(errorLog).set({ resolvedAt: resolved ? now : null }).where(eq(errorLog.id, key)).returning()
       : []
-    if (!updated) throw notFound('Error not found')
+    if (!updated) throw notFound({ key: 'errors.errors.notFound' }, 'Error not found')
     await recordAudit(tx, ctx, {
       action: resolved ? 'errors.resolve' : 'errors.reopen',
       targetType: 'error',

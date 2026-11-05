@@ -101,7 +101,7 @@ export async function listPluginHealth(ctx: ServiceContext, plugin?: string, now
 /** One plugin's health (`plugins.read`); NOT_FOUND for a plugin that is not installed. */
 export async function pluginHealth(ctx: ServiceContext, plugin: string, now = new Date()): Promise<PluginHealth> {
   const [health] = await listPluginHealth(ctx, plugin, now)
-  if (!health) throw notFound('Plugin not found')
+  if (!health) throw notFound({ key: 'pluginManager.errors.pluginNotFound' }, 'Plugin not found')
   return health
 }
 

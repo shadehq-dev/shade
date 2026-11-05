@@ -15,7 +15,7 @@ export const DataQuery = Locale.extend({
     try {
       return JSON.parse(text) as unknown
     } catch {
-      issue.addIssue({ code: 'custom', message: 'Invalid JSON' })
+      issue.addIssue({ code: 'custom', message: 'Invalid JSON', params: { key: 'api.errors.invalidJson' } })
       return z.NEVER
     }
   })
@@ -56,7 +56,7 @@ export const entry = async (c: Ctx) => c.json(await getPublicEntry(c.var.ctx, pa
 export async function pluginRead(c: Ctx) {
   const path = c.req.path.slice('/api/v1/content'.length) || '/'
   const match = matchPluginRead(path)
-  if (!match) throw notFound('Unknown read route')
+  if (!match) throw notFound({ key: 'api.errors.unknownReadRoute' }, 'Unknown read route')
   const queryValues = Object.fromEntries(Object.entries(c.req.queries()).map(([key, values]) => [key, values.length === 1 ? values[0]! : values]))
   const answer = await readPluginModel(c.var.ctx, path, queryValues)
   if (!(answer instanceof Response)) return c.json(answer ?? null)

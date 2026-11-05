@@ -33,6 +33,16 @@
     "save": "Openingstijden opslaan",
     "timeZone": "Tijden staan in de tijdzone van de site, {zone}: die wijzig je onder Instellingen.",
     "buffer": "Vrije tijd rond elke afspraak (minuten)",
-    "bufferHelp": "Voor en na elke afspraak vrij gehouden, om op te ruimen of te reizen. 0: direct achter elkaar."
+    "bufferHelp": "Voor en na elke afspraak vrij gehouden, om op te ruimen of te reizen. 0: direct achter elkaar.",
+    "errors": {
+      "bookingNotFound": "Boeking niet gevonden",
+      "notFound": "Agenda niet gevonden",
+      "pluginsOwn": "Agenda’s horen bij een plugin: gebruik de context die SHADE de code van de plugin gaf",
+      "endsBeforeStart": "Eindigt voordat het begint",
+      "notATime": "Geen geldige tijd",
+      "periodsOverlap": "Perioden op één dag mogen elkaar niet overlappen",
+      "cannotBook": "Dit tijdstip kan niet worden geboekt",
+      "fullyBooked": "Dit tijdstip is volgeboekt"
+    }
   }
 }

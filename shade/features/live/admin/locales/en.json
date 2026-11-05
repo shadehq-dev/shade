@@ -1,0 +1,9 @@
+{
+  "live": {
+    "errors": {
+      "topic": "A live topic is 1 to 200 letters, digits and :._-",
+      "pluginsOwn": "Live updates are a plugin's own: use the context SHADE gave the plugin's code",
+      "notATopic": "Not a live topic"
+    }
+  }
+}

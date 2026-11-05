@@ -33,6 +33,16 @@
     "save": "Save opening hours",
     "timeZone": "Times are in the site's time zone, {zone}: change it under Settings.",
     "buffer": "Free time around each booking (minutes)",
-    "bufferHelp": "Kept free before and after every booking, to clean up or travel. 0: back to back."
+    "bufferHelp": "Kept free before and after every booking, to clean up or travel. 0: back to back.",
+    "errors": {
+      "bookingNotFound": "Booking not found",
+      "notFound": "Calendar not found",
+      "pluginsOwn": "Calendars are a plugin's own: use the context SHADE gave the plugin's code",
+      "endsBeforeStart": "Ends before it starts",
+      "notATime": "Not a time",
+      "periodsOverlap": "Periods on one day may not overlap",
+      "cannotBook": "This time cannot be booked",
+      "fullyBooked": "This time is fully booked"
+    }
   }
 }

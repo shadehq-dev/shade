@@ -95,6 +95,10 @@
         "saved": "Alerts updated",
         "saveFailed": "Could not change the alerts"
       }
+    },
+    "errors": {
+      "notFound": "Error not found",
+      "noSuchPart": "No such part of an installed plugin"
     }
   }
 }

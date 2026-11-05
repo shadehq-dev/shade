@@ -15,7 +15,7 @@ import { body, param } from '../input'
 export const fileLimit = bodyLimit({
   maxSize: MAX_SANDBOX_PACKAGE_BYTES * 2,
   onError: () => {
-    throw validation('The sandbox package is larger than 1 MB')
+    throw validation({ key: 'api.errors.sandboxPackageTooLarge' }, 'The sandbox package is larger than 1 MB')
   }
 })
 

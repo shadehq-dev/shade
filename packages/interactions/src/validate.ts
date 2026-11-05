@@ -28,6 +28,8 @@ export interface InteractionIssue {
   /** `trees.page-1.0.animation.keyframes.1.opacity`. */
   path: string
   message: string
+  /** The message's translation key (decision 0029), for the admin; absent for a message with a value in it. */
+  key?: string
 }
 
 export type ValidateInteractionsResult
@@ -293,7 +295,7 @@ interface Context {
  * many trees never meets `MAX_VALUES` as one document.
  */
 export function validateInteractions(untrusted: unknown, options: ValidateInteractionsOptions = {}): ValidateInteractionsResult {
-  const notJson: ValidateInteractionsResult = { ok: false, issues: [{ code: 'structure', path: '', message: 'Interactions are plain JSON data' }] }
+  const notJson: ValidateInteractionsResult = { ok: false, issues: [{ code: 'structure', path: '', message: 'Interactions are plain JSON data', key: 'interactions.errors.notJson' }] }
   let tooLarge: string | null
   try {
     tooLarge = inputProblem(untrusted)
@@ -364,7 +366,7 @@ export function validateInteractions(untrusted: unknown, options: ValidateIntera
 export function validateTreeInteractions(treeId: string, untrusted: unknown, options: ValidateInteractionsOptions = {}):
   | { ok: true, interactions: Interaction[] }
   | { ok: false, issues: InteractionIssue[] } {
-  if (!isName(treeId, TREE_ID)) return { ok: false, issues: [{ code: 'name', path: 'trees', message: 'Not a valid tree id' }] }
+  if (!isName(treeId, TREE_ID)) return { ok: false, issues: [{ code: 'name', path: 'trees', message: 'Not a valid tree id', key: 'interactions.errors.treeId' }] }
   const result = validateInteractions({ version: INTERACTIONS_VERSION, trees: { [treeId]: untrusted } }, options)
   return result.ok ? { ok: true, interactions: result.interactions.trees[treeId]! } : result
 }

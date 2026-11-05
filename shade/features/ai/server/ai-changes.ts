@@ -125,18 +125,18 @@ registerPendingAiChanges(async ctx => (await listAiChanges(ctx, { pendingOnly: t
 export async function revertAiChange(ctx: ServiceContext, versionId: string, query: z.input<typeof RevertAiChangeQuery>): Promise<{ versionId: string }> {
   const { collection } = parseInput(RevertAiChangeQuery, query)
   assertCan(ctx.actor, `collections.${collection}.update` as never)
-  if (ctx.actor!.role === 'ai') throw forbidden('AI accounts cannot revert AI changes')
+  if (ctx.actor!.role === 'ai') throw forbidden({ key: 'ai.errors.aiCannotRevert' }, 'AI accounts cannot revert AI changes')
   const model = readable(ctx, collection)[0]
-  if (!model) throw notFound('Version not found')
+  if (!model) throw notFound({ key: 'common.errors.versionNotFound' }, 'Version not found')
   const parts = partsOf(model)
   const id = normalizeUuid(versionId)
   const [version] = id ? await ctx.db.select({ entryId: parts.parent, createdAt: parts.created }).from(parts.versions).where(eq(parts.id, id)) : []
-  if (!version) throw notFound('Version not found')
+  if (!version) throw notFound({ key: 'common.errors.versionNotFound' }, 'Version not found')
   const [previous] = await ctx.db.select({ id: parts.id }).from(parts.versions)
     .where(and(eq(parts.parent, version.entryId as string), lt(parts.created, version.createdAt as Date)))
     .orderBy(desc(parts.created))
     .limit(1)
-  if (!previous) throw validation('This was created by the AI: delete it to undo it', [])
+  if (!previous) throw validation({ key: 'ai.errors.createdByAi' }, 'This was created by the AI: delete it to undo it', [])
   const entry = await getEntry(ctx, collection, version.entryId as string)
   const restored = await restoreEntryVersion(ctx, collection, entry.id, previous.id as string, { baseVersionId: entry.meta.latestVersionId })
   return { versionId: restored.meta.latestVersionId! }

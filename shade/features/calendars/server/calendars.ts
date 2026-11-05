@@ -3,7 +3,7 @@ import { and, count, eq, getTableName, gt, inArray, lt, ne } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
-import { conflict, forbidden, notFound, parseInput, validation } from '../../../kernel/errors'
+import { conflict, forbidden, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors'
 import { requirePluginCapability } from '../../../kernel/plugins/capabilities'
 import { normalizeUuid, toIso } from '../../../kernel/service-helpers'
 import { recordAudit } from '../../audit/server'
@@ -52,7 +52,7 @@ const toBooking = (row: BookingRow): CalendarBooking => ({
 
 /** The plugin whose context this is, with the `calendars` capability. FORBIDDEN for any other context. */
 async function callingPlugin(ctx: ServiceContext): Promise<string> {
-  return (await requirePluginCapability(ctx, 'calendars', () => forbidden('Calendars are a plugin\'s own: use the context SHADE gave the plugin\'s code'))).plugin
+  return (await requirePluginCapability(ctx, 'calendars', () => forbidden({ key: 'calendars.errors.pluginsOwn' }, 'Calendars are a plugin\'s own: use the context SHADE gave the plugin\'s code'))).plugin
 }
 
 /** A plugin's calendar by its key, created closed (no opening hours) the first time. */
@@ -69,7 +69,7 @@ export async function ensureCalendar(ctx: ServiceContext, key: string, name: str
 async function calendarRow(db: DbOrTx, id: string, source: string): Promise<CalendarRow> {
   const key = normalizeUuid(id)
   const [row] = key ? await db.select().from(calendarsTable).where(and(eq(calendarsTable.id, key), eq(calendarsTable.source, source))) : []
-  if (!row) throw notFound('Calendar not found')
+  if (!row) throw notFound({ key: 'calendars.errors.notFound' }, 'Calendar not found')
   return row
 }
 
@@ -155,7 +155,7 @@ export async function reserveSlot(
 ): Promise<CalendarBooking> {
   const source = await callingPlugin(ctx)
   const start = new Date(input.start)
-  if (Number.isNaN(start.getTime())) throw validation('Invalid input', [{ path: 'start', message: 'Not a time' }])
+  if (Number.isNaN(start.getTime())) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'start', message: 'Not a time', key: 'calendars.errors.notATime' }])
   return ctx.db.transaction(async (tx) => {
     const [row] = await tx.select().from(calendarsTable).where(eq(calendarsTable.id, (await calendarRow(tx, input.calendarId, source)).id)).for('update')
     const settings = StoredCalendarSettings.parse(row!.settings)
@@ -164,7 +164,7 @@ export async function reserveSlot(
     const slot = slotsOn(settings, date, timeZone).find(candidate => candidate.start.getTime() === start.getTime())
     const today = localParts(now, timeZone).date
     if (!slot || start.getTime() < now.getTime() + settings.noticeMinutes * 60_000 || date > addDays(today, settings.daysAhead)) {
-      throw conflict('This time cannot be booked')
+      throw conflict({ key: 'calendars.errors.cannotBook' }, 'This time cannot be booked')
     }
     const buffer = settings.bufferMinutes * 60_000
     const [taken] = await tx.select({ value: count() }).from(calendarBookings).where(and(
@@ -173,7 +173,7 @@ export async function reserveSlot(
       lt(calendarBookings.startsAt, new Date(slot.end.getTime() + buffer)),
       gt(calendarBookings.endsAt, new Date(slot.start.getTime() - buffer))
     ))
-    if ((taken?.value ?? 0) >= settings.capacity) throw conflict('This time is fully booked')
+    if ((taken?.value ?? 0) >= settings.capacity) throw conflict({ key: 'calendars.errors.fullyBooked' }, 'This time is fully booked')
     const [booking] = await tx.insert(calendarBookings)
       .values({ calendarId: row!.id, startsAt: slot.start, endsAt: slot.end, source, reference: input.reference })
       .returning()
@@ -191,7 +191,7 @@ export async function cancelBooking(ctx: ServiceContext, id: string): Promise<Ca
   const [row] = key
     ? await ctx.db.update(calendarBookings).set({ status: 'canceled' }).where(and(eq(calendarBookings.id, key), eq(calendarBookings.source, source))).returning()
     : []
-  if (!row) throw notFound('Booking not found')
+  if (!row) throw notFound({ key: 'calendars.errors.bookingNotFound' }, 'Booking not found')
   return toBooking(row)
 }
 

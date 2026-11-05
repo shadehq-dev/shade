@@ -78,7 +78,7 @@ describe('an unexpected error', () => {
       const response = await createApp(runtime).request('/api/plugins/some-plugin/anything')
       expect(response.status).toBe(500)
       const body = await response.text()
-      expect(JSON.parse(body)).toEqual({ error: { code: 'INTERNAL', message: 'Internal server error' } })
+      expect(JSON.parse(body)).toEqual({ error: { code: 'INTERNAL', message: 'Internal server error', key: 'common.errors.internal' } })
       expect(body).not.toContain('never-served')
       expect(body).not.toContain('x'.repeat(32))
     } finally {

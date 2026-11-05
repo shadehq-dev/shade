@@ -17,6 +17,6 @@ export const slugField: SharedFieldType<SlugField> = {
   ...textLike,
   slugSource: true,
   translatable: true,
-  schema: (field, { required }) => ({ value: required && !field.allowEmpty ? Slug.min(1, REQUIRED) : Slug }),
+  schema: (field, { required }) => ({ value: required && !field.allowEmpty ? Slug.refine(value => value.length >= 1, REQUIRED) : Slug }),
   emptyValue: () => ''
 }

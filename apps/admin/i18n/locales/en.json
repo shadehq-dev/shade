@@ -20,7 +20,27 @@
       "buildHookRedirect": "The build hook answered with a redirect to {target}. Update the build hook address to the new one.",
       "buildHookRedirectNowhere": "The build hook answered with a redirect. Update the build hook address to the new one.",
       "webhookRedirect": "The webhook answered with a redirect to {target}. Update the webhook address to the new one.",
-      "webhookRedirectNowhere": "The webhook answered with a redirect. Update the webhook address to the new one."
+      "webhookRedirectNowhere": "The webhook answered with a redirect. Update the webhook address to the new one.",
+      "invalidInput": "Invalid input",
+      "notFound": "Not found",
+      "forbidden": "Forbidden",
+      "unauthorized": "Unauthorized",
+      "conflict": "Conflict",
+      "rateLimited": "Too many requests. Try again later.",
+      "serviceUnavailable": "Service unavailable",
+      "internal": "Internal server error",
+      "required": "Required",
+      "expectedNumber": "Expected a number",
+      "expectedBoolean": "Expected true or false",
+      "signInFirst": "Sign in first",
+      "versionNotFound": "Version not found",
+      "nothingToPublish": "Nothing to publish yet: save first",
+      "codeOrPasskey": "Give a two-factor code or a passkey, not both and never neither",
+      "signInAgain": "Sign in again: the password or the second factor is not right",
+      "passwordOrFactor": "The password or the second factor is not right",
+      "serviceNotUser": "A service acts as itself, not as a signed-in user",
+      "systemNotUser": "Core's own work is not a signed-in user",
+      "cursorText": "A cursor is the text a list gave"
     },
     "time": {
       "justNow": "just now"
@@ -176,6 +196,69 @@
       "title": "Background work is not running: no worker container answers",
       "description": "Scheduled publish, retention, email retries and the plugins' schedules wait until a container with the worker container role (SHADE_API_ROLE=worker) runs. Ask whoever runs this instance to start one.",
       "lastSeen": "The last heartbeat came in at {at}, from {worker}."
+    }
+  },
+  "api": {
+    "errors": {
+      "idempotencyKeyRunning": "A request with this Idempotency-Key is still running",
+      "apiTokenRequired": "A valid API token is required",
+      "errorReportTooLarge": "An error report is at most 16 KB",
+      "errorReportsFromSiteOnly": "Error reports are taken from the site only",
+      "invalidJson": "Invalid JSON",
+      "invalidSignature": "Invalid signature",
+      "liveUnavailable": "Live updates are not available just now",
+      "mcpOnlyForAi": "MCP is only available to AI accounts",
+      "noFileReceived": "No file received (expected multipart field \"file\")",
+      "bodyNotJson": "Request body is not valid JSON",
+      "otherSitesRefused": "Requests from other sites are refused",
+      "hostUrlAndToken": "SHADE_HOST_URL and SHADE_HOST_TOKEN go together: set both to run services, or neither",
+      "idempotencyKeyFormat": "Send an Idempotency-Key header of 8–128 printable characters",
+      "sendEmailAddress": "Send an email address",
+      "pluginNotRunning": "The plugin is not running",
+      "sandboxPackageTooLarge": "The sandbox package is larger than 1 MB",
+      "serverPackageTooLarge": "The server package is larger than 10 MB",
+      "idempotencyKeyReused": "This Idempotency-Key was used for a different request",
+      "unknownPluginRoute": "Unknown plugin route",
+      "unknownReadRoute": "Unknown read route",
+      "uploadTooLarge": "Upload too large",
+      "userRolesRefuse": "Your user roles do not allow this"
+    }
+  },
+  "tree": {
+    "errors": {
+      "choiceNeedsChoices": "A choice needs its choices",
+      "classId": "A class id: letters, digits, - and _",
+      "componentHoldsItself": "A component can't hold itself",
+      "logicNotHere": "A condition or loop cannot stand here: its parent holds nothing",
+      "answerNamesRoute": "A route's answer names its route, and only it does",
+      "slotOutsideComponent": "A slot can only stand in a component's own tree",
+      "slotNotHere": "A slot cannot stand here: its parent holds nothing",
+      "protoKey": "A tree cannot hold the key __proto__",
+      "embedNotHere": "An embed can only stand where blocks may (not in a paragraph, a heading, a list or a table row)",
+      "islandInIsland": "An island cannot be inside another island",
+      "islandNotHere": "An island cannot stand here: its parent only holds certain elements or text (such as a list, a table row or a select)",
+      "sourceOnlyOnSource": "Only a data source property names a source",
+      "keyOnlyOnKeydown": "Only a keydown is narrowed to a key",
+      "itemsOnlyOnList": "Only a list says what its items are",
+      "keptTypes": "Only text, a number or on/off is kept in the browser",
+      "textNotHere": "Text cannot stand here"
+    }
+  },
+  "styles": {
+    "errors": {
+      "imageLeftOut": "An image that is no longer in the media library was left out",
+      "notJson": "Styles are plain JSON data"
+    }
+  },
+  "interactions": {
+    "errors": {
+      "notJson": "Interactions are plain JSON data",
+      "treeId": "Not a valid tree id"
+    }
+  },
+  "expressions": {
+    "errors": {
+      "formulaIsText": "A formula is text"
     }
   }
 }

@@ -133,7 +133,33 @@
       "webhookAddress": "Gebruik een adres zoals https://www.example.com"
     },
     "errors": {
-      "alreadyInRelease": "Staat al in de release \"{release}\""
+      "alreadyInRelease": "Staat al in de release \"{release}\"",
+      "frontendListed": "Deze frontend staat er al",
+      "frontendNotFound": "Frontend niet gevonden",
+      "buildHookHttps": "Een build-hook begint met https://",
+      "addressExample": "Gebruik een adres zoals https://www.example.com",
+      "collectionNotFound": "Collectie niet gevonden",
+      "liveNoRelease": "Items van deze collectie staan live zodra ze bewaard zijn: ze kunnen niet in een release",
+      "liveNoReview": "Items van deze collectie staan live zodra ze bewaard zijn: er valt niets te beoordelen",
+      "liveNoSchedule": "Items van deze collectie staan live zodra ze bewaard zijn: er valt niets in te plannen",
+      "releaseNotFound": "Release niet gevonden",
+      "releasePublished": "Deze release is al gepubliceerd",
+      "savedAgain": "Dit is zojuist opnieuw bewaard: probeer het opnieuw",
+      "notInRelease": "Deze pagina of dit item zit niet in de release",
+      "releaseEmpty": "Voeg eerst een pagina of item aan de release toe",
+      "releaseChanged": "De release is gewijzigd terwijl de items werden gecontroleerd: publiceer hem opnieuw",
+      "nothingPublished": "Er is niets gepubliceerd: sommige pagina's of items kunnen nog niet live",
+      "saveFirst": "Bewaar eerst de pagina of het item",
+      "nothingNewToReview": "Niets nieuws te beoordelen: de nieuwste versie staat al live",
+      "reviewNotFound": "Beoordelingsverzoek niet gevonden",
+      "reviewDecided": "Over dit beoordelingsverzoek is al beslist",
+      "releaseOnlyPublish": "Een release kan alleen gepland worden om te publiceren",
+      "timeInFuture": "Kies een tijd in de toekomst",
+      "timePassed": "Deze tijd is al voorbij",
+      "timeWithinYear": "Kies een tijd binnen een jaar",
+      "atMostAYear": "Hooguit een jaar vooruit",
+      "scheduleNotFound": "Planning niet gevonden",
+      "scheduleDone": "Deze planning is al uitgevoerd of geannuleerd"
     }
   }
 }

@@ -8,5 +8,5 @@ import { CapabilityDataSchema } from '../../../kernel/plugins/capabilities'
  */
 export const FilesParamsSchema = z.strictObject({
   maxBytes: z.number().int().min(1).max(10 * 1024 * 1024 * 1024),
-  data: CapabilityDataSchema.refine(data => data.personal !== 'user', { message: 'Files are not kept per user: use personal "person", and find and erase them in the plugin\'s personalData part', path: ['personal'] })
+  data: CapabilityDataSchema.refine(data => data.personal !== 'user', { message: 'Files are not kept per user: use personal "person", and find and erase them in the plugin\'s personalData part', params: { key: 'files.errors.notPerUser' }, path: ['personal'] })
 })

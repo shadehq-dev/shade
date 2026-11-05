@@ -139,7 +139,8 @@
       "serviceFailed": "{name} antwoordde niet: {message}",
       "bodyTooLarge": "De inhoud van een aanroep is hoogstens 1 MB",
       "personalDataNoHost": "De dienst {name} bewaart persoonsgegevens, en er is geen host ingesteld om hem te bereiken: stel SHADE_HOST_URL en SHADE_HOST_TOKEN in",
-      "tokenStopped": "De beheerder die {name} goedkeurde is niet meer actief, dus zijn token zou niet werken: trek de dienst in en keur hem opnieuw goed"
+      "tokenStopped": "De beheerder die {name} goedkeurde is niet meer actief, dus zijn token zou niet werken: trek de dienst in en keur hem opnieuw goed",
+      "notDeclaration": "Dit is geen beschrijving van een dienst"
     }
   }
 }

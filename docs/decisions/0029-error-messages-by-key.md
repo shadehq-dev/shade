@@ -1,6 +1,6 @@
 # 0029 — Error messages by key
 
-**Status: Accepted** (4 November 2026), **built** the same day (points 1 to 3; point 4 started). Written for the refinement review's finding "server errors translated by
+**Status: Accepted** (4 November 2026), **built** the same day (points 1 to 3; point 4 started), point 4 finished on 5 November 2026. Written for the refinement review's finding "server errors translated by
 English sentence" (API 8). It amends [0009](0009-the-sdk-contract-and-where-plugins-appear.md) and
 [0018](0018-privacy-and-the-european-market.md) in the pull request that builds it.
 
@@ -42,6 +42,17 @@ in English.
   starting a payment, the test email, the site's languages and users' roles. The messages for developers (kv, files,
   the sandbox bridge, MCP, a plugin's manifest) stay sentences; moving the fixed sentences of `errors.nl.json` follows,
   feature by feature (roadmap).
+- Point 4, finished (5 November 2026): every fixed sentence of core, the API and the packages the website plugin
+  passes on (tree, styles, interactions, expressions) has a key, and `apps/admin/i18n/labels/errors.nl.json` is gone.
+  The keys are the features' `<feature>.errors`, and the shell's `common.errors` (what several parts say: "Invalid
+  input", "Not found", "Required"…), `api.errors`, `tree.errors`, `styles.errors`, `interactions.errors` and
+  `expressions.errors`. A helper called with nothing (`notFound()`, `rateLimited()`) says its own sentence by its
+  `common.errors` key; "Invalid input" is `validation(INVALID_INPUT, 'Invalid input', issues)`, and `fromZodError`
+  keys it too. An issue gives its key right after its message (`message: '…', key: '…'`), a zod refinement in its
+  params (`message: '…', params: { key: '…' }`), which `fromZodError` carries onto the issue; zod's own checks with a
+  message (`.regex`, `z.url`, `z.literal`, `.min`) became refinements so they can. The developers' messages (kv,
+  files, live, notify) have keys like the rest; the sandbox bridge's answers to a plugin's code stay sentences. `messages.test.ts` now refuses a fixed sentence
+  without its key; plugins keep `errors.nl.json` until 1.0 (point 3).
 - `apps/admin/scripts/messages.test.ts` checks that every key a service uses is in English and Dutch; for a plugin,
   `checkPluginTexts` checks its keys are its own (`<plugin>.`, camel-cased) and in its admin texts.
 

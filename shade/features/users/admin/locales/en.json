@@ -71,7 +71,24 @@
       "mayNotGive": "You may not give the role {role}",
       "mayNotTake": "You may not take the role {role}",
       "mayNotGiveHere": "You may not give the role {role} here",
-      "mayNotTakeHere": "You may not take the role {role} here"
+      "mayNotTakeHere": "You may not take the role {role} here",
+      "ownRolesOnly": "A plugin gives only its own user roles",
+      "ownRoles": "A user cannot change their own roles",
+      "confirmOnAccount": "Confirm your address on the account page, with your password",
+      "membershipNotFound": "Membership not found",
+      "noPluginRole": "No plugin has this user role",
+      "noConfirmedUser": "No user account with a confirmed address",
+      "requestUserOnly": "Only the signed-in user of this request gives roles",
+      "confirmedOnly": "Roles are given only to accounts with a confirmed address",
+      "setUpEmail": "Set up email first: users confirm their address by email",
+      "passwordWrong": "That password is not right",
+      "resetTokenInBody": "The reset token belongs in the request body",
+      "hasRole": "The user has this role already",
+      "alreadyConfirmed": "This address is confirmed already",
+      "linkExpired": "This link no longer works",
+      "stillNeeded": "User accounts are still needed by a plugin with user roles or routes: switch it off first",
+      "userNotFound": "User not found",
+      "signedInOnly": "Only a signed-in user gives roles"
     }
   }
 }

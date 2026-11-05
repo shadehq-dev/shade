@@ -15,7 +15,7 @@ export const Languages = z.object({
 }).superRefine((value, ctx) => {
   const seen = new Set([value.default])
   value.others.forEach((other, index) => {
-    if (seen.has(other.code)) ctx.addIssue({ code: 'custom', path: ['others', index, 'code'], message: 'Each language only once' })
+    if (seen.has(other.code)) ctx.addIssue({ code: 'custom', path: ['others', index, 'code'], message: 'Each language only once', params: { key: 'settings.errors.languageTwice' } })
     seen.add(other.code)
   })
 })
@@ -41,7 +41,7 @@ export const TimeZone = z.string().max(64).refine((zone) => {
   } catch {
     return false
   }
-}, { message: 'Unknown time zone' })
+}, { message: 'Unknown time zone', params: { key: 'settings.errors.unknownTimeZone' } })
 
 export const SiteSettings = z.object({
   siteName: z.string().trim().min(1).max(120),

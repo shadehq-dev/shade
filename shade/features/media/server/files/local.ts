@@ -93,9 +93,9 @@ export function resolveKey(root: string, key: string): string {
     || key.startsWith('/')
     || /^[a-z]:/i.test(key)
     || key.split('/').some(segment => segment === '' || segment === '.' || segment === '..')
-  if (unsafe) throw validation('Invalid storage key')
+  if (unsafe) throw validation({ key: 'media.errors.invalidStorageKey' }, 'Invalid storage key')
   const base = path.resolve(root)
   const resolved = path.resolve(base, key)
-  if (!resolved.startsWith(base + path.sep)) throw validation('Invalid storage key')
+  if (!resolved.startsWith(base + path.sep)) throw validation({ key: 'media.errors.invalidStorageKey' }, 'Invalid storage key')
   return resolved
 }

@@ -34,7 +34,7 @@ const VALUES_PER_NODE = 64
  * checked after parsing), or holding a `__proto__` key, which schemas would silently drop and careless code could
  * turn into a prototype change. Iterative, so it never overflows the stack, and stops at the first problem.
  */
-export function inputProblem(input: unknown, limits: TreeLimits = {}): { code: 'too-large' | 'structure', message: string } | null {
+export function inputProblem(input: unknown, limits: TreeLimits = {}): { code: 'too-large' | 'structure', message: string, key?: string } | null {
   const maxNodes = limits.maxNodes ?? DEFAULT_MAX_NODES
   const maxDepth = limits.maxDepth ?? DEFAULT_MAX_DEPTH
   // An event's action list holds an expression three levels below the element's (events, a handler, its actions).
@@ -47,7 +47,7 @@ export function inputProblem(input: unknown, limits: TreeLimits = {}): { code: '
     if (++values > valueLimit) return { code: 'too-large', message: `The tree is too large (more than ${maxNodes} nodes)` }
     if (value === null || typeof value !== 'object') continue
     if (depth > depthLimit) return { code: 'too-large', message: `The tree is nested too deeply (more than ${maxDepth} levels)` }
-    if (!Array.isArray(value) && Object.hasOwn(value, '__proto__')) return { code: 'structure', message: 'A tree cannot hold the key __proto__' }
+    if (!Array.isArray(value) && Object.hasOwn(value, '__proto__')) return { code: 'structure', message: 'A tree cannot hold the key __proto__', key: 'tree.errors.protoKey' }
     for (const child of Array.isArray(value) ? value : Object.values(value)) stack.push({ value: child, depth: depth + 1 })
   }
   return null

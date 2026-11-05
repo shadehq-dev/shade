@@ -50,18 +50,18 @@ const where = (target: ScheduleTarget) => and(
 async function checkTarget(ctx: ServiceContext, target: ScheduleTarget, action: ScheduleAction): Promise<string | null> {
   if (target.type === 'release') {
     assertCan(ctx.actor, 'releases.manage')
-    if (action !== 'publish') throw validation('A release can only be scheduled to publish')
+    if (action !== 'publish') throw validation({ key: 'publishing.errors.releaseOnlyPublish' }, 'A release can only be scheduled to publish')
     const release = await getRelease(ctx, target.id)
-    if (release.status !== 'open') throw conflict('This release is already published')
+    if (release.status !== 'open') throw conflict({ key: 'publishing.errors.releasePublished' }, 'This release is already published')
     return null
   }
   const collection = getCollection(target.collection)
-  if (!collection) throw notFound('Collection not found')
-  if (collection.drafts === false) throw validation('Entries of this collection are live when saved: there is nothing to schedule')
+  if (!collection) throw notFound({ key: 'publishing.errors.collectionNotFound' }, 'Collection not found')
+  if (collection.drafts === false) throw validation({ key: 'publishing.errors.liveNoSchedule' }, 'Entries of this collection are live when saved: there is nothing to schedule')
   assertCan(ctx.actor, actionFor(target, 'publish'))
   const entry = await getEntry(ctx, target.collection, target.id)
   if (action !== 'publish') return null
-  if (!entry.meta.latestVersionId) throw validation('Nothing to publish yet: save first')
+  if (!entry.meta.latestVersionId) throw validation({ key: 'common.errors.nothingToPublish' }, 'Nothing to publish yet: save first')
   return entry.meta.latestVersionId
 }
 
@@ -107,12 +107,12 @@ export async function createSchedule(ctx: ServiceContext, input: z.input<typeof 
   const { timeZone } = await readSiteSettings(ctx.db)
   const runAt = zonedInstant(date, time, timeZone)
   const now = Date.now()
-  if (runAt.getTime() <= now) throw validation('Choose a time in the future', [{ path: 'time', message: 'This time has passed' }])
-  if (runAt.getTime() > now + YEAR_MS) throw validation('Choose a time within a year', [{ path: 'date', message: 'At most a year ahead' }])
+  if (runAt.getTime() <= now) throw validation({ key: 'publishing.errors.timeInFuture' }, 'Choose a time in the future', [{ path: 'time', message: 'This time has passed', key: 'publishing.errors.timePassed' }])
+  if (runAt.getTime() > now + YEAR_MS) throw validation({ key: 'publishing.errors.timeWithinYear' }, 'Choose a time within a year', [{ path: 'date', message: 'At most a year ahead', key: 'publishing.errors.atMostAYear' }])
 
   const row = await ctx.db.transaction(async (tx) => {
     // Kept only while it is still the latest, the entry's row held until the schedule is in (`lockLatestVersion`).
-    if (versionId && target.type === 'entry' && await lockLatestVersion(tx, target.collection, target.id) !== versionId) throw conflict('This was saved again just now: try again')
+    if (versionId && target.type === 'entry' && await lockLatestVersion(tx, target.collection, target.id) !== versionId) throw conflict({ key: 'publishing.errors.savedAgain' }, 'This was saved again just now: try again')
     await tx.update(scheduledPublications)
       .set({ status: 'canceled', error: 'Replaced by a new schedule', ranAt: new Date() })
       .where(and(where(target), eq(scheduledPublications.action, action), eq(scheduledPublications.status, 'pending')))
@@ -164,13 +164,13 @@ export async function cancelSchedule(ctx: ServiceContext, id: string): Promise<S
   assertSignedIn(ctx.actor)
   const t = scheduledPublications
   const [row] = await ctx.db.select().from(t).where(eq(t.id, id))
-  if (!row) throw notFound('Schedule not found')
+  if (!row) throw notFound({ key: 'publishing.errors.scheduleNotFound' }, 'Schedule not found')
   const target = targetOf(row)
   assertCan(ctx.actor, actionFor(target, 'publish'))
-  if (row.status !== 'pending') throw conflict('This schedule already ran or was canceled')
+  if (row.status !== 'pending') throw conflict({ key: 'publishing.errors.scheduleDone' }, 'This schedule already ran or was canceled')
   const updated = await ctx.db.transaction(async (tx) => {
     const [changed] = await tx.update(t).set({ status: 'canceled', error: 'Canceled', ranAt: new Date() }).where(and(eq(t.id, id), eq(t.status, 'pending'))).returning()
-    if (!changed) throw conflict('This schedule already ran or was canceled')
+    if (!changed) throw conflict({ key: 'publishing.errors.scheduleDone' }, 'This schedule already ran or was canceled')
     await recordAudit(tx, ctx, { action: 'publishing.unschedule', targetType: target.type, targetId: target.id, summary: `Canceled the scheduled ${row.action}`, meta: { scheduleId: id } })
     return changed
   })

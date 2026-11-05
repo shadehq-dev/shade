@@ -59,6 +59,13 @@
       "resend": "Send again",
       "resent": "It is sent again",
       "resendFailed": "It could not be sent again"
+    },
+    "errors": {
+      "deliveryNotFound": "Delivery not found",
+      "noPluginSends": "No plugin that is on sends these events",
+      "notInCapability": "Not in the plugin's webhooks capability",
+      "addressNotFound": "Webhook address not found",
+      "pluginsOwn": "Webhook events are a plugin's own: use the context SHADE gave the plugin's code"
     }
   }
 }

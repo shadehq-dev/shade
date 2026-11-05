@@ -118,7 +118,20 @@
     "errors": {
       "tooLarge": "\"{file}\" is groter dan {mb} MB",
       "unsupportedType": "Het bestandstype van \"{file}\" wordt niet ondersteund: gebruik {types}",
-      "stillUsed": "\"{file}\" wordt nog gebruikt in {pages}. Haal het daar eerst weg."
+      "stillUsed": "\"{file}\" wordt nog gebruikt in {pages}. Haal het daar eerst weg.",
+      "aiAccountsAltOnly": "AI-accounts mogen alleen de alt-tekst wijzigen",
+      "aiClientsAltOnly": "AI-clients mogen alleen de alt-tekst wijzigen",
+      "atMostIds": "Hoogstens 100 id's",
+      "cropTooSmall": "Kies een deel van de afbeelding van minstens 10 pixels per zijde",
+      "invalidStorageKey": "Ongeldige opslagsleutel",
+      "notFound": "Mediabestand niet gevonden",
+      "cropImagesOnly": "Alleen foto's en afbeeldingen kunnen worden bijgesneden (geen pdf's of gifs)",
+      "replacePdf": "Vervang een pdf door een pdf",
+      "replaceFont": "Vervang een lettertype door een WOFF2-lettertype",
+      "replaceImage": "Vervang een afbeelding door een afbeelding",
+      "cropFailed": "De afbeelding kon niet worden bijgesneden",
+      "fileMissing": "Het opgeslagen bestand ontbreekt",
+      "liveAltText": "Deze afbeelding staat op de live site, dus een mens stelt de alt-tekst in via de mediabibliotheek. AI-accounts mogen afbeeldingen beschrijven die nog niet gepubliceerd zijn."
     }
   }
 }

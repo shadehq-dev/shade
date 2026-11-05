@@ -75,9 +75,9 @@ export async function updateEmailSettings(ctx: ServiceContext, input: z.input<ty
       // Fixed messages, so the admin can show them in Dutch too.
       const needed = await neededBy(tx, CAPABILITY)
       const visitors = needed.capabilities.includes('user-accounts'), plugins = needed.plugins
-      if (visitors && plugins) throw conflict('Email is still needed by user accounts and a plugin that sends email: switch them off first')
-      if (visitors) throw conflict('Email is still needed by user accounts: switch them off first')
-      if (plugins) throw conflict('Email is still needed by a plugin that sends email: switch it off first')
+      if (visitors && plugins) throw conflict({ key: 'email.errors.neededByAccountsAndPlugin' }, 'Email is still needed by user accounts and a plugin that sends email: switch them off first')
+      if (visitors) throw conflict({ key: 'email.errors.neededByAccounts' }, 'Email is still needed by user accounts: switch them off first')
+      if (plugins) throw conflict({ key: 'email.errors.neededByPlugin' }, 'Email is still needed by a plugin that sends email: switch it off first')
     }
     const changedSecrets = await writeCapabilitySettings(tx, ctx, CAPABILITY, settings, { smtpPassword, brevoApiKey })
     await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'service', targetId: CAPABILITY, summary: `Updated the email settings (${settings.driver})`, meta: { secrets: changedSecrets } })
@@ -89,7 +89,7 @@ async function driverFor(ctx: ServiceContext, settings: EmailSettings): Promise<
   if (ctx.mail) return ctx.mail
   const secrets = await readCapabilitySecrets(ctx, CAPABILITY, ['smtpPassword', 'brevoApiKey'])
   if (settings.driver === 'brevo') {
-    if (!secrets.brevoApiKey) throw conflict('Email is not set up: the Brevo API key is missing')
+    if (!secrets.brevoApiKey) throw conflict({ key: 'email.errors.noBrevoKey' }, 'Email is not set up: the Brevo API key is missing')
     return createBrevoDriver({ apiKey: secrets.brevoApiKey })
   }
   return createSmtpDriver({ ...settings.smtp, password: secrets.smtpPassword ?? null })
@@ -159,7 +159,7 @@ export async function sendEmail(ctx: ServiceContext, input: z.input<typeof Email
   await requireCapability(ctx, 'email')
   const plugin = pluginOfContext(ctx)
   if (!plugin) assertCan(ctx.actor, 'email.send')
-  if (plugin && options.source !== undefined) throw forbidden('A plugin\'s email is its own: leave out the source, SHADE names the plugin')
+  if (plugin && options.source !== undefined) throw forbidden({ key: 'email.errors.sourceNotAllowed' }, 'A plugin\'s email is its own: leave out the source, SHADE names the plugin')
   const source = plugin ?? options.source
   if (!source) throw new Error('Core\'s own email names its source')
   const refused = async (error: unknown) => {
@@ -180,7 +180,7 @@ export async function sendEmail(ctx: ServiceContext, input: z.input<typeof Email
     throw await refused(error)
   }
   const { settings, secrets } = await stored(ctx.db)
-  if (!settings || (!ctx.mail && !isConfigured(settings, secrets))) throw await refused(conflict('Email is not set up'))
+  if (!settings || (!ctx.mail && !isConfigured(settings, secrets))) throw await refused(conflict({ key: 'email.errors.notSetUp' }, 'Email is not set up'))
   try {
     await (await driverFor(ctx, settings)).send({ ...message, from: { name: settings.fromName, address: settings.fromAddress } })
   } catch (error) {

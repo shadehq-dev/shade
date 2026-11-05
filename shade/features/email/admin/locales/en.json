@@ -59,7 +59,13 @@
     },
     "secretUnreadable": "Enter the secret again",
     "errors": {
-      "sendingFailed": "Sending failed: {reason}"
+      "sendingFailed": "Sending failed: {reason}",
+      "sourceNotAllowed": "A plugin's email is its own: leave out the source, SHADE names the plugin",
+      "notSetUp": "Email is not set up",
+      "noBrevoKey": "Email is not set up: the Brevo API key is missing",
+      "neededByPlugin": "Email is still needed by a plugin that sends email: switch it off first",
+      "neededByAccountsAndPlugin": "Email is still needed by user accounts and a plugin that sends email: switch them off first",
+      "neededByAccounts": "Email is still needed by user accounts: switch them off first"
     }
   }
 }

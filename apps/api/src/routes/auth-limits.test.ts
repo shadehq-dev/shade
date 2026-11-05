@@ -90,7 +90,7 @@ describe.skipIf(!TEST_DATABASE_URL)('SHADE’s limits in front of Better Auth', 
     const before = reached.length
     const refused = await send(last)
     expect(refused.status, last).toBe(429)
-    expect(await refused.json()).toEqual({ error: { code: 'RATE_LIMITED', message: 'Too many requests. Try again later.' } })
+    expect(await refused.json()).toEqual({ error: { code: 'RATE_LIMITED', message: 'Too many requests. Try again later.', key: 'common.errors.rateLimited' } })
     expect(refused.headers.get('ratelimit-limit')).toBe('10')
     expect(refused.headers.get('retry-after')).toBeTruthy()
     expect(reached.length, 'a refused attempt never reaches Better Auth').toBe(before)

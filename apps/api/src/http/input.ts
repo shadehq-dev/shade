@@ -29,7 +29,7 @@ export function jsonOf(text: string): unknown {
   try {
     return JSON.parse(text)
   } catch {
-    throw validation('Request body is not valid JSON')
+    throw validation({ key: 'api.errors.bodyNotJson' }, 'Request body is not valid JSON')
   }
 }
 

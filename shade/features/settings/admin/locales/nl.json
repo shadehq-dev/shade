@@ -55,7 +55,11 @@
       "noList": "De lijst met licenties van derden komt mee met een gebouwde SHADE-image; deze ontwikkelserver heeft hem niet."
     },
     "errors": {
-      "noLanguage": "De site heeft geen taal \"{locale}\""
+      "noLanguage": "De site heeft geen taal \"{locale}\"",
+      "languageTwice": "Elke taal maar één keer",
+      "fontFamily": "Alleen letters, cijfers, spaties en streepjes",
+      "defaultLanguageLocked": "De standaardtaal kan niet meer veranderen als er inhoud is: alle opgeslagen tekst is in die taal",
+      "unknownTimeZone": "Onbekende tijdzone"
     }
   }
 }

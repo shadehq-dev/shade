@@ -35,6 +35,9 @@
       "done": "Niets verwijderd | {deleted} gegeven verwijderd | {deleted} gegevens verwijderd",
       "kept": "{kept} gegeven is bewaard omdat de wet dat vraagt. | {kept} gegevens zijn bewaard omdat de wet dat vraagt.",
       "failed": "De gegevens konden niet worden verwijderd"
+    },
+    "errors": {
+      "signInToDownload": "Log in om je gegevens te downloaden"
     }
   }
 }

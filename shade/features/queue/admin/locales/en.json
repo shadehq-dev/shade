@@ -1,0 +1,7 @@
+{
+  "queue": {
+    "errors": {
+      "pluginsOwn": "Jobs are a plugin's own: use the context SHADE gave the plugin's code"
+    }
+  }
+}

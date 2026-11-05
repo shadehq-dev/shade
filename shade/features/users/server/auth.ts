@@ -96,7 +96,7 @@ export function createUserAuth(options: UserAuthOptions) {
       // Auth's own `GET /reset-password/:token` would put the token in the query string of a redirect: never served.
       // (`disabledPaths` compares whole paths, so it can't name a path with the token in it.)
       before: createAuthMiddleware(async (ctx) => {
-        if (ctx.path === RESET_REDIRECT_PATH) throw new APIError('NOT_FOUND', { message: 'Not found' })
+        if (ctx.path === RESET_REDIRECT_PATH) throw new APIError('NOT_FOUND', { message: 'Not found', key: 'common.errors.notFound' })
       })
     },
     // Better Auth asks at creation too; without the setting (no database yet) it trusts no origin.
@@ -147,7 +147,7 @@ export function createUserAuth(options: UserAuthOptions) {
       autoSignInAfterVerification: false,
       // Better Auth's own `GET /verify-email` never confirms: only SHADE's route does, calling it without a request.
       beforeEmailVerification: async (_user, request) => {
-        if (request) throw new APIError('FORBIDDEN', { message: 'Confirm your address on the account page, with your password' })
+        if (request) throw new APIError('FORBIDDEN', { message: 'Confirm your address on the account page, with your password', key: 'users.errors.confirmOnAccount' })
       },
       sendVerificationEmail: async ({ user, url: link, token }) =>
         options.sendMail({ kind: 'verify', to: user.email, name: user.name, url: confirmationLink(link, token, await options.siteOrigin()) })
@@ -297,13 +297,13 @@ export async function confirmUserAddress(auth: UserAuth, db: Database, raw: Conf
   const payload = await verifyJWT(input.token, auth.options.secret ?? '')
   // A link for changing an address carries more (`updateTo`, `requestType`); users cannot change theirs.
   const email = typeof payload?.email === 'string' && payload.updateTo === undefined && payload.requestType === undefined ? payload.email.toLowerCase() : null
-  if (!email) throw validation('This link no longer works')
+  if (!email) throw validation({ key: 'users.errors.linkExpired' }, 'This link no longer works')
   const [user] = await db.select({ id: users.id, emailVerified: users.emailVerified, hash: userAccounts.password })
     .from(users)
     .leftJoin(userAccounts, and(eq(userAccounts.userId, users.id), eq(userAccounts.providerId, 'credential')))
     .where(eq(users.email, email))
-  if (!user) throw validation('This link no longer works')
-  if (!user.hash || !await verifyPassword(input.password, user.hash, { line: 'users' })) throw unauthorized('That password is not right')
+  if (!user) throw validation({ key: 'users.errors.linkExpired' }, 'This link no longer works')
+  if (!user.hash || !await verifyPassword(input.password, user.hash, { line: 'users' })) throw unauthorized({ key: 'users.errors.passwordWrong' }, 'That password is not right')
   try {
     if (!user.emailVerified) {
       // Without a request: Better Auth's own check (`beforeEmailVerification`) lets only this call through.
@@ -314,7 +314,7 @@ export async function confirmUserAddress(auth: UserAuth, db: Database, raw: Conf
     return { headers: signedIn.headers }
   } catch (error) {
     // The link expired a moment ago, or the password changed meanwhile: Better Auth's refusals, as SHADE's.
-    if (isAPIError(error) && error.statusCode < 500) throw error.statusCode === 401 ? unauthorized('That password is not right') : validation('This link no longer works')
+    if (isAPIError(error) && error.statusCode < 500) throw error.statusCode === 401 ? unauthorized({ key: 'users.errors.passwordWrong' }, 'That password is not right') : validation({ key: 'users.errors.linkExpired' }, 'This link no longer works')
     throw error
   }
 }

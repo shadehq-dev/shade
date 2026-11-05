@@ -17,7 +17,7 @@ export const revert = async (c: Ctx) =>
  */
 export async function mcp(c: Ctx) {
   const ctx = c.var.ctx
-  if (ctx.actor?.role !== 'ai') throw forbidden('MCP is only available to AI accounts')
+  if (ctx.actor?.role !== 'ai') throw forbidden({ key: 'api.errors.mcpOnlyForAi' }, 'MCP is only available to AI accounts')
   const sent = c.req.method === 'POST' ? await c.req.json().catch(() => undefined) : undefined
   // Only the tools of plugins that are on (decision 0007).
   const tools = activeMcpTools()

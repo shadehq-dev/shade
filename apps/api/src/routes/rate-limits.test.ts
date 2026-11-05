@@ -119,7 +119,7 @@ describe.skipIf(!TEST_DATABASE_URL)('rate limits on Valkey, shared by the contai
     const refused = await send(one, '203.0.113.7', limit)
     const after = Date.now()
     expect(refused.status).toBe(429)
-    expect(await refused.json()).toEqual({ error: { code: 'RATE_LIMITED', message: 'Too many requests. Try again later.' } })
+    expect(await refused.json()).toEqual({ error: { code: 'RATE_LIMITED', message: 'Too many requests. Try again later.', key: 'common.errors.rateLimited' } })
     // Retry-After: the seconds until the window, aligned to the clock, ends; the same as RateLimit-Reset.
     const end = (at: number) => (Math.floor(at / windowMs) + 1) * windowMs
     const retryAfter = Number(refused.headers.get('retry-after'))

@@ -35,6 +35,9 @@
       "done": "Nothing deleted | Deleted {deleted} record | Deleted {deleted} records",
       "kept": "{kept} record was kept because the law requires it. | {kept} records were kept because the law requires it.",
       "failed": "Could not delete the data"
+    },
+    "errors": {
+      "signInToDownload": "Sign in to download your data"
     }
   }
 }

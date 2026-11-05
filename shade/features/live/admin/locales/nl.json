@@ -1,0 +1,9 @@
+{
+  "live": {
+    "errors": {
+      "topic": "Een live onderwerp is 1 tot 200 letters, cijfers en :._-",
+      "pluginsOwn": "Live updates horen bij een plugin: gebruik de context die SHADE de code van de plugin gaf",
+      "notATopic": "Geen live onderwerp"
+    }
+  }
+}

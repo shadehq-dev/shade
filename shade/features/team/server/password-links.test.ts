@@ -62,7 +62,7 @@ describe.skipIf(!TEST_DATABASE_URL)('password links', () => {
     expect(await resetPasswordWithLink(ctx(), { token, newPassword: 'een-nieuw-wachtwoord' })).toEqual({ ok: true })
     expect(await verifyPassword('een-nieuw-wachtwoord', await passwordOf(bea.id))).toBe(true)
     expect(await test.db.$count(tables.authSessions)).toBe(0) // every session ended
-    await expect(resetPasswordWithLink(ctx(), { token, newPassword: 'nog-een-wachtwoord' })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'token' }] })
+    await expect(resetPasswordWithLink(ctx(), { token, newPassword: 'nog-een-wachtwoord' })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'token', key: 'team.errors.linkInvalid' }] })
 
     const entries = (await listAudit(system(), { action: 'team.password' })).items.map(item => item.summary)
     expect(entries).toEqual(expect.arrayContaining(['Asked for a password reset link', 'Set own password with an emailed link']))

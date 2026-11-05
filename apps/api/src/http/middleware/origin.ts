@@ -35,7 +35,7 @@ export function fromElsewhere(c: Context<AppEnv>, rule: OriginRule): boolean {
  * Refuses (through the API's error handler) a request from another site, by the rule `ruleOf` gives, with `refusal`'s
  * error (FORBIDDEN by default).
  */
-export function originGuard(ruleOf: (c: Context<AppEnv>) => OriginRule | Promise<OriginRule>, refusal: () => Error = () => forbidden('Requests from other sites are refused')): MiddlewareHandler<AppEnv> {
+export function originGuard(ruleOf: (c: Context<AppEnv>) => OriginRule | Promise<OriginRule>, refusal: () => Error = () => forbidden({ key: 'api.errors.otherSitesRefused' }, 'Requests from other sites are refused')): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     if (fromElsewhere(c, await ruleOf(c))) throw refusal()
     return next()

@@ -64,7 +64,7 @@ export async function contextFromToken(
   const ctx = baseContext(c.var.runtime, via)
   const match = c.req.header('authorization')?.match(/^Bearer\s+(\S+)$/i)
   if (match?.[1]) ctx.actor = await resolveApiToken(ctx, match[1], kind)
-  if (!ctx.actor) throw unauthorized('A valid API token is required')
+  if (!ctx.actor) throw unauthorized({ key: 'api.errors.apiTokenRequired' }, 'A valid API token is required')
   return ctx
 }
 

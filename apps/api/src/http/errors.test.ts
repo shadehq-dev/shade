@@ -74,7 +74,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log over HTTP (decision 0019)', (
       headers: { 'content-type': 'application/json', 'cookie': 'shade.session_token=abc', 'x-forwarded-for': '203.0.113.31' }
     })
     expect(res.status).toBe(500)
-    expect(await res.json()).toEqual({ error: { code: 'INTERNAL', message: 'Internal server error' } })
+    expect(await res.json()).toEqual({ error: { code: 'INTERNAL', message: 'Internal server error', key: 'common.errors.internal' } })
     // Recorded after the answer (not waited for).
     const rows = await vi.waitFor(async () => {
       const found = await test.db.select().from(tables.errorLog)

@@ -45,6 +45,8 @@ export interface TreeIssue {
   /** The node it concerns; absent for problems of the whole tree. */
   nodeId?: NodeId | undefined
   message: string
+  /** The message's translation key (decision 0029), for the admin; absent for a message with a value in it. */
+  key?: string
 }
 
 /** What `validateTree` needs to know of a plugin's visitor route: what it declares it answers, as a type of the expressions. */
@@ -97,6 +99,12 @@ export type ValidateTreeResult
 const listPath = (list: ListName) => list.startsWith('slot:') ? `slots.${list.slice(5)}` : list
 
 const ID_TOKEN = /^[A-Za-z][\w-]{0,63}$/
+
+/** A refinement's translation key (`params: { key }`, decision 0029), carried onto its issue. */
+function keyOf(issue: { code: string, params?: unknown }): { key?: string } {
+  const key = issue.code === 'custom' ? (issue.params as { key?: unknown } | undefined)?.key : undefined
+  return typeof key === 'string' ? { key } : {}
+}
 
 /**
  * Checks untrusted input (from the editor, the API or the AI) as a node tree of the current version. Collects every
@@ -155,7 +163,7 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
   // 3. Structure.
   const parsed = NodeTree.safeParse(input)
   if (!parsed.success) {
-    return { ok: false, issues: parsed.error.issues.map(issue => ({ code: 'structure', path: issue.path.map(String).join('.'), message: issue.message })) }
+    return { ok: false, issues: parsed.error.issues.map(issue => ({ code: 'structure', path: issue.path.map(String).join('.'), message: issue.message, ...keyOf(issue) })) }
   }
 
   // 4. Per node.
@@ -166,7 +174,7 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
   const kind = options.kind ?? 'page'
   const languages = options.languages ? new Set([options.languages.default, ...options.languages.others ?? []]) : null
 
-  const report = (code: IssueCode, path: string, nodeId: string | undefined, message: string) => issues.push({ code, path, nodeId, message })
+  const report = (code: IssueCode, path: string, nodeId: string | undefined, message: string, key?: string) => issues.push({ code, path, nodeId, message, ...(key ? { key } : {}) })
 
   const checkText = (text: Translated, path: string, nodeId: string) => {
     if (!languages || !options.languages) return
@@ -468,7 +476,7 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
       if (place.depth > maxDepth) report('too-deep', path, node.id, `Nodes may be nested at most ${maxDepth} levels deep`)
 
       const problem = placementProblem(place, node, options)
-      if (problem) report(problem.code, path, node.id, problem.message)
+      if (problem) report(problem.code, path, node.id, problem.message, problem.key)
       checkLocks(node, path)
 
       let inner = scope

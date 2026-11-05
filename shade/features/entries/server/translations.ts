@@ -272,8 +272,8 @@ export function cleanTranslation(fields: readonly FieldDescriptor[], data: Data,
  * language has: the lines are matched by position, so each must be translated in its place (decision 7). Paths are
  * relative to `data`, under `base`.
  */
-export function lineCountIssues(fields: readonly FieldDescriptor[], data: Data, translation: Translation, base = ''): { path: string, message: string }[] {
-  const issues: { path: string, message: string }[] = []
+export function lineCountIssues(fields: readonly FieldDescriptor[], data: Data, translation: Translation, base = ''): { path: string, message: string, key?: string }[] {
+  const issues: { path: string, message: string, key?: string }[] = []
   const at = (name: string) => (base ? `${base}.${name}` : name)
   for (const field of fields) {
     const value = translation[field.name]
@@ -288,7 +288,7 @@ export function lineCountIssues(fields: readonly FieldDescriptor[], data: Data, 
         if (index >= 0) issues.push(...lineCountIssues(nested.fields, items[index]!, item, at(`${field.name}.${index}`)))
       }
     } else if (field.kind === 'textarea' && (field as { lines?: boolean }).lines && linesOf(value).length && linesOf(value).length !== linesOf(data[field.name]).length) {
-      issues.push({ path: at(field.name), message: 'Translate each line in its place: as many lines as the default language' })
+      issues.push({ path: at(field.name), message: 'Translate each line in its place: as many lines as the default language', key: 'entries.errors.translateLines' })
     }
   }
   return issues

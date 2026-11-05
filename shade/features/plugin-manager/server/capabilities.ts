@@ -112,7 +112,7 @@ export function agreedOptional(consent: CapabilityConsent, accepted: AcceptedCap
   if (missing.length || off.length) {
     // Each named with what it asks for: "users (role staff: bookings.cancel)", "http (new)".
     const named = [...missing, ...off].map(item => `${item.name} (${item.more.length ? item.more.join(', ') : 'new'})`)
-    throw validation('Agree to what this plugin may do', [{ path: 'accepted', message: `Not agreed to: ${named.join('; ')}` }])
+    throw validation({ key: 'pluginManager.errors.agreeMay' }, 'Agree to what this plugin may do', [{ path: 'accepted', message: `Not agreed to: ${named.join('; ')}` }])
   }
   const on = new Set<CapabilityName>()
   for (const item of consent.capabilities) {
@@ -200,7 +200,7 @@ export async function instanceCapabilityEnvironment(db: DbOrTx): Promise<Capabil
 export async function capabilityStates(ctx: ServiceContext, plugin: string, given?: CapabilityEnvironment): Promise<PluginCapabilitiesView> {
   assertCan(ctx.actor, 'plugins.read')
   const declared = await declaredOf(ctx.db, plugin)
-  if (!declared) throw notFound('Plugin not found')
+  if (!declared) throw notFound({ key: 'pluginManager.errors.pluginNotFound' }, 'Plugin not found')
   const env = given ?? await instanceCapabilityEnvironment(ctx.db)
   const rows = new Map((await ctx.db.select().from(pluginCapabilities).where(eq(pluginCapabilities.plugin, plugin))).map(row => [row.capability, row]))
   const capabilities: PluginCapabilityView[] = []
@@ -224,14 +224,14 @@ export async function setOptionalCapability(ctx: ServiceContext, plugin: string,
   assertCan(ctx.actor, 'plugins.manage')
   const { on } = parseInput(SetOptionalCapabilityInput, input)
   const name = CapabilityNameSchema.safeParse(capability)
-  if (!name.success) throw notFound('Capability not found')
+  if (!name.success) throw notFound({ key: 'pluginManager.errors.capabilityNotFound' }, 'Capability not found')
   const view = await ctx.db.transaction(async (tx): Promise<PluginCapabilityView> => {
     // One change at a time, as installs and switches (`shade:plugins`).
     await advisoryLock(tx, 'plugins')
     const declared = await declaredOf(tx, plugin)
     const entry = declared?.resolved[name.data]
     const env = given ?? await instanceCapabilityEnvironment(tx)
-    if (!declared || !entry) throw notFound('Capability not found')
+    if (!declared || !entry) throw notFound({ key: 'pluginManager.errors.capabilityNotFound' }, 'Capability not found')
     if (entry.need !== 'optional') throw validation({ key: 'pluginManager.errors.capabilityRequired', params: { capability: name.data } }, `The ${name.data} capability is required: it is on while the plugin is installed`)
     const verdict = judgeCapability(name.data, entry, declared.trust, env, plugin)
     if (on && verdict.state !== 'active') throw validation(verdict.sentences.join('; '))

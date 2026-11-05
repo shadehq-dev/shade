@@ -6,7 +6,7 @@ import type { Paginated } from '../../../kernel/common'
 import { and, asc, count, desc, eq, ilike, inArray, like, or, sql, type SQL } from 'drizzle-orm'
 import * as z from 'zod'
 import type { ServiceContext } from '../../../kernel/context'
-import { conflict, forbidden, notFound, parseInput, validation } from '../../../kernel/errors'
+import { conflict, forbidden, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors'
 import { createVariants, cropImage, readImageInfo, stripMetadata, type ImageInfo } from './images'
 import { assertCan } from '../../../kernel/permissions'
 import type { FilesDriver } from './files'
@@ -88,10 +88,10 @@ async function withTranslations(db: DbOrTx, storage: FilesDriver, rows: MediaRow
 
 async function findRow(db: DbOrTx, id: string, lock = false): Promise<MediaRow> {
   const key = normalizeUuid(id)
-  if (!key) throw notFound('Media item not found')
+  if (!key) throw notFound({ key: 'media.errors.notFound' }, 'Media item not found')
   const query = db.select().from(mediaTable).where(eq(mediaTable.id, key))
   const [row] = lock ? await query.for('update') : await query
-  if (!row) throw notFound('Media item not found')
+  if (!row) throw notFound({ key: 'media.errors.notFound' }, 'Media item not found')
   return row
 }
 
@@ -156,7 +156,7 @@ export async function listMedia(ctx: ServiceContext, query: z.input<typeof Parse
   const where = and(...conditions)
   const { limit, offset } = pageOf(parsed)
   const order = MEDIA_SORTS[parsed.sort ?? '-createdAt']
-  if (!order) throw validation('Invalid input', [{ path: 'sort', message: `Sort by one of: ${Object.keys(MEDIA_SORTS).join(', ')}` }])
+  if (!order) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'sort', message: `Sort by one of: ${Object.keys(MEDIA_SORTS).join(', ')}` }])
   const [rows, [total]] = await Promise.all([
     ctx.db.select().from(mediaTable).where(where).orderBy(...order, desc(mediaTable.id)).limit(limit).offset(offset),
     ctx.db.select({ value: count() }).from(mediaTable).where(where)
@@ -319,20 +319,20 @@ export async function updateMedia(ctx: ServiceContext, id: string, input: z.inpu
   assertCan(ctx.actor, 'media.update')
   const changes = parseInput(UpdateMediaInput, input)
   if (ctx.actor.role === 'ai' && (changes.focal !== undefined || changes.filename !== undefined)) {
-    throw forbidden('AI accounts may only change alt text')
+    throw forbidden({ key: 'media.errors.aiAccountsAltOnly' }, 'AI accounts may only change alt text')
   }
   // Alt text has no drafts: on an image that published content uses, a change would reach the site with the next
   // rebuild, without a person publishing it. AI users may describe images that are not live yet; a person does the
   // rest (shade-docs: content/2.guide/7.ai/1.assistants.md: the live site never changes until a human publishes).
   if (ctx.actor.role === 'ai' && (await usageOf(ctx.db, (await findRow(ctx.db, id)).id)).some(use => use.in.includes('published'))) {
-    throw conflict('This image is on the live site, so a person sets its alt text in the media library. AI accounts may describe images that are not published yet.')
+    throw conflict({ key: 'media.errors.liveAltText' }, 'This image is on the live site, so a person sets its alt text in the media library. AI accounts may describe images that are not published yet.')
   }
 
   if (changes.translations) {
     const others = new Set((await readLanguages(ctx.db)).others.map(other => other.code))
     const unknown = Object.keys(changes.translations).filter(code => !others.has(code))
     if (unknown.length) {
-      throw validation('Invalid input', unknown.map(code => ({ path: `translations.${code}`, message: `The site has no language "${code}"` })))
+      throw validation(INVALID_INPUT, 'Invalid input', unknown.map(code => ({ path: `translations.${code}`, message: `The site has no language "${code}"` })))
     }
   }
 
@@ -395,7 +395,7 @@ export async function updateMedia(ctx: ServiceContext, id: string, input: z.inpu
  */
 export async function replaceMedia(ctx: ServiceContext, id: string, file: UploadedFile): Promise<Media> {
   assertCan(ctx.actor, 'media.update')
-  if (ctx.actor.role === 'ai') throw forbidden('AI clients may only change alt text')
+  if (ctx.actor.role === 'ai') throw forbidden({ key: 'media.errors.aiClientsAltOnly' }, 'AI clients may only change alt text')
   const row = await findRow(ctx.db, id)
   const filename = sanitizeFilename(file.filename)
   if (file.data.byteLength > MAX_UPLOAD_BYTES) throw validation({ key: 'media.errors.tooLarge', params: { file: filename, mb: MAX_UPLOAD_BYTES / 1024 / 1024 } }, `"${filename}" is larger than ${MAX_UPLOAD_BYTES / 1024 / 1024} MB`)
@@ -404,9 +404,9 @@ export async function replaceMedia(ctx: ServiceContext, id: string, file: Upload
   const font = !sniffed && !document && isWoff2(file.data)
   const wasDocument = row.mime === 'application/pdf'
   const wasFont = row.mime === 'font/woff2'
-  if (wasDocument && !document) throw validation('Replace a PDF with a PDF')
-  if (wasFont && !font) throw validation('Replace a font with a WOFF2 font')
-  if (!wasDocument && !wasFont && (document || font)) throw validation('Replace an image with an image')
+  if (wasDocument && !document) throw validation({ key: 'media.errors.replacePdf' }, 'Replace a PDF with a PDF')
+  if (wasFont && !font) throw validation({ key: 'media.errors.replaceFont' }, 'Replace a font with a WOFF2 font')
+  if (!wasDocument && !wasFont && (document || font)) throw validation({ key: 'media.errors.replaceImage' }, 'Replace an image with an image')
   if (!document && !font && (!sniffed || !(ALLOWED_IMAGE_MIME as readonly string[]).includes(sniffed.mime))) {
     throw validation({ key: 'media.errors.unsupportedType', params: { file: filename, types: 'JPEG, PNG, WebP, AVIF, GIF, PDF' } }, `Unsupported file type for "${filename}": use JPEG, PNG, WebP, AVIF, GIF or PDF`)
   }
@@ -422,10 +422,10 @@ export async function replaceMedia(ctx: ServiceContext, id: string, file: Upload
  */
 export async function cropMedia(ctx: ServiceContext, id: string, input: z.input<typeof CropMediaInput>): Promise<Media> {
   assertCan(ctx.actor, 'media.update')
-  if (ctx.actor.role === 'ai') throw forbidden('AI clients may only change alt text')
+  if (ctx.actor.role === 'ai') throw forbidden({ key: 'media.errors.aiClientsAltOnly' }, 'AI clients may only change alt text')
   const crop = parseInput(CropMediaInput, input)
   const row = await findRow(ctx.db, id)
-  if (!row.mime.startsWith('image/') || row.mime === 'image/gif') throw validation('Only photos and pictures can be cropped (not PDFs or GIFs)')
+  if (!row.mime.startsWith('image/') || row.mime === 'image/gif') throw validation({ key: 'media.errors.cropImagesOnly' }, 'Only photos and pictures can be cropped (not PDFs or GIFs)')
   const rect = {
     left: Math.round(crop.x * row.width),
     top: Math.round(crop.y * row.height),
@@ -433,13 +433,13 @@ export async function cropMedia(ctx: ServiceContext, id: string, input: z.input<
     height: Math.round(crop.height * row.height)
   }
   if (rect.width < 10 || rect.height < 10 || rect.left + rect.width > row.width || rect.top + rect.height > row.height) {
-    throw validation('Invalid input', [{ path: 'width', message: 'Choose a part of the image of at least 10 pixels a side' }])
+    throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'width', message: 'Choose a part of the image of at least 10 pixels a side', key: 'media.errors.cropTooSmall' }])
   }
   const original = await ctx.files.get(row.storageKey)
-  if (!original) throw notFound('The stored file is missing')
+  if (!original) throw notFound({ key: 'media.errors.fileMissing' }, 'The stored file is missing')
   const data = await cropImage(original, row.mime, rect)
   const info = await readImageInfo(data)
-  if (!info) throw validation('The image could not be cropped')
+  if (!info) throw validation({ key: 'media.errors.cropFailed' }, 'The image could not be cropped')
   return swapFile(ctx, row, { filename: row.filename, data, image: info, summary: `Cropped "${row.filename}" to ${rect.width} × ${rect.height}`, rebuild: `Media "${row.filename}" cropped`, resetFocal: true })
 }
 

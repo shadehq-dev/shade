@@ -22,6 +22,8 @@ export interface Span {
 /** Why a formula doesn't parse, and where. */
 export interface SyntaxProblem extends Span {
   message: string
+  /** The message's translation key (decision 0029), for the admin; absent for a message with a value in it. */
+  key?: string
 }
 
 /**
@@ -148,7 +150,7 @@ const POSTFIX = 10
 
 /** Parses the `fx` bar's text to an expression, or says where and why it doesn't parse. */
 export function parseFormula(source: string): ParseResult {
-  if (typeof source !== 'string') return { ok: false, problem: { message: 'A formula is text', start: 0, end: 0 } }
+  if (typeof source !== 'string') return { ok: false, problem: { message: 'A formula is text', key: 'expressions.errors.formulaIsText', start: 0, end: 0 } }
   if (source.length > LIMITS.formula) return { ok: false, problem: { message: `A formula has at most ${LIMITS.formula} characters`, start: LIMITS.formula, end: source.length } }
   const spans = new WeakMap<Expression, Span>()
   let tokens: Token[]

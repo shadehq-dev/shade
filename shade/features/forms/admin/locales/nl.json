@@ -56,6 +56,17 @@
         "resent": "Naar {plugin} gestuurd",
         "resendFailed": "{plugin} kon hem niet ontvangen: zie Fouten"
       }
+    },
+    "errors": {
+      "cannotReceive": "Kan geen formulierinzendingen ontvangen",
+      "notFound": "Formulier niet gevonden",
+      "invalidSelect": "Geen geldige keuze",
+      "submissionNotFound": "Inzending niet gevonden",
+      "alreadyReceived": "De plugin heeft deze inzending al ontvangen",
+      "notConnected": "De plugin is niet aan dit formulier gekoppeld",
+      "beingSent": "De inzending wordt naar de plugin gestuurd",
+      "waitsForRetry": "De inzending wacht op haar volgende poging",
+      "neverSent": "Deze inzending is nooit naar de plugin gestuurd: er is niets om opnieuw te sturen"
     }
   }
 }

@@ -262,7 +262,7 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     const missing = '6d7f9a10-0000-4000-8000-000000000000'
 
     const error = await expectCode(createPage('X', 'x', tree(picture('p', missing))), 'VALIDATION')
-    expect(error.issues).toEqual([{ path: 'data.content.nodes.0.attributes.src.value', message: 'This file no longer exists in the media library' }])
+    expect(error.issues).toEqual([{ path: 'data.content.nodes.0.attributes.src.value', message: 'This file no longer exists in the media library', key: 'entries.errors.fileGone' }])
     await expectCode(createEntry(admin(), PAGES, { data: { title: 'Y', slug: 'y', seo: { image: { mediaId: missing } } } }), 'VALIDATION')
 
     const page = await createEntry(admin(), PAGES, { data: { title: 'Team', slug: 'team', seo: { image: { mediaId: image!.id } } } })
@@ -282,9 +282,9 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     ]).returning()
 
     const inTree = await expectCode(createPage('A', 'a', tree(picture('p', pdf!.id))), 'VALIDATION')
-    expect(inTree.issues).toEqual([{ path: 'data.content.nodes.0.attributes.src.value', message: 'This file is not an image' }])
+    expect(inTree.issues).toEqual([{ path: 'data.content.nodes.0.attributes.src.value', message: 'This file is not an image', key: 'entries.errors.notAnImage' }])
     const inSeo = await expectCode(createEntry(admin(), PAGES, { data: { title: 'B', slug: 'b', seo: { image: { mediaId: pdf!.id } } } }), 'VALIDATION')
-    expect(inSeo.issues).toEqual([{ path: 'data.seo.image', message: 'This file is not an image' }])
+    expect(inSeo.issues).toEqual([{ path: 'data.seo.image', message: 'This file is not an image', key: 'entries.errors.notAnImage' }])
 
     await createPage('D', 'd', tree(picture('p', photo!.id)))
   })

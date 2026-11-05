@@ -72,7 +72,7 @@ function checkedInput(input: unknown) {
   const parsed = parseInput(WebhookEndpointInput, input)
   const known = new Set(declaredEvents().map(event => event.key))
   const unknown = parsed.events.filter(event => !known.has(event))
-  if (unknown.length) throw validation('No plugin that is on sends these events', unknown.map(event => ({ path: 'events', message: `No plugin that is on sends ${event}` })))
+  if (unknown.length) throw validation({ key: 'webhooks.errors.noPluginSends' }, 'No plugin that is on sends these events', unknown.map(event => ({ path: 'events', message: `No plugin that is on sends ${event}` })))
   return { ...parsed, events: [...new Set(parsed.events)].sort() }
 }
 
@@ -104,7 +104,7 @@ export async function listWebhookEndpoints(ctx: ServiceContext): Promise<Webhook
 async function endpointRow(db: DbOrTx, id: string) {
   const key = normalizeUuid(id)
   const [row] = key ? await db.select().from(webhookEndpoints).where(eq(webhookEndpoints.id, key)) : []
-  if (!row) throw notFound('Webhook address not found')
+  if (!row) throw notFound({ key: 'webhooks.errors.addressNotFound' }, 'Webhook address not found')
   return row
 }
 
@@ -203,7 +203,7 @@ export async function resendWebhookDelivery(ctx: ServiceContext, endpointId: str
   const endpoint = await endpointRow(ctx.db, endpointId)
   const key = normalizeUuid(deliveryId)
   const [delivery] = key ? await ctx.db.select().from(webhookDeliveries).where(and(eq(webhookDeliveries.id, key), eq(webhookDeliveries.endpointId, endpoint.id))) : []
-  if (!delivery) throw notFound('Delivery not found')
+  if (!delivery) throw notFound({ key: 'webhooks.errors.deliveryNotFound' }, 'Delivery not found')
   const row = await ctx.db.transaction(async (tx) => {
     const [queued] = await tx.update(webhookDeliveries).set({ status: 'queued', attempts: 0, error: null, responseStatus: null, at: new Date() })
       .where(and(eq(webhookDeliveries.id, delivery.id), eq(webhookDeliveries.status, 'failed'))).returning()
@@ -227,7 +227,7 @@ export async function resendWebhookDelivery(ctx: ServiceContext, endpointId: str
  *   capability doesn't list.
  */
 export async function sendWebhookEvent(ctx: ServiceContext, event: string, data: unknown): Promise<number> {
-  const plugin = pluginOf(ctx, () => forbidden('Webhook events are a plugin\'s own: use the context SHADE gave the plugin\'s code'))
+  const plugin = pluginOf(ctx, () => forbidden({ key: 'webhooks.errors.pluginsOwn' }, 'Webhook events are a plugin\'s own: use the context SHADE gave the plugin\'s code'))
   const optional = installedPlugins().find(candidate => candidate.name === plugin)?.capabilities?.webhooks?.need === 'optional'
   let params: { events?: Record<string, string> } | null
   try {
@@ -236,7 +236,7 @@ export async function sendWebhookEvent(ctx: ServiceContext, event: string, data:
     if (optional && isShadeError(error) && error.code === 'FORBIDDEN') return 0
     throw error
   }
-  if (!params?.events || !(event in params.events)) throw validation(`The ${plugin} plugin does not declare the webhook event ${event}`, [{ path: 'event', message: 'Not in the plugin\'s webhooks capability' }])
+  if (!params?.events || !(event in params.events)) throw validation(`The ${plugin} plugin does not declare the webhook event ${event}`, [{ path: 'event', message: 'Not in the plugin\'s webhooks capability', key: 'webhooks.errors.notInCapability' }])
   const key = `${plugin}.${event}`
   const payload = JSON.parse(JSON.stringify(data ?? null)) as unknown
   // The plugins that listen hear it too (decision 0025), each through a job written with the change.

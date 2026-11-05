@@ -110,7 +110,7 @@ export async function registerService(ctx: ServiceContext, input: unknown): Prom
   const { declaration: raw } = parseInput(RegisterServiceInput, input)
   const parsed = ServiceDeclaration.safeParse(raw)
   if (!parsed.success) {
-    throw validation('This is not a service declaration', parsed.error.issues.map(issue => ({ path: issue.path.join('.'), message: issue.message })))
+    throw validation({ key: 'services.errors.notDeclaration' }, 'This is not a service declaration', parsed.error.issues.map(issue => ({ path: issue.path.join('.'), message: issue.message })))
   }
   const declaration = parsed.data
   const repeated = declaration.ports.filter((port, index) => declaration.ports.indexOf(port) !== index)
@@ -120,7 +120,7 @@ export async function registerService(ctx: ServiceContext, input: unknown): Prom
     ...(declaration.capabilities.personalData && !declaration.ports.length ? [{ path: 'ports', message: 'A service that keeps personal data serves a port, where it answers find and erase', key: 'services.errors.personalDataPort' }] : []),
     ...usesProblems(declaration.capabilities.uses ?? [])
   ]
-  if (problems.length) throw validation('This is not a service declaration', problems)
+  if (problems.length) throw validation({ key: 'services.errors.notDeclaration' }, 'This is not a service declaration', problems)
 
   await ctx.db.transaction(async (tx) => {
     await lockServices(tx)
@@ -219,7 +219,7 @@ export async function approveService(ctx: ServiceContext, identity: ServiceIdent
   const confirmed = await confirmIdentity(ctx, identity.auth, identity.headers, { password, ...(code !== undefined ? { code } : {}), ...(passkey !== undefined ? { passkey } : {}) })
   if (!confirmed) {
     await approveFailed(ctx, name, 'wrong password or second factor')
-    throw validation('Sign in again: the password or the second factor is not right', [{ path: 'password', message: 'The password or the second factor is not right' }])
+    throw validation({ key: 'common.errors.signInAgain' }, 'Sign in again: the password or the second factor is not right', [{ path: 'password', message: 'The password or the second factor is not right', key: 'common.errors.passwordOrFactor' }])
   }
 
   const raw = await ctx.db.transaction(async (tx) => {

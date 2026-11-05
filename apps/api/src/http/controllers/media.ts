@@ -9,7 +9,7 @@ const UPLOAD_REQUEST_LIMIT = MAX_UPLOAD_BYTES * 10
 
 /** Route middleware: the larger body limits of the two upload routes (the API's default is BODY_LIMIT_BYTES). */
 const tooLarge = () => {
-  throw validation('Upload too large')
+  throw validation({ key: 'api.errors.uploadTooLarge' }, 'Upload too large')
 }
 export const uploadLimit = bodyLimit({ maxSize: UPLOAD_REQUEST_LIMIT, onError: tooLarge })
 export const replaceLimit = bodyLimit({ maxSize: MAX_UPLOAD_BYTES + 64 * 1024, onError: tooLarge })
@@ -24,7 +24,7 @@ export const index = async (c: Ctx) => c.json(await listMedia(c.var.ctx, query(c
 export async function store(c: Ctx) {
   const form = await c.req.parseBody({ all: true })
   const parts = ([] as unknown[]).concat(form.file ?? []).filter((part): part is File => part instanceof File)
-  if (!parts.length) throw validation('No file received (expected multipart field "file")')
+  if (!parts.length) throw validation({ key: 'api.errors.noFileReceived' }, 'No file received (expected multipart field "file")')
 
   const created = []
   for (const file of parts) {
@@ -53,6 +53,6 @@ export const crop = async (c: Ctx) => c.json(await cropMedia(c.var.ctx, param(c,
 export async function replace(c: Ctx) {
   const form = await c.req.parseBody()
   const file = form.file
-  if (!(file instanceof File)) throw validation('No file received (expected multipart field "file")')
+  if (!(file instanceof File)) throw validation({ key: 'api.errors.noFileReceived' }, 'No file received (expected multipart field "file")')
   return c.json(await replaceMedia(c.var.ctx, param(c, 'id'), { filename: file.name, claimedMime: file.type, data: new Uint8Array(await file.arrayBuffer()) }))
 }

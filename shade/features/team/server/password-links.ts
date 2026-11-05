@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { and, eq, gt, like } from 'drizzle-orm'
 import { systemContext, type ServiceContext } from '../../../kernel/context'
-import { conflict, notFound, parseInput, validation } from '../../../kernel/errors'
+import { conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors'
 import { assertCan, assertSignedIn } from '../../../kernel/permissions'
 import { isUniqueViolation, normalizeUuid } from '../../../kernel/service-helpers'
 import { recordAudit } from '../../audit/server'
@@ -93,9 +93,9 @@ export async function sendInvitation(ctx: ServiceContext, id: string): Promise<{
   assertCan(ctx.actor, 'team.manage')
   const userId = normalizeUuid(id)
   const [user] = userId ? await ctx.db.select().from(teamMembers).where(eq(teamMembers.id, userId)) : []
-  if (!user) throw notFound('Team member not found')
-  if (user.role === 'ai' || !user.active) throw validation('Only active editors and admins can be invited')
-  if (!await isEmailConfigured(ctx.db)) throw conflict('Set up email first')
+  if (!user) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
+  if (user.role === 'ai' || !user.active) throw validation({ key: 'team.errors.inviteInactive' }, 'Only active editors and admins can be invited')
+  if (!await isEmailConfigured(ctx.db)) throw conflict({ key: 'team.errors.setUpEmail' }, 'Set up email first')
   const url = await issueLink(ctx, user.id, INVITE_MS)
   const { words, siteName } = await wordsFor(ctx, user.locale)
   await sendEmail(systemContext(ctx, 'invitation', ctx.via), { to: [user.email], subject: words.inviteSubject(siteName), text: words.invite(user.name, siteName, url).join('\n') }, { source: 'invitation', link: true })
@@ -110,7 +110,7 @@ export async function sendInvitation(ctx: ServiceContext, id: string): Promise<{
  */
 export async function resetPasswordWithLink(ctx: ServiceContext, input: ResetPasswordInput): Promise<{ ok: true }> {
   const { token, newPassword } = parseInput(ResetPasswordInput, input)
-  const invalid = () => validation('Invalid input', [{ path: 'token', message: 'This link is invalid or has expired' }])
+  const invalid = () => validation(INVALID_INPUT, 'Invalid input', [{ path: 'token', message: 'This link is invalid or has expired', key: 'team.errors.linkInvalid' }])
   const [link] = await ctx.db.select().from(authVerifications)
     .where(and(eq(authVerifications.identifier, `${PREFIX}${hashOf(token)}`), gt(authVerifications.expiresAt, new Date())))
   if (!link) throw invalid()
@@ -137,16 +137,16 @@ export async function requestEmailChange(ctx: ServiceContext, input: RequestEmai
   const { email, currentPassword } = parseInput(RequestEmailChangeInput, input)
   const userId = normalizeUuid(ctx.actor.id)
   const [user] = userId ? await ctx.db.select().from(teamMembers).where(eq(teamMembers.id, userId)) : []
-  if (!user || !user.active || user.role === 'ai') throw notFound('Team member not found')
+  if (!user || !user.active || user.role === 'ai') throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
   const [account] = await ctx.db.select({ password: authAccounts.password }).from(authAccounts)
     .where(and(eq(authAccounts.userId, user.id), eq(authAccounts.providerId, 'credential')))
   if (!account?.password || !await verifyPassword(currentPassword, account.password)) {
-    throw validation('Invalid input', [{ path: 'currentPassword', message: 'Current password is incorrect' }])
+    throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'currentPassword', message: 'Current password is incorrect', key: 'team.errors.currentPasswordWrong' }])
   }
-  if (email === user.email) throw validation('Invalid input', [{ path: 'email', message: 'This is already your email address' }])
+  if (email === user.email) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'email', message: 'This is already your email address', key: 'team.errors.sameEmail' }])
   const [taken] = await ctx.db.select({ id: teamMembers.id }).from(teamMembers).where(eq(teamMembers.email, email))
-  if (taken) throw conflict('A team member with this email already exists')
-  if (!await isEmailConfigured(ctx.db)) throw conflict('Set up email first')
+  if (taken) throw conflict({ key: 'team.errors.emailTaken' }, 'A team member with this email already exists')
+  if (!await isEmailConfigured(ctx.db)) throw conflict({ key: 'team.errors.setUpEmail' }, 'Set up email first')
 
   const token = randomBytes(32).toString('base64url')
   await ctx.db.insert(authVerifications).values({ identifier: `${EMAIL_PREFIX}${hashOf(token)}`, value: JSON.stringify({ userId: user.id, email }), expiresAt: new Date(Date.now() + EMAIL_MS) })
@@ -169,7 +169,7 @@ export async function requestEmailChange(ctx: ServiceContext, input: RequestEmai
  */
 export async function confirmEmailChange(ctx: ServiceContext, input: ConfirmEmailChangeInput): Promise<{ email: string }> {
   const { token } = parseInput(ConfirmEmailChangeInput, input)
-  const invalid = () => validation('Invalid input', [{ path: 'token', message: 'This link is invalid or has expired' }])
+  const invalid = () => validation(INVALID_INPUT, 'Invalid input', [{ path: 'token', message: 'This link is invalid or has expired', key: 'team.errors.linkInvalid' }])
   const [link] = await ctx.db.select().from(authVerifications)
     .where(and(eq(authVerifications.identifier, `${EMAIL_PREFIX}${hashOf(token)}`), gt(authVerifications.expiresAt, new Date())))
   if (!link) throw invalid()
@@ -186,7 +186,7 @@ export async function confirmEmailChange(ctx: ServiceContext, input: ConfirmEmai
       await recordAudit(tx, { actor: { id: user.id, role: user.role, name: user.name }, via: ctx.via }, { action: 'team.update', targetType: 'team-member', targetId: user.id, summary: `Changed their email from ${user.email} to ${email}`, meta: { from: user.email, to: email } })
     })
   } catch (error) {
-    if (isUniqueViolation(error, 'team_members_email_unique')) throw conflict('A team member with this email already exists')
+    if (isUniqueViolation(error, 'team_members_email_unique')) throw conflict({ key: 'team.errors.emailTaken' }, 'A team member with this email already exists')
     throw error
   }
   return { email }

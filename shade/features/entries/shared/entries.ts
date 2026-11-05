@@ -74,7 +74,7 @@ export const EntryListQuery = ListQuery.omit({ order: true }).extend({
     try {
       return EntryFilter.parse(JSON.parse(value))
     } catch {
-      ctx.addIssue({ code: 'custom', message: '`where` must be JSON like {"field":{"eq":"value"}}' })
+      ctx.addIssue({ code: 'custom', message: '`where` must be JSON like {"field":{"eq":"value"}}', params: { key: 'entries.errors.whereJson' } })
       return z.NEVER
     }
   }).optional(),

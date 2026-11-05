@@ -3,15 +3,16 @@ import { fileURLToPath } from 'node:url'
 import { serverMessageKeys as keysIn, serverMessages as messagesIn } from '../../../shade/plugin-sdk/tools/texts'
 
 /*
- * The fixed error messages the API sends (known issue 3.3), written in English in the server code. The admin shows
- * them in Dutch through `i18n/labels/errors.nl.json` (apiErrorMessage). Messages with values filled in (template
- * strings) are not collected; they stay English. An installed plugin brings its own `errors.nl.json`; core's fixture
- * plugins are left out.
+ * The error messages the API sends, written in the server code of core and the API (decision 0029). Every one is said
+ * by a key of the admin's texts, in English and Dutch; a fixed sentence without its key (a helper called with a
+ * sentence only, an issue's `message: '…'` with no `key` after it) is what the test refuses. Messages with values filled
+ * in (template strings) are not collected. An installed plugin may still bring its own `errors.nl.json` (decision 0029
+ * point 3); core's fixture plugins are left out.
  */
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 
-/** Every fixed error message in the server code of core and the API. */
+/** Every fixed error message without its key in the server code of core and the API: none is left. */
 export function serverMessages(): string[] {
   return messagesIn(serverDirs(), SKIP)
 }

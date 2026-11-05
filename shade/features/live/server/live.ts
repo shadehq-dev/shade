@@ -25,8 +25,8 @@ export function liveChannel(plugin: string, topic: string): ShadeChannel {
  * fails the change, and the pages' own repeat asks again a little later.
  */
 export async function sendLiveUpdate(ctx: ServiceContext, topic: string): Promise<void> {
-  const plugin = pluginOf(ctx, () => forbidden('Live updates are a plugin\'s own: use the context SHADE gave the plugin\'s code'))
-  if (!LIVE_TOPIC.test(topic)) throw validation('A live topic is 1 to 200 letters, digits and :._-', [{ path: 'topic', message: 'Not a live topic' }])
+  const plugin = pluginOf(ctx, () => forbidden({ key: 'live.errors.pluginsOwn' }, 'Live updates are a plugin\'s own: use the context SHADE gave the plugin\'s code'))
+  if (!LIVE_TOPIC.test(topic)) throw validation({ key: 'live.errors.topic' }, 'A live topic is 1 to 200 letters, digits and :._-', [{ path: 'topic', message: 'Not a live topic', key: 'live.errors.notATopic' }])
   await requireCapability(ctx, 'live')
   await afterCommit(ctx, () => announce(ctx, liveChannel(plugin, topic), 'changed'))
 }

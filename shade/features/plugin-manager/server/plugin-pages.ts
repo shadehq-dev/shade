@@ -29,7 +29,7 @@ const schemaOf = (page: SandboxAdminPage) =>
 async function pageOf(ctx: ServiceContext, plugin: string, slug: string): Promise<SandboxAdminPage> {
   const [row] = await ctx.db.select({ manifest: untrustedPlugins.manifest }).from(untrustedPlugins).where(eq(untrustedPlugins.name, plugin))
   const page = row?.manifest.adminPages?.find(candidate => candidate.slug === slug)
-  if (!page) throw notFound('Page not found')
+  if (!page) throw notFound({ key: 'pluginManager.errors.pageNotFound' }, 'Page not found')
   return page
 }
 
@@ -60,7 +60,7 @@ export async function saveUntrustedPluginPage(ctx: ServiceContext, plugin: strin
   const page = await pageOf(ctx, plugin, slug)
   const known = Object.fromEntries(page.fields.map(field => [field.name, values[field.name]]))
   const parsed = schemaOf(page).safeParse(known)
-  if (!parsed.success) throw fromZodError(parsed.error, 'Check the fields')
+  if (!parsed.success) throw fromZodError(parsed.error, 'Check the fields', { key: 'pluginManager.errors.checkFields' })
   const value = parsed.data as Record<string, unknown>
   const d = pluginKvData
   await ctx.db.transaction(async (tx) => {
