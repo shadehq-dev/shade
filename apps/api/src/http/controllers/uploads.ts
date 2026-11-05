@@ -1,10 +1,11 @@
 import { serveStatic } from '@hono/node-server/serve-static'
 import type { MiddlewareHandler } from 'hono'
+import { SVG_CSP } from '@shadestack/core/schema'
 import type { Config } from '../../config'
 import type { AppEnv } from '../env'
 
 /** Only these extensions are ever served from the upload folder (the formats media can produce). */
-const ALLOWED_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif', 'pdf', 'woff2'])
+const ALLOWED_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif', 'svg', 'pdf', 'woff2'])
 
 /*
  * /uploads/* (routes/web.ts) — files of the local storage driver, for the admin (thumbnails) and the site's /preview,
@@ -20,8 +21,10 @@ export const headers: MiddlewareHandler<AppEnv> = async (c, next) => {
   await next()
   c.header('cache-control', 'public, max-age=31536000, immutable')
   c.header('x-content-type-options', 'nosniff')
-  // Images need nothing; a PDF needs the browser's viewer, which `default-src 'none'` would block.
-  if (extension !== 'pdf') c.header('content-security-policy', 'default-src \'none\'')
+  // Images need nothing; a PDF needs the browser's viewer, which `default-src 'none'` would block. An SVG, checked on
+  // upload, gets the SVG policy: opened on its own it runs and loads nothing, in a sandbox of its own.
+  if (extension === 'svg') c.header('content-security-policy', SVG_CSP)
+  else if (extension !== 'pdf') c.header('content-security-policy', 'default-src \'none\'')
   // A browser loads a web font from another origin only with CORS: the site's /preview loads the theme's fonts here.
   if (extension === 'woff2') c.header('access-control-allow-origin', '*')
 }

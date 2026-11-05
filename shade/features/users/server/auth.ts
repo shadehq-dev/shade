@@ -194,7 +194,8 @@ async function callbackOf(request: Request | undefined): Promise<string | null> 
  * its owner created. Someone who signed up with another person's address has the password but never the token; the
  * owner has the token but not the stranger's password, and chooses a new one instead (a reset confirms the address
  * and ends every session). A confirmed address only signs in.
- * - VALIDATION: the link is not a confirmation link of this instance, has expired, or its account is gone.
+ * - VALIDATION: the link is not a confirmation link of this instance, has expired, or its account is gone (a new
+ *   account with the same address is another account).
  * - UNAUTHORIZED: the password is not the account's.
  * Returns Better Auth's answer headers (the session cookie), to pass on. Audited as `users.confirm`.
  */
@@ -208,7 +209,10 @@ export async function confirmUserAddress(auth: UserAuth, db: Database, raw: Conf
     .from(users)
     .leftJoin(userAccounts, and(eq(userAccounts.userId, users.id), eq(userAccounts.providerId, 'credential')))
     .where(eq(users.email, email))
-  if (!user) throw validation('This link no longer works')
+  // The link is for the account it was sent to (`userId`, since Better Auth 1.7.16): not for a later account with the
+  // same address. Checked before the password, so a stale link reads as one rather than as a wrong password (Better
+  // Auth's own refusal of it is a 401).
+  if (!user || payload?.userId !== user.id) throw validation('This link no longer works')
   if (!user.hash || !await verifyPassword(input.password, user.hash, { line: 'users' })) throw unauthorized('That password is not right')
   try {
     if (!user.emailVerified) {

@@ -2,7 +2,7 @@ import { and, eq } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
 import { unauthorized } from '../../../kernel/errors'
-import { assertSignedIn } from '../../../kernel/permissions'
+import { assertInPerson } from '../../../kernel/permissions'
 import { teamMembers } from '../../../kernel/identity/identity.sql'
 import { confirmWithPasskey, isAuthRefusal, type TeamAuth } from './auth-loader'
 import { authPasskeys, authTwoFactors } from './team.sql'
@@ -22,9 +22,12 @@ export async function secondFactorsOf(db: DbOrTx, memberId: string): Promise<{ t
   return { twoFactor: !!member?.twoFactorEnabled && !!app, passkey: !!key }
 }
 
-/** The id of the session the request came with, when it is the signed-in team member's; else UNAUTHORIZED. */
+/**
+ * The id of the session the request came with, when it is the signed-in team member's; else UNAUTHORIZED. FORBIDDEN
+ * for an automation token (decision 0006 point 12): signing in again is a person's.
+ */
 export async function currentSessionId(ctx: ServiceContext, auth: TeamAuth, headers: Headers): Promise<string> {
-  assertSignedIn(ctx.actor)
+  assertInPerson(ctx.actor)
   const session = await auth.api.getSession({ headers, query: { disableRefresh: true } })
   if (!session || session.user.id !== ctx.actor.id) throw unauthorized()
   return session.session.id

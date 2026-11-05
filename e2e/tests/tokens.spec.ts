@@ -87,3 +87,54 @@ test('creates a data token for the posts that another system can write with (the
   await modal.getByRole('button', { name: 'Done' }).click()
   await expect(page.getByRole('row', { name: new RegExp(name) })).toContainText('Posts: Read and write')
 })
+
+/*
+ * Automation tokens (decision 0006 point 12): an admin's own trusted script, such as the workspace's `pnpm site:content`,
+ * on the admin API as the admin, with only the actions chosen, and always expiring.
+ */
+test('creates an automation token that may use the admin API with only the actions chosen', async ({ page, playwright, baseURL }) => {
+  const name = `Content import ${Date.now()}`
+  await page.goto('/tokens')
+  await page.getByRole('button', { name: 'New token' }).click()
+  const modal = page.getByRole('dialog')
+  await modal.getByLabel('Name').fill(name)
+  await modal.getByRole('combobox', { name: 'Kind' }).click()
+  await page.getByRole('option', { name: 'Automation (trusted script)' }).click()
+  // It acts as whoever makes it, and never without an expiry.
+  await expect(modal.getByText('Always you: an automation token acts as the team member who makes it.')).toBeVisible()
+  await modal.getByRole('combobox', { name: 'Expires' }).click()
+  await expect(page.getByRole('option', { name: 'Never' })).toHaveCount(0)
+  await page.getByRole('option', { name: 'In 30 days' }).click()
+  // Only the admin's own actions, never the team's or the tokens'.
+  const actions = modal.getByTestId('token-actions-picker')
+  await expect(actions.getByLabel('Media: View')).toBeVisible()
+  await expect(actions.getByText('team', { exact: true })).toHaveCount(0)
+  await expect(actions.getByText('tokens', { exact: true })).toHaveCount(0)
+  await actions.getByLabel('Media: View').check()
+  await modal.getByRole('button', { name: 'Create token' }).click()
+
+  await expect(modal.getByRole('button', { name: 'Done' })).toBeVisible()
+  const value = await modal.getByRole('textbox').inputValue()
+  // A script has no cookie: a fresh context, with only the token.
+  const script = await playwright.request.newContext({ baseURL, storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { authorization: `Bearer ${value}` } })
+  expect((await script.get('/api/media')).status()).toBe(200)
+  expect((await script.get('/api/settings')).status()).toBe(403)
+  expect((await script.get('/api/tokens')).status()).toBe(401)
+  expect((await script.get('/api/auth/me')).status()).toBe(401)
+  // Not a token of the read API either.
+  expect((await script.get('/api/v1/content/site')).status()).toBe(401)
+  await modal.getByRole('button', { name: 'Done' }).click()
+
+  const row = page.getByRole('row', { name: new RegExp(name) })
+  await expect(row).toContainText('Automation')
+  await expect(row.getByTestId('token-actions')).toHaveText('1 action')
+  // It expires, and has the one action chosen (the row says "Never" only under Last used, read before the script ran).
+  const listed = (await (await page.request.get('/api/tokens')).json() as { name: string, expiresAt: string | null, actions: string[] }[]).find(token => token.name === name)
+  expect(listed).toMatchObject({ actions: ['media.read'], expiresAt: expect.any(String) })
+
+  await row.getByRole('button', { name: `Revoke: ${name}` }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Revoke' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect((await script.get('/api/media')).status()).toBe(401)
+  await script.dispose()
+})

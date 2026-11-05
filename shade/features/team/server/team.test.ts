@@ -8,16 +8,20 @@ import type { ServiceContext } from '../../../kernel/context'
 import { createTeamAuth, SESSION_TTL_SECONDS, type TeamAuth } from './auth-loader'
 import { verifyPassword } from './crypto'
 import { noopHooks } from '../../../kernel/hooks'
-import { can } from '../../../kernel/permissions'
+import { assertInPerson, can, isForbiddenToAutomation } from '../../../kernel/permissions'
+import { requestEmailChange } from './password-links'
+import { currentSessionId } from './confirm-identity'
 import { listAudit, recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import {
   changePassword,
   createApiToken,
   createTeamMember,
+  disableTwoFactor,
   getCurrentTeamMember,
   setOwnLocale,
   deleteTeamMember,
   listApiTokens,
+  listAutomationActions,
   listTeamMembers,
   resolveApiToken,
   resolveSession,
@@ -323,6 +327,93 @@ describe.skipIf(!TEST_DATABASE_URL)('team service', () => {
     expect(await resolveApiToken(anonymous(), read.raw, 'read')).toBeNull()
     await expectCode(revokeApiToken(as(ann), read.token.id), 'NOT_FOUND')
     await expectCode(revokeApiToken(as(ann), 'not-a-uuid'), 'NOT_FOUND')
+  })
+
+  it('makes automation tokens that act as their owner, within the actions chosen and never past them (decision 0006 point 12)', async () => {
+    const ann = await create('ann@example.com', 'admin')
+    const ed = await create('ed@example.com', 'editor')
+    await create('bo@example.com', 'admin')
+    const inAMonth = new Date(Date.now() + 30 * DAY).toISOString()
+    const make = (actions: string[], extra: Record<string, unknown> = {}) =>
+      createApiToken(as(ann), { name: 'site content', kind: 'automation', expiresAt: inAMonth, actions, ...extra })
+
+    // What it may be given: the admin's own actions, never what stays with people.
+    const offered = await listAutomationActions(as(ann))
+    expect(offered).toEqual(expect.arrayContaining(['media.read', 'media.upload', 'settings.update', 'plugins.manage']))
+    for (const action of ['team.read', 'team.manage', 'tokens.read', 'tokens.manage', 'services.read', 'services.manage', 'users.roles', 'errors.manage', 'build.report']) {
+      expect(offered, action).not.toContain(action)
+    }
+    expect(offered.every(action => !isForbiddenToAutomation(action))).toBe(true)
+    await expectCode(listAutomationActions(as(ed)), 'FORBIDDEN')
+
+    // It must expire, name at least one action, take only offered ones, and belong to whoever makes it.
+    await expectCode(make(['media.read'], { expiresAt: null }), 'VALIDATION')
+    await expectCode(createApiToken(as(ann), { name: 'x', kind: 'automation', actions: ['media.read'] }), 'VALIDATION')
+    await expectCode(make([]), 'VALIDATION')
+    await expectCode(make(['media.read', 'tokens.manage']), 'VALIDATION')
+    await expectCode(make(['team.manage']), 'VALIDATION')
+    await expectCode(make(['no.such-action']), 'VALIDATION')
+    await expectCode(make(['media.read'], { userId: ed.id }), 'VALIDATION')
+    await expectCode(createApiToken(as(ann), { name: 'x', kind: 'read', actions: ['media.read'] }), 'VALIDATION')
+    // The CLI's system actor is nobody: it can make none.
+    await expectCode(createApiToken(system(), { name: 'x', kind: 'automation', expiresAt: inAMonth, actions: ['media.read'] }), 'NOT_FOUND')
+
+    const made = await make(['media.read', 'media.upload', 'settings.read', 'media.read'])
+    expect(made.token).toMatchObject({ kind: 'automation', userId: ann.id, actions: ['media.read', 'media.upload', 'settings.read'] })
+    expect((await listApiTokens(as(ann))).find(token => token.id === made.token.id)?.actions).toEqual(['media.read', 'media.upload', 'settings.read'])
+    const [entry] = (await listAudit(as(ann), { action: 'tokens.manage' })).items
+    expect(entry).toMatchObject({ summary: `Created automation token site content for ${ann.email}`, meta: { kind: 'automation', actions: ['media.read', 'media.upload', 'settings.read'] } })
+    expect(JSON.stringify(entry)).not.toContain(made.raw)
+
+    // Only where an automation token is asked for: never as a read, data, build or MCP token.
+    for (const kind of ['read', 'data', 'build', 'mcp'] as const) expect(await resolveApiToken(anonymous(), made.raw, kind), kind).toBeNull()
+    const actor = await resolveApiToken(anonymous(), made.raw, 'automation')
+    expect(actor).toMatchObject({ id: ann.id, role: 'admin', automation: ['media.read', 'media.upload', 'settings.read'] })
+    expect(can(actor, 'media.upload')).toBe(true)
+    expect(can(actor, 'media.delete')).toBe(false)
+    expect(can(actor, 'settings.update')).toBe(false)
+    // Nothing that stays with people, whatever its list says.
+    const forged = { ...actor!, automation: ['team.manage', 'tokens.manage', 'tokens.read', 'services.manage', 'users.roles', 'errors.manage', 'media.read'] }
+    for (const action of ['team.manage', 'tokens.manage', 'tokens.read', 'services.manage', 'users.roles', 'errors.manage'] as const) expect(can(forged, action), action).toBe(false)
+    await expectCode(createApiToken(context(forged, 'api'), { name: 'escalate', kind: 'read' }), 'FORBIDDEN')
+    await expectCode(listApiTokens(context(forged, 'api')), 'FORBIDDEN')
+    // Never its owner's own account, nor signing in again.
+    const token = context(actor, 'api')
+    expect(() => assertInPerson(actor)).toThrow()
+    await expectCode(setOwnLocale(token, { locale: 'nl' }), 'FORBIDDEN')
+    await expectCode(updateOwnProfile(token, { name: 'Bot' }), 'FORBIDDEN')
+    await expectCode(changePassword(token, auth, { currentPassword: PASSWORD, newPassword: 'another long password' }, new Headers()), 'FORBIDDEN')
+    await expectCode(disableTwoFactor(token, auth, { password: PASSWORD }, new Headers()), 'FORBIDDEN')
+    await expectCode(requestEmailChange(token, { email: 'new@example.com', currentPassword: PASSWORD }), 'FORBIDDEN')
+    const { cookie } = await signIn('ann@example.com')
+    await expectCode(currentSessionId(token, auth, cookie), 'FORBIDDEN')
+
+    // Its owner's rights as they are now: an admin made an editor keeps only what both allow.
+    await updateTeamMember(system(), ann.id, { role: 'editor' })
+    const demoted = await resolveApiToken(anonymous(), made.raw, 'automation')
+    expect(demoted).toMatchObject({ role: 'editor' })
+    expect(can(demoted, 'media.upload')).toBe(true)
+    expect(can(demoted, 'settings.read')).toBe(false)
+    // Deactivated, it stops; deleted, it is gone.
+    await updateTeamMember(system(), ann.id, { active: false })
+    expect(await resolveApiToken(anonymous(), made.raw, 'automation')).toBeNull()
+    await updateTeamMember(system(), ann.id, { active: true })
+    expect(await resolveApiToken(anonymous(), made.raw, 'automation')).not.toBeNull()
+    await deleteTeamMember(system(), ann.id)
+    expect(await resolveApiToken(anonymous(), made.raw, 'automation')).toBeNull()
+  })
+
+  it('expires and revokes automation tokens like the others', async () => {
+    const ann = await create('ann@example.com', 'admin')
+    const soon = new Date(Date.now() + 60 * 60 * 1000).toISOString()
+    const made = await createApiToken(as(ann), { name: 'script', kind: 'automation', expiresAt: soon, actions: ['media.read'] })
+    expect(await resolveApiToken(anonymous(), made.raw, 'automation')).not.toBeNull()
+    await test.db.update(tables.apiTokens).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(tables.apiTokens.id, made.token.id))
+    expect(await resolveApiToken(anonymous(), made.raw, 'automation')).toBeNull()
+    await test.db.update(tables.apiTokens).set({ expiresAt: new Date(Date.now() + 60_000) }).where(eq(tables.apiTokens.id, made.token.id))
+    await revokeApiToken(as(ann), made.token.id)
+    expect(await resolveApiToken(anonymous(), made.raw, 'automation')).toBeNull()
+    expect((await listAudit(as(ann), { action: 'tokens.manage' })).items[0]).toMatchObject({ summary: 'Revoked token script', meta: { kind: 'automation' } })
   })
 
   it('lists users and audit entries with filters, pagination and permissions', async () => {

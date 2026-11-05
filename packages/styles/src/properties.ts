@@ -21,12 +21,15 @@ export interface ValueSpec {
   number?: { min?: number, max?: number, integer?: boolean }
   /** A fluid size (`clamp()`). */
   fluid?: boolean
+  /** A length that adds or subtracts two lengths in `length`'s units (`calc(100% - 96px)`). */
+  calc?: boolean
   color?: boolean
   angle?: boolean
   time?: boolean
   font?: boolean
   shadow?: boolean
   image?: boolean
+  /** A gradient: linear or radial, repeating or not. */
   gradient?: boolean
   tracks?: boolean
   placement?: boolean
@@ -46,7 +49,7 @@ export interface PropertySpec extends ValueSpec {
   group: PropertyGroup
 }
 
-export type PropertyGroup = 'layout' | 'flex' | 'grid' | 'size' | 'spacing' | 'position' | 'typography' | 'background' | 'border' | 'effects'
+export type PropertyGroup = 'layout' | 'flex' | 'grid' | 'size' | 'spacing' | 'position' | 'typography' | 'background' | 'border' | 'effects' | 'forms'
 
 const LENGTH = ABSOLUTE_UNITS
 const LENGTH_PERCENT = [...ABSOLUTE_UNITS, '%'] as const
@@ -59,11 +62,11 @@ const JUSTIFY = ['normal', 'center', 'start', 'end', 'flex-start', 'flex-end', '
 const BORDER_STYLES = ['none', 'solid', 'dashed', 'dotted', 'double'] as const
 const OVERFLOW = ['visible', 'hidden', 'clip', 'scroll', 'auto'] as const
 
-/** A size (width, height, a gap, padding): a length or percentage, fluid, or a size variable. */
+/** A size (width, height, a gap, padding): a length or percentage, two of them added or subtracted, fluid, or a size variable. */
 const size = (group: PropertyGroup, keywords: readonly string[] = [], min?: number): PropertySpec => ({
-  group, keywords, length: { units: LENGTH_PERCENT, ...(min === undefined ? {} : { min }) }, fluid: true, vars: SIZE_VARS
+  group, keywords, length: { units: LENGTH_PERCENT, ...(min === undefined ? {} : { min }) }, calc: true, fluid: true, vars: SIZE_VARS
 })
-const colorProperty = (group: PropertyGroup): PropertySpec => ({ group, keywords: ['transparent', 'currentcolor'], color: true, vars: COLOR_VARS })
+const colorProperty = (group: PropertyGroup, keywords: readonly string[] = ['transparent', 'currentcolor']): PropertySpec => ({ group, keywords, color: true, vars: COLOR_VARS })
 const keywords = (group: PropertyGroup, list: readonly string[]): PropertySpec => ({ group, keywords: list })
 
 const SIDES = ['top', 'right', 'bottom', 'left'] as const
@@ -107,7 +110,7 @@ export const PROPERTIES: Readonly<Record<string, PropertySpec>> = Object.freeze(
   'max-height': size('size', ['none', ...SIZE_KEYWORDS.slice(1)], 0),
   'aspect-ratio': { group: 'size', keywords: ['auto'], ratio: true, number: { min: 0.01, max: 100 } },
   'object-fit': keywords('size', ['fill', 'contain', 'cover', 'none', 'scale-down']),
-  'object-position': { group: 'size', keywords: ['center', 'top', 'right', 'bottom', 'left'], length: { units: LENGTH_PERCENT }, list: { max: 2, separator: ' ' }, position: true },
+  'object-position': { group: 'size', keywords: ['center', 'top', 'right', 'bottom', 'left'], length: { units: LENGTH_PERCENT }, calc: true, list: { max: 2, separator: ' ' }, position: true },
   // Spacing
   ...each(SIDES, side => [`margin-${side}`, size('spacing', ['auto'])]),
   ...each(SIDES, side => [`padding-${side}`, size('spacing', [], 0)]),
@@ -139,8 +142,8 @@ export const PROPERTIES: Readonly<Record<string, PropertySpec>> = Object.freeze(
   // Background
   'background-color': colorProperty('background'),
   'background-image': { group: 'background', keywords: ['none'], image: true, gradient: true },
-  'background-size': { group: 'background', keywords: ['auto', 'cover', 'contain'], length: { units: LENGTH_PERCENT, min: 0 } },
-  'background-position': { group: 'background', keywords: ['center', 'top', 'right', 'bottom', 'left'], length: { units: LENGTH_PERCENT }, list: { max: 2, separator: ' ' }, position: true },
+  'background-size': { group: 'background', keywords: ['auto', 'cover', 'contain'], length: { units: LENGTH_PERCENT, min: 0 }, calc: true },
+  'background-position': { group: 'background', keywords: ['center', 'top', 'right', 'bottom', 'left'], length: { units: LENGTH_PERCENT }, calc: true, list: { max: 2, separator: ' ' }, position: true },
   'background-repeat': keywords('background', ['repeat', 'no-repeat', 'repeat-x', 'repeat-y', 'space', 'round']),
   // Border
   ...each(SIDES, side => [`border-${side}-width`, { group: 'border', keywords: ['thin', 'medium', 'thick'], length: { units: LENGTH, min: 0, max: 1000 }, vars: SIZE_VARS }]),
@@ -156,14 +159,17 @@ export const PROPERTIES: Readonly<Record<string, PropertySpec>> = Object.freeze(
   'box-shadow': { group: 'effects', keywords: ['none'], shadow: true, vars: ['shadow'] },
   'rotate': { group: 'effects', keywords: ['none'], angle: true },
   'scale': { group: 'effects', keywords: ['none'], number: { min: 0, max: 100 }, list: { max: 2, separator: ' ' } },
-  'translate': { group: 'effects', keywords: ['none'], length: { units: LENGTH_PERCENT }, list: { max: 2, separator: ' ' } },
+  'translate': { group: 'effects', keywords: ['none'], length: { units: LENGTH_PERCENT }, calc: true, list: { max: 2, separator: ' ' } },
   'transition-property': { group: 'effects', keywords: ['none', 'all', 'opacity', 'color', 'background-color', 'border-color', 'box-shadow', 'translate', 'scale', 'rotate', 'outline-color'], list: { max: 6, separator: ',' } },
   'transition-duration': { group: 'effects', time: true },
   'transition-timing-function': keywords('effects', ['ease', 'ease-in', 'ease-out', 'ease-in-out', 'linear']),
   'transition-delay': { group: 'effects', time: true },
   'cursor': keywords('effects', ['auto', 'default', 'pointer', 'text', 'move', 'not-allowed', 'grab', 'grabbing', 'help', 'wait']),
   'pointer-events': keywords('effects', ['auto', 'none']),
-  'user-select': keywords('effects', ['auto', 'none', 'text', 'all'])
+  'user-select': keywords('effects', ['auto', 'none', 'text', 'all']),
+  // Forms
+  'accent-color': colorProperty('forms', ['auto', 'currentcolor']),
+  'resize': keywords('forms', ['none', 'both', 'horizontal', 'vertical', 'block', 'inline'])
 })
 
 /** The spec of `name`, or undefined when it isn't on the allow-list (read by own key only). */
@@ -181,5 +187,5 @@ export const PROPERTY_ORDER: ReadonlyMap<string, number> = new Map(Object.keys(P
 export const INHERITED: ReadonlySet<string> = new Set([
   'visibility', 'font-family', 'font-size', 'font-weight', 'font-style', 'line-height', 'letter-spacing', 'color',
   'text-align', 'text-transform', 'text-wrap', 'white-space', 'word-break', 'overflow-wrap', 'list-style-type', 'cursor',
-  'pointer-events'
+  'pointer-events', 'accent-color'
 ])
