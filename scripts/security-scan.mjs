@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url'
 
 /** The tools' images, by version and digest (the same in .github/workflows/ci.yml). */
 export const GITLEAKS = 'zricethezav/gitleaks:v8.21.2@sha256:0e99e8821643ea5b235718642b93bb32486af9c8162c8b8731f7cbdc951a7f46'
-export const TRIVY = 'aquasec/trivy:0.65.0@sha256:a22415a38938a56c379387a8163fcb0ce38b10ace73e593475d3658d578b2436'
+export const TRIVY = 'aquasec/trivy:0.76.1@sha256:790fd66d1697395d8693d1acaa1ea702406a20f109b6fc7bac8db623eca6c06c'
 /** Trivy's vulnerability database, kept between runs. */
 const TRIVY_CACHE = 'shade-trivy-cache'
 

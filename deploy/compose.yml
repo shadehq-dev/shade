@@ -71,7 +71,7 @@ services:
       retries: 20
 
   redis:
-    image: valkey/valkey:9.1-alpine@sha256:48332870af354a799964c0012ae1194a0bf2bf894eb508f945810596dc2d8d11
+    image: valkey/valkey:9.1-alpine@sha256:bf09d58e96d6b4524a15396b65b242bbe18beebbcc15a04d8ee75ddac62fae0b
     restart: unless-stopped
     # The password reaches valkey-server from the environment, not its command line; valkey-cli (the health check)
     # reads the same variable.
