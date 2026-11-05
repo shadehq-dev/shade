@@ -47,6 +47,7 @@ interface CoreOptions {
   secondaryStorage?: unknown
   rateLimit?: { enabled?: boolean, storage?: string }
   account?: { accountLinking?: unknown }
+  user?: { changeEmail?: { enabled?: boolean } }
   disabledPaths?: string[]
   emailAndPassword?: { disableSignUp?: boolean, requireEmailVerification?: boolean, revokeSessionsOnPasswordReset?: boolean, onPasswordReset?: unknown }
   emailVerification?: { autoSignInAfterVerification?: boolean, beforeEmailVerification?: unknown }
@@ -54,7 +55,7 @@ interface CoreOptions {
 }
 
 /** The version pinned in shade/package.json, and the one whose GitHub security advisories were checked (0006). */
-const REVIEWED_VERSION = '1.7.10'
+const REVIEWED_VERSION = '1.7.14'
 
 /**
  * Every import of Better Auth in SHADE's code, by file: the module and the names it takes. Only the team and users
@@ -172,6 +173,13 @@ const sorted = (imports: Record<string, Record<string, string[]>>) => Object.fro
 
 const pluginIds = (auth: { options: { plugins?: { id: string }[] } }) => (auth.options.plugins ?? []).map(plugin => plugin.id)
 
+/** The passkey plugin's options the advisory check relied on (GHSA-gv75-j3v8-3crm). */
+interface PasskeyOptions {
+  origin?: string | null
+  rpID?: string
+  authenticatorSelection?: { userVerification?: string }
+}
+
 describe('Better Auth kept within bounds (decision 0006)', () => {
   // Every source file is parsed once, for both tests that read the imports; on a busy machine that takes longer than a
   // test's five seconds, so it has its own time.
@@ -215,8 +223,9 @@ describe('Better Auth kept within bounds (decision 0006)', () => {
   it('keeps the core options the advisory check relied on', () => {
     const update = [
       'A security-relevant Better Auth option changed. Its advisories were checked against these options (decision 0006:',
-      'GHSA-xg6x-h9c9-2m83 cookie cache, GHSA-g38m-r43w-p2q7 and GHSA-965c-763c-88jm social sign-in, GHSA-2vg6-77g8-24mp',
-      'secondary storage, GHSA-44jh-23m7-hpcf rate limits in the database, pre-account hijacking for visitors). Review the',
+      'GHSA-xg6x-h9c9-2m83 and GHSA-fvxx-76fc-893x cookie cache, GHSA-g38m-r43w-p2q7, GHSA-965c-763c-88jm and GHSA-9hm7-xhfp-cx58',
+      'social sign-in, GHSA-2vg6-77g8-24mp secondary storage, GHSA-44jh-23m7-hpcf rate limits in the database, GHSA-hwq2-v29r-p69r',
+      'changing the address, GHSA-gv75-j3v8-3crm the passkey origin, pre-account hijacking for visitors). Review the',
       'change against them, then update this test and 0006 in the same change.'
     ].join(' ')
     for (const [who, auth] of [['editors', editors], ['visitors', visitors]] as const) {
@@ -226,7 +235,13 @@ describe('Better Auth kept within bounds (decision 0006)', () => {
       expect(options.secondaryStorage, `${who}: secondary storage. ${update}`).toBeUndefined()
       expect(options.rateLimit?.storage ?? 'memory', `${who}: rate-limit records. ${update}`).not.toBe('database')
       expect(options.account?.accountLinking, `${who}: account linking. ${update}`).toBeUndefined()
+      expect(options.user?.changeEmail?.enabled ?? false, `${who}: changing the address (GHSA-hwq2-v29r-p69r). ${update}`).toBe(false)
     }
+    // The passkey ceremonies are checked against the admin's own origin, never the request's, and the authenticator's
+    // user verification is not promised (the check up to 1.7.15 never enforced "required": GHSA-gv75-j3v8-3crm).
+    const passkeyPlugin = (editors.options.plugins ?? []).find(plugin => plugin.id === 'passkey') as { options?: PasskeyOptions } | undefined
+    expect(passkeyPlugin?.options, `editors: the passkey options. ${update}`).toMatchObject({ origin: 'https://admin.example.test', rpID: 'admin.example.test' })
+    expect(passkeyPlugin?.options?.authenticatorSelection?.userVerification ?? 'preferred', `editors: passkey user verification. ${update}`).not.toBe('required')
     const editorOptions = editors.options as CoreOptions
     expect(editorOptions.emailAndPassword?.disableSignUp, `editors: sign-up. ${update}`).toBe(true)
     const visitorOptions = visitors.options as CoreOptions

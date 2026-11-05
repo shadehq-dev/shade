@@ -77,6 +77,12 @@ process's memory, a second line behind SHADE's, and its `secondaryStorage` stays
 
 *Amended* on 31 October 2026 (the account page as islands, layout plan step 2, Dimitri, 31 October 2026: a page of the site, one account action, several starters, link tokens hidden from the tree): the site's account page is no longer SHADE's own code but pages of the site, built from the website plugin's starters Sign in, Create account, New password and My account, styled and translated in the editor with the header and footer. An interactive part reaches the account only through the account action ([0014](0014-pages-are-a-typed-node-tree.md)): its fixed steps call SHADE's own routes under the user API and nothing else, and the island runtime reads an email link's token (`#confirm=`, `#reset=`) once, takes it off the address bar and gives it only to the step it is for, so neither a binding, the state nor the page ever holds it. Emails still link back to the page the visitor came from (`callbackURL`, `redirectTo`): a confirmation to the page they signed up on, a reset to the page they asked on; `/account` stays the fallback. A frontend in another framework gets the same behaviour from `@shadestack/render`.
 
+*Amended* on 5 November 2026 (Better Auth 1.7.14): `better-auth` and `@better-auth/passkey` are pinned to 1.7.14
+(point 6, *What changed*, the limits table), after the advisory check against it (*The advisory check*, 5 November
+2026). None of the ten advisories of 3 November 2026 that cover 1.7.14 touches the parts SHADE uses; their fix,
+1.7.16, is younger than the week the lockfile waits (`minimumReleaseAge`). The core options test also holds the
+address change off and the passkey origin to the admin's own (point 4).
+
 ## Context
 The team (was editors) had a hand-written sign-in (sessions, passwords, API tokens, the last-admin guard). User accounts
 were needed for bookings, orders and memberships, with confirmation, password reset and more. Better Auth provides
@@ -95,7 +101,7 @@ What changed against the old records:
   Custom roles and the plugin switch are announced between containers instead of re-read by polling (built on 22
   October 2026); the roles themselves stay in Postgres. Better
   Auth's own `secondaryStorage` and database rate limits stay off: Redis being there changes nothing for them.
-- Better Auth is pinned to 1.7.10 (approved by Dimitri on 19 October 2026), no longer 1.7.6.
+- Better Auth is pinned to 1.7.14 (5 November 2026; 1.7.10 from 19 October 2026, approved by Dimitri, 1.7.6 before).
 - The theme and redirect actions went to the website plugin as its own actions
   ([0013](0013-website-editing-is-an-official-plugin.md)); the header and footer are its collections, which the AI may
   read and not draft.
@@ -185,8 +191,10 @@ What changed against the old records:
    The core options the advisory check relied on are held by the same test, so switching one on without a plugin is a
    reviewed change too: no social sign-in (`socialProviders`), no session cookie cache (`session.cookieCache`), no
    secondary storage (`secondaryStorage`, also now that every instance has Redis), no account linking
-   (`account.accountLinking`), rate-limit records never in the database (`rateLimit.storage`), Better Auth's limiter off
-   for users; sign-up off for the team (`disableSignUp`); for users a confirmed address
+   (`account.accountLinking`), no changing the address (`user.changeEmail`), rate-limit records never in the database
+   (`rateLimit.storage`), Better Auth's limiter off for users; passkeys checked against the admin's own origin
+   (`origin`, never the request's) without promising user verification (`userVerification` not `required`); sign-up
+   off for the team (`disableSignUp`); for users a confirmed address
    (`requireEmailVerification`), Better Auth's `/verify-email` off with `beforeEmailVerification` refusing it, no
    sign-in on confirming (`autoSignInAfterVerification: false`), a reset that confirms (`onPasswordReset`) and ends
    every session (`revokeSessionsOnPasswordReset`), and Better Auth's reset redirect `GET /reset-password/:token`
@@ -207,7 +215,7 @@ What changed against the old records:
    the user from `resolveUserSession`, the user routes confirm an address with `confirmUserAddress`. Errors
    that are not Better Auth's own refusals (a password that cannot be checked, a database that is down) go to the API's
    error handler (`onAPIError`) and into the error log ([0019](0019-errors-alerts-and-security-testing.md)).
-6. **Pinned and watched.** `better-auth` and `@better-auth/passkey` are pinned to exactly 1.7.10 (`shade/package.json`),
+6. **Pinned and watched.** `better-auth` and `@better-auth/passkey` are pinned to exactly 1.7.14 (`shade/package.json`),
    the other Better Auth packages with them. The test checks every `package.json`, that the lockfile resolves every
    Better Auth package to that version, and that `REVIEWED_VERSION` is the version of this record's advisory check:
    changing the version fails it until the check is done again and recorded here and in the release notes.
@@ -351,9 +359,9 @@ What changed against the old records:
 | What an address is | IPv4 as it is, IPv6 by its /64, IPv4-mapped IPv6 as its IPv4 | `rateLimitSubject` |
 | Emails a user's inbox gets from requests | at most 6 an hour (3 sign-up and confirmation, 3 reset) | `ACCOUNT_LIMITS` |
 | Password hashes at once, and waiting | 2 places; 50 per line, 10 seconds each, then 503 | `PASSWORD_HASH_CONCURRENCY`, `PASSWORD_HASH_LINE` (`crypto.ts`) |
-| The pinned and reviewed version | `better-auth` and `@better-auth/passkey` 1.7.10 | `shade/package.json`, `REVIEWED_VERSION` |
+| The pinned and reviewed version | `better-auth` and `@better-auth/passkey` 1.7.14 | `shade/package.json`, `REVIEWED_VERSION` |
 
-## The advisory check of 19 October 2026
+## The advisory check (19 October and 5 November 2026)
 Against `1.7.10`, on the repository's advisory list (37 advisories) and the GitHub Advisory Database (24 for the Better
 Auth packages in the lockfile), done with `pnpm advisories:better-auth` and by hand. The same day's check against 1.7.6,
 the version before, found four that covered it; 1.7.10 fixes three of them. Where the two lists give different fixed
@@ -382,6 +390,32 @@ token only with the new password saved and ends the sessions before writing it, 
 the Drizzle adapter's database-backed rate limits hold under concurrency (1.7.7); prefixed cookies are always `Secure`.
 `hooks.before` still sees `/reset-password/:token`, `disabledPaths` and `beforeEmailVerification` work as before, and
 other spellings of `sign-in` still answer 404. 1.7.11 (19 October) is not reviewed.
+
+### 5 November 2026: 1.7.14
+Against `1.7.14`, on the repository's advisory list (49 advisories) and the GitHub Advisory Database (28 for the Better
+Auth packages in the lockfile), done with `pnpm advisories:better-auth` and by hand: 11 cover it, GHSA-fmh4-wcc4-5jm3
+(above) and ten published on 3 November 2026, all fixed in 1.7.16 (3 November 2026). 1.7.16 and 1.7.17 are younger than
+the week the lockfile waits for a release (`minimumReleaseAge`); none of the ten touches the parts SHADE uses, so SHADE
+takes 1.7.14 now and 1.7.16 or later once it is a week old (10 November), with this check done again.
+
+| Advisory | What | Fixed in | SHADE on 1.7.14 |
+| --- | --- | --- | --- |
+| GHSA-4wq4-2ppv-q3hg (critical) | The `@better-auth/expo` plugin's authorization proxy signs a value it did not issue with the secret; wildcard trusted origins match too much | 1.7.16 | **Covers it**, but only with the `expo()` plugin: not installed. Users' trusted origin is the Site URL's exact origin, no wildcard |
+| GHSA-q747-mqgr-4gh7 (high) | The phone number plugin saves a number before it is verified; phone codes share a namespace | 1.7.16 | **Covers it**, but only with the phone number plugin: not used (point 4) |
+| GHSA-fvxx-76fc-893x | Revoked sessions stay valid with secondary storage, or with the cookie cache on passkey registration and two-factor enrolment | 1.7.16 | **Covers it** (`better-auth`, `@better-auth/passkey`), but only with `secondaryStorage` or `session.cookieCache`: neither is on, held by the core options test. A revoked session is gone from Postgres and every request reads it there |
+| GHSA-gv75-j3v8-3crm (low) | Passkeys checked against the request's origin, and `userVerification: "required"` not enforced | 1.7.16 | **Covers it**, but not SHADE's case: the team's passkeys set `origin` to the admin's own (`SHADE_ADMIN_URL`), which 1.7.14 uses before the request's, and keep the default `preferred`. Held by the core options test |
+| GHSA-hwq2-v29r-p69r | Email change links stay valid after the old address changes hands | 1.7.16 | **Covers it**, but only with `user.changeEmail`: off for the team and users, held by the core options test. SHADE's confirmation refuses a change link (`confirmUserAddress`) and needs the account's password |
+| GHSA-2f9c-7xj7-gh55 | The email OTP plugin's attempt limit can be raced; change codes loosely bound; lookups on accent-insensitive collations | 1.7.16 | **Covers it**, but only with the `emailOTP()` plugin: not used. Postgres compares addresses exactly, and a reset email goes to the account's own address |
+| GHSA-9hm7-xhfp-cx58 | OAuth sign-in reads a string `email_verified` of `"false"` as verified | 1.7.16 | **Covers it**, but only with social or generic OAuth sign-in: none (`socialProviders`, held by the test) |
+| GHSA-c85h-5mrr-mgx4 | Organisation admins invite an owner with a padded role name | 1.7.16 | **Covers it**, but only with the organisation plugin: not used |
+| GHSA-g95c-wqvr-8c3j | The admin plugin's `update-user` changes a phone number with `user:update` alone | 1.7.16 | **Covers it**, but only with the admin and phone number plugins: neither is used |
+| GHSA-48c2-w96j-mv3m | MySQL with `generateId: "serial"` returns another request's record (`better-auth`, the Kysely and Drizzle adapters) | 1.7.16 | **Covers it**, but only on MySQL or MariaDB with serial ids: SHADE is on Postgres with `generateId: 'uuid'` |
+
+Between 1.7.10 and 1.7.14 the reviewed parts changed little: imported Base32 two-factor secrets are accepted (1.7.14),
+type-only exports are no longer declared as values (1.7.13), `getSession` keeps the database error as its `cause`
+(1.7.12); the rest is in providers and plugins SHADE doesn't use. 1.7.16 changes what the reviewed parts do around
+email verification and change links (bound to the account they were issued for), which `confirmUserAddress` reads:
+check it again with that upgrade.
 
 ## Rejected alternatives
 - **Keeping the hand-written sign-in.** Users need confirmation, reset and later more; Better Auth gives them
