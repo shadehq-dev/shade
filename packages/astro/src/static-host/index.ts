@@ -1,9 +1,9 @@
 import type { AstroIntegration } from 'astro'
-import { copyFile, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createShadeClient } from '@shadestack/core/sdk'
-import { headersFile, LANGUAGE_FOLDER, redirectsFile, routesFile, STATIC_HOSTS, targetOrigin, workerFile, type StaticHostName } from './files'
+import { EDGE_FUNCTION_PATH, edgeFunctionFile, headersFile, LANGUAGE_FOLDER, redirectsFile, routesFile, STATIC_HOSTS, targetOrigin, workerFile, type StaticHostName } from './files'
 import type { ForwardTargets } from './worker.js'
 
 export { STATIC_HOSTS, type StaticHostName } from './files'
@@ -20,6 +20,8 @@ export interface StaticHostInput extends StaticHostOptions {
   /** SHADE's address and a read token, for the site's pages and redirects. */
   apiUrl: string
   token?: string
+  /** The site's root, Netlify's base directory, where the Edge Function goes (`.netlify/v1/`); default the current folder. */
+  root?: string
   /** For tests. */
   fetch?: typeof fetch
 }
@@ -53,9 +55,10 @@ async function notFoundLanguages(outDir: string): Promise<string[]> {
 /**
  * Writes what a static host needs around the build (`dir`, the folder that is uploaded):
  * - `_headers`: the Caddyfile's security and cache headers;
- * - `_redirects`: the site's redirects in the host's format (and on Netlify the two proxies and the not-found rules);
+ * - `_redirects`: the site's redirects in the host's format (and on Netlify the not-found rules);
  * - `<lang>/404.html` beside each `<lang>/404/index.html`, the not-found page both hosts look for in a folder;
- * - on Cloudflare Pages, when a target is known: `_worker.js` and `_routes.json` (the forwarding `_redirects` can't do);
+ * - the forwarding, when a target is known: on Cloudflare Pages `_worker.js` and `_routes.json`, on Netlify an Edge
+ *   Function in the site's root (`.netlify/v1/edge-functions/shade-forward.js`, outside `dir`; removed when no target is);
  * - and removes `redirects*.caddy` (Caddy's rules; a static host would serve them as a file).
  */
 export async function writeStaticHostFiles(outDir: string, input: StaticHostInput, log: { info: (message: string) => void, warn: (message: string) => void }): Promise<void> {
@@ -75,7 +78,7 @@ export async function writeStaticHostFiles(outDir: string, input: StaticHostInpu
   }
 
   await writeFile(join(outDir, '_headers'), headersFile())
-  const { text, dropped } = redirectsFile({ host: input.host, redirects, pagePaths: new Set(pages.map(page => page.path)), notFoundLanguages: languages, targets })
+  const { text, dropped } = redirectsFile({ host: input.host, redirects, pagePaths: new Set(pages.map(page => page.path)), notFoundLanguages: languages })
   await writeFile(join(outDir, '_redirects'), text)
   if (dropped) log.warn(`[static host] ${dropped} redirects left out for ${input.host}'s limits; their old paths keep the meta-refresh page`)
 
@@ -83,17 +86,23 @@ export async function writeStaticHostFiles(outDir: string, input: StaticHostInpu
     if (/^redirects.*\.caddy$/.test(file)) await rm(join(outDir, file))
   }
 
-  if (input.host === 'cloudflare-pages') {
-    const routes = routesFile(targets)
-    if (routes) {
-      const source = await readFile(new URL('./worker.js', import.meta.url), 'utf8')
-      await writeFile(join(outDir, '_worker.js'), workerFile(source, targets))
-      await writeFile(join(outDir, '_routes.json'), routes)
-    }
+  const forwarding = routesFile(targets) !== null
+  const source = forwarding ? await readFile(new URL('./worker.js', import.meta.url), 'utf8') : ''
+  if (input.host === 'cloudflare-pages' && forwarding) {
+    await writeFile(join(outDir, '_worker.js'), workerFile(source, targets))
+    await writeFile(join(outDir, '_routes.json'), routesFile(targets)!)
+  }
+  const edgeFunction = join(input.root ?? process.cwd(), EDGE_FUNCTION_PATH)
+  if (input.host === 'netlify' && forwarding) {
+    await mkdir(dirname(edgeFunction), { recursive: true })
+    await writeFile(edgeFunction, edgeFunctionFile(source, targets))
+  } else if (input.host === 'netlify') {
+    await rm(edgeFunction, { force: true })
   }
   if (!targets.userApiUrl) log.warn('[static host] USER_API_URL is not set: /api/v1/user/* (forms, accounts) is not forwarded')
   if (!targets.siteServerUrl) log.warn('[static host] SITE_SERVER_URL is not set: personal blocks keep their placeholder')
-  log.info(`[static host] wrote ${input.host} files: _headers, _redirects${input.host === 'cloudflare-pages' && routesFile(targets) ? ', _worker.js, _routes.json' : ''}; not-found pages for ${languages.length ? languages.join(', ') : 'the default language only'}`)
+  const extra = !forwarding ? '' : input.host === 'cloudflare-pages' ? ', _worker.js, _routes.json' : `, ${EDGE_FUNCTION_PATH} (in the site's root)`
+  log.info(`[static host] wrote ${input.host} files: _headers, _redirects${extra}; not-found pages for ${languages.length ? languages.join(', ') : 'the default language only'}`)
 }
 
 /**
@@ -101,11 +110,15 @@ export async function writeStaticHostFiles(outDir: string, input: StaticHostInpu
  * copied not-found pages carry their Content-Security-Policy and stay out of the search index. List it last.
  */
 export function staticHost(input: StaticHostInput): AstroIntegration {
+  let root: string | undefined
   return {
     name: 'shade-static-host',
     hooks: {
+      'astro:config:done': ({ config }) => {
+        root = fileURLToPath(config.root)
+      },
       'astro:build:done': async ({ dir, logger }) => {
-        await writeStaticHostFiles(fileURLToPath(dir), input, { info: message => logger.info(message), warn: message => logger.warn(message) })
+        await writeStaticHostFiles(fileURLToPath(dir), { ...input, ...(root ? { root } : {}) }, { info: message => logger.info(message), warn: message => logger.warn(message) })
       }
     }
   }
