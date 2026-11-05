@@ -24,6 +24,13 @@ with that admin's account like their other tokens; it is revoked with its servic
 tokens screen. Point 10's `Role` gains `service`; point 11's admin-only actions gain `services.*`; a person's name may
 not start with `service:`.
 
+*Amended* on 5 November 2026 (the Netlify Edge Function pull request, Dimitri, 5 November 2026: an Edge Function
+shaped like the worker): Netlify is no longer left out. The site's build writes an Edge Function for the same two
+paths (`.netlify/v1/edge-functions/` in the site's root, outside the published folder), sharing the worker's code. It
+reads `SHADE_PROXY_SECRET` from the Netlify site's environment at runtime (`Netlify.env`), never from a file, takes the
+visitor's address from Netlify's `context.ip`, and replaces the proxy rules in `_redirects`. Behind Netlify the
+per-address limits now count each visitor, as behind Cloudflare Pages.
+
 *Amended* on 5 November 2026 (the proxy secret pull request, Dimitri, 5 November 2026: a shared secret header): point
 7's address is the visitor's behind a static host too. A site on Cloudflare Pages reaches the user API through its
 worker, from Cloudflare's addresses, so every visitor shared one per-address budget. With `SHADE_PROXY_SECRET` set (at

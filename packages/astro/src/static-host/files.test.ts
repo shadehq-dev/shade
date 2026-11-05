@@ -31,21 +31,19 @@ describe('_headers', () => {
 
 describe('_redirects and _routes.json', () => {
   it('Cloudflare Pages: the redirects only', () => {
-    const { text } = redirectsFile({ host: 'cloudflare-pages', redirects, pagePaths: new Set(), notFoundLanguages: ['en'], targets })
+    const { text } = redirectsFile({ host: 'cloudflare-pages', redirects, pagePaths: new Set(), notFoundLanguages: ['en'] })
     expect(text.split('\n').slice(1)).toEqual(['/team /over-ons 301', '/team/ /over-ons 301', ''])
   })
 
-  it('Netlify: the two proxies first, then the redirects, then a not-found rule per language', () => {
-    const { text } = redirectsFile({ host: 'netlify', redirects, pagePaths: new Set(), notFoundLanguages: ['de', 'en'], targets })
+  it('Netlify: the redirects, then a not-found rule per language; no proxies (the Edge Function forwards)', () => {
+    const { text } = redirectsFile({ host: 'netlify', redirects, pagePaths: new Set(), notFoundLanguages: ['de', 'en'] })
     expect(text.split('\n').slice(1)).toEqual([
-      '/api/v1/user/* https://api.example.com/api/v1/user/:splat 200!',
-      '/_server-islands/* https://node.example.com/_server-islands/:splat 200!',
       '/team /over-ons 301!',
       '/de/* /de/404.html 404',
       '/en/* /en/404.html 404',
       ''
     ])
-    const { text: alone } = redirectsFile({ host: 'netlify', redirects: [], pagePaths: new Set(), notFoundLanguages: [], targets: {} })
+    const { text: alone } = redirectsFile({ host: 'netlify', redirects: [], pagePaths: new Set(), notFoundLanguages: [] })
     expect(alone.split('\n').slice(1)).toEqual([''])
   })
 
@@ -72,7 +70,11 @@ describe('the staticHost option', () => {
 
 describe('writeStaticHostFiles', () => {
   let dir = ''
-  afterEach(async () => rm(dir, { recursive: true, force: true }))
+  const roots: string[] = []
+  afterEach(async () => {
+    await rm(dir, { recursive: true, force: true })
+    for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true })
+  })
 
   async function build() {
     dir = await mkdtemp(join(tmpdir(), 'shade-static-host-'))
@@ -103,16 +105,25 @@ describe('writeStaticHostFiles', () => {
     expect(await readFile(join(out, '_worker.js'), 'utf8')).toContain('const TARGETS = {"userApiUrl":"https://api.example.com","siteServerUrl":"https://node.example.com"}')
   })
 
-  it('Netlify: no worker; a path in a target is dropped, as Caddy\'s upstream', async () => {
+  it('Netlify: the Edge Function in the site\'s root, outside the build; a path in a target is dropped, as Caddy\'s upstream', async () => {
     const out = await build()
-    await writeStaticHostFiles(out, { host: 'netlify', apiUrl: 'https://admin.example', userApiUrl: 'https://api.example.com/ignored', fetch: api }, log)
+    const root = `${out}-root`
+    roots.push(root)
+    await writeStaticHostFiles(out, { host: 'netlify', apiUrl: 'https://admin.example', userApiUrl: 'https://api.example.com/ignored', root, fetch: api }, log)
     expect((await readdir(out)).sort()).toEqual(['404.html', '_headers', '_redirects', 'en', 'nieuws'])
     expect((await readFile(join(out, '_redirects'), 'utf8')).split('\n').slice(1)).toEqual([
-      '/api/v1/user/* https://api.example.com/api/v1/user/:splat 200!',
       '/team /over-ons 301!',
       '/en/* /en/404.html 404',
       ''
     ])
+    const edge = join(root, '.netlify', 'v1', 'edge-functions', 'shade-forward.js')
+    const text = await readFile(edge, 'utf8')
+    expect(text).toContain('const TARGETS = {"userApiUrl":"https://api.example.com"}')
+    expect(text).toContain('export const config = { path: ["/api/v1/user/*"]')
+
+    // Built again without a target: the old function goes, so nothing forwards to a stale address.
+    await writeStaticHostFiles(out, { host: 'netlify', apiUrl: 'https://admin.example', root, fetch: api }, log)
+    expect(await readdir(join(root, '.netlify', 'v1', 'edge-functions'))).toEqual([])
     await expect(writeStaticHostFiles(out, { host: 'netlify', apiUrl: 'https://admin.example', siteServerUrl: 'ftp://x', fetch: api }, log)).rejects.toThrow(/SITE_SERVER_URL must be an http/)
   })
 })
