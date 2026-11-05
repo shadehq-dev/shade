@@ -1,8 +1,11 @@
 import type {} from '@nuxtjs/i18n'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { addTemplate, addTypeTemplate, defineNuxtModule, extendPages } from 'nuxt/kit'
+import type { PluginAdmin } from '@shadestack/core/schema'
 import { adminFilesOf, adminPartsView, sidebarEntriesOf, sidebarGroupOf } from '@shadestack/core/schema'
+import { cachedPlugin, DEV_PLUGINS_CACHE_VERSION, filesToStamp, installRecord, readDevPluginsCache, stampsOf, writeDevPluginsCache, type CachedDevPlugin } from '../scripts/dev-plugins-cache'
 import { ADMIN_LOCALES } from './shade-features'
 
 /**
@@ -70,12 +73,12 @@ export default defineNuxtModule({
     // Development mode (decision 0007): the dev server builds the plugin folders in SHADE_DEV_PLUGINS (from the
     // repository's .env) into the admin, so a change shows at once. A build never does: server packages' screens
     // load at runtime (usePluginPackages). Manifests import server code; only plain data from them reaches the browser.
-    const { devPluginFolders, loadDevPlugins } = await import('@shadestack/core/plugins')
+    // That data is kept between starts while no file the plugins' load ran has changed (devPlugins below).
     const repoRoot = resolve(nuxt.options.rootDir, '../..')
     // `nuxt typecheck` (prepare) loads them too, so their screens are type-checked with the app (the SHADE workspace's
     // `pnpm typecheck` names its plugins).
     const forTypes = !nuxt.options.dev && nuxt.options._prepare
-    const dev = nuxt.options.dev || forTypes ? await loadDevPlugins(devPluginFolders(process.env.SHADE_DEV_PLUGINS ?? '', repoRoot)) : []
+    const dev = nuxt.options.dev || forTypes ? await devPlugins(process.env.SHADE_DEV_PLUGINS ?? '', repoRoot, nuxt.options.rootDir) : []
     const plugins = dev.map(({ plugin }) => plugin)
     const dirs = Object.fromEntries(dev.map(({ plugin, dir }) => [plugin.name, dir]))
     // Manifest paths are relative to the plugin's folder.
@@ -212,3 +215,28 @@ export default defineNuxtModule({
     nuxt.options.runtimeConfig.public.pluginTexts = pluginTexts
   }
 })
+
+/** A development plugin as the admin's build reads it: the plain data of its manifest (scripts/dev-plugins-cache.ts). */
+interface DevPluginData {
+  plugin: { name: string, admin?: PluginAdmin, permissions?: { actions: readonly string[], grants?: Partial<Record<string, readonly string[]>> }, collections?: unknown[] }
+  dir: string
+}
+
+/**
+ * The plain data of the plugin folders in SHADE_DEV_PLUGINS. Loading them imports each `plugin.ts` and with it core's
+ * server code, seconds; so what they gave is kept (`node_modules/.cache`) with the size and time of change of every
+ * file that load ran, and the next start takes it from there while none of those changed. Without folders, nothing.
+ */
+async function devPlugins(setting: string, repoRoot: string, rootDir: string): Promise<DevPluginData[]> {
+  if (!setting.split(',').some(part => part.trim())) return []
+  const cacheFile = resolve(rootDir, 'node_modules/.cache/shade-admin/dev-plugins.json')
+  const key = JSON.stringify([repoRoot, setting])
+  const cached = readDevPluginsCache(cacheFile, key)
+  if (cached) return cached as DevPluginData[]
+  const { devPluginFolders, loadDevPlugins } = await import('@shadestack/core/plugins')
+  const loaded = await loadDevPlugins(devPluginFolders(setting, repoRoot))
+  const plugins: CachedDevPlugin[] = loaded.map(({ plugin, dir }) => cachedPlugin(plugin, dir))
+  const files = filesToStamp(Object.keys(createRequire(import.meta.url).cache), loaded.map(({ dir }) => join(dir, 'plugin.ts')), installRecord(rootDir))
+  if (files) writeDevPluginsCache(cacheFile, { version: DEV_PLUGINS_CACHE_VERSION, setting: key, files: stampsOf(files), plugins })
+  return plugins as DevPluginData[]
+}
