@@ -38,8 +38,11 @@ export interface ValueSpec {
   string?: boolean
   /** The variable types a `var()` may reference. */
   vars?: readonly VariableType[]
-  /** It takes a list of up to `max` values of the kinds above, written with `separator` between them. */
-  list?: { max: number, separator: ' ' | ',' }
+  /**
+   * It takes a list of up to `max` values of the kinds above, written with `separator` between them. `alone`: keywords
+   * that are a whole value and never one of several, besides `none` (`background-size: cover`, never `cover 32px`).
+   */
+  list?: { max: number, separator: ' ' | ',', alone?: readonly string[] }
   /** Its list is a position: two values, the horizontal first unless both are keywords (`left 10px`, `top left`). */
   position?: boolean
 }
@@ -142,7 +145,8 @@ export const PROPERTIES: Readonly<Record<string, PropertySpec>> = Object.freeze(
   // Background
   'background-color': colorProperty('background'),
   'background-image': { group: 'background', keywords: ['none'], image: true, gradient: true },
-  'background-size': { group: 'background', keywords: ['auto', 'cover', 'contain'], length: { units: LENGTH_PERCENT, min: 0 }, calc: true },
+  // A width and a height (`32px 32px`, a tile of a gradient, which has no size of its own), or one keyword.
+  'background-size': { group: 'background', keywords: ['auto', 'cover', 'contain'], length: { units: LENGTH_PERCENT, min: 0 }, calc: true, list: { max: 2, separator: ' ', alone: ['cover', 'contain'] } },
   'background-position': { group: 'background', keywords: ['center', 'top', 'right', 'bottom', 'left'], length: { units: LENGTH_PERCENT }, calc: true, list: { max: 2, separator: ' ' }, position: true },
   'background-repeat': keywords('background', ['repeat', 'no-repeat', 'repeat-x', 'repeat-y', 'space', 'round']),
   // Border

@@ -514,8 +514,9 @@ function checkValue(check: Checker, value: unknown, spec: ValueSpec, path: strin
     }
     value.items.forEach((item, index) => {
       if (isRecord(item) && item.kind === 'list') check.add('value', `${path}.items.${index}`, 'A list cannot hold a list')
-      // `none` is a whole value (`translate: none`), never one of several (`none 3px`, `none, opacity`).
-      else if (isRecord(item) && item.kind === 'keyword' && item.value === 'none') check.add('keyword', `${path}.items.${index}`, 'none stands alone, not in a list')
+      // `none` is a whole value (`translate: none`), never one of several (`none 3px`, `none, opacity`); so are the
+      // list's `alone` keywords (`cover`).
+      else if (isRecord(item) && item.kind === 'keyword' && (item.value === 'none' || spec.list!.alone?.includes(String(item.value)))) check.add('keyword', `${path}.items.${index}`, `${String(item.value)} stands alone, not in a list`)
       else checkSingle(check, item, spec, `${path}.items.${index}`, false)
     })
     if (spec.position) checkPosition(check, value.items, path)

@@ -140,6 +140,7 @@ describe('values as CSS', () => {
     expect(css({ kind: 'ratio', width: 16, height: 9 })).toBe('16/9')
     expect(css({ kind: 'list', items: [px(4), { kind: 'length', value: -50, unit: '%' }] }, 'translate')).toBe('4px -50%')
     expect(css({ kind: 'list', items: [keyword('opacity'), keyword('translate')] }, 'transition-property')).toBe('opacity,translate')
+    expect(css({ kind: 'list', items: [px(32), px(32)] }, 'background-size')).toBe('32px 32px')
   })
 
   it('writes a CSS string with everything but letters, digits and spaces escaped', () => {
