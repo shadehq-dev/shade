@@ -36,7 +36,7 @@ const isMissing = (error: unknown) => error instanceof S3ServiceException && (er
  * (`@aws-sdk/client-s3`), which signs the requests.
  * - Keys are checked like local storage's, then `prefix` is put in front.
  * - `put`: PutObject with the content type and `Cache-Control: public, max-age=31536000, immutable` (keys are
- *   random UUIDs, never rewritten, so a key never changes content).
+ *   random UUIDs, never rewritten, so a key never changes content); an SVG with `Content-Disposition: attachment`.
  * - `get`: GetObject → bytes; missing → `null`. `delete`: DeleteObject (a missing key is fine). `exists`: HeadObject.
  * - `url`: `${publicBaseUrl}/${prefix}${key}`, each segment encoded.
  * - Checksums only where S3 requires them: the SDK's default CRC32 headers are refused by some S3-compatible services.
@@ -71,7 +71,10 @@ export function createS3Files(options: S3FilesOptions): FilesDriver {
         Key: objectKey(key),
         Body: body,
         ContentType: putOptions?.contentType ?? 'application/octet-stream',
-        CacheControl: 'public, max-age=31536000, immutable'
+        CacheControl: 'public, max-age=31536000, immutable',
+        // A bucket serves no Content-Security-Policy: an SVG opened on its own is downloaded, not shown at the bucket's
+        // address (an <img> shows it all the same). The SVG passed the upload check; this is the second layer.
+        ...(putOptions?.contentType === 'image/svg+xml' ? { ContentDisposition: 'attachment' } : {})
       })
       await client.send(command, timeout()).catch(error => fail(error, 'put', key))
     },

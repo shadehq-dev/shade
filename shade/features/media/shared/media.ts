@@ -2,10 +2,40 @@ import * as z from 'zod'
 import { Id, ListQuery, Timestamp } from '../../../kernel/common'
 
 /**
- * Accepted upload types. SVG is deliberately excluded: it can carry scripts and is served
- * from SHADE's origin. Add it only with sanitisation.
+ * Accepted image types. An SVG is accepted only when it passes the strict check on upload (`checkSvg`,
+ * server/svg.ts: refused, never rewritten), and is served with `SVG_CSP` and `nosniff` wherever SHADE serves it.
  */
-export const ALLOWED_IMAGE_MIME = ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif'] as const
+export const ALLOWED_IMAGE_MIME = ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif', 'image/svg+xml'] as const
+
+/** The SVG type: drawn by the browser, never resized, cropped or re-encoded by SHADE (no variants). */
+export const SVG_MIME = 'image/svg+xml'
+
+/** The largest SVG file taken (5 MB): an SVG is text, read whole by the check. */
+export const MAX_SVG_BYTES = 5 * 1024 * 1024
+
+/**
+ * The policy every stored SVG is served with (the API's `/uploads`, the static site's `_headers`, the site's Caddy):
+ * styles and `data:` pictures inside it, nothing else: no script, no outside loads, and `sandbox`, so an SVG opened
+ * on its own runs in an origin of its own. Shown in an `<img>` an SVG runs nothing anyway.
+ */
+export const SVG_CSP = 'default-src \'none\'; style-src \'unsafe-inline\'; img-src data:; sandbox'
+
+/**
+ * Why an SVG upload was refused (`checkSvg`), each with its admin text `media.errors.svg.<reason>`:
+ * - `tooLarge`: over `MAX_SVG_BYTES`; `encoding`: not UTF-8; `malformed`: not well-formed XML (or nested too deep);
+ * - `doctype`: a DOCTYPE or ENTITY declaration; `instruction`: a processing instruction other than the XML declaration;
+ * - `script`: a `script` element; `event`: an `on…` attribute; `foreignObject`; `embedded`: `iframe`, `embed`, `object`;
+ * - `external`: a link, `url()`, `@import` or `<use>` outside the file; `scriptUrl`: a `javascript:` or `data:` address
+ *   (other than a PNG, JPEG or WebP picture in an `image`); `animation`: an animation of a link, an event or an
+ *   attribute off the list;
+ * - `element`, `attribute`, `namespace`: not on the allow-list; `style`: CSS the check doesn't take (escapes, at-rules);
+ * - `notSvg`: the root is not `svg`; `size`: no width and height or `viewBox` (or a side over 100 000 pixels).
+ */
+export const SVG_REFUSALS = [
+  'tooLarge', 'encoding', 'malformed', 'doctype', 'instruction', 'script', 'event', 'foreignObject', 'embedded',
+  'external', 'scriptUrl', 'animation', 'element', 'attribute', 'namespace', 'style', 'notSvg', 'size'
+] as const
+export type SvgRefusal = (typeof SVG_REFUSALS)[number]
 
 /** Documents the media library keeps besides images (for file fields). */
 export const ALLOWED_DOCUMENT_MIME = ['application/pdf'] as const
@@ -16,7 +46,7 @@ export const ALLOWED_FONT_MIME = ['font/woff2'] as const
 /** Everything an upload may be, recognised by its content (never by name or claimed type). */
 export const ALLOWED_UPLOAD_MIME = [...ALLOWED_IMAGE_MIME, ...ALLOWED_DOCUMENT_MIME, ...ALLOWED_FONT_MIME] as const
 
-/** Images have dimensions, variants, alt text and a focal point; documents have none of those. */
+/** Images have dimensions, alt text and a focal point (and variants, but SVGs); documents have none of those. */
 export const isImageMime = (mime: string): boolean => mime.startsWith('image/')
 
 /** Whether `mime` is one of `accept`: an exact type (`application/pdf`) or a family (`image/*`). */

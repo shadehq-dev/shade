@@ -76,7 +76,7 @@
   "Only data tokens have collections": "Alleen datatokens hebben collecties",
   "Only editors can have a custom role": "Alleen redacteuren kunnen een eigen rol hebben",
   "Only paid payments can be refunded": "Alleen betaalde betalingen kunnen worden terugbetaald",
-  "Only photos and pictures can be cropped (not PDFs or GIFs)": "Alleen foto's en afbeeldingen kunnen worden bijgesneden (geen pdf's of gifs)",
+  "Only photos and pictures can be cropped (not PDFs, GIFs or SVGs)": "Alleen foto's en afbeeldingen kunnen worden bijgesneden (geen pdf's, gifs of SVG's)",
   "Page not found": "Pagina niet gevonden",
   "Password is incorrect": "Het wachtwoord klopt niet",
   "Payment not found": "Betaling niet gevonden",
