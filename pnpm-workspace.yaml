@@ -24,6 +24,16 @@ overrides:
   # node-forge comes with Nuxt's dev server (nitropack > listhen); 1.4.1 has the fixes for GHSA-jc66-7q78-782g,
   # GHSA-8hrf-8g6f-7xwp, GHSA-hqq3-7jhf-c5jx and GHSA-5x38-2vff-x55p.
   node-forge@<1.4.1: 1.4.2
+  # glob comes with Nuxt's build (nitropack > @vercel/nft and archiver), and minimatch with glob and typescript-eslint;
+  # 14.0.2 and 11.0.1 have the fixes for GHSA-3g3m-2fjr-6pw4 and GHSA-g3hv-75wg-m249. Both are majors: glob keeps
+  # `sync` and `globSync` (glob 14 brings minimatch 11 itself), typescript-estree only calls `minimatch()`. Not for every
+  # minimatch: eslint-plugin-import-x imports `makeRe`, which minimatch 11 removed.
+  glob@>=9.0.0 <14.0.2: 14.0.3
+  '@typescript-eslint/typescript-estree>minimatch@>=7.0.0 <11.0.1': 11.0.3
+  # Nuxt UI 4.12 installs the @nuxt/fonts module itself and asks for ^0.14; the admin's own 1.x would only be a second
+  # copy nobody loads. 1.x keeps the options Nuxt UI sets (`defaults.weights`); a font that cannot be downloaded now
+  # fails the admin's build instead of leaving it out. Remove once Nuxt UI asks for 1.x itself.
+  '@nuxt/ui>@nuxt/fonts': 1.2.0
 
 onlyBuiltDependencies:
   - esbuild
