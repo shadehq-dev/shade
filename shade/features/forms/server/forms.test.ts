@@ -143,6 +143,28 @@ describe.skipIf(!TEST_DATABASE_URL)('form builder', () => {
     return (await getEntry(ctx(), 'forms', id)).meta.latestVersionId!
   }
 
+  it('refuses a value its field kind does not take, each with its own message', async () => {
+    const entry = await createEntry(ctx(), 'forms', { data: {
+      title: 'Contact',
+      fields: [
+        { label: 'E-mail', type: 'email', required: false },
+        { label: 'Telefoon', type: 'phone', required: false },
+        { label: 'Aantal', type: 'number', required: false },
+        { label: 'Datum', type: 'date', required: false }
+      ],
+      submitLabel: 'Verstuur',
+      successMessage: 'Dank je!'
+    } })
+    await publishEntry(ctx(), 'forms', entry.id, {})
+    const submit = (values: Record<string, string>) => submitForm(ctx(null), entry.id, { values, elapsedMs: 9000 }, { ip: null })
+    await expect(submit({ f0: 'geen adres', f1: 'x', f2: 'veel', f3: '31-02' })).rejects.toMatchObject({ code: 'VALIDATION', issues: [
+      { path: 'values.f0', message: 'Not a valid email address', key: 'forms.errors.invalidEmail' },
+      { path: 'values.f1', message: 'Not a valid phone number', key: 'forms.errors.invalidPhone' },
+      { path: 'values.f2', message: 'Not a valid number', key: 'forms.errors.invalidNumber' },
+      { path: 'values.f3', message: 'Not a valid date', key: 'forms.errors.invalidDate' }
+    ] })
+  })
+
   it('takes a radio field: its choices, required, kept, emailed and exported as the chosen label', async () => {
     await updateEmailSettings(ctx(), { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'site@voorbeeld.test', smtp: { host: 'smtp.voorbeeld.test', port: 587, secure: false, username: '' } })
     const entry = await createEntry(ctx(), 'forms', { data: {

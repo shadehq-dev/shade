@@ -13,7 +13,7 @@ import { uncheckedEntries, applyTranslation, forms as formsTable, setTreeForms }
 import { addressTitles, hasPublicAddress, languagesOf } from '../../paths/server'
 import { getCollection } from '../../entries/shared'
 import { readSiteSettings } from '../../settings/server'
-import { FormSubmissionQuery, FormSubmitInput, MarkSubmissionInput, toPublicForm, type FormData, type FormSubmission, type PublishedForm, type PublishedFormField, type SubmissionForm } from '../shared/forms'
+import { FormSubmissionQuery, FormSubmitInput, MarkSubmissionInput, toPublicForm, type FormData, type FormFieldType, type FormSubmission, type PublishedForm, type PublishedFormField, type SubmissionForm } from '../shared/forms'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data'
 import { announceJobs } from '../../queue/server'
@@ -122,6 +122,19 @@ function defaultChoice(field: PublishedFormField, value: string, translated: Pub
   return null
 }
 
+/** The message for a value its field's kind refuses (a choice's options are checked separately). */
+const INVALID_VALUE: Record<FormFieldType, { message: string, key: string }> = {
+  text: { message: 'Too long', key: 'forms.errors.tooLong' },
+  textarea: { message: 'Too long', key: 'forms.errors.tooLong' },
+  email: { message: 'Not a valid email address', key: 'forms.errors.invalidEmail' },
+  phone: { message: 'Not a valid phone number', key: 'forms.errors.invalidPhone' },
+  number: { message: 'Not a valid number', key: 'forms.errors.invalidNumber' },
+  date: { message: 'Not a valid date', key: 'forms.errors.invalidDate' },
+  checkbox: { message: 'Not a valid choice', key: 'forms.errors.invalidChoice' },
+  select: { message: 'Not a valid choice', key: 'forms.errors.invalidChoice' },
+  radio: { message: 'Not a valid choice', key: 'forms.errors.invalidChoice' }
+}
+
 /**
  * The value of one field, checked against its type; `null` when it is empty. VALIDATION issues are collected.
  * `translated`: the same field in the form's other languages, whose choices are accepted too.
@@ -147,7 +160,7 @@ function checkValue(field: PublishedFormField, raw: unknown, issues: ValidationI
     select: true,
     radio: true
   }[field.type]
-  if (!ok) issues.push({ path, message: 'Not a valid choice', key: 'forms.errors.invalidChoice' })
+  if (!ok) issues.push({ path, ...INVALID_VALUE[field.type] })
   if (field.type === 'select' || field.type === 'radio') {
     const choice = defaultChoice(field, value, translated)
     if (choice === null) issues.push({ path, message: 'Not a valid choice', key: 'forms.errors.invalidChoice' })
