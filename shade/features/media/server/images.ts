@@ -1,5 +1,6 @@
 import type { MediaVariant, VariantFormat } from '../shared/media'
 import sharp, { type Metadata, type Sharp, type SharpOptions } from 'sharp'
+import { looksLikeXml } from './svg'
 
 /*
  * Image processing with `sharp` (libvips): fast, handles EXIF orientation, AVIF/WebP and metadata stripping.
@@ -19,8 +20,11 @@ export interface ImageInfo {
  */
 const LIMIT_INPUT_PIXELS = 100_000_000
 
-const open = (data: Uint8Array, options: SharpOptions = {}) =>
-  sharp(data, { limitInputPixels: LIMIT_INPUT_PIXELS, failOn: 'error', ...options })
+/** The image library on untrusted bytes; never on an SVG (or other XML), which SHADE keeps as it is. */
+function open(data: Uint8Array, options: SharpOptions = {}): Sharp {
+  if (looksLikeXml(data)) throw new Error('SVG files are never resized, cropped or re-encoded')
+  return sharp(data, { limitInputPixels: LIMIT_INPUT_PIXELS, failOn: 'error', ...options })
+}
 
 /** MIME type of a decoded format. AVIF and HEIC share the HEIF container; only AVIF (AV1) is accepted. */
 function mimeOf(metadata: Metadata): string | null {
@@ -30,6 +34,7 @@ function mimeOf(metadata: Metadata): string | null {
     case 'webp': return 'image/webp'
     case 'gif': return 'image/gif'
     case 'heif': return metadata.compression === 'av1' ? 'image/avif' : 'image/heic'
+    case 'svg': return null
     default: return metadata.format ? `image/${metadata.format}` : null
   }
 }
@@ -42,6 +47,9 @@ const swapsSides = (orientation: number | undefined) => orientation !== undefine
  * decodable image. Apply EXIF orientation to width/height (a rotated portrait photo is portrait).
  */
 export async function readImageInfo(data: Uint8Array): Promise<ImageInfo | null> {
+  // SVG (and any other XML) is never handed to the image library: it would parse it (and its links) with librsvg.
+  // SVGs are checked by `checkSvg` and kept as they are, never resized or re-encoded.
+  if (looksLikeXml(data)) return null
   let metadata: Metadata
   try {
     metadata = await open(data).metadata()

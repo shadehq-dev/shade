@@ -139,6 +139,34 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     await expectCode(cropMedia(admin(), media.id, { x: 0, y: 0, width: 0.001, height: 1 }), 'VALIDATION')
   })
 
+  it('keeps SVG images that pass the check as they are: no variants, never cropped; refuses the others', async () => {
+    const logo = '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 40"><rect width="120" height="40" fill="#171717"/></svg>\n'
+    // Whatever name or type it claims, its content decides.
+    const media = await uploadMedia(admin(), { filename: 'voorbeeld-logo.png', claimedMime: 'image/png', data: new TextEncoder().encode(logo) })
+    expect(media).toMatchObject({ mime: 'image/svg+xml', width: 120, height: 40, alt: '', variants: [], size: logo.length })
+    expect(media.storageKey).toMatch(/^media\/\d{4}\/\d{2}\/[0-9a-f-]{36}\.svg$/)
+    // Stored byte for byte: refused or kept, never rewritten.
+    expect(new TextDecoder().decode((await context().files.get(media.storageKey))!)).toBe(logo)
+    expect(await files()).toBe(1)
+    // An image: it needs alt text, and is listed with the images.
+    expect((await listMedia(admin(), { missingAlt: 'true' })).items.map(m => m.id)).toEqual([media.id])
+    expect((await listMedia(admin(), { mime: 'image/*' })).items.map(m => m.id)).toEqual([media.id])
+    await expectCode(cropMedia(admin(), media.id, { x: 0, y: 0, width: 0.5, height: 1 }), 'VALIDATION')
+
+    // A hostile one is refused with its reason, and nothing is stored.
+    const error = await uploadMedia(admin(), { filename: 'x.svg', data: new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1">\n<rect onclick="alert(1)"/></svg>') }).then(() => null, (e: unknown) => e)
+    expect(error).toMatchObject({ code: 'VALIDATION', key: 'media.errors.svg.event', params: { file: 'x.svg', name: 'onclick', line: 2 } })
+    expect(await files()).toBe(1)
+
+    // Replaced: an SVG by a photo and back, both images.
+    const photoed = await replaceMedia(admin(), media.id, { filename: 'logo.png', data: await photo(60, 20, 'png') })
+    expect(photoed).toMatchObject({ mime: 'image/png', width: 60, height: 20 })
+    const again = await replaceMedia(admin(), media.id, { filename: 'logo.svg', data: new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" width="30" height="10"/>') })
+    expect(again).toMatchObject({ mime: 'image/svg+xml', width: 30, height: 10, variants: [] })
+    expect(await files()).toBe(1)
+    await expectCode(replaceMedia(admin(), media.id, { filename: 'y.svg', data: new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><script/></svg>') }), 'VALIDATION')
+  })
+
   it('keeps WOFF2 web fonts, which may not be deleted while a plugin uses them', async () => {
     // A stand-in with the WOFF2 signature: the library recognises fonts by it, like PDFs by theirs.
     const woff2 = new Uint8Array(64)

@@ -1,6 +1,6 @@
-import type { Breakpoint, BreakpointBase, ContainerQuery, PseudoElement, State } from './model'
+import { STATE_SELECTORS, type Breakpoint, type BreakpointBase, type ContainerQuery, type PseudoElement, type State } from './model'
 import { propertySpec } from './properties'
-import { GENERIC_FONTS, type ColorLike, type FluidValue, type LengthValue, type SingleValue, type StyleValue, type TrackSize } from './values'
+import { GENERIC_FONTS, type ColorLike, type FluidValue, type GradientStop, type LengthValue, type SingleValue, type StyleValue, type TrackSize } from './values'
 
 /*
  * Writing validated values, selectors and conditions as CSS. Everything here is built from typed parts; the only
@@ -54,7 +54,7 @@ export const containerName = (classId: string): string => `c-${classId}`
  * (`cascade.ts`), which is what the origin rules follow.
  */
 export function ruleSelector(base: string, state?: State, pseudo?: PseudoElement): string {
-  return `${base}${state ? `:where(:${state})` : ''}${pseudo ? `::${pseudo}` : ''}`
+  return `${base}${state ? `:where(${STATE_SELECTORS[state]})` : ''}${pseudo ? `::${pseudo}` : ''}`
 }
 
 /** A breakpoint's media query: `@media (max-width:991px)` desktop-first, `@media (min-width:768px)` mobile-first. */
@@ -123,6 +123,9 @@ export function fluidCss(value: FluidValue, range: ValueContext['fluid']): strin
 }
 
 const colorLike = (value: ColorLike) => value.kind === 'var' ? `var(--${value.name})` : value.hex.toLowerCase()
+/** A gradient's colour stops: each colour, at its percentage or length when it has one. */
+const stops = (list: readonly GradientStop[]) => list.map(({ color, at }) =>
+  `${colorLike(color)}${at === undefined ? '' : ` ${typeof at === 'number' ? `${formatNumber(at)}%` : length(at)}`}`).join(',')
 
 function track(value: TrackSize): string {
   if (value.kind === 'minmax') return `minmax(${track(value.min)},${track(value.max)})`
@@ -164,7 +167,14 @@ function singleCss(value: SingleValue, context: ValueContext): string | null {
       // (`http://localhost:3000/uploads`); a path an editor writes stays a path on the site (decision 0015).
       return typeof url === 'string' && isSafeImageUrl(url) && ('mediaId' in value || url.startsWith('/')) ? `url("${url}")` : null
     }
-    case 'gradient': return `linear-gradient(${formatNumber(value.angle)}deg,${value.stops.map(stop => `${colorLike(stop.color)}${stop.at === undefined ? '' : ` ${formatNumber(stop.at)}%`}`).join(',')})`
+    case 'gradient': return `${value.repeating ? 'repeating-' : ''}linear-gradient(${formatNumber(value.angle)}deg,${stops(value.stops)})`
+    case 'radial-gradient': {
+      const ending = [value.shape, value.size].filter(Boolean).join(' ')
+      const at = value.position ? `at ${formatNumber(value.position.x)}% ${formatNumber(value.position.y)}%` : ''
+      const head = [ending, at].filter(Boolean).join(' ')
+      return `${value.repeating ? 'repeating-' : ''}radial-gradient(${head ? `${head},` : ''}${stops(value.stops)})`
+    }
+    case 'calc': return `calc(${length(value.left)} ${value.operator} ${length(value.right)})`
     case 'tracks': {
       const tracks = value.tracks.map(track).join(' ')
       return value.repeat === undefined ? tracks : `repeat(${value.repeat},${tracks})`

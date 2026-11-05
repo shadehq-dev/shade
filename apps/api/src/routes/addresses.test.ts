@@ -19,8 +19,8 @@ const runtime = (env: Record<string, string> = {}) => createRuntime(loadConfig({
 const app = (env: Record<string, string> = {}) => createApp(Object.assign(runtime(env), { siteOrigin: async () => 'https://www.example.test' }))
 
 /** Where Better Auth binds passkeys: the passkey plugin's relying party. */
-const passkeyParty = (env: Record<string, string>) => {
-  const plugin = runtime(env).auth.options.plugins?.find(each => each.id === 'passkey') as { options?: { rpID?: string, origin?: string } } | undefined
+const passkeyParty = async (env: Record<string, string>) => {
+  const plugin = (await runtime(env).auth).options.plugins?.find(each => each.id === 'passkey') as { options?: { rpID?: string, origin?: string } } | undefined
   return { rpID: plugin?.options?.rpID, origin: plugin?.options?.origin }
 }
 
@@ -29,17 +29,17 @@ afterEach(() => {
 })
 
 describe('SHADE_API_URL and SHADE_ADMIN_URL', () => {
-  it('uses the API\'s address for the admin when the admin has none of its own', () => {
+  it('uses the API\'s address for the admin when the admin has none of its own', async () => {
     const config = loadConfig({ ...BASE, SHADE_API_URL: `${API}/` })
     expect([config.apiUrl, config.adminUrl, config.userUrl, config.storageBaseUrl]).toEqual([API, API, API, `${API}/uploads`])
-    expect(passkeyParty({ SHADE_API_URL: API })).toEqual({ rpID: 'api.example.test', origin: API })
+    expect(await passkeyParty({ SHADE_API_URL: API })).toEqual({ rpID: 'api.example.test', origin: API })
   })
 
-  it('binds the team\'s sign-in and passkeys to the admin\'s own address, and keeps files and visitors on the API\'s', () => {
+  it('binds the team\'s sign-in and passkeys to the admin\'s own address, and keeps files and visitors on the API\'s', async () => {
     const config = loadConfig({ ...BASE, SHADE_API_URL: API, SHADE_ADMIN_URL: `${ADMIN}/` })
     expect([config.apiUrl, config.adminUrl, config.userUrl, config.storageBaseUrl]).toEqual([API, ADMIN, API, `${API}/uploads`])
-    expect(runtime({ SHADE_API_URL: API, SHADE_ADMIN_URL: ADMIN }).auth.options.baseURL).toBe(ADMIN)
-    expect(passkeyParty({ SHADE_API_URL: API, SHADE_ADMIN_URL: ADMIN })).toEqual({ rpID: 'admin.example.test', origin: ADMIN })
+    expect((await runtime({ SHADE_API_URL: API, SHADE_ADMIN_URL: ADMIN }).auth).options.baseURL).toBe(ADMIN)
+    expect(await passkeyParty({ SHADE_API_URL: API, SHADE_ADMIN_URL: ADMIN })).toEqual({ rpID: 'admin.example.test', origin: ADMIN })
   })
 
   it('refuses to start with PUBLIC_URL, which they replace, or an address with a path or another scheme', () => {

@@ -51,7 +51,7 @@ export async function login(c: Ctx) {
   await signInLimit(c, 'auth.login')
   await accountLimit(c, 'auth.login-account', input.email, LIMITS.teamSignInAccount)
   // A refusal is audited with the IP hashed (decision 0019).
-  const result = await signIn(c.var.ctx, c.var.runtime.auth, input, c.req.raw.headers, { ip: requestMeta(c).ip })
+  const result = await signIn(c.var.ctx, await c.var.runtime.auth, input, c.req.raw.headers, { ip: requestMeta(c).ip })
   forwardAuthHeaders(c, result.headers)
   return c.json(result.value)
 }
@@ -59,7 +59,7 @@ export async function login(c: Ctx) {
 export async function twoFactor(c: Ctx) {
   const input = await body(c, TwoFactorCodeInput)
   await signInLimit(c, 'auth.two-factor')
-  const result = await verifyTwoFactor(c.var.ctx, c.var.runtime.auth, input, c.req.raw.headers, { ip: requestMeta(c).ip })
+  const result = await verifyTwoFactor(c.var.ctx, await c.var.runtime.auth, input, c.req.raw.headers, { ip: requestMeta(c).ip })
   forwardAuthHeaders(c, result.headers)
   return c.json(result.value)
 }
@@ -89,7 +89,7 @@ export async function confirmEmail(c: Ctx) {
 }
 
 export async function logout(c: Ctx) {
-  forwardAuthHeaders(c, await signOut(c.var.ctx, c.var.runtime.auth, c.req.raw.headers))
+  forwardAuthHeaders(c, await signOut(c.var.ctx, await c.var.runtime.auth, c.req.raw.headers))
   return c.json({ ok: true })
 }
 
@@ -107,7 +107,7 @@ export async function betterAuth(c: Ctx, next: Next) {
   if (limitName) {
     await signInLimit(c, limitName)
   }
-  return c.var.runtime.auth.handler(c.req.raw)
+  return (await c.var.runtime.auth).handler(c.req.raw)
 }
 
 /** The path after `/api/auth`, with repeated slashes taken as one and in lower case. */
@@ -122,19 +122,19 @@ export const changeEmail = async (c: Ctx) => c.json(await requestEmailChange(c.v
 
 export async function updatePassword(c: Ctx) {
   // Changing your own password ends your other sessions; Better Auth issues a fresh one for this browser.
-  const issued = await changePassword(c.var.ctx, c.var.runtime.auth, await body(c, ChangePasswordInput), c.req.raw.headers)
+  const issued = await changePassword(c.var.ctx, await c.var.runtime.auth, await body(c, ChangePasswordInput), c.req.raw.headers)
   if (issued) forwardAuthHeaders(c, issued)
   return c.json({ ok: true })
 }
 
 export const startTwoFactorSetup = async (c: Ctx) =>
-  c.json(await startTwoFactor(c.var.ctx, c.var.runtime.auth, await body(c, PasswordConfirmInput), c.req.raw.headers))
+  c.json(await startTwoFactor(c.var.ctx, await c.var.runtime.auth, await body(c, PasswordConfirmInput), c.req.raw.headers))
 
 export async function confirmTwoFactorSetup(c: Ctx) {
-  const result = await confirmTwoFactor(c.var.ctx, c.var.runtime.auth, await body(c, TwoFactorCodeInput), c.req.raw.headers)
+  const result = await confirmTwoFactor(c.var.ctx, await c.var.runtime.auth, await body(c, TwoFactorCodeInput), c.req.raw.headers)
   forwardAuthHeaders(c, result.headers)
   return c.json(result.value)
 }
 
 export const disableTwoFactorSetup = async (c: Ctx) =>
-  c.json(await disableTwoFactor(c.var.ctx, c.var.runtime.auth, await body(c, PasswordConfirmInput), c.req.raw.headers))
+  c.json(await disableTwoFactor(c.var.ctx, await c.var.runtime.auth, await body(c, PasswordConfirmInput), c.req.raw.headers))

@@ -116,8 +116,11 @@ export type ChangePasswordInput = z.infer<typeof ChangePasswordInput>
  * `mcp`: MCP endpoint (ai-role users only). `data`: the data API for its collections (decision 0017).
  * `service`: one of the client's services (decision 0024): made only when an admin approves the service, on the content
  * and data APIs, acting as the service with exactly the actions its declaration uses.
+ * `automation`: a trusted script of an admin's (decision 0006 point 12), such as the workspace's `pnpm site:content`,
+ * on the admin API with `Authorization: Bearer`: it acts as the admin who made it, with only the actions chosen for
+ * it, never one that stays with people (`isForbiddenToAutomation`), and always expires.
  */
-export const ApiTokenKind = z.enum(['read', 'mcp', 'data', 'build', 'service'])
+export const ApiTokenKind = z.enum(['read', 'mcp', 'data', 'build', 'service', 'automation'])
 export type ApiTokenKind = z.infer<typeof ApiTokenKind>
 
 export const ApiToken = z.object({
@@ -129,6 +132,8 @@ export const ApiToken = z.object({
   kind: ApiTokenKind,
   /** A data token's collections and access; empty for other kinds. */
   grants: TokenGrants,
+  /** An automation or service token's actions; empty for other kinds. */
+  actions: z.array(z.string()),
   lastUsedAt: Timestamp.nullable(),
   expiresAt: Timestamp.nullable(),
   createdAt: Timestamp
@@ -139,12 +144,17 @@ export const CreateApiTokenInput = z.object({
   name: z.string().trim().min(1).max(80),
   /** Never `service`: a service's token is made when an admin approves the service (decision 0024). */
   kind: ApiTokenKind.exclude(['service']),
-  /** User the token acts as. Defaults to the caller. `mcp` tokens must belong to an ai-role user. */
+  /**
+   * User the token acts as. Defaults to the caller. `mcp` tokens must belong to an ai-role user; an `automation` token
+   * always belongs to the caller.
+   */
   userId: Id.optional(),
-  /** `null` = never expires. */
+  /** `null` = never expires. Required for `automation` tokens. */
   expiresAt: Timestamp.nullable().default(null),
   /** Required for `data` tokens, not allowed for the others. */
-  grants: TokenGrants.default({})
+  grants: TokenGrants.default({}),
+  /** Required for `automation` tokens: what it may do, of the caller's own actions. Not allowed for the others. */
+  actions: z.array(z.string().max(200)).max(1000).default([])
 })
 export type CreateApiTokenInput = z.infer<typeof CreateApiTokenInput>
 

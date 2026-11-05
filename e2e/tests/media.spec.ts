@@ -77,6 +77,36 @@ test('keeps a PDF as a document', async ({ page }) => {
   await detail.getByRole('button', { name: 'Close' }).click()
 })
 
+test('keeps an SVG that passes the check as an image, served with its sandbox policy, and refuses a hostile one', async ({ page }) => {
+  await page.goto('/media')
+  await page.locator('input[type="file"]').setInputFiles('fixtures/voorbeeld-logo.svg')
+  const tile = page.getByRole('button', { name: 'voorbeeld-logo.svg, no alt text' })
+  await expect(tile).toBeVisible()
+  // A hostile one: refused with the reason, nothing kept.
+  await page.locator('input[type="file"]').setInputFiles({ name: 'onload.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1" onload="alert(1)"/>') })
+  await expect(page.getByText('"onload.svg" is refused: it has an event attribute (onload, line 1), which runs code.').first()).toBeVisible()
+  expect((await (await page.request.get('/api/media?search=onload.svg')).json()).items).toEqual([])
+
+  // Shown as an image (an <img>), filtered with the SVGs, and never cropped.
+  // (An SVG with only a viewBox has no natural size of its own; drawn at all is what counts.)
+  await expect.poll(() => tile.locator('img').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true)
+  await page.getByRole('combobox').filter({ hasText: /All/ }).first().click()
+  await page.getByRole('option', { name: 'SVG images' }).click()
+  await expect(tile).toBeVisible()
+  await tile.click()
+  const detail = page.getByRole('dialog', { name: 'voorbeeld-logo.svg' })
+  await expect(detail).toContainText('image/svg+xml')
+  await expect(detail.getByRole('button', { name: 'Crop' })).toHaveCount(0)
+  await detail.getByRole('button', { name: 'Close' }).click()
+
+  const item = (await (await page.request.get('/api/media?search=voorbeeld-logo')).json()).items[0] as { url: string, width: number, height: number }
+  expect(item).toMatchObject({ width: 120, height: 40 })
+  const served = await page.request.get(new URL(item.url).pathname)
+  expect(served.headers()['content-type']).toMatch(/^image\/svg\+xml/)
+  expect(served.headers()['content-security-policy']).toBe('default-src \'none\'; style-src \'unsafe-inline\'; img-src data:; sandbox')
+  expect(served.headers()['x-content-type-options']).toBe('nosniff')
+})
+
 test('sorts and lists the library, and replaces a file in place', async ({ page }) => {
   await page.goto('/media')
   await page.getByRole('button', { name: 'Show as a list' }).click()

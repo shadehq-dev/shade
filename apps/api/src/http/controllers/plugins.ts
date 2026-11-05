@@ -24,7 +24,8 @@ export type PluginAuth = PluginRouteAuthKind
  * Authentication happens after matching because the route decides its own auth mode.
  * Routes of plugins that are switched off answer 404, like unknown ones (decision 0007), and so do those of a plugin
  * whose optional `http` capability an admin left off (decision 0008).
- * Who the handler acts as: on session and token routes the team member or token (their own rights, never more); on
+ * Who the handler acts as: on session and token routes the team member or token (their own rights, never more; a
+ * session route also takes an automation token, decision 0006 point 12, within its owner's rights and its actions); on
  * public and user routes, which no team member calls, the plugin's own actor, with what its `uses` lists (decision 0008).
  * What the answer's cache and security headers are is SHADE's, never the handler's (decision 0010 point 22): the app
  * sets them from the route once the answer is final (`finishPluginAnswer`, http/plugin-answers.ts): a public GET route's
@@ -71,7 +72,7 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
     let ctx: ServiceContext
     let user: PluginUser | undefined
     if (auth === 'session') {
-      ctx = await contextFromSession(c)
+      ctx = await contextFromSession(c, { tokens: true })
       if (!ctx.actor) throw unauthorized()
     } else if (auth === 'token') {
       ctx = await contextFromToken(c, 'read')
@@ -167,7 +168,7 @@ async function signedInUser(c: Context<AppEnv>): Promise<PluginUser> {
   const { runtime } = c.var
   if (fromElsewhere(c, await siteRule(c))) throw forbidden('Requests from other sites are refused')
   if (!await isUserAccountsOn(runtime.db)) throw unauthorized('Sign in first')
-  const session = await resolveUserSession(runtime.userAuth, c.req.raw.headers)
+  const session = await resolveUserSession(await runtime.userAuth, c.req.raw.headers)
   forwardAuthHeaders(c, session.headers)
   if (!session.user) throw unauthorized('Sign in first')
   return { ...session.user, roles: [] }

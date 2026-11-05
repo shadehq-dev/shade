@@ -75,10 +75,13 @@ export interface Runtime {
   config: Config
   db: Database
   readonly files: FilesDriver
-  /** Better Auth for editors (sessions, passwords), created on first use. */
-  readonly auth: TeamAuth
+  /**
+   * Better Auth for editors (sessions, passwords), created on first use: Better Auth itself is imported then, not when
+   * the API starts (core's auth-loader.ts).
+   */
+  readonly auth: Promise<TeamAuth>
   /** Better Auth for users (decision 0006): a separate instance, served on the public role. Created on first use. */
-  readonly userAuth: UserAuth
+  readonly userAuth: Promise<UserAuth>
   readonly rebuild: RebuildTrigger
   /** Encrypts stored secrets (plugin settings), keyed from APP_SECRET. */
   readonly vault: Vault
@@ -181,8 +184,8 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
   // A password hash takes about 128 MiB: only so many at once in this process (crypto.ts).
   limitPasswordHashing(config.PASSWORD_HASH_CONCURRENCY)
   let files: FilesDriver | undefined
-  let auth: TeamAuth | undefined
-  let userAuth: UserAuth | undefined
+  let auth: Promise<TeamAuth> | undefined
+  let userAuth: Promise<UserAuth> | undefined
   let rebuild: RebuildTrigger | undefined
   let redis: RedisPorts | undefined
   let plugins: Promise<LoadedPlugins> | undefined

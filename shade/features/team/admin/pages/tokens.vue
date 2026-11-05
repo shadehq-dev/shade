@@ -5,8 +5,9 @@ import type { Paginated } from '../../../../kernel/common'
 
 /**
  * API tokens: `read` tokens for the site build, `mcp` tokens for AI clients (owned by an AI user), `data` tokens for
- * other systems, with the collections they may read or write (decision 0017). A new token's value is shown once;
- * revoking stops whatever uses it at once.
+ * other systems, with the collections they may read or write (decision 0017), and `automation` tokens for the admin's
+ * own trusted scripts, acting as them with the actions they choose and always expiring (decision 0006 point 12). A new
+ * token's value is shown once; revoking stops whatever uses it at once.
  */
 
 definePageMeta({ can: 'tokens.read' })
@@ -31,9 +32,17 @@ const { data: users } = await useAsyncData('token-users', async () => {
   }
 }, { default: () => [] })
 const ownerOf = (id: string) => users.value.find(user => user.id === id)
+/** What the signed-in admin may give an automation token: their own actions, without those that stay with people. */
+const { data: automationActions } = await useFetch<string[]>('/api/tokens/actions', { default: () => [] })
 
 const createOpen = ref(false)
-const state = reactive<Partial<CreateApiTokenInput>>({ name: undefined, kind: 'read', userId: undefined, expiresAt: null, grants: {} })
+const state = reactive<Partial<CreateApiTokenInput>>({ name: undefined, kind: 'read', userId: undefined, expiresAt: null, grants: {}, actions: [] })
+const chosenActions = computed({
+  get: () => state.actions ?? [],
+  set: (actions: string[]) => {
+    state.actions = actions
+  }
+})
 /** Collections a data token may be given (pages are not a collection here). */
 // The site's pages (entries with an address of their own) are never a data token's (decision 0006).
 const grantable = computed(() => useCollections().groups.flatMap(group => group.collections).filter(collection => !collection.linkable))
@@ -51,13 +60,15 @@ const created = ref<CreatedApiToken | null>(null)
 
 /** MCP tokens act as an AI user; read tokens as anyone with read access. Deactivated users are not offered. */
 const owners = computed(() => users.value.filter(user => user.active && (state.kind !== 'mcp' || user.role === 'ai')))
-watch(() => state.kind, () => {
-  if (state.userId && !owners.value.some(user => user.id === state.userId)) state.userId = undefined
-})
-
+const automation = computed(() => state.kind === 'automation')
 const expiry = ref<'never' | '30' | '90' | '365'>('never')
+// An automation token acts as whoever makes it, and always expires.
+watch(() => state.kind, () => {
+  if (state.userId && (automation.value || !owners.value.some(user => user.id === state.userId))) state.userId = undefined
+  if (automation.value && expiry.value === 'never') expiry.value = '90'
+})
 const expiries = computed(() => [
-  { label: t('team.tokens.expiry.never'), value: 'never' },
+  ...(automation.value ? [] : [{ label: t('team.tokens.expiry.never'), value: 'never' }]),
   { label: t('team.tokens.expiry.days', { days: 30 }), value: '30' },
   { label: t('team.tokens.expiry.days', { days: 90 }), value: '90' },
   { label: t('team.tokens.expiry.year'), value: '365' }
@@ -65,8 +76,9 @@ const expiries = computed(() => [
 
 async function onCreate(event: FormSubmitEvent<CreateApiTokenInput>) {
   const expiresAt = expiry.value === 'never' ? null : new Date(Date.now() + Number(expiry.value) * 86_400_000).toISOString()
+  const body = { ...event.data, expiresAt, grants: state.kind === 'data' ? state.grants : {}, actions: automation.value ? state.actions : [] }
   try {
-    created.value = await $fetch<CreatedApiToken>('/api/tokens', { method: 'POST', body: { ...event.data, expiresAt, grants: state.kind === 'data' ? state.grants : {} } })
+    created.value = await $fetch<CreatedApiToken>('/api/tokens', { method: 'POST', body })
     await refresh()
   } catch (error) {
     toast.add({ title: t('team.tokens.createFailed'), description: apiErrorMessage(error), color: 'error' })
@@ -98,7 +110,7 @@ async function revoke(token: ApiToken) {
 watch(createOpen, (open) => {
   if (open) return
   created.value = null
-  Object.assign(state, { name: undefined, kind: 'read', userId: undefined, expiresAt: null, grants: {} })
+  Object.assign(state, { name: undefined, kind: 'read', userId: undefined, expiresAt: null, grants: {}, actions: [] })
   expiry.value = 'never'
 })
 
@@ -106,7 +118,8 @@ const kinds = computed(() => [
   { label: t('team.tokens.kinds.build'), value: 'build' },
   { label: t('team.tokens.kinds.read'), value: 'read' },
   { label: t('team.tokens.kinds.mcp'), value: 'mcp' },
-  { label: t('team.tokens.kinds.data'), value: 'data' }
+  { label: t('team.tokens.kinds.data'), value: 'data' },
+  { label: t('team.tokens.kinds.automation'), value: 'automation' }
 ])
 
 const columns = computed<TableColumn<ApiToken>[]>(() => [
@@ -116,7 +129,12 @@ const columns = computed<TableColumn<ApiToken>[]>(() => [
     header: t('team.tokens.columns.kind'),
     cell: ({ row }) => {
       const grants = Object.entries(row.original.grants ?? {})
-      const badge = h(UBadge, { variant: 'subtle', color: row.original.kind === 'mcp' ? 'info' : row.original.kind === 'data' ? 'primary' : row.original.kind === 'build' ? 'success' : 'neutral' }, () => t(`team.tokens.kindNames.${row.original.kind}`))
+      const badge = h(UBadge, { variant: 'subtle', color: row.original.kind === 'mcp' ? 'info' : row.original.kind === 'data' ? 'primary' : row.original.kind === 'build' ? 'success' : row.original.kind === 'automation' ? 'warning' : 'neutral' }, () => t(`team.tokens.kindNames.${row.original.kind}`))
+      // An automation token's actions (decision 0006 point 12): how many, each one on hover.
+      if (row.original.kind === 'automation') {
+        const actions = row.original.actions ?? []
+        return h('div', { class: 'flex flex-col gap-1' }, [badge, h('span', { 'class': 'text-xs text-muted', 'title': actions.join(', '), 'data-testid': 'token-actions' }, t('team.tokens.actionCount', actions.length))])
+      }
       return grants.length ? h('div', { class: 'flex flex-col gap-1' }, [badge, h('span', { class: 'text-xs text-muted' }, grants.map(([slug, access]) => `${useCollections().bySlug.get(slug)?.labels.plural ?? slug}: ${t(`team.tokens.access.${access}`)}`).join(', '))]) : badge
     }
   },
@@ -183,7 +201,7 @@ const columns = computed<TableColumn<ApiToken>[]>(() => [
         icon="i-lucide-info"
         color="neutral"
         variant="subtle"
-        :description="t('team.tokens.info')"
+        :description="`${t('team.tokens.info')} ${t('team.tokens.automationInfo')}`"
       />
       <ListError v-if="error" :error="error" @retry="refresh()" />
       <UTable v-else :data="tokens" :columns="columns">
@@ -261,7 +279,26 @@ const columns = computed<TableColumn<ApiToken>[]>(() => [
                 </div>
               </div>
             </UFormField>
-            <UFormField :label="t('team.tokens.actsAs')" name="userId" :help="t('team.tokens.actsAsHelp')">
+            <UFormField
+              v-if="automation"
+              :label="t('team.tokens.actions')"
+              name="actions"
+              required
+              :help="t('team.tokens.actionsHelp')"
+            >
+              <ActionPicker v-model="chosenActions" :actions="automationActions" data-testid="token-actions-picker" />
+            </UFormField>
+            <UFormField v-if="automation" :label="t('team.tokens.actsAs')" name="userId">
+              <p class="text-sm text-muted">
+                {{ t('team.tokens.automationActsAs') }}
+              </p>
+            </UFormField>
+            <UFormField
+              v-else
+              :label="t('team.tokens.actsAs')"
+              name="userId"
+              :help="t('team.tokens.actsAsHelp')"
+            >
               <USelect
                 v-model="state.userId"
                 :items="owners.map(u => ({ label: `${u.name} (${t(`team.roles.${u.role}`)})`, value: u.id }))"
@@ -270,7 +307,7 @@ const columns = computed<TableColumn<ApiToken>[]>(() => [
                 class="w-full"
               />
             </UFormField>
-            <UFormField :label="t('team.tokens.columns.expires')" name="expiresAt">
+            <UFormField :label="t('team.tokens.columns.expires')" name="expiresAt" :help="automation ? t('team.tokens.automationExpiry') : undefined">
               <USelect
                 v-model="expiry"
                 :items="expiries"

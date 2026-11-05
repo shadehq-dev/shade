@@ -2,14 +2,14 @@ import { expressionParts } from '@shadestack/expressions'
 import type { ComponentInterface, ComponentProperty } from './components'
 import { ACCOUNT_FIELDS, FORM_EXTRA_NAMES, LOAD_ACTIONS, MAX_LOAD_INTERACTION_MS, type Action, type EventHandler, type EventName, type FormInfo, type InteractionInfo, type RouteMethod } from './events'
 import { RESERVED_NAMES, stateType, type Expression, type ExpressionChecker, type ExpressionPlace, type Scope, type ScopeRoot, type ScopeState } from './expression'
-import { attributeSpec, BINDABLE_ATTRIBUTES, isDomPropertyName, isEventAttribute, isVoid, tagSpec, type AttributeSpec } from './html'
+import { attributeSpec, bindingType, isDomPropertyName, isEventAttribute, isVoid, tagSpec, type AttributeSpec } from './html'
 import { inputProblem, DEFAULT_MAX_DEPTH, DEFAULT_MAX_EXPRESSION_PARTS, DEFAULT_MAX_NODES } from './limits'
 import { ClassId, LanguageCode, Name, type NodeId } from './names'
 import { placeInside, placementProblem, TOP, type Place, type TreeRules } from './nesting'
 import { childLists, NodeTree, SCHEMA_VERSION, type ElementNode, type ListName, type NodeType, type StateDeclaration, type TreeNode } from './nodes'
 import { LINK_SCHEMES, SITE_ONLY, urlProblem } from './urls'
 import type { ExpressionType } from '@shadestack/expressions'
-import { ImageLiteral, LinkLiteral, SourceLiteral, type JsonValue, type Translated, type Value, type ValueType } from './values'
+import { EntryLink, ImageLiteral, LinkLiteral, SourceLiteral, type JsonValue, type Translated, type Value, type ValueType } from './values'
 
 /** What kind of problem an issue is, for the editor to translate and group. Its `message` says it in English. */
 export type IssueCode
@@ -216,8 +216,9 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
       return
     }
     if (value.kind === 'binding') {
-      if (!BINDABLE_ATTRIBUTES.has(spec.kind)) report('binding-not-allowed', path, nodeId, `${name} cannot be bound; choose its value`)
-      else checkExpression(value.expression, ATTRIBUTE_TYPES[spec.kind as keyof typeof ATTRIBUTE_TYPES], scope, `${path}.expression`, nodeId, spec.kind === 'url' ? { schemes: spec.schemes } : {})
+      const expected = bindingType(spec)
+      if (!expected) report('binding-not-allowed', path, nodeId, `${name} cannot be bound; choose its value`)
+      else checkExpression(value.expression, expected, scope, `${path}.expression`, nodeId, spec.kind === 'url' ? { schemes: spec.schemes } : {})
       return
     }
     const problem = attributeProblem(spec, value.value)
@@ -640,7 +641,6 @@ function formProblems(form: ElementNode, info: FormInfo): string[] {
   return problems
 }
 
-const ATTRIBUTE_TYPES = { text: 'text', string: 'text', url: 'url', image: 'image', number: 'number', boolean: 'boolean', language: 'text' } as const satisfies Partial<Record<AttributeSpec['kind'], ValueType>>
 const STATE_TYPES = { text: 'text', number: 'number', boolean: 'boolean', list: 'list', answer: 'data', account: 'data' } as const satisfies Record<StateDeclaration['type'], ValueType>
 /** The type a binding must give for a property, or null when the property is literal only. */
 const PROPERTY_TYPES: Record<ComponentProperty['type'], ValueType | null> = {
@@ -693,7 +693,9 @@ export function attributeProblem(spec: AttributeSpec, value: unknown): string | 
     case 'string':
       return typeof value === 'string' && value.length <= (spec.max ?? 2000) ? null : 'takes a string'
     case 'url':
-      return typeof value === 'string' ? urlProblem(value, spec.schemes) : 'takes a URL'
+      if (typeof value === 'string') return urlProblem(value, spec.schemes)
+      if (!spec.entries) return 'takes a URL'
+      return EntryLink.safeParse(value).success ? null : 'takes a URL or a page'
     case 'image':
       if (typeof value === 'string') return urlProblem(value, SITE_ONLY)
       return ImageLiteral.safeParse(value).success ? null : 'takes an image from the media library or an address on the site'
