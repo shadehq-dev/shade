@@ -62,11 +62,48 @@ export interface ShadowValue { kind: 'shadow', layers: ShadowLayer[] }
  * the site. Never another host, a `data:` or a `javascript:` address.
  */
 export type ImageValue = { kind: 'image', mediaId: string } | { kind: 'image', path: string }
-/** A linear gradient: an angle in degrees and its colour stops, each at an optional percentage. */
+/** The units a gradient's colour stop may sit at besides a percentage: `radial-gradient(#e5e5e5 1px, #0000 1px)`. */
+export const STOP_UNITS = ['px', 'rem', 'em'] as const satisfies readonly LengthUnit[]
+/**
+ * A gradient's colour stop: a colour, at an optional place on the gradient line, a percentage (`50`) or a length in
+ * `STOP_UNITS`. Without one, CSS spreads the stops evenly.
+ */
+export interface GradientStop { color: ColorLike, at?: number | LengthValue | undefined }
+/**
+ * A linear gradient: an angle in degrees and its colour stops. `repeating`: the stops repeat along the line
+ * (`repeating-linear-gradient`), stripes with stops at lengths.
+ */
 export interface GradientValue {
   kind: 'gradient'
   angle: number
-  stops: { color: ColorLike, at?: number | undefined }[]
+  stops: GradientStop[]
+  repeating?: boolean | undefined
+}
+export const RADIAL_SHAPES = ['circle', 'ellipse'] as const
+/** How far a radial gradient's ending shape reaches: to the box's closest or farthest side or corner. */
+export const RADIAL_SIZES = ['closest-side', 'closest-corner', 'farthest-side', 'farthest-corner'] as const
+/**
+ * A radial gradient: its shape (CSS's default an ellipse), how far it reaches (the farthest corner), its centre in
+ * percentages of the box from the top left (the middle, `{ x: 50, y: 50 }`), and its colour stops from the centre out.
+ * `repeating`: the stops repeat outwards (`repeating-radial-gradient`), rings.
+ */
+export interface RadialGradientValue {
+  kind: 'radial-gradient'
+  shape?: typeof RADIAL_SHAPES[number] | undefined
+  size?: typeof RADIAL_SIZES[number] | undefined
+  position?: { x: number, y: number } | undefined
+  stops: GradientStop[]
+  repeating?: boolean | undefined
+}
+/**
+ * A length that adds or subtracts two lengths, in any of the units the property takes, mixed:
+ * `calc(100% - 96px)`. The browser keeps the result in the property's range (a width below 0 is 0).
+ */
+export interface CalcValue {
+  kind: 'calc'
+  left: LengthValue
+  operator: '+' | '-'
+  right: LengthValue
 }
 /** A grid track size: a length (`fr` allowed), a keyword (`auto`, `min-content`, `max-content`) or `minmax()`. */
 export type TrackSize = LengthValue | KeywordValue | { kind: 'minmax', min: LengthValue | KeywordValue, max: LengthValue | KeywordValue }
@@ -87,7 +124,8 @@ export interface ListValue { kind: 'list', items: SingleValue[] }
 
 export type SingleValue
   = | LengthValue | NumberValue | AngleValue | TimeValue | ColorValue | KeywordValue | VarValue | FluidValue | FontValue
-    | ShadowValue | ImageValue | GradientValue | TracksValue | PlacementValue | RatioValue | StringValue
+    | ShadowValue | ImageValue | GradientValue | RadialGradientValue | CalcValue | TracksValue | PlacementValue | RatioValue
+    | StringValue
 
 /** Every value a declaration may hold. */
 export type StyleValue = SingleValue | ListValue

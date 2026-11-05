@@ -11,7 +11,7 @@ import { forwardAuthHeaders } from '../middleware/auth'
  * metrics. Admins only.
  */
 
-const identity = (c: Ctx) => ({ auth: c.var.runtime.auth, headers: c.req.raw.headers })
+const identity = async (c: Ctx) => ({ auth: await c.var.runtime.auth, headers: c.req.raw.headers })
 
 /** Every service, with its status. */
 export const index = async (c: Ctx) => c.json(await listServices(c.var.ctx))
@@ -24,13 +24,13 @@ export const factors = async (c: Ctx) => c.json(await serviceApprovalFactors(c.v
 
 /** A passkey challenge for signing in again, with its cookie. */
 export async function passkeyOptions(c: Ctx) {
-  const result = await servicePasskeyOptions(c.var.ctx, identity(c))
+  const result = await servicePasskeyOptions(c.var.ctx, await identity(c))
   forwardAuthHeaders(c, result.headers)
   return c.json(result.value)
 }
 
 /** Approves a waiting service after signing in again: without a host, its token, shown once. */
-export const approve = async (c: Ctx) => c.json(await approveService(c.var.ctx, identity(c), param(c, 'name'), await body(c, ApproveServiceInput)), 201)
+export const approve = async (c: Ctx) => c.json(await approveService(c.var.ctx, await identity(c), param(c, 'name'), await body(c, ApproveServiceInput)), 201)
 
 /** Revokes a service: its token stops working at once. */
 export const revoke = async (c: Ctx) => c.json(await revokeService(c.var.ctx, param(c, 'name')))

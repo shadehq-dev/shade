@@ -1,5 +1,5 @@
 {
-  "id": "3c5e32e5-2362-49cf-8f38-cf2c581dea86",
+  "id": "4bb2988b-c27e-4a8d-8537-ae9ec604ad09",
   "prevId": "c0af0f8e-20ec-4772-9a7c-a4d73b811f6b",
   "version": "7",
   "dialect": "postgresql",
@@ -1010,7 +1010,7 @@
       "checkConstraints": {
         "forms_fields_type_check": {
           "name": "forms_fields_type_check",
-          "value": "\"forms_fields\".\"type\" in ('text', 'textarea', 'email', 'phone', 'number', 'date', 'select', 'radio', 'checkbox')"
+          "value": "\"forms_fields\".\"type\" in ('text', 'textarea', 'email', 'phone', 'number', 'date', 'select', 'checkbox')"
         }
       },
       "isRLSEnabled": false
@@ -6286,7 +6286,8 @@
         "mcp",
         "data",
         "build",
-        "service"
+        "service",
+        "automation"
       ]
     }
   },

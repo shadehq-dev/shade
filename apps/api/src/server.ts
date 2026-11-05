@@ -37,6 +37,10 @@ async function main(): Promise<void> {
   // Every container role listens here, with keep-alive and headers timeouts above a proxy's (bootstrap/listen.ts).
   const server = listen(app.fetch, { port: config.PORT, hostname: config.HOST, keepAliveTimeoutMs: config.KEEP_ALIVE_TIMEOUT_MS }, (info) => {
     console.info(`[shade] api role ${config.SHADE_API_ROLE}, listening on http://${config.HOST}:${info.port}`)
+    // Better Auth is imported on first use, not before listening (core's auth-loader.ts); the roles that sign people
+    // in load it now, so the first sign-in doesn't wait for it. A failure shows on that request instead.
+    if (config.serveAdmin) runtime.auth.catch(() => {})
+    if (config.servePublic) runtime.userAuth.catch(() => {})
   })
 
   let closing = false

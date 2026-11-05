@@ -10,13 +10,14 @@
         "all": "All types",
         "images": "Images",
         "gifs": "GIFs",
+        "svgs": "SVG images",
         "documents": "Documents (PDF)",
         "fonts": "Web fonts (WOFF2)"
       },
       "missingAlt": "Missing alt text",
       "uploading": "Uploading…",
       "dropzone": "Drop files here or click to choose",
-      "dropzoneDescription": "Images (JPEG, PNG, WebP, AVIF or GIF), PDF or web fonts (WOFF2) · up to 20 MB each · location data is removed from images",
+      "dropzoneDescription": "Images (JPEG, PNG, WebP, AVIF, GIF or SVG), PDF or web fonts (WOFF2) · up to 20 MB each · location data is removed from images; SVGs with scripts or outside links are refused",
       "itemLabelNoAlt": "{name}, no alt text",
       "empty": {
         "filteredTitle": "Nothing matches",
@@ -118,7 +119,27 @@
     "errors": {
       "tooLarge": "\"{file}\" is larger than {mb} MB",
       "unsupportedType": "Unsupported file type for \"{file}\": use {types}",
-      "stillUsed": "\"{file}\" is still used in {pages}. Remove it there first."
+      "stillUsed": "\"{file}\" is still used in {pages}. Remove it there first.",
+      "svg": {
+        "tooLarge": "\"{file}\" is refused: an SVG may be at most {mb} MB.",
+        "encoding": "\"{file}\" is refused: an SVG must be saved as UTF-8 text.",
+        "malformed": "\"{file}\" is refused: it is not a well-formed SVG file (line {line}). Export it again from your design tool.",
+        "doctype": "\"{file}\" is refused: it has a DOCTYPE or ENTITY declaration (line {line}), which can make the server read other files. Export it again without one.",
+        "instruction": "\"{file}\" is refused: it has a processing instruction ({name}, line {line}). Only the XML declaration is allowed.",
+        "script": "\"{file}\" is refused: it contains a script ({name}, line {line}). SVG images may not run code.",
+        "event": "\"{file}\" is refused: it has an event attribute ({name}, line {line}), which runs code. SVG images may not run code.",
+        "foreignObject": "\"{file}\" is refused: it contains a foreignObject (line {line}), which can hold a web page inside the image.",
+        "embedded": "\"{file}\" is refused: it embeds another document ({name}, line {line}).",
+        "external": "\"{file}\" is refused: it loads something from outside the file ({name}, line {line}). Embed everything the image uses in the file itself.",
+        "scriptUrl": "\"{file}\" is refused: it has a javascript: or data: address ({name}, line {line}). Only PNG, JPEG or WebP pictures may be embedded.",
+        "animation": "\"{file}\" is refused: it animates a link, an event or an attribute that is not allowed ({name}, line {line}).",
+        "element": "\"{file}\" is refused: the element {name} (line {line}) is not allowed in SVG images.",
+        "attribute": "\"{file}\" is refused: the attribute {name} (line {line}) is not allowed in SVG images.",
+        "namespace": "\"{file}\" is refused: it uses another namespace ({name}, line {line}). Save it as a plain SVG (Inkscape: \"Plain SVG\").",
+        "style": "\"{file}\" is refused: its CSS uses something that is not allowed ({name}, line {line}): escapes, or at-rules other than {'@'}media and {'@'}keyframes.",
+        "notSvg": "\"{file}\" is refused: it is not an SVG image.",
+        "size": "\"{file}\" is refused: an SVG needs a width and height in pixels or a viewBox."
+      }
     }
   }
 }

@@ -142,7 +142,8 @@
         "build": "Build (website build)",
         "read": "Read (published content)",
         "mcp": "MCP (AI assistant)",
-        "data": "Data (other systems)"
+        "data": "Data (other systems)",
+        "automation": "Automation (trusted script)"
       },
       "actsAs": "Acts as team member",
       "actsAsHelp": "MCP tokens must belong to an AI account.",
@@ -176,8 +177,15 @@
         "read": "Read",
         "mcp": "MCP",
         "data": "Data",
-        "service": "Service"
-      }
+        "service": "Service",
+        "automation": "Automation"
+      },
+      "actions": "Actions",
+      "actionsHelp": "What the script may do, chosen from what you may do yourself. It acts as you, through the admin API, and loses an action when you do. Managing the team, tokens and services, and your own account, are never offered.",
+      "automationActsAs": "Always you: an automation token acts as the team member who makes it.",
+      "automationExpiry": "An automation token always expires.",
+      "actionCount": "{count} action | {count} actions",
+      "automationInfo": "Automation tokens let your own trusted scripts, such as a content import, use the admin API as you, with only the actions you choose."
     },
     "security": {
       "title": "Security",
@@ -265,7 +273,12 @@
         "rebuild": "Rebuilds",
         "build": "Builds",
         "redirects": "Redirects",
-        "releases": "Releases"
+        "releases": "Releases",
+        "plugins": "Plugins",
+        "audit": "Audit log",
+        "errors": "Error log",
+        "private": "Personal data",
+        "email": "Email"
       },
       "verbs": {
         "read": "View",

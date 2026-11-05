@@ -10,7 +10,7 @@ export * from '../kernel/context'
 export { pluginActor, pluginReader } from '../kernel/actor'
 // The actor of core's own work that no person started (decision 0027); contexts come from `systemContext`.
 export { systemActor } from '../kernel/actor'
-export * from '../features/team/server/auth'
+export * from '../features/team/server/auth-loader'
 // Not `setPasswordHashCostForTests`: that one is for SHADE's own test setup only.
 export {
   DEFAULT_PASSWORD_HASH_CONCURRENCY,
@@ -160,7 +160,7 @@ export * from '../features/email/server/email'
 export * from '../features/payments/server/payments'
 export * from '../features/calendars/server/calendars'
 export * from '../features/users/server/users'
-export * from '../features/users/server/auth'
+export * from '../features/users/server/auth-loader'
 export { assignUserRoleAs, giveUserRole, listUserRoleOptions, listUserMemberships, takeUserRole, userRolesFor } from '../features/users/server/roles'
 export * from '../features/forms/server/forms'
 export { connectFormPlugin, disconnectFormPlugin, listFormPlugins, resendFormSubmission } from '../features/forms/server/deliveries'

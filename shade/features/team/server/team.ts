@@ -1,14 +1,15 @@
 import { serviceActor } from '../../../kernel/actor'
 import type { DbOrTx } from '../../../kernel/db'
+import type { Action } from '../../../kernel/actions'
 import { AdminLocale, ChangePasswordInput, UpdateOwnProfileInput, CreateApiTokenInput, SetOwnLocaleInput, CreateTeamMemberInput, LoginInput, PasswordConfirmInput, TwoFactorCodeInput, UpdateTeamMemberInput, TeamListQuery, type Actor, type ApiToken, type ApiTokenKind, type CreatedApiToken, type LoginResponse, type TwoFactorSetup, type TeamMember } from '../shared/auth'
 import type { Paginated } from '../../../kernel/common'
 import { and, asc, count, desc, eq, ilike, isNull, lt, or } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../kernel/context'
-import { isAuthRefusal, type AuthRefusal, type TeamAuth } from './auth'
+import { isAuthRefusal, type AuthRefusal, type TeamAuth } from './auth-loader'
 import { generateToken, hashPassword, hashToken } from './crypto'
 import { conflict, forbidden, notFound, parseInput, unauthorized, validation } from '../../../kernel/errors'
-import { assertCan, customRoleOf, isDataTokenCollection, listActions, assertSignedIn } from '../../../kernel/permissions'
+import { assertCan, assertInPerson, assertSignedIn, can, customRoleOf, isDataTokenCollection, isForbiddenToAutomation, listActions } from '../../../kernel/permissions'
 import { isUniqueViolation, likePattern, normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../kernel/service-helpers'
 import { recordAudit } from '../../audit/server'
 import { isEmailConfigured } from '../../email/server'
@@ -57,6 +58,7 @@ const publicTokenColumns = {
   prefix: apiTokens.prefix,
   kind: apiTokens.kind,
   grants: apiTokens.grants,
+  actions: apiTokens.actions,
   lastUsedAt: apiTokens.lastUsedAt,
   expiresAt: apiTokens.expiresAt,
   createdAt: apiTokens.createdAt
@@ -79,7 +81,7 @@ function toTeamMember(row: Pick<TeamMemberRow, keyof typeof publicTeamMemberColu
   }
 }
 
-function toApiToken(row: Omit<typeof apiTokens.$inferSelect, 'tokenHash' | 'actions'>): ApiToken {
+function toApiToken(row: Omit<typeof apiTokens.$inferSelect, 'tokenHash'>): ApiToken {
   return {
     id: row.id,
     userId: row.userId,
@@ -87,6 +89,7 @@ function toApiToken(row: Omit<typeof apiTokens.$inferSelect, 'tokenHash' | 'acti
     prefix: row.prefix,
     kind: row.kind,
     grants: row.grants ?? {},
+    actions: row.actions ?? [],
     lastUsedAt: toIsoOrNull(row.lastUsedAt),
     expiresAt: toIsoOrNull(row.expiresAt),
     createdAt: toIso(row.createdAt)
@@ -190,7 +193,7 @@ const passwordError = (error: AuthRefusal) => (error.body as { code?: string } |
  * a QR code) and backup codes. Two-factor is on only after `confirmTwoFactor` with a code from the app.
  */
 export async function startTwoFactor(ctx: ServiceContext, auth: TeamAuth, input: PasswordConfirmInput, headers: Headers): Promise<TwoFactorSetup> {
-  assertSignedIn(ctx.actor)
+  assertInPerson(ctx.actor)
   const { password } = parseInput(PasswordConfirmInput, input)
   try {
     const setup = await auth.api.enableTwoFactor({ body: { password }, headers })
@@ -204,7 +207,7 @@ export async function startTwoFactor(ctx: ServiceContext, auth: TeamAuth, input:
 
 /** Turns two-factor on with the first code from the app. Audits `team.security`. */
 export async function confirmTwoFactor(ctx: ServiceContext, auth: TeamAuth, input: TwoFactorCodeInput, headers: Headers): Promise<AuthResult<TeamMember>> {
-  assertSignedIn(ctx.actor)
+  assertInPerson(ctx.actor)
   const actor = ctx.actor
   const { code } = parseInput(TwoFactorCodeInput, input)
   let result
@@ -220,7 +223,7 @@ export async function confirmTwoFactor(ctx: ServiceContext, auth: TeamAuth, inpu
 
 /** Turns two-factor off for the signed-in editor, confirmed with their password. Audits `team.security`. */
 export async function disableTwoFactor(ctx: ServiceContext, auth: TeamAuth, input: PasswordConfirmInput, headers: Headers): Promise<TeamMember> {
-  assertSignedIn(ctx.actor)
+  assertInPerson(ctx.actor)
   const actor = ctx.actor
   const { password } = parseInput(PasswordConfirmInput, input)
   try {
@@ -291,6 +294,8 @@ export async function resolveSession(ctx: ServiceContext, auth: TeamAuth, header
  * - A `service` token (decision 0024) passes where a read or data token is required, never on MCP, and acts as its
  *   service (`serviceActor`, named by the token), with exactly its actions; its owner, the admin who approved it,
  *   must still be active.
+ * - An `automation` token (decision 0006 point 12) passes only where one is required (the admin API, by bearer) and
+ *   acts as its owner, with the owner's role as it is now **and** only its actions (`can`); never an ai user's.
  * - Updates `last_used_at` at most once per minute per token, to avoid write amplification.
  * - No audit entry.
  */
@@ -319,6 +324,7 @@ export async function resolveApiToken(
     || (row.kind === 'service' && (requiredKind === 'read' || requiredKind === 'data'))
   if (!row.user.active || !kindFits) return null
   if (row.kind === 'mcp' && row.user.role !== 'ai') return null
+  if (row.kind === 'automation' && row.user.role === 'ai') return null
 
   await ctx.db.update(apiTokens)
     .set({ lastUsedAt: new Date() })
@@ -334,6 +340,8 @@ export async function resolveApiToken(
   if (row.kind === 'data') return { ...actorOf(row.user), grants: row.grants ?? {} }
   // A service's token acts as the service, with what its declaration uses (decision 0024).
   if (row.kind === 'service') return serviceActor(row.name, row.actions ?? [])
+  // An automation token acts as its owner, with only its actions (decision 0006 point 12).
+  if (row.kind === 'automation') return { ...actorOf(row.user), automation: row.actions ?? [] }
   return actorOf(row.user)
 }
 
@@ -356,7 +364,7 @@ export async function getCurrentTeamMember(ctx: ServiceContext): Promise<TeamMem
  * `team.update` on themselves.
  */
 export async function setOwnLocale(ctx: ServiceContext, input: SetOwnLocaleInput): Promise<TeamMember> {
-  assertSignedIn(ctx.actor)
+  assertInPerson(ctx.actor)
   const { locale } = parseInput(SetOwnLocaleInput, input)
   const id = normalizeUuid(ctx.actor.id)
   if (!id) throw notFound('Team member not found')
@@ -375,7 +383,7 @@ export async function setOwnLocale(ctx: ServiceContext, input: SetOwnLocaleInput
  * change; otherwise audited as `team.update` on themselves. Their email changes with `requestEmailChange`.
  */
 export async function updateOwnProfile(ctx: ServiceContext, input: UpdateOwnProfileInput): Promise<TeamMember> {
-  assertSignedIn(ctx.actor)
+  assertInPerson(ctx.actor)
   const { name } = parseInput(UpdateOwnProfileInput, input)
   const id = normalizeUuid(ctx.actor.id)
   if (!id) throw notFound('Team member not found')
@@ -587,7 +595,7 @@ export async function changePassword(
   input: ChangePasswordInput,
   headers: Headers
 ): Promise<Headers | null> {
-  assertSignedIn(ctx.actor)
+  assertInPerson(ctx.actor)
   const actor = ctx.actor
   const { currentPassword, newPassword, userId } = parseInput(ChangePasswordInput, input)
   // A differently-cased own id must still count as "self".
@@ -640,12 +648,15 @@ export async function listApiTokens(ctx: ServiceContext): Promise<ApiToken[]> {
  * - `mcp` kind requires the target user to have role `ai` (VALIDATION otherwise) — AI never
  *   gets a human's permissions.
  * - `expiresAt` must be in the future when set.
+ * - An `automation` token (decision 0006 point 12) belongs to the caller, a team member who signed in (never the CLI),
+ *   needs `expiresAt` and at least one action, each one the caller may do now (`listAutomationActions`); VALIDATION
+ *   otherwise. Other kinds take no actions.
  * - raw = `generateToken('shd')`; stores `hashToken(raw)` and `prefix = raw.slice(0, 10)`.
  * - Audits `tokens.manage` "Created <kind> token <name> for <user>".
  */
 export async function createApiToken(ctx: ServiceContext, input: z.input<typeof CreateApiTokenInput>): Promise<CreatedApiToken> {
   assertCan(ctx.actor, 'tokens.manage')
-  const { name, kind, userId, expiresAt, grants } = parseInput(CreateApiTokenInput, input)
+  const { name, kind, userId, expiresAt, grants, actions: requested } = parseInput(CreateApiTokenInput, input)
   // A data token names its collections (decision 0006); the other kinds have none.
   if (kind === 'data') {
     const slugs = Object.keys(grants)
@@ -656,6 +667,18 @@ export async function createApiToken(ctx: ServiceContext, input: z.input<typeof 
     if (unknown.length) throw validation('Invalid input', [{ path: 'grants', message: `Not a collection: ${unknown.join(', ')}` }])
   } else if (Object.keys(grants).length) {
     throw validation('Invalid input', [{ path: 'grants', message: 'Only data tokens have collections' }])
+  }
+  const actions = [...new Set(requested)].sort()
+  if (kind === 'automation') {
+    // Its owner's own actions, chosen one by one (decision 0006 point 12).
+    if (userId && userId.toLowerCase() !== ctx.actor.id.toLowerCase()) throw validation('Invalid input', [{ path: 'userId', message: 'An automation token acts as the team member who makes it' }])
+    if (expiresAt === null) throw validation('Invalid input', [{ path: 'expiresAt', message: 'An automation token needs an expiry date' }])
+    if (!actions.length) throw validation('Invalid input', [{ path: 'actions', message: 'Choose at least one action' }])
+    const allowed = new Set(automationActionsOf(ctx.actor))
+    const refused = actions.filter(action => !allowed.has(action))
+    if (refused.length) throw validation('Invalid input', [{ path: 'actions', message: `Not allowed for an automation token: ${refused.join(', ')}` }])
+  } else if (actions.length) {
+    throw validation('Invalid input', [{ path: 'actions', message: 'Only automation tokens have actions' }])
   }
   // The CLI's system actor has no row: its id is a valid uuid that finds nothing (NOT_FOUND).
   const ownerId = userId ? userId.toLowerCase() : normalizeUuid(ctx.actor.id)
@@ -673,17 +696,34 @@ export async function createApiToken(ctx: ServiceContext, input: z.input<typeof 
       throw validation('Invalid input', [{ path: 'kind', message: 'MCP tokens must belong to an AI account' }])
     }
     const [created] = await tx.insert(apiTokens)
-      .values({ userId: owner.id, name, kind, grants, tokenHash: hashToken(raw), prefix: raw.slice(0, 10), expiresAt: expires })
+      .values({ userId: owner.id, name, kind, grants, actions, tokenHash: hashToken(raw), prefix: raw.slice(0, 10), expiresAt: expires })
       .returning(publicTokenColumns)
     await recordAudit(tx, ctx, {
       action: 'tokens.manage',
       targetType: 'api_token',
       targetId: created!.id,
       summary: `Created ${kind} token ${name} for ${owner.email}`,
-      meta: { userId: owner.id, kind, prefix: created!.prefix, expiresAt, ...(kind === 'data' ? { grants } : {}) }
+      meta: { userId: owner.id, kind, prefix: created!.prefix, expiresAt, ...(kind === 'data' ? { grants } : {}), ...(kind === 'automation' ? { actions } : {}) }
     })
     return { token: toApiToken(created!), raw }
   })
+}
+
+/** What `actor` may give an automation token: every action it may do now, except those that stay with people. */
+function automationActionsOf(actor: Actor): string[] {
+  // Only a team member who signed in: not the CLI's system actor, a plugin, a service or another token.
+  if (actor.role !== 'admin' && actor.role !== 'editor') return []
+  if (actor.readOnly || actor.grants || actor.automation) return []
+  return listActions().filter(action => !isForbiddenToAutomation(action) && can(actor, action as Action))
+}
+
+/**
+ * The actions the caller may give an automation token they make (decision 0006 point 12): their own, now, without
+ * those that stay with people (`isForbiddenToAutomation`). Permission: `tokens.manage`.
+ */
+export async function listAutomationActions(ctx: ServiceContext): Promise<string[]> {
+  assertCan(ctx.actor, 'tokens.manage')
+  return automationActionsOf(ctx.actor)
 }
 
 /**
