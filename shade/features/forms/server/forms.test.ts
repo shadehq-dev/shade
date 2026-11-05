@@ -158,7 +158,7 @@ describe.skipIf(!TEST_DATABASE_URL)('form builder', () => {
 
     const submit = (values: Record<string, string>) => submitForm(ctx(null), entry.id, { values, elapsedMs: 9000 }, { ip: null })
     await expect(submit({})).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'values.f0', message: 'Required' }] })
-    await expect(submit({ f0: 'Iets anders' })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'values.f0', message: 'Not a valid radio' }] })
+    await expect(submit({ f0: 'Iets anders' })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'values.f0', message: 'Not a valid choice' }] })
     expect(await submit({ f0: 'Een demo' })).toEqual({ ok: true })
 
     const [row] = await test.db.select().from(tables.formSubmissions)

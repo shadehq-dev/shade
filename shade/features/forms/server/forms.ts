@@ -147,10 +147,10 @@ function checkValue(field: PublishedFormField, raw: unknown, issues: { path: str
     select: true,
     radio: true
   }[field.type]
-  if (!ok) issues.push({ path, message: `Not a valid ${field.type}` })
+  if (!ok) issues.push({ path, message: 'Not a valid choice' })
   if (field.type === 'select' || field.type === 'radio') {
     const choice = defaultChoice(field, value, translated)
-    if (choice === null) issues.push({ path, message: `Not a valid ${field.type}` })
+    if (choice === null) issues.push({ path, message: 'Not a valid choice' })
     return choice ?? value
   }
   return value
