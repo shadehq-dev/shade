@@ -5,12 +5,13 @@ import { Cron } from 'croner'
  * day of week) with `*`, lists, ranges and steps, and the three-letter names of months and days. No seconds, no
  * `@daily` aliases and none of the extensions some cron dialects add (`L`, `W`, `#`, `?`).
  *
- * The next run time comes from the `croner` library (exactly 10.0.1), in the schedule's time zone through Node's `Intl`.
+ * The next run time comes from the `croner` library (exactly 11.0.0), in the schedule's time zone through Node's `Intl`.
  * It only works out when a schedule is next due; the `Scheduler` and its leases decide who runs it. On the nights the
  * clocks change (§4.8):
- * - in the autumn, a time that occurs twice runs once: the first time (croner's own behaviour, kept by `nextRun`);
+ * - in the autumn, a time that occurs twice runs once: the first time (croner's own behaviour for one hour and one
+ *   minute; croner runs other expressions on both occurrences, and `nextRun` skips the second);
  * - in the spring, a time that doesn't exist runs at the first valid minute after it: the minute the clocks jump to
- *   (croner would move it on by the size of the jump, or skip it; `nextRun` runs it at the jump instead). Several
+ *   (croner does so for one hour and one minute, and may skip it otherwise; `nextRun` runs it at the jump). Several
  *   such times in one gap are one run.
  */
 
