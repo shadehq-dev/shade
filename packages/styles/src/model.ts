@@ -17,9 +17,25 @@ import type { StyleValue } from './values'
  * | `local`       | one node's own styles, by tree id and node id, after every class                 |
  */
 
-/** The states a rule may be for. Selectors are limited to these and the pseudo-elements: no free selectors. */
-export const STATES = ['hover', 'focus', 'focus-visible', 'active', 'disabled'] as const
+/**
+ * The states a rule may be for, in cascade order (`cascade.ts`). Selectors are limited to these and the
+ * pseudo-elements: no free selectors.
+ */
+export const STATES = ['hover', 'focus', 'focus-visible', 'active', 'checked', 'disabled'] as const
 export type State = typeof STATES[number]
+
+/**
+ * What each state matches, as the compiler writes it inside `:where()`. `checked` holds for a checked checkbox or
+ * radio (or a selected option) and for what holds one, such as the label around it: a choice styled as a button.
+ */
+export const STATE_SELECTORS: Readonly<Record<State, string>> = {
+  'hover': ':hover',
+  'focus': ':focus',
+  'focus-visible': ':focus-visible',
+  'active': ':active',
+  'checked': ':checked,:has(:checked)',
+  'disabled': ':disabled'
+}
 
 /** The pseudo-elements a rule may style. */
 export const PSEUDO_ELEMENTS = ['before', 'after', 'placeholder', 'marker'] as const
