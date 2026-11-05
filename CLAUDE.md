@@ -13,7 +13,7 @@ Claude implements features end to end: logic, admin UI, tests and docs. Dimitri 
 - Commit, push and merge only when asked. One PR per step, each leaving typecheck and tests green.
 - `pnpm lint` checks style and the folder rules (no server code in shared/admin parts). CI is off until the first stable release (roadmap: CI back on): run typecheck, lint, `pnpm test` and `pnpm test:e2e` locally.
 - A change to what the site or the plugins use (packages, `e2e/`, the plugin SDK, admin modules) is also checked from the SHADE workspace: its `pnpm typecheck` (plugins, the site's `astro check`, the plugins' admin screens) and `pnpm test`, and the site's `pnpm test:e2e` in `site/`.
-- Test what you build: Postgres integration tests for services, Playwright tests (`e2e/`, `pnpm test:e2e`) for admin screens.
+- Test what you build: Postgres integration tests for services, Playwright tests (`e2e/`, `pnpm test:e2e`) for admin screens. A migration that renames a table, column, type, enum value or stored name is written by hand and tested on a database holding data (`databaseBefore`, `kernel/db/migration-testing.ts`): the rows survive under the new names (`shade/kernel/db/migrations/README.md`, "Adding one").
 - Write admin text through translation keys, Dutch and English (0018): `t('<feature>.…')` with the texts in the feature's `admin/locales/{en,nl}.json` (the shell's in `apps/admin/i18n/locales`, a module's in its manifest's `admin.locales`). `apps/admin/scripts/locales.test.ts` checks that every key exists and both languages match.
 
 ## Glossary (21 October 2026)
