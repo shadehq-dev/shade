@@ -53,7 +53,7 @@ const FILES: Record<string, string> = {
     "@shadestack/plugin-sdk": "__SDK__"
   },
   "devDependencies": {
-    "typescript": "^6.0.3",
+    "typescript": "^7.0.2",
     "vitest": "^5.0.2"
   }
 }
