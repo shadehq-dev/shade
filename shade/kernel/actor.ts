@@ -78,7 +78,12 @@ export const Actor = z.object({
   /** Set for a service's actor (`role: 'service'`, decision 0024): the service whose token it is. */
   service: z.string().optional(),
   /** Set for a service's actor: the actions its approved declaration `uses`, and nothing else (`can`). */
-  uses: z.array(z.string()).optional()
+  uses: z.array(z.string()).optional(),
+  /**
+   * Set for an automation token (decision 0006 point 12): the actions chosen for it. It acts as its owner, with what
+   * the owner's role allows now **and** only these, never one that stays with people (`isForbiddenToAutomation`).
+   */
+  automation: z.array(z.string()).optional()
 })
 export type Actor = z.infer<typeof Actor>
 

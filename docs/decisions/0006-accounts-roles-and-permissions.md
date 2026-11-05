@@ -83,6 +83,19 @@ process's memory, a second line behind SHADE's, and its `secondaryStorage` stays
 1.7.16, is younger than the week the lockfile waits (`minimumReleaseAge`). The core options test also holds the
 address change off and the passkey origin to the admin's own (point 4).
 
+*Amended* on 5 November 2026 (automation tokens, roadmap item 9, Dimitri, 5 November 2026: a token kind for trusted
+scripts that write content, such as the workspace's `pnpm site:content`, which signed in with an admin's password and met
+the sign-in limit on repeated runs): point 12 gains the token kind **`automation`** (migration 0029). An admin makes one
+on the API tokens screen for themselves, never for another team member, always with an expiry date and with an
+explicit list of actions chosen from their own. It is accepted only on the admin API, with `Authorization: Bearer`,
+and acts as its owner: what the owner's role allows now **and** what its list allows, so a right the owner loses, an
+owner deactivated or removed, ends it too. What stays with people is enforced twice: an action list no automation token
+can hold (`isForbiddenToAutomation`: `team.*`, `tokens.*`, `services.*`, `users.roles`, `errors.manage`), and route
+groups that take a session only and refuse any `Authorization` header (signing in and a person's own account, the
+team, roles and tokens, users' accounts, the client's services, plugin packages and approvals), whose own-account
+services refuse a token as well (`assertInPerson`), as signing in again does. A request is a token's or a session's,
+never both: one with an `Authorization` header never has its cookie read, and one sending both is refused.
+
 ## Context
 The team (was editors) had a hand-written sign-in (sessions, passwords, API tokens, the last-admin guard). User accounts
 were needed for bookings, orders and memberships, with confirmation, password reset and more. Better Auth provides
@@ -335,6 +348,9 @@ What changed against the old records:
       settings), never a collection whose entries have an address
       ([0005](0005-collections-fields-languages-and-media.md)). The same services, checks and audit as the team, with
       `via: api`.
+    - **automation** (5 November 2026, amendment above): an admin's own trusted script on the admin API, as that admin,
+      within the actions chosen for it, never one that stays with people, and always expiring. Shown on the tokens
+      screen with its actions, expiry and last use; made and revoked under `tokens.manage`, audited like the others.
     - Better Auth's API keys plugin is not used: it would add a plugin without adding anything needed.
 13. **The AI drafts, a person decides.** MCP is a route group of the API with its own token, actor and rate limit
     ([0004](0004-the-code-and-the-api.md)). Its safety comes from these permission checks, not from a process: deny by

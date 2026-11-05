@@ -119,6 +119,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   listAssignableActions: checks(),
   listAudit: checks(),
   listAuditActions: checks(),
+  listAutomationActions: checks(),
   listCustomRoles: checks(),
   listDataSources: checks(),
   listEmailLog: checks(),
