@@ -128,7 +128,9 @@ test('creates an automation token that may use the admin API with only the actio
   const row = page.getByRole('row', { name: new RegExp(name) })
   await expect(row).toContainText('Automation')
   await expect(row.getByTestId('token-actions')).toHaveText('1 action')
-  await expect(row).not.toContainText('Never')
+  // It expires, and has the one action chosen (the row says "Never" only under Last used, read before the script ran).
+  const listed = (await (await page.request.get('/api/tokens')).json() as { name: string, expiresAt: string | null, actions: string[] }[]).find(token => token.name === name)
+  expect(listed).toMatchObject({ actions: ['media.read'], expiresAt: expect.any(String) })
 
   await row.getByRole('button', { name: `Revoke: ${name}` }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Revoke' }).click()
