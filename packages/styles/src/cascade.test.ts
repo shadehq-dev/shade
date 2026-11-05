@@ -75,6 +75,8 @@ describe('the cascade', () => {
     expect(activeStates({ state: 'hover' })).toEqual(['hover'])
     expect(activeStates({ state: 'disabled', states: ['hover'] })).toEqual(['hover', 'disabled'])
     expect(activeStates({ states: ['active', 'focus', 'hover'] })).toEqual(['hover', 'focus', 'active'])
+    expect(activeStates({ state: 'checked' })).toEqual(['checked'])
+    expect(activeStates({ states: ['checked', 'hover', 'disabled'] })).toEqual(['hover', 'checked', 'disabled'])
     for (const [state, implied] of Object.entries(IMPLIED_STATES)) expect(implied).toContain(state)
   })
 

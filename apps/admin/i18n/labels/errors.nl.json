@@ -265,5 +265,12 @@
   "Jobs are a plugin's own: use the context SHADE gave the plugin's code": "Taken horen bij een plugin: gebruik de context die SHADE de code van de plugin gaf",
   "\"at\" must be a date and time (ISO 8601)": "\"at\" moet een datum en tijd zijn (ISO 8601)",
   "A live route is never cached": "Een live route wordt nooit gecachet",
-  "Only a public GET route has live updates": "Alleen een openbare GET-route heeft live updates"
+  "Only a public GET route has live updates": "Alleen een openbare GET-route heeft live updates",
+  "An automation token acts as the team member who makes it": "Een automatiseringstoken werkt namens het teamlid dat het maakt",
+  "An automation token needs an expiry date": "Een automatiseringstoken heeft een vervaldatum nodig",
+  "An automation token never acts on its owner's own account": "Een automatiseringstoken komt nooit aan het eigen account van zijn eigenaar",
+  "Choose at least one action": "Kies minstens één actie",
+  "Only automation tokens have actions": "Alleen automatiseringstokens hebben acties",
+  "Send an automation token or a session cookie, not both": "Stuur een automatiseringstoken of een sessiecookie, niet allebei",
+  "This route takes a signed-in session, never a token": "Deze route vraagt een aangemelde sessie, nooit een token"
 }

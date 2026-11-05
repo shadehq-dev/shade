@@ -13,6 +13,7 @@ import {
   createSchedule,
   createTeamMember,
   createUserAuth,
+  listAudit,
   noopHooks,
   submitForReview,
   SYSTEM_ACTOR_ID,
@@ -337,6 +338,15 @@ export function accessSweep(part: number, parts = ACCESS_PARTS): void {
       credentials.set('mcp-admin', await token('mcp', formerAi.id))
       await test.db.update(tables.teamMembers).set({ role: 'admin' }).where(eq(tables.teamMembers.id, formerAi.id))
       for (const actor of ['admin', 'editor', 'custom'] as const) credentials.set(actor, { cookie: await signIn(`${actor}@example.test`) })
+      // An admin's automation token (decision 0006 point 12), made as an admin makes one, on the admin API: it may read
+      // and upload media, read and edit the posts, and read the settings and the plugins, nothing else.
+      const automation = await request('/api/tokens', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'origin': ADMIN, 'x-forwarded-for': nextAddress(), ...credentials.get('admin') },
+        body: JSON.stringify({ name: 'automation', kind: 'automation', expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60_000).toISOString(), actions: ['media.read', 'media.upload', `collections.${POSTS}.read`, `collections.${POSTS}.update`, 'settings.read', 'plugins.read'] })
+      })
+      expect(automation.status, await automation.clone().text()).toBe(201)
+      credentials.set('automation', { authorization: `Bearer ${(await automation.json() as { raw: string }).raw}` })
       credentials.set('anonymous', {})
       await test.db.insert(tables.capabilitySettings).values({ name: 'user-accounts', settings: { enabled: true } })
       credentials.set('user', { cookie: await userSignIn('vera@example.test') })
@@ -488,6 +498,36 @@ export function accessSweep(part: number, parts = ACCESS_PARTS): void {
       expect((await request('/api/v1/user/sandbox-probe/open', { headers: { ...headers, origin: SITE } })).status).toBe(200)
       expect((await request('/api/plugins/sandbox-probe/editors', { method: 'POST', headers: { ...headers, origin: ADMIN }, body: '{}' })).status).toBe(200)
       expect(passed.map(({ path, actor }) => ({ path, role: actor?.role ?? null }))).toEqual([{ path: '/open', role: null }, { path: '/editors', role: 'admin' }])
+    })
+
+    it.runIf(part === 0)('takes an automation token or a session on the admin API, never both, and never mixes them up (decision 0006 point 12)', async () => {
+      const get = (path: string, headers: Record<string, string>) => request(path, { headers: { 'x-forwarded-for': nextAddress(), ...headers } })
+      const automation = credentials.get('automation')!
+      const admin = credentials.get('admin')!
+      expect((await get('/api/settings', automation)).status).toBe(200)
+      expect((await get('/api/settings', admin)).status).toBe(200)
+      // Both at once: refused, whichever would have been allowed alone.
+      expect((await get('/api/settings', { ...automation, ...admin })).status).toBe(401)
+      // A request with an Authorization header is a token's: the admin's cookie beside a wrong one never counts.
+      expect((await get('/api/settings', { ...admin, authorization: 'Bearer shd_not-a-token' })).status).toBe(401)
+      expect((await get('/api/settings', { ...admin, authorization: 'Basic YWRtaW46eA==' })).status).toBe(401)
+      // Only an automation token: the admin's read and data tokens are not.
+      expect((await get('/api/settings', credentials.get('read')!)).status).toBe(401)
+      expect((await get('/api/settings', credentials.get('data')!)).status).toBe(401)
+      // A session-only route refuses any Authorization header, even beside a valid session.
+      expect((await get('/api/auth/me', { ...admin, ...automation })).status).toBe(401)
+      expect((await get('/api/team', { ...admin, authorization: 'Bearer x' })).status).toBe(401)
+      // The same-origin check still runs before either: a change sent from another site is refused.
+      const upload = (origin: string) => {
+        const body = new FormData()
+        body.append('file', new Blob([PIXEL], { type: 'image/png' }), 'automation.png')
+        return request('/api/media', { method: 'POST', headers: { 'x-forwarded-for': nextAddress(), origin, ...automation }, body })
+      }
+      expect((await upload('https://elsewhere.example.test')).status).toBe(403)
+      expect((await upload(ADMIN)).status).toBe(201)
+      // What it does is its owner's, through the API.
+      const [entry] = (await listAudit(system, { action: 'media.upload' })).items
+      expect(entry).toMatchObject({ actorName: 'Admin', via: 'api' })
     })
 
     it.runIf(part === 0)('lists every route of the OpenAPI document among the routes it checks (decision 0004)', () => {

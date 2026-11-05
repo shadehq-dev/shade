@@ -122,6 +122,22 @@ describe.skipIf(!TEST_DATABASE_URL)('user accounts', () => {
     expect(await verified('ann@example.org')).toBe(false)
   })
 
+  it('confirms only the account a link was sent to, not a later one with the same address (Better Auth 1.7.16)', async () => {
+    await post('/sign-up/email', { name: 'Ann', email: 'ann@example.org', password: 'een-lang-wachtwoord' })
+    const first = tokenOf(mails[0]!)
+    // The account is gone, and one is made again with the same address and even the same password.
+    await test.db.delete(tables.users)
+    await post('/sign-up/email', { name: 'Ann', email: 'ann@example.org', password: 'een-lang-wachtwoord' })
+    // The first account's link is no longer a link for this address: refused as one, not as a wrong password.
+    await expect(confirm(first, 'een-lang-wachtwoord')).rejects.toMatchObject({ code: 'VALIDATION' })
+    expect(await verified('ann@example.org')).toBe(false)
+    expect(await test.db.$count(tables.userSessions)).toBe(0)
+    // The new account's own link confirms it.
+    expect(tokenOf(mails[1]!)).not.toBe(first)
+    expect((await confirm(tokenOf(mails[1]!), 'een-lang-wachtwoord')).headers.getSetCookie()).not.toEqual([])
+    expect(await verified('ann@example.org')).toBe(true)
+  })
+
   it('lets users delete their own account, audited; a stale session needs the password', async () => {
     await post('/sign-up/email', { name: 'Ann', email: 'ann@example.org', password: 'een-lang-wachtwoord' })
     await confirm(tokenOf(mails[0]!), 'een-lang-wachtwoord')

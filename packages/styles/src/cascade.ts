@@ -5,9 +5,11 @@ import { PSEUDO_ELEMENTS, STATES, type Breakpoint, type PseudoElement, type Stat
  * (`origin.ts`) read them in are both `cascadeOrder`, so what the editor shows and what the browser does can't drift
  * apart. Every selector has the same specificity (`ruleSelector`), so this order alone decides which value wins:
  *
- * 1. **States**, outermost: rules without a state first, then hover, focus, focus-visible, active and disabled. A
- *    state wins over every breakpoint's stateless rule, as it would by specificity in hand-written CSS: a hover
- *    colour set at the base still shows on a phone where the phone's own colour is set without a state.
+ * 1. **States**, outermost: rules without a state first, then hover, focus, focus-visible, active, checked and
+ *    disabled. A state wins over every breakpoint's stateless rule, as it would by specificity in hand-written CSS: a
+ *    hover colour set at the base still shows on a phone where the phone's own colour is set without a state. A
+ *    checked choice keeps its look under the pointer and while pressed; a disabled one looks disabled whatever else
+ *    holds.
  * 2. **Conditions**: the base (no breakpoint), then each breakpoint in cascade order (widest first desktop-first,
  *    narrowest first mobile-first), then the container queries in their listed order.
  * 3. **Sources**: the classes in their listed order, then local styles: a node's own styles win over its classes
@@ -103,6 +105,7 @@ export const IMPLIED_STATES: Readonly<Record<State, readonly State[]>> = {
   'focus': ['focus'],
   'focus-visible': ['focus', 'focus-visible'],
   'active': ['hover', 'active'],
+  'checked': ['checked'],
   'disabled': ['disabled']
 }
 

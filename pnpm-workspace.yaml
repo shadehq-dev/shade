@@ -9,6 +9,22 @@ packages:
 # hijacked release is usually found and pulled within days, before it can reach SHADE.
 minimumReleaseAge: 10080
 
+# Let past the week on 5 November 2026, approved by Dimitri for this version only, each package checked to be published
+# by its usual maintainers from its usual repository (npm provenance): Better Auth 1.7.17 (published 4 November) for
+# the fix of the ten advisories of 3 November in decision 0006, with the Better Auth packages and better-call it pins
+# exactly. Remove the entries once 1.7.17 is a week old (11 November).
+minimumReleaseAgeExclude:
+  - better-auth@1.7.17
+  - '@better-auth/core@1.7.17'
+  - '@better-auth/passkey@1.7.17'
+  - '@better-auth/telemetry@1.7.17'
+  - '@better-auth/drizzle-adapter@1.7.17'
+  - '@better-auth/kysely-adapter@1.7.17'
+  - '@better-auth/memory-adapter@1.7.17'
+  - '@better-auth/mongo-adapter@1.7.17'
+  - '@better-auth/prisma-adapter@1.7.17'
+  - better-call@1.4.5
+
 # body-parser comes with express through @modelcontextprotocol/sdk; 2.4.0 has the fix for GHSA-27r3-jxmh-p828.
 overrides:
   body-parser@>=2.0.0 <2.4.0: 2.4.0
@@ -27,7 +43,7 @@ overrides:
   # glob comes with Nuxt's build (nitropack > @vercel/nft and archiver), and minimatch with glob and typescript-eslint;
   # 14.0.2 and 11.0.1 have the fixes for GHSA-3g3m-2fjr-6pw4 and GHSA-g3hv-75wg-m249. Both are majors: glob keeps
   # `sync` and `globSync` (glob 14 brings minimatch 11 itself), typescript-estree only calls `minimatch()`. Not for every
-  # minimatch: eslint-plugin-import-x imports `makeRe`, which minimatch 11 removed.
+  # minimatch: eslint-plugin-import-x imports `makeRe`, which minimatch 11 removed (11.0.4 does not bring it back).
   glob@>=9.0.0 <14.0.2: 14.0.3
   '@typescript-eslint/typescript-estree>minimatch@>=7.0.0 <11.0.1': 11.0.3
   # Nuxt UI 4.12 installs the @nuxt/fonts module itself and asks for ^0.14; the admin's own 1.x would only be a second
