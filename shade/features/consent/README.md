@@ -27,6 +27,6 @@ What [Consent banner](https://docs.shadehq.dev/guide/users-and-security/consent)
   `shade:consent` and stores it in the browser only; the next page does not ask again and `shadeConsent.has` is true;
   *Privacy-instellingen* reopens it with the choice; *Alleen noodzakelijk* takes it back; English on English pages.
   The category comes from `shade/kernel/plugins/fixtures/test-consent`, a fixture plugin the site tests install as
-  a package (see [Writing a plugin](https://docs.shadehq.dev/developers/plugins#consent)). The other site tests
+  a package (see [Writing a plugin](https://docs.shadehq.dev/developers/plugins/background-and-services#consent)). The other site tests
   start with a choice already made, so the banner covers nothing they click.
 - `site/e2e/a11y.spec.ts`: every page is checked with axe while the banner is open.

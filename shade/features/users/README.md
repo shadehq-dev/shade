@@ -88,7 +88,7 @@ pages](https://docs.shadehq.dev/guide/website-and-publishing/visitors) in the do
   body); `packages/astro/src/tree/ShadeServerIsland.astro`
   and `visitor.ts` (`visitorProjection`, `userSessionUrl`: a part per visitor's server island); `site/astro.config.mjs` (`SHADE_USER_URL`);
   `site/Caddyfile`.
-- **Plugins' user routes** (decision 0011; [Writing a plugin](https://docs.shadehq.dev/developers/plugins#user-routes)):
+- **Plugins' user routes** (decision 0011; [Writing a plugin](https://docs.shadehq.dev/developers/plugins/routes#user-routes)):
   - `auth: 'user'` on `PluginRoute` (`shade/kernel/plugins/define.ts`, with `PluginUser` and
     `DEFAULT_USER_RATE_LIMIT`, `USER_ROUTE_IP_LIMIT`); the loader (`loader.ts`, `validatePlugin`) refuses
     unknown auth modes, public routes without a rate limit, a rate limit counted by a key the route's callers can

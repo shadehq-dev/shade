@@ -42,7 +42,7 @@ await sendEmail(ctx, { to: ['info@example.org'], subject: 'New message', text: '
 ```
 
 Wrap it in `try/catch` when the visitor's action must succeed regardless (as every current caller does). See
-[Writing a plugin](https://docs.shadehq.dev/developers/plugins#services).
+[Writing a plugin](https://docs.shadehq.dev/developers/plugins/background-and-services#services).
 
 ## Tests
 
