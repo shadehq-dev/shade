@@ -5,6 +5,8 @@ checked on the tree) and old 0072 (only WCAG failures block), with the accessibi
 implemented axe checks, the server run of old 0059 point 2, old 0063's images without alt, and the website editor plan's
 security rule 5 and step B6.
 
+*Amended* on 7 November 2026 (Dimitri, 7 November 2026: warnings stay warnings, and the editor lists them): a publish from the visual editor that has warnings opens its Accessibility panel with them, under "Published, with accessibility warnings", each one that names an element of the page selecting it. The publish has gone through first: warnings never stop or delay it. The list is the check on the saved tree just published, since a publish's answer doesn't carry its warnings; a header's or footer's too, as it is checked alone. This is the publish dialog *Consequences* called for.
+
 *Amended* on 30 October 2026 (the site's header and footer as trees): the website plugin checks a page with the published header and footer it shows as the layout's parts before and after it, so ids and landmarks count across them, and a header or footer alone around an empty page. The checker knows SHADE's widgets ([0017](0017-frontends-and-the-rendering-core.md)): it trusts a widget's own markup and ARIA, checks what the page puts in its slots, and counts a labelled icon (`shade:icon` with a `label`) as a name; an unknown `shade:` name is `component-missing`.
 
 *Amended* on 30 October 2026 (docs cleanup, Dimitri, 30 October 2026): *Revisit when* no longer lists C5 defining component variants (the checker reads them since C5a).
@@ -262,7 +264,8 @@ animates out of sight (reading the interactions to warn about content that start
 ## Consequences
 - More pages publish: a page with two `h1`s, a skipped heading level, unlabelled navigations, a hover style with the
   browser's focus ring, or colours the checker can't compute publishes, with the warnings shown. The editor should show
-  warnings as prominently as errors, since they are no longer forced; C8's publish dialog lists them (to be built).
+  warnings as prominently as errors, since they are no longer forced; a publish from the visual editor lists them
+  in its Accessibility panel (amended 7 November 2026).
 - C5 gives the checker the library: each component's tree with its tree id and property defaults, and the frontend's
   code components marked `code: true` from its registry; C5 also decides how a variant is given to the checker.
 - Content the checker can't see is the frontend's or the editor's: code components (reviewed in git), raw HTML embeds,
