@@ -5,7 +5,6 @@ import {
   customRoleOf,
   latestRestartRequest,
   manualClock,
-  memoryCoordination,
   noopHooks,
   requestRestart,
   resetPermissions,
@@ -22,10 +21,11 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shade
 import * as tables from '@shadestack/core/tables'
 import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { loadConfig } from '../../src/config'
 import { followRestartRequests } from '../../src/bootstrap/restart'
-import { createRuntime, UNTRUSTED_SWITCH_REREAD_MS, type Runtime } from '../../src/bootstrap/runtime'
+import { UNTRUSTED_SWITCH_REREAD_MS, type Runtime } from '../../src/bootstrap/runtime'
 import { createRedisPorts, type RedisPorts } from '../../src/redis/driver'
+import { memoryRedis } from '../testing/redis'
+import { testRuntime } from '../testing/runtime'
 
 /*
  * Messages replacing polling (decision 0003 point 3; plugin platform design §4.7, §8): what one container changes
@@ -53,16 +53,13 @@ async function eventually(check: () => void | Promise<void>, timeoutMs = 2000): 
 
 /** The ports in memory as the runtime takes Redis's. */
 const inMemory = (clock: ManualClock) => {
-  const ports = memoryCoordination(clock)
-  return { ports, redis: { ports, ping: async () => {}, healthy: async () => true, close: async () => {} } satisfies RedisPorts }
+  const redis = memoryRedis(clock)
+  return { ports: redis.ports, redis }
 }
 
 /** A container: a runtime on the test database, with the given Redis. */
 function container(test: TestDatabase, redis: RedisPorts, clock?: ManualClock): Runtime {
-  const runtime = createRuntime(
-    loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }),
-    { redis, ...(clock ? { clock } : {}) }
-  )
+  const runtime = testRuntime({}, { redis, ...(clock ? { clock } : {}) })
   return Object.assign(runtime, { db: test.db })
 }
 

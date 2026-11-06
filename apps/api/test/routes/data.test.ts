@@ -4,8 +4,7 @@ import { createApiToken, createTeamMember, noopHooks, SYSTEM_ACTOR_ID, type Serv
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../../src/bootstrap/app'
-import { createRuntime } from '../../src/bootstrap/runtime'
-import { loadConfig } from '../../src/config'
+import { testRuntime } from '../testing/runtime'
 
 /*
  * Data tokens (decision 0006): another system manages the collections its token was given, read or write, as the
@@ -21,7 +20,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the data API', () => {
   beforeEach(async () => {
     test = await createTestDatabase()
     await loadEntryProbe(test.db)
-    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }))
+    const runtime = testRuntime()
     // No plugins: the document adds the public and user routes of those that are on (plugin-user-routes.test.ts).
     Object.assign(runtime, { db: test.db, siteOrigin: async () => 'https://www.example.test', plugins: async () => ({ plugins: [], routes: new Map(), schedules: [] }) })
     api = createApp(runtime)

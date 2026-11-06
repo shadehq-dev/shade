@@ -4,12 +4,12 @@ import { join } from 'node:path'
 import { parseEnv } from 'node:util'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { envFileProblem } from '../../src/env-file'
-import { main } from '../../src/console/env-file'
+import { main } from '../../src/console/new-env-file'
 
 const scratch = mkdtempSync(join(tmpdir(), 'shade-env-new-'))
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 
-describe('env-file (a new env file for a self-hosted server)', () => {
+describe('new-env-file (a new env file for a self-hosted server)', () => {
   it('writes the variables to fill in, with a new APP_SECRET, readable by its owner only', () => {
     const info = vi.spyOn(console, 'info').mockImplementation(() => {})
     try {

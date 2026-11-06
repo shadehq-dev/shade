@@ -21,7 +21,7 @@ async function main(): Promise<void> {
   loadEnvFiles()
   const config = loadConfig()
   // The accessibility check's worker (decision 0013): built next to the server, or its source under tsx.
-  const runtime = createRuntime(config, { accessibilityThread: new URL(import.meta.url.endsWith('.ts') ? './accessibility-thread.ts' : './accessibility-thread.mjs', import.meta.url) })
+  const runtime = createRuntime(config, { accessibilityThread: new URL(import.meta.url.endsWith('.ts') ? './threads/accessibility-thread.ts' : './accessibility-thread.mjs', import.meta.url) })
   // A promise nobody waited for that failed (decision 0019): logged, recorded in the error log (waiting a second at
   // most), then the process stops with exit code 1 as Node's default would, and the container restarts.
   process.on('unhandledRejection', (reason) => {
@@ -31,7 +31,7 @@ async function main(): Promise<void> {
   // Background work runs on the worker container role (and `all`, for development) only, with no fallback on `admin`,
   // which says in the error log and on every screen when no worker answers (decision 0002 point 3).
   // Plugins' processes run in worker threads from this entry, beside the server (decision 0010 point 16).
-  const stopRoleWork = await startRoleWork(runtime, { processThread: new URL(import.meta.url.endsWith('.ts') ? './process-thread.ts' : './process-thread.mjs', import.meta.url) })
+  const stopRoleWork = await startRoleWork(runtime, { processThread: new URL(import.meta.url.endsWith('.ts') ? './threads/process-thread.ts' : './process-thread.mjs', import.meta.url) })
   const app = createApp(runtime)
 
   // Every container role listens here, with keep-alive and headers timeouts above a proxy's (bootstrap/listen.ts).

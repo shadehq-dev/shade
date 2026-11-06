@@ -4,8 +4,7 @@ import { join } from 'node:path'
 import type { LoadedPlugins } from '@shadestack/core/plugins'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../../src/bootstrap/app'
-import { createRuntime } from '../../src/bootstrap/runtime'
-import { loadConfig } from '../../src/config'
+import { testRuntime } from '../testing/runtime'
 
 /*
  * Secrets never leave the server through the API: no request reaches a file outside the folders it serves (the
@@ -29,14 +28,11 @@ afterAll(() => rmSync(base, { recursive: true, force: true }))
 
 // postgres.js connects lazily: none of these requests touches the database.
 function app() {
-  const runtime = createRuntime(loadConfig({
-    DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test',
-    APP_SECRET: 'x'.repeat(32),
-    REDIS_URL: 'redis://:test@127.0.0.1:1',
+  const runtime = testRuntime({
     ADMIN_DIST: join(base, 'admin'),
     STORAGE_DRIVER: 'local',
     STORAGE_LOCAL_ROOT: join(base, 'uploads')
-  }))
+  })
   return Object.assign(runtime, { siteOrigin: async () => 'https://www.example.test', adminFrames: async () => [] })
 }
 

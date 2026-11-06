@@ -4,9 +4,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
-import { sharedModuleFile, sharedModuleUrls } from '../src/plugin-modules'
+import { sharedModuleFile, sharedModuleUrls } from '../../src/plugins/plugin-modules'
 
-const api = fileURLToPath(new URL('..', import.meta.url))
+const api = fileURLToPath(new URL('../..', import.meta.url))
 // Outside the repository on purpose: without the hooks nothing there can find the SDK, zod or drizzle.
 const packages = mkdtempSync(join(tmpdir(), 'shade-plugin-modules-'))
 afterAll(() => {
@@ -37,7 +37,7 @@ describe('installed plugin packages run on the API\'s own modules (decision 0007
     expect(sharedModuleFile('drizzle-orm/pg-core')).toBe('drizzle-orm-pg-core')
     expect(Object.values(sharedModuleUrls('file:///app/dist/server.mjs'))).toContain('file:///app/dist/shared-modules/zod.mjs')
     expect(Object.values(sharedModuleUrls('file:///app/dist/chunks/chunk-ABC.mjs'))).toContain('file:///app/dist/shared-modules/zod.mjs')
-    expect(Object.values(sharedModuleUrls('file:///repo/apps/api/src/plugin-modules.ts'))).toContain('file:///repo/apps/api/src/shared-modules/plugin-sdk-server.ts')
+    expect(Object.values(sharedModuleUrls('file:///repo/apps/api/src/plugins/plugin-modules.ts'))).toContain('file:///repo/apps/api/src/plugins/shared-modules/plugin-sdk-server.ts')
   })
 
   it('gives a package the API\'s own SDK, zod and drizzle, never copies', () => {
@@ -48,7 +48,7 @@ describe('installed plugin packages run on the API\'s own modules (decision 0007
     // Inside apps/api, where sharp and workerd (native, installed next to the build in the image) resolve.
     const outdir = join(api, '.data', 'plugin-modules-dist')
     // @ts-expect-error: a JavaScript build script without types
-    const { buildApi } = await import('../scripts/build.mjs') as { buildApi: (options: object) => Promise<void> }
+    const { buildApi } = await import('../../scripts/build.mjs') as { buildApi: (options: object) => Promise<void> }
     await buildApi({ outdir, extraEntries: { check: join(api, 'test/testing/fixtures/check-plugin-modules.ts') } })
     expect(run([join(outdir, 'check.mjs'), packages])).toEqual({ sdkServer: true, sdkShared: true, zod: true, drizzle: true, pgCore: true })
   }, 120_000)

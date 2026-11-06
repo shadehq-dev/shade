@@ -6,7 +6,7 @@
  */
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { registerPluginModules } from '../../../src/plugin-modules'
+import { registerPluginModules } from '../../../src/plugins/plugin-modules'
 
 const [folder, flag] = process.argv.slice(2)
 if (flag !== '--no-hooks') registerPluginModules([folder!])

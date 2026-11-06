@@ -4,8 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createApp } from '../../../src/bootstrap/app'
-import { createRuntime } from '../../../src/bootstrap/runtime'
-import { loadConfig } from '../../../src/config'
+import { testRuntime } from '../../testing/runtime'
 
 /*
  * Decision 0004: the API serves the admin's built files (`nuxt generate`) itself, on the same origin as /api, with
@@ -27,13 +26,7 @@ afterAll(() => rmSync(dist, { recursive: true, force: true }))
 
 // postgres.js connects lazily: none of these requests touches the database (the Site URL setting is given).
 function app(env: Record<string, string> = {}) {
-  const runtime = createRuntime(loadConfig({
-    DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test',
-    APP_SECRET: 'x'.repeat(32),
-    REDIS_URL: 'redis://:test@127.0.0.1:1',
-    ADMIN_DIST: dist,
-    ...env
-  }))
+  const runtime = testRuntime({ ADMIN_DIST: dist, ...env })
   return createApp(Object.assign(runtime, { siteOrigin: async () => 'https://www.example.test', adminFrames: async () => ['https://www.example.test'] }))
 }
 

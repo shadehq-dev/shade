@@ -1,7 +1,7 @@
 // @ts-check
 /*
  * Node module hooks for server packages (plugin-modules.ts registers them). A package's plugin.mjs imports
- * the SDK, zod and drizzle without bundling them; these imports resolve to the API's own copies (src/shared-modules,
+ * the SDK, zod and drizzle without bundling them; these imports resolve to the API's own copies (src/plugins/shared-modules,
  * dist/shared-modules in the built API), so permissions and tables are the instance's own and not a second
  * copy. Only for files under the packages' folders: everything else resolves as usual.
  *

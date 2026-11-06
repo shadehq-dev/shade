@@ -1,10 +1,9 @@
-import { checkSandboxPackage, exportUntrustedPluginData, getUntrustedPluginPage, getUntrustedPluginSettings, installSandboxPackage, listUntrustedPluginPages, removeUntrustedPlugin, saveUntrustedPluginPage, updateUntrustedPluginSettings, validation } from '@shadestack/core/services'
+import { checkSandboxPackage, exportUntrustedPluginData, getUntrustedPluginPage, getUntrustedPluginSettings, installSandboxPackage, listUntrustedPluginPages, removeUntrustedPlugin, saveUntrustedPluginPage, updateUntrustedPluginSettings } from '@shadestack/core/services'
 import { downloadJson } from '../download'
 import { InstallPluginInput, MAX_SANDBOX_PACKAGE_BYTES, RemoveUntrustedPluginInput, SaveUntrustedPluginPageInput, UntrustedPluginSettings } from '@shadestack/core/schema'
-import { bodyLimit } from 'hono/body-limit'
-import * as z from 'zod'
 import type { Ctx } from '../env'
-import { body, param } from '../input'
+import { body, FileBody, param } from '../input'
+import { limitBody } from '../middleware/body-limit'
 
 /*
  * Untrusted plugins (routes/api.ts: /api/plugins/uploads; decision 0007). After every change the sandbox is
@@ -12,20 +11,13 @@ import { body, param } from '../input'
  */
 
 /** Route middleware: a sandbox package (up to 1 MB) wrapped in JSON. */
-export const fileLimit = bodyLimit({
-  maxSize: MAX_SANDBOX_PACKAGE_BYTES * 2,
-  onError: () => {
-    throw validation({ key: 'api.errors.sandboxPackageTooLarge' }, 'The sandbox package is larger than 1 MB')
-  }
-})
-
-const CheckBody = z.object({ file: z.unknown() })
+export const fileLimit = limitBody(MAX_SANDBOX_PACKAGE_BYTES * 2, 'api.errors.sandboxPackageTooLarge', 'The sandbox package is larger than 1 MB')
 
 export const settings = async (c: Ctx) => c.json(await getUntrustedPluginSettings(c.var.ctx))
 export const updateSettings = async (c: Ctx) => c.json(await updateUntrustedPluginSettings(c.var.ctx, await body(c, UntrustedPluginSettings)))
 
 /** What a sandbox package asks for, for the consent screen; nothing is stored. */
-export const check = async (c: Ctx) => c.json(await checkSandboxPackage(c.var.ctx, (await body(c, CheckBody)).file))
+export const check = async (c: Ctx) => c.json(await checkSandboxPackage(c.var.ctx, (await body(c, FileBody)).file))
 
 /** Installing and removing reload this container's sandbox before answering (routes/api.ts: `reloadsSandbox`). */
 export const install = async (c: Ctx) => c.json(await installSandboxPackage(c.var.ctx, await body(c, InstallPluginInput)), 201)

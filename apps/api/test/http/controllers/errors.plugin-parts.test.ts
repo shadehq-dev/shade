@@ -8,13 +8,12 @@ import { Hono } from 'hono'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import slotProbe from '../../../../../shade/test/testing/fixtures/plugins/slot-probe/plugin'
 import { createApp } from '../../../src/bootstrap/app'
-import { createRuntime } from '../../../src/bootstrap/runtime'
 import type { RedisPorts } from '../../../src/redis/driver'
 import { memoryRedis } from '../../testing/redis'
-import { loadConfig } from '../../../src/config'
 import type { AppEnv } from '../../../src/http/env'
 import { onError } from '../../../src/http/errors'
 import * as errors from '../../../src/http/controllers/errors'
+import { testRuntime } from '../../testing/runtime'
 
 /*
  * POST /api/errors/plugin-parts (decision 0009): what the admin's error boundaries send when a plugin's widget, panel
@@ -94,7 +93,7 @@ describe('the route among the admin’s routes', () => {
 
   it('refuses a report another site’s page sends, before anything is read', async () => {
     // postgres.js connects lazily: the origin check answers before the database is touched.
-    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1', ADMIN_DIST: dist, SHADE_API_URL: 'https://admin.example.test' }))
+    const runtime = testRuntime({ ADMIN_DIST: dist, SHADE_API_URL: 'https://admin.example.test' })
     const api = createApp(Object.assign(runtime, { siteOrigin: async () => 'https://www.example.test', previewOrigin: async () => 'https://www.example.test' }))
     const response = await api.request('/api/errors/plugin-parts', { method: 'POST', body: JSON.stringify(report), headers: { 'content-type': 'application/json', 'origin': 'https://evil.example' } })
     expect(response.status).toBe(403)

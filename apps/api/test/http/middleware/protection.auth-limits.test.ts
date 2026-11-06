@@ -3,9 +3,8 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shade
 import * as tables from '@shadestack/core/tables'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../../../src/bootstrap/app'
-import { createRuntime } from '../../../src/bootstrap/runtime'
-import { loadConfig } from '../../../src/config'
 import { testRedis, type TestRedis } from '../../testing/redis'
+import { testRuntime } from '../../testing/runtime'
 
 /*
  * SHADE's own limits stay in front of Better Auth's (decision 0006): signing in and signing up are counted by SHADE's
@@ -37,7 +36,7 @@ describe.skipIf(!TEST_DATABASE_URL)('SHADE’s limits in front of Better Auth', 
 
   /** The real app on the test database, with both Better Auth instances letting every attempt through. */
   function app() {
-    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }), { redis: redis.connect() })
+    const runtime = testRuntime({}, { redis: redis.connect() })
     // Made on first use, as the runtime's are (core's auth-loader.ts).
     const auth = createTeamAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000' }).then((auth) => {
       // A password that always needs a code next: a success as far as the limit is concerned.

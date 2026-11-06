@@ -1,9 +1,8 @@
-import { inspectPluginPackage, installPluginPackage, listPluginPackages, pluginPackageFile, pluginPackagesAdmin, pluginPackagesSite, removePluginPackage, requestRestart, validation } from '@shadestack/core/services'
+import { inspectPluginPackage, installPluginPackage, listPluginPackages, pluginPackageFile, pluginPackagesAdmin, pluginPackagesSite, removePluginPackage, requestRestart } from '@shadestack/core/services'
 import { MAX_PLUGIN_PACKAGE_BYTES, type InstallPluginPackageConsent } from '@shadestack/core/schema'
-import { bodyLimit } from 'hono/body-limit'
-import * as z from 'zod'
 import type { Ctx } from '../env'
-import { body, param } from '../input'
+import { body, FileBody, param } from '../input'
+import { limitBody } from '../middleware/body-limit'
 
 /*
  * Trusted plugins' server packages (routes/api.ts: /api/plugins/packages; decision 0007). Installs, updates and
@@ -11,22 +10,16 @@ import { body, param } from '../input'
  */
 
 /** Route middleware: a server package (up to 10 MB) wrapped in JSON. */
-export const fileLimit = bodyLimit({
-  maxSize: MAX_PLUGIN_PACKAGE_BYTES * 2,
-  onError: () => {
-    throw validation({ key: 'api.errors.serverPackageTooLarge' }, 'The server package is larger than 10 MB')
-  }
-})
+export const fileLimit = limitBody(MAX_PLUGIN_PACKAGE_BYTES * 2, 'api.errors.serverPackageTooLarge', 'The server package is larger than 10 MB')
 
-const CheckBody = z.object({ file: z.unknown() })
 /**
  * Installing makes the plugin trusted: the admin's consent is part of the request (`acceptTrusted`), with what the
  * consent screen listed (`accepted`, decision 0008); the service checks it.
  */
-const InstallBody = z.object({ file: z.unknown() }).loose()
+const InstallBody = FileBody.loose()
 
 /** What installing would do, for the consent screen; nothing is stored. */
-export const check = async (c: Ctx) => c.json(await inspectPluginPackage(c.var.ctx, (await body(c, CheckBody)).file))
+export const check = async (c: Ctx) => c.json(await inspectPluginPackage(c.var.ctx, (await body(c, FileBody)).file))
 export async function install(c: Ctx) {
   const { file, ...consent } = await body(c, InstallBody)
   return c.json(await installPluginPackage(c.var.ctx, file, consent as InstallPluginPackageConsent), 201)

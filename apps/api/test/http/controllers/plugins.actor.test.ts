@@ -9,11 +9,10 @@ import { entryProbePosts } from '../../../../../shade/test/testing/fixtures/plug
 import { desc, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../../../src/bootstrap/app'
-import { createRuntime } from '../../../src/bootstrap/runtime'
 import type { RedisPorts } from '../../../src/redis/driver'
 import { memoryRedis } from '../../testing/redis'
 import { baseContext } from '../../../src/http/context'
-import { loadConfig } from '../../../src/config'
+import { testRuntime } from '../../testing/runtime'
 
 /*
  * A plugin acting as itself (decision 0008), end to end on the real app: core's content-probe fixture reads and adds
@@ -44,7 +43,7 @@ describe.skipIf(!TEST_DATABASE_URL)('a plugin acting as itself (decision 0008)',
   })
 
   function runtime() {
-    const value = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }), { redis })
+    const value = testRuntime({}, { redis })
     Object.assign(value, { db: test.db, siteOrigin: async () => SITE, plugins: async () => loaded })
     const userAuth = createUserAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: value.config.userUrl, siteOrigin: async () => SITE, sendMail: async () => {} })
     Object.defineProperty(value, 'userAuth', { value: userAuth })

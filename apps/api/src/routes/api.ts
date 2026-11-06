@@ -1,11 +1,13 @@
 import type { Hono } from 'hono'
 import type { Config } from '../config'
+import * as about from '../http/controllers/about'
 import * as ai from '../http/controllers/ai'
 import * as auth from '../http/controllers/auth'
 import * as collections from '../http/controllers/collections'
 import * as email from '../http/controllers/email'
 import * as errors from '../http/controllers/errors'
 import * as forms from '../http/controllers/forms'
+import * as health from '../http/controllers/health'
 import * as webhooks from '../http/controllers/webhooks'
 import * as media from '../http/controllers/media'
 import * as payments from '../http/controllers/payments'
@@ -319,9 +321,9 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/errors/alert-rules', errors.alertRules)
     .patch('/errors/alert-rules', errors.updateRules)
   // Whether a worker container answers (decision 0002 point 3): every admin screen asks.
-  api.get('/health/worker', errors.backgroundWork)
+  api.get('/health/worker', health.backgroundWork)
   // The About screen: SHADE's version, licence and NOTICE (decision 0020).
-  api.get('/about', settings.about)
+  api.get('/about', about.show)
 
   // The plugins' editor and token routes (`auth: 'session' | 'token'`): each route decides its own authentication,
   // so only the same-origin check runs here.

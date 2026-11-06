@@ -6,12 +6,11 @@ import { and, eq } from 'drizzle-orm'
 import * as z from 'zod'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../../src/bootstrap/app'
-import { createRuntime } from '../../src/bootstrap/runtime'
 import type { RedisPorts } from '../../src/redis/driver'
 import { memoryRedis } from '../testing/redis'
 import { baseContext } from '../../src/http/context'
 import { LIVE_STREAMS_PER_IP } from '../../src/http/live'
-import { loadConfig } from '../../src/config'
+import { testRuntime } from '../testing/runtime'
 
 const SITE = 'https://www.example.test'
 const notes = new Map([['n1', 'draft'], ['n2', 'draft']])
@@ -70,7 +69,7 @@ describe.skipIf(!TEST_DATABASE_URL)('live updates of plugins’ route answers (d
   })
 
   function app() {
-    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }), { redis })
+    const runtime = testRuntime({}, { redis })
     Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE, plugins: async () => loaded })
     return { api: createApp(runtime), ctx: forPlugin(baseContext(runtime, 'api'), 'live-echo'), core: baseContext(runtime, 'api') }
   }

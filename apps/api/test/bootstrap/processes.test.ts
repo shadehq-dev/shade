@@ -3,7 +3,6 @@ import { eq } from 'drizzle-orm'
 import {
   listProcessStatus,
   manualClock,
-  memoryCoordination,
   requestProcessRestart,
   setOptionalCapability,
   setPluginEnabled,
@@ -18,11 +17,12 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shade
 import { definePlugin, loadPlugins, type LoadedPlugins, type ShadePlugin } from '@shadestack/core/plugins'
 import * as tables from '@shadestack/core/tables'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '../../src/config'
 import { baseContext } from '../../src/http/context'
 import type { RedisPorts } from '../../src/redis/driver'
-import { createRuntime, type Runtime } from '../../src/bootstrap/runtime'
+import type { Runtime } from '../../src/bootstrap/runtime'
 import { startRoleWork } from '../../src/bootstrap/worker'
+import { memoryRedis } from '../testing/redis'
+import { roleRuntime } from '../testing/runtime'
 
 /*
  * Plugins' processes on the worker container role (decision 0002 point 3, decision 0010 point 16; plugin platform
@@ -93,8 +93,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the worker\'s processes', () => {
     for (const table of [tables.plugins, tables.pluginProcessStatus, tables.pluginCapabilities, tables.errorLog, tables.auditLog]) await test.db.delete(table)
     threads.length = 0
     clock = manualClock(Date.now())
-    const ports = memoryCoordination(clock)
-    redis = { ports, ping: async () => {}, healthy: async () => true, close: async () => {} }
+    redis = memoryRedis(clock)
   })
   afterEach(async () => {
     for (const stop of stops.splice(0)) await stop()
@@ -103,7 +102,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the worker\'s processes', () => {
 
   /** A container of `role` on the test database and the instance's Redis, with the test's plugins loaded. */
   function container(role: 'admin' | 'public' | 'worker' | 'all'): Runtime {
-    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1', SHADE_API_ROLE: role }), { redis, clock })
+    const runtime = roleRuntime(role, { redis, clock })
     return Object.assign(runtime, { db: test.db, plugins: async () => loaded })
   }
 
