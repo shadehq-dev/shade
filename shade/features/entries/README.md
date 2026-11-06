@@ -25,7 +25,7 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
     addresses) and how linked entries' paths are found; `refs.ts` checks links exist and are linkable, and
     `findReferrers` finds them by the entry's id (link columns `<name>_entry_id`, trees by text).
   - Helpers: `model.ts` (resolved tables), `mapping.ts` (row ↔ data), `filters.ts` (where/sort/search → SQL),
-    `refs.ts` (references, referrers, titles), `translations.ts`.
+    `refs.ts` (references, referrers), `alt-text.ts` (the alt text rule for publishing), `title.ts` (`titleOf`), `translations.ts`.
 - **Tables:** generated per collection in `collections.generated.sql.ts` (`pnpm db:collections`). They are the
   main table (working copy), `<slug>_versions`, child, join and `_locales` tables. See
   [Collections](https://docs.shadehq.dev/developers/collections).
