@@ -29,15 +29,15 @@ export const PARTS: Record<string, Part> = {
   'kernel': { layer: 'kernel', role: 'the kernel: database, context, errors, permissions, hooks, jobs, vault, registries, identity' },
 
   'audit': { layer: 'foundation', role: 'the audit log' },
-  'settings': { layer: 'foundation', uses: ['audit', 'team', 'references'], role: 'site settings and languages' },
+  'settings': { layer: 'foundation', uses: ['audit', 'team', 'usage'], role: 'site settings and languages' },
   'capabilities': { layer: 'foundation', uses: ['audit', 'team'], role: 'the capability registry: which capabilities are set up and which plugins need them, and their settings and secrets' },
   'team': { layer: 'foundation', uses: ['audit', 'settings', 'email', 'privacy', 'retention', 'errors'], role: 'the team: team members, roles, tokens, sign-in' },
   'email': { layer: 'foundation', uses: ['audit', 'settings', 'capabilities', 'privacy', 'queue', 'retention'], role: 'sending email and its log' },
-  'media': { layer: 'foundation', uses: ['audit', 'settings', 'team', 'references'], role: 'the media library' },
+  'media': { layer: 'foundation', uses: ['audit', 'settings', 'team', 'usage'], role: 'the media library' },
   'privacy': { layer: 'foundation', uses: ['audit'], role: 'the registry of personal data' },
   'retention': { layer: 'foundation', uses: ['audit', 'settings', 'capabilities'], role: 'the registry of what is deleted after a period' },
   // Who uses what, answered by the parts that know (decision 0004): uses nothing but the kernel.
-  'references': { layer: 'foundation', role: 'who uses what: media users, whether there is content' },
+  'usage': { layer: 'foundation', role: 'who uses what: media users, whether there is content' },
   // Below content: forms ask consent with their texts, and the public site data carries the categories.
   'consent': { layer: 'foundation', role: 'consent categories' },
   // Core needs it itself (decision 0019): the API, hooks, jobs, plugins and sites report to it; alerts email admins.

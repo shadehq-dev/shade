@@ -53,6 +53,6 @@ export async function hasContent(db: DbOrTx): Promise<boolean> {
 }
 
 /** The names of the registered answers, for checking that SHADE's own are there once it has loaded. */
-export function referenceSources(): { mediaUsers: string[], contentChecks: string[] } {
+export function usageSources(): { mediaUsers: string[], contentChecks: string[] } {
   return { mediaUsers: mediaUsers.names(), contentChecks: contentChecks.names() }
 }
