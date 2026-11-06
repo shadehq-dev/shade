@@ -1,5 +1,5 @@
 import type { AngleValue, LengthValue, NumberValue, TimeValue, VarValue } from '@shadestack/styles'
-import type { Direction, Easing, ReducedMotion } from './runtime'
+import type { Direction, Easing, ReducedMotion } from './page-format'
 
 /*
  * A site's interactions, kept beside its node trees as styles are (decision 0015): keyed by tree id, each naming the

@@ -20,8 +20,8 @@ export { EASING_CURVES, FLASH_PARTS, flashing, flashSteps, FOLD_MS, HIDING, type
 export type {
   BandCondition, Direction, Easing, InteractionErrorCode, PageInteraction, PageInteractions, PageKeyframe, PageStep,
   PageTrigger, ReducedMotion, TriggerName, WidthBand
-} from './runtime'
+} from './page-format'
 export {
   bandConditions, BLUR_UNITS, computedOffsets, DIRECTIONS, EASING_NAMES, EASINGS, InteractionError, PAGE_VERSION,
   PLAYABLE_TRIGGERS, RANGES, readPageInteractions, REDUCED_MOTION, ROTATE_UNITS, SELF_STARTED_TRIGGERS, TRANSLATE_UNITS, TRIGGERS
-} from './runtime'
+} from './page-format'

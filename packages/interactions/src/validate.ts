@@ -5,7 +5,7 @@ import { INTERACTIONS_VERSION, milliseconds, type Interaction, type SiteInteract
 import {
   BLUR_UNITS, CLICKABLE_INPUTS, DIRECTIONS, EASING_NAMES, MAX_SELF_STARTED_MS, RANGES, REDUCED_MOTION, ROTATE_UNITS, SELF_STARTED_TRIGGERS, TRANSLATE_UNITS,
   TRIGGERS, type TriggerName
-} from './runtime'
+} from './page-format'
 
 /** What kind of problem an issue is, for the editor to translate and group. Its `message` says it in English. */
 export type InteractionIssueCode

@@ -712,15 +712,18 @@ describe('readPageInteractions: the page\'s JSON is checked again in the browser
 
 describe('the runtime file', () => {
   const source = readFileSync(new URL('../src/runtime.ts', import.meta.url), 'utf8')
+  const format = readFileSync(new URL('../src/page-format.ts', import.meta.url), 'utf8')
 
-  it('imports nothing, so a renderer can bundle it alone and only for pages with interactions', () => {
-    expect(source).not.toMatch(/^\s*import\s/m)
-    expect(source).not.toMatch(/\brequire\(/)
+  it('imports only the page format, which imports nothing, so a renderer can bundle it alone and only for pages with interactions', () => {
+    expect([...source.matchAll(/^\s*import\s[^]*?from\s+'([^']+)'/gm)].map(match => match[1])).toEqual(['./page-format'])
+    expect(format).not.toMatch(/^\s*import\s/m)
+    for (const file of [source, format]) expect(file).not.toMatch(/\brequire\(/)
   })
 
   it('turns nothing into code or markup, and never makes an element focusable or clickable', () => {
     for (const pattern of [/\beval\(/, /new Function/, /innerHTML/, /insertAdjacentHTML/, /setAttribute\(/, /\.tabIndex/, /'tabindex'/, /\.role\b/, /setTimeout\(\s*['"`]/, /\.style\./]) {
       expect(source, String(pattern)).not.toMatch(pattern)
+      expect(format, String(pattern)).not.toMatch(pattern)
     }
   })
 })

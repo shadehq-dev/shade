@@ -5,7 +5,7 @@ import { milliseconds } from './model'
 import {
   INTERACTION_ATTRIBUTE, PAGE_INTERACTIONS_ID, PAGE_VERSION, PLAYABLE_TRIGGERS, readPageInteractions,
   type PageInteraction, type PageInteractions, type PageKeyframe, type PageStep, type PageTrigger, type TranslateUnit, type WidthBand
-} from './runtime'
+} from './page-format'
 import { flashSteps } from './flashes'
 import { nodesById } from './validate'
 
