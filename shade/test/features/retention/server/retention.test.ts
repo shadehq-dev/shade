@@ -32,7 +32,7 @@ describe.skipIf(!TEST_DATABASE_URL)('retention', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    for (const table of [tables.emailLog, tables.formSubmissions, tables.auditLog, tables.idempotencyKeys, tables.capabilitySettings]) await test.db.delete(table)
+    for (const table of [tables.emailLog, tables.formSubmissions, tables.auditLog, tables.idempotencyKeys, tables.providerSettings]) await test.db.delete(table)
   })
 
   const ctx = (role: 'admin' | 'editor' = 'admin', name = 'Admin'): ServiceContext => ({

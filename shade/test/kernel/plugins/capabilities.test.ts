@@ -135,7 +135,7 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
   })
 })
 
-describe('capability settings (plugin platform design §3.4)', () => {
+describe('provider settings (plugin platform design §3.4)', () => {
   it('refuses a required users capability while user accounts are off and skips an optional one, both active once they are on', () => {
     const off = { orchestrator: 'none' as const, usersOn: false }
     expect(validateCapabilities({ users: required({}, ['route GET /mine']) }, 'trusted', off, 'bookings').refused).toEqual(['bookings requires the users capability, which needs setting up first: switch user accounts on'])

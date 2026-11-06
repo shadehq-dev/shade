@@ -98,7 +98,7 @@ describe.skipIf(!TEST_DATABASE_URL)('payments', () => {
 
     const view = await updatePaymentSettings(context(), { provider: 'mollie', mollieApiKey: 'test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' })
     expect(view).toEqual({ settings: { provider: 'mollie' }, secrets: { mollieApiKey: true }, mode: 'test', configured: true, needKey: 0 })
-    expect(JSON.stringify(await test.db.select().from(tables.capabilitySettings))).not.toContain('test_aaaa')
+    expect(JSON.stringify(await test.db.select().from(tables.providerSettings))).not.toContain('test_aaaa')
     // Saving without a key keeps it.
     expect((await updatePaymentSettings(context(), { provider: 'mollie' })).mode).toBe('test')
     expect((await getPaymentSettings(context())).configured).toBe(true)

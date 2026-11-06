@@ -30,18 +30,18 @@ export const PARTS: Record<string, Part> = {
 
   'audit': { layer: 'foundation', role: 'the audit log' },
   'settings': { layer: 'foundation', uses: ['audit', 'team', 'usage'], role: 'site settings and languages' },
-  'capabilities': { layer: 'foundation', uses: ['audit', 'team'], role: 'the capability registry: which capabilities are set up and which plugins need them, and their settings and secrets' },
+  'providers': { layer: 'foundation', uses: ['audit', 'team'], role: 'the provider registry: which providers (email, payments, user accounts) are set up and which plugins need them, and their settings and secrets' },
   'team': { layer: 'foundation', uses: ['audit', 'settings', 'email', 'privacy', 'retention', 'errors'], role: 'the team: team members, roles, tokens, sign-in' },
-  'email': { layer: 'foundation', uses: ['audit', 'settings', 'capabilities', 'privacy', 'queue', 'retention'], role: 'sending email and its log' },
+  'email': { layer: 'foundation', uses: ['audit', 'settings', 'providers', 'privacy', 'queue', 'retention'], role: 'sending email and its log' },
   'media': { layer: 'foundation', uses: ['audit', 'settings', 'team', 'usage'], role: 'the media library' },
   'privacy': { layer: 'foundation', uses: ['audit'], role: 'the registry of personal data' },
-  'retention': { layer: 'foundation', uses: ['audit', 'settings', 'capabilities'], role: 'the registry of what is deleted after a period' },
+  'retention': { layer: 'foundation', uses: ['audit', 'settings', 'providers'], role: 'the registry of what is deleted after a period' },
   // Who uses what, answered by the parts that know (decision 0004): uses nothing but the kernel.
   'usage': { layer: 'foundation', role: 'who uses what: media users, whether there is content' },
   // Below content: forms ask consent with their texts, and the public site data carries the categories.
   'consent': { layer: 'foundation', role: 'consent categories' },
   // Core needs it itself (decision 0019): the API, hooks, jobs, plugins and sites report to it; alerts email admins.
-  'errors': { layer: 'foundation', uses: ['audit', 'settings', 'capabilities', 'email', 'privacy', 'retention'], role: 'the error log and security alerts' },
+  'errors': { layer: 'foundation', uses: ['audit', 'settings', 'providers', 'email', 'privacy', 'retention'], role: 'the error log and security alerts' },
   // A provider behind the `kv` capability (decisions 0003 point 4, 0010): plugins' key-value storage, in Postgres.
   // Core's queues (decision 0010 point 19): jobs written with their change (the outbox) and run on the worker.
   'queue': { layer: 'foundation', uses: ['retention'], role: 'the queues of core: the outbox, its relay and the definitions of the queues' },
@@ -56,8 +56,8 @@ export const PARTS: Record<string, Part> = {
   'kv': { layer: 'foundation', uses: ['audit', 'privacy', 'retention'], role: 'the key-value storage of plugins, with atomic counters (kv)' },
   // Providers and people (decision 0004 point 5): calendars and payments behind their capabilities, users beside the team.
   'calendars': { layer: 'foundation', uses: ['audit', 'settings'], role: 'calendars and bookings' },
-  'payments': { layer: 'foundation', uses: ['audit', 'capabilities', 'retention'], role: 'payments' },
-  'users': { layer: 'foundation', uses: ['audit', 'settings', 'team', 'capabilities', 'email', 'privacy', 'retention', 'errors'], role: 'users: accounts on the frontends and their user roles' },
+  'payments': { layer: 'foundation', uses: ['audit', 'providers', 'retention'], role: 'payments' },
+  'users': { layer: 'foundation', uses: ['audit', 'settings', 'team', 'providers', 'email', 'privacy', 'retention', 'errors'], role: 'users: accounts on the frontends and their user roles' },
 
   'fields': { layer: 'content', role: 'field types' },
   // Entries store node trees and validate them with the tree field (the content model).

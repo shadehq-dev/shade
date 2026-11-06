@@ -11,7 +11,7 @@ What [Data retention](https://docs.shadehq.dev/guide/users-and-security/retentio
   `previewPurge`, `purgeExpired`, `RETENTION_SCHEDULE`, and the kinds of the audit log and the kernel's request
   protection. Every other part registers its kinds in its own `server/kept-data.ts` (cleanup step 5): email, forms,
   users (tokens, team members' sign-ins), visitors (their sign-ins), payments, entries (old versions), the
-  plugin manager (backups); plugins through their manifest's `retention`. Stored in `capability_settings` row `retention`
+  plugin manager (backups); plugins through their manifest's `retention`. Stored in `provider_settings` row `retention`
   (`{ days: { <key>: n } }`).
 - Plugins: the manifest's `retention` field (`shade/kernel/plugins/define.ts`), registered by the loader with
   the plugin's name as key prefix. A kind has `key`, `label` (admin translation key), optional `help`,

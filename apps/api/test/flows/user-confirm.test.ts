@@ -29,7 +29,7 @@ describe.skipIf(!TEST_DATABASE_URL)('confirming a user’s address', () => {
     // The instance's Redis, in memory: the rate limits count on it, afresh with each database.
     redis = memoryRedis()
     mails = []
-    await test.db.insert(tables.capabilitySettings).values({ name: 'user-accounts', settings: { enabled: true } })
+    await test.db.insert(tables.providerSettings).values({ name: 'user-accounts', settings: { enabled: true } })
   })
   afterEach(async () => {
     await test.drop()
@@ -50,7 +50,7 @@ describe.skipIf(!TEST_DATABASE_URL)('confirming a user’s address', () => {
    * caught by the email driver instead of sent: what lands in the user's inbox.
    */
   async function appWithInbox(inbox: Sent[]) {
-    await test.db.insert(tables.capabilitySettings).values({ name: 'email', settings: { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'site@example.test', smtp: { host: 'smtp.example.test', port: 587, secure: false, username: '' } } })
+    await test.db.insert(tables.providerSettings).values({ name: 'email', settings: { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'site@example.test', smtp: { host: 'smtp.example.test', port: 587, secure: false, username: '' } } })
     const runtime = testRuntime({}, { redis })
     const ctx = { ...baseContext(runtime, 'api'), db: test.db, mail: { send: async (message: Sent) => void inbox.push(message) } }
     const userAuth = createUserAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000', siteOrigin: async () => SITE, sendMail: mail => sendUserMail(ctx, mail) })
@@ -154,7 +154,7 @@ describe.skipIf(!TEST_DATABASE_URL)('confirming a user’s address', () => {
     expect((await post(api, '/account/confirm', { token })).status).toBe(422)
     expect((await post(api, '/account/confirm', { token, password: 'x'.repeat(257) })).status).toBe(422)
 
-    await test.db.update(tables.capabilitySettings).set({ settings: { enabled: false } }).where(eq(tables.capabilitySettings.name, 'user-accounts'))
+    await test.db.update(tables.providerSettings).set({ settings: { enabled: false } }).where(eq(tables.providerSettings.name, 'user-accounts'))
     expect((await post(api, '/account/confirm', { token, password: 'een-lang-wachtwoord' })).status).toBe(404)
     const [ann] = await test.db.select().from(tables.users)
     expect(ann!.emailVerified).toBe(false)

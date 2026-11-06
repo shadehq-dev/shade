@@ -154,7 +154,7 @@ What changed against the old records:
      unit tests: no extra image pull per run.
    - Private file storage per plugin (the capability `files`) will use the same drivers
      ([0010](0010-services-shade-gives-plugins.md); to be built).
-9. **"Who uses this?" is answered by the parts that know** (`shade/features/references`). The registry holds questions,
+9. **"Who uses this?" is answered by the parts that know** (`shade/features/usage`, was `references`). The registry holds questions,
    not data: `findMediaUsers(db, mediaId)` and `hasContent(db)`. A part that can answer registers when it loads
    (`registerMediaUsers`, `registerContentCheck`, by name; registering a name again replaces it); the asking part reads
    every answer without knowing who gave it.
@@ -236,7 +236,7 @@ What changed against the old records:
 | A data token reaching other collections, writing with a read grant, or reaching collections with addresses | Grants per collection; collections with addresses refused | `apps/api/src/routes/data.test.ts`: "refuses everything else: other collections, writing with a read grant, no token", "needs collections for a data token, and only for a data token" |
 | S3 errors leaking credentials, or keys escaping the prefix | Errors name action, key, status and code only; unsafe keys refused | `shade/features/media/server/files/s3.test.ts`: "refuses unsafe keys and reports S3 errors without credentials" |
 | A file claiming to be an image | The type is sniffed from the content | `shade/features/media/server/media.test.ts`: "refuses files that are not allowed images, whatever they claim" |
-| Deleting media that is still used | Usage from the references registry guards deletes | `media.test.ts`: "reports usage, guards deletes and rebuilds the site when live images change"; `shade/features/references/server/references.test.ts`: "has the answers of the entries part once SHADE has loaded" |
+| Deleting media that is still used | Usage from the usage registry guards deletes | `media.test.ts`: "reports usage, guards deletes and rebuilds the site when live images change"; `shade/test/features/usage/server/usage.test.ts`: "has the answers of the entries part once SHADE has loaded" |
 | Changing the default language under existing content | Settings refuse it once there is content | `shade/features/settings/server/languages.test.ts`: "fixes the default language once there is content" |
 | A translation changing structure, or two entries with one slug in a language | Other languages write translatable text only; translated slugs unique per language | `shade/features/entries/server/translations.test.ts`: "only changes translatable text and refuses anything else", "keeps translated slugs unique per language" |
 

@@ -3,11 +3,11 @@ import { updatedAt } from '../../../kernel/db/columns'
 import { teamMembers } from '../../team/server'
 
 /**
- * Capability settings (decision 0010 point 4; was `service_settings`): email, payments, user accounts, and core's own
+ * Provider settings (decision 0010 point 4; was `service_settings`, then `capability_settings`): email, payments, user accounts, and core's own
  * alert and retention settings. One row each;
  * no row means not set up. Secrets are sealed with the vault, like plugin secrets (0007).
  */
-export const capabilitySettings = pgTable('capability_settings', {
+export const providerSettings = pgTable('provider_settings', {
   /** `email`, `payments`, `user-accounts`, `alerts`, `retention`. */
   name: text('name').primaryKey(),
   settings: jsonb('settings').$type<Record<string, unknown>>().notNull().default({}),

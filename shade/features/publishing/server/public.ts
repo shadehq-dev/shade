@@ -2,7 +2,7 @@ import type { ServiceContext } from '../../../kernel/context'
 import { notFound } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
 import { pluginContentSources, pluginsOn } from '../../../kernel/plugins/loader'
-import { capabilityStatus } from '../../capabilities/server'
+import { providerStatus } from '../../providers/server'
 import { settingsIn } from '../../settings/shared'
 import { publicLanguage, readSiteSettings } from '../../settings/server'
 import { getPublicMedia } from '../../media/server'
@@ -42,7 +42,7 @@ export async function getPublicSite(ctx: ServiceContext, locale?: string): Promi
   const languages = languagesOf(settings)
   const code = publicLocale(languages, locale)
   const [visitorAccounts, parts] = await Promise.all([
-    capabilityStatus(ctx.db, 'user-accounts').then(status => status.enabled),
+    providerStatus(ctx.db, 'user-accounts').then(status => status.enabled),
     pluginSiteParts(ctx, code)
   ])
   const { defaultSeo: _seo, translations: _translations, ...rest } = settings

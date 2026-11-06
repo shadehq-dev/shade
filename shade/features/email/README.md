@@ -23,8 +23,8 @@ What [Email](https://docs.shadehq.dev/guide/services/email) in the docs is made 
   `brevo.ts` (fetch).
 - `shade/features/email/server/email.sql.ts`: table `email_log` (id, to, subject, source, status, error,
   created_at; index on created_at).
-- `shade/features/capabilities/server/`: table `capability_settings` (one row per capability: settings, sealed
-  secrets, updated_by) and `readCapabilitySettings`, `readCapabilitySecrets`, `writeCapabilitySettings`, shared with
+- `shade/features/providers/server/`: table `provider_settings` (one row per provider: settings, sealed
+  secrets, updated_by) and `readProviderSettings`, `readProviderSecrets`, `writeProviderSettings`, shared with
   payments.
 - API (`apps/api/src/http/controllers/email.ts`, mounted at `/api/email`):
   - `GET /api/email/settings`, `PUT /api/email/settings`

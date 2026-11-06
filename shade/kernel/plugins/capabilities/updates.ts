@@ -71,7 +71,7 @@ export function networkRefusal(plugin: string, target: string, why: NetworkRefus
 }
 
 /**
- * The capability settings a declaration needs (decision 0008 point 1): those of its required capabilities (each
+ * The provider settings a declaration needs (decision 0008 point 1): those of its required capabilities (each
  * definition's `settings`), and of optional ones only while they are active.
  */
 export function settingsOfCapabilities(capabilities: PluginCapabilities | ResolvedCapabilities | undefined, active: readonly string[] = []): string[] {

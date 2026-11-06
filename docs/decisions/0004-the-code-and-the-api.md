@@ -64,7 +64,7 @@ What changed against the old records:
   which adds the worker container role.
 - The layers are named again (Dimitri, 21 October 2026): the lowest is the **kernel** (was platform), the plugin
   manager and AI sit in **management** (was the capabilities layer), and the foundation is grouped into people, records
-  and providers (point 5). `features/services` became the capability registry, `features/capabilities`.
+  and providers (point 5). `features/services` became the capability registry, `features/capabilities`, and then the provider registry, `features/providers` (point 18, item 15).
 - `PUBLIC_URL` is replaced by `SHADE_API_URL` and `SHADE_ADMIN_URL`, and the admin may run on a subdomain of the API's
   domain (points 12 and 13). Old 0049 point 4 kept the address variables' names to spare deployments' settings; nothing
   is live, so that reason no longer holds.
@@ -117,7 +117,7 @@ What changed against the old records:
    - **management** (was the capabilities layer): the plugin manager and AI;
    - **entry**: `exports` and `plugin-sdk`.
    A part may use any part in a lower layer and the parts of its own layer it lists; the kernel uses nothing.
-   The capability registry is `features/capabilities` (was `features/services`; point 18). `scripts/architecture/map.ts` is the map: every
+   The provider registry is `features/providers` (was `features/capabilities`, and before that `features/services`; point 18). `scripts/architecture/map.ts` is the map: every
    part, its layer, what it may use and what it is for. It follows these layers: payments, calendars and users moved
    from management to foundation on 24 October 2026. Changing the map is a change in review, with its reason in the
    pull request.
@@ -128,7 +128,7 @@ What changed against the old records:
    imports count for direction, not for cycles.
 7. **Inverting a dependency** is done one of three ways, the same everywhere (old 0048 point 4):
    - a **registry** in a lower layer that the higher part registers into. "Who uses this?" is answered this way: the
-     `references` registry in foundation holds questions (`findMediaUsers`, `hasContent`); entries registers the answers
+     `usage` registry (`features/usage`, was `references`; point 18) in foundation holds questions (`findMediaUsers`, `hasContent`); entries registers the answers
      for every collection, plugins' included. A plugin that keeps media ids outside its collections' fields answers
      through its manifest's `mediaUsers` part (`shade/features/media/server/manifest.ts`), which feeds the same
      registry ([0005](0005-collections-fields-languages-and-media.md); old 0051). The paths registry, save and publish
@@ -243,7 +243,8 @@ What changed against the old records:
     12. context helpers (`asPlugin` → `forPlugin`, then `asPluginItself` → `asPlugin`, in one PR; done);
     13. `features/services` folded into the capability registry (done: `features/capabilities`, its table
         `capability_settings`, migration 0020);
-    14. a docs sweep (done).
+    14. a docs sweep (done);
+    15. features named for what they hold (done: `features/references` → `features/usage`, `features/capabilities` → `features/providers` with the table `provider_settings` (migration 0031), and preview signs its own tokens in `features/preview/server`; Dimitri, 6 November 2026; pull request "Features named for what they hold: usage, providers, and preview's own server part", shade and shade-docs).
 
     Dimitri had 12 to 14 done in one pass (24 October 2026).
 
@@ -294,6 +295,10 @@ What changed against the old records:
     | `asPluginItself` | `asPlugin`: acts as the plugin's own actor | 12 (done) |
     | `features/services` (`registerService`, `serviceStatus`, `readyServices`, `listServices`, `ServiceDefinition`, `ServiceStatus`; `readServiceSettings`, `readServiceSecrets`, `writeServiceSettings`) | `features/capabilities`, the capability registry (`registerCapabilitySetup`, `capabilityStatus`, `readyCapabilities`, `listCapabilities`, `CapabilitySetup`, `CapabilityStatus`; `readCapabilitySettings`, `readCapabilitySecrets`, `writeCapabilitySettings`) | 13 (done) |
     | the table `service_settings` (`serviceSettings`, `services.sql.ts`), with its keys | `capability_settings` (`capabilitySettings`, `capabilities.sql.ts`; migration 0020) | 13 (done) |
+    | `features/references` (`registerMediaUsers`, `findMediaUsers`, `registerContentCheck`, `hasContent`, `MediaUser` keep their names; `referenceSources`), `references.ts`, `test/features/references/` | `features/usage` (`usage.ts`, `usageSources`; `test/features/usage/`) | 15 (done) |
+    | `features/capabilities` (`capabilities.sql.ts`; `registerCapabilitySetup`, `capabilityStatus`, `readyCapabilities`, `listCapabilities`, `CapabilitySetup`, `CapabilityStatus`, `StoredCapabilitySettings`; `readCapabilitySettings`, `readCapabilitySecrets`, `writeCapabilitySettings`; `neededBy`'s `capabilities`; the constant `CAPABILITY` in email, payments and users) | `features/providers` (`providers.sql.ts`; `registerProviderSetup`, `providerStatus`, `readyProviders`, `listProviders`, `ProviderSetup`, `ProviderStatus`, `StoredProviderSettings`; `readProviderSettings`, `readProviderSecrets`, `writeProviderSettings`; `providers`; `PROVIDER`) | 15 (done) |
+    | the table `capability_settings` (`capabilitySettings`), with its keys; the audit target type `service` of a settings change (`settings.update`) | `provider_settings` (`providerSettings`; migration 0031); `provider` | 15 (done) |
+    | `features/publishing/server/preview.ts` (`signPreviewToken`, `verifyPreviewToken`, `createPreviewToken`, `readPreviewToken`, `createPreviewTokens`, `PUBLISHED_ONLY`), `test/features/publishing/server/preview.test.ts` | `features/preview/server/preview.ts` behind `features/preview/server/index.ts` (same names; the preview part is the content layer, below publishing, so the layer map only changes its role) | 15 (done) |
     | the kernel's `setPluginServices`, `isServiceNeeded`; `servicesOfCapabilities`, `CAPABILITY_SERVICE`; `PluginInfo.missingServices` | `setPluginCapabilityNeeds`, `isCapabilityNeeded`; `settingsOfCapabilities`, `CAPABILITY_SETTINGS`; `missingCapabilities` | 13 (done) |
 
     Naming pull request 4 renamed only names nothing stores or signs. Left for building the capabilities declaration
@@ -336,6 +341,19 @@ What changed against the old records:
     "visitor": the content API's `visitorAccounts` and the render context's `visitor` (the signed abilities kinds kept it
     too, until they went on 4 November 2026).
 
+    Naming pull request 15 (features named for what they hold, 6 November 2026) renamed `features/references` to
+    `features/usage`, `features/capabilities` to `features/providers` and gave `features/preview` the signing of preview
+    tokens (`server/`, behind `server/index.ts`; the token's format is unchanged). Stored: migration 0031 renamed the table
+    `capability_settings` to `provider_settings` and the audit target type `service` of a settings change
+    (`settings.update`) to `provider`. What is stored keeps its old name: the settings rows (`email`, `payments`,
+    `user-accounts`, `alerts`, `retention`, `alerts-checked`; they name the providers, not the registry), the action
+    `settings.update`, the applied migration `0020_capabilities_settings_renamed` (applied migrations keep their tags),
+    and the summaries of earlier audit entries. Kept because they are the plugin capability model, a different thing:
+    `kernel/plugins/capabilities/`, `CAPABILITY_SETTINGS`, `settingsOfCapabilities`, `setPluginCapabilityNeeds`,
+    `isCapabilityNeeded`, `PluginInfo.missingCapabilities`, the admin text `pluginManager.capabilitySettings.*` (a
+    plugin's capability linking to the screen that sets it up) and the table `plugin_capabilities`. Plugins: the reserved
+    plugin name `capability` (the first word of the old table) became `provider`.
+
     The two `asPlugin` names swapped in one pull request (12). New kernel parts get their names from the start: `Scheduler`
     (`kernel/schedules/scheduler.ts`), `ProcessSupervisor` (`kernel/processes/supervisor.ts`) and `QueueConsumer`
     (`kernel/queue/consumer.ts`) ([0010](0010-services-shade-gives-plugins.md) point 16).
@@ -377,7 +395,7 @@ What changed against the old records:
 | A route protected only by an exception list, or not at all | Middleware per route group; every route checked against every actor | `apps/api/src/routes/access.test.ts`: "answers every route as the table says, for every actor" (with `access-table.ts`) |
 | The OpenAPI document drifting from the routes | Built from the routes' own schemas; every described route is a served one | `apps/api/src/routes/openapi.test.ts`: "describes the public and visitor routes of v1, from the schemas the routes parse with"; `access.test.ts`: "lists every route of the OpenAPI document among the routes it checks (decision 0004)" |
 | An old unversioned path still answering | The aliases are gone | `openapi.test.ts`: "answers on /api/v1 and on the old paths" (its name is older than its check, which expects 404 on the old paths) |
-| A registration missing, so "who uses this?" answers nothing | The entries part's answers checked once SHADE has loaded | `shade/features/references/server/references.test.ts`: "has the answers of the entries part once SHADE has loaded" |
+| A registration missing, so "who uses this?" answers nothing | The entries part's answers checked once SHADE has loaded | `shade/test/features/usage/server/usage.test.ts`: "has the answers of the entries part once SHADE has loaded" |
 | Database code or secrets reaching the browser | Folder rules in lint | `pnpm lint`; no test |
 | A rename dropping a custom role's actions or a stored name | Hand-written migrations; stored action names migrated with a test (point 18) | The team and users rename: `shade/kernel/db/rename-migration.test.ts`: "renames the actions in custom roles once each: the team's to team.*, then the users' to users.*, nothing crossing", "keeps the memberships with who gave them: a team member, or a user", "renames the audit log's actions, targets and the meta of roles given, so the alert rules and the audit screen read them", "leaves the tables, keys and indexes the schema names (meta/0011_snapshot.json)"; the other naming PRs to be built with each |
 

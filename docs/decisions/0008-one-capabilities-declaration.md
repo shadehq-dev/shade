@@ -156,7 +156,7 @@ admins only, which can be relaxed later.
    **The manifest's `services` key goes away.** Needing email, payments or user accounts is a capability (`email`,
    `payments`, `users`), and capability settings replace the "foundation services": a plugin is switched on only once
    the capabilities it needs are set up, and a capability cannot be switched off while a plugin that is on needs it (the
-   capability registry, [0010](0010-services-shade-gives-plugins.md)). What SHADE gives behind each capability is in
+   provider registry, [0010](0010-services-shade-gives-plugins.md)). What SHADE gives behind each capability is in
    [0010](0010-services-shade-gives-plugins.md), side containers in [0002](0002-an-instance-anywhere-docker-runs.md).
    The declaration is built: the core part `capabilities`, with its types, registry and checks in
    `shade/kernel/plugins/capabilities.ts`, each feature registering the definitions of the capabilities it gives

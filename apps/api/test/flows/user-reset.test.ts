@@ -30,7 +30,7 @@ describe.skipIf(!TEST_DATABASE_URL)('a user’s link to choose a password', () =
     test = await createTestDatabase()
     // The instance's Redis, in memory: the rate limits count on it, afresh with each database.
     redis = memoryRedis()
-    await test.db.insert(tables.capabilitySettings).values({ name: 'user-accounts', settings: { enabled: true } })
+    await test.db.insert(tables.providerSettings).values({ name: 'user-accounts', settings: { enabled: true } })
   })
   afterEach(async () => {
     vi.restoreAllMocks()
@@ -42,7 +42,7 @@ describe.skipIf(!TEST_DATABASE_URL)('a user’s link to choose a password', () =
    * SHADE writes them (`sendUserMail`) and caught by the email driver instead of sent: what lands in the inbox.
    */
   async function app(inbox: Sent[]) {
-    await test.db.insert(tables.capabilitySettings).values({ name: 'email', settings: { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'site@example.test', smtp: { host: 'smtp.example.test', port: 587, secure: false, username: '' } } })
+    await test.db.insert(tables.providerSettings).values({ name: 'email', settings: { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'site@example.test', smtp: { host: 'smtp.example.test', port: 587, secure: false, username: '' } } })
     const runtime = testRuntime({}, { redis })
     const ctx = { ...baseContext(runtime, 'api'), db: test.db, mail: { send: async (message: Sent) => void inbox.push(message) } }
     const sendMail = (mail: UserMail) => sendUserMail(ctx, mail)

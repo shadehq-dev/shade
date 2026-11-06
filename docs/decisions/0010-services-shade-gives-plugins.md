@@ -160,8 +160,8 @@ them services), and a plugin calls one small interface.
 What changed with this rewrite:
 - **Names** (Dimitri, 21 October 2026; the glossary is shade-docs `content/3.developers/0.glossary.md`): each service is
   a **capability** with a **provider** in foundation (was "foundation service"); **capability settings** (was
-  `service_settings`, now `capability_settings`) and the **capability registry** (was the services registry,
-  `features/services`, now `features/capabilities`); the manifest's `services` key goes away; `schedule` and the manifest part `schedules` (was `jobs`; "job" now
+  `service_settings`, now `provider_settings`, was `capability_settings`) and the **provider registry** (was the services registry,
+  `features/services`, then the capability registry, now `features/providers`); the manifest's `services` key goes away; `schedule` and the manifest part `schedules` (was `jobs`; "job" now
   means only a queued job); `process` and `processes` (was "supervised service"); `kv` (was key-value storage), `live`
   (was live updates), `notify` (was notifications); **calendars** (was `scheduling`; `TimeSlot` was `Slot`); **user
   accounts** (was visitor accounts); **forms intake** (core) and the forms plugin (the builder); `SHADE_API_URL` (was
@@ -194,12 +194,12 @@ What changed with this rewrite:
    updating its users in the same change.
 2. **Dormant until used.** A capability does nothing until a plugin that needs it is on, or the client uses it directly.
    Its settings screen is always there for admins. A plugin can only be switched on once the capabilities it needs are
-   set up, and a capability cannot be switched off while a plugin that is on needs it (the **capability registry**,
-   `features/capabilities`).
+   set up, and a capability cannot be switched off while a plugin that is on needs it (the **provider registry**,
+   `features/providers`, was the capability registry).
 3. **Built with its first user**, not ahead of time. The error log is the exception: core needs it itself
    ([0019](0019-errors-alerts-and-security-testing.md)).
 4. **Capability settings in one place**, replacing "foundation services": settings are kept in one shared table
-   (`capability_settings`); secrets (an SMTP password, an API key) are sealed with the vault. In tests and development,
+   (`provider_settings`); secrets (an SMTP password, an API key) are sealed with the vault. In tests and development,
    `ServiceContext` replaces a driver (`mail`, `payments`).
 5. **A plugin declares each capability it uses**, with its parameters, in its `capabilities` declaration
    ([0008](0008-one-capabilities-declaration.md)), and the consent shows them. Needing email, payments or user accounts
@@ -512,7 +512,7 @@ parameters in [0008](0008-one-capabilities-declaration.md).
 | Refunding more than was paid, or twice | At most what is left; concurrent refunds recorded | `payments.test.ts`: "refunds at most what was paid", "records refunds made at the same moment, and refuses what is no longer left", "keeps a refund Mollie made even when recording it failed, and never refunds it twice" |
 | A payment handler running as nobody, or as the admin who switched the plugin on | `asPlugin` | `payments.test.ts`: "passes on a status that came in while the plugin was off as the plugin itself, not as the admin who switched it on" |
 | A lost status when a plugin's handler fails | It runs again on the next webhook | `payments.test.ts`: "retries a failed plugin handler on the next webhook" |
-| Payments or email switched off under a plugin that needs them | The capability registry refuses | `payments.test.ts`: "keeps the key while a plugin that takes payments is on …"; `email.test.ts`: "refuses to switch email off while user accounts or a plugin need it …"; `registry.test.ts`: "says what still needs a capability: …" |
+| Payments or email switched off under a plugin that needs them | The provider registry refuses | `payments.test.ts`: "keeps the key while a plugin that takes payments is on …"; `email.test.ts`: "refuses to switch email off while user accounts or a plugin need it …"; `registry.test.ts`: "says what still needs a provider: …" |
 | A sign-in or reset link kept in the email log | Such emails are never kept | `email.test.ts`: "never keeps an email with a sign-in or reset link, not even to try again" |
 | An email lost while the provider is down | Kept and tried again, then given up | `email.test.ts`: "does not lose an email when the provider is down: it tries again later, then gives up" |
 | The last slot taken twice | `reserveSlot` locks the calendar row | `calendars.test.ts`: "never overbooks the last place, however many ask at once" |
@@ -558,8 +558,8 @@ parameters in [0008](0008-one-capabilities-declaration.md).
   ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)).
 - The manifest's `services` key went with the capabilities PR ([0004](0004-the-code-and-the-api.md) point 18): a
   plugin declares the `email`, `payments` or `users` capability instead, and a manifest with `services` is refused at
-  load. The capability settings are checked in the capability registry (`features/capabilities`, was
-  `features/services`), fed from the declaration.
+  load. The provider settings are checked in the provider registry (`features/providers`, was
+  `features/capabilities` and `features/services`), fed from the declaration.
 - `nodemailer` is a dependency of every instance; Brevo needs none. Today the client picks either driver on the Email
   screen; making SMTP the preselected default there is to be built.
 - The plugin-specific notes of old 0006 and old 0012 are documented in shade-docs

@@ -11,7 +11,7 @@ let known: readonly string[] = []
 let on = new Set<string>()
 /** Whether the switch is set: before, nothing is off (tests, scripts); after, only known plugins that are on are on. */
 let switched = false
-/** The capability settings each plugin of the catalog needs (decision 0010), set by the plugin loader. */
+/** The provider settings each plugin of the catalog needs (decision 0010), set by the plugin loader. */
 let needs = new Map<string, readonly string[]>()
 /** Sets the known plugin names and the ones that are on. No names resets it: nothing is off (as tests do between runs). */
 export function setPluginSwitch(names: readonly string[], enabled: Iterable<string>): void {
@@ -62,7 +62,7 @@ export function isAvailable(id: string): boolean {
   return !plugin || (on.has(plugin) && isPluginOn(plugin))
 }
 
-/** Sets which capability settings (`email`, `payments`) each plugin needs; the plugin loader calls it with the catalog. */
+/** Sets which provider settings (`email`, `payments`) each plugin needs; the plugin loader calls it with the catalog. */
 export function setPluginCapabilityNeeds(plugins: Iterable<readonly [string, readonly string[]]>): void {
   needs = new Map(plugins)
 }

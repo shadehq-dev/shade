@@ -12,7 +12,7 @@ import type { BackgroundSchedule } from '../../../kernel/plugins/loader'
 import { normalizeUuid, toIso } from '../../../kernel/service-helpers'
 import { auditLog, recordAudit } from '../../audit/server'
 import { isEmailConfigured, languageGroups, sendEmail } from '../../email/server'
-import { readCoreSettings, writeCoreSettings } from '../../capabilities/server'
+import { readCoreSettings, writeCoreSettings } from '../../providers/server'
 import { readSiteSettings } from '../../settings/server'
 import { ALERT_RULES, UpdateAlertRulesInput, type AlertRule, type AlertRulesView, type SecurityAlert } from '../shared/errors'
 import { errorLog, permissionRefusals, pluginRefusals, securityAlerts } from './errors.sql'
@@ -189,7 +189,7 @@ export async function getAlertRules(ctx: ServiceContext): Promise<AlertRulesView
 
 /**
  * Switches alert rules on or off. Permission `errors.manage` (admins only, never a read token). Audit
- * `settings.update` on the `alerts` service, with what changed. A rule switched off is emailed to every active admin
+ * `settings.update` on the `alerts` provider, with what changed. A rule switched off is emailed to every active admin
  * (after the change is stored), so one admin cannot silence the alerts without the others knowing.
  */
 export async function updateAlertRules(ctx: ServiceContext, input: z.input<typeof UpdateAlertRulesInput>): Promise<AlertRulesView> {
@@ -202,7 +202,7 @@ export async function updateAlertRules(ctx: ServiceContext, input: z.input<typeo
     await writeCoreSettings(tx, ctx, SETTINGS_ROW, { rules: { ...before, ...rules } })
     await recordAudit(tx, ctx, {
       action: 'settings.update',
-      targetType: 'service',
+      targetType: 'provider',
       targetId: SETTINGS_ROW,
       summary: `Changed the security alerts: ${changes.map(([rule, on]) => `${rule} ${on ? 'on' : 'off'}`).join(', ')}`,
       meta: { changed: Object.fromEntries(changes) }

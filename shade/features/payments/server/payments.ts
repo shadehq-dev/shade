@@ -9,7 +9,7 @@ import { requirePluginCapability } from '../../../kernel/plugins/capabilities'
 import { isPluginOn } from '../../../kernel/plugins/switch'
 import { normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../kernel/service-helpers'
 import { recordAudit } from '../../audit/server'
-import { readCapabilitySecrets, readCapabilitySettings, writeCapabilitySettings, neededBy, registerCapabilitySetup } from '../../capabilities/server'
+import { readProviderSecrets, readProviderSettings, writeProviderSettings, neededBy, registerProviderSetup } from '../../providers/server'
 import { CheckoutInput, PaymentListQuery, PaymentSettings, RefundInput, UpdatePaymentSettingsInput, type Payment, type PaymentSettingsView, type PaymentStatus } from '../shared/payments'
 import { createMollieProvider } from './providers/mollie'
 import type { PaymentProvider } from './providers/types'
@@ -23,7 +23,7 @@ import { payments as paymentsTable } from './payments.sql'
  * through its `payments.onStatus`. The client enters the Mollie API key on the Payments screen.
  */
 
-const CAPABILITY = 'payments'
+const PROVIDER = 'payments'
 
 type Row = typeof paymentsTable.$inferSelect
 
@@ -72,7 +72,7 @@ function toPayment(row: Row): Payment {
 // ─── settings ────────────────────────────────────────────────────────────────────────────────────
 
 async function stored(db: DbOrTx): Promise<PaymentSettingsView> {
-  const { settings, secrets } = await readCapabilitySettings(db, CAPABILITY)
+  const { settings, secrets } = await readProviderSettings(db, PROVIDER)
   const parsed = PaymentSettings.safeParse(settings)
   const mode = secrets.mollieApiKey && (settings.mode === 'live' || settings.mode === 'test') ? settings.mode : null
   const [needKey] = await db.select({ value: count() }).from(paymentsTable).where(or(
@@ -87,7 +87,7 @@ export async function isPaymentsConfigured(db: DbOrTx): Promise<boolean> {
   return (await stored(db)).configured
 }
 
-registerCapabilitySetup({ name: CAPABILITY, configured: isPaymentsConfigured })
+registerProviderSetup({ name: PROVIDER, configured: isPaymentsConfigured })
 
 /** The payment settings, without the API key. Permission: `settings.read`. */
 export async function getPaymentSettings(ctx: ServiceContext): Promise<PaymentSettingsView> {
@@ -105,14 +105,14 @@ export async function updatePaymentSettings(ctx: ServiceContext, input: z.input<
   assertCan(ctx.actor, 'settings.update')
   const { mollieApiKey, ...settings } = parseInput(UpdatePaymentSettingsInput, input)
   await ctx.db.transaction(async (tx) => {
-    const previous = (await readCapabilitySettings(tx, CAPABILITY)).settings
-    if (mollieApiKey === null && (await neededBy(tx, CAPABILITY)).plugins && (await stored(tx)).configured) {
+    const previous = (await readProviderSettings(tx, PROVIDER)).settings
+    if (mollieApiKey === null && (await neededBy(tx, PROVIDER)).plugins && (await stored(tx)).configured) {
       // A fixed message, so the admin can show it in Dutch too (decision 0010: a needed service stays on).
       throw conflict({ key: 'payments.errors.neededByPlugin' }, 'Payments are still needed by a plugin that takes payments: switch it off first')
     }
     const mode = typeof mollieApiKey === 'string' ? (mollieApiKey.startsWith('live_') ? 'live' : 'test') : previous.mode
-    const changed = await writeCapabilitySettings(tx, ctx, CAPABILITY, { ...settings, ...(mode ? { mode } : {}) }, { mollieApiKey })
-    await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'service', targetId: CAPABILITY, summary: `Updated the payment settings (${settings.provider}${mode ? `, ${String(mode)}` : ''})`, meta: { secrets: changed } })
+    const changed = await writeProviderSettings(tx, ctx, PROVIDER, { ...settings, ...(mode ? { mode } : {}) }, { mollieApiKey })
+    await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'provider', targetId: PROVIDER, summary: `Updated the payment settings (${settings.provider}${mode ? `, ${String(mode)}` : ''})`, meta: { secrets: changed } })
   })
   return getPaymentSettings(ctx)
 }
@@ -120,7 +120,7 @@ export async function updatePaymentSettings(ctx: ServiceContext, input: z.input<
 async function providerFor(ctx: ServiceContext): Promise<PaymentProvider> {
   if (ctx.payments) return ctx.payments
   const { configured } = await stored(ctx.db)
-  const { mollieApiKey } = await readCapabilitySecrets(ctx, CAPABILITY, ['mollieApiKey'])
+  const { mollieApiKey } = await readProviderSecrets(ctx, PROVIDER, ['mollieApiKey'])
   if (!configured || !mollieApiKey) throw conflict({ key: 'payments.errors.notSetUp' }, 'Payments are not set up')
   return createMollieProvider({ apiKey: mollieApiKey, ...(ctx.providerUrls?.mollie ? { baseUrl: ctx.providerUrls.mollie } : {}) })
 }

@@ -12,7 +12,7 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor routes', () => {
   beforeEach(async () => {
     test = await createTestDatabase()
     redis = testRedis()
-    await test.db.insert(tables.capabilitySettings).values({ name: 'user-accounts', settings: { enabled: true } })
+    await test.db.insert(tables.providerSettings).values({ name: 'user-accounts', settings: { enabled: true } })
   })
   afterEach(async () => {
     await redis.close()
