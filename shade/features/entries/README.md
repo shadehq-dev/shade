@@ -153,8 +153,8 @@ What [Drafts, publishing and version history](https://docs.shadehq.dev/guide/con
   comparisons.
 - `e2e/tests/history.spec.ts` (Playwright): "Changes since this version" for an entry (field by field, "SEO › SEO
   title") and a page (node by node; the newest version has no comparison).
-- The website plugin's `e2e/editor.spec.ts` (Playwright): autosave reaches **Saved** and the draft is stored; publish refused
-  with the problem element shown, then published.
+- The website plugin's `e2e/editor-arranging.spec.ts` (Playwright): a save reaches "Page saved as a new draft" and the draft
+  is stored; `e2e/editor-canvas.spec.ts`: publish refused with the problem element shown, then published.
 - Not covered by an e2e test: the conflict dialogs, Restore in the panel, unpublish.
 - `packages/tree/src/diff.test.ts`: adding or removing a node moves no other; into another parent is a move.
 - `collections.test.ts` also: restoring the newest version adds nothing.
