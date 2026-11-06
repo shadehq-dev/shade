@@ -1,6 +1,6 @@
 /**
  * Who may call each service that `@shadestack/core/services` and the plugin SDK's server entry export (decision 0019,
- * point 1; CLAUDE.md: every service starts with a permission check). `service-access.test.ts` finds every exported
+ * point 1; AGENTS.md: every service starts with a permission check). `service-access.test.ts` finds every exported
  * function whose first parameter is a context or a database and holds it to its line here; a service missing from this
  * table fails, so each new one is decided on purpose. One line per service, A–Z within each group:
  *

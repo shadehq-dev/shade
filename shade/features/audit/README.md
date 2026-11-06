@@ -19,7 +19,7 @@ What [Audit log](https://docs.shadehq.dev/guide/users-and-security/audit) in the
 distinct `<area>.<verb>` for an event that is not a permission (`collections.<slug>.unpublish`, `payments.refund`);
 put
   ids and before/after values in `meta`, never secrets. The rule "every service records an audit entry" is in
-  CLAUDE.md and [Architecture](https://docs.shadehq.dev/developers/architecture).
+  AGENTS.md and [Architecture](https://docs.shadehq.dev/developers/architecture).
 - **Who is the actor:** `ctx.actor` and `ctx.via`, set by `contextFromSession` (`admin`), `contextFromToken`
   (`api` or `mcp`), `baseContext(runtime, 'api')` for core's user API routes (no actor), the plugin's own actor
   (`pluginActor`, name `plugin:<name>`, decision 0008) for plugins' public and user routes, their schedules, their

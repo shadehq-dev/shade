@@ -1,6 +1,6 @@
 # Engineering principles
 
-These rules apply to every change in this repo. They sit on top of the project's own conventions in CLAUDE.md; when the two disagree, the project conventions win.
+These rules apply to every change in this repo. They sit on top of the project's own conventions in AGENTS.md; when the two disagree, the project conventions win.
 
 ## Before changing code
 
@@ -51,6 +51,18 @@ These rules apply to every change in this repo. They sit on top of the project's
 ## Dependencies
 
 **Dependency hygiene.** No new dependency without asking first. Name the package, why it's needed, its licence and maintenance status, and what the alternative without it would be.
+
+## Working with an AI agent
+
+These hold for anyone making a change here, and for any AI agent doing it for them.
+
+**Ask when it is unclear.** If the task or what "done" means is unclear, ask one to three targeted questions before writing code.
+
+**Plan across modules.** Work that spans several modules starts with a short plan, agreed before the code.
+
+**Three strikes.** After three failed attempts at the same thing, stop and report what was tried instead of trying harder.
+
+**Every loop ends.** An autonomous loop has an exit condition: the checks pass, a maximum number of iterations, or a maximum diff size.
 
 ## Done
 
