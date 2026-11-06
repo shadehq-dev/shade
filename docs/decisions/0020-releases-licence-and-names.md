@@ -37,6 +37,19 @@ rename to SHADE), old 0074 (the names shadehq.dev, @shadestack, shadehq-dev), ol
   threat model's licence row and the *Revisit when* items about the contributor agreement and the other repositories'
   licences are settled by this note.
 
+*Amended* on 6 November 2026 (which repositories go public): **at the first stable release `shade-site`,
+`shade-plugin-website` and `shade-host` go public too**, beside `shade` and `shade-docs`, so anyone can run SHADE with
+a website and client services from public code, as the docs describe.
+- **Public at the first stable release:** `shade`, `shade-docs`, `shade-site`, `shade-plugin-website` and `shade-host`,
+  each with GitHub's private vulnerability reporting and Dependabot alerts switched on that day, and each with its whole
+  history scanned for secrets first. Each has `LICENSE` (Apache-2.0, as the 28 October amendment set), `NOTICE`,
+  `SECURITY.md`, `CONTRIBUTING.md` and a README before it goes public.
+- **Private:** `shade-plugin-appointments`, `shade-plugin-commerce` and `shade-plugin-analytics`, which reach an
+  instance as signed packages released with SHADE; `shade-workspace`, which only gathers the repositories for SHADE's
+  maintainers; `shade-brand`.
+- **What it replaces in point 3:** the sentence that `shade-site`, the official plugins and `shade-workspace` stay
+  private for now. Their licence is no longer open: the 28 October amendment made it Apache-2.0.
+
 ## Context
 Every client runs the same SHADE image ([0002](0002-an-instance-anywhere-docker-runs.md)); plugins are installed
 packages built against a published SDK ([0007](0007-trusted-and-untrusted-plugins.md),
