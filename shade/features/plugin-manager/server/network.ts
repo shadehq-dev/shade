@@ -115,6 +115,6 @@ export async function pluginFetch(ctx: ServiceContext, url: string | URL, init: 
   } catch (error) {
     if (!(error instanceof OutboundRefusal)) throw error
     await countPluginRefusal(ctx.db, plugin, 'capability.network')
-    throw forbidden(networkRefusal(plugin, error.target, error.reason, 'en'))
+    throw forbidden(networkRefusal(plugin, error.target, error.reason))
   }
 }

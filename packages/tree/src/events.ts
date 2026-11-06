@@ -167,8 +167,6 @@ export type Action
     | { action: 'playInteraction', interaction: string }
     | { action: 'account', step: AccountStep, status: Name, user?: Name | undefined, form?: string | undefined }
 
-export type ActionName = Action['action']
-
 /** One event an element answers, and the actions it runs. `key` narrows a `keydown` to one key. */
 export interface EventHandler {
   on: EventName

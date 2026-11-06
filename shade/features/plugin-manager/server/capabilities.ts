@@ -15,7 +15,6 @@ import {
   judgeCapability,
   resolveCapabilities,
   setCapabilityCheck,
-  validateCapabilities,
   type CapabilityEnvironment,
   type CapabilityName,
   type CapabilitySkipReason,
@@ -326,20 +325,6 @@ export async function capabilityActive(db: DbOrTx, plugin: string, capability: C
 /** A plugin's resolved declaration and trust as this instance knows it (for the bridge's hosts), or null. */
 export async function declaredCapabilities(db: DbOrTx, plugin: string): Promise<Declared | null> {
   return declaredOf(db, plugin)
-}
-
-/** Every capability a plugin declares that is active now, for the sandbox's runtime list. */
-export async function activeCapabilities(db: DbOrTx, plugin: string): Promise<CapabilityName[]> {
-  const declared = await declaredOf(db, plugin)
-  if (!declared) return []
-  const rows = new Map((await db.select().from(pluginCapabilities).where(eq(pluginCapabilities.plugin, plugin))).map(row => [row.capability, row]))
-  const env = await instanceCapabilityEnvironment(db)
-  return capabilityNames().filter(name => declared.resolved[name] && stateOf(name, declared.resolved[name], declared.trust, rows.get(name), env).state === 'active')
-}
-
-/** What validation refuses of a declaration for its trust, for an install's error. */
-export function refusedCapabilities(plugin: string, resolved: ResolvedCapabilities, trust: PluginTrustLevel): string[] {
-  return validateCapabilities(resolved, trust, DEFAULT_CAPABILITY_ENVIRONMENT, plugin).refused
 }
 
 // The providers behind a capability (email, payments, kv) sit below the plugin manager: they ask the kernel, which asks

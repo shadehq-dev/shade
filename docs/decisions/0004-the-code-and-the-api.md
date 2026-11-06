@@ -180,7 +180,7 @@ What changed against the old records:
     and webhook signature checks as middleware (old 0002).
 12. **`config.ts` is the only place that reads the environment** (old 0049 point 3). `create-admin` reads `DATABASE_URL`
     through it (`readDatabaseUrl`). The sandbox passes the system's own variables (PATH and the like) to workerd; that
-    is not configuration. The addresses (Dimitri, 21 October 2026; `PUBLIC_URL` until naming pull request 10, which refuses it alone at start):
+    is not configuration. The addresses (Dimitri, 21 October 2026; `PUBLIC_URL` until naming pull request 10, which replaced it):
     - `SHADE_API_URL`: where the API answers (payment webhooks, the content API, files, `security.txt`);
     - `SHADE_ADMIN_URL`: where the team opens the admin, and where the links in the team's emails go; defaults to
       `SHADE_API_URL`, so one address is enough. Both without a path.

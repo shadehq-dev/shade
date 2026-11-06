@@ -85,12 +85,3 @@ export function defineCollection<const S extends string, const F extends readonl
 ): CollectionConfig<S, F> {
   return config
 }
-
-/** The instance's content model (the built-in collections and the plugins'). */
-export interface ContentConfig<C extends readonly CollectionConfig[] = readonly CollectionConfig[]> {
-  collections: C
-}
-
-export function defineContentConfig<const C extends readonly CollectionConfig[]>(config: ContentConfig<C>): ContentConfig<C> {
-  return config
-}

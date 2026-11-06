@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../src/bootstrap/app'
 import { createRuntime } from '../src/bootstrap/runtime'
-import { addressProblem, legacyEnvWarnings, loadConfig } from '../src/config'
+import { addressProblem, loadConfig } from '../src/config'
 
 /*
  * The API's addresses (decision 0004 points 12 and 13, naming pull request 10): `SHADE_API_URL` is where the API answers,
@@ -42,23 +42,19 @@ describe('SHADE_API_URL and SHADE_ADMIN_URL', () => {
     expect(await passkeyParty({ SHADE_API_URL: API, SHADE_ADMIN_URL: ADMIN })).toEqual({ rpID: 'admin.example.test', origin: ADMIN })
   })
 
-  it('refuses to start with PUBLIC_URL, which they replace, or an address with a path or another scheme', () => {
-    expect(addressProblem({ PUBLIC_URL: API }, API, API)).toBe('PUBLIC_URL is replaced by SHADE_API_URL (where the API answers) and SHADE_ADMIN_URL (where the team opens the admin; empty: the same address). Rename it (compare your .env with .env.example).')
-    // Beside SHADE_API_URL it is only ignored, with a warning (a .env from before, read in development).
-    expect(addressProblem({ PUBLIC_URL: API, SHADE_API_URL: API }, API, API)).toBeNull()
-    expect(legacyEnvWarnings({ PUBLIC_URL: API, SHADE_API_URL: API })).toEqual(['PUBLIC_URL is ignored: SHADE reads SHADE_API_URL and SHADE_ADMIN_URL (compare your .env with .env.example)'])
-    expect(addressProblem({}, `${API}/shade`, API)).toBe('SHADE_API_URL must be an address without a path, such as https://admin.example.com')
-    expect(addressProblem({}, API, `${ADMIN}/?x=1`)).toBe('SHADE_ADMIN_URL must be an address without a path, such as https://admin.example.com')
-    expect(addressProblem({}, API, 'ftp://admin.example.test')).toBe('SHADE_ADMIN_URL must start with https:// (or http:// for a local address)')
-    expect(addressProblem({}, API, ADMIN)).toBeNull()
-    expect(addressProblem({}, 'http://localhost:3000', 'http://localhost:3000')).toBeNull()
+  it('refuses to start with an address with a path or another scheme', () => {
+    expect(addressProblem(`${API}/shade`, API)).toBe('SHADE_API_URL must be an address without a path, such as https://admin.example.com')
+    expect(addressProblem(API, `${ADMIN}/?x=1`)).toBe('SHADE_ADMIN_URL must be an address without a path, such as https://admin.example.com')
+    expect(addressProblem(API, 'ftp://admin.example.test')).toBe('SHADE_ADMIN_URL must start with https:// (or http:// for a local address)')
+    expect(addressProblem(API, ADMIN)).toBeNull()
+    expect(addressProblem('http://localhost:3000', 'http://localhost:3000')).toBeNull()
     const errors: string[] = []
     vi.spyOn(console, 'error').mockImplementation((message: string) => void errors.push(message))
     vi.spyOn(process, 'exit').mockImplementation(() => {
       throw new Error('exit')
     })
-    expect(() => loadConfig({ ...BASE, PUBLIC_URL: API })).toThrow('exit')
-    expect(errors).toEqual([`[config] ${addressProblem({ PUBLIC_URL: API }, API, API)}`])
+    expect(() => loadConfig({ ...BASE, SHADE_API_URL: `${API}/shade` })).toThrow('exit')
+    expect(errors).toEqual([`[config] ${addressProblem(`${API}/shade`, API)}`])
   })
 
   it('leads an admin screen opened at the API\'s address to the admin\'s, with its path and query', async () => {

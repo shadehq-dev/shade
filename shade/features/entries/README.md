@@ -10,8 +10,8 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
 ### Code
 
 - **Definitions:** `shade/features/entries/shared/define.ts` (`CollectionConfig`, `COLLECTION_VERBS`),
-  `builtin/`, and `registry.ts` (`registerCollections`, `validateCollections`). Startup registration is in
-  `apps/api/src/bootstrap/content.ts`, which handles built-ins plus every loaded plugin's (their tables registered by
+  `builtin/`, and `registry.ts` (`registerCollections`, `validateCollections`). Startup registration is
+  `registerContentModel`, which handles built-ins plus every loaded plugin's (their tables registered by
   the plugin loader: `registerCollectionTables` in `server/model.ts`).
 - **Service:** `shade/features/entries/server/collections.ts`:
   - Admin: `listEntries`, `getEntry`, `getSingleton`, `createEntry`, `saveEntry`, `publishEntry`,

@@ -113,7 +113,5 @@ export interface SiteInteractions {
   trees: Record<string, Interaction[]>
 }
 
-export const emptyInteractions = (): SiteInteractions => ({ version: INTERACTIONS_VERSION, trees: {} })
-
 /** A time in milliseconds. */
 export const milliseconds = (time: TimeValue): number => time.unit === 's' ? time.value * 1000 : time.value

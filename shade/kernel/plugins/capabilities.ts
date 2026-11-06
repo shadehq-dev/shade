@@ -229,9 +229,6 @@ export interface CapabilityValidation {
 /** Why a capability is refused or skipped, for `capabilityRefusal`'s wording. */
 export type CapabilityRefusalReason = 'trusted-only' | 'untrusted-only' | 'unavailable' | 'run-by-hand' | 'not-set-up'
 
-/** The two languages of the refusal sentences (decision 0018). */
-export type CapabilityLocale = 'en' | 'nl'
-
 // ── The registry ────────────────────────────────────────────────────────────────────────────────────────────────
 
 const definitions = createRegistry<CapabilityDefinition<never>>('capability')
@@ -262,11 +259,6 @@ export const linesWith = <P>(name: CapabilityName, own: (params: P) => string[] 
 /** A number that grew, in words, for a definition's `wider`: `maxKeys 10000 → 20000`. */
 export const grewBy = (label: string, prev: number | undefined, next: number | undefined, fallback: number): string[] =>
   (next ?? fallback) > (prev ?? fallback) ? [`${label} ${prev ?? fallback} → ${next ?? fallback}`] : []
-
-/** Every registered capability definition, in the order the features registered them. */
-export function capabilityDefinitions(): readonly CapabilityDefinition[] {
-  return definitions.values() as unknown as readonly CapabilityDefinition[]
-}
 
 /** One capability's definition, or undefined when this SHADE does not know it. */
 export function capabilityDefinition(name: string): CapabilityDefinition | undefined {
@@ -505,19 +497,19 @@ export function judgeCapability(name: string, entry: ResolvedCapability, trust: 
   const verdict = (reason: Exclude<CapabilitySkipReason, 'admin'>, sentences: string[]): CapabilityVerdict =>
     optional ? { state: 'skipped', reason, sentences } : { state: 'refused', reason, sentences }
   if (definition.allowedFor !== 'both' && definition.allowedFor !== trust) {
-    return verdict('trust', [capabilityRefusal(plugin, name, definition.allowedFor === 'trusted' ? 'trusted-only' : 'untrusted-only', 'en')])
+    return verdict('trust', [capabilityRefusal(plugin, name, definition.allowedFor === 'trusted' ? 'trusted-only' : 'untrusted-only')])
   }
   const problems = definition.trustProblems?.(parsed.data as never, entry.lines, trust) ?? []
   if (problems.length) return verdict('invalid', problems.map(problem => `${plugin}: ${problem}`))
   if (!definition.available(env)) {
     if (name === 'sideContainer' && env.orchestrator === 'none') {
       const containers = (parsed.data as { containers?: Record<string, { image: string }> }).containers ?? {}
-      return verdict('unavailable', [`${capabilityRefusal(plugin, name, 'run-by-hand', 'en')}: ${Object.values(containers).map(container => container.image).join(', ')}`])
+      return verdict('unavailable', [`${capabilityRefusal(plugin, name, 'run-by-hand')}: ${Object.values(containers).map(container => container.image).join(', ')}`])
     }
-    return verdict('unavailable', [capabilityRefusal(plugin, name, 'unavailable', 'en')])
+    return verdict('unavailable', [capabilityRefusal(plugin, name, 'unavailable')])
   }
   // Capability settings (§3.4): users needs user accounts on, as email needs email and payments payments set up.
-  if (name === 'users' && env.usersOn === false) return verdict('unavailable', [capabilityRefusal(plugin, name, 'not-set-up', 'en')])
+  if (name === 'users' && env.usersOn === false) return verdict('unavailable', [capabilityRefusal(plugin, name, 'not-set-up')])
   return { state: 'active' }
 }
 
@@ -610,23 +602,8 @@ export function widerCapabilityData(prev: CapabilityData | undefined, next: Capa
   return more
 }
 
-/** The capabilities an update asks again for (`asksForMore`), by name, in the consent's order. */
-export function capabilitiesAskingAgain(prev: ResolvedCapabilities, next: ResolvedCapabilities): CapabilityName[] {
-  const names = new Set(asksForMore(prev, next).map(item => item.slice(0, item.indexOf(':'))))
-  return capabilityNames().filter(name => names.has(name))
-}
-
-/** The plain sentence that refuses (or explains skipping) a capability, in English or Dutch (§3.5). */
-export function capabilityRefusal(plugin: string, capability: CapabilityName, why: CapabilityRefusalReason, locale: CapabilityLocale): string {
-  if (locale === 'nl') {
-    switch (why) {
-      case 'trusted-only': return `${plugin} vraagt de mogelijkheid ${capability}, die alleen een vertrouwde plugin krijgt`
-      case 'untrusted-only': return `${plugin} vraagt de mogelijkheid ${capability}, die alleen niet-vertrouwde plugins krijgen`
-      case 'unavailable': return `${plugin} vraagt de mogelijkheid ${capability}, die deze SHADE nog niet biedt`
-      case 'run-by-hand': return `${plugin} vraagt de mogelijkheid ${capability}, die deze SHADE nog niet biedt: start de container zelf`
-      case 'not-set-up': return `${plugin} vraagt de mogelijkheid ${capability}, die eerst ingesteld moet zijn: zet gebruikersaccounts aan`
-    }
-  }
+/** The plain sentence that refuses (or explains skipping) a capability, in English (§3.5). */
+export function capabilityRefusal(plugin: string, capability: CapabilityName, why: CapabilityRefusalReason): string {
   switch (why) {
     case 'trusted-only': return `${plugin} requires the ${capability} capability, which needs a trusted plugin`
     case 'untrusted-only': return `${plugin} requires the ${capability} capability, which only untrusted plugins have`
@@ -639,24 +616,21 @@ export function capabilityRefusal(plugin: string, capability: CapabilityName, wh
 /** Why the `network` capability doesn't cover a call: the kernel's own refusal reasons (`kernel/outbound.ts`). */
 export type NetworkRefusalReason = OutboundRefusalReason
 
-const NETWORK_WHY: Record<NetworkRefusalReason, Record<CapabilityLocale, string>> = {
-  address: { en: 'not an address it may call', nl: 'geen adres dat hij mag aanroepen' },
-  scheme: { en: 'https only', nl: 'alleen https' },
-  port: { en: 'only the default port of a declared host', nl: 'alleen de standaardpoort van een opgegeven host' },
-  host: { en: 'not a declared host', nl: 'geen opgegeven host' },
-  internal: { en: 'it points into the server\'s own network', nl: 'die wijst naar het eigen netwerk van de server' },
-  redirects: { en: 'more than 5 redirects, or one it may not follow', nl: 'meer dan 5 doorverwijzingen, of een die hij niet mag volgen' }
+const NETWORK_WHY: Record<NetworkRefusalReason, string> = {
+  address: 'not an address it may call',
+  scheme: 'https only',
+  port: 'only the default port of a declared host',
+  host: 'not a declared host',
+  internal: 'it points into the server\'s own network',
+  redirects: 'more than 5 redirects, or one it may not follow'
 }
 
 /**
  * The plain sentence that refuses one outgoing call, the run-time refusal's words with the address (scheme and host
  * only): "The website plugin does not have the network capability for https://evil.example (not a declared host)".
- * Dutch: "De plugin website heeft de mogelijkheid network niet voor https://evil.example (geen opgegeven host)".
  */
-export function networkRefusal(plugin: string, target: string, why: NetworkRefusalReason, locale: CapabilityLocale): string {
-  return locale === 'nl'
-    ? `De plugin ${plugin} heeft de mogelijkheid network niet voor ${target} (${NETWORK_WHY[why].nl})`
-    : `The ${plugin} plugin does not have the network capability for ${target} (${NETWORK_WHY[why].en})`
+export function networkRefusal(plugin: string, target: string, why: NetworkRefusalReason): string {
+  return `The ${plugin} plugin does not have the network capability for ${target} (${NETWORK_WHY[why]})`
 }
 
 /**

@@ -38,5 +38,3 @@ export const RichTextValue = z.looseObject({
   content: z.array(z.looseObject({ type: z.string() })).default([])
 })
 export type RichTextValue = z.infer<typeof RichTextValue>
-
-export const EMPTY_RICH_TEXT: RichTextValue = { type: 'doc', content: [] }
