@@ -38,11 +38,12 @@ describe('the decision records', () => {
     ])
   })
 
-  it('leaves the docs\' plans alone: they cite the earlier records', () => {
-    expect(isChecked('content/4.project/4.plans/5.platform-plan-2026-10-18.md')).toBe(false)
-    expect(isChecked('content/4.project/4.plans/index.md')).toBe(false)
+  it('leaves the workspace\'s plans alone: they cite the earlier records', () => {
+    expect(isChecked('plans/platform-plan-2026-10-18.md')).toBe(false)
+    expect(isChecked('plans/roadmap-history.md')).toBe(false)
     expect(isChecked('docs/decisions/index.md')).toBe(true)
-    expect(isChecked('content/4.project/1.roadmap.md')).toBe(true)
+    expect(isChecked('content/7.project/1.roadmap.md')).toBe(true)
+    expect(isChecked('shade/plans.ts')).toBe(true)
   })
 
   it('leaves numbers alone that are not decisions: migrations, ids, escapes, colours, versions', () => {
