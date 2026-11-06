@@ -144,7 +144,7 @@ export default createConfigForNuxt({
     files: ['packages/**'],
     rules: restrict({
       regex: '^(@shadestack/core/(core|db|mcp|plugins)|@shadestack/core/(core|db|mcp)/.*|drizzle-orm(/.*)?|postgres|sharp|@modelcontextprotocol/.*)$',
-      message: 'Sites read content through the sdk over HTTP, never core or the database (CLAUDE.md).'
+      message: 'Sites read content through the sdk over HTTP, never core or the database (AGENTS.md).'
     })
   },
   // The Redis driver: the one place that imports Redis's client (decision 0003 point 3), and its tests: the test Redis

@@ -21,7 +21,7 @@ export default withNuxt(
     }
   },
   {
-    // The admin screens run in the browser: they reach the server only through /api (CLAUDE.md, decision 0004).
+    // The admin screens run in the browser: they reach the server only through /api (AGENTS.md, decision 0004).
     files: ['app/**'],
     rules: {
       'no-restricted-imports': ['error', {

@@ -59,7 +59,7 @@ pnpm test:e2e     # builds the admin and the API, then runs the Playwright tests
 pnpm test:e2e:run tests/pages.spec.ts   # one spec (or --last-failed, -g "name") without rebuilding
 ```
 
-`CLAUDE.md` has the working rules and the stack in more detail.
+`AGENTS.md` has the working rules and the stack in more detail.
 
 ### Docs and code together
 

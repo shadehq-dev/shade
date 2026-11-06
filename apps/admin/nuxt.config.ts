@@ -82,7 +82,7 @@ export default defineNuxtConfig({
   },
 
   // Icons come from the installed collections (@iconify-json/*). Never from the Iconify API: a client's admin must
-  // not depend on an outside service (CLAUDE.md), and the Content-Security-Policy blocks it. The endpoint for icons
+  // not depend on an outside service (AGENTS.md), and the Content-Security-Policy blocks it. The endpoint for icons
   // that are not bundled is served by this dev server in development and by the API in production
   // (apps/api/src/http/controllers/icons.ts); the default one is under /api, which the API owns.
   icon: {
