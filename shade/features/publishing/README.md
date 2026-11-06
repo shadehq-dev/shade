@@ -14,7 +14,7 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
     `RebuildTrigger` (`request(reason, actorId)`, `flush()`). One per API process, exposed to services as `ctx.rebuild`.
     `network` gives tests stand-ins for the network (`OutboundSeams`: a resolver, a dial, the connection).
   - `shared/frontends.ts`: `FrontendInput` saves a build hook only over https, with no exception, by
-    `buildHookProblem` (`shade/kernel/build-hooks.ts`, browser-safe: also the admin form's check in
+    `buildHookProblem` (`shared/build-hooks.ts`, browser-safe: also the admin form's check in
     `admin/components/FrontendsCard.vue`, and `postWebhook`'s, so the three never disagree); the mask sent back keeps
     the stored hook, which `updateFrontend` checks by the same rule. `Frontend.buildHookProblem` tells the form
     about a plain-http hook stored before the rule (it still loads; its rebuild fails).
@@ -22,7 +22,7 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
     (`shade/kernel/post-webhook.ts`). `postWebhook` goes out through `guardedFetch`
     (`shade/kernel/outbound.ts`, the way out plugins use, see [Network](https://docs.shadehq.dev/developers/network)): https only,
     every address the host resolves to public, the connection pinned to the address checked, 10 seconds and 5 MB at
-    most; a redirect is a failure, never followed, whose words (`buildHookRedirectMessage`, `kernel/build-hooks.ts`,
+    most; a redirect is a failure, never followed, whose words (`buildHookRedirectMessage`, `shared/build-hooks.ts`,
     also the website plugin's through the SDK) give only the scheme and host of its `Location`, resolved against the
     hook's own address, and ask for the address to be updated; without a readable `Location` they say only "a
     redirect". The rebuild trigger puts every failed build hook in the error log (`rebuild: <frontend>`, and a failed

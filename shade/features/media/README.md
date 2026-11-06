@@ -33,7 +33,7 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
     panel's previews and the image field.
   - The responsive image is `packages/astro/src/site/Image.astro` in `@shadestack/astro` (`@shadestack/astro/site`).
 - **Usage lookup**: `findMediaUsers` from the references registry (`shade/features/references`, decision 0004),
-  answered by entries for every collection (`shade/features/entries/server/refs.ts`) (also `altTextIssues` and
+  answered by entries for every collection (`shade/features/entries/server/refs.ts`) (also `altTextIssues`, in `alt-text.ts`, and
   `missingReferenceIssues` for publishing); trees are scanned by `findMediaReferences`
   (`shade/fields/references.ts`).
 - **Fields**: `shade/fields/image` and `shade/fields/file` store `{ mediaId }` in a `<name>_id` column referencing

@@ -24,7 +24,7 @@ What [Webhooks](https://docs.shadehq.dev/guide/services/webhooks) in the docs is
     transaction opened by hand it refuses.
   - `webhookQueue` (`webhooks.deliver`, core's queue): each try claims its delivery (`queued` → `sending`), signs the
     message and sends it with `postWebhook` (`kernel/post-webhook.ts`, with a `body`, `headers` and the redirect wording
-    `webhookRedirectMessage`: a redirect is never followed, and says where it points in a webhook's words); a failed
+    `webhookRedirectMessage` of `kernel/webhook-addresses.ts`: a redirect is never followed, and says where it points in a webhook's words); a failed
     try goes back to `queued`, the last (`WEBHOOK_RETRIES` 5 after the first, `WEBHOOK_BACKOFF_MS` a minute) to
     `failed`, in the error log (`plugin:<name>`, scope `webhooks.deliver`). An address switched off fails its waiting
     deliveries.

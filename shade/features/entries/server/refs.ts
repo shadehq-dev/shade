@@ -105,26 +105,6 @@ export async function missingReferenceIssues(db: DbOrTx, refs: References): Prom
   return issues
 }
 
-/** Publishing rule: every image needs alt text (and must still exist). Issues name the file. */
-export async function altTextIssues(db: DbOrTx, refs: References): Promise<ValidationIssue[]> {
-  const images = refs.media.filter(ref => ref.image)
-  if (!images.length) return []
-  const rows = await db
-    .select({ id: mediaTable.id, filename: mediaTable.filename, alt: mediaTable.alt, mime: mediaTable.mime })
-    .from(mediaTable)
-    .where(inArray(mediaTable.id, unique(images.map(ref => ref.id))))
-  const byId = new Map(rows.map(row => [row.id, row]))
-  const issues: ValidationIssue[] = []
-  for (const ref of images) {
-    const media = byId.get(ref.id)
-    if (!media) issues.push({ path: `data.${ref.path}`, message: 'This image no longer exists in the media library', key: 'entries.errors.imageGone' })
-    else if (media.mime.startsWith('image/') && !media.alt.trim()) {
-      issues.push({ path: `data.${ref.path}`, message: `Image "${media.filename}" needs alt text before publishing` })
-    }
-  }
-  return issues
-}
-
 /** Pseudo target for `referrers`: columns that can hold a media id (image/file fields, trees). */
 
 /** A column that can point at an entry of the target collection, and the chain of tables up to its side's root. */
@@ -264,12 +244,6 @@ async function findMediaUsers(db: DbOrTx, id: string): Promise<MediaUser[]> {
     }
   }
   return users
-}
-
-/** Title of an entry for audit summaries and messages. */
-export function titleOf(model: Model, data: Record<string, unknown>): string {
-  const value = model.titleField ? data[model.titleField] : null
-  return typeof value === 'string' && value.trim() ? value : model.singleton ? model.config.labels.singular : 'Untitled'
 }
 
 // Media asks which entries use an item (decision 0004).

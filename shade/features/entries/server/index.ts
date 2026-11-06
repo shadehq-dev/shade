@@ -6,6 +6,6 @@ export { registerPublishCheck, type Prechecked, type PublishCheck, type PublishP
 export { forms } from './collections.generated.sql'
 export { createEntry, deleteEntry, getEntry, getEntryVersion, getPublicEntry, getSingleton, listEntries, listEntryVersions, listPublicEntries, lockLatestVersion, precheckPublish, publishEntry, publishEntryPrechecked, restoreEntryVersion, saveEntry, uncheckedEntries, unpublishEntry } from './collections'
 export { column, resolveModel } from './model'
-export { titleOf } from './refs'
+export { titleOf } from './title'
 export { applyTranslation } from './translations'
 export type { Model } from './model'

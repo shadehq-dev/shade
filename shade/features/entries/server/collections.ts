@@ -1,37 +1,36 @@
-import { createExpressionChecker, editProblems, SCHEMA_VERSION, validateTree, walkNodes, type EditorRole, type NodeTree, type ValidateTreeOptions } from '@shadestack/tree'
-import { buildEntrySchema, columnName, propertyName } from '../shared'
+import { buildEntrySchema, columnName } from '../shared'
 import type { DbOrTx } from '../../../kernel/db'
-import { CreateEntryInput, EntryFilter, EntryListQuery, PublishedEntryListQuery, PublishEntryInput, SaveEntryInput, type Entry, type EntryVersion, type EntryVersionSummary, type PublishedEntry } from '../shared/entries'
-import type { FieldDescriptor } from '../../../fields'
-import type { PublishedMedia } from '../../media/shared'
-import type { Action } from '../../../kernel/actions'
-import { ListQuery, type Paginated, type ValidationIssue } from '../../../kernel/common'
-import { and, asc, count, desc, eq, getTableColumns, inArray, ne, type SQL } from 'drizzle-orm'
+import { CreateEntryInput, EntryFilter, EntryListQuery, PublishEntryInput, SaveEntryInput, type Entry } from '../shared/entries'
+import type { ListQuery, Paginated } from '../../../kernel/common'
+import { and, count, eq, type SQL } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../kernel/context'
-import { conflict, fromZodError, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors'
-import { assertCan, can as checkCan } from '../../../kernel/permissions'
-import { normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../kernel/service-helpers'
+import { conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors'
+import { normalizeUuid, pageOf } from '../../../kernel/service-helpers'
 import { recordAudit } from '../../audit/server'
 import { loadData, toColumns, writeLists, type Data, type ItemIds, type Row } from './mapping'
 import { hasTranslatable } from '../../../fields'
-import { applyTranslation, cleanTranslation, lineCountIssues, loadTranslations, translationSchema, writeTranslations, type Translations } from './translations'
-import { readLanguages, publicLanguage } from '../../settings/server'
-import { column, resolveModel, type Model, type Side } from './model'
+import { cleanTranslation, lineCountIssues, loadTranslations, translationSchema, writeTranslations, type Translations } from './translations'
+import { column, resolveModel, type Model } from './model'
 import { orderSql, searchSql, whereSql } from './filters'
-import { altTextIssues, collectReferences, findEntryLinks, findReferrers, missingReferenceIssues, titleOf } from './refs'
+import { altTextIssues } from './alt-text'
+import { collectReferences, findReferrers, missingReferenceIssues } from './refs'
+import { titleOf } from './title'
 import { hasPublishPrechecks, publishCheckIssues, runPublishPrechecks, type Prechecked } from './publish-checks'
-import { saveCheckIssues } from './save-checks'
 import { emitCoreEvent } from '../../../kernel/events'
-import { findVisitorRoute } from '../../../kernel/plugins/loader'
-import { treeComponentsOf, treeEmbedsActionOf, treeInteractionsOf, treeRolesOf } from './tree-components'
-import { getPublicMedia } from '../../media/server'
-import { entryLinks, treeDataChecks, treeForms } from './outside'
+import { can, idColumn, keyOf, languageOf, lockRow, readEntries, readEntry, SINGLETON_ID, toEntry, withLanguageMeta, type Key } from './entry-rows'
+import { assertReferencesExist, assertSaveChecks, publishedSlugIssues, treeRights, underData, validateData } from './validate'
+import { listVersions, readVersion, readVersionIn } from './versions'
+import { populate } from './published'
+import { treeEmbedsActionOf } from './tree-components'
 import './events'
 import './hooks'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data'
-import { teamMembers } from '../../team/server'
+
+// The read side lives in versions.ts and published.ts; these are part of this service's front door.
+export { getEntryVersion, listEntryVersions } from './versions'
+export { getPublicEntry, listPublicEntries, type PublishedEntryListOptions } from './published'
 
 /*
  * Generic entry service for every collection (shade-docs: content/4.developers/2.collections.md).
@@ -52,35 +51,12 @@ import { teamMembers } from '../../team/server'
  *   database's `restrict` foreign keys are the backstop, never the user-facing error.
  */
 
-type Verb = 'read' | 'create' | 'update' | 'publish' | 'delete'
-
 /*
  * List queries reach the services already parsed (routes decode `where` from its JSON string; MCP passes
  * objects), so the services re-validate the parsed shape with `where` as an object.
  */
 const ParsedEntryListQuery = EntryListQuery.extend({ where: EntryFilter.optional() })
-const ParsedPublishedEntryListQuery = PublishedEntryListQuery.extend({ where: EntryFilter.optional() })
 export type EntryListOptions = z.input<typeof ParsedEntryListQuery>
-export type PublishedEntryListOptions = z.input<typeof ParsedPublishedEntryListQuery>
-type Key = string | number
-
-const can = (ctx: ServiceContext, model: Model, verb: Verb) =>
-  assertCan(ctx.actor, `collections.${model.slug}.${verb}` as Action)
-
-const SINGLETON_ID = 1
-
-/** The main-table key for a route id: `"1"` for singletons, a uuid otherwise. NOT_FOUND for anything else. */
-function keyOf(model: Model, id: string): Key {
-  if (model.singleton) {
-    if (id !== String(SINGLETON_ID)) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
-    return SINGLETON_ID
-  }
-  const uuid = normalizeUuid(id)
-  if (!uuid) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
-  return uuid
-}
-
-const idColumn = (model: Model) => column(model.main.table, 'id')
 
 /** JSON with sorted keys: equal data → equal strings. */
 function stable(value: unknown): string {
@@ -89,70 +65,6 @@ function stable(value: unknown): string {
     return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stable((value as Record<string, unknown>)[key])}`).join(',')}}`
   }
   return JSON.stringify(value ?? null)
-}
-
-function toEntry(model: Model, row: Row, data: Data): Entry {
-  const latest = model.drafts ? (row.latestVersionId as string | null) ?? null : null
-  const published = model.drafts ? (row.publishedVersionId as string | null) ?? null : null
-  return {
-    id: String(row.id),
-    collection: model.slug,
-    data,
-    meta: {
-      status: model.drafts ? row.status as 'draft' | 'published' : 'published',
-      latestVersionId: latest,
-      publishedVersionId: published,
-      publishedAt: model.drafts ? toIsoOrNull(row.publishedAt as Date | null) : toIso(row.updatedAt as Date),
-      hasUnpublishedChanges: latest !== null && latest !== published,
-      createdAt: toIso(row.createdAt as Date),
-      updatedAt: toIso(row.updatedAt as Date),
-      createdBy: (row.createdBy as string | null) ?? null,
-      updatedBy: (row.updatedBy as string | null) ?? null
-    }
-  }
-}
-
-async function readEntries(db: DbOrTx, model: Model, rows: Row[]): Promise<Entry[]> {
-  const data = await loadData(db, model.main, model.fields, rows)
-  return rows.map((row, index) => toEntry(model, row, data[index]!))
-}
-
-async function readEntry(db: DbOrTx, model: Model, key: Key, locale?: string): Promise<Entry | null> {
-  const rows = await db.select().from(model.main.table).where(eq(idColumn(model), key)) as Row[]
-  if (!rows[0]) return null
-  const entry = (await readEntries(db, model, rows))[0]!
-  if (!locale) return entry
-  const [translations] = await loadTranslations(db, model.main, model.fields, rows)
-  return inLanguage(model, entry, locale, translations!)
-}
-
-/** `entry` in `locale`: its translation laid over the default language, with what fell back. */
-function inLanguage<T extends { data: Data }>(model: Model, entry: T, locale: string, translations: Translations): T & { locale: string, missing: string[] } {
-  const merged = applyTranslation(model.fields, entry.data, translations[locale])
-  return { ...entry, data: merged.data, locale, missing: merged.missing }
-}
-
-/**
- * The language to read in: `undefined` for the default language (or a request without one); VALIDATION for a code
- * that is not one of the site's languages.
- */
-async function languageOf(db: DbOrTx, locale: string | undefined): Promise<string | undefined> {
-  if (!locale) return undefined
-  const languages = await readLanguages(db)
-  if (locale === languages.default) return undefined
-  if (!languages.others.some(other => other.code === locale)) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'locale', message: `"${locale}" is not one of the site's languages` }])
-  return locale
-}
-
-/** Entry with `meta.locale` / `meta.missing` when read in another language. */
-function withLanguageMeta(entry: Entry & { locale?: string, missing?: string[] }): Entry {
-  const { locale, missing, ...rest } = entry
-  return locale ? { ...rest, meta: { ...rest.meta, locale, missing } } : rest
-}
-
-async function lockRow(tx: DbOrTx, model: Model, key: Key): Promise<Row | undefined> {
-  const rows = await tx.select().from(model.main.table).where(eq(idColumn(model), key)).for('update') as Row[]
-  return rows[0]
 }
 
 /**
@@ -167,171 +79,6 @@ export async function lockLatestVersion(tx: DbOrTx, slug: string, id: string): P
   if (!model.drafts) return null
   const rows = await tx.select().from(model.main.table).where(eq(idColumn(model), keyOf(model, id))).for('share') as Row[]
   return (rows[0]?.latestVersionId as string | null | undefined) ?? null
-}
-
-/** A Zod error's issues with their paths under `data.`, as they appear in the request body; keys carried (decision 0029). */
-const underData = (error: z.ZodError): ValidationIssue[] =>
-  (fromZodError(error).issues ?? []).map(issue => ({ ...issue, path: issue.path ? `data.${issue.path}` : 'data' }))
-
-/** An issue's key and values (decision 0029), when it has them: kept when the issue moves under another path. */
-const keyedIssue = (issue: object): Pick<ValidationIssue, 'key' | 'params'> => {
-  const { key, params } = issue as Pick<ValidationIssue, 'key' | 'params'>
-  return { ...(typeof key === 'string' ? { key } : {}), ...(params ? { params } : {}) }
-}
-
-/**
- * Which raw HTML embeds a save's tree fields may hold (editor plan rule 1: a separate permission): `'any'`, only the
- * ones `kept` as they are stored (by node id, with the same HTML), or none (undefined: the collection's owner names no
- * action for embeds, `treeEmbeds`).
- */
-type EmbedRule = 'any' | { kept: ReadonlyMap<string, string> } | undefined
-
-/**
- * What a save may change in the entry's tree fields: which embeds they may hold (`embeds`), and, for a builder or a
- * content editor (editor plan C6, decision 0022: the collection's owner names a designer's and a builder's actions,
- * `treeRoles`), their `role` with the entry as it is stored, to compare each tree with. Undefined fields: no limit.
- */
-interface TreeRights {
-  embeds?: EmbedRule
-  role?: Exclude<EditorRole, 'design'>
-  stored?: unknown
-  /** The entry's id, whose interactions its trees may play (C7); absent or null: a new entry, which has none. */
-  entryId?: string | null
-}
-
-/**
- * The tree rights of `ctx`'s actor saving in `model`: any embed with the collection's embed action, else only the
- * embeds of what is stored now, unchanged; and their editor role, with what is stored (`stored`, read only when needed).
- */
-async function treeRights(ctx: ServiceContext, model: Model, stored: () => Promise<unknown>): Promise<TreeRights> {
-  const embedAction = treeEmbedsActionOf(model.slug)
-  const roles = treeRolesOf(model.slug)
-  const role: EditorRole | undefined = !roles || checkCan(ctx.actor, roles.design as Action) ? undefined : checkCan(ctx.actor, roles.build as Action) ? 'build' : 'content'
-  const mayEmbed = !embedAction || checkCan(ctx.actor, embedAction as Action)
-  const data = role || !mayEmbed ? await stored() : undefined
-  return {
-    ...(embedAction ? { embeds: mayEmbed ? 'any' as const : { kept: embedsIn(data) } } : {}),
-    ...(role ? { role, stored: data ?? null } : {})
-  }
-}
-
-/** The embeds anywhere in stored entry data, by node id: their HTML. */
-function embedsIn(value: unknown): Map<string, string> {
-  const found = new Map<string, string>()
-  const stack: unknown[] = [value]
-  while (stack.length) {
-    const next = stack.pop()
-    if (!next || typeof next !== 'object') continue
-    if (Array.isArray(next)) {
-      stack.push(...next)
-      continue
-    }
-    const node = next as Record<string, unknown>
-    if (node.type === 'embed' && typeof node.id === 'string' && typeof node.html === 'string') found.set(node.id, node.html)
-    stack.push(...Object.values(node))
-  }
-  return found
-}
-
-/**
- * Validates entry data: the collection's Zod schema in `mode`, then every tree field with `validateTree` (decision
- * 0014): the tree it gives back replaces the input. Tree fields hold the embeds `embeds` lets them. Throws VALIDATION
- * with every issue.
- */
-async function validateData(db: DbOrTx, model: Model, data: unknown, mode: 'draft' | 'publish', rights: TreeRights = {}): Promise<Data> {
-  const { embeds } = rights
-  const parsed = buildEntrySchema(model.config, mode).safeParse(data)
-  if (!parsed.success) throw validation(INVALID_INPUT, 'Invalid input', underData(parsed.error))
-  const value = parsed.data as Data
-  // An item template (decision 0013) binds its content to the items of the collection it is the template for.
-  const templateFor = model.config.templates ? value[model.config.templates.collection] : undefined
-  const rootSource = typeof templateFor === 'string' && templateFor ? `collection:${templateFor}` : undefined
-  const languages = holdsTree(model.fields) ? await readLanguages(db) : undefined
-  // A tree's bindings read the entry's own fields (an item template's item instead, decision 0013), the site, the data
-  // sources' items and, in a server island, the visitor; a client island's route calls name visitor routes of plugins
-  // that are on (editor plan C4); its component instances name components of the collection owner's library (C5);
-  // its forms are sent to published forms of the form builder (C5c).
-  const components = languages ? await treeComponentsOf(db, model.slug) : undefined
-  const forms = languages ? await treeForms()(db, value) : undefined
-  // Its islands play the entry's own interactions (C7).
-  const interactions = languages ? await treeInteractionsOf(db, model.slug, rights.entryId ?? null) : undefined
-  const trees: TreeChecks = languages
-    ? {
-        languages: { default: languages.default, others: languages.others.map(other => other.code) },
-        expressions: createExpressionChecker(treeDataChecks().treeTypes(model.fields, rootSource)),
-        visitorRoutes: findVisitorRoute,
-        ...(forms ? { forms } : {}),
-        ...(components ? { components } : {}),
-        ...(interactions ? { interactions } : {}),
-        ...(embeds ? { embeds: true, ...(embeds === 'any' ? {} : { kept: embeds.kept }) } : {}),
-        ...(rights.role ? { role: rights.role, stored: rights.stored } : {})
-      }
-    : {}
-  const issues = validateTrees(model.fields, value, 'data', trees)
-  if (issues.length) throw validation({ key: 'entries.errors.invalidContent' }, 'Invalid content', issues)
-  return value
-}
-
-/**
- * How an entry's tree fields are checked: the site's languages, the checker of its bindings, the routes it may call, its
- * components, whether it may hold embeds, and, for someone who may not add or change them, the ones it may keep; for a
- * builder or a content editor, their `role` and the stored value of the same fields (`stored`).
- */
-type TreeChecks = Pick<ValidateTreeOptions, 'languages' | 'expressions' | 'visitorRoutes' | 'forms' | 'components' | 'interactions' | 'embeds'> & {
-  kept?: ReadonlyMap<string, string>
-  role?: Exclude<EditorRole, 'design'>
-  stored?: unknown
-}
-
-/** The stored value of field `name` of `stored` (entry data, a group's or a repeater item's), or undefined. */
-const storedField = (stored: unknown, name: string): unknown => (stored && typeof stored === 'object' && !Array.isArray(stored) ? (stored as Record<string, unknown>)[name] : undefined)
-
-/** A stored tree field's tree, or an empty one (a new entry, a field that was empty). */
-const storedTree = (value: unknown): NodeTree => (value && typeof value === 'object' && Array.isArray((value as NodeTree).nodes) ? value as NodeTree : { version: SCHEMA_VERSION, nodes: [] })
-
-/**
- * The entry's tree fields, in groups and repeaters too: `validateTree` with `trees`' lookups, and their Each nodes'
- * data sources; the roles and locks (C6) and the embeds kept against what is stored.
- */
-function validateTrees(fields: readonly FieldDescriptor[], data: Data, base: string, trees: TreeChecks = {}): ValidationIssue[] {
-  const issues: ValidationIssue[] = []
-  for (const field of fields) {
-    const value = data[field.name]
-    const at = `${base}.${field.name}`
-    if (field.kind === 'tree') {
-      // Elements, text in the site's languages, logic, components, embeds and bindings to what `treeTypes` gives
-      // (decision 0014, editor plan C3–C5); what the collection's owner gives no lookup for is refused.
-      const { kept, role, stored, ...options } = trees
-      const result = validateTree(value, options)
-      if (result.ok) {
-        data[field.name] = result.tree
-        issues.push(...treeDataChecks().eachIssues(result.tree, at))
-        if (kept) {
-          walkNodes(result.tree, (node) => {
-            if (node.type === 'embed' && kept.get(node.id) !== node.html) issues.push({ path: at, message: 'Only someone who may embed HTML adds or changes an embed', key: 'entries.errors.embedRight' })
-          })
-        }
-        // A builder or a content editor changes only what their role may, and nothing a lock keeps (C6).
-        if (role) issues.push(...editProblems(storedTree(storedField(stored, field.name)), result.tree, role).map(problem => ({ path: at, message: problem.message, ...keyedIssue(problem) })))
-      } else issues.push(...result.issues.map(issue => ({ path: issue.path ? `${at}.${issue.path}` : at, message: issue.message, ...keyedIssue(issue) })))
-    } else if (field.kind === 'group' && value) {
-      issues.push(...validateTrees(field.fields, value as Data, at, { ...trees, stored: storedField(trees.stored, field.name) }))
-    } else if (field.kind === 'repeater' && Array.isArray(value)) {
-      const items = storedField(trees.stored, field.name)
-      value.forEach((item, index) => issues.push(...validateTrees(field.fields, item as Data, `${at}.${index}`, { ...trees, stored: Array.isArray(items) ? items[index] : undefined })))
-    }
-  }
-  return issues
-}
-
-/** Whether `fields` (or the members of their groups and repeaters) hold a tree field, whose text needs the site's languages. */
-function holdsTree(fields: readonly FieldDescriptor[]): boolean {
-  return fields.some(field => field.kind === 'tree' || ((field.kind === 'group' || field.kind === 'repeater') && holdsTree(field.fields)))
-}
-
-async function assertReferencesExist(db: DbOrTx, model: Model, data: Data): Promise<void> {
-  const issues = await missingReferenceIssues(db, collectReferences(model.fields, data))
-  if (issues.length) throw validation({ key: 'entries.errors.referencesGone' }, 'Some referenced items no longer exist', issues)
 }
 
 /** CONFLICT for a unique violation, naming the field when the constraint is known. */
@@ -399,59 +146,6 @@ async function writeEntry(
 const defaultData = (model: Model): Data => buildEntrySchema(model.config, 'draft').parse({}) as Data
 
 const rebuildReason = (model: Model, verb: string, title: string) => `${verb} ${model.config.labels.singular.toLowerCase()} "${title}"`
-
-// ─── populate (depth) ─────────────────────────────────────────────────────────────────────────────
-
-interface Slot { holder: Data, key: string, to: string, many: boolean }
-
-function relationSlots(fields: readonly FieldDescriptor[], data: Data, out: Slot[] = []): Slot[] {
-  for (const field of fields) {
-    const value = data[field.name]
-    if (value === null || value === undefined) continue
-    if (field.kind === 'relation') out.push({ holder: data, key: field.name, to: field.to, many: !!field.many })
-    else if (field.kind === 'group') relationSlots(field.fields, value as Data, out)
-    else if (field.kind === 'repeater') for (const item of value as Data[]) relationSlots(field.fields, item, out)
-  }
-  return out
-}
-
-/**
- * Replaces relation ids in `datas` with `{ id, collection, data }` of the related entries, `depth` levels deep.
- * One query per target collection and level. `published`: published snapshots only (unpublished targets
- * become null / are left out of lists); otherwise working copies.
- * Each target is checked on its own: a collection the actor may not read (role, custom role, a data token's grants),
- * or for `published` one without `publicApi`, keeps its plain ids. Published targets get only their `publicApi.fields`.
- */
-async function populate(ctx: ServiceContext, fields: readonly FieldDescriptor[], datas: Data[], depth: number, published: boolean): Promise<void> {
-  if (depth <= 0) return
-  const db = ctx.db
-  const slots = datas.flatMap(data => relationSlots(fields, data))
-  for (const to of [...new Set(slots.map(slot => slot.to))]) {
-    const target = resolveModel(to)
-    if (!mayPopulate(ctx, target, published)) continue
-    const mine = slots.filter(slot => slot.to === to)
-    const ids = [...new Set(mine.flatMap(slot => (slot.many ? slot.holder[slot.key] as string[] : [slot.holder[slot.key] as string])))]
-    const loaded = published
-      ? await readPublished(db, target, inArray(idColumn(target), ids))
-      : (await readEntries(db, target, await db.select().from(target.main.table).where(inArray(idColumn(target), ids)) as Row[]))
-          .map(entry => ({ id: entry.id, data: entry.data }))
-    const allowed = published && target.config.publicApi && target.config.publicApi.fields ? new Set<string>(target.config.publicApi.fields) : null
-    if (allowed) for (const item of loaded) item.data = Object.fromEntries(Object.entries(item.data).filter(([key]) => allowed.has(key)))
-    await populate(ctx, target.fields, loaded.map(item => item.data), depth - 1, published)
-    const byId = new Map(loaded.map(item => [item.id, { id: item.id, collection: to, data: item.data }]))
-    for (const slot of mine) {
-      slot.holder[slot.key] = slot.many
-        ? (slot.holder[slot.key] as string[]).map(id => byId.get(id)).filter(Boolean)
-        : byId.get(slot.holder[slot.key] as string) ?? null
-    }
-  }
-}
-
-/** Whether `populate` may load entries of `target` for this actor. */
-function mayPopulate(ctx: ServiceContext, target: Model, published: boolean): boolean {
-  if (published && !target.config.publicApi) return false
-  return checkCan(ctx.actor, `collections.${target.slug}.read` as Action)
-}
 
 // ─── admin API ────────────────────────────────────────────────────────────────────────────────────
 
@@ -563,12 +257,6 @@ async function create(ctx: ServiceContext, model: Model, input: z.input<typeof C
   if (hooks) await ctx.hooks.run(ctx, 'onEntrySave', { collection: slug, entry })
   if (!model.drafts && model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'create', titleOf(model, entry.data)), ctx.actor?.id)
   return entry
-}
-
-/** The collection owner's save checks (`save-checks.ts`): VALIDATION with their issues under `data.`. */
-async function assertSaveChecks(ctx: ServiceContext, tx: DbOrTx, model: Model, key: Key | null, data: Data): Promise<void> {
-  const issues = await saveCheckIssues(tx, model.slug, { id: key === null ? null : String(key), data }, ctx)
-  if (issues.length) throw validation(INVALID_INPUT, 'Invalid input', issues.map(issue => ({ ...issue, path: issue.path ? `data.${issue.path}` : 'data' })))
 }
 
 /**
@@ -704,23 +392,6 @@ export async function publishEntry(ctx: ServiceContext, slug: string, id: string
   const model = resolveModel(slug)
   can(ctx, model, 'publish')
   return publish(ctx, model, id, input, true)
-}
-
-/**
- * The slug must be free among what is live, not only among the latest versions: a page renamed in a draft keeps its old
- * slug live until it is published, and another page publishing that slug would give two pages one address.
- */
-async function publishedSlugIssues(tx: DbOrTx, model: Model, key: Key, data: Record<string, unknown>): Promise<ValidationIssue[]> {
-  const field = model.config.slugField
-  const value = field ? data[field] : undefined
-  if (!field || !model.versions || typeof value !== 'string' || !value) return []
-  const main = model.main.table
-  const versions = model.versions.table
-  const [other] = await tx.select({ id: idColumn(model) }).from(main)
-    .innerJoin(versions, eq(column(main, 'published_version_id'), column(versions, 'id')))
-    .where(and(eq(column(versions, columnName(field)), value), ne(idColumn(model), key)))
-    .limit(1)
-  return other ? [{ path: `data.${field}`, message: `Another published ${model.config.labels.singular.toLowerCase()} has the address "${value}": change one of the two first` }] : []
 }
 
 /**
@@ -903,106 +574,6 @@ async function remove(ctx: ServiceContext, model: Model, id: string, hooks: bool
   if (hooks) await ctx.hooks.run(ctx, 'onEntryDelete', { collection: slug, id: String(key) })
 }
 
-/** Version history, newest first, without data. Permission: read. NOT_FOUND for unknown entries. */
-export async function listEntryVersions(
-  ctx: ServiceContext,
-  slug: string,
-  id: string,
-  query: z.input<typeof ListQuery>
-): Promise<Paginated<EntryVersionSummary>> {
-  const model = resolveModel(slug)
-  can(ctx, model, 'read')
-  return listVersions(ctx, model, id, query)
-}
-
-async function listVersions(ctx: ServiceContext, model: Model, id: string, query: z.input<typeof ListQuery>): Promise<Paginated<EntryVersionSummary>> {
-  const key = keyOf(model, id)
-  const parsed = parseInput(ListQuery, query)
-  const [row] = await ctx.db.select().from(model.main.table).where(eq(idColumn(model), key)) as Row[]
-  if (!row) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
-  if (!model.versions) return { items: [], total: 0, page: parsed.page, perPage: parsed.perPage }
-
-  const versions = model.versions.table
-  const where = eq(column(versions, 'parent_id'), key)
-  const { limit, offset } = pageOf(parsed)
-  const [rows, [total]] = await Promise.all([
-    ctx.db
-      .select({
-        id: column(versions, 'id'),
-        note: column(versions, 'version_note'),
-        authorId: column(versions, 'version_author_id'),
-        authorName: teamMembers.name,
-        createdAt: column(versions, 'version_created_at')
-      })
-      .from(versions)
-      .leftJoin(teamMembers, eq(teamMembers.id, column(versions, 'version_author_id')))
-      .where(where)
-      .orderBy(desc(column(versions, 'version_created_at')), desc(column(versions, 'id')))
-      .limit(limit)
-      .offset(offset) as Promise<{ id: string, note: string | null, authorId: string | null, authorName: string | null, createdAt: Date }[]>,
-    ctx.db.select({ value: count() }).from(versions).where(where)
-  ])
-  return {
-    items: rows.map(version => ({
-      id: version.id,
-      entryId: String(key),
-      note: version.note,
-      authorId: version.authorId,
-      authorName: version.authorName,
-      createdAt: toIso(version.createdAt),
-      isPublished: version.id === row.publishedVersionId
-    })),
-    total: total?.value ?? 0,
-    page: parsed.page,
-    perPage: parsed.perPage
-  }
-}
-
-/** One snapshot with data (preview, diff). Permission: read. NOT_FOUND unless it belongs to the entry. */
-export async function getEntryVersion(ctx: ServiceContext, slug: string, id: string, versionId: string, options: { locale?: string } = {}): Promise<EntryVersion> {
-  const model = resolveModel(slug)
-  can(ctx, model, 'read')
-  return readVersionIn(ctx.db, model, id, versionId, options.locale)
-}
-
-/** A version with its text in `locale` (falling back where missing); the default language without one. */
-async function readVersionIn(db: DbOrTx, model: Model, id: string, versionId: string, requested: string | undefined): Promise<EntryVersion> {
-  const locale = await languageOf(db, requested)
-  const version = await readVersion(db, model, keyOf(model, id), versionId)
-  if (!locale) return version
-  const { translations, ...rest } = version
-  return inLanguage(model, rest, locale, translations)
-}
-
-async function readVersion(db: DbOrTx, model: Model, key: Key, versionId: string): Promise<EntryVersion & { translations: Translations }> {
-  const versionKey = normalizeUuid(versionId)
-  if (!model.versions || !versionKey) throw notFound({ key: 'common.errors.versionNotFound' }, 'Version not found')
-  const versions = model.versions.table
-  const rows = await db.select().from(versions)
-    .where(and(eq(column(versions, 'id'), versionKey), eq(column(versions, 'parent_id'), key))) as Row[]
-  const version = rows[0]
-  if (!version) throw notFound({ key: 'common.errors.versionNotFound' }, 'Version not found')
-  const [[data], [translations], [main], author] = await Promise.all([
-    loadData(db, model.versions, model.fields, rows),
-    loadTranslations(db, model.versions, model.fields, rows),
-    db.select({ publishedVersionId: column(model.main.table, 'published_version_id') }).from(model.main.table).where(eq(idColumn(model), key)) as Promise<{ publishedVersionId: string | null }[]>,
-    version.versionAuthorId
-      ? db.select({ name: teamMembers.name }).from(teamMembers).where(eq(teamMembers.id, version.versionAuthorId as string))
-      : Promise.resolve([])
-  ])
-  return {
-    id: versionKey,
-    entryId: String(key),
-    note: (version.versionNote as string | null) ?? null,
-    authorId: (version.versionAuthorId as string | null) ?? null,
-    authorName: author[0]?.name ?? null,
-    createdAt: toIso(version.versionCreatedAt as Date),
-    isPublished: main?.publishedVersionId === versionKey,
-    data: data!,
-    translations: translations!
-  }
-}
-
 /**
  * Copies an old snapshot into the working copy and a new snapshot (history is never rewritten).
  * Permission: update. Same CONFLICT guard as `saveEntry`. Re-validated (`'draft'`, the current field
@@ -1063,190 +634,4 @@ export const uncheckedEntries = {
     readVersionIn(ctx.db, resolveModel(slug), id, versionId, locale),
   restore: (ctx: ServiceContext, slug: string, id: string, versionId: string, input: { baseVersionId: string | null }) =>
     restore(ctx, resolveModel(slug), id, versionId, input, false)
-}
-
-// ─── public read API ──────────────────────────────────────────────────────────────────────────────
-
-interface PublishedRow { id: string, data: Data, publishedAt: Date, updatedAt: Date }
-
-/** Published rows in another language than the default: their text translated, falling back where missing. */
-async function translatePublished(db: DbOrTx, model: Model, side: Side, rows: Row[], published: PublishedRow[], locale: string | undefined): Promise<PublishedRow[]> {
-  if (!locale || !hasTranslatable(model.fields)) return published
-  const translations = await loadTranslations(db, side, model.fields, rows)
-  return published.map((row, index) => ({ ...row, data: applyTranslation(model.fields, row.data, translations[index]![locale]).data }))
-}
-
-/**
- * Published content of `model`: the versions table joined on `published_version_id` (never drafts); collections
- * without drafts read the main table (always live). `condition`/`order` use versions columns for fields and main
- * columns for `id` and system keys.
- */
-async function readPublished(
-  db: DbOrTx,
-  model: Model,
-  condition: SQL | undefined,
-  order: SQL[] = [],
-  page?: { limit: number, offset: number },
-  locale?: string
-): Promise<PublishedRow[]> {
-  const main = model.main.table
-  if (!model.versions) {
-    let query = db.select().from(main).where(condition).orderBy(...order).$dynamic()
-    if (page) query = query.limit(page.limit).offset(page.offset)
-    const rows = await query as Row[]
-    const data = await loadData(db, model.main, model.fields, rows)
-    const published = rows.map((row, index) => ({ id: String(row.id), data: data[index]!, publishedAt: row.updatedAt as Date, updatedAt: row.updatedAt as Date }))
-    return translatePublished(db, model, model.main, rows, published, locale)
-  }
-  const versions = model.versions.table
-  let query = db
-    .select({ version: versions, entryId: idColumn(model), publishedAt: column(main, 'published_at') })
-    .from(versions)
-    .innerJoin(main, eq(column(main, 'published_version_id'), column(versions, 'id')))
-    .where(condition)
-    .orderBy(...order)
-    .$dynamic()
-  if (page) query = query.limit(page.limit).offset(page.offset)
-  const rows = await query as { version: Row, entryId: string | number, publishedAt: Date }[]
-  const data = await loadData(db, model.versions, model.fields, rows.map(row => row.version))
-  const published = rows.map((row, index) => ({
-    id: String(row.entryId),
-    data: data[index]!,
-    publishedAt: row.publishedAt,
-    updatedAt: row.version.versionCreatedAt as Date
-  }))
-  return translatePublished(db, model, model.versions, rows.map(row => row.version), published, locale)
-}
-
-async function countPublished(db: DbOrTx, model: Model, condition: SQL | undefined): Promise<number> {
-  const main = model.main.table
-  const query = model.versions
-    ? db.select({ value: count() }).from(model.versions.table).innerJoin(main, eq(column(main, 'published_version_id'), column(model.versions.table, 'id'))).where(condition)
-    : db.select({ value: count() }).from(main).where(condition)
-  const [total] = await query
-  return total?.value ?? 0
-}
-
-/** The collection's public model, or NOT_FOUND (a collection without `publicApi` is not revealed). */
-function publicModel(ctx: ServiceContext, slug: string): Model {
-  let model: Model
-  try {
-    model = resolveModel(slug)
-  } catch {
-    throw notFound()
-  }
-  if (!model.config.publicApi) throw notFound()
-  // A plugin's own actor that may read the published site (`content.read` in its `uses`) reads any public collection's
-  // published entries, as the read API serves them to a read token (decision 0013: the website plugin's item pages of
-  // another plugin's collection); never their drafts, which need the collection's own read action.
-  if (ctx.actor?.role === 'plugin' && checkCan(ctx.actor, 'content.read')) return model
-  can(ctx, model, 'read')
-  return model
-}
-
-/** The model as the public API may query it: only `publicApi.fields` (all fields when it is not set). */
-function publicView(model: Model): Model {
-  const fields = model.config.publicApi && model.config.publicApi.fields
-  if (!fields) return model
-  const allowed = new Set<string>(fields)
-  return {
-    ...model,
-    fields: model.fields.filter(field => allowed.has(field.name)),
-    titleField: model.titleField && allowed.has(model.titleField) ? model.titleField : null
-  }
-}
-
-/** The collection's default sort, unless it sorts on a field the public API hides. */
-function publicDefaultSort(model: Model): string {
-  const fallback = model.drafts ? '-publishedAt' : '-updatedAt'
-  const sort = model.config.admin?.defaultSort
-  if (!sort) return fallback
-  const name = sort.replace(/^-/, '').split('.')[0]!
-  const hidden = model.fields.some(field => field.name === name) && !publicView(model).fields.some(field => field.name === name)
-  return hidden ? fallback : sort
-}
-
-/** Media and page links referenced by published data, resolved like `getPublicPage`; `publicApi.fields` applied. */
-async function toPublicEntries(ctx: ServiceContext, model: Model, rows: PublishedRow[], locale?: string): Promise<PublishedEntry[]> {
-  const allowed = model.config.publicApi && model.config.publicApi.fields ? new Set<string>(model.config.publicApi.fields) : null
-  const visible = rows.map(row => (allowed ? Object.fromEntries(Object.entries(row.data).filter(([key]) => allowed.has(key))) : { ...row.data }))
-
-  const refs = visible.map((data) => {
-    const collected = collectReferences(model.fields, data)
-    // Field links, and links anywhere else in the data (populated relations' trees).
-    return { media: [...new Set(collected.media.map(ref => ref.id))], links: [...collected.links, ...findEntryLinks(data)] }
-  })
-  const mediaIds = [...new Set(refs.flatMap(ref => ref.media))]
-  const media = new Map<string, PublishedMedia>()
-  for (let i = 0; i < mediaIds.length; i += 100) {
-    for (const item of await getPublicMedia(ctx, mediaIds.slice(i, i + 100), locale)) media.set(item.id, item)
-  }
-  const paths = await entryLinks().paths(ctx, refs.flatMap(ref => ref.links), locale)
-
-  return rows.map((row, index) => ({
-    id: row.id,
-    collection: model.slug,
-    data: visible[index]!,
-    media: Object.fromEntries(refs[index]!.media.filter(id => media.has(id)).map(id => [id, media.get(id)!])),
-    links: Object.fromEntries(refs[index]!.links.filter(link => paths.has(link.id)).map(link => [link.id, paths.get(link.id)!])),
-    publishedAt: toIso(row.publishedAt),
-    updatedAt: toIso(row.updatedAt)
-  }))
-}
-
-/**
- * Published entries for the site build (read token).
- * - The collection must have `publicApi` (else NOT_FOUND — do not reveal it exists). Permission: read.
- * - Reads the **versions** table joined on `published_version_id` (published content only, never drafts).
- * - Returns only `publicApi.fields` when set, and filters, searches and sorts only on those.
- * - `internal.where`: a filter of SHADE's own server code on any field (data sources leave item templates out); never
- *   from a request.
- * - Media (`getPublicMedia`) and page links resolved per entry.
- */
-export async function listPublicEntries(
-  ctx: ServiceContext,
-  slug: string,
-  query: PublishedEntryListOptions,
-  internal: { where?: EntryFilter } = {}
-): Promise<Paginated<PublishedEntry>> {
-  const model = publicModel(ctx, slug)
-  const parsed = parseInput(ParsedPublishedEntryListQuery, query)
-  const locale = await publicLanguage(ctx.db, parsed.locale)
-  const fieldsTable = model.versions?.table ?? model.main.table
-  // Filters, search and sort see only the public fields: a hidden field may not be probed one filter at a time.
-  const visible = publicView(model)
-  const condition = and(whereSql(visible, fieldsTable, parsed.where), searchSql(visible, fieldsTable, parsed.search), whereSql(model, fieldsTable, internal.where))
-  const order = orderSql(visible, fieldsTable, model.main.table, parsed.sort ?? publicDefaultSort(model), idColumn(model))
-  const rows = await readPublished(ctx.db, model, condition, order, pageOf(parsed), locale)
-  const total = await countPublished(ctx.db, model, condition)
-  await populate(ctx, model.fields, rows.map(row => row.data), parsed.depth, true)
-  return { items: await toPublicEntries(ctx, model, rows, locale), total, page: parsed.page, perPage: parsed.perPage }
-}
-
-/**
- * One published entry by id, or by the collection's `slugField` value. NOT_FOUND when unpublished. In another
- * language the slug is looked up among that language's translated slugs first, then the default slugs.
- */
-export async function getPublicEntry(ctx: ServiceContext, slug: string, idOrSlug: string, options: { locale?: string } = {}): Promise<PublishedEntry> {
-  const model = publicModel(ctx, slug)
-  const locale = await publicLanguage(ctx.db, options.locale)
-  const side = model.versions ?? model.main
-  const fieldsTable = side.table
-  const uuid = normalizeUuid(idOrSlug)
-  let condition: SQL
-  if (model.singleton && idOrSlug === String(SINGLETON_ID)) condition = eq(idColumn(model), SINGLETON_ID)
-  else if (uuid && !model.singleton) condition = eq(idColumn(model), uuid)
-  else if (model.config.slugField) {
-    const slugColumn = columnName(model.config.slugField)
-    condition = eq(column(fieldsTable, slugColumn), idOrSlug)
-    const locales = side.locales['']
-    if (locale && locales && getTableColumns(locales)[propertyName(slugColumn)]) {
-      const translated = await ctx.db.select({ parentId: column(locales, 'parent_id') }).from(locales)
-        .where(and(eq(column(locales, 'locale'), locale), eq(column(locales, slugColumn), idOrSlug))) as { parentId: string | number }[]
-      if (translated.length) condition = inArray(column(fieldsTable, 'id'), translated.map(row => row.parentId))
-    }
-  } else throw notFound()
-  const [row] = await readPublished(ctx.db, model, condition, [asc(idColumn(model))], { limit: 1, offset: 0 }, locale)
-  if (!row) throw notFound()
-  return (await toPublicEntries(ctx, model, [row], locale))[0]!
 }

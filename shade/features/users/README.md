@@ -111,7 +111,7 @@ pages](https://docs.shadehq.dev/guide/users-and-security/user-accounts) in the d
     the plugins loaded at start that are on, user ones under `userSession`. `apiDocument` keeps the document
     until the plugins or the ones that are on change; `routes/web.ts` describes core's routes alone when the plugins
     could not be loaded.
-  - The consent (`shade/kernel/plugins/capabilities.ts`, `ManifestPart.capabilityLines`;
+  - The consent (`shade/kernel/plugins/capabilities/lines.ts`, `ManifestPart.capabilityLines`;
     `plugin-manager/server/packages.ts`): a package declares its user routes, user roles and users' tables under the
     `users` capability (registered by `features/users/server/manifest.ts`, trusted plugins only), its routes under
     `http` and its personal data under `personalData`; installing needs consent to what is new, and the API refuses a

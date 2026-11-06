@@ -4,6 +4,7 @@ import { and, asc, desc, eq, inArray, lte, or, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import { withDb, type ServiceContext } from '../../../kernel/context'
 import { conflict, isShadeError, notFound, parseInput, validation } from '../../../kernel/errors'
+import { reasonOf } from './failure-reason'
 import { assertCan, assertSignedIn } from '../../../kernel/permissions'
 import type { Action } from '../../../kernel/actions'
 import { recordAudit } from '../../audit/server'
@@ -176,15 +177,6 @@ export async function cancelSchedule(ctx: ServiceContext, id: string): Promise<S
   })
   const { timeZone } = await readSiteSettings(ctx.db)
   return scheduleOf(updated, timeZone, await namesOf(ctx, [updated]))
-}
-
-/** Why it failed, in one line: the service's message and, for validation, the issues. */
-function reasonOf(error: unknown): string {
-  if (isShadeError(error)) {
-    const issues = error.issues?.map(issue => issue.message).filter(Boolean) ?? []
-    return [error.message, ...issues].join(' ').slice(0, 500)
-  }
-  return 'Publishing failed'
 }
 
 /**
