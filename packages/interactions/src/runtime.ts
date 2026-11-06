@@ -467,7 +467,7 @@ const nodeKey = (tree: string, node: string) => `${tree}:${node}`
 const nodeSelector = (tree: string, node: string) => `[${INTERACTION_ATTRIBUTE}="${nodeKey(tree, node)}"]`
 
 /** The input types a click reaches from the keyboard, as it does on buttons, links and summaries. */
-const CLICKABLE_INPUTS: ReadonlySet<string> = new Set(['button', 'submit', 'reset', 'checkbox', 'radio'])
+export const CLICKABLE_INPUTS: ReadonlySet<string> = new Set(['button', 'submit', 'reset', 'checkbox', 'radio'])
 
 /**
  * Whether `element` is interactive already, so browsers click it from the keyboard (Enter, Space) and assistive

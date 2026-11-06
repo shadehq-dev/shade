@@ -20,6 +20,7 @@ import {
   holdsPassword,
   InteractionId,
   isBindable,
+  isBinding,
   isEventAttribute,
   isVoid,
   LinkLiteral,
@@ -546,7 +547,7 @@ export function resolvePage(input: RenderInput): RenderResult {
 
   /** Whether `value` gives on, as it is, a property the instance around leaves unset (`props.<name>`). */
   const passesOnUnset = (value: Value<JsonValue>, ctx: Ctx): boolean => {
-    if (value.kind !== 'binding' || !ctx.unsetProps?.size) return false
+    if (!isBinding(value) || !ctx.unsetProps?.size) return false
     const expression = value.expression as { type?: unknown, root?: unknown, keys?: unknown }
     return expression.type === 'path' && expression.root === 'props' && Array.isArray(expression.keys) && expression.keys.length === 1
       && typeof expression.keys[0] === 'string' && ctx.unsetProps.has(expression.keys[0])
@@ -661,7 +662,7 @@ export function resolvePage(input: RenderInput): RenderResult {
         report(ctx, node.id, { code: 'attribute', place: `attributes.${name}`, reason: `<${node.tag}> does not take ${name}` })
         continue
       }
-      if (value.kind === 'binding' && !isBindable(spec)) {
+      if (isBinding(value) && !isBindable(spec)) {
         report(ctx, node.id, { code: 'attribute', place: `attributes.${name}`, reason: `${name} takes a literal only` })
         continue
       }
@@ -1027,7 +1028,7 @@ export function resolvePage(input: RenderInput): RenderResult {
           ? textIn(value as Record<string, string>, input.locale, input.defaultLocale)
           : (Object.hasOwn(value, input.locale) ? value[input.locale] : input.defaultLocale && Object.hasOwn(value, input.defaultLocale) ? value[input.defaultLocale] : null) ?? null
       }
-      if (given?.kind === 'binding') {
+      if (given && isBinding(given)) {
         const resolved = resolveValue(given, ctx, node.id, `props.${name}`)
         if (resolved.kind === 'live') {
           live[name] = resolved.value

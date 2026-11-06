@@ -1,3 +1,4 @@
+import { isRecord } from '@shadestack/expressions'
 import { diffTrees, type Parent } from './diff'
 import { childLists, type NodeTree, type NodeType, type TreeNode } from './nodes'
 
@@ -63,8 +64,6 @@ const CONTENT_FIELDS: Partial<Record<NodeType, readonly string[]>> = {
 const BUILD_FIELDS: Partial<Record<NodeType, readonly string[]>> = {
   component: ['variant']
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
 
 /** A value a content editor may write or replace: none, a literal, or plain JSON (an embed's HTML). */
 const isLiteral = (value: unknown) => value === undefined || !isRecord(value) || value.kind === 'literal'

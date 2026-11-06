@@ -38,9 +38,9 @@ export interface ThemeInput {
   webFonts?: readonly { family: string }[] | undefined
 }
 
-/** The type scale's steps and their power of the ratio, as `shade/blocks/theme.ts` has them. */
+/** The type scale's steps and their power of the ratio. Core's theme CSS (`themeToCssVariables`) reads this scale too. */
 export const THEME_TEXT_STEPS = { 'xs': -2, 'sm': -1, 'base': 0, 'lg': 1, 'xl': 2, '2xl': 3, '3xl': 4, '4xl': 5, '5xl': 6 } as const
-/** The spacing steps: `--space-N` is N spacing units. */
+/** The spacing steps: `--space-N` is N spacing units. Core's theme CSS reads these too. */
 export const THEME_SPACE_STEPS = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32] as const
 
 const round = (value: number, decimals = 4) => Math.round(value * 10 ** decimals) / 10 ** decimals
@@ -95,14 +95,23 @@ export function themeWarnings(theme: ThemeInput): ThemeWarning[] {
 }
 
 /**
+ * A type scale step in px: `base × ratio^exponent`. From `3xl` up (exponent 4) the size is fluid and `min` is the
+ * smallest it shrinks to on small screens: 75 % of the size, never below `2xl`'s; `null` for the plain steps. The one
+ * formula behind these variables and core's theme CSS.
+ */
+export function textStepSize(typeScale: { base: number, ratio: number }, exponent: number): { size: number, min: number | null } {
+  const size = typeScale.base * typeScale.ratio ** exponent
+  return { size, min: exponent < 4 ? null : Math.max(size * 0.75, typeScale.base * typeScale.ratio ** 3) }
+}
+
+/**
  * A text step's size: plain from `xs` to `2xl`; from `3xl` up a fluid size that shrinks on small screens, from 75 % of
  * the size (never below `2xl`) to the full size. The viewport range is chosen so the `clamp()` is the one
  * `themeToCssVariables` writes today (`0.6 × size + 2vw` between the two).
  */
 function textSize(theme: ThemeInput, exponent: number): StyleValue {
-  const size = theme.typeScale.base * theme.typeScale.ratio ** exponent
-  if (exponent < 4) return rem(size)
-  const min = Math.max(size * 0.75, theme.typeScale.base * theme.typeScale.ratio ** 3)
+  const { size, min } = textStepSize(theme.typeScale, exponent)
+  if (min === null) return rem(size)
   // The line 0.6 × size + 0.02 × viewport meets `min` and `size` at these widths.
   return { kind: 'fluid', min: rem(min), max: rem(size), minViewport: round((min - 0.6 * size) / 0.02, 2), maxViewport: round((size * 0.4) / 0.02, 2) }
 }

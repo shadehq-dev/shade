@@ -1,3 +1,4 @@
+import { textStepSize, THEME_SPACE_STEPS, THEME_TEXT_STEPS } from '@shadestack/styles'
 import * as z from 'zod'
 
 export const HexColor = z.string().regex(/^#(?:[0-9a-fA-F]{3}){1,2}$/, 'Hex colour, e.g. #1a2b3c')
@@ -85,10 +86,10 @@ export const DEFAULT_THEME: ThemeTokens = {
 // ─── the theme as CSS (was the block system's, editor plan C9) ─────────────────────────────────────
 
 /** Type scale steps and their exponent relative to `--text-base`. */
-export const TEXT_STEPS = { 'xs': -2, 'sm': -1, 'base': 0, 'lg': 1, 'xl': 2, '2xl': 3, '3xl': 4, '4xl': 5, '5xl': 6 } as const
+export const TEXT_STEPS = THEME_TEXT_STEPS
 
 /** Spacing steps: `--space-N` = N × spacing unit. */
-export const SPACE_STEPS = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32] as const
+export const SPACE_STEPS = THEME_SPACE_STEPS
 
 /**
  * Maps theme tokens to CSS custom properties. The site's styles read them (`@shadestack/styles`' theme variables).
@@ -125,11 +126,11 @@ export function themeToCssVariables(theme: ThemeTokens): Record<`--${string}`, s
     '--font-mono': theme.fonts.mono
   }
   for (const [step, exponent] of Object.entries(TEXT_STEPS)) {
-    const size = theme.typeScale.base * theme.typeScale.ratio ** exponent
+    const { size, min } = textStepSize(theme.typeScale, exponent)
     // Large headings shrink on small screens: from 75 % of their size (never below 2xl's) to full size.
-    out[`--text-${step}`] = exponent >= 4
-      ? `clamp(${rem(Math.max(size * 0.75, theme.typeScale.base * theme.typeScale.ratio ** 3))}, ${Math.round((size / 16) * 0.6 * 10000) / 10000}rem + 2vw, ${rem(size)})`
-      : rem(size)
+    out[`--text-${step}`] = min === null
+      ? rem(size)
+      : `clamp(${rem(min)}, ${Math.round((size / 16) * 0.6 * 10000) / 10000}rem + 2vw, ${rem(size)})`
   }
   for (const step of SPACE_STEPS) out[`--space-${step}`] = rem(step * theme.spacingUnit)
   out['--radius'] = `${theme.radius}px`

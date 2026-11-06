@@ -1,4 +1,4 @@
-import { expressionParts } from '@shadestack/expressions'
+import { expressionParts, isRecord } from '@shadestack/expressions'
 import type { ComponentInterface, ComponentProperty } from './components'
 import { ACCOUNT_FIELDS, FORM_EXTRA_NAMES, LOAD_ACTIONS, MAX_LOAD_INTERACTION_MS, type Action, type EventHandler, type EventName, type FormInfo, type InteractionInfo, type RouteMethod } from './events'
 import { RESERVED_NAMES, stateType, type Expression, type ExpressionChecker, type ExpressionPlace, type Scope, type ScopeRoot, type ScopeState } from './expression'
@@ -9,7 +9,7 @@ import { placeInside, placementProblem, TOP, type Place, type TreeRules } from '
 import { childLists, NodeTree, SCHEMA_VERSION, type ElementNode, type ListName, type NodeType, type StateDeclaration, type TreeNode } from './nodes'
 import { LINK_SCHEMES, SITE_ONLY, urlProblem } from './urls'
 import type { ExpressionType } from '@shadestack/expressions'
-import { EntryLink, ImageLiteral, LinkLiteral, SourceLiteral, type JsonValue, type Translated, type Value, type ValueType } from './values'
+import { EntryLink, ImageLiteral, isBinding, LinkLiteral, SourceLiteral, type JsonValue, type Translated, type Value, type ValueType } from './values'
 
 /** What kind of problem an issue is, for the editor to translate and group. Its `message` says it in English. */
 export type IssueCode
@@ -209,7 +209,7 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
 
   /** A literal or a binding, for a place expecting `expected`; `literal` checks a literal's value. */
   const checkValue = <T>(value: Value<T>, expected: ValueType, scope: Scope, path: string, nodeId: string, literal: (value: T) => void) => {
-    if (value.kind === 'binding') checkExpression(value.expression, expected, scope, `${path}.expression`, nodeId)
+    if (isBinding(value)) checkExpression(value.expression, expected, scope, `${path}.expression`, nodeId)
     else literal(value.value)
   }
 
@@ -223,7 +223,7 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
       report('attribute', path, nodeId, `<${tag}> does not take the attribute ${name}`)
       return
     }
-    if (value.kind === 'binding') {
+    if (isBinding(value)) {
       const expected = bindingType(spec)
       if (!expected) report('binding-not-allowed', path, nodeId, `${name} cannot be bound; choose its value`)
       else checkExpression(value.expression, expected, scope, `${path}.expression`, nodeId, spec.kind === 'url' ? { schemes: spec.schemes } : {})
@@ -237,7 +237,7 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
 
   const checkProperty = (property: ComponentProperty, name: string, value: Value<JsonValue>, scope: Scope, path: string, nodeId: string) => {
     const expected = PROPERTY_TYPES[property.type]
-    if (value.kind === 'binding') {
+    if (isBinding(value)) {
       if (!expected) report('binding-not-allowed', path, nodeId, `The property ${name} cannot be bound; choose its value`)
       else checkExpression(value.expression, expected, scope, `${path}.expression`, nodeId)
       return
@@ -323,7 +323,7 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
         break
       }
       case 'navigate':
-        if (action.to.kind === 'binding') checkExpression(action.to.expression, 'url', scope, `${path}.to.expression`, nodeId, { required: true, schemes: LINK_SCHEMES })
+        if (isBinding(action.to)) checkExpression(action.to.expression, 'url', scope, `${path}.to.expression`, nodeId, { required: true, schemes: LINK_SCHEMES })
         break
       case 'submitForm':
         if (!island.forms.has(action.form)) report('action', `${path}.form`, nodeId, `The island has no form with the id ${action.form}`)
@@ -517,7 +517,7 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
           break
         case 'each': {
           // A data source written in the tree has been checked by its schema; a binding must give a list or a source.
-          if (node.source.kind === 'binding') checkExpression(node.source.expression, 'list', scope, `${path}.source.expression`, node.id)
+          if (isBinding(node.source)) checkExpression(node.source.expression, 'list', scope, `${path}.source.expression`, node.id)
           const taken = takenNames(scope)
           if (taken.has(node.item)) report('name', `${path}.item`, node.id, `The name ${node.item} is already in use here; choose another for the items`)
           if (node.index !== undefined && (taken.has(node.index) || node.index === node.item)) report('name', `${path}.index`, node.id, `The name ${node.index} is already in use here; choose another for the position`)
@@ -678,13 +678,11 @@ export const LOCKABLE_FIELDS: Record<NodeType, readonly string[]> = {
 /** Fields that are records, whose single entries a lock may name: `attributes.href`, `props.title`, `state.open`. */
 const LOCKABLE_RECORDS = { attributes: true, props: true, state: true } as const
 
-const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
-
 function isTranslated(value: unknown, check: (text: unknown) => boolean): boolean {
-  return isObject(value) && Object.keys(value).length > 0 && Object.entries(value).every(([code, text]) => LanguageCode.safeParse(code).success && check(text))
+  return isRecord(value) && Object.keys(value).length > 0 && Object.entries(value).every(([code, text]) => LanguageCode.safeParse(code).success && check(text))
 }
 
-const isRichText = (value: unknown) => isObject(value) && value.type === 'doc' && (value.content === undefined || Array.isArray(value.content))
+const isRichText = (value: unknown) => isRecord(value) && value.type === 'doc' && (value.content === undefined || Array.isArray(value.content))
 
 /** An id or a name: the token pattern, and never a property of the document, a form or the window (`html.ts`). */
 function nameProblem(value: unknown, what: 'an id' | 'a name'): string | null {

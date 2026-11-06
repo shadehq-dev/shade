@@ -1,12 +1,9 @@
+import { CLASS_ID, emptyStyleSheet, isName, isReserved, LOCAL_STYLE_ATTRIBUTE, MODE_ATTRIBUTE, NODE_ID, RESERVED_CLASS_PREFIXES, validateStyles } from '@shadestack/styles'
+import { ClassId, NodeId, SCHEMA_VERSION, validateTree } from '@shadestack/tree'
 import { describe, expect, it } from 'vitest'
-// The node tree (decision 0014), read by path in this test only: styles name its class ids and node ids as strings,
-// so this checks the two packages agree on them and on the attributes only renderers may write.
-import { ClassId, NodeId, SCHEMA_VERSION, validateTree } from '../../../tree/src'
-import { CLASS_ID, isName, isReserved, NODE_ID, RESERVED_CLASS_PREFIXES } from '../../src/names'
-import { LOCAL_STYLE_ATTRIBUTE, MODE_ATTRIBUTE } from '../../src/serialize'
-import { siteStyles } from '../testing/helpers'
-import { validateStyles } from '../../src/validate'
 
+// Styles name the tree's class ids and node ids as strings: this checks the two packages agree on them and on the
+// attributes only renderers may write. It stands in the render package, which depends on both.
 const SAMPLES = ['card', 'Card_2', '2col', '-x', '--wide', 'a'.repeat(64), '', 'a b', 'a.b', 'a{', 'é', 'constructor', '__proto__', 'toString', 'prototype', 'a'.repeat(65)]
 
 describe('styles and the node tree agree', () => {
@@ -22,7 +19,7 @@ describe('styles and the node tree agree', () => {
       expect(ClassId.safeParse(id).success, id).toBe(true)
       expect(isName(id, CLASS_ID), id).toBe(true)
       expect(isReserved(id, RESERVED_CLASS_PREFIXES), id).toBe(true)
-      const styles = siteStyles()
+      const styles = emptyStyleSheet()
       styles.classes.push({ id, name: 'Reserved', rules: [] })
       expect(validateStyles(styles).ok, id).toBe(false)
     }
