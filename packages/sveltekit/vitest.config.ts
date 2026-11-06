@@ -6,7 +6,7 @@ export default defineConfig({
   plugins: [svelte()],
   test: {
     name: 'sveltekit',
-    include: ['src/**/*.test.ts'],
+    include: ['test/**/*.test.ts'],
     environment: 'node'
   }
 })

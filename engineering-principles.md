@@ -28,6 +28,8 @@ These rules apply to every change in this repo. They sit on top of the project's
 
 **Composition over Inheritance.** Prefer small functions and composables over class hierarchies and base classes.
 
+**Tests in a mirrored tree.** Tests live outside the code that runs, in a `test/` folder per package root that mirrors the source path: `src/x/y.ts` is tested by `test/x/y.test.ts`. A test goes where the file it would fail for is; one that fits no single file goes in a named folder of `test/` (`sweep/`, `flows/`, `contract/`, `migrations/`, `checks/`), not a made-up mirror. Helpers and fixtures only tests use go in `test/testing/`, and the name is `fixtures`. What a package exports for others, such as a testing entry, stays in its source.
+
 ## Safety
 
 **Validate at the boundaries.** Treat everything from outside (requests, forms, files, env vars, third-party APIs, plugins) as untrusted. Validate and type it where it enters; trust it inside.

@@ -112,7 +112,7 @@ async function main(): Promise<void> {
   const databaseUrl = await prepareDatabase(
     testServer()
   )
-  const { plugins, trustedKey } = await packE2ePlugins(e2ePluginFolders().length ? [] : [`${root}shade/kernel/plugins/fixtures/entry-probe`, `${root}shade/kernel/plugins/fixtures/user-probe`, `${root}shade/kernel/plugins/fixtures/lead-probe`, `${root}shade/kernel/plugins/fixtures/slot-probe`, `${root}shade/kernel/plugins/fixtures/process-probe`])
+  const { plugins, trustedKey } = await packE2ePlugins(e2ePluginFolders().length ? [] : [`${root}shade/test/testing/fixtures/plugins/entry-probe`, `${root}shade/test/testing/fixtures/plugins/user-probe`, `${root}shade/test/testing/fixtures/plugins/lead-probe`, `${root}shade/test/testing/fixtures/plugins/slot-probe`, `${root}shade/test/testing/fixtures/plugins/process-probe`])
   await seed(databaseUrl, plugins)
   rmSync(uploads, { recursive: true, force: true })
 

@@ -28,7 +28,7 @@ export default getViteConfig({
   test: {
     name: 'astro',
     root,
-    include: ['src/tree/**/*.test.ts'],
+    include: ['test/tree/**/*.test.ts'],
     environment: 'node'
   }
 }, { root, adapter: testAdapter })

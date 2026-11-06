@@ -1,0 +1,505 @@
+import * as tables from '../../../../exports/tables'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing'
+import type { TeamRole, TeamMember } from '../../../../features/team/shared/auth'
+import type { ErrorCode } from '../../../../kernel/common'
+import { and, eq, sql } from 'drizzle-orm'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { ServiceContext } from '../../../../kernel/context'
+import { createTeamAuth, SESSION_TTL_SECONDS, type TeamAuth } from '../../../../features/team/server/auth-loader'
+import { verifyPassword } from '../../../../features/team/server/crypto'
+import { noopHooks } from '../../../../kernel/hooks'
+import { assertInPerson, can, isForbiddenToAutomation } from '../../../../kernel/permissions'
+import { requestEmailChange } from '../../../../features/team/server/password-links'
+import { currentSessionId } from '../../../../features/team/server/confirm-identity'
+import { listAudit, recordAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit'
+import {
+  changePassword,
+  createApiToken,
+  createTeamMember,
+  disableTwoFactor,
+  getCurrentTeamMember,
+  setOwnLocale,
+  deleteTeamMember,
+  listApiTokens,
+  listAutomationActions,
+  listTeamMembers,
+  resolveApiToken,
+  resolveSession,
+  revokeApiToken,
+  signIn as signInUser,
+  signOut,
+  updateOwnProfile,
+  updateTeamMember
+} from '../../../../features/team/server/team'
+import { pluginActor } from '../../../../kernel/actor'
+
+// Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see kernel/db/testing).
+
+const PASSWORD = 'a long enough password'
+const DAY = 24 * 60 * 60 * 1000
+
+/** Request headers carrying the cookies a response set, like a browser sending them back. */
+function cookiesOf(response: Headers): Headers {
+  return new Headers({ cookie: response.getSetCookie().map(cookie => cookie.split(';')[0]).join('; ') })
+}
+
+describe.skipIf(!TEST_DATABASE_URL)('team service', () => {
+  let test: TestDatabase
+  let auth: TeamAuth
+
+  beforeEach(async () => {
+    test = await createTestDatabase()
+    auth = await createTeamAuth({ db: test.db, secret: 'test-secret-'.repeat(4), baseURL: 'http://localhost:3000' })
+  })
+  afterEach(async () => {
+    await test.drop()
+  })
+
+  const context = (actor: ServiceContext['actor'], via: ServiceContext['via'] = 'admin'): ServiceContext => ({
+    db: test.db,
+    actor,
+    via,
+    get files(): never {
+      throw new Error('unused')
+    },
+    get rebuild(): never {
+      throw new Error('unused')
+    },
+    hooks: noopHooks
+  })
+  const system = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, 'cli')
+  const as = (user: TeamMember) => context({ id: user.id, role: user.role, name: user.name })
+  const anonymous = () => context(null)
+
+  const create = (email: string, role: TeamRole, withPassword = true) =>
+    createTeamMember(system(), { email, name: email, role, ...(withPassword ? { password: PASSWORD } : {}) })
+  /** Signs in and returns the user and the browser's cookie header. */
+  const signIn = async (email: string, password = PASSWORD) => {
+    const result = await signInUser(anonymous(), auth, { email, password }, new Headers())
+    if (result.value.twoFactorRequired) throw new Error('two-factor is on')
+    return { user: result.value.user, cookie: cookiesOf(result.headers) }
+  }
+  const actorOf = async (cookie: Headers) => (await resolveSession(anonymous(), auth, cookie)).value
+  const sessionsOf = (userId: string) => test.db.select().from(tables.authSessions).where(eq(tables.authSessions.userId, userId))
+
+  async function expectCode(promise: Promise<unknown>, code: ErrorCode) {
+    await expect(promise).rejects.toMatchObject({ name: 'ShadeError', code })
+  }
+
+  it('signs in case-insensitively, opens a session and audits it', async () => {
+    await create('ann@example.com', 'admin')
+    const { user, cookie } = await signIn('ANN@Example.com')
+    expect(user.lastLoginAt).not.toBeNull()
+    expect(cookie.get('cookie')).toMatch(/shade\.session_token=/)
+
+    expect(await actorOf(cookie)).toMatchObject({ id: user.id, role: 'admin' })
+    expect(await sessionsOf(user.id)).toHaveLength(1)
+
+    const audit = await listAudit(as(user), { action: 'team.login' })
+    expect(audit.total).toBe(1)
+    expect(audit.items[0]!.actorId).toBe(user.id)
+    // The IP is kept hashed, never as is (like form submissions and bookings).
+    expect(audit.items[0]!.meta).toHaveProperty('ipHash')
+    expect(audit.items[0]!.meta).not.toHaveProperty('ip')
+  })
+
+  it('fails every bad sign-in identically, without revealing accounts by timing', async () => {
+    await create('ann@example.com', 'admin')
+    const old = await create('old@example.com', 'editor')
+    await updateTeamMember(system(), old.id, { active: false })
+    await create('bot@example.com', 'ai', false)
+    await create('invite@example.com', 'editor', false)
+
+    const timed = async (email: string, password: string) => {
+      const start = performance.now()
+      await expect(signIn(email, password)).rejects.toMatchObject({ code: 'UNAUTHORIZED', message: 'Invalid email or password' })
+      return performance.now() - start
+    }
+    const wrong = await timed('ann@example.com', 'wrong password')
+    const unknown = await timed('nobody@example.com', PASSWORD)
+    await timed('old@example.com', PASSWORD)
+    await timed('bot@example.com', PASSWORD)
+    await timed('invite@example.com', PASSWORD)
+    // An unknown email still costs a scrypt run (tens of ms), not just a query.
+    expect(unknown).toBeGreaterThan(wrong / 3)
+    // Refused accounts got no session.
+    expect(await sessionsOf(old.id)).toHaveLength(0)
+  })
+
+  it('audits every failed sign-in with the address tried and the IP hashed (decision 0019)', async () => {
+    const ann = await create('ann@example.com', 'admin')
+    const vault = { hash: (value: string) => `hash-of-${value.length}`, seal: () => '', open: () => '' } as unknown as NonNullable<ServiceContext['vault']>
+    await expect(signInUser(Object.create(anonymous(), { vault: { value: vault } }) as ServiceContext, auth, { email: 'Ann@Example.com', password: 'wrong password' }, new Headers(), { ip: '203.0.113.5' })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+    await expect(signInUser(anonymous(), auth, { email: 'nobody@example.com', password: PASSWORD }, new Headers())).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+    const failed = await listAudit(as(ann), { action: 'team.login-failed', order: 'asc' })
+    expect(failed.items).toMatchObject([
+      { actorId: null, targetType: 'team-member', summary: 'Failed sign-in', meta: { email: 'ann@example.com', ipHash: 'hash-of-11', method: 'password' } },
+      { actorId: null, meta: { email: 'nobody@example.com', ipHash: null } }
+    ])
+    expect(JSON.stringify(failed.items)).not.toContain('203.0.113.5')
+    // A successful sign-in is not a failure.
+    await signIn('ann@example.com')
+    expect((await listAudit(as(ann), { action: 'team.login-failed' })).total).toBe(2)
+  })
+
+  it('expires sessions and extends them when used (sliding expiry)', async () => {
+    const ann = await create('ann@example.com', 'admin')
+    const { cookie } = await signIn('ann@example.com')
+    const setExpiry = (ms: number) =>
+      test.db.update(tables.authSessions).set({ expiresAt: new Date(Date.now() + ms) }).where(eq(tables.authSessions.userId, ann.id))
+
+    const fresh = await resolveSession(anonymous(), auth, cookie) // used within the last day: no new cookie
+    expect(fresh.value).not.toBeNull()
+    expect(fresh.headers.getSetCookie()).toHaveLength(0)
+
+    await setExpiry(2 * DAY) // idle for 12 days: extended to a full TTL, with a renewed cookie
+    const renewed = await resolveSession(anonymous(), auth, cookie)
+    expect(renewed.value).not.toBeNull()
+    expect(renewed.headers.getSetCookie().join()).toMatch(/shade\.session_token=/)
+    const [session] = await sessionsOf(ann.id)
+    expect(session!.expiresAt.getTime()).toBeGreaterThan(Date.now() + SESSION_TTL_SECONDS * 1000 - 60_000)
+
+    await setExpiry(-1000)
+    expect(await actorOf(cookie)).toBeNull()
+
+    for (const value of ['', 'shade.session_token=garbage', 'shade.session_token=a.b']) {
+      expect(await actorOf(new Headers({ cookie: value }))).toBeNull()
+    }
+  })
+
+  it('signs out idempotently and audits once', async () => {
+    await create('ann@example.com', 'admin')
+    const { cookie } = await signIn('ann@example.com')
+    await signOut(anonymous(), auth, cookie)
+    await signOut(anonymous(), auth, cookie)
+    expect(await actorOf(cookie)).toBeNull()
+    const audit = await listAudit(system(), { action: 'team.logout' })
+    expect(audit.total).toBe(1)
+    expect(audit.items[0]!.actorName).toBe('ann@example.com')
+  })
+
+  it('ends the sessions of a deactivated user', async () => {
+    await create('ann@example.com', 'admin')
+    const ed = await create('ed@example.com', 'editor')
+    const { cookie } = await signIn('ed@example.com')
+    await updateTeamMember(system(), ed.id, { active: false })
+    expect(await actorOf(cookie)).toBeNull()
+    expect(await sessionsOf(ed.id)).toHaveLength(0)
+  })
+
+  it('never removes the last active admin and blocks self-lockout', async () => {
+    const ann = await create('ann@example.com', 'admin')
+    await expectCode(updateTeamMember(system(), ann.id, { role: 'editor' }), 'CONFLICT')
+    await expectCode(updateTeamMember(system(), ann.id, { active: false }), 'CONFLICT')
+
+    await create('bob@example.com', 'admin')
+    await expectCode(updateTeamMember(as(ann), ann.id, { role: 'editor' }), 'CONFLICT')
+    await expectCode(updateTeamMember(as(ann), ann.id.toUpperCase(), { active: false }), 'CONFLICT')
+    expect((await updateTeamMember(as(ann), ann.id, { name: 'Ann' })).name).toBe('Ann')
+  })
+
+  it('keeps one admin when two are demoted at the same moment', async () => {
+    const admins = [await create('ann@example.com', 'admin'), await create('bob@example.com', 'admin')]
+    const results = await Promise.allSettled(admins.map(admin => updateTeamMember(system(), admin.id, { role: 'editor' })))
+    expect(results.filter(r => r.status === 'fulfilled')).toHaveLength(1)
+    const rejected = results.find(r => r.status === 'rejected') as PromiseRejectedResult
+    expect(rejected.reason).toMatchObject({ code: 'CONFLICT' })
+    const [left] = await test.db.select({ n: sql<number>`count(*)::int` }).from(tables.teamMembers)
+      .where(sql`role = 'admin' and active`)
+    expect(left!.n).toBe(1)
+  })
+
+  it('enforces the createTeamMember rules and stores the password as a credential account', async () => {
+    const ann = await create('ann@example.com', 'admin')
+    await expectCode(createTeamMember(system(), { email: 'ANN@example.com', name: 'Again', role: 'editor' }), 'CONFLICT')
+    await expectCode(createTeamMember(system(), { email: 'bot@example.com', name: 'Bot', role: 'ai', password: PASSWORD }), 'VALIDATION')
+    await expectCode(createTeamMember(system(), { email: 'x@example.com', name: 'X', role: 'editor', password: 'short' }), 'VALIDATION')
+    await expectCode(createTeamMember(system(), { email: 'x@example.com', name: '   ', role: 'editor' }), 'VALIDATION')
+
+    const ed = await create('ed@example.com', 'editor')
+    await expectCode(createTeamMember(as(ed), { email: 'y@example.com', name: 'Y', role: 'admin' }), 'FORBIDDEN')
+    await expectCode(createTeamMember(anonymous(), { email: 'y@example.com', name: 'Y', role: 'admin' }), 'UNAUTHORIZED')
+
+    const [account] = await test.db.select().from(tables.authAccounts)
+      .where(and(eq(tables.authAccounts.userId, ann.id), eq(tables.authAccounts.providerId, 'credential')))
+    expect(await verifyPassword(PASSWORD, account!.password!)).toBe(true)
+    const audit = await listAudit(system(), { action: 'team.manage' })
+    expect(JSON.stringify(audit.items)).not.toContain(PASSWORD)
+  })
+
+  it('ends sessions and removes the password when becoming ai, revokes mcp tokens when leaving it', async () => {
+    await create('ann@example.com', 'admin')
+    const ed = await create('ed@example.com', 'editor')
+    const { cookie } = await signIn('ed@example.com')
+
+    await updateTeamMember(system(), ed.id, { role: 'ai' })
+    expect(await actorOf(cookie)).toBeNull()
+    expect(await test.db.select().from(tables.authAccounts).where(eq(tables.authAccounts.userId, ed.id))).toHaveLength(0)
+
+    const token = await createApiToken(system(), { name: 'claude', kind: 'mcp', userId: ed.id })
+    await updateTeamMember(system(), ed.id, { role: 'editor' })
+    expect(await resolveApiToken(anonymous(), token.raw, 'mcp')).toBeNull()
+  })
+
+  it('changes your own password, ends your other sessions and keeps you signed in', async () => {
+    const ann = await create('ann@example.com', 'admin')
+    const first = await signIn('ann@example.com')
+    const second = await signIn('ann@example.com')
+    const newPassword = 'another long password'
+
+    await expectCode(changePassword(as(ann), auth, { currentPassword: 'wrong password', newPassword }, second.cookie), 'VALIDATION')
+    await expectCode(changePassword(as(ann), auth, { newPassword }, second.cookie), 'VALIDATION')
+
+    const issued = await changePassword(as(ann), auth, { currentPassword: PASSWORD, newPassword }, second.cookie)
+    expect(issued?.getSetCookie().join()).toMatch(/shade\.session_token=/)
+    expect(await actorOf(first.cookie)).toBeNull()
+    expect(await actorOf(cookiesOf(issued!))).not.toBeNull()
+    await expectCode(signIn('ann@example.com'), 'UNAUTHORIZED')
+    await signIn('ann@example.com', newPassword)
+
+    // A differently-cased own id is still "self": the current password is still required.
+    await expectCode(changePassword(as(ann), auth, { userId: ann.id.toUpperCase(), newPassword: 'third long password' }, second.cookie), 'VALIDATION')
+  })
+
+  it('lets admins set another user\'s password', async () => {
+    const ann = await create('ann@example.com', 'admin')
+    const ed = await create('ed@example.com', 'editor')
+    const invited = await create('invite@example.com', 'editor', false)
+    const { cookie } = await signIn('ed@example.com')
+
+    await expectCode(changePassword(as(ed), auth, { userId: ann.id, newPassword: 'an editor attempt' }, new Headers()), 'FORBIDDEN')
+    expect(await changePassword(as(ann), auth, { userId: ed.id, newPassword: 'set by the admin' }, new Headers())).toBeNull()
+    expect(await actorOf(cookie)).toBeNull()
+    await signIn('ed@example.com', 'set by the admin')
+
+    // A user created without a password gets one.
+    await changePassword(as(ann), auth, { userId: invited.id, newPassword: 'first password set' }, new Headers())
+    await signIn('invite@example.com', 'first password set')
+  })
+
+  it('creates, limits by kind, expires and revokes API tokens', async () => {
+    const ann = await create('ann@example.com', 'admin')
+    const bot = await create('bot@example.com', 'ai', false)
+
+    const read = await createApiToken(as(ann), { name: 'site build', kind: 'read' })
+    expect(read.token.prefix).toBe(read.raw.slice(0, 10))
+    expect(read.token.userId).toBe(ann.id)
+    const reader = await resolveApiToken(anonymous(), read.raw, 'read')
+    expect(reader).toMatchObject({ id: ann.id, role: 'admin', readOnly: true })
+    // An admin's read token is not an admin: it reads, and nothing else.
+    expect(can(reader, 'content.read')).toBe(true)
+    expect(can(reader, 'team.manage')).toBe(false)
+    await expectCode(createApiToken(context(reader), { name: 'escalate', kind: 'read' }), 'FORBIDDEN')
+    expect(await resolveApiToken(anonymous(), read.raw, 'mcp')).toBeNull()
+    expect(await resolveApiToken(anonymous(), read.raw, 'build')).toBeNull()
+    expect(can(reader, 'build.report')).toBe(false)
+
+    // A build token reads like a read token, and may also report builds.
+    const build = await createApiToken(as(ann), { name: 'site runner', kind: 'build' })
+    const builder = await resolveApiToken(anonymous(), build.raw, 'read')
+    expect(builder).toMatchObject({ id: ann.id, role: 'admin', readOnly: true, build: true })
+    expect(await resolveApiToken(anonymous(), build.raw, 'build')).toMatchObject({ build: true })
+    expect(await resolveApiToken(anonymous(), build.raw, 'mcp')).toBeNull()
+    expect(await resolveApiToken(anonymous(), build.raw, 'data')).toBeNull()
+    expect(can(builder, 'content.read')).toBe(true)
+    expect(can(builder, 'build.report')).toBe(true)
+    expect(can(builder, 'rebuild.trigger')).toBe(false)
+    await revokeApiToken(as(ann), build.token.id)
+
+    // AI never gets a human's permissions.
+    await expectCode(createApiToken(as(ann), { name: 'mcp', kind: 'mcp' }), 'VALIDATION')
+    const mcp = await createApiToken(as(ann), { name: 'claude', kind: 'mcp', userId: bot.id })
+    expect(await resolveApiToken(anonymous(), mcp.raw, 'mcp')).toMatchObject({ role: 'ai' })
+
+    const past = new Date(Date.now() - 60 * 60 * 1000).toISOString()
+    await expectCode(createApiToken(as(ann), { name: 'old', kind: 'read', expiresAt: past }), 'VALIDATION')
+    const soon = new Date(Date.now() + 60 * 60 * 1000).toISOString()
+    const expiring = await createApiToken(as(ann), { name: 'soon', kind: 'read', expiresAt: soon })
+    await test.db.update(tables.apiTokens).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(tables.apiTokens.id, expiring.token.id))
+    expect(await resolveApiToken(anonymous(), expiring.raw, 'read')).toBeNull()
+
+    const list = await listApiTokens(as(ann))
+    expect(list.map(t => t.name)).toEqual(['soon', 'claude', 'site build'])
+    expect(list[2]!.lastUsedAt).not.toBeNull()
+    expect(JSON.stringify(list)).not.toContain('tokenHash')
+
+    await revokeApiToken(as(ann), read.token.id)
+    expect(await resolveApiToken(anonymous(), read.raw, 'read')).toBeNull()
+    await expectCode(revokeApiToken(as(ann), read.token.id), 'NOT_FOUND')
+    await expectCode(revokeApiToken(as(ann), 'not-a-uuid'), 'NOT_FOUND')
+  })
+
+  it('makes automation tokens that act as their owner, within the actions chosen and never past them (decision 0006 point 12)', async () => {
+    const ann = await create('ann@example.com', 'admin')
+    const ed = await create('ed@example.com', 'editor')
+    await create('bo@example.com', 'admin')
+    const inAMonth = new Date(Date.now() + 30 * DAY).toISOString()
+    const make = (actions: string[], extra: Record<string, unknown> = {}) =>
+      createApiToken(as(ann), { name: 'site content', kind: 'automation', expiresAt: inAMonth, actions, ...extra })
+
+    // What it may be given: the admin's own actions, never what stays with people.
+    const offered = await listAutomationActions(as(ann))
+    expect(offered).toEqual(expect.arrayContaining(['media.read', 'media.upload', 'settings.update', 'plugins.manage']))
+    for (const action of ['team.read', 'team.manage', 'tokens.read', 'tokens.manage', 'services.read', 'services.manage', 'users.roles', 'errors.manage', 'build.report']) {
+      expect(offered, action).not.toContain(action)
+    }
+    expect(offered.every(action => !isForbiddenToAutomation(action))).toBe(true)
+    await expectCode(listAutomationActions(as(ed)), 'FORBIDDEN')
+
+    // It must expire, name at least one action, take only offered ones, and belong to whoever makes it.
+    await expectCode(make(['media.read'], { expiresAt: null }), 'VALIDATION')
+    await expectCode(createApiToken(as(ann), { name: 'x', kind: 'automation', actions: ['media.read'] }), 'VALIDATION')
+    await expectCode(make([]), 'VALIDATION')
+    await expectCode(make(['media.read', 'tokens.manage']), 'VALIDATION')
+    await expectCode(make(['team.manage']), 'VALIDATION')
+    await expectCode(make(['no.such-action']), 'VALIDATION')
+    await expectCode(make(['media.read'], { userId: ed.id }), 'VALIDATION')
+    await expectCode(createApiToken(as(ann), { name: 'x', kind: 'read', actions: ['media.read'] }), 'VALIDATION')
+    // The CLI's system actor is nobody: it can make none.
+    await expectCode(createApiToken(system(), { name: 'x', kind: 'automation', expiresAt: inAMonth, actions: ['media.read'] }), 'NOT_FOUND')
+
+    const made = await make(['media.read', 'media.upload', 'settings.read', 'media.read'])
+    expect(made.token).toMatchObject({ kind: 'automation', userId: ann.id, actions: ['media.read', 'media.upload', 'settings.read'] })
+    expect((await listApiTokens(as(ann))).find(token => token.id === made.token.id)?.actions).toEqual(['media.read', 'media.upload', 'settings.read'])
+    const [entry] = (await listAudit(as(ann), { action: 'tokens.manage' })).items
+    expect(entry).toMatchObject({ summary: `Created automation token site content for ${ann.email}`, meta: { kind: 'automation', actions: ['media.read', 'media.upload', 'settings.read'] } })
+    expect(JSON.stringify(entry)).not.toContain(made.raw)
+
+    // Only where an automation token is asked for: never as a read, data, build or MCP token.
+    for (const kind of ['read', 'data', 'build', 'mcp'] as const) expect(await resolveApiToken(anonymous(), made.raw, kind), kind).toBeNull()
+    const actor = await resolveApiToken(anonymous(), made.raw, 'automation')
+    expect(actor).toMatchObject({ id: ann.id, role: 'admin', automation: ['media.read', 'media.upload', 'settings.read'] })
+    expect(can(actor, 'media.upload')).toBe(true)
+    expect(can(actor, 'media.delete')).toBe(false)
+    expect(can(actor, 'settings.update')).toBe(false)
+    // Nothing that stays with people, whatever its list says.
+    const forged = { ...actor!, automation: ['team.manage', 'tokens.manage', 'tokens.read', 'services.manage', 'users.roles', 'errors.manage', 'media.read'] }
+    for (const action of ['team.manage', 'tokens.manage', 'tokens.read', 'services.manage', 'users.roles', 'errors.manage'] as const) expect(can(forged, action), action).toBe(false)
+    await expectCode(createApiToken(context(forged, 'api'), { name: 'escalate', kind: 'read' }), 'FORBIDDEN')
+    await expectCode(listApiTokens(context(forged, 'api')), 'FORBIDDEN')
+    // Never its owner's own account, nor signing in again.
+    const token = context(actor, 'api')
+    expect(() => assertInPerson(actor)).toThrow()
+    await expectCode(setOwnLocale(token, { locale: 'nl' }), 'FORBIDDEN')
+    await expectCode(updateOwnProfile(token, { name: 'Bot' }), 'FORBIDDEN')
+    await expectCode(changePassword(token, auth, { currentPassword: PASSWORD, newPassword: 'another long password' }, new Headers()), 'FORBIDDEN')
+    await expectCode(disableTwoFactor(token, auth, { password: PASSWORD }, new Headers()), 'FORBIDDEN')
+    await expectCode(requestEmailChange(token, { email: 'new@example.com', currentPassword: PASSWORD }), 'FORBIDDEN')
+    const { cookie } = await signIn('ann@example.com')
+    await expectCode(currentSessionId(token, auth, cookie), 'FORBIDDEN')
+
+    // Its owner's rights as they are now: an admin made an editor keeps only what both allow.
+    await updateTeamMember(system(), ann.id, { role: 'editor' })
+    const demoted = await resolveApiToken(anonymous(), made.raw, 'automation')
+    expect(demoted).toMatchObject({ role: 'editor' })
+    expect(can(demoted, 'media.upload')).toBe(true)
+    expect(can(demoted, 'settings.read')).toBe(false)
+    // Deactivated, it stops; deleted, it is gone.
+    await updateTeamMember(system(), ann.id, { active: false })
+    expect(await resolveApiToken(anonymous(), made.raw, 'automation')).toBeNull()
+    await updateTeamMember(system(), ann.id, { active: true })
+    expect(await resolveApiToken(anonymous(), made.raw, 'automation')).not.toBeNull()
+    await deleteTeamMember(system(), ann.id)
+    expect(await resolveApiToken(anonymous(), made.raw, 'automation')).toBeNull()
+  })
+
+  it('expires and revokes automation tokens like the others', async () => {
+    const ann = await create('ann@example.com', 'admin')
+    const soon = new Date(Date.now() + 60 * 60 * 1000).toISOString()
+    const made = await createApiToken(as(ann), { name: 'script', kind: 'automation', expiresAt: soon, actions: ['media.read'] })
+    expect(await resolveApiToken(anonymous(), made.raw, 'automation')).not.toBeNull()
+    await test.db.update(tables.apiTokens).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(tables.apiTokens.id, made.token.id))
+    expect(await resolveApiToken(anonymous(), made.raw, 'automation')).toBeNull()
+    await test.db.update(tables.apiTokens).set({ expiresAt: new Date(Date.now() + 60_000) }).where(eq(tables.apiTokens.id, made.token.id))
+    await revokeApiToken(as(ann), made.token.id)
+    expect(await resolveApiToken(anonymous(), made.raw, 'automation')).toBeNull()
+    expect((await listAudit(as(ann), { action: 'tokens.manage' })).items[0]).toMatchObject({ summary: 'Revoked token script', meta: { kind: 'automation' } })
+  })
+
+  it('lists users and audit entries with filters, pagination and permissions', async () => {
+    const ann = await create('ann@example.com', 'admin')
+    const ed = await create('ed@example.com', 'editor')
+    await create('eve@example.com', 'editor')
+
+    // All three match case-insensitively; ordered by name (ann, ed, eve), page 2 holds ed.
+    const users = await listTeamMembers(as(ann), { search: '@EXAMPLE', perPage: 1, page: 2 })
+    expect(users).toMatchObject({ total: 3, page: 2, perPage: 1, items: [{ email: 'ed@example.com' }] })
+    expect(JSON.stringify(users)).not.toContain('passwordHash')
+    // Wildcards in the search match literally.
+    expect((await listTeamMembers(as(ann), { search: '%' })).total).toBe(0)
+    expect((await listTeamMembers(as(ann), { role: 'editor' })).items.map(user => user.email)).toEqual(['ed@example.com', 'eve@example.com'])
+
+    await expectCode(listAudit(as(ed), {}), 'FORBIDDEN')
+    const audit = await listAudit(as(ann), { via: 'cli', search: 'eve' })
+    expect(audit.total).toBe(1)
+    expect(audit.items[0]).toMatchObject({ actorId: null, actorName: 'CLI' })
+    const newestFirst = await listAudit(as(ann), {})
+    const oldestFirst = await listAudit(as(ann), { order: 'asc' })
+    expect(newestFirst.total).toBe(3)
+    expect(newestFirst.items[0]!.id).toBe(oldestFirst.items[2]!.id)
+
+    expect(await getCurrentTeamMember(as(ann))).toMatchObject({ email: 'ann@example.com', locale: null })
+    await expectCode(getCurrentTeamMember(anonymous()), 'UNAUTHORIZED')
+  })
+
+  it('deletes an account for good, keeping what they did but not who they are', async () => {
+    const ann = await create('ann@example.com', 'admin')
+    const bea = await create('bea@example.com', 'editor')
+    await createApiToken(as(ann), { name: 'site build', kind: 'read', userId: bea.id })
+    await setOwnLocale(as(bea), { locale: 'nl' }) // an audit entry by Bea
+
+    await expectCode(deleteTeamMember(as(bea), ann.id), 'FORBIDDEN')
+    await expectCode(deleteTeamMember(as(ann), ann.id), 'CONFLICT') // not yourself
+    await deleteTeamMember(as(ann), bea.id)
+    await expectCode(deleteTeamMember(as(ann), bea.id), 'NOT_FOUND')
+    expect((await listTeamMembers(as(ann), {})).items.map(user => user.email)).toEqual(['ann@example.com'])
+    expect(await test.db.$count(tables.apiTokens)).toBe(0)
+
+    // Her audit entry stays, pointing at no one but keeping her name as the record of who did it.
+    const own = (await listAudit(as(ann), { search: 'admin language' })).items[0]
+    expect(own).toMatchObject({ actorId: null, actorName: 'bea@example.com' })
+    const deletion = (await listAudit(as(ann), { search: 'Deleted a user account' })).items[0]
+    expect(deletion).toMatchObject({ summary: 'Deleted a user account (editor)', targetId: bea.id })
+    expect(JSON.stringify(deletion)).not.toContain('bea@')
+  })
+
+  it('never deletes the last active admin', async () => {
+    const ann = await create('ann@example.com', 'admin')
+    const cli = context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, 'cli')
+    await expectCode(deleteTeamMember(cli, ann.id), 'CONFLICT')
+  })
+
+  it('keeps the admin language each user chose, for emails to them', async () => {
+    const bea = await create('bea@example.com', 'editor')
+    expect(await setOwnLocale(as(bea), { locale: 'nl' })).toMatchObject({ email: 'bea@example.com', locale: 'nl' })
+    expect(await setOwnLocale(as(bea), { locale: 'nl' })).toMatchObject({ locale: 'nl' }) // unchanged: no second entry
+    const entries = (await listAudit(system(), { action: 'team.update', search: 'admin language' })).items
+    expect(entries).toHaveLength(1)
+    await expectCode(setOwnLocale(as(bea), { locale: 'de' } as never), 'VALIDATION')
+    await expectCode(setOwnLocale(anonymous(), { locale: 'en' }), 'UNAUTHORIZED')
+  })
+
+  it('never lets a person pass as a plugin: no "plugin:" names, and the audit log marks a plugin by its role (decision 0008)', async () => {
+    const bea = await create('bea@example.com', 'editor')
+    for (const name of ['plugin:storefront', 'Plugin:storefront', 'plugin :storefront']) {
+      await expectCode(updateOwnProfile(as(bea), { name }), 'VALIDATION')
+      await expectCode(createTeamMember(system(), { email: 'p@example.com', name, role: 'editor', password: PASSWORD }), 'VALIDATION')
+      await expectCode(updateTeamMember(system(), bea.id, { name }), 'VALIDATION')
+    }
+    expect(await updateOwnProfile(as(bea), { name: 'Bea, plugin: none' })).toMatchObject({ name: 'Bea, plugin: none' })
+    // A name chosen before this rule, or given to an actor some other way, is still only a name.
+    await recordAudit(test.db, { actor: { id: bea.id, role: 'editor', name: 'plugin:storefront' }, via: 'admin' }, { action: 'team.update', targetType: 'team-member', summary: 'Spoofed' })
+    await recordAudit(test.db, { actor: pluginActor('storefront'), via: 'api' }, { action: 'team.update', targetType: 'team-member', summary: 'By the plugin' })
+    const spoofed = (await listAudit(system(), { search: 'Spoofed' })).items
+    const real = (await listAudit(system(), { search: 'By the plugin' })).items
+    expect(spoofed).toMatchObject([{ actorId: bea.id, actorName: 'plugin:storefront', actorPlugin: null }])
+    expect(real).toMatchObject([{ actorId: null, actorName: 'plugin:storefront', actorPlugin: 'storefront' }])
+  })
+
+  it('refuses a plugin acting as itself where any signed-in user may go (decision 0008)', async () => {
+    const plugin = context(pluginActor('storefront'), 'api')
+    await expectCode(getCurrentTeamMember(plugin), 'FORBIDDEN')
+    await expectCode(setOwnLocale(plugin, { locale: 'nl' }), 'FORBIDDEN')
+    await expectCode(updateOwnProfile(plugin, { name: 'Shop' }), 'FORBIDDEN')
+  })
+})

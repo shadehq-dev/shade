@@ -6,8 +6,8 @@ import ts from 'typescript'
 /*
  * The import graph of SHADE's core (`shade/`), read with the TypeScript compiler's parser (no type checking): every
  * `import`, `export … from` and `import()` with a literal, in `.ts` files and in the scripts of `.vue` and `.astro`
- * files. Relative imports and `@shadestack/plugin-sdk/*` resolve to files; other packages are left out. Tests, test
- * fixtures (plugin fixtures included) and generated or local folders are not part of the graph.
+ * files. Relative imports and `@shadestack/plugin-sdk/*` resolve to files; other packages are left out. Tests and
+ * their helpers and fixtures (each package's `test/` folder) and generated or local folders are not part of the graph.
  */
 
 export interface Import {
@@ -23,7 +23,7 @@ export interface Graph {
   imports: Import[]
 }
 
-const SKIPPED_FOLDERS = new Set(['node_modules', '.data', '.astro', 'dist', 'fixtures'])
+const SKIPPED_FOLDERS = new Set(['node_modules', '.data', '.astro', 'dist', 'test'])
 const SOURCE = /\.(ts|vue|astro)$/
 const SKIPPED_FILES = /\.(test|spec)\.ts$|\.d\.ts$/
 

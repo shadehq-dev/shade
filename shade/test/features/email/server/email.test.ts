@@ -1,0 +1,253 @@
+// Users tells email which language an editor chose (registered at load, as in the API).
+import '../../../../features/team/server/kept-data'
+import { eq } from 'drizzle-orm'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+// The capability check the API runs (a plugin without `email` is refused), as the plugin manager registers it.
+import '../../../../features/plugin-manager/server/capabilities'
+import { loadPlugins } from '../../../../exports/plugins'
+import { asPlugin, systemContext, type ServiceContext } from '../../../../kernel/context'
+import { setPluginSwitch } from '../../../../kernel/plugins/switch'
+import * as tables from '../../../../exports/tables'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing'
+import { noopHooks } from '../../../../kernel/hooks'
+import { createVault } from '../../../../kernel/vault'
+import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit'
+import { createBrevoDriver } from '../../../../features/email/server/drivers/brevo'
+import type { EmailDriver } from '../../../../features/email/server/drivers/types'
+import { emailQueue, getEmailSettings, isEmailConfigured, listEmailLog, sendEmail, sendTestEmail, updateEmailSettings } from '../../../../features/email/server/email'
+import { runQueuedJobs } from '../../../../features/queue/server/queue'
+import { updateUserAccountSettings } from '../../../../features/users/server/users'
+import { attachmentContent } from '../../../../features/email/shared/email'
+
+describe('Brevo driver', () => {
+  it('posts the message to the API with the key, and reports refusals', async () => {
+    const calls: { url: string, init: RequestInit }[] = []
+    let status = 201
+    const driver = createBrevoDriver({
+      apiKey: 'xkeysib-test',
+      fetch: (async (url: string, init: RequestInit) => {
+        calls.push({ url, init })
+        return new Response(JSON.stringify(status === 201 ? { messageId: '1' } : { message: 'Key not found' }), { status })
+      }) as typeof fetch
+    })
+    await driver.send({ to: ['ann@example.org'], subject: 'Hoi', text: 'Tekst', replyTo: 'bob@example.org', from: { name: 'Voorbeeld', address: 'info@example.org' } })
+    expect(calls[0]!.url).toBe('https://api.brevo.com/v3/smtp/email')
+    expect((calls[0]!.init.headers as Record<string, string>)['api-key']).toBe('xkeysib-test')
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({
+      sender: { name: 'Voorbeeld', email: 'info@example.org' },
+      to: [{ email: 'ann@example.org' }],
+      subject: 'Hoi',
+      textContent: 'Tekst',
+      replyTo: { email: 'bob@example.org' }
+    })
+    status = 401
+    await expect(driver.send({ to: ['ann@example.org'], subject: 'x', text: 'y', from: { name: 'H', address: 'h@example.org' } })).rejects.toThrow('Brevo answered 401: Key not found')
+  })
+})
+
+describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
+  let test: TestDatabase
+  let sent: Parameters<EmailDriver['send']>[0][]
+  let failWith: string | null
+  const vault = createVault('a-test-secret-that-is-long-enough-to-use')
+
+  beforeEach(async () => {
+    test = await createTestDatabase()
+    sent = []
+    failWith = null
+  })
+  afterEach(async () => {
+    await test.drop()
+  })
+
+  const context = (role: 'admin' | 'editor' = 'admin', mail = true): ServiceContext => ({
+    db: test.db,
+    actor: { id: SYSTEM_ACTOR_ID, role, name: 'CLI' },
+    via: 'admin',
+    get files(): never {
+      throw new Error('unused')
+    },
+    rebuild: { request: () => {}, flush: async () => {} },
+    hooks: noopHooks,
+    vault,
+    ...(mail
+      ? {
+          mail: {
+            send: async (message) => {
+              if (failWith) throw new Error(failWith)
+              sent.push(message)
+            }
+          }
+        }
+      : {})
+  })
+
+  const settings = { driver: 'smtp' as const, fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: 'info@example.org' } }
+
+  it('stores settings with sealed secrets, and knows when it can send', async () => {
+    expect(await getEmailSettings(context())).toMatchObject({ settings: null, configured: false })
+    await expect(sendEmail(context(), { to: ['ann@example.org'], subject: 'x', text: 'y' }, { source: 'test' })).rejects.toMatchObject({ code: 'CONFLICT' })
+
+    const view = await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
+    expect(view).toMatchObject({ configured: true, secrets: { smtpPassword: true, brevoApiKey: false }, settings: { fromAddress: 'info@example.org' } })
+    const [row] = await test.db.select().from(tables.capabilitySettings)
+    expect(JSON.stringify(row)).not.toContain('geheim123')
+    expect(await isEmailConfigured(test.db)).toBe(true)
+
+    // Brevo needs its key before it is ready.
+    expect((await updateEmailSettings(context(), { ...settings, driver: 'brevo' })).configured).toBe(false)
+    expect((await updateEmailSettings(context(), { ...settings, driver: 'brevo', brevoApiKey: 'xkeysib' })).configured).toBe(true)
+
+    await expect(updateEmailSettings(context('editor'), settings)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(updateEmailSettings(context(), { ...settings, fromAddress: 'not an address' })).rejects.toMatchObject({ code: 'VALIDATION' })
+  })
+
+  it('sends from the configured sender and logs every attempt without the body', async () => {
+    await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
+    await sendEmail(context(), { to: ['ann@example.org'], subject: 'Nieuw bericht', text: 'Persoonlijke tekst', replyTo: 'bob@example.org' }, { source: 'forms' })
+    expect(sent).toEqual([{ to: ['ann@example.org'], subject: 'Nieuw bericht', text: 'Persoonlijke tekst', replyTo: 'bob@example.org', from: { name: 'Voorbeeld', address: 'info@example.org' } }])
+
+    failWith = 'Connection refused'
+    await expect(sendTestEmail(context(), { to: 'admin@example.org' })).rejects.toMatchObject({ code: 'CONFLICT', message: 'Sending failed: Connection refused' })
+
+    const log = await listEmailLog(context(), {})
+    expect(log.items).toMatchObject([
+      { subject: 'SHADE test email', source: 'test', status: 'failed', error: 'Connection refused' },
+      { subject: 'Nieuw bericht', source: 'forms', status: 'sent', to: ['ann@example.org'] }
+    ])
+    expect(JSON.stringify(await test.db.select().from(tables.emailLog))).not.toContain('Persoonlijke tekst')
+  })
+
+  it('sends core\'s own email only as the system or an admin, never as an editor or nobody (decision 0027)', async () => {
+    await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
+    const message = { to: ['ann@example.org'], subject: 'Nieuw bericht', text: 'Tekst' }
+    await expect(sendEmail(context('editor'), message, { source: 'forms' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(sendEmail(Object.create(context(), { actor: { value: null } }) as ServiceContext, message, { source: 'forms' })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+    // The services that send mail for a person, an editor too, send it as the system.
+    await sendEmail(systemContext(context('editor'), 'forms'), message, { source: 'forms' })
+    expect(sent).toHaveLength(1)
+  })
+
+  it('sends files with an email, keeps them while it waits to be tried again, and refuses odd ones', async () => {
+    await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
+    const invoice = { filename: 'factuur-2026-0001.pdf', contentType: 'application/pdf' as const, content: attachmentContent(new TextEncoder().encode('%PDF-1.4 factuur')) }
+    failWith = 'Connection refused'
+    await sendEmail(context(), { to: ['ann@example.org'], subject: 'Je factuur', text: 'Bijgevoegd.', attachments: [invoice] }, { source: 'shop' })
+    // The message, with its file, waits on the queue, not in the log.
+    const [job] = await test.db.select().from(tables.queueOutbox)
+    expect(job).toMatchObject({ queue: emailQueue.name, payload: { message: { attachments: [invoice] } } })
+    failWith = null
+    await runQueuedJobs(context(), 1)
+    expect(sent).toMatchObject([{ subject: 'Je factuur', attachments: [invoice] }])
+    expect(atob(sent[0]!.attachments![0]!.content)).toBe('%PDF-1.4 factuur')
+    // A name with a path, a type not on the list, or more than 10 MB together is refused, and logged.
+    for (const attachments of [
+      [{ ...invoice, filename: '../factuur.pdf' }],
+      [{ ...invoice, contentType: 'text/html' }],
+      [{ ...invoice, content: 'not base64!' }],
+      [{ ...invoice, content: attachmentContent(new Uint8Array(6 * 1024 * 1024)) }, { ...invoice, content: attachmentContent(new Uint8Array(5 * 1024 * 1024)) }]
+    ]) {
+      await expect(sendEmail(context(), { to: ['ann@example.org'], subject: 'Je factuur', text: 'x', attachments: attachments as never }, { source: 'shop' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    }
+  })
+
+  it('never keeps an email with a sign-in or reset link, not even to try again', async () => {
+    await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
+    failWith = 'Connection refused'
+    // The caller carries on (the person asks for a new link); the log shows the failure without the message.
+    await sendEmail(context(), { to: ['ann@example.org'], subject: 'Nieuw wachtwoord', text: 'https://admin.example.org/reset?token=geheim' }, { source: 'password-reset', link: true })
+    const rows = await test.db.select().from(tables.emailLog)
+    expect(rows).toMatchObject([{ subject: 'Nieuw wachtwoord', source: 'password-reset', status: 'failed' }])
+    expect(JSON.stringify(rows)).not.toContain('token=geheim')
+    expect(await test.db.select().from(tables.queueOutbox)).toEqual([])
+  })
+
+  it('labels a plugin\'s email with the plugin itself, and refuses a source it names', async () => {
+    await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
+    await loadPlugins([{ name: 'shop', version: '1.0.0', description: 'Sends email', capabilities: { email: {} } }, { name: 'quiet', version: '1.0.0', description: 'Sends none' }], { db: test.db, migrate: false, pluginsDir: '.' })
+    setPluginSwitch(['shop', 'quiet'], ['shop', 'quiet'])
+    try {
+      await sendEmail(asPlugin(context(), 'shop'), { to: ['ann@example.org'], subject: 'Je bestelling', text: 'x' })
+      await expect(sendEmail(asPlugin(context(), 'shop'), { to: ['ann@example.org'], subject: 'Vermomd', text: 'x' }, { source: 'password-reset' }))
+        .rejects.toMatchObject({ code: 'FORBIDDEN' })
+      await expect(sendEmail(asPlugin(context(), 'quiet'), { to: ['ann@example.org'], subject: 'Stil', text: 'x' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      expect(await test.db.select({ subject: tables.emailLog.subject, source: tables.emailLog.source }).from(tables.emailLog))
+        .toEqual([{ subject: 'Je bestelling', source: 'shop' }])
+    } finally {
+      await loadPlugins([], { db: test.db, migrate: false, pluginsDir: '.' })
+      setPluginSwitch([], [])
+    }
+  })
+
+  it('does not lose an email when the provider is down: it tries again later, then gives up', async () => {
+    await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
+    failWith = 'Connection refused'
+    // The caller is not told: the message waits in the log.
+    await sendEmail(context(), { to: ['ann@example.org'], subject: 'Je afspraak', text: 'Persoonlijke tekst' }, { source: 'bookings' })
+    // The source is only a label: mail labelled 'test' is retried like any other (architecture review, bug 9).
+    await sendEmail(context(), { to: ['ann@example.org'], subject: 'Ook later', text: 'x' }, { source: 'test' })
+    expect((await test.db.select().from(tables.emailLog).where(eq(tables.emailLog.subject, 'Ook later')))[0]).toMatchObject({ status: 'retrying' })
+    // Erased meanwhile (its person asked, decision 0018): the waiting email is not sent.
+    await test.db.delete(tables.emailLog).where(eq(tables.emailLog.subject, 'Ook later'))
+    const [waiting] = await test.db.select().from(tables.emailLog)
+    expect(waiting).toMatchObject({ status: 'retrying', attempts: 1, error: 'Connection refused' })
+    expect(JSON.stringify(waiting)).not.toContain('Persoonlijke tekst')
+
+    // The provider is back: the queue's next try sends it, and the job keeps nothing of it.
+    failWith = null
+    await runQueuedJobs(context(), 1)
+    expect(sent).toMatchObject([{ to: ['ann@example.org'], subject: 'Je afspraak' }])
+    expect(await test.db.select().from(tables.emailLog)).toMatchObject([{ status: 'sent', attempts: 2, error: null }])
+    expect(JSON.stringify(await test.db.select().from(tables.queueOutbox))).not.toContain('Persoonlijke tekst')
+
+    // Down for good: five more tries (the queue's backoff), then it is marked failed.
+    failWith = 'Connection refused'
+    await sendEmail(context(), { to: ['bob@example.org'], subject: 'Je bestelling', text: 'Nog een tekst' }, { source: 'shop' })
+    for (let attempt = 1; attempt <= emailQueue.retries + 1; attempt++) await runQueuedJobs(context(), attempt)
+    const [gaveUp] = await test.db.select().from(tables.emailLog).where(eq(tables.emailLog.subject, 'Je bestelling'))
+    expect(gaveUp).toMatchObject({ status: 'failed', attempts: 6, error: 'Connection refused' })
+    expect((await listEmailLog(context(), {})).items.find(item => item.subject === 'Je bestelling')).toMatchObject({ status: 'failed', attempts: 6 })
+    expect(sent).toHaveLength(1)
+  })
+
+  it('logs mails refused before sending, and filters the log by status', async () => {
+    await expect(sendEmail(context(), { to: ['ann@example.org'], subject: 'Nieuw bericht', text: 'y' }, { source: 'forms' })).rejects.toMatchObject({ code: 'CONFLICT' })
+    await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
+    await expect(sendEmail(context(), { to: ['geen adres'], subject: 'Kapot', text: 'y' }, { source: 'forms' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    failWith = 'Connection refused'
+    await sendEmail(context(), { to: ['bob@example.org'], subject: 'Later', text: 'y' }, { source: 'forms' })
+
+    const failed = (await listEmailLog(context(), { status: 'failed' })).items
+    expect(failed.map(entry => [entry.subject, entry.error])).toEqual([
+      ['Kapot', expect.stringContaining('Invalid input')],
+      ['Nieuw bericht', 'Email is not set up']
+    ])
+    const waiting = (await listEmailLog(context(), { status: 'retrying' })).items
+    expect(waiting).toMatchObject([{ subject: 'Later', status: 'retrying' }])
+    expect((await listEmailLog(context(), { status: 'sent' })).items).toEqual([])
+  })
+
+  it('refuses to switch email off while user accounts or a plugin need it (decision 6)', async () => {
+    await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
+    await updateUserAccountSettings(context(), { enabled: true })
+    // Brevo without a key cannot send: refused, and the settings stay as they were.
+    await expect(updateEmailSettings(context(), { ...settings, driver: 'brevo' })).rejects.toMatchObject({ code: 'CONFLICT', message: 'Email is still needed by user accounts: switch them off first' })
+    expect((await getEmailSettings(context())).configured).toBe(true)
+    // Other changes that keep it working are fine.
+    expect((await updateEmailSettings(context(), { ...settings, fromName: 'Voorbeeld Fietsenstalling' })).configured).toBe(true)
+  })
+
+  it('says when a stored secret can no longer be opened', async () => {
+    await updateEmailSettings(context(), { ...settings, driver: 'brevo', brevoApiKey: 'xkeysib' })
+    // The server's APP_SECRET changed: the vault cannot open the stored key any more.
+    const otherVault = Object.create(context(), { vault: { value: createVault('another-secret-that-is-long-enough-to-use') } }) as ServiceContext
+    expect(await getEmailSettings(otherVault)).toMatchObject({ configured: false, secretUnreadable: true, secrets: { brevoApiKey: true } })
+  })
+
+  it('writes the test email in the language of the admin who sends it', async () => {
+    await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
+    const [dutch] = await test.db.insert(tables.teamMembers).values({ email: 'anna@example.org', name: 'Anna', role: 'admin', locale: 'nl' }).returning()
+    await sendTestEmail(Object.create(context(), { actor: { value: { id: dutch!.id, role: 'admin', name: 'Anna' } } }) as ServiceContext, { to: 'anna@example.org' })
+    expect(sent[0]).toMatchObject({ subject: 'SHADE-testmail', text: 'Dit is een testmail van je SHADE-site. E-mail werkt.' })
+  })
+})

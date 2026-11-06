@@ -47,7 +47,7 @@ Applied in order by `pnpm db:migrate` (or at start with `MIGRATE_ON_START=true`)
 - A rename (a table, a column, a type, an enum value, or a name stored in rows: actions, audit actions, settings keys)
   is written by hand (`--custom`): `db:generate` asks whether a column was renamed or dropped and added, and a wrong
   answer drops the data. Its test runs it on a database holding data:
-  1. `databaseBefore('<tag>')` (`kernel/db/migration-testing.ts`) makes a database with every migration before it;
+  1. `databaseBefore('<tag>')` (`shade/test/testing/migrations.ts`) makes a database with every migration before it;
   2. the test inserts rows as SHADE wrote them under the old names, with plain SQL (the tables in code already have
      the new names), including rows the rename must leave alone (another kind of row, a name that only starts the
      same);

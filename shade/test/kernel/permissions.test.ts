@@ -1,0 +1,237 @@
+import { CreateTeamMemberInput, UpdateTeamMemberInput, type Actor } from '../../features/team/shared/auth'
+import { CORE_ACTIONS, type Action } from '../../kernel/actions'
+import { afterEach, describe, expect, it } from 'vitest'
+import { assertCan, assertSignedIn, can, registerActions, registerCollectionActions, resetPermissions, ROLE_PERMISSIONS, setPluginGrants, SYSTEM_ACTIONS } from '../../kernel/permissions'
+import { pluginActor, systemActor } from '../../kernel/actor'
+import { ShadeError } from '../../kernel/errors'
+// Collections with a site's pages (decision 0013: no longer built in): the entry-probe fixture's.
+import { probeCollections } from '../testing/fixtures/plugins/entry-probe/shared/collections'
+
+const actor = (role: Actor['role']): Actor => ({ id: '00000000-0000-4000-8000-000000000000', role, name: role })
+
+describe('ai role', () => {
+  const ai = actor('ai')
+
+  it.each(CORE_ACTIONS.filter(a => a.endsWith('.publish')))('cannot %s', (action) => {
+    expect(can(ai, action)).toBe(false)
+  })
+
+  it.each(CORE_ACTIONS.filter(a => a.endsWith('.delete')))('cannot %s', (action) => {
+    expect(can(ai, action)).toBe(false)
+  })
+
+  it.each<Action>(['team.manage', 'tokens.manage', 'settings.update', 'rebuild.trigger', 'rebuild.request', 'media.upload'])(
+    'cannot %s',
+    (action) => {
+      expect(can(ai, action)).toBe(false)
+    }
+  )
+
+  it('can read the site and draft pages, like any collection that grants it (cleanup step 4)', () => {
+    expect(can(ai, 'content.read')).toBe(true)
+    registerCollectionActions(probeCollections)
+    try {
+      expect(can(ai, 'collections.entry-probe-pages.read' as Action)).toBe(true)
+      expect(can(ai, 'collections.entry-probe-pages.update' as Action)).toBe(true)
+      expect(can(ai, 'collections.entry-probe-pages.publish' as Action)).toBe(false)
+    } finally {
+      resetPermissions()
+    }
+  })
+})
+
+describe('editor role', () => {
+  const editor = actor('editor')
+
+  it.each<Action>(['team.read', 'team.manage', 'tokens.manage', 'settings.update', 'plugins.manage', 'audit.read'])(
+    'cannot %s',
+    (action) => {
+      expect(can(editor, action)).toBe(false)
+    }
+  )
+
+  it('can publish and delete content', () => {
+    registerCollectionActions(probeCollections)
+    try {
+      expect(can(editor, 'collections.entry-probe-pages.publish' as Action)).toBe(true)
+      expect(can(editor, 'collections.entry-probe-pages.delete' as Action)).toBe(true)
+      expect(can(editor, 'media.delete')).toBe(true)
+    } finally {
+      resetPermissions()
+    }
+  })
+})
+
+describe('data tokens (decision 0006)', () => {
+  it('reach only their collections, read or write, within the role of their owner', () => {
+    registerCollectionActions([{ slug: 'posts' }, { slug: 'forms' }] as never)
+    try {
+      const writer = { role: 'editor' as const, grants: { posts: 'write' as const } }
+      const reader = { role: 'admin' as const, grants: { posts: 'read' as const } }
+      expect(can(writer, 'collections.posts.update' as Action)).toBe(true)
+      expect(can(writer, 'collections.posts.publish' as Action)).toBe(true)
+      expect(can(writer, 'collections.forms.read' as Action)).toBe(false)
+      expect(can(writer, 'content.read')).toBe(false)
+      expect(can(writer, 'media.upload')).toBe(false)
+      // An admin's token with a read grant reads that collection and nothing more.
+      expect(can(reader, 'collections.posts.read' as Action)).toBe(true)
+      expect(can(reader, 'collections.posts.create' as Action)).toBe(false)
+      expect(can(reader, 'team.manage')).toBe(false)
+      // Still within the owner's role: an ai user's write grant never publishes.
+      expect(can({ role: 'ai', grants: { posts: 'write' } }, 'collections.posts.publish' as Action)).toBe(false)
+    } finally {
+      resetPermissions()
+    }
+  })
+})
+
+describe('admin role', () => {
+  it('can do everything', () => {
+    expect(ROLE_PERMISSIONS.admin).toEqual(CORE_ACTIONS)
+    // Except reporting builds: that is the build token's alone.
+    for (const action of CORE_ACTIONS) expect(can(actor('admin'), action), action).toBe(action !== 'build.report')
+  })
+})
+
+describe('read tokens', () => {
+  it('only read, whatever the owner may do', () => {
+    const token = { ...actor('admin'), readOnly: true as const }
+    for (const action of CORE_ACTIONS) expect(can(token, action)).toBe(action.endsWith('.read'))
+    expect(() => assertCan(token, 'team.manage')).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }))
+    expect(can({ ...actor('ai'), readOnly: true }, 'rebuild.read')).toBe(false) // never more than the role
+  })
+
+  it('never report builds; only a build token does', () => {
+    expect(can({ ...actor('admin'), readOnly: true }, 'build.report')).toBe(false)
+    expect(can(actor('admin'), 'build.report')).toBe(false) // a session is not a build either
+    expect(can(actor('editor'), 'build.report')).toBe(false)
+    const build = { ...actor('admin'), readOnly: true as const, build: true as const }
+    for (const action of CORE_ACTIONS) expect(can(build, action), action).toBe(action.endsWith('.read') || action === 'build.report')
+    expect(can({ ...actor('editor'), readOnly: true, build: true }, 'build.report')).toBe(true)
+    expect(can({ ...actor('ai'), readOnly: true, build: true }, 'build.report')).toBe(false) // never more than the role
+  })
+})
+
+describe('assertCan', () => {
+  it('throws UNAUTHORIZED for anonymous callers', () => {
+    expect(() => assertCan(null, 'content.read')).toThrow(expect.objectContaining({ code: 'UNAUTHORIZED' }))
+  })
+
+  it('throws FORBIDDEN when the role lacks the action', () => {
+    expect(() => assertCan(actor('ai'), 'media.delete')).toThrow(ShadeError)
+    expect(() => assertCan(actor('ai'), 'media.delete')).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }))
+  })
+
+  it('passes silently when allowed', () => {
+    expect(() => assertCan(actor('editor'), 'media.delete')).not.toThrow()
+  })
+})
+
+// A test-only module action, added the same way a real module does it.
+declare module '../../kernel/actions' {
+  interface ActionRegistry {
+    'test-module.things.read': true
+    'test-module.things.manage': true
+  }
+}
+
+describe('registerActions (modules)', () => {
+  afterEach(() => resetPermissions())
+
+  it('grants module actions to admin automatically and to other roles only when listed', () => {
+    registerActions('test-module', ['test-module.things.read', 'test-module.things.manage'], {
+      editor: ['test-module.things.read']
+    })
+    expect(can(actor('admin'), 'test-module.things.manage')).toBe(true)
+    expect(can(actor('editor'), 'test-module.things.read')).toBe(true)
+    expect(can(actor('editor'), 'test-module.things.manage')).toBe(false)
+    expect(can(actor('ai'), 'test-module.things.read')).toBe(false)
+  })
+
+  it('denies unregistered module actions, even for admin', () => {
+    expect(can(actor('admin'), 'test-module.things.read')).toBe(false)
+  })
+
+  it('refuses actions outside the module namespace and duplicates', () => {
+    // @ts-expect-error — the type system already rejects foreign namespaces
+    expect(() => registerActions('other', ['test-module.things.read'])).toThrow()
+    registerActions('test-module', ['test-module.things.read'])
+    expect(() => registerActions('test-module', ['test-module.things.read'])).toThrow()
+  })
+})
+
+describe('collection actions', () => {
+  afterEach(() => resetPermissions())
+
+  it('adds the actions of collections registered later, keeping the earlier ones (the admin adds packages’ later)', () => {
+    registerCollectionActions([{ slug: 'posts' }] as never)
+    registerCollectionActions([{ slug: 'shop-items' }] as never)
+    expect(can({ role: 'editor' }, 'collections.posts.update' as Action)).toBe(true)
+    expect(can({ role: 'editor' }, 'collections.shop-items.update' as Action)).toBe(true)
+  })
+})
+
+describe('plugin actors (decision 0008)', () => {
+  afterEach(() => resetPermissions())
+
+  it('hold nothing by default, and are refused with what to declare', () => {
+    expect(ROLE_PERMISSIONS.plugin).toEqual([])
+    for (const action of CORE_ACTIONS) expect(can(pluginActor('quiet'), action)).toBe(false)
+    expect(() => assertCan(pluginActor('quiet'), 'media.read')).toThrow('Plugin "quiet" may not perform "media.read": it is not in the manifest\'s uses')
+  })
+
+  it('hold exactly what their plugin was granted, and never what stays with admins', () => {
+    registerCollectionActions([{ slug: 'posts' }] as never)
+    setPluginGrants('reader', ['collections.posts.read', 'media.read'])
+    expect(can(pluginActor('reader'), 'collections.posts.read' as Action)).toBe(true)
+    expect(can(pluginActor('reader'), 'media.read')).toBe(true)
+    expect(can(pluginActor('reader'), 'collections.posts.update' as Action)).toBe(false)
+    expect(() => setPluginGrants('reader', ['team.manage'])).toThrow('"team.manage" can never be granted to a plugin')
+    expect(() => setPluginGrants('reader', ['collections.nope.read'])).toThrow('is not an action SHADE knows')
+    // A refused grant changes nothing.
+    expect(can(pluginActor('reader'), 'media.read')).toBe(true)
+  })
+
+  it('are never given actions through a plugin\'s or a collection\'s default grants', () => {
+    expect(() => registerActions('lavish', ['lavish.things.read' as never], { plugin: ['lavish.things.read'] } as never)).toThrow('Cannot grant actions to the plugin role')
+    registerCollectionActions([{ slug: 'notes', access: { plugin: ['read'], editor: ['read'] } }] as never)
+    expect(can(pluginActor('lavish'), 'collections.notes.read' as Action)).toBe(false)
+  })
+})
+
+describe('the system actor (decision 0027)', () => {
+  afterEach(() => resetPermissions())
+  const system = systemActor('retention')
+
+  it('is named for its work in the audit log', () => {
+    expect(system).toMatchObject({ role: 'system', name: 'system: retention' })
+  })
+
+  it('holds exactly SYSTEM_ACTIONS of core\'s actions', () => {
+    for (const action of CORE_ACTIONS) expect(can(system, action), action).toBe((SYSTEM_ACTIONS as readonly string[]).includes(action))
+    expect(() => assertCan(system, 'team.manage')).toThrow('Core\'s own work (system: retention) may not perform "team.manage": it is not in SYSTEM_ACTIONS')
+  })
+
+  it('reads every collection but never writes, publishes or deletes, and gets no plugin\'s actions', () => {
+    registerCollectionActions(probeCollections)
+    registerActions('probe', ['probe.read' as never], { editor: ['probe.read' as never] })
+    const slug = probeCollections[0]!.slug
+    expect(can(system, `collections.${slug}.read` as Action)).toBe(true)
+    for (const verb of ['create', 'update', 'publish', 'delete']) expect(can(system, `collections.${slug}.${verb}` as Action)).toBe(false)
+    expect(can(system, 'probe.read' as Action)).toBe(false)
+    expect(() => registerActions('other', ['other.read' as never], { system: ['other.read'] } as never)).toThrow('Cannot grant actions to the system role')
+  })
+
+  it('is nobody signed in', () => {
+    expect(() => assertSignedIn(system)).toThrow('Core\'s own work is not a signed-in user')
+  })
+})
+
+describe('the plugin role is no user’s (decision 0008)', () => {
+  it('cannot be given to an account, so it never gets a custom role either (0006)', () => {
+    expect(CreateTeamMemberInput.safeParse({ email: 'bot@example.test', name: 'Bot', role: 'plugin' }).success).toBe(false)
+    expect(UpdateTeamMemberInput.safeParse({ role: 'plugin' }).success).toBe(false)
+    // A plugin actor that says it has a custom role still holds only its plugin's grants.
+    expect(can({ role: 'plugin', plugin: 'quiet', customRole: 'blog-editor' }, 'media.read')).toBe(false)
+  })
+})

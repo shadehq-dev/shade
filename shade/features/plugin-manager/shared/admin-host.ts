@@ -38,7 +38,7 @@ export const ADMIN_HOST_IMPORTS = [
 /**
  * The admin's components a plugin's screens build their forms with (decision 0009), by name in a template as in a
  * feature's own screen (`<FieldForm :fields="fields" v-model="values" />`), so they don't copy them. Part of the SDK's
- * promise, like the names above: the admin provides each of them (`apps/admin/scripts/plugin-host.test.ts`).
+ * promise, like the names above: the admin provides each of them (`apps/admin/test/app/plugin-host.test.ts`).
  * - `FieldForm`: a form from a list of field descriptors (`fields`, `v-model`, `issues` from a VALIDATION answer, with
  *   `issuePrefix` stripped from their paths, `disabled`); every field through `FieldRenderer`;
  * - `FieldRenderer`: one field with its label, help and the server's message for it (`field`, `v-model`, `path`);

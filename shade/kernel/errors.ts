@@ -38,7 +38,7 @@ export class ShadeError extends Error {
 /**
  * An error helper (decision 0029): by key, `notFound({ key, params }, 'English sentence')`; with nothing, `notFound()`,
  * its own sentence by its key in the shell's texts (`common.errors.*`). A sentence alone (`notFound` with a string) is
- * left for plugins' `errors.nl.json`; core's messages all have a key (`apps/admin/scripts/messages.test.ts`).
+ * left for plugins' `errors.nl.json`; core's messages all have a key (`apps/admin/test/checks/messages.test.ts`).
  */
 export interface ErrorHelper {
   (message?: string): ShadeError

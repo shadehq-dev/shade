@@ -1,0 +1,18 @@
+---
+// A page as a site writes one, for the tests: resolved in its frontmatter, `ShadeTree` inside a layout.
+import { resolvePage, type RenderInput } from '@shadestack/render'
+import { applyCacheHeaders } from '../../../src/tree/cache'
+import ShadeTree from '../../../src/tree/ShadeTree.astro'
+import SlowLayout from './SlowLayout.astro'
+
+interface Props {
+  input: RenderInput
+  apply: boolean
+}
+
+const { input, apply } = Astro.props
+const result = resolvePage(input)
+if (apply) applyCacheHeaders(Astro, result)
+---
+
+<SlowLayout><ShadeTree result={result} /></SlowLayout>

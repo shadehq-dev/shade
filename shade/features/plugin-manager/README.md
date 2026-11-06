@@ -116,7 +116,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   capability, from the forms feature part ([Forms](../forms/README.md)); each capability is worded under
   `plugins.capabilities.describe`. The SDK's content services are exported
   by `shade/plugin-sdk/server.ts` (entries from `features/entries/server`, media from media's front door).
-- **No catalog:** SHADE ships no plugin (decision 0007). `shade/kernel/plugins/fixtures` holds core's fixture
+- **No catalog:** SHADE ships no plugin (decision 0007). `shade/test/testing/fixtures/plugins` holds core's fixture
   plugins for its tests; `scripts/plugin-names.mjs` keeps core from naming a plugin (see *Writing a plugin*).
 - **Startup:** `apps/api/src/bootstrap/runtime.ts` loads the server packages once (`loadPlugins`, with any `SHADE_DEV_PLUGINS` folders in development): validation,
   a plugin whose `shade` range doesn't include `SHADE_VERSION` stops the start, naming both;
@@ -247,7 +247,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   pages, pages and entries outside `/plugins/<name>/`; lists every problem and registers nothing; refuses admin parts
   in untrusted plugins; adds no ability; hands every signed-in editor widgets and panels, settings sections only to
   admins. `shade/plugin-sdk/tools/package.test.ts`: widgets, panels and settings sections compiled like pages, forms
-  from the host's `FieldForm`. `apps/admin/scripts/plugin-host.test.ts`: the admin has every `ADMIN_HOST_COMPONENTS`
+  from the host's `FieldForm`. `apps/admin/test/app/plugin-host.test.ts`: the admin has every `ADMIN_HOST_COMPONENTS`
   name and every field kind's editor is on the list. `e2e/tests/slots.spec.ts` with the `slot-probe` fixture (installed
   switched off, switched on by the spec): the dashboard's widgets for an admin, a throwing widget leaving the
   dashboard working with its error in the log, the sidebar group, the panel reading the entry read-only and renaming
@@ -359,12 +359,12 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   marks the route (its `http` and `users` lines) and the grants *New*, each grant in plain words with its name; uploading an update shows the trusted consent with its capabilities, then
   *After a restart*, the restart notice, and removal; a package changed after signing (`tampered-probe`, seeded by
   `e2e/server.ts`) is *Not running* with the reason, in English and in Dutch. The packages are made from
-  `shade/kernel/plugins/fixtures/package-probe` by `e2e/fixtures/make-packages.ts`, signed with a key that is not
+  `shade/test/testing/fixtures/plugins/package-probe` by `e2e/fixtures/make-packages.ts`, signed with a key that is not
   kept (`e2e/fixtures/trusted-keys.ts`).
 - `site/e2e/site.spec.ts`: the same package's head part, fetched by the site build and rendered in every page's head.
 - `packages/astro/src/integrations/plugin-sites.test.ts`: fetching the site parts with the token (none from an older
   API), writing each into its own emptied folder, never outside it, and the virtual module.
-- `apps/admin/scripts/plugin-host.test.ts`: the admin's host provides exactly the names pages are compiled against;
+- `apps/admin/test/app/plugin-host.test.ts`: the admin's host provides exactly the names pages are compiled against;
   `shade/plugin-sdk/tools/admin-theme.test.ts`: the SDK's copy of the admin theme equals the admin's.
 - `shade/plugin-sdk/tools/template.test.ts`: `shade-plugin init` writes a plugin that loads in development mode,
   validates, packages and has its texts in both languages; it refuses a name a plugin may not have and an existing
@@ -394,7 +394,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   dialog (impact report, the route answers 404 again, its admin page says it is switched off); a plugin's capabilities
   on its card (`PluginCapabilitiesList.vue`, `lead-probe`): required and active, and its optional email switched on
   and off by an admin.
-- Core's fixture plugin is `shade/kernel/plugins/fixtures/package-probe` (`dev-probe`): a table with its own
+- Core's fixture plugin is `shade/test/testing/fixtures/plugins/package-probe` (`dev-probe`): a table with its own
   migration, a public and a signed-in route, an admin page with texts and Dutch labels, a sidebar entry and a site
   head part. `e2e/fixtures/make-packages.ts` builds the e2e packages from it; the packaging tests build it too.
 - A plugin's own browser tests: `e2e/plugins.ts` (`SHADE_E2E_PLUGINS`: package, sign with a key made for the run,

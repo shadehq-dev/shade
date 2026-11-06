@@ -138,8 +138,8 @@ What [Services](https://docs.shadehq.dev/guide/plugins/services) in the docs is 
 - `apps/api/src/orchestrators/host.test.ts`: the adapter's requests with the token (the service's token in the
   start's body only), logs and metrics, and its errors.
 - `apps/api/src/config.test.ts`: `SHADE_HOST_URL` and `SHADE_HOST_TOKEN`, both or neither.
-- `apps/api/src/routes/access-table.ts`: the eleven routes, admins only.
-- `shade/exports/service-access.ts`: each service checks its permission first.
+- `apps/api/test/sweep/access-table.ts`: the eleven routes, admins only.
+- `shade/test/contract/service-access.ts`: each service checks its permission first.
 - `shade/features/errors/server/alerts.test.ts`: the `services` rule, throttled like the others.
 - `shade/kernel/plugins/loader.test.ts`: `services.*` is never a plugin's.
 - `e2e/tests/services.spec.ts`: a declaration that is not JSON and one with a forbidden use refused with the reason;

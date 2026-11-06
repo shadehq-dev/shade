@@ -155,7 +155,7 @@ pages](https://docs.shadehq.dev/guide/users-and-security/user-accounts) in the d
   for an ability it cannot read; `controllers/users.ts` and `routes/api.ts`: the admin's routes.
 - `shade/plugin-sdk/server.ts`: `inScope(column, user, ability)` and `assignUserRole(ctx, by, { user, role, scope, take })`.
 - `features/errors/server/alerts.ts`: the rule `user-roles`.
-- The fixture `shade/kernel/plugins/fixtures/user-probe` (was `visitor-probe`): roles `member`, `helper` and
+- The fixture `shade/test/testing/fixtures/plugins/user-probe` (was `visitor-probe`): roles `member`, `helper` and
   `keeper` per place (`user_probe_places`), routes that need their abilities.
 
 ## Tests

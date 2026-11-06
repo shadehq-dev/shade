@@ -1,0 +1,11 @@
+---
+// The conformance suite's code component `badge` (decision 0021) in Astro.
+import ShadeNodes from '../../../src/tree/ShadeNodes.astro'
+import type { CodeComponentProps } from '../../../src/tree/code'
+
+type Props = CodeComponentProps
+
+const { node, code, context } = Astro.props
+---
+
+<div class="badge" data-tone={String(node.props.tone ?? '')}><strong>{String(node.props.label ?? '')}</strong><ShadeNodes nodes={node.slots.children ?? []} code={code} context={context} /></div>
