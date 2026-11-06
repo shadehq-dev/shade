@@ -4,7 +4,7 @@ Where this part of SHADE lives in the code and which tests cover it. Keep it tru
 code it describes.
 
 What [User accounts and personal
-pages](https://docs.shadehq.dev/guide/website-and-publishing/visitors) in the docs is made of in the code, and its tests.
+pages](https://docs.shadehq.dev/guide/users-and-security/user-accounts) in the docs is made of in the code, and its tests.
 
 ## Code
 
