@@ -5,7 +5,7 @@ code it describes.
 
 ## Publishing and preview
 
-What [Publishing and preview](https://docs.shadehq.dev/guide/website-and-publishing/publishing) in the docs is made of in the code, and its tests.
+What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishing) in the docs is made of in the code, and its tests.
 
 ### Code
 
@@ -182,7 +182,7 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/website-and-publish
 
 ## The website
 
-What [The website](https://docs.shadehq.dev/guide/website-and-publishing/website) in the docs is made of in the code, and its tests.
+What [The website](https://docs.shadehq.dev/guide/website/the-site) in the docs is made of in the code, and its tests.
 
 ### Code
 
