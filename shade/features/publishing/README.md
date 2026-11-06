@@ -257,3 +257,84 @@ What [The website](https://docs.shadehq.dev/guide/website/the-site) in the docs 
   on the runner. Without `SITE_IMAGES` the spec is skipped. Locally it needs Docker:
   `SITE_IMAGES=1 pnpm test:e2e` in `site/`. Only the `shade-e2e-site-*` containers are removed
   afterwards; the images stay, as a build cache.
+
+## Behaviour in detail
+
+Facts the guide used to give, kept here for developers.
+
+- The website: The site is an Astro app (`shadehq-dev/shade-site`, `site/` in the workspace) that prerenders HTML
+  files, images and a Pagefind index; a small Node server beside them serves draft previews and server islands. Client
+  sites never use Nuxt UI; every component styles itself with the theme's CSS variables only.
+- The website: Building pages: `site/src/lib/shade.ts` creates the sdk client (`createShadeClient` from `shade/sdk`)
+  with `SHADE_API_URL` and `SHADE_API_TOKEN`, calling core's `/api/v1/content/site`, `/media`, `/data/:name`,
+  `/collections/:slug[/:idOrSlug]` and the website plugin's `/api/v1/content/website/pages`, `/pages/by-slug`,
+  `/redirects`, `/preview`. `src/pages/[...slug].astro` asks for every published page in every visible language
+  (`shade.pages()`) and every redirect and prerenders one HTML file per page; the page with slug `404` is skipped. Per
+  page it fetches the page (`shade.page(slug, locale)`), the site data per language (settings, theme, navigation,
+  footer, links; fetched once per language; a hidden language falls back to the default's) and the site's styles as the
+  last publish compiled them (once per build). The page's tree (`page.tree`, editor plan C3) is resolved by
+  `@shadestack/render` (`resolvePage`, with the page's media) and drawn by `ShadeTree` (`site/src/lib/page.ts`); the
+  preview, the 404 page and the canvas use the same. The public read models (`PublishedPage`, `PublishedSiteData`) come
+  from `shade/features/publishing/server/public.ts`: translated text, SEO with defaults applied, media inlined, links
+  as paths, and `alternates` (the page's path in every visible language).
+- The website: Rich text is rendered from the editor's JSON without `set:html`, through a whitelist: paragraph, heading
+  (levels 2-4, clamped), bullet list, ordered list, list item, blockquote, hard break, text; marks bold, italic,
+  underline, code, link. Link hrefs must be `http(s)://`, `mailto:`, `tel:`, a relative path (`/...`, not `//...`) or
+  `#...`; others render as plain text; new-tab links get `rel="noopener noreferrer"`; unknown nodes are dropped.
+- The website: Frame: `Base.astro` puts the theme as one inline `:root{...}` rule (`themeToCss`), web fonts first as
+  `@font-face` (`fontFacesCss`), font files copied into `/media/`; header and footer come from
+  `packages/astro/src/site`; the footer's `{year}` is the build's year in the HTML and a small script puts in the
+  visitor's year; the frame's own words are in `packages/astro/src/site/words.ts` (skip link to `<main id="content">`,
+  header names Menu, Hoofdmenu/Main, Taal/Language).
+- The website: Images: `Image.astro` (`packages/astro/src/site`) renders a `<picture>` with AVIF and WebP sources of
+  every variant (`url widthw`) and a `sizes` attribute, the original as fallback `<img>` with `width`/`height` and the
+  alt text in the page's language; `fit="cover"` crops around the focal point; lazy by default, the hero image eager
+  with `fetchpriority="high"`. After the build the `staticMedia` integration
+  (`packages/astro/src/integrations/static-media.ts`) scans every `.html`, `.xml`, `.json`, `.css` and `.txt` file for
+  URLs under the media base (`SHADE_MEDIA_BASE_URL`, default `<SHADE_API_URL>/uploads`), downloads each file once into
+  `/media/<key>` (6 at a time, 2 retries) and rewrites the references; a missing file (404) fails the build; files
+  already there with the same size are skipped; PDFs a page links to are copied the same way; drafts in `/preview` keep
+  SHADE's URLs.
+- The website: Search: the `searchIndex` integration (`packages/astro/src/integrations/search-index.ts`) runs Pagefind
+  over the output and writes `/pagefind`; only `<main>` is indexed (the layout marks it `data-pagefind-body`, not on
+  noindex pages); Pagefind groups pages by `<html lang>`; a page's search box is a client island's `searchSite` (editor
+  plan C5c); search also works on the `preview` target and the runner's Node server, since Astro's standalone server
+  serves `dist/client` where the index is written (the browser tests search on that server).
+- The website: SEO: Open Graph `og:type` website, `og:site_name`, `og:title`, `og:description`, `og:url` (the
+  canonical), `og:image`, `og:image:alt`, `twitter:card` (`summary_large_image` with an image, `summary` without);
+  `hreflang` for every language the page exists in plus `x-default`, only with more than one; `<meta name="robots"
+  content="noindex, nofollow">` for hidden pages, previews, the not-found page and `/account`; `/sitemap.xml` is a
+  sitemap index of `/sitemap-<code>.xml` with `<lastmod>` and `xhtml:link` alternates, built by `src/lib/sitemap.ts`;
+  `/robots.txt` disallows `/preview`.
+- The website: Not-found page: `src/pages/404.astro` and `src/pages/[lang]/404.astro` (component
+  `src/components/NotFoundPage.astro`) render the published page whose default-language slug is `404`, found by its id;
+  Caddy serves `/<language>/404.html` for a missing path under a language when the build has one, else `404.html`, with
+  status 404.
+- The website: Accessibility in the site's components: `<html lang>` per page; `hreflang` and `lang` on language links;
+  `aria-current="page"` on the current menu item; dropdowns and accordions are native `<details>`; the phone menu
+  button has `aria-expanded` and `aria-controls`; `:focus-visible` outlines; `prefers-reduced-motion` turns off
+  transitions; help text linked with `aria-describedby`; results in an `aria-live` status; the honeypot is
+  `aria-hidden` and out of the tab order; icons `aria-hidden` unless labelled.
+- The website: Scripts visitors load: the islands' runtime; the plugins' head parts (the analytics plugin's beacon, not
+  in previews); Astro's server-island loader fetching `/_server-islands/*`; the canvas script `src/scripts/canvas.ts`
+  only on `/preview/canvas`. Browsers post to the address in the `shade-user-api` meta tag (`SHADE_USER_URL`, default
+  `SHADE_API_URL`) under `/api/v1/user/*`.
+- The website: Preview routes: `/preview?token=...` and `/preview/canvas?token=...` are the only server-rendered routes
+  (`prerender = false`); they send `cache-control: no-store` and `x-robots-tag: noindex, nofollow` and may only be
+  framed by the admin (`frame-ancestors`); server islands render at once as for a signed-out visitor.
+- Rebuild trigger details: the system actor (CLI, jobs) is not stored as the requester, the first real user of the
+  burst is; on shutdown SHADE fires a pending burst before closing; requesting a rebuild never fails the change that
+  caused it. Per rebuild: the other frontends' webhooks, then each plugin's rebuild (the website plugin's calls the
+  site's webhook and logs it), reasons deduplicated. Plugins ask for a rebuild with `requestRebuild`, which needs
+  `rebuild.request` in the plugin's `uses` (its own actor). Over MCP `rebuild.read`, `rebuild.trigger`, `build.report`
+  and `rebuild.request` are on the never-exposed list (`shade/features/ai/server/mcp/tools.ts`). Reporting a build
+  needs the build token (the site runner).
+- Previews: preview tokens are signed with `APP_SECRET` (HMAC-SHA256, at least 32 characters), name one page version
+  and optionally a language, and name the plugin that made them (only that plugin reads them back); the editor gets a
+  new link a minute before its link expires and passes the token to the canvas (the canvas protocol's `token`). `GET
+  /preview?token=…` is server-rendered, marked `noindex` and `no-store`, framed only by the site itself and the admin
+  (`frame-ancestors`); a missing token answers `400`. The static-site Caddy (`site/Caddyfile`) answers `404` for
+  `/preview*`; `Caddyfile.runner` proxies `/preview*` to the build's Node server. The build and the preview server read
+  SHADE over HTTP (`/api/v1/content/*`) with `SHADE_API_TOKEN`, an API token of kind `build`; the draft endpoint
+  `/api/v1/content/website/preview` needs both that token (a `read` token whose user has `content.read` also works) and
+  a valid preview token. The site's Caddy answers HTML with `Cache-Control: max-age=0, must-revalidate`.

@@ -54,3 +54,31 @@ What [AI assistants (MCP)](https://docs.shadehq.dev/guide/ai/assistants) in the 
 
 The AI change review is one case of the general review step (decision 0012): see
 [Publishing and preview](../publishing/README.md).
+
+## Behaviour in detail
+
+Facts the guide used to give, kept here for developers.
+
+- The `ai` role has `content.read`, `media.read`, `theme.read` and `media.update`, plus the `collections.<slug>.*`
+  permissions a collection grants it in its `access` setting (pages and posts grant `read`, `create` and `update`). The
+  MCP server registers only tools: no MCP resources or prompts. Core's tools (media tools, `list_data_sources`) are in
+  `shade/features/ai/server/mcp/tools.ts`; the `website_*` tools are the website plugin's (`server/mcp.ts`), its
+  translation in `translatePageTexts` (`server/pages.ts`). Collection tools need the collection's `ai: { read, write }`
+  option and the matching `collections.<slug>.<verb>` permission; `update_draft_entry` needs the `baseVersionId` from
+  `get_entry`; `website_add_node` takes `list: slot:<name>` for an instance's slot; `commerce-products` has `ai: {
+  read: true, write: true }`. Plugin tools come from the manifest's `mcp.tools` with exposure `safe-for-ai` (never
+  `admin-only`).
+- Hard limits are `MCP_FORBIDDEN_ACTIONS`: the server refuses to start if a tool uses one, and collection tools may
+  only compute `read`, `create` or `update`. The media service refuses focal point or filename changes from an AI user
+  with FORBIDDEN; alt text on an image used by published content is CONFLICT ("This image is on the live site…"). The
+  AI changes screen is `/ai-changes`; revert is `POST /api/ai-changes/:versionId/revert?collection=…`, allowed with
+  `collections.website-pages.update` or the collection's own update action.
+- The MCP endpoint `/api/mcp` (GET and POST) uses Streamable HTTP in stateless mode: a fresh server per request, no
+  session kept. It needs `Authorization: Bearer shd_…` with a token of kind `mcp` of an active `ai` user, otherwise
+  401; the route checks the role again (403). Each tool call is checked again in the server (context `via: mcp`, actor
+  an `ai` user, the action allowed over MCP and granted) and its input re-parsed with the tool's schema. ShadeErrors
+  come back as `CODE: message` plus each validation issue; anything else is "Internal error" (no stack traces). The
+  rate limit (120 a minute per token) is counted after the token check; the usual JSON body size limit applies. Page
+  tools read the current draft and save with it as the base version (CONFLICT instead of overwriting); impossible tree
+  operations are VALIDATION; the draft save skips identical content; writes are audited with `via: mcp`;
+  `website_get_page` returns `draftVersionId`, passed back as `baseVersionId`.

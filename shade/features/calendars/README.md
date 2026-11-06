@@ -59,3 +59,32 @@ What [Calendars and time slots](https://docs.shadehq.dev/guide/services/scheduli
   refused. `e2e/tests/settings.spec.ts`: setting the site's time zone.
 - `site/e2e/site.spec.ts`: a visitor books a free time with the booking block on the site (calendar seeded in
   `e2e/site-server.ts`).
+
+## Behaviour in detail
+
+Facts the guide used to give, kept here for developers.
+
+- `CalendarEditor` (`admin/components/CalendarEditor.vue`) receives the calendar settings and emits the whole settings
+  object when saved; the plugin's page sends it to its own API route. Today it is on the appointments plugin's page
+  `/plugins/appointments/appointments`, tab Opening hours. Admins get every registered plugin permission automatically
+  (`shade/kernel/permissions.ts`).
+- The time zone is the site setting `timeZone` (default `Europe/Amsterdam`, every IANA zone the server knows); a
+  `timeZone` stored in a calendar by an older version is ignored. Time conversion (`shade/kernel/time.ts`) uses the
+  platform's `Intl` only, no date library.
+- The appointments booking form loads free slots from `GET /api/v1/user/appointments/slots?offset=…&days=…`, which
+  counts days from the business's today and returns the slots, the time zone, the dates it covered and the last
+  bookable date; booking goes through `POST /api/v1/user/appointments/book`.
+- `CalendarSettings` (`shade/features/calendars/shared/calendars.ts`): `slotMinutes` 5-480 (default 30), `capacity`
+  1-100 (1), `bufferMinutes` 0-240 (0), `week` exactly 7 days with max 4 periods each, times `HH:MM`, `from` before
+  `to`, no overlap (all closed), `closed` max 366 dates with a note of max 100 (past dates dropped on save),
+  `noticeMinutes` 0-43,200 (120), `daysAhead` 1-365 (60); invalid settings are VALIDATION.
+- `availableSlots` takes two local dates (`from`, `to`, in the site's time zone); `to` may not be before `from`; the
+  range is cut, not refused, to at most 62 days and to `daysAhead` days after today; each slot is returned with `left`
+  (`capacity` minus the overlapping non-canceled bookings).
+- `reserveSlot`: a start not on the calendar's grid, on a closed day, within the notice or past the horizon is CONFLICT
+  ("This time cannot be booked"); a start that is not a time is VALIDATION; a full slot is CONFLICT ("This time is
+  fully booked"); the calendar row is locked during the check and insert; another plugin's calendar is NOT_FOUND; it
+  runs in `ctx.db`'s transaction when that is one. `cancelBooking(ctx, id)` marks the booking `canceled`; an unknown
+  booking or another plugin's is NOT_FOUND; also in the caller's transaction. The appointments plugin keeps who booked
+  in `appointments_bookings`, linked through `booking_id`; the audit entry `calendars.hours.update` is on target type
+  `calendar`.

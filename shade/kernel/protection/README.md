@@ -124,3 +124,115 @@ What [Request protection](https://docs.shadehq.dev/guide/users-and-security/prot
   Content-Security-Policy violation, icons included. `site/e2e/site.spec.ts` fails any site test that
   causes a violation (forms, shop, search, user accounts, preview). No Playwright test
   covers rate limits or the 429 messages on the site.
+
+## Behaviour in detail
+
+Facts the guide used to give, kept here for developers.
+
+- Sign-in and every other change sent from another website are refused (403, `sameOrigin`), so another site cannot sign
+  a visitor's browser in to an account here (login CSRF).
+- Full table of rate-limited routes (limit / window / key): `POST /api/auth/login` 10/15 min/IP; `POST
+  /api/auth/two-factor` 10/15 min/IP (separate budget from login); `/api/auth/passkey/generate-authenticate-options`
+  and `/api/auth/passkey/verify-authentication` 10/15 min/IP, a budget each; `POST/GET /api/mcp` 120/1 min/API token;
+  `POST /api/v1/user/forms/:id/submit` 5/10 min/IP; `POST /api/v1/user/analytics/hit` 120/1 min/IP; `GET
+  /api/v1/user/appointments/slots` 120/10 min/IP; `POST /api/v1/user/appointments/book` 5/10 min/IP; `POST
+  /api/v1/user/commerce/checkout` 10/1 min/IP; `GET /api/v1/user/commerce/stock` 120/1 min/IP; `GET
+  /api/v1/user/commerce/cart` 120/1 min/IP; `GET /api/v1/user/commerce/orders/:id/status` 60/1 min/IP; `POST
+  /api/v1/user/auth/*` 10/1 min/IP, a budget per action (`user.auth.sign-in`, …); `POST /api/v1/user/auth/sign-in/*` on
+  top 20/15 min per account (the address signed in with); `POST /api/v1/user/auth/sign-up/email` and
+  `send-verification-email` on top 3 together/1 h per account (the address the email goes to); `POST
+  /api/v1/user/auth/request-password-reset` on top 3/1 h per account, own budget; `POST /api/v1/user/account/confirm`
+  10/1 min/IP and on top 10/15 min per confirmation link; `GET /api/v1/user/auth/*` 120/1 min/IP; `GET
+  /api/v1/user/account/data` 10/1 h/IP; `POST /api/v1/user/payments/webhook` 300/1 min/IP; plugin user route (`auth:
+  'user'`) default 60/1 min per user; every plugin user route before the session is read 300/1 min/IP; `POST
+  /api/v1/user/errors` 30/10 min/IP (site origin only, 16 KB). Budget names such as `forms.submit` or `commerce:POST
+  /checkout`. A user's sign-in/email request without an email address is refused (422) before Better Auth sees it.
+- The client key is an HMAC (keyed hash) of the IP or token with `APP_SECRET`, cut to 32 characters; the IP or token is
+  never stored.
+- Every limited response carries `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset` (seconds until the
+  window ends); a refused one also `Retry-After`. The 429 body is `{ error: { code: 'RATE_LIMITED', message: 'Too many
+  requests. Try again later.' } }`; the admin's Dutch text comes from the admin's message dictionary. With Redis down:
+  503 "Requests cannot be counted just now. Try again shortly." with `Retry-After: 5`. Counting is one atomic step in
+  Redis shared by every container, so parallel requests never slip past and more containers never mean more requests; a
+  Redis restart starts counts again.
+- Editor sign-in is counted after the input is parsed: malformed requests are refused (422) without counting. The MCP
+  limit is applied after the token check, so requests with an invalid token get 401 and are not counted. Every other
+  route (the admin API, the content API for the site build, uploads) has no rate limit. Rate limits on plugin routes
+  run before authentication, so floods are refused cheaply. A plugin with a public route counted per token, or a limit
+  below one request or a window under a second, is refused by the loader (decision 0011).
+- User accounts use SHADE's limiter: Better Auth's own is off, because it keeps its counts in each process's memory and
+  cannot see the visitor's address behind the proxy. SHADE counts sign-in and sign-up before Better Auth (decision
+  0006), so a flaw in Better Auth's own limiter (it once counted IPv6 addresses one by one) never opens sign-in. The
+  path is read as a router would match it: `//sign-in/email` or `/SIGN-IN/email` counts against the same budget as
+  `/sign-in/email`. A /48 network (cheap from tunnel brokers and many hosts) holds 65,536 /64s, hence the per-account
+  limits.
+- Client IP: `X-Forwarded-For` plus the connection's address, read from the right past SHADE's own proxies on the
+  internal network (10/8, 172.16/12, 192.168/16, loopback, link-local, IPv6 ULA; `shade/kernel/internal-networks.ts`);
+  what a visitor writes in the header ends up further left and is ignored. Better Auth reads it the same way
+  (`trustedProxies`), and the site's Caddy keeps the visitor's address in the header (`trusted_proxies static
+  private_ranges`). The token key is the bearer token from the `Authorization` header. One connection usually holds a
+  whole IPv6 /64, so a fresh address inside it gets no new budget.
+- The `protection.rate-limited` audit entry has target type `route` (the limit's name) and meta the client's hashed
+  key, never the IP.
+- Idempotency rules: only plugin routes marked `idempotent` require a key (today only `POST
+  /api/v1/user/commerce/checkout`); header `Idempotency-Key`, 8–128 printable ASCII characters, no spaces; a key
+  belongs to one route (`<METHOD> <path>`), the same key on another route is a separate request; the body is
+  fingerprinted (SHA-256) to spot reuse; successful and 4xx answers are stored and replayed with header
+  `Idempotent-Replayed: true`; a 5xx or crash frees the key; kept 24 hours (`IDEMPOTENCY_TTL_MS`), then the key counts
+  as new; the commerce checkout also refuses a second order for the same key in its own table. Answers:
+  missing/malformed key 422 VALIDATION (issue on `Idempotency-Key`); same key other body 422 "This Idempotency-Key was
+  used for a different request"; same key while running 409 CONFLICT "A request with this Idempotency-Key is still
+  running". The site's cart (`plugins/commerce/site/Cart.astro`) sends the key with each checkout attempt and keeps it
+  for retries of that attempt.
+- Every idempotent request first deletes all idempotency keys older than 24 hours; the hourly retention kind
+  `request-protection` removes keys older than a day using the `created_at` index. Rate-limit counts expire at most two
+  windows after their first request.
+- Plugin webhooks: a route declaring `webhook: { header, secret }` gets an HMAC-SHA256 check of the raw body (hex,
+  base64 or `sha256=`-prefixed, compared in constant time) with the plugin's secret setting; while that setting is
+  empty every call is refused with 401 UNAUTHORIZED "Invalid signature". No catalog plugin receives webhooks yet, so it
+  is tested through a test route. The Mollie webhook `POST /api/v1/user/payments/webhook` has no signature check
+  (Mollie does not sign), and is limited to 300 a minute per IP so nobody can make the API call Mollie endlessly; its
+  body only names a payment (`id=tr_…`, strict pattern).
+- Request size: `BODY_LIMIT_BYTES` (default 1 MiB, at least 1024) caps every request under `/api`, including the user
+  API and webhooks; over it Hono answers 413 plain text "Payload Too Large". The one exception is `POST /api/media`,
+  which allows ten times the per-file limit (10 × 20 MB) per request and refuses each file over 20 MB
+  (`MAX_UPLOAD_BYTES`) with 422 VALIDATION "Upload too large".
+- CORS: the user API (`/api/v1/user/*`) allows only the site's origin, from the Site URL setting (and the frontends');
+  methods GET and POST; preflight cached 10 minutes; no cookies except to `/api/v1/user/auth/*` and
+  `/api/v1/user/account/*`, which allow credentials for that origin; Better Auth for users trusts only that origin.
+  Admin routes have no CORS headers. The team's session cookie is httpOnly and `SameSite=Lax` (blocks cross-site POSTs,
+  CSRF). Editor auth (passkeys) is bound to the admin's address (`SHADE_ADMIN_URL`, else `SHADE_API_URL`): host and
+  origin. `sameOrigin` (`apps/api/src/http/middleware/origin.ts`): every POST, PUT, PATCH or DELETE to the admin's
+  session routes (sign-in and plugin routes included) is refused 403 FORBIDDEN "Requests from other sites are refused"
+  when `Origin` is not the admin's origin or `Sec-Fetch-Site: cross-site`; requests without those headers (scripts, CLI
+  tools) pass; token routes (`/api/v1/content`, `/api/mcp`) and the user API have their own rules. Page-view hits are
+  sent with `sendBeacon` as text, so no preflight.
+- Content-Security-Policy. Admin screens (served by the API from the admin's built files,
+  `apps/api/src/http/controllers/admin.ts`, policy in `apps/api/src/http/csp.ts`): scripts only from the admin plus the
+  page's three inline scripts by hash (import map, color mode, runtime config), computed as the page is sent; inline
+  styles allowed (Nuxt UI writes theme colors at runtime); images and media from the admin and the media storage;
+  frames only from the Preview address (the page editor's preview; read per request, no restart needed) and the hosts
+  plugins declare, never any other `https:` page; the admin can't be framed (`frame-ancestors 'none'`,
+  `X-Frame-Options: DENY`); plus `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`. Icons served by
+  the API (`/_nuxt_icon`, installed Lucide set), never the Iconify API. Site
+  (`packages/astro/src/integrations/content-security.ts`): after the build every page gets a `<meta
+  http-equiv="content-security-policy">` with the hashes of its own inline scripts (plugins' head parts, small module
+  scripts; structured data is not run), `wasm-unsafe-eval` for Pagefind, inline styles, calls to the site and SHADE's
+  user API (`SHADE_USER_URL`, else `SHADE_API_URL`), images also from SHADE's media origin, fonts from the site and the
+  media origin (the build copies the theme's web fonts, the preview loads them from SHADE), everything else from the
+  site only; a meta policy can't limit framing, Caddy's `X-Frame-Options: SAMEORIGIN` does. The site's `/preview`
+  (server-rendered): the middleware (`site/src/middleware.ts`) sends the same policy as a header with the hashes of the
+  inline scripts it rendered, plus `frame-ancestors 'self'` and the admin (only the admin may frame drafts); not in
+  `astro dev`. Inline styles (`style-src 'unsafe-inline'`) are allowed on both by design: Nuxt UI writes theme colors
+  at runtime and the site's theme variables and Pagefind are inline; CSS cannot run script, and escaping and the HTML
+  sanitizer prevent injected CSS. Plugins' outside hosts: `allowedSources: { site?, admin? }` by kind (`img`, `media`,
+  `frame`, `connect`, `script`, `style`, `font`), `https://` host names only (optionally a port, or `*.` for
+  subdomains; the loader refuses anything else, `shade/kernel/content-sources.ts`); the admin adds every catalog
+  plugin's `admin` hosts (the admin is one app); the site adds the `site` hosts of plugins that are on, written by the
+  layout into `<meta name="shade-content-sources">` in `<head>` and read only from there, so content in the page body
+  can never widen it.
+- Form spam: the honeypot field is named `website` (labelled "Website", hidden from screen readers, skipped by Tab);
+  the site sends `elapsedMs`; minimum fill time `MIN_FILL_MS` (3 seconds), of which the form builder and appointments
+  each have their own copy; a request without `elapsedMs` counts as too fast since the site always sends it; the bot
+  answer is 200 `{ ok: true }`. The site's scripts show their own "too many" text on a 429. The form builder stores
+  only a keyed hash of the IP.

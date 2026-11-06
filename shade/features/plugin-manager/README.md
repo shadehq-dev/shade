@@ -547,3 +547,32 @@ developer docs.
   what that means). Its code still calls
   `shade.storage`: the file is signed, so it is signed again with the capabilities build; the test never runs it.
 
+## Behaviour in detail
+
+Facts the guide used to give, kept here for developers.
+
+- Plugin switches and settings changes are serialised with a Postgres advisory lock, so two admins cannot switch a
+  plugin and its requirement off at the same time.
+- Plugin secrets are sealed with the vault (AES-256-GCM, key derived from `APP_SECRET`) and stored apart from the other
+  settings (the `plugins` table's secrets); the API never returns them; the audit entry `plugins.settings` names the
+  changed settings, never their values; export and backups leave secrets out.
+- Errors in a plugin's `onEnable`/`onDisable` are logged; the switch still happens.
+- The plain API call `PUT /api/plugins/catalog/<name>/enabled {enabled: false}` takes the guided turn-off's path, so it
+  is refused (VALIDATION) for a plugin that holds data (typed confirmation required).
+- Turn-off redirects are temporary (302), marked `source: plugin`, removed when the plugin is switched on again; a
+  redirect from a path to itself is skipped; the target must be a site path starting with `/` (max 500 characters).
+- `uninstallPlugin` is refused with CONFLICT while the plugin is on or a plugin that is on requires it, and with
+  VALIDATION unless the name is typed; saving settings while the plugin is on must leave them complete (VALIDATION
+  otherwise).
+- What "off" means, enforced by the plugin switch (`shade/kernel/plugins/switch.ts`): routes under
+  `/api/plugins/<name>` and `/api/v1/user/<name>` answer 404 like unknown routes; schedules skip their ticks, hooks are
+  skipped, MCP tools are left out of the tool list; its permissions are refused (`can` returns false), admins too;
+  sidebar entries and collections disappear (following from the refused permissions); its admin pages answer "This
+  plugin is switched off." (a 404 in the admin's route middleware, `meta.plugin` set by `modules/shade-plugins.ts`);
+  its data sources answer NOT_FOUND; its collections have no item pages; payment status changes are not passed to it.
+  The site rebuilds after a switch when the plugin has a head part, collections or public or user routes.
+- Uninstall's backup is stored in `plugin_backups` as JSON (settings without secrets, every row of its tables, every
+  entry of its collections, the calendars it owns with their bookings); its tables are emptied but stay, so switching
+  it on later starts fresh.
+- `requires` (decision 0009) is supported and tested with fixture plugins; no official plugin uses it yet. Secret
+  settings are named in the manifest's `settings.secrets`; the website plugin keeps its build hook address there.

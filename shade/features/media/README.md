@@ -91,3 +91,47 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
   served with its policy; a hostile one refused with its reason.
 - `media.test.ts` also: replacing in place (same id, alt and focal point, old files gone; no PDF for an image, not
   for AI users), cropping (focal point reset, refused outside the image or too small), sorting.
+
+## Behaviour in detail
+
+Facts the guide used to give, kept here for developers.
+
+- Permissions: the `ai` limit (alt text only) is enforced in `updateMedia`, which refuses with FORBIDDEN rather than
+  ignoring a focal point or name; `media.upload` and `media.delete` are on the MCP block list (`MCP_FORBIDDEN_ACTIONS`
+  in `shade/features/ai/server/mcp/tools.ts`); the read-scope API token used by site builds reads media
+  (`getPublicMedia` needs `media.read`). The admin's media screen is route `/media`, shown with `media.read`; the
+  upload area needs `media.upload`; the detail panel sends only changed fields; the picker is `MediaPicker.vue`, used
+  by `FieldImage` and `FieldFile`; texts in `shade/features/media/admin/locales/{en,nl}.json`.
+- Upload rules: `MAX_UPLOAD_BYTES` 20 MB per file, a request up to 200 MB in total; type sniffing: SVG is a text file
+  starting with `<`, PDF a file whose first 1024 bytes contain `%PDF-`, WOFF2 a file starting with `wOF2`. Stored key
+  `media/<yyyy>/<mm>/<uuid>.<ext>` (extension from the detected type); variants
+  `media/<yyyy>/<mm>/<uuid>-<width>.<format>`; EXIF, XMP and IPTC metadata stripped, EXIF orientation applied.
+  Translations of alt text in unknown languages → VALIDATION. Replacing and cropping: `replaceMedia`, `cropMedia`,
+  `POST /api/media/:id/replace` and `/crop` (`media.update`, never the ai role); new files stored under new keys so no
+  cache serves the old one; a crop is given as fractions of the image; audited as `media.update`. Sorting `sort`:
+  `-createdAt` (default), `createdAt`, `filename`, `-filename`, `-size`, `size`; anything else VALIDATION. PDFs stored
+  with dimensions 0 × 0. A font the theme uses is a usage at location `webFonts.<family>`; usage locations are field
+  paths (`seo.image`, `content`).
+- Delete: an item in use → CONFLICT; "used" covers image/file fields and trees of any collection's working copy or
+  published version, the default social image in settings, and theme web fonts. The database row goes first, then the
+  original and all variants are removed from storage; a file the storage would not delete is remembered in
+  `media_orphans` and retried hourly by the core job `media.orphans` (`deleteOrphanedFiles`).
+- SVG check details (`checkSvg`): XML parse against an allow-list; refuses `<script>` and event attributes (`onload`,
+  `onclick`, any case); `<foreignObject>`, `<iframe>`, `<embed>`, `<object>`; `href`/`xlink:href` other than `#part` of
+  the same file, `url()` to another address, `<use>` of another file, `@import`; `javascript:` and `data:` addresses
+  however written, except a PNG, JPEG or WebP `data:` picture in an `<image>` (its first bytes must be that kind of
+  picture); animations (`<animate>`, `<set>`…) of a link, an event attribute or anything off the list; DOCTYPE and
+  ENTITY declarations and processing instructions other than the XML declaration; other namespaces; in CSS escapes
+  (`\`) and at-rules other than `@media` and `@keyframes`; malformed XML, non-UTF-8, over 5 MB, no pixel width and
+  height or `viewBox`. Dimensions from width and height or `viewBox`. Served with `Content-Security-Policy: default-src
+  'none'; style-src 'unsafe-inline'; img-src data:; sandbox` and `X-Content-Type-Options: nosniff` on `/uploads` (local
+  storage), the site's Caddy, and the `_headers` the site build writes for Cloudflare Pages and Netlify
+  (`/media/*.svg`); on S3 an SVG is stored with `Content-Disposition: attachment`.
+- On the site: images are rendered by `@shadestack/render` as a `<picture>` with a source per generated format, a
+  `srcset` of every generated width and the original as the `<img>` with width and height; header, footer and settings
+  images use `packages/astro/src/site/Image.astro`. SVGs only as `<img>` or CSS background. The `staticMedia`
+  integration (`packages/astro/src/integrations/static-media.ts`, `copyMediaIntoBuild`) finds every URL starting with
+  the media base URL in the built HTML, XML, JSON, CSS and text files, downloads each once (6 at a time, 2 retries)
+  into `/media/<key>` and rewrites references; a missing file fails the build. Keys are random and never rewritten, so
+  the site runner keeps a media cache between builds (`<builds>/media-cache`, `SITE_MEDIA_CACHE`) and a rebuild
+  downloads only new files. The `/preview` server loads media straight from SHADE's URLs.

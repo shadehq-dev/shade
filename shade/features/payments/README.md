@@ -51,3 +51,41 @@ What [Payments](https://docs.shadehq.dev/guide/services/payments) in the docs is
 
 **By design**: only Mollie and only EUR. Another provider
 implements `PaymentProvider`.
+
+## Behaviour in detail
+
+Facts the guide used to give, kept here for developers.
+
+- Admin screen at `/payments`, sidebar entry shown with `settings.update`; the settings answer carries the count of
+  payments that still need the key (`needKey`). A plugin that lists `payments` among its capabilities shows "needs
+  setup" on the Plugins page until a key is stored.
+- Visitor flow for the shop: `POST /api/v1/user/commerce/checkout` (needs an `Idempotency-Key` header) creates an
+  order, reserves stock and calls `createCheckout`; the service creates a payment row, asks Mollie for a payment and
+  returns Mollie's checkout URL; the checkout locale is passed when Mollie knows it (`nl`, `en`, `de`, `fr`, `es`,
+  `it`); Mollie sends the visitor to the plugin's `redirectUrl` (the shop's confirmation page polls the order status);
+  Mollie calls `POST /api/v1/user/payments/webhook` with the form body `id=tr_…`, everything else in the request is
+  ignored, the payment is fetched from Mollie again, its status stored and the plugin told.
+- Statuses `open`, `pending`, `paid`, `failed`, `canceled`, `expired`; Mollie's `authorized` counts as `pending`, an
+  unknown Mollie status is an error; the service does not restrict transitions. Amounts are integer cents everywhere (1
+  to 100,000,000); currency always EUR; conversion to and from Mollie's `"12.34"` strings uses integer math.
+- `createCheckout` input: the plugin's name from its context is stored as the payment's `source`; `reference` max 200,
+  `description` 1-255, `redirectUrl` a URL, `idempotencyKey` 8-200 characters. Same plugin and `idempotencyKey` returns
+  the payment already started (unique index on both columns; two requests at the same moment both get the one row); the
+  key is sent to Mollie as `<source>:<key>`; a retry after a failure before a checkout URL was stored reuses the
+  payment row. The shop uses `order:<order id>` as key and its checkout route requires the visitor's `Idempotency-Key`
+  header on top.
+- Refunds: the payment row stays locked from the check until the refund is recorded, so concurrent refunds of one
+  payment wait for each other. Before refunding and on every webhook the service reads Mollie's `amountRefunded` and
+  takes the higher amount over.
+- Plugin notifications: `payments.onStatus` runs once per new status; the last handled status is stored in
+  `handled_status`; if the handler throws, the webhook answers with an error and Mollie retries later. No handler runs
+  while the plugin is off; when switched on again, `deliverMissedPaymentStatuses` passes on every status not handled
+  yet (`handled_status` behind `status`). The handler acts as the plugin itself with only what its manifest's `uses`
+  lists.
+- Storage and audit: the Mollie key is sealed with the vault (`APP_SECRET`) in `capability_settings`; the payments
+  table stores the idempotency key and checkout URL. A refund is audited as `payments.refund` on target type `payment`.
+- Failures: payments not set up refuses checkouts with CONFLICT "Payments are not set up"; without `SHADE_API_URL`
+  checkouts are refused because Mollie needs the webhook address `<SHADE_API_URL>/api/v1/user/payments/webhook`; Mollie
+  refusing or not answering within 10 seconds marks the payment `failed` and fails the checkout with CONFLICT "The
+  payment could not be started: …"; a webhook without a valid `tr_…` id is VALIDATION; an unknown payment id is ignored
+  and answered OK; when Mollie cannot be reached or the handler throws the webhook request fails and Mollie retries.

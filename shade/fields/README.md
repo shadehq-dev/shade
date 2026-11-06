@@ -45,3 +45,42 @@ What [Field types](https://docs.shadehq.dev/guide/content/fields) in the docs is
   translatable fields and repeater items per language.
 - Playwright: `e2e/tests/entries.spec.ts` (footer entry form), `e2e/tests/media.spec.ts` (a PDF kept as a document), `e2e/tests/forms.spec.ts` (`showIf` in a repeater item, removing below `min`).
   The kinds have no tests in `shade/fields/` itself.
+
+## Behaviour in detail
+
+Facts the guide used to give, kept here for developers.
+
+- Options per kind: text `maxLength`, `placeholder`; textarea `maxLength`, `placeholder`, `rows` (default 3), `lines`
+  (one value per line); emails `max` (default 20, at most 100); url `allowRelative`; slug `from` (e.g. `from: 'title'`)
+  and `allowEmpty` (the pages' slug); number `min`, `max`, `step`, `decimals`; date `time`; select `options`; richtext
+  `features`; link `allow`; image `aspectRatio`; file `accept`; relation `to`, `many`; group `fields`; repeater
+  `fields`, `min`, `max`, `itemLabel`, `addLabel`. Common options (`shade/fields/base.ts`): `name` (camelCase; column
+  name in snake_case), `label`, `help`, `required`, `showIf: { field, equals }` / `showIf: { field, in: [...] }`
+  (applied by `fieldShown`), `defaultValue` (an invalid default refused by the content model check), `index` / `unique`
+  (single-column kinds only), `translatable` (`translatable: true` refused on kinds marked never). `required` on a
+  group or toggle is refused by the content model check.
+- Admin components per kind: `FieldText` (text, email, url, slug), `FieldTextarea`, `FieldEmails`, `FieldNumber`,
+  `FieldToggle`, `FieldDate`, `FieldSelect`, `FieldRichText`, `FieldImage`, `FieldFile`, `FieldGroup`; every form goes
+  through `FieldRenderer` (entry form `EntryForm`, page settings, plugin settings).
+- Value formats: date `YYYY-MM-DD`, or with `time` an ISO date-time with offset (the admin sends UTC); number stored as
+  `integer` or `numeric(15, decimals)`; richtext value `{ type: 'doc', content: [...] }` (TipTap JSON; inner node
+  structure not checked); link value `{ kind: 'entry', collection, id, anchor?, newTab }` or `{ kind: 'url', url,
+  newTab }`; image/file value `{ mediaId }` plus a `media` map on the site; relation an id or a list of unique ids (at
+  most 1000), objects `{ id, collection, data }` with `depth`; repeater items arrays of objects with `id`. Select
+  stores `text` with a check constraint listing the values on the main table (versions keep old values readable);
+  repeater items keep their row id so translations stay attached when items move. Link `<name>_entry_id` has no foreign
+  key (cleanup step 4).
+- Filterable kinds: text, textarea (text operators, `contains`), email, url, slug, number, toggle (`eq`, `ne`,
+  `exists`), date (date-times without `in`/`nin`), select, single relation (by id), group members by dotted path
+  (`seo.title`); rich text not filterable, indexable or unique.
+- Rules: unknown keys refused at every level; a partial update (`patch`) leaves missing fields unchanged; references
+  missing → VALIDATION with the field path; the database refuses deletes while in use (`restrict`); collections without
+  drafts make required fields `not null` in the database. Content model checks at startup (`validateCollections`):
+  camelCase names, no clashes between group members and top-level fields, `index`/`unique` only on single-column kinds,
+  `translatable: true` only on kinds that can hold text per language, relation targets exist and are not singletons,
+  table, column and index names within Postgres's 63-byte limit.
+- On the site: fields arrive through `listPublicEntries` / `getPublicEntry` (only `publicApi` collections, published
+  versions, `publicApi.fields` when set), each entry with `data`, a `media` map (`mediaId` → public media details) and
+  a `links` map (linked entry id → path); relations are ids unless `depth` (0–2), then `{ id, collection, data }` of
+  published targets, unpublished targets null or left out. Rich text is rendered through the whitelist in
+  `packages/render/src/richtext.ts`.

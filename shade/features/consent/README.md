@@ -30,3 +30,10 @@ What [Consent banner](https://docs.shadehq.dev/guide/users-and-security/consent)
   a package (see [Writing a plugin](https://docs.shadehq.dev/developers/plugins/background-and-services#consent)). The other site tests
   start with a choice already made, so the banner covers nothing they click.
 - `site/e2e/a11y.spec.ts`: every page is checked with axe while the banner is open.
+
+## Behaviour in detail
+
+Facts the guide used to give, kept here for developers.
+
+- The visitor's choice is stored in localStorage under the key `shade-consent` (the categories asked about, the ones
+  allowed, and when); if storage is blocked, the choice holds for the current page.
