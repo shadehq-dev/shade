@@ -260,7 +260,7 @@ What changed against the old records:
      island's wrapper and found by the element's `data-shade-on` index, so no framework binds handlers of its own. The
      browser loads only the islands' runtime (`@shadestack/render/island`, `@shadestack/expressions/evaluation`,
      `@shadestack/client/user`): never the resolver, the sanitiser, the tree's schemas, the type checker or the
-     compilers, held to a budget of 200,000 characters of source (`island-entry.test.ts`). Islands render in a
+     compilers, held to a budget of 215,000 characters of source (200,000 at first; raised for the account action on 31 October 2026 and for the mode switch and the copy action on 7 November 2026) (`island-entry.test.ts`). Islands render in a
      `<shade-island>` wrapper (`display: contents`). A deferred payload lives in a `WeakMap` beside the result, so the
      price is that only the original result object can render deferred islands. Deferred server islands stay Astro's:
      Next, Nuxt and SvelteKit render server islands at request time on a dynamic route, and a static page of theirs

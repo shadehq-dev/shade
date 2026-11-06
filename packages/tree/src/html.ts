@@ -276,7 +276,14 @@ export const TAGS: Readonly<Record<string, TagSpec>> = {
   button: phrasing({
     interactive: 'always',
     noInteractiveInside: true,
-    attributes: { type: oneOf('button', 'submit', 'reset'), name, value: str, disabled: bool }
+    attributes: {
+      'type': oneOf('button', 'submit', 'reset'),
+      name,
+      'value': str,
+      'disabled': bool,
+      // A toggle button's state (a segmented choice, a filter): bound to the island's state, or fixed.
+      'aria-pressed': { kind: 'enum', values: ['true', 'false', 'mixed'], bindable: true }
+    }
   }),
   input: empty({
     interactive: 'always',

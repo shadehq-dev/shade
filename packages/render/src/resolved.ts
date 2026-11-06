@@ -157,6 +157,8 @@ export type TemplateAction
     | { action: 'callRoute', plugin: string, route: string, method: RouteMethod, query: Record<string, TemplateValue>, body: Record<string, TemplateValue>, form?: true | string, result?: string, status?: string, idempotent?: true, repeat?: { every: number, while: TemplateValue, live?: true } }
     /** `tree`: the tree the island stands in, whose interaction of that id plays. */
     | { action: 'playInteraction', interaction: string, tree: string }
+    /** `status`: the text state that says `copied` or `failed`. */
+    | { action: 'copyText', text: TemplateValue, status?: string }
     /** A step of SHADE's own account routes (decision 0006): `status` says how it went, `user` keeps who is signed in. */
     | { action: 'account', step: AccountStep, status: string, user?: string, form?: string }
 

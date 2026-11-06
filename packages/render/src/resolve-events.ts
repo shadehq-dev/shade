@@ -85,6 +85,13 @@ function resolveActions(r: Resolver, handler: EventHandler, nodeId: string, ctx:
         out.push({ action: 'sendForm', ...(action.form !== undefined ? { form: action.form } : {}), to: action.to, status: action.status, ...(input.pageId ? { page: input.pageId } : {}) })
         break
       }
+      case 'copyText': {
+        if (action.status !== undefined && (!Object.hasOwn(island.states, action.status) || island.states[action.status]!.type !== 'text')) return refuse(`There is no text state ${action.status}`)
+        const text = templateValue(action.text, ctx, nodeId, `events.${handler.on}`)
+        if (!text) return null
+        out.push({ action: 'copyText', text, ...(action.status !== undefined ? { status: action.status } : {}) })
+        break
+      }
       case 'searchSite': {
         const results = Object.hasOwn(island.states, action.results) ? island.states[action.results] : undefined
         if (results?.type !== 'list' || results.items !== 'searchResult') return refuse(`There is no list of search results ${action.results}`)

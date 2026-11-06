@@ -257,6 +257,15 @@ describe('actions', () => {
     expect(codes([client([button(on('click', search('results', ex('state.count'))))])])).toEqual(['expression'])
   })
 
+  it('copyText copies a text on a visitor\'s gesture, how it went in a text state, never on load', () => {
+    const copy = (status?: string, text = ex('state.query')): Action => ({ action: 'copyText', text, ...(status ? { status } : {}) })
+    expect(codes([client([button(on('click', copy()))])])).toEqual([])
+    expect(codes([client([button(on('click', copy('query')))])])).toEqual([])
+    expect(codes([client([button(on('load', copy()))])])).toEqual(['action'])
+    expect(codes([client([button(on('click', copy('count')))])])).toEqual(['action'])
+    expect(codes([client([button(on('click', copy('missing')))])])).toEqual(['action'])
+  })
+
   it('callRoute calls a plugin\'s visitor route that exists, sending checked data, and never leaves the plugin\'s routes', () => {
     const call = (route: string, extra: Partial<Extract<Action, { action: 'callRoute' }>> = {}): Action => ({ action: 'callRoute', plugin: 'wishlist', route, method: 'POST', ...extra })
     expect(codes([client([button(on('click', call('/items', { body: { slug: ex('entry.slug'), tags: ex('state.tags') } })))])])).toEqual([])

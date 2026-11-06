@@ -21,6 +21,7 @@ import { evaluateLive, evaluateTemplate, type Handler, type LiveScope, type Temp
  *   keeps its answer in an answer state and says how it went in a text state; a repeating one with `live` also listens
  *   to the route's live updates (`listen`) and calls again as soon as one comes;
  * - `playInteraction` asks the interactions' runtime (B5) to play one, with an event on the island;
+ * - `copyText` copies a text (`copy`), `copied` or `failed` in a text state;
  * - `account` runs a step of SHADE's own account routes (`account`, by default `accountStep`): how it went in a text
  *   state, who is signed in in an account state; a step with a form sends only its own fields.
 
@@ -55,6 +56,8 @@ export interface IslandOptions {
   search?: (query: string) => Promise<SearchResult[]>
   /** Goes to a checked URL. Default: `location.assign`. */
   navigate?: (url: string) => void
+  /** Copies a text. Default: the clipboard's. */
+  copy?: (text: string) => Promise<void>
   /** Runs a step of SHADE's own account routes with its form's fields. Default: `accountStep` at `userApiBase()`. */
   account?: (step: AccountStep, fields: Readonly<Record<string, string>>) => Promise<AccountAnswer>
   /** A failed action or expression. Default: `reportIslandError`. */
@@ -538,6 +541,17 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
             // The actions after it run only when it went as asked; its status says why not.
             if (!ACCOUNT_DONE.has(answer.status)) return
             form?.reset()
+            break
+          }
+          case 'copyText': {
+            const given = value(action.text, { ...scope, state })
+            const ok = await (options.copy ?? (text => navigator.clipboard.writeText(text)))(String(given ?? '')).then(() => true, (error: unknown) => {
+              if (action.status === undefined) throw error
+              return false
+            })
+            if (action.status !== undefined) setState(action.status, ok ? 'copied' : 'failed')
+            // Refused: the actions after it stop.
+            if (!ok) return
             break
           }
           case 'playInteraction':

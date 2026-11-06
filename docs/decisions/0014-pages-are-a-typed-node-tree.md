@@ -291,6 +291,8 @@ What changed from the old records:
       condition holds, for at most `MAX_REPEAT_MS` (two minutes) from the first; with `live` too, also as soon as SHADE
       says the answer changed ([0010](0010-services-shade-gives-plugins.md));
     - `playInteraction` (an `action` interaction of the entry's own, point 9, [0015](0015-styles-and-interactions.md));
+    - `copyText` (7 November 2026): what an expression gives, on the visitor's clipboard, `copied` or `failed` in an
+      optional text state; a refusal stops the actions after it. Only on a gesture, never on `load`;
     - `account`: fixed steps on SHADE's own account routes (`ACCOUNT_STEPS`: `session`, `signIn`, `signUp`,
       `signOut`, `forgotPassword`, `resetPassword`, `confirm`, `deleteAccount`, `downloadData`), how each went in a
       text state (`ACCOUNT_STATUSES`), and who is signed in in an `account` state (`name`, `email`; nothing while no
