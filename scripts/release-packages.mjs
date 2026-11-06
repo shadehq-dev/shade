@@ -1,13 +1,13 @@
-// Publishes the plugin SDK and the framework packages to the package registry (decision 0020):
+// Publishes the plugin SDK and the framework packages to npm, public, under @shadestack (decision 0020):
 //
-//   pnpm release:packages [--dry-run]                         → packs every package and checks it, publishes nothing
-//   pnpm release:packages --publish --registry <https URL>    → the same, then publishes each (the release runner only)
+//   pnpm release:packages [--dry-run]                       → packs every package and checks it, publishes nothing
+//   pnpm release:packages --publish [--registry <https URL>] → the same, then publishes each (the release runner only)
 //
-// Nothing is published without --publish: a registry in the environment is never enough.
-// The registry comes from configuration: --registry, else SHADE_REGISTRY_URL; its token from the npm configuration
-// the release runner has (`//<host>/:_authToken=${SHADE_REGISTRY_TOKEN}` in its .npmrc), never from this repository.
-// The packages to publish are those whose package.json has `publishConfig`; they stay `private` in the workspace, so
-// a stray `pnpm publish` refuses them and only this script, which sets the registry, publishes.
+// Nothing is published without --publish. The registry is npm's public one unless --registry names another (https
+// only); its token comes from the npm configuration the release runner has (`//registry.npmjs.org/:_authToken=…` in
+// its .npmrc), never from this repository.
+// The packages to publish are those whose package.json has `publishConfig`, with `access: public`; they stay `private`
+// in the workspace, so a stray `pnpm publish` refuses them and only this script, which sets the registry, publishes.
 //
 // Each package is staged first, as its folder, with exactly the files its entry points reach (followed through their
 // imports), so nothing of the repository that it does not use goes out, and nothing it uses is left behind:
@@ -38,6 +38,9 @@ const root = fileURLToPath(new URL('..', import.meta.url))
 
 /** The folders that hold workspace packages (pnpm-workspace.yaml), without the apps and tests. */
 const packageFolders = repo => ['shade', 'shade/plugin-sdk', ...(existsSync(join(repo, 'packages')) ? readdirSync(join(repo, 'packages')).map(name => `packages/${name}`) : [])]
+
+/** npm's public registry, where the packages go unless `--registry` names another. */
+export const NPM_REGISTRY = 'https://registry.npmjs.org/'
 
 const readJson = file => JSON.parse(readFileSync(file, 'utf8'))
 const posix = path => path.split(sep).join('/')
@@ -396,6 +399,7 @@ export function stagePlan({ folder, manifest }, workspace, version, registry, re
     publishConfig: { ...manifest.publishConfig, ...(registry ? { registry } : {}) }
   }
   if (!manifest.license) problems.push(`${manifest.name}: its package.json has no license`)
+  if (manifest.publishConfig?.access !== 'public') problems.push(`${manifest.name}: its publishConfig says access ${JSON.stringify(manifest.publishConfig?.access)}, not "public": frontends and plugins install it from npm`)
   if (manifest.version !== version) problems.push(`${manifest.name} is ${manifest.version}; SHADE is ${version}, and its packages move with it`)
   for (const [name, spec] of Object.entries({ ...dependencies, ...peerDependencies })) {
     if (!spec || String(spec).startsWith('workspace:')) problems.push(`${manifest.name}: no version for ${name}`)
@@ -524,11 +528,8 @@ function rewritten(text, rewrites) {
 }
 
 /** Stages, packs and checks every package to publish; publishes them unless it is a dry run. Returns what it did. */
-export function releasePackages({ dryRun = true, registry, repo = root, log = console.info } = {}) {
-  if (!dryRun) {
-    if (!registry) throw new Error('Publishing needs the registry: --registry <https URL> or SHADE_REGISTRY_URL (decision 0020)')
-    if (!/^https:\/\//.test(registry)) throw new Error(`The registry must be an https:// address, not ${registry}`)
-  }
+export function releasePackages({ dryRun = true, registry = NPM_REGISTRY, repo = root, log = console.info } = {}) {
+  if (!/^https:\/\//.test(registry)) throw new Error(`The registry must be an https:// address, not ${registry}`)
   const version = shadeVersion(repo)
   const workspace = workspacePackages(repo)
   const releasing = workspace.filter(each => each.manifest.publishConfig)
@@ -574,7 +575,7 @@ export function releasePackages({ dryRun = true, registry, repo = root, log = co
       log(`${each.manifest.name}@${plan.packageJson.version}: ${listed.length} files, ${Object.keys(plan.packageJson.dependencies).length} dependencies${through.length ? `, imports ${new Set(plan.imports.map(entry => entry.file)).size} files of ${through.join(', ')} through ${through.length > 1 ? 'them' : 'it'}` : ''}${plan.copied.length ? `, ${plan.copied.length} repository files copied in (${plan.copied.join(', ')})` : ''}`)
     }
     if (problems.length) throw new Error(`Not ready to publish:\n- ${problems.join('\n- ')}`)
-    if (dryRun) log(`Dry run: ${results.length} packages packed and checked, nothing published${registry ? ` (registry ${registry})` : ''}.`)
+    if (dryRun) log(`Dry run: ${results.length} packages packed and checked for ${registry}, nothing published.`)
     else {
       for (const result of results) {
         pnpm(['publish', result.tarball, '--registry', registry, '--no-git-checks'], repo)
@@ -588,21 +589,21 @@ export function releasePackages({ dryRun = true, registry, repo = root, log = co
 }
 
 /**
- * The options of `pnpm release:packages` from its arguments: a dry run unless `--publish` is given (never only because
- * a registry is configured); the registry from `--registry`, else SHADE_REGISTRY_URL. Throws on an argument it does
- * not know, and on `--publish` with `--dry-run`.
+ * The options of `pnpm release:packages` from its arguments: a dry run unless `--publish` is given; the registry from
+ * `--registry`, else npm's public one. Throws on an argument it does not know, on `--registry` without an address, and
+ * on `--publish` with `--dry-run`.
  */
-export function releaseOptions(args, env = process.env) {
+export function releaseOptions(args) {
   const known = new Set(['--dry-run', '--publish', '--registry'])
   for (let i = 0; i < args.length; i++) {
-    if (!known.has(args[i])) throw new Error(`Unknown argument ${args[i]}: use [--dry-run] or --publish --registry <https URL>`)
+    if (!known.has(args[i])) throw new Error(`Unknown argument ${args[i]}: use [--dry-run] or --publish [--registry <https URL>]`)
     if (args[i] === '--registry') i++
   }
   const publish = args.includes('--publish')
   if (publish && args.includes('--dry-run')) throw new Error('Give --publish or --dry-run, not both')
   const at = args.indexOf('--registry')
-  const registry = at >= 0 ? args[at + 1] : env.SHADE_REGISTRY_URL || undefined
-  return { dryRun: !publish, registry }
+  if (at >= 0 && !args[at + 1]) throw new Error('--registry needs an https:// address')
+  return { dryRun: !publish, registry: at >= 0 ? args[at + 1] : NPM_REGISTRY }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

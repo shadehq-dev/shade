@@ -22,7 +22,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "publishConfig": {
-    "access": "restricted"
+    "access": "public"
   },
   "dependencies": {
     "@shadestack/client": "workspace:*",
