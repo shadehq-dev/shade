@@ -4,13 +4,13 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
 import { aboutShade } from '@shadestack/core/services'
-import { readAboutFiles, THIRD_PARTY_FILE } from '../src/about'
+import { readAboutFiles, THIRD_PARTY_FILE } from '../../../src/http/controllers/about'
 
 /*
  * The About screen's files (decision 0020, amended 28 October 2026): the NOTICE and the third-party list beside the
  * built server, else the repository's NOTICE, found from where the code runs.
  */
-const repoNotice = readFileSync(fileURLToPath(new URL('../../../NOTICE', import.meta.url)), 'utf8').replace(/\r\n/g, '\n').trimEnd()
+const repoNotice = readFileSync(fileURLToPath(new URL('../../../../../NOTICE', import.meta.url)), 'utf8').replace(/\r\n/g, '\n').trimEnd()
 const folder = mkdtempSync(join(tmpdir(), 'shade-about-'))
 afterAll(() => rmSync(folder, { recursive: true, force: true }))
 

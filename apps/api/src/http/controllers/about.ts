@@ -2,8 +2,9 @@ import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { AboutFiles } from '@shadestack/core/services'
+import { aboutShade, type AboutFiles } from '@shadestack/core/services'
 import type { ThirdPartyLicence } from '@shadestack/core/schema'
+import type { Ctx } from '../env'
 
 /*
  * What the About screen shows of the build (decision 0020, amended 28 October 2026): the NOTICE file and the list of
@@ -56,3 +57,6 @@ let read: Promise<AboutFiles> | null = null
 
 /** The build's About files, read once. */
 export const aboutFiles = (): Promise<AboutFiles> => (read ??= readAboutFiles())
+
+/** SHADE's version, licence, NOTICE and third-party licences, for the About screen (routes/api.ts: /api/about; decision 0020): every signed-in team member. */
+export const show = async (c: Ctx) => c.json(aboutShade(c.var.ctx, await aboutFiles()))

@@ -1,6 +1,6 @@
 import { Worker, type ResourceLimits } from 'node:worker_threads'
 import type { ProcessThread, ProcessThreadSpec, ThreadFactory } from '@shadestack/core/services'
-import type { ProcessThreadCommand, ProcessThreadData, ProcessThreadMessage } from '../process-thread'
+import type { ProcessThreadCommand, ProcessThreadData, ProcessThreadMessage } from './process-thread'
 
 /*
  * The process supervisor's worker threads (decision 0010 point 16; plugin platform design §4.4): one

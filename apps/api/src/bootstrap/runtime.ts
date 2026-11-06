@@ -45,8 +45,8 @@ import type { PluginPackageLeftOut } from '@shadestack/core/schema'
 import type { Config } from '../config'
 import { SandboxHost, slowReloadWarning } from '../sandbox/host'
 import { createHostAdapter } from '../orchestrators/host'
-import { importPluginPackages, pluginDeprecationWarnings, unpackPluginPackages } from '../plugin-packages'
-import { registerPluginModules } from '../plugin-modules'
+import { importPluginPackages, pluginDeprecationWarnings, unpackPluginPackages } from '../plugins/plugin-packages'
+import { registerPluginModules } from '../plugins/plugin-modules'
 import { baseContext } from '../http/context'
 import { createRedisPorts, type RedisPorts } from '../redis/driver'
 import { hookFailures, sandboxCrashes, type ReportError } from './capture'
@@ -169,7 +169,7 @@ export interface Runtime {
 
 export interface RuntimeOptions {
   /**
-   * The accessibility check's thread entry (`dist/accessibility-thread.mjs`, or `src/accessibility-thread.ts` under
+   * The accessibility check's thread entry (`dist/accessibility-thread.mjs`, or `src/threads/accessibility-thread.ts` under
    * tsx), from server.ts. Without it (tests) checks run in the calling thread.
    */
   accessibilityThread?: URL

@@ -1,4 +1,4 @@
-import { backgroundWorkStatus, forbidden, getAlertRules, listAlerts, listErrors, pluginHasAdminPart, reportPluginPartError, reportSiteError, setErrorResolved, updateAlertRules } from '@shadestack/core/services'
+import { forbidden, getAlertRules, listAlerts, listErrors, pluginHasAdminPart, reportPluginPartError, reportSiteError, setErrorResolved, updateAlertRules } from '@shadestack/core/services'
 import { LIMITS } from '../limits'
 import { ErrorListQuery, PluginPartErrorInput, ResolveErrorInput, SITE_ERROR_BODY_LIMIT, SiteErrorInput, UpdateAlertRulesInput } from '@shadestack/core/schema'
 import type { MiddlewareHandler } from 'hono'
@@ -15,11 +15,6 @@ export const resolve = async (c: Ctx) => c.json(await setErrorResolved(c.var.ctx
 export const alerts = async (c: Ctx) => c.json(await listAlerts(c.var.ctx))
 export const alertRules = async (c: Ctx) => c.json(await getAlertRules(c.var.ctx))
 export const updateRules = async (c: Ctx) => c.json(await updateAlertRules(c.var.ctx, await body(c, UpdateAlertRulesInput)))
-/**
- * Whether background work runs (decision 0002 point 3): the admin's error on every screen when no worker heartbeat
- * came in for two minutes. Any signed-in team member; the details for admins. Never an error on `all`.
- */
-export const backgroundWork = async (c: Ctx) => c.json(await backgroundWorkStatus(c.var.ctx, { here: c.var.runtime.config.runsBackground }))
 
 /** The error endpoints' own small size limit (16 KB), instead of the default one. */
 export const reportLimit = limitBody(SITE_ERROR_BODY_LIMIT, 'api.errors.errorReportTooLarge', 'An error report is at most 16 KB')

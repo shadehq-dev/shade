@@ -6,15 +6,15 @@ import { SHARED_MODULES } from '@shadestack/core/schema'
 /*
  * Server packages (decision 0007) run on the API's own SDK, zod and drizzle (SHARED_MODULES): a package's
  * imports of them resolve to the re-exports in shared-modules/, which the production build emits as separate files
- * sharing their code with server.mjs (scripts/build.mjs). Lives at src/ like server.ts, so `./shared-modules/` is the
- * same relative path in the source and in dist/.
+ * sharing their code with server.mjs (scripts/build.mjs). Lives in src/plugins/ with them, and dist/ has them beside
+ * server.mjs, so `./shared-modules/` is the same relative path in the source and in dist/.
  */
 
 /** The file in shared-modules/ for a shared specifier: `@shadestack/plugin-sdk/server` → `plugin-sdk-server`. */
 export const sharedModuleFile = (specifier: string) => specifier.replace(/^@shadestack\//, '').replaceAll('/', '-')
 
 /**
- * The folder holding `shared-modules/` and `plugin-hooks.mjs`: src/ in the source, dist/ in the built API. Code
+ * The folder holding `shared-modules/` and `plugin-hooks.mjs`: src/plugins/ in the source, dist/ in the built API. Code
  * splitting may put this file's code in dist/chunks/, one level down.
  */
 function apiFolder(base: string): URL {
