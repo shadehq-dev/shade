@@ -24,7 +24,7 @@ import { formPluginConnections, formSubmissionDeliveries, formSubmissions } from
  * Each delivery is a job of the `forms.deliver` queue (decision 0010 point 19), written with the submission
  * (`queueDeliveries`, in its transaction) and run on the worker container role, as the plugin's own actor, for at most
  * `SUBMISSION_HANDLER_TIMEOUT_MS` a try. A try that fails waits (`queued`) and is tried again, five tries about 1, 2, 4
- * and 8 minutes apart (Dimitri, 31 October 2026); only the last failure is `failed`, its error in the error log, and
+ * and 8 minutes apart; only the last failure is `failed`, its error in the error log, and
  * the Form submissions screen offers to send it again. A submission is never lost: the visitor has their answer
  * before any plugin runs.
  */

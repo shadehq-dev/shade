@@ -5,7 +5,7 @@ export const WebhookEventName = z.string().regex(/^[a-z][a-z0-9-]*(?:\.[a-z][a-z
 
 /**
  * `webhooks` (decision 0010 point 20): outgoing only, the events the plugin sends, each with what it means in English
- * (at least one). Where they go is the admins' to set up on the Webhooks screen (Dimitri, 31 October 2026); the
+ * (at least one). Where they go is the admins' to set up on the Webhooks screen; the
  * delivery log is core's, with its own retention.
  */
 export const WebhooksParamsSchema = z.strictObject({

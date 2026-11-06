@@ -46,7 +46,7 @@ export interface PluginFiles {
   list(options?: { prefix?: string, limit?: number, cursor?: string }): Promise<{ files: PluginFileInfo[], cursor: string | null }>
 }
 
-/** The largest one file may be: 25 MB (Dimitri, 31 October 2026). */
+/** The largest one file may be: 25 MB. */
 export const PLUGIN_FILE_MAX_BYTES = 25 * 1024 * 1024
 /** The longest key a plugin may give. */
 export const PLUGIN_FILE_MAX_KEY_LENGTH = 200

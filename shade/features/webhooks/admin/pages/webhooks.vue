@@ -3,7 +3,7 @@ import type { TableColumn } from '@nuxt/ui'
 import type { WebhookDelivery, WebhookDeliveryPage, WebhookEndpoint, WebhookEndpointCreated, WebhookEvent } from '../../shared/webhooks'
 
 /**
- * Outgoing webhooks (decision 0010 point 20; Dimitri, 31 October 2026): the addresses the plugins' events go to. An
+ * Outgoing webhooks (decision 0010 point 20): the addresses the plugins' events go to. An
  * admin adds an address, picks its events from those the plugins that are on send, and copies its signing secret,
  * shown once. Each address has its delivery log, where an event that did not get through after all its tries is sent
  * again. Admins only (`plugins.manage`): where the plugins' data goes is theirs to decide.

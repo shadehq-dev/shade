@@ -207,7 +207,7 @@ registerManifestPart({
 // The users capability (decision 0008 point 1, decision 0011): user roles and their abilities, routes for users knowing
 // who they are, tables referring to user accounts and the roles shared with plugins requiring it. Trusted plugins only.
 // Required, it needs user accounts (`user-accounts`) on before the plugin is switched on (capability settings).
-// Optional (decided with Dimitri, 21 October 2026), the plugin works without accounts, as appointments' guest
+// Optional, the plugin works without accounts, as appointments' guest
 // booking does: the capability stays skipped while accounts are off, and its user routes answer 404 while skipped.
 registerCapability<Record<string, never>>({
   name: 'users',

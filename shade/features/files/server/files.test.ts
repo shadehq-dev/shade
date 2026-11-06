@@ -17,7 +17,7 @@ import './purge'
 import { previewPurge, purgeExpired } from '../../retention/server/retention'
 
 /*
- * Private files (decision 0010 point 21; Dimitri, 31 October 2026: in Postgres, never served): a plugin keeps its own
+ * Private files (decision 0010 point 21: in Postgres, never served): a plugin keeps its own
  * files, within its declared total, and reads only its own.
  */
 

@@ -89,8 +89,8 @@ export const PLUGIN_FORBIDDEN_ACTIONS: readonly CoreAction[] = [
 ]
 
 /**
- * What MCP never reaches but a plugin's own actor may be granted, each with consent words of its own (decided with
- * Dimitri, decision 0008): uploading media. Publishing and deleting entries (`collections.<slug>.publish`, `.delete`),
+ * What MCP never reaches but a plugin's own actor may be granted, each with consent words of its own (decision 0008):
+ * uploading media. Publishing and deleting entries (`collections.<slug>.publish`, `.delete`),
  * which MCP never reaches either, are granted like every collection's action.
  */
 export const PLUGIN_GRANTABLE_MCP_FORBIDDEN: readonly string[] = ['media.upload', 'rebuild.request']

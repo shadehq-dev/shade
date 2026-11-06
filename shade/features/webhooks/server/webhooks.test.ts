@@ -33,7 +33,7 @@ import {
 } from './webhooks'
 
 /*
- * Outgoing signed webhooks (decision 0010 point 20; Dimitri, 31 October 2026): admins add addresses and pick events
+ * Outgoing signed webhooks (decision 0010 point 20): admins add addresses and pick events
  * the plugins declare; a plugin sends an event with its change; SHADE signs each message (Standard Webhooks), tries
  * six times, logs every delivery, and an admin sends one that did not get through again.
  */

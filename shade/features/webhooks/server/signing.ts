@@ -1,7 +1,7 @@
 import { createHmac, randomBytes } from 'node:crypto'
 
 /*
- * Signing outgoing webhooks with the Standard Webhooks spec (standardwebhooks.com; Dimitri, 31 October 2026): each
+ * Signing outgoing webhooks with the Standard Webhooks spec (standardwebhooks.com): each
  * message carries `webhook-id` (the delivery's id, the same on every try), `webhook-timestamp` (seconds, per try) and
  * `webhook-signature`, `v1,` and the base64 HMAC-SHA256 of `<id>.<timestamp>.<body>` with the address's secret. The
  * receiver checks it with the spec's libraries and refuses an old timestamp, so a request can't be replayed later.
