@@ -3,6 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { addTemplate, addTypeTemplate, defineNuxtModule, extendPages } from 'nuxt/kit'
+import type { Nuxt } from 'nuxt/schema'
 import { adminFilesOf, adminPartsView, sidebarEntriesOf, sidebarGroupOf } from '@shadestack/core/schema'
 import { cachedPlugin, DEV_PLUGINS_CACHE_VERSION, filesToStamp, installRecord, readDevPluginsCache, stampsOf, writeDevPluginsCache, type CachedDevPlugin } from './shade-plugins/dev-plugins-cache'
 import { ADMIN_LOCALES } from './shade-features'
@@ -78,142 +79,192 @@ export default defineNuxtModule({
     // `pnpm typecheck` names its plugins).
     const forTypes = !nuxt.options.dev && nuxt.options._prepare
     const dev = nuxt.options.dev || forTypes ? await devPlugins(process.env.SHADE_DEV_PLUGINS ?? '', repoRoot, nuxt.options.rootDir) : []
-    const plugins = dev.map(({ plugin }) => plugin)
-    const dirs = Object.fromEntries(dev.map(({ plugin, dir }) => [plugin.name, dir]))
-    // Manifest paths are relative to the plugin's folder.
-    const dirOf = (pluginName: string) => dirs[pluginName]!
-    const pageFile = (pluginName: string, file: string) => resolve(dirOf(pluginName), file)
+    const plugins = new DevPlugins(dev)
 
-    // Their CSS classes: main.css imports this file, which names the folders' admin parts for Tailwind (empty when
-    // there are none). Written on every start; ignored by git.
-    const sourcesFile = resolve(nuxt.options.rootDir, 'app/assets/css/dev-plugins.css')
-    const sources = dev.map(({ dir }) => `@source "${relative(dirname(sourcesFile), join(dir, 'admin')).split(sep).join('/')}";`)
-    writeFileSync(sourcesFile, sources.map(source => `${source}\n`).join(''))
-
-    nuxt.hook('i18n:registerModule', (register) => {
-      for (const plugin of plugins) {
-        if (!plugin.admin?.locales) continue
-        register({ langDir: resolve(dirOf(plugin.name), plugin.admin.locales), locales: ADMIN_LOCALES.map(code => ({ code, file: `${code}.json` })) })
-      }
-    })
-
-    extendPages((pages) => {
-      for (const plugin of plugins) {
-        for (const page of plugin.admin?.pages ?? []) {
-          // `meta.plugin`: the admin's middleware answers 404 while the plugin is off. A full-screen page has its own layout.
-          pages.push({ path: page.path, file: pageFile(plugin.name, page.file), name: page.name ?? `${plugin.name}${page.path.replaceAll('/', '-')}`, meta: { plugin: plugin.name, ...(page.fullScreen ? { layout: 'full-screen' } : {}) } })
-        }
-      }
-    })
-
-    const sidebar: ClientPluginSidebarEntry[] = plugins.flatMap(plugin =>
-      sidebarEntriesOf(plugin.admin).map(entry => ({
-        plugin: plugin.name,
-        group: sidebarGroupOf(plugin.admin),
-        label: entry.label,
-        icon: entry.icon,
-        to: entry.to,
-        requires: entry.requires,
-        ...(entry.badge ? { badge: `/api/plugins/${plugin.name}${entry.badge}` } : {})
-      }))
-    )
-
-    const permissions: ClientPluginPermissions[] = plugins
-      .filter(plugin => plugin.permissions)
-      .map(plugin => ({
-        plugin: plugin.name,
-        actions: [...plugin.permissions!.actions],
-        grants: Object.fromEntries(Object.entries(plugin.permissions!.grants ?? {}).map(([role, list]) => [role, [...(list ?? [])]]))
-      }))
-
-    // Their dashboard widgets, entry panels and settings sections (decision 0009): plain data through the runtime
-    // config, their components through a template the admin imports them from, each the first time it is shown.
-    const parts: ClientPluginParts[] = plugins.filter(plugin => plugin.admin?.widgets?.length || plugin.admin?.panels?.length || plugin.admin?.settings?.length).map((plugin) => {
-      const view = adminPartsView(plugin.admin, file => file, true)
-      return {
-        plugin: plugin.name,
-        widgets: view.widgets.map(({ module: _module, ...widget }) => widget),
-        panels: view.panels.map(({ module: _module, ...panel }) => panel),
-        settings: view.settings.map(({ module: _module, ...section }) => section)
-      }
-    })
-    addTemplate({
-      filename: 'shade-dev-plugin-parts.mjs',
-      getContents: () => {
-        const entries = plugins.flatMap(plugin => (['widget', 'panel', 'settings'] as const).flatMap((kind) => {
-          const list = kind === 'widget' ? plugin.admin?.widgets : kind === 'panel' ? plugin.admin?.panels : plugin.admin?.settings
-          return (list ?? []).map(part => `  ${JSON.stringify(`${plugin.name}/${kind}/${part.id}`)}: () => import(${JSON.stringify(pageFile(plugin.name, part.file))}).then(m => m.default),`)
-        }))
-        return ['export const parts = {', ...entries, '}', ''].join('\n')
-      }
-    })
-    addTypeTemplate({
-      filename: 'types/shade-dev-plugin-parts.d.ts',
-      getContents: () => [
-        'declare module \'#build/shade-dev-plugin-parts.mjs\' {',
-        '  export const parts: Record<string, () => Promise<import(\'vue\').Component>>',
-        '}',
-        ''
-      ].join('\n')
-    })
-
-    // Typecheck plugin admin pages together with the app (`nuxt typecheck`), and their other screen parts.
-    const adminDirs = [...new Set(plugins.flatMap(plugin => adminFilesOf(plugin.admin).map(file => dirname(pageFile(plugin.name, file)))))]
-    nuxt.hook('prepare:types', ({ tsConfig }) => {
-      tsConfig.include ??= []
-      for (const dir of adminDirs) tsConfig.include.push(join(relative(nuxt.options.buildDir, dir), '**/*'))
-    })
-
-    // Server packages' pages (roadmap 15.3) are compiled apart and name the components they use; the admin finds them
-    // here, each loaded the first time a page uses it (app/plugin-host.ts). Every component the admin knows: Nuxt UI's,
-    // SHADE's features', Nuxt's own. The one of highest priority wins a name, as in Nuxt.
-    addTemplate({
-      filename: 'shade-plugin-components.mjs',
-      getContents: ({ app }) => {
-        const byName = new Map<string, (typeof app.components)[number]>()
-        for (const component of [...app.components].sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))) {
-          if (component.mode === 'server' || component.island || byName.has(component.pascalName)) continue
-          if (!optionalPackageInstalled(component.pascalName, component.filePath)) continue
-          byName.set(component.pascalName, component)
-        }
-        const entries = [...byName.values()].map(component =>
-          `  ${JSON.stringify(component.pascalName)}: () => import(${JSON.stringify(component.filePath)}).then(m => m[${JSON.stringify(component.export)}]),`)
-        return ['export const components = {', ...entries, '}', ''].join('\n')
-      }
-    })
-    addTypeTemplate({
-      filename: 'types/shade-plugin-components.d.ts',
-      getContents: () => [
-        'declare module \'#build/shade-plugin-components.mjs\' {',
-        '  export const components: Record<string, () => Promise<import(\'vue\').Component>>',
-        '}',
-        ''
-      ].join('\n')
-    })
+    writeTailwindSources(nuxt.options.rootDir, dev)
+    mountPagesAndTexts(nuxt, plugins)
+    const parts = mountParts(plugins)
+    includeAdminFilesInTypes(nuxt, plugins)
+    addPluginComponents()
 
     // For types the runtime config stays as in a build: its types are generated from these values, not the plugins'.
     if (forTypes) return
-    nuxt.options.runtimeConfig.public.pluginSidebar = sidebar
-    nuxt.options.runtimeConfig.public.pluginParts = parts
+    const config = nuxt.options.runtimeConfig.public
+    config.pluginSidebar = sidebarOf(plugins.manifests)
+    config.pluginParts = parts
     // Collection definitions are plain data, so plugin collections can reach the SPA like the content model.
     // By plugin: a server package of the same name replaces them (usePluginContributions).
-    nuxt.options.runtimeConfig.public.pluginCollections = JSON.parse(JSON.stringify(plugins.map(plugin => ({ plugin: plugin.name, collections: plugin.collections ?? [] }))))
-    nuxt.options.runtimeConfig.public.pluginPermissions = permissions
-    // Their translations of their definitions' texts and error messages: `labels.<language>.json` and
-    // `errors.<language>.json` next to their admin texts (app/utils/plugin-texts.ts).
-    const pluginTexts: Record<'labels' | 'errors', Record<string, Record<string, string>>> = { labels: {}, errors: {} }
-    for (const plugin of plugins) {
-      if (!plugin.admin?.locales) continue
-      for (const kind of ['labels', 'errors'] as const) {
-        for (const code of ADMIN_LOCALES) {
-          const file = resolve(dirOf(plugin.name), plugin.admin.locales, `${kind}.${code}.json`)
-          if (existsSync(file)) pluginTexts[kind][code] = { ...pluginTexts[kind][code], ...JSON.parse(readFileSync(file, 'utf8')) as Record<string, string> }
-        }
-      }
-    }
-    nuxt.options.runtimeConfig.public.pluginTexts = pluginTexts
+    config.pluginCollections = JSON.parse(JSON.stringify(plugins.manifests.map(plugin => ({ plugin: plugin.name, collections: plugin.collections ?? [] }))))
+    config.pluginPermissions = permissionsOf(plugins.manifests)
+    config.pluginTexts = pluginTextsOf(plugins)
   }
 })
+
+/** The development plugins' manifests (plain data) and where each one's folder is; manifest paths are relative to it. */
+class DevPlugins {
+  readonly manifests: CachedDevPlugin['plugin'][]
+  private readonly dirs: Record<string, string>
+
+  constructor(dev: CachedDevPlugin[]) {
+    this.manifests = dev.map(({ plugin }) => plugin)
+    this.dirs = Object.fromEntries(dev.map(({ plugin, dir }) => [plugin.name, dir]))
+  }
+
+  dirOf(pluginName: string): string {
+    return this.dirs[pluginName]!
+  }
+
+  pageFile(pluginName: string, file: string): string {
+    return resolve(this.dirOf(pluginName), file)
+  }
+}
+
+/**
+ * Their CSS classes: main.css imports this file, which names the folders' admin parts for Tailwind (empty when there
+ * are none). Written on every start; ignored by git.
+ */
+function writeTailwindSources(rootDir: string, dev: CachedDevPlugin[]): void {
+  const sourcesFile = resolve(rootDir, 'app/assets/css/dev-plugins.css')
+  const sources = dev.map(({ dir }) => `@source "${relative(dirname(sourcesFile), join(dir, 'admin')).split(sep).join('/')}";`)
+  writeFileSync(sourcesFile, sources.map(source => `${source}\n`).join(''))
+}
+
+/** Their admin texts (a folder per plugin) and pages. */
+function mountPagesAndTexts(nuxt: Nuxt, plugins: DevPlugins): void {
+  nuxt.hook('i18n:registerModule', (register) => {
+    for (const plugin of plugins.manifests) {
+      if (!plugin.admin?.locales) continue
+      register({ langDir: resolve(plugins.dirOf(plugin.name), plugin.admin.locales), locales: ADMIN_LOCALES.map(code => ({ code, file: `${code}.json` })) })
+    }
+  })
+
+  extendPages((pages) => {
+    for (const plugin of plugins.manifests) {
+      for (const page of plugin.admin?.pages ?? []) {
+        // `meta.plugin`: the admin's middleware answers 404 while the plugin is off. A full-screen page has its own layout.
+        pages.push({ path: page.path, file: plugins.pageFile(plugin.name, page.file), name: page.name ?? `${plugin.name}${page.path.replaceAll('/', '-')}`, meta: { plugin: plugin.name, ...(page.fullScreen ? { layout: 'full-screen' } : {}) } })
+      }
+    }
+  })
+}
+
+function sidebarOf(plugins: CachedDevPlugin['plugin'][]): ClientPluginSidebarEntry[] {
+  return plugins.flatMap(plugin =>
+    sidebarEntriesOf(plugin.admin).map(entry => ({
+      plugin: plugin.name,
+      group: sidebarGroupOf(plugin.admin),
+      label: entry.label,
+      icon: entry.icon,
+      to: entry.to,
+      requires: entry.requires,
+      ...(entry.badge ? { badge: `/api/plugins/${plugin.name}${entry.badge}` } : {})
+    }))
+  )
+}
+
+function permissionsOf(plugins: CachedDevPlugin['plugin'][]): ClientPluginPermissions[] {
+  return plugins
+    .filter(plugin => plugin.permissions)
+    .map(plugin => ({
+      plugin: plugin.name,
+      actions: [...plugin.permissions!.actions],
+      grants: Object.fromEntries(Object.entries(plugin.permissions!.grants ?? {}).map(([role, list]) => [role, [...(list ?? [])]]))
+    }))
+}
+
+/**
+ * Their dashboard widgets, entry panels and settings sections (decision 0009): plain data through the runtime config
+ * (returned), their components through a template the admin imports them from, each the first time it is shown.
+ */
+function mountParts(plugins: DevPlugins): ClientPluginParts[] {
+  const parts: ClientPluginParts[] = plugins.manifests.filter(plugin => plugin.admin?.widgets?.length || plugin.admin?.panels?.length || plugin.admin?.settings?.length).map((plugin) => {
+    const view = adminPartsView(plugin.admin, file => file, true)
+    return {
+      plugin: plugin.name,
+      widgets: view.widgets.map(({ module: _module, ...widget }) => widget),
+      panels: view.panels.map(({ module: _module, ...panel }) => panel),
+      settings: view.settings.map(({ module: _module, ...section }) => section)
+    }
+  })
+  addTemplate({
+    filename: 'shade-dev-plugin-parts.mjs',
+    getContents: () => {
+      const entries = plugins.manifests.flatMap(plugin => (['widget', 'panel', 'settings'] as const).flatMap((kind) => {
+        const list = kind === 'widget' ? plugin.admin?.widgets : kind === 'panel' ? plugin.admin?.panels : plugin.admin?.settings
+        return (list ?? []).map(part => `  ${JSON.stringify(`${plugin.name}/${kind}/${part.id}`)}: () => import(${JSON.stringify(plugins.pageFile(plugin.name, part.file))}).then(m => m.default),`)
+      }))
+      return ['export const parts = {', ...entries, '}', ''].join('\n')
+    }
+  })
+  addTypeTemplate({
+    filename: 'types/shade-dev-plugin-parts.d.ts',
+    getContents: () => [
+      'declare module \'#build/shade-dev-plugin-parts.mjs\' {',
+      '  export const parts: Record<string, () => Promise<import(\'vue\').Component>>',
+      '}',
+      ''
+    ].join('\n')
+  })
+  return parts
+}
+
+/** Typecheck plugin admin pages together with the app (`nuxt typecheck`), and their other screen parts. */
+function includeAdminFilesInTypes(nuxt: Nuxt, plugins: DevPlugins): void {
+  const adminDirs = [...new Set(plugins.manifests.flatMap(plugin => adminFilesOf(plugin.admin).map(file => dirname(plugins.pageFile(plugin.name, file)))))]
+  nuxt.hook('prepare:types', ({ tsConfig }) => {
+    tsConfig.include ??= []
+    for (const dir of adminDirs) tsConfig.include.push(join(relative(nuxt.options.buildDir, dir), '**/*'))
+  })
+}
+
+/**
+ * Server packages' pages (roadmap 15.3) are compiled apart and name the components they use; the admin finds them
+ * here, each loaded the first time a page uses it (app/plugin-host.ts). Every component the admin knows: Nuxt UI's,
+ * SHADE's features', Nuxt's own. The one of highest priority wins a name, as in Nuxt.
+ */
+function addPluginComponents(): void {
+  addTemplate({
+    filename: 'shade-plugin-components.mjs',
+    getContents: ({ app }) => {
+      const byName = new Map<string, (typeof app.components)[number]>()
+      for (const component of [...app.components].sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))) {
+        if (component.mode === 'server' || component.island || byName.has(component.pascalName)) continue
+        if (!optionalPackageInstalled(component.pascalName, component.filePath)) continue
+        byName.set(component.pascalName, component)
+      }
+      const entries = [...byName.values()].map(component =>
+        `  ${JSON.stringify(component.pascalName)}: () => import(${JSON.stringify(component.filePath)}).then(m => m[${JSON.stringify(component.export)}]),`)
+      return ['export const components = {', ...entries, '}', ''].join('\n')
+    }
+  })
+  addTypeTemplate({
+    filename: 'types/shade-plugin-components.d.ts',
+    getContents: () => [
+      'declare module \'#build/shade-plugin-components.mjs\' {',
+      '  export const components: Record<string, () => Promise<import(\'vue\').Component>>',
+      '}',
+      ''
+    ].join('\n')
+  })
+}
+
+/**
+ * Their translations of their definitions' texts and error messages: `labels.<language>.json` and
+ * `errors.<language>.json` next to their admin texts (app/utils/plugin-texts.ts).
+ */
+function pluginTextsOf(plugins: DevPlugins): Record<'labels' | 'errors', Record<string, Record<string, string>>> {
+  const pluginTexts: Record<'labels' | 'errors', Record<string, Record<string, string>>> = { labels: {}, errors: {} }
+  for (const plugin of plugins.manifests) {
+    if (!plugin.admin?.locales) continue
+    for (const kind of ['labels', 'errors'] as const) {
+      for (const code of ADMIN_LOCALES) {
+        const file = resolve(plugins.dirOf(plugin.name), plugin.admin.locales, `${kind}.${code}.json`)
+        if (existsSync(file)) pluginTexts[kind][code] = { ...pluginTexts[kind][code], ...JSON.parse(readFileSync(file, 'utf8')) as Record<string, string> }
+      }
+    }
+  }
+  return pluginTexts
+}
 
 /**
  * The plain data of the plugin folders in SHADE_DEV_PLUGINS. Loading them imports each `plugin.ts` and with it core's
