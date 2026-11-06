@@ -1,6 +1,7 @@
 import { renderToString } from '@vue/server-renderer'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createSSRApp, defineComponent, h, type PropType } from 'vue'
+import { bootPageInteractions } from '@shadestack/interactions/runtime'
 import { headData, resolvePage, type RenderResult, type ResolvedCode, type ResolvedNode } from '@shadestack/render'
 import { FIXTURES, normalizeHtml } from '@shadestack/render/conformance'
 import { el, literal, show, tree } from '@shadestack/tree/build'
@@ -12,6 +13,7 @@ vi.mock('@nuxt/kit', () => ({
   createResolver: () => ({ resolve: (path: string) => path }),
   defineNuxtModule: (definition: unknown) => definition
 }))
+vi.mock('@shadestack/interactions/runtime', () => ({ bootPageInteractions: vi.fn(() => () => {}) }))
 
 /** The conformance suite's code component `badge` (decision 0021) in Vue. */
 const Badge = defineComponent({
@@ -20,9 +22,9 @@ const Badge = defineComponent({
 })
 
 /** The page as Nuxt renders it on the server, with the SSR context Nuxt gives (its request's event). */
-async function renderPage(result: Pick<RenderResult, 'nodes'> & Partial<Pick<RenderResult, 'personal'>>, context: Record<string, unknown> = {}) {
+async function renderPage(result: Pick<RenderResult, 'nodes'> & Partial<Pick<RenderResult, 'personal'>>, context: Record<string, unknown> = {}, interactions?: unknown) {
   const warnings: string[] = []
-  const app = createSSRApp({ render: () => h(ShadeTree, { result, code: { badge: Badge } }) })
+  const app = createSSRApp({ render: () => h(ShadeTree, { result, code: { badge: Badge }, interactions }) })
   app.config.warnHandler = message => warnings.push(message)
   app.config.compilerOptions.isCustomElement = shadeCustomElements()
   const html = await renderToString(app, context)
@@ -58,6 +60,15 @@ describe('ShadeTree for Vue and Nuxt: what it is given', () => {
     expect(normalizeHtml(html)).toBe('<shade-island data-shade-island="ci"><p></p></shade-island>')
     await Promise.resolve()
     expect(scheduled).not.toHaveBeenCalled()
+  })
+
+  it('marks the nodes a page\'s interactions use, and leaves their runtime to the browser: nothing more on the server', async () => {
+    const fixture = FIXTURES.find(item => item.name === 'interaction markers')!
+    const interactions = { version: 1, interactions: [{ tree: 'page', id: 'intro' }] }
+    const { html, warnings } = await renderPage(resolvePage(fixture.input), {}, interactions)
+    expect(normalizeHtml(html)).toBe(normalizeHtml(fixture.html))
+    expect(warnings).toEqual([])
+    expect(bootPageInteractions).not.toHaveBeenCalled()
   })
 
   it('sends a page that is the visitor\'s own with no-store, through the request\'s event', async () => {

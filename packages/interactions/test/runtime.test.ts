@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
-import { event, fakePage, FakeObserver, node, type FakeAnimation, type FakeElement } from './testing/fake-dom'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { event, fakePage, FakeElement, FakeObserver, node, type FakeAnimation } from './testing/fake-dom'
 import { pageInteractions, serializePageInteractions, widthBands } from '../src/page'
 import {
-  bandConditions, computedOffsets, InteractionError, readPageInteractions, startInteractions, takesClicks,
+  bandConditions, bootPageInteractions, computedOffsets, InteractionError, readPageInteractions, startInteractions, takesClicks,
   type InteractionHost, type PageInteraction, type PageInteractions, type PageStep, type WidthBand
 } from '../src/runtime'
 import { fadeIn, siteStyles } from './testing/helpers'
@@ -598,6 +598,104 @@ describe('the interactions runtime (decision 0015)', () => {
     expect(page.errors).toEqual([expect.objectContaining({ code: 'format' })])
     expect(page.title.animations).toHaveLength(0)
     return expect(runtime.play('intro')).resolves.toBeUndefined()
+  })
+})
+
+describe('bootPageInteractions: the same start in every framework', () => {
+  /** The fake page as the browser's globals: what `bootPageInteractions` and the runtime it starts read. */
+  function bootedPage() {
+    const page = samplePage()
+    const observed: { callback: (records: MutationRecord[]) => void, disconnected: boolean }[] = []
+    const fakeDocument = Object.assign(new EventTarget(), {
+      body: page.body,
+      documentElement: page.documentElement,
+      querySelectorAll: (selector: string) => page.html.querySelectorAll(selector),
+      getElementById: () => null
+    })
+    vi.stubGlobal('document', fakeDocument)
+    vi.stubGlobal('window', Object.assign(page.window, { matchMedia: page.host.matchMedia, requestAnimationFrame: page.host.requestAnimationFrame, cancelAnimationFrame: page.host.cancelAnimationFrame }))
+    vi.stubGlobal('requestAnimationFrame', page.host.requestAnimationFrame)
+    vi.stubGlobal('cancelAnimationFrame', page.host.cancelAnimationFrame)
+    vi.stubGlobal('reportError', page.host.onError)
+    vi.stubGlobal('Element', FakeElement)
+    vi.stubGlobal('MutationObserver', class {
+      readonly entry: { callback: (records: MutationRecord[]) => void, disconnected: boolean }
+      constructor(callback: (records: MutationRecord[]) => void) {
+        observed.push(this.entry = { callback, disconnected: false })
+      }
+
+      observe() {}
+
+      disconnect() {
+        this.entry.disconnected = true
+      }
+    })
+    /** What an island's `playInteraction` dispatches; it bubbles from the island to the document. */
+    const islandAction = (detail: Record<string, unknown>) => fakeDocument.dispatchEvent(new CustomEvent('shade:interaction', { detail }))
+    /** An island replacing `element` in its next view. */
+    const replaced = (element: FakeElement) => {
+      for (const observer of observed) observer.callback([{ removedNodes: [element] } as unknown as MutationRecord])
+    }
+    return { ...page, islandAction, replaced, observers: observed }
+  }
+
+  const zoom = () => pageOf(
+    interaction({ id: 'zoom', trigger: { on: 'action' }, targets: ['cardImage'], steps: [step({ targets: ['cardImage'] })] }),
+    interaction({ id: 'intro', trigger: { on: 'load' }, targets: ['title'], steps: [step()] })
+  )
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('starts once the islands are ready, then plays what an island\'s playInteraction asks for, from its element', async () => {
+    const page = bootedPage()
+    let ready = () => {}
+    const stop = bootPageInteractions({ interactions: zoom(), islandsReady: new Promise<void>((resolve) => {
+      ready = resolve
+    }) })
+    const [first, second] = page.cards
+    page.islandAction({ interaction: 'zoom', tree: 'page-1', from: second!.more })
+    page.frame()
+    expect(page.title.animations).toHaveLength(0)
+    expect(second!.image.animations).toHaveLength(0)
+
+    ready()
+    await Promise.resolve()
+    await Promise.resolve()
+    page.frame()
+    expect(page.title.animations).toHaveLength(1)
+    page.islandAction({ interaction: 'zoom', tree: 'page-1', from: second!.more })
+    expect(first!.image.animations).toHaveLength(0)
+    expect(second!.image.animations).toHaveLength(1)
+    // What isn't an interaction's id is ignored; what the page doesn't have rejects inside the runtime, never throws.
+    page.islandAction({ interaction: 42 })
+    page.islandAction({ interaction: 'nope' })
+    expect(page.cards.flatMap(card => card.image.animations)).toHaveLength(1)
+    stop()
+  })
+
+  it('starts again, once per frame, when an island replaces an element it animates, and stops everything', async () => {
+    const page = bootedPage()
+    const stop = bootPageInteractions({ interactions: zoom() })
+    await Promise.resolve()
+    page.frame()
+    expect(page.title.animations).toHaveLength(1)
+
+    page.replaced(node('p', null))
+    expect(page.pendingFrames()).toBe(0)
+    page.replaced(page.title)
+    page.replaced(page.title)
+    expect(page.pendingFrames()).toBe(1)
+    page.frame()
+    expect(page.title.animations).toHaveLength(2)
+    expect(page.title.animations[0]!.playState).toBe('idle')
+
+    stop()
+    expect(page.observers.every(observer => observer.disconnected)).toBe(true)
+    expect(states(page.title)).toEqual(['idle', 'idle'])
+    page.islandAction({ interaction: 'zoom', tree: 'page-1', from: page.cards[0]!.more })
+    expect(page.cards.flatMap(card => card.image.animations)).toHaveLength(0)
   })
 })
 
