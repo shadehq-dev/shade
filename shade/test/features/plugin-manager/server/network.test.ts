@@ -55,10 +55,9 @@ describe('the network rules for one address (decision 0008 point 3)', () => {
     expect(verdict('https://api.example.test/rebuild', 0, 'rebuild')).toEqual({ allow: true })
   })
 
-  it('words a refusal as the capability refusal, in English and Dutch, with the scheme and host only', () => {
-    expect(networkRefusal('website', 'https://evil.example', 'host', 'en')).toBe('The website plugin does not have the network capability for https://evil.example (not a declared host)')
-    expect(networkRefusal('website', 'https://evil.example', 'host', 'nl')).toBe('De plugin website heeft de mogelijkheid network niet voor https://evil.example (geen opgegeven host)')
-    expect(networkRefusal('website', 'https://10.0.0.5', 'internal', 'nl')).toBe('De plugin website heeft de mogelijkheid network niet voor https://10.0.0.5 (die wijst naar het eigen netwerk van de server)')
+  it('words a refusal as the capability refusal, with the scheme and host only', () => {
+    expect(networkRefusal('website', 'https://evil.example', 'host')).toBe('The website plugin does not have the network capability for https://evil.example (not a declared host)')
+    expect(networkRefusal('website', 'https://10.0.0.5', 'internal')).toBe('The website plugin does not have the network capability for https://10.0.0.5 (it points into the server\'s own network)')
   })
 })
 

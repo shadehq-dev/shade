@@ -1,7 +1,7 @@
 // Every feature's manifest part, and with them the capabilities' definitions (decision 0008).
 import '../../../exports/manifest-parts'
 import { afterAll, describe, expect, it } from 'vitest'
-import { asksForMore, capabilityWords, capabilityDeclarationProblems, capabilityDefinition, capabilityRefusal, dataProblems, derivedCapabilities, registerCapability, resolveCapabilities, validateCapabilities, type CapabilityDefinition, type CapabilityName, type ResolvedCapabilities } from '../../../kernel/plugins/capabilities'
+import { asksForMore, capabilityWords, capabilityDeclarationProblems, capabilityDefinition, dataProblems, derivedCapabilities, registerCapability, resolveCapabilities, validateCapabilities, type CapabilityDefinition, type CapabilityName, type ResolvedCapabilities } from '../../../kernel/plugins/capabilities'
 import type { ShadePlugin } from '../../../kernel/plugins/define'
 import { validatePlugin } from '../../../kernel/plugins/loader'
 
@@ -23,7 +23,6 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
       active: []
     })
     // In Dutch too, and the other way round.
-    expect(capabilityRefusal('readme-cards', 'process', 'trusted-only', 'nl')).toBe('readme-cards vraagt de mogelijkheid process, die alleen een vertrouwde plugin krijgt')
     expect(validateCapabilities({ adminPages: required({}, ['Cards']) }, 'trusted', { orchestrator: 'none' }, 'readme-cards').refused).toEqual(['readme-cards requires the adminPages capability, which only untrusted plugins have'])
   })
 
@@ -140,7 +139,6 @@ describe('capability settings (plugin platform design §3.4)', () => {
   it('refuses a required users capability while user accounts are off and skips an optional one, both active once they are on', () => {
     const off = { orchestrator: 'none' as const, usersOn: false }
     expect(validateCapabilities({ users: required({}, ['route GET /mine']) }, 'trusted', off, 'bookings').refused).toEqual(['bookings requires the users capability, which needs setting up first: switch user accounts on'])
-    expect(capabilityRefusal('bookings', 'users', 'not-set-up', 'nl')).toBe('bookings vraagt de mogelijkheid users, die eerst ingesteld moet zijn: zet gebruikersaccounts aan')
     expect(validateCapabilities({ users: optional() }, 'trusted', off)).toEqual({ refused: [], skipped: [{ name: 'users', reason: 'unavailable' }], active: [] })
     for (const need of [required(), optional()]) expect(validateCapabilities({ users: need }, 'trusted', { orchestrator: 'none', usersOn: true }).active).toEqual(['users'])
     // At load nothing is read from the instance: a plugin with either loads.

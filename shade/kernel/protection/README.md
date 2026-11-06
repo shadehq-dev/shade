@@ -136,8 +136,9 @@ Facts the guide used to give, kept here for developers.
   and `/api/auth/passkey/verify-authentication` 10/15 min/IP, a budget each; `POST/GET /api/mcp` 120/1 min/API token;
   `POST /api/v1/user/forms/:id/submit` 5/10 min/IP; `POST /api/v1/user/analytics/hit` 120/1 min/IP; `GET
   /api/v1/user/appointments/slots` 120/10 min/IP; `POST /api/v1/user/appointments/book` 5/10 min/IP; `POST
-  /api/v1/user/commerce/checkout` 10/1 min/IP; `GET /api/v1/user/commerce/stock` 120/1 min/IP; `GET
-  /api/v1/user/commerce/cart` 120/1 min/IP; `GET /api/v1/user/commerce/orders/:id/status` 60/1 min/IP; `POST
+  /api/v1/user/commerce/cart/checkout` 10/1 min/IP; `GET /api/v1/user/commerce/cart/view` 240/1 min/IP; `POST
+  /api/v1/user/commerce/cart/add` 60/1 min/IP; `POST /api/v1/user/commerce/cart/set` 120/1 min/IP; `GET
+  /api/v1/user/commerce/product` 240/1 min/IP; `GET /api/v1/user/commerce/order-status` 60/1 min/IP; `POST
   /api/v1/user/auth/*` 10/1 min/IP, a budget per action (`user.auth.sign-in`, …); `POST /api/v1/user/auth/sign-in/*` on
   top 20/15 min per account (the address signed in with); `POST /api/v1/user/auth/sign-up/email` and
   `send-verification-email` on top 3 together/1 h per account (the address the email goes to); `POST
@@ -175,7 +176,7 @@ Facts the guide used to give, kept here for developers.
 - The `protection.rate-limited` audit entry has target type `route` (the limit's name) and meta the client's hashed
   key, never the IP.
 - Idempotency rules: only plugin routes marked `idempotent` require a key (today only `POST
-  /api/v1/user/commerce/checkout`); header `Idempotency-Key`, 8–128 printable ASCII characters, no spaces; a key
+  /api/v1/user/commerce/cart/checkout`); header `Idempotency-Key`, 8–128 printable ASCII characters, no spaces; a key
   belongs to one route (`<METHOD> <path>`), the same key on another route is a separate request; the body is
   fingerprinted (SHA-256) to spot reuse; successful and 4xx answers are stored and replayed with header
   `Idempotent-Replayed: true`; a 5xx or crash frees the key; kept 24 hours (`IDEMPOTENCY_TTL_MS`), then the key counts

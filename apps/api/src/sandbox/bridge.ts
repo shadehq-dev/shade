@@ -123,7 +123,7 @@ export function createBridge(options: BridgeOptions): Hono {
     } catch (error) {
       if (error instanceof OutboundRefusal) {
         await countPluginRefusal(options.ctx.db, plugin, 'capability.network')
-        return refuse('FORBIDDEN', networkRefusal(plugin, error.target, error.reason, 'en'))
+        return refuse('FORBIDDEN', networkRefusal(plugin, error.target, error.reason))
       }
       if (error instanceof OutboundFailure && error.reason === 'size') return refuse('VALIDATION', 'The answer is larger than 5 MB')
       if (error instanceof OutboundFailure && error.reason === 'timeout') return refuse('VALIDATION', 'The request took longer than 10 seconds')

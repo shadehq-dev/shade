@@ -8,7 +8,7 @@ What [Data sources](https://docs.shadehq.dev/guide/content/data-sources) in the 
 ## Code
 
 - `shade/features/data/shared/sources.ts`: `DataSourceName`, `DataSourceInfo`, `ItemField`, `itemFieldsOf`,
-  `SHOWABLE_KINDS`, `DataItem`, `DataResult`, `MAX_ITEMS`.
+  `DataItem`, `DataResult`, `MAX_ITEMS`.
 - `shade/features/data/server/sources.ts`: the registry. `registerDataSource`, `listDataSources`,
   `resolveDataSource`, `dataSourceShape`, `eachSourceIssues` and `treeTypes` (the tree field's save checks,
   registered with entries through `setTreeDataChecks`), `filterWhere` (filters to `where`). Collection sources are

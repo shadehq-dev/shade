@@ -83,9 +83,6 @@ export const ResolvedCapabilitiesSchema = z.partialRecord(CapabilityNameSchema, 
   lines: z.array(z.string().min(1).max(300)).max(500)
 }))
 
-/** Why a capability is skipped (`plugin_capabilities.reason`). */
-export const CapabilitySkipReasonSchema = z.enum(['admin', 'trust', 'unavailable', 'invalid'] satisfies CapabilitySkipReason[])
-
 /** A capability's state on an instance (a row of `plugin_capabilities`). */
 export const CapabilityState = z.enum(['active', 'skipped'])
 export type CapabilityState = z.infer<typeof CapabilityState>

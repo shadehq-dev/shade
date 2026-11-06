@@ -59,8 +59,8 @@ Facts the guide used to give, kept here for developers.
 - Admin screen at `/payments`, sidebar entry shown with `settings.update`; the settings answer carries the count of
   payments that still need the key (`needKey`). A plugin that lists `payments` among its capabilities shows "needs
   setup" on the Plugins page until a key is stored.
-- Visitor flow for the shop: `POST /api/v1/user/commerce/checkout` (needs an `Idempotency-Key` header) creates an
-  order, reserves stock and calls `createCheckout`; the service creates a payment row, asks Mollie for a payment and
+- Visitor flow for the shop: `POST /api/v1/user/commerce/cart/checkout` (needs an `Idempotency-Key` header) turns
+  the server's cart into an order, reserves stock and calls `createCheckout`; the service creates a payment row, asks Mollie for a payment and
   returns Mollie's checkout URL; the checkout locale is passed when Mollie knows it (`nl`, `en`, `de`, `fr`, `es`,
   `it`); Mollie sends the visitor to the plugin's `redirectUrl` (the shop's confirmation page polls the order status);
   Mollie calls `POST /api/v1/user/payments/webhook` with the form body `id=tr_…`, everything else in the request is
