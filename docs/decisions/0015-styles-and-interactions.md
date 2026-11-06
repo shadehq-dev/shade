@@ -84,7 +84,8 @@ What changed from the old records:
      is the collection's default). A variable is the custom property `--<name>`; a value may refer to another variable
      of a type it takes, never in a loop;
    - **breakpoints** with a chosen base: desktop-first (`max-width`, widest first) or mobile-first (`min-width`,
-     narrowest first);
+     narrowest first). A new site starts mobile-first, with tablet from 768 and desktop from 992 (`emptyStyleSheet`,
+     7 November 2026; before, desktop-first with 991 and 767); a stored sheet keeps its base;
    - **container queries** on a container class: a class marked as a container (`inline-size` or `size`) makes its
      elements query containers, and a container query is a width range of it;
    - **fluid values**: a size from a minimum to a maximum over a viewport range (the sheet's, 375–1440 by default),
