@@ -28,8 +28,8 @@ What [Data sources](https://docs.shadehq.dev/guide/content/data-sources) in the 
   `id` and `path`), and inside a server island `visitor` (`VISITOR_EXPRESSION_TYPE`: `signedIn`, `name`, `email`, C4b).
   `bindableValues` and `sourceItemValue` give the values that match (`shade/features/data/shared/types.ts`);
   entries' tree field check asks for them through `setTreeDataChecks`, and checks a client island's route calls
-  with `hasVisitorRoute` (`shade/kernel/plugins/loader.ts`: a `user` or `public` route of a plugin that is on;
-  `visitorRouteList` lists them). The plugin SDK exports them, with `listDataSources` and `resolveDataSource`.
+  with `findVisitorRoute` (`shade/kernel/plugins/loader.ts`: a `user` or `public` route of a plugin that is on, with
+  the type of its answer when it declares one; `visitorRouteList` lists them). The plugin SDK exports them, with `listDataSources` and `resolveDataSource`.
 - Site: `pageSources` (`@shadestack/render`) finds the sources a tree reads; `site/src/lib/page.ts` fetches them with
   `shade.data` (`shade/sdk/index.ts`) and gives the items to `resolvePage`.
 - API routes:
