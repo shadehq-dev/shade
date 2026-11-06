@@ -26,8 +26,9 @@ in the threat model.
 The words the records use were settled with Dimitri on 21 October 2026: the team and users, trusted and untrusted
 plugins, capabilities, manifest parts, schedules, processes, the content API, rebuilds and builds, the kernel and its
 layers. The glossary lists each with its Dutch admin word and what it replaces (shade-docs
-`content/3.developers/0.glossary.md`). Where the code still uses an older name, the record says so; the naming pull
-requests rename it ([0004](0004-the-code-and-the-api.md) point 18). File names keep the words they were written with.
+`content/1.start/3.glossary.md`). The naming pull requests renamed the code to match
+([0004](0004-the-code-and-the-api.md) point 18 lists what keeps an old name because it is stored). The records' file
+names keep the words they were written with.
 
 ## The records
 
@@ -56,7 +57,7 @@ requests rename it ([0004](0004-the-code-and-the-api.md) point 18). File names k
 | [0021](0021-editing-over-the-real-frontend.md) | Editing over the real frontend | Accepted |
 | [0022](0022-what-each-editor-role-may-change.md) | What each editor role may change | Accepted |
 | [0023](0023-schedules-for-untrusted-plugins.md) | Schedules for untrusted plugins | Accepted (to be built) |
-| [0024](0024-a-host-for-client-code.md) | A host for client code | Accepted (to be built) |
+| [0024](0024-a-host-for-client-code.md) | A host for client code | Accepted |
 | [0025](0025-events-between-plugins.md) | Events between plugins | Accepted |
 | [0026](0026-later-work-on-one-queue.md) | Later work on one queue | Accepted |
 | [0027](0027-a-system-actor.md) | A system actor | Accepted |
@@ -69,9 +70,10 @@ date.
 ## How records change
 - **A proposed record may be edited** until it is accepted.
 - **Until 0.1.0 is released, an accepted record may be amended in place** when Dimitri settles a change: the body is
-  edited, and a short dated *Amended* note under the Status line lists the points that changed. Nothing is live
-  before then, so one current text beats a chain of records (the same reason SDK names change directly,
-  [0009](0009-the-sdk-contract-and-where-plugins-appear.md)).
+  edited to state the decision as it now stands, and a dated line in the *History* list at its end says what changed,
+  without the detail the body now holds. Some records still carry the older form, dated *Amended* notes under the Status
+  line. Nothing is live before then, so one current text beats a chain of records (the same reason SDK names change
+  directly, [0009](0009-the-sdk-contract-and-where-plugins-appear.md)).
 - **After that, an accepted record is not rewritten.** It changes only through a new record. The only edits allowed to
   it are metadata:
   - **its Status line**, directly under the title, in one of these forms, with any date or context sentence after
@@ -83,7 +85,7 @@ date.
     body.
 - A new record takes the next free number. Each record follows the same shape: the title, the Status line and what
   it consolidates or builds on, then *Context*, *Decision*, *Rejected alternatives*, *Threat model* (each row naming
-  the real test that proves it, or "to be built"), *Consequences* and *Revisit when*.
+  the real test that proves it, or "to be built"), *Consequences*, *Revisit when* and, once amended, *History*.
 - Records follow the wording rule of [0001](0001-what-shade-is.md): no category word for SHADE, "self-hosted" in its
   own sentence, the full name at most once per page, plain words and short sentences.
 
