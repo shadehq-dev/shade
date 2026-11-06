@@ -177,7 +177,7 @@ describe('validateStyles: references', () => {
 
 describe('validateStyles: nothing free reaches CSS', () => {
   it('refuses properties off the allow-list: at-rules, custom properties, vendor hacks', () => {
-    for (const property of ['@import', '@import url(evil.css)', '--x', 'behavior', '-moz-binding', 'filter', 'color;background', 'color:red;x', 'Color', 'constructor', '}body{color', 'expression']) {
+    for (const property of ['@import', '@import url(evil.css)', '--x', 'behavior', '-moz-binding', 'transform', 'color;background', 'color:red;x', 'Color', 'constructor', '}body{color', 'expression']) {
       refusedWith(withDeclarations({ [property]: keyword('none') }), 'property')
     }
   })
@@ -368,5 +368,80 @@ describe('validateStyles: values CSS would drop', () => {
     const radius = siteStyles()
     radius.variables[1]!.variables.push({ name: 'gap-neg', type: 'size', values: { light: px(-2) } }, { name: 'radius-neg', type: 'radius', values: { light: ref('gap-neg') } })
     refusedWith(radius, 'variable')
+  })
+})
+
+describe('validateStyles: grid areas, filters, clip shapes and text shadows', () => {
+  const areas = (rows: unknown) => withDeclarations({ 'grid-template-areas': { kind: 'areas', rows } })
+
+  it('takes areas whose names form rectangles, and empty cells', () => {
+    for (const rows of [
+      [['header', 'header', 'header'], ['side', 'main', 'main'], ['side', 'main', 'main']],
+      [['a']],
+      [[null, 'hero', null], [null, 'hero', null]]
+    ]) expect(codes(areas(rows)), JSON.stringify(rows)).toEqual([])
+  })
+
+  it('refuses areas that are not rectangles, rows of other lengths and names that are not names', () => {
+    // An L, a name in two places, a hole in the middle.
+    refusedWith(areas([['a', 'a'], ['a', 'b']]), 'value')
+    refusedWith(areas([['a', 'b', 'a']]), 'value')
+    refusedWith(areas([['a', 'a', 'a'], ['a', 'b', 'a'], ['a', 'a', 'a']]), 'value')
+    refusedWith(areas([['a', 'b'], ['c']]), 'value')
+    refusedWith(areas([]), 'value')
+    refusedWith(areas([[]]), 'value')
+    refusedWith(areas(Array.from({ length: 13 }, () => ['a'])), 'value')
+    for (const name of ['A', '1a', 'a b', 'a"', 'a;}body{', '.', '', 'auto', 'span', 'inherit', 'x'.repeat(33)]) {
+      refusedWith(areas([[name]]), 'name')
+      refusedWith(withDeclarations({ 'grid-area': { kind: 'area', name } }), 'name')
+    }
+    expect(codes(withDeclarations({ 'grid-area': { kind: 'area', name: 'main-2' } }))).toEqual([])
+  })
+
+  it('checks every filter function\'s argument', () => {
+    const filter = (...functions: unknown[]) => withDeclarations({ filter: { kind: 'filter', functions } })
+    refusedWith(filter({ name: 'url', amount: 1 }), 'value')
+    refusedWith(filter({ name: 'blur', radius: { kind: 'length', value: 10, unit: '%' } }), 'unit')
+    refusedWith(filter({ name: 'blur', radius: px(-1) }), 'range')
+    refusedWith(filter({ name: 'grayscale', amount: 2 }), 'range')
+    refusedWith(filter({ name: 'brightness', amount: 11 }), 'range')
+    refusedWith(filter({ name: 'brightness', amount: '150%' }), 'value')
+    refusedWith(filter({ name: 'hue-rotate', angle: px(3) }), 'value')
+    refusedWith(filter({ name: 'drop-shadow', x: px(0), y: px(0), spread: px(2), color: hex('#000') }), 'structure')
+    refusedWith(filter({ name: 'drop-shadow', x: px(0), y: px(0), color: ref('space-m') }), 'variable')
+    refusedWith(filter(), 'value')
+    refusedWith(filter(...Array.from({ length: 9 }, () => ({ name: 'invert', amount: 1 }))), 'value')
+    refusedWith(withDeclarations({ 'backdrop-filter': { kind: 'filter', functions: [{ name: 'blur', radius: px(4), extra: 1 }] } }), 'structure')
+    expect(codes(withDeclarations({ 'backdrop-filter': { kind: 'filter', functions: [{ name: 'blur', radius: px(8) }, { name: 'saturate', amount: 1.8 }] } }))).toEqual([])
+  })
+
+  it('checks clip shapes: their lengths, radii and points', () => {
+    const clip = (value: Record<string, unknown>) => withDeclarations({ 'clip-path': { kind: 'clip', ...value } })
+    refusedWith(clip({ shape: 'path', points: [] }), 'value')
+    refusedWith(clip({ shape: 'inset', top: px(0), right: px(0), bottom: px(0) }), 'structure')
+    refusedWith(clip({ shape: 'inset', top: px(-1), right: px(0), bottom: px(0), left: px(0) }), 'range')
+    refusedWith(clip({ shape: 'circle', radius: 'farthest-corner' }), 'keyword')
+    refusedWith(clip({ shape: 'circle', radius: { kind: 'length', value: 1, unit: 'fr' } }), 'unit')
+    refusedWith(clip({ shape: 'ellipse', at: { x: px(0) } }), 'structure')
+    refusedWith(clip({ shape: 'polygon', points: [{ x: px(0), y: px(0) }, { x: px(1), y: px(1) }] }), 'value')
+    refusedWith(clip({ shape: 'polygon', points: Array.from({ length: 25 }, () => ({ x: px(0), y: px(0) })) }), 'value')
+    refusedWith(clip({ shape: 'polygon', points: [{ x: px(0), y: px(0) }, { x: px(1), y: px(1) }, { x: 'calc(1px)', y: px(0) }] }), 'value')
+    expect(codes(clip({ shape: 'ellipse' }))).toEqual([])
+  })
+
+  it('takes a text shadow without spread or inset, from a value or a shadow variable', () => {
+    const shadow = (layer: Record<string, unknown>) => withDeclarations({ 'text-shadow': { kind: 'shadow', layers: [{ x: px(1), y: px(1), color: hex('#000'), ...layer }] } })
+    expect(codes(shadow({ blur: px(2) }))).toEqual([])
+    refusedWith(shadow({ spread: px(2) }), 'value')
+    refusedWith(shadow({ inset: true }), 'value')
+    expect(codes(withDeclarations({ 'text-shadow': ref('shadow-s') }))).toEqual([])
+    const spread = withDeclarations({ 'text-shadow': ref('shadow-s') })
+    spread.variables[1]!.variables.find(variable => variable.name === 'shadow-s')!.values.light = { kind: 'shadow', layers: [{ x: px(0), y: px(1), spread: px(2), color: hex('#000') }] }
+    refusedWith(spread, 'variable')
+  })
+
+  it('compiles areas into strings the output check passes, and nothing else in a string', () => {
+    const result = compileStyles(areas([['header', 'header'], [null, 'main']]))
+    expect(result.ok && result.css).toContain('grid-template-areas:"header header" ". main"')
   })
 })
