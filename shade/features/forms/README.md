@@ -1,0 +1,116 @@
+# Forms (the form builder)
+
+Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
+code it describes.
+
+What [Forms (the form builder)](https://docs.shadehq.dev/guide/services/forms) in the docs is made of in the code, and its tests.
+
+## Code
+
+- `shade/features/entries/shared/builtin/forms.ts`: the `forms` collection (fields, `publicApi` without `notify`).
+- `shade/features/forms/shared/forms.ts`: `FormFieldType`, `PublishedForm`, `FormSubmitInput`, `FormSubmission`,
+  `FormSubmissionQuery`, `toPublicForm` (position-based field ids).
+- `shade/features/forms/server/forms.ts`: `submitForm` (public), `listFormSubmissions`, `exportFormSubmissions`,
+  `deleteFormSubmission`. Reads forms through `uncheckedEntries`; email through `sendEmail(…, { source: 'forms' })`.
+- `shade/features/forms/server/forms.sql.ts`: table `form_submissions` (`form_id`, `answers` jsonb, `page_id`,
+  `ip_hash`, `created_at`; index on form + created). No foreign key to the form.
+- `shade/features/forms/admin/pages/form-submissions.vue` and `admin/locales/{en,nl}.json`; sidebar entry and its
+  unread count in `admin/nav.ts`. The *Plugins* card and column (`forms.submissions.plugins.*`).
+- Form submissions for plugins (decision 0010):
+  - `shade/features/forms/server/manifest.ts`: the manifest's `forms: { onSubmission(ctx, submission) }`,
+    checked (a function), registered per plugin, and listed on the install consent as the `forms` capability
+    (`onSubmission`; registered from this file, trusted plugins only, never optional); a package built before has it
+    as the ability `formSubmissions: ['onSubmission']`.
+    Loaded by `shade/exports/manifest-parts.ts`.
+  - `shade/features/forms/server/deliveries.ts`: `registerSubmissionHandler`, `listFormPlugins`
+    (`collections.forms.read`), `connectFormPlugin` and `disconnectFormPlugin` (`plugins.manage`: admins only,
+    audited `forms.connect` / `forms.disconnect`; a plugin without a handler is VALIDATION),
+    `queueDeliveries` (called by `submitForm` in the submission's transaction: a `queued` row and a job of the
+    `forms.deliver` queue per connected plugin; `submitForm` wakes the worker after the commit, `announceJobs`),
+    `formDeliveries` (the queue, decision 0010 point 19: each try claims the delivery, `queued` → `sending` with a
+    conditional update, so a job given twice delivers once, and runs the handler as `asPlugin`; a failed try goes back
+    to `queued`, the last to `failed`), `FORM_DELIVERY_RETRIES` (4 after the first try) and `FORM_DELIVERY_BACKOFF_MS`
+    (1 minute, then 2, 4 and 8), `SUBMISSION_HANDLER_TIMEOUT_MS` (10 s per try; longer is a failed try, "The plugin
+    did not answer within 10 seconds"), `resendFormSubmission` (`plugins.manage`; only a failed delivery, claimed
+    `failed` → `sending` before the handler runs: NOT_FOUND when nothing was ever sent to the plugin, CONFLICT when it
+    was delivered, is being sent or waits for its next try; audited `forms.resend` with `delivered`),
+    `forgetFormPlugin` (through the part's front door `server/index.ts`: `uninstallPlugin` removes a plugin's
+    connections and its deliveries that did not get through, in its transaction), `failedDeliveriesOf` (also through
+    the front door: the plugin's health counts them) and `deliveriesOf` (the `deliveries` of `FormSubmission`; a
+    `sending` row a minute past the timeout was cut off, shows as `queued`, and the queue gives it again). Only the last
+    try's error is recorded in the error log (`recordError`, source `hook`, scope `forms.onSubmission`).
+  - Tables in `forms.sql.ts`: `form_plugin_connections` (`form_id` → `forms` on delete cascade, `plugin`,
+    `connected_at`) and `form_submission_deliveries` (`submission_id` → `form_submissions` on delete cascade,
+    `plugin`, `status` `queued`/`sending`/`delivered`/`failed`, `attempts` (tries so far), `at`); migration
+    `0004_forms_plugin_connections`.
+  - `shared/forms.ts`: `PluginFormSubmission` (what the handler gets: `id`, `formId`, `formTitle`, `fields`
+    with `id`, `label`, `value`, `pageId`, `consent`, `createdAt`; exported by the plugin SDK),
+    `FormPlugins`, `FormPluginInput`.
+  - The fixture `shade/kernel/plugins/fixtures/lead-probe`: receives submissions, fails one whose first answer is
+    `fail-once` the first time. The browser tests install it.
+- On pages: a client island's `sendForm` action (`@shadestack/tree`, checked against the published form with
+  `treeFormLookup`; `@shadestack/render`'s island runtime posts it, a radio group's checked button as its field's
+  value); the website plugin's Form starter component (`server/starters.ts`: a `radio` field is a `fieldset` with
+  its label as the `legend` and a `label` around each `input type="radio"`, the first one `required`). The Form block
+  went with the blocks (editor plan C9).
+- A field's type: `FormFieldType`, the `forms` collection's **Type** options and the `forms_fields_type_check`
+  constraint (migration `0029_forms_radio_field` added `radio`). `checkValue` checks a `select` and a `radio` alike
+  (`defaultChoice`). The answers are stored as text with their label, so the submissions screen, the CSV export, the
+  email and the plugins' `PluginFormSubmission` need no case per type. **Choices** shows for both kinds of choice
+  through `showIf: { field: 'type', in: ['select', 'radio'] }` (`fields/base.ts`, `fieldShown`).
+- API routes:
+  - `POST /api/v1/user/forms/:id/submit` (public, rate limit 5 per 10 min per IP), in `apps/api/src/routes/user.ts` (`http/controllers/forms.ts`).
+  - `GET /api/forms/:id/submissions`, `GET /api/forms/:id/submissions.csv`,
+    `DELETE /api/forms/:id/submissions/:submission`, in `apps/api/src/http/controllers/forms.ts`.
+  - `GET /api/forms/:id/plugins`, `POST /api/forms/:id/plugins` (`{ plugin }`), `DELETE /api/forms/:id/plugins/:plugin`
+    and `POST /api/forms/:id/submissions/:submission/resend` (`{ plugin }`), the plugins of a form (decision 0010).
+  - Building forms uses the generic collection routes (`/api/collections/forms…`), see
+    [collections](https://docs.shadehq.dev/guide/content/collections).
+- Audit actions: `forms.submit`, `forms.submissions.delete` (target `form-submission`, or `form` for all of a form's),
+  `forms.connect` and `forms.disconnect` (target `form`, `meta.plugin`), `forms.resend` (target `form-submission`,
+  `meta.plugin`, `meta.delivered`). Uninstalling a plugin records its forms in `plugins.uninstall`
+  (`meta.formConnections`, `meta.failedDeliveries`).
+
+## Tests
+
+- `shade/features/forms/server/forms.test.ts` (Postgres): a valid submission is stored with labels, extra keys
+  ignored, IP hashed, email sent with reply-to; missing and invalid values are refused per field; unpublished forms
+  give NOT_FOUND; honeypot and fast submissions store nothing; editors list, export (header, formula defusing) and
+  delete; `ai` is refused.
+- `e2e/tests/forms.spec.ts` (Playwright, admin): builds and publishes a form via the API, submits, reads the row on
+  Form submissions, checks the CSV link and content, deletes the submission.
+- `site/e2e/site.spec.ts`, "a visitor sends a form from the form builder": fills in a Dutch form on the
+  built site (text, number, choice), sees the success message, and finds the submission through the admin API.
+- `forms.test.ts` also: consent required by a form that asks for it, and kept as the form's own text; the page
+  kept only when published, with its title; a deleted form's submissions listed and deleted all at once; choices
+  translated with another number of lines refused.
+- `forms.test.ts`, "takes a radio field": a `radio` field's choices, required on the server, refused outside its
+  choices, stored, emailed and exported as the chosen label.
+- `e2e/tests/forms.spec.ts`, "shows a field only when it applies": **Choices** shows for both kinds of choice and
+  hides for a checkbox (a `showIf` with `in`).
+- `e2e/tests/languages.spec.ts`: "translates the choices of a form line by line".
+- `shade/features/forms/server/deliveries.test.ts` (Postgres, decision 0010): a form not connected sends nothing;
+  a connected one sends each submission once, as the plugin's own actor, with its fields, and the screen's list
+  shows it; a failing handler keeps the submission, records the error and a failed delivery, and sending again works
+  and is audited (failed again, then delivered); a plugin that is off receives nothing and can be sent it again;
+  disconnecting stops delivery (and nothing is sent again to a plugin no longer connected); a plugin without
+  `forms.onSubmission` or unknown cannot be connected; a plugin acting as itself and someone who may only read
+  submissions can neither connect, disconnect nor send again; connections go with the form, deliveries with the
+  submission. Also: a failing delivery is tried again by itself (`queued`, nothing in the error log, not to be sent
+  again meanwhile) and failed only after its last try, its error logged once (`runQueuedJobs` runs the outbox's jobs
+  in the test, one try at a time); `submitForm` answers before any plugin runs, and with fake timers a last try that
+  never answers is recorded as failed after the 10 s timeout, with its error; a submission from before the plugin was connected
+  cannot be sent again (NOT_FOUND), nor one it received (CONFLICT); two resends at once deliver once (one waits on
+  the other's handler, and two racing); uninstalled, installed and switched on again, the plugin is connected to no
+  form and receives nothing, with the uninstall's audit counting what went; editors, also with a custom role that
+  may change forms, see the connected plugins and can neither connect, disconnect nor send again.
+- `packages.test.ts` (plugin-manager): `build` lists `formSubmissions`, a package without it in its signed list is
+  left out, the consent lists it and an update that adds it asks again. `uses-words.test.ts`: its words in English
+  and Dutch. `loader.test.ts`: an untrusted plugin may not have `forms`; `onSubmission` must be a function.
+- `e2e/tests/forms.spec.ts`, "connects a plugin to a form, shows what it was sent, sends a failed one again, and
+  disconnects it" (the `lead-probe` fixture): connect on the screen, a failed and a delivered submission, *Send to
+  lead-probe again*, the error in the error log, `forms.connect` in the audit log, and nothing sent after
+  disconnecting (it reloads until the background delivery is recorded). "shows an editor which plugins receive a
+  form, and leaves connecting them and sending again to admins": an editor sees the connected plugin and the failed
+  delivery, no *Disconnect*, *Choose a plugin* or *Send to … again*, the words saying only admins do it, and 403
+  from the three routes.

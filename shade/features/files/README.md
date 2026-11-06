@@ -1,0 +1,32 @@
+# Private files
+
+Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
+code it describes.
+
+How it works, and its rules: [Private files](https://docs.shadehq.dev/developers/files) in the developer docs.
+
+## Code
+
+- `shade/features/files/server/files.sql.ts`: `plugin_files` (plugin, key, content type, size, `bytea` body, created
+  and updated), migration `0024_plugin_files`.
+- `shade/features/files/server/files.ts` (foundation): `pluginFiles(ctx)` (`put`, `get`, `delete`, `list` by prefix
+  with a cursor), `fileRowsOf` and `forgetFiles` (uninstalling, `features/plugin-manager/server/turn-off.ts`),
+  `purgeFiles`.
+- `shade/features/files/server/purge.ts`: registers the files' purge with retention (`registerCapabilityPurge`).
+- The capability (`features/plugin-manager`): `files: { maxBytes, data }`, trusted plugins only, may be optional.
+- Email attachments (`features/email/shared/email.ts`): `EmailMessage.attachments`, at most 5 and 10 MB together,
+  each `{ filename, contentType, content }` in base64 (PDF, calendar, CSV, PNG or JPEG), kept with a message that waits
+  to be tried again; `attachmentContent(bytes)`. The SMTP and Brevo drivers send them.
+- The plugin SDK's server entry exports `pluginFiles`, `PLUGIN_FILE_MAX_BYTES`, `attachmentContent` and the types
+  `PluginFiles`, `PluginFile`, `PluginFileInfo` and `EmailAttachment`.
+
+## Tests
+
+- `shade/features/files/server/files.test.ts` (Postgres): files kept, replaced by key, listed by prefix, and each
+  plugin's only its own; a plugin without the capability, core's contexts, odd keys and files past the total refused
+  (also four writes at the same moment); none when the change rolls back; purged by the retention kind, backed up and
+  deleted.
+- `shade/features/email/server/email.test.ts`: "sends files with an email, keeps them while it waits to be tried
+  again, and refuses odd ones".
+- The shop: `shade-plugin-commerce` `server/pdf.test.ts` (the PDF writer) and `server/service.test.ts` ("makes an
+  invoice when an order is paid…"), and `e2e/site/shop.spec.ts` (the paid order's invoice downloads as a PDF).

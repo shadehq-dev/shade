@@ -1,0 +1,259 @@
+# Publishing
+
+Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
+code it describes.
+
+## Publishing and preview
+
+What [Publishing and preview](https://docs.shadehq.dev/guide/website-and-publishing/publishing) in the docs is made of in the code, and its tests.
+
+### Code
+
+- **Code:** `shade/features/publishing/`
+  - `server/rebuild-trigger.ts`: `createRebuildTrigger({ db, debounceMs, maxWaitMs, context, network, onError })` →
+    `RebuildTrigger` (`request(reason, actorId)`, `flush()`). One per API process, exposed to services as `ctx.rebuild`.
+    `network` gives tests stand-ins for the network (`OutboundSeams`: a resolver, a dial, the connection).
+  - `shared/frontends.ts`: `FrontendInput` saves a build hook only over https, with no exception, by
+    `buildHookProblem` (`shade/kernel/build-hooks.ts`, browser-safe: also the admin form's check in
+    `admin/components/FrontendsCard.vue`, and `postWebhook`'s, so the three never disagree); the mask sent back keeps
+    the stored hook, which `updateFrontend` checks by the same rule. `Frontend.buildHookProblem` tells the form
+    about a plain-http hook stored before the rule (it still loads; its rebuild fails).
+  - `server/frontends.ts`: `rebuildFrontends` calls every frontend's build hook through `postWebhook`
+    (`shade/kernel/post-webhook.ts`). `postWebhook` goes out through `guardedFetch`
+    (`shade/kernel/outbound.ts`, the way out plugins use, see [Network](https://docs.shadehq.dev/developers/network)): https only,
+    every address the host resolves to public, the connection pinned to the address checked, 10 seconds and 5 MB at
+    most; a redirect is a failure, never followed, whose words (`buildHookRedirectMessage`, `kernel/build-hooks.ts`,
+    also the website plugin's through the SDK) give only the scheme and host of its `Location`, resolved against the
+    hook's own address, and ask for the address to be updated; without a readable `Location` they say only "a
+    redirect". The rebuild trigger puts every failed build hook in the error log (`rebuild: <frontend>`, and a failed
+    rebuild target as its plugin's), and the admin shows the sentence in Dutch through `serverMessage`'s patterns
+    (`apps/admin/app/utils/api-error.ts`). It has no exception for internal addresses: the site
+    runner's `/rebuild` is the website plugin's build hook, called through `pluginFetch`, never a frontend's.
+  - The site's builds (their log, Rebuild now, the site runner's report with `build.report`) are the website plugin's:
+    `server/builds.ts` and the table `website_builds` (Website plugin).
+  - `server/preview.ts`: `signPreviewToken`, `verifyPreviewToken`, `PREVIEW_TOKEN_TTL_SECONDS`.
+  - `server/public.ts`: `createPreviewLink`, `createThemePreviewLink`, `getPreviewPage` (plus the content API).
+  - The preview part (`shade/features/preview/shared`): `preview.ts` (`PreviewTokenPayload`, `PreviewLink`) and
+    `canvas.ts` (the canvas protocol, editor ↔ canvas); publishing issues the tokens.
+  - `admin/components/FrontendsCard.vue`, `admin/locales/{en,nl}.json` (`publishing.frontends.*`).
+- **Wiring:** `apps/api/src/bootstrap/runtime.ts` creates the trigger lazily (falls back to a logging stub if it cannot
+  be created) and flushes it in `close()`; `apps/api/src/server.ts` calls that on shutdown (SIGTERM, SIGINT).
+  `apps/api/src/http/context.ts` puts it on the request context.
+- **API routes:**
+  - The builds, Rebuild now, page and theme previews are the website plugin's routes
+    (`/api/plugins/website/builds`, `/pages/:id/preview`, `/theme/preview`; Website plugin).
+  - `GET /api/v1/content/website/preview?token=…` (read or build token): the website plugin's read model, served by
+    `controllers/content.ts` under the plugin's prefix.
+  - The builder's report: the website plugin's `POST /api/plugins/website/builds/report` (build token).
+- **Site:** `site/src/pages/preview.astro` (a saved draft), `site/src/pages/preview/canvas.astro` and
+  `site/src/scripts/canvas.ts` (starts `connectCanvas` from `packages/client/src/canvas.ts`), `site/src/lib/shade.ts` (sdk client with `SHADE_API_TOKEN`).
+- **Runner:** `site/runner/runner.mjs` (`createBuildQueue`, `tokenMatches`, `astroCli`; env `SITE_DIR`,
+  `SITE_BUILDS_DIR`, `SITE_REBUILD_TOKEN`, `SITE_CONTROL_PORT` (8081), `SITE_SERVER_PORT` (4321),
+  `SITE_KEEP_BUILDS` (2), `SITE_MEDIA_CACHE` (`<builds>/media-cache`, media kept between builds)),
+  `site/Caddyfile.runner`, `site/Dockerfile` (target `runner`).
+- To make a new change rebuild: call `ctx.rebuild.request(reason, ctx.actor.id)` after the transaction commits.
+- **Scheduled publish** (decision 0012):
+  - shared: `shade/features/publishing/shared/schedules.ts` (`CreateScheduleInput`, `ScheduleQuery`, `Schedule`);
+    a target is `{ type: 'entry', collection, id }` (pages too: cleanup step 4) or
+    `{ type: 'release', id }`;
+  - table: `server/schedules.sql.ts` (`scheduled_publications`, one pending per item and action; `version_id`: the version a publish puts live, kept when scheduling);
+  - service: `server/schedules.ts`. `createSchedule`, `listSchedules`, `listUpcomingSchedules`, `cancelSchedule`
+    (audit `publishing.schedule` / `publishing.unschedule`), and `runDueSchedules`, which runs as the scheduling
+    editor via `cli` and records done, failed or canceled;
+  - job: `scheduledPublishSchedule(db)` (every minute), one of core's schedules on the worker container role
+    (`apps/api/src/bootstrap/worker.ts`, [The worker container role](https://docs.shadehq.dev/developers/worker)); it runs the schedules on
+    the API's own pool, not on the scheduler's transaction for the run, so each publish commits by itself and a later
+    schedule's publish prechecks never run while an earlier publish's row locks are held;
+  - API: `GET /api/schedules?type=&collection=&id=`, `POST /api/schedules`,
+    `POST /api/schedules/:id/cancel` (`controllers/schedules.ts`);
+  - admin: `admin/composables/useSchedules.ts`, `admin/components/PublishScheduleForm.vue` and `PublishSchedule.vue`:
+    inline in the page editor's Inspector (*Page* tab, `VisualInspector.vue`; the top bar has no room at 1280 px
+    with a second language), and as a button with a dialog in the entry editor.
+- **Review workflows** (decision 0012):
+  - shared: `shared/reviews.ts` (`SubmitReviewInput`, `ApproveReviewInput`, `SendBackReviewInput`, `ReviewRequest`,
+    `ReviewQueue`);
+  - table: `server/reviews.sql.ts` (`review_requests`, one pending per item);
+  - service: `server/reviews.ts`. `submitForReview` (update permission; supersedes a pending request),
+    `listReviewRequests`, `getReviewQueue` (pending requests the actor may publish, plus the pending AI changes:
+    the ai part sits above publishing, so it registers `listAiChanges` with `registerPendingAiChanges`),
+    `countReviewQueue`, `approveReview` (publishes the submitted version through `publishPage` /
+    `publishEntry`), `sendBackReview`, `withdrawReview` (the submitter or a publisher). Audit `reviews.*`;
+  - API: `GET /api/reviews`, `GET /api/reviews/count`, `GET /api/reviews/for?collection=&id=`, `POST /api/reviews`,
+    `POST /api/reviews/:id/approve|send-back|withdraw` (`controllers/reviews.ts`);
+  - admin: `admin/pages/reviews.vue` (the queue, with the AI changes' comparison `diffEntryData` +
+    `FieldChangeList`), `admin/components/ReviewSubmit.vue` (in `VisualToolbar.vue` and the entry editor, where
+    *Publish* is not allowed), `admin/components/ReviewStatus.vue` (Inspector *Page* tab, top of the entry editor).
+    Sidebar links and the reviews' count in `admin/nav.ts`.
+- **Other frontends** (decision 0017): `shared/frontends.ts` (`FrontendInput`, `Frontend`), `server/frontends.sql.ts`
+  (`frontends`: name, origin, build hook and the last call's outcome), `server/frontends.ts`
+  (`listFrontends`, `createFrontend`, `updateFrontend`, `deleteFrontend`, `frontendOrigins`, `rebuildFrontends`).
+  `createRebuildTrigger` calls `rebuildFrontends` with every rebuild, also when the site itself has no webhook. The
+  user API's CORS rules (`apps/api/src/routes/user.ts`) accept the site's origin (the Site URL setting, `Runtime.siteOrigin()`) and the
+  frontends' origins (`Runtime.frontendOrigins()`), both kept in memory until a change is announced on the `site`
+  channel, which every create, update and delete of a frontend does, or the 60-second safety re-read
+  ([Redis and the ports](https://docs.shadehq.dev/developers/redis#messages-replacing-polling)). Routes `/api/frontends` (`controllers/frontends.ts`); admin
+  `admin/components/FrontendsCard.vue` on the settings page.
+- **Releases** (decision 0012):
+  - shared: `shared/releases.ts` (`CreateReleaseInput`, `AddToReleaseInput`, `PublishReleaseInput`, `Release`,
+    `ReleaseWithItems`, `ReleaseMembership`); actions `releases.read` and `releases.manage` in
+    `shade/kernel/actions.ts` (editors by default; on MCP's forbidden list);
+  - tables: `server/releases.sql.ts` (`releases`, `release_items` with the `version_id` kept when an item is added);
+  - service: `server/releases.ts`. `publishRelease` runs every item's publish service (`publishPage`,
+    `publishEntry`, `unpublishPage`, `unpublishEntry`) on one transaction: a context whose `db` is the transaction
+    (their own transactions become savepoints), and whose `rebuild` and `hooks` collect what to replay after the
+    commit. Failures are collected per item (issue path = the item's id) and roll everything back; the reasons are
+    kept in `releases.error`. Before that transaction it runs each publish item's prechecks (`precheckPublish`, the
+    plugins' `publishPrechecks`: the website's accessibility check), so nothing is locked while they run, and hands
+    them to `publishEntryPrechecked`; items changed meanwhile refuse the release with CONFLICT;
+  - `server/waiting.ts`: `versionsAwaitingPublish(db, collection, id)` (in the plugin SDK), the versions an open
+    release, a pending schedule or a pending review keeps. Each of them keeps the version it read only after reading
+    it again in its own transaction with the entry's row locked (`lockLatestVersion` in `entries/server`, `FOR SHARE`
+    against a save's `FOR UPDATE`), and refuses with CONFLICT when a save came in between, so a save's checks never
+    miss a version about to be kept (`waiting.test.ts`);
+  - scheduling: `ScheduleTarget` has `{ type: 'release', id }` (publish only); `runDueSchedules` calls
+    `publishRelease` as the scheduling editor, now with their custom role (`actorOf` from `team.ts`);
+  - API: `GET /api/releases?status=`, `GET /api/releases/for?collection=&id=`, `POST /api/releases`,
+    `GET|PUT|DELETE /api/releases/:id`, `POST /api/releases/:id/items`, `DELETE /api/releases/:id/items/:itemId`,
+    `POST /api/releases/:id/publish` (`controllers/releases.ts`);
+  - admin: `admin/pages/releases/index.vue` and `[id].vue` (the schedule through `PublishSchedule` with
+    `publishOnly`), `admin/components/ReleaseAdd.vue` (Inspector *Page* tab, `block`; the entry editor's bar).
+
+### Tests
+
+- `shade/features/publishing/server/rebuild.test.ts` (Postgres): a burst becomes one logged call with deduplicated
+  reasons; failures are logged as `failed`; no webhook means no call and no row; an internal webhook is called
+  for the runner's `/rebuild` only, any other internal path is refused and logged as failed; **Rebuild now** is refused without a
+  webhook and for the ai role, and works for admin; a rebuild cut off during its call reads as failed; a build report
+  settles the rebuilds sent before the build started, is refused for a read token, a signed-in user and the ai role,
+  and is audited.
+- `shade/features/publishing/shared/frontends.test.ts` (unit): the schema refuses a public `http://` build hook,
+  accepts `https://` and refuses an internal `http://` address, the runner's `http://…/rebuild` included.
+  `server/frontends.test.ts` (Postgres): the same rule on save; a plain-http hook stored before still loads with its
+  problem and is refused when saved again with the mask; a stored hook that points inside is never called. `e2e/tests/frontends.spec.ts`: the form
+  shows the refusal.
+- `shade/kernel/post-webhook.test.ts` (unit, on a local https server with a stubbed resolver, as `outbound.test.ts`;
+  nothing leaves the machine): status only; a lookup that answers public first and internal second is refused, and a
+  rebinding resolver is asked once, the connection going to the address checked; a redirect to an internal address is
+  reported, never followed; a 301, 302 or 307 fails with the scheme and host only, never the path or query, a relative
+  `Location` resolved against the hook, none or an unreadable one says "a redirect"; internal addresses never reached, written as IP or resolved, whatever the path, the site
+  runner's `/rebuild` included; plain http, other schemes and user names in the address refused.
+- `shade/features/publishing/server/preview.test.ts` (unit): tokens round-trip until expiry; tampered, foreign and
+  malformed tokens are refused; short secrets throw.
+- The website plugin's `server/read.test.ts` (Postgres): preview links, hidden languages too, and no preview without
+  a Preview address; its `server/items.test.ts`: an item template previews with the newest item.
+- `shade/features/publishing/server/schedules.test.ts` (Postgres):
+  - a page published at its time, as the editor, with the rebuild and the audit;
+  - an entry unpublished, with one pending schedule per action;
+  - past times, more than a year ahead, the ai role and unknown pages refused;
+  - canceled when the page is gone, and failed when the editor was deactivated;
+  - canceling.
+- `e2e/tests/scheduled-publishing.spec.ts`: in the page editor's Inspector, an unpublish scheduled and canceled, a
+  publish scheduled a minute ahead and published by the running job; in the entry editor, scheduled and canceled.
+- `shade/features/publishing/server/reviews.test.ts` (Postgres):
+  - a writer role submits, a reviewer approves: the submitted version is published even after later edits;
+  - sent back with a required comment; resubmitting supersedes; withdrawing;
+  - nothing new to review refused, and submitting without edit permission;
+  - the AI's pending changes in the queue, only for those who may publish.
+- `shade/features/publishing/server/releases.test.ts` (Postgres):
+  - pages published and unpublished and a post published at once, with rebuilds and hooks only after the commit,
+    and the items' audit entries noting the release;
+  - all or nothing: a deleted page and a post the role may not publish make nothing go live, with both reasons;
+  - scheduled through `runDueSchedules`, and a scheduled empty release failing visibly;
+  - one open release per item, deleting cancels the schedule, the ai role refused.
+- `schedules.test.ts` also checks that a scheduled publish runs with the editor's custom role as it is then.
+- `e2e/tests/releases.spec.ts`: two pages (Inspector) and a post (entry editor) added to a release, published
+  together with **Publish now**.
+- `shade/features/publishing/server/frontends.test.ts` (Postgres): listing (origin only, once per address, admins
+  only), webhooks called with a rebuild and their outcome kept. `apps/api/src/routes/user.test.ts`: CORS for the
+  site and a listed frontend, not for others. `e2e/tests/frontends.spec.ts`: a frontend added in the settings is let
+  through by CORS within seconds, and removed again.
+- `e2e/tests/reviews.spec.ts`: a writer with a custom role submits from the page editor, a reviewer compares and sends
+  back, the writer sees the comment and resubmits, the reviewer approves and the page is live.
+- Rebuild reasons are asserted in `pages.test.ts`, `collections.test.ts`, `media.test.ts`, `redirects.test.ts` and
+  `plugins.test.ts`.
+- `site/runner/runner.test.ts`: builds one at a time with one extra build for any number of requests; a failed
+  build is recorded and the next carries on; the token check; finding the Astro CLI.
+- The website plugin's `e2e/website.spec.ts` (Playwright): **Rebuild now** without a build hook is refused; with a
+  stand-in hook the card shows "Sent to the builder", and with a failing one "Build hook failed" with the answer in
+  **Recent builds**.
+- The website plugin's `e2e/site/canvas.spec.ts` (Playwright, on the built site): the canvas renders the editor's
+  tree and patches, selects on click, plays animations, outlines a version's changes and takes the styles the editor
+  and the theme screen send.
+
+## The website
+
+What [The website](https://docs.shadehq.dev/guide/website-and-publishing/website) in the docs is made of in the code, and its tests.
+
+### Code
+
+- **App**: SHADE's own site, `shadehq-dev/shade-site` (`site/` in the workspace; decision 0017) — `astro.config.mjs` (static output, Node adapter in standalone mode, no `site`: the
+  `shade()` integration takes it from the Site URL setting, `GET /api/v1/content/site`, in
+  `packages/astro/src/integrations/site-address.ts`; `SITE_OUT_DIR` for the runner, env schema `SHADE_API_URL`, `SHADE_API_TOKEN`, `SHADE_USER_URL`;
+  `@shadestack/core` compiled by Vite).
+- **Pages**: `src/pages/[...slug].astro`, `404.astro`, `account.astro`, `preview.astro`, `preview/canvas.astro`,
+  `sitemap.xml.ts`, `sitemap-[lang].xml.ts`, `robots.txt.ts`. **Layout**: `src/layouts/Base.astro`.
+- **Helpers**: `src/lib/shade.ts` (`shade` client, `getSiteData`), `src/lib/page.ts` (a page's tree, its components,
+  sources and styles resolved by `resolvePage`); `src/plugins.ts` (server packages' head parts, from
+  `virtual:shade/plugin-sites`).
+- **Integrations**: `packages/astro/src/integrations/static-media.ts` (`staticMedia`, `copyMediaIntoBuild`),
+  `packages/astro/src/integrations/search-index.ts` (`searchIndex`, dependency `pagefind`).
+- **Rendering**: `@shadestack/render` and `@shadestack/astro/tree` (`ShadeTree`, `ShadeServerIsland.astro` for
+  parts per visitor); `resolveLink` and `resolveImage` in `shade/features/publishing/shared/site-values.ts`; the theme
+  as CSS (`themeToCss`, `fontFacesCss`) in `shade/features/settings/shared/theme.ts`.
+- **Site parts**: `@shadestack/astro/site` (`packages/astro/src/site/index.ts`: `Header`, `Footer`, `Image`,
+  `ConsentBanner`, `Icon`), in core until decision 0017.
+- **sdk**: `shade/sdk/index.ts` (`createShadeClient`, `ShadeApiError`).
+- **Content API**: `apps/api/src/http/controllers/content.ts`, mounted at `/api/v1/content` behind
+  `withToken('read')`; services in `shade/features/publishing/server/public.ts` (`getPublicSite`,
+  `listPublicPages`, `getPublicPage`, `getPreviewPage`).
+- **Public addresses**: `shade/features/paths/server/addresses.ts` is the one place that says where entries
+  live (cleanup step 4). Address sources register there in order: pages by their slug, then items through their
+  collection's template; an earlier source wins an address two of them claim (a page wins over an item).
+  `publicAddresses` gathers them for `listPublicPages` (the site's paths and the sitemap), the moved-address check
+  (redirects) and so `public_paths`, which plugins (analytics) read. `pathOf` and `languagesOf` are the one path builder.
+- **Deployment**: `Dockerfile`, `Caddyfile`, `Caddyfile.runner`, `runner/runner.mjs`; see [Setting up an instance
+  (Coolify)](https://docs.shadehq.dev/getting-started/deployment) and [Architecture](https://docs.shadehq.dev/developers/architecture).
+
+- **The Preview address** (decision 0013, replacing the earlier own-site switch): `SiteSettings.previewUrl` (null: no
+  live preview). `createPreviewLink` (`shade/features/publishing/server/public.ts`) builds
+  `<previewUrl>/preview?token=…` for the page editor, the theme and the layout, and answers CONFLICT without one; the
+  page editor reads it from `GET /api/settings/public` and shows `editor-no-preview` instead. The admin's
+  Content-Security-Policy frames its origin (`Runtime.previewOrigin()`). A migration (folded into the baseline since) gave
+  instances that had their own site the Site URL as Preview address and removed `ownSite`. The rebuild trigger calls
+  the site's webhook when there is one.
+
+### Tests
+
+- `frontends.test.ts`: without the site's webhook, still the frontends'. The website plugin's `server/read.test.ts`:
+  preview links on the Preview address, and no preview without it.
+
+- `packages/astro/src/integrations/static-media.test.ts`: copies each referenced file once and rewrites references;
+  fails the build when a file is missing.
+- `site/runner/runner.test.ts`: one build at a time and one more for any number of requests during a build;
+  a failed build is recorded and the next one still runs; only the right rebuild token is accepted; the Astro
+  CLI is found; the previous build's server is found after a restart.
+- `packages/astro/src/integrations/site-address.test.ts`: Astro's `site` is read from SHADE, with the token.
+- `shade/sdk/index.test.ts`: bearer token and query, `ShadeApiError`, empty media lists, collection pagination.
+- `shade/features/settings/shared/theme.test.ts`: every theme variable is emitted as one rule.
+- The website plugin's `server/read.test.ts` (Postgres): pages in every language, SEO, media, links, alternates, the
+  site data per language, previews.
+- `site/e2e/site.spec.ts` (Playwright, `pnpm test:e2e` in `site/`; SHADE's `e2e/site-server.ts` seeds a database,
+  starts the API, runs the site's `astro build` and `astro preview`): the home page rendered from its elements in Dutch;
+  languages, `hreflang`, sitemap; the skip link; phone menu; a server package's head part; the footer's year; the
+  account page; redirects; the editable 404 page (status 404, noindex, not in the sitemap); a plugin's head part;
+  the consent banner; web fonts served by the site. The website plugin's site tests cover its pages, the canvas
+  (`e2e/site/canvas.spec.ts`: the editor's tree, patches, selection, animations, version marks and styles).
+- `site/e2e/a11y.spec.ts`: axe WCAG 2.1 A/AA checks on every kind of page (the consent banner open on each), the
+  opened phone menu and header dropdown, and text over photos (`/nieuws`: a background Hero, a Section with an image);
+  the language switcher and the photos are checked to still be there, so the runs keep covering them. The test
+  content's menu has a second item, "Meer", with a dropdown.
+- `site/e2e/caddy.spec.ts`: the Docker images and their Caddy configurations. With `SITE_IMAGES=1` (CI sets
+  it), SHADE's `e2e/site-images.ts` runs `docker build` of the `static` and `runner` targets (the workspace as
+  context) against a second test instance (same
+  database, reachable from containers as `host.docker.internal`) and starts both. For each image: the security
+  headers and no `Server` header; HTML revalidated and `/_astro` and `/media` cached for a year; pages without
+  `.html`; old addresses answered with a real 301; `redirects.caddy` not served; not-found pages per language with
+  status 404; `/api/v1/user/*` passed to SHADE. `/preview` is 404 on the static image and goes to the Node server
+  on the runner. Without `SITE_IMAGES` the spec is skipped. Locally it needs Docker:
+  `SITE_IMAGES=1 pnpm test:e2e` in `site/`. Only the `shade-e2e-site-*` containers are removed
+  afterwards; the images stay, as a build cache.

@@ -1,0 +1,26 @@
+# Notify
+
+Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
+code it describes.
+
+How it works, and its rules: [Notify](https://docs.shadehq.dev/developers/notify) in the developer docs.
+
+## Code
+
+- `shade/features/notify/server/notify.sql.ts`: `notifications` (plugin, key, channel, recipient, subject, body,
+  reply-to, send time, status, sent time, error), migration `0025_notifications`.
+- `shade/features/notify/server/notify.ts` (foundation): `notify`, `cancelNotification`, `notifyQueue`,
+  `sendDueNotifications` (sends what is due at once and takes its jobs back: tests), `forgetNotifications`
+  (uninstalling), `scheduledNotifications`.
+- `shade/features/notify/server/kept-data.ts`: its personal data and retention kinds.
+- The plugin SDK's server entry exports `notify`, `cancelNotification` and the type `NotificationMessage`; the testing
+  entry `sendDueNotifications`.
+
+## Tests
+
+- `shade/features/notify/server/notify.test.ts` (Postgres): at once or kept for its time, moved by its key, sent once
+  when due (two workers at the same moment); called off, nothing when its change rolls back, skipped while the plugin
+  is off; a plugin without the capability, core's contexts, a planned one without a key and odd messages refused;
+  found and erased with a person, and gone with the plugin.
+- The appointments plugin: `shade-plugin-appointments` `server/service.test.ts`, "plans a reminder with each booking,
+  sends it a day before, and calls it off when the appointment is cancelled".

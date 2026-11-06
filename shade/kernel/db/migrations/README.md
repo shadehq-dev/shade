@@ -1,5 +1,8 @@
 # Core's migrations
 
+Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
+code it describes.
+
 Applied in order by `pnpm db:migrate` (or at start with `MIGRATE_ON_START=true`), tracked in the database's
 `__drizzle_migrations` table. Plugins have their own migrations in their packages, tracked in their own tables.
 
