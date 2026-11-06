@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import type { Media } from '../../shared/media'
+import type { MediaTileSize, MediaView } from '../utils/media-library'
 import type { Paginated } from '../../../../kernel/common'
 import { ALLOWED_UPLOAD_MIME, isImageMime } from '../../shared/media'
+import { MEDIA_TILE_SIZES, MEDIA_VIEWS, readMediaPreference, writeMediaPreference } from '../utils/media-library'
 
 // The route refuses what the sidebar hides (the API refuses it anyway).
 definePageMeta({ can: 'media.read' })
@@ -18,22 +20,22 @@ const debouncedSearch = refDebounced(search, 300)
 const type = ref<'all' | 'image/*' | 'image/gif' | 'image/svg+xml' | 'application/pdf' | 'font/woff2'>('all')
 const missingAlt = ref(false)
 const sort = ref<'-createdAt' | 'createdAt' | 'filename' | '-filename' | '-size' | 'size'>('-createdAt')
-// Grid or list, remembered in this browser.
-const view = ref<'grid' | 'list'>('grid')
+// Grid or list, and the grid's tile size, remembered in this browser.
+const view = ref<MediaView>('grid')
+const tileSize = ref<MediaTileSize>('medium')
 onMounted(() => {
-  try {
-    if (localStorage.getItem('shade-media-view') === 'list') view.value = 'list'
-  } catch {
-    // Storage blocked: the grid it is.
-  }
+  view.value = readMediaPreference('shade-media-view', MEDIA_VIEWS, 'grid')
+  tileSize.value = readMediaPreference('shade-media-tile-size', MEDIA_TILE_SIZES, 'medium')
 })
-watch(view, (value) => {
-  try {
-    localStorage.setItem('shade-media-view', value)
-  } catch {
-    // Storage blocked: not remembered.
-  }
-})
+watch(view, value => writeMediaPreference('shade-media-view', value))
+watch(tileSize, value => writeMediaPreference('shade-media-tile-size', value))
+/** Columns per screen width for each tile size; medium is the grid as it always was. */
+const tileGrid: Record<MediaTileSize, string> = {
+  small: 'grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8',
+  medium: 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6',
+  large: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
+}
+const tileSizeIcons: Record<MediaTileSize, string> = { small: 'i-lucide-grid-3x3', medium: 'i-lucide-grid-2x2', large: 'i-lucide-square' }
 const page = ref(1)
 watch([debouncedSearch, type, missingAlt, sort], () => {
   page.value = 1
@@ -152,6 +154,18 @@ const fileKind = (mime: string) => mime === 'application/pdf' ? 'PDF' : (mime.sp
             :aria-label="t('media.library.sortLabel')"
             class="min-w-44"
           />
+          <UFieldGroup v-if="view === 'grid'" role="group" :aria-label="t('media.library.tileSize.label')">
+            <UButton
+              v-for="size in MEDIA_TILE_SIZES"
+              :key="size"
+              :icon="tileSizeIcons[size]"
+              :color="tileSize === size ? 'primary' : 'neutral'"
+              variant="subtle"
+              :aria-label="t(`media.library.tileSize.${size}`)"
+              :aria-pressed="tileSize === size"
+              @click="tileSize = size"
+            />
+          </UFieldGroup>
           <UFieldGroup>
             <UButton
               icon="i-lucide-layout-grid"
@@ -198,7 +212,7 @@ const fileKind = (mime: string) => mime === 'application/pdf' ? 'PDF' : (mime.sp
               :src="thumbnailUrl(item)"
               :alt="item.alt"
               loading="lazy"
-              class="size-10 shrink-0 rounded object-cover"
+              class="size-10 shrink-0 rounded bg-elevated object-contain"
             >
             <UIcon v-else name="i-lucide-file-text" class="size-10 shrink-0 text-muted" />
             <span class="flex-1 truncate font-medium">{{ item.filename }}</span>
@@ -216,7 +230,12 @@ const fileKind = (mime: string) => mime === 'application/pdf' ? 'PDF' : (mime.sp
         </li>
       </ul>
 
-      <div v-else-if="data.items.length" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+      <div
+        v-else-if="data.items.length"
+        class="grid gap-3"
+        :class="tileGrid[tileSize]"
+        data-testid="media-grid"
+      >
         <button
           v-for="item in data.items"
           :key="item.id"
@@ -234,8 +253,7 @@ const fileKind = (mime: string) => mime === 'application/pdf' ? 'PDF' : (mime.sp
             :src="thumbnailUrl(item)"
             :alt="item.alt"
             loading="lazy"
-            class="size-full object-cover"
-            :style="item.focal ? { objectPosition: `${item.focal.x * 100}% ${item.focal.y * 100}%` } : undefined"
+            class="size-full object-contain p-2"
           >
           <UBadge
             v-if="!item.alt && isImageMime(item.mime)"
