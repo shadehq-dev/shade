@@ -37,7 +37,7 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
     T = Math.floor(Date.now() / (60 * MINUTE)) * 60 * MINUTE + 10 * MINUTE
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(T)
-    await test.db.insert(tables.capabilitySettings).values({
+    await test.db.insert(tables.providerSettings).values({
       name: 'email',
       settings: { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: '' } }
     })
@@ -194,7 +194,7 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
 
     await recordError(context(null), { source: 'api', error: new Error('Quiet') }, at(0.5))
     await audit('plugins.install', 'Installed the plugin shop 1.0.0', at(0.5))
-    await test.db.delete(tables.capabilitySettings).where(eq(tables.capabilitySettings.name, 'email'))
+    await test.db.delete(tables.providerSettings).where(eq(tables.providerSettings.name, 'email'))
     expect(await checkAlerts(context(), at(1))).toEqual(['plugins'])
     expect(sent).toEqual([])
     expect(await listAlerts(context())).toMatchObject([{ rule: 'plugins', emailedAt: null }])
@@ -385,7 +385,7 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
     const seen: { alerts: number, checked: unknown }[] = []
     const watching: ServiceContext = { ...context(), mail: { send: async (message) => {
       sent.push(message)
-      const [mark] = await test.db.select().from(tables.capabilitySettings).where(eq(tables.capabilitySettings.name, 'alerts-checked'))
+      const [mark] = await test.db.select().from(tables.providerSettings).where(eq(tables.providerSettings.name, 'alerts-checked'))
       seen.push({ alerts: (await test.db.select().from(tables.securityAlerts)).length, checked: mark?.settings.at })
     } } }
     expect(await checkAlerts(watching, at(1), { rules: broken })).toEqual(['new-token', 'plugins'])

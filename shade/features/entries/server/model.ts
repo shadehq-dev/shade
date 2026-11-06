@@ -1,4 +1,4 @@
-import { registerContentCheck } from '../../references/server'
+import { registerContentCheck } from '../../usage/server'
 import { getCollection, propertyName, type CollectionConfig } from '../shared'
 import type { FieldDescriptor } from '../../../fields'
 import { getTableColumns, getTableName, sql } from 'drizzle-orm'

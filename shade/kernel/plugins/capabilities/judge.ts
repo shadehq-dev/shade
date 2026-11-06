@@ -49,7 +49,7 @@ export function judgeCapability(name: string, entry: ResolvedCapability, trust: 
     }
     return verdict('unavailable', [capabilityRefusal(plugin, name, 'unavailable')])
   }
-  // Capability settings (§3.4): users needs user accounts on, as email needs email and payments payments set up.
+  // Provider settings (§3.4): users needs user accounts on, as email needs email and payments payments set up.
   if (name === 'users' && env.usersOn === false) return verdict('unavailable', [capabilityRefusal(plugin, name, 'not-set-up')])
   return { state: 'active' }
 }

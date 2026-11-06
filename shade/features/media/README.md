@@ -32,7 +32,7 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
     (`object-contain` on the tile's background), never a crop; the focal point is shown where crops are: the detail
     panel's previews and the image field.
   - The responsive image is `packages/astro/src/site/Image.astro` in `@shadestack/astro` (`@shadestack/astro/site`).
-- **Usage lookup**: `findMediaUsers` from the references registry (`shade/features/references`, decision 0004),
+- **Usage lookup**: `findMediaUsers` from the usage registry (`shade/features/usage`, decision 0004),
   answered by entries for every collection (`shade/features/entries/server/refs.ts`) (also `altTextIssues`, in `alt-text.ts`, and
   `missingReferenceIssues` for publishing); trees are scanned by `findMediaReferences`
   (`shade/fields/references.ts`).

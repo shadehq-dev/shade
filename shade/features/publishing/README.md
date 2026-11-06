@@ -31,10 +31,11 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
     runner's `/rebuild` is the website plugin's build hook, called through `pluginFetch`, never a frontend's.
   - The site's builds (their log, Rebuild now, the site runner's report with `build.report`) are the website plugin's:
     `server/builds.ts` and the table `website_builds` (Website plugin).
-  - `server/preview.ts`: `signPreviewToken`, `verifyPreviewToken`, `PREVIEW_TOKEN_TTL_SECONDS`.
   - `server/public.ts`: `createPreviewLink`, `createThemePreviewLink`, `getPreviewPage` (plus the content API).
-  - The preview part (`shade/features/preview/shared`): `preview.ts` (`PreviewTokenPayload`, `PreviewLink`) and
-    `canvas.ts` (the canvas protocol, editor ↔ canvas); publishing issues the tokens.
+  - The preview part (`shade/features/preview`): `shared/preview.ts` (`PreviewTokenPayload`, `PreviewLink`), `shared/canvas.ts`
+    (the canvas protocol, editor ↔ canvas) and `server/preview.ts` (`signPreviewToken`, `verifyPreviewToken`,
+    `PREVIEW_TOKEN_TTL_SECONDS`, `createPreviewToken`, `readPreviewToken`, behind `server/index.ts`); the read API asks it
+    for `PUBLISHED_ONLY`.
   - `admin/components/FrontendsCard.vue`, `admin/locales/{en,nl}.json` (`publishing.frontends.*`).
 - **Wiring:** `apps/api/src/bootstrap/runtime.ts` creates the trigger lazily (falls back to a logging stub if it cannot
   be created) and flushes it in `close()`; `apps/api/src/server.ts` calls that on shutdown (SIGTERM, SIGINT).
@@ -137,7 +138,7 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   reported, never followed; a 301, 302 or 307 fails with the scheme and host only, never the path or query, a relative
   `Location` resolved against the hook, none or an unreadable one says "a redirect"; internal addresses never reached, written as IP or resolved, whatever the path, the site
   runner's `/rebuild` included; plain http, other schemes and user names in the address refused.
-- `shade/features/publishing/server/preview.test.ts` (unit): tokens round-trip until expiry; tampered, foreign and
+- `shade/test/features/preview/server/preview.test.ts` (unit): tokens round-trip until expiry; tampered, foreign and
   malformed tokens are refused; short secrets throw.
 - The website plugin's `server/read.test.ts` (Postgres): preview links, hidden languages too, and no preview without
   a Preview address; its `server/items.test.ts`: an item template previews with the newest item.

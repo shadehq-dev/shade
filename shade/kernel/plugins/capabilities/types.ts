@@ -158,7 +158,7 @@ export type CapabilityOrchestrator = 'none' | (string & {})
 export interface CapabilityEnvironment {
   orchestrator: CapabilityOrchestrator
   /**
-   * Whether user accounts are on (capability settings, plugin platform design §3.4): the `users` capability is set
+   * Whether user accounts are on (provider settings, plugin platform design §3.4): the `users` capability is set
    * up only then. Unknown (left out) where nothing is read from the instance: at load and when a package is checked.
    */
   usersOn?: boolean
@@ -188,7 +188,7 @@ export interface CapabilityDefinition<P = unknown> {
   data?: (params: P) => CapabilityData | undefined
   /**
    * The capability setting it needs set up before a plugin that has it is switched on, and that cannot stop while a
-   * plugin that is on needs it (capability settings, decision 0008 point 1): `email`, `payments`, `user-accounts`.
+   * plugin that is on needs it (provider settings, decision 0008 point 1): `email`, `payments`, `user-accounts`.
    */
   settings?: string
   /** Its name in the sandbox's list, for an untrusted plugin that has it (`content:read`, `email:send`, `kv`). */

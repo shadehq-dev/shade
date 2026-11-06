@@ -10,7 +10,7 @@ import { INVALID_INPUT, parseInput, validation } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
 import { recordAudit, auditLog } from '../../audit/server'
 import * as z from 'zod'
-import { readCoreSettings, writeCoreSettings } from '../../capabilities/server'
+import { readCoreSettings, writeCoreSettings } from '../../providers/server'
 import { UpdateRetentionInput, type RetentionOverview } from '../shared/retention'
 import { idempotencyKeys } from '../../../kernel/protection/protection.sql'
 
@@ -145,7 +145,7 @@ export async function updateRetention(ctx: ServiceContext, input: UpdateRetentio
     await writeCoreSettings(tx, ctx, SETTINGS_ROW, { days: { ...stored, ...days } })
     await recordAudit(tx, ctx, {
       action: 'settings.update',
-      targetType: 'service',
+      targetType: 'provider',
       targetId: SETTINGS_ROW,
       summary: 'Changed how long data is kept',
       meta: { changed: Object.fromEntries(changed.map(([key, value]) => [key, { from: daysOf(targets.get(key)!, stored), to: value }])) }

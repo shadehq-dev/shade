@@ -90,8 +90,8 @@ describe.skipIf(!TEST_DATABASE_URL)('user roles on plugins’ user routes (decis
     await test.db.delete(tables.users)
     // Each case counts its rate limits afresh: the instance's Redis, in memory.
     redis = memoryRedis()
-    await test.db.delete(tables.capabilitySettings).where(eq(tables.capabilitySettings.name, 'user-accounts'))
-    await test.db.insert(tables.capabilitySettings).values({ name: 'user-accounts', settings: { enabled: true } })
+    await test.db.delete(tables.providerSettings).where(eq(tables.providerSettings.name, 'user-accounts'))
+    await test.db.insert(tables.providerSettings).values({ name: 'user-accounts', settings: { enabled: true } })
   })
 
   function app() {

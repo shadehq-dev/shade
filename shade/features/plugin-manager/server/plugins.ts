@@ -23,7 +23,7 @@ import { deliverMissedPaymentStatuses } from '../../payments/server'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data'
 import './hooks'
-import { readyCapabilities } from '../../capabilities/server'
+import { readyProviders } from '../../providers/server'
 import { plugins as pluginsTable } from './plugins.sql'
 import { pluginApprovals } from './approvals.sql'
 import { pluginPackages } from './packages.sql'
@@ -76,8 +76,8 @@ function completeness(plugin: ShadePlugin, row: PluginRow | undefined) {
   return settingsSchema(fields, 'publish').safeParse(values)
 }
 
-// A plugin whose capabilities need settings that are not set up needs setup (capability settings, decision
-// 0008 point 1; the capability registry, `readyCapabilities`): email, payments, users' accounts for its required capabilities.
+// A plugin whose capabilities need settings that are not set up needs setup (provider settings, decision
+// 0008 point 1; the provider registry, `readyProviders`): email, payments, users' accounts for its required capabilities.
 const missingCapabilities = (plugin: ShadePlugin, ready: ReadonlySet<string>) => settingsOfCapabilities(plugin.capabilities).filter(name => !ready.has(name))
 
 function needsSetup(plugin: ShadePlugin, row: PluginRow | undefined, ready: ReadonlySet<string>): boolean {
@@ -120,7 +120,7 @@ function infoOf(plugin: ShadePlugin, all: Map<string, PluginRow>, data: boolean,
 export async function listPlugins(ctx: ServiceContext, trust: Readonly<Record<string, PluginTrust>> = {}): Promise<PluginInfo[]> {
   assertCan(ctx.actor, 'plugins.read')
   const all = await rows(ctx.db)
-  const ready = await readyCapabilities(ctx.db)
+  const ready = await readyProviders(ctx.db)
   // An approved plugin's badge names who approved it (decision 0007 point 6): their name, never their id.
   const approverIds = [...new Set(Object.values(trust).flatMap(known => known.level === 'trusted' && known.by === 'approval' && known.approvedBy ? [known.approvedBy] : []))]
   const approvers = new Map(approverIds.length
@@ -145,7 +145,7 @@ export async function listEnabledPlugins(ctx: ServiceContext): Promise<string[]>
 /** A plugin as the Plugins screen shows it. NOT_FOUND for names outside the catalog. */
 export async function pluginInfo(db: DbOrTx, name: string): Promise<PluginInfo> {
   const plugin = pluginNamed(name)
-  return infoOf(plugin, await rows(db), await holdsData(db, plugin), await readyCapabilities(db), {})
+  return infoOf(plugin, await rows(db), await holdsData(db, plugin), await readyProviders(db), {})
 }
 
 /**
@@ -174,7 +174,7 @@ export async function switchPlugin(
     const row = all.get(name)
     if ((row?.enabled ?? false) === enabled) return false
     if (enabled) {
-      const ready = await readyCapabilities(tx)
+      const ready = await readyProviders(tx)
       const notSetUp = missingCapabilities(plugin, ready)
       // Users' accounts are the users capability's setting (plugin platform design §3.4): said in its own sentence.
       if (notSetUp.includes('user-accounts')) throw conflict(capabilityRefusal(name, 'users', 'not-set-up'))
@@ -310,7 +310,7 @@ export async function updatePluginSettings(ctx: ServiceContext, name: string, in
   // A plugin's settings may hold an address the admin frames (the website plugin's Preview address, `adminFrames`):
   // every container reads the framed origins again (decision 0003 point 3).
   if (saved) announce(ctx, 'site', 'plugin-settings')
-  return infoOf(plugin, await rows(ctx.db), await holdsData(ctx.db, plugin), await readyCapabilities(ctx.db), {})
+  return infoOf(plugin, await rows(ctx.db), await holdsData(ctx.db, plugin), await readyProviders(ctx.db), {})
 }
 
 /**

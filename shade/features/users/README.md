@@ -19,8 +19,8 @@ pages](https://docs.shadehq.dev/guide/users-and-security/user-accounts) in the d
     passes Better Auth's `requestPasswordReset` in), `signOutUser`, `deleteUser`, `sendUserMail` (kinds
     `verify`, `reset` and `exists`), `linkLanguage` (a Better Auth link's `callbackURL`, or a confirmation or reset
     link's own path when its fragment holds `confirm` or `reset`). The
-    on/off setting is stored as capability settings under
-    `user-accounts` (`shade/features/capabilities/server/settings.ts`).
+    on/off setting is stored as provider settings under
+    `user-accounts` (`shade/features/providers/server/settings.ts`).
   - `server/auth.ts`: `userBetterAuth(options)`, imported on the first (async) `createUserAuth(options)` of
     `server/auth-loader.ts`, which core's barrel exports with `handleUserAuth`, `confirmUserAddress` and
     `resolveUserSession`; the settings and links both read are in `server/auth-common.ts`, so nothing that only

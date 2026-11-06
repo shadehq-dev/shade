@@ -25,7 +25,7 @@ describe.skipIf(!TEST_DATABASE_URL)('password links', () => {
   })
   beforeEach(async () => {
     sent = []
-    for (const table of [tables.authVerifications, tables.authSessions, tables.authAccounts, tables.capabilitySettings, tables.auditLog, tables.teamMembers]) await test.db.delete(table)
+    for (const table of [tables.authVerifications, tables.authSessions, tables.authAccounts, tables.providerSettings, tables.auditLog, tables.teamMembers]) await test.db.delete(table)
   })
 
   const ctx = (actor: ServiceContext['actor'] = null): ServiceContext => ({

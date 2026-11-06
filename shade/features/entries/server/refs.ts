@@ -1,4 +1,4 @@
-import { registerMediaUsers, type MediaUser } from '../../references/server'
+import { registerMediaUsers, type MediaUser } from '../../usage/server'
 import { columnName, getCollection, listCollections, tableName } from '../shared'
 import type { DbOrTx } from '../../../kernel/db'
 import type { FieldDescriptor } from '../../../fields'

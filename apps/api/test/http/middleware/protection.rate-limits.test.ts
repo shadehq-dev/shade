@@ -34,7 +34,7 @@ describe.skipIf(!TEST_DATABASE_URL)('rate limits on Valkey, shared by the contai
     test = await createTestDatabase()
     redis = testRedis()
     reached = []
-    await test.db.insert(tables.capabilitySettings).values({ name: 'user-accounts', settings: { enabled: true } })
+    await test.db.insert(tables.providerSettings).values({ name: 'user-accounts', settings: { enabled: true } })
   })
   afterEach(async () => {
     vi.useRealTimers()

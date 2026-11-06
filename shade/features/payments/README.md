@@ -15,8 +15,8 @@ What [Payments](https://docs.shadehq.dev/guide/services/payments) in the docs is
 - `shade/features/payments/server/providers/types.ts`: the `PaymentProvider` interface (`createPayment`,
   `getPayment`, `refund`, `parseWebhook`), so Stripe or others can be added.
 - `shade/features/payments/server/providers/mollie.ts`: Mollie API v2 over `fetch`, no SDK.
-- `shade/features/payments/server/payments.sql.ts`: the `payments` table. Settings live in `capability_settings`
-  (`shade/features/capabilities/server/settings.ts`).
+- `shade/features/payments/server/payments.sql.ts`: the `payments` table. Settings live in `provider_settings`
+  (`shade/features/providers/server/settings.ts`).
 - `shade/features/payments/admin/pages/payments.vue` and `admin/locales/{en,nl}.json`.
 - API: `GET /api/payments/settings`, `PUT /api/payments/settings`, `GET /api/payments` (query `page`, `perPage`,
   `status`, `source`) in `apps/api/src/http/controllers/payments.ts`; `POST /api/v1/user/payments/webhook` in
@@ -82,7 +82,7 @@ Facts the guide used to give, kept here for developers.
   while the plugin is off; when switched on again, `deliverMissedPaymentStatuses` passes on every status not handled
   yet (`handled_status` behind `status`). The handler acts as the plugin itself with only what its manifest's `uses`
   lists.
-- Storage and audit: the Mollie key is sealed with the vault (`APP_SECRET`) in `capability_settings`; the payments
+- Storage and audit: the Mollie key is sealed with the vault (`APP_SECRET`) in `provider_settings`; the payments
   table stores the idempotency key and checkout URL. A refund is audited as `payments.refund` on target type `payment`.
 - Failures: payments not set up refuses checkouts with CONFLICT "Payments are not set up"; without `SHADE_API_URL`
   checkouts are refused because Mollie needs the webhook address `<SHADE_API_URL>/api/v1/user/payments/webhook`; Mollie

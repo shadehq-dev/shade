@@ -3,7 +3,7 @@ import type { ServiceContext } from '../../../kernel/context'
 import { pluginOfContext } from '../../../kernel/context'
 import { unauthorized } from '../../../kernel/errors'
 import type { PreviewTokenClaims, PreviewTokens } from '../../../kernel/ports'
-import { PreviewTokenPayload } from '../../preview/shared'
+import { PreviewTokenPayload } from '../shared'
 
 /** Preview links are valid for 10 minutes. */
 export const PREVIEW_TOKEN_TTL_SECONDS = 10 * 60

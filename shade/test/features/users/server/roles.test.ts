@@ -65,7 +65,7 @@ describe.skipIf(!TEST_DATABASE_URL)('user roles (decision 0011)', () => {
     await test.db.delete(tables.users)
     await test.db.delete(tables.auditLog)
     await test.db.delete(tables.securityAlerts)
-    await test.db.delete(tables.capabilitySettings)
+    await test.db.delete(tables.providerSettings)
     await test.db.delete(userProbeTasks)
   })
 
