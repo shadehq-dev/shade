@@ -1,3 +1,5 @@
+import { MODE_ATTRIBUTE, MODE_STORAGE_KEY } from '../mode'
+
 /*
  * The widgets' behaviour (decision 0017), as custom elements that upgrade the markup the rendering core writes
  * (widgets.ts): one small script for all four frameworks. Each follows ARIA's authoring pattern for its widget, and
@@ -179,10 +181,45 @@ function widgetElements() {
     }
   }
 
-  return [['shade-dialog', ShadeDialog], ['shade-tabs', ShadeTabs], ['shade-menu', ShadeMenu], ['shade-navigation', ShadeNavigation], ['shade-year', ShadeYear]] as const
+  /** `shade-mode-switch`: pressed while the page is dark (the chosen mode, else the setting); a press picks the other and keeps it. */
+  class ShadeModeSwitch extends HTMLElement {
+    #stop = new AbortController()
+
+    connectedCallback(): void {
+      this.#stop = new AbortController()
+      const signal = this.#stop.signal
+      const button = this.querySelector(':scope > .shade-mode-switch')
+      if (!focusable(button)) return
+      const root = document.documentElement
+      const scheme = window.matchMedia('(prefers-color-scheme: dark)')
+      const dark = () => (root.getAttribute(MODE_ATTRIBUTE) ?? (scheme.matches ? 'dark' : 'light')) === 'dark'
+      const show = () => button.setAttribute('aria-pressed', String(dark()))
+      button.hidden = false
+      show()
+      button.addEventListener('click', () => {
+        const mode = dark() ? 'light' : 'dark'
+        root.setAttribute(MODE_ATTRIBUTE, mode)
+        try {
+          localStorage.setItem(MODE_STORAGE_KEY, mode)
+        } catch {
+          // Storage refused: this page only.
+        }
+      }, { signal })
+      const observer = new MutationObserver(show)
+      observer.observe(root, { attributes: true, attributeFilter: [MODE_ATTRIBUTE] })
+      signal.addEventListener('abort', () => observer.disconnect())
+      scheme.addEventListener('change', show, { signal })
+    }
+
+    disconnectedCallback(): void {
+      this.#stop.abort()
+    }
+  }
+
+  return [['shade-dialog', ShadeDialog], ['shade-tabs', ShadeTabs], ['shade-menu', ShadeMenu], ['shade-mode-switch', ShadeModeSwitch], ['shade-navigation', ShadeNavigation], ['shade-year', ShadeYear]] as const
 }
 
-/** Defines SHADE's widget elements (`shade-dialog`, `shade-tabs`, `shade-menu`, `shade-navigation`, `shade-year`) once; safe to call again. */
+/** Defines SHADE's widget elements (`shade-dialog`, `shade-tabs`, `shade-menu`, `shade-mode-switch`, `shade-navigation`, `shade-year`) once; safe to call again. */
 export function defineWidgets(registry: CustomElementRegistry | undefined = globalThis.customElements): void {
   if (!registry) return
   for (const [name, element] of widgetElements()) {

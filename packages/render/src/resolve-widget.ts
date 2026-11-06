@@ -4,7 +4,7 @@ import { iconSvg } from './icons'
 import { resolveProps } from './resolve-component'
 import type { LiveValue, TemplateNode } from './resolved'
 import type { Ctx, Resolver } from './resolver'
-import { DIALOG_LEVELS, dialogMarkup, disclosureMarkup, menuMarkup, navigationMarkup, skipLinkMarkup, tabsMarkup, WIDGETS, yearMarkup, type WidgetName, type WidgetPart } from './widgets'
+import { DIALOG_LEVELS, dialogMarkup, disclosureMarkup, menuMarkup, modeSwitchMarkup, navigationMarkup, skipLinkMarkup, tabsMarkup, WIDGETS, yearMarkup, type WidgetName, type WidgetPart } from './widgets'
 
 /** A text property as nodes: a widget's label. */
 function labelNodes(r: Resolver, value: unknown, live: LiveValue | undefined): TemplateNode[] {
@@ -101,6 +101,16 @@ export function resolveWidget(r: Resolver, node: ComponentNode, ctx: Ctx): Templ
       const year = new Intl.DateTimeFormat('en', { year: 'numeric', timeZone: input.timeZone ?? 'UTC' }).format(input.now ?? new Date())
       spendText(year)
       return [yearMarkup(nodeMarks, year)]
+    }
+    case 'shade:mode-switch': {
+      // Its words are fixed when it renders; never in a client island, whose view the browser renders.
+      if (ctx.island?.render === 'client') {
+        report(ctx, node.id, { code: 'widget', reason: 'A mode switch can\'t stand in an interactive part' })
+        return []
+      }
+      const words = typeof values.label === 'string' && values.label ? values.label : (input.locale.startsWith('nl') ? 'Donkere modus' : 'Dark mode')
+      spendText(words)
+      return [modeSwitchMarkup(nodeMarks, [{ kind: 'text', text: words }])]
     }
     case 'shade:skip-link': {
       // To the page's main content: an id the editor gave it (`main` by default), never a URL.

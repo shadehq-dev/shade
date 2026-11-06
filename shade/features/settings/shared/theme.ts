@@ -25,19 +25,28 @@ export type WebFont = z.infer<typeof WebFont>
  * renderers, the read API and the preview bridge read (decision 0013); the website plugin stores the theme, and its
  * tokens are the default variables of the editor's styles (`@shadestack/styles`' `themeVariables`).
  */
+/** The theme's colours: one set for the light look, and the same set for the dark one when the site has it. */
+export const ThemeColors = z.object({
+  primary: HexColor,
+  /** Text colour on top of `primary`. */
+  primaryContrast: HexColor,
+  secondary: HexColor,
+  accent: HexColor,
+  background: HexColor,
+  surface: HexColor,
+  text: HexColor,
+  muted: HexColor,
+  border: HexColor
+})
+export type ThemeColors = z.infer<typeof ThemeColors>
+
 export const ThemeTokens = z.object({
-  colors: z.object({
-    primary: HexColor,
-    /** Text colour on top of `primary`. */
-    primaryContrast: HexColor,
-    secondary: HexColor,
-    accent: HexColor,
-    background: HexColor,
-    surface: HexColor,
-    text: HexColor,
-    muted: HexColor,
-    border: HexColor
-  }),
+  colors: ThemeColors,
+  /**
+   * The colours in dark mode, or none: a site without them looks the same in both. With them the site follows the
+   * visitor's light or dark setting, and a mode switch on the page (`shade:mode-switch`) changes it.
+   */
+  darkColors: ThemeColors.nullable().default(null),
   fonts: z.object({
     heading: FontStack,
     body: FontStack,
@@ -71,6 +80,7 @@ export const DEFAULT_THEME: ThemeTokens = {
     muted: '#64748b',
     border: '#e2e8f0'
   },
+  darkColors: null,
   fonts: {
     heading: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
     body: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
@@ -110,17 +120,8 @@ export const SPACE_STEPS = THEME_SPACE_STEPS
  */
 export function themeToCssVariables(theme: ThemeTokens): Record<`--${string}`, string> {
   const rem = (px: number) => `${Math.round((px / 16) * 10000) / 10000}rem`
-  const { colors } = theme
   const out: Record<`--${string}`, string> = {
-    '--color-primary': colors.primary,
-    '--color-primary-contrast': colors.primaryContrast,
-    '--color-secondary': colors.secondary,
-    '--color-accent': colors.accent,
-    '--color-background': colors.background,
-    '--color-surface': colors.surface,
-    '--color-text': colors.text,
-    '--color-muted': colors.muted,
-    '--color-border': colors.border,
+    ...colorVariables(theme.colors),
     '--font-heading': theme.fonts.heading,
     '--font-body': theme.fonts.body,
     '--font-mono': theme.fonts.mono
@@ -138,12 +139,38 @@ export function themeToCssVariables(theme: ThemeTokens): Record<`--${string}`, s
   return out
 }
 
-/** Serializes the variables as one CSS rule, e.g. `:root{--color-primary:#2563eb;…}`. */
+/** The colour variables of one set of colours. */
+function colorVariables(colors: ThemeColors): Record<`--${string}`, string> {
+  return {
+    '--color-primary': colors.primary,
+    '--color-primary-contrast': colors.primaryContrast,
+    '--color-secondary': colors.secondary,
+    '--color-accent': colors.accent,
+    '--color-background': colors.background,
+    '--color-surface': colors.surface,
+    '--color-text': colors.text,
+    '--color-muted': colors.muted,
+    '--color-border': colors.border
+  }
+}
+
+/** The attribute a mode switch sets on `<html>`: `@shadestack/styles`' `MODE_ATTRIBUTE`. */
+const MODE_ATTRIBUTE = 'data-shade-mode'
+
+const declarationsOf = (variables: Record<string, string>) => Object.entries(variables).map(([name, value]) => `${name}:${value}`).join(';')
+
+/**
+ * Serializes the variables as CSS, e.g. `:root{--color-primary:#2563eb;…}`. With dark colours, as the site's
+ * compiled styles write modes (`@shadestack/styles`' `variablesCss`): the dark colours for a visitor whose setting is
+ * dark and who chose no mode, and each set under `[data-shade-mode=…]`, which the mode switch sets on `<html>`.
+ * Only on `:root`: under a selector of its own the theme gives its light colours alone.
+ */
 export function themeToCss(theme: ThemeTokens, selector = ':root'): string {
-  const declarations = Object.entries(themeToCssVariables(theme))
-    .map(([name, value]) => `${name}:${value}`)
-    .join(';')
-  return `${selector}{${declarations}}`
+  const css = `${selector}{${declarationsOf(themeToCssVariables(theme))}}`
+  if (!theme.darkColors || selector !== ':root') return css
+  const dark = declarationsOf(colorVariables(theme.darkColors))
+  return `${css}@media (prefers-color-scheme:dark){:root:not([${MODE_ATTRIBUTE}]){${dark}}}`
+    + `[${MODE_ATTRIBUTE}=light]{${declarationsOf(colorVariables(theme.colors))}}[${MODE_ATTRIBUTE}=dark]{${dark}}`
 }
 
 /** A self-hosted web font as the site writes it: its family and where its WOFF2 file is. */

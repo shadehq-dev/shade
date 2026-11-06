@@ -464,7 +464,7 @@ describe('resolvePage: widgets', () => {
 
   it('gives the tree\'s checks the widgets\' interfaces', () => {
     const interfaces: ComponentInterface[] = Object.values(WIDGETS)
-    expect(interfaces.length).toBe(11)
+    expect(interfaces.length).toBe(12)
   })
 
   it('writes an icon from the icon set on the server, never in an interactive part, and never one it doesn\'t have', () => {
@@ -483,6 +483,14 @@ describe('resolvePage: widgets', () => {
     expect(year('Europe/Amsterdam')).toBe('<shade-year>2031</shade-year>')
     const island = { id: 'ci', type: 'island', render: 'client', state: {}, children: [widget('y', 'shade:year', {})] } as TreeNode
     expect(render([island]).issues.map(issue => issue.reason)).toContain('A year can\'t stand in an interactive part')
+  })
+
+  it('writes a mode switch as a button hidden until its script shows it, never in an interactive part', () => {
+    expect(html([widget('m', 'shade:mode-switch', {})])).toBe('<shade-mode-switch><button type="button" class="shade-mode-switch" aria-pressed="false" hidden>Dark mode</button></shade-mode-switch>')
+    expect(html([widget('m', 'shade:mode-switch', {})], { locale: 'nl' })).toContain('>Donkere modus</button>')
+    expect(html([widget('m', 'shade:mode-switch', { label: lit({ en: 'Lights out' }) })])).toContain('>Lights out</button>')
+    const island = { id: 'ci', type: 'island', render: 'client', state: {}, children: [widget('m', 'shade:mode-switch', {})] } as TreeNode
+    expect(render([island]).issues.map(issue => issue.reason)).toContain('A mode switch can\'t stand in an interactive part')
   })
 
   it('writes a password field only in an interactive part, its form posting so no address ever holds it', () => {

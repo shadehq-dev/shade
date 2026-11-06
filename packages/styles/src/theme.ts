@@ -17,18 +17,23 @@ import { FONT_FAMILY, GENERIC_FONTS, type FontValue, type LengthValue, type Styl
  * and a font family the styles can't name (one that isn't letters, digits, spaces, dashes and underscores).
  */
 
+/** The theme's colours, in the light look or the dark one. */
+export interface ThemeColorsInput {
+  primary: string
+  primaryContrast: string
+  secondary: string
+  accent: string
+  background: string
+  surface: string
+  text: string
+  muted: string
+  border: string
+}
+
 export interface ThemeInput {
-  colors: {
-    primary: string
-    primaryContrast: string
-    secondary: string
-    accent: string
-    background: string
-    surface: string
-    text: string
-    muted: string
-    border: string
-  }
+  colors: ThemeColorsInput
+  /** The colours in dark mode, if the site has one: then the collection has a `dark` mode. */
+  darkColors?: ThemeColorsInput | null | undefined
   fonts: { heading: string, body: string, mono: string }
   typeScale: { base: number, ratio: number }
   spacingUnit: number
@@ -116,25 +121,30 @@ function textSize(theme: ThemeInput, exponent: number): StyleValue {
   return { kind: 'fluid', min: rem(min), max: rem(size), minViewport: round((min - 0.6 * size) / 0.02, 2), maxViewport: round((size * 0.4) / 0.02, 2) }
 }
 
-/** The theme's tokens as a variable collection (`theme`), one mode: today's theme has no dark values. */
+/** The colour tokens, by the variable each becomes (`color-<name>`). */
+const COLOR_TOKENS: readonly (readonly [string, keyof ThemeColorsInput])[] = [
+  ['primary', 'primary'], ['primary-contrast', 'primaryContrast'], ['secondary', 'secondary'], ['accent', 'accent'],
+  ['background', 'background'], ['surface', 'surface'], ['text', 'text'], ['muted', 'muted'], ['border', 'border']
+]
+
+/**
+ * The theme's tokens as a variable collection (`theme`): one `light` mode, and a `dark` one for the colours when the
+ * theme has dark colours (fonts, sizes and the radius are the same in both).
+ */
 export function themeVariables(theme: ThemeInput): VariableCollection {
   const variable = (name: string, type: Variable['type'], value: StyleValue): Variable => ({ name, type, values: { light: value } })
-  const color = (name: string, hex: string) => variable(`color-${name}`, 'color', { kind: 'color', hex })
-  const { colors } = theme
+  const { colors, darkColors } = theme
+  const color = ([name, token]: readonly [string, keyof ThemeColorsInput]): Variable => ({
+    name: `color-${name}`,
+    type: 'color',
+    values: { light: { kind: 'color', hex: colors[token] }, ...(darkColors ? { dark: { kind: 'color', hex: darkColors[token] } } : {}) }
+  })
   return {
     id: 'theme',
     label: 'Theme',
-    modes: ['light'],
+    modes: darkColors ? ['light', 'dark'] : ['light'],
     variables: [
-      color('primary', colors.primary),
-      color('primary-contrast', colors.primaryContrast),
-      color('secondary', colors.secondary),
-      color('accent', colors.accent),
-      color('background', colors.background),
-      color('surface', colors.surface),
-      color('text', colors.text),
-      color('muted', colors.muted),
-      color('border', colors.border),
+      ...COLOR_TOKENS.map(color),
       variable('font-heading', 'font', parseFontStack(theme.fonts.heading)),
       variable('font-body', 'font', parseFontStack(theme.fonts.body)),
       variable('font-mono', 'font', parseFontStack(theme.fonts.mono)),

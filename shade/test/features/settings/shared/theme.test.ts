@@ -29,6 +29,17 @@ describe('themeToCssVariables', () => {
   it('serializes one rule', () => {
     expect(themeToCss(DEFAULT_THEME)).toMatch(/^:root\{--color-primary:#2563eb;.*--container:1200px\}$/)
   })
+
+  it('adds the dark colours for a dark setting and for each chosen mode, as the compiled styles do', () => {
+    const theme: ThemeTokens = { ...DEFAULT_THEME, darkColors: { ...DEFAULT_THEME.colors, background: '#0b0b0c' } }
+    const css = themeToCss(theme)
+    expect(css).toContain('@media (prefers-color-scheme:dark){:root:not([data-shade-mode]){--color-primary:#2563eb;')
+    expect(css).toContain('--color-background:#0b0b0c')
+    expect(css).toMatch(/\[data-shade-mode=light\]\{--color-primary:#2563eb;[^}]*--color-background:#ffffff[^}]*\}/)
+    expect(css).toMatch(/\[data-shade-mode=dark\]\{[^}]*--color-background:#0b0b0c[^}]*\}$/)
+    // Under a selector of its own, the light colours alone.
+    expect(themeToCss(theme, '.preview')).not.toContain('prefers-color-scheme')
+  })
 })
 
 describe('fontFacesCss', () => {

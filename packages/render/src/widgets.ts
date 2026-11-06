@@ -18,12 +18,14 @@ import type { AttributeValues, TemplateNode } from './resolved'
  * | `shade:icon`       | a Lucide icon as inline SVG, named for screen readers or not | none                                |
  * | `shade:navigation` | a labelled `nav`, and on narrow screens a button opening it  | `shade-navigation`: open, Escape    |
  * | `shade:year`       | this year as text (the render's, in the site's time zone)    | `shade-year`: the visitor's year    |
+ * | `shade:mode-switch` | a button, pressed while the page shows dark (hidden without script) | `shade-mode-switch`: light or dark, remembered |
  *
  * Their ids are reserved: `shade:` can't be a library component's or a plugin's name, and the library can't define
  * one. The website plugin's component lookup (C5) answers for them with `WIDGETS`.
  */
 
 export { DIALOG_LEVELS, isWidgetName, WIDGETS, type WidgetName } from '@shadestack/tree'
+export { MODE_ATTRIBUTE, MODE_SCRIPT, MODE_STORAGE_KEY } from './mode'
 
 /** A widget's own markup element. */
 export const widgetElement = (tag: string, attributes: AttributeValues, children: TemplateNode[]): TemplateNode => ({ kind: 'element', tag, attributes, children })
@@ -58,6 +60,16 @@ export function navigationMarkup(id: string, marks: AttributeValues, label: stri
  */
 export function yearMarkup(marks: AttributeValues, year: string): TemplateNode {
   return widgetElement('shade-year', { ...marks }, [{ kind: 'text', text: year }])
+}
+
+/**
+ * The mode switch: a button saying `label`, hidden until `shade-mode-switch` upgrades it (without script it could do
+ * nothing), then pressed while the page shows dark.
+ */
+export function modeSwitchMarkup(marks: AttributeValues, label: TemplateNode[]): TemplateNode {
+  return widgetElement('shade-mode-switch', { ...marks }, [
+    widgetElement('button', { 'type': 'button', 'class': 'shade-mode-switch', 'aria-pressed': 'false', 'hidden': true }, label)
+  ])
 }
 
 /**
