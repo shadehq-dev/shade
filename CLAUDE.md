@@ -7,7 +7,7 @@ Claude implements features end to end: logic, admin UI, tests and docs. Dimitri 
 - Every change also follows the engineering principles in @engineering-principles.md; where they and this file disagree, this file wins.
 - Read docs/decisions before proposing a change of direction; record new decisions there.
 - The docs are their own repository, `shadehq-dev/shade-docs` (decision 0020), published as the docs site (docs.shadehq.dev; shade-docs: content/6.contributing/2.docs-site.md). It is `docs/` in the SHADE workspace (`shadehq-dev/shade-workspace`: SHADE, the docs and the official plugins as submodules in one pnpm workspace; shade-docs: content/4.developers/3.plugins/1.sdk-and-tooling.md), or checked out next to this one at `../shade-docs`. Only `docs/decisions` stays here; the dated plans are in the private workspace (shade-workspace: plans/).
-- Docs and code change through paired PRs: a change to what users can do updates its feature page in shade-docs `content/2.guide`, a change to its code or tests the matching page in `content/3.developers/5.features`, in a shade-docs PR opened with this one; each links the other and they are merged together.
+- Docs and code change through paired PRs: a change to what users can do updates its feature page in shade-docs `content/3.guide`, in a shade-docs PR opened with this one (each links the other and they are merged together); a change to its code or tests updates the feature's `README.md` beside the code, in the same PR.
 - shade-docs: content/7.project/1.roadmap.md lists what comes next; a step that lands comes off it, in that step's docs PR.
 - Ask before adding a dependency.
 - Commit, push and merge only when asked. One PR per step, each leaving typecheck and tests green.

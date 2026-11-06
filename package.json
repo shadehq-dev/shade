@@ -25,6 +25,7 @@
     "db:collections": "pnpm --filter @shadestack/api collections:generate",
     "create-admin": "pnpm --filter @shadestack/api create-admin",
     "env:new": "pnpm --filter @shadestack/api env:new",
+    "openapi:export": "pnpm --filter @shadestack/api openapi:export",
     "architecture:baseline": "node scripts/architecture/baseline.ts",
     "advisories:better-auth": "node scripts/better-auth-advisories.mjs",
     "sdk:changelog": "pnpm --filter @shadestack/plugin-sdk changelog",
