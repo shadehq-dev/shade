@@ -211,9 +211,18 @@ function mountParts(plugins: DevPlugins): ClientPluginParts[] {
 /** Typecheck plugin admin pages together with the app (`nuxt typecheck`), and their other screen parts. */
 function includeAdminFilesInTypes(nuxt: Nuxt, plugins: DevPlugins): void {
   const adminDirs = [...new Set(plugins.manifests.flatMap(plugin => adminFilesOf(plugin.admin).map(file => dirname(plugins.pageFile(plugin.name, file)))))]
+  // vue-tsc's code for a template imports `vue` from the .vue file's own folder. A plugin folder has no `vue` of its
+  // own (the admin brings it) and Nuxt maps none, as the app depends on it: unresolved, every plugin template would be
+  // typed as `any` and go unchecked. The admin's `vue` for them too.
+  const vueDir = relative(nuxt.options.buildDir, dirname(createRequire(join(nuxt.options.rootDir, 'package.json')).resolve('vue/package.json'))).split(sep).join('/')
   nuxt.hook('prepare:types', ({ tsConfig }) => {
     tsConfig.include ??= []
     for (const dir of adminDirs) tsConfig.include.push(join(relative(nuxt.options.buildDir, dir), '**/*'))
+    if (!adminDirs.length) return
+    tsConfig.compilerOptions ??= {}
+    tsConfig.compilerOptions.paths ??= {}
+    tsConfig.compilerOptions.paths.vue = [vueDir]
+    tsConfig.compilerOptions.paths['vue/*'] = [`${vueDir}/*`]
   })
 }
 

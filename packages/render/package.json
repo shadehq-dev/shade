@@ -26,7 +26,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "publishConfig": {
-    "access": "restricted"
+    "access": "public"
   },
   "dependencies": {
     "@iconify-json/lucide": "^1.2.148",

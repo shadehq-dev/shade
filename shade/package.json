@@ -36,7 +36,7 @@
     "db:studio": "drizzle-kit studio"
   },
   "publishConfig": {
-    "access": "restricted"
+    "access": "public"
   },
   "dependencies": {
     "@shadestack/a11y": "workspace:*",

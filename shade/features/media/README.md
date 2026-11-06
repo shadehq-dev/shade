@@ -25,7 +25,12 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
   - `server/media.sql.ts`: tables `media` (file name, storage key, mime, size, width, height, alt, focal,
     variants as jsonb, created by/at) and `media_locales` (alt text per language, deleted with the item).
   - `admin/`: `pages/media.vue`, `components/MediaDetailSlideover.vue`, `MediaFocalPointPicker.vue`,
-    `MediaPicker.vue`, `composables/useMedia.ts` (cache, per-file upload, `thumbnailUrl`).
+    `MediaPicker.vue`, `composables/useMedia.ts` (cache, per-file upload, `thumbnailUrl`),
+    `utils/media-library.ts` (the library's views and tile sizes, `MEDIA_VIEWS` and `MEDIA_TILE_SIZES`, remembered
+    per browser by `readMediaPreference` and `writeMediaPreference` under `shade-media-view` and
+    `shade-media-tile-size`). Tiles in the library and the picker, and the list's thumbnails, show the whole image
+    (`object-contain` on the tile's background), never a crop; the focal point is shown where crops are: the detail
+    panel's previews and the image field.
   - The responsive image is `packages/astro/src/site/Image.astro` in `@shadestack/astro` (`@shadestack/astro/site`).
 - **Usage lookup**: `findMediaUsers` from the references registry (`shade/features/references`, decision 0004),
   answered by entries for every collection (`shade/features/entries/server/refs.ts`) (also `altTextIssues` and
@@ -87,6 +92,11 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
   replaced by a photo and back; a hostile one refused by key with its name and line, nothing stored. `s3.test.ts`: an
   SVG gets `Content-Disposition: attachment`. `packages/astro/src/static-host/files.test.ts`: `_headers` gives
   `/media/*.svg` the SVG policy.
+- `shade/test/features/media/admin/utils/media-library.test.ts`: a remembered view or tile size is read back;
+  nothing stored, an unknown value or blocked storage gives the default.
+- `e2e/tests/media.spec.ts` also: a wide SVG logo's tile shows it whole (`object-fit: contain`); the tile sizes
+  (*Small*, *Medium*, *Large tiles*, a labelled group of pressed buttons) change the grid's columns, work from the
+  keyboard, are remembered after a reload and are hidden in the list.
 - `e2e/tests/media.spec.ts` also: an SVG uploaded and shown as an image, filtered with *SVG images*, no *Crop*,
   served with its policy; a hostile one refused with its reason.
 - `media.test.ts` also: replacing in place (same id, alt and focal point, old files gone; no PDF for an image, not

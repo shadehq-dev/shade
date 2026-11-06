@@ -139,7 +139,7 @@ async function choose() {
             v-for="item in data.items"
             :key="item.id"
             type="button"
-            class="relative aspect-square overflow-hidden rounded-md ring ring-default hover:ring-primary"
+            class="relative aspect-square overflow-hidden rounded-md bg-elevated ring ring-default hover:ring-primary"
             :class="{ 'ring-2 ring-primary': item.id === current?.id }"
             :aria-pressed="item.id === current?.id"
             :aria-label="item.filename"
@@ -155,7 +155,7 @@ async function choose() {
               :src="thumbnailUrl(item)"
               :alt="item.alt"
               loading="lazy"
-              class="size-full object-cover"
+              class="size-full object-contain p-1"
             >
             <UBadge
               v-if="!item.alt && isImageMime(item.mime)"

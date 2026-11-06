@@ -28,6 +28,12 @@
       "sortLabel": "Sorteren",
       "gridView": "Als raster tonen",
       "listView": "Als lijst tonen",
+      "tileSize": {
+        "label": "Tegelgrootte",
+        "small": "Kleine tegels",
+        "medium": "Middelgrote tegels",
+        "large": "Grote tegels"
+      },
       "sort": {
         "-createdAt": "Nieuwste eerst",
         "createdAt": "Oudste eerst",
