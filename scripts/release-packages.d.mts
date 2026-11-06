@@ -26,6 +26,8 @@ export interface StagePlan {
 }
 /** How a package gives files another package of the release imports and its exports don't. */
 export const INTERNAL_EXPORT: Record<string, string>
+/** npm's public registry, where the packages go unless `--registry` names another. */
+export const NPM_REGISTRY: 'https://registry.npmjs.org/'
 /** SHADE's version, from shade/kernel/version.ts. */
 export function shadeVersion(repo?: string): string
 /** Every package's licence (decision 0020): Apache-2.0. */
@@ -64,4 +66,4 @@ export function tarballPaths(file: string): string[]
 export function tarballEntries(file: string): Map<string, string>
 /** Stages, packs and checks every package to publish; publishes them unless it is a dry run. */
 export function releasePackages(options?: { dryRun?: boolean, registry?: string, repo?: string, log?: (message: string) => void }): { name: string, version: string, licence: { field: string | null, file: 'Apache-2.0' | null, notice: boolean }, files: number, paths: string[], copied: string[], through: string[], tarball: string, dependencies: Record<string, string> }[]
-export function releaseOptions(args: readonly string[], env?: Record<string, string | undefined>): { dryRun: boolean, registry: string | undefined }
+export function releaseOptions(args: readonly string[]): { dryRun: boolean, registry: string }

@@ -210,10 +210,11 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   (`pnpm sdk:changelog`, `tools/changelog.ts`), the names SHADE offers in `tools/contract-names.ts` and
   `tools/exports.ts` (TypeScript). Deprecation warnings: `pluginDeprecationWarnings` in
   `apps/api/src/plugin-packages.ts` (logged at start), `buildWarnings` in `tools/package.ts` (`shade-plugin build`).
-  Publishing: `scripts/release-packages.mjs` (`pnpm release:packages`, a dry run unless `--publish`,
-  `releaseOptions`; `stagePlans` stages each package as its folder, the SDK importing core through `@shadestack/core`
-  and `INTERNAL_EXPORT`, `packedProblems` checks the tarballs); `shade-plugin init --registry` writes the `.npmrc` (`registryConfig`, `tools/template.ts`;
-  without a registry the SDK is `workspace:^`, `sdkSource`). The entry points the contract holds are the SDK's
+  Publishing: `scripts/release-packages.mjs` (`pnpm release:packages`, a dry run unless `--publish`, to npm's public
+  registry (`NPM_REGISTRY`) unless `--registry` names another, `releaseOptions`; `stagePlans` stages each package as
+  its folder, the SDK importing core through `@shadestack/core` and `INTERNAL_EXPORT`, and refuses one whose
+  `publishConfig.access` isn't `public`; `packedProblems` checks the tarballs); `shade-plugin init`'s plugin depends on
+  the workspace's SDK (`workspace:^`, `tools/template.ts`). The entry points the contract holds are the SDK's
   `package.json` exports (`sdkEntryFiles`). At start a package whose manifest requires other plugins than its signed
   `requires` is left out (`importPluginPackages`); the shared-collection rule is `sharedUseProblems` in
   `kernel/plugins/requires.ts`, used by the collections feature part (refuses the set) and `withRequirementsMet` (leaves the
@@ -297,10 +298,10 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   than it signed left out. `scripts/release-packages.test.ts`: staging (the files reached; the SDK as its folder,
   core imported through core's package by its exports or `internal/`, a repository script copied in; core staged with
   what the SDK imports; an SDK tarball refused when it holds core's files, lacks the dependency on core at SHADE's exact
-  version, or imports what core doesn't give; SHADE's own SDK without core's files; dependencies, refusals, tarball
-  listing, https only, a dry run unless `--publish`); `pnpm release:packages --dry-run` stages and
-  checks SHADE's own. `template.test.ts`: `init` depends on the published SDK with the `.npmrc` (a token reference
-  only) when given a registry, else on the workspace's SDK. `plugins.test.ts`: `builtOnBy`. e2e
+  version, or imports what core doesn't give; SHADE's own SDK without core's files; dependencies, refusals (a package
+  that isn't public among them), tarball listing, https only, npm's registry unless another is given, a dry run unless
+  `--publish`); `pnpm release:packages --dry-run` stages and checks SHADE's own. `template.test.ts`: `init` depends on
+  the workspace's SDK and writes no `.npmrc`. `plugins.test.ts`: `builtOnBy`. e2e
   `plugins-packages.spec.ts`: a package needing an absent plugin left out with its reason; a package refused before
   the plugin it builds on, then its consent naming both plugins and the shared collections it uses.
 - `shade/features/plugin-manager/server/plugins.test.ts` (Postgres): the catalog listing with "needs setup"; secrets

@@ -28,7 +28,7 @@
     "typecheck": "tsc -p tsconfig.json && astro check --root . --tsconfig tsconfig.astro.json"
   },
   "publishConfig": {
-    "access": "restricted"
+    "access": "public"
   },
   "dependencies": {
     "@shadestack/client": "workspace:*",
