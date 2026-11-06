@@ -13,10 +13,13 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
   `builtin/`, and `registry.ts` (`registerCollections`, `validateCollections`). Startup registration is
   `registerContentModel`, which handles built-ins plus every loaded plugin's (their tables registered by
   the plugin loader: `registerCollectionTables` in `server/model.ts`).
-- **Service:** `shade/features/entries/server/collections.ts`:
+- **Service:** `shade/features/entries/server/collections.ts` (its exports include the two read modules' functions):
   - Admin: `listEntries`, `getEntry`, `getSingleton`, `createEntry`, `saveEntry`, `publishEntry`,
-    `unpublishEntry`, `deleteEntry`, `listEntryVersions`, `getEntryVersion`, `restoreEntryVersion`.
-  - Public: `listPublicEntries`, `getPublicEntry`.
+    `unpublishEntry`, `deleteEntry`, `restoreEntryVersion`; the history is read in `versions.ts`
+    (`listEntryVersions`, `getEntryVersion`).
+  - Public: `listPublicEntries`, `getPublicEntry` (`published.ts`, which also has `populate`, the relations `depth`).
+  - Shared by the three: `entry-rows.ts` (permission check, route id → key, an entry from its row, the language to
+    read in, the row lock) and `validate.ts` (entry data, tree fields, save checks, references, a free published slug).
   - `uncheckedEntries` (for the layout facade, without the collection permission check).
   - Save checks: `registerSaveCheck` (`save-checks.ts`), rules a collection's owner adds for every write (pages:
     reserved paths, item templates); core events `entry.saved`, `entry.published`, `entry.unpublished`,
@@ -99,8 +102,8 @@ What [Drafts, publishing and version history](https://docs.shadehq.dev/guide/con
 ### Code
 
 - **Collection service** `shade/features/entries/server/collections.ts`: `saveEntry` (→ `save`, `saveLanguage`,
-  `saveData`), `publishEntry`, `unpublishEntry`, `listEntryVersions`, `getEntryVersion` (with `locale`),
-  `restoreEntryVersion`. Snapshots: `writeEntry` / `insertSnapshot`. `uncheckedEntries` gives the same functions
+  `saveData`), `publishEntry`, `unpublishEntry`, `restoreEntryVersion`; `versions.ts`: `listEntryVersions`,
+  `getEntryVersion` (with `locale`). Snapshots: `writeEntry` / `insertSnapshot`. `uncheckedEntries` gives the same functions
   without the `collections.*` check, for the layout facade.
 - **Pages** are the website plugin's collection (decision 0013): its `server/pages.ts` has typed views over the same
   checked collection service.
@@ -184,8 +187,9 @@ What [Languages](https://docs.shadehq.dev/guide/content/languages) in the docs i
   `shade/features/media/server/media.sql.ts`.
 - **Reading and writing**: `shade/features/entries/server/translations.ts` (`loadTranslations`,
   `writeTranslations`, `applyTranslation` with the `missing` paths, `translationSchema`, `cleanTranslation`).
-  `shade/features/entries/server/collections.ts`: `languageOf`, `saveLanguage`, snapshots with every language
-  (`insertSnapshot`), `translatePublished`, translated slug lookup in `getPublicEntry`.
+  `shade/features/entries/server/`: `entry-rows.ts` (`languageOf`), `collections.ts` (`saveLanguage`, snapshots
+  with every language, `insertSnapshot`), `published.ts` (`translatePublished`, translated slug lookup in
+  `getPublicEntry`).
 - **Editor side**: `shade/features/entries/shared/translation.ts` (`toTranslation`: what the editor sends);
   `entries/admin/pages/collections/[slug]/[id].vue`;
   `apps/admin/app/components/field/FieldRenderer.vue` (locks and hints); `shade/fields/repeater/admin` (fixed

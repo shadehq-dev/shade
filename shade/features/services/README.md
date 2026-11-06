@@ -57,7 +57,7 @@ What [Services](https://docs.shadehq.dev/guide/plugins/services) in the docs is 
   60 000, 10 000 by default). Answers a `Response` (no body for 204, 205, 304 and HEAD).
 - `shade/features/services/server/manifest.ts`: the `services` capability (`ServicesParamsSchema`, `{ names }`,
   trusted only, a line per name, optional allowed), listed in `shade/exports/manifest-parts.ts`; `PluginCapabilities`
-  and `CAPABILITY_NAMES` in `kernel/plugins/capabilities.ts`.
+  and `CAPABILITY_NAMES` in `kernel/plugins/capabilities/types.ts`.
 - `shade/features/services/server/kept-data.ts`: the personal data source `services` (label
   `privacy.kinds.services`): every approved service with `personalData`, asked through `ctx.host.personalData` with
   `{ email }` (`kept: person`) or `{ userIds }` (`kept: user`, the ids privacy passes as the sources' third argument);

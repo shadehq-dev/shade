@@ -66,7 +66,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   check runs as the plugin's own actor with `HEALTH_CHECK_TIMEOUT_MS` (10 s); an untrusted plugin's goes through
   `SandboxHost.health` (`GET /__shade/health`). A plugin unhealthy for `PLUGIN_UNHEALTHY_ALERT_MS` (10 minutes) raises
   `plugin-health` through `raiseAlert`, once per stretch (kept in Redis under `plugin-unhealthy:<name>`). What a
-  plugin may do (decision 0008), its [capabilities](https://docs.shadehq.dev/developers/capabilities): `shade/kernel/plugins/capabilities.ts`
+  plugin may do (decision 0008), its [capabilities](https://docs.shadehq.dev/developers/capabilities): `shade/kernel/plugins/capabilities/` (`index.ts` is its front door)
   (types, `registerCapability`, `resolveCapabilities`, `derivedCapabilities`, `capabilitiesBeyond`,
   `validateCapabilities`, `asksForMore`, `capabilityRefusal`), each feature part's `capabilityLines` (`manifest-parts.ts`), the definitions each
   feature registers (`server/capability-definitions.ts` for those without a provider of their own), the schemas and
