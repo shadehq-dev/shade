@@ -264,3 +264,42 @@ pages](https://docs.shadehq.dev/guide/users-and-security/user-accounts) in the d
 **Planned** ([roadmap](https://docs.shadehq.dev/project/roadmap), a first instance on Coolify): the Coolify routing for `/api/v1/user/*`. The
 full path (link → site's Caddy → API → cookie on the site) has been rehearsed locally in Docker, not yet on a real
 Coolify server.
+
+## Behaviour in detail
+
+Facts the guide used to give, kept here for developers.
+
+- A part per visitor is a server island: `ShadeTree` renders it through `ShadeServerIsland.astro`
+  (`@shadestack/astro/tree`) with Astro's `server:defer`; the static page holds an empty placeholder and the browser
+  asks `/_server-islands/*`, which the site's Node server renders for this visitor. It detects a user by a
+  `shade_user.` cookie in the request; with one it calls `/api/v1/user/auth/get-session` on the API's public role
+  (`SHADE_USER_URL`, else `SHADE_API_URL`: in a split deployment the admin role doesn't serve the user API;
+  `userSessionUrl`) and its formulas read `visitor.signedIn` and the allowed `name` and `email` (`visitorProjection`);
+  otherwise `visitor.signedIn` is no; an unreachable API renders as signed out. The island's response is
+  `cache-control: private, no-store`; Caddy sets the same on `/_server-islands/*`.
+- The users' Better Auth instance has its own tables (`users`, `user_sessions`, `user_accounts`, `user_verifications`),
+  cookie prefix `shade_user` (`Secure` when `SHADE_USER_URL`, else `SHADE_API_URL`, is https) and its own signing key
+  derived from `APP_SECRET` (`sha256("shade:user-auth:" + APP_SECRET)`); a user's session never verifies as a team
+  member's, also with the cookie renamed. The endpoints are mounted only on the `public` (or `all`) role; the admin
+  role answers 404. CORS allows only the site's origin (Site URL), with credentials, `GET`/`POST`, on these endpoints
+  and on plugins' user routes only; other user API routes never get credentials. Better Auth also trusts only that
+  origin. Rate limits are SHADE's own limiter in Redis before Better Auth sees the request (Better Auth's is off).
+- Users' passwords are hashed with the team's function (`shade/features/team/server/crypto.ts`) in their own waiting
+  line behind the team's (at most 50 waiting, 10 s each; past that 503 "Too many passwords are being checked at once.
+  Try again in a moment."); a sign-in that fails on the server's side answers 500 or 503 and is recorded in the error
+  log.
+- User sessions last 30 days (`USER_SESSION_TTL_SECONDS`), extended once a day of use. Deleting a user removes the
+  `users` row; sessions and sign-in records go with it (`on delete cascade`); the admin's delete is audited
+  `users.delete` on target type `user` with only the id. A user's own delete needs a sign-in younger than an hour or
+  the password (`freshAge`).
+- Reserved page slugs `account`, `preview`, `pagefind`, `_astro`, `_server-islands` are `RESERVED_SLUGS` in the website
+  plugin's `server/pages.ts`.
+- Admin's user roles routes: `GET /api/users/roles` (the plugins' roles with their places), `GET /api/users/:id/roles`,
+  `POST /api/users/:id/roles` (`{ role, scope }`) and `DELETE /api/users/:id/roles/:membership`. A role given per place
+  lists the plugin's table rows by name. A route's role is checked before the plugin's code runs (403 otherwise).
+- Plugins' user routes live at `/api/v1/user/<plugin>/…`; they answer 401 without a signed-in user with a confirmed
+  address or while accounts are off, 403 for a change not from the site's own address; a user's rows are kept in a
+  column that refers to the account, and SHADE loads such a plugin only when its personal data covers that table.
+- The account page calls the user auth endpoints at `SHADE_USER_URL` (else `SHADE_API_URL`), and the sign-in cookie is
+  set on `SHADE_USER_URL`, so it must be on the site's host; SHADE warns at start when it is not. The admin's *Send
+  confirmation email again* on a confirmed address answers CONFLICT.

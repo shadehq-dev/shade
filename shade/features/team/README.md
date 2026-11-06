@@ -331,3 +331,104 @@ What [API tokens](https://docs.shadehq.dev/guide/users-and-security/api-tokens) 
   content API, shows its action count, and stops once revoked.
 - `retention.test.ts`: tokens go 90 days after they expired, never tokens without an expiry.
 - `e2e/tests/tokens.spec.ts` also: a deactivated user's token is marked, and that user is not offered.
+
+## Behaviour in detail
+
+Facts the guide used to give, kept here for developers.
+
+- The ai role's limit on `media.update` (alt text only) is enforced inside the media service, not by the role table
+  (`ROLE_PERMISSIONS`).
+- Admin pages can declare the action they need with `definePageMeta({ can: 'team.read' })` (used by **Team** and **API
+  tokens**); without it the admin's route middleware shows "You do not have access to this page." instead of loading
+  the page. The sidebar entries each declare a `requires` action, checked with `useCan()`
+  (`apps/admin/app/composables/useCan.ts`), which runs the same `can()` as the server.
+- The Team screen keeps its tab in the URL (`/team?role=admin|editor|ai`, default `admin`); the Account page is
+  `/account`; the email-change confirmation page is `/confirm-email` (works without a session).
+- Concurrent demotions of admins are serialised with row locks, so two admins demoting each other at the same moment
+  still leave one active admin.
+- Inviting: row menu *Send invitation* → `POST /api/team/:id/invite` (`sendInvitation`, in `password-links.ts`);
+  without email configured CONFLICT. `POST /api/team` with `invite: true` invites right after creating; with a password
+  or for an AI account VALIDATION; without email CONFLICT before anything is created. Audited `team.manage` "Invited
+  …".
+- Own profile: `PUT /api/account/profile` (`updateOwnProfile`) changes your name; `POST /api/account/email`
+  (`requestEmailChange`) checks the current password, refuses an address in use (CONFLICT) or your own (VALIDATION) and
+  emails the confirmation link; `POST /api/auth/confirm-email` (`confirmEmailChange`, public, rate limited like signing
+  in) makes the change. All audited as `team.update`.
+- Resetting your own two-factor through `POST /api/team/:id/reset-two-factor` is refused with CONFLICT.
+- Deleting a team member: `DELETE /api/team/:id` (`deleteTeamMember`); yourself or the last active admin is CONFLICT.
+- Login page `/login`: a page opened without a session redirects there with `?redirect=<path>` (only a plain path on
+  the same site is accepted, never `//other-site`); a signed-in team member opening `/login` goes to the dashboard.
+  Account page route `/account`.
+- One `team.login` per sign-in: a password sign-in is recorded once two-factor has decided (SHADE's small Better Auth
+  plugin `shade-sign-in`, after the two-factor one); when a code is still needed, the code step records it. Sessions
+  re-issued for someone already signed in (changing the password, confirming two-factor) are not sign-ins. Before this,
+  every two-factor sign-in was recorded twice.
+- Two-factor: the code must follow the password within 10 minutes (the pending cookie; after the password step there is
+  no session, only a short-lived cookie that remembers it). TOTP codes, issuer *SHADE*, shown as an `otpauth://` QR
+  code generated in the browser; the secret is stored encrypted with `APP_SECRET`. Repeated wrong codes lock the code
+  step for a while (Better Auth; the table has `failed_verification_count` and `locked_until`).
+- Better Auth within bounds (decision 0006): SHADE never uses Better Auth's OIDC provider, MCP or device authorisation
+  plugins (where most of Better Auth's 2026 security advisories were), nor social sign-in, its session cookie cache,
+  secondary storage, account linking, changing an address, or rate-limit records in the database; a test fails when one
+  of these is switched on without a review. The version is pinned exactly (1.7.17). Sign-in attempts are limited by
+  SHADE itself before Better Auth sees them.
+- Password hashes: scrypt, the format SHADE used before Better Auth, so older hashes still verify:
+  `scrypt$N=131072,r=8,p=1$<salt base64>$<hash base64>` (16-byte random salt, 32-byte key, constant-time comparison).
+  The parameters are read from the stored string, so they can be raised later; values above safe bounds (for example N
+  > 2^20) are refused rather than computed. The hash lives in `auth_accounts` (the `credential` account), never in
+  `users`, and is never returned by the API. Unknown emails still cost a full password check, so response time does not
+  reveal which emails have accounts.
+- Each password check takes about 128 MiB, so the API hashes only two passwords at once; `PASSWORD_HASH_CONCURRENCY` in
+  the API's environment changes the number (1 to 16; more needs more memory). Past the waiting line's limits signing in
+  fails with 503 and `Retry-After: 5`, recorded in the error log at most once every five seconds so a flood of them
+  doesn't add load. A password that cannot be checked at all answers "Internal server error" (500).
+- Team sessions: cookie `shade.session_token` (Better Auth prefixes it with `__Secure-` over https), httpOnly,
+  SameSite=Lax, Secure when `SHADE_ADMIN_URL` (else `SHADE_API_URL`) is https, set on the admin's address only; the
+  token is signed with `APP_SECRET`. Lifetime 14 days, sliding expiry: a session used more than a day after its last
+  renewal is extended to 14 days and the browser gets a renewed cookie. The session stores the IP address and user
+  agent; every check re-reads the team member, so an inactive or AI account's session never counts (the refusal runs
+  when any session is created). Signing out is idempotent; only a real sign-out is audited.
+- Passkeys are bound to the host name of `SHADE_ADMIN_URL`, else `SHADE_API_URL` (the WebAuthn "relying party"). Better
+  Auth's own endpoints are reachable only for passkeys (`/api/auth/passkey/*`), because the passkey exchange runs in
+  the browser; on those, Better Auth refuses POST requests that carry cookies from an origin other than the admin's.
+- Team forgot password: `/forgot-password` page; the email links to `/reset-password?token=…`, valid once for an hour.
+  The token is random; only its SHA-256 is stored, in `auth_verifications` under `shade-password:`. Saving a new
+  password ends every session and removes all the account's links. Routes `POST /api/auth/forgot-password` and `POST
+  /api/auth/reset-password` have the sign-in rate limit; forgot-password answers at once and sends the email
+  afterwards, so its timing does not tell whether an account exists.
+- Team sign-in rate limits: over the limit the API answers 429 *Too many requests. Try again later.* with
+  `Retry-After`; malformed requests are refused before they count. An IPv6 address counts by its /64 network. A passkey
+  sign-in counts once for its options step and once for its check. Audit `team.login` meta: a hash of the IP (`ipHash`)
+  and `method`; `team.login-failed` meta: the address tried, `ipHash`, `method`, no actor.
+- API token format: `shd_` followed by 32 random bytes in base64url (`generateToken`); the `shd_` prefix lets secret
+  scanners recognise leaked tokens. Only a SHA-256 hash is stored (`token_hash`, unique); a fast hash is enough because
+  the tokens are long and random. The first 10 characters (`shd_` plus 6) are stored as `prefix` for display; the list
+  API never returns the hash; the raw value is returned once in the create response (`{ token, raw }`). The tokens
+  screen is route `/tokens`; its automation actions come from `GET /api/tokens/actions`; the "Acts as user" list is
+  loaded page by page; the expiry date is computed in the browser from today.
+- Creating a token: an unknown owner is NOT_FOUND, an inactive one "User is inactive"; expiry `null` means never. Using
+  one: requests send `Authorization: Bearer <token>`; a token is accepted only when it starts with `shd_`, its hash is
+  known, it has not expired, its owner is active, and its kind is the kind the route requires (build passes where read
+  is required); an `mcp` token is also refused when its owner is no longer `ai`; anything else is 401 "A valid API
+  token is required". Read/build tokens do not work on `/api/mcp` or `/api/v1/data/*`; MCP tokens not on
+  `/api/v1/content/*`. Service tokens work on `/api/v1/content/*` and `/api/v1/data/*`, never `/api/mcp`.
+- Automation tokens work only on the admin API (`/api` and the plugins' session routes under
+  `/api/plugins/<plugin>/*`), never on `/api/v1/*` or `/api/mcp`. A request with an `Authorization` header is a
+  token's: its cookie is never read, a request with both a token and a session cookie is refused (401), and
+  session-only routes refuse any `Authorization` header (401 "This route takes a signed-in session, never a token").
+  The same-origin check runs first. What it does is recorded `via: 'api'` under its owner. The workspace's `pnpm
+  site:content` uses one.
+- Read tokens: the content API's services still check `content.read`, `media.read` and `collections.<slug>.read`
+  (public collections), so an owner without read access gets FORBIDDEN; a read token gets only the `….read` actions of
+  its owner's role (`readOnly` on the actor, checked in `can`), so an admin's read token is not an admin on plugin
+  routes with `auth: 'token'`. The website plugin's `POST /api/plugins/website/builds/report` takes a build token only;
+  a read token or a signed-in user gets 403. Requests with a read token are `via: 'api'`, with an MCP token `via:
+  'mcp'`. The site reads `SHADE_API_URL` and `SHADE_API_TOKEN` (declared as a server secret in `site/astro.config.mjs`)
+  and sends the token as `Authorization: Bearer …` to `/api/v1/content/*`; the server-rendered `/preview` uses the same
+  token.
+- Token rate limits and storage: `/api/mcp` is 120 calls a minute per token, keyed by an HMAC of the token (so the
+  token itself is not stored); over the limit 429 `RATE_LIMITED` with `Retry-After`. `/api/v1/content/*` has no rate
+  limit of its own; plugin token routes only if the route declares one. **Last used** is updated at most once a minute
+  per token, to avoid a database write on every request. A team member's `mcp` tokens are deleted in the same
+  transaction as the role change away from `ai`; tokens are deleted with their owner (`on delete cascade`). Audit
+  target type `api_token`, details with owner id, kind, prefix and expiry.

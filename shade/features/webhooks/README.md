@@ -73,3 +73,13 @@ What [Webhooks](https://docs.shadehq.dev/guide/services/webhooks) in the docs is
   each submission it takes), its secret shown once, axe; a submission's event tried six times at a host that doesn't
   exist, shown as not delivered with why, sent again; the address removed.
 - The shop's events: `shade-plugin-commerce` `server/service.test.ts`, "tells other systems about its orders".
+
+## Behaviour in detail
+
+Facts the guide used to give, kept here for developers.
+
+- What the receiver gets: a `POST` with a JSON body `{ "type": "commerce.order.paid", "timestamp": "…", "data": { … }
+  }` (the event, when it happened and what the plugin sent), with the Standard Webhooks headers `webhook-id` (the
+  message's id, the same on every try), `webhook-timestamp` (when this try was sent, in seconds) and
+  `webhook-signature` (`v1,` and the signature of the id, the timestamp and the body with the address's secret). An
+  answer from 200 to 299 counts as delivered. The admin screen is at `/webhooks`.

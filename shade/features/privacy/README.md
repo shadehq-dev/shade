@@ -41,3 +41,12 @@ What [Personal data per person](https://docs.shadehq.dev/guide/users-and-securit
 - Plugin service tests: contact messages found and deleted; appointments deleted and the time freed again;
   orders found and kept.
 - `e2e/tests/privacy.spec.ts`: look up in capitals, download the file, delete, then nothing is left.
+
+## Behaviour in detail
+
+Facts the guide used to give, kept here for developers.
+
+- The admin's look-up and erase send the address in the request body (`POST`), never in a URL, so it doesn't end up in
+  server logs. Each kind is deleted in its own transaction. The download file is made in the browser. A visitor's own
+  download (`GET /api/v1/user/account/data`, public API, visitor's cookie) needs an address Better Auth has confirmed;
+  rate-limited to 10 per hour per IP, never cached (`no-store`), audited `privacy.export-own` without the address.

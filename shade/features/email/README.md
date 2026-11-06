@@ -61,3 +61,32 @@ Wrap it in `try/catch` when the visitor's action must succeed regardless (as eve
 - `email.test.ts` also: refusals logged and the log filtered by status, with the next try; switching email off
   refused while user accounts need it; a secret that cannot be opened; the test email in Dutch.
 - `e2e/tests/email.spec.ts` also: the error as text, the named source, and the status filter.
+
+## Behaviour in detail
+
+Facts the guide used to give, kept here for developers.
+
+- Email sources (`source`, shown in the log's From column): `test` (Email screen, `sendTestEmail`), `password-reset`
+  and `invitation` (`shade/features/team/server/password-links.ts`), `user-accounts` (`sendUserMail` in
+  features/users), `forms` (`submitForm`), `appointments` (appointments plugin), `commerce` (commerce plugin). The
+  source is only a label: no source changes how an email is sent.
+- Language per recipient: `languageGroups` in `shade/features/email/server/email.ts` takes a team member's admin
+  language from `team.locale` (saved when they switch, or when they first open the admin), else the site's default
+  language. User-account mails use the site's default language: Dutch if it starts with `nl`, otherwise English.
+- Timeouts: SMTP 10 s to connect, 10 s for the greeting, 20 s socket timeout; Brevo 15 s. Brevo is called at
+  `https://api.brevo.com/v3/smtp/email`.
+- Retries (decision 0026): a failed delivery is logged `Retrying` with its error (cut to 500 characters) and the
+  message waits as a job of the `email.send` queue on the worker container role: five more tries, 1 minute apart and
+  doubling, to an hour; after the sixth attempt `Failed`. The message (personal data) is only in the job, cleared once
+  it is finished; an entry erased meanwhile is not sent. Column `email_log.attempts`. The test email is sent with
+  `sendEmail(…, { retry: false })` and fails at once with "Sending failed: …".
+- `sendEmail` refuses with CONFLICT ("Email is not set up") when email is not configured, after logging the mail as
+  Failed with that reason; a mail refused as invalid is logged Failed before the error is thrown.
+- The Email screen's Ready badge opens the stored secret the driver needs to check it (after a change of `APP_SECRET`
+  it shows "Enter the secret again"); `isEmailConfigured`, used by plugins and services without the vault, only checks
+  that a secret is stored. Secrets are trimmed before storing (max 500).
+- Settings validation lives in `shade/features/email/shared/email.ts` (sender name 1-100, sender address max 254, SMTP
+  host name max 253 or empty, port 1-65535); `EmailMessage`: 1-50 recipients, subject 1-200, body max 100,000, optional
+  reply-to; callers strip line breaks from header values (subject, reply-to, names). Admin screen:
+  `shade/features/email/admin/pages/email.vue`, sidebar entry `/email` (icon `i-lucide-mail`), shown with
+  `settings.update`.

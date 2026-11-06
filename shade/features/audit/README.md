@@ -54,3 +54,57 @@ Postgres integration tests, and one Playwright test:
   `plugins.backup.download` and `plugins.backup.delete` are recorded.
 
 Most other actions in the tables above have no test asserting their audit entry.
+
+## Behaviour in detail
+
+Facts the guide used to give, kept here for developers.
+
+- The `audit_log` table (`server/audit.sql.ts`): `id` (uuid); `actor_id` (null for visitors, the system actor, and
+  after the team member row is deleted, `ON DELETE SET NULL`); `actor_name` (the name at the time; `plugin:<name>` for
+  a plugin acting as itself); `actor_plugin` (set from the actor's role, never from a name; null for people, tokens and
+  the system; the screen shows *Plugin {name}* only from it); `action` (`<area>.<verb>` or longer, lowercase with
+  dashes, `AuditAction`, checked by `recordAudit`, which throws on anything else; not a fixed list: events such as
+  `team.login` are not permissions); `target_type` (`pages`, `media`, `user`, `api_token`, `plugin`, …); `target_id`
+  (text, so slugs and SKUs fit); `summary`; `meta` (extra JSON: version ids, changed fields, before/after; "Never
+  secrets."); `via` (`admin` session, `api` read-API token or user API route, `mcp`, `cli` scripts and background
+  jobs); `created_at`. Indexes on `created_at`, `actor_id`, and (`target_type`, `target_id`). The log can also be read
+  in Postgres: `SELECT * FROM audit_log ORDER BY created_at DESC`. Admin screen route `/audit`,
+  `shade/features/audit/admin/pages/audit.vue`.
+- `recordAudit(tx, ctx, entry)` is a single insert inside the service's transaction, so an entry exists only if the
+  change committed and a failing audit insert rolls the change back. Exceptions write with `ctx.db` right after the
+  event because there is no SHADE transaction to join: reads and requests that change no SHADE data (rebuild requests,
+  plugin data export and backup download, a password reset link or invitation sent) and changes Better Auth makes in
+  its own writes (sign-in, sign-out, passkeys, two-factor on/off, password changes, a visitor deleting their own
+  account). A crash between such an event and the insert loses the entry, by design.
+- The system actor: `SYSTEM_ACTOR_ID` (`00000000-0000-0000-0000-000000000000`) is the actor id for code that runs with
+  no user; it is not a row in `team_members`, so `recordAudit` stores `actor_id` null and keeps the name. Core's own
+  work acts as the `system` role named `system: <work>` (via `cli`); a plugin's schedules, routes for visitors and
+  anyone, payment handlers and hooks for another plugin's own work use the same id with role `plugin`, name
+  `plugin:<name>` and `actor_plugin` set. Other services use the same check when filling `updated_by` / `created_by`
+  columns.
+- Reading (`listAudit`, `GET /api/audit`, session only, so API tokens cannot read it): newest first by default (`order:
+  'asc'` for oldest first); filters `actorId`, `action` (exact, max 100 characters), `targetType`, `targetId`, `via`,
+  `from` and `to` (days as `2026-10-01`, UTC, both inclusive); `search` matches the summary case-insensitively with `%`
+  and `_` taken literally. Paginated: `page`, `perPage` 1–100 (default 20), the answer carries `total`; `sort` from the
+  shared list query is accepted but ignored. `listAuditActions` (`GET /api/audit/actions`) gives the actions recorded
+  so far, A–Z. `audit.read` is in `MCP_FORBIDDEN_ACTIONS` (`shade/features/ai/server/mcp/tools.ts`); editors are
+  explicitly excluded in `shade/kernel/permissions.ts` ("no audit log").
+- Target types and meta per action: content `collections.<slug>.*` target `<slug>` (meta `versionId`; a language save
+  also `locale`; restore `restoredFrom`; publish the `note`; delete `title`); `forms.submit` target `form` (via `api`,
+  no actor); `forms.submissions.delete` target `form-submission`, or `form` for all submissions of a deleted form (meta
+  `count`); `forms.connect`/`forms.disconnect` target `form` (meta `plugin`); `forms.resend` target `form-submission`
+  (meta `plugin`, `delivered`); media target `media` (upload meta mime, size, width, height; update changed fields and
+  alt text before/after per language; delete filename); redirects `redirects.manage` target `redirect` (moved:
+  `target_id` the redirect, `meta.pageId` or `meta.itemId`; a plugin being turned off: no `target_id`, `meta.plugin`
+  and `meta.redirectIds`); `website.theme.update` target `theme`, `settings.update` target `settings`, both
+  `meta.changed` = changed setting paths; `rebuild.trigger` and `build.report` target `rebuild` (build meta `ok`,
+  `startedAt`, `rebuilds`); team actions target `user` (`team.login` meta `ipHash`, `method`; `team.login-failed` meta
+  `email` lowercase or null for a code, `ipHash`, `method` `password`/`two-factor`/`backup-code`); `tokens.manage`
+  target `api_token`; user accounts on/off `settings.update` target `service`, `users.*` target `user`; email and
+  payments settings `settings.update` target `service` (`email`); `payments.refund` target `payment`;
+  `calendars.hours.update` target `calendar`; plugins target `plugin` with `target_id` the plugin name
+  (`plugins.uninstall` meta backup id, rows, `formConnections`, `failedDeliveries`); appointments target `appointment`;
+  commerce `commerce-order` (checkout meta total), `commerce.stock.manage` target `commerce-stock` (`target_id` = SKU);
+  `commerce.orders.expire` via `cli`, system actor; refund reason in `meta.reason`; `errors.resolve`/`errors.reopen`
+  target `error` (meta source, count); `errors.alert` target `alert` (meta rule, count); alert rules `settings.update`
+  target `service` `alerts` (meta `changed`). `team.manage` tests check the password is absent from entries.

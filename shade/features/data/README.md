@@ -67,3 +67,17 @@ What [Data sources](https://docs.shadehq.dev/guide/content/data-sources) in the 
 - The website plugin's `e2e/editor.spec.ts`: a Repeat for each over a collection with formulas reading its items, and
   a template page showing the posts' fields; its site tests (`e2e/site/website.spec.ts`) the items on the built
   site.
+
+## Behaviour in detail
+
+Facts the guide used to give, kept here for developers.
+
+- Source names: collection sources are `collection:<slug>`; plugin sources `<plugin>.<name>` and must start with the
+  plugin's name (checked when plugins load); registering a name twice, or a plugin name starting with `collection:`,
+  throws. Settings validated against the source's settings form (unknown sort, limit over 100, filter value not on
+  offer → `VALIDATION`). At most 100 items per request (`MAX_ITEMS`); the `parameters` query string at most 4000
+  characters. Saves are checked by `eachSourceIssues`. The site calls `shade.data(source, parameters, locale, page)`
+  for every page (static build, `/preview`, editor canvas, 404 page); a 404 from a source (such as a switched-off
+  plugin) gives no items, any other error fails the build; items go to `resolvePage` as `sourceItemValue` makes them
+  (fields, `id`, `path`). The Data tab's setting labels are edited with the standard field components. Sources use
+  `publicApi.fields` only.

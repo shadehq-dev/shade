@@ -114,3 +114,31 @@ What [Forms (the form builder)](https://docs.shadehq.dev/guide/services/forms) i
   form, and leaves connecting them and sending again to admins": an editor sees the connected plugin and the failed
   delivery, no *Disconnect*, *Choose a plugin* or *Send to … again*, the words saying only admins do it, and 403
   from the three routes.
+
+## Behaviour in detail
+
+Facts the guide used to give, kept here for developers.
+
+- The form builder is one of core's foundation services. The `forms` collection has no `access` setting, so the
+  collection defaults apply (`registerCollectionActions` in `shade/kernel/permissions.ts`); the `ai` role gets nothing
+  (the tests check `ai` is refused when listing submissions).
+- Admin routes: Forms at `/collections/forms`; Form submissions at `/form-submissions` (sidebar, inbox icon, shown with
+  `collections.forms.read`), the chosen form in `?form=<id>`; the form selector reads `GET
+  /api/forms/submission-forms`; **Delete all** is `DELETE /api/forms/:id/submissions` (with `collections.forms.delete`,
+  audited with the count). Editors are refused connecting, disconnecting and resending with 403.
+- The inbox: `PUT /api/forms/:id/submissions/:sid/read` (`{ read }`) and `GET /api/forms/submissions/unread-count`;
+  column `form_submissions.read`; marking needs `collections.forms.read` and is not audited.
+- On pages: the client island (`sendForm`, editor plan C5c) names its controls after the form's fields by position
+  (`f0`, `f1`…, because repeater rows get new ids with every version), the honeypot `website` and the `consent` box,
+  checked when the page is saved against what the published form takes. It posts JSON to `<user
+  API>/api/v1/user/forms/<id>/submit` (address from the `shade-user-api` meta tag) with the values, the honeypot, the
+  time the form was open and the page id; its outcome is a text state (`sending`, then `sent`, `invalid`, `busy` (HTTP
+  429) or `failed`). The Form starter component adds a component per form (`form-contact`); the old Form block went
+  with the blocks (editor plan C9).
+- `submitForm` rules: a draft or unknown form id gives NOT_FOUND; keys other than the form's are ignored; keys at most
+  64 characters, values up to 10,000; Number must be finite; Date an ISO date; all problems returned together as one
+  VALIDATION error; a missing consent is VALIDATION on `consent`. Each submission stores `{ id, label, value }` per
+  field, the `page_id` only when it is a published page, and a keyed hash of the IP (`ip_hash`). Consent is kept as
+  `consent: { text, at }`; the form's consent text is its column `consent`. CSV is UTF-8 with BOM; values starting with
+  `= + - @`, tab or CR are prefixed with `'`. Choices are translated line by line through the textarea's `lines`
+  option, checked by `lineCountIssues`.

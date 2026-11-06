@@ -41,3 +41,13 @@ never paid after 90 days, never a paid or pending one).
 - `shade/features/kv/server/kv.test.ts`: "purges by the declared retention kind", following the admin's period.
 - `e2e/tests/retention.spec.ts`: the card shows the kinds (fixed ones disabled, plugin kinds listed), saves a
   period, and the API refuses one below the minimum; *Check what goes* and *Clean up now*.
+
+## Behaviour in detail
+
+Facts the guide used to give, kept here for developers.
+
+- The schedule runs as the job `retention.purge`, every hour on the worker container role, one run at a time across
+  workers. Each kind is cleaned up in its own transaction; a kind that fails is logged and the others still run.
+  `previewPurge` (*Check what goes*) runs every kind's purge in a transaction that is rolled back, so counts are exact
+  and nothing is deleted; *Clean up now* is the same `purgeExpired` as the job, audited as the admin. The job's audit
+  entries are made by the system actor, named `retention.purge`, via `cli`.

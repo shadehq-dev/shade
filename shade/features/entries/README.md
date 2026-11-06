@@ -240,3 +240,78 @@ blocks are gone since editor plan C9), in page order. The default language's tex
 are marked, with a count at the top. Edits go through the editor like any other, so they autosave and can be undone.
 - `shade/features/entries/server/translations.test.ts` also: a removed language's text comes back with the
   language, after an edit in the default language.
+
+## Behaviour in detail
+
+Facts the guide used to give, kept here for developers.
+
+- Collection options and their effects: `singleton` (exactly one entry, id `1`; no list screen; create and delete
+  refused; the row is created on first save; reading one before its first save returns the field defaults; opening its
+  list redirects to `/collections/<slug>/singleton`), `drafts: false` (saves live at once, no versions, no
+  publish/unpublish (refused with VALIDATION), no status filter; each save requests a rebuild when the collection has
+  `publicApi`), `titleField` (defaults to the first text field), `slugField` (slug lookups in the public API, item page
+  addresses), `itemPages` (needs `slugField` and `publicApi`, not a singleton), `admin.group`, `icon`, `listColumns`,
+  `defaultSort`, `hidden`, `editor`, `access` (default grants for editor and ai), `publicApi` (optionally `fields`;
+  filters, search and sort through the public API work on those fields only), `ai: { read, write }` (MCP tools; off by
+  default).
+- Collection permissions `collections.<slug>.<verb>` are registered at startup by `registerCollectionActions` in
+  `shade/kernel/permissions.ts`; editor gets all five verbs when a collection has no `access`; ai gets only
+  `access.ai`; the MCP tools also check the collection's `ai` option, and `validateCollections` refuses an `ai` option
+  without the matching `access.ai` grants. Reading published entries over the public API checks
+  `collections.<slug>.read` of the read token's owner.
+- Admin routes of the collection screens: list `/collections/<slug>`, editor `/collections/<slug>/new`,
+  `/collections/<slug>/<id>`, `/collections/<slug>/singleton`; columns from `admin.listColumns` (default title, status,
+  updated); default sort `defaultSort` or `-updatedAt`; the form is `EntryForm` (one editor per field type).
+- Admin texts: `shade/features/entries/admin/locales/{en,nl}.json`. Definition texts (collection names, groups, field
+  labels, help texts, choices; also data sources) are English in the definitions and shown on a Dutch admin from the
+  defining feature's `admin/locales/labels.nl.json` (`useLabel`, `useLabelledField`); a label that is a translation key
+  (`commerce.settings.…`) goes through the locale files instead. `apps/admin/scripts/labels.test.ts` fails when a core
+  definition has a text without a Dutch entry, or the dictionary has one no longer used; a plugin keeps its own Dutch
+  labels, checked with `checkPluginTexts`. Every API error message carries a key (decision 0029) and the admin shows it
+  by that key's admin text, with values (`{item} not found`); `apps/admin/scripts/messages.test.ts` fails on a message
+  without a key or a key without its texts.
+- Item pages: SHADE builds them in `getPublicPage`; data source items of a collection with a template carry their
+  `path`; when a published item's slug changes, `followPublicPaths` runs after every publish in a collection with item
+  pages and leaves a redirect.
+- Entry rules in API terms: duplicate unique value → CONFLICT naming the field; delete refused with CONFLICT listing
+  the referrers (relations, links, links in trees; working copies and published versions); a save sends `baseVersionId`
+  and a stale one fails with CONFLICT.
+- List queries (admin and public API): up to 100 per page (the admin uses 20); `where` is JSON of up to 4000 characters
+  with operators `eq`, `ne`, `in`, `nin`, `gt`, `gte`, `lt`, `lte`, `contains` (case-insensitive) and `exists`, unknown
+  fields or mismatched types refused; search at most 200 characters over the title and other top-level text fields in
+  the default language; `depth` 0–2 fills in related entries only of collections the caller may read (on the public
+  API: with `publicApi`, only its `fields`), others stay ids.
+- Public API: collections without `publicApi` answer NOT_FOUND (existence not revealed); only `publicApi.fields`
+  returned when set; media and links (to pages and item pages) resolved. Publishing, unpublishing and deleting a
+  published entry in a collection with `publicApi` request a rebuild.
+- `validateCollections` checks at startup (the API refuses to start on errors): kebab-case, unique, non-reserved slugs;
+  camelCase field names; `titleField`, `slugField`, `listColumns` and `publicApi.fields` refer to real fields;
+  `itemPages` has a slug field and `publicApi`; `ai.write` comes with drafts.
+- Conflict guard: every save and restore sends `baseVersionId` (the version the editor started from; `null` only before
+  the first version); the service locks the row and compares it with `latest_version_id`; if they differ: 409 CONFLICT
+  "This page was changed by someone else. Reload to see their changes." The MCP collection tools take `baseVersionId`
+  from the AI; the MCP page tools use the draft they loaded just before saving. Unchanged saves (data equal to the
+  working copy) add no version and return the latest.
+- Publishing: re-validates the snapshot in publish mode, else VALIDATION "This version cannot be published yet"; the
+  API can publish any version of the item (`versionId` on publish), the admin always the latest. Restore is validated
+  in draft mode against today's fields and components (missing references → VALIDATION). `note` on save, create and
+  publish (at most 200 characters); the publish note is kept in the audit entry's `meta.note`. Deleting an item deletes
+  its versions by cascade; version references are set to null when media or items are deleted.
+- The site reads published versions only: `getPublicPage`, `listPublicPages`, and `readPublished` in the collection
+  service for entries. Preview is a signed link of 10 minutes to the server-rendered `/preview` route. Old versions are
+  thinned by retention kind `versions`.
+- AI users hold `collections.website-pages.update` (what restoring checks) but cannot reach the restore route: they
+  cannot sign in to the admin and their MCP tokens only work on `/api/mcp`, where no tool restores. Saving an entry's
+  text in another language goes through the collection route with `locale`, checking the collection's `update`; a
+  plugin's save checks (`registerSaveCheck`) hold on every route.
+- Languages in API terms: language codes match `^[a-z]{2,3}(-[A-Z]{2})?$`; settings refuse to change the default
+  language with CONFLICT once any collection has an entry; admin reads and saves refuse a code that is not one of the
+  site's languages (VALIDATION); the public API answers NOT_FOUND for hidden or unknown languages; hidden languages are
+  not built. Pages mark `templateFor` as not translatable; per-field override `translatable: true/false`. Repeater
+  items are matched by id, and translations of items that no longer exist are dropped; the editor sends only translated
+  or changed text (`toTranslation`). The entry editor's chosen language is the `?language=` query. Per-language
+  settings are `translations` in the settings, read with `settingsIn`; the page settings' item address is `itemPath`.
+  Saving the language list reloads it for every language switch in the admin. AI: by default no `collections.*`
+  permissions; the website MCP tools read and translate a page's texts with `locale`, `set_alt_text` sets alt text in
+  one language, the collection tools work in the default language. Languages are read with `GET /api/languages`
+  (`content.read`). Re-adding a removed language bringing its text back is tested in `translations.test.ts`.
