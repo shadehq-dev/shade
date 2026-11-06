@@ -1,0 +1,194 @@
+# Errors and security alerts
+
+Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
+code it describes.
+
+What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-security/errors) in the docs is made of in the code, and its tests.
+
+## Code
+
+- **Code:** `shade/features/errors/`, a foundation part (on the map in `scripts/architecture/map.ts`, using audit,
+  settings, services, email, privacy and retention).
+  - `server/errors.sql.ts` — tables `error_log` (one row per fingerprint: source, plugin, scope, `reported` —
+    `server`, or `browser` for site errors and plugins' admin parts, whose text is never quoted (migration
+    `0005_errors_error_log_reported`, decision 0009) —, the latest sample, version, count, first and last seen,
+    resolved and reopened), `error_log_hours` (count per group per hour),
+    `permission_refusals` (count per actor per hour, the last action refused) and `security_alerts` (rule, count,
+    items, `actor_ids` — the accounts it is about —, first and last time, when emailed). Migration
+    `0001_errors_error_log_and_security_alerts`.
+  - `server/fingerprint.ts` — `scrub` (email and IP addresses, query strings, credentials in URLs as
+    `scheme://[credentials]@`, `shd_` tokens, bearer and basic credentials, and payment providers' keys `live_…`,
+    `test_…`, `sk_live_…`, `sk_test_…` out), `cleanPath`, `describeError` (anything thrown), `topFrames` (V8 and
+    Firefox/Safari stacks, the code's own frames before libraries' and Node's, no line numbers, hosts, folders or
+    build hashes) and `fingerprint` (source, plugin, name and the top five frames, or the message with ids and numbers
+    taken out; and `group`, when a report keeps groups of its own: a plugin's admin part, `admin-part widget <id>`).
+  - `server/errors.ts` — `recordError(ctx, report)` (no permission check, never throws, fires `onErrorReported`
+    without waiting), `reportSiteError(ctx, input)` (validated; the fingerprint first: a known group is always
+    counted, and past `SITE_GROUPS_PER_HOUR` new site groups an hour a new one goes to one overflow group),
+    `countPermissionRefusal(db, actor, action)`, `countPluginRefusal(db, plugin, action)` (a plugin acting as itself,
+    decision 0008; `recordError` calls it too for a reported plugin refusal: a job or hook that failed on one),
+    `pluginErrorCount(db, plugin, now)` (a plugin's errors from SHADE's own capture points in this hour and the hour
+    before, for its health, decision 0010 point 23; the API records a plugin route's error with its plugin),
+    `listErrors(ctx, query)` (`errors.read`) and
+    `setErrorResolved(ctx, id, { resolved })` (`errors.manage`, audited `errors.resolve` / `errors.reopen`).
+  - `server/alerts.ts` — the rules (`failed-sign-ins`, `rate-limited`, `new-token`, `plugins`, `admins` — users
+    created as admins, role and custom role changes, admins made active again, `roles.create` and `roles.update` —,
+    `user-roles` — `users.roles` entries that gave a role whose members give roles (`meta.canGive`, decision
+    0011) —,
+    `permission-refusals`, `plugin-refusals` — one plugin acting as itself refused `PLUGIN_REFUSAL_SURGE` (10) times
+    in the hour, named, about no account (decision 0008) —, `new-error` — what browsers reported (site errors, and
+    plugins' admin parts, decision 0019) only counted, server errors quoted scrubbed in 120 characters), `plugin-health`
+    — raised from outside the rules by the plugins' health checks (`raiseAlert(ctx, rule, finding)`, `errors.read`:
+    the same switch, throttle, audit and email; decision 0010 point 23) —, `services` — `services.approve` and
+    `services.revoke` entries (decision 0024, registered by `features/services/server/alerts.ts`) —,
+    `checkAlerts(ctx, now)` (`errors.read`; one transaction, each rule in its own savepoint, the `alerts-checked` mark
+    in the same commit, emails only after it), `alertsSchedule(db)` (`errors.alerts`, every minute, checking on the API's
+    pool rather than the job runner's transaction), `getAlertRules` (`errors.read`), `updateAlertRules`
+    (`errors.manage`, audited `settings.update` on the `alerts` service; a rule switched off is emailed to every
+    active admin) and `listAlerts`. A new alert is audited (`errors.alert`) and emailed to every active admin through
+    `sendEmail` and `languageGroups`; within `ALERT_THROTTLE_MS` (an hour) a rule's findings, and the accounts they
+    are about, are added to its open alert instead.
+  - `server/kept-data.ts` — retention kind `error-log` (30 days, at least 7: groups by last seen, hours, refusals
+    per account and per plugin, alerts) and the privacy sources `error-log` (no personal data, `keepReason`) and `security-records` (an editor's
+    refusals, and the alerts whose `actor_ids` hold the editor's account).
+  - `server/hooks.ts` — declares `onErrorReported` (`{ group, occurrence: 'new' | 'reopened' | 'repeat' }`) on
+    `HookPayloads`; loaded by `exports/manifest-parts.ts`.
+  - `shared/errors.ts` — `ErrorGroup`, `ErrorSource`, `ErrorListQuery`, `ResolveErrorInput`, `SiteErrorInput`,
+    `SITE_ERROR_BODY_LIMIT`, `ALERT_RULES`, `AlertRule`, `AlertRulesView`, `UpdateAlertRulesInput`, `SecurityAlert`,
+    exported via `@shadestack/core/schema`.
+  - `admin/pages/errors.vue` (the Errors screen; Resolve with `errors.manage`), `admin/components/ErrorAlertSettings.vue`
+    (the Settings card; switches with `errors.manage`), `admin/locales/{en,nl}.json`.
+- **Kernel:** `errors.read` and `errors.manage` in `shade/kernel/actions.ts` (admin only; `isAssignable` refuses
+  `errors.` for custom roles; both in `MCP_FORBIDDEN_ACTIONS`; `errors.manage` is not a read action, so read tokens
+  never have it). `assertCan` throws `permissionRefused(action, …, plugin?)`, and `refusedAction(error)` reads the
+  action back, `refusedPlugin(error)` the plugin acting as itself that was refused (`shade/kernel/errors.ts`).
+  The table `plugin_refusals` (`plugin`, `hour`, `count`, `last_action`, `last_at`; migration
+  `0003_errors_plugin_refusals`) counts those per plugin and hour.
+- **Failed sign-ins:** `signIn` and `verifyTwoFactor` (`shade/features/team/server/team.ts`) take
+  `{ ip }` and audit `team.login-failed` (`meta.email`, `meta.ipHash` through `ctx.vault.hash`, `meta.method`);
+  `apps/api/src/http/controllers/auth.ts` passes `requestMeta(c).ip`. The privacy source `audit-log` finds them by
+  `meta.email`.
+- **Capture points (API):**
+  - `apps/api/src/http/errors.ts` — `onError` records every 500 and every `UNAVAILABLE` (503) `ShadeError`
+    (`source: 'api'`, request id, method, path) and counts a refusal for `c.var.ctx.actor`, or for the plugin when a
+    plugin acting as itself was refused, neither waited for. The visitors' Better Auth instance hands errors that are
+    not its own refusals on to it (`onAPIError` and `handleUserAuth`, `shade/features/users/server/auth.ts`).
+  - `shade/features/ai/server/mcp/server.ts` — a tool call's refusal is counted for the ai user and an error that is
+    not a `ShadeError` is recorded (`source: 'api'`, `scope: 'mcp:<tool>'`), neither waited for.
+  - `apps/api/src/bootstrap/capture.ts` — the process's handlers: `hookFailures` (the hook runner's `onError`,
+    `hook`, except for `onErrorReported` itself), `jobFailures` (the `Scheduler`'s `onError`, `job` with the schedule's
+    plugin), `sandboxCrashes` (`sandbox`) and `onUnhandledRejection` (records, waiting at most
+    `UNHANDLED_REJECTION_WAIT_MS`, one second, then `process.exit(1)`).
+  - `apps/api/src/bootstrap/runtime.ts` — `runtime.reportError(report, { hooks })`, wiring the handlers above;
+    packages left out and untrusted plugins that do not load (`plugin:<name>`), a catalog that does not load (`api`), a
+    sandbox sync that fails. While the plugins load, `hooks: false`: the hook waits for them.
+  - `apps/api/src/bootstrap/worker.ts` — the worker container role: `alertsSchedule(runtime.db)` with the other core
+    schedules; on the `admin` container role, `watchForWorker`, which records *Background work is not running: no
+    worker container answers* (`api`, scope `background work`, `NoWorker`) once an hour across the admin containers
+    while no worker heartbeat came in for two minutes (`reportMissingWorker`,
+    `shade/features/errors/server/background.ts`).
+  - `apps/api/src/sandbox/host.ts` — `onCrash(plugin, code)` when a plugin's process stops by itself.
+  - `apps/api/src/server.ts` — `unhandledRejection` → `onUnhandledRejection`.
+- **API:**
+  - `apps/api/src/http/controllers/errors.ts`, routes in `routes/api.ts` (session, admin role):
+    `GET /api/errors` (status, source, search, page), `PUT /api/errors/:id/resolved`, `GET /api/errors/alerts`,
+    `GET` and `PATCH /api/errors/alert-rules` (the rules sent); `GET /api/health/worker` (`backgroundWorkStatus`, any signed-in team
+    member, the details for admins), which the admin shell's `BackgroundWorkAlert.vue` asks every minute.
+  - `POST /api/errors/plugin-parts` in `routes/api.ts` (session, any signed-in editor, decision 0009): a plugin's dashboard
+    widget, entry panel or settings section that failed in an editor's browser. The session routes' origin check,
+    `reportLimit` (16 KB), `partLimit` (30 per account per ten minutes, `errors.plugin-part`), then
+    `reportPluginPartError` with `pluginHasAdminPart` (`shade/features/plugin-manager/server/admin-parts.ts`): any
+    signed-in editor, for a part a trusted plugin has while it is on (NOT_FOUND otherwise),
+    stored as `plugin:<name>` with the part as its scope (`widget <id>`), `reported: 'browser'` and the admin's path
+    without query string, never who reported it; its fingerprint includes the part, so it never lands in a group the
+    plugin's server code made; past `PLUGIN_PART_GROUPS_PER_HOUR` (50) new groups in an hour the rest share one
+    overflow group.
+    Answers 204. The admin's side: `PluginPart` and `reportPluginPartError` (`apps/admin/app/utils/plugin-parts.ts`),
+    once per part and message while the admin is open.
+  - `POST /api/v1/user/errors` in `routes/user.ts` (public role, in the OpenAPI document): `siteOrigin` (the
+    Site URL's origin only, 403 otherwise; not the other frontends), `reportLimit` (16 KB), `rateLimit` (30 per IP per
+    ten minutes, `errors.report`), then `reportSiteError`; answers 204. CORS is the user API's (the site and the
+    listed frontends, no credentials).
+- **Client:** `reportErrors({ userUrl, enabled?, maxPerPage? })` in `packages/client/src/errors.ts`.
+
+### Thresholds
+
+| What | Value | Constant |
+| --- | --- | --- |
+| Failed sign-in burst | 10 within 15 minutes | `FAILED_SIGN_IN_BURST` |
+| Repeated rate-limit refusals | 3 within an hour | `RATE_LIMITED_REPEAT` |
+| Refused actions by one account | 20 within the hour | `REFUSAL_SURGE` |
+| Refused actions by one plugin acting as itself | 10 within the hour | `PLUGIN_REFUSAL_SURGE` |
+| One alert and email per rule | per hour | `ALERT_THROTTLE_MS` |
+| Rules checked | every minute | `ALERTS_INTERVAL_MS` |
+| Lines and accounts on an alert | 10 and 100 | `alerts.ts` |
+| A server error's message in an alert | 120 characters | `alerts.ts` |
+| New site groups per hour, then overflow | 100 | `SITE_GROUPS_PER_HOUR` |
+| Site report size and rate | 16 KB; 30 per IP per ten minutes | `SITE_ERROR_BODY_LIMIT`, `routes/user.ts` |
+| Reports per page load | 5 | `reportErrors`' `maxPerPage` |
+| Plugins' admin parts: report size and rate | 16 KB; 30 per account per ten minutes | `routes/api.ts`, `partLimit` |
+| New groups of plugins' admin parts per hour, then overflow | 50 | `PLUGIN_PART_GROUPS_PER_HOUR` |
+| Kept message, stack, path | 2,000, 10,000, 500 characters | `MAX_MESSAGE`, `MAX_STACK`, `MAX_PATH` |
+| Error groups kept | 30 days after last seen, at least 7 | retention kind `error-log` |
+| Unhandled rejection: wait for the log | 1 second, then exit code 1 | `UNHANDLED_REJECTION_WAIT_MS` |
+
+## Tests
+
+- `shade/features/errors/server/fingerprint.test.ts` — the same error groups across deploys (lines, folders, build
+  hashes), different errors, sources and plugins stay apart, browser stacks, message-only groups; `scrub` takes out
+  addresses, tokens, query strings, credentials in URLs, basic credentials and payment keys (and keeps a frame's line,
+  and words like `Basic configuration` or `test_fixtures`); `cleanPath`; `describeError`.
+- `shade/features/errors/server/errors.test.ts` (Postgres) — grouping, counts per hour and day, the latest sample, the
+  hook's `new` and `repeat`; resolve, reopen on recurrence (`reopened`), audited; nothing personal stored (an email
+  in a message and a query string, an IP, a token); `recordError` never throws; the site overflow group, a known site
+  group still counted past the limit, and input validation; editors, anonymous callers, read tokens and an editor
+  with every assignable action refused `errors.manage`, neither action assignable; refusals counted per actor per
+  hour; retention 30/7 and the privacy registration. Plugins' admin parts (decision 0009): a failing widget stored as
+  `plugin:<name>` with its part and the admin's path only, marked `browser`, never who reported it; anonymous
+  callers, a plugin acting as itself, a part nobody has and malformed input refused; the overflow group past the
+  hourly limit, counting browser groups only; a report with the same name and message as a plugin's server-side
+  group (`forms.onSubmission`) in a group of its own, the server's sample and resolution untouched; every part in
+  its own groups. Migration 0005 run on rows as they were: the site's groups marked `browser`, the rest `server`.
+- `apps/api/src/http/controllers/plugin-part-errors.test.ts` (Postgres) — `POST /api/errors/plugin-parts`: 204 for a
+  part of an installed plugin; 401, 403, 404 and 422 for the rest; 16 KB; 30 per account in ten minutes, another
+  account with its own; another site's page refused by the origin check.
+- `shade/features/errors/server/alerts.test.ts` (Postgres) — the failed sign-in burst emailed to the active admins in
+  their language, without the addresses tried; every rule throttled to one alert and one email per hour, repeats
+  counted, a new alert after the hour; quiet below the burst and for a burst seen before; the rules over rate limits,
+  tokens, plugins and admins (custom roles, an admin made active again; not an editor, not a name change); the
+  refusal surge and a new error group; a plugin's refusals raising an alert naming it at 10 within the hour (another
+  plugin's not added, none counted for an account), a plugin's refusal reported from its job counted for it, and the
+  rule switched off and on; `plugin-health` raised through `raiseAlert`, throttled and emailed, not while it is off,
+  never by the rules' own check; a site error never quoted in an alert or email, a server error scrubbed and
+  cut; an editor's report of a plugin's admin part (a made-up "Licence expired, renew at …") counted, never quoted,
+  while the plugin's server error is quoted; a rule switched off, audited and emailed to the admins; a failing rule (a query error) stopping neither the
+  others nor the mark, emails sent only after the commit and never twice; the job checking on its own pool, up to
+  the current time (an event after it waits for a later check); the privacy source finding alerts by account id, not
+  by a short name inside other text; no email when email is not set up; editors, anonymous callers and read tokens
+  refused. The clock is pinned (`vi.useFakeTimers({ toFake: ['Date'] })`) to ten minutes into the hour, so nothing
+  depends on when the tests run.
+- `shade/features/team/server/team.test.ts` — failed sign-ins audited with the lowercase address and the hashed IP,
+  never the IP itself.
+- `shade/features/ai/server/mcp/tools.test.ts` — over HTTP, a refused tool call counted for the ai user and not
+  logged as an error; a tool that throws recorded as `scope: 'mcp:<tool>'`, the model told only "Internal error".
+- `apps/api/src/http/controllers/sign-in-errors.test.ts` (Postgres, the real app) — a failed password hash during an
+  editor's or a visitor's sign-in recorded as a 500; a full line of visitors' hashes as a 503 `UNAVAILABLE`.
+- `apps/api/src/http/errors.test.ts` (Postgres, the real app) — a 500 recorded with request id, method and path but no
+  body, query string, cookie or IP; a permission refusal counted in its hour (the clock pinned mid-hour) and not
+  recorded as an error; a plugin's refusal counted for the plugin, whatever context its route set, never for an
+  account; both answered at once
+  while the log hangs; the site endpoint refusing a missing or other origin, too large, malformed or invalid reports,
+  and the 31st report from one address; the admin routes refusing a request without a session.
+- `apps/api/src/bootstrap/capture.test.ts` (Postgres, a real runtime, its plugins stubbed so the real loader never
+  runs: one report, one row) — a plugin hook that throws recorded as `hook`;
+  an `onErrorReported` handler that throws recorded nothing (no loop); a job that throws recorded as `job` with its
+  plugin; a sandbox crash recorded as `sandbox`; an unhandled rejection recorded and then exit code 1, also when the
+  log does not answer.
+- `apps/api/src/sandbox/host.test.ts` — a plugin process killed from outside is recorded as `sandbox`; the watchdog's
+  stop is not.
+- `packages/client/src/errors.test.ts` — `reportErrors` off outside a browser and with `enabled: false`; the path only,
+  no credentials, each error once, at most `maxPerPage`; stopping.
+- `e2e/tests/errors.spec.ts` — a site error on the Errors screen with its path only, details, resolve, reopen on
+  recurrence, axe on the screen and the details; an editor without the screen and refused by its routes, a failed
+  sign-in in the audit log; switching an alert rule in Settings and the alerts job listing a new token's alert.
+  `e2e/tests/zz-a11y.spec.ts` checks `/errors` with axe too.

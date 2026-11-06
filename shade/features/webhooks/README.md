@@ -1,0 +1,75 @@
+# Webhooks
+
+Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
+code it describes.
+
+What [Webhooks](https://docs.shadehq.dev/guide/services/webhooks) in the docs is made of in the code, and its tests.
+
+## Code
+
+- `shade/features/webhooks/shared/webhooks.ts`: `WebhookEndpointInput` (an https `url`, 1 to 100 `events` as
+  `<plugin>.<event>`, `description`, `enabled`) and the types `WebhookEvent`, `WebhookEndpoint`,
+  `WebhookEndpointCreated` (with the `secret`, once), `WebhookDelivery`, `WebhookDeliveryPage`.
+- `shade/features/webhooks/server/webhooks.ts` (foundation, decision 0010 point 20):
+  - `listWebhookEvents`, `listWebhookEndpoints`, `createWebhookEndpoint` (a new `whsec_…` secret sealed with the
+    vault, given back once), `updateWebhookEndpoint`, `deleteWebhookEndpoint`, `listWebhookDeliveries` and
+    `resendWebhookDelivery` (only a `failed` one: back to `queued` with a new job; CONFLICT otherwise), all
+    `plugins.manage`, audited `webhooks.create`, `webhooks.update`, `webhooks.delete` and `webhooks.resend`. An
+    event no plugin that is on declares is VALIDATION.
+  - `sendWebhookEvent(ctx, event, data)`: the plugin is the one core made `ctx` for (`pluginOfContext`; FORBIDDEN for
+    core's own contexts), with the `webhooks` capability (`requireCapability`) declaring `event`. Declared optional
+    and skipped, it sends nothing and answers 0, so the plugin's code needs no check of its own. One `queued` row per
+    enabled address that takes `<plugin>.<event>`, and a job of `webhooks.deliver` for each (`enqueue`), in `ctx.db`:
+    the change's transaction, from `inTransaction`. The worker is woken once it commits (`afterCommit`); on a
+    transaction opened by hand it refuses.
+  - `webhookQueue` (`webhooks.deliver`, core's queue): each try claims its delivery (`queued` → `sending`), signs the
+    message and sends it with `postWebhook` (`kernel/post-webhook.ts`, with a `body`, `headers` and the redirect wording
+    `webhookRedirectMessage`: a redirect is never followed, and says where it points in a webhook's words); a failed
+    try goes back to `queued`, the last (`WEBHOOK_RETRIES` 5 after the first, `WEBHOOK_BACKOFF_MS` a minute) to
+    `failed`, in the error log (`plugin:<name>`, scope `webhooks.deliver`). An address switched off fails its waiting
+    deliveries.
+  - `failedWebhooksOf(db, plugin)`: the plugin's health counts them (`features/plugin-manager/server/health.ts`).
+  - `setWebhookSeams` replaces the network (tests).
+- `shade/features/webhooks/server/signing.ts`: `generateWebhookSecret`, `signWebhook(secret, id, timestamp, body)`
+  (`v1,` and the base64 HMAC-SHA256 of `<id>.<timestamp>.<body>`) and `webhookHeaders`, the Standard Webhooks spec.
+- `shade/features/webhooks/server/kept-data.ts`: privacy finds and erases the deliveries whose message names an
+  address (`webhook-deliveries`), and retention purges the log (30 days by default, at least 7).
+- `shade/features/webhooks/server/webhooks.sql.ts`: `webhook_endpoints` (url, events, description, `secret_sealed`,
+  enabled, created_by, created_at, updated_at) and `webhook_deliveries` (endpoint → on delete cascade, plugin, event,
+  payload, status, attempts, response_status, error, created_at, at); migration `0023_webhooks`.
+- The capability (`features/plugin-manager`): `webhooks: { events: { 'order.paid': 'What it means' } }`, at least one
+  event; each event is a line of the consent, so a new one asks again.
+- The admin screen: `shade/features/webhooks/admin/pages/webhooks.vue`, texts under `webhooks.*`.
+- API (`apps/api/src/http/controllers/webhooks.ts`, mounted at `/api/webhooks`):
+  - `GET /api/webhooks/events`, `GET /api/webhooks`, `POST /api/webhooks`, `PUT /api/webhooks/:id`,
+    `DELETE /api/webhooks/:id`
+  - `GET /api/webhooks/:id/deliveries?page=`, `POST /api/webhooks/:id/deliveries/:delivery/resend`
+- The plugin SDK's server entry exports `sendWebhookEvent`, and the types `PluginEvent` and `PluginEventListener`.
+- Events between plugins (decision 0025), `shade/features/webhooks/server/events.ts`: the manifest part `on`
+  (`{ '<sender>.<event>': (ctx, event) => … }`; never the plugin's own events; trusted plugins only), the `events`
+  capability (a line `hears <event>` per event, may be optional) and the queue `events.deliver` (`EVENT_RETRIES` 5
+  after the first, `EVENT_BACKOFF_MS` a minute, 30 seconds a try). `sendWebhookEvent` writes one job per listener
+  (`queueEvent`) with the deliveries, in the same transaction, and wakes the worker once it commits if there is any.
+  A listener runs as itself (`asPlugin`) with `{ name, plugin, data, at }`; off, without the capability or gone, it
+  hears nothing; past its tries it is in the error log (`plugin:<listener>`, scope `events`).
+
+## Tests
+
+- `shade/features/webhooks/server/events.test.ts` (Postgres): a listener hears an event after the sender's change
+  commits, as itself, with the sender's data only (not one that rolled back, not one it does not listen to); it is
+  quiet while off; past its last try it is in the error log as its own; a listener of its own events, one without the
+  capability, and odd listeners are refused.
+
+- `shade/features/webhooks/server/signing.test.ts`: the Standard Webhooks spec's own example signature; a secret of
+  32 random bytes; each try's id, timestamp and signature.
+- `shade/features/webhooks/server/webhooks.test.ts` (Postgres): the events of the plugins that are on, addresses only
+  for admins, https and known events only; a secret shown once and sealed, changes audited; an event sent with its
+  change (none when it rolls back), only from a plugin's own context with the capability, signed so the receiver's
+  check passes, logged as delivered; six tries, failed after the last, counted for the plugin's health, sent again;
+  never into the server's own network; deliveries that name a person found and erased, and gone with their address.
+- `shade/features/plugin-manager/server/health.test.ts`, `shade/kernel/plugins/capabilities.test.ts`: the health
+  problem and the capability's parameters.
+- `e2e/tests/webhooks.spec.ts`: an address added for `lead-probe.lead.received` (core's fixture plugin sends it for
+  each submission it takes), its secret shown once, axe; a submission's event tried six times at a host that doesn't
+  exist, shown as not delivered with why, sent again; the address removed.
+- The shop's events: `shade-plugin-commerce` `server/service.test.ts`, "tells other systems about its orders".

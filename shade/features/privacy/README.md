@@ -1,0 +1,43 @@
+# Personal data per person
+
+Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
+code it describes.
+
+What [Personal data per person](https://docs.shadehq.dev/guide/users-and-security/privacy) in the docs is made of in the code, and its tests.
+
+## Code
+
+- Service: `shade/features/privacy/server/privacy.ts`: `registerPersonalData` (front door `server/index.ts`),
+  `findPersonalData`, `exportOwnPersonalData`, `erasePersonalData`. Schemas in `shared/privacy.ts` (`PersonQuery`).
+- Sources: every part registers what it keeps in its own `server/kept-data.ts`, loaded by its service (cleanup step
+  5), so privacy reads no other part's table: email (`email-log`), forms (`form-submissions`), users
+  (`editor-account`, `audit-log`), visitors (`visitor-groups`, `visitor-account`), the plugin manager (`plugin-backups`); plugins
+  through their manifest's `personalData`; the client's services (`services`, `shade/features/services/server/kept-data.ts`,
+  through the host).
+- Data kept by account id: `registerAccountData({ key, label, find(db, ids), erase(db, ids) })`, found and erased by
+  the accounts with the address (`registerAccountDirectory`, the visitors part's: `idsOf(db, email)`, `existing(db,
+  ids)`), before the sources by address, so the accounts can still be found. Deleting an account calls
+  `eraseAccountData(db, ids)` in the same step (`deleteUser`, and Better Auth's after-delete hook when a user
+  deletes their own). The one source today is kv's `plugin-kv` (`shade/features/kv/server/manifest.ts`; [kv](https://docs.shadehq.dev/developers/kv)).
+- Plugins: the manifest's `personalData` field (`shade/kernel/plugins/define.ts`):
+  `[{ key, label, find(ctx, email, accountIds), erase?(ctx, email, accountIds) | keepReason }]`. The loader prefixes
+  keys with the plugin name. `email` is lowercase; compare with `lower(column)`. `accountIds` are the ids of the
+  accounts with the address, read once before anything is erased (the services' source asks by them).
+- API: `POST /api/privacy/find` and `POST /api/privacy/erase` with `{ email }`
+  (`apps/api/src/http/controllers/privacy.ts`); `GET /api/v1/user/account/data` for the visitor
+  (`apps/api/src/routes/user.ts`, `http/controllers/privacy.ts`), with the button on the account page (`packages/render/src/account.ts`, `downloadData`).
+- Admin: `shade/features/privacy/admin/pages/privacy.vue`.
+
+## Tests
+
+- `shade/features/privacy/server/privacy.test.ts` (Postgres): found without case across the core kinds; the
+  audit entries hold no address; deleting removes the person's records and nobody else's; kept kinds are counted,
+  not deleted; admins only; a malformed address is refused; a person found in a plugin backup, which is kept; a
+  visitor's own download only with a confirmed address, audited without it.
+- `shade/features/kv/server/kv.test.ts`: "exports and erases a user's keys with the user account" (found by the
+  account's address, erased before the account, and deleted with an account an admin deletes);
+  `shade/features/users/server/users.test.ts`: a user deleting their own account deletes their kv keys.
+- `site/e2e/site.spec.ts`: a user downloads their data from the account page.
+- Plugin service tests: contact messages found and deleted; appointments deleted and the time freed again;
+  orders found and kept.
+- `e2e/tests/privacy.spec.ts`: look up in capitals, download the file, delete, then nothing is left.
