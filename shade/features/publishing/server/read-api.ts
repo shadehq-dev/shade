@@ -4,7 +4,7 @@ import { pluginReader } from '../../../kernel/actor'
 import { forPlugin, type ServiceContext } from '../../../kernel/context'
 import { assertCan } from '../../../kernel/permissions'
 import { isPluginOn } from '../../../kernel/plugins/switch'
-import { PUBLISHED_ONLY } from './preview'
+import { PUBLISHED_ONLY } from '../../preview/server'
 
 /*
  * The read API's manifest part for plugins (decision 0013): a plugin adds read models under its own prefix,

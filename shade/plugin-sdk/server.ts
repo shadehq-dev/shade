@@ -243,7 +243,7 @@ export type { EntryVersion, PublishedEntry } from '../features/entries/shared/en
  */
 export type { PluginRead, PluginReadRequest, PluginReadRoute } from '../features/publishing/server/read-api'
 export { requestRebuild, type RebuildBurst, type RebuildTarget } from '../features/publishing/server/rebuild'
-export { createPreviewToken, readPreviewToken } from '../features/publishing/server/preview'
+export { createPreviewToken, readPreviewToken } from '../features/preview/server'
 export type { PreviewTokenClaims } from '../kernel/ports'
 export { ACCESSIBILITY_BUDGET_MS, checkAccessibilityOnServer, type ServerAccessibilityResult } from '../features/publishing/server/accessibility'
 export { languagesOf, pathOf, publicAddresses, type AddressMove, type AddressSource, type ItemPaths, type PublishedAddress, type PublishedLanguages } from '../features/paths/server'

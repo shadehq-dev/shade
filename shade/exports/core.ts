@@ -35,7 +35,7 @@ export { isDeclaredHost, pluginFetch, stubPluginNetwork, type PluginFetchInit } 
 export * from '../features/media/server/images'
 export * from '../kernel/permissions'
 export * from '../kernel/protection/protection'
-export * from '../features/publishing/server/preview'
+export * from '../features/preview/server'
 export * from '../features/publishing/server/accessibility'
 export type { PreviewTokenClaims, PreviewTokens, ThreadCheckResult, ThreadChecks } from '../kernel/ports'
 // The plugin platform's ports and the supervisor's thread types (decisions 0003, 0010), for the API's drivers. Its
