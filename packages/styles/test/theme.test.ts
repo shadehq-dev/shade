@@ -29,6 +29,20 @@ describe('the theme as default variables', () => {
     expect(() => valid(themeStyleSheet(DEFAULT_THEME, 'mobile-first'))).not.toThrow()
   })
 
+  it('gives the colours a dark mode when the theme has dark colours, the other tokens one value', () => {
+    const darkColors = { ...DEFAULT_THEME.colors, background: '#0b0b0c', text: '#f4f4f5' }
+    const collection = themeVariables({ ...DEFAULT_THEME, darkColors })
+    expect(collection.modes).toEqual(['light', 'dark'])
+    const values = (name: string) => collection.variables.find(variable => variable.name === name)!.values
+    expect(values('color-background')).toEqual({ light: { kind: 'color', hex: DEFAULT_THEME.colors.background }, dark: { kind: 'color', hex: '#0b0b0c' } })
+    expect(values('radius')).not.toHaveProperty('dark')
+    expect(() => valid({ ...themeStyleSheet(DEFAULT_THEME), variables: [collection] })).not.toThrow()
+    const css = variablesCss({ ...themeStyleSheet(DEFAULT_THEME), variables: [collection] })
+    expect(css).toContain('@media (prefers-color-scheme:dark){:root:not([data-shade-mode]){--color-primary:#2563eb;')
+    expect(css).toContain('[data-shade-mode=dark]{')
+    expect(css).toContain('--color-background:#0b0b0c')
+  })
+
   it('reads font stacks into families, leaving out anything that is not a family name', () => {
     expect(parseFontStack('system-ui, -apple-system, "Segoe UI", Roboto, sans-serif').families).toEqual(['system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'])
     expect(parseFontStack(`'Inter', serif`).families).toEqual(['Inter', 'serif'])

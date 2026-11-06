@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { WIDGET_TAGS } from '../../src/resolved'
 import { defineWidgets } from '../../src/dom/widgets'
+import { MODE_SCRIPT, MODE_STORAGE_KEY } from '../../src/mode'
 
 describe('defineWidgets', () => {
   afterEach(() => {
@@ -15,5 +16,28 @@ describe('defineWidgets', () => {
     defineWidgets(registry)
     defineWidgets(registry)
     expect([...defined.keys()].sort()).toEqual([...WIDGET_TAGS].sort())
+  })
+})
+
+describe('MODE_SCRIPT', () => {
+  /** Runs the page's first script with `stored` in storage (or storage that throws), and says what `<html>` got. */
+  function run(stored: string | null | Error): Record<string, string> {
+    const attributes: Record<string, string> = {}
+    const localStorage = { getItem: (key: string) => {
+      if (stored instanceof Error) throw stored
+      return key === MODE_STORAGE_KEY ? stored : null
+    } }
+    const document = { documentElement: { setAttribute: (name: string, value: string) => void (attributes[name] = value) } }
+    // The script is a fixed text the page runs as it is: run it so here too.
+    new Function('localStorage', 'document', MODE_SCRIPT)(localStorage, document)
+    return attributes
+  }
+
+  it('sets the mode a visitor chose before the page draws, and nothing else', () => {
+    expect(run('dark')).toEqual({ 'data-shade-mode': 'dark' })
+    expect(run('light')).toEqual({ 'data-shade-mode': 'light' })
+    expect(run(null)).toEqual({})
+    expect(run('"><script>')).toEqual({})
+    expect(run(new Error('storage refused'))).toEqual({})
   })
 })

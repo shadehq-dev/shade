@@ -4,6 +4,8 @@ import { sourceItemValue, type DataItem, type PublishedMedia, type PublishedPage
 import type { ShadeClient } from '@shadestack/core/sdk'
 
 export { userSessionUrl, visitorProjection, VISITOR_FIELDS, type UserApi } from './visitor'
+/** A site with dark colours (`theme.darkColors`) puts it first in its `<head>`, as an inline script: the visitor's chosen mode before the page draws. */
+export { MODE_SCRIPT } from '@shadestack/render'
 
 /*
  * A published page as `resolvePage` (`@shadestack/render`) takes it (review rendering 1): its components, the items of
