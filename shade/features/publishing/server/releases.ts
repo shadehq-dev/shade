@@ -5,7 +5,8 @@ import type { Action } from '../../../kernel/actions'
 import type { ServiceContext } from '../../../kernel/context'
 import type { Database, DbOrTx } from '../../../kernel/db'
 import type { HookRunner } from '../../../kernel/hooks'
-import { conflict, isShadeError, notFound, parseInput, validation } from '../../../kernel/errors'
+import { conflict, notFound, parseInput, validation } from '../../../kernel/errors'
+import { reasonOf } from './failure-reason'
 import { assertCan } from '../../../kernel/permissions'
 import { recordAudit } from '../../audit/server'
 import { getEntry, lockLatestVersion, precheckPublish, publishEntry, publishEntryPrechecked, unpublishEntry, resolveModel, titleOf, type Prechecked } from '../../entries/server'
@@ -245,15 +246,6 @@ export async function removeFromRelease(ctx: ServiceContext, releaseId: string, 
     await recordAudit(tx, ctx, { action: 'releases.remove', targetType: removed.collection, targetId: removed.entryId, summary: `Removed an item from the release "${release.name}"`, meta: { releaseId } })
   })
   return getRelease(ctx, releaseId)
-}
-
-/** Why an item failed, in one line. */
-function reasonOf(error: unknown): string {
-  if (isShadeError(error)) {
-    const issues = error.issues?.map(issue => issue.message).filter(Boolean) ?? []
-    return [error.message, ...issues].join(' ').slice(0, 300)
-  }
-  return 'Publishing failed'
 }
 
 /** Whether a publish item is live already as it would put it (the version kept when it was added; older rows have none: the latest then). */

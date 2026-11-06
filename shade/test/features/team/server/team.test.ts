@@ -32,16 +32,12 @@ import {
   updateTeamMember
 } from '../../../../features/team/server/team'
 import { pluginActor } from '../../../../kernel/actor'
+import { cookiesOf } from '../../../testing/team-auth'
 
 // Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see kernel/db/testing).
 
 const PASSWORD = 'a long enough password'
 const DAY = 24 * 60 * 60 * 1000
-
-/** Request headers carrying the cookies a response set, like a browser sending them back. */
-function cookiesOf(response: Headers): Headers {
-  return new Headers({ cookie: response.getSetCookie().map(cookie => cookie.split(';')[0]).join('; ') })
-}
 
 describe.skipIf(!TEST_DATABASE_URL)('team service', () => {
   let test: TestDatabase
