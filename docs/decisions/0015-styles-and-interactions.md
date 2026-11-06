@@ -290,10 +290,11 @@ What changed from the old records:
       `interactionReferences` lists; deleting a tree removes its interactions; copying a page copies them under the
       copy's id; saving styles that remove a breakpoint or colour variable an interaction uses is refused (a page
       published meanwhile leaves out a breakpoint that is gone, `widthBands`);
-    - the renderers call `pageInteractions` per page at publish, write the markers and the JSON, start the runtime
-      (`startPageInteractions()`) after their islands hydrate, restart it when an island replaces marked elements, and
-      their conformance suite checks the markers ([0017](0017-frontends-and-the-rendering-core.md)). Built for Astro;
-      Next, Nuxt and SvelteKit are to be built with their islands. Copying a page is to be built, and copies its
+    - the renderers call `pageInteractions` per page at publish, write the markers, start the runtime
+      (`bootPageInteractions`) after their islands hydrate (Astro from the page's JSON script, Next, Nuxt and SvelteKit
+      with the interactions as data), restart it when an island replaces marked elements, play an island's
+      `playInteraction`, and their conformance suite checks the markers
+      ([0017](0017-frontends-and-the-rendering-core.md)). Built in all four. Copying a page is to be built, and copies its
       interactions under the copy's id;
     - the interactions panel (C7, built: the Motion tab) in the editor. Who may change styles and interactions is
       [0022](0022-what-each-editor-role-may-change.md): a designer's, and the `styles` lock keeps a node's interactions too.

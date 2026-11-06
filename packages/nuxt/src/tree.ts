@@ -110,33 +110,38 @@ function noStore(): void {
 }
 
 /**
- * The page: `<ShadeTree :result="resolvePage(…)" />`. Link `@shadestack/render/render.css` once. Code components
- * (decision 0021): pass the frontend's components by name as `code`.
- */
-/**
  * A page's interactions (decision 0015) running in the browser: the runtime is loaded once the page is mounted, given
- * the interactions as data and started as with every framework (`bootPageInteractions`); it stops when the page goes.
- * Renders nothing.
+ * the interactions as data and started as with every framework (`bootPageInteractions`); again with new ones (a run
+ * loaded after a newer start never boots), stopped when the page goes. Renders nothing.
  */
 const ShadeInteractions = defineComponent({
   name: 'ShadeInteractions',
   props: { interactions: { type: Object as PropType<object>, required: true } },
   setup(props) {
     let stop = () => {}
-    let gone = false
-    onMounted(() => {
+    let current = 0
+    const start = () => {
+      stop()
+      stop = () => {}
+      const run = ++current
       void import('@shadestack/interactions/runtime').then((runtime) => {
-        if (!gone) stop = runtime.bootPageInteractions({ interactions: props.interactions })
+        if (run === current) stop = runtime.bootPageInteractions({ interactions: props.interactions })
       })
-    })
+    }
+    onMounted(start)
+    watch(() => props.interactions, start)
     onBeforeUnmount(() => {
-      gone = true
+      current++
       stop()
     })
     return () => null
   }
 })
 
+/**
+ * The page: `<ShadeTree :result="resolvePage(…)" />`. Link `@shadestack/render/render.css` once. Code components
+ * (decision 0021): pass the frontend's components by name as `code`.
+ */
 export const ShadeTree = defineComponent({
   name: 'ShadeTree',
   props: {

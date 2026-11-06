@@ -8,6 +8,8 @@ framework), old 0047 (points 3 and 4: the Astro components and SHADE's site out 
 notes: search), old 0017 (implemented: the site runner image), and the website editor plan ("What the web packages own",
 B4).
 
+*Amended* on 7 November 2026 (interactions in every framework): `@shadestack/next`, `@shadestack/nuxt` and `@shadestack/sveltekit`'s `ShadeTree` take a page's `interactions` as Astro's does and start the same runtime (`bootPageInteractions`) once the page is mounted, only for a page that has some (`hasPageInteractions`); they give it the interactions as data (the framework's page data already carries them), where Astro writes the page's JSON script. Each starts it again with the next page's interactions when the framework keeps the page's component (SvelteKit, and Nuxt with a page key of its own), and stops it when the page goes. `playInteraction` plays: the `shade:interaction` event an island dispatches bubbles to the document, where `bootPageInteractions` hands it to the runtime's `play()` with its tree and the element whose action ran; the islands' runtime imports nothing of the interactions runtime, so a page without interactions loads none of it.
+
 *Amended* on 31 October 2026 (the account page as islands, layout plan step 2): the islands' runtime carries the account action's client (`accountStep`, `accountLink` in `@shadestack/render`), the same in all four frameworks: SHADE's own account routes on a fixed list with the visitor's cookie, the email link's token read once and taken off the address bar, the visitor's data saved as a file in their browser. The islands' source budget goes from 200 k to 210 k characters for it (`island-entry.test.ts`). The Astro integration compiles every `@shadestack` package in SSR (they ship TypeScript), so `astro dev` loads the renderer.
 
 *Amended* on 30 October 2026 (the site's header and footer as trees, Dimitri, 30 October 2026): three widgets join the set: `shade:year`, this year as the render's in the site's time zone, which `shade-year` sets to the visitor's own so a page built last year shows this one (Dimitri, 30 October 2026: a year widget, as the old footer's script did; never in a client island); `shade:navigation`, a labelled `<nav>` whose button opens it on narrow screens (Escape and a click outside close it), and `shade:icon`, a Lucide icon by name (`@iconify-json/lucide` moves from `@shadestack/astro` to `@shadestack/render`), hidden from screen readers unless it has a label, never in a client island. The widgets' interfaces move to `@shadestack/tree` (`WIDGETS`, `isWidgetName`), so whoever checks a tree knows them without the renderer; their markup and behaviour stay the renderer's. `@shadestack/astro/site` drops its Header, Footer and Icon: SHADE's site renders the header and footer trees the website plugin gives it, around the page (`PublishedPage.header`, `.footer`) or the defaults on its own pages. The consent banner keeps its markup and takes its look from the site's own variables (`--consent-background`, `--consent-text`, `--consent-border`, `--consent-accent`, `--consent-accent-contrast`, `--consent-radius`), each falling back to the theme.
@@ -249,9 +251,9 @@ What changed against the old records:
      **interpreted** in the browser by the shared runtime (`createIsland`, `listenIsland`), never compiled: pages arrive
      as data at request time, and compiling them would need `eval` or `new Function`. `setState` keeps the state's type,
      `navigate` goes only to an allowed URL (checked when it runs), `submitForm` submits a form of the island,
-     `callRoute` goes through `callUserRoute`. `playInteraction` dispatches a `shade:interaction` event today
-     (`packages/render/src/island.ts`); handing it to the interactions runtime's `play()` is to be built
-     ([0015](0015-styles-and-interactions.md)). An action that fails stops the rest and is reported: in a browser
+     `callRoute` goes through `callUserRoute`. `playInteraction` dispatches a `shade:interaction` event from the island
+     (`packages/render/src/island.ts`), which `bootPageInteractions` hands to the interactions runtime's `play()`
+     ([0015](0015-styles-and-interactions.md)), in all four frameworks. An action that fails stops the rest and is reported: in a browser
      `reportIslandError` throws outside the island, so `reportErrors`
      ([0019](0019-errors-alerts-and-security-testing.md)) sends it with the island's key and the error's code only. On a
      server the islands' reporter is silent and the failure is `resolvePage`'s issue: a server never throws for a page's
@@ -425,5 +427,3 @@ accessibility of what team members build ([0016](0016-accessibility-blocks-only-
 - A second Astro frontend wants the site's pages: `shade-site` becomes a template.
 - Another plugin needs to change the site's layout beyond the head: a layout slot.
 - A client needs something that is really an application rather than a website.
-- The interactions runtime is wired into the islands: `playInteraction` hands over to its `play()` instead of
-  dispatching an event.

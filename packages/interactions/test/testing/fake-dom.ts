@@ -114,6 +114,12 @@ export class FakeElement extends EventTarget {
     return [...this.descendants()].filter(element => element.getAttribute('data-shade-interaction') === match[1])
   }
 
+  /** Only the boot's check for a marked element inside one an island removed. */
+  querySelector(selector: string): FakeElement | null {
+    if (selector !== '[data-shade-interaction]') throw new Error(`The fake DOM reads only the boot's selector, not ${selector}`)
+    return [...this.descendants()].find(element => element.hasAttribute('data-shade-interaction')) ?? null
+  }
+
   contains(other: unknown): boolean {
     for (let at = other instanceof FakeElement ? other : null; at; at = at.parentElement) if (at === this) return true
     return false

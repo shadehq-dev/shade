@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { bootPageInteractions } from '@shadestack/interactions/runtime'
 import { headData, resolvePage, type ResolvedCode, type ResolvedNode } from '@shadestack/render'
 import { FIXTURES, normalizeHtml } from '@shadestack/render/conformance'
 import { bound, el, lit, text, tree } from '../../render/src/test-helpers'
@@ -8,6 +9,7 @@ import { reactProps } from '../src/nodes'
 import { ShadeJsonLd, shadeMetadata, shadeNoStore, ShadeTree } from '../src/tree'
 
 vi.mock('next/server', () => ({ connection: vi.fn(async () => {}) }))
+vi.mock('@shadestack/interactions/runtime', () => ({ bootPageInteractions: vi.fn(() => () => {}) }))
 
 /** The conformance suite's code component `badge` (decision 0021) in React. */
 function Badge({ node, slots }: { node: ResolvedCode, slots: Record<string, ReactNode> }) {
@@ -45,6 +47,14 @@ describe('ShadeTree for Next.js: what it is given', () => {
     expect(renderToStaticMarkup(<ShadeTree result={result} />)).toBe('<shade-island data-shade-island="ci"><p></p></shade-island>')
     await Promise.resolve()
     expect(scheduled).not.toHaveBeenCalled()
+  })
+
+  it('marks the nodes a page\'s interactions use, and leaves their runtime to the browser: nothing more on the server', () => {
+    const fixture = FIXTURES.find(item => item.name === 'interaction markers')!
+    const interactions = { version: 1, interactions: [{ tree: 'page', id: 'intro' }] }
+    const html = renderToStaticMarkup(<ShadeTree result={resolvePage(fixture.input)} interactions={interactions} />)
+    expect(normalizeHtml(html)).toBe(normalizeHtml(fixture.html))
+    expect(bootPageInteractions).not.toHaveBeenCalled()
   })
 
   it('makes a select controlled when an option\'s selected is the island\'s state', () => {

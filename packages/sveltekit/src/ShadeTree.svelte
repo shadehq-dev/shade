@@ -4,7 +4,8 @@
    * client islands hydrated by Svelte, server islands rendered inline with the visitor the page passed to
    * `resolvePage` (in a `load` function, on the server: there `setHeaders(cacheHeaders(result))` keeps a page that is
    * the visitor's own out of shared caches). Link `@shadestack/render/render.css` once. Code components (decision
-   * 0021): pass the frontend's components by name as `code`.
+   * 0021): pass the frontend's components by name as `code`. A page's interactions (`interactions`, as the content API
+   * gives them) run in the browser.
    */
   import { hasPageInteractions } from '@shadestack/interactions/present'
   import type { RenderResult } from '@shadestack/render'
@@ -28,12 +29,18 @@
 
   onMount(() => {
     void import('@shadestack/render/dom').then(dom => dom.defineWidgets())
-    // A page's interactions (decision 0015): the runtime loaded once mounted, given them as data, stopped when it goes.
-    if (!hasPageInteractions(interactions)) return
+  })
+
+  // A page's interactions (decision 0015): the runtime loaded once mounted, given them as data, stopped when they go.
+  // An effect, not `onMount`: SvelteKit keeps the page's component when the visitor goes to another page of the same
+  // route, so the next page's interactions start again here.
+  $effect(() => {
+    const given = interactions
+    if (!hasPageInteractions(given)) return
     let stop = () => {}
     let gone = false
     void import('@shadestack/interactions/runtime').then((runtime) => {
-      if (!gone) stop = runtime.bootPageInteractions({ interactions })
+      if (!gone) stop = runtime.bootPageInteractions({ interactions: given })
     })
     return () => {
       gone = true
