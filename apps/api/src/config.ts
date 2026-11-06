@@ -237,29 +237,8 @@ export interface Config extends Env {
   serviceHost: { url: string, token: string } | null
 }
 
-/**
- * Variables SHADE no longer reads, said at start instead of silently running on defaults: those still named after
- * SHADE's old name, and SITE_URL, whose place is the Site URL setting (decision 0017).
- */
-export function legacyEnvWarnings(env: NodeJS.ProcessEnv): string[] {
-  const renamed = Object.keys(env)
-    .filter(key => key.startsWith('LEGACY_'))
-    .map(key => `${key} is ignored: SHADE reads ${key.replace(/^LEGACY_/, 'SHADE_')} (compare your .env with .env.example)`)
-  const ignored = [
-    ...(env.SITE_URL ? ['SITE_URL is ignored: the site\'s address is the Site URL in Settings (decision 0017)'] : []),
-    // Alone, PUBLIC_URL stops the start (`addressProblem`).
-    ...(env.PUBLIC_URL !== undefined && env.SHADE_API_URL !== undefined ? ['PUBLIC_URL is ignored: SHADE reads SHADE_API_URL and SHADE_ADMIN_URL (compare your .env with .env.example)'] : [])
-  ]
-  return [...renamed, ...ignored]
-}
-
-/**
- * What is wrong with the addresses, or null: `PUBLIC_URL` is set without `SHADE_API_URL` (replaced by naming pull
- * request 10; left alone it would quietly leave every link at the default), or an address has a path, a query or a
- * scheme other than http(s).
- */
-export function addressProblem(env: NodeJS.ProcessEnv, apiUrl: string, adminUrl: string): string | null {
-  if (env.PUBLIC_URL !== undefined && env.SHADE_API_URL === undefined) return 'PUBLIC_URL is replaced by SHADE_API_URL (where the API answers) and SHADE_ADMIN_URL (where the team opens the admin; empty: the same address). Rename it (compare your .env with .env.example).'
+/** What is wrong with the addresses, or null: an address has a path, a query or a scheme other than http(s). */
+export function addressProblem(apiUrl: string, adminUrl: string): string | null {
   for (const [name, value] of [['SHADE_API_URL', apiUrl], ['SHADE_ADMIN_URL', adminUrl]] as const) {
     const url = new URL(value)
     if (url.protocol !== 'https:' && url.protocol !== 'http:') return `${name} must start with https:// (or http:// for a local address)`
@@ -286,11 +265,6 @@ export function readDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string | 
   return parsed.success ? parsed.data : null
 }
 
-/** The migrations folder (`MIGRATIONS_DIR`, resolved), for the console commands that don't load the whole config. */
-export function readMigrationsDir(env: NodeJS.ProcessEnv = process.env): string {
-  return resolve(Env.shape.MIGRATIONS_DIR.parse(env.MIGRATIONS_DIR))
-}
-
 /** Parses the environment; prints every problem and exits on invalid configuration. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const parsed = Env.safeParse(env)
@@ -299,7 +273,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     process.exit(1)
   }
   const value = parsed.data
-  for (const warning of legacyEnvWarnings(env)) console.warn(`[config] ${warning}`)
   const devPlugins = devPluginFolders(value.SHADE_DEV_PLUGINS, fileURLToPath(new URL('../../../', import.meta.url)))
   const refusal = devPluginsRefusal(env.NODE_ENV, devPlugins)
   if (refusal) {
@@ -315,7 +288,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   const apiUrl = value.SHADE_API_URL.replace(/\/+$/, '')
   const adminUrl = (value.SHADE_ADMIN_URL || value.SHADE_API_URL).replace(/\/+$/, '')
-  const addresses = addressProblem(env, apiUrl, adminUrl)
+  const addresses = addressProblem(apiUrl, adminUrl)
   if (addresses) {
     console.error(`[config] ${addresses}`)
     process.exit(1)

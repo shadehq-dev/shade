@@ -1,18 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createApp } from '../../src/bootstrap/app'
-import { legacyEnvWarnings, loadConfig, userUrlWarning } from '../../src/config'
-import { createRuntime } from '../../src/bootstrap/runtime'
+import { loadConfig, userUrlWarning } from '../../src/config'
+import { testRuntime } from '../testing/runtime'
 
 // postgres.js connects lazily, so no database is needed for routes that fail before a query. The Site URL setting
 // (the site's origin) is given.
 function app(env: Record<string, string> = {}) {
-  const config = loadConfig({
-    DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test',
-    APP_SECRET: 'x'.repeat(32),
-    REDIS_URL: 'redis://:test@127.0.0.1:1',
-    ...env
-  })
-  return createApp(Object.assign(createRuntime(config), { siteOrigin: async () => 'https://www.example.test' }))
+  return createApp(Object.assign(testRuntime(env), { siteOrigin: async () => 'https://www.example.test' }))
 }
 
 describe('api app', () => {
@@ -23,14 +17,6 @@ describe('api app', () => {
     expect(userUrlWarning('http://localhost:3000', 'http://localhost:4321')).toBeNull()
     const base = { DATABASE_URL: 'postgres://x', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1', SHADE_API_URL: 'https://admin.example.org' }
     expect(loadConfig({ ...base, SHADE_USER_URL: 'https://example.org/' }).userUrl).toBe('https://example.org')
-  })
-
-  it('says SITE_URL is no longer read: the site\'s address is the Site URL setting (decision 0017)', () => {
-    expect(legacyEnvWarnings({ SITE_URL: 'https://example.org', LEGACY_X: '1' })).toEqual([
-      'LEGACY_X is ignored: SHADE reads SHADE_X (compare your .env with .env.example)',
-      'SITE_URL is ignored: the site\'s address is the Site URL in Settings (decision 0017)'
-    ])
-    expect(legacyEnvWarnings({})).toEqual([])
   })
 
   it('refuses to start with S3 storage but no bucket, keys or public URL', () => {
@@ -53,7 +39,7 @@ describe('api app', () => {
   })
 
   it('sends visitors email links on the address they use, the site in a real deployment', async () => {
-    const runtime = (env: Record<string, string>) => createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1', SHADE_API_URL: 'https://admin.example.test', ...env }))
+    const runtime = (env: Record<string, string>) => testRuntime({ SHADE_API_URL: 'https://admin.example.test', ...env })
     expect((await runtime({ SHADE_USER_URL: 'https://www.example.test/' }).userAuth).options.baseURL).toBe('https://www.example.test')
     // Without it, visitors call the API directly (local development), as the site's build does.
     expect((await runtime({}).userAuth).options.baseURL).toBe('https://admin.example.test')

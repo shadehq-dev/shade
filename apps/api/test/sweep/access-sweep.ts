@@ -2,10 +2,8 @@ import { createHmac } from 'node:crypto'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import * as tables from '@shadestack/core/tables'
 import {
-  assertCan,
   createApiToken,
   createCustomRole,
   createTeamAuth,
@@ -17,12 +15,10 @@ import {
   noopHooks,
   submitForReview,
   SYSTEM_ACTOR_ID,
-  untrustedPluginOf,
-  type SandboxRouteRequest,
   type ServiceContext
 } from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
-import { definePlugin, loadDevPlugins, setPluginSwitch, setUntrustedPlugins, type LoadedPlugins } from '@shadestack/core/plugins'
+import { loadDevPlugins, setPluginSwitch, setUntrustedPlugins, type LoadedPlugins } from '@shadestack/core/plugins'
 import { serve, type ServerType } from '@hono/node-server'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -30,11 +26,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../../../shade/test/testing/fixtures/plugins/entry-probe/testing'
 import { userProbeNotes } from '../../../../shade/test/testing/fixtures/plugins/user-probe/server/notes.sql'
 import { createApp } from '../../src/bootstrap/app'
-import { createRuntime, type Runtime } from '../../src/bootstrap/runtime'
+import type { Runtime } from '../../src/bootstrap/runtime'
 import { memoryRedis } from '../testing/redis'
-import { loadConfig } from '../../src/config'
 import { apiDocument } from '../../src/http/openapi'
 import { ACCESS, ACTORS, type Actor } from './access-table'
+import { ADMIN, concrete, fixtures, IN_A_MONTH, INPUT, MIDDLEWARE, onCollection, passed, PASSWORD, PIXEL, SITE, WEBHOOK_HEADER, WEBHOOK_SECRET, accessProbe, sandboxProbe, type Variant } from './access-fixtures'
+import { testRuntime } from '../testing/runtime'
 
 /*
  * Every route against every kind of actor (decision 0019), in parts: `accessSweep(part, parts)` checks every
@@ -57,210 +54,6 @@ import { ACCESS, ACTORS, type Actor } from './access-table'
  * a real row made for that one call (`#real`), on a user's own note or another user's, with a valid webhook
  * signature, or with a real MCP call.
  */
-
-const SITE = 'https://www.example.test'
-const ADMIN = 'http://localhost:3000'
-const fixtures = fileURLToPath(new URL('../../../../shade/test/testing/fixtures/plugins', import.meta.url))
-const ID = '00000000-0000-4000-8000-00000000c0de'
-const PASSWORD = 'a-long-enough-password'
-const WEBHOOK_SECRET = 'the-access-probe-signing-secret'
-const WEBHOOK_HEADER = 'x-access-probe-signature'
-/** A day a schedule may be set for (within a year). */
-const IN_A_MONTH = new Date(Date.now() + 30 * 24 * 60 * 60_000).toISOString().slice(0, 10)
-
-/** A plugin of this test's own: an editor route that needs its permission, a token route, and a signed webhook. */
-const accessProbe = definePlugin({
-  name: 'access-probe',
-  version: '1.0.0',
-  description: 'Test only',
-  permissions: { actions: ['access-probe.read'] as never },
-  settings: { fields: [{ kind: 'text', name: 'signing', label: 'Signing secret' }] as never, secrets: ['signing'] },
-  server: {
-    routes: [
-      { method: 'GET', path: '/editors', handler: async (ctx) => {
-        assertCan(ctx.actor, 'access-probe.read' as never)
-        return { ok: true }
-      } },
-      { method: 'GET', path: '/build', auth: 'token', handler: async (ctx) => {
-        assertCan(ctx.actor, 'access-probe.read' as never)
-        return { ok: true }
-      } },
-      { method: 'POST', path: '/hook', auth: 'public', rateLimit: { limit: 1000, windowMs: 60_000, key: 'ip' }, webhook: { header: WEBHOOK_HEADER, secret: 'signing' }, handler: async () => ({ ok: true }) }
-    ]
-  }
-})
-
-/** What the untrusted plugin's routes passed to the sandbox, for the check that only a session route names its caller. */
-const passed: SandboxRouteRequest[] = []
-/** An untrusted plugin (decision 0007) whose sandbox answers every route, recording what it was given. */
-const sandboxProbe = untrustedPluginOf({
-  name: 'sandbox-probe',
-  version: '1.0.0',
-  createdAt: new Date(),
-  manifest: {
-    format: 1,
-    name: 'sandbox-probe',
-    version: '1.0.0',
-    description: 'Test only',
-    capabilities: { http: {} },
-    routes: [
-      { method: 'GET', path: '/open', auth: 'public', rateLimit: { limit: 1000, windowMs: 60_000 } },
-      { method: 'POST', path: '/editors', auth: 'session' }
-    ],
-    hooks: [],
-    adminPages: [],
-    code: 'export default {}'
-  } as never
-}, {
-  route: async (_plugin, request) => {
-    passed.push(request)
-    return Response.json({ ok: true })
-  },
-  hook: async () => {},
-  health: async () => ({ ok: true })
-})
-
-/** What each path parameter is called with. */
-const PARAMS: Record<string, string> = {
-  id: ID,
-  versionId: ID,
-  itemId: ID,
-  submission: ID,
-  delivery: ID,
-  membership: ID,
-  plugin: 'no-such-plugin',
-  capability: 'kv',
-  process: 'no-such-process',
-  name: 'no-such-plugin',
-  version: '1.0.0',
-  // Not the custom role the `custom` actor has, which a DELETE would remove.
-  key: 'no-such-role',
-  slug: POSTS,
-  idOrSlug: 'no-such-entry',
-  collection: 'lucide.json'
-}
-
-/** One transparent pixel, for the routes that take an uploaded file. */
-const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64')
-const WRONG_PASSWORD = 'not-the-password'
-
-/**
- * What a route is called with when an empty body or no query would be refused before its permission check (the
- * controllers parse their input first, as routes stay thin): input that passes the route's schema, so the service's
- * own check answers. It stays harmless where an actor is allowed: wrong passwords, made-up ids, nobody's address.
- */
-const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown), query?: Record<string, string>, file?: true }> = {
-  'PUT /api/account/profile': { body: { name: 'Swept' } },
-  'POST /api/account/email': { body: { email: 'changed@example.test', currentPassword: WRONG_PASSWORD } },
-  'POST /api/account/password': { body: { currentPassword: WRONG_PASSWORD, newPassword: 'another-long-password' } },
-  'POST /api/account/two-factor/confirm': { body: { code: '000000' } },
-  'POST /api/account/two-factor/disable': { body: { password: WRONG_PASSWORD } },
-  'POST /api/account/two-factor/start': { body: { password: WRONG_PASSWORD } },
-  'POST /api/ai-changes/:versionId/revert': { query: { collection: POSTS } },
-  'POST /api/auth/confirm-email': { body: { token: 'x'.repeat(32) } },
-  // An address per actor: three links an hour per address.
-  'POST /api/auth/forgot-password': { body: (actor: Actor) => ({ email: `nobody-${actor}@example.test` }) },
-  // An account of its own, so signing in here never touches the actors' sessions.
-  'POST /api/auth/login': { body: { email: 'sign-in@example.test', password: PASSWORD } },
-  'POST /api/auth/reset-password': { body: { token: 'x'.repeat(32), newPassword: 'another-long-password' } },
-  'POST /api/auth/two-factor': { body: { code: '000000' } },
-  'POST /api/collections/:slug': { body: { data: {} } },
-  'PUT /api/collections/:slug/:id': { body: { data: {}, baseVersionId: null } },
-  'POST /api/collections/:slug/:id/versions/:versionId/restore': { body: { baseVersionId: null } },
-  'POST /api/email/test': { body: { to: 'nobody@example.test' } },
-  'PUT /api/email/settings': { body: { driver: 'smtp', fromName: 'Sweep', fromAddress: 'sweep@example.test', smtp: { host: '', port: 587, secure: false, username: '' } } },
-  'POST /api/errors/plugin-parts': { body: { plugin: 'slot-probe', part: 'widget', id: 'sweep', message: 'Swept', path: '/' } },
-  'PUT /api/errors/:id/resolved': { body: { resolved: true } },
-  'PATCH /api/errors/alert-rules': { body: { rules: {} } },
-  'POST /api/forms/:id/plugins': { body: { plugin: 'no-such-plugin' } },
-  'POST /api/forms/:id/submissions/:submission/resend': { body: { plugin: 'no-such-plugin' } },
-  'PUT /api/forms/:id/submissions/:submission/read': { body: { read: true } },
-  'POST /api/frontends': { body: { name: 'Sweep', address: 'https://sweep.example.test' } },
-  // Not the POST's frontend: the parts run in any order, so the answer must not depend on whether it exists yet.
-  'PUT /api/frontends/:id': { body: { name: 'Sweep edited', address: 'https://sweep-edited.example.test' } },
-  'POST /api/media': { file: true },
-  'POST /api/media/:id/crop': { body: { x: 0, y: 0, width: 1, height: 1 } },
-  'POST /api/media/:id/replace': { file: true },
-  'PUT /api/payments/settings': { body: { provider: 'mollie', mollieApiKey: null } },
-  'POST /api/plugins/approvals': { body: { file: 'not a package' } },
-  'POST /api/plugins/approvals/:name/approve': { body: { hash: 'a'.repeat(64), ticket: 'not a ticket', confirm: 'another-name', acknowledged: [] } },
-  'POST /api/plugins/approvals/reauthenticate': { body: { name: 'no-such-plugin', hash: 'a'.repeat(64), password: 'not the password', code: '123456' } },
-  'PUT /api/plugins/capabilities/:name/:capability': { body: { on: true } },
-  'PUT /api/plugins/catalog/:name/enabled': { body: { enabled: true } },
-  'PUT /api/plugins/catalog/:name/settings': { body: { values: {} } },
-  'POST /api/plugins/catalog/:name/uninstall': { body: { confirm: 'no-such-plugin' } },
-  'POST /api/plugins/packages': { body: { file: 'not a package', acceptTrusted: true } },
-  'POST /api/plugins/packages/check': { body: { file: 'not a package' } },
-  'POST /api/plugins/uploads': { body: { file: 'not a plugin', confirm: 'no-such-plugin' } },
-  'POST /api/plugins/uploads/check': { body: { file: 'not a plugin' } },
-  'POST /api/plugins/uploads/:name/remove': { body: { confirm: 'no-such-plugin' } },
-  'PUT /api/plugins/uploads/:name/pages/:slug': { body: { values: {} } },
-  'PUT /api/plugins/uploads/settings': { body: { allowUntrusted: false } },
-  'POST /api/privacy/erase': { body: { email: 'nobody@example.test' } },
-  'POST /api/privacy/find': { body: { email: 'nobody@example.test' } },
-  'POST /api/releases': { body: { name: 'Sweep' } },
-  'PUT /api/releases/:id': { body: { name: 'Sweep' } },
-  'GET /api/releases/for': { query: { collection: POSTS, id: ID } },
-  'POST /api/releases/:id/items': { body: { collection: POSTS, id: ID } },
-  'PATCH /api/retention': { body: { days: {} } },
-  'GET /api/reviews/for': { query: { collection: POSTS, id: ID } },
-  'POST /api/reviews': { body: { collection: POSTS, id: ID } },
-  'POST /api/reviews/:id/send-back': { body: { comment: 'Not yet' } },
-  'POST /api/roles': { body: { key: 'swept-role', name: 'Swept', actions: [] } },
-  'PUT /api/roles/:key': { body: { name: 'Swept', actions: [] } },
-  'POST /api/services': { body: { declaration: 'not a declaration' } },
-  'POST /api/services/:name/approve': { body: { confirm: 'another-name', password: WRONG_PASSWORD, code: '123456' } },
-  'GET /api/schedules': { query: { type: 'entry', collection: POSTS, id: ID } },
-  'POST /api/schedules': { body: { target: { type: 'entry', collection: POSTS, id: ID }, action: 'publish', date: '2030-01-01', time: '12:00' } },
-  'POST /api/tokens': { body: { name: 'Swept', kind: 'read' } },
-  'POST /api/team': { body: { email: 'new@example.test', name: 'New', role: 'editor', password: PASSWORD } },
-  'POST /api/users/:id/roles': { body: { role: 'no-such.role' } },
-  // An event no plugin sends: refused after the permission check.
-  'POST /api/webhooks': { body: { url: 'https://hooks.example.test/in', events: ['nobody.sends.this'] } },
-  'PUT /api/webhooks/:id': { body: { url: 'https://hooks.example.test/in', events: ['nobody.sends.this'] } },
-  // User accounts stay on: the user actor needs them.
-  'PUT /api/users/settings': { body: { enabled: true } },
-  'PUT /api/account/locale': { body: { locale: 'en' } },
-  'GET /api/v1/content/media': { query: { ids: ID } },
-  'POST /api/v1/data/collections/:slug': { body: { data: {} } },
-  'PUT /api/v1/data/collections/:slug/:id': { body: { data: {}, baseVersionId: null } },
-  'POST /api/v1/user/access-probe/hook': { body: { event: 'swept' } },
-  'POST /api/v1/user/content-probe/posts': { body: { title: 'From the sweep' } },
-  'POST /api/v1/user/errors': { body: { message: 'Swept', path: '/' } },
-  'POST /api/v1/user/forms/:id/submit': { body: { values: {} } },
-  'POST /api/v1/user/user-probe/notes': { body: { text: 'From the sweep' } }
-}
-
-/**
- * The routes registered for every method that are middleware (`app.use`), not handlers: the sweep skips them. A
- * handler registered with `.all()` is not among them: it is listed as `ALL /path` and fails the sweep as a route with no
- * line, until it is registered for the methods it serves (each then swept), or shown to be middleware and added here.
- */
-const MIDDLEWARE = new Set(['/*', '/api/v1/user/*'])
-
-/** The routes that read a collection from their path (`:slug`) or their input: called again on the pages. */
-const onCollection = (route: string) =>
-  /^[A-Z]+ (\/api\/collections|\/api\/v1\/data\/collections|\/api\/v1\/content\/collections)\/:slug(\/|$)/.test(route) || JSON.stringify(INPUT[route] ?? {}).includes(POSTS)
-
-/** A way of calling a route again: its own line `METHOD /path#label`. */
-interface Variant {
-  params?: Record<string, string>
-  headers?: Record<string, string>
-  body?: unknown
-  /** INPUT with the posts replaced by the pages. */
-  onPages?: true
-}
-
-/** The concrete path a route pattern is called at. */
-function concrete(pattern: string, params: Record<string, string> = {}): string {
-  return pattern
-    .replace(/:([A-Za-z]+)/g, (_, name: string) => {
-      const value = params[name] ?? PARAMS[name]
-      if (!value) throw new Error(`No value for :${name} in ${pattern}`)
-      return value
-    })
-    .replace(/\/\*$/, '/sweep')
-}
 
 /** How many parts the sweep runs in: one test file each. */
 export const ACCESS_PARTS = 4
@@ -296,17 +89,14 @@ export function accessSweep(part: number, parts = ACCESS_PARTS): void {
       const names = [...loaded.plugins.map(plugin => plugin.name), sandboxProbe.name]
       setPluginSwitch(names, names)
 
-      runtime = createRuntime(loadConfig({
-        DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test',
-        APP_SECRET: 'x'.repeat(32),
-        REDIS_URL: 'redis://:test@127.0.0.1:1',
+      runtime = testRuntime({
         SHADE_API_URL: ADMIN,
         ADMIN_DIST: scratch,
         STORAGE_LOCAL_ROOT: join(scratch, 'uploads'),
         PLUGIN_PACKAGES_DIR: join(scratch, 'plugin-packages'),
         // The approval flow's routes are served too (decision 0007 point 6): only admins reach them.
         SHADE_PLUGIN_APPROVAL: 'true'
-      }), { redis: memoryRedis() })
+      }, { redis: memoryRedis() })
       Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE, adminFrames: async () => [], plugins: async () => loaded })
       Object.defineProperty(runtime, 'auth', { value: createTeamAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: ADMIN }) })
       Object.defineProperty(runtime, 'userAuth', { value: createUserAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: runtime.config.userUrl, siteOrigin: async () => SITE, sendMail: async () => {} }) })
@@ -540,7 +330,7 @@ export function accessSweep(part: number, parts = ACCESS_PARTS): void {
     })
 
     it.runIf(part === 0)('serves none of the admin role\'s routes on the public role (decision 0002)', () => {
-      const publicRuntime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1', SHADE_API_ROLE: 'public' }))
+      const publicRuntime = testRuntime({ SHADE_API_ROLE: 'public' })
       Object.assign(publicRuntime, { plugins: async () => loaded })
       const served = servedRoutes(createApp(publicRuntime))
       expect(served.filter(route => !/^[A-Z]+ (\/health|\/\.well-known\/security\.txt|\/api\/v1\/openapi\.json|\/api\/v1\/user(\/|$))/.test(route))).toEqual([])

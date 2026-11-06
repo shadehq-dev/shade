@@ -59,7 +59,7 @@ A change to what the decision records say also runs `node scripts/decisions.mjs`
 ### How a change is put together
 
 - One pull request does one thing, with its tests.
-- The working rules are in [CLAUDE.md](CLAUDE.md) and [engineering-principles.md](engineering-principles.md): read them
+- The working rules are in [AGENTS.md](AGENTS.md) and [engineering-principles.md](engineering-principles.md): read them
   before a larger change. The decision records in `docs/decisions/` say why SHADE is built the way it is.
 - Admin texts come in English and Dutch (`admin/locales/{en,nl}.json`).
 - A change to what users can do, or to a feature's code, comes with a pull request in

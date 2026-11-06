@@ -60,8 +60,6 @@ export const KV_DEFAULT_MAX_VALUE_BYTES = 256 * 1024
 export const KV_MAX_MAX_VALUE_BYTES = 1024 * 1024
 /** The longest key a plugin may give. */
 export const KV_MAX_KEY_LENGTH = 200
-/** The most keys one `list` returns. */
-export const KV_MAX_LIST = 1000
 /** A `ttlMs` lies between one second and 366 days. */
 const MIN_TTL_MS = 1000
 const MAX_TTL_MS = 366 * 24 * 60 * 60 * 1000

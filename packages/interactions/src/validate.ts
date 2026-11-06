@@ -1,11 +1,11 @@
-import { findVariable, isName, isReserved, NODE_ID, RESERVED_VARIABLE_PREFIXES, TREE_ID, VARIABLE_NAME, type StyleSheet, type TimeValue } from '@shadestack/styles'
+import { findVariable, isName, jsonProblem, plainCopy, isReserved, NODE_ID, RESERVED_VARIABLE_PREFIXES, TREE_ID, VARIABLE_NAME, type StyleSheet, type TimeValue } from '@shadestack/styles'
 import { InteractionId, walkNodes, type ElementNode, type NodeTree, type TreeNode } from '@shadestack/tree'
 import { FLASH_WINDOW_MS, flashing, flashSteps, MAX_FLASHES, type FlashPart, type FlashStep } from './flashes'
 import { INTERACTIONS_VERSION, milliseconds, type Interaction, type SiteInteractions } from './model'
 import {
-  BLUR_UNITS, DIRECTIONS, EASING_NAMES, MAX_SELF_STARTED_MS, RANGES, REDUCED_MOTION, ROTATE_UNITS, SELF_STARTED_TRIGGERS, TRANSLATE_UNITS,
+  BLUR_UNITS, CLICKABLE_INPUTS, DIRECTIONS, EASING_NAMES, MAX_SELF_STARTED_MS, RANGES, REDUCED_MOTION, ROTATE_UNITS, SELF_STARTED_TRIGGERS, TRANSLATE_UNITS,
   TRIGGERS, type TriggerName
-} from './runtime'
+} from './page-format'
 
 /** What kind of problem an issue is, for the editor to translate and group. Its `message` says it in English. */
 export type InteractionIssueCode
@@ -88,35 +88,15 @@ const MAX_PATH_SHOWN = 200
 const MAX_KEY_SHOWN = 40
 const shownKey = (key: string) => key.length > MAX_KEY_SHOWN ? `${key.slice(0, MAX_KEY_SHOWN)}…` : key
 
-/** The input types a click reaches from the keyboard (the runtime's `takesClicks` checks the same in the page). */
-const CLICKABLE_INPUTS: ReadonlySet<string> = new Set(['button', 'submit', 'reset', 'checkbox', 'radio'])
-
-/**
- * Why `input` can't be read as interactions, or null: too large, too deep, or holding a `__proto__` key. Iterative,
- * so no input overflows the stack; stops at the first problem.
- */
+/** Why `input` can't be read as interactions, or null (the shared guard over untrusted JSON, `jsonProblem`). */
 export function inputProblem(input: unknown): string | null {
-  const stack: { value: unknown, depth: number }[] = [{ value: input, depth: 0 }]
-  let values = 0
-  while (stack.length) {
-    const { value, depth } = stack.pop()!
-    if (++values > MAX_VALUES) return `The interactions are too large (more than ${MAX_VALUES} values)`
-    if (value === null || typeof value !== 'object') continue
-    if (depth > MAX_JSON_DEPTH) return `The interactions are nested too deeply (more than ${MAX_JSON_DEPTH} levels)`
-    if (!Array.isArray(value) && Object.hasOwn(value, '__proto__')) return 'Interactions cannot hold the key __proto__'
-    for (const child of Array.isArray(value) ? value : Object.values(value)) stack.push({ value: child, depth: depth + 1 })
-  }
-  return null
-}
-
-/** A JSON copy of `value`, read once: no getters, prototypes, functions or `undefined` survive it. */
-function plainCopy(value: unknown): { ok: true, value: unknown } | { ok: false } {
-  try {
-    const text = JSON.stringify(value)
-    return text === undefined ? { ok: false } : { ok: true, value: JSON.parse(text) as unknown }
-  } catch {
-    return { ok: false }
-  }
+  return jsonProblem(input, {
+    maxValues: MAX_VALUES,
+    maxDepth: MAX_JSON_DEPTH,
+    tooLarge: `The interactions are too large (more than ${MAX_VALUES} values)`,
+    tooDeep: `The interactions are nested too deeply (more than ${MAX_JSON_DEPTH} levels)`,
+    protoKey: 'Interactions cannot hold the key __proto__'
+  })
 }
 
 type Json = Record<string, unknown>

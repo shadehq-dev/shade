@@ -1,0 +1,86 @@
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { afterAll, describe, expect, it } from 'vitest'
+import { sharedModuleFile, sharedModuleUrls } from '../../src/plugins/plugin-modules'
+
+const api = fileURLToPath(new URL('../..', import.meta.url))
+// Outside the repository on purpose: without the hooks nothing there can find the SDK, zod or drizzle.
+const packages = mkdtempSync(join(tmpdir(), 'shade-plugin-modules-'))
+afterAll(() => {
+  rmSync(packages, { recursive: true, force: true })
+  rmSync(join(api, '.data', 'plugin-modules-dist'), { recursive: true, force: true })
+})
+
+mkdirSync(join(packages, 'notes'))
+writeFileSync(join(packages, 'notes', 'plugin.mjs'), [
+  'import { assertCan } from \'@shadestack/plugin-sdk/server\'',
+  'import { defineCollection } from \'@shadestack/plugin-sdk/shared\'',
+  'import { sql } from \'drizzle-orm\'',
+  'import { pgTable } from \'drizzle-orm/pg-core\'',
+  'import * as z from \'zod\'',
+  'export default { assertCan, defineCollection, sql, pgTable, object: z.object }'
+].join('\n'))
+
+/** Runs a check script in its own Node process: the source through tsx, or a built one as it is. */
+function run(args: string[]) {
+  const out = execFileSync(process.execPath, args, { cwd: api, encoding: 'utf8' })
+  return JSON.parse(out.trim().split('\n').pop()!) as Record<string, unknown>
+}
+const check = (...flags: string[]) => run(['--import', 'tsx', 'test/testing/fixtures/check-plugin-modules.ts', packages, ...flags])
+
+describe('installed plugin packages run on the API\'s own modules (decision 0007)', () => {
+  it('maps every shared module to a file in shared-modules/, in the source and the built API', () => {
+    expect(sharedModuleFile('@shadestack/plugin-sdk/server')).toBe('plugin-sdk-server')
+    expect(sharedModuleFile('drizzle-orm/pg-core')).toBe('drizzle-orm-pg-core')
+    expect(Object.values(sharedModuleUrls('file:///app/dist/server.mjs'))).toContain('file:///app/dist/shared-modules/zod.mjs')
+    expect(Object.values(sharedModuleUrls('file:///app/dist/chunks/chunk-ABC.mjs'))).toContain('file:///app/dist/shared-modules/zod.mjs')
+    expect(Object.values(sharedModuleUrls('file:///repo/apps/api/src/plugins/plugin-modules.ts'))).toContain('file:///repo/apps/api/src/plugins/shared-modules/plugin-sdk-server.ts')
+  })
+
+  it('gives a package the API\'s own SDK, zod and drizzle, never copies', () => {
+    expect(check()).toEqual({ sdkServer: true, sdkShared: true, zod: true, drizzle: true, pgCore: true })
+  }, 60_000)
+
+  it('does the same in the built API, where the shared modules are files of their own', async () => {
+    // Inside apps/api, where sharp and workerd (native, installed next to the build in the image) resolve.
+    const outdir = join(api, '.data', 'plugin-modules-dist')
+    // @ts-expect-error: a JavaScript build script without types
+    const { buildApi } = await import('../../scripts/build.mjs') as { buildApi: (options: object) => Promise<void> }
+    await buildApi({ outdir, extraEntries: { check: join(api, 'test/testing/fixtures/check-plugin-modules.ts') } })
+    expect(run([join(outdir, 'check.mjs'), packages])).toEqual({ sdkServer: true, sdkShared: true, zod: true, drizzle: true, pgCore: true })
+  }, 120_000)
+
+  it('could not resolve them at all without the hooks', () => {
+    expect(check('--no-hooks')).toEqual({ error: expect.stringMatching(/Cannot find (package|module)/) })
+  }, 60_000)
+
+  it('never loads the SDK\'s testing entries for a package, however it names them (decision 0011)', () => {
+    // Inside the repository, where the testing entry resolves without the hooks, as on an instance run from source.
+    const inside = join(api, '.data', 'plugin-modules-test-entries')
+    mkdirSync(join(inside, 'helper'), { recursive: true })
+    try {
+      writeFileSync(join(inside, 'helper', 'plugin.mjs'), [
+        'const name = [\'@shadestack/plugin-sdk\', \'testing\'].join(\'/\')',
+        'const testing = await import(name)',
+        'export default { loaded: typeof testing.userRouteContext }'
+      ].join('\n'))
+      const helper = (...flags: string[]) => run(['--import', 'tsx', 'test/testing/fixtures/check-test-entries.ts', inside, ...flags])
+      expect(helper()).toEqual({ error: 'A server package may not import @shadestack/plugin-sdk/testing: the SDK\'s testing entries are for tests only' })
+      // Without the hooks it would load.
+      expect(helper('--no-hooks')).toEqual({ loaded: 'function' })
+      // Nor by its path, built from a module's address.
+      writeFileSync(join(inside, 'helper', 'plugin.mjs'), [
+        'const file = new URL(\'../../../../../shade/plugin-sdk/testing.ts\', import.meta.url).href',
+        'const testing = await import(file)',
+        'export default { loaded: typeof testing.userRouteContext }'
+      ].join('\n'))
+      expect(helper()).toEqual({ error: expect.stringContaining('may not import') })
+      expect(helper('--no-hooks')).toEqual({ loaded: 'function' })
+    } finally {
+      rmSync(inside, { recursive: true, force: true })
+    }
+  }, 60_000)
+})

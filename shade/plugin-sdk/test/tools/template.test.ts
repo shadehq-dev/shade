@@ -31,20 +31,11 @@ describe('a new plugin repository (shade-plugin init)', () => {
     expect(Object.keys(pkg.files)).toEqual(expect.arrayContaining(['plugin.mjs', 'admin-dist/admin/OpeningTimesPage.mjs', 'admin-dist/style.css', 'admin/locales/nl.json', 'shared/schema.ts']))
   })
 
-  it('depends on the published SDK of this SHADE version from the registry it is given, else on the workspace’s, never on the public npm registry (decision 0020)', () => {
-    const sdkOf = (dir: string) => (JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { dependencies: Record<string, string> }).dependencies['@shadestack/plugin-sdk']
-    // No registry given: a bare range would be looked up on the public registry, where anyone may publish the name.
+  it('depends on the workspace’s SDK and needs no .npmrc (decision 0020)', () => {
     const dir = join(scratch, 'shade-plugin-opening-times')
-    expect(sdkOf(dir)).toBe('workspace:^')
+    expect((JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { dependencies: Record<string, string> }).dependencies['@shadestack/plugin-sdk']).toBe('workspace:^')
     expect(existsSync(join(dir, '.npmrc'))).toBe(false)
-    expect(readFileSync(join(dir, 'README.md'), 'utf8')).toContain('`workspace:^`')
-    // With one: the published SDK of this version, from there only, and a token from the environment, never written down.
-    const withRegistry = join(scratch, 'shade-plugin-registry')
-    expect(createPluginRepository('opening-hours', withRegistry, { registry: 'https://packages.example.org/npm' })).toContain('.npmrc')
-    expect(sdkOf(withRegistry)).toBe(`^${SHADE_VERSION}`)
-    expect(readFileSync(join(withRegistry, '.npmrc'), 'utf8')).toBe('@shadestack:registry=https://packages.example.org/npm/\n//packages.example.org/npm/:_authToken=${SHADE_REGISTRY_TOKEN}\n')
-    expect(() => createPluginRepository('opening-hours', join(scratch, 'plain-http'), { registry: 'http://packages.example.org/' })).toThrow(/https:\/\//)
-    expect(existsSync(join(scratch, 'plain-http'))).toBe(false)
+    expect(readFileSync(join(dir, 'README.md'), 'utf8')).toContain(`depend on \`@shadestack/plugin-sdk\` ^${SHADE_VERSION} from npm`)
   })
 
   it('gives the texts in both languages, with the same keys', () => {

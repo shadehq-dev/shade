@@ -17,7 +17,7 @@ import {
   type WantedProcess
 } from '@shadestack/core/services'
 import { isPluginOn } from '@shadestack/core/plugins'
-import { nodeThreadFactory, THREAD_DATABASE_POOL_MAX } from '../worker/threads'
+import { nodeThreadFactory, THREAD_DATABASE_POOL_MAX } from '../threads/thread-factory'
 import type { Runtime } from './runtime'
 
 /*

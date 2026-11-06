@@ -42,11 +42,11 @@ function notADecision(text, index, number) {
 
 /**
  * Files read: tracked or new text files, not lockfiles, migrations (their numbers are migrations') or binaries, and not
- * docs/'s dated plans and reviews or its archive: they cite the earlier records, which the index's table maps.
+ * the workspace's dated plans and reviews (`plans/`): they cite the earlier records, which the index's table maps.
  */
 export function isChecked(file) {
   return !/(^|\/)pnpm-lock\.yaml$/.test(file)
-    && !/^content\/4\.project\/4\.plans\//.test(file)
+    && !/^plans\//.test(file)
     && !/(^|\/)migrations\//.test(file)
     && !/\.(png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|pdf|zip|tgz|gz|mp4|webm|svg)$/i.test(file)
 }

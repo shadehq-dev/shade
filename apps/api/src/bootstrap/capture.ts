@@ -65,3 +65,13 @@ export async function onUnhandledRejection(
   const exit = options.exit ?? ((code: number) => process.exit(code))
   exit(1)
 }
+
+const reported = new Set<string>()
+
+/** Logs a recurring failure once per process instead of on every request. True the first time. */
+export function reportOnce(key: string, message: string, error: unknown): boolean {
+  if (reported.has(key)) return false
+  reported.add(key)
+  console.error(message, error)
+  return true
+}

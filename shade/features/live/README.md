@@ -9,7 +9,7 @@ How it works, and its rules: [Live updates](https://docs.shadehq.dev/developers/
 
 - `shade/kernel/plugins/define.ts`: `PluginRoute.live`, `LIVE_TOPIC` and `routeLiveProblems` (the loader refuses
   `live` on session or token routes, on other methods, without an `answer` or with a `cache`).
-- `shade/kernel/plugins/capabilities.ts`: the `live` capability's lines are the routes with `live` (`GET /order-status`);
+- `shade/kernel/plugins/capabilities/lines.ts`: the `live` capability's lines are the routes with `live` (`GET /order-status`);
   `features/live/server/manifest.ts` registers it, for both kinds of plugin (decision 0028), may be optional. An
   untrusted plugin's public GET route names its topic (`live: 'order:{id}'`) and it sends updates through the bridge
   (`live.send`); the controller streams a route that answers a whole Response, as the sandbox's do.

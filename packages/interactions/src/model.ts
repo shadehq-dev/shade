@@ -1,5 +1,5 @@
 import type { AngleValue, LengthValue, NumberValue, TimeValue, VarValue } from '@shadestack/styles'
-import type { Direction, Easing, ReducedMotion } from './runtime'
+import type { Direction, Easing, ReducedMotion } from './page-format'
 
 /*
  * A site's interactions, kept beside its node trees as styles are (decision 0015): keyed by tree id, each naming the
@@ -112,8 +112,6 @@ export interface SiteInteractions {
   version: typeof INTERACTIONS_VERSION
   trees: Record<string, Interaction[]>
 }
-
-export const emptyInteractions = (): SiteInteractions => ({ version: INTERACTIONS_VERSION, trees: {} })
 
 /** A time in milliseconds. */
 export const milliseconds = (time: TimeValue): number => time.unit === 's' ? time.value * 1000 : time.value

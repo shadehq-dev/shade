@@ -1,6 +1,9 @@
 import { parseInput, validation } from '@shadestack/core/services'
 import type { Context } from 'hono'
-import type * as z from 'zod'
+import * as z from 'zod'
+
+/** A JSON body wrapping an uploaded file (a package) that the service checks itself. */
+export const FileBody = z.object({ file: z.unknown() })
 
 /** Required route parameter, or VALIDATION when missing. */
 export function param(c: Context, name: string): string {

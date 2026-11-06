@@ -38,9 +38,6 @@ export interface ItemField {
   time?: boolean
 }
 
-/** Field kinds a frontend can show by themselves; relations, repeaters and links need a template. */
-export const SHOWABLE_KINDS: ReadonlySet<string> = new Set(['text', 'textarea', 'slug', 'email', 'url', 'number', 'select', 'toggle', 'date', 'image', 'richtext'])
-
 /** The item shape of a source, slimmed down for the site. */
 export function itemFieldsOf(fields: readonly FieldDescriptor[]): ItemField[] {
   return fields.map(field => ({

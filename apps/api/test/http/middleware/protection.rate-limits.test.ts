@@ -5,8 +5,7 @@ import * as tables from '@shadestack/core/tables'
 import { Hono } from 'hono'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../../../src/bootstrap/app'
-import { createRuntime } from '../../../src/bootstrap/runtime'
-import { loadConfig } from '../../../src/config'
+import { roleRuntime, testRuntime } from '../../testing/runtime'
 import type { AppEnv } from '../../../src/http/env'
 import { onError, resetUnavailableReports } from '../../../src/http/errors'
 import { rateLimit } from '../../../src/http/middleware/protection'
@@ -24,7 +23,6 @@ import { testRedis, type TestRedis } from '../../testing/redis'
  */
 
 const SITE = 'https://www.example.test'
-const CONFIG = { DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }
 
 describe.skipIf(!TEST_DATABASE_URL)('rate limits on Valkey, shared by the containers of an instance', () => {
   let test: TestDatabase
@@ -47,7 +45,7 @@ describe.skipIf(!TEST_DATABASE_URL)('rate limits on Valkey, shared by the contai
 
   /** A container: the real app on the test database, with the given Redis; Better Auth lets every attempt through. */
   function container(ports: RedisPorts = redis.connect()) {
-    const runtime = createRuntime(loadConfig(CONFIG), { redis: ports })
+    const runtime = testRuntime({}, { redis: ports })
     // Made on first use, as the runtime's are (core's auth-loader.ts).
     const auth = createTeamAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000' }).then((auth) => {
       vi.spyOn(auth.api, 'signInEmail').mockImplementation((async () => {
@@ -213,7 +211,7 @@ describe.skipIf(!TEST_DATABASE_URL)('rate limits on Valkey, shared by the contai
       ...sandboxed.server!.routes.map(route => [`${route.method} /sandboxed${route.path}`, { plugin: 'sandboxed', route }] as const)
     ])
     const withPlugins = () => {
-      const runtime = createRuntime(loadConfig({ ...CONFIG, SHADE_API_ROLE: 'public' }), { redis: redis.connect() })
+      const runtime = roleRuntime('public', { redis: redis.connect() })
       const loaded = { plugins: [], hooks: new Map(), schedules: [], routes }
       return createApp(Object.assign(runtime, { db: test.db, plugins: async () => loaded as unknown as LoadedPlugins }))
     }

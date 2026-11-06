@@ -19,6 +19,7 @@
  */
 export * from './names'
 export * from './limits'
+export * from './json-guard'
 export * from './values'
 export * from './model'
 export * from './properties'

@@ -26,7 +26,8 @@ self-host, with nothing behind a paywall.
 What changed against the old records:
 - Old 0046 is replaced (it was never accepted): no RG Digital registry, image registry or runner server.
 - Old 0057 point 5 published to "RG Digital's registry" with `access: 'restricted'`: packages go to the public npm
-  registry under the `@shadestack` scope, which RG Digital owns. The script's registry option stays.
+  registry under the `@shadestack` scope, which RG Digital owns, with `access: 'public'`. The script's registry option
+  stays, with npm's public registry as its default.
 - Old 0023 (everything FSL) and old 0073 (core under the BSL with an AGPL-3.0 future, the SDK and the framework
   packages under the FSL) are replaced: all of SHADE's code is Apache-2.0 (point 3). Old 0073's "public now" was
   changed the same day to "public at the first stable release".
@@ -51,14 +52,15 @@ What changed against the old records:
      package's version), packs it with pnpm and checks the tarball: SHADE's version, no `workspace:` left, every
      relative import inside the package, every other import declared, the licence (point 3). The SDK depends on
      `@shadestack/core` at SHADE's exact version and imports core through it (`@shadestack/core/internal/<path>`, which
-     core has only as published), never carrying core's files. The registry comes from configuration (`--registry`, else
-     `SHADE_REGISTRY_URL`; https only); the token from the release runner's npm configuration, never the repository. It
-     is a dry run unless given `--publish`: a registry in the environment is never enough. The packages stay `private`
-     in the workspace, so a stray `pnpm publish` refuses them.
-   - **To be built for npm:** `publishConfig.access` from `restricted` to `public`, the release job on GitHub's runners
-     with npm's token, and `shade-plugin init` writing a plain dependency on the published SDK from npm. Until then
-     `init` with `--registry` writes the range and an `.npmrc` for that registry (token from `SHADE_REGISTRY_TOKEN`,
-     never written down), and without one keeps the workspace's SDK (`workspace:^`).
+     core has only as published), never carrying core's files. Every package is `publishConfig.access: 'public'` (the
+     script refuses another): frontends and plugins install them from npm, and each one's `@shadestack` dependencies
+     must be installable too. The registry is npm's public one unless `--registry` names another (https only); the
+     token comes from the release runner's npm configuration, never the repository. It is a dry run unless given
+     `--publish`. The packages stay `private` in the workspace, so a stray `pnpm publish` refuses them.
+   - **`shade-plugin init`** writes a plugin that depends on the workspace's SDK (`workspace:^`), where plugins are
+     developed; outside the workspace a plugin depends on the published SDK from npm, with no `.npmrc`.
+   - **To be built for npm:** the release job on GitHub's runners with npm's token, and `init` depending on the
+     published SDK from npm once it is there.
    - **Images to GitHub Container Registry**, built once per release by CI, tagged by version (`1.4.0`) and channel
      (`stable`) (old 0017); instances pull them. Waves, pinning and backups before migrations are in
      [0002](0002-an-instance-anywhere-docker-runs.md). Pushing to GHCR is to be built.
@@ -202,8 +204,8 @@ What changed against the old records:
 | --- | --- | --- |
 | Publishing what the packages don't use (tests, `.env`, fixtures, other code) or something broken | Each package staged with only the files its entry points reach; the tarball checked | `scripts/release-packages.test.ts`: "takes exactly the files its entry points reach, with the files they read beside them", "refuses a version other than SHADE’s, a dependency that is not published, and a staged import that leaves the package", "stages SHADE's own SDK without core's files, depending on @shadestack/core at SHADE's version exactly" |
 | The SDK shipping a copy of core's files, or depending on another core version | The SDK imports core through `@shadestack/core` at SHADE's exact version; the tarball is checked | `release-packages.test.ts`: "refuses an SDK tarball that holds core's files, or doesn't depend on core at SHADE's exact version, or imports what core doesn't give" |
-| Publishing by mistake, to a registry over plain http, or with a token in a repository | Only the script publishes, only with `--publish`, only to an https registry it is given; tokens from the runner's npm configuration | `release-packages.test.ts`: "publishes only to an https registry it is given", "is a dry run unless told to publish, whatever registry the environment names" |
-| A new plugin installing someone else's `@shadestack/plugin-sdk` (dependency confusion) | RG Digital owns the `@shadestack` scope on npm; until the first publish, `init` writes a range only with an `.npmrc` for the registry it is given | `shade/plugin-sdk/tools/template.test.ts`: "depends on the published SDK of this SHADE version from the registry it is given, else on the workspace’s, never on the public npm registry (decision 0020)"; owning the scope is an npm account setting, not a test |
+| Publishing by mistake, to a registry over plain http, or with a token in a repository | Only the script publishes, only with `--publish`, only over https (npm's registry unless another is given); tokens from the runner's npm configuration | `release-packages.test.ts`: "publishes only to an https registry, npm’s public one unless another is given", "is a dry run unless told to publish" |
+| A new plugin installing someone else's `@shadestack/plugin-sdk` (dependency confusion) | RG Digital owns the `@shadestack` scope on npm; `init` depends on the workspace's SDK | `shade/plugin-sdk/test/tools/template.test.ts`: "depends on the workspace’s SDK and needs no .npmrc (decision 0020)"; owning the scope is an npm account setting, not a test |
 | A package carrying the wrong licence, or without its LICENSE and NOTICE | Every `license` field Apache-2.0, the root's LICENSE the Apache License and its NOTICE SHADE's, no package with a licence file of its own; checked again in the packed tarballs | `release-packages.test.ts`: "finds every package Apache-2.0 under the repository's LICENSE and NOTICE, and refuses another field or file", "holds for SHADE's own packages, and their dry-run tarballs carry LICENSE and NOTICE" |
 | A fork hiding where it comes from | The About screen shows the `NOTICE` read from the build, which a fork must keep | `apps/api/src/about.test.ts`: "reads the build's NOTICE and third-party list beside the server, whichever folder below it runs" |
 | A secret in a public repository's history | The whole history scanned before going public; gitleaks on every change | gitleaks (`pnpm security:scan secrets`); `scripts/ci-security.test.ts`: "keeps no token in the checkout it mounts into gitleaks' container" |
@@ -242,3 +244,5 @@ What changed against the old records:
 - 28 October 2026: the licence became Apache-2.0 for all of SHADE's code, replacing the BSL and FSL split; the brand
   stays RG Digital's; contributions under the DCO.
 - 6 November 2026: `shade-site`, `shade-plugin-website` and `shade-host` go public at the first stable release too.
+- 6 November 2026: every package `access: 'public'` on npm, the release script's registry npm's public one by
+  default (`SHADE_REGISTRY_URL` gone), and `shade-plugin init` without `--registry` and its `.npmrc`.

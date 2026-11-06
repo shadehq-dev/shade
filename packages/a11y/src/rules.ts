@@ -91,6 +91,3 @@ export const RULES = {
 export type RuleId = keyof typeof RULES
 
 export const RULE_IDS = Object.keys(RULES) as RuleId[]
-
-/** The severity of a rule (own keys only). */
-export const severityOf = (rule: RuleId): Severity => RULES[rule].severity

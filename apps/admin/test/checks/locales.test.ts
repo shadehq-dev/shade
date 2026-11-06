@@ -1,17 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { ADMIN_LOCALES } from '../../modules/shade-features'
-
-const root = fileURLToPath(new URL('../../../../', import.meta.url))
-
-/** Every folder of admin texts: the app's own and each feature's (a plugin checks its own: checkPluginTexts). */
-function localeDirs(): string[] {
-  const dirs = [join(root, 'apps/admin/i18n/locales')]
-  for (const feature of readdirSync(join(root, 'shade/features'))) dirs.push(join(root, 'shade/features', feature, 'admin/locales'))
-  return dirs.filter(dir => existsSync(dir))
-}
+import { localeDirs, root } from '../testing/locales'
 
 function keys(value: unknown, prefix = ''): string[] {
   if (typeof value === 'string') return [prefix]

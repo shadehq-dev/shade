@@ -11,7 +11,7 @@ import { defineCollection } from '@shadestack/plugin-sdk/shared'
 import { sql } from 'drizzle-orm'
 import { pgTable } from 'drizzle-orm/pg-core'
 import * as z from 'zod'
-import { registerPluginModules } from '../../../src/plugin-modules'
+import { registerPluginModules } from '../../../src/plugins/plugin-modules'
 
 const [folder, flag] = process.argv.slice(2)
 if (flag !== '--no-hooks') registerPluginModules([folder!])

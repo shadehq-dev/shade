@@ -207,7 +207,7 @@ What changed against the old records:
      to 10 weight bands add a surcharge on top of the country's amount (or the shop's one amount); the heaviest band the
      parcel reaches counts, and below the lightest band nothing is added. Free shipping still wins: a shop that doesn't
      want that for heavy goods leaves the free-shipping amount at 0. The cart gets each line's weight and the bands from
-     `GET /api/v1/user/commerce/cart`. Heavy orders are not split into several parcels: a shop that needs it sets a
+     `GET /api/v1/user/commerce/cart/view`. Heavy orders are not split into several parcels: a shop that needs it sets a
      high band.
    - **One calculation** (`shared/vat.ts`: `chargeOrder`, `shippingFor`) serves the cart in the browser and the checkout
      on the server, so they always agree. Each order keeps what was charged: line prices and rates (`numeric(4,1)`: 5.5,

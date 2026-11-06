@@ -138,3 +138,42 @@ test('sorts and lists the library, and replaces a file in place', async ({ page 
   await detail.getByRole('button', { name: 'Close' }).click()
   await page.getByRole('button', { name: 'Show as a grid' }).click()
 })
+
+test('shows a wide logo whole in its tile, and remembers the tile size', async ({ page }) => {
+  await page.goto('/media')
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'wide-logo.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="48" viewBox="0 0 200 48"><rect width="200" height="48" fill="#171717"/><text x="100" y="32" font-size="24" text-anchor="middle" fill="#fafafa">Voorbeeld</text></svg>')
+  })
+  const tile = page.getByRole('button', { name: 'wide-logo.svg, no alt text' })
+  await expect(tile).toBeVisible()
+
+  // Contained, not cropped: the whole logo shows, centred on the tile.
+  const img = tile.locator('img')
+  await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true)
+  expect(await img.evaluate(el => getComputedStyle(el).objectFit)).toBe('contain')
+
+  // Three sizes, medium first; the grid gets fewer columns as the tiles grow.
+  const sizes = page.getByRole('group', { name: 'Tile size' })
+  await expect(sizes.getByRole('button', { name: 'Medium tiles' })).toHaveAttribute('aria-pressed', 'true')
+  const grid = page.getByTestId('media-grid')
+  const columns = () => grid.evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length)
+  const medium = await columns()
+  await sizes.getByRole('button', { name: 'Small tiles' }).click()
+  await expect.poll(columns).toBeGreaterThan(medium)
+  // Keyboard: the buttons are reached with Tab and pressed with Enter or Space.
+  await sizes.getByRole('button', { name: 'Large tiles' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(sizes.getByRole('button', { name: 'Large tiles' })).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(columns).toBeLessThan(medium)
+
+  // Remembered in this browser.
+  await page.reload()
+  await expect(page.getByRole('group', { name: 'Tile size' }).getByRole('button', { name: 'Large tiles' })).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(columns).toBeLessThan(medium)
+  // Sizes only apply to the grid: the list has none.
+  await page.getByRole('button', { name: 'Show as a list' }).click()
+  await expect(page.getByRole('group', { name: 'Tile size' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Show as a grid' }).click()
+})

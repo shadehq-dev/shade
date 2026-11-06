@@ -4,7 +4,7 @@ import { guardedFetch, OUTBOUND_TIMEOUT_MS, OutboundFailure, OutboundRefusal, ty
 /*
  * Calling a webhook an admin entered (the frontends' build hooks, and the Webhooks screen's addresses with a signed
  * body, decision 0010 point 20). It goes out through `guardedFetch`
- * (`kernel/outbound.ts`, the way out plugins use too): https only, strictly (`kernel/build-hooks.ts`, the rule the
+ * (`kernel/outbound.ts`, the way out plugins use too): https only, strictly (`buildHookProblem`, publishing's rule the
  * input schema saves by), and every address the host resolves to must be public, with no exception. The connection
  * goes to the address that was checked (no second lookup, so DNS rebinding can't swap it), 10 seconds and 5 MB at
  * most. Redirects are not followed (a redirect is reported, never called), and what is kept of a failure is the
@@ -13,9 +13,6 @@ import { guardedFetch, OUTBOUND_TIMEOUT_MS, OutboundFailure, OutboundRefusal, ty
 
 /** Whether an IP address is in our own network (`kernel/internal-networks.ts`, shared with plugins' outgoing calls). */
 export { isInternalAddress }
-
-/** The build hook's mask in the admin and its redirect message (`kernel/build-hooks.ts`, browser-safe). */
-export { buildHookRedirectMessage, isMaskedWebhook, maskWebhook, webhookRedirectMessage } from './build-hooks'
 
 export interface WebhookResult {
   ok: boolean

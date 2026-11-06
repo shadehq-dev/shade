@@ -1,13 +1,14 @@
-import { createHookRunner, memoryCoordination, type HookHandlers } from '@shadestack/core/services'
+import { createHookRunner, type HookHandlers } from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import type { BackgroundSchedule } from '@shadestack/core/plugins'
 import * as tables from '@shadestack/core/tables'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '../../src/config'
 import { baseContext } from '../../src/http/context'
 import { hookFailures, onUnhandledRejection, sandboxCrashes } from '../../src/bootstrap/capture'
-import { createRuntime, type Runtime } from '../../src/bootstrap/runtime'
+import type { Runtime } from '../../src/bootstrap/runtime'
 import { startBackground } from '../../src/bootstrap/worker'
+import { memoryRedis } from '../testing/redis'
+import { testRuntime } from '../testing/runtime'
 
 /*
  * The capture points of the API process (decision 0019), each on a real runtime whose error log is a test database:
@@ -21,8 +22,7 @@ describe.skipIf(!TEST_DATABASE_URL)('where the API catches what fails (decision 
     vi.spyOn(console, 'error').mockImplementation(() => {})
     // Nothing listens on port 1: the runtime's own pool is never used, its error log is the test database.
     // Redis's ports in memory (the scheduler's leases, the worker's heartbeat).
-    const ports = memoryCoordination()
-    runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }), { redis: { ports, ping: async () => {}, healthy: async () => true, close: async () => {} } })
+    runtime = testRuntime({}, { redis: memoryRedis() })
     Object.assign(runtime, { db: test.db })
     // No plugins until a test loads its own: a report's onErrorReported hooks never reach the real loader, whose
     // failure (on the unused pool) would be a second row in the log.

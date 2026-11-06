@@ -28,6 +28,12 @@
       "sortLabel": "Sort",
       "gridView": "Show as a grid",
       "listView": "Show as a list",
+      "tileSize": {
+        "label": "Tile size",
+        "small": "Small tiles",
+        "medium": "Medium tiles",
+        "large": "Large tiles"
+      },
       "sort": {
         "-createdAt": "Newest first",
         "createdAt": "Oldest first",

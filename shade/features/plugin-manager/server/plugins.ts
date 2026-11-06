@@ -177,7 +177,7 @@ export async function switchPlugin(
       const ready = await readyCapabilities(tx)
       const notSetUp = missingCapabilities(plugin, ready)
       // Users' accounts are the users capability's setting (plugin platform design §3.4): said in its own sentence.
-      if (notSetUp.includes('user-accounts')) throw conflict(capabilityRefusal(name, 'users', 'not-set-up', 'en'))
+      if (notSetUp.includes('user-accounts')) throw conflict(capabilityRefusal(name, 'users', 'not-set-up'))
       if (notSetUp.length) throw conflict({ key: 'pluginManager.errors.needsSetUp', params: { plugin: name, services: notSetUp.join(', ') } }, `"${name}" needs ${notSetUp.join(', ')} to be set up first`)
       if (needsSetup(plugin, row, ready)) throw conflict({ key: 'pluginManager.errors.needsSettings', params: { plugin: name } }, `"${name}" needs setup first: fill in its required settings`)
       const missing = Object.keys(requiredPlugins(plugin)).filter(required => !all.get(required)?.enabled)

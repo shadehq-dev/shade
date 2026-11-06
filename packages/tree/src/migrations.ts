@@ -1,4 +1,4 @@
-import { parseFormula } from '@shadestack/expressions'
+import { isRecord, parseFormula } from '@shadestack/expressions'
 import { inputProblem, type TreeLimits } from './limits'
 import { SCHEMA_VERSION } from './nodes'
 import { validateTree, type TreeIssue, type ValidateTreeOptions, type ValidateTreeResult } from './validate'
@@ -34,8 +34,6 @@ export class MigrationError extends Error {
     super(message)
   }
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
 
 /**
  * Version 1 to 2 (decision 0014): every expression placeholder `{ expr }` (in a binding, and an Each's key) is parsed

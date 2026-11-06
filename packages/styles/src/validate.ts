@@ -1,3 +1,4 @@
+import { plainCopy } from './json-guard'
 import { inputProblem, LIMITS } from './limits'
 import {
   MODES, PSEUDO_ELEMENTS, STATES, STYLES_VERSION, VARIABLE_TYPES,
@@ -264,19 +265,6 @@ export function validateStyles(untrusted: unknown): ValidateStylesResult {
   }
   if (input.local !== undefined) checkLocal(check, input.local)
   return check.issues.length ? { ok: false, issues: check.result() } : { ok: true, styles: input as unknown as StyleSheet }
-}
-
-/**
- * A JSON copy of `value`, read once: no getters, prototypes, symbols, functions or `undefined` survive it. Not ok when
- * the value can't be written as JSON (a BigInt, a cycle, a throwing getter).
- */
-function plainCopy(value: unknown): { ok: true, value: unknown } | { ok: false } {
-  try {
-    const text = JSON.stringify(value)
-    return text === undefined ? { ok: false } : { ok: true, value: JSON.parse(text) as unknown }
-  } catch {
-    return { ok: false }
-  }
 }
 
 function checkBreakpoints(check: Checker, value: unknown): void {

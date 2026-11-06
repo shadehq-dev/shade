@@ -4,11 +4,10 @@ import * as tables from '@shadestack/core/tables'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../../src/bootstrap/app'
-import { createRuntime } from '../../src/bootstrap/runtime'
 import type { RedisPorts } from '../../src/redis/driver'
 import { memoryRedis } from '../testing/redis'
-import { loadConfig } from '../../src/config'
 import { baseContext } from '../../src/http/context'
+import { testRuntime } from '../testing/runtime'
 
 /*
  * Confirming a user's address takes the link and the account's password (decision 0006, pre-account hijacking):
@@ -38,7 +37,7 @@ describe.skipIf(!TEST_DATABASE_URL)('confirming a user’s address', () => {
 
   /** The real app on the test database; the users' emails are kept here instead of sent. */
   function app() {
-    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }), { redis })
+    const runtime = testRuntime({}, { redis })
     const userAuth = createUserAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000', siteOrigin: async () => SITE, sendMail: async mail => void mails.push(mail) })
     Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE })
     Object.defineProperty(runtime, 'userAuth', { value: userAuth })
@@ -52,7 +51,7 @@ describe.skipIf(!TEST_DATABASE_URL)('confirming a user’s address', () => {
    */
   async function appWithInbox(inbox: Sent[]) {
     await test.db.insert(tables.capabilitySettings).values({ name: 'email', settings: { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'site@example.test', smtp: { host: 'smtp.example.test', port: 587, secure: false, username: '' } } })
-    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }), { redis })
+    const runtime = testRuntime({}, { redis })
     const ctx = { ...baseContext(runtime, 'api'), db: test.db, mail: { send: async (message: Sent) => void inbox.push(message) } }
     const userAuth = createUserAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000', siteOrigin: async () => SITE, sendMail: mail => sendUserMail(ctx, mail) })
     Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE })

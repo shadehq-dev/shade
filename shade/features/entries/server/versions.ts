@@ -1,0 +1,118 @@
+import { and, count, desc, eq } from 'drizzle-orm'
+import type * as z from 'zod'
+import type { EntryVersion, EntryVersionSummary } from '../shared/entries'
+import type { DbOrTx } from '../../../kernel/db'
+import { ListQuery, type Paginated } from '../../../kernel/common'
+import type { ServiceContext } from '../../../kernel/context'
+import { notFound, parseInput } from '../../../kernel/errors'
+import { normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers'
+import { teamMembers } from '../../team/server'
+import { can, idColumn, inLanguage, keyOf, languageOf, type Key } from './entry-rows'
+import { loadData, type Row } from './mapping'
+import { column, resolveModel, type Model } from './model'
+import { loadTranslations, type Translations } from './translations'
+
+/*
+ * An entry's version history, read: the list, one snapshot with its text in a language. Restoring one is a write and
+ * stays in collections.ts.
+ */
+
+/** Version history, newest first, without data. Permission: read. NOT_FOUND for unknown entries. */
+export async function listEntryVersions(
+  ctx: ServiceContext,
+  slug: string,
+  id: string,
+  query: z.input<typeof ListQuery>
+): Promise<Paginated<EntryVersionSummary>> {
+  const model = resolveModel(slug)
+  can(ctx, model, 'read')
+  return listVersions(ctx, model, id, query)
+}
+
+export async function listVersions(ctx: ServiceContext, model: Model, id: string, query: z.input<typeof ListQuery>): Promise<Paginated<EntryVersionSummary>> {
+  const key = keyOf(model, id)
+  const parsed = parseInput(ListQuery, query)
+  const [row] = await ctx.db.select().from(model.main.table).where(eq(idColumn(model), key)) as Row[]
+  if (!row) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
+  if (!model.versions) return { items: [], total: 0, page: parsed.page, perPage: parsed.perPage }
+
+  const versions = model.versions.table
+  const where = eq(column(versions, 'parent_id'), key)
+  const { limit, offset } = pageOf(parsed)
+  const [rows, [total]] = await Promise.all([
+    ctx.db
+      .select({
+        id: column(versions, 'id'),
+        note: column(versions, 'version_note'),
+        authorId: column(versions, 'version_author_id'),
+        authorName: teamMembers.name,
+        createdAt: column(versions, 'version_created_at')
+      })
+      .from(versions)
+      .leftJoin(teamMembers, eq(teamMembers.id, column(versions, 'version_author_id')))
+      .where(where)
+      .orderBy(desc(column(versions, 'version_created_at')), desc(column(versions, 'id')))
+      .limit(limit)
+      .offset(offset) as Promise<{ id: string, note: string | null, authorId: string | null, authorName: string | null, createdAt: Date }[]>,
+    ctx.db.select({ value: count() }).from(versions).where(where)
+  ])
+  return {
+    items: rows.map(version => ({
+      id: version.id,
+      entryId: String(key),
+      note: version.note,
+      authorId: version.authorId,
+      authorName: version.authorName,
+      createdAt: toIso(version.createdAt),
+      isPublished: version.id === row.publishedVersionId
+    })),
+    total: total?.value ?? 0,
+    page: parsed.page,
+    perPage: parsed.perPage
+  }
+}
+
+/** One snapshot with data (preview, diff). Permission: read. NOT_FOUND unless it belongs to the entry. */
+export async function getEntryVersion(ctx: ServiceContext, slug: string, id: string, versionId: string, options: { locale?: string } = {}): Promise<EntryVersion> {
+  const model = resolveModel(slug)
+  can(ctx, model, 'read')
+  return readVersionIn(ctx.db, model, id, versionId, options.locale)
+}
+
+/** A version with its text in `locale` (falling back where missing); the default language without one. */
+export async function readVersionIn(db: DbOrTx, model: Model, id: string, versionId: string, requested: string | undefined): Promise<EntryVersion> {
+  const locale = await languageOf(db, requested)
+  const version = await readVersion(db, model, keyOf(model, id), versionId)
+  if (!locale) return version
+  const { translations, ...rest } = version
+  return inLanguage(model, rest, locale, translations)
+}
+
+export async function readVersion(db: DbOrTx, model: Model, key: Key, versionId: string): Promise<EntryVersion & { translations: Translations }> {
+  const versionKey = normalizeUuid(versionId)
+  if (!model.versions || !versionKey) throw notFound({ key: 'common.errors.versionNotFound' }, 'Version not found')
+  const versions = model.versions.table
+  const rows = await db.select().from(versions)
+    .where(and(eq(column(versions, 'id'), versionKey), eq(column(versions, 'parent_id'), key))) as Row[]
+  const version = rows[0]
+  if (!version) throw notFound({ key: 'common.errors.versionNotFound' }, 'Version not found')
+  const [[data], [translations], [main], author] = await Promise.all([
+    loadData(db, model.versions, model.fields, rows),
+    loadTranslations(db, model.versions, model.fields, rows),
+    db.select({ publishedVersionId: column(model.main.table, 'published_version_id') }).from(model.main.table).where(eq(idColumn(model), key)) as Promise<{ publishedVersionId: string | null }[]>,
+    version.versionAuthorId
+      ? db.select({ name: teamMembers.name }).from(teamMembers).where(eq(teamMembers.id, version.versionAuthorId as string))
+      : Promise.resolve([])
+  ])
+  return {
+    id: versionKey,
+    entryId: String(key),
+    note: (version.versionNote as string | null) ?? null,
+    authorId: (version.versionAuthorId as string | null) ?? null,
+    authorName: author[0]?.name ?? null,
+    createdAt: toIso(version.versionCreatedAt as Date),
+    isPublished: main?.publishedVersionId === versionKey,
+    data: data!,
+    translations: translations!
+  }
+}

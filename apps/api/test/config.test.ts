@@ -1,17 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { legacyEnvWarnings, loadConfig, REDIS_URL_MISSING, redisUrlProblem } from '../src/config'
-
-describe('legacyEnvWarnings', () => {
-  it('names each variable still called LEGACY_ and what SHADE reads instead', () => {
-    expect(legacyEnvWarnings({ LEGACY_API_ROLE: 'all', SHADE_API_URL: 'x', PATH: '/bin' })).toEqual([
-      'LEGACY_API_ROLE is ignored: SHADE reads SHADE_API_ROLE (compare your .env with .env.example)'
-    ])
-  })
-
-  it('says nothing for a current environment', () => {
-    expect(legacyEnvWarnings({ SHADE_API_ROLE: 'all' })).toEqual([])
-  })
-})
+import { loadConfig, REDIS_URL_MISSING, redisUrlProblem } from '../src/config'
 
 /** What loadConfig prints before it exits, for an environment it refuses. */
 function refusal(env: NodeJS.ProcessEnv): string[] {

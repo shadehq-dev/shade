@@ -4,11 +4,11 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import { afterAll, describe, expect, it } from 'vitest'
-import { closureOf, exportedAs, exportTarget, importedModules, LICENCE, licenceProblems, packedProblems, releaseOptions, releasePackages, shadeVersion, stagePlan, stagePlans, stagedProblems, tarballPaths, workspacePackages } from '../../scripts/release-packages.mjs'
+import { closureOf, exportedAs, exportTarget, importedModules, LICENCE, licenceProblems, NPM_REGISTRY, packedProblems, releaseOptions, releasePackages, shadeVersion, stagePlan, stagePlans, stagedProblems, tarballPaths, workspacePackages } from '../../scripts/release-packages.mjs'
 
 /*
  * The release of the SDK and the framework packages (decisions 0009, 0020; `pnpm release:packages`). Publishing needs
- * RG Digital's registry, so what is tested is how a package is staged and checked: on a small repository of its own
+ * npm's token, so what is tested is how a package is staged and checked: on a small repository of its own
  * here, and on SHADE's own packages by the dry run (`pnpm release:packages --dry-run`).
  */
 
@@ -23,11 +23,11 @@ const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
 
 // A core with a feature, an SDK inside it that reaches into core, and a framework package on core.
 write('shade/kernel/version.ts', 'export const SHADE_VERSION = \'0.4.0\'\n')
-write('shade/package.json', json({ name: '@x/shade', version: '0.4.0', license: 'Apache-2.0', private: true, type: 'module', exports: { './blocks': './blocks.ts' }, publishConfig: { access: 'restricted' }, dependencies: { 'zod': '^4.0.0', '@x/sdk': 'workspace:*' }, devDependencies: { vitest: '^5.0.0' } }))
+write('shade/package.json', json({ name: '@x/shade', version: '0.4.0', license: 'Apache-2.0', private: true, type: 'module', exports: { './blocks': './blocks.ts' }, publishConfig: { access: 'public' }, dependencies: { 'zod': '^4.0.0', '@x/sdk': 'workspace:*' }, devDependencies: { vitest: '^5.0.0' } }))
 write('shade/blocks.ts', 'import * as z from \'zod\'\nimport { helper } from \'./features/helper\'\n// import nothing from \'left-pad\'\nexport const blocks = [helper, z]\n')
 write('shade/features/helper.ts', 'export const helper = \'import x from "not-a-module"\'\n')
 write('shade/features/unused.ts', 'export const unused = 1\n')
-write('shade/plugin-sdk/package.json', json({ name: '@x/sdk', version: '0.4.0', license: 'Apache-2.0', private: true, type: 'module', exports: { './server': './server.ts', './site': './site.ts', './database': './database.ts' }, bin: { 'x-plugin': './bin/x.mjs' }, publishConfig: { access: 'restricted' }, dependencies: { tsx: '^4.0.0' } }))
+write('shade/plugin-sdk/package.json', json({ name: '@x/sdk', version: '0.4.0', license: 'Apache-2.0', private: true, type: 'module', exports: { './server': './server.ts', './site': './site.ts', './database': './database.ts' }, bin: { 'x-plugin': './bin/x.mjs' }, publishConfig: { access: 'public' }, dependencies: { tsx: '^4.0.0' } }))
 // What the SDK reaches besides core: core's own entry point, and a repository script (no package's) with its setup.
 write('shade/plugin-sdk/site.ts', 'export { blocks } from \'../blocks\'\n')
 write('shade/plugin-sdk/database.ts', 'import { url } from \'../../scripts/db.mjs\'\nexport const setup = new URL(\'../../scripts/setup.ts\', import.meta.url)\nexport { url }\n')
@@ -39,7 +39,7 @@ write('shade/plugin-sdk/bin/x.mjs', 'import { register } from \'tsx/esm/api\'\nr
 write('shade/plugin-sdk/cli.ts', 'import { readFileSync } from \'node:fs\'\nexport const theme = readFileSync(new URL(\'./theme.css\', import.meta.url), \'utf8\')\n')
 write('shade/plugin-sdk/theme.css', ':root { color: red }\n')
 write('shade/plugin-sdk/CHANGELOG.md', '# Changelog\n')
-write('packages/client/package.json', json({ name: '@x/client', version: '0.4.0', license: 'Apache-2.0', private: true, type: 'module', exports: { '.': './src/index.ts' }, publishConfig: { access: 'restricted' }, dependencies: { '@x/shade': 'workspace:*' }, devDependencies: { 'left-pad': '^1.0.0' } }))
+write('packages/client/package.json', json({ name: '@x/client', version: '0.4.0', license: 'Apache-2.0', private: true, type: 'module', exports: { '.': './src/index.ts' }, publishConfig: { access: 'public' }, dependencies: { '@x/shade': 'workspace:*' }, devDependencies: { 'left-pad': '^1.0.0' } }))
 write('packages/client/src/index.ts', 'export { blocks } from \'@x/shade/blocks\'\nexport const pad = async () => (await import(\'left-pad\')).default\n')
 write('packages/unpublished/package.json', json({ name: '@x/unpublished', version: '0.0.1', private: true, exports: { '.': './index.ts' } }))
 write('packages/unpublished/index.ts', 'export {}\n')
@@ -93,7 +93,7 @@ describe('staging a package to publish', () => {
       exports: { './server': './server.ts', './site': './site.ts', './database': './database.ts' },
       bin: { 'x-plugin': './bin/x.mjs' },
       dependencies: { '@x/shade': '0.4.0', 'tsx': '^4.0.0' },
-      publishConfig: { access: 'restricted', registry: 'https://packages.example.org/' }
+      publishConfig: { access: 'public', registry: 'https://packages.example.org/' }
     })
   })
 
@@ -162,11 +162,12 @@ describe('staging a package to publish', () => {
     expect(client.problems).toEqual(['packages/client/src/index.ts imports left-pad, which @x/client does not depend on (only a devDependency, or none)'])
   })
 
-  it('refuses a version other than SHADE’s, a dependency that is not published, and a staged import that leaves the package', () => {
+  it('refuses a package that is not public, a version other than SHADE’s, a dependency that is not published, and a staged import that leaves the package', () => {
     write('packages/client/package.json', json({ name: '@x/client', version: '0.3.9', license: 'Apache-2.0', private: true, type: 'module', exports: { '.': './src/index.ts' }, publishConfig: {}, dependencies: { '@x/shade': 'workspace:*', '@x/unpublished': 'workspace:*' } }))
     write('packages/client/src/index.ts', 'export { blocks } from \'@x/shade/blocks\'\nexport * from \'@x/unpublished\'\n')
     const workspace = workspacePackages(repo)
     expect(stagePlan(workspace.find(each => each.manifest.name === '@x/client')!, workspace, '0.4.0', undefined, repo).problems).toEqual([
+      '@x/client: its publishConfig says access undefined, not "public": frontends and plugins install it from npm',
       '@x/client is 0.3.9; SHADE is 0.4.0, and its packages move with it',
       '@x/client depends on @x/unpublished, which is not published (no publishConfig)'
     ])
@@ -195,19 +196,19 @@ describe('staging a package to publish', () => {
     expect(tarballPaths(tarball)).toEqual(['package/package.json', 'package/src/index.ts'])
   })
 
-  it('publishes only to an https registry it is given', () => {
-    expect(() => releasePackages({ dryRun: false, repo })).toThrow('Publishing needs the registry')
+  it('publishes only to an https registry, npm’s public one unless another is given', () => {
     expect(() => releasePackages({ dryRun: false, registry: 'http://packages.example.org/', repo })).toThrow('must be an https:// address')
+    expect(() => releasePackages({ dryRun: true, registry: 'http://packages.example.org/', repo })).toThrow('must be an https:// address')
   })
 
-  it('is a dry run unless told to publish, whatever registry the environment names', () => {
-    const env = { SHADE_REGISTRY_URL: 'https://packages.example.org/' }
-    expect(releaseOptions([], env)).toEqual({ dryRun: true, registry: 'https://packages.example.org/' })
-    expect(releaseOptions(['--dry-run'], env)).toEqual({ dryRun: true, registry: 'https://packages.example.org/' })
-    expect(releaseOptions(['--registry', 'https://other.example.org/'], {})).toEqual({ dryRun: true, registry: 'https://other.example.org/' })
-    expect(releaseOptions(['--publish'], env)).toEqual({ dryRun: false, registry: 'https://packages.example.org/' })
-    expect(() => releaseOptions(['--publish', '--dry-run'], env)).toThrow('not both')
-    expect(() => releaseOptions(['--pubish'], env)).toThrow('Unknown argument --pubish')
+  it('is a dry run unless told to publish', () => {
+    expect(releaseOptions([])).toEqual({ dryRun: true, registry: NPM_REGISTRY })
+    expect(releaseOptions(['--dry-run'])).toEqual({ dryRun: true, registry: NPM_REGISTRY })
+    expect(releaseOptions(['--registry', 'https://other.example.org/'])).toEqual({ dryRun: true, registry: 'https://other.example.org/' })
+    expect(releaseOptions(['--publish'])).toEqual({ dryRun: false, registry: NPM_REGISTRY })
+    expect(() => releaseOptions(['--publish', '--registry'])).toThrow('--registry needs an https:// address')
+    expect(() => releaseOptions(['--publish', '--dry-run'])).toThrow('not both')
+    expect(() => releaseOptions(['--pubish'])).toThrow('Unknown argument --pubish')
   })
 })
 
