@@ -100,7 +100,7 @@ export function buildOpenApi(described: readonly DescribedRoute[], plugins: read
       description: 'The content API (for sites and other frontends, with a read token) and the user API (for browsers on the site). Breaking changes come as /api/v2.'
     },
     tags: [
-      { name: 'Content', description: 'Read published content. Needs an API token with read scope: `Authorization: Bearer <token>`.' },
+      { name: 'Content', description: 'Read published content. Needs a read token: `Authorization: Bearer <token>`.' },
       { name: 'Visitor', description: 'Called by visitors\' browsers on the site; CORS allows the site\'s origin.' },
       { name: 'Data', description: 'Manage collections from other systems (decision 0017). Needs a data token: `Authorization: Bearer <token>`; it reaches only the collections it was given, read or write.' },
       // A plugin's routes, under its name: called by visitors' browsers like the User routes (decision 0011).
