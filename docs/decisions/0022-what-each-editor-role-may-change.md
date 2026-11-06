@@ -75,7 +75,7 @@ What was there before C6:
 | Lifting a lock and changing what it kept in one save | The locks read are the stored version's; changing the locks is a designer's | `packages/tree/src/rights.test.ts`: "keeps locked fields and the locks themselves, even lifted in the same save" |
 | A builder adding raw elements, or removing a designer's part with the component around it | A builder adds only component instances; a structure lock inside a removed component refuses the removal | `rights.test.ts`: "keeps elements and locked parts from a builder", "removes a component with what fills its slots, but not past a lock inside it" |
 | A locked element's own styles changed through the styles save | The styles save compares the local styles of nodes with a `styles` lock with what is stored, for whoever isn't a designer | `plugins/website/server/styles.ts`: `assertStyleLocksKept` |
-| The editor letting someone build a page the save will refuse | The editor checks each change with the same `editProblems`, against the saved page | `plugins/website/e2e/editor.spec.ts`: "locks parts of a page as a designer, and holds a content editor to texts and to the locks (C6)" |
+| The editor letting someone build a page the save will refuse | The editor checks each change with the same `editProblems`, against the saved page | `plugins/website/e2e/editor-settings-and-styles.spec.ts`: "locks parts of a page as a designer, and holds a content editor to texts and to the locks (C6)" |
 
 ## Consequences
 - A team can give client staff a custom role that changes only texts and media, or one that builds pages from the

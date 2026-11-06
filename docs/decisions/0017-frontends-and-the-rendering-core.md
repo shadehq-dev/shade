@@ -43,7 +43,7 @@ inside. Now the call goes over https only, every address the host resolves to mu
 the address that was checked, and the call has 10 seconds and at most 5 MB of answer. Redirects are still not
 followed: a redirect is reported as a failed build. Build hooks are strictly https (Dimitri, 23 October 2026), with
 no exception: the admin's form and the input schema that saves a frontend's build hook refuse any other address, with
-one sentence in English and Dutch, and one browser-safe function, `buildHookProblem` (`shade/kernel/build-hooks.ts`),
+one sentence in English and Dutch, and one browser-safe function, `buildHookProblem` (`shade/features/publishing/shared/build-hooks.ts`),
 is the rule for the form, the schema and `postWebhook`. A frontend's build hook never reaches an address inside the
 server's network, as before: the site runner's plain-http `/rebuild` is the website plugin's build hook, a setting of
 the plugin called through `pluginFetch` with its own exception ([0008](0008-one-capabilities-declaration.md) point 3),
@@ -54,7 +54,7 @@ the failed build says where it points and what to do ("The build hook answered w
 https://api.vercel.com. Update the build hook address to the new one."), with the scheme and host of its `Location`
 only, never its path or query, which often hold a secret token (a relative one resolved against the hook's own
 address; none, or one that can't be read, says only "a redirect"). `buildHookRedirectMessage`
-(`shade/kernel/build-hooks.ts`, in the SDK's server entry too) writes it for the frontends' build hooks and the website
+(`shade/features/publishing/shared/build-hooks.ts`, in the SDK's server entry too) writes it for the frontends' build hooks and the website
 plugin's; the frontend's last build, the website plugin's builds and the error log keep it (the rebuild trigger puts
 every failed build hook and failed rebuild target there), and the admin shows it in Dutch through `serverMessage`. A
 threat row names the tests.
