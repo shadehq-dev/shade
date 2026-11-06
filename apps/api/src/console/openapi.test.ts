@@ -14,7 +14,7 @@ describe('openapi:export (the OpenAPI document the docs site publishes)', () => 
     expect(document.openapi).toBe('3.1.0')
     expect(document.info.title).toBe('SHADE API')
     expect(Object.keys(document.paths)).toEqual(expect.arrayContaining(['/api/v1/content/site', '/api/v1/user/forms/{id}/submit', '/api/v1/data/collections/{slug}']))
-    expect(document.tags.map(tag => tag.name)).toEqual(['Content', 'Visitor', 'Data'])
+    expect(document.tags.map(tag => tag.name)).toEqual(['Content', 'User', 'Data'])
     expect(json).not.toMatch(/127\.0\.0\.1|xxxxxxxx|postgres:\/\//)
     expect(json.endsWith('}\n')).toBe(true)
   })
