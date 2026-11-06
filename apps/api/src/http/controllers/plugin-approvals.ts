@@ -10,9 +10,8 @@ import {
   teamIdentity
 } from '@shadestack/core/services'
 import { ApprovePluginInput, ReauthenticateForApprovalInput } from '@shadestack/core/schema'
-import * as z from 'zod'
 import type { Ctx } from '../env'
-import { body, param } from '../input'
+import { body, FileBody, param } from '../input'
 import { forwardAuthHeaders } from '../middleware/auth'
 
 /*
@@ -24,10 +23,8 @@ import { forwardAuthHeaders } from '../middleware/auth'
 const setting = (c: Ctx) => ({ approvalsOn: c.var.runtime.config.pluginApprovals })
 const identity = async (c: Ctx) => teamIdentity(await c.var.runtime.auth, c.var.ctx, c.req.raw.headers)
 
-const UploadBody = z.object({ file: z.unknown() })
-
 /** Uploads a server package no trusted key signed: it waits for approval, nothing runs. */
-export const store = async (c: Ctx) => c.json(await submitForApproval(c.var.ctx, setting(c), (await body(c, UploadBody)).file), 201)
+export const store = async (c: Ctx) => c.json(await submitForApproval(c.var.ctx, setting(c), (await body(c, FileBody)).file), 201)
 
 /** The packages waiting for approval, each with its checks. */
 export const index = async (c: Ctx) => c.json(await listPendingApprovals(c.var.ctx, setting(c)))

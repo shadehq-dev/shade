@@ -1,17 +1,16 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { builtinCollections } from '@shadestack/core/collections'
 import { definitionTexts as textsOf } from '../../../../shade/plugin-sdk/tools/texts'
+import { featureLocaleDirs } from '../testing/locales'
 
 /** Every text a core definition shows in the admin, except translation keys. */
 const definitionTexts = () => textsOf(builtinCollections)
 
 // Every feature's labels (useLabel reads the same files).
-const features = fileURLToPath(new URL('../../../../shade/features', import.meta.url))
-const dutch = Object.assign({}, ...readdirSync(features)
-  .map(feature => join(features, feature, 'admin/locales/labels.nl.json'))
+const dutch = Object.assign({}, ...featureLocaleDirs()
+  .map(dir => join(dir, 'labels.nl.json'))
   .filter(file => existsSync(file))
   .map(file => JSON.parse(readFileSync(file, 'utf8')) as Record<string, string>)) as Record<string, string>
 

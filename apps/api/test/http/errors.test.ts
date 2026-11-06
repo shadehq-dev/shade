@@ -3,11 +3,10 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shade
 import * as tables from '@shadestack/core/tables'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../../src/bootstrap/app'
-import { createRuntime } from '../../src/bootstrap/runtime'
 import type { RedisPorts } from '../../src/redis/driver'
 import { memoryRedis } from '../testing/redis'
-import { loadConfig } from '../../src/config'
 import { baseContext } from '../../src/http/context'
+import { testRuntime } from '../testing/runtime'
 
 const SITE = 'https://www.example.test'
 
@@ -27,7 +26,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log over HTTP (decision 0019)', (
 
   /** The real app on the test database, with two routes that fail the way a bug and a refusal do. */
   function app(overrides: Record<string, unknown> = {}) {
-    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }), { redis })
+    const runtime = testRuntime({}, { redis })
     Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE, plugins: async () => ({ plugins: [], routes: new Map(), hooks: { run: async () => {} }, schedules: [] }), ...overrides })
     const app = createApp(runtime)
     app.post('/test/boom', async (c) => {

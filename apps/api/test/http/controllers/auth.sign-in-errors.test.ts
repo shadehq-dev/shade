@@ -4,12 +4,11 @@ import * as tables from '@shadestack/core/tables'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../../../src/bootstrap/app'
-import { createRuntime } from '../../../src/bootstrap/runtime'
 import type { RedisPorts } from '../../../src/redis/driver'
 import { memoryRedis } from '../../testing/redis'
-import { loadConfig } from '../../../src/config'
 import { baseContext } from '../../../src/http/context'
 import { resetUnavailableReports } from '../../../src/http/errors'
+import { testRuntime } from '../../testing/runtime'
 
 /**
  * node:crypto, with scrypt failing the way Node does when the memory for a hash cannot be allocated (`failing`), or
@@ -59,7 +58,7 @@ describe.skipIf(!TEST_DATABASE_URL)('signing in when the password cannot be chec
 
   /** The real app with Better Auth on the test database, and an editor with a password. */
   async function app() {
-    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }), { redis })
+    const runtime = testRuntime({}, { redis })
     const auth = createTeamAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000' })
     Object.assign(runtime, { db: test.db, plugins: async () => ({ plugins: [], routes: new Map(), hooks: { run: async () => {} }, schedules: [] }) })
     Object.defineProperty(runtime, 'auth', { value: auth })

@@ -1,9 +1,8 @@
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../../src/bootstrap/app'
-import { createRuntime } from '../../src/bootstrap/runtime'
-import { loadConfig } from '../../src/config'
 import { apiDocument } from '../../src/http/openapi'
+import { testRuntime } from '../testing/runtime'
 
 // apiDocument unchanged but watched, so the test of failed loads can see they reuse its cached document.
 vi.mock('../../src/http/openapi', async (importOriginal) => {
@@ -34,7 +33,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the versioned API and its OpenAPI document 
   })
 
   function app() {
-    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }))
+    const runtime = testRuntime()
     // No plugins: the document adds the public and user routes of those that are on (plugin-user-routes.test.ts).
     Object.assign(runtime, { db: test.db, siteOrigin: async () => 'https://www.example.test', plugins: async () => ({ plugins: [], routes: new Map(), schedules: [] }) })
     return createApp(runtime)
@@ -65,7 +64,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the versioned API and its OpenAPI document 
   })
 
   it('still describes core\'s routes when the plugins could not be loaded, from one cached document, logged once per failure', async () => {
-    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }))
+    const runtime = testRuntime()
     const outcomes = ['fail', 'fail', 'load', 'fail'] as const
     let call = 0
     Object.assign(runtime, {

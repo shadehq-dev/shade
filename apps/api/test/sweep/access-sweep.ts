@@ -30,11 +30,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../../../shade/test/testing/fixtures/plugins/entry-probe/testing'
 import { userProbeNotes } from '../../../../shade/test/testing/fixtures/plugins/user-probe/server/notes.sql'
 import { createApp } from '../../src/bootstrap/app'
-import { createRuntime, type Runtime } from '../../src/bootstrap/runtime'
+import type { Runtime } from '../../src/bootstrap/runtime'
 import { memoryRedis } from '../testing/redis'
-import { loadConfig } from '../../src/config'
 import { apiDocument } from '../../src/http/openapi'
 import { ACCESS, ACTORS, type Actor } from './access-table'
+import { testRuntime } from '../testing/runtime'
 
 /*
  * Every route against every kind of actor (decision 0019), in parts: `accessSweep(part, parts)` checks every
@@ -296,17 +296,14 @@ export function accessSweep(part: number, parts = ACCESS_PARTS): void {
       const names = [...loaded.plugins.map(plugin => plugin.name), sandboxProbe.name]
       setPluginSwitch(names, names)
 
-      runtime = createRuntime(loadConfig({
-        DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test',
-        APP_SECRET: 'x'.repeat(32),
-        REDIS_URL: 'redis://:test@127.0.0.1:1',
+      runtime = testRuntime({
         SHADE_API_URL: ADMIN,
         ADMIN_DIST: scratch,
         STORAGE_LOCAL_ROOT: join(scratch, 'uploads'),
         PLUGIN_PACKAGES_DIR: join(scratch, 'plugin-packages'),
         // The approval flow's routes are served too (decision 0007 point 6): only admins reach them.
         SHADE_PLUGIN_APPROVAL: 'true'
-      }), { redis: memoryRedis() })
+      }, { redis: memoryRedis() })
       Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE, adminFrames: async () => [], plugins: async () => loaded })
       Object.defineProperty(runtime, 'auth', { value: createTeamAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: ADMIN }) })
       Object.defineProperty(runtime, 'userAuth', { value: createUserAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: runtime.config.userUrl, siteOrigin: async () => SITE, sendMail: async () => {} }) })
@@ -540,7 +537,7 @@ export function accessSweep(part: number, parts = ACCESS_PARTS): void {
     })
 
     it.runIf(part === 0)('serves none of the admin role\'s routes on the public role (decision 0002)', () => {
-      const publicRuntime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1', SHADE_API_ROLE: 'public' }))
+      const publicRuntime = testRuntime({ SHADE_API_ROLE: 'public' })
       Object.assign(publicRuntime, { plugins: async () => loaded })
       const served = servedRoutes(createApp(publicRuntime))
       expect(served.filter(route => !/^[A-Z]+ (\/health|\/\.well-known\/security\.txt|\/api\/v1\/openapi\.json|\/api\/v1\/user(\/|$))/.test(route))).toEqual([])

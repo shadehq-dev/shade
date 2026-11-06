@@ -4,8 +4,7 @@ import { join } from 'node:path'
 import { SVG_CSP } from '@shadestack/core/schema'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createApp } from '../../../src/bootstrap/app'
-import { createRuntime } from '../../../src/bootstrap/runtime'
-import { loadConfig } from '../../../src/config'
+import { testRuntime } from '../../testing/runtime'
 
 /* The headers of the local storage's files (`/uploads/*`): an SVG with its sandbox policy, every file with nosniff. */
 let base: string
@@ -22,13 +21,7 @@ beforeAll(() => {
 afterAll(() => rmSync(base, { recursive: true, force: true }))
 
 // postgres.js connects lazily: none of these requests touches the database.
-const api = () => createApp(Object.assign(createRuntime(loadConfig({
-  DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test',
-  APP_SECRET: 'x'.repeat(32),
-  REDIS_URL: 'redis://:test@127.0.0.1:1',
-  STORAGE_DRIVER: 'local',
-  STORAGE_LOCAL_ROOT: base
-})), { siteOrigin: async () => 'https://www.example.test', adminFrames: async () => [] }))
+const api = () => createApp(Object.assign(testRuntime({ STORAGE_DRIVER: 'local', STORAGE_LOCAL_ROOT: base }), { siteOrigin: async () => 'https://www.example.test', adminFrames: async () => [] }))
 
 describe('/uploads', () => {
   it('serves an SVG as an image, with the SVG policy: no script, no outside loads, a sandbox of its own', async () => {

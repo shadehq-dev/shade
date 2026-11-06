@@ -1,9 +1,9 @@
-import { backgroundWorkStatus, forbidden, getAlertRules, listAlerts, listErrors, pluginHasAdminPart, reportPluginPartError, reportSiteError, setErrorResolved, updateAlertRules, validation } from '@shadestack/core/services'
+import { backgroundWorkStatus, forbidden, getAlertRules, listAlerts, listErrors, pluginHasAdminPart, reportPluginPartError, reportSiteError, setErrorResolved, updateAlertRules } from '@shadestack/core/services'
 import { LIMITS } from '../limits'
 import { ErrorListQuery, PluginPartErrorInput, ResolveErrorInput, SITE_ERROR_BODY_LIMIT, SiteErrorInput, UpdateAlertRulesInput } from '@shadestack/core/schema'
-import { bodyLimit } from 'hono/body-limit'
 import type { MiddlewareHandler } from 'hono'
 import { baseContext } from '../context'
+import { limitBody } from '../middleware/body-limit'
 import { originGuard, siteRule } from '../middleware/origin'
 import { applyRateLimit } from '../middleware/protection'
 import type { AppEnv, Ctx } from '../env'
@@ -22,12 +22,7 @@ export const updateRules = async (c: Ctx) => c.json(await updateAlertRules(c.var
 export const backgroundWork = async (c: Ctx) => c.json(await backgroundWorkStatus(c.var.ctx, { here: c.var.runtime.config.runsBackground }))
 
 /** The error endpoints' own small size limit (16 KB), instead of the default one. */
-export const reportLimit: MiddlewareHandler<AppEnv> = bodyLimit({
-  maxSize: SITE_ERROR_BODY_LIMIT,
-  onError: () => {
-    throw validation({ key: 'api.errors.errorReportTooLarge' }, 'An error report is at most 16 KB')
-  }
-})
+export const reportLimit = limitBody(SITE_ERROR_BODY_LIMIT, 'api.errors.errorReportTooLarge', 'An error report is at most 16 KB')
 
 /**
  * Only the site's own pages report errors (`siteRule`): a request whose `Origin` is not the Site URL's origin, or that

@@ -7,11 +7,10 @@ import { eq, sql } from 'drizzle-orm'
 import * as z from 'zod'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createApp } from '../../../src/bootstrap/app'
-import { createRuntime } from '../../../src/bootstrap/runtime'
 import type { RedisPorts } from '../../../src/redis/driver'
 import { memoryRedis } from '../../testing/redis'
 import { baseContext } from '../../../src/http/context'
-import { loadConfig } from '../../../src/config'
+import { testRuntime } from '../../testing/runtime'
 
 /*
  * Plugins' routes for users (decision 0011), end to end on the real app: core's user-probe fixture
@@ -77,7 +76,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugins’ routes for users (decision 0011)
 
   /** The real app (both roles), on the test database, with the plugins above. */
   function app() {
-    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }), { redis })
+    const runtime = testRuntime({}, { redis })
     Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE, plugins: async () => loaded })
     // User sign-in on the test database too (the runtime's own is made on its configured one).
     const userAuth = createUserAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: runtime.config.userUrl, siteOrigin: async () => SITE, sendMail: async () => {} })
@@ -263,7 +262,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugins’ routes for users (decision 0011)
 
   it('never hands a plugin the static host’s proxy secret, and takes the visitor it names only with that secret', async () => {
     const secret = 'test-proxy-secret-0123456789abcdef'
-    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1', SHADE_PROXY_SECRET: secret }), { redis })
+    const runtime = testRuntime({ SHADE_PROXY_SECRET: secret }, { redis })
     Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE, plugins: async () => loaded })
     const api = createApp(runtime)
     const res = await call(api, 'GET', '/user-echo/headers', { headers: { 'x-forwarded-for': '198.51.100.50', 'x-shade-proxy-secret': secret, 'x-shade-client-ip': '203.0.113.7' } })
@@ -357,7 +356,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugins’ routes for users (decision 0011)
     const own = await (await call(api, 'GET', '/account/data', { cookie })).json() as { kinds: { key: string, records: unknown[] }[] }
     expect(own.kinds.find(kind => kind.key === 'user-probe.notes')?.records).toMatchObject([{ text: 'Mine' }])
 
-    const admin: ServiceContext = { ...baseContext(createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' })), 'admin'), db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Admin' } }
+    const admin: ServiceContext = { ...baseContext(testRuntime(), 'admin'), db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Admin' } }
     const erased = await erasePersonalData(admin, { email: 'ann@example.test' })
     expect(erased.deleted['user-account']).toBe(1)
     expect(await test.db.$count(tables.users)).toBe(0)

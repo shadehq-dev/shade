@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../../src/bootstrap/app'
-import { createRuntime } from '../../src/bootstrap/runtime'
-import { loadConfig } from '../../src/config'
 import { DEFAULT_SECURITY_CONTACT, securityContacts, securityTxt } from '../../src/http/security-txt'
+import { testRuntime } from '../testing/runtime'
 
 /*
  * `/.well-known/security.txt` (RFC 9116, decision 0019): the instance's contact for security reports, an
@@ -10,13 +9,7 @@ import { DEFAULT_SECURITY_CONTACT, securityContacts, securityTxt } from '../../s
  */
 
 // postgres.js connects lazily: these requests never touch the database.
-const app = (env: Record<string, string> = {}) => createApp(createRuntime(loadConfig({
-  DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test',
-  APP_SECRET: 'x'.repeat(32),
-  REDIS_URL: 'redis://:test@127.0.0.1:1',
-  SHADE_API_URL: 'https://admin.example.test',
-  ...env
-})))
+const app = (env: Record<string, string> = {}) => createApp(testRuntime({ SHADE_API_URL: 'https://admin.example.test', ...env }))
 
 /** The fields of a security.txt, by name. */
 function fields(text: string): Record<string, string[]> {

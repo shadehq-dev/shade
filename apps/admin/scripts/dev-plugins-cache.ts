@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
+import type { PluginAdmin } from '@shadestack/core/schema'
 
 /*
  * The development plugins' plain data, kept between starts of the admin's dev server (modules/shade-plugins.ts).
@@ -10,7 +11,7 @@ import { dirname, join, resolve } from 'node:path'
 
 /** What the admin's build reads of a development plugin: plain data only. */
 export interface CachedDevPlugin {
-  plugin: { name: string, admin?: unknown, permissions?: unknown, collections?: unknown }
+  plugin: { name: string, admin?: PluginAdmin, permissions?: { actions: readonly string[], grants?: Partial<Record<string, readonly string[]>> }, collections?: unknown[] }
   dir: string
 }
 

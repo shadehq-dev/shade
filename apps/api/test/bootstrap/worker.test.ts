@@ -1,13 +1,14 @@
-import { backgroundWorkStatus, manualClock, memoryCoordination, type ManualClock, type ServiceContext } from '@shadestack/core/services'
+import { backgroundWorkStatus, manualClock, type ManualClock, type ServiceContext } from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import type { LoadedPlugins } from '@shadestack/core/plugins'
 import * as tables from '@shadestack/core/tables'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '../../src/config'
 import { baseContext } from '../../src/http/context'
 import type { RedisPorts } from '../../src/redis/driver'
-import { createRuntime, type Runtime } from '../../src/bootstrap/runtime'
+import type { Runtime } from '../../src/bootstrap/runtime'
 import { backgroundSchedules, startBackground, watchForWorker } from '../../src/bootstrap/worker'
+import { memoryRedis } from '../testing/redis'
+import { roleRuntime } from '../testing/runtime'
 
 /*
  * The worker container role's background work (decision 0002 point 3, decision 0019; plugin platform design §4.1, §8):
@@ -17,13 +18,12 @@ import { backgroundSchedules, startBackground, watchForWorker } from '../../src/
 
 /** One Redis for the instance, shared by its containers. */
 function instance(clock: ManualClock): RedisPorts {
-  const ports = memoryCoordination(clock)
-  return { ports, ping: async () => {}, healthy: async () => true, close: async () => {} }
+  return memoryRedis(clock)
 }
 
 /** A container of `role` on the instance's Redis, without plugins. */
 function container(role: 'admin' | 'worker' | 'all', redis: RedisPorts, clock: ManualClock): Runtime {
-  const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1', SHADE_API_ROLE: role }), { redis, clock })
+  const runtime = roleRuntime(role, { redis, clock })
   const loaded: LoadedPlugins = { plugins: [], routes: new Map(), hooks: { run: async () => {} }, schedules: [] }
   return Object.assign(runtime, { plugins: async () => loaded })
 }

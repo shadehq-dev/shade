@@ -4,7 +4,7 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shade
 import { loadPlugins } from '@shadestack/core/plugins'
 import * as tables from '@shadestack/core/tables'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { loadConfig } from '../src/config'
+import { testConfig } from './testing/runtime'
 import { runProcessThread, type ProcessThreadData, type ProcessThreadMessage } from '../src/process-thread'
 
 /*
@@ -35,7 +35,7 @@ describe.skipIf(!TEST_DATABASE_URL)('runProcessThread', () => {
     plugin: 'process-probe',
     process,
     leaseToken: 7,
-    config: loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1', SHADE_API_ROLE: 'worker' }),
+    config: testConfig({ SHADE_API_ROLE: 'worker' }),
     plugins: [{ name: 'process-probe', dir: fixture, entry: `${fixture}/plugin.ts` }],
     packageRoots: []
   })

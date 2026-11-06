@@ -197,18 +197,17 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
   let pluginEntries: PluginEntry[] = []
 
   async function loadInstalledAndDevPlugins(): Promise<{ list: ShadePlugin[], dirs: Record<string, string> }> {
-    const { packages, skipped, trust } = await pluginPackagesForStart(db, config.trustedPluginKeys, { approvalsOn: config.pluginApprovals })
-    for (const { name, detail } of skipped) {
-      console.warn(`[plugins] not loading the ${name} package: ${detail}`)
-      await runtime.reportError({ source: `plugin:${name}`, plugin: name, error: loadFailure(`The ${name} package was not loaded: ${detail}`) }, { hooks: false })
+    /** A plugin or package left out: said in the log, and recorded in the error log. */
+    const leaveOut = async (name: string, warning: string, message: string) => {
+      console.warn(`[plugins] ${warning}`)
+      await runtime.reportError({ source: `plugin:${name}`, plugin: name, error: loadFailure(message) }, { hooks: false })
     }
+    const { packages, skipped, trust } = await pluginPackagesForStart(db, config.trustedPluginKeys, { approvalsOn: config.pluginApprovals })
+    for (const { name, detail } of skipped) await leaveOut(name, `not loading the ${name} package: ${detail}`, `The ${name} package was not loaded: ${detail}`)
     registerPluginModules([config.PLUGIN_PACKAGES_DIR])
     const unpacked = unpackPluginPackages(packages, config.PLUGIN_PACKAGES_DIR)
     const { loaded: installed, refused } = await importPluginPackages(unpacked)
-    for (const { name, detail } of refused) {
-      console.warn(`[plugins] not loading the ${name} package: ${detail}`)
-      await runtime.reportError({ source: `plugin:${name}`, plugin: name, error: loadFailure(`The ${name} package was not loaded: ${detail}`) }, { hooks: false })
-    }
+    for (const { name, detail } of refused) await leaveOut(name, `not loading the ${name} package: ${detail}`, `The ${name} package was not loaded: ${detail}`)
     const dev = await loadDevPlugins(config.devPlugins)
     for (const { plugin, dir } of dev) console.info(`[plugins] development: ${plugin.name} ${plugin.version} from ${dir}`)
     const withDev = withDevPlugins(installed.map(({ plugin }) => plugin), dev)
@@ -217,8 +216,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
     const met = withRequirementsMet(withDev.plugins)
     const unmet: ({ name: string } & PluginPackageLeftOut)[] = []
     for (const { plugin, problem } of met.leftOut) {
-      console.warn(`[plugins] not loading ${plugin.name}: ${problem}`)
-      await runtime.reportError({ source: `plugin:${plugin.name}`, plugin: plugin.name, error: loadFailure(`The ${plugin.name} plugin was not loaded: ${problem}`) }, { hooks: false })
+      await leaveOut(plugin.name, `not loading ${plugin.name}: ${problem}`, `The ${plugin.name} plugin was not loaded: ${problem}`)
       unmet.push({ name: plugin.name, version: plugin.version, reason: 'requires', detail: problem })
     }
     const running = installed.filter(({ plugin }) => !unmet.some(entry => entry.name === plugin.name))

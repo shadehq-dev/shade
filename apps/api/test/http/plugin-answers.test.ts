@@ -2,16 +2,15 @@ import type { LoadedPlugins, PluginRoute } from '@shadestack/core/plugins'
 import { untrustedPluginOf, type SandboxRouteRequest } from '@shadestack/core/services'
 import { describe, expect, it } from 'vitest'
 import { createApp } from '../../src/bootstrap/app'
-import { createRuntime } from '../../src/bootstrap/runtime'
-import { loadConfig } from '../../src/config'
 import { API_ANSWER_CSP, pluginCacheControl, SVG_ANSWER_CSP } from '../../src/http/plugin-answers'
 import { memoryRedis } from '../testing/redis'
+import { roleRuntime } from '../testing/runtime'
 
 // postgres.js connects lazily: a public plugin route touches no database. Rate limits count in memory, and the origins
 // the user routes' CORS reads are given: nothing waits on the closed port (on Windows a refused connection takes seconds,
 // and a request after one waited behind it, past the test's timeout).
 function app(routes: Record<string, PluginRoute>, role: 'public' | 'all' = 'public') {
-  const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1', SHADE_API_ROLE: role }), { redis: memoryRedis() })
+  const runtime = roleRuntime(role, { redis: memoryRedis() })
   const loaded = { plugins: [], hooks: new Map(), schedules: [], routes: new Map(Object.entries(routes).map(([key, route]) => [key, { plugin: 'probe', route }])) }
   return createApp(Object.assign(runtime, { plugins: async () => loaded as unknown as LoadedPlugins, siteOrigin: async () => 'https://www.example.test', frontendOrigins: async () => [] }))
 }

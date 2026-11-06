@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../src/bootstrap/app'
-import { createRuntime } from '../src/bootstrap/runtime'
 import { addressProblem, loadConfig } from '../src/config'
+import { TEST_ENV, testRuntime } from './testing/runtime'
 
 /*
  * The API's addresses (decision 0004 points 12 and 13, naming pull request 10): `SHADE_API_URL` is where the API answers,
@@ -10,12 +10,11 @@ import { addressProblem, loadConfig } from '../src/config'
  * the team's API takes changes from, and an admin screen opened at the API's address leads there.
  */
 
-const BASE = { DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1' }
 const API = 'https://api.example.test'
 const ADMIN = 'https://admin.example.test'
 
 // postgres.js connects lazily: these requests fail or answer before a query.
-const runtime = (env: Record<string, string> = {}) => createRuntime(loadConfig({ ...BASE, ...env }))
+const runtime = (env: Record<string, string> = {}) => testRuntime(env)
 const app = (env: Record<string, string> = {}) => createApp(Object.assign(runtime(env), { siteOrigin: async () => 'https://www.example.test' }))
 
 /** Where Better Auth binds passkeys: the passkey plugin's relying party. */
@@ -30,13 +29,13 @@ afterEach(() => {
 
 describe('SHADE_API_URL and SHADE_ADMIN_URL', () => {
   it('uses the API\'s address for the admin when the admin has none of its own', async () => {
-    const config = loadConfig({ ...BASE, SHADE_API_URL: `${API}/` })
+    const config = loadConfig({ ...TEST_ENV, SHADE_API_URL: `${API}/` })
     expect([config.apiUrl, config.adminUrl, config.userUrl, config.storageBaseUrl]).toEqual([API, API, API, `${API}/uploads`])
     expect(await passkeyParty({ SHADE_API_URL: API })).toEqual({ rpID: 'api.example.test', origin: API })
   })
 
   it('binds the team\'s sign-in and passkeys to the admin\'s own address, and keeps files and visitors on the API\'s', async () => {
-    const config = loadConfig({ ...BASE, SHADE_API_URL: API, SHADE_ADMIN_URL: `${ADMIN}/` })
+    const config = loadConfig({ ...TEST_ENV, SHADE_API_URL: API, SHADE_ADMIN_URL: `${ADMIN}/` })
     expect([config.apiUrl, config.adminUrl, config.userUrl, config.storageBaseUrl]).toEqual([API, ADMIN, API, `${API}/uploads`])
     expect((await runtime({ SHADE_API_URL: API, SHADE_ADMIN_URL: ADMIN }).auth).options.baseURL).toBe(ADMIN)
     expect(await passkeyParty({ SHADE_API_URL: API, SHADE_ADMIN_URL: ADMIN })).toEqual({ rpID: 'admin.example.test', origin: ADMIN })
@@ -53,7 +52,7 @@ describe('SHADE_API_URL and SHADE_ADMIN_URL', () => {
     vi.spyOn(process, 'exit').mockImplementation(() => {
       throw new Error('exit')
     })
-    expect(() => loadConfig({ ...BASE, SHADE_API_URL: `${API}/shade` })).toThrow('exit')
+    expect(() => loadConfig({ ...TEST_ENV, SHADE_API_URL: `${API}/shade` })).toThrow('exit')
     expect(errors).toEqual([`[config] ${addressProblem(`${API}/shade`, API)}`])
   })
 
