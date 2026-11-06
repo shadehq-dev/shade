@@ -19,7 +19,7 @@ security rule 5 and step B6.
 SHADE's commitment is WCAG 2.1 AA ([0018](0018-privacy-and-the-european-market.md)). The European Accessibility Act
 applies to e-commerce and other consumer services, and most clients are Dutch and European businesses.
 
-The research behind the editor plan (`shade-docs: content/4.project/4.plans/6.website-editor-plan-2026-10-18.md`) found that none of the builders checks
+The research behind the editor plan (`shade-workspace: plans/website-editor-plan-2026-10-18.md`) found that none of the builders checks
 the accessibility of the sites built with it properly: Webflow's audit covers four checks and skips components, and
 Figma Sites' semantic HTML was its main launch complaint. Builders that let a designer style hover rarely ask for focus,
 and colour pickers with light and dark modes make it easy to choose a text colour that reads well in one mode only.

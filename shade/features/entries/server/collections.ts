@@ -34,7 +34,7 @@ import './kept-data'
 import { teamMembers } from '../../team/server'
 
 /*
- * Generic entry service for every collection (shade-docs: content/3.developers/2.collections.md).
+ * Generic entry service for every collection (shade-docs: content/4.developers/2.collections.md).
  *
  * Shared rules for every function:
  * - Resolve the collection and its generated tables (`entries/model.ts`); unknown slug → NOT_FOUND.
