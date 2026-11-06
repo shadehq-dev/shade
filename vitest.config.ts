@@ -4,14 +4,16 @@ import { testDatabaseUrl } from './scripts/test-database.mjs'
 import { testRedisUrl } from './scripts/test-redis.mjs'
 import { testSlot } from './scripts/test-slot.mjs'
 
-const INCLUDE = ['shade/**/*.test.ts', 'apps/api/src/**/*.test.ts', 'apps/admin/scripts/**/*.test.ts', 'packages/*/src/**/*.test.ts', 'packages/*/src/**/*.test.tsx', 'scripts/**/*.test.ts']
+// Tests live in a `test/` folder per package root, mirroring the source path (engineering-principles.md): core's is
+// `shade/test/` and the plugin SDK's `shade/plugin-sdk/test/`; the repository's own scripts' are `test/scripts/`.
+const INCLUDE = ['shade/test/**/*.test.ts', 'shade/plugin-sdk/test/**/*.test.ts', 'apps/api/test/**/*.test.ts', 'apps/admin/test/**/*.test.ts', 'packages/*/test/**/*.test.ts', 'packages/*/test/**/*.test.tsx', 'test/**/*.test.ts']
 // The SvelteKit package's tests need Svelte's compiler, the Astro components' tests Astro's: their own projects below.
 // `.data` holds what tests write, such as the plugin template texts.test.ts makes, whose own test is not one of SHADE's.
-const EXCLUDE = ['packages/sveltekit/**', 'packages/astro/src/blocks/**', 'packages/astro/src/tree/**', '**/node_modules/**', '**/.data/**']
+const EXCLUDE = ['packages/sveltekit/**', 'packages/astro/test/blocks/**', 'packages/astro/test/tree/**', '**/node_modules/**', '**/.data/**']
 
 /**
  * Test files that need Postgres (they make a test database) or the test Redis, and the rest. Decided by what a file
- * uses; a part of the route sweep (`accessSweep`, apps/api/src/routes/access-sweep.ts) makes its database there.
+ * uses; a part of the route sweep (`accessSweep`, apps/api/test/sweep/access-sweep.ts) makes its database there.
  */
 const files = INCLUDE.flatMap(pattern => globSync(pattern, { exclude: EXCLUDE })).map(file => file.replaceAll('\\', '/'))
 const needsDatabase = (file: string) => /createTestDatabase|TEST_DATABASE_URL|TEST_REDIS_URL|accessSweep\(/.test(readFileSync(file, 'utf8'))

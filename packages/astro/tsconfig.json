@@ -13,16 +13,17 @@
   },
   "include": [
     "src/**/*.ts",
+    "test/**/*.ts",
     "src/static-host/worker.js"
   ],
   "exclude": [
     "src/blocks/index.ts",
     "src/blocks/components.ts",
     "src/blocks/code.ts",
-    "src/blocks/code.test.ts",
+    "test/blocks/code.test.ts",
     "src/site/index.ts",
-    "src/blocks/parity.test.ts",
+    "test/blocks/parity.test.ts",
     "src/tree/index.ts",
-    "src/tree/tree.test.ts"
+    "test/tree/tree.test.ts"
   ]
 }

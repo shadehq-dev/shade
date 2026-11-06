@@ -4,5 +4,5 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["node", "svelte"]
   },
-  "include": ["src/**/*.ts", "vitest.config.ts", "src/svelte.d.ts"]
+  "include": ["src/**/*.ts", "test/**/*.ts", "vitest.config.ts", "src/svelte.d.ts"]
 }

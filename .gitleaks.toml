@@ -6,6 +6,11 @@ useDefault = true
 [allowlist]
 description = "Test fixtures shaped like keys"
 paths = [
+  # Tests moved into each package's test/ folder in November 2026; the old paths stay for the history gitleaks scans.
+  '''shade/test/features/errors/server/fingerprint\.test\.ts''',
+  '''packages/client/test/user\.test\.ts''',
+  '''packages/client/test/visitor\.test\.ts''',
+  '''shade/test/testing/fixtures/outbound-tls\.ts''',
   '''shade/features/errors/server/fingerprint\.test\.ts''',
   '''packages/client/src/user\.test\.ts''',
   # Made-up idempotency keys in a test of the visitor client, since removed (October 2026).

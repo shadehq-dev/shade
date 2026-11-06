@@ -13,7 +13,7 @@ if (!url) throw new Error('DATABASE_URL is not set (see .env.example)')
 export default defineConfig({
   dialect: 'postgresql',
   // Every feature keeps its tables next to its service, in `*.sql.ts` files.
-  // One level under kernel/: core's fixture plugins (kernel/plugins/fixtures) keep tables of their own.
+  // One level under kernel/ only: core's fixture plugins (shade/test/testing/fixtures/plugins) keep tables of their own.
   schema: ['./kernel/*/*.sql.ts', './features/**/*.sql.ts'],
   out: './kernel/db/migrations',
   dbCredentials: { url },

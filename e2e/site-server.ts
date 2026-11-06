@@ -207,7 +207,7 @@ async function main(): Promise<void> {
   if (!existsSync(join(siteDir, 'astro.config.mjs'))) throw new Error(`SHADE's site is not at ${siteDir}: run the site tests in the SHADE workspace (its site/ folder), or set SHADE_SITE_DIR`)
   const databaseUrl = await prepareDatabase(testServer())
   rmSync(uploads, { recursive: true, force: true })
-  const { plugins, trustedKey } = await packE2ePlugins([`${root}shade/kernel/plugins/fixtures/test-consent`])
+  const { plugins, trustedKey } = await packE2ePlugins([`${root}shade/test/testing/fixtures/plugins/test-consent`])
   const token = await seed(databaseUrl, plugins)
   await startFakeMollie(molliePort)
 

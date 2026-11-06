@@ -32,7 +32,9 @@ const SERVER_PARTS = ['**/server', '**/server/**', '**/kernel/db', '**/kernel/db
 const INSIDE = { group: ['@shadestack/core/*'], message: 'Inside shade/, import the defining file by relative path.' }
 /** Core's code never imports its fixture plugins; only tests use them. */
 const TESTS = '**/*.test.ts'
-const NO_PLUGINS = { regex: 'plugins/fixtures/', message: 'Core never imports a plugin; its fixture plugins are for tests (decision 0007).' }
+/** Tests and their helpers live in each package's `test/` folder (engineering-principles.md). */
+const TEST_FOLDERS = ['shade/test/**', 'shade/plugin-sdk/test/**']
+const NO_PLUGINS = { regex: 'testing/fixtures/plugins/', message: 'Core never imports a plugin; its fixture plugins are for tests (decision 0007).' }
 /*
  * Plugins reach SHADE only through its plugin SDK package, `@shadestack/plugin-sdk/*` (decisions 0007, 0009), as they do
  * from their own repositories: no relative import leaves the plugin's folder, and no other SHADE package is used.
@@ -121,14 +123,14 @@ export default createConfigForNuxt({
     rules: restrict(INSIDE, NO_PLUGINS)
   },
   // Tests may load the fixture plugins (that is what they are for); everything else about their part still holds.
-  { files: ['shade/features/**/*.test.ts', 'shade/blocks/**/*.test.ts', 'shade/fields/**/*.test.ts', 'shade/plugin-sdk/**/*.test.ts'], rules: restrict(INSIDE) },
-  { files: ['shade/features/*/shared/**/*.test.ts'], rules: restrict(INSIDE, SHARED_RULE) },
-  { files: ['shade/features/*/admin/**/*.test.ts', 'shade/fields/*/admin/**/*.test.ts'], rules: restrict(INSIDE, BROWSER_RULE) },
+  { files: TEST_FOLDERS, rules: restrict(INSIDE) },
+  { files: ['shade/test/features/*/shared/**/*.test.ts'], rules: restrict(INSIDE, SHARED_RULE) },
+  { files: ['shade/test/features/*/admin/**/*.test.ts', 'shade/test/fields/*/admin/**/*.test.ts'], rules: restrict(INSIDE, BROWSER_RULE) },
   // Core's fixture plugins are written like any plugin: only the SDK, and the browser parts' own rules on top.
-  { files: ['shade/kernel/plugins/fixtures/*/*.ts'], rules: restrict(INSIDE, SDK_ROOT) },
-  { files: ['shade/kernel/plugins/fixtures/*/server/**'], rules: restrict(INSIDE, SDK_DEEP) },
-  { files: ['shade/kernel/plugins/fixtures/*/shared/**'], rules: restrict(INSIDE, SDK_DEEP, SHARED_RULE) },
-  { files: ['shade/kernel/plugins/fixtures/*/admin/**', 'shade/kernel/plugins/fixtures/*/site/**'], rules: restrict(INSIDE, SDK_DEEP, BROWSER_RULE) },
+  { files: ['shade/test/testing/fixtures/plugins/*/*.ts'], rules: restrict(INSIDE, SDK_ROOT) },
+  { files: ['shade/test/testing/fixtures/plugins/*/server/**'], rules: restrict(INSIDE, SDK_DEEP) },
+  { files: ['shade/test/testing/fixtures/plugins/*/shared/**'], rules: restrict(INSIDE, SDK_DEEP, SHARED_RULE) },
+  { files: ['shade/test/testing/fixtures/plugins/*/admin/**', 'shade/test/testing/fixtures/plugins/*/site/**'], rules: restrict(INSIDE, SDK_DEEP, BROWSER_RULE) },
   // Browser tests run on several servers at once: each spec takes `test` from e2e/test.ts, which picks its worker's.
   {
     files: ['e2e/tests/**/*.spec.ts'],
@@ -145,6 +147,7 @@ export default createConfigForNuxt({
       message: 'Sites read content through the sdk over HTTP, never core or the database (CLAUDE.md).'
     })
   },
-  // The Redis driver: the one place that imports Redis's client (decision 0003 point 3).
-  { files: ['apps/api/src/redis/**'], rules: { 'no-restricted-imports': 'off' } }
+  // The Redis driver: the one place that imports Redis's client (decision 0003 point 3), and its tests: the test Redis
+  // helper and the test of the messages between containers connect to the real one.
+  { files: ['apps/api/src/redis/**', 'apps/api/test/redis/**', 'apps/api/test/testing/redis.ts', 'apps/api/test/bootstrap/runtime.messages.test.ts'], rules: { 'no-restricted-imports': 'off' } }
 ).override('gitignore', config => ({ ...config, ignores: (config.ignores ?? []).filter(glob => !OUTER_SUBMODULES.has(glob)) }))

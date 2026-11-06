@@ -229,7 +229,7 @@ What [Languages](https://docs.shadehq.dev/guide/content/languages) in the docs i
 - `site/e2e/site.spec.ts`: the built site serves `/en` with English text, alt text, links, fallbacks,
   `hreflang` and a sitemap with every language; search per language.
 - `e2e/tests/i18n.spec.ts`: the admin follows the browser's language (Dutch) and switches to English from the
-  user menu, kept after reload. `apps/admin/scripts/locales.test.ts`: locale files complete and matching.
+  user menu, kept after reload. `apps/admin/test/checks/locales.test.ts`: locale files complete and matching.
 
 #### Text view
 
@@ -265,10 +265,10 @@ Facts the guide used to give, kept here for developers.
 - Admin texts: `shade/features/entries/admin/locales/{en,nl}.json`. Definition texts (collection names, groups, field
   labels, help texts, choices; also data sources) are English in the definitions and shown on a Dutch admin from the
   defining feature's `admin/locales/labels.nl.json` (`useLabel`, `useLabelledField`); a label that is a translation key
-  (`commerce.settings.…`) goes through the locale files instead. `apps/admin/scripts/labels.test.ts` fails when a core
+  (`commerce.settings.…`) goes through the locale files instead. `apps/admin/test/checks/labels.test.ts` fails when a core
   definition has a text without a Dutch entry, or the dictionary has one no longer used; a plugin keeps its own Dutch
   labels, checked with `checkPluginTexts`. Every API error message carries a key (decision 0029) and the admin shows it
-  by that key's admin text, with values (`{item} not found`); `apps/admin/scripts/messages.test.ts` fails on a message
+  by that key's admin text, with values (`{item} not found`); `apps/admin/test/checks/messages.test.ts` fails on a message
   without a key or a key without its texts.
 - Item pages: SHADE builds them in `getPublicPage`; data source items of a collection with a template carry their
   `path`; when a published item's slug changes, `followPublicPaths` runs after every publish in a collection with item

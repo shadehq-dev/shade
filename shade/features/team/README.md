@@ -307,9 +307,9 @@ What [API tokens](https://docs.shadehq.dev/guide/users-and-security/api-tokens) 
   `errors.manage`, `build.report`); expiry, actions and owner required; it resolves only as `automation`, within its
   actions and its owner's role as it changes, never on the owner's account or signing in again, and stops with a
   deactivated or deleted owner. "expires and revokes automation tokens like the others".
-- `apps/api/src/routes/access-table.ts` (the access sweep): the column `automation`, an admin's automation token on
+- `apps/api/test/sweep/access-table.ts` (the access sweep): the column `automation`, an admin's automation token on
   every route; and "takes an automation token or a session on the admin API, never both, and never mixes them up"
-  (`testing/access-sweep.ts`): both at once, a stray `Authorization` beside a session, other kinds, session-only
+  (`apps/api/test/sweep/access-sweep.ts`): both at once, a stray `Authorization` beside a session, other kinds, session-only
   routes, the same-origin check and the audit entry's `via: api`.
 - `shade/kernel/permissions.test.ts`: `build.report` only for a build token (not a read token, not a session,
   never beyond the owner's role); a data token's grants (read, write, other collections, other actions, within

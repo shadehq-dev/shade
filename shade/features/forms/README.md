@@ -46,7 +46,7 @@ What [Forms (the form builder)](https://docs.shadehq.dev/guide/services/forms) i
   - `shared/forms.ts`: `PluginFormSubmission` (what the handler gets: `id`, `formId`, `formTitle`, `fields`
     with `id`, `label`, `value`, `pageId`, `consent`, `createdAt`; exported by the plugin SDK),
     `FormPlugins`, `FormPluginInput`.
-  - The fixture `shade/kernel/plugins/fixtures/lead-probe`: receives submissions, fails one whose first answer is
+  - The fixture `shade/test/testing/fixtures/plugins/lead-probe`: receives submissions, fails one whose first answer is
     `fail-once` the first time. The browser tests install it.
 - On pages: a client island's `sendForm` action (`@shadestack/tree`, checked against the published form with
   `treeFormLookup`; `@shadestack/render`'s island runtime posts it, a radio group's checked button as its field's

@@ -177,7 +177,7 @@ function filesIn(dir) {
   return readdirSync(dir, { recursive: true, withFileTypes: true })
     .filter(entry => entry.isFile())
     .map(entry => join(entry.parentPath, entry.name))
-    .filter(file => !/(^|[\\/])node_modules[\\/]|\.test\.tsx?$/.test(file))
+    .filter(file => !/(^|[\\/])node_modules[\\/]|\.test\.tsx?$/.test(file) && !/^test[\\/]/.test(relative(dir, file)))
 }
 
 const isBuiltin = name => name.startsWith('node:') || builtinModules.includes(name)

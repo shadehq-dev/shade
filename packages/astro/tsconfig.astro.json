@@ -13,6 +13,8 @@
   "include": [
     "src/blocks",
     "src/site",
-    "src/tree"
+    "src/tree",
+    "test/tree",
+    "test/testing"
   ]
 }

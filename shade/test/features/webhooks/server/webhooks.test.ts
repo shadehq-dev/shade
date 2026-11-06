@@ -1,0 +1,210 @@
+// What the delivery log keeps about people is registered with the services (as in the API).
+import '../../../../features/team/server/kept-data'
+// The capability check the API runs (a plugin without `webhooks` is refused), as the plugin manager registers it.
+import '../../../../features/plugin-manager/server/capabilities'
+import { eq } from 'drizzle-orm'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as tables from '../../../../exports/tables'
+import { loadPlugins } from '../../../../exports/plugins'
+import type { Actor } from '../../../../kernel/actor'
+import { asPlugin, inTransaction, type ServiceContext } from '../../../../kernel/context'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing'
+import { noopHooks } from '../../../../kernel/hooks'
+import { resetPermissions } from '../../../../kernel/permissions'
+import { definePlugin } from '../../../../kernel/plugins/define'
+import { setPluginSwitch } from '../../../../kernel/plugins/switch'
+import type { OutboundRequest } from '../../../../kernel/outbound'
+import { createVault } from '../../../../kernel/vault'
+import { findPersonalData, erasePersonalData } from '../../../../features/privacy/server/privacy'
+import { runQueuedJobs } from '../../../../features/queue/server'
+import { signWebhook } from '../../../../features/webhooks/server/signing'
+import {
+  createWebhookEndpoint,
+  deleteWebhookEndpoint,
+  failedWebhooksOf,
+  listWebhookDeliveries,
+  listWebhookEndpoints,
+  listWebhookEvents,
+  resendWebhookDelivery,
+  sendWebhookEvent,
+  setWebhookSeams,
+  updateWebhookEndpoint,
+  WEBHOOK_RETRIES
+} from '../../../../features/webhooks/server/webhooks'
+
+/*
+ * Outgoing signed webhooks (decision 0010 point 20): admins add addresses and pick events
+ * the plugins declare; a plugin sends an event with its change; SHADE signs each message (Standard Webhooks), tries
+ * six times, logs every delivery, and an admin sends one that did not get through again.
+ */
+
+const shop = definePlugin({
+  name: 'shop',
+  version: '1.0.0',
+  description: 'Test only',
+  capabilities: { webhooks: { events: { 'order.paid': 'An order was paid', 'order.refunded': 'An order was refunded' } } }
+})
+/** Without the capability: it sends nothing. */
+const quiet = definePlugin({ name: 'quiet', version: '1.0.0', description: 'Test only' })
+/** With webhooks optional, which nobody switched on: its events go nowhere, and its code is not told off for it. */
+const maybe = definePlugin({ name: 'maybe', version: '1.0.0', description: 'Test only', capabilities: { webhooks: { need: 'optional', events: { 'order.paid': 'An order was paid' } } } })
+
+/** What the stand-in receiver got, and how it answers (200 unless told otherwise). */
+const received: { url: string, headers: Record<string, string>, body: string, address: string }[] = []
+let answer = 200
+
+describe.skipIf(!TEST_DATABASE_URL)('outgoing webhooks (decision 0010 point 20)', () => {
+  let test: TestDatabase
+  const vault = createVault('webhooks-test-secret-0123456789abcdef-0123456789')
+  beforeAll(async () => {
+    await loadPlugins([shop, quiet], { db: undefined as never, migrate: false })
+    test = await createTestDatabase()
+    setWebhookSeams({
+      resolve: async host => (host === 'inside.example' ? ['10.0.0.5'] : ['203.0.113.10']),
+      send: async (url: URL, request: OutboundRequest) => {
+        received.push({ url: url.toString(), headers: Object.fromEntries(request.headers.entries()), body: new TextDecoder().decode(request.body ?? new Uint8Array()), address: request.address })
+        return new Response('ok', { status: answer })
+      }
+    })
+  })
+  afterAll(async () => {
+    setWebhookSeams({})
+    await loadPlugins([], { db: undefined as never, migrate: false })
+    setPluginSwitch([], [])
+    resetPermissions()
+    await test.drop()
+  })
+  beforeEach(async () => {
+    received.length = 0
+    answer = 200
+    setPluginSwitch(['shop', 'quiet', 'maybe'], ['shop', 'quiet', 'maybe'])
+    for (const table of [tables.webhookEndpoints, tables.queueOutbox, tables.auditLog, tables.errorLog]) await test.db.delete(table)
+  })
+
+  const admin: Actor = { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'Ann' }
+  const editor: Actor = { id: '00000000-0000-0000-0000-000000000001', role: 'editor', name: 'Eve' }
+  const ctx = (actor: Actor | null = admin): ServiceContext => ({ db: test.db, actor, via: actor ? 'admin' : 'api', vault, hooks: noopHooks } as ServiceContext)
+  const shopCtx = () => asPlugin(ctx(null), 'shop')
+  /** Sends `event` as the shop would, in a change's transaction (a context on the plugin's, with the transaction). */
+  const send = (event: string, data: unknown) => inTransaction(shopCtx(), txCtx => sendWebhookEvent(txCtx, event, data))
+
+  it('offers admins the events of the plugins that are on, and keeps addresses to admins', async () => {
+    expect(await listWebhookEvents(ctx())).toEqual([
+      { key: 'shop.order.paid', plugin: 'shop', description: 'An order was paid' },
+      { key: 'shop.order.refunded', plugin: 'shop', description: 'An order was refunded' }
+    ])
+    // A plugin that is off sends nothing, so offers nothing.
+    setPluginSwitch(['shop', 'quiet'], ['quiet'])
+    expect(await listWebhookEvents(ctx())).toEqual([])
+    setPluginSwitch(['shop', 'quiet'], ['shop', 'quiet'])
+    // Editors may neither see nor change where events go.
+    for (const run of [() => listWebhookEndpoints(ctx(editor)), () => listWebhookEvents(ctx(editor)), () => createWebhookEndpoint(ctx(editor), { url: 'https://hooks.example/in', events: ['shop.order.paid'] })]) {
+      await expect(run()).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    }
+    await expect(listWebhookEndpoints(ctx(null))).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+    // Only https, and only events a plugin that is on sends.
+    await expect(createWebhookEndpoint(ctx(), { url: 'http://hooks.example/in', events: ['shop.order.paid'] })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(createWebhookEndpoint(ctx(), { url: 'https://hooks.example/in', events: ['shop.order.lost'] })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'events', message: 'No plugin that is on sends shop.order.lost' }] })
+  })
+
+  it('gives a new address its secret once, keeps it sealed, and audits changes', async () => {
+    const { endpoint, secret } = await createWebhookEndpoint(ctx(), { url: 'https://hooks.example/in', events: ['shop.order.paid'], description: 'Bookkeeping' })
+    expect(secret).toMatch(/^whsec_/)
+    expect(endpoint).toMatchObject({ url: 'https://hooks.example/in', events: ['shop.order.paid'], description: 'Bookkeeping', enabled: true, lastDelivery: null })
+    const [row] = await test.db.select().from(tables.webhookEndpoints)
+    expect(row!.secretSealed).not.toContain(secret.slice(6))
+    expect(vault.open(row!.secretSealed)).toBe(secret)
+    expect(JSON.stringify(await listWebhookEndpoints(ctx()))).not.toContain(secret)
+    await updateWebhookEndpoint(ctx(), endpoint.id, { url: 'https://hooks.example/in', events: ['shop.order.paid', 'shop.order.refunded'], enabled: false })
+    expect((await listWebhookEndpoints(ctx()))[0]).toMatchObject({ events: ['shop.order.paid', 'shop.order.refunded'], enabled: false })
+    await deleteWebhookEndpoint(ctx(), endpoint.id)
+    expect(await listWebhookEndpoints(ctx())).toEqual([])
+    expect((await test.db.select().from(tables.auditLog)).map(entry => entry.action)).toEqual(expect.arrayContaining(['webhooks.create', 'webhooks.update', 'webhooks.delete']))
+  })
+
+  it('sends a plugin\'s event with its change to the addresses that take it, signed, once delivered', async () => {
+    const { endpoint, secret } = await createWebhookEndpoint(ctx(), { url: 'https://hooks.example/in', events: ['shop.order.paid'] })
+    await createWebhookEndpoint(ctx(), { url: 'https://other.example/in', events: ['shop.order.refunded'] })
+    // Only from a plugin's own context, with the capability, for an event it declares.
+    await expect(sendWebhookEvent(ctx(), 'order.paid', {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(sendWebhookEvent(asPlugin(ctx(null), 'quiet'), 'order.paid', {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(send('order.lost', {})).rejects.toMatchObject({ code: 'VALIDATION' })
+    // Optional and skipped: nothing is sent, and the plugin's code goes on.
+    await loadPlugins([shop, quiet, maybe], { db: undefined as never, migrate: false })
+    setPluginSwitch(['shop', 'quiet', 'maybe'], ['shop', 'quiet', 'maybe'])
+    expect(await inTransaction(asPlugin(ctx(null), 'maybe'), txCtx => sendWebhookEvent(txCtx, 'order.paid', {}))).toBe(0)
+    await loadPlugins([shop, quiet], { db: undefined as never, migrate: false })
+    setPluginSwitch(['shop', 'quiet'], ['shop', 'quiet'])
+    // A change that rolls back sends nothing.
+    await expect(inTransaction(shopCtx(), async (txCtx) => {
+      await sendWebhookEvent(txCtx, 'order.paid', { id: 'gone' })
+      throw new Error('The change failed')
+    })).rejects.toThrow('The change failed')
+    expect(await send('order.paid', { id: 'o1', email: 'ann@example.org' })).toBe(1)
+    await runQueuedJobs(ctx())
+    expect(received).toHaveLength(1)
+    const [message] = received
+    expect(message!.url).toBe('https://hooks.example/in')
+    const body = JSON.parse(message!.body)
+    expect(body).toEqual({ type: 'shop.order.paid', timestamp: expect.any(String), data: { id: 'o1', email: 'ann@example.org' } })
+    // The receiver checks the signature with its secret: id, timestamp and body.
+    const { 'webhook-id': id, 'webhook-timestamp': timestamp, 'webhook-signature': signature } = message!.headers
+    expect(signature).toBe(signWebhook(secret, id!, Number(timestamp), message!.body))
+    const log = await listWebhookDeliveries(ctx(), endpoint.id)
+    expect(log).toMatchObject({ total: 1, items: [{ id, event: 'shop.order.paid', status: 'delivered', attempts: 1, responseStatus: 200, error: null }] })
+    expect((await listWebhookEndpoints(ctx()))[0]!.lastDelivery).toMatchObject({ status: 'delivered' })
+    // Nothing goes to an address that is off.
+    await updateWebhookEndpoint(ctx(), endpoint.id, { url: 'https://hooks.example/in', events: ['shop.order.paid'], enabled: false })
+    expect(await send('order.paid', { id: 'o2' })).toBe(0)
+  })
+
+  it('tries six times, calls it failed after the last, counts it for the plugin\'s health, and sends it again when asked', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { endpoint } = await createWebhookEndpoint(ctx(), { url: 'https://hooks.example/in', events: ['shop.order.paid'] })
+    answer = 503
+    await send('order.paid', { id: 'o1' })
+    await runQueuedJobs(ctx(), 1)
+    let [delivery] = (await listWebhookDeliveries(ctx(), endpoint.id)).items
+    expect(delivery).toMatchObject({ status: 'queued', attempts: 1, responseStatus: 503, error: 'The webhook answered 503' })
+    expect(await test.db.select().from(tables.errorLog)).toEqual([])
+    // Not something to send again while it waits for its next try.
+    await expect(resendWebhookDelivery(ctx(), endpoint.id, delivery!.id)).rejects.toMatchObject({ code: 'CONFLICT' })
+    for (let attempt = 2; attempt <= WEBHOOK_RETRIES + 1; attempt++) await runQueuedJobs(ctx(), attempt)
+    ;[delivery] = (await listWebhookDeliveries(ctx(), endpoint.id)).items
+    expect(delivery).toMatchObject({ status: 'failed', attempts: WEBHOOK_RETRIES + 1 })
+    expect(received).toHaveLength(WEBHOOK_RETRIES + 1)
+    // Every try is the same message: the receiver takes it once by its id.
+    expect(new Set(received.map(message => message.headers['webhook-id']))).toEqual(new Set([delivery!.id]))
+    expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ plugin: 'shop', scope: 'webhooks.deliver' }])
+    expect(await failedWebhooksOf(test.db, 'shop')).toBe(1)
+    // Sent again by an admin, it gets through.
+    answer = 200
+    await resendWebhookDelivery(ctx(), endpoint.id, delivery!.id)
+    await expect(resendWebhookDelivery(ctx(), endpoint.id, delivery!.id)).rejects.toMatchObject({ code: 'CONFLICT' })
+    await runQueuedJobs(ctx())
+    expect((await listWebhookDeliveries(ctx(), endpoint.id)).items[0]).toMatchObject({ status: 'delivered', attempts: 1 })
+    expect(await failedWebhooksOf(test.db, 'shop')).toBe(0)
+    expect((await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'webhooks.resend')))).toHaveLength(1)
+  })
+
+  it('never sends into the server\'s own network', async () => {
+    const { endpoint } = await createWebhookEndpoint(ctx(), { url: 'https://inside.example/in', events: ['shop.order.paid'] })
+    await send('order.paid', { id: 'o1' })
+    await runQueuedJobs(ctx(), WEBHOOK_RETRIES + 1)
+    expect(received).toEqual([])
+    expect((await listWebhookDeliveries(ctx(), endpoint.id)).items[0]).toMatchObject({ status: 'failed', responseStatus: null, error: 'The webhook points into the server’s own network, which is not allowed here' })
+  })
+
+  it('finds and erases the deliveries that name a person, and goes with its address', async () => {
+    const { endpoint } = await createWebhookEndpoint(ctx(), { url: 'https://hooks.example/in', events: ['shop.order.paid'] })
+    await send('order.paid', { id: 'o1', customer: { email: 'Ann@Example.org' } })
+    await send('order.paid', { id: 'o2', customer: { email: 'bob@example.org' } })
+    const found = await findPersonalData(ctx(), { email: 'ann@example.org' })
+    expect(JSON.stringify(found)).toContain('o1')
+    expect(JSON.stringify(found)).not.toContain('o2')
+    await erasePersonalData(ctx(), { email: 'ann@example.org' })
+    expect((await listWebhookDeliveries(ctx(), endpoint.id)).items.map(delivery => delivery.event)).toHaveLength(1)
+    await deleteWebhookEndpoint(ctx(), endpoint.id)
+    expect(await test.db.select().from(tables.webhookDeliveries)).toEqual([])
+  })
+})
