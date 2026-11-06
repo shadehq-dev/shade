@@ -50,7 +50,7 @@ const writer = definePlugin({
 const idle = definePlugin({ name: 'sdk-idle', version: '1.0.0', description: 'Test only' })
 /** May read the media library, and nothing else. */
 const viewer = definePlugin({ name: 'sdk-viewer', version: '1.0.0', description: 'Test only', uses: ['media.read'] })
-/** May upload to the media library, and add, publish and delete pages (decided with Dimitri, 0008). */
+/** May upload to the media library, and add, publish and delete pages (decision 0008). */
 const publisher = definePlugin({
   name: 'sdk-publisher',
   version: '1.0.0',

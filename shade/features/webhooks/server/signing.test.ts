@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { generateWebhookSecret, signWebhook, webhookHeaders } from './signing'
 
 /*
- * Signing outgoing webhooks with the Standard Webhooks spec (Dimitri, 31 October 2026): the spec's own example, a
+ * Signing outgoing webhooks with the Standard Webhooks spec: the spec's own example, a
  * secret's shape, and the headers of one try.
  */
 

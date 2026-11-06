@@ -20,7 +20,7 @@ import { runQueuedJobs } from '../../queue/server/queue'
 import { cancelNotification, forgetNotifications, notify, notifyQueue, scheduledNotifications, sendDueNotifications } from './notify'
 
 /*
- * Notify (decision 0010 point 25; Dimitri, 31 October 2026): a plugin tells a person something now or at a set time,
+ * Notify (decision 0010 point 25): a plugin tells a person something now or at a set time,
  * moves or calls it off by its key, and the worker sends what is due, once, by email.
  */
 

@@ -21,7 +21,7 @@ import { webhookDeliveries, webhookEndpoints } from './webhooks.sql'
 import './kept-data'
 
 /*
- * Outgoing signed webhooks (decision 0010 point 20; Dimitri, 31 October 2026): plugins send events, admins choose where
+ * Outgoing signed webhooks (decision 0010 point 20): plugins send events, admins choose where
  * they go on the Webhooks screen, and SHADE signs, sends, retries and logs each one.
  *
  * - A plugin declares the events it sends in its `webhooks` capability (`order.paid`: what it means) and sends one with

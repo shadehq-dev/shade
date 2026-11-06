@@ -9,7 +9,7 @@ packages:
 # hijacked release is usually found and pulled within days, before it can reach SHADE.
 minimumReleaseAge: 10080
 
-# Let past the week on 5 November 2026, approved by Dimitri for this version only, each package checked to be published
+# Let past the week on 5 November 2026, approved for this version only, each package checked to be published
 # by its usual maintainers from its usual repository (npm provenance): Better Auth 1.7.17 (published 4 November) for
 # the fix of the ten advisories of 3 November in decision 0006, with the Better Auth packages and better-call it pins
 # exactly. Remove the entries once 1.7.17 is a week old (11 November).

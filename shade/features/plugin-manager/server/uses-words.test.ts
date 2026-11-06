@@ -41,7 +41,7 @@ describe('the consent’s words for what a plugin’s own actor may do (decision
     }
   })
 
-  it('words uploading media, and publishing and deleting any collection’s entries, plainly (decided with Dimitri)', () => {
+  it('words uploading media, and publishing and deleting any collection’s entries, plainly', () => {
     const words = (language: 'en' | 'nl', action: string) => lookup(texts(language), pluginUseText(action).key)
     expect(words('en', 'media.upload')).toBe('Upload images, PDF files and fonts to the media library')
     expect(words('nl', 'media.upload')).toBe('Afbeeldingen, pdf-bestanden en lettertypen uploaden naar de mediabibliotheek')

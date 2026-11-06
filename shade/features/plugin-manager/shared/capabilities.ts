@@ -13,7 +13,7 @@ export const CapabilityNeedSchema = z.enum(['required', 'optional'])
 /** `CapabilityData` (decision 0018): what a data-storing capability keeps. The kernel's, which kv's own definition uses too. */
 export { CapabilityDataSchema }
 
-/** The least a process's heap may be (Dimitri, 23 October 2026): SHADE's own server code takes about 30 MB of it. */
+/** The least a process's heap may be: SHADE's own server code takes about 30 MB of it. */
 export const PROCESS_MIN_MEMORY_MB = 64
 /** The most a process's heap may be. */
 export const PROCESS_MAX_MEMORY_MB = 256

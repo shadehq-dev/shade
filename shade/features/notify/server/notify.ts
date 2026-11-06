@@ -18,8 +18,7 @@ import './kept-data'
  * only one so far (SMTP or Brevo, the email service's). A message goes at once, or at a set time (`at`): then it is
  * kept in Postgres under the plugin's own key, can be moved (the same key again) or called off (`cancelNotification`),
  * and a job on the queue sends it when it is due (`notifyQueue`, decision 0026: the job waits in Postgres with the
- * notification's time and key, no poller). The appointments plugin's booking reminders are the first (Dimitri,
- * 31 October 2026).
+ * notification's time and key, no poller). The appointments plugin's booking reminders are the first.
  *
  * - Only from the plugin's own context, with the `notify` capability (`requireCapability`), as kv and files.
  * - Plan a message in the transaction of the change it is about (`withDb(ctx, tx)`): a

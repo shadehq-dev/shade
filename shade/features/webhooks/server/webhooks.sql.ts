@@ -1,7 +1,7 @@
 import { boolean, index, integer, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 
 /**
- * The addresses an admin sends events to (decision 0010 point 20; the Webhooks screen, Dimitri, 31 October 2026), each
+ * The addresses an admin sends events to (decision 0010 point 20; the Webhooks screen), each
  * with the events it takes and its signing secret, sealed with the vault (`whsec_…`, shown once when it is made).
  */
 export const webhookEndpoints = pgTable('webhook_endpoints', {

@@ -10,14 +10,13 @@ import type { QueuedJob, WorkQueue } from '../ports'
  *   and a handler that goes on past it counts as failed.
  * - A job that fails goes back to the queue after `backoffMs × 2^(attempt − 1)` (1, 2, 4, 8… times the backoff), up to
  *   `retries` times after the first try; past them its queue's `giveUp` runs, and the job is done. Where it gave up is
- *   shown where it belongs (a form delivery on the Form submissions screen), never in a list of its own (Dimitri,
- *   31 October 2026).
+ *   shown where it belongs (a form delivery on the Form submissions screen), never in a list of its own.
  * - A job claimed and never acked (its worker died) comes back after `QUEUE_VISIBILITY_MS`, so handlers are
  *   idempotent: the queue gives a job at least once.
  * - It claims every `pollMs`, at once on `wake` (the outbox relay after it added jobs), and when a retry it put back
  *   comes due.
- * - Core's queues only, for now: plugins get queues of their own with the first plugin that needs one (Dimitri,
- *   31 October 2026; decision 0010 point 3).
+ * - Core's queues only, for now: plugins get queues of their own with the first plugin that needs one
+ *   (decision 0010 point 3).
  */
 
 /** A claimed job comes back to the queue after this long without an ack. Longer than any queue's `timeoutMs`. */

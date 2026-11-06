@@ -383,7 +383,7 @@ describe('loadPlugins', () => {
     expect(() => validatePlugin(testPlugin('health-test', { health: { ok: true } as never }))).toThrow('health must be a function (ctx, signal) => Promise<{ ok, note? }>')
   })
 
-  it('refuses a process with less than 64 MB, and gives one without memoryMb 64 (Dimitri, 23 October 2026)', () => {
+  it('refuses a process with less than 64 MB, and gives one without memoryMb 64', () => {
     const run = async () => {}
     const plugin = (memoryMb?: number) => testPlugin('memory-test', {
       processes: [{ name: 'presence', run }],
@@ -692,7 +692,7 @@ describe('a plugin acting as itself, with what it declares in uses (decision 000
     const named = ['team.manage', 'team.read', 'tokens.manage', 'roles.create', 'settings.update', 'settings.read', 'plugins.manage', 'plugins.read', 'errors.manage', 'errors.read', 'audit.read', 'private.read', 'services.read', 'services.manage']
     // The forms collection reaches the visitors' submissions (personal data) and where notifications go.
     const forms = ['read', 'create', 'update', 'publish', 'delete'].map(verb => `collections.forms.${verb}`)
-    // Everything MCP never reaches either, but uploading media (decided with Dimitri) and asking for a rebuild of the
+    // Everything MCP never reaches either, but uploading media and asking for a rebuild of the
     // site (a website plugin's own changes, decision 0013).
     const mcp = MCP_FORBIDDEN_ACTIONS.filter(action => !PLUGIN_GRANTABLE_MCP_FORBIDDEN.includes(action))
     expect(MCP_FORBIDDEN_ACTIONS.length - mcp.length).toBe(2)

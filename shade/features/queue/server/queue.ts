@@ -24,7 +24,7 @@ import { queueOutbox } from './queue.sql'
  * - The kernel's `QueueConsumer` runs them; a job done or given up is marked finished with its data cleared
  *   (`settleJob`), and kept for its retention period, 7 days by default (`kept-data.ts`).
  * - Losing Redis loses no job, and a job may run twice: handlers are idempotent.
- * - Core's queues only: plugins get theirs with the first plugin that needs one (Dimitri, 31 October 2026).
+ * - Core's queues only: plugins get theirs with the first plugin that needs one.
  */
 
 /** A job sent to the queue but not done after this long is sent again. Past any queue's retries. */

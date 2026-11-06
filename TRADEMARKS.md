@@ -1,6 +1,6 @@
 # Trademark policy
 
-> **Draft.** This policy waits for Dimitri's review and a legal check. Until then it says what RG Digital intends, not
+> **Draft.** This policy waits for the maintainer's review and a legal check. Until then it says what RG Digital intends, not
 > what has been checked.
 
 SHADE's code is under the Apache License 2.0: you may use, change and host it, also commercially. The licence covers

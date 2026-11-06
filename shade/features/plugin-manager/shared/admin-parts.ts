@@ -76,7 +76,7 @@ export interface PluginPanel<N extends string = string> {
 
 /**
  * A section of the Settings screen, as a tab of its own (decision 0009). Plugin configuration: shown to admins only,
- * whatever the plugin's own actions (Dimitri's rule: only admins do anything plugin-related), so it has no `requires`.
+ * whatever the plugin's own actions (only admins do anything plugin-related), so it has no `requires`.
  */
 export interface PluginSettingsSection {
   id: string

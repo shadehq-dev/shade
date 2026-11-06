@@ -98,7 +98,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the versioned API and its OpenAPI document 
     }
   })
 
-  it('answers on /api/v1 and on the old paths', async () => {
+  it('answers on /api/v1, and the old paths are 404', async () => {
     const api = app()
     expect((await api.request('/api/v1/content/site')).status).toBe(401)
     // The unversioned prefixes are gone (cleanup step 7), and the visitor API's prefix since the user API.

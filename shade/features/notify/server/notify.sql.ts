@@ -4,7 +4,7 @@ import { index, pgEnum, pgTable, text, timestamp, unique, uuid } from 'drizzle-o
 export const notificationStatusEnum = pgEnum('notification_status', ['scheduled', 'sent', 'failed', 'cancelled', 'skipped'])
 
 /**
- * Plugins' notifications sent at a set time (decision 0010 point 25; Dimitri, 31 October 2026: the appointments
+ * Plugins' notifications sent at a set time (decision 0010 point 25: the appointments
  * plugin's booking reminders first). One row per message a plugin planned, by its own `key` (`reminder:<id>`), so it
  * can move or call it off; the worker sends it when `send_at` comes, through its channel (`email`, the only one so
  * far). It holds whom it is for and what it says: found and erased with that person, purged after its period, deleted
