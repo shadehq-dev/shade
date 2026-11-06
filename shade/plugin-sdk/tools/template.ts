@@ -8,8 +8,8 @@ import { SHADE_VERSION } from '../../kernel/version'
  * loads in development mode, passes validation and packages as it is. It shows the parts a plugin has: a permission,
  * a public route and a signed-in one, a service starting with its permission check, an admin page with texts in
  * English and Dutch, and a test. Placeholders in the files below: __NAME__ (kebab-case), __CAMEL__, __PASCAL__,
- * __TITLE__ and __SHADE__ (the SHADE range). The SDK is the SHADE workspace's own (`workspace:^`), where plugins are
- * developed; outside it, the published SDK from npm (decision 0020).
+ * __TITLE__ and __SHADE__ (the SHADE range). The SDK is the published one from npm, in the SHADE range (decision 0020);
+ * a plugin developed inside the SHADE workspace switches it to the workspace's own (`workspace:^`).
  */
 
 const FILES: Record<string, string> = {
@@ -25,7 +25,7 @@ const FILES: Record<string, string> = {
     "package": "shade-plugin build --out dist"
   },
   "dependencies": {
-    "@shadestack/plugin-sdk": "workspace:^"
+    "@shadestack/plugin-sdk": "__SHADE__"
   },
   "devDependencies": {
     "typescript": "^7.0.2",
@@ -61,8 +61,8 @@ dist
 A SHADE plugin (\`__NAME__\`). It uses SHADE only through \`@shadestack/plugin-sdk\`, and works with SHADE __SHADE__.
 
 ## The SDK
-\`@shadestack/plugin-sdk\` is the SHADE workspace's own (\`workspace:^\`): this repository works inside
-\`shade-workspace\`. Outside it, depend on \`@shadestack/plugin-sdk\` __SHADE__ from npm. Its names are a promise
+This repository depends on \`@shadestack/plugin-sdk\` __SHADE__ from npm. Inside \`shade-workspace\`, depend on
+the workspace's own instead (\`"workspace:^"\`), so it follows SHADE as you change it. Its names are a promise
 (decision 0009): its \`CHANGELOG.md\` says what each SHADE version added, deprecated or removed.
 
 ## Working on it
