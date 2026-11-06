@@ -1,3 +1,4 @@
+import { isRecord } from '@shadestack/expressions'
 import { childLists, type ListName, type NodeTree, type TreeNode } from './nodes'
 
 /** Where a node stands, for a change: its parent (null: the top level) and the list it is in. */
@@ -75,8 +76,6 @@ function same(a: unknown, b: unknown): boolean {
   const keys = Object.keys(a)
   return keys.length === Object.keys(b).length && keys.every(key => Object.hasOwn(b, key) && same(a[key], b[key]))
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
 
 /** Fields that are a record of values, compared key by key. */
 const RECORDS = new Set(['attributes', 'props', 'state', 'locks'])

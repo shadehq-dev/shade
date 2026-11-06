@@ -1,4 +1,5 @@
 import type { StyleSheet } from '../../src/model'
+import type { ThemeInput } from '../../src/theme'
 import { validateStyles } from '../../src/validate'
 import { hex, keyword, px, ref, rem } from '../../src/values'
 
@@ -81,4 +82,29 @@ export function withDeclarations(declarations: Record<string, unknown>, rule: Re
   const styles = siteStyles()
   styles.classes.push({ id: 'probe', name: 'Probe', rules: [{ ...rule, declarations } as never] })
   return styles
+}
+
+/** The default theme's tokens, as core has them (core's own test holds the two equal). */
+export const DEFAULT_THEME: ThemeInput = {
+  colors: {
+    primary: '#2563eb',
+    primaryContrast: '#ffffff',
+    secondary: '#0f172a',
+    accent: '#f59e0b',
+    background: '#ffffff',
+    surface: '#f8fafc',
+    text: '#0f172a',
+    muted: '#64748b',
+    border: '#e2e8f0'
+  },
+  fonts: {
+    heading: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+    body: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+    mono: 'ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace'
+  },
+  typeScale: { base: 16, ratio: 1.25 },
+  spacingUnit: 4,
+  radius: 8,
+  containerWidth: 1200,
+  webFonts: []
 }

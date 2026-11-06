@@ -184,8 +184,8 @@ What changed from the old records:
 ### Interactions (`@shadestack/interactions`)
 12. **A framework-free package, `@shadestack/interactions`** (`packages/interactions`). It depends on `@shadestack/tree`
     and `@shadestack/styles` for validation (the tree's nodes and `InteractionId`, the styles' breakpoints, variables
-    and value types); no outside dependency. Its runtime (`@shadestack/interactions/runtime`, `runtime.ts`) imports
-    nothing at all.
+    and value types); no outside dependency. Its runtime (`@shadestack/interactions/runtime`, `runtime.ts`) imports only
+    `page-format.ts` (the page's JSON format), which imports nothing at all.
 13. **The model** (`SiteInteractions`, version 1): interactions **by tree id** (`trees: { <tree id>: Interaction[] }`),
     each naming nodes of its own tree:
     - `id`, unique in its tree, and an optional `label` for the editor;

@@ -1,5 +1,5 @@
 import { milliseconds, type Interaction, type InteractionKeyframe, type Timing } from './model'
-import { computedOffsets, type Direction, type Easing } from './runtime'
+import { computedOffsets, type Direction, type Easing } from './page-format'
 
 /*
  * No flashing (WCAG 2.3.1, decision 0015): an interaction may not make anything flash more than three times in any

@@ -5,15 +5,18 @@ import { expect, test, type Page } from '../test'
 /*
  * The interactions runtime (decision 0015, `@shadestack/interactions/runtime`) in a real browser: the Web Animations
  * API, the keyboard, hover and focus, an intersection observer and `prefers-reduced-motion`. The unit tests run it
- * on a fake DOM; this runs the same file, transpiled as it is (it imports nothing), on a page served from a made-up
+ * on a fake DOM; this runs the same files, transpiled as they are (the runtime imports only the page format, which
+ * imports nothing), on a page served from a made-up
  * origin, so it needs nothing of SHADE's server. The page's JSON is written by the package's own
  * `serializePageInteractions`, so the real serialiser meets a real parser and the real runtime.
  */
 
 const ORIGIN = 'https://interactions.test'
-const runtime = ts.transpileModule(readFileSync(new URL('../../packages/interactions/src/runtime.ts', import.meta.url), 'utf8'), {
+const transpile = (file: string) => ts.transpileModule(readFileSync(new URL(`../../packages/interactions/src/${file}`, import.meta.url), 'utf8'), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext }
 }).outputText
+const runtime = transpile('runtime.ts')
+const pageFormat = transpile('page-format.ts')
 // Imported by a computed path: the package's types need the DOM, which this project's TypeScript leaves out.
 const pageModule = new URL('../../packages/interactions/src/page.ts', import.meta.url).href
 const { serializePageInteractions } = await import(pageModule) as { serializePageInteractions: (page: unknown) => string }
@@ -71,9 +74,12 @@ const animations = (page: Page, id: string) => page.evaluate<Probe[]>(`probe.ani
 const opacity = (page: Page, id: string) => page.evaluate<string>(`probe.opacity(${JSON.stringify(id)})`)
 
 async function open(page: Page) {
-  await page.route(`${ORIGIN}/**`, route => route.request().url().endsWith('/runtime.js')
-    ? route.fulfill({ contentType: 'text/javascript', body: runtime })
-    : route.fulfill({ contentType: 'text/html', body: html }))
+  await page.route(`${ORIGIN}/**`, (route) => {
+    const url = route.request().url()
+    if (url.endsWith('/runtime.js')) return route.fulfill({ contentType: 'text/javascript', body: runtime })
+    if (url.endsWith('/page-format')) return route.fulfill({ contentType: 'text/javascript', body: pageFormat })
+    return route.fulfill({ contentType: 'text/html', body: html })
+  })
   await page.goto(`${ORIGIN}/`)
   await page.waitForFunction('window.ready === true')
 }
