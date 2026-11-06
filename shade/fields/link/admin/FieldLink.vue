@@ -23,6 +23,12 @@ const model = defineModel<LinkValue | null>()
 const { t } = useI18n()
 const { all, bySlug } = useCollections()
 
+// The picker's controls are not the form field around it. Without this, Nuxt UI gives them that field's id, so the
+// field's `<label for>` points at the "Open in a new tab" switch, and the switch (Reka UI) takes its aria-label from
+// the first label for its id: the field's. `bind: false` unbinds the field's label and keeps its context from the
+// picker's controls, so each gets an id and a name of its own.
+useFormField(undefined, { bind: false })
+
 const kinds = computed(() => props.field.allow ?? ['entry', 'url'])
 const tabs = computed(() => kinds.value.map(value => ({ label: value === 'entry' ? t('app.fields.link.entry') : t('app.fields.link.url'), value })))
 

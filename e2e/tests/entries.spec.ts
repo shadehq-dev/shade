@@ -247,3 +247,20 @@ test('links the menu button to a post, chosen in the link picker (cleanup step 4
   await expect.poll(async () => ((await (await page.request.get('/api/collections/entry-probe-menu/singleton')).json()) as { data: { button: unknown } }).data.button)
     .toEqual({ kind: 'entry', collection: 'entry-probe-posts', id: post.id, newTab: false })
 })
+
+test('names the new-tab switch of the link picker by its own label, not by the form field around it', async ({ page }) => {
+  // The test above left a post in the button's link: clear it, so the field's button reads "Choose link".
+  const menu = await (await page.request.get('/api/collections/entry-probe-menu/singleton')).json() as { id: string, data: { button?: unknown }, meta: { latestVersionId: string | null } }
+  if (menu.data.button) {
+    expect((await page.request.put(`/api/collections/entry-probe-menu/${menu.id}`, { data: { data: { ...menu.data, button: null }, baseVersionId: menu.meta.latestVersionId } })).ok()).toBe(true)
+  }
+  await page.goto('/collections/entry-probe-menu/singleton')
+  await expect(page.getByRole('heading', { name: 'Menu' })).toBeVisible()
+
+  // The menu's "Button" link field: its picker sits in a form field whose label must not name the switch inside it.
+  await page.getByRole('button', { name: 'Choose link' }).last().click()
+  const newTab = page.getByRole('switch', { name: 'Open in a new tab' })
+  await expect(newTab).toBeVisible()
+  await expect(newTab).toHaveAccessibleName('Open in a new tab')
+  await expect(page.getByRole('switch', { name: 'Button' })).toHaveCount(0)
+})
