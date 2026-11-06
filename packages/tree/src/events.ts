@@ -19,6 +19,7 @@ import { valueOf, type Value } from './values'
  * | `searchSite`      | searches the site's index (the build's), its results in state          |
  * | `callRoute`       | calls a plugin's public or user route (decision 0011, `callUserRoute`)     |
  * | `playInteraction` | plays one of the page's interactions (B5)                              |
+ * | `copyText`        | copies what an expression gives to the clipboard, how it went in state |
  *
  * Actions run one after the other; one that fails (a route that answers an error, a URL refused when it is known)
  * stops the rest and is reported, never skipped silently. `validateTree` checks that events stand only inside client
@@ -165,6 +166,7 @@ export type Action
     | { action: 'searchSite', query: Expression, results: Name }
     | { action: 'callRoute', plugin: string, route: string, method: RouteMethod, query?: Record<Name, Expression> | undefined, body?: Record<Name, Expression> | undefined, form?: true | string | undefined, result?: Name | undefined, status?: Name | undefined, idempotent?: true | undefined, repeat?: { every: number, while: Expression, live?: true | undefined } | undefined }
     | { action: 'playInteraction', interaction: string }
+    | { action: 'copyText', text: Expression, status?: Name | undefined }
     | { action: 'account', step: AccountStep, status: Name, user?: Name | undefined, form?: string | undefined }
 
 /** One event an element answers, and the actions it runs. `key` narrows a `keydown` to one key. */
@@ -228,6 +230,9 @@ export const Action: z.ZodType<Action> = z.discriminatedUnion('action', [
     repeat: z.strictObject({ every: z.number().int().min(2).max(60), while: Expression, live: z.literal(true).optional() }).optional()
   }),
   z.strictObject({ action: z.literal('playInteraction'), interaction: InteractionId }),
+  // What `text` gives, on the visitor's clipboard: a code to share, an address. `status` (text) says `copied` or
+  // `failed`. Only on a visitor's gesture: never on `load`.
+  z.strictObject({ action: z.literal('copyText'), text: Expression, status: Name.optional() }),
   z.strictObject({ action: z.literal('account'), step: z.enum(ACCOUNT_STEPS), status: Name, user: Name.optional(), form: FormId.optional() })
 ]) as z.ZodType<Action>
 

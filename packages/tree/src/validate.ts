@@ -328,6 +328,15 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
       case 'submitForm':
         if (!island.forms.has(action.form)) report('action', `${path}.form`, nodeId, `The island has no form with the id ${action.form}`)
         break
+      case 'copyText': {
+        checkExpression(action.text, 'text', scope, `${path}.text`, nodeId)
+        if (action.status !== undefined) {
+          const declared = state(action.status)
+          if (!declared) report('action', `${path}.status`, nodeId, `The island has no state ${action.status}`)
+          else if (declared.type !== 'text') report('action', `${path}.status`, nodeId, `Whether it was copied is text; ${action.status} is a ${declared.type}`)
+        }
+        break
+      }
       case 'sendForm': {
         const declared = state(action.status)
         if (!declared) report('action', `${path}.status`, nodeId, `The island has no state ${action.status}`)

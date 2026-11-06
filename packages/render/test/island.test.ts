@@ -278,6 +278,34 @@ describe('client islands (decision 0017)', () => {
     expect(errors).toEqual([{ island: 'ci', place: 'searchSite', code: 'type' }])
   })
 
+  it('copies a text to the clipboard, saying copied or failed in a text state', async () => {
+    const data = islandOf([
+      el('b', 'button', { type: 'button' }, [text('s', 'Copy')], { events: click([{ action: 'copyText', text: ex('"SHADE-" + state.code'), status: 'status' }, { action: 'setState', state: 'code', value: ex('"done"') }]) })
+    ], { code: { type: 'text', initial: lit('42') }, status: { type: 'text', initial: lit('') } })
+    const copied: string[] = []
+    const island = createIsland(data, {
+      copy: async (text) => {
+        copied.push(text)
+      }
+    })
+    await island.dispatch(0, 'click', { value: '', checked: false })
+    expect(copied).toEqual(['SHADE-42'])
+    expect(island.state()).toMatchObject({ status: 'copied', code: 'done' })
+    // Refused: the status says so, and the actions after it don't run.
+    const refused = createIsland(data, {
+      copy: async () => {
+        throw new Error('denied')
+      }
+    })
+    await refused.dispatch(0, 'click', { value: '', checked: false })
+    expect(refused.state()).toMatchObject({ status: 'failed', code: '42' })
+  })
+
+  it('binds a toggle button\'s aria-pressed to state', () => {
+    const data = islandOf([el('b', 'button', { 'type': 'button', 'aria-pressed': bound('state.on') }, [text('s', 'Business')])], { on: { type: 'text', initial: lit('true') } })
+    expect(toHtml(createIsland(data).view())).toBe('<button type="button" aria-pressed="true">Business</button>')
+  })
+
   it('carries a form\'s destination, status and page to the browser, and refuses one without text state (C5c)', () => {
     const to = '0b4f6a52-6d2c-4f43-9f5e-3d1f9b7d2a11'
     const form = (status: string) => [el('f', 'form', {}, [el('b', 'button', { type: 'submit' }, [text('s', 'Send')])], { events: [{ on: 'submit', actions: [{ action: 'sendForm', to, status }] }] })]
