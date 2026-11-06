@@ -37,7 +37,7 @@ and 6 and steps B1 and B2.
 *Amended* on 22 October 2026 (the user API pull request): the visitor API is now the user API (Dimitri, 22 October 2026, after the team and users rename): its paths are `/api/v1/user/*` (were `/api/v1/visitor/*`); a `callRoute` action goes through `callUserRoute` (was `callVisitorRoute`). "Visitor" still means anyone on the site, signed in or not: the render context's `visitor`, the tree's `visitor` bindings and the content API's `visitorAccounts` keep the word, and so do the signed `abilities` kinds (`visitorRoutes`…).
 
 ## Context
-The new visual editor (`shade-docs: content/4.project/4.plans/6.website-editor-plan-2026-10-18.md`) replaces the block editor completely. Its pages are not
+The new visual editor (`shade-workspace: plans/website-editor-plan-2026-10-18.md`) replaces the block editor completely. Its pages are not
 a list of blocks with props but the free HTML tree that makes Oxygen, Bricks, Webflow and Webstudio feel
 developer-grade: plain elements that nest freely, a tag chosen per element, attributes, a link around any part of the
 tree, components with slots, and data, loops and conditions in the tree itself. The research behind the plan found the

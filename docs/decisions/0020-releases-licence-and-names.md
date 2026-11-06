@@ -139,7 +139,7 @@ What changed against the old records:
      tests, opens a PR in `shade-docs` with the one in `shade` (or a plugin's repository), each linking the other,
      merged together;
    - one checkout for both: `shade-docs` is the `docs` submodule of `shade-workspace`;
-   - code points to a page by repository and path (`shade-docs: content/3.developers/2.collections.md`);
+   - code points to a page by repository and path (`shade-docs: content/4.developers/2.collections.md`);
    - a client's own plugins document themselves in the client's repository;
    - a licence page (`content/1.getting-started/4.licence.md`) explains the split below in plain words; it is a summary,
      not the licence;
