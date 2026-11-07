@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { EASING_CURVES, flashing, type FlashStep } from '../src/flashes'
 import type { Interaction, InteractionKeyframe, TimelineStep, Trigger } from '../src/model'
 import { EASINGS } from '../src/runtime'
-import { fadeIn, ms, num, sheet, siteOptions } from './testing/helpers'
+import { el, fadeIn, ms, num, pauseControl, sheet, siteOptions } from './testing/helpers'
 import {
-  inputProblem, LIMITS, MAX_ISSUES, MAX_SELF_STARTED_MS, MAX_VALUES, MIN_REPEAT_MS, validateInteractions, validateTreeInteractions,
+  hasPauseControl, inputProblem, LIMITS, MAX_ISSUES, MAX_SELF_STARTED_MS, MAX_VALUES, MIN_REPEAT_MS, validateInteractions, validateTreeInteractions,
   type InteractionIssueCode
 } from '../src/validate'
 
@@ -159,12 +159,12 @@ describe('validateInteractions (decision 0015)', () => {
     refused(withFrames(...Array.from({ length: 9 }, () => ({ opacity: num(1) }))), 'too-large')
   })
 
-  it('takes easings and directions from their lists, and no endless or uncounted repeats', () => {
+  it('takes easings and directions from their lists, and no uncounted repeats', () => {
     const timing = (extra: object) => fadeIn({ animation: { kind: 'keyframes', keyframes: [{ opacity: num(0) }, { opacity: num(1) }], timing: { duration: ms(400), ...extra } } })
     refused(timing({ easing: 'cubic-bezier(0,0,1,1)' }), 'value')
     refused(timing({ easing: 'steps(2)' }), 'value')
     refused(timing({ direction: 'reverse' }), 'value')
-    for (const iterations of ['infinite', Infinity, 0, 11, 1.5]) refused(timing({ iterations }), iterations === 'infinite' || iterations === Infinity ? 'value' : 'range')
+    for (const iterations of ['forever', Infinity, 0, 11, 1.5]) refused(timing({ iterations }), iterations === 'forever' || iterations === Infinity ? 'value' : 'range')
     refused(timing({ duration: ms(-1) }), 'range')
     refused(timing({ duration: { kind: 'time', value: 30, unit: 's' } }), 'range')
     refused(timing({ duration: { kind: 'time', value: 1, unit: 'min' } }), 'value')
@@ -184,6 +184,69 @@ describe('validateInteractions (decision 0015)', () => {
     expect(issues(long({ on: 'hover', node: 'card' }, MIN_REPEAT_MS, { iterations: 2 }))).toEqual([])
     // A timeline counts until its last step ends.
     refused(fadeIn({ animation: { kind: 'timeline', steps: [{ at: ms(4800), keyframes: [{ opacity: num(1) }], timing: { duration: ms(300) } }] } }), 'duration')
+  })
+
+  describe('repeating forever (WCAG 2.2.2)', () => {
+    const forever = (trigger: Trigger, extra: object = {}) => fadeIn({ trigger, animation: { kind: 'keyframes', keyframes: [{ rotate: { kind: 'angle', value: 0, unit: 'turn' } }, { rotate: { kind: 'angle', value: 1, unit: 'turn' } }], timing: { duration: ms(1000), easing: 'linear', iterations: 'infinite', ...extra } } })
+    const selfStarted: Trigger[] = [{ on: 'load' }, { on: 'action' }, { on: 'inView', node: 'card', threshold: 0 }]
+    const message = (interaction: Interaction, given = options) => {
+      const result = validateInteractions(sheet([interaction]), given)
+      return result.ok ? [] : result.issues.map(issue => issue.message)
+    }
+
+    it('plays forever on hover and focus, which end it', () => {
+      expect(issues(forever({ on: 'hover', node: 'card' }))).toEqual([])
+    })
+
+    it('refuses what starts by itself without a pause control in its tree, and tells the editor to add one', () => {
+      for (const trigger of selfStarted) {
+        refused(forever(trigger), 'duration')
+        expect(message(forever(trigger)).join(' '), trigger.on).toContain('add "Pause animations" to this page (Add element → Interactive)')
+      }
+    })
+
+    it('allows it where the tree has a pause control that always renders', () => {
+      const paused = siteOptions([pauseControl()])
+      for (const trigger of selfStarted) expect(issues(forever(trigger), paused), trigger.on).toEqual([])
+      const nested = siteOptions([el('bar', 'div', {}, [el('inner', 'p', {}, [pauseControl()])])])
+      expect(issues(forever({ on: 'load' }), nested)).toEqual([])
+    })
+
+    it('counts a pause control only where it always shows: not in an If, a list, an island or what may hide', () => {
+      const literal = <T>(value: T) => ({ kind: 'literal' as const, value })
+      const hidden = [
+        { id: 'cond', type: 'if', condition: literal(true), then: [pauseControl()] },
+        { id: 'isl', type: 'island', render: 'server', children: [pauseControl()] },
+        el('box', 'div', { hidden: true }, [pauseControl()]),
+        el('more', 'details', {}, [pauseControl()])
+      ] as const
+      for (const node of hidden) {
+        expect(hasPauseControl({ version: 1, nodes: [node] } as never), node.id).toBe(false)
+      }
+      expect(hasPauseControl({ version: 1, nodes: [el('top', 'header', {}, [pauseControl()])] } as never)).toBe(true)
+    })
+
+    it('never repeats forever on a click or the scroll, which have no end', () => {
+      const paused = siteOptions([pauseControl()])
+      refused(forever({ on: 'click', node: 'menuButton' }), 'duration', paused)
+      refused(forever({ on: 'scrollProgress', start: 0, end: 1 }), 'duration', paused)
+    })
+
+    it('still holds a repeat to its shortest time, the rest of a timeline to its longest, and counts flashes', () => {
+      const paused = siteOptions([pauseControl()])
+      refused(forever({ on: 'hover', node: 'card' }, { duration: ms(MIN_REPEAT_MS - 1) }), 'duration')
+      const timeline = (other: number) => fadeIn({ trigger: { on: 'load' }, animation: { kind: 'timeline', steps: [
+        { keyframes: [{ scale: num(1.1) }], timing: { duration: ms(800), iterations: 'infinite', direction: 'alternate' } },
+        { at: ms(1000), keyframes: [{ translateX: px(10) }], timing: { duration: ms(other) } }
+      ] } })
+      expect(issues(timeline(19_000), paused)).toEqual([])
+      refused(timeline(19_001), 'duration', paused)
+      // Opacity off and on twice in each 600 ms: past three flashes a second once it repeats.
+      const blink = (duration: number) => fadeIn({ trigger: { on: 'hover', node: 'card' }, targets: ['cardImage'], animation: { kind: 'keyframes', keyframes: [0, 1, 0, 1, 0].map(value => ({ opacity: num(value) })), timing: { duration: ms(duration), easing: 'linear', iterations: 'infinite' } } })
+      refused(blink(600), 'duration')
+      // Slower, it never flashes.
+      expect(issues(blink(1500))).toEqual([])
+    })
   })
 
   it('counts the flashes of the interactions a tree plays on load together, since they start together (WCAG 2.3.1)', () => {

@@ -1,5 +1,5 @@
 import { emptyStyleSheet, hex, px, validateStyles, type StyleSheet } from '@shadestack/styles'
-import { SCHEMA_VERSION, validateTree, type AttributeLiteral, type ElementNode, type NodeTree, type TreeNode } from '@shadestack/tree'
+import { SCHEMA_VERSION, validateTree, WIDGETS, type AttributeLiteral, type ElementNode, type NodeTree, type TreeNode, type WidgetName } from '@shadestack/tree'
 import type { Interaction, SiteInteractions } from '../../src/model'
 
 // Builders for the package's tests: a page tree, the site's styles and interactions on them.
@@ -12,8 +12,8 @@ export function el(id: string, tag: string, attributes: Record<string, Attribute
   return { id, type: 'element', tag, ...(Object.keys(wrapped).length ? { attributes: wrapped } : {}), ...(children ? { children } : {}) }
 }
 
-/** A page: a hero with a title, a link, a button, a card and the controls a click may or may not take. */
-export function pageTree(): NodeTree {
+/** A page: a hero with a title, a link, a button, a card and the controls a click may or may not take; and `extra` after it. */
+export function pageTree(extra: TreeNode[] = []): NodeTree {
   const input: NodeTree = {
     version: SCHEMA_VERSION,
     nodes: [
@@ -27,10 +27,12 @@ export function pageTree(): NodeTree {
         el('details', 'details', {}, [el('summary', 'summary', {}, [text('summaryText', 'More')])]),
         el('agree', 'input', { type: 'checkbox', name: 'agree' }),
         el('email', 'input', { type: 'email', name: 'email' })
-      ])
+      ]),
+      ...extra
     ]
   }
-  const result = validateTree(input)
+  // SHADE's widgets only, as the website plugin's lookup gives them.
+  const result = validateTree(input, { components: name => name.startsWith('shade:') ? WIDGETS[name as WidgetName] : undefined })
   if (!result.ok) throw new Error(`The test tree is invalid: ${JSON.stringify(result.issues)}`)
   return result.tree
 }
@@ -76,8 +78,11 @@ export function fadeIn(overrides: Partial<Interaction> = {}): Interaction {
 export const sheet = (interactions: Interaction[], treeId = 'page-1'): SiteInteractions => ({ version: 1, trees: { [treeId]: interactions } })
 
 /** The options `validateInteractions` gets for the sample site: the page tree as `page-1`, and the styles. */
-export function siteOptions() {
-  const tree = pageTree()
+export function siteOptions(extra: TreeNode[] = []) {
+  const tree = pageTree(extra)
   const styles = siteStyles()
   return { trees: (id: string) => id === 'page-1' ? tree : undefined, styles }
 }
+
+/** The pause control (`shade:pause-motion`), as a page holds it. */
+export const pauseControl = (id = 'pause'): TreeNode => ({ id, type: 'component', component: 'shade:pause-motion' })

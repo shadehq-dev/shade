@@ -19,6 +19,7 @@ import type { AttributeValues, TemplateNode } from './resolved'
  * | `shade:navigation` | a labelled `nav`, and on narrow screens a button opening it  | `shade-navigation`: open, Escape    |
  * | `shade:year`       | this year as text (the render's, in the site's time zone)    | `shade-year`: the visitor's year    |
  * | `shade:mode-switch` | a button, pressed while the page shows dark (hidden without script) | `shade-mode-switch`: light or dark, remembered |
+ * | `shade:pause-motion` | a button, pressed while animations are paused (hidden without script) | `shade-pause-motion`: paused or not, remembered |
  *
  * Their ids are reserved: `shade:` can't be a library component's or a plugin's name, and the library can't define
  * one. The website plugin's component lookup (C5) answers for them with `WIDGETS`.
@@ -26,6 +27,7 @@ import type { AttributeValues, TemplateNode } from './resolved'
 
 export { DIALOG_LEVELS, isWidgetName, WIDGETS, type WidgetName } from '@shadestack/tree'
 export { MODE_ATTRIBUTE, MODE_SCRIPT, MODE_STORAGE_KEY } from './mode'
+export { MOTION_EVENT, MOTION_STORAGE_KEY } from './motion'
 
 /** A widget's own markup element. */
 export const widgetElement = (tag: string, attributes: AttributeValues, children: TemplateNode[]): TemplateNode => ({ kind: 'element', tag, attributes, children })
@@ -69,6 +71,16 @@ export function yearMarkup(marks: AttributeValues, year: string): TemplateNode {
 export function modeSwitchMarkup(marks: AttributeValues, label: TemplateNode[]): TemplateNode {
   return widgetElement('shade-mode-switch', { ...marks }, [
     widgetElement('button', { 'type': 'button', 'class': 'shade-mode-switch', 'aria-pressed': 'false', 'hidden': true }, label)
+  ])
+}
+
+/**
+ * The pause control: a button saying `label`, hidden until `shade-pause-motion` upgrades it (without script nothing
+ * moves by itself), then pressed while the page's animations are paused (WCAG 2.2.2).
+ */
+export function pauseMotionMarkup(marks: AttributeValues, label: TemplateNode[]): TemplateNode {
+  return widgetElement('shade-pause-motion', { ...marks }, [
+    widgetElement('button', { 'type': 'button', 'class': 'shade-pause-motion', 'aria-pressed': 'false', 'hidden': true }, label)
   ])
 }
 

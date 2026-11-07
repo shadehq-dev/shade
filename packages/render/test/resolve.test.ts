@@ -464,7 +464,7 @@ describe('resolvePage: widgets', () => {
 
   it('gives the tree\'s checks the widgets\' interfaces', () => {
     const interfaces: ComponentInterface[] = Object.values(WIDGETS)
-    expect(interfaces.length).toBe(12)
+    expect(interfaces.length).toBe(13)
   })
 
   it('writes an icon from the icon set on the server, never in an interactive part, and never one it doesn\'t have', () => {
@@ -491,6 +491,14 @@ describe('resolvePage: widgets', () => {
     expect(html([widget('m', 'shade:mode-switch', { label: lit({ en: 'Lights out' }) })])).toContain('>Lights out</button>')
     const island = { id: 'ci', type: 'island', render: 'client', state: {}, children: [widget('m', 'shade:mode-switch', {})] } as TreeNode
     expect(render([island]).issues.map(issue => issue.reason)).toContain('A mode switch can\'t stand in an interactive part')
+  })
+
+  it('writes a pause control as a button hidden until its script shows it, never in an interactive part', () => {
+    expect(html([widget('p', 'shade:pause-motion', {})])).toBe('<shade-pause-motion><button type="button" class="shade-pause-motion" aria-pressed="false" hidden>Pause animations</button></shade-pause-motion>')
+    expect(html([widget('p', 'shade:pause-motion', {})], { locale: 'nl' })).toContain('>Animaties pauzeren</button>')
+    expect(html([widget('p', 'shade:pause-motion', { label: lit({ en: 'Stop the motion' }) })])).toContain('>Stop the motion</button>')
+    const island = { id: 'ci', type: 'island', render: 'client', state: {}, children: [widget('p', 'shade:pause-motion', {})] } as TreeNode
+    expect(render([island]).issues.map(issue => issue.reason)).toContain('A pause control can\'t stand in an interactive part')
   })
 
   it('writes a password field only in an interactive part, its form posting so no address ever holds it', () => {

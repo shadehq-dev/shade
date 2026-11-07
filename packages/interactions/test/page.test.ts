@@ -174,6 +174,17 @@ describe('interactions and the node tree agree', () => {
     }
   })
 
+  it('an endless action: a click may play it, an island\'s load never, and the page\'s JSON keeps it endless', () => {
+    const spin = fadeIn({ id: 'spin', trigger: { on: 'action' }, animation: { kind: 'keyframes', keyframes: [{ opacity: num(0.5) }, { opacity: num(1) }], timing: { duration: ms(1000), iterations: 'infinite', direction: 'alternate' } } })
+    const site = sheet([spin])
+    const lookup = interactionLookup(site, 'page-1')
+    expect(lookup('spin')).toEqual({ duration: Infinity })
+    expect(validateTree(island('spin', 'click'), { interactions: lookup }).ok).toBe(true)
+    expect(validateTree(island('spin', 'load'), { interactions: lookup }).ok).toBe(false)
+    const page = pageInteractions(site, ['page-1'], styles)!
+    expect(readPageInteractions(JSON.parse(serializePageInteractions(page))).interactions[0]!.steps[0]!.iterations).toBe('infinite')
+  })
+
   it('on what load may play in all: interactionLookup gives each one\'s time, and a chain is held to five seconds', () => {
     const site = sheet([
       fadeIn({ id: 'openMenu', trigger: { on: 'action' }, animation: { kind: 'keyframes', keyframes: [{ opacity: num(0) }, { opacity: num(1) }], timing: { duration: ms(3000) } } }),

@@ -1,5 +1,5 @@
 import { milliseconds, type Interaction, type InteractionKeyframe, type Timing } from './model'
-import { computedOffsets, type Direction, type Easing } from './page-format'
+import { computedOffsets, RANGES, type Direction, type Easing } from './page-format'
 
 /*
  * No flashing (WCAG 2.3.1, decision 0015): an interaction may not make anything flash more than three times in any
@@ -23,6 +23,8 @@ import { computedOffsets, type Direction, type Easing } from './page-format'
  *   seen as one change; two of one part of one node always count as two, however close.
  * - **Every step** animating a node adds its changes, even where a later step's animation would cover an earlier
  *   one's, so counting never depends on how the browser stacks them.
+ * - **Endless** steps (`iterations: 'infinite'`) are counted through `ENDLESS_COUNTED_MS` from the start: past it, every
+ *   other step has ended and what is left repeats.
  * - **Too many**: eight changes (four flashes) starting within less than a second. An interaction that follows the
  *   scroll has no time of its own (a visitor can scroll through it in an instant), so there eight changes at all are
  *   too many.
@@ -36,6 +38,11 @@ export const FLASH_WINDOW_MS = 1000
 const TOO_MANY_CHANGES = 2 * (MAX_FLASHES + 1)
 /** Changes of other parts or nodes starting less than this many milliseconds after the first of a group are seen with it, as one. */
 export const FOLD_MS = 8
+/**
+ * How far an endless step's changes are counted: past every other step's end (a step starts by `2 * RANGES.time` and
+ * a finite one ends by `RANGES.time`), and a full repeat of the longest beyond.
+ */
+export const ENDLESS_COUNTED_MS = 3 * RANGES.time + FLASH_WINDOW_MS
 
 /**
  * Movement that hides a node, and so counts as opacity 0: a scale of at most `scale`; a blur of at least `blur` (by
@@ -71,6 +78,7 @@ export interface FlashStep {
   /** When it starts in the timeline: `at` plus `delay`. */
   start: number
   duration: number
+  /** `Infinity` for an endless step. */
   iterations: number
   direction: Direction
   easing: Easing
@@ -83,7 +91,7 @@ export function flashSteps(interaction: Pick<Interaction, 'targets' | 'animation
     targets,
     start: at + (timing.delay ? milliseconds(timing.delay) : 0),
     duration: milliseconds(timing.duration),
-    iterations: timing.iterations ?? 1,
+    iterations: timing.iterations === 'infinite' ? Infinity : timing.iterations ?? 1,
     direction: timing.direction ?? 'normal',
     easing: timing.easing ?? 'ease',
     keyframes
@@ -255,7 +263,8 @@ function stepChanges(step: FlashStep, frames: readonly Frame[]): number[] {
     const forwards = iteration(false)
     const backwards = step.direction === 'alternate' ? iteration(true) : []
     const wrap = changeOf(last, first, 'again')
-    for (let index = 0; index < step.iterations; index++) {
+    const counted = Number.isFinite(step.iterations) ? step.iterations : Math.ceil((ENDLESS_COUNTED_MS - step.start) / step.duration) + 1
+    for (let index = 0; index < counted; index++) {
       const base = step.start + index * step.duration
       if (index > 0 && step.direction === 'normal' && wrap) changes.push({ time: base, change: wrap })
       for (const { u, change } of step.direction === 'alternate' && index % 2 === 1 ? backwards : forwards) changes.push({ time: base + u * step.duration, change })

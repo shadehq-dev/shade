@@ -7,7 +7,7 @@ import type { ComponentInterface } from './components'
  * lookup, `validateTree`'s `components`) answers for them without the renderer.
  */
 
-export type WidgetName = 'shade:disclosure' | 'shade:accordion' | 'shade:dialog' | 'shade:tabs' | 'shade:tab' | 'shade:menu' | 'shade:menu-item' | 'shade:skip-link' | 'shade:icon' | 'shade:navigation' | 'shade:year' | 'shade:mode-switch'
+export type WidgetName = 'shade:disclosure' | 'shade:accordion' | 'shade:dialog' | 'shade:tabs' | 'shade:tab' | 'shade:menu' | 'shade:menu-item' | 'shade:skip-link' | 'shade:icon' | 'shade:navigation' | 'shade:year' | 'shade:mode-switch' | 'shade:pause-motion'
 
 /** The heading levels a dialog's title may have: the only tags its `level` property can name. */
 export const DIALOG_LEVELS: readonly string[] = ['2', '3', '4']
@@ -104,6 +104,15 @@ export const WIDGETS: Readonly<Record<WidgetName, ComponentInterface>> = {
   // A button that switches the site between its light and dark colours (the theme's `darkColors`), its label what it
   // says; pressed while the page shows dark.
   'shade:mode-switch': {
+    props: { label: { type: 'text' } },
+    slots: {},
+    phrasing: true,
+    interactive: true,
+    tags: ['button']
+  },
+  // A button that pauses the page's animations and keeps the choice for the next page (WCAG 2.2.2); pressed while
+  // paused. A page whose animations repeat forever by themselves needs one.
+  'shade:pause-motion': {
     props: { label: { type: 'text' } },
     slots: {},
     phrasing: true,

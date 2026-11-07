@@ -62,8 +62,11 @@ export interface Timing {
   delay?: TimeValue | undefined
   /** From `EASINGS`; default `ease`. */
   easing?: Easing | undefined
-  /** 1–10, whole; default 1. There is no endless loop (WCAG 2.2.2). */
-  iterations?: number | undefined
+  /**
+   * 1–10, whole; default 1. `infinite` repeats forever: on hover, or on what starts by itself when its tree has a
+   * pause control (`shade:pause-motion`, WCAG 2.2.2); never under reduced motion.
+   */
+  iterations?: number | 'infinite' | undefined
   direction?: Direction | undefined
 }
 
