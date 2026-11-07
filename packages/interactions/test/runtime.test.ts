@@ -759,10 +759,13 @@ describe('bootPageInteractions: the same start in every framework', () => {
     page.islandAction({ interaction: 'zoom', tree: 'page-1', from: second!.more })
     expect(first!.image.animations).toHaveLength(0)
     expect(second!.image.animations).toHaveLength(1)
-    // What isn't an interaction's id is ignored; what the page doesn't have rejects inside the runtime, never throws.
+    // What isn't an interaction's id is ignored; what the page can't play is reported, never thrown from the listener.
     page.islandAction({ interaction: 42 })
     page.islandAction({ interaction: 'nope' })
+    page.islandAction({ interaction: 'intro' })
+    await Promise.resolve()
     expect(page.cards.flatMap(card => card.image.animations)).toHaveLength(1)
+    expect(page.errors.map(error => error instanceof InteractionError && error.code)).toEqual(['unknown', 'not-playable'])
     stop()
   })
 

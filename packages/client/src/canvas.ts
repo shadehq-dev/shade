@@ -10,8 +10,11 @@
  * the top-level nodes that changed. It draws the hover and selection outlines from the markers, selects on click
  * (inside the canvas links and buttons don't act), shows the colour mode the editor picks, and scrolls to a node on
  * request. Its own styles and the editor's go into constructed style sheets (`document.adoptedStyleSheets`), which a
- * Content-Security-Policy's `style-src` doesn't restrict: the page needs no `'unsafe-inline'` styles.
+ * Content-Security-Policy's `style-src` doesn't restrict: the page needs no `'unsafe-inline'` styles. Zod runs without
+ * compiled parsers here (`@shadestack/tree/jitless`, imported first), so the tree's schemas never try `new Function`,
+ * which a policy without `'unsafe-eval'` refuses.
  */
+import '@shadestack/tree/jitless'
 import { CANVAS_PROTOCOL_VERSION, CanvasRenderBody, EditorToCanvasMessage, type BridgePayload, type CanvasOperation, type CanvasToEditorMessage } from '@shadestack/core/schema'
 import { startInteractions, type InteractionsRuntime } from '@shadestack/interactions/runtime'
 import { insertNode, migrateTree, moveNode, NodeTree, removeNode, updateNode, type NodePatch, type TreeNode } from '@shadestack/tree'

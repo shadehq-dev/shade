@@ -1,6 +1,6 @@
 import { createRuntime, ExpressionError, LINK_SCHEMES, type PlainValue, type Runtime } from '@shadestack/expressions/evaluation'
 import type { AccountStep, CallRouteStatus, EventName, RouteMethod, SendFormStatus } from '@shadestack/tree'
-import { ACCOUNT_FORM_FIELDS, accountStep, type AccountAnswer } from './account'
+import type { AccountAnswer } from './account'
 import { addressOf } from './attributes'
 import { RENDER_LIMITS, RenderLimitError, type RenderBudget } from './limits'
 import { HANDLER_ATTRIBUTE, type ClientIslandData, type ResolvedNode, type StateType, type TemplateAction, type TemplateEvent, type TemplateValue } from './resolved'
@@ -23,7 +23,8 @@ import { evaluateLive, evaluateTemplate, type Handler, type LiveScope, type Temp
  * - `playInteraction` asks the interactions' runtime (B5) to play one, with an event on the island;
  * - `copyText` copies a text (`copy`), `copied` or `failed` in a text state;
  * - `account` runs a step of SHADE's own account routes (`account`, by default `accountStep`): how it went in a text
- *   state, who is signed in in an account state; a step with a form sends only its own fields.
+ *   state, who is signed in in an account state; a step with a form sends only its own fields. Its code is a chunk of
+ *   its own (`loadAccount`), loaded only on a page whose islands have an account part.
 
  * An action that fails stops the ones after it and is reported with its code, never the values (decision 0019).
  *
@@ -144,6 +145,18 @@ function readForm(form: HTMLFormElement): { values: Record<string, string | bool
 
 /** An account step that went as asked: the actions after it run. */
 const ACCOUNT_DONE: ReadonlySet<string> = new Set(['signedIn', 'signedOut', 'confirmLink', 'resetLink', 'checkEmail', 'linkSent', 'confirmed', 'passwordChanged', 'deleted', 'downloaded'])
+
+/**
+ * The account action's code (`./account`), loaded once, the first time an island shows an account step (`start`) or
+ * runs one: a page without account parts never fetches it. A chunk that doesn't load fails the action like any other
+ * error, and is asked for again the next time.
+ */
+let accountCode: Promise<typeof import('./account')> | null = null
+const loadAccount = (): Promise<typeof import('./account')> =>
+  accountCode ??= import('./account').catch((error: unknown) => {
+    accountCode = null
+    throw error
+  })
 
 /** How long a repeating route call repeats: `@shadestack/tree`'s `MAX_REPEAT_MS` (its schemas stay out of the browser). */
 const MAX_REPEAT_MS = 120_000
@@ -524,6 +537,7 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
           }
           case 'account': {
             // Only the step's own fields leave the form; a password is never in state or a binding.
+            const { ACCOUNT_FORM_FIELDS, accountStep } = await loadAccount()
             const fields: Record<string, string> = {}
             const names = ACCOUNT_FORM_FIELDS[action.step]
             let form: HTMLFormElement | null = null
@@ -602,6 +616,8 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
         })
       }
       const { handlers } = render()
+      // An account step in view: its code starts loading now (a failure is reported when the step runs).
+      if (handlers.some(handler => handler.events.some(event => event.actions.some(action => action.action === 'account')))) void loadAccount().catch(() => {})
       for (let index = 0; index < handlers.length; index++) {
         const loads = handlers[index]!.events.filter(event => event.on === 'load')
         const element = root?.querySelector(`[${HANDLER_ATTRIBUTE}="${index}"]`) ?? root

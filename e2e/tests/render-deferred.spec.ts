@@ -27,14 +27,14 @@ async function deferredPage(): Promise<RenderResult> {
   return deferServerIslands(result, { SHADE_ISLAND_SECRET: SECRET })
 }
 
-async function open(page: Page, framework: Framework, { signedIn, tamper = false }: { signedIn: boolean, tamper?: boolean }): Promise<{ messages: string[], asked: string[] }> {
+async function open(page: Page, framework: Framework, { signedIn, tamper = false, base = '' }: { signedIn: boolean, tamper?: boolean, base?: string }): Promise<{ messages: string[], asked: string[] }> {
   const sealed = await deferredPage()
   const results = [tamper ? JSON.parse(JSON.stringify(sealed).replace(/("data-shade-defer":")(.)/, (_, start: string, first: string) => `${start}${first === 'A' ? 'B' : 'A'}`)) : sealed]
   const body = await serverHtml(framework, results)
   const client = await clientBundle(framework)
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Deferred islands</title>
     <style>${readFileSync(join(ROOT, 'packages/render/src/render.css'), 'utf8')}</style></head>
-    <body><script>window.hydrationErrors = []; window.islandErrors = []</script><main id="app">${body}</main>
+    <body><script>window.hydrationErrors = []; window.islandErrors = []; window.shadeBase = ${JSON.stringify(base)}</script><main id="app">${body}</main>
     <script type="application/json" id="results">${scriptJson(results)}</script>
     <script type="module" src="/client.js"></script></body></html>`
   const messages: string[] = []
@@ -49,7 +49,7 @@ async function open(page: Page, framework: Framework, { signedIn, tamper = false
     const path = new URL(request.url()).pathname
     if (path === '/') return route.fulfill({ contentType: 'text/html', body: html })
     if (path === '/client.js') return route.fulfill({ contentType: 'text/javascript', body: client })
-    if (path === '/shade-island') {
+    if (path === `${base.replace(/\/$/, '')}/shade-island`) {
       const headers = await request.allHeaders()
       asked.push(new URL(request.url()).origin)
       const session = async () => Response.json(headers.cookie?.includes(`${COOKIE}=e2e`) ? { user: { id: 'u1', name: 'Sam' } } : null)
@@ -89,6 +89,12 @@ for (const framework of ['react', 'vue', 'svelte'] as const) {
       await expect.poll(() => asked.length).toBe(1)
       await expect(page.locator('shade-island')).toBeEmpty()
       await expect(page.getByText('Welcome back')).toHaveCount(0)
+    })
+
+    test('under a base path, asks the island route there', async ({ page }) => {
+      const { asked } = await open(page, framework, { signedIn: true, base: framework === 'vue' ? '/docs/' : '/docs' })
+      await expect(page.getByText('Welcome back, Sam')).toBeVisible()
+      expect(asked).toEqual([ORIGIN])
     })
   })
 }
