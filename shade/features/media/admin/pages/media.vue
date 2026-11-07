@@ -2,7 +2,7 @@
 import type { Media } from '../../shared/media'
 import type { MediaTileSize, MediaView } from '../utils/media-library'
 import type { Paginated } from '../../../../kernel/common'
-import { ALLOWED_UPLOAD_MIME, isImageMime } from '../../shared/media'
+import { ALLOWED_UPLOAD_MIME, isImageMime, uploadAccept } from '../../shared/media'
 import { MEDIA_TILE_SIZES, MEDIA_VIEWS, readMediaPreference, writeMediaPreference } from '../utils/media-library'
 
 // The route refuses what the sidebar hides (the API refuses it anyway).
@@ -17,7 +17,7 @@ const { upload: uploadFiles, remember, forget } = useMedia()
 
 const search = ref('')
 const debouncedSearch = refDebounced(search, 300)
-const type = ref<'all' | 'image/*' | 'image/gif' | 'image/svg+xml' | 'application/pdf' | 'font/woff2'>('all')
+const type = ref<'all' | 'image/*' | 'image/gif' | 'image/svg+xml' | 'application/pdf' | 'font/woff2' | 'video/*' | 'audio/*' | 'text/vtt'>('all')
 const missingAlt = ref(false)
 const sort = ref<'-createdAt' | 'createdAt' | 'filename' | '-filename' | '-size' | 'size'>('-createdAt')
 // Grid or list, and the grid's tile size, remembered in this browser.
@@ -60,7 +60,10 @@ const typeFilter = computed(() => [
   { label: t('media.library.types.gifs'), value: 'image/gif' },
   { label: t('media.library.types.svgs'), value: 'image/svg+xml' },
   { label: t('media.library.types.documents'), value: 'application/pdf' },
-  { label: t('media.library.types.fonts'), value: 'font/woff2' }
+  { label: t('media.library.types.fonts'), value: 'font/woff2' },
+  { label: t('media.library.types.videos'), value: 'video/*' },
+  { label: t('media.library.types.audio'), value: 'audio/*' },
+  { label: t('media.library.types.captions'), value: 'text/vtt' }
 ])
 
 const sortItems = computed(() => (['-createdAt', 'createdAt', 'filename', '-filename', '-size', 'size'] as const).map(value => ({ label: t(`media.library.sort.${value}`), value })))
@@ -112,8 +115,9 @@ async function onDeleted(id: string) {
   forget(id)
   await refresh()
 }
-/** A document's kind for the list: PDF, or the font format (WOFF2); the same word in every language. */
-const fileKind = (mime: string) => mime === 'application/pdf' ? 'PDF' : (mime.split('/')[1] ?? mime).toUpperCase()
+/** A file's kind for the list: PDF, the font format (WOFF2), MP4, WEBM, MP3 or WebVTT; the same word in every language. */
+const FILE_KIND_NAMES: Record<string, string> = { 'application/pdf': 'PDF', 'audio/mpeg': 'MP3', 'text/vtt': 'WebVTT' }
+const fileKind = (mime: string) => FILE_KIND_NAMES[mime] ?? (mime.split('/')[1] ?? mime).toUpperCase()
 </script>
 
 <template>
@@ -193,7 +197,7 @@ const fileKind = (mime: string) => mime === 'application/pdf' ? 'PDF' : (mime.sp
         v-if="can('media.upload')"
         v-model="pending"
         multiple
-        :accept="ALLOWED_UPLOAD_MIME.join(',')"
+        :accept="uploadAccept(ALLOWED_UPLOAD_MIME)"
         :disabled="uploading"
         :icon="uploading ? 'i-lucide-loader-circle' : 'i-lucide-upload'"
         :label="uploading ? t('media.library.uploading') : t('media.library.dropzone')"

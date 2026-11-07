@@ -188,6 +188,43 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     expect(rebuilds).toHaveLength(1)
   })
 
+  it('keeps video, audio and captions as uploaded, by their signature, with a larger limit for video and audio', async () => {
+    const mp4 = new Uint8Array(1024)
+    mp4.set([0, 0, 0, 0x18, ...new TextEncoder().encode('ftypisom')])
+    const video = await uploadMedia(admin(), { filename: 'intro.png', claimedMime: 'image/png', data: mp4 })
+    expect(video).toMatchObject({ mime: 'video/mp4', width: 0, height: 0, variants: [], size: 1024 })
+    expect(video.storageKey).toMatch(/\.mp4$/)
+    // Kept byte for byte: SHADE doesn't decode, strip or re-encode it.
+    expect(new Uint8Array((await context().files.get(video.storageKey))!)).toEqual(mp4)
+    const mp3 = await uploadMedia(admin(), { filename: 'jingle.mp3', data: new Uint8Array([...new TextEncoder().encode('ID3'), 4, 0, 0, 0, 0, 0, 0]) })
+    expect(mp3).toMatchObject({ mime: 'audio/mpeg' })
+    const vtt = await uploadMedia(admin(), { filename: 'intro.nl.vtt', claimedMime: 'text/html', data: new TextEncoder().encode('WEBVTT\n\n00:00.000 --> 00:02.000\nWelkom') })
+    expect(vtt).toMatchObject({ mime: 'text/vtt' })
+    expect(vtt.storageKey).toMatch(/\.vtt$/)
+    expect((await listMedia(admin(), { mime: 'video/*' })).items.map(item => item.id)).toEqual([video.id])
+    // Neither needs alt text.
+    expect((await listMedia(admin(), { missingAlt: 'true' })).items).toEqual([])
+
+    // Video and audio up to 100 MB, captions (like images) up to 20 MB.
+    const big = new Uint8Array(21 * 1024 * 1024)
+    big.set(mp4.subarray(0, 12))
+    expect(await uploadMedia(admin(), { filename: 'film.mp4', data: big })).toMatchObject({ mime: 'video/mp4' })
+    big.set(new TextEncoder().encode('WEBVTT\n'))
+    const refused = await expectCode(uploadMedia(admin(), { filename: 'long.vtt', data: big }), 'VALIDATION')
+    expect(refused.message).toContain('20 MB')
+    const huge = new Uint8Array(101 * 1024 * 1024)
+    huge.set(mp4.subarray(0, 12))
+    expect((await expectCode(uploadMedia(admin(), { filename: 'huge.mp4', data: huge }), 'VALIDATION')).message).toContain('100 MB')
+
+    // A video is replaced by a video (MP4 or WebM), captions by captions; never by another kind.
+    const webm = new Uint8Array([0x1A, 0x45, 0xDF, 0xA3, 0x9F, 0x42, 0x86, 0x81, 0x01, 0x42, 0x82, 0x84, ...new TextEncoder().encode('webm'), 0, 0, 0, 0])
+    expect((await replaceMedia(admin(), video.id, { filename: 'intro.webm', data: webm })).mime).toBe('video/webm')
+    await expectCode(replaceMedia(admin(), video.id, { filename: 'jingle.mp3', data: new Uint8Array([...new TextEncoder().encode('ID3'), 4, 0, 0, 0]) }), 'VALIDATION')
+    await expectCode(replaceMedia(admin(), video.id, { filename: 'x.png', data: await photo(20, 20, 'png') }), 'VALIDATION')
+    await expectCode(replaceMedia(admin(), vtt.id, { filename: 'notes.txt', data: new TextEncoder().encode('hello') }), 'VALIDATION')
+    expect((await replaceMedia(admin(), vtt.id, { filename: 'intro.en.vtt', data: new TextEncoder().encode('WEBVTT') })).mime).toBe('text/vtt')
+  })
+
   it('sorts the library by date, name or size', async () => {
     await uploadMedia(admin(), { filename: 'b-groot.jpg', data: await photo(600, 600) })
     await uploadMedia(admin(), { filename: 'A-klein.jpg', data: await photo(20, 20) })

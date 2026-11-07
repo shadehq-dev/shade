@@ -197,9 +197,11 @@ Facts the guide used to give, kept here for developers.
   (Mollie does not sign), and is limited to 300 a minute per IP so nobody can make the API call Mollie endlessly; its
   body only names a payment (`id=tr_…`, strict pattern).
 - Request size: `BODY_LIMIT_BYTES` (default 1 MiB, at least 1024) caps every request under `/api`, including the user
-  API and webhooks; over it Hono answers 413 plain text "Payload Too Large". The one exception is `POST /api/media`,
-  which allows ten times the per-file limit (10 × 20 MB) per request and refuses each file over 20 MB
-  (`MAX_UPLOAD_BYTES`) with 422 VALIDATION "Upload too large".
+  API and webhooks; over it Hono answers 413 plain text "Payload Too Large". The exceptions are the media uploads:
+  `POST /api/media` allows ten times the per-file limit (10 × 20 MB, so one video of 100 MB fits) per request, and
+  `POST /api/media/:id/replace` one file of 100 MB, both refusing more with 422 VALIDATION "Upload too large"; the
+  service refuses each file over its type's limit (`maxUploadBytes`: 100 MB for video and audio,
+  `MAX_PLAYABLE_UPLOAD_BYTES`, 20 MB for everything else, `MAX_UPLOAD_BYTES`).
 - CORS: the user API (`/api/v1/user/*`) allows only the site's origin, from the Site URL setting (and the frontends');
   methods GET and POST; preflight cached 10 minutes; no cookies except to `/api/v1/user/auth/*` and
   `/api/v1/user/account/*`, which allow credentials for that origin; Better Auth for users trusts only that origin.

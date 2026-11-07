@@ -12,12 +12,15 @@
         "gifs": "GIFs",
         "svgs": "SVG images",
         "documents": "Documents (PDF)",
-        "fonts": "Web fonts (WOFF2)"
+        "fonts": "Web fonts (WOFF2)",
+        "videos": "Videos (MP4, WebM)",
+        "audio": "Audio (MP3)",
+        "captions": "Captions (WebVTT)"
       },
       "missingAlt": "Missing alt text",
       "uploading": "Uploading…",
       "dropzone": "Drop files here or click to choose",
-      "dropzoneDescription": "Images (JPEG, PNG, WebP, AVIF, GIF or SVG), PDF or web fonts (WOFF2) · up to 20 MB each · location data is removed from images; SVGs with scripts or outside links are refused",
+      "dropzoneDescription": "Images (JPEG, PNG, WebP, AVIF, GIF or SVG), PDF, web fonts (WOFF2), video (MP4, WebM), audio (MP3) or captions (WebVTT) · up to 20 MB each, video and audio up to 100 MB · location data is removed from images, but video and audio keep their metadata as uploaded (such as where and when they were recorded); SVGs with scripts or outside links are refused",
       "itemLabelNoAlt": "{name}, no alt text",
       "empty": {
         "filteredTitle": "Nothing matches",
@@ -158,7 +161,10 @@
         "style": "\"{file}\" is refused: its CSS uses something that is not allowed ({name}, line {line}): escapes, or at-rules other than {'@'}media and {'@'}keyframes.",
         "notSvg": "\"{file}\" is refused: it is not an SVG image.",
         "size": "\"{file}\" is refused: an SVG needs a width and height in pixels or a viewBox."
-      }
+      },
+      "replaceVideo": "Replace a video with an MP4 or WebM video",
+      "replaceAudio": "Replace audio with an MP3 file",
+      "replaceCaptions": "Replace captions with a WebVTT file"
     }
   }
 }

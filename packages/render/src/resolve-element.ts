@@ -1,7 +1,7 @@
 import { ExpressionError, isRecord, type Runtime } from '@shadestack/expressions'
 import { LOCAL_STYLE_ATTRIBUTE, localStyleKey } from '@shadestack/styles'
 import { attributeProblem, attributeSpec, ClassId, holdsPassword, isBindable, isBinding, isEventAttribute, isVoid, placeInside, tagSpec, type ElementNode } from '@shadestack/tree'
-import { attributeValue, MEDIA_FILE_SCHEMES, mediaUrl, type MediaFile } from './attributes'
+import { attributeValue, MEDIA_FILE_SCHEMES, mediaUrl, type AttributeContext, type MediaFile } from './attributes'
 import { resolveEvents } from './resolve-events'
 import type { AttributeValues, LiveAttribute, TemplateElement, TemplateNode } from './resolved'
 import { INTERACTION_ATTRIBUTE, type Ctx, type Resolver } from './resolver'
@@ -27,6 +27,19 @@ function imageSources(runtime: Runtime, url: string, file: MediaFile): { own: st
   if (own.length && Number.isInteger(file.width) && file.width! > 0 && !url.includes(',')) own.push(`${url} ${file.width}w`)
   const rank = (type: string) => (type === 'image/avif' ? 0 : type === 'image/webp' ? 1 : 2)
   return { own, formats: [...formats].sort(([a], [b]) => rank(a) - rank(b)) }
+}
+
+/**
+ * A media library file where only `accept`'s types go (`image/*`, `video/*`, `text/vtt`), as `mediaUrl` resolves it:
+ * one of another type (a PDF as a video, a video as an image) throws. A file the caller gives no type for is taken.
+ */
+function mediaOfType(mediaId: string, accept: readonly string[], context: AttributeContext): { url: string, file: MediaFile } {
+  const found = mediaUrl({ mediaId }, context)
+  const type = found.file.type
+  if (type !== undefined && !accept.some(entry => entry === type || (entry.endsWith('/*') && type.startsWith(entry.slice(0, -1))))) {
+    throw new ExpressionError('type', `The file is ${type}; this place takes ${accept.join(' or ')}`)
+  }
+  return found
 }
 
 export function resolveElement(r: Resolver, node: ElementNode, ctx: Ctx): TemplateNode[] {
@@ -58,12 +71,18 @@ export function resolveElement(r: Resolver, node: ElementNode, ctx: Ctx): Templa
       if (value.kind === 'literal') {
         // What the save gate checked, again: this tree may never have passed it.
         const problem = attributeProblem(spec, resolved.value)
-        if (problem) throw new ExpressionError(spec.kind === 'url' || spec.kind === 'image' ? 'url' : 'type', `The attribute ${problem}`)
+        if (problem) throw new ExpressionError(spec.kind === 'url' || spec.kind === 'image' || spec.kind === 'media' ? 'url' : 'type', `The attribute ${problem}`)
       }
       if (spec.kind === 'image' && isRecord(resolved.value) && typeof resolved.value.mediaId === 'string') {
-        image = mediaUrl({ mediaId: resolved.value.mediaId }, attributeContext)
+        image = mediaOfType(resolved.value.mediaId, ['image/*'], attributeContext)
         attributes[name] = image.url
         spendText(image.url)
+        continue
+      }
+      if (spec.kind === 'media' && isRecord(resolved.value) && typeof resolved.value.mediaId === 'string') {
+        const { url } = mediaOfType(resolved.value.mediaId, spec.accept, attributeContext)
+        attributes[name] = url
+        spendText(url)
         continue
       }
       const written = attributeValue(spec, resolved.value, attributeContext, value.kind === 'literal')

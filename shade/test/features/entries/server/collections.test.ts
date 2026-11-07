@@ -289,6 +289,29 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     await createPage('D', 'd', tree(picture('p', photo!.id)))
   })
 
+  it('checks that a video, its poster and its captions are each a file of their kind', async () => {
+    const [video, captions, photo] = await test.db.insert(tables.media).values([
+      { filename: 'intro.mp4', storageKey: 'media/2026/11/intro.mp4', mime: 'video/mp4', size: 1, width: 0, height: 0 },
+      { filename: 'intro.vtt', storageKey: 'media/2026/11/intro.vtt', mime: 'text/vtt', size: 1, width: 0, height: 0 },
+      { filename: 'poster.jpg', storageKey: 'media/2026/11/poster.jpg', mime: 'image/jpeg', size: 1, width: 10, height: 10, alt: 'Poster' }
+    ]).returning()
+    const file = (mediaId: string) => ({ kind: 'literal', value: { mediaId } })
+    const player = (src: string, poster: string, track: string) => ({
+      id: 'v',
+      type: 'element',
+      tag: 'video',
+      attributes: { src: file(src), poster: file(poster), controls: { kind: 'literal', value: true } },
+      children: [{ id: 't', type: 'element', tag: 'track', attributes: { src: file(track), kind: { kind: 'literal', value: 'captions' } } }]
+    })
+    await createPage('V', 'v', tree(player(video!.id, photo!.id, captions!.id)))
+    const wrong = await expectCode(createPage('W', 'w', tree(player(captions!.id, video!.id, photo!.id))), 'VALIDATION')
+    expect(wrong.issues).toEqual([
+      { path: 'data.content.nodes.0.attributes.src.value', message: 'This type of file is not allowed here', key: 'entries.errors.fileTypeNotAllowed' },
+      { path: 'data.content.nodes.0.attributes.poster.value', message: 'This file is not an image', key: 'entries.errors.notAnImage' },
+      { path: 'data.content.nodes.0.children.0.attributes.src.value', message: 'This type of file is not allowed here', key: 'entries.errors.fileTypeNotAllowed' }
+    ])
+  })
+
   it('validates select options and enforces collection permissions', async () => {
     const error = await expectCode(saveEntry(admin(), MENU, '1', { data: { align: 'center' }, baseVersionId: null }), 'VALIDATION')
     expect(error.issues?.[0]?.path).toBe('data.align')

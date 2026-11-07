@@ -7,7 +7,7 @@ import { inputProblem, DEFAULT_MAX_DEPTH, DEFAULT_MAX_EXPRESSION_PARTS, DEFAULT_
 import { ClassId, LanguageCode, Name, type NodeId } from './names'
 import { placeInside, placementProblem, TOP, type Place, type TreeRules } from './nesting'
 import { childLists, NodeTree, SCHEMA_VERSION, type ElementNode, type ListName, type NodeType, type StateDeclaration, type TreeNode } from './nodes'
-import { LINK_SCHEMES, SITE_ONLY, urlProblem } from './urls'
+import { LINK_SCHEMES, MEDIA_SCHEMES, SITE_ONLY, urlProblem } from './urls'
 import type { ExpressionType } from '@shadestack/expressions'
 import { EntryLink, ImageLiteral, isBinding, LinkLiteral, SourceLiteral, type JsonValue, type Translated, type Value, type ValueType } from './values'
 
@@ -226,11 +226,11 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
     if (isBinding(value)) {
       const expected = bindingType(spec)
       if (!expected) report('binding-not-allowed', path, nodeId, `${name} cannot be bound; choose its value`)
-      else checkExpression(value.expression, expected, scope, `${path}.expression`, nodeId, spec.kind === 'url' ? { schemes: spec.schemes } : {})
+      else checkExpression(value.expression, expected, scope, `${path}.expression`, nodeId, spec.kind === 'url' ? { schemes: spec.schemes } : spec.kind === 'media' ? { schemes: MEDIA_SCHEMES } : {})
       return
     }
     const problem = attributeProblem(spec, value.value)
-    const isUrl = (spec.kind === 'url' || spec.kind === 'image') && typeof value.value === 'string'
+    const isUrl = (spec.kind === 'url' || spec.kind === 'image' || spec.kind === 'media') && typeof value.value === 'string'
     if (problem) report(isUrl ? 'url' : 'attribute-value', `${path}.value`, nodeId, `${name}: ${problem}`)
     else if (spec.kind === 'text') checkText(value.value as Translated, `${path}.value`, nodeId)
   }
@@ -714,6 +714,10 @@ export function attributeProblem(spec: AttributeSpec, value: unknown): string | 
     case 'image':
       if (typeof value === 'string') return urlProblem(value, SITE_ONLY)
       return ImageLiteral.safeParse(value).success ? null : 'takes an image from the media library or an address on the site'
+    case 'media':
+      // The file's type is the renderer's to check (and the tree field's on save): the tree doesn't know the library.
+      if (typeof value === 'string') return urlProblem(value, MEDIA_SCHEMES)
+      return ImageLiteral.safeParse(value).success ? null : 'takes a file from the media library or an address'
     case 'number':
       if (typeof value !== 'number' || !Number.isFinite(value)) return 'takes a number'
       if (spec.integer && !Number.isInteger(value)) return 'takes a whole number'

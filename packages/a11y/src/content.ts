@@ -192,8 +192,9 @@ function checkMedia(context: RuleContext): void {
   const { page, reporter } = context
   for (const video of page.elements) {
     if (video.synthetic || video.tag !== 'video') continue
-    const captions = directElements(video.children).some(track => track.tag === 'track' && ['captions', 'subtitles'].includes(literal(track, 'kind') ?? ''))
-    if (!captions) reporter.add('media-captions', video, 'This video has no captions track: add one (kind captions) unless the video has no speech or sound that matters')
+    // A track counts only with its file (a WebVTT file from the media library, or its address): without one, nothing is shown.
+    const captions = directElements(video.children).some(track => track.tag === 'track' && ['captions', 'subtitles'].includes(literal(track, 'kind') ?? '') && track.attributes.has('src'))
+    if (!captions) reporter.add('media-captions', video, 'This video has no captions track: add one (kind captions, with a WebVTT file) unless the video has no speech or sound that matters')
   }
 }
 

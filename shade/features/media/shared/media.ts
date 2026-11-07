@@ -43,8 +43,29 @@ export const ALLOWED_DOCUMENT_MIME = ['application/pdf'] as const
 /** Web fonts for the theme (`.woff2`), kept as they are like documents. */
 export const ALLOWED_FONT_MIME = ['font/woff2'] as const
 
+/** Videos for the website's `video` (MP4, WebM), kept as they are uploaded: SHADE never re-encodes or strips them. */
+export const ALLOWED_VIDEO_MIME = ['video/mp4', 'video/webm'] as const
+
+/** Audio for the website's `audio` (MP3), kept as it is uploaded. */
+export const ALLOWED_AUDIO_MIME = ['audio/mpeg'] as const
+
+/**
+ * Captions, subtitles and chapters for a video's or audio's `track` (WebVTT): text, kept as it is and served as
+ * `text/vtt` with `nosniff`, so a browser never reads it as a page.
+ */
+export const ALLOWED_CAPTIONS_MIME = ['text/vtt'] as const
+
 /** Everything an upload may be, recognised by its content (never by name or claimed type). */
-export const ALLOWED_UPLOAD_MIME = [...ALLOWED_IMAGE_MIME, ...ALLOWED_DOCUMENT_MIME, ...ALLOWED_FONT_MIME] as const
+export const ALLOWED_UPLOAD_MIME = [...ALLOWED_IMAGE_MIME, ...ALLOWED_DOCUMENT_MIME, ...ALLOWED_FONT_MIME, ...ALLOWED_VIDEO_MIME, ...ALLOWED_AUDIO_MIME, ...ALLOWED_CAPTIONS_MIME] as const
+
+/**
+ * A file input's `accept` for these types (`video/*`: every allowed video type): the types, and `.vtt` beside WebVTT,
+ * which some systems don't know by its type. Only a hint for the file dialog: the server sniffs every file.
+ */
+export function uploadAccept(accept: readonly string[]): string {
+  const types: string[] = ALLOWED_UPLOAD_MIME.filter(mime => mimeAccepted(mime, accept))
+  return [...types, ...(types.includes('text/vtt') ? ['.vtt'] : [])].join(',')
+}
 
 /** Images have dimensions, alt text and a focal point (and variants, but SVGs); documents have none of those. */
 export const isImageMime = (mime: string): boolean => mime.startsWith('image/')
@@ -53,8 +74,14 @@ export const isImageMime = (mime: string): boolean => mime.startsWith('image/')
 export const mimeAccepted = (mime: string, accept: readonly string[]): boolean =>
   accept.some(entry => entry === mime || (entry.endsWith('/*') && mime.startsWith(entry.slice(0, -1))))
 
-/** Maximum upload size in bytes (20 MB). */
+/** Maximum upload size in bytes (20 MB): images, documents, fonts and captions. */
 export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024
+
+/** Maximum upload size of a video or audio file (100 MB). */
+export const MAX_PLAYABLE_UPLOAD_BYTES = 100 * 1024 * 1024
+
+/** The largest file of this type an upload takes. */
+export const maxUploadBytes = (mime: string): number => mime.startsWith('video/') || mime.startsWith('audio/') ? MAX_PLAYABLE_UPLOAD_BYTES : MAX_UPLOAD_BYTES
 
 /** Responsive widths generated per image (never upscaled beyond the original). */
 export const IMAGE_VARIANT_WIDTHS = [320, 640, 960, 1280, 1920, 2560] as const
