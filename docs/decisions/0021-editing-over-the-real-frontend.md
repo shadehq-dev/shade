@@ -5,6 +5,8 @@
 route renders with the new renderer before C9, its renders come from the frontend's own server, and the old blocks
 render on it as code components, pulled forward from C5.
 
+*Amended* on 7 November 2026 (the website editor's engine moves out of core, step 5; Dimitri, 7 November 2026): the canvas protocol stays core's (`shade/features/preview/shared/canvas.ts`), with its node ids written there as the tree's `NodeId` takes them (1 to 64 url-safe characters, no member of `Object.prototype`), so core's protocol needs no tree package; a test in `@shadestack/client` holds the two equal, and the tree's operations check every id again as the canvas applies them. The canvas (`@shadestack/client/canvas`) needs `@shadestack/tree` and `@shadestack/interactions`, the client's optional peers ([0017](0017-frontends-and-the-rendering-core.md)).
+
 *Amended* on 30 October 2026 (docs cleanup, Dimitri, 30 October 2026): *Revisit when* no longer lists C3's `styles` message (done since C3b) and the starter components replacing the blocks' code components (done in C5b); code components' typed properties stay open.
 
 *Amended* on 27 October 2026 (editor plan C2): the editor changes the tree. The structure panel adds, moves, copies, pastes, duplicates and removes blocks with undo and redo, each change sent to the canvas as a patch (point 2), and Save makes a new draft with the page's `baseVersionId`, refused when someone saved meanwhile. A plugin's compiled screen changes blocks through the admin host's `useBlockOperations`, on the admin's block registry; pasted blocks get new ids and are checked as any insert (`pasteBlockNodes`). Blocks only, until C4 and C5.

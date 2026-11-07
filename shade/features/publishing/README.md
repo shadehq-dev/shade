@@ -200,10 +200,14 @@ What [The website](https://docs.shadehq.dev/guide/website/the-site) in the docs 
   `packages/astro/src/integrations/search-index.ts` (`searchIndex`, dependency `pagefind`).
 - **Rendering**: `@shadestack/render` and `@shadestack/astro/tree` (`ShadeTree`, `ShadeServerIsland.astro` for
   parts per visitor); `resolveLink` and `resolveImage` in `shade/features/publishing/shared/site-values.ts`; the theme
-  as CSS (`themeToCss`, `fontFacesCss`) in `shade/features/settings/shared/theme.ts`.
+  as CSS (`themeToCss`, `fontFacesCss`) in `@shadestack/styles` (also given by `@shadestack/render`); the theme itself
+  (`ThemeTokens`) is the website plugin's, and core keeps none.
 - **Site parts**: `@shadestack/astro/site` (`packages/astro/src/site/index.ts`: `Header`, `Footer`, `Image`,
   `ConsentBanner`, `Icon`), in core until decision 0017.
-- **sdk**: `shade/sdk/index.ts` (`createShadeClient`, `ShadeApiError`).
+- **sdk**: `shade/sdk/index.ts` (`createShadeClient`, `ShadeApiError`): core's content API, and a plugin's read models
+  by path (`read<T>(path, query)`), knowing none of their shapes; the site's pages are read by
+  `@shadestack/client/render`'s `createSiteClient` (the website plugin's `/pages`, `/pages/by-slug`, `/layout`,
+  `/preview`, `/canvas`, `/redirects`).
 - **Content API**: `apps/api/src/http/controllers/content.ts`, mounted at `/api/v1/content` behind
   `withToken('read')`; services in `shade/features/publishing/server/public.ts` (`getPublicSite`,
   `listPublicPages`, `getPublicPage`, `getPreviewPage`).
@@ -234,8 +238,11 @@ What [The website](https://docs.shadehq.dev/guide/website/the-site) in the docs 
   a failed build is recorded and the next one still runs; only the right rebuild token is accepted; the Astro
   CLI is found; the previous build's server is found after a restart.
 - `packages/astro/src/integrations/site-address.test.ts`: Astro's `site` is read from SHADE, with the token.
-- `shade/sdk/index.test.ts`: bearer token and query, `ShadeApiError`, empty media lists, collection pagination.
-- `shade/features/settings/shared/theme.test.ts`: every theme variable is emitted as one rule.
+- `shade/test/sdk/index.test.ts`: bearer token and query, a plugin's read model by path, `ShadeApiError`, empty media
+  lists, collection pagination; `packages/client/test/pages.test.ts`: the site client's reads under the website
+  plugin's prefix.
+- `packages/styles/test/theme.test.ts`: every theme variable is emitted as one rule, and the theme as default
+  variables compiles to the same values.
 - The website plugin's `server/read.test.ts` (Postgres): pages in every language, SEO, media, links, alternates, the
   site data per language, previews.
 - `site/e2e/site.spec.ts` (Playwright, `pnpm test:e2e` in `site/`; SHADE's `e2e/site-server.ts` seeds a database,
@@ -275,8 +282,9 @@ Facts the guide used to give, kept here for developers.
   footer, links; fetched once per language; a hidden language falls back to the default's) and the site's styles as the
   last publish compiled them (once per build). The page's tree (`page.tree`, editor plan C3) is resolved by
   `@shadestack/render` (`resolvePage`, with the page's media) and drawn by `ShadeTree` (`site/src/lib/page.ts`); the
-  preview, the 404 page and the canvas use the same. The public read models (`PublishedPage`, `PublishedSiteData`) come
-  from `shade/features/publishing/server/public.ts`: translated text, SEO with defaults applied, media inlined, links
+  preview, the 404 page and the canvas use the same. The site data (`PublishedSiteData`) comes from
+  `shade/features/publishing/server/public.ts`, a page (`PublishedPage`, typed in `@shadestack/render`) from the
+  website plugin's read models: translated text, SEO with defaults applied, media inlined, links
   as paths, and `alternates` (the page's path in every visible language).
 - The website: Rich text is rendered from the editor's JSON without `set:html`, through a whitelist: paragraph, heading
   (levels 2-4, clamped), bullet list, ordered list, list item, blockquote, hard break, text; marks bold, italic,
