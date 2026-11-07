@@ -2,17 +2,16 @@
   /**
    * A client island (decision 0017): its state in a rune, its view rendered by Svelte, its events caught on its
    * wrapper and run by `@shadestack/render`'s islands' runtime (`@shadestack/render/island`: the runtime alone, never the
-   * resolver), its plugin routes called with `callUserRoute` (decision 0011). SvelteKit keeps a route's components
+   * resolver), its plugin routes called with `callUserRoute` (decision 0011, a chunk of its own loaded on the first call). SvelteKit keeps a route's components
    * between its pages: new island data (the next page, a refresh) makes a new island, and the effect below moves its
    * subscription and its listener over to it.
    */
-  import { callUserRoute } from '@shadestack/client/user'
   import { connectIsland, createIsland, writableAttributes, type ResolvedClientIsland } from '@shadestack/render/island'
   import ShadeNode from './ShadeNode.svelte'
 
   let { node }: { node: ResolvedClientIsland } = $props()
 
-  const make = (data: ResolvedClientIsland['island']) => createIsland(data, { callRoute: (plugin, route, options) => callUserRoute(plugin, route, options) })
+  const make = (data: ResolvedClientIsland['island']) => createIsland(data, { callRoute: (plugin, route, options) => import('@shadestack/client/user').then(user => user.callUserRoute(plugin, route, options)) })
   const island = $derived(make(node.island))
   let version = $state(0)
   const view = $derived.by(() => {

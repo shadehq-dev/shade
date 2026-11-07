@@ -345,6 +345,30 @@ describe('client islands (decision 0017)', () => {
     expect(steps).toEqual(['session {}', 'signOut {}', 'signOut {}'])
   })
 
+  it('loads the account action\'s code only for a step; when it doesn\'t load, the step fails like any action and is tried again next time', async () => {
+    const data = islandOf([
+      el('b', 'button', { type: 'button' }, [text('u', 'Sign out')], { events: click([{ action: 'account', step: 'signOut', status: 'status' }, { action: 'toggleState', state: 'after' }]) })
+    ], { status: { type: 'text', initial: lit('') }, after: { type: 'boolean', initial: lit(false) } })
+    vi.resetModules()
+    vi.doMock('../src/account', () => {
+      throw new Error('offline')
+    })
+    try {
+      const { createIsland: fresh } = await import('../src/island')
+      const errors: IslandError[] = []
+      const island = fresh(data, { account: async () => ({ status: 'signedOut' }), onError: error => errors.push(error) })
+      await island.dispatch(0, 'click', { value: '', checked: false })
+      expect(errors).toEqual([{ island: data.key, place: 'account', code: 'failed' }])
+      expect(island.state()).toMatchObject({ status: '', after: false })
+      vi.doUnmock('../src/account')
+      await island.dispatch(0, 'click', { value: '', checked: false })
+      expect(island.state()).toMatchObject({ status: 'signedOut', after: true })
+    } finally {
+      vi.doUnmock('../src/account')
+      vi.resetModules()
+    }
+  })
+
   it('carries the account steps to the browser only with text status and account state', () => {
     const button = (action: unknown) => [el('b', 'button', { type: 'button' }, [text('t', 'Go')], { events: click([action]) })]
     const states = { status: { type: 'text', initial: lit('') }, user: { type: 'account', initial: lit(null) }, open: { type: 'boolean', initial: lit(false) } }

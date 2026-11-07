@@ -1,7 +1,6 @@
 'use client'
 
 import { createElement, useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react'
-import { callUserRoute } from '@shadestack/client/user'
 import { connectIsland, createIsland, type ResolvedClientIsland } from '@shadestack/render/island'
 import { reactProps, renderNode } from './nodes'
 
@@ -9,13 +8,13 @@ import { reactProps, renderNode } from './nodes'
  * A client island (decision 0017) as a React client component: the island's state in `useSyncExternalStore`, its view
  * rendered by React, its events caught on its wrapper and run by `@shadestack/render`'s islands' runtime, so a click
  * does exactly what it does with the other frameworks. Plugin routes are called with `callUserRoute` (decision
- * 0011). It loads only the islands' runtime (`@shadestack/render/island`), never the resolver or the tree's schemas.
+ * 0011), a chunk of its own loaded on the first call. It loads only the islands' runtime (`@shadestack/render/island`), never the resolver or the tree's schemas.
  *
  * The island is made from its data, and made again when the data changes (`router.refresh()` after a publish, the
  * next page of the same route): the old one stops listening, the new one starts.
  */
 export function ShadeClientIsland({ node }: { node: ResolvedClientIsland }): ReactNode {
-  const island = useMemo(() => createIsland(node.island, { callRoute: (plugin, route, options) => callUserRoute(plugin, route, options) }), [node.island])
+  const island = useMemo(() => createIsland(node.island, { callRoute: (plugin, route, options) => import('@shadestack/client/user').then(user => user.callUserRoute(plugin, route, options)) }), [node.island])
   useSyncExternalStore(island.subscribe, island.version, island.version)
   const root = useRef<HTMLElement>(null)
   useEffect(() => (root.current ? connectIsland(island, root.current) : undefined), [island])
