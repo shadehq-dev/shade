@@ -4,6 +4,7 @@ import { sourceItemValue, type DataItem, type PublishedMedia, type PublishedPage
 import type { ShadeClient } from '@shadestack/core/sdk'
 
 export { userSessionUrl, visitorProjection, VISITOR_FIELDS, type UserApi } from './visitor'
+export { answerServerIsland, deferServerIslands, ISLAND_SECRET_ENV, islandSecret, serverIslandRoute, type IslandEnv, type ServerIslandRouteOptions } from './islands'
 /** A site with dark colours (`theme.darkColors`) puts it first in its `<head>`, as an inline script: the visitor's chosen mode before the page draws. */
 export { MODE_SCRIPT } from '@shadestack/render'
 
@@ -106,7 +107,8 @@ export interface PageRenderOptions {
   edit?: boolean
   /**
    * For a page built ahead of time: its per-visitor parts (server islands) are left to render per request, for
-   * whoever asks; otherwise they render for nobody.
+   * whoever asks (Astro's `server:defer`; elsewhere seal the result with `deferServerIslands` for the site's island
+   * route); otherwise they render for nobody.
    */
   deferIslands?: boolean
 }

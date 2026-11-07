@@ -1,8 +1,8 @@
 import { callUserRoute } from '@shadestack/client/user'
 import { hasPageInteractions } from '@shadestack/interactions/present'
 import type { HeadData, RenderResult } from '@shadestack/render'
-import { connectIsland, createIsland, isScriptJson, reportRenderIssues, isWritableTag, writableAttributes, type Island, type ResolvedClientIsland, type ResolvedCode, type ResolvedNode } from '@shadestack/render/island'
-import { defineComponent, h, onBeforeUnmount, onMounted, ref, shallowRef, useSSRContext, watch, type Component, type PropType, type VNodeChild } from 'vue'
+import { connectIsland, createIsland, deferredIslands, isScriptJson, reportRenderIssues, isWritableTag, writableAttributes, type Island, type ResolvedClientIsland, type ResolvedCode, type ResolvedNode } from '@shadestack/render/island'
+import { defineComponent, h, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useSSRContext, watch, type Component, type PropType, type VNodeChild } from 'vue'
 
 /*
  * A page of the new website editor (decision 0017) in Vue and Nuxt, as render functions: the resolved tree of
@@ -10,8 +10,8 @@ import { defineComponent, h, onBeforeUnmount, onMounted, ref, shallowRef, useSSR
  * hydrated by Vue with the rest of the page. Text goes in as children, which Vue escapes; attributes as they were
  * checked; never `innerHTML`. An element whose tag can't be written, or an attribute whose name can't, is left out
  * (`isWritableTag`, `writableAttributes`), as in every renderer. Server islands render inline, with the visitor the
- * page passed to `resolvePage`; a page rendered for a user (`personal`) is sent with
- * `Cache-Control: private, no-store`.
+ * page passed to `resolvePage` (deferred on a static page: `deferServerIslands`); a page rendered for a user
+ * (`personal`) is sent with `Cache-Control: private, no-store`.
  */
 
 /**
@@ -155,9 +155,15 @@ export const ShadeTree = defineComponent({
     if (typeof window === 'undefined' && props.result.personal) noStore()
     // What the render left out and why, for whoever runs the site (on the server, once per issue).
     reportRenderIssues(props.result)
+    // Deferred server islands (decision 0017): filled once mounted, and again for a new result.
+    const loadIslands = () => {
+      if (deferredIslands(props.result.nodes).length) void import('@shadestack/render/server-islands').then(loader => loader.loadServerIslands())
+    }
     onMounted(() => {
       void import('@shadestack/render/dom').then(dom => dom.defineWidgets())
+      loadIslands()
     })
+    watch(() => props.result, () => void nextTick(loadIslands))
     return () => [...props.result.nodes.map((node, index) => renderNode(node, index, props.code)), ...(hasPageInteractions(props.interactions) ? [h(ShadeInteractions, { interactions: props.interactions as unknown as object })] : [])]
   }
 })

@@ -1,4 +1,6 @@
 import { findPage as findPageAt, shadeFromEnv as fromEnv, type PublishedPage, type ShadeClient } from '@shadestack/client'
+import { deferServerIslands as defer, serverIslandRoute as islandRoute, type IslandEnv } from '@shadestack/client/render'
+import type { RenderResult } from '@shadestack/render'
 
 /**
  * `@shadestack/sveltekit`: SHADE for a SvelteKit site (decision 0017).
@@ -6,6 +8,8 @@ import { findPage as findPageAt, shadeFromEnv as fromEnv, type PublishedPage, ty
  *   its client islands hydrated by Svelte; `ShadeHead` writes its `headData` in `<svelte:head>`;
  *   `setHeaders(cacheHeaders(result))` in the `load` function for a page that is the visitor's own.
  * - `shadeFromEnv(env)` (pass `$env/dynamic/private`) and `findPage()` for a catch-all route (`[...slug]`).
+ * - `deferServerIslands(result, env)` in a prerendered page's `load` and `serverIslandRoute(env)` in
+ *   `src/routes/shade-island/+server.ts`: the page's server islands filled per visitor from the site's own route.
  * - Everything of `@shadestack/client`. Put the theme's CSS (`themeToCss(site.theme)`) in the root layout.
  */
 export * from '@shadestack/client'
@@ -28,4 +32,24 @@ export function shadeFromEnv(env: Record<string, string | undefined>): ShadeClie
  */
 export function findPage(client: ShadeClient, path: string | undefined, locale?: string): Promise<PublishedPage | null> {
   return findPageAt(client, (path ?? '').split('/'), locale)
+}
+
+/**
+ * A prerendered page's server islands (resolved with `serverIslands: 'defer'`) sealed into their placeholders with
+ * `SHADE_ISLAND_SECRET`, in its `load` function (`env`: `$env/static/private` while prerendering, as
+ * `import * as env`): `ShadeTree` renders the placeholders and fills each for the visitor from the island route
+ * (`serverIslandRoute`). Throws without the secret.
+ */
+export function deferServerIslands(result: RenderResult, env: IslandEnv): Promise<RenderResult> {
+  return defer(result, env)
+}
+
+/**
+ * The island route, a `RequestHandler`: `export const GET = serverIslandRoute(env)` (`$env/dynamic/private`) in
+ * `src/routes/shade-island/+server.ts`, with `export const prerender = false`. It renders a deferred server island for
+ * the visitor asking (their sign-in cookie, the user API at `SHADE_API_URL` or `SHADE_USER_URL`), never cached.
+ */
+export function serverIslandRoute(env: IslandEnv): (event: { request: Request }) => Promise<Response> {
+  const answer = islandRoute(env)
+  return event => answer(event.request)
 }

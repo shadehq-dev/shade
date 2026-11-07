@@ -1,22 +1,38 @@
 import { createElement, Fragment, type ReactNode } from 'react'
 import { hasPageInteractions } from '@shadestack/interactions/present'
 import type { HeadData, RenderResult } from '@shadestack/render'
-import { isScriptJson, reportRenderIssues } from '@shadestack/render/island'
-import { ShadeClientIsland, ShadeInteractions, ShadeWidgets } from './island'
+import { deferredIslands, isScriptJson, reportRenderIssues } from '@shadestack/render/island'
+import { ShadeClientIsland, ShadeInteractions, ShadeServerIslands, ShadeWidgets } from './island'
 import { renderNodes, type CodeComponents } from './nodes'
 
 /**
  * A page of the new website editor (decision 0017): the resolved tree of `resolvePage` (`@shadestack/render`) as React
  * elements, in a server component. Client islands hydrate as client components; server islands render inline, with
  * the visitor the page passed to `resolvePage` (resolve on a dynamic route, with the visitor's projection, for pages
- * that have them). Link `@shadestack/render/render.css` and the site's compiled styles once in the root layout. Code
+ * that have them), or, on a static page, as placeholders filled in the browser from the site's island route
+ * (`deferServerIslands`, `serverIslandRoute`). Link `@shadestack/render/render.css` and the site's compiled styles once in the root layout. Code
  * components (decision 0021): pass the frontend's components by name as `code`, the names the page gave `resolvePage`
  * as `codeComponents`. A page's interactions (`interactions`, as the content API gives them) run in the browser.
  */
 export function ShadeTree({ result, code, interactions }: { result: Pick<RenderResult, 'nodes'> & Partial<Pick<RenderResult, 'issues'>>, code?: CodeComponents, interactions?: unknown }): ReactNode {
   // What the render left out and why, for whoever runs the site (on the server, once per issue).
   reportRenderIssues(result)
-  return createElement(Fragment, null, renderNodes(result.nodes, ShadeClientIsland, code), createElement(ShadeWidgets), hasPageInteractions(interactions) ? createElement(ShadeInteractions, { interactions }) : null)
+  const deferred = deferredIslands(result.nodes)
+  return createElement(
+    Fragment,
+    null,
+    renderNodes(result.nodes, ShadeClientIsland, code),
+    createElement(ShadeWidgets),
+    deferred.length ? createElement(ShadeServerIslands, { islands: fingerprint(deferred) }) : null,
+    hasPageInteractions(interactions) ? createElement(ShadeInteractions, { interactions }) : null
+  )
+}
+
+/** A short fingerprint of the page's sealed payloads, so the loader runs again when they change (the payloads are long). */
+function fingerprint(tokens: readonly string[]): string {
+  let hash = 5381
+  for (const token of tokens) for (let index = 0; index < token.length; index++) hash = ((hash * 33) ^ token.charCodeAt(index)) >>> 0
+  return `:${hash.toString(36)}`
 }
 
 /**

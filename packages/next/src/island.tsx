@@ -31,6 +31,18 @@ export function ShadeWidgets(): ReactNode {
 }
 
 /**
+ * Fills a static page's deferred server islands (decision 0017) from the site's island route, for the visitor, once
+ * the page is mounted, and again when the page's sealed payloads change (`islands`, their fingerprint). Renders nothing.
+ */
+export function ShadeServerIslands({ islands }: { islands: string }): ReactNode {
+  useEffect(() => {
+    if (!islands) return
+    void import('@shadestack/render/server-islands').then(loader => loader.loadServerIslands())
+  }, [islands])
+  return null
+}
+
+/**
  * A page's interactions (decision 0015) running in the browser: the runtime is loaded once the page is mounted, given
  * the interactions as data (it reads them itself) and started as with every framework (`bootPageInteractions`); it stops
  * when the page goes. `ShadeTree` renders it only for a page that has interactions. Renders nothing.

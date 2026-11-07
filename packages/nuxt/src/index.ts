@@ -1,4 +1,6 @@
 import { findPage as findPageAt, shadeFromEnv as fromEnv, type PublishedPage, type ShadeClient } from '@shadestack/client'
+import { deferServerIslands as defer, type IslandEnv } from '@shadestack/client/render'
+import type { RenderResult } from '@shadestack/render'
 
 /**
  * `@shadestack/nuxt`: SHADE for a Nuxt site (decision 0017).
@@ -6,6 +8,8 @@ import { findPage as findPageAt, shadeFromEnv as fromEnv, type PublishedPage, ty
  * - `ShadeTree`: a page of the new website editor, resolved by `@shadestack/render`'s `resolvePage` (decision 0017), with
  *   its client islands hydrated by Vue; `useHead(shadeHead(headData(…)))` for its head.
  * - `shadeFromEnv()` and `findPage()` for a catch-all page (`pages/[...slug].vue`), on the server.
+ * - `deferServerIslands(result)` in the server route of a static page: its server islands filled per visitor from the
+ *   island route the module adds.
  * - Everything of `@shadestack/client`. Put the theme's CSS (`themeToCss(site.theme)`) in the app's head.
  */
 export * from '@shadestack/client'
@@ -25,4 +29,13 @@ export function shadeFromEnv(env: Record<string, string | undefined> = process.e
  */
 export function findPage(client: ShadeClient, segments: readonly string[] | string | undefined, locale?: string): Promise<PublishedPage | null> {
   return findPageAt(client, Array.isArray(segments) ? segments : segments ? [segments as string] : [], locale)
+}
+
+/**
+ * A static page's server islands (resolved with `serverIslands: 'defer'`) sealed into their placeholders with
+ * `SHADE_ISLAND_SECRET`, in the server route that makes the page's data: `ShadeTree` renders the placeholders and fills
+ * each for the visitor from the island route the module adds (`GET /shade-island`). Throws without the secret.
+ */
+export function deferServerIslands(result: RenderResult, env: IslandEnv = process.env): Promise<RenderResult> {
+  return defer(result, env)
 }

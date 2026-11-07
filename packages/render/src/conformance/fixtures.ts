@@ -319,6 +319,44 @@ export const FIXTURES: readonly Fixture[] = [
   ...contractFixtures()
 ]
 
+/**
+ * A static page's deferred server islands (decision 0017), for Next, Nuxt and SvelteKit (Astro's are `server:defer`'s):
+ * resolve `input` (it asks for `serverIslands: 'defer'`), seal it with `sealServerIslands(result,
+ * CONFORMANCE_ISLAND_SECRET)` and render it: after `withoutTokens` and `normalizeHtml`, the page is `html` (each
+ * placeholder's sealed payload written as `…`). Then the island route, given each placeholder's payload in turn
+ * (`deferredIslands`), answers each visitor's `answers` (null: nobody signed in) in order, and refuses a payload
+ * with one character changed.
+ */
+export interface DeferredFixture {
+  name: string
+  checks: string
+  input: RenderInput
+  html: string
+  answers: { visitor: Record<string, string> | null, html: string[] }[]
+}
+
+/** The island secret the deferred fixtures are sealed with (a test value, never a site's). */
+export const CONFORMANCE_ISLAND_SECRET = 'conformance-island-secret-for-tests-only'
+
+/** HTML with each placeholder's sealed payload (`data-shade-defer`) written as `…`: a fresh seal differs every time. */
+export const withoutTokens = (html: string): string => html.replace(/data-shade-defer="[^"]*"/g, 'data-shade-defer="…"')
+
+export const DEFERRED_FIXTURES: readonly DeferredFixture[] = [{
+  name: 'deferred server islands',
+  checks: 'A static page\'s server islands as empty placeholders holding their sealed payload (inside an element too), the rest of the page as it is; the island route\'s answer for a signed-in visitor and for nobody, both branches of the condition kept off the page.',
+  input: page([
+    el('h', 'header', {}, [
+      { id: 'greet', type: 'island', render: 'server', children: [{ id: 'if', type: 'if', condition: bound('visitor.signedIn'), then: [el('w', 'p', {}, [text('wt', bound('\'Welcome back, \' + (visitor.name ?? \'friend\')'))])], else: [el('s', 'a', { href: '/account' }, [text('st', 'Sign in')])] }] } as TreeNode
+    ]),
+    el('p', 'p', {}, [text('pt', 'For everyone')]),
+    { id: 'mine', type: 'island', render: 'server', children: [{ id: 'if2', type: 'if', condition: bound('visitor.signedIn'), then: [el('b', 'a', { href: '/bookings' }, [text('bt', 'My bookings')])], else: [] }] } as TreeNode
+  ], { serverIslands: 'defer' }),
+  html: '<header><shade-island data-shade-defer="…" data-shade-island="greet"></shade-island></header><p>For everyone</p><shade-island data-shade-defer="…" data-shade-island="mine"></shade-island>',
+  answers: [
+    { visitor: { name: 'Sam <3', email: 'sam@example.com' }, html: ['<p>Welcome back, Sam &lt;3</p>', '<a href="/bookings">My bookings</a>'] },
+    { visitor: null, html: ['<a href="/account">Sign in</a>', ''] }
+  ]
+}]
 interface ContractCase {
   name: string
   page: TreeNode[]

@@ -41,10 +41,10 @@ function importsOf(source: string): string[] {
 }
 
 /**
- * Loaded on their own, only on a page that needs them, as Astro loads them in a script of their own: a framework's
- * `import()` of one starts a chunk that is checked as an entry of its own below, not counted in the islands' budget.
+ * Loaded on their own, only on a page that needs them (as Astro loads the interactions in a script of their own): a
+ * framework's `import()` of one starts a chunk that is checked as an entry of its own below, not counted in the islands' budget.
  */
-const OWN_CHUNKS = new Set(['@shadestack/interactions/runtime'])
+const OWN_CHUNKS = new Set(['@shadestack/interactions/runtime', '@shadestack/render/server-islands'])
 
 /** Every module a browser loads from `entries`, and the packages outside SHADE they import. */
 function graph(entries: readonly string[]): { files: Map<string, number>, external: Set<string> } {
@@ -90,7 +90,9 @@ describe('the client islands\' browser bundle (decision 0017)', () => {
     'Nuxt\'s components': ['nuxt/src/tree.ts'],
     'SvelteKit\'s components': ['sveltekit/src/ShadeTree.svelte', 'sveltekit/src/ShadeClientIsland.svelte'],
     // Its own chunk, loaded only on a page with interactions (`OWN_CHUNKS`); Astro's script loads the same.
-    'the interactions\' runtime': ['interactions/src/runtime.ts', 'astro/src/tree/ShadeInteractions.astro']
+    'the interactions\' runtime': ['interactions/src/runtime.ts', 'astro/src/tree/ShadeInteractions.astro'],
+    // Its own chunk, loaded only on a static page with deferred server islands (Next, Nuxt, SvelteKit).
+    'the deferred server islands\' loader': ['render/src/dom/server-islands.ts']
   }
 
   for (const [name, from] of Object.entries(entries)) {

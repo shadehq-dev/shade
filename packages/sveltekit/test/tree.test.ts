@@ -2,9 +2,10 @@ import { render } from 'svelte/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { bootPageInteractions } from '@shadestack/interactions/runtime'
 import { headData, resolvePage, type ResolvedNode } from '@shadestack/render'
-import { FIXTURES, normalizeHtml } from '@shadestack/render/conformance'
+import { DEFERRED_FIXTURES, FIXTURES, normalizeHtml, withoutTokens } from '@shadestack/render/conformance'
+import { DEFERRED_ENV, deferredAnswers } from '../../render/test/testing/deferred'
 import { el, literal, show, tree } from '@shadestack/tree/build'
-import { cacheHeaders } from '../src/index'
+import { cacheHeaders, deferServerIslands, serverIslandRoute } from '../src/index'
 import ShadeHead from '../src/ShadeHead.svelte'
 import ShadeTree from '../src/ShadeTree.svelte'
 import Badge from './testing/fixtures/Badge.svelte'
@@ -20,6 +21,17 @@ describe('ShadeTree for SvelteKit: the conformance suite (decision 0017)', () =>
   }
 })
 
+describe('ShadeTree for SvelteKit: the conformance suite, deferred server islands (decision 0017)', () => {
+  for (const fixture of DEFERRED_FIXTURES) {
+    it(`${fixture.name}: ${fixture.checks}`, async () => {
+      // As a `load` function's data reaches the page: serialised, which the sealed payloads survive.
+      const result = structuredClone(await deferServerIslands(resolvePage(fixture.input), DEFERRED_ENV))
+      expect(normalizeHtml(withoutTokens(render(ShadeTree, { props: { result } }).body))).toBe(fixture.html)
+      const route = serverIslandRoute(DEFERRED_ENV)
+      expect(await deferredAnswers(fixture, result, request => route({ request }))).toEqual(fixture.answers)
+    })
+  }
+})
 describe('ShadeTree for SvelteKit: what it is given', () => {
   afterEach(() => {
     vi.restoreAllMocks()

@@ -6,6 +6,7 @@
  * holds it to that, and to a size).
  */
 export { connectIsland, createIsland, fitsStateType, listenForChanges, listenIsland, reportIslandError, searchPagefind, sendToShade, SEARCH_RESULTS, type EventDetails, type FormSubmission, type Island, type IslandError, type IslandOptions, type SearchResult } from './island'
+export { DEFER_ATTRIBUTE, deferredIslands, SERVER_ISLAND_PARAMETER, SERVER_ISLAND_ROUTE } from './defer'
 export { issueText, reportRenderIssues } from './issues'
 export { isScriptJson, isVoidTag, isWritableAttribute, isWritableTag, writableAttributes } from './names'
 export { CODE_TAG, HANDLER_ATTRIBUTE, ICON_TAG, ISLAND_ATTRIBUTE, ISLAND_TAG, SHADE_ELEMENT_TAGS, WIDGET_TAGS } from './resolved'

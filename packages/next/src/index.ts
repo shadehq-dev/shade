@@ -1,4 +1,6 @@
 import { findPage as findPageAt, shadeFromEnv as fromEnv, type PublishedPage, type ShadeClient } from '@shadestack/client'
+import { deferServerIslands as defer, serverIslandRoute as islandRoute, type IslandEnv } from '@shadestack/client/render'
+import type { RenderResult } from '@shadestack/render'
 
 /**
  * `@shadestack/next`: SHADE for a Next.js site (decision 0017).
@@ -6,13 +8,15 @@ import { findPage as findPageAt, shadeFromEnv as fromEnv, type PublishedPage, ty
  *   its client islands as client components; `shadeMetadata(headData(…))` for `generateMetadata`, `ShadeJsonLd` for
  *   its structured data, `await shadeNoStore(result)` for a page that is the visitor's own.
  * - `shadeFromEnv()` and `findPage()`: the read client and a page for a catch-all route.
+ * - `deferServerIslands(result)` and `serverIslandRoute()`: a static page's server islands, filled per visitor from
+ *   the site's own route (`app/shade-island/route.ts`).
  * - Everything of `@shadestack/client`. Put the theme's CSS (`themeToCss(site.theme)`) in the root layout.
  */
 export * from '@shadestack/client'
 export { ShadeJsonLd, shadeMetadata, shadeNoStore, ShadeTree } from './tree'
 export type { ShadeMetadata } from './tree'
 export type { CodeComponent, CodeComponents } from './nodes'
-export { ShadeClientIsland, ShadeWidgets } from './island'
+export { ShadeClientIsland, ShadeServerIslands, ShadeWidgets } from './island'
 export { cacheHeaders, headData, pageSources, renderServerIsland, resolvePage, sitemapXml } from '@shadestack/render'
 export type { HeadData, HeadInput, LibraryComponent, RenderInput, RenderResult, ResolvedNode } from '@shadestack/render'
 
@@ -27,4 +31,22 @@ export function shadeFromEnv(env: Record<string, string | undefined> = process.e
  */
 export function findPage(client: ShadeClient, segments: readonly string[] | undefined, locale?: string): Promise<PublishedPage | null> {
   return findPageAt(client, segments ?? [], locale)
+}
+
+/**
+ * A static page's server islands (resolved with `serverIslands: 'defer'`) sealed into their placeholders with
+ * `SHADE_ISLAND_SECRET`, to render with `ShadeTree`: in the browser each is filled for the visitor from the site's
+ * island route (`serverIslandRoute`). Throws without the secret.
+ */
+export function deferServerIslands(result: RenderResult, env: IslandEnv = process.env): Promise<RenderResult> {
+  return defer(result, env)
+}
+
+/**
+ * The island route, a route handler: `export const GET = serverIslandRoute()` in `app/shade-island/route.ts`. It
+ * renders a deferred server island for the visitor asking (their sign-in cookie, the user API at `SHADE_API_URL` or
+ * `SHADE_USER_URL`), never cached.
+ */
+export function serverIslandRoute(env: IslandEnv = process.env): (request: Request) => Promise<Response> {
+  return islandRoute(env)
 }
