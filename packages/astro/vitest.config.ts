@@ -20,7 +20,7 @@ const testAdapter: AstroIntegration = {
 }
 
 /**
- * The Astro package's component tests (the node tree's conformance suite): Astro compiles the
+ * The Astro package's component tests (the node tree's conformance suite, the site's `Image`): Astro compiles the
  * `.astro` files and renders them (`astro/container`).
  */
 export default getViteConfig({
@@ -28,7 +28,7 @@ export default getViteConfig({
   test: {
     name: 'astro',
     root,
-    include: ['test/tree/**/*.test.ts'],
+    include: ['test/tree/**/*.test.ts', 'test/site/Image.test.ts'],
     environment: 'node'
   }
 }, { root, adapter: testAdapter })

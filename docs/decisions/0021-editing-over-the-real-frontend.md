@@ -32,6 +32,8 @@ them on the elements edit mode marks, and stops them before the next render swap
 
 *Amended* on 31 October 2026 (the account page as islands, layout plan step 2): the account pages are pages of the site built from the account starters; with the header and footer, every part of SHADE's site that was hand-written now renders on the new renderer, except the page shell, previews and the canvas, which stay code.
 
+*Amended* on 7 November 2026 (the canvas without `'unsafe-inline'` styles, Dimitri, 7 November 2026; [0017](0017-frontends-and-the-rendering-core.md)): the canvas puts the editor's `styles` into a constructed style sheet (`CSSStyleSheet` with `replaceSync`, in `document.adoptedStyleSheets`) instead of the text of `<style data-shade-styles>`, and its outlines' CSS into another, so the preview's Content-Security-Policy needs no `'unsafe-inline'` styles. The first paint keeps the server's `<style data-shade-styles>` (allowed by its hash); the first `styles` message removes it once the adopted sheet holds the styles. An adopted sheet comes after the page's own, so the editor's styles and the Theme screen's unsaved tokens come after the saved theme.
+
 ## Context
 The editor plan (`shade-workspace: plans/website-editor-plan-2026-10-18.md`) edits pages over the real frontend: the site's own code
 renders the draft inside an iframe in the admin, with every element marked by its node, and the admin owns the tree and

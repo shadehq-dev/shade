@@ -9,7 +9,8 @@
  * the frontend's server renders the copy (`render`, one at a time, the newest change winning), and the canvas swaps in
  * the top-level nodes that changed. It draws the hover and selection outlines from the markers, selects on click
  * (inside the canvas links and buttons don't act), shows the colour mode the editor picks, and scrolls to a node on
- * request.
+ * request. Its own styles and the editor's go into constructed style sheets (`document.adoptedStyleSheets`), which a
+ * Content-Security-Policy's `style-src` doesn't restrict: the page needs no `'unsafe-inline'` styles.
  */
 import { CANVAS_PROTOCOL_VERSION, CanvasRenderBody, EditorToCanvasMessage, type BridgePayload, type CanvasOperation, type CanvasToEditorMessage } from '@shadestack/core/schema'
 import { startInteractions, type InteractionsRuntime } from '@shadestack/interactions/runtime'
@@ -147,9 +148,14 @@ export function connectCanvas(options: CanvasOptions): Canvas {
   /** The interactions the editor last sent to preview (`play`), until it sends others or none. */
   let playing: InteractionsRuntime | null = null
 
-  const style = document.createElement('style')
-  style.textContent = OVERLAY_CSS
-  document.head.append(style)
+  const adopt = (sheet: CSSStyleSheet) => {
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]
+  }
+  const outlines = new CSSStyleSheet()
+  outlines.replaceSync(OVERLAY_CSS)
+  adopt(outlines)
+  /** The editor's styles (`styles`), once it sent some: they replace the page's `<style data-shade-styles>`. */
+  let styles: CSSStyleSheet | null = null
   const overlay = (className: string): HTMLElement => {
     const element = document.createElement('div')
     element.className = `shade-canvas-overlay ${className}`
@@ -310,18 +316,17 @@ export function connectCanvas(options: CanvasOptions): Canvas {
         playing?.stop()
         playing = message.interactions === null ? null : startInteractions(message.interactions)
         break
-      case 'styles': {
-        // The page's compiled styles, replaced by the editor's (unsaved ones too), as text.
-        let sheet = document.querySelector<HTMLStyleElement>('style[data-shade-styles]')
-        if (!sheet) {
-          sheet = document.createElement('style')
-          sheet.dataset.shadeStyles = ''
-          document.head.append(sheet)
+      case 'styles':
+        // The page's compiled styles, replaced by the editor's (unsaved ones too). An adopted sheet comes after the
+        // page's own, so after the saved theme: the unsaved tokens win. The page's copy goes once this one holds them.
+        if (!styles) {
+          styles = new CSSStyleSheet()
+          adopt(styles)
         }
-        sheet.textContent = message.css
+        styles.replaceSync(message.css)
+        document.querySelector('style[data-shade-styles]')?.remove()
         requestAnimationFrame(redraw)
         break
-      }
     }
   }
 
@@ -372,7 +377,7 @@ export function connectCanvas(options: CanvasOptions): Canvas {
       overlays.hover.remove()
       overlays.selected.remove()
       for (const element of markOverlays) element.remove()
-      style.remove()
+      document.adoptedStyleSheets = document.adoptedStyleSheets.filter(sheet => sheet !== outlines)
     }
   }
 }
