@@ -20,6 +20,9 @@
  * - `pageSources(tree, components)`: the data sources to fetch before rendering.
  * - `toHtml`, `pageHtml`: the core's own HTML, which the conformance suite (`@shadestack/render/conformance`) holds every
  *   renderer to. Link `@shadestack/render/render.css` once.
+ * - The content API's page shapes the website plugin gives (`PublishedPage`, `PublishedLayout`, `PublishedPart`,
+ *   `PublishedComponent`, `PublishedSeo`, `PublishedTheme`) with `sourceItemValue` for a data source's items (alone,
+ *   for the plugin that gives them: `@shadestack/render/published`), and the theme as CSS (`themeToCss`, `fontFacesCss`).
  */
 export * from './resolved'
 export { accountLink, accountStep, forgetAccountLink, type AccountAnswer, type AccountUser } from './account'
@@ -41,3 +44,6 @@ export * from './sitemap'
 export * from './page'
 export * from './defer'
 export * from './seal'
+export * from './published'
+// The theme as CSS, for a site the website plugin keeps (`PublishedTheme`): `@shadestack/styles`' own.
+export { fontFacesCss, themeToCss, type FontFace, type ThemeInput } from '@shadestack/styles'

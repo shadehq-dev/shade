@@ -225,6 +225,7 @@ importers:
       '@shadestack/core':
         specifier: workspace:*
         version: link:../../shade
+    devDependencies:
       '@shadestack/interactions':
         specifier: workspace:*
         version: link:../interactions

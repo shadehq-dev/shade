@@ -1,6 +1,6 @@
 import type { DataResult } from '../features/data/shared'
 import type { EntryFilter, PublishedEntry } from '../features/entries/shared'
-import type { PublishedLayout, PublishedMedia, PublishedPage, PublishedPageSummary, PublishedSiteData } from '../features/publishing/shared'
+import type { PublishedMedia, PublishedSiteData } from '../features/publishing/shared'
 import type { ApiErrorBody, ErrorCode, Paginated, ValidationIssue } from '../kernel/common'
 
 export interface ShadeClientOptions {
@@ -10,11 +10,6 @@ export interface ShadeClientOptions {
   token: string
   /** Custom fetch (tests, retries). Defaults to the global fetch. */
   fetch?: typeof fetch
-  /**
-   * The plugin whose read models give the pages, redirects, layout, preview and canvas (`/api/v1/content/<plugin>/…`,
-   * decision 0013): the official website plugin unless the site's pages come from another.
-   */
-  pagesPlugin?: string
 }
 
 /** Error thrown for every non-2xx response. `code` is set when SHADE returned an `ApiErrorBody`. */
@@ -36,25 +31,13 @@ export class ShadeApiError extends Error {
 }
 
 export interface ShadeClient {
-  /** Settings, theme, navigation and footer, in a language (the default when `locale` is missing). */
+  /**
+   * Settings, navigation and footer, in a language (the default when `locale` is missing), with what the plugins that
+   * are on add (the website plugin's theme: `@shadestack/render`'s `PublishedTheme`).
+   */
   site(locale?: string): Promise<PublishedSiteData>
-  /** Every published page in every visible language (for getStaticPaths and the sitemap): the website plugin's `/pages`. */
-  pages(): Promise<PublishedPageSummary[]>
-  /** Every redirect of the site (the build makes a redirect page for each). */
-  redirects(): Promise<{ from: string, to: string, status: 301 | 302 }[]>
-  /** One published page by its slug in a language (`""` = home). Throws ShadeApiError 404 when missing. */
-  page(slug: string, locale?: string): Promise<PublishedPage>
-  /** The default header and footer in a language, for the frontend's own pages (an account page, the not-found page). */
-  layout(locale?: string): Promise<PublishedLayout>
   /** Media items by id (unknown ids are omitted), alt text in a language. */
   media(ids: string[], locale?: string): Promise<PublishedMedia[]>
-  /** Draft page for a signed preview token. Throws 401 when the token is invalid or expired. */
-  preview(token: string): Promise<PublishedPage>
-  /**
-   * The same draft with its stored node tree, for the website editor's canvas (decision 0021): the site's edit route
-   * renders `tree` with `@shadestack/render`. Throws 401 when the token is invalid or expired.
-   */
-  canvas(token: string): Promise<PublishedPage & { tree: unknown }>
   /**
    * Items of a data source with its settings, in a language, and how to show their fields (0005). `page`: the address
    * of the page they are shown on (`/en/about`), so a menu can mark its current item.
@@ -65,6 +48,12 @@ export interface ShadeClient {
    * `shade.collection<EntryData<typeof teamMembers>>('team-members')`.
    */
   collection<T = Record<string, unknown>>(slug: string): CollectionClient<T>
+  /**
+   * A plugin's read model at `path` under `/api/v1/content` (`/<plugin>/…`, decision 0013), as the plugin gives it:
+   * core knows no plugin's shapes, so the caller names the answer's type (`@shadestack/client/render`'s site client
+   * reads the website plugin's pages this way). Throws ShadeApiError for an error answer.
+   */
+  read<T>(path: `/${string}`, query?: Record<string, string>): Promise<T>
 }
 
 export interface CollectionListOptions {
@@ -88,15 +77,10 @@ export interface CollectionClient<T> {
   get(idOrSlug: string, locale?: string): Promise<PublishedEntry<T>>
 }
 
-/** The plugin whose read models give a site its pages when the client is not told another (`pagesPlugin`). */
-const DEFAULT_PAGES_PLUGIN = 'website'
-
 /** Thin typed client for SHADE's content API (`/api/v1/content`). */
 export function createShadeClient(options: ShadeClientOptions): ShadeClient {
   const baseUrl = options.baseUrl.replace(/\/+$/, '')
   const fetchImpl = options.fetch ?? globalThis.fetch
-  // Core's server knows no plugin's paths; this client is a site's, and asks the plugin that gives its pages.
-  const SITE_READS = `/${encodeURIComponent(options.pagesPlugin ?? DEFAULT_PAGES_PLUGIN)}`
 
   async function get<T>(path: string, query: Record<string, string> = {}): Promise<T> {
     const url = new URL(`${baseUrl}/api/v1/content${path}`)
@@ -124,13 +108,7 @@ export function createShadeClient(options: ShadeClientOptions): ShadeClient {
 
   return {
     site: locale => get<PublishedSiteData>('/site', locale ? { locale } : {}),
-    pages: () => get<PublishedPageSummary[]>(`${SITE_READS}/pages`),
-    redirects: () => get<{ from: string, to: string, status: 301 | 302 }[]>(`${SITE_READS}/redirects`),
-    page: (slug, locale) => get<PublishedPage>(`${SITE_READS}/pages/by-slug`, { slug, ...(locale ? { locale } : {}) }),
-    layout: locale => get<PublishedLayout>(`${SITE_READS}/layout`, locale ? { locale } : {}),
     media: (ids, locale) => ids.length ? get<PublishedMedia[]>('/media', { ids: ids.join(','), ...(locale ? { locale } : {}) }) : Promise.resolve([]),
-    preview: token => get<PublishedPage>(`${SITE_READS}/preview`, { token }),
-    canvas: token => get<PublishedPage & { tree: unknown }>(`${SITE_READS}/canvas`, { token }),
     data: (source, parameters = {}, locale, page) => get<DataResult>(`/data/${encodeURIComponent(source)}`, { parameters: JSON.stringify(parameters), ...(locale ? { locale } : {}), ...(page ? { page } : {}) }),
     collection<T>(slug: string): CollectionClient<T> {
       const base = `/collections/${encodeURIComponent(slug)}`
@@ -148,7 +126,8 @@ export function createShadeClient(options: ShadeClientOptions): ShadeClient {
         },
         get: (idOrSlug, locale) => get<PublishedEntry<T>>(`${base}/${encodeURIComponent(idOrSlug)}`, locale ? { locale } : {})
       }
-    }
+    },
+    read: <T>(path: string, query?: Record<string, string>) => get<T>(path, query)
   }
 }
 

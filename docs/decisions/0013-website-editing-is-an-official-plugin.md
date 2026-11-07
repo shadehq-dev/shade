@@ -123,7 +123,11 @@ What changed from the old records:
    edit route (the canvas, [0021](0021-editing-over-the-real-frontend.md)): it sends the canvas the page's tree and, as
    the `styles` message, the web fonts, the theme's CSS and the site's styles compiled with the unsaved tokens as their
    theme variables (`createThemePreviewLink`). The theme's web fonts are media the plugin uses beyond its collections
-   (`mediaUsers`).
+   (`mediaUsers`). The theme is the plugin's alone: its schema (`ThemeTokens`, with `WebFont` and `DEFAULT_THEME`)
+   is in its `shared/theme.ts`, and core keeps no theme setting, shape or default (Dimitri, 7 November 2026: "a
+   frontend without the website plugin should already have its own styling and theme"). The theme as CSS
+   (`themeToCss`, `fontFacesCss`) is `@shadestack/styles`', beside the theme as variables, for every frontend that
+   renders a site the plugin keeps.
 6. **The site's styles** ([0015](0015-styles-and-interactions.md)): one style sheet beside the trees.
    - Saving the sheet runs `validateStyles` and stores the copy it gives back, with the theme's tokens first. Saving a
      stale sheet stores no local styles of nodes that are gone.
@@ -186,8 +190,13 @@ What changed from the old records:
 10. **Its read models**, served through the content API under its own prefix: `/api/v1/content/website/pages`,
     `/pages/by-slug`, `/preview`, `/canvas` (a draft with its tree for the editor's canvas), `/layout`, `/redirects`,
     `/theme.css` and `/styles.css`. Its keys of the site data (`GET /api/v1/content/site`) are `theme`, `fontFaces`,
-    `navigation`, `footer` and `links`. A published page gives its tree (`PublishedPage.tree`), its own field values
-    (`PublishedPage.entry`), the components it uses (`PublishedPage.components`) and its header and footer. Nothing is
+    `navigation`, `footer` and `links`; core's site data types the last three and passes the theme's keys as the plugin
+    gives them. A published page gives its tree (`PublishedPage.tree`), its own field values (`PublishedPage.entry`),
+    the components it uses (`PublishedPage.components`) and its header and footer. These shapes (`PublishedPage`,
+    `PublishedPart`, `PublishedLayout`, `PublishedComponent`, and `PublishedTheme` for the theme's keys) are
+    `@shadestack/render`'s, beside the renderer that reads them: the plugin gives them and every frontend reads them,
+    and both already depend on it, while core serves the plugin's read models without knowing their shapes. A frontend
+    reads them with `@shadestack/client/render`'s site client (`createSiteClient`). Nothing is
     live, so the old unprefixed addresses are gone without aliases.
 11. **Its MCP tools**, safe for the AI, drafting only: `website_list_pages`, `website_get_page`, `website_get_layout`,
     `website_create_draft_page`, `website_add_node`, `website_update_node`, `website_move_node`,
@@ -384,7 +393,7 @@ can't be written the plugin is off without them, and the hook's error goes to th
 
 ## Consequences
 - An instance without the plugin has no pages, layout, theme, posts or redirects. Its content API answers the site data
-  without them, and `/api/v1/content/website/pages` is 404.
+  without them (no `theme`: the frontend styles itself), and `/api/v1/content/website/pages` is 404.
 - Plugins whose pages are the website's (commerce's item pages, appointments' booking starter on a page) install it in
   their tests; their own code names no collection of it.
 - Data tokens never reach entries with an address of their own (`linkable`), as they never reached pages.
@@ -424,3 +433,7 @@ can't be written the plugin is off without them, and the hook's error goes to th
   `accessibility` ([0010](0010-services-shade-gives-plugins.md) point 26, point 15); core's `checkAccessibilityOnServer`
   and its thread entry `dist/accessibility-thread.mjs` are gone, and core no longer depends on `@shadestack/a11y`.
   The check no longer runs `validateTree` again at publish: the content's own check (`website:tree`) just did.
+- 7 November 2026 (step 5 of that move): the theme is the plugin's alone (point 5: its schema and default in the
+  plugin, its CSS in `@shadestack/styles`), and the page shapes are `@shadestack/render`'s (point 10); core's read
+  client knows no plugin (its `read<T>(path)` reads any plugin's read model), and `@shadestack/client/render`'s
+  `createSiteClient` reads the website's.

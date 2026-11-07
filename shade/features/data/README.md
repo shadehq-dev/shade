@@ -23,8 +23,8 @@ What [Data sources](https://docs.shadehq.dev/guide/content/data-sources) in the 
   (`shade/features/data/shared/types.ts`): `fieldsExpressionType` (text, numbers, toggles, dates, rich text, links,
   images, groups and repeaters; files, relations and json fields left out; what may be empty may be nothing),
   `sourceItemType` (an item's fields with `id` and `path`), `SITE_EXPRESSION_TYPE` (`name`, `url`),
-  `VISITOR_EXPRESSION_TYPE` (`signedIn`, `name`, `email`), and the values that match, `bindableValues` and
-  `sourceItemValue`; the plugin SDK's `checkComponent` (testing) types a starter's bindings with them as well.
+  `VISITOR_EXPRESSION_TYPE` (`signedIn`, `name`, `email`), and the values that match, `bindableValues` (a source's
+  item as bindings read it is `@shadestack/render`'s `sourceItemValue`); the plugin SDK's `checkComponent` (testing) types a starter's bindings with them as well.
   `findVisitorRoute` (`shade/kernel/plugins/loader.ts`) finds a `user` or `public` route of a plugin that is on, with
   the type of its answer when it declares one; `visitorRouteList` lists them. The plugin SDK exports them, with
   `listDataSources` and `resolveDataSource`.
@@ -75,6 +75,6 @@ Facts the guide used to give, kept here for developers.
   offer → `VALIDATION`). At most 100 items per request (`MAX_ITEMS`); the `parameters` query string at most 4000
   characters. A website page's loops are checked when it is saved, by the website plugin's check. The site calls `shade.data(source, parameters, locale, page)`
   for every page (static build, `/preview`, editor canvas, 404 page); a 404 from a source (such as a switched-off
-  plugin) gives no items, any other error fails the build; items go to `resolvePage` as `sourceItemValue` makes them
+  plugin) gives no items, any other error fails the build; items go to `resolvePage` as `sourceItemValue` (`@shadestack/render`) makes them
   (fields, `id`, `path`). The Data tab's setting labels are edited with the standard field components. Sources use
   `publicApi.fields` only.

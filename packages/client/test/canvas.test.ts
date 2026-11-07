@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CANVAS_PROTOCOL_VERSION, CanvasToEditorMessage, EditorToCanvasMessage } from '@shadestack/core/schema'
-import { SCHEMA_VERSION, type TreeNode } from '@shadestack/tree'
+import { NodeId, SCHEMA_VERSION, type TreeNode } from '@shadestack/tree'
 import { applyEditorMessage, canvasHeaders, readCanvasRequest, type CanvasDraft } from '../src/canvas'
 
 const envelope = { source: 'shade', v: CANVAS_PROTOCOL_VERSION } as const
@@ -69,6 +69,13 @@ describe('the canvas protocol (decision 0021)', () => {
     expect(EditorToCanvasMessage.safeParse({ ...envelope, type: 'marks', ids: Array.from({ length: 201 }, (_, index) => `n${index}`) }).success).toBe(false)
     expect(CanvasToEditorMessage.safeParse({ ...envelope, type: 'rendered', revision: 4 }).success).toBe(true)
     expect(CanvasToEditorMessage.safeParse({ ...envelope, type: 'error', reason: 'something else' }).success).toBe(false)
+  })
+
+  it('takes the node ids the tree takes, written without the tree package', () => {
+    for (const id of ['a', 'hero_1-x', 'x'.repeat(64), '', 'x'.repeat(65), 'a b', 'constructor', '__proto__', 'prototype', 'toString']) {
+      const protocol = CanvasToEditorMessage.safeParse({ ...envelope, type: 'select', id }).success
+      expect(protocol, id).toBe(NodeId.safeParse(id).success)
+    }
   })
 })
 

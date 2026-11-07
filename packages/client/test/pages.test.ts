@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
-import { ShadeApiError, type ShadeClient } from '@shadestack/core/sdk'
-import { findPage, hasMainHeading, shadeFromEnv, slugOfSegments } from '../src/pages'
+import { describe, expect, it, vi } from 'vitest'
+import { ShadeApiError } from '@shadestack/core/sdk'
+import { createSiteClient, findPage, shadeFromEnv, slugOfSegments, type SiteReads } from '../src/pages'
 
 describe('findPage', () => {
   const asked: string[] = []
@@ -10,7 +10,7 @@ describe('findPage', () => {
       if (slug === 'missing') throw new ShadeApiError(404, 'Not found', 'NOT_FOUND')
       return { slug } as never
     }
-  } as unknown as ShadeClient
+  } satisfies Pick<SiteReads, 'page'>
 
   it('joins the segments into a slug, decoding them once whatever the framework did', async () => {
     expect(slugOfSegments([])).toBe('')
@@ -34,20 +34,33 @@ describe('findPage', () => {
   })
 })
 
-describe('hasMainHeading', () => {
-  const h1 = { id: 'h', type: 'element', tag: 'h1', children: [] }
-  const tree = (...nodes: unknown[]) => ({ nodes })
+describe('createSiteClient', () => {
+  const fetchOk = (body: unknown) => vi.fn(async () => new Response(JSON.stringify(body), { status: 200 }))
 
-  it('finds an h1 wherever the page can show one, not only among children', () => {
-    expect(hasMainHeading(tree({ id: 'e', type: 'element', tag: 'main', children: [h1] }))).toBe(true)
-    expect(hasMainHeading(tree({ id: 'i', type: 'if', condition: true, then: [], else: [h1] }))).toBe(true)
-    expect(hasMainHeading(tree({ id: 'l', type: 'each', children: [], empty: [h1] }))).toBe(true)
-    expect(hasMainHeading(tree({ id: 's', type: 'slot', name: 'default', fallback: [h1] }))).toBe(true)
-    expect(hasMainHeading(tree({ id: 'c', type: 'component', component: 'hero', slots: { title: [h1] } }))).toBe(true)
+  it('reads the pages, redirects, layout, preview and canvas under the website plugin prefix (decision 0013)', async () => {
+    const fetch = fetchOk([])
+    const client = createSiteClient({ baseUrl: 'https://admin.test/', token: 't', fetch })
+    await client.pages()
+    await client.redirects()
+    await client.page('services/web', 'en')
+    await client.layout()
+    await client.preview('tok')
+    await client.canvas('tok')
+    await client.site('en')
+    expect((fetch.mock.calls as unknown as [URL][]).map(([url]) => url.toString())).toEqual([
+      'https://admin.test/api/v1/content/website/pages',
+      'https://admin.test/api/v1/content/website/redirects',
+      'https://admin.test/api/v1/content/website/pages/by-slug?slug=services%2Fweb&locale=en',
+      'https://admin.test/api/v1/content/website/layout',
+      'https://admin.test/api/v1/content/website/preview?token=tok',
+      'https://admin.test/api/v1/content/website/canvas?token=tok',
+      'https://admin.test/api/v1/content/site?locale=en'
+    ])
   })
 
-  it('answers no for a page without one, or without a tree', () => {
-    expect(hasMainHeading(tree({ id: 'e', type: 'element', tag: 'h2', children: [] }))).toBe(false)
-    expect(hasMainHeading(null)).toBe(false)
+  it('reads the pages of another plugin when told', async () => {
+    const fetch = fetchOk([])
+    await createSiteClient({ baseUrl: 'https://admin.test', token: 't', fetch, pagesPlugin: 'shop' }).pages()
+    expect(String((fetch.mock.calls[0] as unknown as [URL])[0])).toBe('https://admin.test/api/v1/content/shop/pages')
   })
 })

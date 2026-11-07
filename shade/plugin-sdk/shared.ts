@@ -13,16 +13,14 @@ export { ConsentText, GivenConsent } from '../features/consent/shared/consent'
 export type { DataItem, ItemField } from '../features/data/shared/sources'
 export { defineCollection, type CollectionAction } from '../features/entries/shared'
 export { ImageValue, RichTextValue } from '../fields'
-// The read API's shapes SHADE's renderers read, and the canvas protocol's messages (decisions 0013, 0021): a plugin
-// that keeps a website gives them, its editor speaks the protocol.
-export { FooterContent, NavigationContent, NavigationItem, PublishedComponent, PublishedLayout, PublishedMedia, PublishedPage, PublishedPageSummary, PublishedPart, PublishedSiteData } from '../features/publishing/shared'
+// The content API's own shapes (a site's pages are `@shadestack/render`'s), and the canvas protocol's messages (decisions
+// 0013, 0021): a plugin that keeps a website adds to the site data, and its editor speaks the protocol.
+export { FooterContent, NavigationContent, NavigationItem, PublishedMedia, PublishedPageSummary, PublishedSiteData } from '../features/publishing/shared'
 export { CANVAS_PROTOCOL_VERSION, CanvasOperation, CanvasRenderBody, CanvasToEditorMessage, EditorToCanvasMessage, PreviewLink, PreviewTokenPayload, type BridgePayload } from '../features/preview/shared'
-export { DEFAULT_THEME, ThemeTokens, WebFont } from '../features/settings/shared/theme'
 export { settingsIn, type SiteSettings } from '../features/settings/shared/settings'
 export type { DataSourceInfo } from '../features/data/shared/sources'
-export { bindableValues, fieldExpressionType, fieldsExpressionType, SITE_EXPRESSION_TYPE, sourceItemType, sourceItemValue, VISITOR_EXPRESSION_TYPE } from '../features/data/shared/types'
+export { bindableValues, fieldExpressionType, fieldsExpressionType, SITE_EXPRESSION_TYPE, sourceItemType, VISITOR_EXPRESSION_TYPE } from '../features/data/shared/types'
 export { RedirectPath, RedirectTarget } from '../features/paths/shared'
-export { fontFacesCss, themeToCss, themeToCssVariables } from '../features/settings/shared/theme'
 export { getCollection, LinkValue, toTranslation, type CollectionConfig } from '../features/entries/shared'
 // A plugin's settings' values, by kind (`getPluginSettings<InferSettings<typeof SETTINGS_FIELDS>>(ctx, name)`), and
 // what a field is (`const SETTINGS_FIELDS = [...] as const satisfies readonly FieldDescriptor[]`), and a json field's typed value
