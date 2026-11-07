@@ -156,7 +156,7 @@ export function themeVariables(theme: ThemeInput): VariableCollection {
   }
 }
 
-/** A new site's styles: the usual breakpoints and the theme's tokens as its default variables. */
-export function themeStyleSheet(theme: ThemeInput, base: BreakpointBase = 'desktop-first'): StyleSheet {
+/** A new site's styles: the usual breakpoints (mobile-first unless `base` says otherwise) and the theme's tokens as its default variables. */
+export function themeStyleSheet(theme: ThemeInput, base: BreakpointBase = 'mobile-first'): StyleSheet {
   return { ...emptyStyleSheet(base), variables: [themeVariables(theme)] }
 }
