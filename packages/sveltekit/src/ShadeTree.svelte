@@ -4,12 +4,13 @@
    * client islands hydrated by Svelte, server islands rendered inline with the visitor the page passed to
    * `resolvePage` (in a `load` function, on the server: there `setHeaders(cacheHeaders(result))` keeps a page that is
    * the visitor's own out of shared caches), or on a prerendered page as placeholders filled in the browser from the
-   * site's island route (`deferServerIslands`, `serverIslandRoute`). Link `@shadestack/render/render.css` once. Code components (decision
+   * site's island route (`deferServerIslands`, `serverIslandRoute`) under the app's base path (`paths.base`). Link `@shadestack/render/render.css` once. Code components (decision
    * 0021): pass the frontend's components by name as `code`. A page's interactions (`interactions`, as the content API
    * gives them) run in the browser.
    */
   import { hasPageInteractions } from '@shadestack/interactions/present'
   import type { RenderResult } from '@shadestack/render'
+  import { base } from '$app/paths'
   import { deferredIslands, reportRenderIssues, type ResolvedNode } from '@shadestack/render/island'
   import { onMount, setContext } from 'svelte'
   import ShadeNode from './ShadeNode.svelte'
@@ -32,11 +33,11 @@
     void import('@shadestack/render/dom').then(dom => dom.defineWidgets())
   })
 
-  // A static page's deferred server islands (decision 0017): filled from the site's island route once the page is
-  // shown, and again for the next page's when SvelteKit keeps the component.
+  // A static page's deferred server islands (decision 0017): filled from the site's island route (`<base>/shade-island`)
+  // once the page is shown, and again for the next page's when SvelteKit keeps the component.
   $effect(() => {
     if (!deferredIslands(result.nodes).length) return
-    void import('@shadestack/render/server-islands').then(loader => loader.loadServerIslands())
+    void import('@shadestack/render/server-islands').then(loader => loader.loadServerIslands({ base }))
   })
 
   // A page's interactions (decision 0015): the runtime loaded once mounted, given them as data, stopped when they go.

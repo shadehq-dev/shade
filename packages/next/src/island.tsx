@@ -32,13 +32,14 @@ export function ShadeWidgets(): ReactNode {
 
 /**
  * Fills a static page's deferred server islands (decision 0017) from the site's island route, for the visitor, once
- * the page is mounted, and again when the page's sealed payloads change (`islands`, their fingerprint). Renders nothing.
+ * the page is mounted, and again when the page's sealed payloads change (`islands`, their fingerprint), under the
+ * site's base path (`base`, Next's `basePath`). Renders nothing.
  */
-export function ShadeServerIslands({ islands }: { islands: string }): ReactNode {
+export function ShadeServerIslands({ islands, base }: { islands: string, base: string }): ReactNode {
   useEffect(() => {
     if (!islands) return
-    void import('@shadestack/render/server-islands').then(loader => loader.loadServerIslands())
-  }, [islands])
+    void import('@shadestack/render/server-islands').then(loader => loader.loadServerIslands({ base }))
+  }, [islands, base])
   return null
 }
 

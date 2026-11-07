@@ -1,4 +1,4 @@
-import { addComponent, addServerHandler, createResolver, defineNuxtModule } from '@nuxt/kit'
+import { addComponent, addPlugin, addServerHandler, createResolver, defineNuxtModule } from '@nuxt/kit'
 import { SERVER_ISLAND_ROUTE, SHADE_ELEMENT_TAGS } from '@shadestack/render/island'
 
 /**
@@ -16,8 +16,9 @@ export function shadeCustomElements(previous?: (tag: string) => unknown): (tag: 
 /**
  * The Nuxt module (decision 0017): `modules: ['@shadestack/nuxt/module']` in `nuxt.config`. Registers `<ShadeTree>`
  * (decision 0017) everywhere, adds the rendering core's stylesheet, tells Vue which `shade-…` tags are custom elements (`SHADE_ELEMENTS`), and lets Nuxt compile SHADE's packages (they ship
- * TypeScript source), and adds the island route (`GET /shade-island`) that fills a static page's deferred server
- * islands for the visitor (`SHADE_ISLAND_SECRET`, `SHADE_API_URL`). The read client needs `SHADE_API_URL` and `SHADE_API_TOKEN` on the server (`shadeFromEnv()`).
+ * TypeScript source), and adds the island route (`GET /shade-island`, under `app.baseURL`) that fills a static page's
+ * deferred server islands for the visitor (`SHADE_ISLAND_SECRET`, `SHADE_API_URL`), with a plugin that tells the trees
+ * the base path. The read client needs `SHADE_API_URL` and `SHADE_API_TOKEN` on the server (`shadeFromEnv()`).
  */
 export default defineNuxtModule({
   meta: { name: '@shadestack/nuxt', configKey: 'shade' },
@@ -28,6 +29,8 @@ export default defineNuxtModule({
     if (options.css) nuxt.options.css.push('@shadestack/render/render.css')
     // A static page's deferred server islands, rendered per visitor (decision 0017): GET only.
     addServerHandler({ route: SERVER_ISLAND_ROUTE, method: 'get', handler: resolve('./runtime/island-route') })
+    // Nitro serves it under `app.baseURL`: the trees ask for it there.
+    addPlugin(resolve('./runtime/base'))
     // SHADE's widgets and islands' wrappers are custom elements, not Vue components.
     nuxt.options.vue.compilerOptions.isCustomElement = shadeCustomElements(nuxt.options.vue.compilerOptions.isCustomElement)
     nuxt.options.build.transpile.push('@shadestack/client', '@shadestack/core', '@shadestack/nuxt', '@shadestack/render', '@shadestack/tree', '@shadestack/expressions', '@shadestack/styles', '@shadestack/interactions')

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { loadServerIslands } from '../../src/dom/server-islands'
+import { loadServerIslands, serverIslandAddress } from '../../src/dom/server-islands'
 
 /** A placeholder as the loader sees it: its attribute, whether it is on the page, what it was filled with. */
 function wrapper(token: string) {
@@ -31,7 +31,7 @@ describe('loadServerIslands (decision 0017)', () => {
     const two = wrapper('tok-2')
     const fetcher = answer('<p>Welcome back, Sam</p>')
     const page = root(one.element, two.element)
-    await loadServerIslands(page, fetcher as unknown as typeof fetch)
+    await loadServerIslands({ root: page, fetcher: fetcher as unknown as typeof fetch })
     expect(page.querySelectorAll).toHaveBeenCalledWith('shade-island[data-shade-defer]')
     expect(fetcher).toHaveBeenCalledWith('/shade-island?island=tok-1', { credentials: 'same-origin', headers: { accept: 'text/html' } })
     expect(fetcher).toHaveBeenCalledWith('/shade-island?island=tok-2', expect.anything())
@@ -42,11 +42,11 @@ describe('loadServerIslands (decision 0017)', () => {
   it('asks once per payload, again only for a new one', async () => {
     const one = wrapper('tok-1')
     const fetcher = answer('<p>Hi</p>')
-    await loadServerIslands(root(one.element), fetcher as unknown as typeof fetch)
-    await loadServerIslands(root(one.element), fetcher as unknown as typeof fetch)
+    await loadServerIslands({ root: root(one.element), fetcher: fetcher as unknown as typeof fetch })
+    await loadServerIslands({ root: root(one.element), fetcher: fetcher as unknown as typeof fetch })
     expect(fetcher).toHaveBeenCalledTimes(1)
     one.element.setAttribute('data-shade-defer', 'tok-new')
-    await loadServerIslands(root(one.element), fetcher as unknown as typeof fetch)
+    await loadServerIslands({ root: root(one.element), fetcher: fetcher as unknown as typeof fetch })
     expect(fetcher).toHaveBeenCalledTimes(2)
   })
 
@@ -55,7 +55,7 @@ describe('loadServerIslands (decision 0017)', () => {
       throw new Error('offline')
     })]) {
       const one = wrapper('tok')
-      await loadServerIslands(root(one.element), fetcher as unknown as typeof fetch)
+      await loadServerIslands({ root: root(one.element), fetcher: fetcher as unknown as typeof fetch })
       expect(one.filled).toEqual([])
     }
     const gone = wrapper('tok')
@@ -63,7 +63,25 @@ describe('loadServerIslands (decision 0017)', () => {
       gone.element.isConnected = false
       return new Response('<p>Hi</p>', { headers: { 'content-type': 'text/html' } })
     })
-    await loadServerIslands(root(gone.element), late as unknown as typeof fetch)
+    await loadServerIslands({ root: root(gone.element), fetcher: late as unknown as typeof fetch })
     expect(gone.filled).toEqual([])
+  })
+
+  it('asks the island route under the site\'s base path, as each framework gives it', async () => {
+    for (const [base, asked] of [['/docs', '/docs/shade-island'], ['/docs/', '/docs/shade-island'], ['/', '/shade-island'], ['', '/shade-island'], ['/a/b-c_d.e', '/a/b-c_d.e/shade-island']] as const) {
+      const one = wrapper(`tok-${base}`)
+      const fetcher = answer('<p>Hi</p>')
+      await loadServerIslands({ base, root: root(one.element), fetcher: fetcher as unknown as typeof fetch })
+      expect(fetcher).toHaveBeenCalledWith(`${asked}?island=${encodeURIComponent(`tok-${base}`)}`, expect.anything())
+    }
+  })
+
+  it('refuses a base that could leave the page\'s origin or isn\'t a path, before asking anything', async () => {
+    for (const base of ['//evil.example', '/docs//x', 'https://evil.example', 'docs', 'javascript:alert(1)', '/\\evil.example', '/docs?x=1', '/docs#x', ' /docs', '/döcs']) {
+      expect(() => serverIslandAddress(base), base).toThrow(/base path/)
+      const fetcher = answer('<p>Hi</p>')
+      await expect(loadServerIslands({ base, root: root(wrapper('tok').element), fetcher: fetcher as unknown as typeof fetch })).rejects.toThrow(/base path/)
+      expect(fetcher).not.toHaveBeenCalled()
+    }
   })
 })

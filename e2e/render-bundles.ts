@@ -53,6 +53,9 @@ function sveltePlugin(generate: 'client' | 'server'): Plugin {
         return { contents: compile(source, { filename: path, generate, dev: generate === 'client' }).js.code, loader: 'js' as const, resolveDir: dirname(path) }
       }
       build.onLoad({ filter: /.*/, namespace: 'harness' }, async ({ path }) => load(path, SVELTE_HARNESS))
+      // SvelteKit's own `$app/paths`, there without SvelteKit: the base path the page set.
+      build.onResolve({ filter: /^\$app\/paths$/ }, ({ path }) => ({ path, namespace: 'app-paths' }))
+      build.onLoad({ filter: /.*/, namespace: 'app-paths' }, async () => ({ contents: `export const base = ${BASE}`, loader: 'js', resolveDir: PACKAGES }))
       build.onLoad({ filter: /\.svelte$/ }, async ({ path }) => load(path, readFileSync(path, 'utf8')))
     }
   }
@@ -61,6 +64,8 @@ function sveltePlugin(generate: 'client' | 'server'): Plugin {
 export type Framework = 'react' | 'vue' | 'svelte'
 
 const READ_RESULTS = 'const results = JSON.parse(document.getElementById(\'results\').textContent)'
+/** The site's base path a page may set (`window.shadeBase`), as each framework gives it: Next's `basePath`, Nuxt's `app.baseURL`, SvelteKit's `$app/paths`. */
+const BASE = '(globalThis.shadeBase ?? \'\')'
 
 /** Each framework's server and browser entries, and where they resolve from (the framework package's own folder). */
 const ENTRIES: Record<Framework, { dir: string, server: string, client: string }> = {
@@ -74,8 +79,9 @@ const ENTRIES: Record<Framework, { dir: string, server: string, client: string }
       import { hydrateRoot } from 'react-dom/client'
       import { ShadeTree } from './tree'
       ${READ_RESULTS}
-      const root = hydrateRoot(document.getElementById('app'), createElement(ShadeTree, { result: results[0] }), { onRecoverableError: error => window.hydrationErrors.push(String(error)) })
-      window.renderPage = index => root.render(createElement(ShadeTree, { result: results[index] }))
+      const basePath = ${BASE}
+      const root = hydrateRoot(document.getElementById('app'), createElement(ShadeTree, { result: results[0], basePath }), { onRecoverableError: error => window.hydrationErrors.push(String(error)) })
+      window.renderPage = index => root.render(createElement(ShadeTree, { result: results[index], basePath }))
       window.ready = true`
   },
   vue: {
@@ -85,10 +91,11 @@ const ENTRIES: Record<Framework, { dir: string, server: string, client: string }
       import { ShadeTree } from './tree'
       export const html = (results) => renderToString(createSSRApp({ render: () => h(ShadeTree, { result: results[0] }) }))`,
     client: `import { createSSRApp, h, shallowRef } from 'vue'
-      import { ShadeTree } from './tree'
+      import { SHADE_BASE, ShadeTree } from './tree'
       ${READ_RESULTS}
       const current = shallowRef(results[0])
       const app = createSSRApp({ render: () => h(ShadeTree, { result: current.value }) })
+      app.provide(SHADE_BASE, ${BASE})
       app.config.warnHandler = message => window.hydrationErrors.push(message)
       app.mount('#app')
       window.renderPage = index => { current.value = results[index] }

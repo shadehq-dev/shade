@@ -9,15 +9,17 @@ import { DEFERRED_ENV, deferredAnswers } from '../../render/test/testing/deferre
 import { deferServerIslands } from '../src/index'
 import { el, literal, show, tree } from '@shadestack/tree/build'
 import { shadeCustomElements } from '../src/module'
-import { shadeHead, ShadeTree } from '../src/tree'
+import { SHADE_BASE, shadeHead, ShadeTree } from '../src/tree'
 
 vi.mock('@nuxt/kit', () => ({
   addComponent: vi.fn(),
+  addPlugin: vi.fn(),
   addServerHandler: vi.fn(),
   createResolver: () => ({ resolve: (path: string) => path }),
   defineNuxtModule: (definition: unknown) => definition
 }))
 vi.mock('@shadestack/interactions/runtime', () => ({ bootPageInteractions: vi.fn(() => () => {}) }))
+vi.mock('#imports', () => ({ defineNuxtPlugin: (plugin: unknown) => plugin, useRuntimeConfig: () => ({ app: { baseURL: '/docs/' } }) }))
 
 /** The conformance suite's code component `badge` (decision 0021) in Vue. */
 const Badge = defineComponent({
@@ -119,6 +121,17 @@ describe('the Nuxt module', () => {
     const definition = (await import('../src/module')).default as unknown as { setup: (options: { css: boolean }, nuxt: unknown) => void }
     definition.setup({ css: false }, { options: { css: [], vue: { compilerOptions: {} }, build: { transpile: [] } } })
     expect(kit.addServerHandler).toHaveBeenCalledWith({ route: '/shade-island', method: 'get', handler: './runtime/island-route' })
+  })
+
+  it('tells every tree the app\'s base path, where Nitro serves the island route', async () => {
+    const kit = await import('@nuxt/kit')
+    const definition = (await import('../src/module')).default as unknown as { setup: (options: { css: boolean }, nuxt: unknown) => void }
+    definition.setup({ css: false }, { options: { css: [], vue: { compilerOptions: {} }, build: { transpile: [] } } })
+    expect(kit.addPlugin).toHaveBeenCalledWith('./runtime/base')
+    const plugin = (await import('../src/runtime/base')).default as unknown as (nuxtApp: { vueApp: { provide: (key: string, value: string) => void } }) => void
+    const provide = vi.fn()
+    plugin({ vueApp: { provide } })
+    expect(provide).toHaveBeenCalledWith(SHADE_BASE, '/docs/')
   })
 })
 
