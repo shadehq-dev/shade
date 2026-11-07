@@ -18,7 +18,8 @@
     ".": "./src/index.ts",
     "./html": "./src/html.ts",
     "./svg": "./src/svg.ts",
-    "./build": "./src/build.ts"
+    "./build": "./src/build.ts",
+    "./jitless": "./src/jitless.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
