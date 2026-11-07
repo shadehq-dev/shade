@@ -65,5 +65,11 @@ export function tarballPaths(file: string): string[]
 /** The files in a gzipped tarball: path → text. */
 export function tarballEntries(file: string): Map<string, string>
 /** Stages, packs and checks every package to publish; publishes them unless it is a dry run. */
-export function releasePackages(options?: { dryRun?: boolean, registry?: string, repo?: string, log?: (message: string) => void }): { name: string, version: string, licence: { field: string | null, file: 'Apache-2.0' | null, notice: boolean }, files: number, paths: string[], copied: string[], through: string[], tarball: string, dependencies: Record<string, string> }[]
-export function releaseOptions(args: readonly string[]): { dryRun: boolean, registry: string }
+export function releasePackages(options?: { dryRun?: boolean, registry?: string, repo?: string, adapters?: readonly string[], log?: (message: string) => void }): { name: string, version: string, licence: { field: string | null, file: 'Apache-2.0' | null, notice: boolean }, files: number, paths: string[], copied: string[], through: string[], tarball: string, dependencies: Record<string, string> }[]
+export function releaseOptions(args: readonly string[]): { dryRun: boolean, registry: string, adapters: string[] }
+/** Whether a package has a version line of its own (a framework adapter: `versioning: 'own'`), not SHADE's. */
+export function ownVersionLine(manifest: Record<string, unknown>): boolean
+/** What is wrong with an adapter's version, its peers on SHADE's packages and its changelog. */
+export function adapterProblems(pkg: WorkspacePackage, workspace: WorkspacePackage[], version: string, repo?: string): string[]
+/** The packages a release publishes: SHADE's, or only the adapters named. */
+export function publishSelection(manifests: Record<string, unknown>[], adapters?: readonly string[]): string[]

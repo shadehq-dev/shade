@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { SHADE_VERSION } from '../../../kernel/version'
-import { isRangeWithinMajor, isVersionRange, satisfiesVersion } from '../../../kernel/plugins/compat'
+import { compareVersions, isRangeWithinMajor, isVersionRange, satisfiesVersion } from '../../../kernel/plugins/compat'
 
 const versionOf = (path: string) => (JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8')) as { version: string }).version
 
@@ -11,9 +11,17 @@ describe('SHADE_VERSION', () => {
     expect(SHADE_VERSION).toBe(versionOf('../../../plugin-sdk/package.json'))
   })
 
-  it('is the version of every package SHADE publishes: they move with it (decision 0009)', () => {
-    for (const name of ['client', 'astro', 'next', 'nuxt', 'sveltekit', 'render', 'tree', 'expressions', 'styles']) {
+  it('is the version of every package SHADE publishes but the framework adapters: they move with it (decision 0009)', () => {
+    for (const name of ['client', 'astro', 'render', 'tree', 'expressions', 'styles', 'interactions', 'a11y']) {
       expect(versionOf(`../../../../packages/${name}/package.json`), name).toBe(SHADE_VERSION)
+    }
+  })
+
+  it('is not the framework adapters\' version: Next.js, Nuxt and SvelteKit have version lines of their own, each supporting SHADE by a range that holds it (decision 0009 point 7)', () => {
+    for (const name of ['next', 'nuxt', 'sveltekit']) {
+      const manifest = JSON.parse(readFileSync(new URL(`../../../../packages/${name}/package.json`, import.meta.url), 'utf8')) as { versioning?: string, peerDependencies?: Record<string, string> }
+      expect(manifest.versioning, name).toBe('own')
+      expect(satisfiesVersion(SHADE_VERSION, manifest.peerDependencies?.['@shadestack/client'] ?? ''), name).toBe(true)
     }
   })
 })
@@ -88,5 +96,14 @@ describe('isRangeWithinMajor (requires, decision 0009)', () => {
     }
     // The shade range keeps isVersionRange's forms: unchanged.
     for (const range of ['*', '>=1.0.0', '>=1.0.0 <3.0.0', '^1.0.0 || ^2.0.0']) expect(isVersionRange(range), range).toBe(true)
+  })
+})
+
+describe('compareVersions', () => {
+  it('orders versions as npm does, a pre-release before its release, and refuses what is no version', () => {
+    expect(['2.0.0', '1.10.0', '2.0.0-rc.1', '1.9.3', '2.0.0-canary.12', '2.0.0-canary.2'].sort(compareVersions))
+      .toEqual(['1.9.3', '1.10.0', '2.0.0-canary.2', '2.0.0-canary.12', '2.0.0-rc.1', '2.0.0'])
+    expect(compareVersions('1.2.3', '1.2.3')).toBe(0)
+    expect(() => compareVersions('1.2', '1.2.3')).toThrow('Not a version: 1.2')
   })
 })

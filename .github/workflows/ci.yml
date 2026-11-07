@@ -1,17 +1,38 @@
 name: CI
 
+# What runs when (decision 0020; all of it off while CI is paused, roadmap: CI back on):
+# - a pull request: the typecheck and tests of only the packages it changed and of those that depend on them
+#   (`pnpm test:affected`, pnpm's own filter; a change at the root runs everything), lint, the security checks and the
+#   image;
+# - a push to main and every night: the full typecheck and suite, and the browser tests by area, side by side;
+# - every night, and by hand with a framework: the framework adapters against their framework's current major and its
+#   next one (`pnpm test:frameworks`, decision 0009 point 7);
+# - weekly, and by hand without a framework: Better Auth's security advisories (decision 0006).
 on:
   push:
     branches: [main]
   pull_request:
-  # Better Auth's security advisories, weekly and by hand (decision 0006): the `advisories` job only.
   schedule:
+    # Better Auth's advisories, weekly.
     - cron: '17 6 * * 1'
+    # The full suite, the browser tests and the framework lines, nightly.
+    - cron: '41 2 * * *'
   workflow_dispatch:
+    inputs:
+      framework:
+        description: 'An adapter to run against another version of its framework; empty: Better Auth''s advisories'
+        type: choice
+        options: ['', next, nuxt, sveltekit]
+        default: ''
+      version:
+        description: 'Its framework version: current, next (the next major) or an exact version'
+        type: string
+        default: next
 
 concurrency:
-  # The event too, so the weekly advisory check never cancels a run for a push to main, nor the other way round.
-  group: ci-${{ github.event_name }}-${{ github.ref }}
+  # The event and the schedule too, so the weekly advisory check, the nightly run and a push to main never cancel one
+  # another.
+  group: ci-${{ github.event_name }}-${{ github.event.schedule }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -20,13 +41,16 @@ permissions:
 jobs:
   check:
     name: Typecheck, lint and test
-    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    if: github.event_name == 'push' || github.event_name == 'pull_request' || github.event.schedule == '41 2 * * *'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # The tests start SHADE's test database themselves (docker compose `postgres-test`, scripts/test-database.mjs),
     # with the setting they need (max_locks_per_transaction), which a services: container cannot take.
     steps:
+      # The whole history on a pull request: pnpm's filter compares with the base branch.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
 
       # Uses the pnpm version from package.json "packageManager".
       - uses: pnpm/action-setup@v4
@@ -39,17 +63,38 @@ jobs:
       # Also runs `nuxt prepare` (apps/admin postinstall), which generates the types typecheck needs.
       - run: pnpm install --frozen-lockfile
 
-      - run: pnpm typecheck
+      - name: Typecheck (the pull request's packages and their dependents)
+        if: github.event_name == 'pull_request'
+        run: pnpm test:affected typecheck --base "origin/$BASE"
+        env:
+          BASE: ${{ github.base_ref }}
+
+      - name: Typecheck (everything)
+        if: github.event_name != 'pull_request'
+        run: pnpm typecheck
 
       - run: pnpm lint
 
-      - run: pnpm test
+      - name: Test (the pull request's packages and their dependents)
+        if: github.event_name == 'pull_request'
+        run: pnpm test:affected --base "origin/$BASE"
+        env:
+          BASE: ${{ github.base_ref }}
+
+      - name: Test (everything)
+        if: github.event_name != 'pull_request'
+        run: pnpm test
 
   e2e:
-    name: Browser tests
-    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    name: Browser tests (${{ matrix.area }})
+    if: github.event_name == 'push' || github.event.schedule == '41 2 * * *'
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    # By area, side by side (E2E_AREA, e2e/playwright.config.ts): every spec is in exactly one.
+    strategy:
+      fail-fast: false
+      matrix:
+        area: [admin, plugins, render]
     # The browser tests' databases are made on the same test server (docker compose `postgres-test`).
     steps:
       - uses: actions/checkout@v4
@@ -69,15 +114,84 @@ jobs:
       - run: pnpm test:e2e
         env:
           E2E_WORKERS: '2'
+          E2E_AREA: ${{ matrix.area }}
 
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.area }}
           path: |
             e2e/playwright-report
             e2e/test-results
           retention-days: 7
+
+  framework-lines:
+    name: The framework lines to run
+    # Nightly: every adapter's current line and, where its framework has one, the next major's; by hand: one line.
+    if: github.event.schedule == '41 2 * * *' || (github.event_name == 'workflow_dispatch' && inputs.framework != '')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      lines: ${{ steps.lines.outputs.lines }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+
+      # `list` reads the version each adapter's folder has installed, and npm's registry for the next major.
+      - run: pnpm install --frozen-lockfile
+
+      # By hand, the line given is checked by the script (current, next or a version) before anything is installed.
+      - id: lines
+        run: |
+          if [ -n "$FRAMEWORK" ]; then
+            echo "lines=[{\"framework\":\"$FRAMEWORK\",\"line\":\"$VERSION\"}]" >> "$GITHUB_OUTPUT"
+          else
+            echo "lines=$(node scripts/framework-matrix.mjs list)" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          FRAMEWORK: ${{ inputs.framework }}
+          VERSION: ${{ inputs.version }}
+
+  frameworks:
+    name: ${{ matrix.framework }} (${{ matrix.version || matrix.line }})
+    needs: framework-lines
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.framework-lines.outputs.lines) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+
+      # The lockfile's versions first; the line then installs its framework version into the adapter's folder alone, on
+      # this runner's checkout, never committed (scripts/framework-matrix.mjs refuses to outside CI).
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm --filter @shadestack/e2e exec playwright install --with-deps chromium
+
+      # The browser tests run against the built admin and API, as `pnpm test:e2e` builds them.
+      - run: pnpm --filter @shadestack/admin build && pnpm --filter @shadestack/api build
+
+      # The adapter's typecheck and tests (with the conformance suite), then the render bundles' browser tests.
+      - run: pnpm test:frameworks "$FRAMEWORK" "$LINE" --e2e
+        env:
+          FRAMEWORK: ${{ matrix.framework }}
+          LINE: ${{ matrix.version || matrix.line }}
+          E2E_WORKERS: '2'
 
   security:
     name: Secrets and known vulnerabilities
@@ -150,7 +264,7 @@ jobs:
     name: Better Auth's security advisories
     # Weekly and by hand (decision 0006): fails when an advisory covers an installed Better Auth version and
     # 0006 doesn't name it (exit 1), or when GitHub can't be read (exit 2). Reviewing what it finds stays a person's work.
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event.schedule == '17 6 * * 1' || (github.event_name == 'workflow_dispatch' && inputs.framework == '')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

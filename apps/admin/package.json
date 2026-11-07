@@ -8,7 +8,8 @@
     "build": "nuxt generate",
     "postinstall": "nuxt prepare",
     "lint": "eslint .",
-    "typecheck": "nuxt typecheck && tsc -p scripts/tsconfig.json"
+    "typecheck": "nuxt typecheck && tsc -p scripts/tsconfig.json",
+    "test": "node ../../scripts/test-package.mjs"
   },
   "dependencies": {
     "@iconify-json/lucide": "^1.2.148",

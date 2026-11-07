@@ -11,6 +11,7 @@
     "directory": "packages/nuxt"
   },
   "version": "0.1.0",
+  "versioning": "own",
   "private": true,
   "type": "module",
   "description": "SHADE for a Nuxt site: the module, the tree renderer and the read client (decision 0017).",
@@ -19,23 +20,25 @@
     "./module": "./src/module.ts"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node ../../scripts/test-package.mjs"
   },
   "publishConfig": {
     "access": "public"
   },
-  "dependencies": {
-    "@shadestack/client": "workspace:*",
-    "@shadestack/interactions": "workspace:*",
-    "@shadestack/render": "workspace:*"
-  },
   "peerDependencies": {
-    "@nuxt/kit": ">=4 <5",
-    "nuxt": ">=4 <5",
-    "vue": ">=3.5 <4"
+    "@shadestack/client": "^0.1.0",
+    "@shadestack/interactions": "^0.1.0",
+    "@shadestack/render": "^0.1.0",
+    "@nuxt/kit": "^4.0.0",
+    "nuxt": "^4.0.0",
+    "vue": "^3.5.0"
   },
   "devDependencies": {
     "@nuxt/kit": "^4.6.3",
+    "@shadestack/client": "workspace:*",
+    "@shadestack/interactions": "workspace:*",
+    "@shadestack/render": "workspace:*",
     "@shadestack/tree": "workspace:*",
     "@vue/server-renderer": "^3.5.44",
     "nuxt": "^4.6.3",
