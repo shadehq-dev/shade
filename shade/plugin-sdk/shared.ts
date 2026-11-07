@@ -6,20 +6,17 @@
 export type { PluginPanelProps, PluginSettingsProps } from '../features/plugin-manager/shared/admin-parts'
 // Whether a plugin is trusted or untrusted (decision 0007); a plugin asks about what it may do through `hasCapability`.
 export type { PluginTrustLevel } from '../kernel/plugins/trust'
-// A node tree, as the website plugin keeps one in a json field (decision 0014).
-export type { NodeTree, TreeNode } from '@shadestack/tree'
 export { Id, ListQuery, Timestamp, type Paginated } from '../kernel/common'
 export { ConsentText, GivenConsent } from '../features/consent/shared/consent'
 export type { DataItem, ItemField } from '../features/data/shared/sources'
 export { defineCollection, type CollectionAction } from '../features/entries/shared'
 export { ImageValue, RichTextValue } from '../fields'
-// The content API's own shapes (a site's pages are `@shadestack/render`'s), and the canvas protocol's messages (decisions
-// 0013, 0021): a plugin that keeps a website adds to the site data, and its editor speaks the protocol.
-export { FooterContent, NavigationContent, NavigationItem, PublishedMedia, PublishedPageSummary, PublishedSiteData } from '../features/publishing/shared'
-export { CANVAS_PROTOCOL_VERSION, CanvasOperation, CanvasRenderBody, CanvasToEditorMessage, EditorToCanvasMessage, PreviewLink, PreviewTokenPayload, type BridgePayload } from '../features/preview/shared'
+// The content API's own shapes (decision 0013; a site's pages, header and footer are the website plugin's, typed in
+// `@shadestack/render` and the plugin), and preview links: a plugin that keeps a website adds to the site data.
+export { PublishedMedia, PublishedPageSummary, PublishedSiteData } from '../features/publishing/shared'
+export { PreviewLink, PreviewTokenPayload } from '../features/preview/shared'
 export { settingsIn, type SiteSettings } from '../features/settings/shared/settings'
 export type { DataSourceInfo } from '../features/data/shared/sources'
-export { bindableValues, fieldExpressionType, fieldsExpressionType, SITE_EXPRESSION_TYPE, sourceItemType, VISITOR_EXPRESSION_TYPE } from '../features/data/shared/types'
 export { RedirectPath, RedirectTarget } from '../features/paths/shared'
 export { getCollection, LinkValue, toTranslation, type CollectionConfig } from '../features/entries/shared'
 // A plugin's settings' values, by kind (`getPluginSettings<InferSettings<typeof SETTINGS_FIELDS>>(ctx, name)`), and

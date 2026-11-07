@@ -1,8 +1,34 @@
 import { describe, expect, it } from 'vitest'
 import { compileStyles, variablesCss } from '../src/compile'
-import { DEFAULT_THEME, fontFacesCss, parseFontStack, readFontStack, themeStyleSheet, themeToCss, themeToCssVariables, themeVariables, themeWarnings, type ThemeInput } from '../src/theme'
+import { fontFacesCss, parseFontStack, readFontStack, themeStyleSheet, themeToCss, themeToCssVariables, themeVariables, themeWarnings, type ThemeInput } from '../src/theme'
 import { valid } from './testing/helpers'
 import { keyword } from '../src/values'
+
+/** A site's theme, as the website plugin's default is (its own since 7 November 2026; styles carry no theme). */
+const DEFAULT_THEME: ThemeInput = {
+  colors: {
+    primary: '#2563eb',
+    primaryContrast: '#ffffff',
+    secondary: '#0f172a',
+    accent: '#f59e0b',
+    background: '#ffffff',
+    surface: '#f8fafc',
+    text: '#0f172a',
+    muted: '#64748b',
+    border: '#e2e8f0'
+  },
+  darkColors: null,
+  fonts: {
+    heading: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+    body: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+    mono: 'ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace'
+  },
+  typeScale: { base: 16, ratio: 1.25 },
+  spacingUnit: 4,
+  radius: 8,
+  containerWidth: 1200,
+  webFonts: []
+}
 
 describe('the theme as default variables', () => {
   it('says what it leaves out: font families it cannot name, and the web fonts', () => {

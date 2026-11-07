@@ -1,5 +1,4 @@
 import * as z from 'zod'
-import { isObjectMember, type TypeEnvironment } from '@shadestack/tree'
 
 /*
  * What a plugin's visitor route answers (decision 0014, the plugins' starter components): a route may declare its answer
@@ -11,8 +10,19 @@ import { isObjectMember, type TypeEnvironment } from '@shadestack/tree'
  * that a page writes with `formatDate` in its own language and the site's time zone.
  */
 
-type ObjectType = NonNullable<TypeEnvironment['entry']>
-export type AnswerType = ObjectType['fields'][string]
+/**
+ * What a route answers, as plain data: text (a URL or a date where the schema says so), a number, on/off, a list of one
+ * type, an object with named fields, or one of these that may be nothing (`optional`). The website plugin reads it as
+ * its expressions' types, which take these shapes as they are; core needs no editor package for it (decision 0013).
+ */
+export type AnswerType
+  = | { kind: 'text' | 'url' | 'date' | 'number' | 'boolean' }
+    | { kind: 'list', item: AnswerType }
+    | { kind: 'object', fields: Readonly<Record<string, AnswerType>> }
+    | { kind: 'optional', type: AnswerType }
+
+/** The members every object has from `Object.prototype` (`constructor`, `__proto__`…), and `prototype`: never a field's name. */
+const OBJECT_MEMBERS: ReadonlySet<string> = new Set([...Object.getOwnPropertyNames(Object.prototype), 'prototype'])
 
 /** How deep an answer's type may go, and how many fields one object may have. */
 export const MAX_ANSWER_DEPTH = 8
@@ -31,7 +41,7 @@ interface JsonSchema {
   required?: string[]
 }
 
-/** A route's answer schema as the expressions' type, or what keeps it from being one. */
+/** A route's answer schema as an `AnswerType`, or what keeps it from being one. */
 export function answerType(schema: z.ZodType): { type: AnswerType } | { problem: string } {
   let json: JsonSchema
   try {
@@ -81,7 +91,7 @@ function one(kind: string, schema: JsonSchema, depth: number, at: string): Answe
       const required = new Set(schema.required ?? [])
       const fields: Record<string, AnswerType> = Object.create(null) as Record<string, AnswerType>
       for (const [name, property] of properties) {
-        if (!/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(name) || isObjectMember(name)) throw new Error(`${at} has a field "${name}" bindings can't read`)
+        if (!/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(name) || OBJECT_MEMBERS.has(name)) throw new Error(`${at} has a field "${name}" bindings can't read`)
         const type = typeOf(property, depth + 1, `${at}.${name}`)
         fields[name] = required.has(name) ? type : maybe(type)
       }
@@ -91,4 +101,4 @@ function one(kind: string, schema: JsonSchema, depth: number, at: string): Answe
   }
 }
 
-const maybe = (type: AnswerType): AnswerType => type.kind === 'optional' || type.kind === 'null' ? type : { kind: 'optional', type }
+const maybe = (type: AnswerType): AnswerType => type.kind === 'optional' ? type : { kind: 'optional', type }

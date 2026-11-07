@@ -220,7 +220,7 @@ What changed against the old records:
       starter components are such components. When a tree is saved, the website plugin's check looks every source it names up in
       the registry (`findDataSource`) and checks its settings (`dataSourceParameterIssues`): the source exists and is
       on, and takes those settings. So a build never meets a loop it cannot resolve. Bindings read an item's fields
-      with its `id` and its own page's `path` (`sourceItemType`).
+      with its `id` and its own page's `path` (the website plugin's `sourceItemType`).
     - The site resolves every loop on a page the same way for the static build, `/preview` and the editor's canvas:
       `pageSources` (`@shadestack/render`) finds the sources a tree reads, the site fetches their items with the read
       client's `shade.data(...)`, and the rendering core resolves the page with them

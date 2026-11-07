@@ -6,11 +6,7 @@
 import { asPlugin, type ServiceContext } from '../kernel/context'
 import type { ShadePlugin } from '../kernel/plugins/define'
 import { notFound } from '../kernel/errors'
-import { DEFAULT_THEME, emptyStyleSheet, themeVariables } from '@shadestack/styles'
-import { PAGE_TYPE, type TypeEnvironment } from '@shadestack/tree'
-import { findDataSource } from '../features/data/server'
-import { fieldsExpressionType, SITE_EXPRESSION_TYPE, sourceItemType, VISITOR_EXPRESSION_TYPE } from '../features/data/shared'
-import { findVisitorRoute, loadPlugins } from '../kernel/plugins/loader'
+import { loadPlugins } from '../kernel/plugins/loader'
 import { SYSTEM_ACTOR_ID } from '../kernel/actor'
 import { forPlugin } from '../kernel/context'
 import type { Database } from '../kernel/db'
@@ -26,7 +22,6 @@ import { memoryServiceHost } from '../features/services/server/memory-host'
 import { services as servicesTable } from '../features/services/server/services.sql'
 import { ServiceDeclaration } from '../features/services/shared/services'
 import type { ServiceHost, ServiceHostCall } from '../kernel/ports'
-import { checkComponent as checkComponentInCode, type CheckComponentOptions, type ComponentInCode } from './tools/components'
 
 export { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../kernel/db/testing'
 // Core's tables, to seed and check an instance in tests; plugin code itself uses the services (decision 0009).
@@ -54,7 +49,6 @@ export { builtinCollections, clearCollections, registerCollections } from '../fe
 export { isPluginOn, loadPlugins, setPluginSwitch, validatePlugin } from '../exports/plugins'
 // A plugin's texts in both admin languages, as SHADE checks its own (tools/texts.ts).
 export { checkPluginTexts } from './tools/texts'
-export type { CheckComponentOptions, ComponentInCode } from './tools/components'
 export type { EmailDriver } from '../features/email/server/drivers/types'
 export type { PaymentProvider } from '../features/payments/server/providers/types'
 
@@ -143,30 +137,6 @@ export async function runProcessOnce(ctx: ServiceContext, plugin: ShadePlugin, n
   const ended = await Promise.race([result, timeout])
   clearTimeout(waited)
   return ended
-}
-
-/**
- * What is wrong with a component written in code (a starter a plugin gives the website editor), as the editor would
- * refuse it when an admin adds it (review rendering 3): `expect(checkComponent(starter, { uses: STARTERS })).toEqual([])`.
- * It reads what the loaded plugins give, as the editor does: their data sources' items and their visitor routes'
- * answers, with the page's and the site's fields, so load the plugin first (`loadPlugins([plugin])`); its styles read
- * the default theme's variables, as a new site has them.
- */
-export function checkComponent(component: ComponentInCode, options: CheckComponentOptions = {}): string[] {
-  const styles = { ...emptyStyleSheet(), variables: [themeVariables(DEFAULT_THEME)] }
-  return checkComponentInCode(component, { types: starterTypes(), visitorRoutes: findVisitorRoute, styles, ...options })
-}
-
-/**
- * What a starter's bindings read when it is added, as the website plugin types them: no fields of its own page, the
- * site, the page in each language, the visitor in a server island and the items of the data sources that are loaded.
- */
-function starterTypes(): TypeEnvironment {
-  const items = (name: string) => {
-    const source = findDataSource(name)
-    return source ? sourceItemType(source.item) : undefined
-  }
-  return { entry: fieldsExpressionType([]), site: SITE_EXPRESSION_TYPE, page: PAGE_TYPE, visitor: VISITOR_EXPRESSION_TYPE, sources: ({ source }) => items(source) }
 }
 
 export interface TestInstanceOptions {

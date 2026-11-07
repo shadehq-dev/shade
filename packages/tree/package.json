@@ -18,6 +18,7 @@
     ".": "./src/index.ts",
     "./html": "./src/html.ts",
     "./build": "./src/build.ts",
+    "./canvas": "./src/canvas.ts",
     "./jitless": "./src/jitless.ts"
   },
   "scripts": {

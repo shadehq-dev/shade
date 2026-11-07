@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CANVAS_PROTOCOL_VERSION, CanvasToEditorMessage, EditorToCanvasMessage } from '@shadestack/core/schema'
+import { CANVAS_PROTOCOL_VERSION, CanvasToEditorMessage, EditorToCanvasMessage } from '@shadestack/tree/canvas'
 import { NodeId, SCHEMA_VERSION, type TreeNode } from '@shadestack/tree'
 import { applyEditorMessage, canvasHeaders, readCanvasRequest, type CanvasDraft } from '../src/canvas'
 

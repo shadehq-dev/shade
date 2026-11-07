@@ -237,21 +237,33 @@ What changed from the old records:
       on. A given starter is a component as data, its name starting with its plugin's (`appointments-booking`), its
       texts in English and Dutch, each of the site's languages taking its own or the English; it is checked as any
       component when added, never brings raw HTML, and its route calls name routes of plugins that are on.
+      A plugin that gives starters builds them with this plugin's SDK (`@shadestack/plugin-website/sdk`, point 20) and
+      checks them in its tests with `checkComponent` (`@shadestack/plugin-website/sdk/testing`); appointments and
+      commerce do. It takes this plugin as an **optional peer** (and a dev dependency for its tests), never as a
+      requirement (Dimitri, 7 November 2026): it bundles the builders it uses, and without the website plugin installed
+      its components are simply not registered while its own features (bookings, the shop) still work; a site without
+      the website plugin shows the plugin's data, read as JSON, in a component its developer builds.
     - **Raw HTML embeds** are a permission of their own, `website.embeds.manage` (held to by the pages' and parts' content check);
       anyone else saves a page or component with its embeds unchanged.
 14. **What core keeps**, for any collection and any plugin:
-    - the node tree's package (`@shadestack/tree`, until the engine's later steps move it behind the plugin) and the json
-      field, whose check the plugin keeping the site brings ([0014](0014-pages-are-a-typed-node-tree.md) point 8); the
-      forms intake
+    - the json field, whose check the plugin keeping the site brings ([0014](0014-pages-are-a-typed-node-tree.md)
+      point 8); the forms intake
       ([0010](0010-services-shade-gives-plugins.md): the form builder goes to a forms plugin, and this plugin only
       places a form on a page); data sources ([0005](0005-collections-fields-languages-and-media.md));
     - the paths registry: where entries with an address live, for any collection, and where each was last public
       (`public_paths`, per language);
-    - preview tokens and the preview bridge protocol;
+    - preview tokens and preview links (the canvas protocol is the editor's, `@shadestack/tree/canvas`,
+      [0021](0021-editing-over-the-real-frontend.md));
     - the Site URL, which emails, CORS and user accounts need ([0017](0017-frontends-and-the-rendering-core.md));
     - user accounts, consent, privacy, retention and media;
-    - the shapes SHADE's renderers read (`PublishedPage`, `PublishedPart`, `PublishedLayout`, `PublishedSiteData`; the
-      theme's), in the SDK.
+    - the site data's own keys (`PublishedSiteData`: the settings, the plugins that are on, consent, outside sources,
+      user accounts), in the SDK. **Core keeps no site structure** (Dimitri, 7 November 2026): the navigation and the
+      footer (`NavigationContent`, `FooterContent`, `NavigationItem`, and the page links they need) are this plugin's
+      (`shared/layout.ts`), given as keys of the site data (`read.site`), and the page shapes are
+      `@shadestack/render`'s (point 10).
+    - **no editor engine** (7 November 2026, step 7 of moving the engine out of core): core and the plugin SDK import
+      none of `@shadestack/tree`, `styles`, `expressions`, `render`, `interactions` or `a11y`. What a route answers is plain data of core's own (`AnswerType`), which the plugin reads as its expressions'
+      types.
 15. **What core gives a plugin for this**, each through the SDK and in its contract
     ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)):
     - **the content API's `read` manifest part**: a plugin's read models under `/api/v1/content/<plugin>/…`, a prefix
@@ -317,6 +329,22 @@ What changed from the old records:
     was no copy and no way back besides the backup taken before an update. This is the one-time exception to "releases
     only add" that [0002](0002-an-instance-anywhere-docker-runs.md) records. Once instances are live, moving tables
     between owners needs its own answer.
+
+20. **The plugin's package is a published API** (Dimitri, 7 November 2026): `@shadestack/plugin-website`, with its
+    own version line, as the framework adapters have ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)
+    point 7): `versioning: 'own'` in its `package.json`, a `## <version>` section per release in its `CHANGELOG.md`
+    saying which SHADE versions it supports, and SHADE's plugin SDK as a peer with one range (`^0.1.0`). Besides the
+    plugin itself (its entry, `collections` and `tables`), it gives plugin authors the website editor's SDK:
+    - `@shadestack/plugin-website/sdk`: the tree and style builders (`@shadestack/tree/build`,
+      `@shadestack/styles/build`), the starter helpers (`routeCall`, `stateIs`, `outcomes`, `introHead`,
+      `themeButton`…), `NodeTree` and `TreeNode`, and how a page's bindings read fields, data sources' items, the site
+      and the visitor (`fieldsExpressionType`, `sourceItemType`, `bindableValues`, `SITE_EXPRESSION_TYPE`,
+      `VISITOR_EXPRESSION_TYPE`). In the plugin SDK (its `build` entry and shared field types) until 7 November 2026.
+    - `@shadestack/plugin-website/sdk/testing`: `checkComponent`, a starter checked as this plugin checks it when an
+      admin adds it, for tests only.
+    Generic helpers stay in the engine's packages. The theme's default (`DEFAULT_THEME`) is the plugin's own
+    (`shared/theme.ts`; `@shadestack/styles` carries no theme). Publishing it waits for the release job, like SHADE's
+    own packages ([0020](0020-releases-licence-and-names.md)).
 
 ## Rejected alternatives
 - **Website parts in core** (old 0047 points 1–2, and old 0043 point 3's first draft that stopped at the coupling).
@@ -438,5 +466,10 @@ can't be written the plugin is off without them, and the hook's error goes to th
   plugin, its CSS in `@shadestack/styles`), and the page shapes are `@shadestack/render`'s (point 10); core's read
   client knows no plugin (its `read<T>(path)` reads any plugin's read model), and `@shadestack/client/render`'s
   `createSiteClient` reads the website's.
+- 7 November 2026 (step 7 of that move): the plugin's package is `@shadestack/plugin-website`, versioned on its own,
+  with the editor's SDK for other plugins (point 20: the builders, starter helpers, binding types and `checkComponent`,
+  out of the plugin SDK); plugins that give starters take it as an optional peer (point 13); the navigation, the footer
+  and the theme's default are the plugin's, and core keeps no site structure and depends on no engine package (point
+  14).
 - 7 November 2026 (step 6 of that move): a page's changes between versions are the plugin's to describe (its field
   check's `changes`, node by node); core's version history, reviews and AI changes show them without reading the tree.

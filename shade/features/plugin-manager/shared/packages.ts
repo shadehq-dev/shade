@@ -18,7 +18,7 @@ import { ResolvedCapabilitiesSchema } from './capabilities'
  * Packaging leaves these out; the API resolves a package's imports of them to its own; installing refuses a package
  * that imports any other module of these libraries.
  */
-export const SHARED_MODULES = ['@shadestack/plugin-sdk/build', '@shadestack/plugin-sdk/server', '@shadestack/plugin-sdk/shared', 'zod', 'drizzle-orm', 'drizzle-orm/pg-core'] as const
+export const SHARED_MODULES = ['@shadestack/plugin-sdk/server', '@shadestack/plugin-sdk/shared', 'zod', 'drizzle-orm', 'drizzle-orm/pg-core'] as const
 
 /** The core actions a plugin's own actor can be granted in `uses` (decision 0008): each has its own consent text. */
 export const PLUGIN_GRANTABLE_CORE_ACTIONS: readonly string[] = CORE_ACTIONS.filter(action => !isForbiddenToPlugins(action))

@@ -15,7 +15,6 @@
   "type": "module",
   "description": "What a SHADE plugin may use of core (decision 0009). The only package a plugin imports from SHADE.",
   "exports": {
-    "./build": "./build.ts",
     "./server": "./server.ts",
     "./shared": "./shared.ts",
     "./site": "./site.ts",

@@ -163,32 +163,6 @@ export function themeStyleSheet(theme: ThemeInput, base: BreakpointBase = 'mobil
   return { ...emptyStyleSheet(base), variables: [themeVariables(theme)] }
 }
 
-/** The theme a new site starts with (the website plugin's default): blue on white, system fonts, no dark colours. */
-export const DEFAULT_THEME: ThemeInput = {
-  colors: {
-    primary: '#2563eb',
-    primaryContrast: '#ffffff',
-    secondary: '#0f172a',
-    accent: '#f59e0b',
-    background: '#ffffff',
-    surface: '#f8fafc',
-    text: '#0f172a',
-    muted: '#64748b',
-    border: '#e2e8f0'
-  },
-  darkColors: null,
-  fonts: {
-    heading: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
-    body: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
-    mono: 'ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace'
-  },
-  typeScale: { base: 16, ratio: 1.25 },
-  spacingUnit: 4,
-  radius: 8,
-  containerWidth: 1200,
-  webFonts: []
-}
-
 // ─── the theme as CSS (core's until the theme moved fully to the website plugin) ───────────────────────────────────
 
 /**

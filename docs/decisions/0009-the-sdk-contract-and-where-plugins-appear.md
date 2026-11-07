@@ -57,6 +57,17 @@ server and site entries: `PublishedPage`, `PublishedPart`, `PublishedLayout` and
 `DEFAULT_THEME` (the website plugin's own), and `themeToCss`, `themeToCssVariables` and `fontFacesCss` (now
 `@shadestack/styles`'). `PublishedSiteData` stays, without `theme` and `fontFaces`. Nothing is added.
 
+*Amended* on 7 November 2026 (the website editor's engine moves out of core, step 7; Dimitri, 7 November 2026): removed
+directly in `contract.json` with a release note: the `@shadestack/plugin-sdk/build` entry (the tree and style builders
+and the starter helpers), `NodeTree`, `TreeNode` and `TreeOperationError`, the binding types (`fieldExpressionType`,
+`fieldsExpressionType`, `sourceItemType`, `bindableValues`, `SITE_EXPRESSION_TYPE`, `VISITOR_EXPRESSION_TYPE`), the
+canvas protocol's names (now `@shadestack/tree/canvas`), `NavigationContent`, `FooterContent` and `NavigationItem` (the
+website plugin's), and the testing entry's `checkComponent`, `CheckComponentOptions` and `ComponentInCode`. The editor's
+names are the website plugin's SDK, `@shadestack/plugin-website/sdk` and `/sdk/testing`, a package with its own
+version line like the adapters' (point 7; [0013](0013-website-editing-is-an-official-plugin.md) point 20); point 1 lets a
+plugin that gives the website plugin starters import it. A server package no longer gets `@shadestack/plugin-sdk/build`
+from the instance (`SHARED_MODULES`). `AnswerType` stays, as plain data. Nothing is added.
+
 ## Context
 Every plugin, official or a client's own, is built on one package: `@shadestack/plugin-sdk`. It began (old 0031) as one
 entry point so plugins stopped importing core's internal files by relative path; commerce and appointments then used
@@ -88,7 +99,8 @@ What changed with this rewrite:
 
 ## Decision
 1. **One entry for plugins.** `@shadestack/plugin-sdk` is the only package a plugin imports from SHADE, beside its own
-   folder; a lint rule holds the official plugins and the template to it. Its entry points are `/shared`, `/server`,
+   folder and, for a plugin that gives the website plugin starter components, the website plugin's SDK
+   (`@shadestack/plugin-website/sdk`, an optional peer, [0013](0013-website-editing-is-an-official-plugin.md) point 13); a lint rule holds the official plugins and the template to it. Its entry points are `/shared`, `/server`,
    `/site`, `/testing`, `/test-database` and `/contract`, as its `package.json` `exports` give them. Shared libraries
    (Vue, Nuxt UI, Zod, the database client) come from SHADE and are never bundled by the plugin (old 0044 point 5).
    Behind the SDK, core may change freely. Core's feature that manages plugins is `features/plugin-manager` (renamed
@@ -149,6 +161,10 @@ What changed with this rewrite:
    (`@shadestack/client`, `astro`, `render`, `tree`, `expressions`, `styles`, `interactions`, `a11y`) carry SHADE's
    version and move with it (`compat.test.ts` and the release script check it). The framework adapters do not
    (amended 7 November 2026):
+   - **The website plugin's package, `@shadestack/plugin-website`, has a version line of its own too** (7 November
+     2026, [0013](0013-website-editing-is-an-official-plugin.md) point 20): `versioning: 'own'`, the plugin SDK as a
+     peer with one range, and a changelog of its own; it lives in its own repository, so the release script's checks
+     reach it once its release job is built.
    - **`@shadestack/next`, `@shadestack/nuxt` and `@shadestack/sveltekit` have version lines of their own**
      (`versioning: 'own'` in their package.json), so a new major of their framework ships as an adapter release, with
      no SHADE release, and a SHADE release needs no adapter release while the adapters' ranges hold it. `@shadestack/astro`
