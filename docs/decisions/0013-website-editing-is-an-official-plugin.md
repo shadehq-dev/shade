@@ -262,7 +262,9 @@ What changed from the old records:
       (`shared/layout.ts`), given as keys of the site data (`read.site`), and the page shapes are
       `@shadestack/render`'s (point 10).
     - **no editor engine** (7 November 2026, step 7 of moving the engine out of core): core and the plugin SDK import
-      none of `@shadestack/tree`, `styles`, `expressions`, `render`, `interactions` or `a11y`. What a route answers is plain data of core's own (`AnswerType`), which the plugin reads as its expressions'
+      none of `@shadestack/tree`, `styles`, `expressions`, `render`, `interactions` or `a11y`, and core's package
+      depends on none of them; `pnpm lint` refuses such an import in `shade/` (`NO_ENGINE`, `eslint.config.mjs`).
+      What a route answers is plain data of core's own (`AnswerType`), which the plugin reads as its expressions'
       types.
 15. **What core gives a plugin for this**, each through the SDK and in its contract
     ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)):

@@ -1,7 +1,9 @@
 import { describe, expectTypeOf, it } from 'vitest'
-import type { NodeTree } from '@shadestack/tree'
 import { jsonValueType, type ImageValue, type LinkValue } from '../../../../fields'
 import { defineCollection, type EntryData } from '../../../../features/entries/shared/index'
+
+/** A plugin's own type for a json field's value (the website plugin's is its node tree). */
+interface ProbeTree { version: number, nodes: unknown[] }
 
 export const teamMembers = defineCollection({
   slug: 'team-members',
@@ -24,7 +26,7 @@ export const pages = defineCollection({
   labels: { singular: 'Page', plural: 'Pages' },
   fields: [
     { kind: 'group', name: 'seo', label: 'SEO', fields: [{ kind: 'image', name: 'image', label: 'Image' }] },
-    { kind: 'json', name: 'content', label: 'Content', check: 'website:tree', valueType: jsonValueType<NodeTree>('NodeTree', '@shadestack/tree') },
+    { kind: 'json', name: 'content', label: 'Content', check: 'website:tree', valueType: jsonValueType<ProbeTree>('ProbeTree', './probe-tree') },
     { kind: 'json', name: 'extra', label: 'Extra', check: 'website:extra' }
   ]
 })
@@ -55,7 +57,7 @@ describe('EntryData', () => {
   })
 
   it('infers json values by their valueType, groups, nested repeaters with links and selects', () => {
-    expectTypeOf<EntryData<typeof pages>['content']>().toEqualTypeOf<NodeTree | null>()
+    expectTypeOf<EntryData<typeof pages>['content']>().toEqualTypeOf<ProbeTree | null>()
     expectTypeOf<EntryData<typeof pages>['extra']>().toEqualTypeOf<unknown>()
     expectTypeOf<EntryData<typeof pages>['seo']['image']>().toEqualTypeOf<ImageValue | null>()
     expectTypeOf<EntryData<typeof navigation>['items'][number]['children'][number]['link']>().toEqualTypeOf<LinkValue>()

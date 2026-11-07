@@ -36,6 +36,14 @@ const TESTS = '**/*.test.ts'
 const TEST_FOLDERS = ['shade/test/**', 'shade/plugin-sdk/test/**']
 const NO_PLUGINS = { regex: 'testing/fixtures/plugins/', message: 'Core never imports a plugin; its fixture plugins are for tests (decision 0007).' }
 /*
+ * The website editor's engine is the website plugin's (decision 0013 point 14): core, its tests and the plugin SDK
+ * never import it. Its packages and the frontends' (packages/, e2e/) do, outside shade/.
+ */
+const NO_ENGINE = {
+  regex: '^@shadestack/(tree|styles|expressions|render|interactions|a11y)($|/)',
+  message: 'Core and the plugin SDK never import the website editor’s engine packages; they are the website plugin’s (decision 0013 point 14).'
+}
+/*
  * Plugins reach SHADE only through its plugin SDK package, `@shadestack/plugin-sdk/*` (decisions 0007, 0009), as they do
  * from their own repositories: no relative import leaves the plugin's folder, and no other SHADE package is used.
  * DEEP is for files in a part folder (server/, shared/, admin/, site/), ROOT for the manifest and its test.
@@ -100,32 +108,32 @@ export default createConfigForNuxt({
   },
   {
     files: ['shade/**'],
-    rules: restrict(INSIDE)
+    rules: restrict(INSIDE, NO_ENGINE)
   },
   {
     files: ['shade/features/**', 'shade/blocks/**', 'shade/fields/**'],
     ignores: [TESTS],
-    rules: restrict(INSIDE, NO_PLUGINS)
+    rules: restrict(INSIDE, NO_ENGINE, NO_PLUGINS)
   },
   {
     files: ['shade/features/*/shared/**', 'shade/fields/*/shared.ts', 'shade/fields/shared.ts', 'shade/fields/types.ts', 'shade/fields/base.ts', 'shade/plugin-sdk/shared.ts'],
     ignores: [TESTS],
-    rules: restrict(INSIDE, NO_PLUGINS, SHARED_RULE)
+    rules: restrict(INSIDE, NO_ENGINE, NO_PLUGINS, SHARED_RULE)
   },
   {
     files: ['shade/features/*/admin/**', 'shade/fields/*/admin/**', 'shade/plugin-sdk/site.ts'],
     ignores: [TESTS],
-    rules: restrict(INSIDE, NO_PLUGINS, BROWSER_RULE)
+    rules: restrict(INSIDE, NO_ENGINE, NO_PLUGINS, BROWSER_RULE)
   },
   {
     files: ['shade/plugin-sdk/**'],
     ignores: ['shade/plugin-sdk/shared.ts', 'shade/plugin-sdk/site.ts', TESTS],
-    rules: restrict(INSIDE, NO_PLUGINS)
+    rules: restrict(INSIDE, NO_ENGINE, NO_PLUGINS)
   },
   // Tests may load the fixture plugins (that is what they are for); everything else about their part still holds.
-  { files: TEST_FOLDERS, rules: restrict(INSIDE) },
-  { files: ['shade/test/features/*/shared/**/*.test.ts'], rules: restrict(INSIDE, SHARED_RULE) },
-  { files: ['shade/test/features/*/admin/**/*.test.ts', 'shade/test/fields/*/admin/**/*.test.ts'], rules: restrict(INSIDE, BROWSER_RULE) },
+  { files: TEST_FOLDERS, rules: restrict(INSIDE, NO_ENGINE) },
+  { files: ['shade/test/features/*/shared/**/*.test.ts'], rules: restrict(INSIDE, NO_ENGINE, SHARED_RULE) },
+  { files: ['shade/test/features/*/admin/**/*.test.ts', 'shade/test/fields/*/admin/**/*.test.ts'], rules: restrict(INSIDE, NO_ENGINE, BROWSER_RULE) },
   // Core's fixture plugins are written like any plugin: only the SDK, and the browser parts' own rules on top.
   { files: ['shade/test/testing/fixtures/plugins/*/*.ts'], rules: restrict(INSIDE, SDK_ROOT) },
   { files: ['shade/test/testing/fixtures/plugins/*/server/**'], rules: restrict(INSIDE, SDK_DEEP) },
