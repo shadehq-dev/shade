@@ -10,7 +10,7 @@ name and the wording rule), and the platform plan's proposal on how SHADE descri
 *Amended* on 22 October 2026 (the user API pull request): the visitor API is now the user API (Dimitri, 22 October 2026, after the team and users rename): its paths are `/api/v1/user/*` (were `/api/v1/visitor/*`). "Visitor" still means anyone on the site, signed in or not: the render context's `visitor`, the tree's `visitor` bindings and the content API's `visitorAccounts` keep the word, and so do the signed `abilities` kinds (`visitorRoutes`…).
 
 ## Context
-SHADE started as a website editor under another name. In October 2026 Dimitri renamed it SHADE (old 0024). The full name is
+SHADE started as a website editor, under another name, and was renamed SHADE in October 2026 (old 0024). The full name is
 Self-Hostable Adaptive Data Engine; it first read *Self-Hosted* and became *Self-Hostable* later that month.
 
 RG Digital's work is integrations, custom tools and automation, not websites (rg-digital.dev/en/services). Each of those
