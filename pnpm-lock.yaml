@@ -369,15 +369,9 @@ importers:
       '@shadestack/plugin-sdk':
         specifier: workspace:*
         version: link:plugin-sdk
-      '@shadestack/styles':
-        specifier: workspace:*
-        version: link:../packages/styles
       '@shadestack/svg':
         specifier: workspace:*
         version: link:../packages/svg
-      '@shadestack/tree':
-        specifier: workspace:*
-        version: link:../packages/tree
       '@simplewebauthn/browser':
         specifier: 13.3.0
         version: 13.3.0

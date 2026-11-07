@@ -40,9 +40,7 @@
   },
   "dependencies": {
     "@shadestack/plugin-sdk": "workspace:*",
-    "@shadestack/styles": "workspace:*",
     "@shadestack/svg": "workspace:*",
-    "@shadestack/tree": "workspace:*",
     "@simplewebauthn/browser": "13.3.0",
     "@aws-sdk/client-s3": "^3.1159.0",
     "@better-auth/passkey": "1.7.17",

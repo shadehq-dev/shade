@@ -1,4 +1,3 @@
-import type { NodeTree } from '@shadestack/tree'
 import * as tables from '../../../../exports/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing'
 import type { Entry } from '../../../../features/entries/shared/entries'
@@ -33,7 +32,7 @@ const tree = (...nodes: unknown[]) => ({ version: 2, nodes })
 const heading = (id: string, words: string) => ({ id, type: 'element', tag: 'h1', children: [{ id: `${id}-text`, type: 'text', value: { kind: 'literal', value: { nl: words } } }] })
 const picture = (id: string, mediaId: string) => ({ id, type: 'element', tag: 'img', attributes: { src: { kind: 'literal', value: { mediaId } }, alt: { kind: 'literal', value: { nl: 'Foto' } } } })
 /** The words of a stored tree's first heading. */
-const headingOf = (content: unknown) => ((content as NodeTree).nodes[0] as unknown as { children: { value: { value: { nl: string } } }[] }).children[0]!.value.value.nl
+const headingOf = (content: unknown) => ((content as { nodes: unknown[] }).nodes[0] as unknown as { children: { value: { value: { nl: string } } }[] }).children[0]!.value.value.nl
 
 /** Entry data without the `id`s list items carry, for comparing with what was sent. */
 /** Repeater items without their generated ids (an entry link's `id` is its target and stays). */
