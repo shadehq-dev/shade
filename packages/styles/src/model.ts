@@ -143,8 +143,8 @@ export interface StyleSheet {
 
 export const DEFAULT_FLUID_RANGE = { minViewport: 375, maxViewport: 1440 } as const
 
-/** An empty sheet with the usual breakpoints, desktop-first. */
-export function emptyStyleSheet(base: BreakpointBase = 'desktop-first'): StyleSheet {
+/** An empty sheet with the usual breakpoints, mobile-first (a new site's): tablet from 768 and desktop from 992. */
+export function emptyStyleSheet(base: BreakpointBase = 'mobile-first'): StyleSheet {
   const breakpoints = base === 'desktop-first'
     ? [{ id: 'tablet', label: 'Tablet', width: 991 }, { id: 'mobile', label: 'Mobile', width: 767 }]
     : [{ id: 'tablet', label: 'Tablet', width: 768 }, { id: 'desktop', label: 'Desktop', width: 992 }]

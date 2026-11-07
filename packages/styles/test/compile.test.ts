@@ -233,6 +233,7 @@ describe('cssProblem: the last check on the output', () => {
       'an open block': '.a{color:red',
       'a quote outside a string': '.a{font-family:"x}"}',
       'a single quote': '.a{font-family:\'x\'}',
+      'a quote in a grid area': '.a{grid-template-areas:"a" "b}.c{"}',
       'behavior': '.a{behavior:url("/x.htc")}'
     }
     for (const [what, sample] of Object.entries(bad)) expect(cssProblem(sample), what).not.toBeNull()
@@ -255,7 +256,7 @@ describe('cssProblem: the last check on the output', () => {
       'a local style key without its tree': '[data-shade-style="hero01"]{color:red}',
       'a custom property on a rule': '.a{--x:red}',
       'a property on :root that is not custom': ':root{display:none}',
-      'a property off the allow-list': '.a{filter:blur(1px)}',
+      'a property off the allow-list': '.a{transform:skew(10deg)}',
       'a declaration without a value': '.a{color:}',
       'a declaration without a property': '.a{:red}',
       'a media query the compiler never writes': '@media screen{.a{color:red}}',

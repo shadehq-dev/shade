@@ -24,6 +24,11 @@ export const LIMITS = {
   shadowLayers: 4,
   gradientStops: 8,
   tracks: 12,
+  /** Rows, and cells in a row, of `grid-template-areas`. */
+  areaRows: 12,
+  areaColumns: 12,
+  filterFunctions: 8,
+  polygonPoints: 24,
   fontFamilies: 8,
   contentLength: 100,
   nameLength: 64

@@ -119,13 +119,58 @@ export interface PlacementValue { kind: 'placement', start?: number | undefined,
 export interface RatioValue { kind: 'ratio', width: number, height: number }
 /** A pseudo-element's `content`: written as a CSS string with every character but letters, digits and spaces escaped. */
 export interface StringValue { kind: 'string', value: string }
+/**
+ * A grid's named areas, row by row (`grid-template-areas`): each cell an area's name (`AREA_NAME`), or null for an
+ * empty cell (written `.`). Every row has as many cells, and each name's cells form one rectangle.
+ */
+export interface AreasValue { kind: 'areas', rows: (string | null)[][] }
+/** The named grid area an item stands in (`grid-area: header`): a name from its grid's `grid-template-areas`. */
+export interface AreaValue { kind: 'area', name: string }
+/** A grid area's name: lowercase letters, digits and dashes, starting with a letter. */
+export const AREA_NAME = /^[a-z][a-z0-9-]{0,31}$/
+/** Names CSS reads as keywords where an area's name stands (`grid-area: auto`), so never an area's. */
+export const RESERVED_AREA_NAMES = ['auto', 'span', 'none', 'inherit', 'initial', 'unset', 'revert', 'revert-layer', 'default'] as const
+
+/**
+ * The filter functions that take an amount: a number where 1 is CSS's 100% (`brightness(1.2)`). `grayscale`, `invert`,
+ * `opacity` and `sepia` go up to 1; `brightness`, `contrast` and `saturate` up to `MAX_FILTER_AMOUNT`.
+ */
+export const FILTER_AMOUNTS = ['brightness', 'contrast', 'grayscale', 'invert', 'opacity', 'saturate', 'sepia'] as const
+export const MAX_FILTER_AMOUNT = 10
+/** The units a filter's blur, and a drop shadow's blur, may use. */
+export const BLUR_UNITS = ['px', 'rem', 'em'] as const satisfies readonly LengthUnit[]
+/** One function of a filter (`filter`, `backdrop-filter`). A drop shadow has no spread and is never inset. */
+export type FilterFunction
+  = | { name: 'blur', radius: LengthValue }
+    | { name: typeof FILTER_AMOUNTS[number], amount: number }
+    | { name: 'hue-rotate', angle: AngleValue }
+    | { name: 'drop-shadow', x: LengthValue, y: LengthValue, blur?: LengthValue | undefined, color: ColorLike }
+/** Filter functions, applied in their order: `blur(4px) brightness(1.2)`. */
+export interface FilterValue { kind: 'filter', functions: FilterFunction[] }
+
+/** How far a `circle()` or `ellipse()` reaches when no length says: to the box's closest or farthest side. */
+export const CLIP_RADII = ['closest-side', 'farthest-side'] as const
+export type ClipRadius = LengthValue | typeof CLIP_RADII[number]
+/** A point of a clip shape, from the box's top left: across, then down. */
+export interface ClipPoint { x: LengthValue, y: LengthValue }
+/**
+ * A shape that clips an element (`clip-path`): `inset()` with its four sides and rounded corners, `circle()` and
+ * `ellipse()` with their radii and centre (`at`, CSS's default the middle), or `polygon()` through its points.
+ */
+export type ClipValue
+  = | { kind: 'clip', shape: 'inset', top: LengthValue, right: LengthValue, bottom: LengthValue, left: LengthValue, round?: LengthValue | undefined }
+    | { kind: 'clip', shape: 'circle', radius?: ClipRadius | undefined, at?: ClipPoint | undefined }
+    | { kind: 'clip', shape: 'ellipse', rx?: ClipRadius | undefined, ry?: ClipRadius | undefined, at?: ClipPoint | undefined }
+    | { kind: 'clip', shape: 'polygon', points: ClipPoint[] }
+export const CLIP_SHAPES = ['inset', 'circle', 'ellipse', 'polygon'] as const
+
 /** Several values of the property's kinds, where it takes a list (`translate`, `transition-property`). */
 export interface ListValue { kind: 'list', items: SingleValue[] }
 
 export type SingleValue
   = | LengthValue | NumberValue | AngleValue | TimeValue | ColorValue | KeywordValue | VarValue | FluidValue | FontValue
     | ShadowValue | ImageValue | GradientValue | RadialGradientValue | CalcValue | TracksValue | PlacementValue | RatioValue
-    | StringValue
+    | StringValue | AreasValue | AreaValue | FilterValue | ClipValue
 
 /** Every value a declaration may hold. */
 export type StyleValue = SingleValue | ListValue

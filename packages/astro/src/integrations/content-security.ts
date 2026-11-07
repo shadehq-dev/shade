@@ -6,10 +6,12 @@ import { fileURLToPath } from 'node:url'
 
 /*
  * Content-Security-Policy for the built site (known issue 2.5). Caddy serves the pages as files, so the policy goes
- * into each page as a `<meta http-equiv>` tag, with the hashes of that page's own inline scripts: a script injected
- * into the page some other way (a field that slipped through as HTML) does not run. Framing is limited by Caddy's
- * X-Frame-Options (a meta policy cannot set frame-ancestors). The /preview page is server-rendered: the site's
- * middleware gives it the same policy as a header (`previewPolicy`), with only the admin allowed to frame it.
+ * into each page as a `<meta http-equiv>` tag, with the hashes of that page's own inline scripts and `<style>` blocks:
+ * a script or style injected into the page some other way (a field that slipped through as HTML) does not apply. The
+ * pages write no `style` attributes (the renderer and the embed sanitiser never do), which hashes cannot allow.
+ * Framing is limited by Caddy's X-Frame-Options (a meta policy cannot set frame-ancestors). The /preview page is
+ * server-rendered: the site's middleware gives it the same policy as a header (`previewPolicy`), with only the admin
+ * allowed to frame it.
  */
 
 export interface ContentSecurityOptions {
@@ -20,15 +22,23 @@ export interface ContentSecurityOptions {
 }
 
 const INLINE_SCRIPT = /<script(?![^>]*\ssrc=)([^>]*)>([\s\S]*?)<\/script>/gi
+const INLINE_STYLE = /<style\b[^>]*>([\s\S]*?)<\/style>/gi
+
+const sha256 = (text: string) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`
 
 /** `'sha256-…'` sources for the page's inline scripts. JSON data (structured data for search engines) is not run. */
 export function inlineScriptHashes(html: string): string[] {
   const hashes = new Set<string>()
   for (const [, attributes = '', body = ''] of html.matchAll(INLINE_SCRIPT)) {
     if (/type=["']?application\/(ld\+)?json/i.test(attributes)) continue
-    hashes.add(`'sha256-${createHash('sha256').update(body).digest('base64')}'`)
+    hashes.add(sha256(body))
   }
   return [...hashes]
+}
+
+/** `'sha256-…'` sources for the page's `<style>` blocks: the theme's variables and web fonts, the site's styles. */
+export function inlineStyleHashes(html: string): string[] {
+  return [...new Set([...html.matchAll(INLINE_STYLE)].map(([, body = '']) => sha256(body)))]
 }
 
 /*
@@ -83,17 +93,18 @@ export function pageContentSources(html: string): ContentSources {
  * The policy for one page.
  * - Scripts: the site's own files and the page's inline scripts (by hash). `wasm-unsafe-eval` lets the Search
  *   block's Pagefind run its WebAssembly; it does not allow `eval`.
- * - Styles: inline too (the theme's variables, Pagefind's look). CSS cannot run code.
+ * - Styles: the site's own files and the page's `<style>` blocks (by hash, `styles`): CSS put in some other way
+ *   doesn't apply.
  * - Calls: the site and SHADE's user API. Images, fonts and everything else: the site only.
  * - Plus the outside hosts of switched-on plugins (`pageContentSources`): an embedded map's frame, say.
  */
-export function sitePolicy(html: string, options: ContentSecurityOptions): string {
+export function sitePolicy(html: string, options: ContentSecurityOptions, styles: string[] = inlineStyleHashes(html)): string {
   const api = new URL(options.userApiUrl).origin
   const media = options.mediaBaseUrl ? [new URL(options.mediaBaseUrl).origin] : []
   const directives: [string, ...string[]][] = [
     ['default-src', '\'self\''],
     ['script-src', '\'self\'', '\'wasm-unsafe-eval\'', ...inlineScriptHashes(html)],
-    ['style-src', '\'self\'', '\'unsafe-inline\''],
+    ['style-src', '\'self\'', ...styles],
     ['img-src', '\'self\'', 'data:', ...media],
     // Web fonts: copied into the site by the build; the preview loads them from SHADE's media.
     ['font-src', '\'self\'', 'data:', ...media],
@@ -107,10 +118,12 @@ export function sitePolicy(html: string, options: ContentSecurityOptions): strin
 
 /**
  * The policy of the server-rendered /preview page, sent as a header: the site's policy for its HTML, plus
- * `frame-ancestors` so only the admin's visual editor may show it in a frame.
+ * `frame-ancestors` so only the admin's visual editor may show it in a frame. Its styles stay `'unsafe-inline'`: on
+ * the editor's canvas `connectCanvas` writes styles as the editor changes them (the unsaved styles, its outlines),
+ * which no hash can name ahead.
  */
 export function previewPolicy(html: string, options: ContentSecurityOptions & { adminOrigin: string }): string {
-  return `${sitePolicy(html, options)}; frame-ancestors 'self' ${new URL(options.adminOrigin).origin}`
+  return `${sitePolicy(html, options, ['\'unsafe-inline\''])}; frame-ancestors 'self' ${new URL(options.adminOrigin).origin}`
 }
 
 /** Adds the policy to a page, first thing after `<meta charset>` (a policy only covers what comes after it). */

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { variablesCss } from '../src/compile'
+import { compileStyles, variablesCss } from '../src/compile'
 import { parseFontStack, readFontStack, themeStyleSheet, themeVariables, themeWarnings, type ThemeInput } from '../src/theme'
 import { DEFAULT_THEME, valid } from './testing/helpers'
+import { keyword } from '../src/values'
 
 describe('the theme as default variables', () => {
   it('says what it leaves out: font families it cannot name, and the web fonts', () => {
@@ -26,7 +27,15 @@ describe('the theme as default variables', () => {
     const types = Object.fromEntries(collection.variables.map(variable => [variable.name, variable.type]))
     expect(types).toMatchObject({ 'color-primary': 'color', 'font-body': 'font', 'text-lg': 'size', 'text-5xl': 'size', 'space-4': 'size', 'radius': 'radius', 'container': 'size' })
     expect(collection.variables.find(variable => variable.name === 'text-5xl')!.values.light).toMatchObject({ kind: 'fluid' })
-    expect(() => valid(themeStyleSheet(DEFAULT_THEME, 'mobile-first'))).not.toThrow()
+    expect(() => valid(themeStyleSheet(DEFAULT_THEME, 'desktop-first'))).not.toThrow()
+  })
+
+  it('starts a new site mobile-first: tablet from 768 and desktop from 992, desktop-first only when asked', () => {
+    const sheet = valid(themeStyleSheet(DEFAULT_THEME))
+    expect(sheet.base).toBe('mobile-first')
+    expect(sheet.breakpoints.map(point => [point.id, point.width])).toEqual([['tablet', 768], ['desktop', 992]])
+    expect(compileStyles({ ...sheet, classes: [{ id: 'card', name: 'Card', rules: [{ breakpoint: 'desktop', declarations: { display: keyword('grid') } }] }] })).toMatchObject({ ok: true, css: expect.stringContaining('@media (min-width:992px)') })
+    expect(themeStyleSheet(DEFAULT_THEME, 'desktop-first').breakpoints.map(point => [point.id, point.width])).toEqual([['tablet', 991], ['mobile', 767]])
   })
 
   it('gives the colours a dark mode when the theme has dark colours, the other tokens one value', () => {

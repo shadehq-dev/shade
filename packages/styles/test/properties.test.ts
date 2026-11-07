@@ -23,7 +23,7 @@ function samples(spec: PropertySpec): SingleValue[] {
   if (spec.angle) out.push({ kind: 'angle', value: 45, unit: 'deg' })
   if (spec.time) out.push({ kind: 'time', value: 200, unit: 'ms' })
   if (spec.font) out.push({ kind: 'font', families: ['Inter', 'sans-serif'] })
-  if (spec.shadow) out.push({ kind: 'shadow', layers: [{ x: px(0), y: px(2), blur: px(4), color: hex('#00000033') }] })
+  if (spec.shadow || spec.textShadow) out.push({ kind: 'shadow', layers: [{ x: px(0), y: px(2), blur: px(4), color: hex('#00000033') }] })
   if (spec.image) out.push({ kind: 'image', path: '/images/hero.webp' }, { kind: 'image', mediaId: '0b0e4f6a-1c2d-4e5f-8a9b-0c1d2e3f4a5b' })
   if (spec.gradient) {
     out.push(
@@ -37,6 +37,23 @@ function samples(spec: PropertySpec): SingleValue[] {
   if (spec.placement) out.push({ kind: 'placement', start: 1, span: 2 })
   if (spec.ratio) out.push({ kind: 'ratio', width: 16, height: 9 })
   if (spec.string) out.push({ kind: 'string', value: 'New' })
+  if (spec.areas) out.push({ kind: 'areas', rows: [['header', 'header'], ['side', 'main'], [null, 'main']] })
+  if (spec.area) out.push({ kind: 'area', name: 'header' })
+  if (spec.filter) {
+    out.push({ kind: 'filter', functions: [
+      { name: 'blur', radius: px(4) }, { name: 'brightness', amount: 1.2 }, { name: 'grayscale', amount: 1 },
+      { name: 'hue-rotate', angle: { kind: 'angle', value: 90, unit: 'deg' } },
+      { name: 'drop-shadow', x: px(0), y: px(2), blur: px(4), color: ref('brand') }
+    ] })
+  }
+  if (spec.clip) {
+    out.push(
+      { kind: 'clip', shape: 'inset', top: px(0), right: px(0), bottom: { kind: 'length', value: 10, unit: '%' }, left: px(0), round: px(8) },
+      { kind: 'clip', shape: 'circle', radius: { kind: 'length', value: 50, unit: '%' }, at: { x: { kind: 'length', value: 50, unit: '%' }, y: px(20) } },
+      { kind: 'clip', shape: 'ellipse', rx: 'farthest-side', ry: rem(4) },
+      { kind: 'clip', shape: 'polygon', points: [{ x: px(0), y: px(0) }, { x: { kind: 'length', value: 100, unit: '%' }, y: px(0) }, { x: { kind: 'length', value: 50, unit: '%' }, y: { kind: 'length', value: 100, unit: '%' } }] }
+    )
+  }
   for (const type of spec.vars ?? []) out.push(ref(VARIABLE_OF[type]))
   return out
 }
@@ -141,6 +158,21 @@ describe('values as CSS', () => {
     expect(css({ kind: 'list', items: [px(4), { kind: 'length', value: -50, unit: '%' }] }, 'translate')).toBe('4px -50%')
     expect(css({ kind: 'list', items: [keyword('opacity'), keyword('translate')] }, 'transition-property')).toBe('opacity,translate')
     expect(css({ kind: 'list', items: [px(32), px(32)] }, 'background-size')).toBe('32px 32px')
+    expect(css({ kind: 'list', items: [keyword('left'), px(10)] }, 'transform-origin')).toBe('left 10px')
+    expect(css({ kind: 'areas', rows: [['header', 'header'], [null, 'main']] }, 'grid-template-areas')).toBe('"header header" ". main"')
+    expect(css({ kind: 'area', name: 'main' }, 'grid-area')).toBe('main')
+    expect(css({ kind: 'filter', functions: [
+      { name: 'blur', radius: rem(0.5) }, { name: 'contrast', amount: 1.25 }, { name: 'sepia', amount: 0.5 },
+      { name: 'hue-rotate', angle: { kind: 'angle', value: 0.5, unit: 'turn' } },
+      { name: 'drop-shadow', x: px(0), y: px(2), color: hex('#00000033') }
+    ] }, 'filter')).toBe('blur(.5rem) contrast(1.25) sepia(.5) hue-rotate(.5turn) drop-shadow(0px 2px #00000033)')
+    expect(css({ kind: 'clip', shape: 'inset', top: px(0), right: px(0), bottom: { kind: 'length', value: 10, unit: '%' }, left: px(0), round: px(8) }, 'clip-path')).toBe('inset(0px 0px 10% 0px round 8px)')
+    expect(css({ kind: 'clip', shape: 'circle' }, 'clip-path')).toBe('circle()')
+    expect(css({ kind: 'clip', shape: 'circle', radius: 'farthest-side', at: { x: px(10), y: px(20) } }, 'clip-path')).toBe('circle(farthest-side at 10px 20px)')
+    // An ellipse takes both radii or neither: a missing one is CSS's default.
+    expect(css({ kind: 'clip', shape: 'ellipse', rx: rem(4) }, 'clip-path')).toBe('ellipse(4rem closest-side)')
+    expect(css({ kind: 'clip', shape: 'polygon', points: [{ x: px(0), y: px(0) }, { x: px(10), y: px(0) }, { x: px(5), y: px(10) }] }, 'clip-path')).toBe('polygon(0px 0px,10px 0px,5px 10px)')
+    expect(css({ kind: 'shadow', layers: [{ x: px(1), y: px(1), blur: px(2), color: hex('#000') }] }, 'text-shadow')).toBe('1px 1px 2px #000')
   })
 
   it('writes a CSS string with everything but letters, digits and spaces escaped', () => {

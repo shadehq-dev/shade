@@ -1,11 +1,15 @@
 import { STATE_SELECTORS, type Breakpoint, type BreakpointBase, type ContainerQuery, type PseudoElement, type State } from './model'
 import { propertySpec } from './properties'
-import { GENERIC_FONTS, type ColorLike, type FluidValue, type GradientStop, type LengthValue, type SingleValue, type StyleValue, type TrackSize } from './values'
+import {
+  GENERIC_FONTS, type ClipPoint, type ClipRadius, type ClipValue, type ColorLike, type FilterFunction, type FluidValue, type GradientStop,
+  type LengthValue, type SingleValue, type StyleValue, type TrackSize
+} from './values'
 
 /*
  * Writing validated values, selectors and conditions as CSS. Everything here is built from typed parts; the only
  * text that reaches CSS is a font family name (letters, digits, spaces, dashes, quoted), a `content` string (every
- * character but letters, digits and spaces escaped) and an image address (checked again here).
+ * character but letters, digits and spaces escaped), a grid area's name (lowercase letters, digits and dashes) and an
+ * image address (checked again here).
  */
 
 /**
@@ -132,6 +136,35 @@ function track(value: TrackSize): string {
   return value.kind === 'keyword' ? value.value : length(value)
 }
 
+/** A filter function: `blur(4px)`, `brightness(1.2)`, `hue-rotate(90deg)`, `drop-shadow(0 2px 4px #0003)`. */
+function filterFunction(item: FilterFunction): string {
+  switch (item.name) {
+    case 'blur': return `blur(${length(item.radius)})`
+    case 'hue-rotate': return `hue-rotate(${formatNumber(item.angle.value)}${item.angle.unit})`
+    case 'drop-shadow': return `drop-shadow(${[length(item.x), length(item.y), item.blur ? length(item.blur) : null, colorLike(item.color)].filter(Boolean).join(' ')})`
+    default: return `${item.name}(${formatNumber(item.amount)})`
+  }
+}
+
+const point = (at: ClipPoint) => `${length(at.x)} ${length(at.y)}`
+const clipRadius = (radius: ClipRadius) => typeof radius === 'string' ? radius : length(radius)
+
+/** A clip shape: `inset(0 0 10% 0 round 8px)`, `circle(50% at 50% 50%)`, `ellipse(…)`, `polygon(0 0,100% 0,50% 100%)`. */
+function clipCss(value: ClipValue): string {
+  switch (value.shape) {
+    case 'inset': return `inset(${[value.top, value.right, value.bottom, value.left].map(length).join(' ')}${value.round ? ` round ${length(value.round)}` : ''})`
+    case 'circle':
+    case 'ellipse': {
+      const radii = value.shape === 'circle' ? [value.radius] : [value.rx, value.ry]
+      // An ellipse takes both radii or neither, so a missing one is CSS's default, `closest-side`.
+      const written = radii.some(Boolean) ? radii.map(radius => clipRadius(radius ?? 'closest-side')).join(' ') : ''
+      const at = value.at ? `at ${point(value.at)}` : ''
+      return `${value.shape}(${[written, at].filter(Boolean).join(' ')})`
+    }
+    case 'polygon': return `polygon(${value.points.map(point).join(',')})`
+  }
+}
+
 /**
  * One validated value as CSS, or null when it can't be written (an image whose media no longer resolves). `property`
  * picks a list's separator.
@@ -186,5 +219,10 @@ function singleCss(value: SingleValue, context: ValueContext): string | null {
     }
     case 'ratio': return `${formatNumber(value.width)}/${formatNumber(value.height)}`
     case 'string': return cssString(value.value)
+    // Names are lowercase letters, digits and dashes (`AREA_NAME`), so they stand in a string as they are.
+    case 'areas': return value.rows.map(row => `"${row.map(cell => cell ?? '.').join(' ')}"`).join(' ')
+    case 'area': return value.name
+    case 'filter': return value.functions.map(filterFunction).join(' ')
+    case 'clip': return clipCss(value)
   }
 }

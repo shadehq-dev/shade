@@ -8,7 +8,9 @@ import { ABSOLUTE_UNITS, type LengthUnit } from './values'
  *
  * Only longhands are listed (`margin-top`, not `margin`; `row-gap` and `column-gap`, not `gap`), so no two properties
  * set the same thing and the origin rules (`origin.ts`) can say exactly where a value comes from. The order here is
- * the order declarations are written in.
+ * the order declarations are written in. Three take a part of another's place, as CSS has them: `overflow` and
+ * `overflow-x`/`overflow-y`, and `grid-area` and `grid-column`/`grid-row`; the narrower comes later, so in one rule it
+ * wins, as it would in a stylesheet written by hand.
  */
 
 /** What a property, or a variable of a type, takes. */
@@ -28,11 +30,21 @@ export interface ValueSpec {
   time?: boolean
   font?: boolean
   shadow?: boolean
+  /** A shadow without spread or inset: what `text-shadow` takes (`shadow` values, a shadow variable's too). */
+  textShadow?: boolean
   image?: boolean
   /** A gradient: linear or radial, repeating or not. */
   gradient?: boolean
   tracks?: boolean
   placement?: boolean
+  /** A grid's named areas (`grid-template-areas`). */
+  areas?: boolean
+  /** One named grid area (`grid-area`). */
+  area?: boolean
+  /** Filter functions (`filter`, `backdrop-filter`). */
+  filter?: boolean
+  /** A clip shape (`clip-path`). */
+  clip?: boolean
   ratio?: boolean
   /** A CSS string (`content`), only on `::before` and `::after`. */
   string?: boolean
@@ -52,7 +64,7 @@ export interface PropertySpec extends ValueSpec {
   group: PropertyGroup
 }
 
-export type PropertyGroup = 'layout' | 'flex' | 'grid' | 'size' | 'spacing' | 'position' | 'typography' | 'background' | 'border' | 'effects' | 'forms'
+export type PropertyGroup = 'layout' | 'flex' | 'grid' | 'columns' | 'size' | 'spacing' | 'position' | 'scroll' | 'typography' | 'background' | 'border' | 'effects' | 'forms'
 
 const LENGTH = ABSOLUTE_UNITS
 const LENGTH_PERCENT = [...ABSOLUTE_UNITS, '%'] as const
@@ -64,6 +76,12 @@ const ALIGN = ['normal', 'stretch', 'center', 'start', 'end', 'flex-start', 'fle
 const JUSTIFY = ['normal', 'center', 'start', 'end', 'flex-start', 'flex-end', 'space-between', 'space-around', 'space-evenly', 'stretch'] as const
 const BORDER_STYLES = ['none', 'solid', 'dashed', 'dotted', 'double'] as const
 const OVERFLOW = ['visible', 'hidden', 'clip', 'scroll', 'auto'] as const
+const POSITION_KEYWORDS = ['center', 'top', 'right', 'bottom', 'left'] as const
+const BLEND_MODES = [
+  'normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'hard-light',
+  'soft-light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity'
+] as const
+const SNAP_AXES = ['x', 'y', 'both'] as const
 
 /** A size (width, height, a gap, padding): a length or percentage, two of them added or subtracted, fluid, or a size variable. */
 const size = (group: PropertyGroup, keywords: readonly string[] = [], min?: number): PropertySpec => ({
@@ -82,6 +100,8 @@ export const PROPERTIES: Readonly<Record<string, PropertySpec>> = Object.freeze(
   'display': keywords('layout', ['block', 'inline', 'inline-block', 'flex', 'inline-flex', 'grid', 'inline-grid', 'flow-root', 'contents', 'none']),
   'box-sizing': keywords('layout', ['border-box', 'content-box']),
   'overflow': keywords('layout', OVERFLOW),
+  'overflow-x': keywords('layout', OVERFLOW),
+  'overflow-y': keywords('layout', OVERFLOW),
   'visibility': keywords('layout', ['visible', 'hidden', 'collapse']),
   // Flex
   'flex-direction': keywords('flex', ['row', 'row-reverse', 'column', 'column-reverse']),
@@ -101,9 +121,17 @@ export const PROPERTIES: Readonly<Record<string, PropertySpec>> = Object.freeze(
   // Grid
   'grid-template-columns': { group: 'grid', keywords: ['none'], tracks: true },
   'grid-template-rows': { group: 'grid', keywords: ['none'], tracks: true },
+  'grid-template-areas': { group: 'grid', keywords: ['none'], areas: true },
   'grid-auto-flow': keywords('grid', ['row', 'column', 'dense', 'row dense', 'column dense']),
+  'grid-area': { group: 'grid', keywords: ['auto'], area: true },
   'grid-column': { group: 'grid', keywords: ['auto'], placement: true },
   'grid-row': { group: 'grid', keywords: ['auto'], placement: true },
+  // Columns (the gap between them is `column-gap`)
+  'column-count': { group: 'columns', keywords: ['auto'], number: { min: 1, max: 12, integer: true } },
+  'column-width': { group: 'columns', keywords: ['auto'], length: { units: LENGTH, min: 0 }, vars: SIZE_VARS },
+  'column-rule-width': { group: 'columns', keywords: ['thin', 'medium', 'thick'], length: { units: LENGTH, min: 0, max: 1000 }, vars: SIZE_VARS },
+  'column-rule-style': keywords('columns', BORDER_STYLES),
+  'column-rule-color': colorProperty('columns'),
   // Size
   'width': size('size', SIZE_KEYWORDS, 0),
   'height': size('size', SIZE_KEYWORDS, 0),
@@ -113,7 +141,7 @@ export const PROPERTIES: Readonly<Record<string, PropertySpec>> = Object.freeze(
   'max-height': size('size', ['none', ...SIZE_KEYWORDS.slice(1)], 0),
   'aspect-ratio': { group: 'size', keywords: ['auto'], ratio: true, number: { min: 0.01, max: 100 } },
   'object-fit': keywords('size', ['fill', 'contain', 'cover', 'none', 'scale-down']),
-  'object-position': { group: 'size', keywords: ['center', 'top', 'right', 'bottom', 'left'], length: { units: LENGTH_PERCENT }, calc: true, list: { max: 2, separator: ' ' }, position: true },
+  'object-position': { group: 'size', keywords: POSITION_KEYWORDS, length: { units: LENGTH_PERCENT }, calc: true, list: { max: 2, separator: ' ' }, position: true },
   // Spacing
   ...each(SIDES, side => [`margin-${side}`, size('spacing', ['auto'])]),
   ...each(SIDES, side => [`padding-${side}`, size('spacing', [], 0)]),
@@ -121,6 +149,10 @@ export const PROPERTIES: Readonly<Record<string, PropertySpec>> = Object.freeze(
   'position': keywords('position', ['static', 'relative', 'absolute', 'fixed', 'sticky']),
   ...each(SIDES, side => [side, size('position', ['auto'])]),
   'z-index': { group: 'position', keywords: ['auto'], number: { min: -1000, max: 10000, integer: true }, vars: ['number'] },
+  // Scroll
+  'scroll-snap-type': keywords('scroll', ['none', ...SNAP_AXES, ...SNAP_AXES.flatMap(axis => [`${axis} mandatory`, `${axis} proximity`])]),
+  'scroll-snap-align': keywords('scroll', ['none', 'start', 'end', 'center']),
+  ...each(SIDES, side => [`scroll-padding-${side}`, size('scroll', ['auto'], 0)]),
   // Typography
   'font-family': { group: 'typography', font: true, vars: ['font'] },
   'font-size': { group: 'typography', length: { units: LENGTH_PERCENT, min: 0 }, fluid: true, vars: SIZE_VARS },
@@ -137,6 +169,7 @@ export const PROPERTIES: Readonly<Record<string, PropertySpec>> = Object.freeze(
   'text-decoration-thickness': { group: 'typography', keywords: ['auto', 'from-font'], length: { units: ['px', 'em', 'rem'], min: 0, max: 100 } },
   'text-underline-offset': { group: 'typography', keywords: ['auto'], length: { units: ['px', 'em', 'rem'], min: -100, max: 100 } },
   'text-wrap': keywords('typography', ['wrap', 'nowrap', 'balance', 'pretty']),
+  'text-shadow': { group: 'typography', keywords: ['none'], textShadow: true, vars: ['shadow'] },
   'white-space': keywords('typography', ['normal', 'nowrap', 'pre', 'pre-wrap', 'pre-line', 'break-spaces']),
   'word-break': keywords('typography', ['normal', 'break-all', 'keep-all']),
   'overflow-wrap': keywords('typography', ['normal', 'break-word', 'anywhere']),
@@ -147,7 +180,7 @@ export const PROPERTIES: Readonly<Record<string, PropertySpec>> = Object.freeze(
   'background-image': { group: 'background', keywords: ['none'], image: true, gradient: true },
   // A width and a height (`32px 32px`, a tile of a gradient, which has no size of its own), or one keyword.
   'background-size': { group: 'background', keywords: ['auto', 'cover', 'contain'], length: { units: LENGTH_PERCENT, min: 0 }, calc: true, list: { max: 2, separator: ' ', alone: ['cover', 'contain'] } },
-  'background-position': { group: 'background', keywords: ['center', 'top', 'right', 'bottom', 'left'], length: { units: LENGTH_PERCENT }, calc: true, list: { max: 2, separator: ' ' }, position: true },
+  'background-position': { group: 'background', keywords: POSITION_KEYWORDS, length: { units: LENGTH_PERCENT }, calc: true, list: { max: 2, separator: ' ' }, position: true },
   'background-repeat': keywords('background', ['repeat', 'no-repeat', 'repeat-x', 'repeat-y', 'space', 'round']),
   // Border
   ...each(SIDES, side => [`border-${side}-width`, { group: 'border', keywords: ['thin', 'medium', 'thick'], length: { units: LENGTH, min: 0, max: 1000 }, vars: SIZE_VARS }]),
@@ -164,6 +197,12 @@ export const PROPERTIES: Readonly<Record<string, PropertySpec>> = Object.freeze(
   'rotate': { group: 'effects', keywords: ['none'], angle: true },
   'scale': { group: 'effects', keywords: ['none'], number: { min: 0, max: 100 }, list: { max: 2, separator: ' ' } },
   'translate': { group: 'effects', keywords: ['none'], length: { units: LENGTH_PERCENT }, calc: true, list: { max: 2, separator: ' ' } },
+  // The point `rotate` and `scale` turn and grow around (`transform` itself isn't listed: these three cover it).
+  'transform-origin': { group: 'effects', keywords: POSITION_KEYWORDS, length: { units: LENGTH_PERCENT }, calc: true, list: { max: 2, separator: ' ' }, position: true },
+  'filter': { group: 'effects', keywords: ['none'], filter: true },
+  'backdrop-filter': { group: 'effects', keywords: ['none'], filter: true },
+  'mix-blend-mode': keywords('effects', BLEND_MODES),
+  'clip-path': { group: 'effects', keywords: ['none'], clip: true },
   'transition-property': { group: 'effects', keywords: ['none', 'all', 'opacity', 'color', 'background-color', 'border-color', 'box-shadow', 'translate', 'scale', 'rotate', 'outline-color'], list: { max: 6, separator: ',' } },
   'transition-duration': { group: 'effects', time: true },
   'transition-timing-function': keywords('effects', ['ease', 'ease-in', 'ease-out', 'ease-in-out', 'linear']),
@@ -190,6 +229,6 @@ export const PROPERTY_ORDER: ReadonlyMap<string, number> = new Map(Object.keys(P
  */
 export const INHERITED: ReadonlySet<string> = new Set([
   'visibility', 'font-family', 'font-size', 'font-weight', 'font-style', 'line-height', 'letter-spacing', 'color',
-  'text-align', 'text-transform', 'text-wrap', 'white-space', 'word-break', 'overflow-wrap', 'list-style-type', 'cursor',
+  'text-align', 'text-transform', 'text-wrap', 'text-shadow', 'white-space', 'word-break', 'overflow-wrap', 'list-style-type', 'cursor',
   'pointer-events', 'accent-color'
 ])
