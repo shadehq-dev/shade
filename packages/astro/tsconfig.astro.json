@@ -15,6 +15,7 @@
     "src/site",
     "src/tree",
     "test/tree",
+    "test/site/Image.test.ts",
     "test/testing"
   ]
 }

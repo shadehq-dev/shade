@@ -7,8 +7,9 @@ import { fileURLToPath } from 'node:url'
 /*
  * Content-Security-Policy for the built site (known issue 2.5). Caddy serves the pages as files, so the policy goes
  * into each page as a `<meta http-equiv>` tag, with the hashes of that page's own inline scripts and `<style>` blocks:
- * a script or style injected into the page some other way (a field that slipped through as HTML) does not apply. The
- * pages write no `style` attributes (the renderer and the embed sanitiser never do), which hashes cannot allow.
+ * a script or style injected into the page some other way (a field that slipped through as HTML) does not apply. A
+ * page's own `style` attributes (an image's focal point: `Image` in `@shadestack/astro/site`) are allowed by the hashes
+ * of their values with `'unsafe-hashes'`, only on a page that has some; the renderer and the embed sanitiser write none.
  * Framing is limited by Caddy's X-Frame-Options (a meta policy cannot set frame-ancestors). The /preview page is
  * server-rendered: the site's middleware gives it the same policy as a header (`previewPolicy`), with only the admin
  * allowed to frame it.
@@ -24,7 +25,19 @@ export interface ContentSecurityOptions {
 const INLINE_SCRIPT = /<script(?![^>]*\ssrc=)([^>]*)>([\s\S]*?)<\/script>/gi
 const INLINE_STYLE = /<style\b[^>]*>([\s\S]*?)<\/style>/gi
 
-const sha256 = (text: string) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`
+/** A hash source for text in the page, with its line breaks as the browser reads them (`\r\n` and `\r` as `\n`). */
+const sha256 = (text: string) => `'sha256-${createHash('sha256').update(text.replace(/\r\n?/g, '\n')).digest('base64')}'`
+
+const ENTITIES: Record<string, string> = { quot: '"', apos: '\'', amp: '&', lt: '<', gt: '>', nbsp: String.fromCodePoint(0xa0) }
+
+/** An attribute's value as the browser reads it: character references decoded (an unknown name is left as written). */
+function decodeEntities(text: string): string {
+  return text.replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);/gi, (reference, name: string) => {
+    if (!name.startsWith('#')) return ENTITIES[name] ?? reference
+    const code = /^#x/i.test(name) ? Number.parseInt(name.slice(2), 16) : Number(name.slice(1))
+    return code > 0 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff) ? String.fromCodePoint(code) : String.fromCodePoint(0xfffd)
+  })
+}
 
 /** `'sha256-…'` sources for the page's inline scripts. JSON data (structured data for search engines) is not run. */
 export function inlineScriptHashes(html: string): string[] {
@@ -39,6 +52,32 @@ export function inlineScriptHashes(html: string): string[] {
 /** `'sha256-…'` sources for the page's `<style>` blocks: the theme's variables and web fonts, the site's styles. */
 export function inlineStyleHashes(html: string): string[] {
   return [...new Set([...html.matchAll(INLINE_STYLE)].map(([, body = '']) => sha256(body)))]
+}
+
+/** What holds no attributes: comments, and the text of scripts, styles and the other elements the browser reads as text. */
+const NOT_TAGS = /<!--[\s\S]*?-->|(<(script|style|textarea|title|xmp|iframe|noembed|noframes|noscript)\b(?:"[^"]*"|'[^']*'|[^'">])*>)[\s\S]*?<\/\2\s*>/gi
+/** A start tag with its attributes (group 1); a quoted value may hold `>`. */
+const START_TAG = /<[a-z][^\s/>]*((?:"[^"]*"|'[^']*'|[^'">])*)>/gi
+/** One attribute: its name, and its value in double quotes, single quotes or none. */
+const ATTRIBUTE = /([^\s"'>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g
+
+/**
+ * `'sha256-…'` sources for the page's `style` attributes: each the hash of the value as the browser reads it (in either
+ * quotes or none, character references decoded), which is what it checks against `'unsafe-hashes'`. Only a tag's first
+ * `style` counts, as in the browser; comments and the text of scripts and styles hold no attributes.
+ */
+export function styleAttributeHashes(html: string): string[] {
+  const hashes = new Set<string>()
+  // Such an element's own start tag stays (a `<textarea style>` applies); its text goes.
+  const tags = html.replace(NOT_TAGS, (_match, start?: string) => start ?? '')
+  for (const [, attributes = ''] of tags.matchAll(START_TAG)) {
+    for (const [, name = '', double, single, bare] of attributes.matchAll(ATTRIBUTE)) {
+      if (name.toLowerCase() !== 'style') continue
+      hashes.add(sha256(decodeEntities(double ?? single ?? bare ?? '')))
+      break
+    }
+  }
+  return [...hashes]
 }
 
 /*
@@ -72,8 +111,6 @@ function withSources(directives: [string, ...string[]][], sources: ContentSource
   return out
 }
 
-const ENTITIES: Record<string, string> = { '&quot;': '"', '&#34;': '"', '&#39;': '\'', '&amp;': '&', '&lt;': '<', '&gt;': '>' }
-
 /**
  * The outside hosts the page's switched-on plugins need (`<meta name="shade-content-sources">`, written by the
  * layout). Read only from the page's `<head>`, so content in the body can never widen the policy, and checked again.
@@ -83,7 +120,7 @@ export function pageContentSources(html: string): ContentSources {
   const content = /<meta\s+name=["']?shade-content-sources["']?\s+content="([^"]*)"/i.exec(head)?.[1]
   if (!content) return {}
   try {
-    return validSources(JSON.parse(content.replace(/&(quot|#34|#39|amp|lt|gt);/g, entity => ENTITIES[entity] ?? entity)))
+    return validSources(JSON.parse(decodeEntities(content)))
   } catch {
     return {}
   }
@@ -93,18 +130,19 @@ export function pageContentSources(html: string): ContentSources {
  * The policy for one page.
  * - Scripts: the site's own files and the page's inline scripts (by hash). `wasm-unsafe-eval` lets the Search
  *   block's Pagefind run its WebAssembly; it does not allow `eval`.
- * - Styles: the site's own files and the page's `<style>` blocks (by hash, `styles`): CSS put in some other way
- *   doesn't apply.
+ * - Styles: the site's own files, the page's `<style>` blocks and, with `'unsafe-hashes'` only on a page that has
+ *   some, its `style` attributes (each by hash): CSS put in some other way doesn't apply.
  * - Calls: the site and SHADE's user API. Images, fonts and everything else: the site only.
  * - Plus the outside hosts of switched-on plugins (`pageContentSources`): an embedded map's frame, say.
  */
-export function sitePolicy(html: string, options: ContentSecurityOptions, styles: string[] = inlineStyleHashes(html)): string {
+export function sitePolicy(html: string, options: ContentSecurityOptions): string {
+  const attributes = styleAttributeHashes(html)
   const api = new URL(options.userApiUrl).origin
   const media = options.mediaBaseUrl ? [new URL(options.mediaBaseUrl).origin] : []
   const directives: [string, ...string[]][] = [
     ['default-src', '\'self\''],
     ['script-src', '\'self\'', '\'wasm-unsafe-eval\'', ...inlineScriptHashes(html)],
-    ['style-src', '\'self\'', ...styles],
+    ['style-src', '\'self\'', ...inlineStyleHashes(html), ...(attributes.length ? ['\'unsafe-hashes\'', ...attributes] : [])],
     ['img-src', '\'self\'', 'data:', ...media],
     // Web fonts: copied into the site by the build; the preview loads them from SHADE's media.
     ['font-src', '\'self\'', 'data:', ...media],
@@ -118,12 +156,12 @@ export function sitePolicy(html: string, options: ContentSecurityOptions, styles
 
 /**
  * The policy of the server-rendered /preview page, sent as a header: the site's policy for its HTML, plus
- * `frame-ancestors` so only the admin's visual editor may show it in a frame. Its styles stay `'unsafe-inline'`: on
- * the editor's canvas `connectCanvas` writes styles as the editor changes them (the unsaved styles, its outlines),
- * which no hash can name ahead.
+ * `frame-ancestors` so only the admin's visual editor may show it in a frame. Its styles are hashed too, with no
+ * `'unsafe-inline'`: on the editor's canvas `connectCanvas` (`@shadestack/client/canvas`) writes what the editor
+ * changes (the unsaved styles, its outlines) into constructed style sheets, which `style-src` doesn't restrict.
  */
 export function previewPolicy(html: string, options: ContentSecurityOptions & { adminOrigin: string }): string {
-  return `${sitePolicy(html, options, ['\'unsafe-inline\''])}; frame-ancestors 'self' ${new URL(options.adminOrigin).origin}`
+  return `${sitePolicy(html, options)}; frame-ancestors 'self' ${new URL(options.adminOrigin).origin}`
 }
 
 /** Adds the policy to a page, first thing after `<meta charset>` (a policy only covers what comes after it). */
