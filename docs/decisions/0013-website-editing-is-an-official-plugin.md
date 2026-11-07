@@ -433,10 +433,10 @@ can't be written the plugin is off without them, and the hook's error goes to th
 - 7 November 2026 (step 3 of that move): the accessibility check runs in the plugin, as its thread task
   `accessibility` ([0010](0010-services-shade-gives-plugins.md) point 26, point 15); core's `checkAccessibilityOnServer`
   and its thread entry `dist/accessibility-thread.mjs` are gone, and core no longer depends on `@shadestack/a11y`.
-- 7 November 2026 (step 6 of that move): a page's changes between versions are the plugin's to describe (its field
-  check's `changes`, node by node); core's version history, reviews and AI changes show them without reading the tree.
   The check no longer runs `validateTree` again at publish: the content's own check (`website:tree`) just did.
 - 7 November 2026 (step 5 of that move): the theme is the plugin's alone (point 5: its schema and default in the
   plugin, its CSS in `@shadestack/styles`), and the page shapes are `@shadestack/render`'s (point 10); core's read
   client knows no plugin (its `read<T>(path)` reads any plugin's read model), and `@shadestack/client/render`'s
   `createSiteClient` reads the website's.
+- 7 November 2026 (step 6 of that move): a page's changes between versions are the plugin's to describe (its field
+  check's `changes`, node by node); core's version history, reviews and AI changes show them without reading the tree.
