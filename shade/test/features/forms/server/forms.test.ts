@@ -219,7 +219,7 @@ describe.skipIf(!TEST_DATABASE_URL)('form builder', () => {
     const csv = await exportFormSubmissions(ctx('editor'), id)
     const lines = csv.replace('﻿', '').trim().split('\r\n')
     expect(lines[0]).toBe('Sent,Naam,E-mail,Dag,Akkoord')
-    expect(lines[1]).toMatch(/,Ann,ann@example\.org,,yes$/)
+    expect(lines[1]).toMatch(/,Ann,ann@example.org,,yes$/)
     // A value that would be a spreadsheet formula is defused.
     expect(lines[2]).toContain('"\'=HYPERLINK(""x"")"')
 
