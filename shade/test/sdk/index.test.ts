@@ -9,24 +9,18 @@ describe('createShadeClient', () => {
   it('sends the bearer token and query parameters', async () => {
     const fetch = mockFetch(200, { id: 'x' })
     const client = createShadeClient({ baseUrl: 'https://admin.test/', token: 'shd_abc', fetch })
-    await client.page('services/web')
+    await client.data('menu', { depth: 1 }, 'en')
     const [url, init] = fetch.mock.calls[0] as unknown as [URL, RequestInit]
-    expect(url.toString()).toBe('https://admin.test/api/v1/content/website/pages/by-slug?slug=services%2Fweb')
+    expect(url.toString()).toBe('https://admin.test/api/v1/content/data/menu?parameters=%7B%22depth%22%3A1%7D&locale=en')
     expect((init.headers as Record<string, string>).authorization).toBe('Bearer shd_abc')
   })
 
-  it('reads the site\'s pages, redirects and preview under the website plugin\'s prefix (decision 0013)', async () => {
-    const fetch = mockFetch(200, [])
+  it('reads a plugin\'s read model under its prefix, knowing none of their shapes (decision 0013)', async () => {
+    const fetch = mockFetch(200, [{ id: 'a' }])
     const client = createShadeClient({ baseUrl: 'https://admin.test', token: 't', fetch })
-    await client.pages()
-    await client.redirects()
-    await client.preview('tok')
-    const urls = (fetch.mock.calls as unknown as [URL][]).map(([url]) => url.toString())
-    expect(urls).toEqual([
-      'https://admin.test/api/v1/content/website/pages',
-      'https://admin.test/api/v1/content/website/redirects',
-      'https://admin.test/api/v1/content/website/preview?token=tok'
-    ])
+    expect(await client.read<{ id: string }[]>('/shop/products', { tag: 'new' })).toEqual([{ id: 'a' }])
+    const [url] = fetch.mock.calls[0] as unknown as [URL]
+    expect(url.toString()).toBe('https://admin.test/api/v1/content/shop/products?tag=new')
   })
 
   it('throws ShadeApiError with the API error body', async () => {
@@ -35,7 +29,7 @@ describe('createShadeClient', () => {
       token: 't',
       fetch: mockFetch(404, { error: { code: 'NOT_FOUND', message: 'Page not found' } })
     })
-    const error = await client.page('nope').catch((e: unknown) => e)
+    const error = await client.read('/shop/products/nope').catch((e: unknown) => e)
     expect(error).toBeInstanceOf(ShadeApiError)
     expect(error).toMatchObject({ status: 404, code: 'NOT_FOUND', message: 'Page not found', isNotFound: true })
   })

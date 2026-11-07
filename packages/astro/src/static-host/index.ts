@@ -2,7 +2,7 @@ import type { AstroIntegration } from 'astro'
 import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { createShadeClient } from '@shadestack/core/sdk'
+import { createSiteClient } from '@shadestack/client/render'
 import { EDGE_FUNCTION_PATH, edgeFunctionFile, headersFile, LANGUAGE_FOLDER, redirectsFile, routesFile, STATIC_HOSTS, targetOrigin, workerFile, type StaticHostName } from './files'
 import type { ForwardTargets } from './worker.js'
 
@@ -68,7 +68,7 @@ export async function writeStaticHostFiles(outDir: string, input: StaticHostInpu
   if (userApiUrl) targets.userApiUrl = userApiUrl
   if (siteServerUrl) targets.siteServerUrl = siteServerUrl
 
-  const shade = createShadeClient({ baseUrl: input.apiUrl, token: input.token ?? '', ...(input.fetch ? { fetch: input.fetch } : {}) })
+  const shade = createSiteClient({ baseUrl: input.apiUrl, token: input.token ?? '', ...(input.fetch ? { fetch: input.fetch } : {}) })
   const [pages, redirects] = await Promise.all([shade.pages(), shade.redirects()])
 
   const languages = await notFoundLanguages(outDir)

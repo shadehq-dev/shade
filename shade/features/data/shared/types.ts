@@ -1,6 +1,5 @@
 import type { TypeEnvironment } from '@shadestack/tree'
 import type { FieldDescriptor } from '../../entries/shared'
-import type { DataItem } from './sources'
 
 /*
  * What a page's bindings may read (decision 0014, editor plan C4): an entry's fields, a data source's items and the
@@ -54,15 +53,10 @@ export function fieldsExpressionType(fields: readonly FieldDescriptor[]): Object
 /**
  * A data source's item as bindings read it: its fields (`fieldsExpressionType`), its `id`, which tells it apart from
  * the others (an Each's key), and its own page's `path` when its collection has item pages. `id` and `path` win over
- * fields of those names. A frontend gives the renderer each item as `sourceItemValue` makes it.
+ * fields of those names. A frontend gives the renderer each item as `sourceItemValue` (`@shadestack/render`) makes it.
  */
 export function sourceItemType(fields: readonly FieldDescriptor[]): ObjectType {
   return { kind: 'object', fields: { ...fieldsExpressionType(fields).fields, id: scalar('text'), path: optional(scalar('url')) } }
-}
-
-/** A data source's item (`DataItem`) as `sourceItemType` types it, for the renderer's `sources`. */
-export function sourceItemValue(item: Pick<DataItem, 'id' | 'data' | 'path'>): Record<string, unknown> {
-  return { ...item.data, id: item.id, path: item.path ?? null }
 }
 
 /** The values of `data` bindings read (`fieldExpressionType`), for the renderer's `entry`: the rest is left out. */

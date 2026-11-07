@@ -57,7 +57,6 @@
     "errors": {
       "noLanguage": "De site heeft geen taal \"{locale}\"",
       "languageTwice": "Elke taal maar één keer",
-      "fontFamily": "Alleen letters, cijfers, spaties en streepjes",
       "defaultLanguageLocked": "De standaardtaal kan niet meer veranderen als er inhoud is: alle opgeslagen tekst is in die taal",
       "unknownTimeZone": "Onbekende tijdzone"
     }

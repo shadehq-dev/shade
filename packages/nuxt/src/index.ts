@@ -1,4 +1,4 @@
-import { findPage as findPageAt, shadeFromEnv as fromEnv, type PublishedPage, type ShadeClient } from '@shadestack/client'
+import { findPage as findPageAt, shadeFromEnv as fromEnv, type PublishedPage, type SiteClient } from '@shadestack/client/render'
 import { deferServerIslands as defer, type IslandEnv } from '@shadestack/client/render'
 import type { RenderResult } from '@shadestack/render'
 
@@ -10,16 +10,20 @@ import type { RenderResult } from '@shadestack/render'
  * - `shadeFromEnv()` and `findPage()` for a catch-all page (`pages/[...slug].vue`), on the server.
  * - `deferServerIslands(result)` in the server route of a static page: its server islands filled per visitor from the
  *   island route the module adds.
- * - Everything of `@shadestack/client`. Put the theme's CSS (`themeToCss(site.theme)`) in the app's head.
+ * - Everything of `@shadestack/client`, and of `@shadestack/client/render` the site client (`createSiteClient`),
+ *   `slugOfSegments`, `hasMainHeading` and the theme as CSS: with the website plugin, put `themeToCss(site.theme)`
+ *   in the app's head; without it the site has no theme from SHADE and styles itself.
  */
 export * from '@shadestack/client'
+export { createSiteClient, fontFacesCss, hasMainHeading, slugOfSegments, themeToCss } from '@shadestack/client/render'
+export type { PublishedLayout, PublishedPage, PublishedTheme, SiteClient, SiteData } from '@shadestack/client/render'
 export { ShadeClientIsland, shadeHead, ShadeTree } from './tree'
 export type { CodeComponents, ShadeHeadInput } from './tree'
 export { cacheHeaders, headData, pageSources, renderServerIsland, resolvePage, sitemapXml } from '@shadestack/render'
 export type { HeadData, HeadInput, LibraryComponent, RenderInput, RenderResult, ResolvedNode } from '@shadestack/render'
 
-/** The read client from `SHADE_API_URL` and `SHADE_API_TOKEN` (a read token), on the server only. */
-export function shadeFromEnv(env: Record<string, string | undefined> = process.env): ShadeClient {
+/** The site client from `SHADE_API_URL` and `SHADE_API_TOKEN` (a read token), on the server only. */
+export function shadeFromEnv(env: Record<string, string | undefined> = process.env): SiteClient {
   return fromEnv(env)
 }
 
@@ -27,7 +31,7 @@ export function shadeFromEnv(env: Record<string, string | undefined> = process.e
  * The published page at a catch-all page's segments (`route.params.slug`), or null when there is none or a segment
  * is malformed (throw a 404 with `createError`). No segments is the home page.
  */
-export function findPage(client: ShadeClient, segments: readonly string[] | string | undefined, locale?: string): Promise<PublishedPage | null> {
+export function findPage(client: SiteClient, segments: readonly string[] | string | undefined, locale?: string): Promise<PublishedPage | null> {
   return findPageAt(client, Array.isArray(segments) ? segments : segments ? [segments as string] : [], locale)
 }
 
