@@ -25,10 +25,11 @@ import type { CollectionConfig } from '../../../../features/entries/shared'
 describe('the fieldChecks part (static)', () => {
   const plugin = (extra: Record<string, unknown>) => ({ ...definePlugin({ name: 'checker', version: '0.1.0', shade: '*', description: 'Test only' }), ...extra })
 
-  it('takes checks with a camelCase name, each { check, empty }', () => {
+  it('takes checks with a camelCase name, each { check, empty, changes? }', () => {
     expect(() => validatePlugin(plugin({ fieldChecks: { card: cardCheck } }))).not.toThrow()
     expect(() => validatePlugin(plugin({ fieldChecks: { 'Bad-name': cardCheck } }))).toThrow('field check "Bad-name" must have a camelCase name')
     expect(() => validatePlugin(plugin({ fieldChecks: { card: { check: cardCheck.check } } }))).toThrow('field check "card" must be { check(value, context, stored), empty() }')
+    expect(() => validatePlugin(plugin({ fieldChecks: { card: { ...cardCheck, changes: 'lists' } } }))).toThrow('field check "card": changes must be a function (before, after, { locale })')
   })
 
   it('gives an item template and the visual editor a json field the plugin checks itself', () => {

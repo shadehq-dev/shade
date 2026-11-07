@@ -28,7 +28,7 @@ import './hooks'
 import './kept-data'
 
 // The read side lives in versions.ts and published.ts; these are part of this service's front door.
-export { getEntryVersion, listEntryVersions } from './versions'
+export { compareEntryVersions, getEntryVersion, listEntryVersions } from './versions'
 export { getPublicEntry, listPublicEntries, type PublishedEntryListOptions } from './published'
 
 /*

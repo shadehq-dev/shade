@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import type { ServiceContext } from '../../../../kernel/context'
 import { loadEntryProbe, MENU, PAGES, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing'
 import {
+  compareEntryVersions,
   createEntry,
   deleteEntry,
   getEntry,
@@ -163,6 +164,11 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     expect(versions.items.find(v => v.id === page.meta.latestVersionId)?.isPublished).toBe(true)
     const old = await getEntryVersion(admin(), PAGES, page.id, page.meta.latestVersionId!)
     expect(old.data.title).toBe('Pricing')
+    // What changed, compared on the server: the content as a whole, since its check describes no changes; from nothing,
+    // every field the version holds. A version of no such entry is not found.
+    expect(await compareEntryVersions(admin(), PAGES, page.id, edited.meta.latestVersionId!, { since: page.meta.latestVersionId! })).toEqual([{ kind: 'field', path: ['content'], labels: ['Content'] }])
+    expect((await compareEntryVersions(admin(), PAGES, page.id, page.meta.latestVersionId!)).map(change => change.path.join('.'))).toEqual(['title', 'slug', 'seo.noindex', 'content'])
+    await expectCode(compareEntryVersions(admin(), PAGES, page.id, page.meta.latestVersionId!, { since: '00000000-0000-4000-8000-000000000000' }), 'NOT_FOUND')
     // Restoring what is already the newest version adds nothing.
     const again = await restoreEntryVersion(admin(), PAGES, page.id, page.meta.latestVersionId!, { baseVersionId: restored.meta.latestVersionId })
     expect(again.meta.latestVersionId).toBe(restored.meta.latestVersionId)
@@ -299,6 +305,7 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     await createEntry(asEditor, PAGES, { data: { title: 'By editor', slug: 'by-editor' } })
     // The ai role reads and drafts pages, but has nothing on forms.
     await expectCode(listEntries(context({ id: ai.id, role: 'ai', name: 'Bot' }), 'forms', {}), 'FORBIDDEN')
+    await expectCode(compareEntryVersions(context({ id: ai.id, role: 'ai', name: 'Bot' }), 'forms', '00000000-0000-4000-8000-000000000000', '00000000-0000-4000-8000-000000000000'), 'FORBIDDEN')
     await expectCode(listEntries(context(null), PAGES, {}), 'UNAUTHORIZED')
     await expectCode(listEntries(admin(), 'nope', {}), 'NOT_FOUND')
     await expectCode(getEntry(admin(), PAGES, 'not-a-uuid'), 'NOT_FOUND')

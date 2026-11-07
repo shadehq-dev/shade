@@ -505,7 +505,6 @@ watch([headerWidth, buttonsWidth, title], async () => {
         :published-version-id="entry.meta.publishedVersionId"
         :base-version-id="entry.meta.latestVersionId"
         :can-restore="verb('update')"
-        :fields="collection?.fields"
         :language="language"
         :before-restore="confirmBeforeRestore"
         @restored="onRestored"

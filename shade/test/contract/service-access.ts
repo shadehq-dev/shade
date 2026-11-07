@@ -56,6 +56,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   checkAlerts: checks(),
   capabilityStates: checks('weather'),
   checkSandboxPackage: checks(),
+  compareEntryVersions: checks(FORMS, ID, ID),
   connectFormPlugin: checks(),
   countUnreadFormSubmissions: checks(),
   createApiToken: checks(),

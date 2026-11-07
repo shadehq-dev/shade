@@ -177,6 +177,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/:id/unpublish', collections.unpublish)
     .get('/:id/versions', collections.versions)
     .get('/:id/versions/:versionId', collections.version)
+    .get('/:id/versions/:versionId/changes', collections.versionChanges)
     .post('/:id/versions/:versionId/restore', collections.restoreVersion))
 
   // Managing plugins (cleanup step 7b): the areas under `/api/plugins`, whose names no plugin may take

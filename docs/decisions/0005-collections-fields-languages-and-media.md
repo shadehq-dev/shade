@@ -106,6 +106,13 @@ What changed against the old records:
    - An item template's collection (point 9, [0013](0013-website-editing-is-an-official-plugin.md)) and the visual
      editor need a top-level json field checked by one of the collection's plugin's own checks. The admin shows how much it
      holds and which plugin checks it, read only: the plugin edits it in a screen of its own.
+   - What changed in it between two versions is the check's plugin's to say (7 November 2026, step 6 of moving the
+     website editor's engine out of core): a check may have `changes(before, after, { locale })`, which gives plain data
+     the version history, reviews and AI changes show as it is (`ValueChanges`: at most 200 changes, each added,
+     removed, moved or changed, with what it is, a few of its words and what changed in it, and a note; every text by
+     the plugin's admin text key, [0029](0029-error-messages-by-key.md), or as it is). Core compares versions on the
+     server (`compareEntryVersions`), since a plugin's code runs there; a field whose check has none, or whose plugin is
+     off, is changed as a whole. Core never recognises a value by its shape.
 7. **Every collection is multi-language.**
    - **Languages are a site setting**: `languages: { default, others: [{ code, visible }] }`. A code is a language with
      an optional region (`nl`, `en`, `de`, `nl-BE`) and is also the address prefix. The default language is chosen when

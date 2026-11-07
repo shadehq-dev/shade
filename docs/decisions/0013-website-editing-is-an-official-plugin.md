@@ -280,7 +280,8 @@ What changed from the old records:
       of the plugin's own actor (old 0059 made it grantable to plugins: [0008](0008-one-capabilities-declaration.md)).
     - **the checks of json fields** (`fieldChecks`, 7 November 2026): a plugin decides the value of a json field that
       names one of its checks, at every save and publish ([0005](0005-collections-fields-languages-and-media.md) point
-      6a), with the entry's other values. The website plugin's trees are json fields it checks with components,
+      6a), with the entry's other values, and may describe what changed in it between two versions (`changes`) for
+      the version history, reviews and AI changes. The website plugin's trees are json fields it checks with components,
       embeds, roles, interactions and media types of its own ([0014](0014-pages-are-a-typed-node-tree.md) points 8
       and 9); an item template's collection needs one (a top-level json field checked by one of the plugin's own
       checks).
@@ -437,3 +438,5 @@ can't be written the plugin is off without them, and the hook's error goes to th
   plugin, its CSS in `@shadestack/styles`), and the page shapes are `@shadestack/render`'s (point 10); core's read
   client knows no plugin (its `read<T>(path)` reads any plugin's read model), and `@shadestack/client/render`'s
   `createSiteClient` reads the website's.
+- 7 November 2026 (step 6 of that move): a page's changes between versions are the plugin's to describe (its field
+  check's `changes`, node by node); core's version history, reviews and AI changes show them without reading the tree.

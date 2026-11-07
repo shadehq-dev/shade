@@ -315,9 +315,10 @@ export function accessSweep(part: number, parts = ACCESS_PARTS): void {
       }
       expect((await upload('https://elsewhere.example.test')).status).toBe(403)
       expect((await upload(ADMIN)).status).toBe(201)
-      // What it does is its owner's, through the API.
+      // What it does is its owner's, through the API: the admin, by id (the sweep's profile call may have renamed them).
       const [entry] = (await listAudit(system, { action: 'media.upload' })).items
-      expect(entry).toMatchObject({ actorName: 'Admin', via: 'api' })
+      const [owner] = await test.db.select({ id: tables.teamMembers.id }).from(tables.teamMembers).where(eq(tables.teamMembers.email, 'admin@example.test'))
+      expect(entry).toMatchObject({ actorId: owner!.id, via: 'api' })
     })
 
     it.runIf(part === 0)('lists every route of the OpenAPI document among the routes it checks (decision 0004)', () => {

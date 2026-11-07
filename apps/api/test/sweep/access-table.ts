@@ -69,6 +69,8 @@ GET /api/collections/:slug/:id/versions                            401       401
 GET /api/collections/:slug/:id/versions#pages                      401       401  404    403    401  401   401  401       401         401 401       403        404
 GET /api/collections/:slug/:id/versions/:versionId                 401       401  404    404    401  401   401  401       401         401 401       404        404
 GET /api/collections/:slug/:id/versions/:versionId#pages           401       401  404    403    401  401   401  401       401         401 401       403        404
+GET /api/collections/:slug/:id/versions/:versionId/changes         401       401  404    404    401  401   401  401       401         401 401       404        404
+GET /api/collections/:slug/:id/versions/:versionId/changes#pages  401       401  404    403    401  401   401  401       401         401 401       403        404
 GET /api/collections/:slug/singleton                               401       401  422    422    401  401   401  401       401         401 401       422        422
 GET /api/collections/:slug/singleton#pages                         401       401  422    403    401  401   401  401       401         401 401       403        422
 GET /api/email/log                                                 401       401  403    403    401  401   401  401       401         401 401       403        200

@@ -5,6 +5,8 @@ old 0038, with the workflow parts of old 0003 (drafts and history), old 0036 (re
 and old 0059 (point 2: publish prechecks and `versionsAwaitingPublish`; the scheduled-publish schedule on the API's
 pool).
 
+*Amended* on 7 November 2026 (step 6 of moving the website editor's engine out of core): versions are compared on the server (`compareEntryVersions`, `GET /api/collections/:slug/:id/versions/:versionId/changes`), and a json field's changes are its check's plugin's to describe (`changes` in `fieldChecks`, [0005](0005-collections-fields-languages-and-media.md) point 6a): the website plugin lists a page's tree node by node as the amendment of 29 October says, and the note about styles and animations is its own. Core no longer recognises a tree by its shape.
+
 *Amended* on 29 October 2026 (editor plan C8, Dimitri, 29 October 2026): a tree field's changes are listed node by node in the version history, reviews and AI changes (`summarizeChanges` of `@shadestack/tree`, via `diffEntryData`'s `tree` changes: added, removed (a subtree once), moved and changed with the fields, each with the node's first words; at most 200, the rest counted). Versions hold the tree and the fields only: a site's styles and animations are kept beside them and published with the next publish, which the comparison says. The website editor publishes (or submits for review) from its own header and shows a page's versions there ([0021](0021-editing-over-the-real-frontend.md)).
 
 *Amended* on 21 October 2026: paths and names updated for naming pull requests 2 and 3 ([0004](0004-the-code-and-the-api.md) point 18).
@@ -44,8 +46,9 @@ What changed with this rewrite:
    ([0005](0005-collections-fields-languages-and-media.md)): the main table is the working copy, `<collection>_versions`
    holds immutable snapshots with the same typed columns, and `published_version_id` points at the live one. Collections
    without drafts are live on save. Every entry keeps its history and can be rolled back.
-2. **Comparison per field and per node.** Reviews and AI changes are compared field by field and, for node trees, node
-   by node with `diffTrees` ([0014](0014-pages-are-a-typed-node-tree.md)).
+2. **Comparison per field and per node.** Reviews and AI changes are compared field by field and, for a json field,
+   as the plugin checking it describes its changes: the website plugin's node trees node by node with `diffTrees`
+   ([0014](0014-pages-are-a-typed-node-tree.md)).
 3. **What waits to be published is named.** `versionsAwaitingPublish` (in the SDK) gives the versions of an entry that
    an open release, a pending schedule or a pending review keeps. Each keeps its version only after reading it again
    with the entry's row locked (`FOR SHARE`, against a save's `FOR UPDATE`), and refuses with CONFLICT when a save came

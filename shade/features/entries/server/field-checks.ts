@@ -2,6 +2,7 @@ import type { ValidationIssue } from '../../../kernel/common'
 import { forPlugin, type ServiceContext } from '../../../kernel/context'
 import type { DbOrTx } from '../../../kernel/db'
 import { isPluginOn } from '../../../kernel/plugins/switch'
+import { ValueChanges } from '../shared/diff'
 
 /*
  * The checks of json fields (decision 0005): a plugin registers each in its manifest's `fieldChecks`, and a json field
@@ -47,11 +48,15 @@ export interface FieldCheckResult {
 /**
  * A plugin's check of a json field's value (manifest `fieldChecks`): `check` gets the value as it arrives (the check's
  * own `empty()` when there is none), where it runs, and `stored`, which reads the field's value as it is stored now
- * (undefined for a new entry, and when publishing). `empty` gives a field's value when it holds nothing.
+ * (undefined for a new entry, and when publishing). `empty` gives a field's value when it holds nothing. `changes`,
+ * when there is one, says what changed between two stored values of the field, for a person (the version history,
+ * reviews and AI changes): plain data core shows as it is (`ValueChanges`), with the value's words in `locale` where it
+ * has them. Without it the field is compared as a whole.
  */
 export interface FieldCheck {
   check: (value: unknown, context: FieldCheckContext, stored: () => Promise<unknown>) => FieldCheckResult | Promise<FieldCheckResult>
   empty: () => unknown
+  changes?: (before: unknown, after: unknown, context: { locale?: string }) => ValueChanges
 }
 
 /** A plugin's field checks, by name. */
@@ -91,4 +96,18 @@ export async function runFieldCheck(name: string, value: unknown, context: Field
   }
   if (result.issues.length) return { ok: false, issues: result.issues.map(issue => ({ ...issue, path: issue.path ? `${at}.${issue.path}` : at })) }
   return { ok: true, value: result.value }
+}
+
+/**
+ * What changed from `before` to `after` in a json field checked by `name`, as its plugin describes it (`changes`; a
+ * missing value is the check's `empty()`); null when nobody describes it (the check is gone, its plugin is off, or it
+ * has no `changes`), so the field is compared as a whole. An answer that isn't `ValueChanges` fails loudly.
+ */
+export function describeValueChanges(name: string, before: unknown, after: unknown, locale: string | undefined): ValueChanges | null {
+  const found = checks.get(name)
+  if (!found?.check.changes || !isPluginOn(found.plugin)) return null
+  const { check, plugin } = found
+  const answer = ValueChanges.safeParse(found.check.changes(before ?? check.empty(), after ?? check.empty(), locale ? { locale } : {}))
+  if (!answer.success) throw new Error(`The ${plugin} plugin's field check ${name} described its changes in a shape that isn't { changes, more, note? }`)
+  return answer.data
 }

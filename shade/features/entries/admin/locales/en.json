@@ -145,7 +145,6 @@
       "restore": "Restore",
       "loading": "Loading…",
       "savedVersion": "Saved version",
-      "noNodes": "No content",
       "loadOlder": "Load older versions",
       "empty": "No versions yet.",
       "loadFailed": "Could not load the history",
@@ -168,38 +167,7 @@
       "removed": "Removed",
       "moved": "Moved",
       "changed": "Changed",
-      "style": "style",
-      "nodes": {
-        "text": "Text",
-        "if": "Show if",
-        "each": "Repeat",
-        "island": "Interactive part",
-        "embed": "Embedded HTML",
-        "slot": "Slot",
-        "component": "Component",
-        "element": "Element"
-      },
-      "fields": {
-        "value": "text",
-        "valueIn": "text ({language})",
-        "tag": "element type",
-        "classes": "style",
-        "events": "actions",
-        "condition": "condition",
-        "source": "what it repeats",
-        "item": "item name",
-        "index": "position name",
-        "key": "key",
-        "variant": "variant",
-        "component": "component",
-        "render": "where it runs",
-        "locks": "locks",
-        "html": "HTML",
-        "name": "name",
-        "state": "values"
-      },
-      "more": "And {count} more changes.",
-      "treeNote": "Styles and animations are kept with the site, not in versions: publishing puts their latest state live."
+      "more": "And {count} more changes."
     },
     "json": {
       "summary": "{kb} KB, kept by the {plugin} plugin",

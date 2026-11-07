@@ -151,7 +151,9 @@ What changed from the old records:
    as `validateTree` before its schema reads it, the tree's limits refuse an insert, move or duplicate past them
    (`too-large`), and every walk is iterative, so no input overflows the stack. **Comparison per node** (`diffTrees`)
    reports nodes added, removed, moved and changed, with the changed fields down to the attribute, property and
-   language. Reviews and AI changes compare versions with it ([0012](0012-drafts-schedules-reviews-and-releases.md)).
+   language. Reviews, AI changes and the version history compare versions with it, through the website plugin's
+   field check (its `changes`, `server/changes.ts`; [0012](0012-drafts-schedules-reviews-and-releases.md)): core
+   shows what the plugin describes and never reads a tree itself.
 
 ### The plugin keeping the site checks its trees
 8. **A tree is a json field's value** ([0005](0005-collections-fields-languages-and-media.md) point 6a): one `jsonb`

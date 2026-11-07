@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { FieldChange } from '../../shared/diff'
 
-/** What changed between two versions, field by field (`diffEntryData`): the version history and the AI changes review. */
+/** What changed between two versions, field by field (`compareEntryVersions`): the version history, reviews and AI changes. */
 defineProps<{ changes: readonly FieldChange[] }>()
 const { t } = useI18n()
 const labelOf = (change: FieldChange) => change.labels.join(' › ')
@@ -23,7 +23,7 @@ const labelOf = (change: FieldChange) => change.labels.join(' › ')
         <p v-if="change.labels.length" class="mb-1 font-medium">
           {{ labelOf(change) }}
         </p>
-        <TreeChangeList :changes="change.changes" :more="change.more" />
+        <ValueChangeList :changes="change.changes" :more="change.more" :note="change.note" />
       </template>
     </li>
   </ul>
