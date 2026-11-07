@@ -14,7 +14,7 @@ import { updateEmailSettings } from '../../../../features/email/server/email'
 import '../../../../features/paths/server'
 import { createEntry, getEntry, publishEntry, saveEntry, deleteEntry } from '../../../../features/entries/server/collections'
 import { eq } from 'drizzle-orm'
-import { countUnreadFormSubmissions, deleteFormSubmission, deleteFormSubmissions, exportFormSubmissions, listFormSubmissions, listPublishedForms, listSubmissionForms, markFormSubmission, readPublishedForm, submitForm, treeFormLookup } from '../../../../features/forms/server/forms'
+import { countUnreadFormSubmissions, deleteFormSubmission, deleteFormSubmissions, exportFormSubmissions, findPublishedForms, listFormSubmissions, listPublishedForms, listSubmissionForms, markFormSubmission, readPublishedForm, submitForm } from '../../../../features/forms/server/forms'
 
 describe.skipIf(!TEST_DATABASE_URL)('form builder', () => {
   let test: TestDatabase
@@ -82,10 +82,11 @@ describe.skipIf(!TEST_DATABASE_URL)('form builder', () => {
     expect(read.form.fields.map(field => [field.id, field.label, field.required])).toEqual([['f0', 'Naam', true], ['f1', 'E-mail', true], ['f2', 'Dag', false], ['f3', 'Akkoord', true]])
     expect(read.translations).toEqual({})
     await expect(readPublishedForm(ctx(), draft)).rejects.toMatchObject({ code: 'NOT_FOUND' })
-    // What a tree that sends to it may name.
-    const lookup = await treeFormLookup(ctx().db, { nodes: [{ events: [{ actions: [{ action: 'sendForm', to: id.toUpperCase() }, { action: 'sendForm', to: draft }] }] }] })
-    expect(lookup(id)).toEqual({ fields: [{ name: 'f0', required: true }, { name: 'f1', required: true }, { name: 'f2', required: false }, { name: 'f3', required: true }], consent: false })
-    expect(lookup(draft)).toBeUndefined()
+    // For a check, by the ids as given: published forms only, an id that is no uuid left out.
+    const found = await findPublishedForms(ctx().db, [id.toUpperCase(), draft, 'not-an-id'])
+    expect([...found.keys()]).toEqual([id.toUpperCase()])
+    expect(found.get(id.toUpperCase())!.fields.map(field => [field.id, field.required])).toEqual([['f0', true], ['f1', true], ['f2', false], ['f3', true]])
+    expect(found.get(id.toUpperCase())!.consent).toBeNull()
   })
 
   it('takes a valid submission of a published form, and emails it', async () => {

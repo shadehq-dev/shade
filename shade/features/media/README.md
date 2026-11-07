@@ -16,7 +16,8 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
     own without dependencies); `looksLikeXml`, which keeps SVG and other XML away from sharp.
   - `server/media.ts`: `listMedia`, `getMedia`, `uploadMedia` (images and, via `uploadDocument`, PDFs, fonts, video,
     audio, captions and checked SVGs, refused by key `media.errors.svg.<reason>` with the name and line),
-    `updateMedia`, `getMediaUsage`, `deleteMedia`.
+    `updateMedia`, `getMediaUsage`, `deleteMedia`; `findMediaTypes(db, ids)` (each file's type, without permission:
+    for a plugin's json field check, which holds for whoever saves; the website plugin's images).
   - `server/images.ts`: sharp (`readImageInfo`, `stripMetadata`, `createVariants`); never given an SVG.
   - `server/sniff.ts`: video (MP4, WebM), audio (MP3) and captions (WebVTT) by their signature (`sniffPlayable`),
     checked before anything else: kept as uploaded, metadata and all (decision 0005, 7 November 2026).

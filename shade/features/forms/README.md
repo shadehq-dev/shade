@@ -48,8 +48,8 @@ What [Forms (the form builder)](https://docs.shadehq.dev/guide/services/forms) i
     `FormPlugins`, `FormPluginInput`.
   - The fixture `shade/test/testing/fixtures/plugins/lead-probe`: receives submissions, fails one whose first answer is
     `fail-once` the first time. The browser tests install it.
-- On pages: a client island's `sendForm` action (`@shadestack/tree`, checked against the published form with
-  `treeFormLookup`; `@shadestack/render`'s island runtime posts it, a radio group's checked button as its field's
+- On pages: a client island's `sendForm` action (`@shadestack/tree`, checked by the website plugin against the
+  published form, which it reads with `findPublishedForms(db, ids)`; `@shadestack/render`'s island runtime posts it, a radio group's checked button as its field's
   value); the website plugin's Form starter component (`server/starters.ts`: a `radio` field is a `fieldset` with
   its label as the `legend` and a `label` around each `input type="radio"`, the first one `required`). The Form block
   went with the blocks (editor plan C9).

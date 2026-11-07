@@ -191,15 +191,18 @@ export { listPublicEntries } from '../features/entries/server/collections'
 export { createEntry, deleteEntry, getEntry, listEntries, publishEntry, saveEntry, unpublishEntry } from '../features/entries/server'
 export type { Entry } from '../features/entries/shared/entries'
 export { getMedia, listMedia, uploadMedia, type UploadedFile } from '../features/media/server'
+// The type of each media library file, read with the database alone, for a json field's check (a page's images).
+export { findMediaTypes } from '../features/media/server'
 export type { Media } from '../features/media/shared/media'
 export type { PublishCheck, PublishPrecheck } from '../features/entries/server/publish-checks'
 export type { DataSource } from '../features/data/server/sources'
 export { itemPathsOf } from '../features/paths/server'
 export { isSitePath } from '../features/paths/server'
 export { readSiteSettings } from '../features/settings/server/settings'
-export { eachSourceIssues, listDataSources, resolveDataSource, treeTypes } from '../features/data/server/sources'
-// Published forms, for a plugin that builds forms of elements (editor plan C5c) and checks their `sendForm` actions.
-export { listPublishedForms, readPublishedForm, treeFormLookup } from '../features/forms/server'
+// The data sources, and for a json field's check one source by name and what its settings refuse (a page's loops).
+export { dataSourceParameterIssues, findDataSource, listDataSources, resolveDataSource } from '../features/data/server/sources'
+// Published forms, for a plugin that builds forms of elements (editor plan C5c) and checks what it sends to them.
+export { findPublishedForms, listPublishedForms, readPublishedForm } from '../features/forms/server'
 export { findVisitorRoute, visitorRouteList, type VisitorRoute } from '../kernel/plugins/loader'
 // What other plugins hand this one (decision 0009): `pluginContributions(name, key)`, checked by its `accepts` schema.
 export { contributionIssues, pluginContributions } from '../kernel/plugins/loader'

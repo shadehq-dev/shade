@@ -1,5 +1,4 @@
 import { and, count, desc, eq, inArray, sql } from 'drizzle-orm'
-import type { FormInfo } from '@shadestack/tree'
 import type { DbOrTx } from '../../../kernel/db'
 import * as z from 'zod'
 import type { Paginated, ValidationIssue } from '../../../kernel/common'
@@ -69,41 +68,29 @@ export async function listPublishedForms(ctx: ServiceContext): Promise<{ id: str
   return rows.filter(row => row.versionId).map(row => ({ id: row.id, title: row.title ?? '' })).sort((a, b) => a.title.localeCompare(b.title))
 }
 
-/** The most forms one tree's `sendForm` actions are checked against; more is refused as unknown. */
-const MAX_TREE_FORMS = 32
+/** The most forms `findPublishedForms` reads at once; more ids are left out. */
+const MAX_FORMS = 100
 
 /**
- * What the published forms the `sendForm` actions anywhere in `value` (entry data, a tree) name take, for
- * `validateTree`'s `forms` (editor plan C5c): their fields by name and whether they ask for consent. Read with `db`
- * alone: the check holds for whoever saves. An id that isn't a published form gives undefined.
+ * The published forms of these ids, in the default language, each under the id as it was given; an id that isn't a
+ * published form is left out, and so is any after the first MAX_FORMS. Read with `db` alone, for a check that holds
+ * for whoever saves (a json field's check: the forms a page sends to, editor plan C5c); every caller checks first.
  */
-export async function treeFormLookup(db: DbOrTx, value: unknown): Promise<(id: string) => FormInfo | undefined> {
-  const ids = new Set<string>()
-  const stack: unknown[] = [value]
-  while (stack.length && ids.size < MAX_TREE_FORMS) {
-    const next = stack.pop()
-    if (!next || typeof next !== 'object') continue
-    if (Array.isArray(next)) {
-      stack.push(...next)
-      continue
-    }
-    const node = next as Record<string, unknown>
-    const key = node.action === 'sendForm' && typeof node.to === 'string' ? normalizeUuid(node.to) : null
-    if (key) ids.add(key)
-    stack.push(...Object.values(node))
+export async function findPublishedForms(db: DbOrTx, ids: readonly string[]): Promise<Map<string, PublishedForm>> {
+  const given = new Map<string, string[]>()
+  for (const id of ids.slice(0, MAX_FORMS)) {
+    const key = normalizeUuid(id)
+    if (key) given.set(key, [...(given.get(key) ?? []), id])
   }
-  if (!ids.size) return () => undefined
-  const rows = await db.select({ id: formsTable.id, versionId: formsTable.publishedVersionId }).from(formsTable).where(inArray(formsTable.id, [...ids]))
-  const found = new Map<string, FormInfo>()
+  const found = new Map<string, PublishedForm>()
+  if (!given.size) return found
+  const rows = await db.select({ id: formsTable.id, versionId: formsTable.publishedVersionId }).from(formsTable).where(inArray(formsTable.id, [...given.keys()]))
   for (const row of rows) {
     if (!row.versionId) continue
     const form = toPublicForm(row.id, (await uncheckedEntries.readVersion(db, 'forms', row.id, row.versionId)).data as FormData)
-    found.set(row.id, { fields: form.fields.map(field => ({ name: field.id, required: field.required })), consent: form.consent !== null })
+    for (const id of given.get(row.id) ?? []) found.set(id, form)
   }
-  return (id) => {
-    const key = normalizeUuid(id)
-    return key ? found.get(key) : undefined
-  }
+  return found
 }
 
 /**

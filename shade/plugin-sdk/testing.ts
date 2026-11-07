@@ -7,7 +7,9 @@ import { asPlugin, type ServiceContext } from '../kernel/context'
 import type { ShadePlugin } from '../kernel/plugins/define'
 import { notFound } from '../kernel/errors'
 import { emptyStyleSheet, themeVariables } from '@shadestack/styles'
-import { treeTypes } from '../features/data/server'
+import { PAGE_TYPE, type TypeEnvironment } from '@shadestack/tree'
+import { findDataSource } from '../features/data/server'
+import { fieldsExpressionType, SITE_EXPRESSION_TYPE, sourceItemType, VISITOR_EXPRESSION_TYPE } from '../features/data/shared'
 import { DEFAULT_THEME } from '../features/settings/shared/theme'
 import { findVisitorRoute, loadPlugins } from '../kernel/plugins/loader'
 import { SYSTEM_ACTOR_ID } from '../kernel/actor'
@@ -153,7 +155,19 @@ export async function runProcessOnce(ctx: ServiceContext, plugin: ShadePlugin, n
  */
 export function checkComponent(component: ComponentInCode, options: CheckComponentOptions = {}): string[] {
   const styles = { ...emptyStyleSheet(), variables: [themeVariables(DEFAULT_THEME)] }
-  return checkComponentInCode(component, { types: treeTypes([]), visitorRoutes: findVisitorRoute, styles, ...options })
+  return checkComponentInCode(component, { types: starterTypes(), visitorRoutes: findVisitorRoute, styles, ...options })
+}
+
+/**
+ * What a starter's bindings read when it is added, as the website plugin types them: no fields of its own page, the
+ * site, the page in each language, the visitor in a server island and the items of the data sources that are loaded.
+ */
+function starterTypes(): TypeEnvironment {
+  const items = (name: string) => {
+    const source = findDataSource(name)
+    return source ? sourceItemType(source.item) : undefined
+  }
+  return { entry: fieldsExpressionType([]), site: SITE_EXPRESSION_TYPE, page: PAGE_TYPE, visitor: VISITOR_EXPRESSION_TYPE, sources: ({ source }) => items(source) }
 }
 
 export interface TestInstanceOptions {
