@@ -343,6 +343,8 @@ importers:
         specifier: ^5.57.3
         version: 5.57.3(@typescript-eslint/types@8.72.1)
 
+  packages/svg: {}
+
   packages/tree:
     dependencies:
       '@shadestack/expressions':
@@ -372,6 +374,9 @@ importers:
       '@shadestack/styles':
         specifier: workspace:*
         version: link:../packages/styles
+      '@shadestack/svg':
+        specifier: workspace:*
+        version: link:../packages/svg
       '@shadestack/tree':
         specifier: workspace:*
         version: link:../packages/tree

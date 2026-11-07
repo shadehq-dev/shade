@@ -17,7 +17,6 @@
   "exports": {
     ".": "./src/index.ts",
     "./html": "./src/html.ts",
-    "./svg": "./src/svg.ts",
     "./build": "./src/build.ts",
     "./jitless": "./src/jitless.ts"
   },

@@ -1,8 +1,9 @@
 /*
- * The SVG an uploaded image may be: an allow-list of elements, each with the attributes it takes, beside the HTML
- * allow-list of element nodes (html.ts), so what markup SHADE accepts is said in one place. An element node never is
- * an `svg` (html.ts refuses it); an SVG file in the media library is checked against this list on upload by core's
- * strict XML reader (`checkSvg`, shade/features/media/server/svg.ts), which refuses the file, never rewrites it.
+ * The SVG an uploaded image may be (`@shadestack/svg`): an allow-list of elements, each with the attributes it takes.
+ * Its own package, without dependencies, so core can check uploads without the website editor's packages; the HTML
+ * allow-list of element nodes is `@shadestack/tree/html`. An element node never is an `svg` (the tree refuses it); an
+ * SVG file in the media library is checked against this list on upload by core's strict XML reader (`checkSvg`,
+ * shade/features/media/server/svg.ts), which refuses the file, never rewrites it.
  *
  * Names are case-sensitive, as XML is: `viewBox`, `linearGradient`, `stdDeviation`. Nothing here may load or run
  * anything: no `script`, `foreignObject`, `iframe`, `embed`, `object`, `a`, `cursor`, `font-face` or `color-profile`,

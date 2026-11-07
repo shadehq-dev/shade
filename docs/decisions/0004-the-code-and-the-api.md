@@ -41,6 +41,10 @@ and why; the threat model's row on renames is proven by the migration's test.
 
 *Amended* on 5 November 2026: point 18 no longer says packages are read as built before the capabilities declaration. The refinement review of the plugin system (4 November 2026) removed the signed `abilities`, their kinds and the reading of them (`capabilitiesFromAbilities`, `capabilitiesFromLegacyFile`): a package carries its signed `capabilities` declaration, `uses` and `adminPlaces`, or is refused.
 
+*Amended* on 7 November 2026 (the website editor's engine out of core, step 0; Dimitri, 7 November 2026): point 3 lists
+`svg`, a package of its own without dependencies (`@shadestack/svg`), holding the SVG upload allow-list that was
+`@shadestack/tree/svg`, so core's media library no longer needs the node tree for it.
+
 ## Context
 The code went through several shapes:
 - **The backend's language.** Go or Rust would use less memory per request on small servers (old 0001). In phase 11 the
@@ -97,7 +101,7 @@ What changed against the old records:
      client ran SHADE (old 0044); from then on migrations only add ([0002](0002-an-instance-anywhere-docker-runs.md)),
      with the renames of point 18 as the one exception while nothing is live.
    Beside it: `apps/api`, `apps/admin`, and the published packages in `packages/` (`tree`, `expressions`, `styles`,
-   `interactions`, `a11y`, `render`, `client`, `astro`, `next`, `nuxt`, `sveltekit`).
+   `interactions`, `a11y`, `render`, `svg`, `client`, `astro`, `next`, `nuxt`, `sveltekit`).
 4. **Folder rules, checked by lint** (`eslint.config.mjs`, `no-restricted-imports`; old 0009): `shared/` imports nothing
    from `server/` or `admin/`; `admin/` never imports `server/` (no database code or secrets in the browser); a feature
    uses another only through its front door (point 6); core never imports a plugin, and plugins use core only through
