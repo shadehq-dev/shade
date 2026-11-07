@@ -27,7 +27,6 @@
       "invalidFilter": "Invalid filter",
       "invalidSort": "Invalid sort",
       "invalidContent": "Invalid content",
-      "embedRight": "Only someone who may embed HTML adds or changes an embed",
       "fieldCheckMissing": "No plugin checks this field ({check}): it can't be saved until the plugin is installed",
       "fieldCheckOff": "The {plugin} plugin checks this field and is switched off: switch it on to save",
       "fieldCheckAnswer": "The {plugin} plugin gave no answer when it checked this field",

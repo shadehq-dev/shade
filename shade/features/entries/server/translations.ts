@@ -16,7 +16,7 @@ import { childTable, column, type Side } from './model'
  * Text in the site's other languages (decision 0005, "Implementation design"). The default language lives in the
  * entry's own columns; every other language is a `Translation`: the same shape as entry data, holding only
  * translatable fields — group members as objects, repeater items as `{ id, …members }` (matched to the stored item
- * by id). Stored per table in its `<table>_locales` table. A tree field holds every language itself (decision 0014),
+ * by id). Stored per table in its `<table>_locales` table. A json field is one value (a page's tree holds every language itself, decision 0014),
  * so it is never translated here.
  */
 

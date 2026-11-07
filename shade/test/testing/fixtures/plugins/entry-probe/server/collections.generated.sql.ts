@@ -3,7 +3,7 @@
  * Do not edit by hand: change the collection definitions and regenerate, then `pnpm db:generate`.
  */
 import type { ProbeCard } from '../shared/cards'
-import type { NodeTree, RichTextValue } from '@shadestack/plugin-sdk/shared'
+import type { RichTextValue } from '@shadestack/plugin-sdk/shared'
 import { sql } from 'drizzle-orm'
 import { boolean, check, date, foreignKey, index, integer, jsonb, pgTable, text, uniqueIndex, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core'
 import {
@@ -33,7 +33,7 @@ export const entryProbePages = pgTable('entry_probe_pages', {
   seoDescription: text('seo_description'),
   seoImageId: uuid('seo_image_id').references(() => media.id, { onDelete: 'restrict' }),
   seoNoindex: boolean('seo_noindex').notNull().default(false),
-  content: jsonb('content').$type<NodeTree>().notNull().default({ version: 2, nodes: [] }),
+  content: jsonb('content'),
   ...publishingColumns((): AnyPgColumn => entryProbePagesVersions.id),
   ...auditColumns()
 }, t => [
@@ -64,7 +64,7 @@ export const entryProbePagesVersions = pgTable('entry_probe_pages_versions', {
   seoDescription: text('seo_description'),
   seoImageId: uuid('seo_image_id').references(() => media.id, { onDelete: 'set null' }),
   seoNoindex: boolean('seo_noindex').notNull().default(false),
-  content: jsonb('content').$type<NodeTree>().notNull().default({ version: 2, nodes: [] })
+  content: jsonb('content')
 }, t => [
   index('entry_probe_pages_versions_parent_idx').on(t.parentId, t.versionCreatedAt)
 ])
@@ -240,46 +240,6 @@ export const entryProbePostsVersionsLocales = pgTable('entry_probe_posts_version
   uniqueIndex('entry_probe_posts_versions_locales_parent_locale_unique').on(t.parentId, t.locale)
 ])
 
-// ─── entry-probe-sections ─────────────────────────────────────────────────────────────────────────
-
-export const entryProbeSections = pgTable('entry_probe_sections', {
-  id: entryId(),
-  title: text('title'),
-  body: jsonb('body').$type<NodeTree>().notNull().default({ version: 2, nodes: [] }),
-  ...publishingColumns((): AnyPgColumn => entryProbeSectionsVersions.id),
-  ...auditColumns()
-}, t => [
-  index('entry_probe_sections_status_idx').on(t.status),
-  index('entry_probe_sections_updated_at_idx').on(t.updatedAt)
-])
-
-export const entryProbeSectionsLocales = pgTable('entry_probe_sections_locales', {
-  ...localeColumns(),
-  parentId: uuid('parent_id').notNull(),
-  title: text('title')
-}, t => [
-  foreignKey({ name: 'entry_probe_sections_locales_parent_fk', columns: [t.parentId], foreignColumns: [entryProbeSections.id] }).onDelete('cascade'),
-  uniqueIndex('entry_probe_sections_locales_parent_locale_unique').on(t.parentId, t.locale)
-])
-
-export const entryProbeSectionsVersions = pgTable('entry_probe_sections_versions', {
-  ...versionColumns(),
-  parentId: versionUuidParent((): AnyPgColumn => entryProbeSections.id),
-  title: text('title'),
-  body: jsonb('body').$type<NodeTree>().notNull().default({ version: 2, nodes: [] })
-}, t => [
-  index('entry_probe_sections_versions_parent_idx').on(t.parentId, t.versionCreatedAt)
-])
-
-export const entryProbeSectionsVersionsLocales = pgTable('entry_probe_sections_versions_locales', {
-  ...localeColumns(),
-  parentId: uuid('parent_id').notNull(),
-  title: text('title')
-}, t => [
-  foreignKey({ name: 'entry_probe_sections_versions_locales_parent_fk', columns: [t.parentId], foreignColumns: [entryProbeSectionsVersions.id] }).onDelete('cascade'),
-  uniqueIndex('entry_probe_sections_versions_locales_parent_locale_unique').on(t.parentId, t.locale)
-])
-
 // ─── entry-probe-cards ────────────────────────────────────────────────────────────────────────────
 
 export const entryProbeCards = pgTable('entry_probe_cards', {
@@ -368,14 +328,6 @@ export const collectionTables = {
     versionChildren: {},
     locales: { '': entryProbePostsLocales },
     versionLocales: { '': entryProbePostsVersionsLocales }
-  },
-  'entry-probe-sections': {
-    main: entryProbeSections,
-    versions: entryProbeSectionsVersions,
-    children: {},
-    versionChildren: {},
-    locales: { '': entryProbeSectionsLocales },
-    versionLocales: { '': entryProbeSectionsVersionsLocales }
   },
   'entry-probe-cards': {
     main: entryProbeCards,

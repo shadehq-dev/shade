@@ -1,9 +1,9 @@
-import { SCHEMA_VERSION, summarizeChanges, type NodeTree, type TreeChange } from '@shadestack/tree'
+import { asNodeTree, isNodeTree, summarizeChanges, type TreeChange } from '@shadestack/tree'
 import type { FieldDescriptor } from '../../../fields'
 
 /**
  * One difference between two versions of an entry. `labels` are the field labels from the collection root (a
- * group's fields: `['SEO', 'SEO title']`). A tree field lists its changes node by
+ * group's fields: `['SEO', 'SEO title']`). A json field holding a node tree (the website plugin's pages) lists its changes node by
  * node (`summarizeChanges`, editor plan C8, with `more` left out past its limit); any other field (a repeater, a
  * relation, a link…) is changed as a whole.
  */
@@ -31,8 +31,8 @@ export function diffEntryData(
       const now = after[field.name] ?? null
       if (field.kind === 'group') {
         visit(field.fields, asRecord(old), asRecord(now), at, labelled)
-      } else if (field.kind === 'tree') {
-        const { changes: treeChanges, more } = summarizeChanges(treeOf(old), treeOf(now), locale)
+      } else if (field.kind === 'json' && (isNodeTree(old) || isNodeTree(now))) {
+        const { changes: treeChanges, more } = summarizeChanges(asNodeTree(old), asNodeTree(now), locale)
         if (treeChanges.length) changes.push({ kind: 'tree', path: at, labels: labelled, changes: treeChanges, more })
       } else if (stable(old) !== stable(now)) {
         changes.push({ kind: 'field', path: at, labels: labelled })
@@ -42,9 +42,6 @@ export function diffEntryData(
   visit(fields, before, after, [], [])
   return changes
 }
-
-/** A tree field's value as a tree: an empty one for none. */
-const treeOf = (value: unknown): NodeTree => (value && typeof value === 'object' && Array.isArray((value as NodeTree).nodes) ? value as NodeTree : { version: SCHEMA_VERSION, nodes: [] })
 
 const asRecord = (value: unknown): Record<string, unknown> =>
   value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}

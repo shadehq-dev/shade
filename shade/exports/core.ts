@@ -122,7 +122,7 @@ export * from '../features/publishing/server/reviews'
 export * from '../features/publishing/server/releases'
 export * from '../features/publishing/server/frontends'
 export * from '../features/media/server/media'
-// The media references in a tree (the tree field's scanner), for the apps.
+// The media references in a tree (a json field's scanner), for the apps.
 export { findMediaReferences } from '../fields/references'
 export * from '../features/publishing/server/public'
 export * from '../features/publishing/server/read-api'

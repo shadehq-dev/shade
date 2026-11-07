@@ -60,7 +60,7 @@ export const PARTS: Record<string, Part> = {
   'users': { layer: 'foundation', uses: ['audit', 'settings', 'team', 'providers', 'email', 'privacy', 'retention', 'errors'], role: 'users: accounts on the frontends and their user roles' },
 
   'fields': { layer: 'content', role: 'field types' },
-  // Entries store node trees and validate them with the tree field (the content model).
+  // Entries store json values and run the checks plugins give for them (fieldChecks; the content model).
   'entries': { layer: 'content', uses: ['fields'], role: 'the collections engine' },
   'data': { layer: 'content', uses: ['entries', 'fields', 'paths'], role: 'data sources' },
   'forms': { layer: 'content', uses: ['entries', 'fields', 'paths'], role: 'forms and their submissions' },

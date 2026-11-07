@@ -119,7 +119,7 @@ describe('media URLs', () => {
     const file = { mediaId: MEDIA_ID }
     expect(codes([el('video', { src: file, poster: file }, [el('source', { src: file }), el('track', { src: file, kind: 'captions' })]), el('audio', { src: file })])).toEqual([])
     expect(codes([el('video', { src: { mediaId: 'not-a-uuid' } })])).toEqual(['structure'])
-    // What each takes, for the tree field and the renderer, which know the file's type.
+    // What each takes, for the check of the field holding the tree and the renderer, which know the file's type.
     expect(attributeSpec('video', 'src')).toEqual({ kind: 'media', accept: ['video/*'] })
     expect(attributeSpec('audio', 'src')).toEqual({ kind: 'media', accept: ['audio/*'] })
     expect(attributeSpec('source', 'src')).toEqual({ kind: 'media', accept: ['video/*', 'audio/*'] })

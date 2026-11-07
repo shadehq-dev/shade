@@ -122,15 +122,13 @@ describe('validateCollections', () => {
     expect(message).toContain('field "typed": valueType is { name, from }')
   })
 
-  it('checks the visual editor and AI writes', () => {
+  it('checks AI writes', () => {
     const message = problems([make('landing', [
-      { kind: 'tree', name: 'content', label: 'x' }
-    ], { drafts: false, ai: { read: true, write: true } }), make('plain', [], { admin: { editor: 'visual' } })])
-    expect(message).toContain('the visual editor needs a tree field')
+      { kind: 'json', name: 'content', label: 'x', check: 'website:tree' }
+    ], { drafts: false, ai: { read: true, write: true } })])
     expect(message).toContain('ai.write requires drafts')
     // The ai option without the ai role's grants would be refused by every MCP tool.
     expect(message).toContain('"landing": the ai option needs access.ai to grant read, create, update')
-    expect(message).toContain('"plain": the visual editor needs a tree field')
   })
 
   it('refuses tables that clash across collections or exceed 63 bytes', () => {

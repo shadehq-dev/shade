@@ -1,6 +1,6 @@
 import { isRecord, parseFormula } from '@shadestack/expressions'
 import { inputProblem, type TreeLimits } from './limits'
-import { SCHEMA_VERSION } from './nodes'
+import { emptyTree, SCHEMA_VERSION, type NodeTree } from './nodes'
 import { validateTree, type TreeIssue, type ValidateTreeOptions, type ValidateTreeResult } from './validate'
 
 /*
@@ -162,4 +162,21 @@ export function readTree(input: unknown, options: ValidateTreeOptions & { migrat
   const migrated = migrateTree(input, options.migrations ?? MIGRATIONS, SCHEMA_VERSION, options)
   if (!migrated.ok) return migrated
   return validateTree(migrated.tree, options)
+}
+
+/** Whether a value has a stored node tree's shape (`{ version, nodes }`), of any version; its content isn't checked. */
+export function isNodeTree(value: unknown): value is NodeTree {
+  return isRecord(value) && typeof value.version === 'number' && Array.isArray(value.nodes)
+}
+
+/**
+ * A stored value as a node tree, for showing it (a version's outline, a comparison): a tree of an older schema version
+ * migrated (one that can't be stays as it is, and the next save refuses it), and anything else (nothing, a value that
+ * isn't a tree) as an empty one. Never checks the content: `readTree` does that.
+ */
+export function asNodeTree(value: unknown): NodeTree {
+  if (!isNodeTree(value)) return emptyTree()
+  if (value.version === SCHEMA_VERSION) return value
+  const migrated = migrateTree(value)
+  return migrated.ok && isNodeTree(migrated.tree) ? migrated.tree : value
 }

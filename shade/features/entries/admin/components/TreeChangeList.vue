@@ -2,7 +2,7 @@
 import type { TreeChange } from '@shadestack/tree'
 
 /**
- * A tree field's changes as a list (editor plan C8): a badge (added, removed, moved, changed), the node (an element's
+ * A node tree's changes as a list (a json field holding one) (editor plan C8): a badge (added, removed, moved, changed), the node (an element's
  * tag, a component's name, or what it is) with its first words, and the names of what changed in it. Used by the
  * version history, the reviews and the AI changes, with `more` saying how many were left out.
  */

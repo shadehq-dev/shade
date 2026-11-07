@@ -9,7 +9,7 @@ import { assertCan } from '../../../kernel/permissions'
 import { normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers'
 import { recordAudit } from '../../audit/server'
 import { sendEmailInLanguages } from '../../email/server'
-import { uncheckedEntries, applyTranslation, forms as formsTable, setTreeForms } from '../../entries/server'
+import { uncheckedEntries, applyTranslation, forms as formsTable } from '../../entries/server'
 import { addressTitles, hasPublicAddress, languagesOf } from '../../paths/server'
 import { getCollection } from '../../entries/shared'
 import { readSiteSettings } from '../../settings/server'
@@ -105,8 +105,6 @@ export async function treeFormLookup(db: DbOrTx, value: unknown): Promise<(id: s
     return key ? found.get(key) : undefined
   }
 }
-
-setTreeForms(treeFormLookup)
 
 /**
  * A choice as the default language has it. Visitors on a page in another language pick from that language's
