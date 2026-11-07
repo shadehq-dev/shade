@@ -2,7 +2,7 @@ import type { InteractionHost } from '../../src/runtime'
 
 /*
  * A fake browser for the runtime's tests, on Node's own `EventTarget` (the repository has no DOM library, and the
- * runtime asks little of the DOM): elements with attributes, children and the one selector the runtime writes, the
+ * runtime asks little of the DOM): elements with attributes, children and the selectors the runtime writes, the
  * Web Animations calls it makes, media queries, an intersection observer and animation frames the test drives.
  */
 
@@ -109,8 +109,10 @@ export class FakeElement extends EventTarget {
   }
 
   querySelectorAll(selector: string): FakeElement[] {
+    // A tag: the runtime's look for a pause control.
+    if (/^[a-z-]+$/.test(selector)) return [...this.descendants()].filter(element => element.tagName.toLowerCase() === selector)
     const match = SELECTOR.exec(selector)
-    if (!match) throw new Error(`The fake DOM reads only the runtime's selector, not ${selector}`)
+    if (!match) throw new Error(`The fake DOM reads only the runtime's selectors, not ${selector}`)
     return [...this.descendants()].filter(element => element.getAttribute('data-shade-interaction') === match[1])
   }
 

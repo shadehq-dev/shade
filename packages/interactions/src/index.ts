@@ -16,12 +16,12 @@
 export * from './model'
 export * from './validate'
 export * from './page'
-export { EASING_CURVES, FLASH_PARTS, flashing, flashSteps, FOLD_MS, HIDING, type FlashPart, type Flashing, type FlashStep } from './flashes'
+export { EASING_CURVES, ENDLESS_COUNTED_MS, FLASH_PARTS, flashing, flashSteps, FOLD_MS, HIDING, type FlashPart, type Flashing, type FlashStep } from './flashes'
 export type {
   BandCondition, Direction, Easing, InteractionErrorCode, PageInteraction, PageInteractions, PageKeyframe, PageStep,
   PageTrigger, ReducedMotion, TriggerName, WidthBand
 } from './page-format'
 export {
-  bandConditions, BLUR_UNITS, computedOffsets, DIRECTIONS, EASING_NAMES, EASINGS, InteractionError, PAGE_VERSION,
-  PLAYABLE_TRIGGERS, RANGES, readPageInteractions, REDUCED_MOTION, ROTATE_UNITS, SELF_STARTED_TRIGGERS, TRANSLATE_UNITS, TRIGGERS
+  bandConditions, BLUR_UNITS, computedOffsets, DIRECTIONS, EASING_NAMES, EASINGS, ENDLESS_TRIGGERS, InteractionError, MOTION_EVENT,
+  MOTION_STORAGE_KEY, PAGE_VERSION, PAUSE_MOTION_TAG, PLAYABLE_TRIGGERS, RANGES, readPageInteractions, REDUCED_MOTION, ROTATE_UNITS, SELF_STARTED_TRIGGERS, TRANSLATE_UNITS, TRIGGERS
 } from './page-format'

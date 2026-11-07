@@ -105,7 +105,7 @@ export const CODE_TAG = 'shade-code'
 export const ISLAND_TAG = 'shade-island'
 
 /** SHADE's widgets' elements, defined in the browser by `defineWidgets` (`@shadestack/render/dom`). */
-export const WIDGET_TAGS = ['shade-dialog', 'shade-menu', 'shade-mode-switch', 'shade-navigation', 'shade-tabs', 'shade-year'] as const
+export const WIDGET_TAGS = ['shade-dialog', 'shade-menu', 'shade-mode-switch', 'shade-navigation', 'shade-pause-motion', 'shade-tabs', 'shade-year'] as const
 
 /**
  * Every custom element a rendered page holds: the wrappers and the widgets. For a framework that must be told which

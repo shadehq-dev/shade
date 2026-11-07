@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { event, fakePage, FakeElement, FakeObserver, node, type FakeAnimation } from './testing/fake-dom'
 import { pageInteractions, serializePageInteractions, widthBands } from '../src/page'
 import {
-  bandConditions, bootPageInteractions, computedOffsets, InteractionError, readPageInteractions, startInteractions, takesClicks,
+  bandConditions, bootPageInteractions, computedOffsets, InteractionError, MOTION_EVENT, readPageInteractions, startInteractions, takesClicks,
   type InteractionHost, type PageInteraction, type PageInteractions, type PageStep, type WidthBand
 } from '../src/runtime'
 import { fadeIn, siteStyles } from './testing/helpers'
@@ -601,6 +601,95 @@ describe('the interactions runtime (decision 0015)', () => {
   })
 })
 
+describe('endless animations (WCAG 2.2.2)', () => {
+  const spin = (overrides: Partial<PageInteraction> = {}) => interaction({
+    id: 'spin',
+    targets: ['box'],
+    steps: [step({ targets: ['box'], duration: 1000, easing: 'linear', iterations: 'infinite', keyframes: [{ rotate: [0, 'turn'] }, { rotate: [1, 'turn'] }] })],
+    ...overrides
+  })
+  /** `samplePage` with a pause control on it, as the page's renderer writes it. */
+  const pausablePage = () => {
+    const page = samplePage()
+    page.body.append(node('shade-pause-motion', null))
+    return page
+  }
+
+  it('repeats forever on hover, and stops when the pointer and focus leave', () => {
+    const page = samplePage()
+    startInteractions(pageOf(spin({ trigger: { on: 'hover', node: 'card' }, targets: ['cardImage'], steps: [step({ targets: ['cardImage'], iterations: 'infinite' })] })), page.host)
+    const image = page.cards[0]!.image
+    page.cards[0]!.card.dispatchEvent(event('pointerenter'))
+    expect(last(image).options).toMatchObject({ iterations: Infinity, endDelay: 0 })
+    page.cards[0]!.card.dispatchEvent(event('pointerleave'))
+    // It has no end to play back from: it stops, the element back to its styles.
+    expect(last(image).calls).toEqual(['cancel'])
+    page.cards[0]!.card.dispatchEvent(event('focusin'))
+    expect(image.animations).toHaveLength(2)
+    expect(last(image).playState).toBe('running')
+  })
+
+  it('plays what starts by itself forever only on a page with a pause control', () => {
+    const bare = samplePage()
+    startInteractions(pageOf(spin(), interaction()), bare.host)
+    expect(bare.box.animations).toHaveLength(0)
+    expect(bare.title.animations).toHaveLength(1)
+    expect(bare.errors).toEqual([expect.objectContaining({ code: 'no-pause-control' })])
+
+    const page = pausablePage()
+    startInteractions(pageOf(spin()), page.host)
+    expect(last(page.box).options).toMatchObject({ iterations: Infinity, endDelay: 0 })
+    expect(page.errors).toEqual([])
+  })
+
+  it('never plays under reduced motion, whatever its choice, and stops or starts again when the setting changes', () => {
+    const page = pausablePage()
+    page.reduceMotion(true)
+    startInteractions(pageOf(spin({ reducedMotion: 'end' })), page.host)
+    expect(page.box.animations).toHaveLength(0)
+    page.reduceMotion(false)
+    expect(states(page.box)).toEqual(['running'])
+    page.reduceMotion(true)
+    expect(states(page.box)).toEqual(['idle'])
+  })
+
+  it('pauses: holds what repeats forever (and what starts later), finishes the rest, and resumes what it held', () => {
+    const page = pausablePage()
+    const runtime = startInteractions(pageOf(
+      spin(),
+      interaction(),
+      spin({ id: 'hoverSpin', trigger: { on: 'hover', node: 'card' }, targets: ['cardImage'], steps: [step({ targets: ['cardImage'], iterations: 'infinite' })] })
+    ), page.host)
+    runtime.pause(true)
+    expect(states(page.box)).toEqual(['paused'])
+    expect(states(page.title)).toEqual(['finished'])
+    const image = page.cards[0]!.image
+    page.cards[0]!.card.dispatchEvent(event('pointerenter'))
+    expect(states(image)).toEqual(['paused'])
+    runtime.pause(false)
+    expect(states(page.box)).toEqual(['running'])
+    expect(states(image)).toEqual(['running'])
+    expect(states(page.title)).toEqual(['finished'])
+  })
+
+  it('starts paused when the visitor paused on an earlier page, playing only what ends', () => {
+    const page = pausablePage()
+    const runtime = startInteractions(pageOf(spin(), interaction()), { ...page.host, motionPaused: () => true })
+    expect(states(page.box)).toEqual(['paused'])
+    expect(states(page.title)).toEqual(['running'])
+    runtime.pause(false)
+    expect(states(page.box)).toEqual(['running'])
+  })
+
+  it('reads repeating forever from the page\'s JSON only where a trigger ends it or a pause control may', () => {
+    for (const trigger of [{ on: 'load' }, { on: 'hover', node: 'title' }, { on: 'inView', node: 'title', threshold: 0, once: true }, { on: 'action' }] as const) {
+      expect(readPageInteractions(pageOf(spin({ trigger }))).interactions[0]!.steps[0]!.iterations, trigger.on).toBe('infinite')
+    }
+    expect(() => readPageInteractions(pageOf(spin({ trigger: { on: 'click', node: 'menuButton', toggle: false } })))).toThrow(/repeat forever/)
+    expect(() => readPageInteractions(pageOf(spin({ steps: [step({ targets: ['box'], iterations: 'infinite' }), step({ targets: ['box'], at: 20_000, duration: 400 })] })))).toThrow(/at most/)
+  })
+})
+
 describe('bootPageInteractions: the same start in every framework', () => {
   /** The fake page as the browser's globals: what `bootPageInteractions` and the runtime it starts read. */
   function bootedPage() {
@@ -636,7 +725,9 @@ describe('bootPageInteractions: the same start in every framework', () => {
     const replaced = (element: FakeElement) => {
       for (const observer of observed) observer.callback([{ removedNodes: [element] } as unknown as MutationRecord])
     }
-    return { ...page, islandAction, replaced, observers: observed }
+    /** A press of the pause control. */
+    const pressPause = (paused: boolean) => fakeDocument.dispatchEvent(new CustomEvent(MOTION_EVENT, { detail: { paused } }))
+    return { ...page, islandAction, replaced, pressPause, observers: observed }
   }
 
   const zoom = () => pageOf(
@@ -690,6 +781,10 @@ describe('bootPageInteractions: the same start in every framework', () => {
     page.frame()
     expect(page.title.animations).toHaveLength(2)
     expect(page.title.animations[0]!.playState).toBe('idle')
+
+    // The pause control's press reaches the runtime.
+    page.pressPause(true)
+    expect(states(page.title).at(-1)).toBe('finished')
 
     stop()
     expect(page.observers.every(observer => observer.disconnected)).toBe(true)

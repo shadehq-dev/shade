@@ -3,7 +3,7 @@ import { InteractionId, walkNodes, type ElementNode, type NodeTree, type TreeNod
 import { FLASH_WINDOW_MS, flashing, flashSteps, MAX_FLASHES, type FlashPart, type FlashStep } from './flashes'
 import { INTERACTIONS_VERSION, milliseconds, type Interaction, type SiteInteractions } from './model'
 import {
-  BLUR_UNITS, CLICKABLE_INPUTS, DIRECTIONS, EASING_NAMES, MAX_SELF_STARTED_MS, RANGES, REDUCED_MOTION, ROTATE_UNITS, SELF_STARTED_TRIGGERS, TRANSLATE_UNITS,
+  BLUR_UNITS, CLICKABLE_INPUTS, DIRECTIONS, EASING_NAMES, ENDLESS_TRIGGERS, MAX_SELF_STARTED_MS, RANGES, REDUCED_MOTION, ROTATE_UNITS, SELF_STARTED_TRIGGERS, TRANSLATE_UNITS,
   TRIGGERS, type TriggerName
 } from './page-format'
 
@@ -134,6 +134,24 @@ export function nodesById(tree: NodeTree): Map<string, TreeNode> {
   return nodes
 }
 
+/** Elements whose content may not show: a pause control inside one doesn't count. */
+const MAY_HIDE = new Set(['details', 'dialog', 'noscript', 'template'])
+
+/**
+ * Whether a tree has a pause control (`shade:pause-motion`) wherever it renders: at the top or inside plain elements,
+ * never in an If, an Each, an island, a component's slot or an element that may hide its content. The tree's own:
+ * interactions are checked a tree at a time, and a header, footer or component it shows with changes on its own.
+ */
+export function hasPauseControl(tree: NodeTree): boolean {
+  const stack: TreeNode[] = [...tree.nodes]
+  while (stack.length) {
+    const node = stack.pop()!
+    if (node.type === 'component' && node.component === 'shade:pause-motion') return true
+    if (node.type === 'element' && !MAY_HIDE.has(node.tag) && !Object.hasOwn(node.attributes ?? {}, 'hidden')) stack.push(...(node.children ?? []))
+  }
+  return false
+}
+
 /** Each node's parent's id (null at the top), by node id. */
 function parentsById(tree: NodeTree): Map<string, string | null> {
   const parents = new Map<string, string | null>()
@@ -246,6 +264,8 @@ interface Context {
   nodes: Map<string, TreeNode> | null
   /** Each node's parent's id, by node id; empty without the tree. */
   parents: ReadonlyMap<string, string | null>
+  /** Whether the tree has a pause control (`hasPauseControl`). */
+  pauseControl: boolean
 }
 
 /**
@@ -267,6 +287,8 @@ interface Context {
  * 6. **Values**: typed as styles' (lengths, angles, times, numbers) with the units and ranges each part takes, easings
  *    and directions from their lists, offsets in order, and a keyframe that animates something.
  * 7. **Time**: a timeline lasts at most `RANGES.time`, and `MAX_SELF_STARTED_MS` when no visitor starts it; a step
+ *    repeats forever (`iterations: 'infinite'`) only on `ENDLESS_TRIGGERS`, and on a self-started one only in a tree
+ *    with a pause control (`hasPauseControl`), its other steps within `RANGES.time`; a step
  *    that repeats takes at least `MIN_REPEAT_MS` each time; and nothing a node shows flashes more than `MAX_FLASHES`
  *    times in any second (`flashes.ts`: its opacity, colours and hiding movement counted together, with its animated
  *    ancestors', per change, through the easing, across the steps).
@@ -310,6 +332,7 @@ export function validateInteractions(untrusted: unknown, options: ValidateIntera
     if (!check.list(interactions, path, 0, LIMITS.perTree, 'interactions per tree')) continue
     let nodes: Map<string, TreeNode> | null = null
     let parents: ReadonlyMap<string, string | null> = new Map()
+    let pauseControl = false
     if (!options.trees) {
       check.add('reference', path, 'Interactions cannot be checked: no trees were given')
     } else {
@@ -318,13 +341,14 @@ export function validateInteractions(untrusted: unknown, options: ValidateIntera
       else {
         nodes = nodesById(tree)
         parents = parentsById(tree)
+        pauseControl = hasPauseControl(tree)
       }
     }
     const ids = new Set<string>()
     const onLoad: FlashStep[] = []
     let loads = 0
     interactions.forEach((interaction, index) => {
-      const steps = checkInteraction({ check, options, nodes, parents }, interaction, join(path, index), ids)
+      const steps = checkInteraction({ check, options, nodes, parents, pauseControl }, interaction, join(path, index), ids)
       if (steps?.on === 'load') {
         loads++
         onLoad.push(...steps.steps)
@@ -368,8 +392,18 @@ function checkInteraction(context: Context, value: unknown, path: string, ids: S
   }
   const on = checkTrigger(context, value.trigger, join(path, 'trigger'))
   const targets = checkTargets(context, value.targets, join(path, 'targets'), null)
-  const total = checkAnimation(context, value.animation, join(path, 'animation'), targets)
-  if (total !== null && on) {
+  const times = checkAnimation(context, value.animation, join(path, 'animation'), targets)
+  const total = times && times.total
+  if (times && on && total === Infinity) {
+    const at = join(path, 'animation')
+    if (!ENDLESS_TRIGGERS.includes(on as TriggerName)) {
+      check.add('duration', at, 'Only what plays on hover or focus, on load, in view or on an action repeats forever; a click or the scroll plays a set number of times')
+    } else if (times.finite > RANGES.time) {
+      check.add('duration', at, `A timeline runs at most ${RANGES.time / 1000} seconds besides what repeats forever; this one runs ${times.finite} ms`)
+    } else if (SELF_STARTED_TRIGGERS.includes(on as TriggerName) && !context.pauseControl) {
+      check.add('duration', at, 'What starts by itself repeats forever only on a page visitors can pause (WCAG 2.2.2): add "Pause animations" to this page (Add element → Interactive), outside an If, a list or an interactive part')
+    }
+  } else if (total !== null && on) {
     const most = SELF_STARTED_TRIGGERS.includes(on as TriggerName) ? MAX_SELF_STARTED_MS : RANGES.time
     if (total > most) {
       check.add('duration', join(path, 'animation'), most === MAX_SELF_STARTED_MS
@@ -480,8 +514,11 @@ function checkTargets(context: Context, value: unknown, path: string, within: Re
   return targets
 }
 
-/** Checks the animation; gives how long it runs in milliseconds, or null when it couldn't be read. */
-function checkAnimation(context: Context, value: unknown, path: string, targets: ReadonlySet<string>): number | null {
+/**
+ * Checks the animation; gives how long it runs in milliseconds (`Infinity` when a step repeats forever) and how long its
+ * other steps run, or null when it couldn't be read.
+ */
+function checkAnimation(context: Context, value: unknown, path: string, targets: ReadonlySet<string>): { total: number, finite: number } | null {
   const { check } = context
   if (!isRecord(value) || !check.oneOf(value.kind, ['keyframes', 'timeline'], join(path, 'kind'), 'kind of animation')) {
     if (!isRecord(value)) check.add('structure', path, 'Expected an object')
@@ -490,11 +527,13 @@ function checkAnimation(context: Context, value: unknown, path: string, targets:
   if (value.kind === 'keyframes') {
     if (!check.shape(value, path, ['kind', 'keyframes', 'timing'], ['keyframes', 'timing'])) return null
     checkKeyframes(context, value.keyframes, join(path, 'keyframes'))
-    return checkTiming(context, value.timing, join(path, 'timing'), 0)
+    const end = checkTiming(context, value.timing, join(path, 'timing'), 0)
+    return end === null ? null : { total: end, finite: end === Infinity ? 0 : end }
   }
   if (!check.shape(value, path, ['kind', 'steps'], ['steps'])) return null
   if (!check.list(value.steps, join(path, 'steps'), 1, LIMITS.steps, 'steps')) return null
   let total: number | null = 0
+  let finite = 0
   value.steps.forEach((step, index) => {
     const at = join(join(path, 'steps'), index)
     if (!check.shape(step, at, ['targets', 'at', 'keyframes', 'timing'], ['keyframes', 'timing'])) {
@@ -511,8 +550,9 @@ function checkAnimation(context: Context, value: unknown, path: string, targets:
     checkKeyframes(context, step.keyframes, join(at, 'keyframes'))
     const end = checkTiming(context, step.timing, join(at, 'timing'), start)
     total = total === null || end === null ? null : Math.max(total, end)
+    if (end !== null && end !== Infinity) finite = Math.max(finite, end)
   })
-  return total
+  return total === null ? null : { total, finite }
 }
 
 /** A time (styles' `TimeValue`) in milliseconds, 0 to `RANGES.time`, or null. */
@@ -536,7 +576,7 @@ function checkTime(context: Context, value: unknown, path: string, what: string)
   return ms
 }
 
-/** Checks a timing that starts `start` ms into the timeline; gives when it ends, or null. */
+/** Checks a timing that starts `start` ms into the timeline; gives when it ends (`Infinity`: never), or null. */
 function checkTiming(context: Context, value: unknown, path: string, start: number): number | null {
   const { check } = context
   if (!check.shape(value, path, ['duration', 'delay', 'easing', 'iterations', 'direction'], ['duration'])) return null
@@ -545,7 +585,9 @@ function checkTiming(context: Context, value: unknown, path: string, start: numb
   if (value.easing !== undefined) check.oneOf(value.easing, EASING_NAMES, join(path, 'easing'), 'listed easing')
   if (value.direction !== undefined) check.oneOf(value.direction, DIRECTIONS, join(path, 'direction'), 'direction')
   let iterations = 1
-  if (value.iterations !== undefined) {
+  if (value.iterations === 'infinite') {
+    iterations = Infinity
+  } else if (value.iterations !== undefined) {
     if (!check.number(value.iterations, join(path, 'iterations'), 1, RANGES.iterations, 'the repeats', true)) return null
     iterations = value.iterations
   }
@@ -553,7 +595,7 @@ function checkTiming(context: Context, value: unknown, path: string, start: numb
   if (iterations > 1 && duration < MIN_REPEAT_MS) {
     check.add('duration', join(path, 'duration'), `A step that repeats takes at least ${MIN_REPEAT_MS} ms each time`)
   }
-  return start + delay + duration * iterations
+  return iterations === Infinity ? Infinity : start + delay + duration * iterations
 }
 
 const KEYFRAME_KEYS = ['offset', 'opacity', 'translateX', 'translateY', 'scale', 'rotate', 'blur', 'color', 'backgroundColor'] as const

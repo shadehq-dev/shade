@@ -51,6 +51,16 @@ export const PLAYABLE_TRIGGERS: readonly TriggerName[] = ['action']
  */
 export const SELF_STARTED_TRIGGERS: readonly TriggerName[] = ['load', 'inView', 'action']
 export const MAX_SELF_STARTED_MS = 5000
+/**
+ * What may repeat forever (`iterations: 'infinite'`): hover (it ends when the pointer or focus leaves) and what starts
+ * by itself, on a page with a pause control (`shade:pause-motion`, WCAG 2.2.2). Never under reduced motion.
+ */
+export const ENDLESS_TRIGGERS: readonly TriggerName[] = ['hover', ...SELF_STARTED_TRIGGERS]
+/** The pause control's element, which a page with endless self-started motion has. */
+export const PAUSE_MOTION_TAG = 'shade-pause-motion'
+/** Where the pause control keeps the visitor's choice (`paused`), and the event on `document` it sends (`detail: { paused }`): `@shadestack/render`'s. */
+export const MOTION_STORAGE_KEY = 'shade-motion'
+export const MOTION_EVENT = 'shade:motion'
 
 /** The ranges every value is kept in, here and when interactions are saved (`validate.ts`). */
 export const RANGES = {
@@ -89,7 +99,8 @@ export interface PageStep {
   duration: number
   delay: number
   easing: Easing
-  iterations: number
+  /** 1–10, or `infinite` (`ENDLESS_TRIGGERS` only). */
+  iterations: number | 'infinite'
   direction: Direction
   keyframes: PageKeyframe[]
 }
@@ -141,6 +152,7 @@ export type InteractionErrorCode
     | 'not-playable' // play(id) of an interaction that isn't an `action` one
     | 'not-interactive' // a click trigger on an element that isn't a button, link, summary or such
     | 'animation' // the browser refused an animation (`element.animate()` threw)
+    | 'no-pause-control' // endless self-started motion on a page without a pause control
     | 'start' // starting the interactions failed part way; nothing was left bound
 
 export class InteractionError extends Error {
@@ -277,7 +289,7 @@ function readStep(value: unknown, path: string, targets: ReadonlySet<string>): P
     duration: number(step.duration, `${path}.duration`, 0, RANGES.time),
     delay: number(step.delay, `${path}.delay`, 0, RANGES.time),
     easing: oneOf(step.easing, EASING_NAMES, `${path}.easing`),
-    iterations: number(step.iterations, `${path}.iterations`, 1, RANGES.iterations, true),
+    iterations: step.iterations === 'infinite' ? 'infinite' : number(step.iterations, `${path}.iterations`, 1, RANGES.iterations, true),
     direction: oneOf(step.direction, DIRECTIONS, `${path}.direction`),
     keyframes
   }
@@ -324,6 +336,11 @@ export function readPageInteractions(value: unknown): PageInteractions {
     }
     if (item.bands !== undefined) out.bands = list(item.bands, `${path}.bands`, 1, PAGE_LIMITS.bands).map((band, at) => readBand(band, `${path}.bands.${at}`))
     const total = totalTime(out.steps)
+    if (total === Infinity) {
+      if (!ENDLESS_TRIGGERS.includes(out.trigger.on)) fail(`${path}.steps`, `only ${ENDLESS_TRIGGERS.join(', ')} repeat forever`)
+      if (totalTime(out.steps.filter(step => step.iterations !== 'infinite')) > RANGES.time) fail(`${path}.steps`, `a timeline lasts at most ${RANGES.time} ms`)
+      return out
+    }
     if (total > RANGES.time) fail(`${path}.steps`, `a timeline lasts at most ${RANGES.time} ms`)
     if (SELF_STARTED_TRIGGERS.includes(out.trigger.on) && total > MAX_SELF_STARTED_MS) fail(`${path}.steps`, `what starts by itself lasts at most ${MAX_SELF_STARTED_MS} ms`)
     return out
@@ -331,9 +348,12 @@ export function readPageInteractions(value: unknown): PageInteractions {
   return { version: PAGE_VERSION, interactions }
 }
 
-/** How long a timeline runs, in milliseconds: until its last step ends. */
+/** A step's repeats as a number: `Infinity` for `infinite`. */
+export const repeats = (step: Pick<PageStep, 'iterations'>): number => step.iterations === 'infinite' ? Infinity : step.iterations
+
+/** How long a timeline runs, in milliseconds: until its last step ends (`Infinity` when one repeats forever). */
 export function totalTime(steps: readonly Pick<PageStep, 'at' | 'delay' | 'duration' | 'iterations'>[]): number {
-  return steps.reduce((most, step) => Math.max(most, step.at + step.delay + step.duration * step.iterations), 0)
+  return steps.reduce((most, step) => Math.max(most, step.at + step.delay + step.duration * repeats(step)), 0)
 }
 
 /**

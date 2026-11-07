@@ -15,6 +15,10 @@
  * - **Reduced motion** (`prefers-reduced-motion: reduce`), read every time something plays (an animation built before
  *   the visitor changed it is built again, from where it was): `opacity` drops movement (translate, scale, rotate,
  *   blur) and keeps opacity and colours, `end` shows the end at once, `skip` plays nothing.
+ * - **Endless** animations (`iterations: 'infinite'`) never play under reduced motion; a hover's ends when the pointer
+ *   and focus leave, and a self-started one plays only on a page with a pause control (`shade-pause-motion`).
+ *   `pause(true)` (the control's `shade:motion` event, or its choice kept from an earlier page) holds the endless ones
+ *   and finishes the others; `pause(false)` lets the held ones go on.
  * - **Breakpoints**: an interaction scoped to some widths plays only there, and stops (its animations cancelled, the
  *   element back to its styles) when the page leaves them.
  * - `stop()` removes every listener and observer and cancels every animation. What fails while starting is reported
@@ -26,7 +30,8 @@
  */
 
 import {
-  bandConditions, CLICKABLE_INPUTS, computedOffsets, EASINGS, INTERACTION_ATTRIBUTE, InteractionError, PAGE_INTERACTIONS_ID, PLAYABLE_TRIGGERS, readPageInteractions, totalTime, type PageInteraction, type PageInteractions, type PageKeyframe, type PageStep, type WidthBand
+  bandConditions, CLICKABLE_INPUTS, computedOffsets, EASINGS, INTERACTION_ATTRIBUTE, InteractionError, MOTION_EVENT, MOTION_STORAGE_KEY, PAGE_INTERACTIONS_ID, PAUSE_MOTION_TAG,
+  PLAYABLE_TRIGGERS, readPageInteractions, repeats, SELF_STARTED_TRIGGERS, totalTime, type PageInteraction, type PageInteractions, type PageKeyframe, type PageStep, type WidthBand
 } from './page-format'
 
 export * from './page-format'
@@ -71,6 +76,8 @@ export interface InteractionHost {
   cancelAnimationFrame: (handle: number) => void
   /** Where the runtime reports what it can't do (default: `reportError`, which the error log's `reportErrors` sees). */
   onError: (error: unknown) => void
+  /** Whether the visitor paused animations on an earlier page (default: the pause control's stored choice). */
+  motionPaused?: () => boolean
 }
 
 export interface PlayOptions {
@@ -90,6 +97,8 @@ export interface InteractionsRuntime {
   play: (id: string, options?: PlayOptions) => Promise<void>
   /** Removes every listener and observer and cancels every animation, leaving the elements as their styles say. */
   stop: () => void
+  /** The pause control: `true` holds endless animations (and those to come) and finishes the others; `false` resumes. */
+  pause: (paused: boolean) => void
 }
 
 const REDUCED_QUERY = '(prefers-reduced-motion: reduce)'
@@ -166,9 +175,18 @@ function scopeOf(host: InteractionHost, bands: readonly WidthBand[]): Scope {
   }
 }
 
+/** The visitor's pause, shared by every interaction, and the animations it holds. */
+interface Motion {
+  paused: boolean
+  held: Set<Animation>
+}
+
 interface Prepared {
   page: PageInteraction
   total: number
+  /** A step repeats forever. */
+  endless: boolean
+  motion: Motion
   /** Its breakpoints; null when it plays at every width. */
   scope: Scope | null
   /** Its animations per element that triggered it (null: the page). */
@@ -219,7 +237,7 @@ class Run {
     this.reduced = reduced
     // Under reduced motion nothing animates over time: what is kept goes straight to the end state.
     this.atOnce = reduced
-    if (reduced && mode === 'skip') return false
+    if (reduced && (mode === 'skip' || this.item.endless)) return false
     const movement = !reduced || mode === 'end'
     const planned: { element: Element, frames: Keyframe[], timing: KeyframeAnimationOptions }[] = []
     for (const step of this.item.page.steps) {
@@ -227,14 +245,14 @@ class Run {
       if (!frames.length) continue
       const start = step.at + step.delay
       const timing: KeyframeAnimationOptions = this.atOnce
-        ? { duration: 0, iterations: step.iterations, direction: step.direction, fill: 'both' }
+        ? { duration: 0, iterations: repeats(step), direction: step.direction, fill: 'both' }
         : {
             duration: step.duration,
             delay: start,
             // Every animation of the run ends together, so playing them back keeps them in step.
-            endDelay: this.item.total - start - step.duration * step.iterations,
+            endDelay: this.item.endless ? 0 : this.item.total - start - step.duration * repeats(step),
             easing: EASINGS[step.easing],
-            iterations: step.iterations,
+            iterations: repeats(step),
             direction: step.direction,
             fill: 'both'
           }
@@ -258,7 +276,19 @@ class Run {
       this.host.onError(new InteractionError('animation', `Interaction ${this.item.page.id}: the browser refused its animation (${error instanceof Error ? error.name : 'error'})`, error))
       return false
     }
+    if (!paused) this.hold()
     return this.animations.length > 0
+  }
+
+  /** Holds an endless run while the visitor paused motion; true when it did. */
+  hold(): boolean {
+    const { endless, motion } = this.item
+    if (!endless || !motion.paused) return false
+    for (const animation of this.animations) {
+      animation.pause()
+      motion.held.add(animation)
+    }
+    return true
   }
 
   /**
@@ -284,14 +314,19 @@ class Run {
       this.build(false)
       return
     }
+    if (this.hold()) return
     for (const animation of this.animations) {
       if (animation.playbackRate < 0) animation.reverse()
       else if (animation.playState === 'paused') animation.play()
     }
   }
 
-  /** Plays back towards the start from where it is. */
+  /** Plays back towards the start from where it is; an endless run stops instead (it has no end to play back from). */
   backward(): void {
+    if (this.item.endless) {
+      this.cancel()
+      return
+    }
     this.refresh()
     for (const animation of this.animations) {
       if (animation.playbackRate > 0) animation.reverse()
@@ -360,11 +395,18 @@ function browserHost(): InteractionHost | null {
     ...(typeof IntersectionObserver === 'function' ? { IntersectionObserver } : {}),
     requestAnimationFrame: callback => window.requestAnimationFrame(callback),
     cancelAnimationFrame: handle => window.cancelAnimationFrame(handle),
-    onError: error => typeof reportError === 'function' ? reportError(error) : console.error(error)
+    onError: error => typeof reportError === 'function' ? reportError(error) : console.error(error),
+    motionPaused: () => {
+      try {
+        return localStorage.getItem(MOTION_STORAGE_KEY) === 'paused'
+      } catch {
+        return false
+      }
+    }
   }
 }
 
-const INERT: InteractionsRuntime = { play: async () => undefined, stop: () => undefined }
+const INERT: InteractionsRuntime = { play: async () => undefined, stop: () => undefined, pause: () => undefined }
 
 /**
  * Starts the page's interactions (`input`: the parsed JSON `page.ts` wrote). Outside a browser, when the JSON can't
@@ -390,6 +432,7 @@ export function startInteractions(input: unknown, given: Partial<InteractionHost
     cleanups.push(() => target.removeEventListener(type, listener))
   }
   const items: Prepared[] = []
+  const motion: Motion = { paused: host.motionPaused?.() === true, held: new Set() }
   const inScope = (item: Prepared) => !item.scope || item.scope.matches()
   const cancelRuns = (item: Prepared) => {
     for (const run of item.runs.values()) run.cancel()
@@ -562,12 +605,13 @@ export function startInteractions(input: unknown, given: Partial<InteractionHost
         else for (const element of triggers(item, trigger.node)) scrolled.push({ item, element })
         break
     }
-    if (item.scope) {
+    if (item.scope || item.endless) {
       const onChange = () => {
-        if (!inScope(item)) {
+        if (!inScope(item) || (item.endless && host.matchMedia(REDUCED_QUERY).matches)) {
           cancelRuns(item)
           return
         }
+        if (item.endless && trigger.on === 'load') runOf(item, null).forward()
         if (observer) {
           // Observing again reports where each element is now, which prepares or plays it.
           for (const element of observed) {
@@ -577,7 +621,9 @@ export function startInteractions(input: unknown, given: Partial<InteractionHost
         }
         if (trigger.on === 'scrollProgress') updateScroll()
       }
-      for (const list of item.scope.lists) listen(list as unknown as EventTarget, 'change', onChange)
+      for (const list of item.scope?.lists ?? []) listen(list as unknown as EventTarget, 'change', onChange)
+      // Reduced motion turned on stops an endless one; turned off starts it as its trigger says.
+      if (item.endless) listen(host.matchMedia(REDUCED_QUERY) as unknown as EventTarget, 'change', onChange)
     }
   }
 
@@ -592,8 +638,15 @@ export function startInteractions(input: unknown, given: Partial<InteractionHost
   }
 
   try {
+    const pausable = host.document.querySelectorAll(PAUSE_MOTION_TAG).length > 0
     for (const interaction of page.interactions) {
-      items.push({ page: interaction, total: totalTime(interaction.steps), scope: interaction.bands ? scopeOf(host, interaction.bands) : null, runs: new Map() })
+      const total = totalTime(interaction.steps)
+      const endless = total === Infinity
+      if (endless && SELF_STARTED_TRIGGERS.includes(interaction.trigger.on) && !pausable) {
+        report(new InteractionError('no-pause-control', `Interaction ${interaction.id} repeats forever by itself, and the page has no pause control: it doesn't play`))
+        continue
+      }
+      items.push({ page: interaction, total, endless, motion, scope: interaction.bands ? scopeOf(host, interaction.bands) : null, runs: new Map() })
     }
     for (const item of items) bind(item)
     if (scrolled.length || onScrollChecks.length) {
@@ -623,7 +676,22 @@ export function startInteractions(input: unknown, given: Partial<InteractionHost
       run.restart()
       return run.finished()
     },
-    stop
+    stop,
+    pause(paused) {
+      if (stopped || paused === motion.paused) return
+      motion.paused = paused
+      if (!paused) {
+        for (const animation of motion.held) if (animation.playState === 'paused') animation.play()
+        motion.held.clear()
+        return
+      }
+      for (const item of items) {
+        for (const run of item.runs.values()) {
+          if (run.hold()) continue
+          for (const animation of run.animations) if (animation.playState === 'running') animation.finish()
+        }
+      }
+    }
   }
 }
 
@@ -679,6 +747,9 @@ export function bootPageInteractions(options: BootOptions = {}): () => void {
     }).catch(() => {})
   }
   document.addEventListener('shade:interaction', play)
+  // The pause control's press; a runtime started later reads the kept choice itself.
+  const motion = (event: Event) => runtime?.pause((event as CustomEvent<{ paused?: unknown }>).detail?.paused === true)
+  document.addEventListener(MOTION_EVENT, motion)
 
   // An island that replaced an animated element: the runtime starts again on the new one, once per frame.
   const replacedAnimated = (records: MutationRecord[]) => records.some(record => [...record.removedNodes].some(node =>
@@ -698,6 +769,7 @@ export function bootPageInteractions(options: BootOptions = {}): () => void {
   return () => {
     stopped = true
     document.removeEventListener('shade:interaction', play)
+    document.removeEventListener(MOTION_EVENT, motion)
     observer.disconnect()
     if (restart) cancelAnimationFrame(restart)
     runtime?.stop()

@@ -1,4 +1,5 @@
 import { MODE_ATTRIBUTE, MODE_STORAGE_KEY } from '../mode'
+import { MOTION_EVENT, MOTION_STORAGE_KEY } from '../motion'
 
 /*
  * The widgets' behaviour (decision 0017), as custom elements that upgrade the markup the rendering core writes
@@ -216,10 +217,49 @@ function widgetElements() {
     }
   }
 
-  return [['shade-dialog', ShadeDialog], ['shade-tabs', ShadeTabs], ['shade-menu', ShadeMenu], ['shade-mode-switch', ShadeModeSwitch], ['shade-navigation', ShadeNavigation], ['shade-year', ShadeYear]] as const
+  /** `shade-pause-motion`: pressed while animations are paused; a press pauses or resumes them all, kept for the next page. */
+  class ShadePauseMotion extends HTMLElement {
+    #stop = new AbortController()
+
+    connectedCallback(): void {
+      this.#stop = new AbortController()
+      const signal = this.#stop.signal
+      const button = this.querySelector(':scope > .shade-pause-motion')
+      if (!focusable(button)) return
+      let paused = false
+      try {
+        paused = localStorage.getItem(MOTION_STORAGE_KEY) === 'paused'
+      } catch {
+        // Storage refused: not paused.
+      }
+      const show = () => button.setAttribute('aria-pressed', String(paused))
+      button.hidden = false
+      show()
+      button.addEventListener('click', () => {
+        try {
+          if (paused) localStorage.removeItem(MOTION_STORAGE_KEY)
+          else localStorage.setItem(MOTION_STORAGE_KEY, 'paused')
+        } catch {
+          // Storage refused: this page only.
+        }
+        document.dispatchEvent(new CustomEvent(MOTION_EVENT, { detail: { paused: !paused } }))
+      }, { signal })
+      // Every control on the page follows a press of any one.
+      document.addEventListener(MOTION_EVENT, (event) => {
+        paused = (event as CustomEvent<{ paused?: unknown }>).detail?.paused === true
+        show()
+      }, { signal })
+    }
+
+    disconnectedCallback(): void {
+      this.#stop.abort()
+    }
+  }
+
+  return [['shade-dialog', ShadeDialog], ['shade-tabs', ShadeTabs], ['shade-menu', ShadeMenu], ['shade-mode-switch', ShadeModeSwitch], ['shade-navigation', ShadeNavigation], ['shade-pause-motion', ShadePauseMotion], ['shade-year', ShadeYear]] as const
 }
 
-/** Defines SHADE's widget elements (`shade-dialog`, `shade-tabs`, `shade-menu`, `shade-mode-switch`, `shade-navigation`, `shade-year`) once; safe to call again. */
+/** Defines SHADE's widget elements (`shade-dialog`, `shade-tabs`, `shade-menu`, `shade-mode-switch`, `shade-navigation`, `shade-pause-motion`, `shade-year`) once; safe to call again. */
 export function defineWidgets(registry: CustomElementRegistry | undefined = globalThis.customElements): void {
   if (!registry) return
   for (const [name, element] of widgetElements()) {
