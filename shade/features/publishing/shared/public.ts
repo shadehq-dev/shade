@@ -1,8 +1,6 @@
 import * as z from 'zod'
 import { PublishedConsentCategory } from '../../consent/shared/consent'
-import { Id } from '../../../kernel/common'
 import { ContentSources } from '../../../kernel/content-sources'
-import { FooterContent, NavigationContent } from './layout'
 import { PublishedMedia } from '../../media/shared'
 import { PublishedSettings } from '../../settings/shared'
 import { PublishedPageSummary } from '../../paths/shared'
@@ -22,19 +20,15 @@ export { PublishedMedia }
 export { PreviewLink, PreviewTokenPayload, PublishedPageSummary, PublishedSettings }
 
 /**
- * Everything the site layout needs, fetched once per build. `navigation`, `footer` and `links` are given by
- * the plugin that keeps them (the website plugin, `read.site`); without it they are the defaults. Other keys plugins
- * give (the website plugin's `theme` and `fontFaces`, `@shadestack/render`'s `PublishedTheme`) pass as they gave them.
+ * Everything the site layout needs, fetched once per build: core's own keys. The keys plugins give (`read.site`: the
+ * website plugin's `navigation`, `footer`, `links`, `theme` and `fontFaces`, typed by the plugin and
+ * `@shadestack/render`) pass as they gave them; core keeps no site structure (decision 0013).
  */
 export const PublishedSiteData = z.object({
-  /** The language navigation and footer are in. */
+  /** The language the site data is in. */
   locale: z.string(),
   /** Settings; `languages.others` lists only the visible languages. */
   settings: PublishedSettings,
-  navigation: NavigationContent.default({ items: [], cta: null }),
-  footer: FooterContent.default({ columns: [], social: [], copyright: '' }),
-  /** Paths of pages linked from navigation/footer, keyed by page id. */
-  links: z.record(Id, z.string()).default({}),
   /** The installed plugins that are on: the layout renders their site parts' `head` (decision 0009). */
   plugins: z.array(z.string()).default([]),
   /** What switched-on plugins need consent for (decision 0018); the layout shows the banner only when not empty. */

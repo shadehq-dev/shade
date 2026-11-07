@@ -1,4 +1,4 @@
-// The preview part's browser-safe front door (decision 0004): the canvas protocol between the website editor and the
-// site's edit route (decision 0021), and preview links. Signing and reading preview tokens is the part's server side (preview/server/preview.ts).
+// The preview part's browser-safe front door (decision 0004): preview links. Signing and reading preview tokens is the
+// part's server side (preview/server/preview.ts). The canvas protocol between the website editor and the site's edit
+// route (decision 0021) is `@shadestack/tree/canvas`.
 export * from './preview'
-export * from './canvas'

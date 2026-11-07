@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { NodeId } from './names'
 
 /*
  * The canvas protocol (decision 0021): `postMessage` between the website editor in the admin and the frontend's edit
@@ -16,6 +17,9 @@ import * as z from 'zod'
  * The canvas renders nothing it was not given by the admin and its own server, and styles only as the editor's compiled
  * CSS (`styles`), in a constructed style sheet (`document.adoptedStyleSheets`): what a patch holds is checked by the
  * tree's operations as it is applied, and again by the renderer (the stored tree read with its schema) on the server.
+ *
+ * `@shadestack/tree/canvas`: in core until 7 November 2026 (step 7 of moving the editor's engine out of core); the
+ * website plugin's editor and `@shadestack/client/canvas` speak it. Node ids are the tree's own `NodeId`.
  */
 
 export const CANVAS_PROTOCOL_VERSION = 2
@@ -28,22 +32,13 @@ const envelope = {
   v: z.literal(CANVAS_PROTOCOL_VERSION)
 }
 
-/** The names every object has from `Object.prototype` (`constructor`, `__proto__`…), and `prototype`: never a node's id. */
-const OBJECT_MEMBERS: ReadonlySet<string> = new Set([...Object.getOwnPropertyNames(Object.prototype), 'prototype'])
-
-/**
- * A node's id, as the tree's own `NodeId` (`@shadestack/tree`) takes it: 1–64 url-safe characters, no object member.
- * Written here so core's protocol needs no tree package; the tree's operations check every id again as they apply it.
- */
-const NodeId = z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/).refine(id => !OBJECT_MEMBERS.has(id), 'This name is reserved (constructor, prototype, toString and the like)')
-
 /** The component instances around a node, outermost first (`hero/button`), as the renderer marks them. */
 const Instance = z.string().min(1).max(64 * 8 + 7).regex(/^[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*$/)
 
 /** A draft's revision: the admin counts its changes, the canvas says which one it rendered. */
 const Revision = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER)
 
-/** Where a node goes (`Position` of `@shadestack/tree`). */
+/** Where a node goes (`Position`, operations.ts). */
 const Position = z.strictObject({
   parentId: NodeId.nullable(),
   list: z.string().min(1).max(64).optional(),
@@ -51,7 +46,7 @@ const Position = z.strictObject({
 })
 
 /**
- * A tree operation (`@shadestack/tree`'s operations): what the editor did, replayed by the canvas on its copy. Only the
+ * A tree operation (operations.ts): what the editor did, replayed by the canvas on its copy. Only the
  * ones that give the same tree wherever they are applied: a copy is an `insert` of a node the admin made.
  */
 export const CanvasOperation = z.discriminatedUnion('op', [

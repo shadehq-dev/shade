@@ -32,8 +32,8 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   - The site's builds (their log, Rebuild now, the site runner's report with `build.report`) are the website plugin's:
     `server/builds.ts` and the table `website_builds` (Website plugin).
   - `server/public.ts`: `createPreviewLink`, `createThemePreviewLink`, `getPreviewPage` (plus the content API).
-  - The preview part (`shade/features/preview`): `shared/preview.ts` (`PreviewTokenPayload`, `PreviewLink`), `shared/canvas.ts`
-    (the canvas protocol, editor ↔ canvas) and `server/preview.ts` (`signPreviewToken`, `verifyPreviewToken`,
+  - The preview part (`shade/features/preview`): `shared/preview.ts` (`PreviewTokenPayload`, `PreviewLink`; the canvas
+    protocol, editor ↔ canvas, is `@shadestack/tree/canvas`) and `server/preview.ts` (`signPreviewToken`, `verifyPreviewToken`,
     `PREVIEW_TOKEN_TTL_SECONDS`, `createPreviewToken`, `readPreviewToken`, behind `server/index.ts`); the read API asks it
     for `PUBLISHED_ONLY`.
   - `admin/components/FrontendsCard.vue`, `admin/locales/{en,nl}.json` (`publishing.frontends.*`).

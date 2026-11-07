@@ -19,12 +19,9 @@ What [Data sources](https://docs.shadehq.dev/guide/content/data-sources) in the 
 - Loops and bindings in node trees (decisions 0005, 0014) are the website plugin's to check (its `website:tree`,
   since step 4 of moving the editor's engine out of core): it looks each source an Each node or a component's
   `source` property names up with `findDataSource` and checks its parameters with `dataSourceParameterIssues`, and
-  types what a page's bindings read itself. Core keeps how a field reads in a binding
-  (`shade/features/data/shared/types.ts`): `fieldsExpressionType` (text, numbers, toggles, dates, rich text, links,
-  images, groups and repeaters; files, relations and json fields left out; what may be empty may be nothing),
-  `sourceItemType` (an item's fields with `id` and `path`), `SITE_EXPRESSION_TYPE` (`name`, `url`),
-  `VISITOR_EXPRESSION_TYPE` (`signedIn`, `name`, `email`), and the values that match, `bindableValues` (a source's
-  item as bindings read it is `@shadestack/render`'s `sourceItemValue`); the plugin SDK's `checkComponent` (testing) types a starter's bindings with them as well.
+  types what a page's bindings read itself, how a field reads in a binding included (`fieldsExpressionType`,
+  `sourceItemType`…, the plugin's SDK since step 7). Core gives the sources' items as plain field descriptors
+  (`DataSourceInfo.item`).
   `findVisitorRoute` (`shade/kernel/plugins/loader.ts`) finds a `user` or `public` route of a plugin that is on, with
   the type of its answer when it declares one; `visitorRouteList` lists them. The plugin SDK exports them, with
   `listDataSources` and `resolveDataSource`.

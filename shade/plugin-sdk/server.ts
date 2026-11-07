@@ -280,8 +280,6 @@ export async function reportError(ctx: ServiceContext, error: unknown, scope?: s
   if (!plugin) throw new Error('reportError is called by a plugin\'s code, with the context SHADE gave it')
   await recordError(ctx, { source: `plugin:${plugin}`, plugin, scope: scope?.slice(0, 100) ?? null, error })
 }
-// What the tree's operations throw, for a plugin's tools.
-export { TreeOperationError } from '@shadestack/tree'
 export { findEntryLinks, findMediaReferences } from '../fields/references'
 export { isAvailable } from '../kernel/plugins/switch'
 

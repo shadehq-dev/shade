@@ -185,7 +185,7 @@ What changed from the old records:
      ([0015](0015-styles-and-interactions.md)), at every save and publish. A new entry has none.
 10. **Bindings, loops and island actions are checked when saved**, by the plugin's check (the website plugin's
     `server/bindings.ts`), against what core knows, read through lookups that are not about trees:
-    - a `TypeEnvironment` (the plugin's `treeTypes`, with core's `fieldsExpressionType` and `sourceItemType`) made from the entry's own
+    - a `TypeEnvironment` (the plugin's `treeTypes`, with its `fieldsExpressionType` and `sourceItemType`) made from the entry's own
       fields (`entry`, or in an item template the item it is shown for: the check reads the entry's other values;
       files, relations and json fields are not read), the site (`site`: its name and address), the page
       (`page.language`, the code of the page's own language, and `page.languages`, the page in each language it has
@@ -398,8 +398,11 @@ suite, [0017](0017-frontends-and-the-rendering-core.md)), styles and interaction
 ([0011](0011-visitors-routes-and-groups.md)).
 
 ## Consequences
-- `@shadestack/core` depends on `@shadestack/tree`, which depends on `@shadestack/expressions`; both are published with
-  SHADE. No outside dependency was added.
+- `@shadestack/tree` depends on `@shadestack/expressions`; both are published with SHADE. No outside dependency was
+  added. Core uses neither since 7 November 2026: the website plugin does
+  ([0013](0013-website-editing-is-an-official-plugin.md) point 14), and plugins that give it starter components build
+  them with its SDK (`@shadestack/plugin-website/sdk`), taking it as an optional peer (point 13 there). The tree also
+  carries the canvas protocol (`@shadestack/tree/canvas`, [0021](0021-editing-over-the-real-frontend.md)).
 - Core's services and admin API give the website plugin's json fields as node trees (`getEntry(…).data.content`, a version's `content`),
   and so do what is built on them: the admin routes and the website plugin's `website_get_page`. Plugins that read
   content through the SDK read a node tree.
@@ -446,3 +449,6 @@ suite, [0017](0017-frontends-and-the-rendering-core.md)), styles and interaction
   website plugin checks (`website:tree`), with the components, embeds, roles, interactions and media types its check
   brings; core's tree field and the manifest parts `treeComponents`, `treeEmbeds`, `treeRoles` and `treeInteractions`
   are gone.
+- 7 November 2026 (the website editor's engine moves out of core, step 7): core no longer depends on the tree; the
+  binding types and the builders are the website plugin's SDK, which plugins giving starters take as an optional peer;
+  the canvas protocol is `@shadestack/tree/canvas`.
