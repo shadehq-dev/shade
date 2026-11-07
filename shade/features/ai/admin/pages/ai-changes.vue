@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
 import type { AiChange } from '../../../publishing/shared'
-import { diffEntryData, type FieldChange } from '../../../entries/shared'
+import type { FieldChange } from '../../../entries/shared'
 
 // The route refuses what the sidebar hides (the API refuses it anyway).
 definePageMeta({ can: 'content.read' })
@@ -9,10 +9,10 @@ definePageMeta({ can: 'content.read' })
 /**
  * Changes the AI made through MCP, to pages and to the entries of other collections (decision 23), for review:
  * awaiting review (still the latest version, not published) or all. Each can be opened in its editor, compared with
- * the version before it (field by field: title, SEO and the tree node by node), or reverted, which restores the previous version as
+ * the version before it (field by field, a json field as the plugin checking it describes its changes), or reverted, which restores the previous version as
  * a new version.
  */
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const toast = useToast()
 const confirm = useConfirm()
 const can = useCan()
@@ -39,9 +39,7 @@ async function openDiff(change: AiChange) {
   diffChange.value = change
   diff.value = null
   diffOpen.value = true
-  const version = (id: string) => $fetch<{ data: Record<string, unknown> }>(`${apiOf(change)}/versions/${id}`)
-  const [after, before] = await Promise.all([version(change.versionId), change.previousVersionId ? version(change.previousVersionId) : null])
-  diff.value = diffEntryData(bySlug.get(change.collection)?.fields ?? [], before?.data ?? {}, after.data, locale.value)
+  diff.value = await $fetch<FieldChange[]>(`${apiOf(change)}/versions/${change.versionId}/changes`, { query: change.previousVersionId ? { since: change.previousVersionId } : {} })
 }
 
 /** Updating the entry, which a revert does. */

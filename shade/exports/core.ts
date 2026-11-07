@@ -105,6 +105,7 @@ export {
   createEntry,
   deleteEntry,
   getEntry,
+  compareEntryVersions,
   getEntryVersion,
   getPublicEntry,
   getSingleton,

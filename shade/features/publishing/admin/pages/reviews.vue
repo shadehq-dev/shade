@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { AiChange } from '../../../publishing/shared/ai-changes'
-import { diffEntryData, type FieldChange } from '../../../entries/shared'
+import type { FieldChange } from '../../../entries/shared'
 import type { ReviewQueue, ReviewRequest } from '../../shared/reviews'
 
 // The route refuses what the sidebar hides (the API refuses it anyway).
@@ -8,10 +8,10 @@ definePageMeta({ can: 'content.read' })
 
 /**
  * What waits for review (decision 0012), for those who may publish it: review requests from writers, and the AI's
- * changes nobody reviewed yet, in the same comparison (field by field, a tree node by node). A request is approved
+ * changes nobody reviewed yet, in the same comparison (field by field, a json field as its plugin describes it). A request is approved
  * (its version is published, by the reviewer) or sent back with a comment; an AI change is published or reverted.
  */
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const toast = useToast()
 const confirm = useConfirm()
 const { bySlug } = useCollections()
@@ -32,9 +32,7 @@ async function compare(collection: string, id: string, title: string, before: st
   diffTitle.value = title
   diff.value = null
   diffOpen.value = true
-  const version = (versionId: string) => $fetch<{ data: Record<string, unknown> }>(`${apiOf(collection, id)}/versions/${versionId}`)
-  const [next, previous] = await Promise.all([version(after), before ? version(before) : null])
-  diff.value = diffEntryData(bySlug.get(collection)?.fields ?? [], previous?.data ?? {}, next.data, locale.value)
+  diff.value = await $fetch<FieldChange[]>(`${apiOf(collection, id)}/versions/${after}/changes`, { query: before ? { since: before } : {} })
 }
 
 // ── Review requests ─────────────────────────────────────────────────────────────────────────────────────────

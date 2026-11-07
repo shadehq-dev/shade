@@ -1,10 +1,13 @@
-import type { FieldCheck, FieldCheckResult } from '@shadestack/plugin-sdk/server'
+import type { FieldCheck, FieldCheckResult, ValueChanges } from '@shadestack/plugin-sdk/server'
 import type { ProbeCard } from '../shared/cards'
+
+const asCard = (value: unknown): Partial<ProbeCard> => (value && typeof value === 'object' && !Array.isArray(value) ? value as Partial<ProbeCard> : {})
 
 /**
  * The fixture's field check (decision 0005), `entry-probe:card`: a card is `{ label, size }`; the label is trimmed and
  * the size is 1 unless given (1 to 3); a picture (`{ mediaId }`) is kept, anything else left out. A label is needed to
- * publish, not for a draft.
+ * publish, not for a draft. Its changes are the card's, changed in the keys that differ, with its new label as its
+ * words (and the language asked for, for the tests).
  */
 export const cardCheck: FieldCheck = {
   check: (value, context) => {
@@ -18,5 +21,16 @@ export const cardCheck: FieldCheck = {
     if (context.mode === 'publish' && !card.label) issues.push({ path: 'label', message: 'A card needs a label' })
     return { value: card, issues }
   },
-  empty: (): ProbeCard => ({ label: '', size: 1 })
+  empty: (): ProbeCard => ({ label: '', size: 1 }),
+  changes: (before, after, { locale }): ValueChanges => {
+    const old = asCard(before)
+    const now = asCard(after)
+    const keys = (['label', 'size', 'image'] as const).filter(key => JSON.stringify(old[key]) !== JSON.stringify(now[key]))
+    if (!keys.length) return { changes: [], more: 0 }
+    return {
+      changes: [{ kind: 'changed', label: { message: 'Card' }, ...(now.label ? { excerpt: now.label } : {}), details: keys.map(key => ({ message: key })) }],
+      more: 0,
+      ...(locale ? { note: { message: `In ${locale}` } } : {})
+    }
+  }
 }

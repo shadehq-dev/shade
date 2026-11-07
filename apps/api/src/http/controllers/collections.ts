@@ -1,4 +1,5 @@
 import {
+  compareEntryVersions,
   createEntry,
   deleteEntry,
   getEntry,
@@ -20,6 +21,8 @@ const RestoreBody = z.object({ baseVersionId: Id.nullable() })
 /** `locale`: read in one of the site's other languages (decision 0005); default: the default language. */
 const Locale = z.object({ locale: z.string().max(10).optional() })
 const Read = Locale.extend({ depth: z.coerce.number().int().min(0).max(2).default(0) })
+/** `since`: the version compared from (none: an empty entry). */
+const Compare = Locale.extend({ since: Id.optional() })
 
 /*
  * Entries of every collection (routes/api.ts: /api/collections/:slug; permissions `collections.<slug>.*`).
@@ -47,3 +50,6 @@ export const version = async (c: Ctx) =>
   c.json(await getEntryVersion(c.var.ctx, param(c, 'slug'), param(c, 'id'), param(c, 'versionId'), query(c, Locale)))
 export const restoreVersion = async (c: Ctx) =>
   c.json(await restoreEntryVersion(c.var.ctx, param(c, 'slug'), param(c, 'id'), param(c, 'versionId'), await body(c, RestoreBody)))
+/** What changed from `since` to this version, field by field (with `locale`: read in that language). */
+export const versionChanges = async (c: Ctx) =>
+  c.json(await compareEntryVersions(c.var.ctx, param(c, 'slug'), param(c, 'id'), param(c, 'versionId'), query(c, Compare)))

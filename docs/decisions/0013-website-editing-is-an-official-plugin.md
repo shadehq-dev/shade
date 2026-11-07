@@ -271,7 +271,8 @@ What changed from the old records:
       of the plugin's own actor (old 0059 made it grantable to plugins: [0008](0008-one-capabilities-declaration.md)).
     - **the checks of json fields** (`fieldChecks`, 7 November 2026): a plugin decides the value of a json field that
       names one of its checks, at every save and publish ([0005](0005-collections-fields-languages-and-media.md) point
-      6a), with the entry's other values. The website plugin's trees are json fields it checks with components,
+      6a), with the entry's other values, and may describe what changed in it between two versions (`changes`) for
+      the version history, reviews and AI changes. The website plugin's trees are json fields it checks with components,
       embeds, roles, interactions and media types of its own ([0014](0014-pages-are-a-typed-node-tree.md) points 8
       and 9); an item template's collection needs one (a top-level json field checked by one of the plugin's own
       checks).
@@ -423,4 +424,6 @@ can't be written the plugin is off without them, and the hook's error goes to th
 - 7 November 2026 (step 3 of that move): the accessibility check runs in the plugin, as its thread task
   `accessibility` ([0010](0010-services-shade-gives-plugins.md) point 26, point 15); core's `checkAccessibilityOnServer`
   and its thread entry `dist/accessibility-thread.mjs` are gone, and core no longer depends on `@shadestack/a11y`.
+- 7 November 2026 (step 6 of that move): a page's changes between versions are the plugin's to describe (its field
+  check's `changes`, node by node); core's version history, reviews and AI changes show them without reading the tree.
   The check no longer runs `validateTree` again at publish: the content's own check (`website:tree`) just did.

@@ -28,7 +28,8 @@ test('reviews a change an AI client made over MCP, and reverts it', async ({ pag
   await row.getByRole('button', { name: `Actions for AI review ${stamp}` }).click()
   await page.getByRole('menuitem', { name: 'View changes' }).click()
   await expect(page.getByTestId('ai-diff')).toContainText('Changed')
-  await expect(page.getByTestId('ai-diff')).toContainText('Hallo')
+  // The fixture's content check describes no changes: the content changed as a whole.
+  await expect(page.getByTestId('ai-diff')).toContainText('Content')
   await page.keyboard.press('Escape')
 
   await row.getByRole('button', { name: `Actions for AI review ${stamp}` }).click()

@@ -238,6 +238,7 @@ export type { ServiceRequest } from '../features/services/shared/services'
 export type { SaveCheck } from '../features/entries/server/save-checks'
 // A json field's check (decision 0005): the manifest's `fieldChecks`, which decide a json field's value at every save and publish.
 export type { FieldCheck, FieldCheckContext, FieldCheckResult, FieldChecks } from '../features/entries/server/field-checks'
+export type { ChangeText, ValueChange, ValueChanges } from '../features/entries/shared/diff'
 // Versions and the public reads of entries (decision 0013): a plugin's read models read its published versions.
 export { getEntryVersion, getPublicEntry, listEntryVersions } from '../features/entries/server/collections'
 /** The versions of an entry a release, a schedule or a review holds to publish (decision 0013): what belongs to the entry beside its versions stays while one of them has it. */

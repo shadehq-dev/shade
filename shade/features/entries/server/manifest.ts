@@ -41,7 +41,8 @@ declare module '../../../kernel/plugins/define' {
      * The checks of json fields (decision 0005), by name: a json field names one as `<plugin>:<name>` (`check`), in any
      * collection. Each `{ check(value, context, stored), empty() }` decides the field's value at every save and publish
      * and gives back the value to store; its issues refuse it. A field whose check is gone, or whose plugin is off,
-     * can't be saved.
+     * can't be saved. An optional `changes(before, after, { locale })` describes what changed between two values, for
+     * the version history, reviews and AI changes.
      */
     fieldChecks?: FieldChecks
   }
@@ -172,6 +173,7 @@ registerManifestPart({
     for (const [name, check] of Object.entries(plugin.fieldChecks ?? {})) {
       if (!/^[a-z][a-zA-Z0-9]*$/.test(name)) problems.push(`field check "${name}" must have a camelCase name`)
       if (typeof check?.check !== 'function' || typeof check?.empty !== 'function') problems.push(`field check "${name}" must be { check(value, context, stored), empty() }`)
+      else if (check.changes !== undefined && typeof check.changes !== 'function') problems.push(`field check "${name}": changes must be a function (before, after, { locale })`)
     }
   },
   // A json field of the plugin's own collections that names one of its own checks names one it has: a typo fails the
