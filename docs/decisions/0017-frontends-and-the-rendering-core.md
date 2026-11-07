@@ -139,7 +139,10 @@ What changed against the old records:
    - Blocks that need data the Astro site resolves itself (forms, data blocks, personal blocks, search) render through
      the site's own components until the old blocks go (editor plan C9).
    - `@iconify-json/lucide` is a dependency of `@shadestack/astro` (point 10).
-   - They carry SHADE's version and are published with it ([0020](0020-releases-licence-and-names.md)).
+   - They carry SHADE's version and are published with it ([0020](0020-releases-licence-and-names.md)), but for
+     `@shadestack/next`, `@shadestack/nuxt` and `@shadestack/sveltekit`, which have version lines of their own and
+     support a range of SHADE versions (amended 7 November 2026, [0009](0009-the-sdk-contract-and-where-plugins-appear.md)
+     point 7).
 4. **What other systems and frontends get** (old 0041):
    - **data tokens:** a token of kind `data` (the column `kind`, `scope` until naming pull request 8) with grants per collection,
      `read` or `write`, for `/api/v1/data/collections/<slug>/…` (list, read, create, update, delete, publish,

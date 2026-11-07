@@ -84,6 +84,13 @@ export function isRangeWithinMajor(range: string): boolean {
   return WITHIN_MAJOR.test(range) && isVersionRange(range)
 }
 
+/** How two versions order, as npm orders them (negative when `a` comes first). Throws for one that is no version. */
+export function compareVersions(a: string, b: string): number {
+  const [x, y] = [parse(a), parse(b)]
+  if (!x || !y) throw new Error(`Not a version: ${x ? b : a}`)
+  return compare(x, y)
+}
+
 /** Whether `version` (SHADE's) lies in `range` (a plugin's `shade`). False for a range `isVersionRange` refuses. */
 export function satisfiesVersion(version: string, range: string): boolean {
   const parsed = parse(version)

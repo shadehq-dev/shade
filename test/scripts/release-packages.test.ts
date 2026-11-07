@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import { afterAll, describe, expect, it } from 'vitest'
-import { closureOf, exportedAs, exportTarget, importedModules, LICENCE, licenceProblems, NPM_REGISTRY, packedProblems, releaseOptions, releasePackages, shadeVersion, stagePlan, stagePlans, stagedProblems, tarballPaths, workspacePackages } from '../../scripts/release-packages.mjs'
+import { closureOf, exportedAs, exportTarget, importedModules, LICENCE, licenceProblems, NPM_REGISTRY, packedProblems, publishSelection, releaseOptions, releasePackages, shadeVersion, stagePlan, stagePlans, stagedProblems, tarballPaths, workspacePackages } from '../../scripts/release-packages.mjs'
 
 /*
  * The release of the SDK and the framework packages (decisions 0009, 0020; `pnpm release:packages`). Publishing needs
@@ -202,13 +202,63 @@ describe('staging a package to publish', () => {
   })
 
   it('is a dry run unless told to publish', () => {
-    expect(releaseOptions([])).toEqual({ dryRun: true, registry: NPM_REGISTRY })
-    expect(releaseOptions(['--dry-run'])).toEqual({ dryRun: true, registry: NPM_REGISTRY })
-    expect(releaseOptions(['--registry', 'https://other.example.org/'])).toEqual({ dryRun: true, registry: 'https://other.example.org/' })
-    expect(releaseOptions(['--publish'])).toEqual({ dryRun: false, registry: NPM_REGISTRY })
+    expect(releaseOptions([])).toEqual({ dryRun: true, registry: NPM_REGISTRY, adapters: [] })
+    expect(releaseOptions(['--dry-run'])).toEqual({ dryRun: true, registry: NPM_REGISTRY, adapters: [] })
+    expect(releaseOptions(['--registry', 'https://other.example.org/'])).toEqual({ dryRun: true, registry: 'https://other.example.org/', adapters: [] })
+    expect(releaseOptions(['--publish'])).toEqual({ dryRun: false, registry: NPM_REGISTRY, adapters: [] })
+    expect(releaseOptions(['--publish', '--adapter', 'next', '--adapter', '@shadestack/nuxt'])).toEqual({ dryRun: false, registry: NPM_REGISTRY, adapters: ['next', '@shadestack/nuxt'] })
     expect(() => releaseOptions(['--publish', '--registry'])).toThrow('--registry needs an https:// address')
+    expect(() => releaseOptions(['--publish', '--adapter'])).toThrow('--adapter needs an adapter\'s name')
+    expect(() => releaseOptions(['--adapter', '--publish'])).toThrow('--adapter needs an adapter\'s name')
     expect(() => releaseOptions(['--publish', '--dry-run'])).toThrow('not both')
     expect(() => releaseOptions(['--pubish'])).toThrow('Unknown argument --pubish')
+  })
+})
+
+describe('a framework adapter\'s own version line (decision 0009 point 7)', () => {
+  const adapter = (fields: Record<string, unknown>) => json({ name: '@x/next', version: '2.3.0', versioning: 'own', license: 'Apache-2.0', private: true, type: 'module', exports: { '.': './src/index.ts' }, publishConfig: { access: 'public' }, peerDependencies: { '@x/shade': '^0.4.0', 'fw': '^1.0.0' }, devDependencies: { '@x/shade': 'workspace:*' }, ...fields })
+  const plan = () => {
+    const workspace = workspacePackages(repo)
+    return stagePlan(workspace.find(each => each.manifest.name === '@x/next')!, workspace, '0.4.0', undefined, repo)
+  }
+  write('packages/next/src/index.ts', 'export { blocks } from \'@x/shade/blocks\'\nexport const framework = () => import(\'fw\')\n')
+
+  it('stages an adapter at its own version, with SHADE\'s packages as peers in the range it supports', () => {
+    write('packages/next/package.json', adapter({}))
+    write('packages/next/CHANGELOG.md', '# @x/next\n\n## 2.3.0\n\n- For fw 1.\n\n## 2.2.0\n')
+    const staged = plan()
+    expect(staged.problems).toEqual([])
+    expect(staged.packageJson).toMatchObject({ version: '2.3.0', dependencies: {}, peerDependencies: { '@x/shade': '^0.4.0', 'fw': '^1.0.0' } })
+    expect(staged.packageJson).not.toHaveProperty('versioning')
+    expect(staged.files.map(file => file.to)).toEqual(['src/index.ts', 'CHANGELOG.md'])
+  })
+
+  it('refuses an adapter that depends on SHADE\'s packages, gives them different ranges, leaves out SHADE\'s version, or has no changelog section for its version', () => {
+    write('packages/next/package.json', adapter({ version: '2.4.0', dependencies: { '@x/shade': 'workspace:*' }, peerDependencies: { fw: '^1.0.0' } }))
+    expect(plan().problems).toEqual([
+      '@x/next depends on @x/shade; an adapter takes SHADE\'s packages as peers, with the SHADE versions it supports',
+      '@x/next: no peer on SHADE\'s packages says which SHADE versions it supports',
+      '@x/next: its CHANGELOG.md has no section for 2.4.0 (## 2.4.0)'
+    ])
+    write('packages/next/package.json', adapter({ peerDependencies: { '@x/shade': '^0.3.0', '@x/sdk': '^0.4.0', 'fw': '^1.0.0' } }))
+    expect(plan().problems).toEqual([
+      '@x/next: its peers on SHADE\'s packages have different ranges (@x/shade ^0.3.0, @x/sdk ^0.4.0); give them one',
+      '@x/next supports SHADE ^0.3.0, which leaves out SHADE 0.4.0: release it with a range that holds 0.4.0'
+    ])
+    write('packages/next/package.json', adapter({ version: 'next', peerDependencies: { '@x/shade': 'latest', 'fw': '^1.0.0' } }))
+    rmSync(join(repo, 'packages/next/CHANGELOG.md'))
+    expect(plan().problems).toEqual([
+      '@x/next: its version "next" is no version',
+      '@x/next: "latest" is no range of SHADE versions',
+      '@x/next: it has no CHANGELOG.md'
+    ])
+  })
+
+  it('publishes SHADE\'s packages together, and an adapter only alone', () => {
+    const manifests = [{ name: '@x/shade' }, { name: '@x/sdk' }, { name: '@x/next', versioning: 'own' }, { name: '@x/nuxt', versioning: 'own' }]
+    expect(publishSelection(manifests)).toEqual(['@x/shade', '@x/sdk'])
+    expect(publishSelection(manifests, ['next', '@x/nuxt', 'next'])).toEqual(['@x/next', '@x/nuxt'])
+    expect(() => publishSelection(manifests, ['shade'])).toThrow('shade is no framework adapter (@x/next, @x/nuxt)')
   })
 })
 

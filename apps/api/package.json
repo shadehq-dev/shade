@@ -14,7 +14,8 @@
     "openapi:export": "tsx src/console/openapi.ts",
     "collections:generate": "tsx src/console/generate-collections.ts",
     "plugin:keys": "tsx src/console/plugin-keys.ts",
-    "plugin:sign": "tsx src/console/sign-plugin.ts"
+    "plugin:sign": "tsx src/console/sign-plugin.ts",
+    "test": "node ../../scripts/test-package.mjs"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.5",
