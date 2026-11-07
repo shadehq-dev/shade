@@ -10,9 +10,9 @@ import { hostRefusal } from './host'
 import { services } from './services.sql'
 
 /*
- * What the client's services keep about people (decisions 0018 and 0024 point 8; shade-host plan step H5). A service
- * that declares `personalData` answers find and erase through the host (its fixed paths, shade-host's README), so an
- * admin's lookup, export and erase and a user's own download reach it like any other source:
+ * What the client's services keep about people (decisions 0018 and 0024 point 8; shade-services plan step H5). A
+ * service that declares `personalData` answers find and erase through the host (its fixed paths, shade-services'
+ * README), so an admin's lookup, export and erase and a user's own download reach it like any other source:
  * - `kept: 'person'`: by the person's email address;
  * - `kept: 'user'`: by the ids of the person's user accounts, read before anything is erased.
  * Only approved services with personal data are asked. One that cannot answer (no host, not running, failing) fails the
@@ -40,7 +40,7 @@ function subjectFor(kept: 'user' | 'person', email: string, accountIds: readonly
 
 /** The host, or CONFLICT naming the service whose personal data no host can reach. */
 function hostFor(ctx: ServiceContext, name: string): ServiceHost {
-  if (!ctx.host) throw conflict({ key: 'services.errors.personalDataNoHost', params: { name } }, `The service ${name} keeps personal data, and no host is set up to reach it: set SHADE_HOST_URL and SHADE_HOST_TOKEN`)
+  if (!ctx.host) throw conflict({ key: 'services.errors.personalDataNoHost', params: { name } }, `The service ${name} keeps personal data, and no host is set up to reach it: set SHADE_SERVICES_URL and SHADE_SERVICES_TOKEN`)
   return ctx.host
 }
 

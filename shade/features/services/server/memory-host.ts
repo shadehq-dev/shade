@@ -1,7 +1,7 @@
 import { ServiceHostError, type HostedService, type PersonalDataSubject, type ServiceHost, type ServiceHostAnswer, type ServiceHostCall, type ServiceMetricSample } from '../../../kernel/ports'
 
 /*
- * A host in memory for tests (decision 0024): what shade-host keeps and answers, without Docker. A started service
+ * A host in memory for tests (decision 0024): what shade-services keeps and answers, without Docker. A started service
  * runs at once; a call answers what `answer` says (an echo by default); personal data is what `kept` holds, by email
  * address or user id; the token each start brought is in `tokens`, its log lines in `logs` and its samples in
  * `samples`. `failNext` makes the next request fail with the host's error, as a host that is down or refuses.

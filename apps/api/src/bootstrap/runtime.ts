@@ -134,7 +134,7 @@ export interface Runtime {
   readonly previews: PreviewTokens
   /** Trusted plugins' thread tasks (decision 0010 point 26), when the server knows its thread entry. */
   readonly threadTasks?: ThreadTasks
-  /** The host of the client's services (decision 0024): the adapter `host` on SHADE_HOST_URL, or none. */
+  /** The host of the client's services (decision 0024): the adapter `host` on SHADE_SERVICES_URL, or none. */
   readonly serviceHost?: ServiceHost
   /** Hook runner that waits for the plugins to load. */
   hooks: HookRunner

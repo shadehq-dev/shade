@@ -18,7 +18,7 @@ import { hostRefusal, lockServices, notOnHost, registerOnHost } from './host'
 import { services } from './services.sql'
 
 /*
- * The client's services (decision 0024; shade-host plan step H2): an admin registers a service's declaration
+ * The client's services (decision 0024; shade-services plan step H2): an admin registers a service's declaration
  * (`service.json`), approves it after signing in again, and may revoke it. Approving gives the service a token of its
  * own (`api_tokens`, kind `service`), which acts as the service with exactly the actions its declaration uses
  * (`serviceActor`, `can`), never one a plugin may not hold (`isForbiddenToPlugins`). Revoking deletes the token. With

@@ -3,11 +3,11 @@ import { expect, test } from '../test'
 import { toasts } from '../helpers'
 
 /*
- * The Services screen (decision 0024; shade-host plan step H2): an admin pastes a service's declaration, reviews what
- * it asks for, signs in again with the password and a passkey (Chromium's virtual authenticator), types its name and
- * approves it; on the host (a stand-in for shade-host, fake-host.ts) it is started, which hands the host a token of
- * the service's own that reads the content API (step H6: never shown, since this instance has a host), its log and use
- * are read, and it is stopped; revoking takes the token away and the service off the host.
+ * The Services screen (decision 0024; shade-services plan step H2): an admin pastes a service's declaration, reviews
+ * what it asks for, signs in again with the password and a passkey (Chromium's virtual authenticator), types its name
+ * and approves it; on the host (a stand-in for shade-services, fake-host.ts) it is started, which hands the host a
+ * token of the service's own that reads the content API (step H6: never shown, since this instance has a host), its log
+ * and use are read, and it is stopped; revoking takes the token away and the service off the host.
  */
 
 /** Contexts made with `browser.newContext` inherit the project's admin session; these start signed out. */

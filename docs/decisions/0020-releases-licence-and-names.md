@@ -117,7 +117,7 @@ What changed against the old records:
      access to `shade-docs` (public from the first stable release).
 3. **Licence** (old 0023, old 0073; Dimitri, 28 October 2026). Not legal advice.
    - **SHADE's code is under the Apache License 2.0** (`Apache-2.0`): core and the apps, the SDK and the framework
-     packages, the official plugins (`shade-plugin-*`), `shade-docs`, `shade-site` and `shade-host`
+     packages, the official plugins (`shade-plugin-*`), `shade-docs`, `shade-site` and `shade-services`
      ([0024](0024-a-host-for-client-code.md)). Each version is Apache-2.0 from the day it is published; there is no
      change date and no change licence. `shade-workspace` has no licence: it only gathers the other repositories to
      work on them together.
@@ -136,7 +136,7 @@ What changed against the old records:
      (`git commit -s`, `CONTRIBUTING.md`); no contributor agreement, since there is no later licence choice for one to
      keep.
    - **Repositories public at the first stable release:** `shade`, `shade-docs`, `shade-site`, `shade-plugin-website`
-     and `shade-host`, so anyone can run SHADE with a website and client services from public code, as the docs
+     and `shade-services`, so anyone can run SHADE with a website and client services from public code, as the docs
      describe. Each has `LICENSE`, `NOTICE`, `SECURITY.md`, `CONTRIBUTING.md` and a README, and its whole history is
      scanned for secrets, before it goes public (`shade` on 19 October 2026 with gitleaks: no real secrets; four test
      fixtures allow-listed in `.gitleaks.toml`); GitHub's private vulnerability reporting and Dependabot alerts are
@@ -257,3 +257,4 @@ What changed against the old records:
 - 7 November 2026: the framework adapters have version lines of their own and are released alone (`--adapter`,
   [0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 7); pull requests run only the packages they change
   and their dependents, main and the nightly run everything, the browser tests by area.
+- 8 November 2026: `shade-host` is renamed `shade-services` ([0024](0024-a-host-for-client-code.md), Name).

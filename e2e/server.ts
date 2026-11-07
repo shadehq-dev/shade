@@ -117,7 +117,7 @@ async function main(): Promise<void> {
   rmSync(uploads, { recursive: true, force: true })
 
   const port = process.env.E2E_SERVER_PORT ?? String(e2ePort(index))
-  // A stand-in for shade-host (decision 0024): the Services screen starts and stops services on it.
+  // A stand-in for shade-services (decision 0024): the Services screen starts and stops services on it.
   const hostToken = randomBytes(32).toString('hex')
   const host = await startFakeHost(hostToken, `http://localhost:${port}`)
   const api = spawn(process.execPath, [serverEntry], {
@@ -150,8 +150,8 @@ async function main(): Promise<void> {
       SHADE_PLUGIN_APPROVAL: 'true',
       // Packages unpack here, outside the source tree.
       PLUGIN_PACKAGES_DIR: `${root}e2e/.data/plugin-packages${index ? `-${index}` : ''}`,
-      SHADE_HOST_URL: host.url,
-      SHADE_HOST_TOKEN: hostToken
+      SHADE_SERVICES_URL: host.url,
+      SHADE_SERVICES_TOKEN: hostToken
     }
   })
   const stop = () => {

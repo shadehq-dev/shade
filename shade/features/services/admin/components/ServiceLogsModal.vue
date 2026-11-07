@@ -2,7 +2,7 @@
 import type { ServiceLogs, ServiceMetrics, ServiceMetricSample } from '../../shared/services'
 
 /**
- * A service's log and use on the host (decision 0024; shade-host plan step H6), for whoever may see the services
+ * A service's log and use on the host (decision 0024; shade-services plan step H6), for whoever may see the services
  * (`services.read`): the last lines it and the host wrote about it (starts, failures, egress decisions, calls), and its
  * use from the samples of the last day: the latest, and the highest CPU and memory. Read again with **Refresh**.
  */

@@ -1,10 +1,11 @@
 import { ServiceHostError, type HostedService, type PersonalDataSubject, type ServiceHost, type ServiceHostCall, type ServiceHostErrorCode, type ServiceMetricSample } from '@shadestack/core/services'
 
 /*
- * The adapter `host` (decisions 0002 point 9 and 0024; shade-host plan step H5): SHADE's side of shade-host's API, on
- * `SHADE_HOST_URL` with `SHADE_HOST_TOKEN` (config.ts). Every request carries the token; the host is the operator's
- * own, on the instance's network, so this is a plain `fetch`, never `pluginFetch`. A host that cannot be reached,
- * refuses the token or answers something else than its API is UNREACHABLE; its own refusals keep their code and words.
+ * The adapter `host` (decisions 0002 point 9 and 0024; shade-services plan step H5): SHADE's side of shade-services'
+ * API, on `SHADE_SERVICES_URL` with `SHADE_SERVICES_TOKEN` (config.ts). Every request carries the token; the host is
+ * the operator's own, on the instance's network, so this is a plain `fetch`, never `pluginFetch`. A host that cannot be
+ * reached, refuses the token or answers something else than its API is UNREACHABLE; its own refusals keep their code
+ * and words.
  */
 
 /** How long one request to the host waits, beyond a call's own time. */
@@ -38,7 +39,7 @@ export function createHostAdapter(options: HostAdapterOptions): ServiceHost {
     } catch (error) {
       throw new ServiceHostError('UNREACHABLE', error instanceof Error && error.name === 'TimeoutError' ? `it did not answer within ${waitMs / 1000} seconds` : `${new URL(base).host} did not answer`)
     }
-    if (response.status === 401) throw new ServiceHostError('UNREACHABLE', 'it refused SHADE_HOST_TOKEN')
+    if (response.status === 401) throw new ServiceHostError('UNREACHABLE', 'it refused SHADE_SERVICES_TOKEN')
     if (response.status === 204) return undefined as T
     const length = Number(response.headers.get('content-length') ?? 0)
     if (length > MAX_ANSWER_BYTES) throw new ServiceHostError('UNREACHABLE', 'its answer is too large')
@@ -46,7 +47,7 @@ export function createHostAdapter(options: HostAdapterOptions): ServiceHost {
     try {
       parsed = await response.json()
     } catch {
-      throw new ServiceHostError('UNREACHABLE', `it answered ${response.status} without JSON: is SHADE_HOST_URL shade-host's address?`)
+      throw new ServiceHostError('UNREACHABLE', `it answered ${response.status} without JSON: is SHADE_SERVICES_URL shade-services' address?`)
     }
     if (response.ok) return parsed as T
     const error = (parsed as { error?: { code?: unknown, message?: unknown } } | null)?.error

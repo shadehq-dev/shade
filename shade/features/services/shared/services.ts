@@ -5,9 +5,10 @@ export type { HostedService, ServiceMetricSample }
 
 /*
  * The client's services (decision 0024): programs in any language that run beside the instance, approved here before
- * anything runs. A service's declaration, `service.json`, mirrors shade-host's (`src/declaration.ts`): what one program
- * is and what it needs, in the words of the capabilities declaration (decision 0008): the hosts it calls (`network`),
- * the SHADE actions its token may perform (`uses`) and the personal data it keeps (`personalData`). Keep both in step.
+ * anything runs. A service's declaration, `service.json`, mirrors shade-services' (`src/declaration.ts`): what one
+ * program is and what it needs, in the words of the capabilities declaration (decision 0008): the hosts it calls
+ * (`network`), the SHADE actions its token may perform (`uses`) and the personal data it keeps (`personalData`). Keep
+ * both in step.
  */
 
 /** A service's name: lowercase letters, digits and dashes, as a plugin's. */
@@ -109,8 +110,8 @@ export interface ServiceSecondFactors {
 }
 
 /**
- * The host as the Services screen sees it (decision 0024; shade-host plan step H5): not set up (no `SHADE_HOST_URL`
- * and `SHADE_HOST_TOKEN`), not reachable (with why), or the services it holds, by name.
+ * The host as the Services screen sees it (decision 0024; shade-services plan step H5): not set up (no
+ * `SHADE_SERVICES_URL` and `SHADE_SERVICES_TOKEN`), not reachable (with why), or the services it holds, by name.
  */
 export type ServiceHostState
   = | { configured: false }
@@ -118,13 +119,13 @@ export type ServiceHostState
     | { configured: true, reachable: true, services: Record<string, HostedService> }
 
 /**
- * The `services` capability (decision 0024 point 5; shade-host plan step H5): the services a trusted plugin may call
- * with `callService`, by name. A new name is a new line, so an update that adds one asks again.
+ * The `services` capability (decision 0024 point 5; shade-services plan step H5): the services a trusted plugin may
+ * call with `callService`, by name. A new name is a new line, so an update that adds one asks again.
  */
 export const ServicesParamsSchema = z.strictObject({ names: z.array(ServiceName).min(1).max(20) })
 export type ServicesParams = z.infer<typeof ServicesParamsSchema>
 
-/** The request headers a call may carry to a service (shade-host's list); any other is refused. */
+/** The request headers a call may carry to a service (shade-services' list); any other is refused. */
 export const SERVICE_CALL_HEADERS = ['accept', 'accept-language', 'content-type', 'if-match', 'if-modified-since', 'if-none-match'] as const
 
 /** The most a call's body may be: 1 MB, as the host takes. */
