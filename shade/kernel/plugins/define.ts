@@ -366,6 +366,14 @@ export interface ShadePlugin<N extends string = string> {
    */
   processes?: readonly PluginProcess[]
   /**
+   * Thread tasks (decision 0010 point 26): work a trusted plugin runs in a worker thread with a time and a memory
+   * budget, so it never holds up the API (the website's accessibility check). Trusted plugins only. Each is a function
+   * of plain data that returns plain data (both cross to the thread and back as structured clones), started with
+   * `runThreadTask(ctx, name, input, { timeoutMs, memoryMb })`: the thread loads the plugin's entry, runs the task and
+   * ends; it gets no database, no context and no environment.
+   */
+  threadTasks?: Readonly<Record<string, PluginThreadTask>>
+  /**
    * The plugin's own health check (decision 0010 point 23), for what only it knows, such as an expired provider key:
    * `(ctx, signal) => Promise<{ ok, note? }>`. The worker calls it every 5 minutes as the plugin's own actor, with a
    * 10 s limit (`signal` aborts then); no answer in time, or throwing, counts as unhealthy. The Plugins page shows it
@@ -380,6 +388,12 @@ export interface ShadePlugin<N extends string = string> {
  * the rest of a plugin's health itself; this is only what the plugin alone knows.
  */
 export type PluginHealthCheck = (ctx: ServiceContext, signal: AbortSignal) => Promise<{ ok: boolean, note?: string }>
+
+/**
+ * A plugin's thread task (decision 0010 point 26): its input as plain data, and what it returns (or resolves to) as
+ * plain data. It runs in a worker thread of its own, without SHADE's context: what it needs comes in its input.
+ */
+export type PluginThreadTask = (input: unknown) => unknown
 
 /**
  * How long a public `GET` route's answer may be cached (`PluginRoute.cache`, decision 0010 point 22): SHADE sets
@@ -435,7 +449,7 @@ export function routeLiveProblems(route: { method: string, auth?: unknown, answe
 /** The core parts: the parts of a manifest the kernel itself handles; every other key is a feature part (`manifest-parts.ts`). */
 export const CORE_PARTS: readonly string[] = [
   'name', 'version', 'description', 'shade', 'requires', 'shares', 'contributes', 'accepts', 'capabilities', 'onEnable', 'onDisable', 'onUninstall', 'guards',
-  'db', 'server', 'permissions', 'uses', 'hooks', 'sandbox', 'schedules', 'processes', 'allowedSources', 'health'
+  'db', 'server', 'permissions', 'uses', 'hooks', 'sandbox', 'schedules', 'processes', 'threadTasks', 'allowedSources', 'health'
 ]
 
 /** One finding of a plugin's `guards`. `message` is shown to the admin as is (a translation key also works). */

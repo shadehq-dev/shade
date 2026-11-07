@@ -45,6 +45,12 @@ and why; the threat model's row on renames is proven by the migration's test.
 `svg`, a package of its own without dependencies (`@shadestack/svg`), holding the SVG upload allow-list that was
 `@shadestack/tree/svg`, so core's media library no longer needs the node tree for it.
 
+*Amended* on 7 November 2026 (the website editor's engine out of core, step 3): point 5's thread checks
+(`ThreadChecks`, `ctx.checks`, `createThreadChecks`, `inThreadChecks`) are replaced by trusted plugins' thread tasks
+(`ThreadTasks`, `ctx.threadTasks`, `runThreadTask`; [0010](0010-services-shade-gives-plugins.md) point 26), made by
+the API (`apps/api/src/threads/task-threads.ts`, entry `task-thread.mjs`); point 18's table keeps the names naming
+pull request 11 gave.
+
 ## Context
 The code went through several shapes:
 - **The backend's language.** Go or Rust would use less memory per request on small servers (old 0001). In phase 11 the

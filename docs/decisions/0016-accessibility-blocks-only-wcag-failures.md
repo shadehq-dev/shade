@@ -5,6 +5,14 @@ checked on the tree) and old 0072 (only WCAG failures block), with the accessibi
 implemented axe checks, the server run of old 0059 point 2, old 0063's images without alt, and the website editor plan's
 security rule 5 and step B6.
 
+*Amended* on 7 November 2026 (the website editor's engine moves out of core, step 3): the server's check is the
+website plugin's own, its thread task `accessibility` ([0010](0010-services-shade-gives-plugins.md) point 26) in a
+worker thread with the same 30-second budget, at most two at once per API process; core's `checkAccessibilityOnServer`
+and `dist/accessibility-thread.mjs` are gone. It no longer runs `validateTree` before the check at publish: the
+page's content check (`website:tree`) runs at publish against the library as it is now and refuses first. A draft
+the editor sends is still checked against the library before it is checked. Errors still block and warnings stay
+warnings (below).
+
 *Amended* on 7 November 2026 (Dimitri, 7 November 2026: warnings stay warnings, and the editor lists them): a publish from the visual editor that has warnings opens its Accessibility panel with them, under "Published, with accessibility warnings", each one that names an element of the page selecting it. The publish has gone through first: warnings never stop or delay it. The list is the check on the saved tree just published, since a publish's answer doesn't carry its warnings; a header's or footer's too, as it is checked alone. This is the publish dialog *Consequences* called for.
 
 *Amended* on 30 October 2026 (the site's header and footer as trees): the website plugin checks a page with the published header and footer it shows as the layout's parts before and after it, so ids and landmarks count across them, and a header or footer alone around an empty page. The checker knows SHADE's widgets ([0017](0017-frontends-and-the-rendering-core.md)): it trusts a widget's own markup and ARIA, checks what the page puts in its slots, and counts a labelled icon (`shade:icon` with a `label`) as a name; an unknown `shade:` name is `component-missing`.
@@ -167,12 +175,12 @@ What changed from the old records:
    ([0013](0013-website-editing-is-an-official-plugin.md)):
    - with the stored page, its layout parts, the component library (trees, tree ids, defaults; the registered blocks and
      the frontend's code components marked `code: true` from the registry), the styles and the site's languages;
-   - after `validateTree` on the page against the library's interfaces as they are now, which checks attribute values
-     the checker doesn't repeat;
+   - after the page's content check (`website:tree`, which core runs at publish too) against the library's
+     interfaces as they are now, which checks attribute values the checker doesn't repeat;
    - in a worker thread (`node:worker_threads`, no dependency; always named apart from the `worker` container role
-     of [0002](0002-an-instance-anywhere-docker-runs.md)), through `checkAccessibilityOnServer` and
-     `dist/accessibility-thread.mjs`, with a 30-second budget; at most two at once per API process, each with memory
-     limits; a check waiting for its turn counts against its budget;
+     of [0002](0002-an-instance-anywhere-docker-runs.md)), as the website plugin's thread task `accessibility`
+     ([0010](0010-services-shade-gives-plugins.md) point 26), with a 30-second budget; at most two at once per API
+     process, each with memory limits; a check waiting for its turn counts against its budget;
    - as a publish precheck, before the publish's transaction, so it holds no pooled connection or row lock;
    - publishing only when `errors` is empty. A run past the budget, a failed worker and an `internal` error don't
      publish and go to the error log ([0019](0019-errors-alerts-and-security-testing.md)), with the message and never

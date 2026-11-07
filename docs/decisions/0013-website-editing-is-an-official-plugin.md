@@ -282,8 +282,9 @@ What changed from the old records:
       give it, [0009](0009-the-sdk-contract-and-where-plugins-appear.md)); the hook **`onPluginSwitch`** (fired after a
       plugin is switched, with where the admin sent its item pages while it is off); and a collection's `linkable` and
       `templates` options.
-    - **an accessibility check on the server**: `checkAccessibilityOnServer` with the API's worker
-      (`dist/accessibility-thread.mjs`) and its budget; `@shadestack/a11y` is published with SHADE.
+    - **slow work in a worker thread with a budget**: thread tasks (`threadTasks`, `runThreadTask`,
+      [0010](0010-services-shade-gives-plugins.md) point 26, 7 November 2026), which the plugin runs its accessibility
+      check with (`@shadestack/a11y`, published with SHADE, a dependency of the plugin's, no longer of core's).
     - **the versions waiting to be published** (`versionsAwaitingPublish`).
 16. **Core never names the plugin.** The three dependencies on the website's parts went first: the AI's page tools are
     the plugin's through the `mcp` manifest part; delivery gets the layout through the `read` manifest part; redirects
@@ -419,3 +420,7 @@ can't be written the plugin is off without them, and the hook's error goes to th
 - 7 November 2026 (step 2 of that move): the pages' and parts' content is a json field the plugin checks itself
   (`website:tree`, points 12 to 15); core's tree field and the manifest parts `treeComponents`, `treeEmbeds`,
   `treeRoles` and `treeInteractions` are gone.
+- 7 November 2026 (step 3 of that move): the accessibility check runs in the plugin, as its thread task
+  `accessibility` ([0010](0010-services-shade-gives-plugins.md) point 26, point 15); core's `checkAccessibilityOnServer`
+  and its thread entry `dist/accessibility-thread.mjs` are gone, and core no longer depends on `@shadestack/a11y`.
+  The check no longer runs `validateTree` again at publish: the content's own check (`website:tree`) just did.

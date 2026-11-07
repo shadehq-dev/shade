@@ -42,8 +42,11 @@ export type { PluginMcpTool } from '../features/ai/server/mcp/manifest'
 // The capabilities declaration (decision 0008), and the plugin platform's types ahead of the parts that use them
 // (decision 0010): processes, the health check, a route's cache and kv.
 export type { CapabilityData, CapabilityNeed, PluginCapabilities, ProcessParams } from '../kernel/plugins/capabilities'
-export type { PluginHealthCheck, PluginRouteCache } from '../kernel/plugins/define'
+export type { PluginHealthCheck, PluginRouteCache, PluginThreadTask } from '../kernel/plugins/define'
 export type { PluginProcess } from '../kernel/processes/supervisor'
+// Slow work in a worker thread with a time and a memory budget (decision 0010 point 26): the manifest's `threadTasks`.
+export { runThreadTask } from '../kernel/plugins/thread-tasks'
+export type { ThreadTaskResult } from '../kernel/ports'
 export type { KvValue, PluginKv } from '../features/kv/server/kv'
 export type { PluginFile, PluginFileInfo, PluginFiles } from '../features/files/server/files'
 // The admin's parts: pages, sidebar entries and group, dashboard widgets, entry panels, settings sections (decision 0009).
@@ -240,13 +243,12 @@ export type { EntryVersion, PublishedEntry } from '../features/entries/shared/en
 
 /*
  * What a plugin needs to keep a website (decision 0013; the website plugin is the first): its part of the read API, the
- * paths registry, preview tokens, rebuilds, the accessibility check on publish, and its own uses of media.
+ * paths registry, preview tokens, rebuilds, and its own uses of media.
  */
 export type { PluginRead, PluginReadRequest, PluginReadRoute } from '../features/publishing/server/read-api'
 export { requestRebuild, type RebuildBurst, type RebuildTarget } from '../features/publishing/server/rebuild'
 export { createPreviewToken, readPreviewToken } from '../features/preview/server'
 export type { PreviewTokenClaims } from '../kernel/ports'
-export { ACCESSIBILITY_BUDGET_MS, checkAccessibilityOnServer, type ServerAccessibilityResult } from '../features/publishing/server/accessibility'
 export { languagesOf, pathOf, publicAddresses, type AddressMove, type AddressSource, type ItemPaths, type PublishedAddress, type PublishedLanguages } from '../features/paths/server'
 export type { PluginMediaUse, PluginMediaUsers } from '../features/media/server/manifest'
 /**

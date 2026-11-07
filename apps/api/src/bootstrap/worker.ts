@@ -40,9 +40,9 @@ import type { Runtime } from './runtime'
  * (decision 0010 point 19, `startQueues`): the outbox's relay, woken by the `queue` channel and every 5 seconds, and the
  * kernel's `QueueConsumer`.
  *
- * What stays in every container: the accessibility check's worker threads (in the process that publishes, the worker
- * too when a schedule publishes), and the sandbox of untrusted plugins with its 5-second re-read (`Runtime.follow`):
- * the hooks a schedule fires (a scheduled publish) reach untrusted plugins on the worker as they do on the admin.
+ * What stays in every container: trusted plugins' thread tasks (in the process that runs them: the website's
+ * accessibility check in the one that publishes, the worker too when a schedule publishes), and the sandbox of
+ * untrusted plugins with its 5-second re-read (`Runtime.follow`): the hooks a schedule fires (a scheduled publish) reach untrusted plugins on the worker as they do on the admin.
  */
 
 /** This process's name as a holder of leases and in the heartbeat: the container's host name, the process and a random part. */

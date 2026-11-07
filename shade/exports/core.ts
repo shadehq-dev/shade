@@ -36,8 +36,9 @@ export * from '../features/media/server/images'
 export * from '../kernel/permissions'
 export * from '../kernel/protection/protection'
 export * from '../features/preview/server'
-export * from '../features/publishing/server/accessibility'
-export type { PreviewTokenClaims, PreviewTokens, ThreadCheckResult, ThreadChecks } from '../kernel/ports'
+// Trusted plugins' thread tasks (decision 0010 point 26): run through the context's port, made by the API.
+export { runThreadTask, THREAD_TASK_MAX_MEMORY_MB, THREAD_TASK_MAX_TIMEOUT_MS, THREAD_TASK_MEMORY_MB, THREAD_TASK_MIN_MEMORY_MB } from '../kernel/plugins/thread-tasks'
+export type { PreviewTokenClaims, PreviewTokens, ThreadTaskResult, ThreadTaskRun, ThreadTasks } from '../kernel/ports'
 // The plugin platform's ports and the supervisor's thread types (decisions 0003, 0010), for the API's drivers. Its
 // services (capabilities, process status, health) join this entry when built: every service exported
 // here must refuse before it does anything (service-access.test.ts).

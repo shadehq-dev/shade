@@ -26,8 +26,7 @@
     "./sdk": "./sdk/index.ts",
     "./mcp": "./features/ai/server/mcp/index.ts",
     "./plugins": "./exports/plugins.ts",
-    "./fields": "./fields/shared.ts",
-    "./accessibility-thread": "./features/publishing/server/accessibility-thread.ts"
+    "./fields": "./fields/shared.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json && astro check --root . --tsconfig tsconfig.astro.json",
@@ -40,7 +39,6 @@
     "access": "public"
   },
   "dependencies": {
-    "@shadestack/a11y": "workspace:*",
     "@shadestack/plugin-sdk": "workspace:*",
     "@shadestack/styles": "workspace:*",
     "@shadestack/svg": "workspace:*",
