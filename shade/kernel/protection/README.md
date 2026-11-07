@@ -90,10 +90,11 @@ What [Request protection](https://docs.shadehq.dev/guide/users-and-security/prot
 - `apps/api/src/http/middleware/protection.test.ts` (Valkey): 429 with `RateLimit-*` and `Retry-After` headers and
   a separate budget per IP; replay with `Idempotent-Replayed`, 422 for another body, a missing or short key; retry
   after a 5xx; only correctly signed webhooks pass.
-- `apps/api/src/http/csp.test.ts`, `apps/api/src/routes/admin.test.ts`, `packages/astro/src/integrations/content-security.test.ts`: inline
-  scripts allowed by hash (JSON data left out), no `unsafe-inline` scripts, the media, preview and user API
-  origins; the site's policy goes right after `<meta charset>`, once; the preview's header policy with
-  `frame-ancestors`; plugins' outside hosts added, on the site read only from the head.
+- `apps/api/src/http/csp.test.ts`, `apps/api/src/routes/admin.test.ts`, `packages/astro/test/integrations/content-security.test.ts`:
+  inline scripts allowed by hash (JSON data left out), no `unsafe-inline` scripts, the media, preview and user API
+  origins; on the site, `<style>` blocks allowed by hash and no `unsafe-inline` styles; the site's policy goes right
+  after `<meta charset>`, once; the preview's header policy with `frame-ancestors` and inline styles; plugins' outside
+  hosts added, on the site read only from the head.
 - `shade/kernel/content-sources.test.ts` and `shade/kernel/plugins/loader.test.ts`: only `https://` host names
   are accepted; the site gets the hosts of plugins that are on, the admin those of every plugin.
 - `apps/api/src/routes/user.test.ts` (Valkey): visitor sign-ins limited per IP across two containers, the burst
@@ -218,15 +219,17 @@ Facts the guide used to give, kept here for developers.
   the API (`/_nuxt_icon`, installed Lucide set), never the Iconify API. Site
   (`packages/astro/src/integrations/content-security.ts`): after the build every page gets a `<meta
   http-equiv="content-security-policy">` with the hashes of its own inline scripts (plugins' head parts, small module
-  scripts; structured data is not run), `wasm-unsafe-eval` for Pagefind, inline styles, calls to the site and SHADE's
+  scripts; structured data is not run), `wasm-unsafe-eval` for Pagefind, its `<style>` blocks by hash, calls to the site and SHADE's
   user API (`SHADE_USER_URL`, else `SHADE_API_URL`), images also from SHADE's media origin, fonts from the site and the
   media origin (the build copies the theme's web fonts, the preview loads them from SHADE), everything else from the
   site only; a meta policy can't limit framing, Caddy's `X-Frame-Options: SAMEORIGIN` does. The site's `/preview`
   (server-rendered): the middleware (`site/src/middleware.ts`) sends the same policy as a header with the hashes of the
   inline scripts it rendered, plus `frame-ancestors 'self'` and the admin (only the admin may frame drafts); not in
-  `astro dev`. Inline styles (`style-src 'unsafe-inline'`) are allowed on both by design: Nuxt UI writes theme colors
-  at runtime and the site's theme variables and Pagefind are inline; CSS cannot run script, and escaping and the HTML
-  sanitizer prevent injected CSS. Plugins' outside hosts: `allowedSources: { site?, admin? }` by kind (`img`, `media`,
+  `astro dev`. The site's styles are its own files and its pages' `<style>` blocks, by hash (the theme's variables and
+  web fonts, the site's styles): no `unsafe-inline`, and no `style` attributes, which the pages never write (the
+  renderer and the HTML sanitizer leave them out). The preview allows inline styles (`style-src 'unsafe-inline'`):
+  the editor's canvas writes styles as the editor changes them. The admin allows them by design: Nuxt UI writes theme
+  colors at runtime; CSS cannot run script, and escaping and the HTML sanitizer prevent injected CSS. Plugins' outside hosts: `allowedSources: { site?, admin? }` by kind (`img`, `media`,
   `frame`, `connect`, `script`, `style`, `font`), `https://` host names only (optionally a port, or `*.` for
   subdomains; the loader refuses anything else, `shade/kernel/content-sources.ts`); the admin adds every catalog
   plugin's `admin` hosts (the admin is one app); the site adds the `site` hosts of plugins that are on, written by the
