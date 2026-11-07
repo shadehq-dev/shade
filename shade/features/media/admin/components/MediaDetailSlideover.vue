@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { CropMediaInput, FocalPoint, Media, MediaUsage } from '../../shared/media'
-import { ALLOWED_IMAGE_MIME, isImageMime } from '../../shared/media'
+import { isImageMime, uploadAccept } from '../../shared/media'
 
 /**
  * Media details: preview with focal point, alt text (also in the site's other languages), display name, usage, delete.
@@ -17,6 +17,8 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const can = useCan()
+/** What a replacement may be: a file of the same kind (an image for an image, a video for a video, a PDF for a PDF). */
+const replaceAccept = (mime: string) => uploadAccept([/^(image|video|audio)\//.test(mime) ? `${mime.split('/')[0]}/*` : mime])
 const toast = useToast()
 const confirm = useConfirm()
 const { user } = useSession()
@@ -314,7 +316,7 @@ defineShortcuts({
             ref="replaceInput"
             type="file"
             class="sr-only"
-            :accept="media && isImageMime(media.mime) ? ALLOWED_IMAGE_MIME.join(',') : 'application/pdf'"
+            :accept="media ? replaceAccept(media.mime) : ''"
             :aria-label="t('media.detail.replace')"
             data-testid="media-replace-input"
             @change="replace(($event.target as HTMLInputElement).files)"

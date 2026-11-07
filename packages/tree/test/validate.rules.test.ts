@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ComponentInterface, ComponentLookup } from '../src/components'
 import type { Scope } from '../src/expression'
-import { isDomPropertyName } from '../src/html'
+import { attributeSpec, isDomPropertyName } from '../src/html'
 import { placeInside, TOP } from '../src/nesting'
 import type { TreeNode } from '../src/nodes'
 import { bound, el, ex, lit, pathChecker, text, tree } from './testing/helpers'
@@ -90,10 +90,12 @@ describe('DOM clobbering', () => {
 })
 
 describe('media URLs', () => {
-  it('takes audio, video, sources, tracks and posters from the site or https only', () => {
+  it('takes addresses of audio, video, sources and tracks from the site or https only, and posters from the site', () => {
     expect(codes([el('video', { src: 'https://cdn.example/v.mp4', poster: '/uploads/p.jpg' })])).toEqual([])
     expect(codes([el('video', { src: 'http://cdn.example/v.mp4' })])).toEqual(['url'])
     expect(codes([el('video', { poster: 'http://cdn.example/p.jpg' })])).toEqual(['url'])
+    // A poster is an image, as an img's src is: from the media library or the site, never another host.
+    expect(codes([el('video', { poster: 'https://cdn.example/p.jpg' })])).toEqual(['url'])
     expect(codes([el('audio', { src: 'ftp://example.com/a.mp3' })])).toEqual(['url'])
     expect(codes([el('video', {}, [el('source', { src: 'http://cdn.example/v.webm' })])])).toEqual(['url'])
     expect(codes([el('video', {}, [el('track', { src: 'http://cdn.example/t.vtt', kind: 'captions' })])])).toEqual(['url'])
@@ -108,10 +110,21 @@ describe('media URLs', () => {
     expect(codes([el('img', { src: '//tracker.example/pixel.gif' })])).toEqual(['url'])
     expect(codes([el('img', { src: { mediaId: 'not-a-uuid' } })])).toEqual(['structure'])
     expect(codes([el('div', { title: { mediaId: MEDIA_ID } })])).toEqual(['attribute-value'])
-    expect(codes([el('video', { src: { mediaId: MEDIA_ID } })])).toEqual(['attribute-value'])
     const checker = pathChecker()
     expect(codes([el('img', { src: bound('entry.photo') })], { expressions: checker })).toEqual([])
     expect(checker.calls).toEqual([{ expr: 'entry.photo', expected: 'image' }])
+  })
+
+  it('takes video, audio, sources, tracks and posters from the media library too, of the type each takes', () => {
+    const file = { mediaId: MEDIA_ID }
+    expect(codes([el('video', { src: file, poster: file }, [el('source', { src: file }), el('track', { src: file, kind: 'captions' })]), el('audio', { src: file })])).toEqual([])
+    expect(codes([el('video', { src: { mediaId: 'not-a-uuid' } })])).toEqual(['structure'])
+    // What each takes, for the tree field and the renderer, which know the file's type.
+    expect(attributeSpec('video', 'src')).toEqual({ kind: 'media', accept: ['video/*'] })
+    expect(attributeSpec('audio', 'src')).toEqual({ kind: 'media', accept: ['audio/*'] })
+    expect(attributeSpec('source', 'src')).toEqual({ kind: 'media', accept: ['video/*', 'audio/*'] })
+    expect(attributeSpec('track', 'src')).toEqual({ kind: 'media', accept: ['text/vtt'] })
+    expect(attributeSpec('video', 'poster')).toEqual({ kind: 'image' })
   })
 })
 

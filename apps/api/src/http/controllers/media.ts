@@ -1,15 +1,15 @@
 import { cropMedia, deleteMedia, getMedia, getMediaUsage, listMedia, replaceMedia, updateMedia, uploadMedia, validation } from '@shadestack/core/services'
-import { CropMediaInput, MAX_UPLOAD_BYTES, MediaListQuery, UpdateMediaInput } from '@shadestack/core/schema'
+import { CropMediaInput, MAX_PLAYABLE_UPLOAD_BYTES, MAX_UPLOAD_BYTES, MediaListQuery, UpdateMediaInput } from '@shadestack/core/schema'
 import type { Ctx } from '../env'
 import { body, param, query } from '../input'
 import { limitBody } from '../middleware/body-limit'
 
-/** Several files per request are allowed; the service still checks each file's size. */
+/** Several files per request are allowed (200 MB, so one video of 100 MB fits); the service checks each file's size. */
 const UPLOAD_REQUEST_LIMIT = MAX_UPLOAD_BYTES * 10
 
 /** Route middleware: the larger body limits of the two upload routes (the API's default is BODY_LIMIT_BYTES). */
 export const uploadLimit = limitBody(UPLOAD_REQUEST_LIMIT, 'api.errors.uploadTooLarge', 'Upload too large')
-export const replaceLimit = limitBody(MAX_UPLOAD_BYTES + 64 * 1024, 'api.errors.uploadTooLarge', 'Upload too large')
+export const replaceLimit = limitBody(MAX_PLAYABLE_UPLOAD_BYTES + 64 * 1024, 'api.errors.uploadTooLarge', 'Upload too large')
 
 /** The media library (routes/api.ts: /api/media). */
 export const index = async (c: Ctx) => c.json(await listMedia(c.var.ctx, query(c, MediaListQuery)))

@@ -5,7 +5,10 @@ import type { Config } from '../../config'
 import type { AppEnv } from '../env'
 
 /** Only these extensions are ever served from the upload folder (the formats media can produce). */
-const ALLOWED_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif', 'svg', 'pdf', 'woff2'])
+const ALLOWED_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif', 'svg', 'pdf', 'woff2', 'mp4', 'webm', 'mp3', 'vtt'])
+
+/** Video and audio, played by the browser's own player when opened on their own. */
+const PLAYABLE = new Set(['mp4', 'webm', 'mp3'])
 
 /*
  * /uploads/* (routes/web.ts) — files of the local storage driver, for the admin (thumbnails) and the site's /preview,
@@ -21,12 +24,17 @@ export const headers: MiddlewareHandler<AppEnv> = async (c, next) => {
   await next()
   c.header('cache-control', 'public, max-age=31536000, immutable')
   c.header('x-content-type-options', 'nosniff')
-  // Images need nothing; a PDF needs the browser's viewer, which `default-src 'none'` would block. An SVG, checked on
-  // upload, gets the SVG policy: opened on its own it runs and loads nothing, in a sandbox of its own.
+  // Images need nothing; a PDF needs the browser's viewer, and a video or audio file its player, which `default-src
+  // 'none'` would block. An SVG, checked on upload, gets the SVG policy: opened on its own it runs and loads nothing, in
+  // a sandbox of its own.
   if (extension === 'svg') c.header('content-security-policy', SVG_CSP)
-  else if (extension !== 'pdf') c.header('content-security-policy', 'default-src \'none\'')
-  // A browser loads a web font from another origin only with CORS: the site's /preview loads the theme's fonts here.
-  if (extension === 'woff2') c.header('access-control-allow-origin', '*')
+  else if (extension !== 'pdf' && !PLAYABLE.has(extension)) c.header('content-security-policy', 'default-src \'none\'')
+  // Captions (WebVTT) are text the static server has no type for: named `text/vtt`, so with `nosniff` and `default-src
+  // 'none'` a browser never reads one as a page.
+  if (extension === 'vtt' && c.res.ok) c.header('content-type', 'text/vtt; charset=utf-8')
+  // A browser loads a web font or a captions track from another origin only with CORS: the site's /preview loads the
+  // theme's fonts and a video's captions here.
+  if (extension === 'woff2' || extension === 'vtt') c.header('access-control-allow-origin', '*')
 }
 
 /** The files themselves, from STORAGE_LOCAL_ROOT. */

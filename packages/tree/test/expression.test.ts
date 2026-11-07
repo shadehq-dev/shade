@@ -182,8 +182,8 @@ describe('createExpressionChecker: known URLs', () => {
   })
 
   it('uses each attribute\'s own schemes, and links\' for a link property', () => {
-    expect(issues([el('video', { controls: lit(true), poster: bound('\'http://example.com/a.jpg\'') })])).toMatchObject([{ path: 'nodes.0.attributes.poster.expression', message: expect.stringMatching(/http: are not allowed/) }])
-    expect(issues([el('video', { controls: lit(true), poster: bound('\'https://example.com/a.jpg\'') })])).toEqual([])
+    expect(issues([el('video', { controls: lit(true), src: bound('\'http://example.com/a.mp4\'') })])).toMatchObject([{ path: 'nodes.0.attributes.src.expression', message: expect.stringMatching(/http: are not allowed/) }])
+    expect(issues([el('video', { controls: lit(true), src: bound('\'https://example.com/a.mp4\'') })])).toEqual([])
     expect(issues([el('blockquote', { cite: bound('\'mailto:a@example.com\'') })])).toMatchObject([{ message: expect.stringMatching(/mailto: are not allowed/) }])
     const lookup: ComponentLookup = name => name === 'card' ? { props: { link: { type: 'link' } }, slots: {} } : undefined
     const card: TreeNode = { id: 'card', type: 'component', component: 'card', props: { link: bound('\'javascript:alert(1)\'') } }

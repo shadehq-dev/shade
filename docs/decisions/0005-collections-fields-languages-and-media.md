@@ -91,7 +91,9 @@ What changed against the old records:
      sources (point 10), through `setTreeDataChecks`.
    - A stored value is read as a tree with `asNodeTree`, `isNodeTree` and `emptyNodeTree` (`shade/fields/tree`). Its
      media and its links to entries are found anywhere in it (`findMediaReferences`, `findEntryLinks` in
-     `shade/fields/references.ts`); an image must be from the media library.
+     `shade/fields/references.ts`); a file must be of the kind its place takes (an image for an image's `src`, a
+     video's `poster` and an image property, a video, audio or WebVTT file for a video's, an audio's, a source's or a
+     track's `src`; [0014](0014-pages-are-a-typed-node-tree.md) point 5).
    - A tree keeps every language in its own texts (point 7), so it has no column in `_locales`.
 7. **Every collection is multi-language.**
    - **Languages are a site setting**: `languages: { default, others: [{ code, visible }] }`. A code is a language with
@@ -134,6 +136,17 @@ What changed against the old records:
      documents (no variants, no alt text needed); WOFF2 web fonts are kept for plugins that use them. Files are replaced
      and cropped in place (same id, alt text and focal point). A used item cannot be deleted; an unused one goes with
      every stored file, and files the storage would not delete are remembered and deleted later.
+   - Amended 7 November 2026: video (MP4, WebM), audio (MP3) and captions (WebVTT) are media too, for the website's
+     `video`, `audio`, `source` and `track`. Each is recognised by its signature, never by what it claims: MP4 an
+     `ftyp` box at offset 4 with a video brand (not audio-only `M4A ` or QuickTime), WebM an EBML header whose DocType
+     is `webm`, MP3 an ID3 tag or a Layer III frame header, WebVTT UTF-8 text starting with `WEBVTT` (after an optional
+     byte order mark) (`shade/features/media/server/sniff.ts`). They are kept as uploaded: no re-encoding, no variants,
+     and their metadata stays (stripping it would need a new dependency); the upload screen tells editors so. Video and
+     audio may be 100 MB a file (`MAX_PLAYABLE_UPLOAD_BYTES`); images, PDFs, fonts and captions keep 20 MB, and a
+     request keeps 200 MB, so one video fits. A file is replaced only by one of its own kind (a video by a video).
+     `/uploads` serves them with `nosniff`: video and audio without a content policy (opened on their own they play in
+     the browser's player, which `default-src 'none'` would block), captions as `text/vtt` with `default-src 'none'`
+     (text that never runs as a page) and CORS, which a captions track loaded from another origin needs.
    - Media is stored on the local volume or in an S3-compatible bucket (AWS, Scaleway, Hetzner, Cloudflare R2, MinIO,
      RustFS), behind `FilesDriver`, the `files` port's drivers (`shade/features/media/server/files/`, on the service
      context as `ctx.files`). Nothing outside the driver knows which client it is. The local volume serves one container
@@ -236,6 +249,7 @@ What changed against the old records:
 | A data token reaching other collections, writing with a read grant, or reaching collections with addresses | Grants per collection; collections with addresses refused | `apps/api/src/routes/data.test.ts`: "refuses everything else: other collections, writing with a read grant, no token", "needs collections for a data token, and only for a data token" |
 | S3 errors leaking credentials, or keys escaping the prefix | Errors name action, key, status and code only; unsafe keys refused | `shade/features/media/server/files/s3.test.ts`: "refuses unsafe keys and reports S3 errors without credentials" |
 | A file claiming to be an image | The type is sniffed from the content | `shade/features/media/server/media.test.ts`: "refuses files that are not allowed images, whatever they claim" |
+| A page or script uploaded as a video, audio or captions, or a huge file | Signatures checked, never the claimed type; captions served as `text/vtt` with `nosniff` and `default-src 'none'`; 100 MB for video and audio, 20 MB for the rest | `shade/test/features/media/server/sniff.test.ts`: "knows WebVTT: UTF-8 text starting with WEBVTT, after an optional byte order mark"; `media.test.ts`: "keeps video, audio and captions as uploaded, by their signature, with a larger limit for video and audio"; `apps/api/test/http/middleware/uploads.test.ts`: "serves a video for the browser's player, and captions as text/vtt that never runs as a page" |
 | Deleting media that is still used | Usage from the usage registry guards deletes | `media.test.ts`: "reports usage, guards deletes and rebuilds the site when live images change"; `shade/test/features/usage/server/usage.test.ts`: "has the answers of the entries part once SHADE has loaded" |
 | Changing the default language under existing content | Settings refuse it once there is content | `shade/features/settings/server/languages.test.ts`: "fixes the default language once there is content" |
 | A translation changing structure, or two entries with one slug in a language | Other languages write translatable text only; translated slugs unique per language | `shade/features/entries/server/translations.test.ts`: "only changes translatable text and refuses anything else", "keeps translated slugs unique per language" |
@@ -272,3 +286,4 @@ What the tree's gate refuses beyond this (scripts, embeds, bindings) is in [0014
   sources (C4a); a component's `source` property (C5b).
 - 29 October 2026: blocks removed (editor plan C9): the blocks field, the block registry and data blocks; the fixture
   collections' blocks fields became tree fields.
+- 7 November 2026: video, audio and captions in the media library (point 8), each of its kind in a tree (point 6).

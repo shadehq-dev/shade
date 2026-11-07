@@ -1,4 +1,4 @@
-import { ExpressionError, isRecord, SITE_ONLY, WEB_SCHEMES, type Runtime } from '@shadestack/expressions/evaluation'
+import { ExpressionError, isRecord, MEDIA_SCHEMES, SITE_ONLY, WEB_SCHEMES, type Runtime } from '@shadestack/expressions/evaluation'
 import type { AttributeSpec, ImageLiteral } from '@shadestack/tree'
 
 /*
@@ -112,6 +112,9 @@ export function attributeValue(spec: AttributeSpec, value: unknown, context: Att
       if (typeof value === 'string') return context.runtime.url(value, SITE_ONLY)
       if (isRecord(value) && typeof value.mediaId === 'string') return mediaUrl({ mediaId: value.mediaId }, context).url
       throw new ExpressionError('type', 'The attribute takes an image from the media library or an address on the site')
+    case 'media':
+      // A media library file's type is checked on the server (resolve-element.ts).
+      return context.runtime.url(addressOf(value, context), MEDIA_SCHEMES)
     case 'number': {
       if (typeof value !== 'number' || !Number.isFinite(value)) throw new ExpressionError('type', 'The attribute takes a number')
       const problem = rangeProblem(spec, value)

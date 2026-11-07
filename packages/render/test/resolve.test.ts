@@ -137,6 +137,27 @@ describe('resolvePage: URLs (every URL place through the runtime\'s url)', () =>
     expect(html([el('i', 'img', { src: 'http://localhost:3000/uploads/a.jpg' })])).toBe('<img alt="">')
   })
 
+  it('resolves media library video, audio and captions to their address, of the type each place takes', () => {
+    const files: Record<string, { url: string, type?: string }> = {
+      '11111111-1111-4111-8111-111111111111': { url: 'https://admin.example/intro.mp4', type: 'video/mp4' },
+      '22222222-2222-4222-8222-222222222222': { url: 'https://admin.example/intro.vtt', type: 'text/vtt' },
+      '33333333-3333-4333-8333-333333333333': { url: 'https://admin.example/poster.jpg', type: 'image/jpeg', width: 1280 } as { url: string, type: string },
+      '44444444-4444-4444-8444-444444444444': { url: 'https://admin.example/prijslijst.pdf', type: 'application/pdf' }
+    }
+    const media = (id: string) => files[id]
+    const [video, captions, poster, pdf] = Object.keys(files).map(mediaId => ({ mediaId }))
+    // The file's own address, no srcset: a video plays one file, its poster is one picture.
+    expect(html([el('v', 'video', { src: video!, poster: poster!, controls: true }, [el('t', 'track', { src: captions!, kind: 'captions', srclang: 'nl' })])], { media }))
+      .toBe('<video src="https://admin.example/intro.mp4" poster="https://admin.example/poster.jpg" controls><track src="https://admin.example/intro.vtt" kind="captions" srclang="nl"></video>')
+    expect(html([el('a', 'audio', { controls: true }, [el('s', 'source', { src: video! })])], { media })).toBe('<audio controls><source src="https://admin.example/intro.mp4"></audio>')
+    // A file of another type is left out and reported: a PDF as a video, a video as captions or as an image.
+    const result = render([el('v', 'video', { src: pdf!, poster: video! }, [el('t', 'track', { src: video!, kind: 'captions' })])], { media })
+    expect(pageHtml(result)).toBe('<video><track kind="captions"></video>')
+    expect(result.issues.map(issue => issue.place)).toEqual(['attributes.src', 'attributes.poster', 'attributes.src'])
+    // An address of another host still works for a video; a file no longer in the library is left out.
+    expect(html([el('v', 'video', { src: { mediaId: '55555555-5555-4555-8555-555555555555' } })], { media })).toBe('<video></video>')
+  })
+
   it('offers a media library image\'s other formats in a picture, with the sizes the tree gives', () => {
     const PHOTO = '33333333-3333-4333-8333-333333333333'
     const media = (id: string) => id === PHOTO

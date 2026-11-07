@@ -1,7 +1,7 @@
 import { registerCoreSchedule } from '../../../kernel/schedules/registry'
 import { randomUUID } from 'node:crypto'
 import type { DbOrTx } from '../../../kernel/db'
-import { ALLOWED_IMAGE_MIME, CropMediaInput, MAX_SVG_BYTES, SVG_MIME, type SvgRefusal, IMAGE_VARIANT_WIDTHS, MAX_UPLOAD_BYTES, MediaListQuery, UpdateMediaInput, type Media, type MediaUsage, type MediaVariant, type VariantFormat } from '../shared/media'
+import { ALLOWED_IMAGE_MIME, CropMediaInput, MAX_SVG_BYTES, SVG_MIME, type SvgRefusal, IMAGE_VARIANT_WIDTHS, maxUploadBytes, MediaListQuery, mimeAccepted, UpdateMediaInput, type Media, type MediaUsage, type MediaVariant, type VariantFormat } from '../shared/media'
 import type { Paginated } from '../../../kernel/common'
 import { and, asc, count, desc, eq, ilike, inArray, like, or, sql, type SQL } from 'drizzle-orm'
 import * as z from 'zod'
@@ -9,6 +9,7 @@ import type { ServiceContext } from '../../../kernel/context'
 import { conflict, forbidden, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors'
 import { createVariants, cropImage, readImageInfo, stripMetadata, type ImageInfo } from './images'
 import { checkSvg, looksLikeXml, type SvgCheck } from './svg'
+import { sniffPlayable } from './sniff'
 import { assertCan } from '../../../kernel/permissions'
 import type { FilesDriver } from './files'
 import { likePattern, normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers'
@@ -185,9 +186,37 @@ function isWoff2(data: Uint8Array): boolean {
 }
 
 /** The kinds stored as they are (no variants): their type and file extension. */
-const FILE_KINDS = { 'application/pdf': 'pdf', 'font/woff2': 'woff2', 'image/svg+xml': 'svg' } as const
+const FILE_KINDS = {
+  'application/pdf': 'pdf',
+  'font/woff2': 'woff2',
+  'image/svg+xml': 'svg',
+  'video/mp4': 'mp4',
+  'video/webm': 'webm',
+  'audio/mpeg': 'mp3',
+  'text/vtt': 'vtt'
+} as const
 
-const UPLOAD_TYPES = 'JPEG, PNG, WebP, AVIF, GIF, SVG, PDF, WOFF2'
+const UPLOAD_TYPES = 'JPEG, PNG, WebP, AVIF, GIF, SVG, PDF, WOFF2, MP4, WebM, MP3, WebVTT'
+
+/** The refusal of a file over its type's limit (`maxUploadBytes`). */
+function tooLarge(filename: string, max: number) {
+  return validation({ key: 'media.errors.tooLarge', params: { file: filename, mb: max / 1024 / 1024 } }, `"${filename}" is larger than ${max / 1024 / 1024} MB`)
+}
+
+/**
+ * What a file is, for replacing one: a new file must be of the old one's kind, so every place that takes only images,
+ * documents, fonts, videos, audio or captions keeps fitting. Each with the refusal's admin text `media.errors.<key>`.
+ */
+const REPLACE_KINDS = [
+  { kind: 'document', accept: ['application/pdf'], key: 'replacePdf', text: 'Replace a PDF with a PDF' },
+  { kind: 'font', accept: ['font/woff2'], key: 'replaceFont', text: 'Replace a font with a WOFF2 font' },
+  { kind: 'video', accept: ['video/*'], key: 'replaceVideo', text: 'Replace a video with an MP4 or WebM video' },
+  { kind: 'audio', accept: ['audio/*'], key: 'replaceAudio', text: 'Replace audio with an MP3 file' },
+  { kind: 'captions', accept: ['text/vtt'], key: 'replaceCaptions', text: 'Replace captions with a WebVTT file' },
+  { kind: 'image', accept: ['image/*'], key: 'replaceImage', text: 'Replace an image with an image' }
+] as const
+
+const replaceKindOf = (mime: string) => REPLACE_KINDS.find(entry => mimeAccepted(mime, entry.accept))!
 
 /** Why an SVG was refused, in the API's own message (the admin shows `media.errors.svg.<reason>`). */
 const SVG_REFUSAL_TEXT: Record<SvgRefusal, string> = {
@@ -226,9 +255,10 @@ function checkedSvg(filename: string, data: Uint8Array): { width: number, height
 }
 
 /**
- * Stores an uploaded document (a PDF), web font (WOFF2) or SVG image (checked first): as it is, recognised by its
- * content; no variants (documents are linked, fonts used by the theme, SVGs drawn by the browser at any size), and
- * dimensions and alt text for SVGs only. Same storage keys, audit and hook as images.
+ * Stores an uploaded document (a PDF), web font (WOFF2), SVG image (checked first), video (MP4, WebM), audio (MP3) or
+ * captions (WebVTT): as it is, recognised by its content (`sniff.ts` for video, audio and captions, whose metadata is
+ * kept); no variants (documents are linked, fonts used by the theme, SVGs drawn by the browser at any size, video and
+ * audio played as they are), and dimensions and alt text for SVGs only. Same storage keys, audit and hook as images.
  */
 async function uploadDocument(ctx: ServiceContext & { actor: NonNullable<ServiceContext['actor']> }, file: UploadedFile, filename: string, mime: keyof typeof FILE_KINDS = 'application/pdf', size = { width: 0, height: 0 }): Promise<Media> {
   const createdBy = ctx.actor.id === SYSTEM_ACTOR_ID ? null : ctx.actor.id
@@ -255,9 +285,9 @@ async function uploadDocument(ctx: ServiceContext & { actor: NonNullable<Service
 }
 
 /**
- * Stores an uploaded image (or a PDF, see `uploadDocument`).
+ * Stores an uploaded image (or a file kept as it is, see `uploadDocument`).
  * - Permission: `media.upload`.
- * - Validate: `data.byteLength` ≤ MAX_UPLOAD_BYTES (VALIDATION), `readImageInfo(data)` not null and its
+ * - Validate: `data.byteLength` ≤ `maxUploadBytes` of its type (VALIDATION), `readImageInfo(data)` not null and its
  *   sniffed mime in ALLOWED_IMAGE_MIME (VALIDATION "Unsupported file type") — never trust `claimedMime`
  *   or the extension.
  * - Sanitise `filename` for display (strip paths and control characters, max 200 chars).
@@ -273,9 +303,11 @@ export async function uploadMedia(ctx: ServiceContext, file: UploadedFile): Prom
   assertCan(ctx.actor, 'media.upload')
   const createdBy = ctx.actor.id === SYSTEM_ACTOR_ID ? null : ctx.actor.id
   const filename = sanitizeFilename(file.filename)
-  if (file.data.byteLength > MAX_UPLOAD_BYTES) {
-    throw validation({ key: 'media.errors.tooLarge', params: { file: filename, mb: MAX_UPLOAD_BYTES / 1024 / 1024 } }, `"${filename}" is larger than ${MAX_UPLOAD_BYTES / 1024 / 1024} MB`)
-  }
+  // Video, audio and captions by their signature first: a video may be larger than every other kind.
+  const playable = sniffPlayable(file.data)
+  const max = maxUploadBytes(playable ?? '')
+  if (file.data.byteLength > max) throw tooLarge(filename, max)
+  if (playable) return uploadDocument(ctx as never, file, filename, playable)
   // An SVG (any XML) never reaches the image library: it is checked, then kept as it is.
   if (looksLikeXml(file.data)) return uploadDocument(ctx as never, file, filename, SVG_MIME, checkedSvg(filename, file.data))
   const sniffed = await readImageInfo(file.data)
@@ -440,21 +472,21 @@ export async function replaceMedia(ctx: ServiceContext, id: string, file: Upload
   if (ctx.actor.role === 'ai') throw forbidden({ key: 'media.errors.aiClientsAltOnly' }, 'AI clients may only change alt text')
   const row = await findRow(ctx.db, id)
   const filename = sanitizeFilename(file.filename)
-  if (file.data.byteLength > MAX_UPLOAD_BYTES) throw validation({ key: 'media.errors.tooLarge', params: { file: filename, mb: MAX_UPLOAD_BYTES / 1024 / 1024 } }, `"${filename}" is larger than ${MAX_UPLOAD_BYTES / 1024 / 1024} MB`)
-  const svg = looksLikeXml(file.data) ? checkedSvg(filename, file.data) : null
-  const sniffed = svg ? null : await readImageInfo(file.data)
-  const document = !svg && !sniffed && isPdf(file.data)
-  const font = !svg && !sniffed && !document && isWoff2(file.data)
-  const wasDocument = row.mime === 'application/pdf'
-  const wasFont = row.mime === 'font/woff2'
-  if (wasDocument && !document) throw validation({ key: 'media.errors.replacePdf' }, 'Replace a PDF with a PDF')
-  if (wasFont && !font) throw validation({ key: 'media.errors.replaceFont' }, 'Replace a font with a WOFF2 font')
-  if (!wasDocument && !wasFont && (document || font)) throw validation({ key: 'media.errors.replaceImage' }, 'Replace an image with an image')
-  if (!svg && !document && !font && (!sniffed || !(ALLOWED_IMAGE_MIME as readonly string[]).includes(sniffed.mime))) {
-    throw validation({ key: 'media.errors.unsupportedType', params: { file: filename, types: UPLOAD_TYPES } }, `Unsupported file type for "${filename}": use ${UPLOAD_TYPES}`)
-  }
+  const playable = sniffPlayable(file.data)
+  const max = maxUploadBytes(playable ?? '')
+  if (file.data.byteLength > max) throw tooLarge(filename, max)
+  const svg = !playable && looksLikeXml(file.data) ? checkedSvg(filename, file.data) : null
+  const sniffed = playable || svg ? null : await readImageInfo(file.data)
+  const document = !playable && !svg && !sniffed && isPdf(file.data)
+  const font = !playable && !svg && !sniffed && !document && isWoff2(file.data)
+  const fileMime = playable ?? (svg ? SVG_MIME : font ? 'font/woff2' : document ? 'application/pdf' : null)
+  const was = replaceKindOf(row.mime)
+  const mime = fileMime ?? (sniffed && (ALLOWED_IMAGE_MIME as readonly string[]).includes(sniffed.mime) ? sniffed.mime : null)
+  // A file of another kind, or one not recognised in place of anything but an image, gets the kind's own refusal.
+  if (mime ? replaceKindOf(mime).kind !== was.kind : was.kind !== 'image') throw validation({ key: `media.errors.${was.key}` }, was.text)
+  if (!mime) throw validation({ key: 'media.errors.unsupportedType', params: { file: filename, types: UPLOAD_TYPES } }, `Unsupported file type for "${filename}": use ${UPLOAD_TYPES}`)
 
-  return swapFile(ctx, row, { filename, data: file.data, image: svg || document || font ? null : sniffed!, fileMime: svg ? SVG_MIME : font ? 'font/woff2' : 'application/pdf', ...(svg ? { size: svg } : {}), summary: `Replaced the file of "${row.filename}"`, rebuild: `Media "${filename}" replaced` })
+  return swapFile(ctx, row, { filename, data: file.data, image: fileMime ? null : sniffed!, fileMime: fileMime ?? 'application/pdf', ...(svg ? { size: svg } : {}), summary: `Replaced the file of "${row.filename}"`, rebuild: `Media "${filename}" replaced` })
 }
 
 /**

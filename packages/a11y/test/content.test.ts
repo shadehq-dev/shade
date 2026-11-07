@@ -53,6 +53,9 @@ describe('images', () => {
     const video = (children: Parameters<typeof el>[2]) => el('video', { controls: true }, children, { id: 'video' })
     expect(issuesOf(checkPage(inMain(video([el('source', { src: '/media/film.mp4' })]))), 'media-captions')).toMatchObject([{ nodeId: 'video' }])
     expect(issuesOf(checkPage(inMain(video([el('track', { src: '/media/film.vtt', kind: 'captions' })]))), 'media-captions')).toEqual([])
+    // Captions from the media library count; a captions track without a file does not.
+    expect(issuesOf(checkPage(inMain(video([el('track', { src: { mediaId: '11111111-1111-4111-8111-111111111111' }, kind: 'captions' } as never)]))), 'media-captions')).toEqual([])
+    expect(issuesOf(checkPage(inMain(video([el('track', { kind: 'captions' })]))), 'media-captions')).toMatchObject([{ nodeId: 'video' }])
   })
 })
 

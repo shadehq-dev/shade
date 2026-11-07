@@ -78,9 +78,10 @@ const NEVER_IN_THE_BROWSER = [
 /**
  * The most source (in characters, before minifying) the islands and widgets may bring to a browser. Raised from 200 k
  * for the account action's client (layout plan step 2, 31 October 2026), which every page with an account part needs,
- * and from 210 k for the mode switch and the copy action (7 November 2026).
+ * from 210 k for the mode switch and the copy action (7 November 2026), and from 215 k for media library video, audio
+ * and captions in the attribute specs (7 November 2026).
  */
-const BUDGET = 215_000
+const BUDGET = 216_000
 
 describe('the client islands\' browser bundle (decision 0017)', () => {
   const entries = {

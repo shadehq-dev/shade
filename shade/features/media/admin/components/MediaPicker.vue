@@ -1,17 +1,17 @@
 <script setup lang="ts">
 import type { Media } from '../../shared/media'
 import type { Paginated } from '../../../../kernel/common'
-import { ALLOWED_DOCUMENT_MIME, ALLOWED_FONT_MIME, ALLOWED_IMAGE_MIME, isImageMime } from '../../shared/media'
+import { isImageMime, uploadAccept } from '../../shared/media'
 
 /**
- * Modal to choose (or upload) one image, or a document for a file field (`documents`). Clicking an item selects
- * it; "Use" emits it and closes. A selected image without alt text gets an inline alt field (a warning, not a
- * block: publishing enforces it).
+ * Modal to choose (or upload) one image, or a file of one type or family for a file field (`mime`: `application/pdf`,
+ * `font/woff2`, `video/*`, `audio/*`, `text/vtt`). Clicking an item selects it; "Use" emits it and closes. A selected
+ * image without alt text gets an inline alt field (a warning, not a block: publishing enforces it).
  */
-const props = defineProps<{ selectedId?: string | null, documents?: boolean, fonts?: boolean }>()
-/** Documents and fonts are files, not images: the texts say so. */
-const files = computed(() => props.documents || props.fonts)
-const accept = computed(() => (props.fonts ? ALLOWED_FONT_MIME : props.documents ? ALLOWED_DOCUMENT_MIME : ALLOWED_IMAGE_MIME).join(','))
+const props = withDefaults(defineProps<{ selectedId?: string | null, mime?: string }>(), { selectedId: null, mime: 'image/*' })
+/** Anything but images is a file, not an image: the texts say so. */
+const files = computed(() => !props.mime.startsWith('image/'))
+const accept = computed(() => uploadAccept([props.mime]))
 
 const open = defineModel<boolean>('open', { default: false })
 
@@ -35,7 +35,7 @@ const data = ref<Paginated<Media>>({ items: [], total: 0, page: 1, perPage: 24 }
 
 const { busy: loading, run: load } = useApiAction(async () => {
   data.value = await $fetch<Paginated<Media>>('/api/media', {
-    query: { page: page.value, perPage: 24, mime: props.fonts ? 'font/woff2' : props.documents ? 'application/pdf' : 'image/*', ...(debouncedSearch.value ? { search: debouncedSearch.value } : {}) }
+    query: { page: page.value, perPage: 24, mime: props.mime, ...(debouncedSearch.value ? { search: debouncedSearch.value } : {}) }
   })
   remember(data.value.items)
 }, { failed: 'media.picker.loadFailed' })

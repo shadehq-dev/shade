@@ -4,10 +4,11 @@ import type { ImageValue } from '../../values'
 import type { Media } from '../../../features/media/shared'
 
 /**
- * A document (PDF) from the media library: choose or upload one in the picker, see which is chosen, remove it.
- * The value is stored like an image's (`{ mediaId }`). A field whose `accept` takes only images opens the picker on
- * images, one that takes only fonts on web fonts (a plugin's theme screen, decision 0013); otherwise on documents. The
- * server checks `accept` on save.
+ * A file from the media library, a document (PDF) unless `accept` says otherwise: choose or upload one in the picker,
+ * see which is chosen, remove it. The value is stored like an image's (`{ mediaId }`). The picker shows the one type
+ * or family `accept` names (`font/woff2` for a plugin's theme screen, decision 0013; `video/*`, `audio/*` or `text/vtt`
+ * for the website's media), images when it takes only images, fonts when only fonts; otherwise documents. The server
+ * checks `accept` on save.
  */
 const props = defineProps<{ field: FieldOf<'file'> }>()
 const model = defineModel<ImageValue | null>()
@@ -15,10 +16,13 @@ const { t } = useI18n()
 const { cache, load } = useMedia()
 
 const open = ref(false)
-/** Fonts only (`accept: ['font/woff2']`): the picker shows web fonts. */
-const fonts = computed(() => !!props.field.accept?.length && props.field.accept.every(entry => entry.startsWith('font/')))
-/** Images only (`accept: ['image/*']`): the picker shows images; otherwise documents. */
-const documents = computed(() => !fonts.value && (!props.field.accept?.length || !props.field.accept.every(entry => entry.startsWith('image/'))))
+const mime = computed(() => {
+  const accept = props.field.accept ?? []
+  if (accept.length === 1) return accept[0]!
+  if (accept.length && accept.every(entry => entry.startsWith('image/'))) return 'image/*'
+  if (accept.length && accept.every(entry => entry.startsWith('font/'))) return 'font/woff2'
+  return 'application/pdf'
+})
 const chosen = computed<Media | null>(() => (model.value ? cache.value[model.value.mediaId] ?? null : null))
 watch(() => model.value?.mediaId, (id) => {
   if (id) void load(id).catch(() => null)
@@ -60,8 +64,7 @@ const choose = (media: Media) => {
     />
     <MediaPicker
       v-model:open="open"
-      :documents="documents"
-      :fonts="fonts"
+      :mime="mime"
       :selected-id="model?.mediaId ?? null"
       @select="choose"
     />

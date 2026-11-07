@@ -8,15 +8,18 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
 ## Code
 
 - **Feature folder** `shade/features/media/`:
-  - `shared/media.ts`: accepted types, size limits (`MAX_SVG_BYTES`), variant widths, the SVG policy (`SVG_CSP`) and
+  - `shared/media.ts`: accepted types (images, PDF, WOFF2, video, audio, captions; `uploadAccept` for a file input),
+    size limits (`maxUploadBytes`, `MAX_SVG_BYTES`), variant widths, the SVG policy (`SVG_CSP`) and
     refusal reasons (`SVG_REFUSALS`), `Media`, `MediaListQuery`, `UpdateMediaInput`, `MediaUsage`.
   - `server/svg.ts`: `checkSvg`, the strict XML reader an SVG upload passes (refused, never rewritten), against the
     allow-list of SVG elements and attributes in `@shadestack/tree/svg` (`packages/tree/src/svg.ts`, beside the HTML
     allow-list of element nodes); `looksLikeXml`, which keeps SVG and other XML away from sharp.
-  - `server/media.ts`: `listMedia`, `getMedia`, `uploadMedia` (images and, via `uploadDocument`, PDFs, fonts and
-    checked SVGs, refused by key `media.errors.svg.<reason>` with the name and line),
+  - `server/media.ts`: `listMedia`, `getMedia`, `uploadMedia` (images and, via `uploadDocument`, PDFs, fonts, video,
+    audio, captions and checked SVGs, refused by key `media.errors.svg.<reason>` with the name and line),
     `updateMedia`, `getMediaUsage`, `deleteMedia`.
   - `server/images.ts`: sharp (`readImageInfo`, `stripMetadata`, `createVariants`); never given an SVG.
+  - `server/sniff.ts`: video (MP4, WebM), audio (MP3) and captions (WebVTT) by their signature (`sniffPlayable`),
+    checked before anything else: kept as uploaded, metadata and all (decision 0005, 7 November 2026).
   - `server/files/`: the `files` port's drivers (`FilesDriver`: `put`, `get`, `delete`, `exists`, `url`; was
     `StorageDriver` in `storage/`), `local.ts`, `s3.ts` (which imports the AWS SDK on its first call, not with core),
     on the service context as `ctx.files`. The driver is chosen
@@ -100,7 +103,11 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
 - `e2e/tests/media.spec.ts` also: an SVG uploaded and shown as an image, filtered with *SVG images*, no *Crop*,
   served with its policy; a hostile one refused with its reason.
 - `media.test.ts` also: replacing in place (same id, alt and focal point, old files gone; no PDF for an image, not
-  for AI users), cropping (focal point reset, refused outside the image or too small), sorting.
+  for AI users), cropping (focal point reset, refused outside the image or too small), sorting; video, audio and
+  captions kept byte for byte, by signature whatever they claim, video up to 100 MB and captions up to 20 MB, each
+  replaced only by its own kind. `sniff.test.ts`: the signatures (MP4 video brands, WebM's DocType, MP3's ID3 tag or
+  frame header, WebVTT's header and UTF-8). `collections.test.ts`: a tree's video, poster and captions of the wrong
+  kind refused.
 
 ## Behaviour in detail
 
@@ -112,8 +119,14 @@ Facts the guide used to give, kept here for developers.
   (`getPublicMedia` needs `media.read`). The admin's media screen is route `/media`, shown with `media.read`; the
   upload area needs `media.upload`; the detail panel sends only changed fields; the picker is `MediaPicker.vue`, used
   by `FieldImage` and `FieldFile`; texts in `shade/features/media/admin/locales/{en,nl}.json`.
-- Upload rules: `MAX_UPLOAD_BYTES` 20 MB per file, a request up to 200 MB in total; type sniffing: SVG is a text file
-  starting with `<`, PDF a file whose first 1024 bytes contain `%PDF-`, WOFF2 a file starting with `wOF2`. Stored key
+- Upload rules: `MAX_UPLOAD_BYTES` 20 MB per file, video and audio `MAX_PLAYABLE_UPLOAD_BYTES` 100 MB, a request up
+  to 200 MB in total; type sniffing: MP4 an `ftyp` box at offset 4 with a video brand, WebM an EBML header with the
+  DocType `webm`, MP3 an ID3 tag or a Layer III frame header, WebVTT UTF-8 text starting with `WEBVTT` (after an
+  optional byte order mark), SVG is a text file
+  starting with `<`, PDF a file whose first 1024 bytes contain `%PDF-`, WOFF2 a file starting with `wOF2`. Video,
+  audio and captions keep their metadata (the upload screen says so); `/uploads` serves video and audio without a
+  content policy (the browser's player needs none to be blocked) and captions as `text/vtt` with `nosniff`,
+  `default-src 'none'` and CORS (a video's captions in the site's /preview). Stored key
   `media/<yyyy>/<mm>/<uuid>.<ext>` (extension from the detected type); variants
   `media/<yyyy>/<mm>/<uuid>-<width>.<format>`; EXIF, XMP and IPTC metadata stripped, EXIF orientation applied.
   Translations of alt text in unknown languages → VALIDATION. Replacing and cropping: `replaceMedia`, `cropMedia`,

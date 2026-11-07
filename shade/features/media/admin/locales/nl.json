@@ -12,12 +12,15 @@
         "gifs": "GIF's",
         "svgs": "SVG-afbeeldingen",
         "documents": "Documenten (pdf)",
-        "fonts": "Weblettertypen (WOFF2)"
+        "fonts": "Weblettertypen (WOFF2)",
+        "videos": "Video's (MP4, WebM)",
+        "audio": "Audio (MP3)",
+        "captions": "Ondertitels (WebVTT)"
       },
       "missingAlt": "Zonder alt-tekst",
       "uploading": "Bezig met uploaden…",
       "dropzone": "Sleep bestanden hierheen of klik om te kiezen",
-      "dropzoneDescription": "Afbeeldingen (JPEG, PNG, WebP, AVIF, GIF of SVG), pdf of weblettertypen (WOFF2) · max. 20 MB per bestand · locatiegegevens worden uit afbeeldingen verwijderd; SVG's met scripts of links naar buiten worden geweigerd",
+      "dropzoneDescription": "Afbeeldingen (JPEG, PNG, WebP, AVIF, GIF of SVG), pdf, weblettertypen (WOFF2), video (MP4, WebM), audio (MP3) of ondertitels (WebVTT) · max. 20 MB per bestand, video en audio max. 100 MB · locatiegegevens worden uit afbeeldingen verwijderd, maar video en audio houden hun metadata zoals ze zijn geüpload (zoals waar en wanneer ze zijn opgenomen); SVG's met scripts of links naar buiten worden geweigerd",
       "itemLabelNoAlt": "{name}, geen alt-tekst",
       "empty": {
         "filteredTitle": "Niets gevonden",
@@ -158,7 +161,10 @@
         "style": "\"{file}\" is geweigerd: de CSS gebruikt iets wat niet is toegestaan ({name}, regel {line}): escapes, of at-rules anders dan {'@'}media en {'@'}keyframes.",
         "notSvg": "\"{file}\" is geweigerd: het is geen SVG-afbeelding.",
         "size": "\"{file}\" is geweigerd: een SVG heeft een breedte en hoogte in pixels of een viewBox nodig."
-      }
+      },
+      "replaceVideo": "Vervang een video door een MP4- of WebM-video",
+      "replaceAudio": "Vervang audio door een MP3-bestand",
+      "replaceCaptions": "Vervang ondertitels door een WebVTT-bestand"
     }
   }
 }

@@ -1,4 +1,4 @@
-import { LINK_SCHEMES, MEDIA_SCHEMES, WEB_SCHEMES } from './urls'
+import { LINK_SCHEMES, WEB_SCHEMES } from './urls'
 import type { ValueType } from './values'
 
 /*
@@ -29,7 +29,9 @@ export type ContentModel = 'flow' | 'phrasing' | 'transparent' | 'text' | 'none'
  *   when rendered); with `entries`, also a link to an entry with an address (`EntryLink`: a page by id), which the
  *   renderer resolves to its address in the page's language, as navigation links are (a link's `href`);
  * - `image`: a media library image (`{ mediaId }`, its address resolved by the renderer) or an address on the site,
- *   bindable (an image field): an `img`'s `src`;
+ *   bindable (an image field): an `img`'s `src` and a video's `poster`;
+ * - `media`: a media library file of a type in `accept` (`{ mediaId }`, resolved and its type checked by the
+ *   renderer) or an address on the site or over https, bindable as a URL: audio's, video's, source's and track's `src`;
  * - `number`: within `min`/`max`, a whole number when `integer`, bindable; `boolean`: present or not, bindable;
  * - `language`: a language code (`LanguageCode`), bindable (checked again when rendered): a language switcher's
  *   `lang` and `hreflang` from `page.languages` (editor plan C5c);
@@ -44,6 +46,7 @@ export type AttributeSpec
     | { kind: 'string', max?: number }
     | { kind: 'url', schemes: readonly string[], entries?: boolean }
     | { kind: 'image' }
+    | { kind: 'media', accept: readonly string[] }
     | { kind: 'number', min?: number, max?: number, integer?: boolean }
     | { kind: 'boolean' }
     | { kind: 'id' }
@@ -54,12 +57,12 @@ export type AttributeSpec
     | { kind: 'language' }
 
 /** The attribute kinds a binding may give; an `enum` only when it is marked `bindable` (`isBindable`). */
-export const BINDABLE_ATTRIBUTES: ReadonlySet<AttributeSpec['kind']> = new Set(['text', 'string', 'url', 'image', 'number', 'boolean', 'language'])
+export const BINDABLE_ATTRIBUTES: ReadonlySet<AttributeSpec['kind']> = new Set(['text', 'string', 'url', 'image', 'media', 'number', 'boolean', 'language'])
 
 /** Whether a binding may give an attribute of this spec. */
 export const isBindable = (spec: AttributeSpec): boolean => BINDABLE_ATTRIBUTES.has(spec.kind) || (spec.kind === 'enum' && spec.bindable === true)
 
-const BINDING_TYPES = { text: 'text', string: 'text', url: 'url', image: 'image', number: 'number', boolean: 'boolean', language: 'text', enum: 'text' } as const satisfies Partial<Record<AttributeSpec['kind'], ValueType>>
+const BINDING_TYPES = { text: 'text', string: 'text', url: 'url', image: 'image', media: 'url', number: 'number', boolean: 'boolean', language: 'text', enum: 'text' } as const satisfies Partial<Record<AttributeSpec['kind'], ValueType>>
 
 /** The type a binding of an attribute of this spec must give, or null when it is literal only. */
 export const bindingType = (spec: AttributeSpec): ValueType | null => isBindable(spec) ? BINDING_TYPES[spec.kind as keyof typeof BINDING_TYPES] : null
@@ -99,7 +102,7 @@ const int = (min: number, max: number) => ({ kind: 'number', min, max, integer: 
 const num = { kind: 'number' } as const
 const oneOf = (...values: string[]) => ({ kind: 'enum', values }) as const
 const webUrl = { kind: 'url', schemes: WEB_SCHEMES } as const
-const mediaUrl = { kind: 'url', schemes: MEDIA_SCHEMES } as const
+const mediaFile = (...accept: string[]) => ({ kind: 'media', accept }) as const
 // A link's address: a URL, or a page (or another entry with an address) by id, resolved per language.
 const linkUrl = { kind: 'url', schemes: LINK_SCHEMES, entries: true } as const
 // A live region's role (WCAG 4.1.3): what changes inside it is read out, politely (`status`) or at once (`alert`). The
@@ -132,7 +135,6 @@ const block = (spec: Partial<TagSpec> = {}): TagSpec => ({ phrasing: false, cont
 const empty = (spec: Partial<TagSpec> = {}): TagSpec => ({ phrasing: true, content: 'none', ...spec })
 
 const media = {
-  src: mediaUrl,
   controls: bool,
   muted: bool,
   loop: bool,
@@ -216,7 +218,7 @@ export const TAGS: Readonly<Record<string, TagSpec>> = {
   wbr: empty(),
 
   // Media. An image is a media library image or a file on the site, never another host's; its srcset (and its other
-  // formats) are the renderer's (B4), from the media library, and `sizes` tells the browser which of them to pick. Audio, video and their tracks: the site or https.
+  // formats) are the renderer's (B4), from the media library, and `sizes` tells the browser which of them to pick. Audio, video and their tracks: the media library, the site or https.
   img: empty({
     attributes: {
       src: { kind: 'image' },
@@ -230,20 +232,20 @@ export const TAGS: Readonly<Record<string, TagSpec>> = {
     }
   }),
   picture: { phrasing: true, content: { only: ['source', 'img'] } },
-  source: { phrasing: false, content: 'none', parents: ['picture', 'audio', 'video'], attributes: { src: mediaUrl, type: str, media: str } },
+  source: { phrasing: false, content: 'none', parents: ['picture', 'audio', 'video'], attributes: { src: mediaFile('video/*', 'audio/*'), type: str, media: str } },
   track: {
     phrasing: false,
     content: 'none',
     parents: ['audio', 'video'],
-    attributes: { src: mediaUrl, kind: oneOf('subtitles', 'captions', 'descriptions', 'chapters'), srclang: { kind: 'language' }, label: text, default: bool }
+    attributes: { src: mediaFile('text/vtt'), kind: oneOf('subtitles', 'captions', 'descriptions', 'chapters'), srclang: { kind: 'language' }, label: text, default: bool }
   },
-  audio: { phrasing: true, content: { only: ['source', 'track'] }, interactive: 'controls', notInside: ['audio', 'video'], attributes: media },
+  audio: { phrasing: true, content: { only: ['source', 'track'] }, interactive: 'controls', notInside: ['audio', 'video'], attributes: { ...media, src: mediaFile('audio/*') } },
   video: {
     phrasing: true,
     content: { only: ['source', 'track'] },
     interactive: 'controls',
     notInside: ['audio', 'video'],
-    attributes: { ...media, poster: mediaUrl, playsinline: bool, width: int(1, 10_000), height: int(1, 10_000) }
+    attributes: { ...media, src: mediaFile('video/*'), poster: { kind: 'image' }, playsinline: bool, width: int(1, 10_000), height: int(1, 10_000) }
   },
 
   // Tables. Rows stand in a thead, tbody or tfoot, never directly in the table (a browser would add a tbody around
