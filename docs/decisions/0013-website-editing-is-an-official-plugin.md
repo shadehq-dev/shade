@@ -59,10 +59,10 @@ What changed from the old records:
    ([0007](0007-trusted-and-untrusted-plugins.md)) for clients with a site. A new instance has none
    ([0001](0001-what-shade-is.md)).
 2. **Its collections**, with generated tables in its own migrations (`0000_website` and after), as commerce's are:
-   - pages (`website-pages`): title, slug, SEO, the content as a tree field
+   - pages (`website-pages`): title, slug, SEO, the content as a json field the plugin checks (`website:tree`)
      ([0014](0014-pages-are-a-typed-node-tree.md)), the header and footer it shows (`layout`), and item template
      settings (`templateFor`, `itemPath`); built in the visual editor;
-   - headers and footers (`website-parts`): title, kind, whether it is the default, and the content as a tree field
+   - headers and footers (`website-parts`): title, kind, whether it is the default, and the content as a json field the plugin checks (`website:tree`)
      (point 3);
    - navigation (`website-navigation`) and footer (`website-footer`), singletons: the content the header and footer
      show;
@@ -210,8 +210,8 @@ What changed from the old records:
       built in the same visual editor as a page, on the Components screen. Removing a property, slot or variant, or
       changing a property's type, is refused while a page (its working copy, live version or a version waiting to be
       published) or another component uses it, naming where; removing a component is refused while used. Labels change
-      freely; a property's name is its key, kept. The library is the pages' and the headers' and footers'
-      `treeComponents` ([0014](0014-pages-are-a-typed-node-tree.md)).
+      freely; a property's name is its key, kept. The library is what the pages' and the headers' and footers'
+      content check takes components from ([0014](0014-pages-are-a-typed-node-tree.md) point 9).
     - **Starter components**, which an admin adds to the library from the Components screen when they choose; once
       added each is an ordinary component, and a name the library already has is left alone. The plugin's own: Section,
       Spacer, Columns, Grid, Text, Hero, Call to action, Features with Feature, FAQ with Question, Download, List,
@@ -228,10 +228,12 @@ What changed from the old records:
       on. A given starter is a component as data, its name starting with its plugin's (`appointments-booking`), its
       texts in English and Dutch, each of the site's languages taking its own or the English; it is checked as any
       component when added, never brings raw HTML, and its route calls name routes of plugins that are on.
-    - **Raw HTML embeds** are a permission of their own, `website.embeds.manage` (the pages' and parts' `treeEmbeds`);
+    - **Raw HTML embeds** are a permission of their own, `website.embeds.manage` (held to by the pages' and parts' content check);
       anyone else saves a page or component with its embeds unchanged.
 14. **What core keeps**, for any collection and any plugin:
-    - the node tree and the tree field ([0014](0014-pages-are-a-typed-node-tree.md)); the forms intake
+    - the node tree's package (`@shadestack/tree`, until the engine's later steps move it behind the plugin) and the json
+      field, whose check the plugin keeping the site brings ([0014](0014-pages-are-a-typed-node-tree.md) point 8); the
+      forms intake
       ([0010](0010-services-shade-gives-plugins.md): the form builder goes to a forms plugin, and this plugin only
       places a form on a page); data sources ([0005](0005-collections-fields-languages-and-media.md));
     - the paths registry: where entries with an address live, for any collection, and where each was last public
@@ -267,12 +269,12 @@ What changed from the old records:
       after the other frontends' build hooks, as the plugin. What a target asks for itself is dropped, so rebuilds can't
       loop. `requestRebuild` asks for one after a change of the plugin's own and needs `rebuild.request` in the `uses`
       of the plugin's own actor (old 0059 made it grantable to plugins: [0008](0008-one-capabilities-declaration.md)).
-    - **what its collections' trees may hold**: `treeComponents`, `treeEmbeds`, `treeRoles` and `treeInteractions`
-      ([0014](0014-pages-are-a-typed-node-tree.md)).
     - **the checks of json fields** (`fieldChecks`, 7 November 2026): a plugin decides the value of a json field that
       names one of its checks, at every save and publish ([0005](0005-collections-fields-languages-and-media.md) point
-      6a). The first step of moving the website editor's engine out of core: the plugin's trees move onto it next,
-      and the tree field leaves core; until then the tree field above stays.
+      6a), with the entry's other values. The website plugin's trees are json fields it checks with components,
+      embeds, roles, interactions and media types of its own ([0014](0014-pages-are-a-typed-node-tree.md) points 8
+      and 9); an item template's collection needs one (a top-level json field checked by one of the plugin's own
+      checks).
     - smaller manifest parts: `saveChecks` (checks on saving a collection's entries, in the save's transaction, called
       as the plugin's code like `publishChecks`); `publishPrechecks` (a publish check's slow work, before the publish's
       transaction, on the version being published; its result reaches the check as `entry.prechecked`, and core refuses
@@ -372,7 +374,7 @@ The website plugin's tests are cited by their path in its repository (`plugins/w
 | A data token reaching pages | Data tokens refuse collections whose entries have an address (`linkable`) | `data.test.ts`: "needs collections for a data token, and only for a data token" |
 | Redirect chains and loops | Every redirect points at a final target; a loop is refused | `plugins/website/test/server/redirects.test.ts`: "never makes chains or loops" |
 | Core growing a website part again, or naming the plugin | The architecture test and the plugin names rule | `architecture.test.ts`: "has none of the website's parts and imports none"; `plugin-names.test.ts` |
-| The editor's saves carrying what the collection's owner didn't give, a binding reading what the page can't, or a role lifting a lock in the browser only | The tree field's check takes components, embeds and interactions only through the plugin's `treeComponents`, `treeEmbeds` and `treeInteractions`, and checks bindings against `treeTypes` ([0014](0014-pages-are-a-typed-node-tree.md)); the publish check again; locks and roles enforced by the API against the stored version | `shade/features/entries/server/tree-field.test.ts`: "refuses what a page built from elements can't hold …", "holds builders and content editors to their role and the locks, against what is stored (C6)"; `shade/features/data/server/sources.test.ts`: "types what a tree field's bindings read …"; `plugins/website/test/server/data.test.ts`: "saves and publishes a page bound to its fields and the posts, and gives the site its own values" |
+| The editor's saves carrying what the collection's owner didn't give, a binding reading what the page can't, or a role lifting a lock in the browser only | The plugin's content check (`website:tree`), which core runs at every save and publish, takes components, embeds and interactions only from the plugin's own library, permission and interactions, and checks bindings against `treeTypes` ([0014](0014-pages-are-a-typed-node-tree.md)); the publish check again; locks and roles enforced against the stored version | `plugins/website/test/server/trees.test.ts`: "refuses scripts, components the library doesn't have, and bindings to what isn't there", "holds builders and content editors to their role and the locks, against what is stored, on headers and footers too"; `shade/features/data/server/sources.test.ts`: "types what a tree's bindings read in an entry …"; `plugins/website/test/server/data.test.ts`: "saves and publishes a page bound to its fields and the posts, and gives the site its own values" |
 
 Not covered here: a due schedule publishes in its own transaction and is marked done after it: a process that stops
 between the two publishes the same version again a minute later, which changes nothing. Redirects that fail to follow
@@ -414,3 +416,6 @@ can't be written the plugin is off without them, and the hook's error goes to th
 - 31 October 2026: the account starters; `account` is no longer a reserved slug.
 - 7 November 2026: core keeps the json field and its plugins' checks (`fieldChecks`, point 14), the first step of
   moving the website editor's engine out of core.
+- 7 November 2026 (step 2 of that move): the pages' and parts' content is a json field the plugin checks itself
+  (`website:tree`, points 12 to 15); core's tree field and the manifest parts `treeComponents`, `treeEmbeds`,
+  `treeRoles` and `treeInteractions` are gone.

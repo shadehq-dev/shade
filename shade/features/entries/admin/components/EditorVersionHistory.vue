@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { summarizeChanges, type ChangedNode } from '@shadestack/tree'
-import { asNodeTree, emptyNodeTree, isNodeTree } from '../../../../fields'
+import { asNodeTree, emptyTree, isNodeTree, summarizeChanges, type ChangedNode } from '@shadestack/tree'
 import type { Paginated } from '../../../../kernel/common'
 import { diffEntryData, type FieldChange } from '../../shared/diff'
 import type { FieldDescriptor } from '../../../../fields'
@@ -107,7 +106,7 @@ function contentOf(version: LoadedVersion): unknown {
 /** A version's top nodes, for the outline (everything added to an empty tree lists them); null when it has no tree. */
 function outlineOf(version: LoadedVersion): ChangedNode[] | null {
   const content = contentOf(version)
-  return content === null ? null : summarizeChanges(emptyNodeTree(), asNodeTree(content), locale.value).changes.map(change => change.node)
+  return content === null ? null : summarizeChanges(emptyTree(), asNodeTree(content), locale.value).changes.map(change => change.node)
 }
 
 function compare(before: LoadedVersion, after: LoadedVersion): FieldChange[] {

@@ -47,7 +47,8 @@ export { createVault } from '../kernel/vault'
 // Stand-ins for the network under `pluginFetch` (a resolver, the connection): plugin tests never call the internet.
 export { stubPluginNetwork } from '../features/plugin-manager/server/network'
 export type { OutboundRequest, OutboundSeams } from '../kernel/outbound'
-export { registerCollectionActions, resetPermissions } from '../kernel/permissions'
+// The team's custom roles (`setCustomRoles([{ key, actions }])`), for tests of what a plugin lets each role do; `resetPermissions` forgets them.
+export { registerCollectionActions, resetPermissions, setCustomRoles } from '../kernel/permissions'
 export { builtinCollections, clearCollections, registerCollections } from '../features/entries/shared'
 export { isPluginOn, loadPlugins, setPluginSwitch, validatePlugin } from '../exports/plugins'
 // A plugin's texts in both admin languages, as SHADE checks its own (tools/texts.ts).

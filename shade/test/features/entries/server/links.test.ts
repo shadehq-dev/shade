@@ -8,7 +8,6 @@ import { createLocalFiles } from '../../../../features/media/server/files'
 // Links resolve to paths through the address sources (decision 0013), as in the API.
 import '../../../../features/paths/server'
 import { createEntry, deleteEntry, getPublicEntry, publishEntry } from '../../../../features/entries/server/collections'
-import { registerTreeComponents, unregisterTreeComponents } from '../../../../features/entries/server/tree-components'
 
 /*
  * Links point at an entry of any collection with an address, by collection and id, without a foreign key (cleanup
@@ -38,9 +37,7 @@ describe.skipIf(!TEST_DATABASE_URL)('links to entries', () => {
     hooks: noopHooks
   })
 
-  // A tree holds a link to an entry as a component's link property: the pages here take a `cta` with one.
-  beforeEach(() => registerTreeComponents(PAGES, async () => name => (name === 'cta' ? { props: { link: { type: 'link' } }, slots: {} } : undefined)))
-  afterEach(() => unregisterTreeComponents(PAGES))
+  // A json field's value holds a link to an entry wherever it stands: here a tree's component property.
   const cta = (link: unknown) => ({ version: 2, nodes: [{ id: 'cta', type: 'component', component: 'cta', props: { link: { kind: 'literal', value: link } } }] })
 
   it('links to a post’s item page, resolved to its path on the site, and keeps the post from being deleted', async () => {

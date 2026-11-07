@@ -194,7 +194,7 @@ export type { DataSource } from '../features/data/server/sources'
 export { itemPathsOf } from '../features/paths/server'
 export { isSitePath } from '../features/paths/server'
 export { readSiteSettings } from '../features/settings/server/settings'
-export { listDataSources, resolveDataSource, treeTypes } from '../features/data/server/sources'
+export { eachSourceIssues, listDataSources, resolveDataSource, treeTypes } from '../features/data/server/sources'
 // Published forms, for a plugin that builds forms of elements (editor plan C5c) and checks their `sendForm` actions.
 export { listPublishedForms, readPublishedForm, treeFormLookup } from '../features/forms/server'
 export { findVisitorRoute, visitorRouteList, type VisitorRoute } from '../kernel/plugins/loader'
@@ -232,7 +232,6 @@ export type { ServiceRequest } from '../features/services/shared/services'
 export type { SaveCheck } from '../features/entries/server/save-checks'
 // A json field's check (decision 0005): the manifest's `fieldChecks`, which decide a json field's value at every save and publish.
 export type { FieldCheck, FieldCheckContext, FieldCheckResult, FieldChecks } from '../features/entries/server/field-checks'
-export type { TreeComponents, TreeInteractions } from '../features/entries/server/tree-components'
 // Versions and the public reads of entries (decision 0013): a plugin's read models read its published versions.
 export { getEntryVersion, getPublicEntry, listEntryVersions } from '../features/entries/server/collections'
 /** The versions of an entry a release, a schedule or a review holds to publish (decision 0013): what belongs to the entry beside its versions stays while one of them has it. */
@@ -275,8 +274,7 @@ export async function reportError(ctx: ServiceContext, error: unknown, scope?: s
   if (!plugin) throw new Error('reportError is called by a plugin\'s code, with the context SHADE gave it')
   await recordError(ctx, { source: `plugin:${plugin}`, plugin, scope: scope?.slice(0, 100) ?? null, error })
 }
-// A tree field's stored value as a node tree (decision 0014), and what the tree's operations throw, for a plugin's tools.
-export { asNodeTree } from '../fields/tree/shared'
+// What the tree's operations throw, for a plugin's tools.
 export { TreeOperationError } from '@shadestack/tree'
 export { findEntryLinks, findMediaReferences } from '../fields/references'
 export { isAvailable } from '../kernel/plugins/switch'

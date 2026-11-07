@@ -20,6 +20,12 @@ export interface FieldCheckContext {
   collection: string
   /** The entry's id; null for a new one. */
   entryId: string | null
+  /**
+   * The entry's data as it is being written, after the collection's schema: what the value depends on among the
+   * entry's other fields (an item template's collection, decision 0013). Read only; its json fields are as they
+   * arrived, not yet checked.
+   */
+  data: Readonly<Record<string, unknown>>
   /** The field's place in the request, `data.content` or `data.sections.0.body`: issues are put under it. */
   path: string
   /** `draft` (a save of a collection with drafts) or `publish` (what goes live: a publish, or a save of a collection without drafts). */

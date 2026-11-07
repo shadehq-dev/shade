@@ -8,6 +8,7 @@ import { validatePlugin } from '../../../../kernel/plugins/loader'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch'
 import { CARDS, loadEntryProbe, probeCards, probeCollections, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing'
 import { cardCheck } from '../../../testing/fixtures/plugins/entry-probe/server/cards'
+import { contentCheck } from '../../../testing/fixtures/plugins/entry-probe/server/content'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit'
 import { createLocalFiles } from '../../../../features/media/server/files'
 import { createEntry, getEntry, getPublicEntry, publishEntry, restoreEntryVersion, saveEntry } from '../../../../features/entries/server/collections'
@@ -30,6 +31,17 @@ describe('the fieldChecks part (static)', () => {
     expect(() => validatePlugin(plugin({ fieldChecks: { card: { check: cardCheck.check } } }))).toThrow('field check "card" must be { check(value, context, stored), empty() }')
   })
 
+  it('gives an item template and the visual editor a json field the plugin checks itself', () => {
+    const fields = [{ kind: 'text', name: 'templateFor', label: 'For' }, { kind: 'slug', name: 'itemPath', label: 'Path' }] as const
+    const pages = (extra: readonly FieldDescriptor[]): CollectionConfig => ({ slug: 'checker-pages', labels: { singular: 'Page', plural: 'Pages' }, fields: [...fields, ...extra], templates: { collection: 'templateFor', path: 'itemPath' }, admin: { editor: 'visual' } })
+    const withPages = (extra: readonly FieldDescriptor[]) => plugin({ fieldChecks: { card: cardCheck }, collections: [pages(extra)], db: { tables: {}, collectionTables: { 'checker-pages': {} } } })
+    expect(() => validatePlugin(withPages([{ kind: 'json', name: 'content', label: 'Content', check: 'checker:card' }]))).not.toThrow()
+    for (const extra of [[], [{ kind: 'json', name: 'content', label: 'Content', check: 'elsewhere:card' }]] as FieldDescriptor[][]) {
+      expect(() => validatePlugin(withPages(extra))).toThrow('collection "checker-pages": templates need a json field checked by one of the plugin\'s own fieldChecks')
+      expect(() => validatePlugin(withPages(extra))).toThrow('the visual editor needs a json field checked by one of the plugin\'s own fieldChecks')
+    }
+  })
+
   it('refuses a json field in settings: only collections run its check', () => {
     const json: FieldDescriptor = { kind: 'json', name: 'layout', label: 'Layout', check: 'checker:card' }
     expect(() => validatePlugin(plugin({ fieldChecks: { card: cardCheck }, settings: { fields: [{ kind: 'group', name: 'look', label: 'Look', fields: [json] }] } })))
@@ -42,10 +54,10 @@ describe('the fieldChecks part (static)', () => {
 describe.skipIf(!TEST_DATABASE_URL)('json fields', () => {
   let test: TestDatabase
   /** Every run of the check: where, as which plugin, and what `stored()` read. */
-  const runs: { stage: FieldCheckContext['stage'], mode: FieldCheckContext['mode'], path: string, entryId: string | null, plugin: string | null, stored: unknown }[] = []
+  const runs: { stage: FieldCheckContext['stage'], mode: FieldCheckContext['mode'], path: string, entryId: string | null, plugin: string | null, stored: unknown, title: unknown }[] = []
   const recording: FieldCheck = {
     check: async (value, context, stored) => {
-      runs.push({ stage: context.stage, mode: context.mode, path: context.path, entryId: context.entryId, plugin: pluginOfContext(context.ctx), stored: await stored() })
+      runs.push({ stage: context.stage, mode: context.mode, path: context.path, entryId: context.entryId, plugin: pluginOfContext(context.ctx), stored: await stored(), title: context.data.title })
       return cardCheck.check(value, context, stored)
     },
     empty: cardCheck.empty
@@ -55,7 +67,7 @@ describe.skipIf(!TEST_DATABASE_URL)('json fields', () => {
   beforeEach(async () => {
     runs.length = 0
     test = await createTestDatabase()
-    await loadEntryProbe(test.db, { extend: { fieldChecks: { card: recording } } })
+    await loadEntryProbe(test.db, { extend: { fieldChecks: { card: recording, content: contentCheck } } })
   })
   afterEach(async () => {
     await test.drop()
@@ -72,7 +84,7 @@ describe.skipIf(!TEST_DATABASE_URL)('json fields', () => {
 
   /** Loads the fixture with its cards collection replaced (in its manifest too), checked by `recording`, and `plugins`. */
   const loadWithCards = (cards: CollectionConfig, plugins: readonly ShadePlugin[] = []) =>
-    loadEntryProbe(test.db, { collections: [cards], plugins, extend: { fieldChecks: { card: recording }, collections: probeCollections.map(collection => (collection.slug === CARDS ? cards : collection)) } })
+    loadEntryProbe(test.db, { collections: [cards], plugins, extend: { fieldChecks: { card: recording, content: contentCheck }, collections: probeCollections.map(collection => (collection.slug === CARDS ? cards : collection)) } })
 
   /** The issues of a refused write. */
   const refused = async (write: Promise<unknown>) => {
@@ -91,9 +103,10 @@ describe.skipIf(!TEST_DATABASE_URL)('json fields', () => {
     expect(created.data.card).toEqual({ label: 'Hallo', size: 1 })
     expect(created.data.extras).toMatchObject([{ card: { label: '', size: 1 } }, { card: { label: 'Twee', size: 2 } }])
     expect((await getEntry(admin(), CARDS, created.id)).data.card).toEqual({ label: 'Hallo', size: 1 })
-    // Each value is checked where it stands, as the plugin's own code, for a new entry with nothing stored.
+    // Each value is checked where it stands, as the plugin's own code, for a new entry with nothing stored, with the
+    // entry's other values.
     expect(runs.map(run => run.path)).toEqual(['data.card', 'data.extras.0.card', 'data.extras.1.card'])
-    expect(runs[0]).toEqual({ stage: 'save', mode: 'draft', path: 'data.card', entryId: null, plugin: 'entry-probe', stored: undefined })
+    expect(runs[0]).toEqual({ stage: 'save', mode: 'draft', path: 'data.card', entryId: null, plugin: 'entry-probe', stored: undefined, title: 'Eerste' })
 
     const empty = await createEntry(admin(), CARDS, { data: { title: 'Leeg' } })
     expect(empty.data.card).toEqual({ label: '', size: 1 })

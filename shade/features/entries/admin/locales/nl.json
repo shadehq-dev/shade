@@ -27,7 +27,6 @@
       "invalidFilter": "Ongeldig filter",
       "invalidSort": "Ongeldige sortering",
       "invalidContent": "Ongeldige inhoud",
-      "embedRight": "Alleen wie HTML mag insluiten, voegt ingesloten HTML toe of wijzigt die",
       "fieldCheckMissing": "Geen plug-in controleert dit veld ({check}): opslaan kan pas als die plug-in is geïnstalleerd",
       "fieldCheckOff": "De plug-in {plugin} controleert dit veld en staat uit: zet die aan om op te slaan",
       "fieldCheckAnswer": "De plug-in {plugin} gaf geen antwoord toen die dit veld controleerde",

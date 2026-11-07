@@ -28,9 +28,9 @@ describe('diffEntryData', () => {
   })
 })
 
-describe('diffEntryData on a tree field (editor plan C8)', () => {
+describe('diffEntryData on a json field holding a node tree (editor plan C8)', () => {
   it('lists its changes node by node, with words in the language asked for', () => {
-    const tree: FieldDescriptor[] = [{ kind: 'tree', name: 'content', label: 'Content' }]
+    const tree: FieldDescriptor[] = [{ kind: 'json', name: 'content', label: 'Content', check: 'website:tree' }]
     const heading = (words: Record<string, string>) => ({ id: 'h', type: 'element', tag: 'h1', children: [{ id: 't', type: 'text', value: { kind: 'literal', value: words } }] })
     const before = { content: { version: 2, nodes: [heading({ nl: 'Welkom', en: 'Welcome' })] } }
     const after = { content: { version: 2, nodes: [heading({ nl: 'Hallo', en: 'Welcome' })] } }
@@ -44,5 +44,7 @@ describe('diffEntryData on a tree field (editor plan C8)', () => {
     // A page with no tree yet is an empty one.
     expect(diffEntryData(tree, {}, after)[0]).toMatchObject({ kind: 'tree', changes: [{ kind: 'added', node: { id: 'h', tag: 'h1', text: 'Hallo' } }] })
     expect(diffEntryData(tree, after, after)).toEqual([])
+    // Any other json value changes as a whole.
+    expect(diffEntryData(tree, { content: { label: 'a' } }, { content: { label: 'b' } })).toEqual([{ kind: 'field', path: ['content'], labels: ['Content'] }])
   })
 })

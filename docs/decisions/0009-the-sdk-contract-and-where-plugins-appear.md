@@ -37,6 +37,13 @@ all of them, and which framework versions as explicit peer ranges; it has a chan
 release:packages --publish --adapter <name>` publishes it alone; and a test matrix runs it against its framework's
 current major, the next one, and every older major its peer range still promises (`pnpm test:frameworks`).
 
+*Amended* on 7 November 2026 (the website editor's engine moves out of core, step 2; Dimitri, 7 November 2026): removed
+directly in `contract.json` with a release note (before 0.1.0, as point 4 allows): the field kind `tree`, the admin
+host's `FieldTree`, the manifest parts `treeComponents`, `treeEmbeds`, `treeRoles` and `treeInteractions`, the
+server entry's types `TreeComponents` and `TreeInteractions` and its `asNodeTree` (now `@shadestack/tree`'s). Added:
+`jsonValueType` and `JsonValueType` (shared), `eachSourceIssues` (server), `setCustomRoles` (testing), and `data` in
+a json field check's context.
+
 ## Context
 Every plugin, official or a client's own, is built on one package: `@shadestack/plugin-sdk`. It began (old 0031) as one
 entry point so plugins stopped importing core's internal files by relative path; commerce and appointments then used

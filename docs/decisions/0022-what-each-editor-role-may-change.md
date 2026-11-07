@@ -17,15 +17,16 @@ What was there before C6:
 - Team roles are core's: `admin`, `editor`, `ai` and custom roles, whose actions `can()` checks
   ([0006](0006-accounts-roles-and-permissions.md)). Core never knows a plugin ([0007](0007-trusted-and-untrusted-plugins.md)).
 - Raw HTML embeds already had a permission of their own, checked against the stored page when it is saved: the
-  manifest's `treeEmbeds` names the action, and someone without it keeps the embeds as they are (C5b).
+  manifest's `treeEmbeds` named the action, and someone without it keeps the embeds as they are (C5b; the website
+  plugin's content check holds to `website.embeds.manage` itself since 7 November 2026).
 - `diffTrees` compares two versions of a tree node by node, for reviews ([0012](0012-drafts-schedules-reviews-and-releases.md)).
 
 ## Decision
-1. **The roles are the tree owner's actions.** A plugin names, per collection, the action of a designer and of a
-   builder through the manifest's `treeRoles` (`{ design, build }`, its own actions); whoever may save the entry
-   without either is a content editor. The website plugin names `website.pages.design` and `website.pages.build` for
-   its pages. Without `treeRoles`, whoever may save an entry may change anything, as before. Custom roles combine the
-   actions; core's team roles don't change.
+1. **The roles are the tree owner's actions.** The plugin keeping the site has an action for a designer and one for a
+   builder; whoever may save the entry without either is a content editor. The website plugin's are
+   `website.pages.design` and `website.pages.build`, for its pages and its headers and footers. Custom roles combine
+   the actions; core's team roles don't change. (Until 7 November 2026 the plugin named them to core through the
+   manifest's `treeRoles`.)
 2. **Admins, editors and the AI are designers** (Dimitri, 29 October 2026, for editors; the AI follows them): the
    website plugin grants editors and the `ai` role both actions, so nothing changes for an existing team or for the
    AI's MCP tools, which add, move and remove elements in drafts. Builders and content editors are custom roles. A data
@@ -47,9 +48,10 @@ What was there before C6:
    own styles and its interactions (Dimitri, 29 October 2026: this answers [0015](0015-styles-and-interactions.md)'s
    open question; there is no separate interactions lock). The locks read are those of the stored version, so lifting a
    lock and changing what it kept in one save is refused.
-6. **Enforced when saving.** Core compares each tree field with the stored version (`editProblems`, on `diffTrees`)
-   when an entry is created, saved or restored, after `validateTree`, for whoever isn't a designer, and refuses the
-   save with VALIDATION and every problem. The admin, the API, MCP and plugins acting for someone are held to the same
+6. **Enforced when saving, by the plugin.** The website plugin's content check (`website:tree`, the json field's check
+   core runs at every write, [0014](0014-pages-are-a-typed-node-tree.md) point 8) compares the tree with the stored
+   version (`editProblems` against `stored()`, on `diffTrees`) when an entry is created, saved or restored, after
+   `readTree`, for whoever isn't a designer, and refuses the save with VALIDATION and every problem. The admin, the API, MCP and plugins acting for someone are held to the same
    rules. The website plugin's styles save refuses a change to the own styles of a node whose page's working copy holds
    a `styles` lock, for whoever isn't a designer.
 7. **The editor follows the role.** It shows the role of a builder or content editor, offers a builder only components
@@ -71,7 +73,7 @@ What was there before C6:
 ## Threat model
 | Threat | Defence | Proven by |
 | --- | --- | --- |
-| A content editor or builder changing structure, styles, logic or bindings through the API or MCP | Every tree field is compared with the stored version when it is saved, created or restored, for whoever isn't a designer | `shade/features/entries/server/tree-field.test.ts`: "holds builders and content editors to their role and the locks, against what is stored (C6)"; `plugins/website/server/roles.test.ts`: "lets a content editor change texts but not what is on the page, and nobody past a lock but a designer" |
+| A content editor or builder changing structure, styles, logic or bindings through the API or MCP | The website plugin's content check compares every tree with the stored version when it is saved, created or restored, for whoever isn't a designer | `plugins/website/test/server/trees.test.ts`: "holds builders and content editors to their role and the locks, against what is stored, on headers and footers too"; `plugins/website/test/server/roles.test.ts`: "lets a content editor change texts but not what is on the page, and nobody past a lock but a designer" |
 | Lifting a lock and changing what it kept in one save | The locks read are the stored version's; changing the locks is a designer's | `packages/tree/src/rights.test.ts`: "keeps locked fields and the locks themselves, even lifted in the same save" |
 | A builder adding raw elements, or removing a designer's part with the component around it | A builder adds only component instances; a structure lock inside a removed component refuses the removal | `rights.test.ts`: "keeps elements and locked parts from a builder", "removes a component with what fills its slots, but not past a lock inside it" |
 | A locked element's own styles changed through the styles save | The styles save compares the local styles of nodes with a `styles` lock with what is stored, for whoever isn't a designer | `plugins/website/server/styles.ts`: `assertStyleLocksKept` |
@@ -87,3 +89,8 @@ What was there before C6:
 ## Revisit when
 - Teams ask for a list of components open to builders, or for builders to add plain elements.
 - Locks are needed inside a component's own tree for those who change components.
+
+## History
+- 29 October 2026: accepted (C6).
+- 7 November 2026 (the website editor's engine moves out of core, step 2): the roles are enforced by the website
+  plugin's own content check (points 1 and 6), no longer by core through the manifest's `treeRoles`, which is gone.

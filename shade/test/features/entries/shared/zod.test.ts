@@ -13,7 +13,7 @@ const pagesCollection = defineCollection({
     { kind: 'text', name: 'title', label: 'Title', required: true },
     { kind: 'slug', name: 'slug', label: 'Slug', required: true, allowEmpty: true, unique: true },
     { kind: 'group', name: 'seo', label: 'SEO', fields: [{ kind: 'text', name: 'title', label: 'SEO title' }, { kind: 'image', name: 'image', label: 'Image' }, { kind: 'toggle', name: 'noindex', label: 'Hide' }] },
-    { kind: 'tree', name: 'content', label: 'Content' }
+    { kind: 'json', name: 'content', label: 'Content', check: 'website:tree' }
   ]
 })
 const navigationCollection = defineCollection({

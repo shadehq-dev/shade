@@ -715,7 +715,7 @@ export function attributeProblem(spec: AttributeSpec, value: unknown): string | 
       if (typeof value === 'string') return urlProblem(value, SITE_ONLY)
       return ImageLiteral.safeParse(value).success ? null : 'takes an image from the media library or an address on the site'
     case 'media':
-      // The file's type is the renderer's to check (and the tree field's on save): the tree doesn't know the library.
+      // The file's type is the renderer's to check (and, on save, the check of the json field holding it): the tree doesn't know the library.
       if (typeof value === 'string') return urlProblem(value, MEDIA_SCHEMES)
       return ImageLiteral.safeParse(value).success ? null : 'takes a file from the media library or an address'
     case 'number':

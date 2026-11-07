@@ -46,7 +46,6 @@ const CAMEL = /^[a-z][a-zA-Z0-9]*$/
  * - relation `to` names an existing collection; singletons cannot be relation targets.
  * - `titleField` / `slugField` exist at the top level and are text/slug fields; `slugField` should be `unique`.
  * - `index`/`unique` only on scalar kinds; `listColumns`, `indexes` and `publicApi.fields` reference real fields.
- * - `editor: 'visual'` requires a tree field.
  * - `ai.write` requires `drafts` (AI only ever writes drafts).
  * - `required` is refused on groups and toggles (it would do nothing); `defaultValue` must pass the field's schema.
  * - The `ai` option needs the matching grants in `access.ai` (read; create and update for `ai.write`): without them
@@ -133,12 +132,8 @@ export function validateCollections(collections: readonly CollectionConfig[]): v
       const { collection: forField, path } = collection.templates
       if (top.get(forField)?.kind !== 'text') problems.push(`${where}: templates.collection "${forField}" must be a top-level text field`)
       if (top.get(path)?.kind !== 'slug') problems.push(`${where}: templates.path "${path}" must be a top-level slug field`)
-      if (!collection.fields.some(field => field.kind === 'tree')) problems.push(`${where}: templates need a tree field`)
     }
     if (collection.linkable && (!collection.publicApi || collection.singleton)) problems.push(`${where}: linkable needs publicApi, and no singleton`)
-    if (collection.admin?.editor === 'visual' && !collection.fields.some(field => field.kind === 'tree')) {
-      problems.push(`${where}: the visual editor needs a tree field`)
-    }
     if (collection.ai && collection.ai.write && collection.drafts === false) {
       problems.push(`${where}: ai.write requires drafts (AI only ever writes drafts)`)
     }

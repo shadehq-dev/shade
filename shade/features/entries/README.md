@@ -19,18 +19,19 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
     (`listEntryVersions`, `getEntryVersion`).
   - Public: `listPublicEntries`, `getPublicEntry` (`published.ts`, which also has `populate`, the relations `depth`).
   - Shared by the three: `entry-rows.ts` (permission check, route id → key, an entry from its row, the language to
-    read in, the row lock) and `validate.ts` (entry data, tree fields, json fields, save checks, references, a free published slug).
+    read in, the row lock) and `validate.ts` (entry data, json fields, save checks, references, a free published slug).
   - `uncheckedEntries` (for the layout facade, without the collection permission check).
   - Save checks: `registerSaveCheck` (`save-checks.ts`), rules a collection's owner adds for every write (pages:
     reserved paths, item templates); core events `entry.saved`, `entry.published`, `entry.unpublished`,
     `entry.deleted` (`events.ts`).
   - Field checks: `registerFieldCheck` (`field-checks.ts`, the manifest's `fieldChecks`, decision 0005 point 6a): a
     plugin's check of a json field (`check: '<plugin>:<name>'`), run by `validate.ts` on every create, save, restore and
-    publish (`runFieldCheck`); the value it gives back is stored. An unknown check or one of a plugin that is off
-    refuses the save.
+    publish (`runFieldCheck`), with the entry's other values (`data`); the value it gives back is stored. An unknown
+    check or one of a plugin that is off refuses the save. The website plugin's `website:tree` holds what core
+    checked in tree fields until 7 November 2026 (components, embeds, roles, interactions, media types).
   - Links (`outside.ts`, `setEntryLinks`): publishing registers which collections can be linked (those with
     addresses) and how linked entries' paths are found; `refs.ts` checks links exist and are linkable, and
-    `findReferrers` finds them by the entry's id (link columns `<name>_entry_id`, trees by text).
+    `findReferrers` finds them by the entry's id (link columns `<name>_entry_id`, json fields by text).
   - Helpers: `model.ts` (resolved tables), `mapping.ts` (row ↔ data), `filters.ts` (where/sort/search → SQL),
     `refs.ts` (references, referrers), `alt-text.ts` (the alt text rule for publishing), `title.ts` (`titleOf`), `translations.ts`.
 - **Tables:** generated per collection in `collections.generated.sql.ts` (`pnpm db:collections`). They are the
@@ -62,7 +63,7 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
 ### Tests
 
 - `shade/features/entries/server/collections.test.ts` (Postgres) covers:
-  - drafts vs publish validation and tree validation
+  - drafts vs publish validation, and a json field stored as its check gives it back
   - the concurrent-edit guard and skipping snapshots for unchanged saves
   - drafts staying off the public API, and restores
   - unique CONFLICT messages
@@ -118,7 +119,8 @@ What [Drafts, publishing and version history](https://docs.shadehq.dev/guide/con
 - **Schemas**: `SaveEntryInput`, `PublishEntryInput`, `EntryVersion`, `EntryVersionSummary`
   (`shade/features/entries/shared/entries.ts`).
 - **Comparison**: `diffEntryData` (`shade/features/entries/shared/diff.ts`, field
-  by field, groups descended; a tree field node by node with `summarizeChanges`, editor plan C8, shown by
+  by field, groups descended; a json field holding a node tree (the website plugin's pages) node by node with
+  `summarizeChanges`, editor plan C8, shown by
   `TreeChangeList.vue` in the history, reviews and AI changes).
   Both run in the browser.
 - **Admin**: `shade/features/entries/admin/pages/collections/[slug]/[id].vue`,
@@ -190,8 +192,8 @@ What [Languages](https://docs.shadehq.dev/guide/content/languages) in the docs i
 - **Storage**: every table with translatable columns (main, versions, repeater item tables) has a
   `<table>_locales` table (`parent_id`, `locale`, one nullable column per translatable field), generated in
   `shade/features/entries/server/collections.generated.sql.ts` (for example `pages_locales`,
-  `pages_versions_locales`, `navigation_items_locales`). A tree keeps every language in its own texts, so a tree
-  field has no `_locales` column. Media: `media_locales` in
+  `pages_versions_locales`, `navigation_items_locales`). A json field is one value (a website page's tree keeps every
+  language in its own texts), so it has no `_locales` column. Media: `media_locales` in
   `shade/features/media/server/media.sql.ts`.
 - **Reading and writing**: `shade/features/entries/server/translations.ts` (`loadTranslations`,
   `writeTranslations`, `applyTranslation` with the `missing` paths, `translationSchema`, `cleanTranslation`).

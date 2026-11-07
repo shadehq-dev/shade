@@ -38,7 +38,7 @@ const pagesCollection = defineCollection({
   fields: [
     { kind: 'text', name: 'title', label: 'Title', required: true },
     { kind: 'slug', name: 'slug', label: 'Slug', unique: true },
-    { kind: 'tree', name: 'content', label: 'Content' }
+    { kind: 'json', name: 'content', label: 'Content', check: 'website:tree' }
   ]
 })
 
@@ -80,13 +80,9 @@ describe('planCollection — field mapping', () => {
     expect(column(plan.versions!, 'size').allowedValues).toBeUndefined()
   })
 
-  it('maps richtext and trees to jsonb', () => {
-    const main = mainOf([
-      { kind: 'richtext', name: 'body', label: 'Body' },
-      { kind: 'tree', name: 'content', label: 'Content' }
-    ])
+  it('maps richtext to jsonb', () => {
+    const main = mainOf([{ kind: 'richtext', name: 'body', label: 'Body' }])
     expect(column(main, 'body').type).toEqual({ kind: 'jsonb', tsType: 'RichTextValue' })
-    expect(column(main, 'content')).toMatchObject({ type: { kind: 'jsonb', tsType: 'NodeTree' }, notNull: true, default: `'{"version":2,"nodes":[]}'::jsonb` })
   })
 
   it('maps image/file to <name>_id referencing media (restrict; set null from versions)', () => {

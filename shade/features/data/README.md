@@ -10,24 +10,24 @@ What [Data sources](https://docs.shadehq.dev/guide/content/data-sources) in the 
 - `shade/features/data/shared/sources.ts`: `DataSourceName`, `DataSourceInfo`, `ItemField`, `itemFieldsOf`,
   `DataItem`, `DataResult`, `MAX_ITEMS`.
 - `shade/features/data/server/sources.ts`: the registry. `registerDataSource`, `listDataSources`,
-  `resolveDataSource`, `dataSourceShape`, `eachSourceIssues` and `treeTypes` (the tree field's save checks,
-  registered with entries through `setTreeDataChecks`), `filterWhere` (filters to `where`). Collection sources are
+  `resolveDataSource`, `dataSourceShape`, `eachSourceIssues` and `treeTypes` (what the website plugin's
+  tree check, `website:tree`, asks of core; step 4 of moving the editor's engine out of core takes them along), `filterWhere` (filters to `where`). Collection sources are
   built on demand by `collectionSource` from the collection config.
 - `shade/features/data/admin/locales/{en,nl}.json`: the settings' labels (`data.parameters.*`, `data.sort.*`,
   `data.filter.*`), which the website editor's Data tab shows.
 - Loops in node trees (decision 0014): an Each node over a source written in the tree is checked by
   `eachSourceIssues` (`shade/features/data/server/sources.ts`): the source exists and is on, and takes the
-  parameters; registered with entries' tree field checks (`setTreeDataChecks`). The data blocks (List, Cards, the shop's
+  parameters; the plugin that checks the tree calls it (the SDK exports it). The data blocks (List, Cards, the shop's
   Product grid) were removed in editor plan C9; the List and Cards starter components take a source through a
   component's `source` property, checked the same way.
-- Bindings in tree fields (editor plan C4a): `treeTypes(fields, itemSource?)` (`sources.ts`) is the `TypeEnvironment`
+- Bindings in trees (editor plan C4a): `treeTypes(fields, itemSource?)` (`sources.ts`) is the `TypeEnvironment`
   a tree saved in an entry with those fields is checked with: `entry` (in an item template, the item of `itemSource`,
   the collection it is the template for, as `sourceItemType` types it; else `fieldsExpressionType`: text, numbers, toggles, dates, rich
-  text, links, images, groups and repeaters; files, relations and trees left out; what may be empty may be
+  text, links, images, groups and repeaters; files, relations and json fields left out; what may be empty may be
   nothing), `site` (`SITE_EXPRESSION_TYPE`: `name`, `url`) and each source's items (`sourceItemType`: its fields with
   `id` and `path`), and inside a server island `visitor` (`VISITOR_EXPRESSION_TYPE`: `signedIn`, `name`, `email`, C4b).
   `bindableValues` and `sourceItemValue` give the values that match (`shade/features/data/shared/types.ts`);
-  entries' tree field check asks for them through `setTreeDataChecks`, and checks a client island's route calls
+  the plugin's tree check asks for them, and checks a client island's route calls
   with `findVisitorRoute` (`shade/kernel/plugins/loader.ts`: a `user` or `public` route of a plugin that is on, with
   the type of its answer when it declares one; `visitorRouteList` lists them). The plugin SDK exports them, with `listDataSources` and `resolveDataSource`.
 - Site: `pageSources` (`@shadestack/render`) finds the sources a tree reads; `site/src/lib/page.ts` fetches them with
@@ -54,9 +54,9 @@ What [Data sources](https://docs.shadehq.dev/guide/content/data-sources) in the 
   item fields, no source for singletons; published items only, sorted, limited, in a language, defaults filling
   gaps; refused limit, sort and filter values; unknown sources; filters to `where` conditions (choices, dates with
   and without time, relations); the item shape for the site; plugin sources capped
-  at 100 and gone while their plugin is off; a tree field's bindings to the entry, the site and a source's items saved
-  and published, and refused for a field that isn't there, the visitor, an unknown source or settings it refuses; islands
-  (the visitor in a server island, state and actions in a client island) saved, and refused for a field of the
+  at 100 and gone while their plugin is off; a tree's bindings to the entry, the site and a source's items checked as
+  the website plugin's check does (`validateTree`, `treeTypes`, `eachSourceIssues`), and refused for a field that isn't there, the visitor, an unknown source or settings it refuses; islands
+  (the visitor in a server island, state and actions in a client island) taken, and refused for a field of the
   account that isn't allowed, state no one declared, a route no plugin has. `apps/api/src/routes/plugin-user-routes.test.ts`:
   the visitor routes listed and matched.
 - The website plugin's `server/items.test.ts`: items get their page address, template pages are not in the Pages

@@ -24,7 +24,7 @@ test('compares an older version of an entry with the newest one, field by field'
   await expect(changes).toContainText('SEO › SEO title')
 })
 
-test('compares an older version with the newest one node by node, in a tree field', async ({ page }) => {
+test('compares an older version with the newest one node by node, in a json field holding a tree', async ({ page }) => {
   const stamp = Date.now()
   const created = await page.request.post(PAGES, { data: { data: { title: `History page ${stamp}`, slug: `history-page-${stamp}`, content: headingTree('Welkom') } } })
   const entry = await created.json() as { id: string, data: Record<string, unknown>, meta: { latestVersionId: string } }

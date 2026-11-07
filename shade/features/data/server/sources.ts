@@ -3,7 +3,7 @@ import { fromZodError, notFound } from '../../../kernel/errors'
 import { assertCan } from '../../../kernel/permissions'
 import { isAvailable } from '../../../kernel/plugins/switch'
 import { fieldType } from '../../../fields'
-import { listPublicEntries, setTreeDataChecks } from '../../entries/server'
+import { listPublicEntries } from '../../entries/server'
 import { itemPathsOf } from '../../paths/server'
 import { type EntryFilter, type FieldDescriptor, buildEntrySchema, getCollection, listCollections, type CollectionConfig } from '../../entries/shared'
 import { PAGE_TYPE, SourceLiteral, walkNodes, type NodeTree, type TypeEnvironment } from '@shadestack/tree'
@@ -267,13 +267,13 @@ export function treeTypes(fields: readonly FieldDescriptor[], itemSource?: strin
  * and a component instance's source property (editor plan C5). The node tree checks only their shape (0014), so core
  * checks that the source exists (and is on) and takes those parameters. An Each over a
  * binding (`entry.items`, a component's source property in its own tree) is the expression checker's. Issue paths are
- * under `base` (`content.nodes.2.source.value.parameters.limit`).
+ * under `base` (`content.nodes.2.source.value.parameters.limit`; an empty one: within the tree, `nodes.2…`).
  */
 export function eachSourceIssues(tree: NodeTree, base: string): ValidationIssue[] {
   const issues: ValidationIssue[] = []
   const paths = new Map<string, string>()
   walkNodes(tree, (node, { parentId, list, index }) => {
-    const parentPath = parentId === null ? `${base}.nodes` : `${paths.get(parentId)}.${list.startsWith('slot:') ? `slots.${list.slice(5)}` : list}`
+    const parentPath = parentId === null ? (base ? `${base}.nodes` : 'nodes') : `${paths.get(parentId)}.${list.startsWith('slot:') ? `slots.${list.slice(5)}` : list}`
     const path = `${parentPath}.${index}`
     paths.set(node.id, path)
     if (node.type === 'each' && node.source.kind === 'literal') check(node.source.value, `${path}.source.value`)
@@ -299,6 +299,3 @@ export function eachSourceIssues(tree: NodeTree, base: string): ValidationIssue[
   }
   return issues
 }
-
-// Entries validates tree fields with these (decision 0004: data registers, entries asks).
-setTreeDataChecks({ eachIssues: eachSourceIssues, treeTypes })

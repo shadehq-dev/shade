@@ -10,16 +10,37 @@ import type { SharedFieldType } from '../types'
  * language. Collections only: settings and data source parameters are never checked by a plugin, so they may not hold
  * one.
  */
-export interface JsonField<N extends string = string> extends BaseField<N> {
+export interface JsonField<N extends string = string, V = unknown> extends BaseField<N> {
   kind: 'json'
   /** The check that decides the value: `<plugin>:<name>`, a name in that plugin's `fieldChecks`. */
   check: string
   /**
    * The value's TypeScript type, for the generated tables (`shade-plugin collections`): the type's `name` and the
    * module it is imported from (`{ name: 'Layout', from: '../shared/layout' }`, as seen from the generated file in
-   * `server/`). Absent: `unknown`.
+   * `server/`). Made with `jsonValueType<Layout>(name, from)`, it types the entry's data too (`EntryData`). Absent:
+   * `unknown`.
    */
-  valueType?: { name: string, from: string }
+  valueType?: JsonValueType<V>
+}
+
+declare const jsonValue: unique symbol
+
+/**
+ * A json field's value type: the type's name and the module it comes from, for the generated tables, and the type
+ * itself (`V`, never stored) for `EntryData`.
+ */
+export interface JsonValueType<V = unknown> {
+  name: string
+  from: string
+  readonly [jsonValue]?: V
+}
+
+/**
+ * A json field's `valueType` that types its value as `V` as well: `jsonValueType<NodeTree>('NodeTree', '@shadestack/tree')`.
+ * Plain data, like every field descriptor.
+ */
+export function jsonValueType<V>(name: string, from: string): JsonValueType<V> {
+  return { name, from }
 }
 
 /** `<plugin>:<name>`: a plugin's name, then a check's camelCase name. */
