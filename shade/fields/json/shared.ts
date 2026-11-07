@@ -36,7 +36,8 @@ export interface JsonValueType<V = unknown> {
 }
 
 /**
- * A json field's `valueType` that types its value as `V` as well: `jsonValueType<NodeTree>('NodeTree', '@shadestack/tree')`.
+ * A json field's `valueType` that types its value as `V` as well: `jsonValueType<Layout>('Layout', '../shared/layout')`
+ * (`from` as seen from the plugin's `server/`, where `shade-plugin collections` writes the tables).
  * Plain data, like every field descriptor.
  */
 export function jsonValueType<V>(name: string, from: string): JsonValueType<V> {
