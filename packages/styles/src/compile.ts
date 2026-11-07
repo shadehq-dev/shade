@@ -282,9 +282,10 @@ export function cssProblem(css: string): string | null {
   if (/\\(?![0-9a-f]{1,6} )/.test(withoutUrls)) return 'it contains a backslash that is not a hex escape'
   // Strings escape `!`, and no keyword, name or number holds one.
   if (withoutUrls.includes('!')) return 'it contains ! (as in !important)'
-  // Strings (font families, local styles' keys, `content`) hold only letters, digits, spaces, dashes, underscores,
-  // a key's colon and hex escapes, so once they are taken out, no quote may be left and braces can be counted.
-  const withoutStrings = withoutUrls.replace(/"(?:[A-Za-z0-9 _:-]|\\[0-9a-f]{1,6} )*"/g, '')
+  // Strings (font families, local styles' keys, `content`, a grid's areas) hold only letters, digits, spaces, dashes,
+  // underscores, a key's colon, an empty grid cell's dot and hex escapes, so once they are taken out, no quote may be
+  // left and braces can be counted.
+  const withoutStrings = withoutUrls.replace(/"(?:[A-Za-z0-9 _:.-]|\\[0-9a-f]{1,6} )*"/g, '')
   if (/["']/.test(withoutStrings)) return 'it contains a quote outside a string'
   if (RESERVED_REFERENCE.test(withoutStrings)) return 'it reads a custom property under SHADE\'s reserved prefixes'
   let depth = 0

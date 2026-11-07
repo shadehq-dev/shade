@@ -8,8 +8,9 @@ import { CLASS_ID, isName, isReserved, KEY, NODE_ID, RESERVED_CLASS_PREFIXES, RE
 import { propertySpec, type ValueSpec } from './properties'
 import { DOT_SEGMENT, ESCAPED_SEPARATOR } from './serialize'
 import {
-  ABSOLUTE_UNITS, ANGLE_UNITS, FLUID_UNITS, FONT_FAMILY, GENERIC_FONTS, GLOBAL_KEYWORDS, HEX_COLOR, LENGTH_UNITS,
-  MAX_NUMBER, RADIAL_SHAPES, RADIAL_SIZES, STOP_UNITS, TIME_UNITS
+  ABSOLUTE_UNITS, ANGLE_UNITS, AREA_NAME, BLUR_UNITS, CLIP_RADII, CLIP_SHAPES, FILTER_AMOUNTS, FLUID_UNITS, FONT_FAMILY,
+  GENERIC_FONTS, GLOBAL_KEYWORDS, HEX_COLOR, LENGTH_UNITS, MAX_FILTER_AMOUNT, MAX_NUMBER, RADIAL_SHAPES, RADIAL_SIZES,
+  RESERVED_AREA_NAMES, STOP_UNITS, TIME_UNITS
 } from './values'
 
 /** What kind of problem an issue is, for the editor to translate and group. Its `message` says it in English. */
@@ -515,7 +516,7 @@ function checkValue(check: Checker, value: unknown, spec: ValueSpec, path: strin
   checkSingle(check, value, spec, path, globals)
 }
 
-const KINDS: readonly string[] = ['keyword', 'length', 'number', 'angle', 'time', 'color', 'var', 'fluid', 'calc', 'font', 'shadow', 'image', 'gradient', 'radial-gradient', 'tracks', 'placement', 'ratio', 'string']
+const KINDS: readonly string[] = ['keyword', 'length', 'number', 'angle', 'time', 'color', 'var', 'fluid', 'calc', 'font', 'shadow', 'image', 'gradient', 'radial-gradient', 'tracks', 'placement', 'ratio', 'string', 'areas', 'area', 'filter', 'clip']
 
 function checkSingle(check: Checker, value: unknown, spec: ValueSpec, path: string, globals: boolean): void {
   if (!isRecord(value) || !includes(KINDS, value.kind)) {
@@ -568,8 +569,8 @@ function checkSingle(check: Checker, value: unknown, spec: ValueSpec, path: stri
       if (!spec.font) return refuse()
       return checkFont(check, value, path)
     case 'shadow':
-      if (!spec.shadow) return refuse()
-      return checkShadow(check, value, path)
+      if (!spec.shadow && !spec.textShadow) return refuse()
+      return checkShadow(check, value, path, !spec.shadow)
     case 'image':
       if (!spec.image) return refuse()
       return checkImage(check, value, path)
@@ -585,6 +586,20 @@ function checkSingle(check: Checker, value: unknown, spec: ValueSpec, path: stri
     case 'placement':
       if (!spec.placement) return refuse()
       return checkPlacement(check, value, path)
+    case 'areas':
+      if (!spec.areas) return refuse()
+      return checkAreas(check, value, path)
+    case 'area':
+      if (!spec.area) return refuse()
+      if (!check.shape(value, path, ['kind', 'name'], ['name'])) return
+      checkAreaName(check, value.name, `${path}.name`)
+      return
+    case 'filter':
+      if (!spec.filter) return refuse()
+      return checkFilter(check, value, path)
+    case 'clip':
+      if (!spec.clip) return refuse()
+      return checkClip(check, value, path)
     case 'ratio':
       if (!spec.ratio) return refuse()
       if (!check.shape(value, path, ['kind', 'width', 'height'], ['width', 'height'])) return
@@ -672,13 +687,17 @@ function checkFont(check: Checker, value: Json, path: string): void {
   })
 }
 
-function checkShadow(check: Checker, value: Json, path: string): void {
+/** One or more shadows; `text`: a text shadow's, which has no spread and is never inset. */
+function checkShadow(check: Checker, value: Json, path: string, text = false): void {
   if (!check.shape(value, path, ['kind', 'layers'], ['layers'])) return
   if (!Array.isArray(value.layers) || value.layers.length === 0 || value.layers.length > LIMITS.shadowLayers) {
     return check.add('value', `${path}.layers`, `1–${LIMITS.shadowLayers} shadows`)
   }
   value.layers.forEach((layer, index) => {
     const at = `${path}.layers.${index}`
+    if (text && isRecord(layer) && (layer.spread !== undefined || layer.inset !== undefined)) {
+      return check.add('value', at, 'A text shadow has no spread and is never inset')
+    }
     if (!check.shape(layer, at, ['x', 'y', 'blur', 'spread', 'color', 'inset'], ['x', 'y', 'color'])) return
     for (const key of ['x', 'y', 'blur', 'spread'] as const) {
       const length = layer[key]
@@ -832,4 +851,140 @@ function checkPlacement(check: Checker, value: Json, path: string): void {
   if (value.span !== undefined && !(Number.isInteger(value.span) && (value.span as number) >= 1 && (value.span as number) <= 100)) check.add('range', `${path}.span`, 'Span 1–100 tracks')
   if (value.start === undefined && value.end === undefined && value.span === undefined) check.add('value', path, 'A placement needs a start, an end or a span')
   if (value.end !== undefined && value.span !== undefined) check.add('value', path, 'A placement has an end or a span, not both')
+}
+
+/** A grid area's name: `AREA_NAME`, and never a word CSS reads as a keyword there. */
+function checkAreaName(check: Checker, value: unknown, path: string): boolean {
+  if (typeof value === 'string' && AREA_NAME.test(value) && !includes(RESERVED_AREA_NAMES, value)) return true
+  check.add('name', path, `An area's name: lowercase letters, digits and dashes, starting with a letter, and not ${RESERVED_AREA_NAMES.join(', ')}`)
+  return false
+}
+
+/**
+ * A grid's named areas as CSS takes them: 1–`LIMITS.areaRows` rows of the same number of cells (1–`LIMITS.areaColumns`),
+ * each a name or null (empty), and each name's cells one rectangle (CSS drops the whole declaration otherwise).
+ */
+function checkAreas(check: Checker, value: Json, path: string): void {
+  if (!check.shape(value, path, ['kind', 'rows'], ['rows'])) return
+  const rows = value.rows
+  if (!Array.isArray(rows) || rows.length === 0 || rows.length > LIMITS.areaRows) return check.add('value', `${path}.rows`, `1–${LIMITS.areaRows} rows`)
+  const width = Array.isArray(rows[0]) ? rows[0].length : 0
+  if (width === 0 || width > LIMITS.areaColumns) return check.add('value', `${path}.rows.0`, `1–${LIMITS.areaColumns} cells in a row`)
+  /** The box around each name's cells, and how many cells it has. */
+  const boxes = new Map<string, { top: number, bottom: number, left: number, right: number, count: number }>()
+  let named = true
+  rows.forEach((row, y) => {
+    if (!Array.isArray(row) || row.length !== width) {
+      named = false
+      return check.add('value', `${path}.rows.${y}`, `Every row has ${width} cells`)
+    }
+    row.forEach((cell, x) => {
+      if (cell === null) return
+      if (!checkAreaName(check, cell, `${path}.rows.${y}.${x}`)) {
+        named = false
+        return
+      }
+      const box = boxes.get(cell as string)
+      if (!box) return boxes.set(cell as string, { top: y, bottom: y, left: x, right: x, count: 1 })
+      box.top = Math.min(box.top, y)
+      box.bottom = Math.max(box.bottom, y)
+      box.left = Math.min(box.left, x)
+      box.right = Math.max(box.right, x)
+      box.count++
+    })
+  })
+  if (!named) return
+  // A name's cells form a rectangle when they fill the box around them.
+  for (const [name, box] of boxes) {
+    if (box.count !== (box.bottom - box.top + 1) * (box.right - box.left + 1)) check.add('value', `${path}.rows`, `The area ${name} is not a rectangle`)
+  }
+}
+
+const UNIT_AMOUNTS: readonly string[] = ['grayscale', 'invert', 'opacity', 'sepia']
+
+/** Filter functions: 1–`LIMITS.filterFunctions`, each with its own typed argument. */
+function checkFilter(check: Checker, value: Json, path: string): void {
+  if (!check.shape(value, path, ['kind', 'functions'], ['functions'])) return
+  if (!Array.isArray(value.functions) || value.functions.length === 0 || value.functions.length > LIMITS.filterFunctions) {
+    return check.add('value', `${path}.functions`, `1–${LIMITS.filterFunctions} filter functions`)
+  }
+  value.functions.forEach((item, index) => {
+    const at = `${path}.functions.${index}`
+    if (!isRecord(item)) return check.add('value', at, 'Expected a filter function ({ name: … })')
+    const lengthAt = (key: string, units: readonly string[], min: number, max: number) => {
+      const part = item[key]
+      if (!isRecord(part) || part.kind !== 'length') check.add('value', `${at}.${key}`, 'A length')
+      else checkLength(check, part, `${at}.${key}`, units, min, max)
+    }
+    if (item.name === 'blur') {
+      if (check.shape(item, at, ['name', 'radius'], ['radius'])) lengthAt('radius', BLUR_UNITS, 0, 1000)
+    } else if (includes(FILTER_AMOUNTS, item.name)) {
+      if (check.shape(item, at, ['name', 'amount'], ['amount'])) checkNumber(check, item.amount, `${at}.amount`, 0, UNIT_AMOUNTS.includes(item.name) ? 1 : MAX_FILTER_AMOUNT)
+    } else if (item.name === 'hue-rotate') {
+      if (!check.shape(item, at, ['name', 'angle'], ['angle'])) return
+      const angle = item.angle
+      if (!isRecord(angle) || angle.kind !== 'angle') return check.add('value', `${at}.angle`, 'An angle')
+      if (!check.shape(angle, `${at}.angle`, ['kind', 'value', 'unit'], ['value', 'unit'])) return
+      if (!includes(ANGLE_UNITS, angle.unit)) check.add('unit', `${at}.angle.unit`, `An angle in ${ANGLE_UNITS.join(' or ')}`)
+      checkNumber(check, angle.value, `${at}.angle.value`, -3600, 3600)
+    } else if (item.name === 'drop-shadow') {
+      if (!check.shape(item, at, ['name', 'x', 'y', 'blur', 'color'], ['x', 'y', 'color'])) return
+      lengthAt('x', ABSOLUTE_UNITS, -1000, 1000)
+      lengthAt('y', ABSOLUTE_UNITS, -1000, 1000)
+      if (item.blur !== undefined) lengthAt('blur', ABSOLUTE_UNITS, 0, 1000)
+      checkColorLike(check, item.color, `${at}.color`)
+    } else {
+      check.add('value', `${at}.name`, `A filter is one of blur, ${FILTER_AMOUNTS.join(', ')}, hue-rotate, drop-shadow`)
+    }
+  })
+}
+
+const CLIP_UNITS = [...ABSOLUTE_UNITS, '%'] as const
+
+/** A clip shape: `inset()`, `circle()`, `ellipse()` or `polygon()`, every length in `CLIP_UNITS`. */
+function checkClip(check: Checker, value: Json, path: string): void {
+  const length = (part: unknown, at: string, min: number) => {
+    if (!isRecord(part) || part.kind !== 'length') check.add('value', at, 'A length or a percentage')
+    else checkLength(check, part, at, CLIP_UNITS, min, MAX_NUMBER)
+  }
+  const radius = (part: unknown, at: string) => {
+    if (part === undefined) return
+    if (typeof part === 'string') {
+      if (!includes(CLIP_RADII, part)) check.add('keyword', at, `A radius is a length, ${CLIP_RADII.join(' or ')}`)
+      return
+    }
+    length(part, at, 0)
+  }
+  const point = (part: unknown, at: string) => {
+    if (!check.shape(part, at, ['x', 'y'], ['x', 'y'])) return
+    length(part.x, `${at}.x`, -MAX_NUMBER)
+    length(part.y, `${at}.y`, -MAX_NUMBER)
+  }
+  switch (value.shape) {
+    case 'inset':
+      if (!check.shape(value, path, ['kind', 'shape', 'top', 'right', 'bottom', 'left', 'round'], ['top', 'right', 'bottom', 'left'])) return
+      for (const side of ['top', 'right', 'bottom', 'left'] as const) length(value[side], `${path}.${side}`, 0)
+      if (value.round !== undefined) length(value.round, `${path}.round`, 0)
+      return
+    case 'circle':
+      if (!check.shape(value, path, ['kind', 'shape', 'radius', 'at'])) return
+      radius(value.radius, `${path}.radius`)
+      if (value.at !== undefined) point(value.at, `${path}.at`)
+      return
+    case 'ellipse':
+      if (!check.shape(value, path, ['kind', 'shape', 'rx', 'ry', 'at'])) return
+      radius(value.rx, `${path}.rx`)
+      radius(value.ry, `${path}.ry`)
+      if (value.at !== undefined) point(value.at, `${path}.at`)
+      return
+    case 'polygon':
+      if (!check.shape(value, path, ['kind', 'shape', 'points'], ['points'])) return
+      if (!Array.isArray(value.points) || value.points.length < 3 || value.points.length > LIMITS.polygonPoints) {
+        return check.add('value', `${path}.points`, `3–${LIMITS.polygonPoints} points`)
+      }
+      value.points.forEach((item, index) => point(item, `${path}.points.${index}`))
+      return
+    default:
+      check.add('value', `${path}.shape`, `A clip shape is one of ${CLIP_SHAPES.join(', ')}`)
+  }
 }
