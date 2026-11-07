@@ -210,10 +210,10 @@ What changed against the old records:
       renders no items; other errors fail the build.
     - A loop is an Each node over a source written in the tree, or over a component's `source` property, the one
       source a component takes ([0014](0014-pages-are-a-typed-node-tree.md)); the website plugin's List and Cards
-      starter components are such components. When a tree is saved, `eachSourceIssues` (which the website plugin's check calls) checks every source it names
-      against the registry: the source exists and is on, and takes those settings. So a build never meets a loop it
-      cannot resolve. Bindings read an item's fields with its `id` and its own page's `path` (`treeTypes`,
-      `sourceItemType`).
+      starter components are such components. When a tree is saved, the website plugin's check looks every source it names up in
+      the registry (`findDataSource`) and checks its settings (`dataSourceParameterIssues`): the source exists and is
+      on, and takes those settings. So a build never meets a loop it cannot resolve. Bindings read an item's fields
+      with its `id` and its own page's `path` (`sourceItemType`).
     - The site resolves every loop on a page the same way for the static build, `/preview` and the editor's canvas:
       `pageSources` (`@shadestack/render`) finds the sources a tree reads, the site fetches their items with the read
       client's `shade.data(...)`, and the rendering core resolves the page with them
@@ -256,7 +256,7 @@ What changed against the old records:
 | A draft reaching the content API, or filtering on private fields to learn them | Public reads give published versions and public fields only | `collections.test.ts`: "keeps drafts off the public API until published, and restores old versions as new ones", "lets the public API filter, search and sort only on public fields" |
 | A data source returning drafts, private fields or more than 100 items | Resolvers read published, public fields; parameters validated and capped | `shade/features/data/server/sources.test.ts`: "offers a source per public collection, with settings and item fields", "resolves published items with validated, capped settings, in a language" |
 | A switched-off plugin's source still answering | Sources of a plugin that is off disappear | `sources.test.ts`: "takes plugin sources, which disappear while their plugin is off" |
-| A loop over a source that doesn't exist, or with parameters it refuses | `eachSourceIssues` checks an Each, and a component's `source` property, against the registry | `sources.test.ts`: "checks the loops of a node tree over its data sources: Each nodes (decision 0014)" |
+| A loop over a source that doesn't exist, or with parameters it refuses | The website plugin's check looks an Each's source, and a component's `source` property, up in the registry (`findDataSource`, `dataSourceParameterIssues`) | `sources.test.ts`: "finds a source by name for a check, and says what its settings refuse"; `plugins/website/test/server/bindings.test.ts`: "checks the loops of a tree over its data sources: Each nodes and component instances" |
 | A data token reaching other collections, writing with a read grant, or reaching collections with addresses | Grants per collection; collections with addresses refused | `apps/api/src/routes/data.test.ts`: "refuses everything else: other collections, writing with a read grant, no token", "needs collections for a data token, and only for a data token" |
 | S3 errors leaking credentials, or keys escaping the prefix | Errors name action, key, status and code only; unsafe keys refused | `shade/features/media/server/files/s3.test.ts`: "refuses unsafe keys and reports S3 errors without credentials" |
 | A file claiming to be an image | The type is sniffed from the content | `shade/features/media/server/media.test.ts`: "refuses files that are not allowed images, whatever they claim" |

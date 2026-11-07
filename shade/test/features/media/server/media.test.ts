@@ -11,7 +11,7 @@ import { definePlugin } from '../../../../kernel/plugins/define'
 import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing'
 import { createLocalFiles } from '../../../../features/media/server/files'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit'
-import { deleteMedia, deleteOrphanedFiles, getMedia, getMediaUsage, listMedia, cropMedia, replaceMedia, updateMedia, uploadMedia } from '../../../../features/media/server/media'
+import { deleteMedia, deleteOrphanedFiles, findMediaTypes, getMedia, getMediaUsage, listMedia, cropMedia, replaceMedia, updateMedia, uploadMedia } from '../../../../features/media/server/media'
 import * as tables from '../../../../exports/tables'
 import { createEntry, getEntry, publishEntry, saveEntry } from '../../../../features/entries/server'
 import { updateSettings } from '../../../../features/settings/server/settings'
@@ -111,6 +111,9 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     expect((await listMedia(admin(), { mime: 'application/pdf' })).items.map(m => m.filename)).toEqual(['prijslijst.png'])
     // Only images need alt text.
     expect((await listMedia(admin(), { missingAlt: 'true' })).items.map(m => m.filename)).toEqual(['logo.png'])
+    // Each file's type for a check, by the ids as given; ids that are no file, or no uuid, are left out.
+    const types = await findMediaTypes(test.db, [document.id.toUpperCase(), '7d2f9a2e-1c4b-4c8e-9a51-3f0f1b2c3d4e', 'nope'])
+    expect([...types]).toEqual([[document.id.toUpperCase(), 'application/pdf']])
   })
 
   it('replaces a file in place: same id, alt and focal point, new files, the old ones gone', async () => {

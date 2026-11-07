@@ -167,6 +167,29 @@ export async function listMedia(ctx: ServiceContext, query: z.input<typeof Parse
   return { items: await withTranslations(ctx.db, storage, rows), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
 }
 
+/** The most files `findMediaTypes` reads at once; more ids are left out. */
+const MAX_TYPES = 500
+
+/**
+ * The type (`image/jpeg`, `application/pdf`) of each media library file of these ids, under the id as it was given; an
+ * id that isn't a file is left out, and so is any after the first MAX_TYPES. Read with `db` alone, for a check that
+ * holds for whoever saves (a json field's check: which file types each place takes); every caller checks first.
+ */
+export async function findMediaTypes(db: DbOrTx, ids: readonly string[]): Promise<Map<string, string>> {
+  const given = new Map<string, string[]>()
+  for (const id of ids.slice(0, MAX_TYPES)) {
+    const key = normalizeUuid(id)
+    if (key) given.set(key, [...(given.get(key) ?? []), id])
+  }
+  const found = new Map<string, string>()
+  if (!given.size) return found
+  const rows = await db.select({ id: mediaTable.id, mime: mediaTable.mime }).from(mediaTable).where(inArray(mediaTable.id, [...given.keys()]))
+  for (const row of rows) {
+    for (const id of given.get(row.id) ?? []) found.set(id, row.mime)
+  }
+  return found
+}
+
 /** One media item. Permission: `media.read`. NOT_FOUND. */
 export async function getMedia(ctx: ServiceContext, id: string): Promise<Media> {
   assertCan(ctx.actor, 'media.read')

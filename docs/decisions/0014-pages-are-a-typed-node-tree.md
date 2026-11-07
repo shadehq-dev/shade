@@ -181,9 +181,9 @@ What changed from the old records:
      ([0022](0022-what-each-editor-role-may-change.md)). A publish puts a version someone saved, so it isn't compared.
    - Interactions: the entry's own `action` interactions an island's `playInteraction` may play
      ([0015](0015-styles-and-interactions.md)), at every save and publish. A new entry has none.
-10. **Bindings, loops and island actions are checked when saved**, by the plugin's check against what core knows (what
-    it gives the check, until step 4 of moving the editor's engine out of core takes it to the plugin):
-    - a `TypeEnvironment` (`treeTypes`, with `fieldsExpressionType` and `sourceItemType`) made from the entry's own
+10. **Bindings, loops and island actions are checked when saved**, by the plugin's check (the website plugin's
+    `server/bindings.ts`), against what core knows, read through lookups that are not about trees:
+    - a `TypeEnvironment` (the plugin's `treeTypes`, with core's `fieldsExpressionType` and `sourceItemType`) made from the entry's own
       fields (`entry`, or in an item template the item it is shown for: the check reads the entry's other values;
       files, relations and json fields are not read), the site (`site`: its name and address), the page
       (`page.language`, the code of the page's own language, and `page.languages`, the page in each language it has
@@ -193,12 +193,13 @@ What changed from the old records:
       for nobody) and the allow-listed `name` and `email`, nothing else of the account. `lang` and `hreflang` may be
       bound, checked as a language code when rendered;
     - Each nodes over a data source, and a component's `source` property (`ComponentProperty.source`, the one source it
-      takes, whose item fields its tree reads), against the registry of data sources (`eachSourceIssues`): the source
-      exists and takes those settings;
+      takes, whose item fields its tree reads), against the registry of data sources (`findDataSource`,
+      `dataSourceParameterIssues`): the source exists and takes those settings;
     - route calls against the routes of plugins that are on (`visitorRoutes`, from `findVisitorRoute`: a `user` or
       `public` route, with the type of what it answers, point 12);
-    - `sendForm` against what each published form of the form builder takes (`forms`,
-      [0010](0010-services-shade-gives-plugins.md)).
+    - `sendForm` against what each published form of the form builder takes (`forms`, from `findPublishedForms`,
+      [0010](0010-services-shade-gives-plugins.md));
+    - media of the type each place takes (`findMediaTypes`).
 
     The editor's `fx` bar and data picker check with the same types (the website plugin's `/data`).
 11. **What a published page gives a frontend**: its tree as saved, its own field values for the renderer's `entry`

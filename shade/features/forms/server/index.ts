@@ -4,4 +4,4 @@ export { forgetFormPlugin } from './deliveries'
 // A plugin's health counts the submissions it was not given after all their tries (decision 0010 points 19 and 23).
 export { failedDeliveriesOf } from './deliveries'
 // The Form starter and its checks (editor plan C5c): published forms in each language, and what they take.
-export { listPublishedForms, readPublishedForm, treeFormLookup } from './forms'
+export { findPublishedForms, listPublishedForms, readPublishedForm } from './forms'

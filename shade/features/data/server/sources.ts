@@ -6,10 +6,8 @@ import { fieldType } from '../../../fields'
 import { listPublicEntries } from '../../entries/server'
 import { itemPathsOf } from '../../paths/server'
 import { type EntryFilter, type FieldDescriptor, buildEntrySchema, getCollection, listCollections, type CollectionConfig } from '../../entries/shared'
-import { PAGE_TYPE, SourceLiteral, walkNodes, type NodeTree, type TypeEnvironment } from '@shadestack/tree'
 import type { ValidationIssue } from '../../../kernel/common'
 import { DataSourceName, MAX_ITEMS, itemFieldsOf, type DataItem, type DataSourceInfo, type ItemField } from '../shared/sources'
-import { fieldsExpressionType, SITE_EXPRESSION_TYPE, sourceItemType, VISITOR_EXPRESSION_TYPE } from '../shared/types'
 
 /*
  * The data source registry (decision 0005). Sources return published content only, with validated and capped
@@ -234,68 +232,27 @@ export async function dataSourceShape(ctx: ServiceContext, name: string): Promis
 
 export type { DataItem, DataSourceInfo, ItemField } from '../shared/sources'
 
-// ─── checks on save ──────────────────────────────────────────────────────────────────────────────
+// ─── lookups for checks ──────────────────────────────────────────────────────────────────────────
 
 /**
- * What a node tree's bindings may read when it is saved in an entry with these fields (decisions 0005, 0014), for
- * `createExpressionChecker`: the entry's own fields (`entry.title`), or, in an item template (`itemSource`, its
- * collection's source, decision 0013), the item it is shown for (`sourceItemType`: nothing when the source is gone);
- * the site (`site.name`), the page in each language (`page.languages`, `PAGE_TYPE`, editor plan C5c) and the items of each data
- * source that exists and is on (an Each's `post.title`, `sourceItemType`), and inside a server island the visitor
- * (`VISITOR_EXPRESSION_TYPE`: signed in, name, email). Nothing else.
+ * The data source of this name, when it exists and is on, without its items (decision 0005): its settings and the
+ * fields an item has. For a plugin's json field check, which holds for whoever saves, so it reads no permission: the
+ * registry is code, not content. Undefined for an unknown source and one of a switched-off plugin.
  */
-export function treeTypes(fields: readonly FieldDescriptor[], itemSource?: string): TypeEnvironment {
-  const sourceItem = (name: string) => {
-    try {
-      return sourceItemType(sourceNamed(name).item)
-    } catch {
-      return undefined
-    }
-  }
-  const entry = itemSource ? sourceItem(itemSource) : fieldsExpressionType(fields)
-  return {
-    ...(entry ? { entry } : {}),
-    site: SITE_EXPRESSION_TYPE,
-    page: PAGE_TYPE,
-    visitor: VISITOR_EXPRESSION_TYPE,
-    sources: ({ source }) => sourceItem(source)
+export function findDataSource(name: string): DataSourceInfo | undefined {
+  try {
+    const { resolve: _resolve, ...info } = sourceNamed(name)
+    return info
+  } catch {
+    return undefined
   }
 }
 
 /**
- * Problems with the data sources written in a node tree (`{ source, parameters }`, decisions 0005, 0014): an Each's,
- * and a component instance's source property (editor plan C5). The node tree checks only their shape (0014), so core
- * checks that the source exists (and is on) and takes those parameters. An Each over a
- * binding (`entry.items`, a component's source property in its own tree) is the expression checker's. Issue paths are
- * under `base` (`content.nodes.2.source.value.parameters.limit`; an empty one: within the tree, `nodes.2…`).
+ * What a data source's settings refuse in `parameters`, as `resolveDataSource` checks them (defaults fill missing ones):
+ * each issue's path is within the parameters (`limit`), its message the field's. Empty when they fit.
  */
-export function eachSourceIssues(tree: NodeTree, base: string): ValidationIssue[] {
-  const issues: ValidationIssue[] = []
-  const paths = new Map<string, string>()
-  walkNodes(tree, (node, { parentId, list, index }) => {
-    const parentPath = parentId === null ? (base ? `${base}.nodes` : 'nodes') : `${paths.get(parentId)}.${list.startsWith('slot:') ? `slots.${list.slice(5)}` : list}`
-    const path = `${parentPath}.${index}`
-    paths.set(node.id, path)
-    if (node.type === 'each' && node.source.kind === 'literal') check(node.source.value, `${path}.source.value`)
-    if (node.type === 'component') {
-      for (const [name, value] of Object.entries(node.props ?? {})) {
-        const literal = value.kind === 'literal' ? SourceLiteral.safeParse(value.value) : undefined
-        if (literal?.success) check(literal.data, `${path}.props.${name}.value`)
-      }
-    }
-  })
-  function check({ source, parameters }: SourceLiteral, at: string) {
-    let found: DataSource | undefined
-    try {
-      found = sourceNamed(source)
-    } catch {
-      issues.push({ path: `${at}.source`, message: `The data source "${source}" does not exist` })
-      return
-    }
-    const parsed = settingsSchema(found.parameters).safeParse(parameters ?? {})
-    if (!parsed.success) {
-      for (const issue of parsed.error.issues) issues.push({ path: [at, 'parameters', ...issue.path.map(String)].join('.'), message: `${found.label}: ${issue.message}` })
-    }
-  }
-  return issues
+export function dataSourceParameterIssues(source: Pick<DataSourceInfo, 'parameters'>, parameters: unknown): ValidationIssue[] {
+  const parsed = settingsSchema(source.parameters).safeParse(parameters ?? {})
+  return parsed.success ? [] : parsed.error.issues.map(issue => ({ path: issue.path.map(String).join('.'), message: issue.message }))
 }

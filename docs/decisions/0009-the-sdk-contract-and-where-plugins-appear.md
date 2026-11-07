@@ -44,6 +44,13 @@ server entry's types `TreeComponents` and `TreeInteractions` and its `asNodeTree
 `jsonValueType` and `JsonValueType` (shared), `eachSourceIssues` (server), `setCustomRoles` (testing), and `data` in
 a json field check's context.
 
+*Amended* on 7 November 2026 (the website editor's engine moves out of core, step 4; Dimitri, 7 November 2026): removed
+directly in `contract.json` with a release note: the server entry's `treeTypes`, `eachSourceIssues` and
+`treeFormLookup`, binding types the website plugin now keeps. Added to the server entry, lookups that are not about
+trees, for a json field's check: `findDataSource` and `dataSourceParameterIssues` (a data source by name and what its
+settings refuse), `findPublishedForms` (published forms by id) and `findMediaTypes` (each media library file's type),
+so a plugin no longer reads core's media table.
+
 ## Context
 Every plugin, official or a client's own, is built on one package: `@shadestack/plugin-sdk`. It began (old 0031) as one
 entry point so plugins stopped importing core's internal files by relative path; commerce and appointments then used
@@ -89,7 +96,8 @@ What changed with this rewrite:
      team name (`teamMemberReference`, was `userReference`), and the users PR made `userReference` the user account's
      (was `visitorReference`) ([0004](0004-the-code-and-the-api.md) point 18);
    - `isSitePath(db, path)`, `getPaymentById` (also inside a transaction), `collectionReferences` (the core tables a
-     collection's columns may point at: `media`);
+     collection's columns may point at: `media`; for its generated tables only, a check reads a file's type with
+     `findMediaTypes`);
    - the content services: `listEntries`, `getEntry`, `createEntry`, `saveEntry`, `publishEntry`, `unpublishEntry`,
      `deleteEntry`, `listMedia`, `getMedia`, `uploadMedia`, each checking the context's actor;
    - `actAsPlugin(ctx)`: the context of the plugin's own actor, for a data source that reads with the plugin's grants

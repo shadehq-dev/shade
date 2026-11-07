@@ -2,4 +2,4 @@
 export { getPublicMedia, publicMediaById } from './public'
 export { media } from './media.sql'
 // The library's own services, for the plugin SDK's content services (decision 0008): permission-checked and audited.
-export { getMedia, listMedia, uploadMedia, type UploadedFile } from './media'
+export { findMediaTypes, getMedia, listMedia, uploadMedia, type UploadedFile } from './media'
