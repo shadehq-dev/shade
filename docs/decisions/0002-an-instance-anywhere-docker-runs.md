@@ -131,8 +131,9 @@ What changed against the old records (Dimitri's direction, 20 and 21 October 202
    (`node:worker_threads`) inside the API process that asks for one, each with its budget and at most two at once
    ([0010](0010-services-shade-gives-plugins.md) point 26; the website's accessibility check on publish,
    [0016](0016-accessibility-blocks-only-wcag-failures.md)); processes run in worker threads too, on the worker
-   container role, one thread per process with its heap limit (built: `apps/api/src/worker/threads.ts`, the entry
-   `process-thread.mjs` beside the server). "Worker" alone means the container role; a thread is always called a worker
+   container role, one thread per process with its heap limit (built: the thread factory
+   `apps/api/src/threads/thread-factory.ts` and the entry `apps/api/src/threads/process-thread.ts`, `process-thread.mjs`
+   beside the server; thread tasks' entry is `threads/task-thread.ts`, `task-thread.mjs`). "Worker" alone means the container role; a thread is always called a worker
    thread.
 5. **Every client runs the same image at some version** (old 0017). A client is the image version, their database, their
    Redis, their environment variables and their installed plugins. No client branches, no client repositories, no
