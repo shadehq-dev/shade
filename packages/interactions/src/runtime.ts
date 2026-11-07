@@ -736,15 +736,15 @@ export function bootPageInteractions(options: BootOptions = {}): () => void {
     runtime = options.interactions === undefined ? startPageInteractions() : startInteractions(options.interactions)
   }
 
-  // An island's `playInteraction`: its tree's interaction, from the element whose action ran. The runtime reports
-  // what it can't play.
+  // An island's `playInteraction`: its tree's interaction, from the element whose action ran. What the page can't
+  // play (`unknown`, `ambiguous`, `not-playable`) is reported like the runtime's other problems, never thrown.
   const play = (event: Event) => {
     const detail = (event as CustomEvent<{ interaction?: unknown, tree?: unknown, from?: unknown }>).detail
     if (typeof detail?.interaction !== 'string') return
     void runtime?.play(detail.interaction, {
       ...(typeof detail.tree === 'string' ? { tree: detail.tree } : {}),
       ...(detail.from instanceof Element ? { from: detail.from } : {})
-    }).catch(() => {})
+    }).catch(browserHost()?.onError ?? console.error)
   }
   document.addEventListener('shade:interaction', play)
   // The pause control's press; a runtime started later reads the kept choice itself.
