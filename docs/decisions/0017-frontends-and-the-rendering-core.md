@@ -266,9 +266,10 @@ What changed against the old records:
      data. Islands are the frameworks' own components keyed by the island: new data for one (the next page of a route, a
      refresh after a publish) makes a new island, and the old one stops listening. Events are caught once on the
      island's wrapper and found by the element's `data-shade-on` index, so no framework binds handlers of its own. The
-     browser loads only the islands' runtime (`@shadestack/render/island`, `@shadestack/expressions/evaluation`,
-     `@shadestack/client/user`): never the resolver, the sanitiser, the tree's schemas, the type checker or the
-     compilers, held to a budget of 215,000 characters of source (200,000 at first; raised for the account action on 31 October 2026 and for the mode switch and the copy action on 7 November 2026) (`island-entry.test.ts`). Islands render in a
+     browser loads only the islands' runtime (`@shadestack/render/island`, `@shadestack/expressions/evaluation`), with
+     `@shadestack/client/user` and the account action's code as chunks of their own, fetched only by a page whose islands
+     call a route or have an account step: never the resolver, the sanitiser, the tree's schemas, the type checker or the
+     compilers, held to a budget of 210,000 characters of source (200,000 at first; raised for the account action on 31 October 2026 and for the mode switch and the copy action on 7 November 2026, then back to 210,000 the same day once those two became chunks, to leave room) (`island-entry.test.ts`). Islands render in a
      `<shade-island>` wrapper (`display: contents`). A deferred payload lives in a `WeakMap` beside the result, so the
      price is that only the original result object can render deferred islands: Astro renders them with `server:defer`,
      and Next, Nuxt and SvelteKit seal each into its placeholder from that object (`sealServerIslands`) for the site's

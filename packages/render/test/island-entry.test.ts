@@ -44,7 +44,7 @@ function importsOf(source: string): string[] {
  * Loaded on their own, only on a page that needs them (as Astro loads the interactions in a script of their own): a
  * framework's `import()` of one starts a chunk that is checked as an entry of its own below, not counted in the islands' budget.
  */
-const OWN_CHUNKS = new Set(['@shadestack/interactions/runtime', '@shadestack/render/server-islands'])
+const OWN_CHUNKS = new Set(['@shadestack/interactions/runtime', '@shadestack/render/server-islands', '@shadestack/client/user', './account'])
 
 /** Every module a browser loads from `entries`, and the packages outside SHADE they import. */
 function graph(entries: readonly string[]): { files: Map<string, number>, external: Set<string> } {
@@ -78,9 +78,10 @@ const NEVER_IN_THE_BROWSER = [
 /**
  * The most source (in characters, before minifying) the islands and widgets may bring to a browser. Raised from 200 k
  * for the account action's client (layout plan step 2, 31 October 2026), which every page with an account part needs,
- * from 210 k for the mode switch and the copy action, and from 215 k for the deferred islands' base path (7 November 2026).
+ * from 210 k for the mode switch and the copy action, and from 215 k for the deferred islands' base path (7 November 2026);
+ * back to 210 k, room for what comes next, once the route calls' client and the account action became chunks of their own.
  */
-const BUDGET = 216_000
+const BUDGET = 210_000
 
 describe('the client islands\' browser bundle (decision 0017)', () => {
   const entries = {
@@ -92,7 +93,10 @@ describe('the client islands\' browser bundle (decision 0017)', () => {
     // Its own chunk, loaded only on a page with interactions (`OWN_CHUNKS`); Astro's script loads the same.
     'the interactions\' runtime': ['interactions/src/runtime.ts', 'astro/src/tree/ShadeInteractions.astro'],
     // Its own chunk, loaded only on a static page with deferred server islands (Next, Nuxt, SvelteKit).
-    'the deferred server islands\' loader': ['render/src/dom/server-islands.ts']
+    'the deferred server islands\' loader': ['render/src/dom/server-islands.ts'],
+    // Their own chunks, loaded only when an island calls a route or has an account step.
+    'the route calls\' client': ['client/src/user.ts'],
+    'the account action': ['render/src/account.ts']
   }
 
   for (const [name, from] of Object.entries(entries)) {
