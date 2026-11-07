@@ -123,7 +123,6 @@
       "words": { "since": "0.1.0", "kind": "value" }
     },
     "@shadestack/plugin-sdk/server": {
-      "ACCESSIBILITY_BUDGET_MS": { "since": "0.1.0", "kind": "value" },
       "ActionRegistry": { "since": "0.1.0", "kind": "type" },
       "AddressMove": { "since": "0.1.0", "kind": "type" },
       "AddressSource": { "since": "0.1.0", "kind": "type" },
@@ -181,6 +180,7 @@
       "PluginContribution": { "since": "0.1.0", "kind": "type" },
       "PluginFetchInit": { "since": "0.1.0", "kind": "type" },
       "PluginFormSubmission": { "since": "0.1.0", "kind": "type" },
+      "PluginThreadTask": { "since": "0.1.0", "kind": "type" },
       "PublishedForm": { "since": "0.1.0", "kind": "type" },
       "PublishedFormField": { "since": "0.1.0", "kind": "type" },
       "PluginGuard": { "since": "0.1.0", "kind": "type" },
@@ -247,7 +247,6 @@
       "FieldCheckContext": { "since": "0.1.0", "kind": "type" },
       "FieldCheckResult": { "since": "0.1.0", "kind": "type" },
       "FieldChecks": { "since": "0.1.0", "kind": "type" },
-      "ServerAccessibilityResult": { "since": "0.1.0", "kind": "type" },
       "ServiceContext": { "since": "0.1.0", "kind": "type" },
       "ShadeError": { "since": "0.1.0", "kind": "value" },
       "MessageKey": { "since": "0.1.0", "kind": "type" },
@@ -255,6 +254,7 @@
       "SiteSettings": { "since": "0.1.0", "kind": "type" },
       "Slug": { "since": "0.1.0", "kind": "value" },
       "ThemeTokens": { "since": "0.1.0", "kind": "value" },
+      "ThreadTaskResult": { "since": "0.1.0", "kind": "type" },
       "TimeSlot": { "since": "0.1.0", "kind": "type" },
       "Timestamp": { "since": "0.1.0", "kind": "value" },
       "TreeNode": { "since": "0.1.0", "kind": "type" },
@@ -276,7 +276,6 @@
       "can": { "since": "0.1.0", "kind": "value" },
       "cancelBooking": { "since": "0.1.0", "kind": "value" },
       "cancelPayment": { "since": "0.1.0", "kind": "value" },
-      "checkAccessibilityOnServer": { "since": "0.1.0", "kind": "value" },
       "childColumns": { "since": "0.1.0", "kind": "value" },
       "collectionReferences": { "since": "0.1.0", "kind": "value" },
       "conflict": { "since": "0.1.0", "kind": "value" },
@@ -358,6 +357,7 @@
       "requestRebuild": { "since": "0.1.0", "kind": "value" },
       "reserveSlot": { "since": "0.1.0", "kind": "value" },
       "resolveDataSource": { "since": "0.1.0", "kind": "value" },
+      "runThreadTask": { "since": "0.1.0", "kind": "value" },
       "saveEntry": { "since": "0.1.0", "kind": "value" },
       "sendEmail": { "since": "0.1.0", "kind": "value" },
       "sendEmailInLanguages": { "since": "0.1.0", "kind": "value" },
@@ -486,7 +486,6 @@
       "createEntry": { "since": "0.1.0", "kind": "value" },
       "createPreviewTokens": { "since": "0.1.0", "kind": "value" },
       "createTestDatabase": { "since": "0.1.0", "kind": "value" },
-      "createThreadChecks": { "since": "0.1.0", "kind": "value" },
       "createVault": { "since": "0.1.0", "kind": "value" },
       "deletePluginBackup": { "since": "0.1.0", "kind": "value" },
       "deliverMissedPaymentStatuses": { "since": "0.1.0", "kind": "value" },
@@ -501,7 +500,6 @@
       "getPublicSite": { "since": "0.1.0", "kind": "value" },
       "getRetention": { "since": "0.1.0", "kind": "value" },
       "handlePaymentWebhook": { "since": "0.1.0", "kind": "value" },
-      "inThreadChecks": { "since": "0.1.0", "kind": "value" },
       "isPluginOn": { "since": "0.1.0", "kind": "value" },
       "listAudit": { "since": "0.1.0", "kind": "value" },
       "listEntries": { "since": "0.1.0", "kind": "value" },
@@ -584,6 +582,7 @@
       "permissions": { "since": "0.1.0", "kind": "part" },
       "personalData": { "since": "0.1.0", "kind": "part" },
       "processes": { "since": "0.1.0", "kind": "part" },
+      "threadTasks": { "since": "0.1.0", "kind": "part" },
       "publishChecks": { "since": "0.1.0", "kind": "part" },
       "publishPrechecks": { "since": "0.1.0", "kind": "part" },
       "read": { "since": "0.1.0", "kind": "part" },
@@ -758,7 +757,8 @@
         "Error messages by key (decision 0029, 5 November 2026): `notFound`, `forbidden`, `unauthorized`, `conflict`, `validation` and the rest take `{ key, params }` first and the English sentence after it, the key under the plugin's own name in its admin texts (`<plugin>.errors.…`); an issue gives its key right after its message (`message: '…', key: '…'`), and a zod refinement in its params (`message: '…', params: { key: '…' }`), which `parseInput` carries onto the issue. A helper called with nothing (`notFound()`) and `parseInput`'s \"Invalid input\" come with SHADE's own key. `checkPluginTexts` checks every such key is the plugin's and in both languages, and leaves a keyed message out of `errors.nl.json`, which keeps working until 1.0.",
         "Starter helpers (cleanliness sweep, 6 November 2026): `@shadestack/plugin-sdk/build` also gives what starter components copied between plugins: `routeCall(plugin)` (the `callRoute` action of a plugin's own route), `stateIs`, `asFlag`, `labelledField`, `outcomes`, `introHead` (a headline and an intro) and the theme's styles `themeBorder(bottomOnly?)`, `themeHeading(size)`, `themeControl()`, `themeButton(primary)` and `themeIntroStyles(prefix)`, with the types `StarterWords`, `StarterExpression`, `StarterValue` and `StyleDeclarations`.",
         "A json field and the manifest's `fieldChecks` (decision 0005, 7 November 2026: the website editor's engine moves out of core): a field `{ kind: 'json', name, check: '<plugin>:<name>', valueType?: { name, from } }` holds a JSON value that the plugin registering that check decides. Each check in `fieldChecks` is `{ check(value, context, stored), empty() }` (`FieldCheck`, `FieldChecks`): it runs at every create, save, restore and publish of an entry with the field, with where it runs (`FieldCheckContext`: the plugin's context, the database, the collection, the entry's id, the field's path, the mode and the stage, `save` or `publish`) and `stored()`, which reads the field's stored value; it gives back `{ value, issues }` (`FieldCheckResult`): the value stored, normalised, or issues under the field's path that refuse the save. A missing value is the check's `empty()`. A field whose check no installed plugin registers, or whose plugin is off, is refused. Links and media inside the value are found as in a tree. `shade-plugin collections` types the column with `valueType`, imported from its `from`. Collections only: settings and data source parameters may not hold one. Its form editor, `FieldJson`, joins the admin host components: it shows how much the field holds and which plugin checks it.",
-        "The tree field kind leaves core (7 November 2026: the website editor's engine moves out of core, step 2), directly, without a deprecation, since 0.1.0 is not released (decision 0009): a node tree is a json field whose check the plugin keeping the site registers (the website plugin's `website:tree`), which brings the tree's checks, its components, embeds, editor roles, interactions and media types with it. Gone: the field kind `tree`, the admin host's `FieldTree`, the manifest parts `treeComponents`, `treeEmbeds`, `treeRoles` and `treeInteractions` with their types `TreeComponents` and `TreeInteractions`, and the server entry's `asNodeTree` (now `@shadestack/tree`'s, with `isNodeTree`). A json field check's context (`FieldCheckContext`) gains `data`, the entry's other values as they are written (an item template's collection). New: `jsonValueType<V>(name, from)` (shared, with the type `JsonValueType`) gives a json field a `valueType` that types its value in `EntryData` as well; `eachSourceIssues(tree, base)` (server) gives the problems of the data sources a tree's Each nodes and component instances name, for a plugin's check; `setCustomRoles` (testing) gives a plugin's tests the team's custom roles. An item template and the visual editor (`admin.editor: 'visual'`) need a top-level json field checked by one of the plugin's own `fieldChecks`."
+        "The tree field kind leaves core (7 November 2026: the website editor's engine moves out of core, step 2), directly, without a deprecation, since 0.1.0 is not released (decision 0009): a node tree is a json field whose check the plugin keeping the site registers (the website plugin's `website:tree`), which brings the tree's checks, its components, embeds, editor roles, interactions and media types with it. Gone: the field kind `tree`, the admin host's `FieldTree`, the manifest parts `treeComponents`, `treeEmbeds`, `treeRoles` and `treeInteractions` with their types `TreeComponents` and `TreeInteractions`, and the server entry's `asNodeTree` (now `@shadestack/tree`'s, with `isNodeTree`). A json field check's context (`FieldCheckContext`) gains `data`, the entry's other values as they are written (an item template's collection). New: `jsonValueType<V>(name, from)` (shared, with the type `JsonValueType`) gives a json field a `valueType` that types its value in `EntryData` as well; `eachSourceIssues(tree, base)` (server) gives the problems of the data sources a tree's Each nodes and component instances name, for a plugin's check; `setCustomRoles` (testing) gives a plugin's tests the team's custom roles. An item template and the visual editor (`admin.editor: 'visual'`) need a top-level json field checked by one of the plugin's own `fieldChecks`.",
+        "Thread tasks (decision 0010 point 26, 7 November 2026: the website editor's engine moves out of core, step 3): the manifest part `threadTasks` lists a trusted plugin's work that runs in a worker thread with a time and a memory budget, each a function of plain data that returns plain data (`PluginThreadTask`), under a short name: `threadTasks: { accessibility: input => checkAccessibility(input) }`. `runThreadTask(ctx, name, input, { timeoutMs, memoryMb })` in the server entry runs one of the calling plugin's own (`timeoutMs` 1 to 60 000; `memoryMb` 64 to 512, 256 by default) and gives `ThreadTaskResult`: `done` with what it returned, `timeout`, or `failed` (it threw, ran out of memory, or returned what can't be cloned); it throws for a context SHADE didn't make for a plugin, a task the manifest doesn't have or a budget out of range. The thread loads the plugin's entry and runs the task without a database, a context or the environment; an untrusted plugin can have no `threadTasks`. Removed, directly, without a deprecation, since 0.1.0 is not released (decision 0009): the server entry's `checkAccessibilityOnServer`, `ACCESSIBILITY_BUDGET_MS` and `ServerAccessibilityResult` (the website plugin runs `@shadestack/a11y` as a thread task of its own), and the testing entry's `createThreadChecks` and `inThreadChecks`; the service context's `checks` (`ThreadChecks`) is `threadTasks` (`ThreadTasks`). Without `threadTasks` on the context (a plugin's tests, scripts) a task runs in the calling thread."
       ]
     }
   }

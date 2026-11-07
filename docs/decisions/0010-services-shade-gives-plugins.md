@@ -151,6 +151,13 @@ reach the trusted plugins that listen too (manifest part `on`, capability `event
 hour or minute on both occurrences of a repeated time; SHADE's `nextRun` still runs every expression once on the
 night the clocks go back and at the jump on the night they go forward, and its tests are unchanged.
 
+*Amended* on 7 November 2026 (the website editor's engine moves out of core, step 3; Dimitri, 7 November 2026: a core
+port for trusted plugins to run an exported function in a worker thread with a budget, reusing the process threads'
+machinery): point 26 is new, thread tasks. They replace core's own accessibility check in a worker thread
+(`ThreadChecks`, `checkAccessibilityOnServer`), which the website plugin now runs as a thread task of its own
+([0013](0013-website-editing-is-an-official-plugin.md), [0016](0016-accessibility-blocks-only-wcag-failures.md)). A
+rejected alternative, four threat-model rows and a consequence join.
+
 ## Context
 Plugins cover many kinds of client systems, and several need the same building blocks: a shop, bookings, event tickets
 and donations all take payments; forms, orders and bookings all send email. Built per plugin, each would be solved
@@ -470,6 +477,30 @@ parameters in [0008](0008-one-capabilities-declaration.md).
 25. **Notifications** (`notify`; built 31 October 2026, booking reminders first): one `notify` interface, at once or at
     a set time, with channels as drivers; email (the email service's SMTP or Brevo) is the only one, others (chat,
     SMS, push) are drivers written when a client needs them.
+26. **Thread tasks** (built 7 November 2026, the website's accessibility check first; manifest part `threadTasks`):
+    work a trusted plugin runs in a worker thread with a time and a memory budget, so a slow or runaway run never
+    holds up the API's event loop.
+    - **What a plugin declares**: `threadTasks: { <name>: (input) => result }`, each a function of plain data that
+      returns (or resolves to) plain data, under a short name. Not a capability: it gives the plugin nothing it
+      couldn't do in the API's process already (a trusted plugin runs there), and it asks the admin nothing.
+    - **How it runs one**: `runThreadTask(ctx, name, input, { timeoutMs, memoryMb })` (`kernel/plugins/thread-tasks.ts`)
+      runs the calling plugin's own task, the plugin found from the context core made for it (`pluginOfContext`,
+      never `ctx.plugin`). `timeoutMs` is 1 to 60 000, `memoryMb` 64 to 512 (256 by default; the thread loads
+      SHADE's code with the plugin's entry, about 30 MB, as a process's does). It gives `{ status: 'done', result }`,
+      `{ status: 'timeout', timeoutMs }` or `{ status: 'failed', error }` and never throws for the task; it throws for
+      a call that can't be right (a context no plugin's, a task the manifest lacks, a budget out of range).
+    - **Where**: the context's `threadTasks` port (`ThreadTasks`, `kernel/ports.ts`), which the API makes in every
+      container role (`apps/api/src/threads/task-threads.ts`): one `node:worker_threads` Worker per run from its
+      entry (`task-thread.mjs`), at most two at once per API process, the others waiting their turn within their own
+      budget. The thread is the process threads' machinery (point 16) without their context: it registers the plugin
+      module hooks, imports the plugin's entry from the trusted plugins the API loaded at start (`pluginEntries`),
+      runs the task, posts what it returned and is terminated. Without the port (scripts, tests, a process's own
+      thread) the task runs in the calling thread, its input and result still structured clones, so it behaves the
+      same; no budget stops it there.
+    - **What the thread can reach**: whatever Node code can, as the plugin's code in the API's process can: it is the
+      plugin's own trusted code. It gets no database pool, no service context, no Redis and an empty environment, so
+      SHADE's secrets (`APP_SECRET`, `DATABASE_URL`) are not handed to it, and it can't act as anyone through
+      SHADE's services; what it needs comes in its input.
 
 ## Rejected alternatives
 - **Capabilities as plugins** (old 0012's "services as plugins"), or **a plugin depending on another plugin for
@@ -497,6 +528,10 @@ parameters in [0008](0008-one-capabilities-declaration.md).
 - **Redis as the store of dead letters or delivery logs**: they must survive and be exported
   ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)).
 - **Processes for untrusted plugins**: long-running code needs the trust of the process.
+- **Thread tasks as named module files** (`new URL('./task.ts', import.meta.url)`): a server package is one bundled
+  `plugin.mjs` (`shade-plugin build`), so no other file is there to start; the manifest's functions are, in the
+  entry the API already loads. **A fixed check per use in core** (the accessibility check's `ThreadChecks`) kept the
+  website editor's checker inside core.
 - **Running schedules or processes on the admin container role when no worker runs**: nothing is live, so no fallback
   is needed; the template always has a worker, and the admin says clearly when none answers.
 - **Building capabilities ahead of their first user**.
@@ -541,6 +576,10 @@ parameters in [0008](0008-one-capabilities-declaration.md).
 | A singleton process running twice | A Redis lease, renewed while it runs; a lost renewal stops it at once | `supervisor.test.ts`: "runs a singleton process on one worker only", "starts it on another worker once the first one's lease expires", "lets a new worker wait while the old one still holds the lease (blue-green), and take over when it releases", "stops a singleton at once when its lease is lost" |
 | A process doing more than its plugin's grants, or running as an admin | Its thread makes the plugin's own actor, with exactly its `uses` | `apps/api/src/process-thread.test.ts`: "runs a trusted plugin's process as the plugin's own actor until it is stopped, then ends with code 0" |
 | An untrusted plugin keeping work running | `processes` is not a part an untrusted plugin may have, and `process` is for trusted plugins only | `shade/kernel/plugins/loader.test.ts`: "refuses processes in an untrusted plugin, as a part and as a capability (decision 0010 point 16)"; `shade/features/plugin-manager/server/capabilities.test.ts`: "installs readme-cards untrusted with its process capability skipped, and its routes working" |
+| An untrusted plugin running code in a thread of the API | `threadTasks` is refused for untrusted plugins when they load, is no part an untrusted plugin may have, and the thread only imports the entries of the trusted plugins the API loaded at start | `shade/test/kernel/plugins/thread-tasks.test.ts`: "are for trusted plugins only: a record of functions under short names"; `apps/api/test/threads/task-thread.test.ts`: "answers with why it failed: the task threw, the manifest has no such task, the plugin isn't one the API loaded" |
+| A plugin running another plugin's thread task, or naming itself another plugin | The plugin is the one core made the context for (`pluginOfContext`), never `ctx.plugin`, and only its own manifest's tasks are found | `thread-tasks.test.ts`: "throws for a call that can't be right: no plugin's context, a task the manifest lacks, a budget out of range" |
+| A thread task holding up the API, running forever or eating its memory | A worker thread per run, terminated past its time budget (at most 60 s) and stopped at its heap limit (at most 512 MB); at most two at once per process, a waiting run timing out within its own budget | `apps/api/test/threads/task-threads.test.ts`: "stops a thread past its budget, and says so", "says a run failed when the task failed, the thread threw, ended without an answer, ran out of memory, or the input can't cross", "runs at most maxThreads at once; …" |
+| A thread task reading SHADE's secrets from its environment, or acting through SHADE's services | The thread gets an empty environment, no database, no context and no Redis | `task-threads.test.ts`: "gives the thread its plugin, task, input and heap limit, and no environment, and gives back what it answers" |
 | A process that keeps failing without anyone noticing | Its state, restarts and last error on the Plugins page, each crash in the error log, an admin's Restart | `apps/api/src/bootstrap/processes.test.ts`: "records a crash in the error log as the plugin's, with the process as its scope", "runs a plugin's processes as its switch, its capability and an admin's Restart say, following the plugins message"; e2e `plugins-processes.spec.ts`: "shows an admin a plugin's processes with their state, restarts and last error, and restarts a failed one" |
 | A webhook sent to an internal address | Only public addresses, over https, no redirects (`postWebhook`); an address an admin enters is checked again at each try | `shade/features/webhooks/server/webhooks.test.ts`: "never sends into the server's own network" |
 | A forged or replayed webhook to a client's system | Each request signed with the address's own secret, over its id, timestamp and body (Standard Webhooks); the secret is sealed and shown once | `signing.test.ts`: "signs as the spec's example does", "gives each try its id, its own timestamp and the signature of both with the body"; `webhooks.test.ts`: "gives a new address its secret once, keeps it sealed, and audits changes", "sends a plugin's event with its change to the addresses that take it, signed, once delivered" |
@@ -579,6 +618,10 @@ parameters in [0008](0008-one-capabilities-declaration.md).
   none (Dimitri, 23 October 2026; the design's 16 was too low to start); the most stays 256, and the worker's
   `SHADE_PROCESSES_MEMORY_MB` budget stays 192 MB, three processes at the default. A declaration below 64 is refused
   when the plugin loads and at build, saying so.
+- A thread task's run imports the plugin's entry, and with it SHADE's server code, in a fresh thread: slower to start
+  than core's accessibility thread was, which imported only `@shadestack/a11y` (a run of the website's check pays it
+  on every publish and every draft check). `resourceLimits` caps the V8 heap only, as for processes (point 16); a
+  native crash in a thread takes its container down, and the host's restart policy brings it back.
 
 ## Revisit when
 - A second provider of any capability is needed (Stripe, another mail API, another channel): write it as a driver.

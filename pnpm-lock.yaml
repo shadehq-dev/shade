@@ -365,9 +365,6 @@ importers:
       '@modelcontextprotocol/sdk':
         specifier: 1.32.2
         version: 1.32.2(zod@4.6.7)
-      '@shadestack/a11y':
-        specifier: workspace:*
-        version: link:../packages/a11y
       '@shadestack/plugin-sdk':
         specifier: workspace:*
         version: link:plugin-sdk

@@ -53,6 +53,10 @@ and `SHADE_HOST_TOKEN` (both or neither), not by `SHADE_ORCHESTRATOR`; it lives 
 so core names no host. Approving a service registers it with the host; an admin starts and stops it on the Services
 screen; revoking takes it off.
 
+*Amended* on 7 November 2026 (the website editor's engine moves out of core, step 3): points 3 and 4's accessibility
+check in a worker thread is now one of trusted plugins' thread tasks ([0010](0010-services-shade-gives-plugins.md)
+point 26), run in the process that asks for one, whatever its container role.
+
 ## Context
 Each client always had an instance of their own: their own server, database, uploads, secrets and backups (old 0005).
 Every client runs the same image at some version, pulled from a registry and updated in waves (old 0017). Plugins are
@@ -116,16 +120,17 @@ What changed against the old records (Dimitri's direction, 20 and 21 October 202
      hour. **Processes never run outside the worker.** Several worker copies may run: each schedule's due time runs on
      one of them, holding a Redis lease ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)), and so does
      each singleton process, while a process of every worker (`per-instance`) runs on each. What must
-     stay in each process stays there: the accessibility check's worker threads (point 4), and the sandbox of untrusted
+     stay in each process stays there: trusted plugins' thread tasks (point 4), and the sandbox of untrusted
      plugins with its 5-second re-read, which runs in every container role, the worker's too, because a schedule's
      hooks (a scheduled publish) reach untrusted plugins there ([0007](0007-trusted-and-untrusted-plugins.md)).
    - **`all`**: everything in one process, for development.
 
    An "API only" instance (no admin screens) is the same image without the admin's files: no separate build or image
    (old 0032, old 0033).
-4. **The worker container role is not worker threads.** The accessibility check runs in a worker thread
-   (`node:worker_threads`) inside the API process that publishes, with a 30-second budget and at most two at once
-   ([0016](0016-accessibility-blocks-only-wcag-failures.md)); processes run in worker threads too, on the worker
+4. **The worker container role is not worker threads.** Trusted plugins' thread tasks run in worker threads
+   (`node:worker_threads`) inside the API process that asks for one, each with its budget and at most two at once
+   ([0010](0010-services-shade-gives-plugins.md) point 26; the website's accessibility check on publish,
+   [0016](0016-accessibility-blocks-only-wcag-failures.md)); processes run in worker threads too, on the worker
    container role, one thread per process with its heap limit (built: `apps/api/src/worker/threads.ts`, the entry
    `process-thread.mjs` beside the server). "Worker" alone means the container role; a thread is always called a worker
    thread.

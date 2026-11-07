@@ -2,7 +2,6 @@ import {
   adminFrameOrigins,
   createRebuildTrigger,
   createPreviewTokens,
-  createThreadChecks,
   createTeamAuth,
   frontendOrigins,
   createUserAuth,
@@ -21,8 +20,8 @@ import {
   type TeamAuth,
   type HookRunner,
   type PreviewTokens,
-  type ThreadChecks,
   type ServiceHost,
+  type ThreadTasks,
   type LoadedPluginPackage,
   type FilesDriver,
   systemContext,
@@ -41,6 +40,7 @@ import { createFilesFor } from './files'
 import { followChanges } from './follow'
 import { loadInstalledAndDevPlugins, NO_PLUGINS_AT_START, type PluginEntry, type PluginsAtStart } from './plugin-loading'
 import { createUntrustedSync, type ReloadCause } from './untrusted'
+import { createThreadTasks } from '../threads/task-threads'
 
 export type { PluginEntry } from './plugin-loading'
 export type { ReloadCause } from './untrusted'
@@ -132,8 +132,8 @@ export interface Runtime {
   readonly redis: RedisPorts
   /** Signs and reads preview tokens with APP_SECRET (decision 0013): every request's context has it. */
   readonly previews: PreviewTokens
-  /** The accessibility check's worker thread (decision 0013), when the server knows its thread entry. */
-  readonly checks?: ThreadChecks
+  /** Trusted plugins' thread tasks (decision 0010 point 26), when the server knows its thread entry. */
+  readonly threadTasks?: ThreadTasks
   /** The host of the client's services (decision 0024): the adapter `host` on SHADE_HOST_URL, or none. */
   readonly serviceHost?: ServiceHost
   /** Hook runner that waits for the plugins to load. */
@@ -149,10 +149,10 @@ export interface Runtime {
 
 export interface RuntimeOptions {
   /**
-   * The accessibility check's thread entry (`dist/accessibility-thread.mjs`, or `src/threads/accessibility-thread.ts` under
-   * tsx), from server.ts. Without it (tests) checks run in the calling thread.
+   * The thread tasks' entry (`dist/task-thread.mjs`, or `src/threads/task-thread.ts` under tsx), from server.ts. Without
+   * it (tests) a thread task runs in the calling thread (decision 0010 point 26).
    */
-  accessibilityThread?: URL
+  taskThread?: URL
   /** The ports for work in flight, instead of a Redis at REDIS_URL (tests: the memory ports). */
   redis?: RedisPorts
   /** The clock of the 60-second safety re-reads (`follow`; tests: `manualClock`). */
@@ -184,7 +184,10 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
   /** The system's context for core's own work outside a request (rebuild targets, the admin's framed origins). */
   const system = (name: string): ServiceContext => systemContext(baseContext(runtime, 'cli'), name)
   const previews = createPreviewTokens(config.APP_SECRET)
-  const checks = options.accessibilityThread ? createThreadChecks({ threadUrl: options.accessibilityThread }) : undefined
+  // Each run reads where the trusted plugins' entries are: known once they have loaded.
+  const threadTasks = options.taskThread
+    ? createThreadTasks({ threadUrl: options.taskThread, workerData: () => ({ plugins: runtime.pluginEntries(), packageRoots: [config.PLUGIN_PACKAGES_DIR] }) })
+    : undefined
   // What fails is recorded in the error log (decision 0019; capture.ts).
   const report: ReportError = error => runtime.reportError(error)
   const onHookError = hookFailures(report)
@@ -198,7 +201,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
     frontendOrigins: frontends.get,
     adminFrames: frames.get,
     previews,
-    ...(checks ? { checks } : {}),
+    ...(threadTasks ? { threadTasks } : {}),
     ...(config.serviceHost ? { serviceHost: createHostAdapter(config.serviceHost) } : {}),
     get redis() {
       // Its connection errors are logged once per outage; the client reconnects on its own.

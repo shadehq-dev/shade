@@ -123,20 +123,29 @@ export interface PreviewTokens {
   verify(token: string, now?: Date): (PreviewTokenClaims & { exp: number }) | null
 }
 
-/** How a check in a worker thread ended: its result, or past its time budget, or the thread failed. */
-export type ThreadCheckResult<T>
-  = | { status: 'done', result: T }
+/** How a thread task ended (decision 0010 point 26): what it returned, or past its time budget, or it failed. */
+export type ThreadTaskResult
+  = | { status: 'done', result: unknown }
     | { status: 'timeout', timeoutMs: number }
     | { status: 'failed', error: string }
 
+/** One run of a trusted plugin's thread task: the plugin's task by name, its input as plain data, and its budget. */
+export interface ThreadTaskRun {
+  plugin: string
+  task: string
+  input: unknown
+  timeoutMs: number
+  memoryMb: number
+}
+
 /**
- * Checks that run in a worker thread with a time budget (decision 0013), so a page that takes long to check never
- * holds up the API: past the budget the thread is stopped and the check counts as failed. The API makes one with the
- * thread entry of its build.
+ * Trusted plugins' thread tasks (decision 0010 point 26): each run in a worker thread of its own with a time and a
+ * memory budget, so slow work (the website's accessibility check) never holds up the API: past the budget the thread
+ * is stopped. The API makes one with the thread entry of its build; without it (scripts, tests) a task runs in the
+ * calling thread (`runThreadTask`).
  */
-export interface ThreadChecks {
-  /** `@shadestack/a11y`'s `checkAccessibility` on `input` (decision 0016). */
-  accessibility(input: unknown, options: { timeoutMs: number }): Promise<ThreadCheckResult<unknown>>
+export interface ThreadTasks {
+  run(run: ThreadTaskRun): Promise<ThreadTaskResult>
 }
 
 /*

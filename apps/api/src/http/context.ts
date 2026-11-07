@@ -22,7 +22,7 @@ export function baseContext(runtime: Runtime, via: Via): ServiceContext {
     providerUrls: { mollie: runtime.config.MOLLIE_API_URL },
     trustedPluginKeys: runtime.config.trustedPluginKeys,
     previews: runtime.previews,
-    ...(runtime.checks ? { checks: runtime.checks } : {}),
+    ...(runtime.threadTasks ? { threadTasks: runtime.threadTasks } : {}),
     // The host of the client's services (decision 0024), when SHADE_HOST_URL is set.
     ...(runtime.serviceHost ? { host: runtime.serviceHost } : {}),
     // The ports for work in flight (decision 0003), on Redis; made on first use, like storage.
