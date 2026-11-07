@@ -2,7 +2,7 @@ import { callUserRoute } from '@shadestack/client/user'
 import { hasPageInteractions } from '@shadestack/interactions/present'
 import type { HeadData, RenderResult } from '@shadestack/render'
 import { connectIsland, createIsland, deferredIslands, isScriptJson, reportRenderIssues, isWritableTag, writableAttributes, type Island, type ResolvedClientIsland, type ResolvedCode, type ResolvedNode } from '@shadestack/render/island'
-import { defineComponent, h, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useSSRContext, watch, type Component, type PropType, type VNodeChild } from 'vue'
+import { defineComponent, h, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useSSRContext, watch, type Component, type PropType, type VNodeChild } from 'vue'
 
 /*
  * A page of the new website editor (decision 0017) in Vue and Nuxt, as render functions: the resolved tree of
@@ -103,6 +103,12 @@ export const ShadeClientIsland = defineComponent({
   }
 })
 
+/**
+ * The app's base path, where the island route is (`<base>shade-island`): provided by the module's plugin from
+ * `app.baseURL`; without it, the origin's root.
+ */
+export const SHADE_BASE = 'shade:base'
+
 /** The response's header for a page that is the visitor's own, through the request Nuxt is rendering. */
 function noStore(): void {
   const context = useSSRContext() as { event?: { node?: { res?: { setHeader?: (name: string, value: string) => void } } } } | undefined
@@ -155,9 +161,10 @@ export const ShadeTree = defineComponent({
     if (typeof window === 'undefined' && props.result.personal) noStore()
     // What the render left out and why, for whoever runs the site (on the server, once per issue).
     reportRenderIssues(props.result)
-    // Deferred server islands (decision 0017): filled once mounted, and again for a new result.
+    // Deferred server islands (decision 0017): filled once mounted, and again for a new result, under the app's base path.
+    const base = inject<string>(SHADE_BASE, '')
     const loadIslands = () => {
-      if (deferredIslands(props.result.nodes).length) void import('@shadestack/render/server-islands').then(loader => loader.loadServerIslands())
+      if (deferredIslands(props.result.nodes).length) void import('@shadestack/render/server-islands').then(loader => loader.loadServerIslands({ base }))
     }
     onMounted(() => {
       void import('@shadestack/render/dom').then(dom => dom.defineWidgets())

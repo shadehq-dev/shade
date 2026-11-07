@@ -78,9 +78,9 @@ const NEVER_IN_THE_BROWSER = [
 /**
  * The most source (in characters, before minifying) the islands and widgets may bring to a browser. Raised from 200 k
  * for the account action's client (layout plan step 2, 31 October 2026), which every page with an account part needs,
- * and from 210 k for the mode switch and the copy action (7 November 2026).
+ * from 210 k for the mode switch and the copy action, and from 215 k for the deferred islands' base path (7 November 2026).
  */
-const BUDGET = 215_000
+const BUDGET = 216_000
 
 describe('the client islands\' browser bundle (decision 0017)', () => {
   const entries = {
@@ -100,7 +100,8 @@ describe('the client islands\' browser bundle (decision 0017)', () => {
       const { files, external } = graph(from)
       const paths = [...files.keys()].map(path => path.replaceAll('\\', '/'))
       for (const never of NEVER_IN_THE_BROWSER) expect(paths.filter(path => path.includes(`/${never}`)), never).toEqual([])
-      expect([...external].filter(name => !['react', 'vue', 'svelte'].includes(name) && !name.startsWith('next/'))).toEqual([])
+      // SvelteKit's own `$app/paths` (the base path) is the app's, not a package's.
+      expect([...external].filter(name => !['react', 'vue', 'svelte', '$app/paths'].includes(name) && !name.startsWith('next/'))).toEqual([])
       expect(external.has('zod')).toBe(false)
       const size = [...files.values()].reduce((sum, length) => sum + length, 0)
       expect(size).toBeLessThan(BUDGET)

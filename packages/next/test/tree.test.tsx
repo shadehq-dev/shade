@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { bootPageInteractions } from '@shadestack/interactions/runtime'
@@ -8,6 +8,7 @@ import { DEFERRED_ENV, deferredAnswers } from '../../render/test/testing/deferre
 import { deferServerIslands, serverIslandRoute } from '../src/index'
 import { bound, el, lit, text, tree } from '../../render/src/test-helpers'
 import { reactProps } from '../src/nodes'
+import { ShadeServerIslands } from '../src/island'
 import { ShadeJsonLd, shadeMetadata, shadeNoStore, ShadeTree } from '../src/tree'
 
 vi.mock('next/server', () => ({ connection: vi.fn(async () => {}) }))
@@ -40,6 +41,13 @@ describe('ShadeTree for Next.js: the conformance suite, deferred server islands 
       expect(await deferredAnswers(fixture, result, serverIslandRoute(DEFERRED_ENV))).toEqual(fixture.answers)
     })
   }
+
+  it('gives the islands\' loader the site\'s basePath, the origin\'s root without one', async () => {
+    const result = await deferServerIslands(resolvePage(DEFERRED_FIXTURES[0]!.input), DEFERRED_ENV)
+    const loaderOf = (page: ReactElement) => (page.props as { children: ReactElement[] }).children.find(child => child?.type === ShadeServerIslands)!.props as { base: string }
+    expect(loaderOf(ShadeTree({ result, basePath: '/docs' }) as ReactElement).base).toBe('/docs')
+    expect(loaderOf(ShadeTree({ result }) as ReactElement).base).toBe('')
+  })
 })
 
 describe('ShadeTree for Next.js: what it is given', () => {

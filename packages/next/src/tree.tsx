@@ -13,8 +13,10 @@ import { renderNodes, type CodeComponents } from './nodes'
  * (`deferServerIslands`, `serverIslandRoute`). Link `@shadestack/render/render.css` and the site's compiled styles once in the root layout. Code
  * components (decision 0021): pass the frontend's components by name as `code`, the names the page gave `resolvePage`
  * as `codeComponents`. A page's interactions (`interactions`, as the content API gives them) run in the browser.
+ * A site under a base path passes its `basePath` from `next.config` (default: none), so the loader asks
+ * `<basePath>/shade-island`.
  */
-export function ShadeTree({ result, code, interactions }: { result: Pick<RenderResult, 'nodes'> & Partial<Pick<RenderResult, 'issues'>>, code?: CodeComponents, interactions?: unknown }): ReactNode {
+export function ShadeTree({ result, code, interactions, basePath = '' }: { result: Pick<RenderResult, 'nodes'> & Partial<Pick<RenderResult, 'issues'>>, code?: CodeComponents, interactions?: unknown, basePath?: string }): ReactNode {
   // What the render left out and why, for whoever runs the site (on the server, once per issue).
   reportRenderIssues(result)
   const deferred = deferredIslands(result.nodes)
@@ -23,7 +25,7 @@ export function ShadeTree({ result, code, interactions }: { result: Pick<RenderR
     null,
     renderNodes(result.nodes, ShadeClientIsland, code),
     createElement(ShadeWidgets),
-    deferred.length ? createElement(ShadeServerIslands, { islands: fingerprint(deferred) }) : null,
+    deferred.length ? createElement(ShadeServerIslands, { islands: fingerprint(deferred), base: basePath }) : null,
     hasPageInteractions(interactions) ? createElement(ShadeInteractions, { interactions }) : null
   )
 }
