@@ -32,6 +32,7 @@
     "@shadestack/client": "^0.1.0",
     "@shadestack/interactions": "^0.1.0",
     "@shadestack/render": "^0.1.0",
+    "@sveltejs/kit": "^2.0.0",
     "svelte": "^5.0.0"
   },
   "devDependencies": {

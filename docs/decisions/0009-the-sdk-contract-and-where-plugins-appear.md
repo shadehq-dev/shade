@@ -35,7 +35,7 @@ so a new Next.js, Nuxt or SvelteKit major can ship as an adapter release without
 keeps SHADE's version. Each adapter says which SHADE versions it supports as peers on SHADE's packages, one range for
 all of them, and which framework versions as explicit peer ranges; it has a changelog of its own; `pnpm
 release:packages --publish --adapter <name>` publishes it alone; and a test matrix runs it against its framework's
-current major and the next one (`pnpm test:frameworks`).
+current major, the next one, and every older major its peer range still promises (`pnpm test:frameworks`).
 
 ## Context
 Every plugin, official or a client's own, is built on one package: `@shadestack/plugin-sdk`. It began (old 0031) as one
@@ -151,7 +151,9 @@ What changed with this rewrite:
      tests (the rendering core's conformance suite) and the render bundles' browser tests
      (`e2e/tests/render-frameworks.spec.ts`, `render-deferred.spec.ts`), against the framework version the lockfile
      installs (`current`) and against the newest version of its next major that pnpm may install, a release or else a
-     pre-release, at least `minimumReleaseAge` old (`next`, none while there is no such version), or an exact version.
+     pre-release, at least `minimumReleaseAge` old (`next`, none while there is no such version), at the newest release
+     of each older major its peer range still promises (Next.js 15 while the range says `^15.0.0 || ^16.0.0`), or an
+     exact version.
      Another version is installed into the adapter's folder in CI only, on a checkout that is thrown away, never in the
      lockfile; CI runs the lines nightly and one by hand ([0020](0020-releases-licence-and-names.md)).
    - From 1.0, removing or changing a name is a major version: the test allows a removal only in an `x.0.0`, and only a

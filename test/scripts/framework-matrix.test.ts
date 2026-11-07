@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { commandsOf, E2E_SPECS, FRAMEWORKS, lineOf, matrix, minimumReleaseAge, nextMajorVersion, type RegistryDocument } from '../../scripts/framework-matrix.mjs'
+import { commandsOf, E2E_SPECS, FRAMEWORKS, lineOf, matrix, minimumReleaseAge, nextMajorVersion, olderMajorVersions, type RegistryDocument } from '../../scripts/framework-matrix.mjs'
 
 /*
  * The framework matrix (decision 0009 point 7; `pnpm test:frameworks`): which version a line installs and what it runs.
@@ -61,7 +61,14 @@ describe('a line of the matrix', () => {
     expect(commandsOf('next', null)).toEqual([['--filter', '@shadestack/next', 'typecheck'], ['--filter', '@shadestack/next', 'test']])
   })
 
-  it('lists every adapter\'s current line, and a next line only where the framework has a next major', async () => {
+  it('tests each older major the peer range still promises, at its newest release a week old', () => {
+    const next = document({ '14.2.0': { days: 300 }, '15.4.0': { days: 60 }, '15.5.0': { days: 3 }, '15.5.1-canary.1': { days: 20 }, '16.4.1': { days: 30 } })
+    expect(olderMajorVersions(next, '^15.0.0 || ^16.0.0', '16.4.1', now, WEEK)).toEqual(['15.4.0'])
+    expect(olderMajorVersions(next, '^16.0.0', '16.4.1', now, WEEK)).toEqual([])
+    expect(olderMajorVersions(next, '^13.0.0 || ^16.0.0', '16.4.1', now, WEEK)).toEqual([])
+  })
+
+  it('lists every adapter\'s current line, a next line only where the framework has a next major, and the older majors its range promises', async () => {
     const repo = mkdtempSync(join(tmpdir(), 'shade-matrix-'))
     writeFileSync(join(repo, 'pnpm-workspace.yaml'), 'minimumReleaseAge: 10080\n')
     const installed = { next: '16.4.1', nuxt: '4.6.3', svelte: '5.57.3' }
@@ -69,11 +76,14 @@ describe('a line of the matrix', () => {
       const name = packages[0]!
       mkdirSync(join(repo, folder, 'node_modules', ...name.split('/')), { recursive: true })
       writeFileSync(join(repo, folder, 'node_modules', ...name.split('/'), 'package.json'), JSON.stringify({ name, version: installed[name as keyof typeof installed] }))
+      const own = installed[name as keyof typeof installed].split('.')[0]
+      writeFileSync(join(repo, folder, 'package.json'), JSON.stringify({ peerDependencies: { [name]: name === 'next' ? '^15.0.0 || ^16.0.0' : `^${own}.0.0` } }))
     }
-    const documents: Record<string, RegistryDocument> = { next: document({ '17.0.0-rc.1': { days: 10 } }), nuxt: document({ '4.6.4': { days: 10 } }), svelte: document({ '6.0.0-next.1': { days: 1 } }) }
+    const documents: Record<string, RegistryDocument> = { next: document({ '15.5.4': { days: 40 }, '17.0.0-rc.1': { days: 10 } }), nuxt: document({ '4.6.4': { days: 10 } }), svelte: document({ '6.0.0-next.1': { days: 1 } }) }
     expect(await matrix({ repo, now, fetchDocument: async name => documents[name]! })).toEqual([
       { framework: 'next', line: 'current' },
       { framework: 'next', line: 'next', version: '17.0.0-rc.1' },
+      { framework: 'next', line: '15.5.4', version: '15.5.4' },
       { framework: 'nuxt', line: 'current' },
       { framework: 'sveltekit', line: 'current' }
     ])

@@ -65,6 +65,31 @@ export function nextMajorVersion(document, current, now = new Date(), ageMinutes
   return (releases.length ? releases : candidates).sort(compareVersions).pop() ?? null
 }
 
+/**
+ * The majors below `current` that the adapter's peer range still promises (`^15.0.0 || ^16.0.0` with 16 installed
+ * gives 15), each as its newest release, under the same age rule as `nextMajorVersion`; a major without a release is
+ * left out.
+ */
+export function olderMajorVersions(document, range, current, now = new Date(), ageMinutes = 0) {
+  const latest = now.getTime() - ageMinutes * 60_000
+  const majors = [...new Set([...range.matchAll(/\^(\d+)\./g)].map(match => Number(match[1])))].filter(value => value < major(current))
+  return majors.sort((a, b) => a - b).flatMap((wanted) => {
+    const releases = Object.entries(document.versions ?? {})
+      .filter(([version, manifest]) => VERSION.test(version) && !version.includes('-') && major(version) === wanted && !manifest?.deprecated)
+      .filter(([version]) => document.time?.[version] && Date.parse(document.time[version]) <= latest)
+      .map(([version]) => version)
+    const newest = releases.sort(compareVersions).pop()
+    return newest ? [newest] : []
+  })
+}
+
+/** The adapter's peer range for its framework's first package (`^15.0.0 || ^16.0.0`). */
+export function peerRange(framework, repo = root) {
+  const { folder, packages } = FRAMEWORKS[framework]
+  const manifest = JSON.parse(readFileSync(join(repo, folder, 'package.json'), 'utf8'))
+  return manifest.peerDependencies?.[packages[0]] ?? ''
+}
+
 /** The version of a framework's first package installed in the adapter's folder. */
 export function installedVersion(framework, repo = root) {
   const { folder, packages } = FRAMEWORKS[framework]
@@ -88,13 +113,21 @@ export async function versionOfLine(framework, line, { repo = root, now = new Da
   return nextMajorVersion(await fetchDocument(lead), installedVersion(framework, repo), now, minimumReleaseAge(repo))
 }
 
-/** The lines to run: every adapter's current line, and its next one where the framework has a next major. */
+/**
+ * The lines to run: every adapter's current line, its next one where the framework has a next major, and the newest
+ * release of each older major its peer range still promises (so what the range promises is tested).
+ */
 export async function matrix(options = {}) {
+  const { repo = root, now = new Date(), fetchDocument = registryDocument } = options
   const lines = []
   for (const framework of Object.keys(FRAMEWORKS)) {
     lines.push({ framework, line: 'current' })
     const version = await versionOfLine(framework, 'next', options)
     if (version) lines.push({ framework, line: 'next', version })
+    const document = await fetchDocument(FRAMEWORKS[framework].packages[0])
+    for (const older of olderMajorVersions(document, peerRange(framework, repo), installedVersion(framework, repo), now, minimumReleaseAge(repo))) {
+      lines.push({ framework, line: older, version: older })
+    }
   }
   return lines
 }
